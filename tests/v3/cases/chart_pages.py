@@ -6546,7 +6546,8 @@ def k1850(c):
         c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 2, 3, 5, 6]), 'a page that is gone takes nothing with it', what='page gone')
         index(pages, 0.5)
         write_verdicts([verdict(1, 'good'), {**verdict(2, 'good'), 'verdict': 'withdrawn', 'was': 'good'}, verdict(3, 'good')] + [verdict(n, 'not-a-map') for n in (5, 6, 7)])
-        c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 3, 5, 6, 7]), 'the owner\'s own withdrawal takes it out', what='withdrawn')
+        c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 2, 3, 5, 6, 7]), 'the owner\'s own withdrawal is written in it', what='withdrawn')
+        c.eq((D.parse(open(export, 'rb').read())['entries'][(s, 2)]['kind'], D.parse(open(export, 'rb').read())['entries'][(s, 2)].get('was')), ('withdrawn', 'good'), 'as a withdrawal, never the old verdict', what='withdrawal written')
         with _out_of_reach(export, 'held'):
             c.eq(D.deliver(d.root), {'ok': False, 'reason': 'unavailable', 'cause': [{'file': 'export', 'why': 'unreadable'}]}, 'an export that cannot be read is not replaced', what='export held')
     finally:
@@ -7143,3 +7144,77 @@ def k1859(c):
         D.ROOT, D.position = saved, real_position
         d.close()
 
+
+@case('K1862', 'A verdict that is already in the export is taken back by the owner\'s own gestures (SOG-0938): the withdrawal of a card « dans l\'export » and « Annuler » after a save leave a trace that the list to save shows as '
+      'the withdrawal of that verdict, and the next export writes it; its undo gives the verdict back while nothing is saved; « Annuler » of a verdict never saved leaves no trace', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 16 Dec 2026: no new gesture; « Annuler » is a withdrawal of the owner; only a disappearance that he did not make never shrinks the export')
+def k1862(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        s = sha('queue')
+        export = d.path(*A.FOLDER, D.NAME)
+        calage = {'frame': 'bl', 'box': [0, 0, 420, 595], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 44.8], [1.0, 44.8]]}
+        cards = lambda: {x['page']: x for x in Q.queue(d.root)['cards']}  # noqa: E731
+
+        def ask(a):
+            return CV.run(_Job(), CV.check(a), {'data': d.root})
+
+        def mark(n, what):
+            return ask({'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': cards()[n]['print'], 'verdict': what, **({'georef': calage} if what == 'manual' else {})})
+
+        def page(n, action):
+            return ask({'action': action, 'sha256': s, 'page': n, 'icao': 'LFXA'})
+
+        def seen(n):
+            x = cards()[n]
+            return (x.get('verdict'), x.get('delivery'), x.get('withdrawal'))
+
+        def listed():
+            p = D.delivery(d.root)
+            return p['toExport'], p['exported'], sorted((x['page'], x['verdict'], x.get('was')) for x in p['entries'])
+
+        def held():
+            return {x['page']: (x['kind'], x.get('was')) for x in D.parse(open(export, 'rb').read())['entries'].values()}
+        c.eq([mark(n, w)['ok'] for n, w in ((1, 'good'), (3, 'manual'), (4, 'not-a-map'))], [True] * 3, 'three verdicts', what='verdicts')
+        c.eq(page(4, 'withdraw'), {'ok': False, 'reason': 'no-delivered'}, 'nothing saved yet: « Annuler » is the gesture, not the withdrawal', what='not saved')
+        D.deliver(d.root)
+        # the withdrawal of a card « dans l'export »
+        r = page(4, 'withdraw')
+        c.eq((r.get('ok'), seen(4)), (True, (None, None, 'todo')), 'taken back: the card has no verdict, a withdrawal to save', what='withdraw')
+        c.eq(listed(), (1, 2, [(1, 'good', None), (3, 'manual', None), (4, 'withdrawn', 'not-a-map')]), 'the list says the withdrawal of that verdict', what='list')
+        c.eq((page(4, 'withdraw-undo').get('ok'), seen(4), listed()[:2]), (True, ('not-a-map', 'exported', None), (0, 3)), 'its undo gives the verdict back as it was saved', what='undo')
+        c.eq((page(3, 'withdraw').get('ok'), page(3, 'withdraw-undo').get('ok'), seen(3), cards()[3]['georef']['corners']), (True, True, ('manual', 'exported', None), calage['corners']), 'a calage laid by hand comes back with its corners', what='manual')
+        page(4, 'withdraw')
+        c.eq(D.deliver(d.root).get('written'), 1, 'the withdrawal is what is new', what='save')
+        c.eq((held()[4], seen(4), page(4, 'withdraw-undo')), (('withdrawn', 'not-a-map'), (None, None, 'exported'), {'ok': False, 'reason': 'exported'}), 'the export writes it; saved, it is no longer undone', what='saved')
+        # « Annuler » after a save leaves the same trace
+        r = mark(2, 'not-a-map')
+        D.deliver(d.root)
+        back = ask({'action': 'undo', 'token': r['token']})
+        c.eq((back.get('ok'), seen(2), [x for x in listed()[2] if x[0] == 2]), (True, (None, None, 'todo'), [(2, 'withdrawn', 'not-a-map')]), '« Annuler » of a saved verdict is a withdrawal', what='annuler')
+        D.deliver(d.root)
+        c.eq(held()[2], ('withdrawn', 'not-a-map'), 'the next export takes it out', what='annuler saved')
+        # « Annuler » of a verdict never saved: nothing is left
+        r = mark(5, 'not-a-map')
+        ask({'action': 'undo', 'token': r['token']})
+        c.eq((seen(5), [x for x in listed()[2] if x[0] == 5]), ((None, None, None), []), 'no trace', what='never saved')
+        # that export, once it is what is delivered: the cards carry no verdict, nothing waits
+        shutil.copy(export, D.suite_path())
+        c.eq((seen(2), seen(4), seen(1), listed()), ((None, None, None), (None, None, None), ('good', 'delivered', None), (0, 0, [])), 'delivered: nothing of it waits', what='delivered')
+    finally:
+        D.ROOT, D.position = saved, real_position
+        d.close()

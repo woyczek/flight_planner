@@ -373,31 +373,55 @@ def _card(data, doc, key):
     return charts_queue.card(e, ctx=D.context(data)) if e else None
 
 
+def _now():
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+
+
+def _taken_back(e, key, icao, kind, pr):
+    """The entry `withdrawn` of the verdict `kind` on the page `key`: the next export writes it, so that the verdict leaves whatever already holds it."""
+    return {'sha256': key[0], 'page': key[1], 'icao': icao, 'print': pr or print_of(e), 'verdict': 'withdrawn', 'was': kind, 'at': _now()}
+
+
+def _given_back(e, x):
+    """The verdict of the entry `x` of the export, as the owner's own again."""
+    out = {'sha256': x['sha256'], 'page': x['page'], 'icao': x['icao'], 'print': x.get('print') or print_of(e), 'verdict': x['kind'], 'at': _now()}
+    if x['kind'] == 'manual':
+        out['georef'] = _manual({k: x['georef'][k] for k in ('frame', 'box', 'corners')})
+    return out
+
+
 def _withdraw(data, doc, entries, args):
-    """`withdraw` / `withdraw-undo`: the owner takes back the verdict DELIVERED with the suite for a page (a local entry `withdrawn`, which the next export writes as an explicit entry), or takes that back
-    while nothing has been exported. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo), `no-delivered` (no delivered verdict for the page), `local-verdict` (the
-    owner's own verdict is above it: undo that first), `exported` (the withdrawal is in the export). → { ok: True, card } | { ok: False, reason }."""
+    """`withdraw` / `withdraw-undo`: the owner takes back the verdict DELIVERED with the suite for a page, or (SOG-0938) one that is SAVED in the export and not delivered (a local entry `withdrawn`, which the next
+    export writes as an explicit entry), or takes that back while nothing has been exported. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo), `no-delivered` (neither a
+    delivered verdict nor a saved one for the page), `local-verdict` (the owner's own verdict is above the delivered one: undo that first), `exported` (the withdrawal is in the export).
+    → { ok: True, card } | { ok: False, reason }."""
     import charts_delivery as D
     key = (args['sha256'], args['page'])
     e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
     if e is None or e['aerodrome'] != args['icao']:
         return {'ok': False, 'reason': 'unknown'}
     ctx, cur = D.context(data), entries.get(key)
+    d, x = (held if held is not None and held['icao'] == args['icao'] else None for held in (ctx['delivered'].get(key), ctx['export'].get(key)))
     if args['action'] == 'withdraw':
-        d = ctx['delivered'].get(key)
-        if d is None or d['icao'] != args['icao'] or d['kind'] == 'withdrawn':
+        if d is not None and d['kind'] != 'withdrawn':
+            if cur is not None and cur['verdict'] != 'withdrawn':
+                return {'ok': False, 'reason': 'local-verdict'}
+            was = d['kind']
+        elif d is None and x is not None and x['kind'] != 'withdrawn':
+            was = x['kind']
+        else:
             return {'ok': False, 'reason': 'no-delivered'}
-        if cur is not None and cur['verdict'] != 'withdrawn':
-            return {'ok': False, 'reason': 'local-verdict'}
-        if cur is None:
-            entries[key] = {'sha256': key[0], 'page': key[1], 'icao': args['icao'], 'print': print_of(e), 'verdict': 'withdrawn', 'was': d['kind'], 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+        if cur is None or cur['verdict'] != 'withdrawn':
+            entries[key] = _taken_back(e, key, args['icao'], was, None)
     else:
         if cur is None or cur['verdict'] != 'withdrawn':
             return {'ok': False, 'reason': 'unknown'}
-        x = ctx['export'].get(key)
         if x is not None and x['kind'] == 'withdrawn':
             return {'ok': False, 'reason': 'exported'}
-        del entries[key]
+        if d is None and x is not None:      # a saved verdict that is not delivered: what comes back is what the export holds
+            entries[key] = _given_back(e, x)
+        else:
+            del entries[key]
     why = _write(data, entries)
     return {'ok': False, 'reason': why} if why else {'ok': True, 'card': _card(data, doc, key)}
 
@@ -445,10 +469,15 @@ def run(job, args, ctx):
             key, before, after = hit
             if entries.get(key) != after:
                 return {'ok': False, 'reason': 'changed'}
-            if before is None:
-                del entries[key]
-            else:
+            if before is not None:
                 entries[key] = before
+            else:
+                import charts_delivery as D
+                ctx = D.context(data)
+                if key not in ctx['delivered'] and (ctx['export'].get(key) or {}).get('kind') == after['verdict']:      # it is already saved: « Annuler » is then a withdrawal, which the next export writes (SOG-0938)
+                    entries[key] = _taken_back(None, key, after['icao'], after['verdict'], after['print'])
+                else:
+                    del entries[key]
             token = None
         else:
             key = (args['sha256'], args['page'])

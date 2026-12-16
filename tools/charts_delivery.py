@@ -335,8 +335,8 @@ def fields(e, ctx):
         else:
             x['delivery'] = 'delivered'
     lv = ctx['local'].get(key)
-    if lv is not None and lv['verdict'] == 'withdrawn' and key in ctx['delivered'] and ctx['delivered'][key]['kind'] != 'withdrawn':
-        xe = ctx['export'].get(key)
+    dk, xe = ctx['delivered'].get(key), ctx['export'].get(key)
+    if lv is not None and lv['verdict'] == 'withdrawn' and (dk['kind'] != 'withdrawn' if dk is not None else xe is not None):      # of a delivered verdict, or of one saved in the export (SOG-0938)
         x['withdrawal'] = 'exported' if xe is not None and xe['kind'] == 'withdrawn' else 'todo'
     if na:
         x['notApplied'] = na
@@ -376,7 +376,7 @@ def plan(data, ctx=None):
             e = judged(e, le, ctx)
             if e is None:
                 continue
-        if le['verdict'] == 'withdrawn' and (d is None or d['kind'] == 'withdrawn'):
+        if le['verdict'] == 'withdrawn' and (d['kind'] == 'withdrawn' if d is not None else key not in ctx['export']):
             continue
         ex, _why = leaving(le, e, ctx)
         if ex is None:
