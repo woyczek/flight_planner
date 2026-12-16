@@ -17060,17 +17060,18 @@ _K178X = {
     'readWords': {'fr': 'Données › Procédures', 'en': 'Data › Procedures', 'de': 'Daten › Verfahren', 'es': 'Datos › Procedimientos'},
     # the past cycle (the ergonomist, 16 Dec, after AeroDB's facts): (a) the WORKSTATION stayed at the old cycle — « Mettre à jour », the button of Données that
     # downloads then builds; (b) the FLIGHT cites a chart of an old cycle, the workstation up to date — no gesture, no promise
-    'old': {'fr': ('Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans Données › Procédures.',
-                   'Cartes IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans Données › Procédures.', 'cycle passé, poste pas à jour'),
-            'en': ('IAC chart of a past cycle: this workstation does not have the cycle in force. Update the procedures in Data › Procedures.',
-                   'IAC charts of a past cycle: this workstation does not have the cycle in force. Update the procedures in Data › Procedures.',
-                   'past cycle, workstation not up to date'),
-            'de': ('IAC-Karte eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter Daten › Verfahren.',
-                   'IAC-Karten eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter Daten › Verfahren.',
+    'old': {'fr': ('Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans Données.',
+                   'Cartes IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans Données.', 'cycle passé, poste pas à jour'),
+            'en': ('IAC chart of a past cycle: this workstation does not have the cycle in force. Update the base in Data.',
+                   'IAC charts of a past cycle: this workstation does not have the cycle in force. Update the base in Data.', 'past cycle, workstation not up to date'),
+            'de': ('IAC-Karte eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Basis unter Daten.',
+                   'IAC-Karten eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Basis unter Daten.',
                    'früherer Zyklus, Rechner nicht aktuell'),
-            'es': ('Carta IAC de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en Datos › Procedimientos.',
-                   'Cartas IAC de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en Datos › Procedimientos.',
-                   'ciclo pasado, equipo no actualizado')},
+            'es': ('Carta IAC de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice la base en Datos.',
+                   'Cartas IAC de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice la base en Datos.', 'ciclo pasado, equipo no actualizado')},
+    # the past cycle, workstation behind: the link on « Données », the head of the page (where the button that updates the base is)
+    'home': '?app=maintenance#data',
+    'homeWords': {'fr': 'Données', 'en': 'Data', 'de': 'Daten', 'es': 'Datos'},
     'gone': {'fr': ('Carte IAC citée par le vol : elle n’est plus publiée dans le cycle en vigueur.',
                     'Cartes IAC citées par le vol : elles ne sont plus publiées dans le cycle en vigueur.', 'plus publiée'),
              'en': ('IAC chart cited by the flight: it is no longer published in the cycle in force.',
@@ -17189,15 +17190,15 @@ def k1782(c):
 
 
 @case('K1783', 'An approach chart of a past cycle, missing from this workstation: the cycle of the entry compared to that of the workstation (chartsLocal) — (a) the '
-      'workstation stayed at the old cycle: « Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans Données › Procédures. », '
-      'the path a link, never « ouvrez-la » nor « Lire les cartes »; (b) the workstation up to date: « Carte IAC citée par le vol : elle n’est plus publiée dans le cycle en '
+      'workstation stayed at the old cycle: « Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans Données. », « Données » '
+      'a link to the head of the page (the button not named: « Mettre à jour » or « Tout mettre à jour » as there is to redo), never « ouvrez-la » nor « Lire les cartes »; (b) the workstation up to date: « Carte IAC citée par le vol : elle n’est plus publiée dans le cycle en '
       'vigueur. », no gesture; two of them: the short cause, the sentence at the foot', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
-      rule='The relay and the ergonomist, 16 Dec 2026, after AeroDB\'s facts: « Lire les cartes » reads only what is on the workstation and brings no absent chart; the verb '
-           'is the one of the button of Données that downloads then builds (« Mettre à jour », TX.upd.update); the data know nothing of the cycle of the flight')
+      rule='The relay and the ergonomist, 16 Dec 2026, after AeroDB\'s facts: « Lire les cartes » reads only what is on the workstation and brings no absent chart; the gesture '
+           'is the update of the base at the head of Données, the button not named (the ergonomist, 16 Dec: written hard, a name would point once in two at an absent button); the data know nothing of the cycle of the flight')
 def k1783(c):
     one, many, short = _K178X['old'][c.lang]
     gone1, gone2, gone_short = _K178X['gone'][c.lang]
-    link = [[_K178X['read'], _K178X['readWords'][c.lang]]]
+    link = [[_K178X['home'], _K178X['homeWords'][c.lang]]]
     o = _k178x_open(c)
     # (a) the workstation stayed at the old cycle (its cycle that of the entry, outdated): « Mettez les procédures à jour », its link, never « ouvrez-la »
     behind = {**o, 'old': True, 'localCycle': '2026-10-30', 'localOld': True}
@@ -17205,7 +17206,7 @@ def k1783(c):
     c.eq([r for r in c.js(_K178X_WHY) if r[1]], [['VOR RWY 09', 'old', one, False]],
          'the workstation behind: « ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour… » (red before: « lancez « Lire les cartes » », which reads only what is here)',
          what='behind: one')
-    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='old']")[0][1], link, 'the path is the link to Données › Procédures', what='behind: link')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='old']")[0][1], link, '« Données » is the link to the head of the page', what='behind: link')
     if c.lang == 'fr':
         c.shot(f'K1783_standard_{c.width}_fr_cycle_passe.png')
     _d431_card(c, {**behind, 'extra': True, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VOR RWY 27']})

@@ -576,13 +576,23 @@ export function noCalHtml(s, at = null, many = false, why = 'failed') {
 
 /** « Lire les cartes » de Données › Procédures (l'ergonome, 15/12) : l'adresse de la ligne « Cartes du poste » du panneau des procédures. */
 const READ_CHARTS = '?app=maintenance#data?source=charts';
-/** Une phrase dont {link} est le chemin « Données › Procédures » en lien vers « Lire les cartes » (les causes 1b et 2), HTML échappé. */
+/** La tête de Données, où est le bouton de mise à jour de la base (le cycle passé, l'ergonome, 16/12). */
+const DATA_HOME = '?app=maintenance#data';
+/** Une phrase dont {link} est le chemin « Données › Procédures » en lien vers « Lire les cartes » (la cause 1b), HTML échappé. */
 function readHtml(key, s) {
   const [a, b] = esc(tt(key, {
     s,
     link: '\u0001'
   })).split('\u0001');
   return `${a}<a href="${READ_CHARTS}" data-read-go>${esc(tt(TX.flReadWhere))}</a>${b ?? ''}`;
+}
+/** Le cycle passé, poste pas à jour : « … Mettez la base à jour dans Données. », « Données » en lien vers la tête de la page, HTML échappé. */
+function oldHtml(key, s) {
+  const [a, b] = esc(tt(key, {
+    s,
+    link: '\u0001'
+  })).split('\u0001');
+  return `${a}<a href="${DATA_HOME}" data-data-go>${esc(tt(TX.flDataWhere))}</a>${b ?? ''}`;
 }
 
 /** La cause VRAIE d'une carte de procédure qui ne se superpose pas (la phrase a), UN seul mécanisme pour tous les genres (l'ergonome, 16/12 : une SID ou une STAR
@@ -650,7 +660,7 @@ function causeFoot(rows, icao) {
   return ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].filter(k => rep.has(k)).map(k =>
     `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' ? noCalHtml(sOf(k), {
       icao
-    }, true, k) : k === 'later' || k === 'old' ? readHtml(TX.flCauseMany[k === 'later' && sOf(k) !== 'IAC' ? 'laterRead' : k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
+    }, true, k) : k === 'old' ? oldHtml(TX.flCauseMany.old, sOf(k)) : k === 'later' ? readHtml(TX.flCauseMany[sOf(k) !== 'IAC' ? 'laterRead' : k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
       s: sOf(k)
     }))}</p>`).join('');
 }
@@ -675,7 +685,7 @@ export function rowHtml(r, said = false, rep = null) {
     acr = acrOf(r.kind),
     whyHtml = !why ? '' : rep?.has(why) ? esc(tt(TX.flCauseShort[why] || '')) : why === 'absent' ? esc(tt(TX.flCauseAbsent, {
       s: acr
-    })) : why === 'later' ? readHtml(acr === 'IAC' ? TX.flCauseLater : TX.flCauseLaterRead, acr) : why === 'old' ? readHtml(TX.flCauseOld,
+    })) : why === 'later' ? readHtml(acr === 'IAC' ? TX.flCauseLater : TX.flCauseLaterRead, acr) : why === 'old' ? oldHtml(TX.flCauseOld,
       acr) : why === 'gone' ? esc(tt(TX.flCauseGone, {
       s: acr
     })) : why === 'failed' ?

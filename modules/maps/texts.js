@@ -1128,12 +1128,15 @@ export const TX = {
   // une carte d'un cycle passé, absente du poste : le lanceur ne garde pas une carte d'un cycle purgé, l'ouvrir ne suffit pas
   // l'ergonome, 15/12 : un geste n'a qu'un nom — le bouton de Données est « Lire les cartes » (Données › Procédures › Cartes du poste) ; {link} : le chemin, en lien
   // le cycle passé (l'ergonome, 16/12, d'après les faits d'AeroDB) : le POSTE est resté à l'ancien cycle — « Lire les cartes » ne lit que ce qui est sur le poste et ne
-  // ramène pas une carte absente ; le geste est « Mettre à jour », le bouton de Données qui télécharge puis construit (TX.upd.update de modules/data/texts.js, mot pour mot)
-  flCauseOld: ['Carte {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans {link}.',
-    '{s} chart of a past cycle: this workstation does not have the cycle in force. Update the procedures in {link}.',
-    '{s}-Karte eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter {link}.',
-    'Carta {s} de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en {link}.'
+  // ramène pas une carte absente ; le geste est la mise à jour de la base, en tête de Données
+  flCauseOld: ['Carte {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans {link}.',
+    '{s} chart of a past cycle: this workstation does not have the cycle in force. Update the base in {link}.',
+    '{s}-Karte eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Basis unter {link}.',
+    'Carta {s} de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice la base en {link}.'
   ],
+  // {link} : « Données », en lien vers la tête de la page, où est le bouton — sans le nommer : il s'appelle « Mettre à jour » ou « Tout mettre à jour » selon ce
+  // qu'il y a à refaire (l'ergonome, 16/12 : écrit en dur, un nom désignerait une fois sur deux un bouton absent)
+  flDataWhere: ['Données', 'Data', 'Daten', 'Datos'],
   // le VOL cite une carte d'un cycle ancien, le poste à jour : elle n'est plus publiée — sans geste ni promesse
   flCauseGone: ['Carte {s} citée par le vol : elle n’est plus publiée dans le cycle en vigueur.',
     '{s} chart cited by the flight: it is no longer published in the cycle in force.',
@@ -1202,10 +1205,10 @@ export const TX = {
       '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}.',
       'Cartas {s} ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en {link}.'
     ],
-    old: ['Cartes {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans {link}.',
-      '{s} charts of a past cycle: this workstation does not have the cycle in force. Update the procedures in {link}.',
-      '{s}-Karten eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter {link}.',
-      'Cartas {s} de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en {link}.'
+    old: ['Cartes {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans {link}.',
+      '{s} charts of a past cycle: this workstation does not have the cycle in force. Update the base in {link}.',
+      '{s}-Karten eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Basis unter {link}.',
+      'Cartas {s} de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice la base en {link}.'
     ],
     gone: ['Cartes {s} citées par le vol : elles ne sont plus publiées dans le cycle en vigueur.',
       '{s} charts cited by the flight: they are no longer published in the cycle in force.',
