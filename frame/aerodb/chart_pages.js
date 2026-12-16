@@ -19,7 +19,7 @@
     ], // tools/pdf_guard.py CAUSES (les valeurs de `pdf/status` cause) ; les phrases : frame/lib/pdf_cause.js
     UNITS = ['metre', 'degree', 'pt'],
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
-    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted'],
+    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position'],
     HOW = {
       automatic_graticule_fit: 'graticule'
     },
@@ -1027,7 +1027,7 @@
   const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
     Q_METHODS = ['publisher', 'grid', 'manual'],
-    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'skewed-graduations'],
+    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'skewed-graduations'],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',

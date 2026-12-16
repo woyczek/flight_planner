@@ -9,7 +9,7 @@ reduced to the fields the page needs and to nothing else — never a path, never
     `verdictAt` (the instant of the owner's verdict that applies);
   · `status`: `pending` (a calage the owner has not judged), `verified` (judged good, or the owner's own calage: method `manual`), `refused` (judged bad: the calage is still shown, with its method), `not-a-map`
     (no calage, no method), `nogrid` (no frame found: a page without grid), `uncalibrated` (no calage, with its `cause` when the index says it);
-  · `cause`, the closed list of the page: `few-graduations`, `skewed-graduations` (the index says `not-aligned`), `no-frame`, `contradicted` (the published points refuse the calage), `no-auto` (a page with no calage of a kind for which no automatic calage is tried: SID, STAR, ADC, APDC, GMC, `aero_chart_local.NO_AUTO_KINDS`; a VAC or VACH with no calage has no cause);
+  · `cause`, the closed list of the page: `few-graduations`, `no-position` (labels without a hemisphere letter and the aerodrome unknown to the base), `skewed-graduations` (the index says `not-aligned`), `no-frame`, `contradicted` (the published points refuse the calage), `no-auto` (a page with no calage of a kind for which no automatic calage is tried: SID, STAR, ADC, APDC, GMC, `aero_chart_local.NO_AUTO_KINDS`; a VAC or VACH with no calage has no cause);
   · a page `stale` (kept from an older build, its chart reissued) is COUNTED (`stale`) and not served: the « reissued » chip waits for the link to the new page;
   · the answer is bounded (MAX_ANSWER bytes once serialised, the rest counted in `truncated`).
 Nothing is written, nothing is read but the index file, no network, no PDF is opened. Standard library only; the file is untrusted data (aero_charts.parse revalidates every field)."""
@@ -27,7 +27,7 @@ import charts_delivery as D
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 NO_AUTO = 'no-auto'      # the fifth cause: a page with no calage of a kind for which no automatic calage is tried (aero_chart_local.NO_AUTO_KINDS); a VAC or VACH with no calage keeps NO cause
 CAUSES = tuple(sorted(set(WHY_CAUSE.values()) | {NO_AUTO}))

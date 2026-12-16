@@ -4136,7 +4136,7 @@ def k1729(c):
         d.close()
 
 
-def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=()):
+def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=(), split=False):
     """A plan view as pdfplumber gives it: the latitude labels at the left (the degree over its minutes) against a horizontal tick, the longitude labels under the plan against a vertical tick.
     48° 40' N at y = 200 and 48° 30' N at y = 350; 001° 20' E at x = 100 and 001° 40' E at x = 300."""
     words, lines = [], []
@@ -4145,7 +4145,11 @@ def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’',
         lines.append({'x0': 54.0, 'x1': 60.0, 'top': float(y), 'width': 6.0, 'height': 0.0})
     for n, text in enumerate(lons):
         x = 100.0 + 200.0 * n
-        words.append({'text': text, 'x0': x - 1.0, 'x1': x + 21.0, 'top': 560.0, 'bottom': 568.0})
+        if split and '°' in text:      # the form of Cognac: the degrees, then the tick of the meridian, then the minutes, on ONE line: two words
+            deg, minutes = text.split('° ', 1)
+            words += [{'text': deg + '°', 'x0': x - 25.0, 'x1': x - 3.0, 'top': 560.0, 'bottom': 568.0}, {'text': minutes, 'x0': x + 3.0, 'x1': x + 15.0, 'top': 560.0, 'bottom': 568.0}]
+        else:
+            words.append({'text': text, 'x0': x - 1.0, 'x1': x + 21.0, 'top': 560.0, 'bottom': 568.0})
         lines.append({'x0': x, 'x1': x, 'top': 545.0, 'bottom': 553.0, 'width': 0.0, 'height': 8.0})
 
     words += [{'text': text, 'x0': x - 12.0, 'x1': x + 12.0, 'top': y - 4.0, 'bottom': y + 4.0} for text, x, y in names]
@@ -4198,8 +4202,16 @@ def k1730(c):
     c.eq([reason(_graticule_page(lats=())), reason(_graticule_page(lons=('001° 20’',))), reason(_graticule_page(far=0.4)), reason(_graticule_page(far=3.0)),
           reason(_graticule_page(lons=('001° 20’', '001° 50’'))), reason(_graticule_page(), (1.5, 45.0)), reason(_graticule_page(), None),
           reason(_graticule_page(lons=('001° 20’E', '001° 40’E'), lats=(('48°', '40’N', 200), ('48°', '30’N', 350))), None)],
-         ['few-graduations', 'few-graduations', None, 'not-aligned', 'no-frame', 'no-frame', 'few-graduations', None],
-         'no label, one label, ticks facing within 2 pt, ticks 3 pt apart, a scale that is not conformal, the aerodrome outside the page, no hemisphere to give; the printed letters give it without the aerodrome', what='why')
+         ['few-graduations', 'few-graduations', None, 'not-aligned', 'no-frame', 'no-frame', 'no-position', None],
+         'no label, one label, ticks facing within 2 pt, ticks 3 pt apart, a scale that is not conformal, the aerodrome outside the page, no hemisphere letter and no aerodrome (its own cause: `no-position`, never `few-graduations`); the printed letters give it without the aerodrome', what='why')
+    # Cognac LFBG (16 Dec 2026): the longitudes written « 000° | 30' » on ONE line, the tick of the meridian BETWEEN the degrees and the minutes (two words), no letter: read, the sign given by the aerodrome
+    west = (-0.3, 45.65)
+    cognac = _graticule_page(lons=('000° 30’', '000° 20’', '000° 10’'), lats=(('45°', '50’', 100), ('45°', '40’', 386)), split=True)      # 10' of longitude at 45.7° N is 7' of latitude: 200 pt over 286 pt keeps the chart conformal
+    cdoc = G.read(cognac)
+    c.eq(sorted(round(v, 4) for v, _l, _p in cdoc['lons']), [0.1667, 0.3333, 0.5], 'the degrees and the minutes of a longitude as two words with the tick between them: three longitudes read', what='split read')
+    ccal, cwhy = G.fit(cdoc, west)
+    c.ok(cwhy is None and ccal is not None and ccal['lon'][1] < 0 and ccal['lon'][3] < 0 and abs(ccal['lon'][1] + 0.5) < 1e-6, str((ccal, cwhy)), 'no letter: the aerodrome west of Greenwich gives the sign (000° 30\' is 0.5° WEST), a reading and not a deduction', what='split fit')
+    c.eq((G.fit(cdoc, None)[1], G.fit(G.read(_graticule_page(lons=('000° 30’',), split=True)), west)[1]), ('no-position', 'few-graduations'), 'the aerodrome unknown: `no-position`; one longitude only: `few-graduations` — two defects, two words', what='split why')
     c.eq(sorted(G.WHY), sorted(_mod().CALAGE_WHY), 'the causes of the reader are the closed list of the chart file', what='closed list')
 
     at = {'AAAAA': (150, 250), 'BBBBB': (250, 300), 'CCCCC': (180, 400)}
@@ -4471,7 +4483,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5480,7 +5492,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'skewed-graduations')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'skewed-graduations')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731

@@ -16,6 +16,7 @@ import re
 LAT = re.compile(r'(\d{2})°\s*([NS])?')
 MIN = re.compile(r'(\d{2})\s*[’\']\s*([NSEW])?')
 LON = re.compile(r'(\d{3})°\s*(\d{2})\s*[’\']\s*([EW])?')
+LONDEG = re.compile(r'(\d{3})°\s*([EW])?')      # the degrees of a longitude written as TWO words on a line, the graduation between them (« 000° | 30' »: the tick of the meridian stands between the degrees and the minutes)
 MAX_CHARS, MAX_LINES = 40000, 20000
 MAX_LABELS, MAX_MARKS, MAX_FIXES, MAX_WORDS = 100, 600, 500, 3000
 RATIO = (0.95, 1.05)                 # metres per point, east over north: a chart is conformal
@@ -32,7 +33,7 @@ TURN_DEG, TURN_PAIRS, TURN_BASE_PT = 0.75, 3, 100.0
 M_PER_DEG = 111195.0
 FRAME_WIDE = 0.8                     # a horizontal rule of the frame of the plan is at least this share of the page wide
 # graduations too few; graduations not aligned (or the drawing turned); no frame of a north-up chart at this scale; the published points contradict the calage
-WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted')
+WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position')      # `no-position`: the labels have no letter of a hemisphere and the aerodrome is not in the base of this workstation (its position tells the sign): two defects are never said by one word
 
 
 def _skew(mine, ticks):
@@ -103,6 +104,14 @@ def read(page):
                 out['lons'].append([int(m.group(1)) + int(m.group(2)) / 60, m.group(3), float(tick['x0'])])
                 if len(out['lons']) <= MAX_LABELS:
                     out['skew'] = max(out['skew'], _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
+        elif LONDEG.fullmatch(w['text']):
+            v = next((v for v in words if MIN.fullmatch(v['text']) and abs(v['top'] - w['top']) < 3 and -1 <= v['x0'] - w['x1'] < 10), None)
+            near = [l for l in vt if v is not None and w['x1'] - 2 < l['x0'] < v['x0'] + 2 and (abs(l['bottom'] - w['top']) < 9 or abs(l['top'] - w['bottom']) < 9 or l['top'] < w['bottom'] and l['bottom'] > w['top'])]
+            if near:
+                tick, minutes = max(near, key=lambda l: l['height']), MIN.fullmatch(v['text'])
+                out['lons'].append([int(LONDEG.fullmatch(w['text']).group(1)) + int(minutes.group(1)) / 60, LONDEG.fullmatch(w['text']).group(2) or (minutes.group(2) if minutes.group(2) in ('E', 'W') else None), float(tick['x0'])])
+                if len(out['lons']) <= MAX_LABELS:
+                    out['skew'] = max(out['skew'], _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
     for o in page.curves:
         if SYMBOL_PT[0] <= o['width'] <= SYMBOL_PT[1] and SYMBOL_PT[0] <= o['height'] <= SYMBOL_PT[1]:
             mark = [round((o['x0'] + o['x1']) / 2, 1), round((o['top'] + o['bottom']) / 2, 1)]
@@ -137,7 +146,7 @@ def fit(doc, arp):
         pairs = []
         for value, letter, pos in doc[key]:
             if letter is None and arp is None:
-                return None, 'few-graduations'
+                return None, 'no-position'
             minus = letter == negative if letter in (positive, negative) else arp[i] < 0
             pairs.append((-value if minus else value, pos))
         axes.append(pairs)
