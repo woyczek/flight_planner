@@ -63,6 +63,8 @@ export const TXP = {
       'graduaciones contradictorias'
     ],
     'no-frame': ['cadre non trouvé', 'frame not found', 'Rahmen nicht gefunden', 'marco no encontrado'],
+    // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
+    unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
     unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
   },
   wordReissued: ['rééditée', 'reissued', 'neu aufgelegt', 'reeditada'],
@@ -148,6 +150,9 @@ export const TXP = {
     ],
     'no-frame': ['le cadre de la carte n’a pas été trouvé', 'the chart frame was not found', 'der Kartenrahmen wurde nicht gefunden',
       'no se ha encontrado el marco de la carta'
+    ],
+    unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
+      'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'
     ],
     unreadable: ['la page n’a pas pu être lue', 'the page could not be read', 'die Seite konnte nicht gelesen werden',
       'no se ha podido leer la página'

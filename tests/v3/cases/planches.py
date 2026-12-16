@@ -964,3 +964,30 @@ def l1418(c):
     ours = re.findall(r"'((?:[^'\\]|\\.)*)'", block.group(1))
     for lang, a, b in zip(('fr', 'en', 'de', 'es'), theirs, ours):
         c.ok(a in b, f'{lang}: {b!r} / {a!r}', f'{lang}: the cause of the page says what the Map says')
+
+
+@case('L1419', 'Cartes: a chart that is not calibrated and says why — no cause: grey, « cette page n’a pas été lue sur ce poste » / « pas lue »; « contradicted »: red, « les graduations de la grille se contredisent » / « graduations contradictoires »; in four languages',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist’s words of 16 Dec 2026: a normal state is grey, a reading that failed is red')
+def l1419(c):
+    words = {None: ('mute', {'fr': 'Non calée\u202f: cette page n’a pas été lue sur ce poste.', 'en': 'Not calibrated: this page has not been read on this computer.',
+                             'de': 'Nicht kalibriert: diese Seite wurde auf diesem Rechner nicht gelesen.', 'es': 'Sin calibrar: esta página no se ha leído en este equipo.'},
+                   {'fr': 'pas lue', 'en': 'not read', 'de': 'nicht gelesen', 'es': 'no leída'}),
+             'contradicted': ('err', {'fr': 'Non calée\u202f: les graduations de la grille se contredisent.', 'en': 'Not calibrated: the graduations of the grid contradict each other.',
+                                      'de': 'Nicht kalibriert: die Gradmarken des Gitters widersprechen sich.', 'es': 'Sin calibrar: las graduaciones de la cuadrícula se contradicen.'},
+                              {'fr': 'graduations contradictoires', 'en': 'contradictory graduations', 'de': 'widersprüchliche Gradmarken', 'es': 'graduaciones contradictorias'})}
+    for cause, (tone, long, short) in words.items():
+        cs = cards()
+        for x in cs:
+            if x['sha256'] == SHA['star']:
+                x.pop('cause')
+                if cause:
+                    x['cause'] = cause
+        _open(c, cards=cs)
+        c.tap('[data-planches] [data-chip=uncalibrated]')
+        c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+        c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact')
+        c.eq(c.js("document.querySelector('[data-planches] .pl-fact').dataset.tone"), tone, f'the tone of {cause or "no cause"}')
+        c.eq(c.js("document.querySelector('[data-planches] .pl-fact strong').textContent"), long[c.lang], f'the sentence of {cause or "no cause"}')
+        c.ok(short[c.lang] in c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'), c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'),
+             f'the short line of the queue says {short[c.lang]!r}')

@@ -117,7 +117,7 @@ export function titleOf(c, t, T) {
 export function wordOf(c, t, T) {
   if (WITHDRAWALS.includes(c.withdrawal)) return t(T.withdrawWord[c.withdrawal]);
   if (shipped(c)) return t(T.delivery[c.delivery]);
-  if (c.status === 'uncalibrated') return T.causesShort[c.cause] ? t(T.causesShort[c.cause]) : '';
+  if (c.status === 'uncalibrated') return T.causesShort[c.cause || 'unread'] ? t(T.causesShort[c.cause || 'unread']) : '';
   if (c.status === 'reissued') return t(T.wordReissued);
   if (c.status === 'not-a-map') return t(T.wordNotMap);
   if (c.status === 'nogrid') return '';
@@ -191,10 +191,11 @@ export function factOf(c, t, T, lang, was = null) {
     };
   }
   if (c.status === 'uncalibrated') {
-    // « no-auto » (un genre sans calage automatique : SID, STAR, ADC, APDC, GMC) est un état normal (gris) ; une lecture qui a échoué sur une page qui devait se caler reste une erreur
-    tone = c.cause === 'no-auto' ? 'mute' : 'err';
+    // deux états normaux, en gris : « no-auto » (un genre sans calage automatique : SID, STAR, ADC, APDC, GMC) et une page sans aucune cause (pas
+    // lue sur ce poste) ; une lecture qui a échoué sur une page qui devait se caler (graduations, cadre) reste une erreur, en rouge
+    tone = !c.cause || c.cause === 'no-auto' ? 'mute' : 'err';
     text = fill(t(T.uncalibrated), {
-      why: t(T.causes[c.cause] || T.causes.unreadable)
+      why: t(T.causes[c.cause || 'unread'] || T.causes.unreadable)
     });
     sub.push(t(T.notOverlaid));
   } else if (c.status === 'nogrid') text = t(T.nogrid);
