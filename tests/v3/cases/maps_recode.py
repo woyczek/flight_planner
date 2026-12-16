@@ -17783,7 +17783,7 @@ def k1840(c):
          'a page without the scripts: the five globals missing, in the order of loading (red before: render_route.js not checked, a TypeError on Cartes)',
          what='missing')
     c.eq(r['layers'], [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False], ['ground', True]],
-         'the layers in the order of the legend, the airways off at first, the ground (K1845, 16 Dec 2026) on (red before: no paint_aids.js)', what='layers')
+         'the layers in the order of the legend, the airways off at first, the ground (K1847, 16 Dec 2026) on (red before: no paint_aids.js)', what='layers')
     c.eq(r['parts'], [2], 'procTraces: one part, the two positioned points of the approach; the VA leg skipped, the missed approach apart', what='procTraces')
     g = r['got']
     c.eq({k: g[k] for k in ('procedures', 'runways', 'airspaces', 'airways', 'points')},
@@ -17920,7 +17920,7 @@ def k1843(c):
 
 
 
-_K1845_JS = r"""async (o) => {
+_K1847_JS = r"""async (o) => {
   const A = await import('/modules/maps/paint_aids.js'), G = await import('/modules/maps/ground.js'), GP = await import('/modules/maps/ground_paint.js').catch(() => ({}));
   const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
   const ctx = cv.getContext('2d'), box = { w: -1.506, s: 46.996, e: -1.494, n: 47.004 },
@@ -17939,7 +17939,7 @@ _K1845_JS = r"""async (o) => {
 }"""
 
 
-@case('K1845', 'The layer « sol » of the calibration aid of Cartes: paintAids draws the ground of the aerodrome (what aerodb.ground(icao) gives, '
+@case('K1847', 'The layer « sol » of the calibration aid of Cartes: paintAids draws the ground of the aerodrome (what aerodb.ground(icao) gives, '
       'OpenStreetMap) with the Map\'s own ground painter (ground_paint.js paintGround, moved out of ground.js), at its zoom thresholds; the layers '
       'offered by the kind of the chart (a ground chart GMC, ADC, APDC: the ground alone; SID, STAR, IAC: the four of the procedures); the name of the '
       'layer and the OpenStreetMap attribution are the Map\'s words', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
@@ -17949,7 +17949,7 @@ def k1845(c):
     c.open('maps', docs=fdocs(flight()), flight=False)
     c.ready('maps', sheet=True)
     c.until("() => !!(window.MapsRender?.draw && window.MapsRender.parts?.route && window.SiaAero)", timeout=8000, what='the renderer loaded')
-    r = c.js(_K1845_JS, {'layers': None})
+    r = c.js(_K1847_JS, {'layers': None})
     four = [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False]]
     c.eq(r['layers'], four + [['ground', True]], 'the key `ground` added to AID_LAYERS, on at first (red before: no ground layer)', what='layers')
     c.eq([r['adc'], r['gmc'], r['iac'], r['sid']], [[['ground', True]], [['ground', True]], four, four],
@@ -17959,7 +17959,7 @@ def k1845(c):
     c.eq(r['same'], True, 'the Map (ground.js) and the aid use the same ground module: one painter', what='one painter')
     c.eq(r['got'], {'ground': 3, 'runways': 2, 'names': 3}, 'zoom 15: the taxiway, the apron and the holding point drawn, their three names placed; the runways '
          'always', what='ground drawn')
-    off = c.js(_K1845_JS, {'layers': {'ground': False}})['got']
+    off = c.js(_K1847_JS, {'layers': {'ground': False}})['got']
     c.eq([off['ground'], off['runways']], [0, 2], 'the layer unticked: no ground, the runways stay', what='layer off')
-    bad = c.js(_K1845_JS, {'layers': None, 'bad': True})['got']
+    bad = c.js(_K1847_JS, {'layers': None, 'bad': True})['got']
     c.eq(bad['ground'], 0, 'a ground file that is not one (untrusted input): nothing drawn, no error', what='untrusted')
