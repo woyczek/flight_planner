@@ -165,7 +165,7 @@ def say_unread(what, data, rows):
                 why += f", {at}: attributes 0x{getattr(st, 'st_file_attributes', 0):x}, reparse 0x{getattr(st, 'st_reparse_tag', 0):x}"
             except OSError:
                 pass
-        parts.append(f'{word} ({why})')
+        parts.append(f'{word} ({why})' if why else word)
     line = f"  {what} : {' ; '.join(parts)}."
     if line not in _SAID and len(_SAID) < 100:
         _SAID.add(line)

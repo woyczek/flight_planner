@@ -31790,7 +31790,7 @@ const ok = (charts, over = {}) => ({ ok: true, state: 'ok', built: '2026-12-09T1
     c.eq(o['mixed'], 1, 'one chart in force and one stale: only the one in force gives its traces', what='mixed')
     c.eq(o['bad'], [], 'ONE field out of its form refuses the whole answer (kind, hand, aircraft, stale with traces, ok with none, latitude, NaN, one vertex, 33 segments, 2 001 vertices, 17 arrows, azimuth, extra fields, sha, built, three charts, runway, altitude, state)', what='bad')
     c.eq(o['at'], ['ok', 'ok'], '2 000 vertices and 32 segments are the bounds and are read', what='at bound')
-    c.eq(o['refusals'], [{'state': 'refused', 'reason': 'unreadable'}, {'state': 'busy'}, {'state': 'unavailable'}, {'state': 'unavailable'}], 'a refusal, a busy launcher, nothing, text: closed states', what='refusals')
+    c.eq(o['refusals'], [{'state': 'refused', 'reason': 'unreadable', 'answer': {'ok': False, 'reason': 'unreadable'}}, {'state': 'busy'}, {'state': 'unavailable'}, {'state': 'unavailable'}], 'a refusal, a busy launcher, nothing, text: closed states; the launcher\'s own refusal comes with it, for the frame to say its cause', what='refusals')
     c.eq(o['icao'], [{'state': 'refused', 'reason': 'bad-icao'}, {'state': 'no-launcher'}, {'state': 'unavailable'}], 'an aerodrome that is not an ICAO code, no launcher, a job that throws: closed states', what='icao')
     c.eq(o['busy'], ['ok', 3, 'busy'], 'a busy launcher is asked again (three tries here), then `busy`', what='busy')
     c.eq(o['asked'], [{'set': 'base', 'verb': 'charts', 'args': {'action': 'traces', 'icao': 'LFAA'}}], 'it asks the read-only action of the launcher, with the ICAO code only', what='asked')

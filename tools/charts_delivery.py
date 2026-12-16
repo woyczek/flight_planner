@@ -398,10 +398,10 @@ def plan(data, ctx=None):
 
 def held(ctx, root=None):
     """What the page needs to say how sure its count is: `inExport` (entries of the export as read), `matched` (those of them that are delivered as they are) and `deliveredAbsent` (the suite that the launcher
-    runs from has no delivered file: everything then counts as not delivered; said in its window with that folder, which it prints at start anyway)."""
+    runs from has no delivered file: everything then counts as not delivered; said in its window, which names that folder at its top: no path in this line, it may be pasted alone)."""
     absent = not os.path.lexists(suite_path(root))
     if absent:
-        CV.say_unread('Calages livrés', ctx['data'], [(f'fichier absent de {root or ROOT}', 'absent', None)])
+        CV.say_unread('Calages livrés', ctx['data'], [('fichier absent du dossier de l’appli, voir « Dossier : » en tête de fenêtre', None, None)])
     same = sum(1 for k, x in ctx['export'].items() if k in ctx['delivered'] and canon(x) == canon(ctx['delivered'][k]))
     return {'inExport': len(ctx['export']), 'matched': same, 'deliveredAbsent': absent}
 

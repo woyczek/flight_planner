@@ -5229,6 +5229,7 @@ def k1804(c):
             "return {names:Object.keys(G).sort(),"
             "ok:await G.chartDeliveryPlan(J(plan())),"
             "bad:await Promise.all(Object.entries(bad).map(async([k,e])=>k+':'+(await G.chartDeliveryPlan(J(plan({entries:[e]})))).state)),"
+            "old:await (async()=>{const o=plan();delete o.inExport;delete o.matched;delete o.deliveredAbsent;const r=await G.chartDeliveryPlan(J(o));const h={...o,inExport:1};return [r.state,r.entries&&r.entries.length,'inExport' in r,(await G.chartDeliveryPlan(J(h))).state];})(),"
             "shape:[await G.chartDeliveryPlan(J(plan({x:1}))),await G.chartDeliveryPlan(J(plan({toExport:-1}))),await G.chartDeliveryPlan(J(plan({localOnly:'2'}))),await G.chartDeliveryPlan(J(plan({repo:'yes'}))),await G.chartDeliveryPlan(J(plan({dropped:{local:0}}))),"
             "await G.chartDeliveryPlan(J(plan({entries:Array.from({length:2001},()=>row)}))),await G.chartDeliveryPlan(J({ok:true}))].map(x=>x.state+(x.reason||'')),"
             "states:[await G.chartDeliveryPlan(J({ok:false,reason:'busy'})),await G.chartDeliveryPlan(J({ok:false,reason:'C:\\\\secret'})),await G.chartDeliveryPlan(J('x')),await G.chartDeliveryPlan(async()=>'paired'),await G.chartDeliveryPlan(J(new Error('boom C:\\\\x')))],"
@@ -5243,6 +5244,7 @@ def k1804(c):
     c.eq([n for n in r['names'] if f"'{n}'" not in api], [], 'aerodb.js puts each of them in the API (lazily: the page of the reader can come later)', what='api')
     c.eq((r['ok']['state'], r['ok']['repo'], r['ok']['toExport'], r['ok']['exported'], r['ok']['delivered'], r['ok']['localOnly'], r['ok']['entries'], r['ok']['dropped']), ('ok', True, 1, 0, 5, 2, [row, wd], {'local': 0, 'delivered': 0, 'export': 0}), 'a valid plan is read field for field', what='plan')
     c.eq(r['bad'], [k + ':refused' for k in bad], 'each invalid row refuses the whole answer', what='bad rows')
+    c.eq(r['old'], ['ok', 2, False, 'refused'], 'the answer of a launcher older than the page (none of the three new fields) is read; one of the three alone is not a shape', what='older launcher')
     c.eq(r['shape'], ['refusedbad-shape'] * 7, 'a field more, a count out of bounds, a bad count of the verdicts that stay here, a boolean, a partial dropped, over 2 000 rows, a bare answer: refused', what='shape')
     c.eq(r['states'], [{'state': 'busy', 'answer': {'ok': False, 'reason': 'busy'}}, {'state': 'unavailable'}, {'state': 'unavailable'}, {'state': 'paired'}, {'state': 'unavailable'}], 'busy is busy, a reason that is not a closed code never travels, paired is said, a failing launcher is unavailable', what='states')
     c.eq(r['deliver'], [{'ok': True, 'written': 3}, {'ok': False, 'reason': 'no-repo'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'no-launcher'},
@@ -6228,6 +6230,15 @@ def k1845(c):
     c.eq(got[0], {'state': 'ok', 'traces': [{'id': 'a', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[1, 2], [3, 4]]], 'arrows': []}]}, 'the page gets unreviewed tracks', what='page ok')
     c.eq([g['state'] for g in got[1:]], ['none', 'not-computed', 'busy', 'refused', 'refused', 'paired', 'unavailable'], 'each state is told apart; a bad shape is refused', what='page states')
     c.eq((got[-1].get('answer'), [('answer' in g) for g in got[:3]]), ({'status': 409}, [False] * 3), 'what was not read carries the launcher\'s answer, for the frame to say the cause; what was read does not', what='answer')
+    # the reviewed traces (`vacTraces`) do the same: the launcher's refusal is its own answer, else the job's
+    script = ("global.window={};require(process.argv[1]);const P=window.AeroDBChartPages;"
+              "const J=(res,a)=>Object.assign(()=>Promise.resolve(res),{answer:a});const w=()=>Promise.resolve();"
+              "(async()=>{const out=[];for(const j of [J({ok:false,reason:'unreadable'},{status:200}),J(undefined,{status:409}),J({ok:true,state:'none',charts:[]},{status:200})]){"
+              "const g=await P.traces(j,'LFXA',{wait:w,tries:2});out.push([g.state,g.answer||null]);}process.stdout.write(JSON.stringify(out));})();")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='traces page runs')
+    got = json.loads(run.stdout)
+    c.eq((got[0][1], got[1][1], got[2]), ({'ok': False, 'reason': 'unreadable'}, {'status': 409}, ['none', None]), str(got), what='vacTraces answer')
     api = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     c.ok("loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => window.AeroDBChartPages.gestures[k]" in api, '', 'the chart gestures load their file before they read it: the first one asked for does not throw', what='loaded first')
 
@@ -7016,7 +7027,7 @@ def k1858(c):
         window = io.StringIO()
         with contextlib.redirect_stdout(window):
             got = D.delivery(d.root)
-        c.eq((got['deliveredAbsent'], got['delivered'], 'fichier absent de ' + root in window.getvalue()), (True, 0, True), 'the absent file is said, with the folder', what='absent')
+        c.eq((got['deliveredAbsent'], got['delivered'], 'fichier absent du dossier de l’appli' in window.getvalue(), root in window.getvalue()), (True, 0, True, False), 'the absent file is said, and the line carries no path', what='absent')
     finally:
         D.ROOT, D.position = saved, real_position
         d.close()

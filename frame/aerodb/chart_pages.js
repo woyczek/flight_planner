@@ -863,12 +863,12 @@
         };
       }
       const a = acceptTraces(res);
-      if (a.state !== 'busy') return a;
+      if (a.state !== 'busy') return ['none', 'stale'].includes(a.state) ? a : answered(a, res?.ok === false ? res : job.answer);
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
-    return {
+    return answered({
       state: 'busy'
-    };
+    }, job.answer);
   }
 
   /** SOG-0889 (b), la ligne « Tracés relus » de Données : les trois comptes du lanceur (base/charts { action: 'review' }, lecture seule, ni chemin ni tracé). Forme FERMÉE de tools/aero_traces.py review_state :
@@ -1240,6 +1240,7 @@
    *  `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, exported. Un refus dit sa cause en forme fermée (`causeOk`, `unread`). */
   const D_KINDS = ['good', 'bad', 'not-a-map', 'manual', 'withdrawn'],
     D_ROW = ['sha256', 'page', 'icao', 'verdict', 'kind'],
+    D_SURE = ['inExport', 'matched', 'deliveredAbsent'], // absents d'un lanceur d'avant : « inconnu », la liste se lit
     D_REASONS = ['busy', 'no-repo', 'nothing', 'too-many', 'too-large', 'invalid', 'bad-file', 'unavailable', 'unwritable'];
 
   function deliveryRow(r) {
@@ -1281,15 +1282,16 @@
         state: 'refused',
         reason: 'bad-shape'
       },
-      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated', 'inExport', 'matched',
-        'deliveredAbsent'
-      ];
-    if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res.repo !== 'boolean' || !
+      held = D_SURE.some(k => own(res, k)),
+      keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated'].concat(held ? D_SURE :
+      []);
+    if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res
+      .repo !== 'boolean' || !
       plain(res.dropped) || Object.keys(res
         .dropped).length !== 3 || !['local', 'delivered', 'export'].every(k => int(res.dropped[k], 0, 1e9)) || !int(res.toExport, 0,
         1e6) || !int(res.exported, 0, 1e6) || !int(res.localOnly, 0, 1e6) || !
-      int(res.delivered, 0, 1e6) || !int(res.truncated, 0, 1e6) || !int(res.inExport, 0, 1e6) || !int(res.matched, 0, res.inExport) ||
-      typeof res.deliveredAbsent !== 'boolean' || !Array.isArray(res.entries) || res.entries.length > 2000) return bad;
+      int(res.delivered, 0, 1e6) || !int(res.truncated, 0, 1e6) || !Array.isArray(res.entries) || res.entries.length > 2000 || held && !(
+        int(res.inExport, 0, 1e6) && int(res.matched, 0, res.inExport) && typeof res.deliveredAbsent === 'boolean')) return bad;
     const rows = res.entries.map(deliveryRow);
     if (rows.includes(null)) return bad;
     return {
@@ -1301,9 +1303,7 @@
       localOnly: res.localOnly,
       entries: rows,
       truncated: res.truncated,
-      inExport: res.inExport,
-      matched: res.matched,
-      deliveredAbsent: res.deliveredAbsent,
+      ...Object.fromEntries((held ? D_SURE : []).map(k => [k, res[k]])),
       dropped: {
         ...res.dropped
       }
