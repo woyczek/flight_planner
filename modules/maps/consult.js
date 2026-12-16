@@ -24,6 +24,9 @@ import {
 import {
   refreshAdCard
 } from './vfr.js';
+import {
+  chipsTop
+} from './chart_overlay.js';
 
 /** Pose la procédure consultée v ({ icao, role, name, n, lines: [{ pts: [{ lat, lon }], dash }] }) ou plus rien (null). */
 export function consultSet(v) {
@@ -97,7 +100,5 @@ export function consultChip() {
     el.dataset.html = html;
     el.innerHTML = html;
   }
-  const lay = box.querySelector(':scope > .mp-lay-chip'),
-    top = lay ? `${lay.offsetTop + lay.offsetHeight + 6}px` : '';
-  if (el.style.top !== top) el.style.top = top;
+  chipsTop(false); // sous la pastille de la carte posée, ou sous la fenêtre de la mission (chart_overlay.js)
 }

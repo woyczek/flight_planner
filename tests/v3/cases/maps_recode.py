@@ -18059,7 +18059,7 @@ _K1856_OP = r"""() => { const S = window.__mp.S, chip = document.querySelector('
            'carte »; the ergonomist: in the chip of the laid chart, second line, always visible; the SAME component as the calibration, no label on the Map; one start '
            'value (55 %); kept on the device by the mechanism of the layer settings, never synchronised; 44 px at 390; THE TRAP held by a case: dragging the slider '
            'does not move the map and triggers neither « Voir » nor « × »')
-def k1850(c):
+def k1856(c):
     import base64
     pdf = _d384_pdf()
     f = _legs_flight(start=now() - datetime.timedelta(minutes=6))
@@ -18107,4 +18107,73 @@ def k1850(c):
     c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('LFRS · SID') }}", timeout=20000, what='the SID laid')
     d = c.js(_K1856_OP)
     c.eq([d['value'], d['paint']], [b['value'], b['value'] / 100], 'the next chart laid takes the value kept, on its slider and its drawing', what='next chart')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------------------------------------------------------
+# K1860: the chip of the laid chart on a MISSION map: under the window of the mission, never covered by it (the ergonomist, 16 Dec 2026, through the relay)
+_K1860_SEE = r"""() => { const S = window.__mp.S, chip = document.querySelector('.mp-lay-chip'), mb = document.querySelector('.mp-mbar'), box = S.box.getBoundingClientRect();
+  if (!chip) return { chip: false };
+  const cr = chip.getBoundingClientRect(), r = chip.querySelector('.mp-lay-op input[type=range]'), rr = r.getBoundingClientRect(), x = chip.querySelector('[data-lay-off]').getBoundingClientRect(),
+    t = chip.querySelector('[data-lay-go]').getBoundingClientRect(), mr = mb && !mb.hidden ? mb.getBoundingClientRect() : null,
+    hit = q => { const e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!e && chip.contains(e) }, c = S.map.getCenter();
+  return { chip: true, mission: S.missionId, mbar: !!mr, gap: mr ? Math.round(cr.top - mr.bottom) : null, top: Math.round(cr.top - box.top),
+    hit: [hit(rr), hit(x), hit(t)], box: [rr.left, rr.top, rr.width, rr.height], value: +r.value,
+    paint: S.map.getLayer('sog-chart-laid') ? S.map.getPaintProperty('sog-chart-laid', 'raster-opacity') : null,
+    view: [+c.lng.toFixed(6), +c.lat.toFixed(6), +S.map.getZoom().toFixed(4)], laid: !!S.laid, moved: !!S.userMoved } }"""
+
+
+@case('K1860', 'On a mission map, the chip of the laid chart (its title, « Voir », « × », the opacity slider) is placed under the window of the mission, never under it: '
+      'all its gestures can be touched; dragging its slider changes the chart, never moves the map nor takes the chart away; the window folded, the chip goes back to '
+      'the top', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='the ergonomist (through the relay, 16 Dec 2026): the mission map shares the chip — if a chart can be laid there, a case holds the slider dragged without '
+           'the chart moving, before the lot is said delivered there. A chart is laid on a mission map through the search: « Fiche du terrain », then « Superposer » '
+           'in its « Cartes » section')
+def k1860(c):
+    import base64
+    pdf = _d384_pdf()
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_RAW_JS, [MISSION_PATH, FIXTURE.read_text(encoding='utf-8')])
+    c.open('maps?mission=ESSAI1', docs=fdocs(flight()) + [['cache/maps/ui.json', {}, 'cache']], airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp?.S && window.__mp.S.missionId === 'ESSAI1' && !!document.querySelector('.mp-mbar .mp-mb-id')", timeout=20000, what='the mission map and its window')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    # the chart is laid from the sheet of the aerodrome, found by the search (the only way on a mission map)
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the search')
+    c.page.keyboard.type('LFRS')
+    c.until("() => document.querySelectorAll('.mp-find-sug [role=option]').length > 0", timeout=8000, what='the aerodrome proposed')
+    c.page.keyboard.press('ArrowDown')
+    c.page.keyboard.press('Enter')
+    c.until("() => !!document.querySelector('.mp-find [data-find=\"sheet\"]')", timeout=6000, what='« Fiche du terrain »')
+    c.tap('.mp-find [data-find="sheet"]')
+    c.until("() => [...document.querySelectorAll('[data-ad-charts] [data-lay]')].some(b => b.getBoundingClientRect().width > 0)", timeout=12000, what='« Superposer » in the sheet')
+    c.tap('[data-ad-charts] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the chart laid')
+    c.js("() => { const b = document.querySelector('.mp-find .mp-find-x'); b?.click(); return true }")
+    c.wait(600)
+    a = c.js(_K1860_SEE)
+    c.eq([a['chip'], a['mission'], a['mbar']], [True, 'ESSAI1', True], 'a chart laid on the mission map, the window of the mission shown', what='state')
+    c.ok(a['gap'] is not None and a['gap'] >= 0, str(a), 'the chip begins under the window of the mission (red before: under it, covered)')
+    c.eq(a['hit'], [True, True, True], 'the slider, « × » and the title (« Voir ») are the elements under the finger, not the window of the mission', what=str(a))
+    c.shot(f'K1860_standard_{c.width}_fr_mission.png')
+    # the slider dragged: the chart changes, the map does not move, the chart stays laid
+    x, y, w, h = a['box']
+    c.page.mouse.move(x + w * .5, y + h / 2)
+    c.page.mouse.down()
+    for k in range(1, 9):
+        c.page.mouse.move(x + w * (.5 - .04 * k), y + h / 2)
+    c.page.mouse.up()
+    c.wait(900)
+    b = c.js(_K1860_SEE)
+    c.eq([b['view'], b['moved'], b['laid'], b['mission']], [a['view'], a['moved'], True, 'ESSAI1'],
+         'dragging the slider moves neither the mission map nor its view, and the chart stays laid', what='trap')
+    c.ok(10 <= b['value'] < a['value'] and abs(b['paint'] - b['value'] / 100) < 1e-6, str(b), 'the chart takes the value of the slider')
+    # the window folded (« – »): nothing above the chip any more, it goes back to the top of the map
+    c.tap('.mp-mbar [data-mbmin]')
+    c.until("() => document.querySelector('.mp-mbar').hidden", timeout=4000, what='the window folded')
+    c.wait(300)
+    d = c.js(_K1860_SEE)
+    c.ok(d['top'] <= 12 and d['hit'] == [True, True, True], str(d), 'the window folded: the chip is back at the top of the map')
     c.check_errors()

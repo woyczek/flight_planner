@@ -16,6 +16,9 @@ import {
   releaseMemory
 } from './state.js';
 import {
+  chipsTop
+} from './chart_overlay.js';
+import {
   unwrapLons
 } from '../../frame/lib/geo.js';
 import {
@@ -634,6 +637,7 @@ export function bannerFill() {
     .mbarFold); // la fenêtre repliée se rouvre par le bouton de la colonne
   setHtml(el, html);
   setData(el, 'maps', String(maps.length));
+  chipsTop(); // les pastilles de la carte posée et de la procédure consultée, sous la fenêtre (K1860)
 }
 /** Ce qui change quand la Carte est sur une mission sans l'avoir demandée dans l'adresse : les cases des couches (le choix seul, comme
  *  pour une adresse), le nom du bouton, le bandeau. */

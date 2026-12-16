@@ -418,7 +418,26 @@ export function chipDraw() {
     row.dataset.html = html;
     row.innerHTML = html;
   }
-  chipFit();
+  chipsTop();
+}
+
+/** Les pastilles du haut de la carte, la carte posée puis la procédure consultée (consult.js), sous la fenêtre de la mission quand elle est là :
+ *  elle les couvrait sur une carte de mission, et « Voir », « × » et le curseur ne se touchaient plus (l'ergonome, 16 déc. 2026, K1860). La fenêtre
+ *  repliée ou absente : en haut de la carte (la règle de style). Appelée quand une pastille ou la fenêtre se redessine ; la largeur suit (chipFit), sauf pour `fit` faux : la procédure consultée se replace à chaque
+ *  dessin de la carte, sans relire tous les boutons de l'écran. */
+export function chipsTop(fit = true) {
+  const box = S?.box;
+  if (!box) return;
+  const mb = S.mbarEl && !S.mbarEl.hidden && S.mbarEl.parentElement === box ? S.mbarEl : null,
+    lay = box.querySelector(':scope > .mp-lay-chip'),
+    cs = box.querySelector(':scope > .mp-cs-chip'),
+    under = e => `${e.offsetTop + e.offsetHeight + 6}px`,
+    put = (e, top) => {
+      if (e && e.style.top !== top) e.style.top = top;
+    };
+  put(lay, mb ? under(mb) : '');
+  put(cs, lay ? under(lay) : mb ? under(mb) : '');
+  if (fit) chipFit();
 }
 
 /** Les bornes [[ouest, sud], [est, nord]] des quatre coins de la carte posée. */
