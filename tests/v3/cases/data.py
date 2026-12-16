@@ -12800,7 +12800,7 @@ def l188(c):
 def l189(c):
     lang = c.lang
     cfg, _ = _fixture()
-    st = _launcher(c, [_view('running')], start=(200, {'job': 'j1'}), verbs=_VERBS)
+    st = _launcher(c, [_view('running')], start=(200, {'job': 'j1'}), verbs=_real_verbs())   # the verbs of the real launcher: the download of the procedures below is a verb it knows (the 4 verbs of _VERBS carry no proc/*)
     _open(c, _sized(cfg))
     _all_open(c)
     # the sentence and its link, from each operation the screen can name (the state of the screen is set as the gesture sets it)
