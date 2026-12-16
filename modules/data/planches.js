@@ -288,8 +288,8 @@ function drawSide() {
     noPlace = !c.georef && !!c.box && !startPlace(c),
     gestures = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')).map(g => {
       const off = g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap'));
-      // une carte sans calage : « Caler à la main » est le geste qui la fait avancer, en bouton principal
-      const main = g === 'byHand' && (c.status === 'uncalibrated' || c.status === 'nogrid');
+      // aucun calage automatique à attendre : « Caler à la main » en bouton principal
+      const main = g === 'byHand' && M.byHandFirst(c);
       return `<button type="button" class="f-btn${main ? ' primary' : ''}" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join('') + withdrawGesture(c),
     tr = shown?.ok && shown.onMap ? V.traces : null,
@@ -624,8 +624,7 @@ async function refused(reason) {
   if (gone) await load();
 }
 
-/** Écrire un verdict ('good' | 'bad' | 'not-a-map' | 'manual') sur la carte choisie, puis la note avec « Annuler ». Un jugement enchaîne
- *  sur la carte suivante ; un calage enregistré à la main reste sur sa carte (la maquette : « Calée à la main le … »). */
+/** Écrire un verdict ('good' | 'bad' | 'not-a-map' | 'manual') sur la carte choisie, puis la note avec « Annuler », et ouvrir la carte suivante. */
 async function verdict(kind, georef) {
   const me = V,
     c = cardOf(me.key);
@@ -655,22 +654,17 @@ async function verdict(kind, georef) {
   }
   replace(r.card);
   me.ship.refresh();
-  if (kind === 'manual') {
-    endAdjust();
-    me.stay = key;
+  // tout verdict enregistré, le calage à la main compris, fait avancer : la carte quitte sa puce, la suivante s'ouvre
+  if (kind === 'manual') endAdjust();
+  me.stay = '';
+  me.key = '';
+  if (next) await select(M.keyOf(next), {
+    open: me.detail
+  });
+  else {
+    me.detail = false;
     draw();
-    await showPlate(true);
-  } else {
-    me.stay = '';
-    me.key = '';
-    if (next) await select(M.keyOf(next), {
-      open: me.detail
-    });
-    else {
-      me.detail = false;
-      draw();
-      $('.pl-root').removeAttribute('data-detail');
-    }
+    $('.pl-root').removeAttribute('data-detail');
   }
   if (V !== me) return;
   note(M.fill(t({

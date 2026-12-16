@@ -416,12 +416,23 @@ def l1402(c):
     c.settle()
     c.eq(scale(), start_text, 'from the same calibration: « Annuler » had put the chart back')
     c.tap('[data-planches] [data-step=cw]')
+    mine = c.js("document.querySelector('[data-planches] [data-key][aria-current=true]').dataset.key")
     c.tap('[data-planches] [data-save]')
     c.until("window.__pl.writes.length === 1", what='the calibration is written')
     w = c.js('window.__pl.writes[0]')
     c.eq((w['verdict'], w['georef']['frame'], w['georef']['box'], len(w['georef']['corners'])), ('manual', 'bl', BOX, 4), 'the frame and its four corners')
     c.ok(w['georef']['corners'][0] != corners('LFXA')[0], str(w['georef']['corners'][0]), 'the corners have moved')
-    c.until("/Calée à la main le 14\\/12/.test(document.querySelector('[data-planches] .pl-fact')?.textContent || '')", timeout=20000, what='the chart stays, calibrated by hand')
+    c.until("window.__notes.length > 0", what='the note says the calibration is saved')
+    c.until(f"!!document.querySelector('[data-planches] [data-key][aria-current=true]') && document.querySelector('[data-planches] [data-key][aria-current=true]').dataset.key !== '{mine}'", timeout=20000,
+            what='the page moves on as after « Calage bon »: the next chart of the chip is open')
+    c.eq(c.count(f'[data-planches] [data-key="{mine}"]'), 0, 'the chart has left the chip')
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=verified]')
+    c.tap(f'[data-planches] [data-key="{mine}"]')
+    c.until("/Calée à la main le 14\\/12/.test(document.querySelector('[data-planches] .pl-fact')?.textContent || '')||document.documentElement.lang !== 'fr'", timeout=20000, what='reopened, it says calibrated by hand')
+    c.until("!!document.querySelector('[data-planches] [data-gesture=pass]')", what='its gestures')
+    c.eq(c.count('[data-planches] [data-gesture].primary'), 0, 'on a chart calibrated by hand, reopened, « Passer » is an ordinary button and none is the main one')
     _shot(c, 'L1402_calee')
     # a page without calibration starts at the centre of the airfield
     if c.width <= 760:
@@ -1781,20 +1792,23 @@ def l1436(c):
     c.check_errors()
 
 
-@case('L1437', 'Cartes: « Calage bon » and « Calage faux » are drawn only on a calibration the launcher judges — none on a chart without calibration (« Caler à la main » is the main button) nor on one calibrated by hand; a verdict refused « no-calage » reloads the chart, said once',
+@case('L1437', 'Cartes: « Calage bon » and « Calage faux » are drawn only on a calibration the launcher judges — none on a chart without calibration (« Caler à la main » is the main button only when no automatic calibration is to be expected) nor on one calibrated by hand; a verdict refused « no-calage » reloads the chart, said once',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='the ergonomist, 16 Dec 2026 (the user: « c’est quoi la manip suivante ? »): the gestures come from the state of the card, never from a refusal after the tap; no greyed button afterwards')
 def l1437(c):
     bare = card('rnav', 'LFXA', 'SID', 'uncalibrated', name='Départ inventé')
+    never = card('vacb', 'LFXB', 'GMC', 'uncalibrated', name='Sol inventé', cause='no-auto')
     hand = card('ils', 'LFXB', 'VAC', 'verified', 'manual', name='Vue inventée', verdict='manual', source='local', verdictAt='2026-12-16T09:00:00Z')
     judged = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée')
     gest = "[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
     main = "[...document.querySelectorAll('[data-planches] .pl-gestures .primary')].map(b => b.dataset.gesture)"
-    _open(c, cards=[judged, bare, hand], ship=True)
-    c.tap('[data-planches] [data-chip=uncalibrated]')
-    _plate_shown(c)
+    _open(c, cards=[judged, bare, never, hand], ship=True)
+    _pick(c, SHA['rnav'], 'LFXA', 'uncalibrated')
     c.eq(c.js(gest), ['byHand', 'notAMap', 'pass'], 'no calibration: nothing to judge')
-    c.eq(c.js(main), ['byHand'], '« Caler à la main » is the main button')
+    c.eq(c.js(main), [], 'a page not read yet: the next step is the link of its sentence, no button is pushed forward')
+    _shot(c, 'L1437_pas_lue')
+    _pick(c, SHA['vacb'], 'LFXB', 'uncalibrated')
+    c.eq(c.js(main), ['byHand'], 'no automatic calibration to expect: « Caler à la main » is the main button')
     _shot(c, 'L1437_non_calee')
     _pick(c, SHA['ils'], 'LFXB', 'verified')
     c.eq(c.js(gest), ['byHand', 'pass'], 'calibrated by hand: the calibration is the pilot’s verdict already, nothing to judge')

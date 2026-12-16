@@ -292,6 +292,11 @@ export const gesturesOf = c => (c.status === 'uncalibrated' || c.status === 'nog
   'pass'
 ] : c.method === 'manual' ? ['byHand', 'pass'] : ['good', 'bad', 'byHand', 'pass']).filter(g => g !== inForce(c));
 
+/** Les causes après lesquelles aucun calage automatique n'est à attendre : « Caler à la main » est alors le geste qui fait avancer la carte. Une page pas encore lue
+ *  (sans cause) ou une base à réparer ont une autre suite, que leur phrase dit : aucun bouton n'est alors mis en avant. */
+const BY_HAND_CAUSES = ['no-auto', 'contradicted', 'points-disagree', 'not-to-scale', 'zone-not-read'];
+export const byHandFirst = c => (c.status === 'uncalibrated' || c.status === 'nogrid') && BY_HAND_CAUSES.includes(c.cause);
+
 /** L'échelle de départ d'un calage à la main quand la page n'imprime pas la sienne (le n de 1:n), par genre de carte. Une VAC montre le circuit d'un terrain (une
  *  dizaine de kilomètres sur la page) : 1/50 000 ; une carte d'hélistation montre ses abords : 1/25 000 ; la page « ATT » (la FATO, les bâtiments, les routes) : 1/7 500 ;
  *  une carte de sol (ADC, GMC) montre la plate-forme : 1/10 000 ; le parking (APDC) : 1/5 000 ; SID, STAR et approches couvrent des dizaines de milles : 1/250 000. */
