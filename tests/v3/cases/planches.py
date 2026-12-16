@@ -2310,8 +2310,14 @@ def l1445(c):
       rule='the ergonomist, 16 December 2026: « Les calages livrés avec la suite ne sont pas lus sur ce poste. », nothing else; an older launcher: unknown, nothing is said')
 def l1446(c):
     line = '[data-planches] [data-ship-absent]'
-    _open(c, cards=ship_cards(), ship=True, planAbsent=True)
+    # without the delivered file the launcher knows nothing of it (tools/charts_delivery.py): no card delivered, none « another edition », none that replaces a delivered verdict
+    bare = [{k: v for k, v in x.items() if k not in ('notApplied', 'deliveredBehind', 'withdrawal')} for x in ship_cards() if x.get('source') != 'delivered']
+    _open(c, cards=bare, ship=True, planAbsent=True)
     c.until(f"!!document.querySelector('{line}')", timeout=25000, what='the grey line of the banner')
+    _plate_shown(c)
+    if c.lang == 'fr':
+        rest = c.js("() => { const all = document.querySelector('[data-planches]').cloneNode(true); all.querySelector('[data-ship-absent]').remove(); return all.textContent }")
+        c.eq([w for w in ('calage livré', 'même édition', 'verdict livré') if w in rest], [], 'nothing else on the screen speaks of a delivered calibration')
     if c.lang == 'fr':
         c.eq(c.text(line).strip(), 'Les calages livrés avec la suite ne sont pas lus sur ce poste.', 'the sentence, alone')
     c.eq(c.count(line), 1, 'once')
