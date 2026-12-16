@@ -43,6 +43,7 @@ CHARTS = ('VAC', 'VACH')
 AIRCRAFT = {'VAC': 'fixed', 'VACH': 'rotary'}
 HANDS = ('MG', 'MD')
 METHOD = 'reviewed_pdf_vector_selection'
+TRACE_ID = re.compile(r'[A-Z0-9]{3,6}:(?:VAC|VACH):[A-Za-z0-9._-]{1,80}')      # what the reader composes (« LFXX:VAC:auto-p1-C12 », a reviewed key): no / nor \, nothing that reads as a path
 MAX_TRACES = 64
 MAX_SEGMENTS = 32
 MAX_VERTICES = 2000
@@ -121,7 +122,7 @@ def _trace(f, kind, sha, rows, fixes, tally):
     """One reviewed feature -> one trace, or None (counted)."""
     fid = f.get('id')
     segs = f.get('segments')
-    if not isinstance(fid, str) or not 0 < len(fid) <= MAX_ID or not isinstance(segs, list):
+    if not isinstance(fid, str) or not TRACE_ID.fullmatch(fid) or not isinstance(segs, list):
         tally.add('bad-feature')
         return None
     if len(segs) > MAX_SEGMENTS:
@@ -273,8 +274,8 @@ def check_doc(doc):
 
 def _check_trace(t, kind):
     A._exact(t, ('id', 'kind', 'aircraft', 'runways', 'hand', 'altitudeFt', 'heightFt', 'page', 'segments', 'arrows'))
-    A._text(t['id'], None, MAX_ID)
-    if not t['id'] or t['kind'] not in KINDS or t['aircraft'] != AIRCRAFT[kind] or t['hand'] not in (None, *HANDS):
+    A._text(t['id'], TRACE_ID, MAX_ID)
+    if t['kind'] not in KINDS or t['aircraft'] != AIRCRAFT[kind] or t['hand'] not in (None, *HANDS):
         raise A.Refused('bad-value')
     if not isinstance(t['runways'], list) or len(t['runways']) > MAX_RUNWAYS:
         raise A.Refused('bad-shape')
@@ -456,7 +457,7 @@ MAX_PAGE_VERTICES = 20000
 def _candidate(f, geometry, left):
     """(one candidate in PDF user space, its vertex count), or (None, 0): a bad shape or a bound passed drops it whole."""
     fid, segs = f.get('id'), f.get('segments')
-    if not isinstance(fid, str) or not 0 < len(fid) <= MAX_ID or not isinstance(segs, list) or len(segs) > MAX_CANDIDATE_SEGMENTS:
+    if not isinstance(fid, str) or not TRACE_ID.fullmatch(fid) or not isinstance(segs, list) or len(segs) > MAX_CANDIDATE_SEGMENTS:
         return None, 0
     out, total = [], 0
     for s in segs:

@@ -174,6 +174,32 @@ def applies(e, v):
     return v['verdict'] in ('manual', 'not-a-map') or v['print'] == print_of(e)
 
 
+def keep_judged(data, previous, derived, listed):
+    """A new reading of the SAME PDF never takes away what the owner judged (the ergonomist's condition of 16 December 2026: the reader changes, the chart does not). For each current page of the previous index whose
+    verdict applied to it: (a) a page that the new reading lost is kept as it was, while its PDF is still listed (`listed(sha)`); (b) a « good » or « bad » whose calage the new reading computes otherwise, or not at
+    all, keeps the calage that was judged. A calage laid by hand and « not a map » apply whatever is read. `derived` ({ (sha256, page): entry }) is changed in place; the verdicts file is only read. Returns the
+    number of pages kept."""
+    known = load(data)['entries']
+    kept = 0
+    for e in previous['pages']:
+        key = (e['sha256'], e['page'])
+        v = known.get(key)
+        if e['state'] != 'current' or not applies(e, v):
+            continue
+        new = derived.get(key)
+        if new is None:
+            if not listed(e['sha256']):
+                continue
+            derived[key] = dict(e)
+        elif applies(new, v):
+            continue
+        else:
+            calage = ('georef', 'why', 'confirmed', 'facts')      # what the print is made of, and what belongs to that calage
+            derived[key] = {k: x for k, x in new.items() if k not in calage} | {k: e[k] for k in calage if k in e} | {'aerodrome': e['aerodrome']}
+        kept += 1
+    return kept
+
+
 def overlay_pages(got, data):
     """The answer of `base/charts { action: 'page' }` with the verdicts (the owner's own, then those DELIVERED with the suite: tools/charts_delivery.py `resolve`): a manual calage replaces the page's (no cause,
     no « confirmed »), a page `bad` or `not-a-map` is left out; `good` changes nothing there."""

@@ -1146,6 +1146,9 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     pinfo = {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}
     previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
     derived = merge(catalogue, framed(review, frames, geometry), native, counts, local)
+    if previous:      # what the owner judged survives a new reading of the same PDF
+        import charts_verdict
+        charts_verdict.keep_judged(data, previous, derived, lambda s: s in lpaths or s in held_shas)
     review_sources = os.path.join(data, *REVIEW, 'sources')
     catalogue_root = os.path.join(data, *CATALOGUE_ROOT)
 

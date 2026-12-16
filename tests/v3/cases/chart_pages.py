@@ -6226,3 +6226,82 @@ def k1845(c):
     c.eq(got[0], {'state': 'ok', 'traces': [{'id': 'a', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[1, 2], [3, 4]]], 'arrows': []}]}, 'the page gets unreviewed tracks', what='page ok')
     c.eq([g['state'] for g in got[1:]], ['none', 'not-computed', 'busy', 'refused', 'refused', 'paired'], 'each state is told apart; a bad shape is refused', what='page states')
 
+
+def _launcher_api(port):
+    """(job, verdict) over HTTP on a trial launcher: `job(verb, args)` starts a job of the set « base » and waits for its end (its view); `verdict(body)` is one gesture on the atomic channel."""
+    import http.client
+    import time
+
+    def ask(method, path, body=None):
+        h = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+        h.request(method, path, body=None if body is None else json.dumps(body), headers={'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'})      # as the page's browser sends it
+        return json.loads(h.getresponse().read() or b'{}')
+
+    def job(verb, args):
+        got = ask('POST', '/__setup/regen/job', {'set': 'base', 'verb': verb, 'args': args})
+        jid = got.get('id') or got.get('job')
+        for _ in range(1200):
+            v = ask('GET', f'/__setup/regen/job?id={jid}') if jid else got
+            if v.get('state') != 'running':
+                return v
+            time.sleep(0.25)
+        return v
+    return job, lambda body: ask('POST', '/__setup/charts-verdict', body)
+
+
+@case('K1846', 'Nothing the owner judged is lost when the reader changes and everything is read again (the ergonomist, 16 Dec 2026): against the REAL launcher (tools/launch.py on a free port, a throw-away data folder), '
+      '« good », « bad », a calage laid by hand and « not a map » are given on the gestures, « Lire les cartes » reads again with another reader than the one that read, and every card keeps its status, its calage and '
+      'its verdict; none goes back to « À vérifier » nor to « Rééditées »', 'K', static=True,
+      rule='The hard condition of the ergonomist: the PDF has not changed, only the reader has')
+def k1846(c):
+    from cases.planches import _trial_launcher
+    A = _mod()
+    import aero_chart_local as L
+    frame = [0.0, 0.0, 420.0, 595.0]
+    corners = [[1.0, 45.0], [1.2, 45.0], [1.2, 44.8], [1.0, 44.8]]
+    old = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.3, 'unit': 'pt', 'frame': 'bl', 'box': frame, 'corners': corners}
+    body = _blank_pdf(4, 'judged')
+    s = hashlib.sha256(body).hexdigest()
+    rel = 'eaip/2025-11-27/AD_2_LFXA_IAC_RWY09_FNA_RNP.pdf'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        d = Data()
+        d.root = str(data)
+        d.write_bytes(('local',) + tuple(rel.split('/')), body)
+        st = os.stat(d.path('local', *rel.split('/')))
+        # what an OLDER reader left: five pages with a calage (the fifth is one that the new reading does not give), its print in the file of local sources
+        pages = [entry(A, sha256=s, page=n, aerodrome='LFXA', genres=['IAC'], title='AD_2_LFXA_IAC_RWY09_FNA_RNP', titleFrom='file', genreFrom='published', georef=dict(old)) for n in (1, 2, 3, 4, 5)]
+        os.makedirs(os.path.dirname(d.path(*A.FOLDER, A.NAME)), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        L.write_manifest(d.root, {'schema': 1, 'tool': '0' * 64, 'files': {rel: {'sha256': s, 'size': st.st_size, 'mtime': st.st_mtime_ns}}, 'read': {s: {'pages': 5, 'boxes': {}, 'native': {}}}})
+        proc, port = _trial_launcher(data)
+        try:
+            job, verdict = _launcher_api(port)
+
+            def cards():
+                v = job('charts', {'action': 'queue'})
+                got = v.get('result') or v
+                c.ok(got.get('ok') and got.get('present'), str(v)[:300], 'the queue is served', what='queue')
+                return {x['page']: x for x in got['cards']}, got['stale']
+
+            mine = {'frame': 'bl', 'box': frame, 'corners': [[x + 0.5, y] for x, y in corners]}
+            before, _ = cards()
+            for n, what in ((1, 'good'), (2, 'bad'), (3, 'manual'), (4, 'not-a-map'), (5, 'good')):
+                r = verdict({'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': before[n]['print'], 'verdict': what, **({'georef': mine} if what == 'manual' else {})})
+                c.ok(r.get('ok'), str(r)[:300], f'the gesture « {what} » on page {n}', what=f'gesture {n}')
+            seen = lambda got: {n: (x['status'], x.get('verdict'), (x.get('georef') or {}).get('corners'), x.get('method')) for n, x in got.items()}
+            judged, _ = cards()
+            want = seen(judged)
+            c.eq([want[n][0] for n in (1, 2, 3, 4, 5)], ['verified', 'refused', 'verified', 'not-a-map', 'verified'], 'the five are judged', what='judged')
+            for turn in ('first', 'second'):
+                v = job('charts-build', {})
+                c.eq(v.get('state'), 'done', str(v)[:400], what=f'{turn} reading')
+                after, stale = cards()
+                c.eq((seen(after), stale), (want, 0), 'every card keeps its status, its verdict and its calage; none is left as reissued', what=f'{turn} reading keeps')
+                c.eq(L.read_manifest(d.root)['tool'], L.tool_print(), 'the charts WERE read again, by the reader of this build', what=f'{turn} reread')
+        finally:
+            proc.terminate()
+            proc.wait(timeout=30)
+
