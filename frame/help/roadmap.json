@@ -1,15 +1,15 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-12-11",
+ "updated": "2026-12-16",
  "generated": {
   "tool": "tools/roadmap_build.py",
-  "organisation": "fb1bdcf",
-  "fiches": 918,
-  "untranslated": 370,
+  "organisation": "21b5fc2",
+  "fiches": 932,
+  "untranslated": 384,
   "priorities": 500,
-  "capabilities_untranslated": 18,
-  "plan_untranslated": 40
+  "capabilities_untranslated": 27,
+  "plan_untranslated": 50
  },
  "owner": "ergonomics session (Simplification interface et ergonomie)",
  "note": {
@@ -380,6 +380,27 @@
   }
  ],
  "lanes": [
+  {
+   "id": "pilote-autre",
+   "app": "pilote",
+   "label": {
+    "fr": "",
+    "en": "",
+    "de": "",
+    "es": ""
+   },
+   "items": [
+    {
+     "id": "SOG-0931",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
+     "en": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
+     "de": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
+     "es": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)"
+    }
+   ]
+  },
   {
    "id": "pilote-aerodb-catalogue-des-types-degagements",
    "app": "pilote",
@@ -1597,6 +1618,15 @@
      "en": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur",
      "de": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur",
      "es": "Carburant au téléphone en paysage : la barre « Résultat » prend plus du tiers de la hauteur"
+    },
+    {
+     "id": "SOG-0924",
+     "kind": "feature",
+     "state": "doing",
+     "fr": "Carburant à l’ordinateur : le volet de gauche est un fouillis, la hiérarchie est à revoir ; « Aligner les points » ne dit pas ce qu’il fait",
+     "en": "Carburant à l’ordinateur : le volet de gauche est un fouillis, la hiérarchie est à revoir ; « Aligner les points » ne dit pas ce qu’il fait",
+     "de": "Carburant à l’ordinateur : le volet de gauche est un fouillis, la hiérarchie est à revoir ; « Aligner les points » ne dit pas ce qu’il fait",
+     "es": "Carburant à l’ordinateur : le volet de gauche est un fouillis, la hiérarchie est à revoir ; « Aligner les points » ne dit pas ce qu’il fait"
     }
    ]
   },
@@ -3058,6 +3088,57 @@
    ]
   },
   {
+   "id": "pilote-carburant-et-carte-bloc-vol",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant et Carte (bloc Vol)",
+    "en": "Carburant et Carte (bloc Vol)",
+    "de": "Carburant et Carte (bloc Vol)",
+    "es": "Carburant et Carte (bloc Vol)"
+   },
+   "items": [
+    {
+     "id": "SOG-0929",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : aider à choisir un palier par tronçon (vent effectif, zones, CB)",
+     "en": "Carburant : aider à choisir un palier par tronçon (vent effectif, zones, CB)",
+     "de": "Carburant : aider à choisir un palier par tronçon (vent effectif, zones, CB)",
+     "es": "Carburant : aider à choisir un palier par tronçon (vent effectif, zones, CB)"
+    },
+    {
+     "id": "SOG-0930",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carburant : le vent dans les temps de montée et de descente",
+     "en": "Carburant : le vent dans les temps de montée et de descente",
+     "de": "Carburant : le vent dans les temps de montée et de descente",
+     "es": "Carburant : le vent dans les temps de montée et de descente"
+    }
+   ]
+  },
+  {
+   "id": "pilote-carburant-et-carte-bloc-vol-equipe-pour-la-fin",
+   "app": "pilote",
+   "label": {
+    "fr": "Carburant et Carte (bloc Vol) ; Équipe pour la fin",
+    "en": "Carburant et Carte (bloc Vol) ; Équipe pour la fin",
+    "de": "Carburant et Carte (bloc Vol) ; Équipe pour la fin",
+    "es": "Carburant et Carte (bloc Vol) ; Équipe pour la fin"
+   },
+   "items": [
+    {
+     "id": "SOG-0925",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Idées relevées sur un outil de dispatch du commerce, absentes de la suite (à cadrer, 12/12)",
+     "en": "Idées relevées sur un outil de dispatch du commerce, absentes de la suite (à cadrer, 12/12)",
+     "de": "Idées relevées sur un outil de dispatch du commerce, absentes de la suite (à cadrer, 12/12)",
+     "es": "Idées relevées sur un outil de dispatch du commerce, absentes de la suite (à cadrer, 12/12)"
+    }
+   ]
+  },
+  {
    "id": "pilote-carburant-et-fiches",
    "app": "pilote",
    "label": {
@@ -3651,6 +3732,42 @@
      "en": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)",
      "de": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)",
      "es": "Carte : le liseré blanc est revenu sur la flèche des voies à sens unique (régression de SOG-0492)"
+    },
+    {
+     "id": "SOG-0928",
+     "kind": "feature",
+     "state": "doing",
+     "fr": "Carte : cap magnétique par tronçon et plan de navigation au chrono",
+     "en": "Carte : cap magnétique par tronçon et plan de navigation au chrono",
+     "de": "Carte : cap magnétique par tronçon et plan de navigation au chrono",
+     "es": "Carte : cap magnétique par tronçon et plan de navigation au chrono"
+    },
+    {
+     "id": "SOG-0932",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Caler les cartes d'aérodrome (ADC) pour les superposer sur la Carte",
+     "en": "Caler les cartes d'aérodrome (ADC) pour les superposer sur la Carte",
+     "de": "Caler les cartes d'aérodrome (ADC) pour les superposer sur la Carte",
+     "es": "Caler les cartes d'aérodrome (ADC) pour les superposer sur la Carte"
+    },
+    {
+     "id": "SOG-0933",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Le rôle publié des points d'approche (IAF, IF, FAF, MAPt…), écrit à côté de leur nom",
+     "en": "Le rôle publié des points d'approche (IAF, IF, FAF, MAPt…), écrit à côté de leur nom",
+     "de": "Le rôle publié des points d'approche (IAF, IF, FAF, MAPt…), écrit à côté de leur nom",
+     "es": "Le rôle publié des points d'approche (IAF, IF, FAF, MAPt…), écrit à côté de leur nom"
+    },
+    {
+     "id": "SOG-0934",
+     "kind": "feature",
+     "state": "doing",
+     "fr": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
+     "en": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
+     "de": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
+     "es": "Caler automatiquement SID, STAR et IAC par leurs points nommés"
     }
    ]
   },
@@ -6854,6 +6971,24 @@
      "de": "Mittwochsdurchgang: Ordner des Repositorys aufräumen und neu ordnen (rad, organisation, fuelplanner… tote Einstiege ins Archiv)",
      "es": "Pasada del miércoles: limpiar y reorganizar las carpetas del repositorio (rad, organisation, fuelplanner… entradas muertas a archivos)",
      "rank": 137
+    },
+    {
+     "id": "SOG-0927",
+     "kind": "feature",
+     "state": "doing",
+     "fr": "Cohérence du code : rationaliser à fonctions identiques, pas de petits correctifs partout",
+     "en": "Cohérence du code : rationaliser à fonctions identiques, pas de petits correctifs partout",
+     "de": "Cohérence du code : rationaliser à fonctions identiques, pas de petits correctifs partout",
+     "es": "Cohérence du code : rationaliser à fonctions identiques, pas de petits correctifs partout"
+    },
+    {
+     "id": "SOG-0935",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Le lanceur ne refuse jamais un geste individuel : audit des autres gestes",
+     "en": "Le lanceur ne refuse jamais un geste individuel : audit des autres gestes",
+     "de": "Le lanceur ne refuse jamais un geste individuel : audit des autres gestes",
+     "es": "Le lanceur ne refuse jamais un geste individuel : audit des autres gestes"
     }
    ]
   },
@@ -10277,6 +10412,15 @@
      "en": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release",
      "de": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release",
      "es": "Dette de traduction, de documentation et de tutoriels : un registre, une garde qui l’accepte, soldée avant chaque release"
+    },
+    {
+     "id": "SOG-0923",
+     "kind": "feature",
+     "state": "planned",
+     "fr": "Cadre : un seul endroit pour le nom d’écran de chaque module (relais, 11/12)",
+     "en": "Cadre : un seul endroit pour le nom d’écran de chaque module (relais, 11/12)",
+     "de": "Cadre : un seul endroit pour le nom d’écran de chaque module (relais, 11/12)",
+     "es": "Cadre : un seul endroit pour le nom d’écran de chaque module (relais, 11/12)"
     }
    ]
   },
@@ -13644,6 +13788,16 @@
      "en": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas",
      "de": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas",
      "es": "Réglages : « Remplacer depuis un fichier » garde l'identité de l'appareil quand la sauvegarde n'en a pas"
+    },
+    {
+     "id": "SOG-0926",
+     "kind": "feature",
+     "state": "done",
+     "fr": "Réglages : où vivent vos données, l’usage et le dépôt en une seule carte ; le jeton dit quand il expire",
+     "en": "Réglages : où vivent vos données, l’usage et le dépôt en une seule carte ; le jeton dit quand il expire",
+     "de": "Réglages : où vivent vos données, l’usage et le dépôt en une seule carte ; le jeton dit quand il expire",
+     "es": "Réglages : où vivent vos données, l’usage et le dépôt en une seule carte ; le jeton dit quand il expire",
+     "test": true
     }
    ]
   },
@@ -13987,6 +14141,27 @@
      "de": "Tokens: warn before expiry (the tokens sent to the pilots and one's own)",
      "es": "Tokens: warn before expiry (the tokens sent to the pilots and one's own)",
      "rank": 312
+    }
+   ]
+  },
+  {
+   "id": "maintenance-transverse-cadre",
+   "app": "maintenance",
+   "label": {
+    "fr": "Transverse (cadre)",
+    "en": "Transverse (cadre)",
+    "de": "Transverse (cadre)",
+    "es": "Transverse (cadre)"
+   },
+   "items": [
+    {
+     "id": "SOG-0936",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Versions mêlées : un mot et un geste du cadre, au deuxième module",
+     "en": "Versions mêlées : un mot et un geste du cadre, au deuxième module",
+     "de": "Versions mêlées : un mot et un geste du cadre, au deuxième module",
+     "es": "Versions mêlées : un mot et un geste du cadre, au deuxième module"
     }
    ]
   },
@@ -14524,11 +14699,12 @@
     {
      "id": "SOG-0840",
      "kind": "feature",
-     "state": "planned",
+     "state": "done",
      "fr": "Cadre : une page d'essai ouverte sur l'origine de l'appli efface la base locale du pilote (relais, 07/12)",
      "en": "Cadre : une page d'essai ouverte sur l'origine de l'appli efface la base locale du pilote (relais, 07/12)",
      "de": "Cadre : une page d'essai ouverte sur l'origine de l'appli efface la base locale du pilote (relais, 07/12)",
-     "es": "Cadre : une page d'essai ouverte sur l'origine de l'appli efface la base locale du pilote (relais, 07/12)"
+     "es": "Cadre : une page d'essai ouverte sur l'origine de l'appli efface la base locale du pilote (relais, 07/12)",
+     "test": true
     }
    ]
   },
@@ -16185,11 +16361,11 @@
   }
  },
  "capabilities": {
-  "asof": "2026-12-11",
-  "pct": 70,
+  "asof": "2026-12-15",
+  "pct": 66,
   "done": 77,
-  "part": 20,
-  "total": 125,
+  "part": 22,
+  "total": 134,
   "groups": [
    {
     "id": "fly",
@@ -16199,10 +16375,10 @@
      "de": "Vorbereiten und fliegen",
      "es": "Preparar y volar"
     },
-    "pct": 77,
+    "pct": 65,
     "done": 19,
-    "part": 8,
-    "total": 30,
+    "part": 10,
+    "total": 37,
     "functions": [
      {
       "id": "fuel",
@@ -16304,10 +16480,10 @@
        "de": "Karte",
        "es": "Mapa"
       },
-      "pct": 77,
+      "pct": 53,
       "done": 8,
-      "part": 1,
-      "total": 11,
+      "part": 3,
+      "total": 18,
       "items": [
        {
         "fr": "Voir sa route et les voies aériennes sur la carte",
@@ -16384,6 +16560,55 @@
         "en": "Check the GPS positions of the air tanker bases (pélicandromes)",
         "de": "Die GPS-Positionen der Löschflugzeug-Stützpunkte (Pélicandromes) prüfen",
         "es": "Verificar las posiciones GPS de las bases de aviones cisterna (pelicandromos)",
+        "s": "todo"
+       },
+       {
+        "fr": "Superposer une carte VAC en transparence sur la Carte",
+        "en": "Superposer une carte VAC en transparence sur la Carte",
+        "de": "Superposer une carte VAC en transparence sur la Carte",
+        "es": "Superposer une carte VAC en transparence sur la Carte",
+        "s": "part"
+       },
+       {
+        "fr": "Superposer une carte d’approche en transparence sur la Carte",
+        "en": "Superposer une carte d’approche en transparence sur la Carte",
+        "de": "Superposer une carte d’approche en transparence sur la Carte",
+        "es": "Superposer une carte d’approche en transparence sur la Carte",
+        "s": "part"
+       },
+       {
+        "fr": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+        "en": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+        "de": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+        "es": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+        "s": "todo"
+       },
+       {
+        "fr": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+        "en": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+        "de": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+        "es": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+        "s": "todo"
+       },
+       {
+        "fr": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+        "en": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+        "de": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+        "es": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+        "s": "todo"
+       },
+       {
+        "fr": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+        "en": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+        "de": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+        "es": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+        "s": "todo"
+       },
+       {
+        "fr": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
+        "en": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
+        "de": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
+        "es": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
         "s": "todo"
        }
       ]
@@ -16824,10 +17049,10 @@
      "de": "Nachverfolgen",
      "es": "Seguimiento"
     },
-    "pct": 60,
+    "pct": 56,
     "done": 16,
     "part": 3,
-    "total": 29,
+    "total": 31,
     "functions": [
      {
       "id": "flightlog",
@@ -17022,10 +17247,10 @@
        "de": "Luftfahrzeuge",
        "es": "Aeronaves"
       },
-      "pct": 78,
+      "pct": 64,
       "done": 7,
       "part": 0,
-      "total": 9,
+      "total": 11,
       "items": [
        {
         "fr": "Consulter la flotte de la compagnie (ou ses propres aéronefs) et chercher un appareil",
@@ -17088,6 +17313,20 @@
         "en": "Track an aircraft's life (maintenance, inspections, incidents) and the crew sheets",
         "de": "Das Leben eines Luftfahrzeugs verfolgen (Wartung, Inspektionen, Vorfälle) und die Besatzungsblätter",
         "es": "Seguir la vida de una aeronave (mantenimiento, inspecciones, incidentes) y las fichas de tripulación",
+        "s": "todo"
+       },
+       {
+        "fr": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+        "en": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+        "de": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+        "es": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+        "s": "todo"
+       },
+       {
+        "fr": "Tirer de l’APD d’EUROCONTROL les performances de tous les types qu’elle couvre (lot 5c)",
+        "en": "Tirer de l’APD d’EUROCONTROL les performances de tous les types qu’elle couvre (lot 5c)",
+        "de": "Tirer de l’APD d’EUROCONTROL les performances de tous les types qu’elle couvre (lot 5c)",
+        "es": "Tirer de l’APD d’EUROCONTROL les performances de tous les types qu’elle couvre (lot 5c)",
         "s": "todo"
        }
       ]
@@ -17343,7 +17582,7 @@
   ]
  },
  "plan": {
-  "asof": "2026-12-11",
+  "asof": "2026-12-15",
   "max_hot": 7,
   "blocs": [
    {
@@ -17933,6 +18172,69 @@
     "es": "Verificar las posiciones GPS de las bases de aviones cisterna (pelicandromos)"
    },
    {
+    "id": "maps.13",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Superposer une carte VAC en transparence sur la Carte",
+    "en": "Superposer une carte VAC en transparence sur la Carte",
+    "de": "Superposer une carte VAC en transparence sur la Carte",
+    "es": "Superposer une carte VAC en transparence sur la Carte"
+   },
+   {
+    "id": "maps.14",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Superposer une carte d’approche en transparence sur la Carte",
+    "en": "Superposer une carte d’approche en transparence sur la Carte",
+    "de": "Superposer une carte d’approche en transparence sur la Carte",
+    "es": "Superposer une carte d’approche en transparence sur la Carte"
+   },
+   {
+    "id": "maps.15",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+    "en": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+    "de": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable",
+    "es": "Ouvrir une carte par le lanceur, qui la garde sur le poste et la rend superposable"
+   },
+   {
+    "id": "maps.16",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+    "en": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+    "de": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)",
+    "es": "Voir le sens du tour de piste lu sur la VAC (ligne de la fiche et flèche MD/MG)"
+   },
+   {
+    "id": "maps.17",
+    "fn": "maps",
+    "p": "no",
+    "fr": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+    "en": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+    "de": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)",
+    "es": "Superposer une carte VAC sur un appareil sans lanceur (téléphone)"
+   },
+   {
+    "id": "maps.18",
+    "fn": "maps",
+    "p": "doing",
+    "fr": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+    "en": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+    "de": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte",
+    "es": "Superposer une carte de départ ou d’arrivée (SID, STAR) en transparence sur la Carte"
+   },
+   {
+    "id": "maps.19",
+    "fn": "maps",
+    "p": "ask",
+    "fr": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
+    "en": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
+    "de": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)",
+    "es": "Transmettre ses calages manuels à l’auteur de la suite (export d’un testeur)"
+   },
+   {
     "id": "atmosphere.1",
     "fn": "atmosphere",
     "p": "done",
@@ -18237,6 +18539,15 @@
     "en": "Track an aircraft's life (maintenance, inspections, incidents) and the crew sheets",
     "de": "Das Leben eines Luftfahrzeugs verfolgen (Wartung, Inspektionen, Vorfälle) und die Besatzungsblätter",
     "es": "Seguir la vida de una aeronave (mantenimiento, inspecciones, incidentes) y las fichas de tripulación"
+   },
+   {
+    "id": "aircraft.10",
+    "fn": "aircraft",
+    "p": "doing",
+    "fr": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+    "en": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+    "de": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types",
+    "es": "Trouver un aéronef français par son immatriculation (complétion) et créer la fiche de son type, préremplie de la base des types"
    },
    {
     "id": "stats.1",
@@ -18881,6 +19192,24 @@
     "es": "Alimenter la base par une ligne d'atlas des sources"
    },
    {
+    "id": "aerodb.16",
+    "fn": "aerodb",
+    "p": "doing",
+    "fr": "Vérifier et corriger le calage des cartes",
+    "en": "Vérifier et corriger le calage des cartes",
+    "de": "Vérifier et corriger le calage des cartes",
+    "es": "Vérifier et corriger le calage des cartes"
+   },
+   {
+    "id": "aerodb.17",
+    "fn": "aerodb",
+    "p": "announced",
+    "fr": "Lire une carte ouverte tout de suite avec les lecteurs du jour, sans relire toutes les autres, même quand les lectures du poste viennent d’anciens lecteurs",
+    "en": "Lire une carte ouverte tout de suite avec les lecteurs du jour, sans relire toutes les autres, même quand les lectures du poste viennent d’anciens lecteurs",
+    "de": "Lire une carte ouverte tout de suite avec les lecteurs du jour, sans relire toutes les autres, même quand les lectures du poste viennent d’anciens lecteurs",
+    "es": "Lire une carte ouverte tout de suite avec les lecteurs du jour, sans relire toutes les autres, même quand les lectures du poste viennent d’anciens lecteurs"
+   },
+   {
     "id": "supports.1",
     "fn": "supports",
     "p": "done",
@@ -19163,19 +19492,19 @@
    "SOG-0837": "data.4",
    "SOG-0838": "data.3",
    "SOG-0842": "data.1",
-   "SOG-0843": "maps.6",
+   "SOG-0843": "maps.13",
    "SOG-0844": "aerodb.9",
    "SOG-0845": "maps.10",
    "SOG-0846": "aerodb.9",
    "SOG-0847": "help.5",
    "SOG-0848": "help.5",
    "SOG-0849": "aerodb.9",
-   "SOG-0850": "maps.5",
-   "SOG-0851": "aerodb.7",
-   "SOG-0852": "aerodb.7",
+   "SOG-0850": "maps.13",
+   "SOG-0851": "maps.13",
+   "SOG-0852": "maps.14",
    "SOG-0853": "aerodb.4",
    "SOG-0854": "maps.10",
-   "SOG-0855": "aerodb.7",
+   "SOG-0855": "maps.16",
    "SOG-0856": "help.6",
    "SOG-0857": "maps.5",
    "SOG-0858": "aircraft.4",
@@ -19188,7 +19517,8 @@
    "SOG-0867": "help.5",
    "SOG-0869": "stats.4",
    "SOG-0870": "help.7",
-   "SOG-0871": "help.6"
+   "SOG-0871": "help.6",
+   "SOG-0903": "maps.15"
   }
  }
 }

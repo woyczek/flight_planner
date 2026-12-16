@@ -6310,8 +6310,8 @@
    "title": {
     "fr": "Cadre : textes d'écran justes là où ils s'affichent (lot 1 de la liste des textes du cadre)"
    },
-   "test": "Recharge la page. Réglages : la ligne de l'État dit « Touchez pour régler l'accès » (plus de « dans les Réglages ») ; l'infobulle de la pastille « Trigramme ? » dit « (Réglages › Identité) » ; Diagnostic : « « Copier » les inclut avec le reste ».",
-   "since": "2026-11-24",
+   "test": "Recharge la page. Réglages : sur un poste jamais réglé, le bloc d'État n'a plus de ligne « accès aux données non réglé » (retirée le 15/12 : absent n'est pas une erreur) ; aucune ligne ne renvoie aux Réglages ; l'infobulle de la pastille « Trigramme ? » dit « (Réglages › Identité) » ; Diagnostic : « « Copier » les inclut avec le reste ».",
+   "since": "2026-12-16",
    "state": "todo",
    "delivered": "2026-11-24T02:44:06Z"
   },
