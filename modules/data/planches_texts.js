@@ -196,9 +196,11 @@ export const TXP = {
       'Export geschrieben: {n} geprüfte Kalibrierungen. Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
       'Exportación escrita: {n} calibraciones revisadas. Saldrán con una próxima actualización, una vez controladas e integradas.'
     ],
-    unreadable: ['Les calages à livrer ne se lisent pas pour l’instant.', 'The calibrations to deliver cannot be read for now.',
-      'Die zu liefernden Kalibrierungen lassen sich im Moment nicht lesen.',
-      'Las calibraciones por entregar no se pueden leer por ahora.'
+    // la cause d'un plan qui ne se lit pas est celle du CADRE (ctx.launcher.state : injoignable, occupé, refus, illisible) ; ceci n'est dit que sans aucune réponse du lanceur à lui passer
+    bug: ['Les calages à livrer n’ont pas pu être lus : défaut de la page, à signaler.',
+      'The calibrations to deliver could not be read: a defect of the page, to be reported.',
+      'Die zu liefernden Kalibrierungen konnten nicht gelesen werden: Fehler der Seite, bitte melden.',
+      'Las calibraciones por entregar no se pudieron leer: defecto de la página, a comunicar.'
     ],
     failed: ['L’export n’a pas été écrit.', 'The export was not written.', 'Der Export wurde nicht geschrieben.',
       'La exportación no se ha escrito.'

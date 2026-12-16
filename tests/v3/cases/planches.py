@@ -131,7 +131,9 @@ def _stub(cfg):
       const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { state: 'ok', card: structuredClone(c) } };
     if (cfg.ship && today !== 'nodeliver') {
       const todo = () => cfg.cards.filter(c => c.delivery === 'todo'), st = () => sessionStorage.getItem('pl-ship') || 'ok';
-      A.chartDeliveryPlan = async () => st() !== 'ok' ? { state: st() } : { state: 'ok',
+      // what AeroDB hands back: a plan that does not read keeps the ANSWER of the launcher (`answer`), the frame says the cause (ctx.launcher.state)
+      const ANSWERS = { busy: { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts', started: Date.now() / 1000 } }, down: { ok: false, offline: true } };
+      A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()] } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
         repo: true, exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
           .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
@@ -693,10 +695,6 @@ def l1407(c):
         c.settle()
         got = c.js(_SHIP)
         c.ok(got['hidden'] and got['text'] == '', f"{state}: {got['text']}", 'no repository here: nothing is drawn, not even a grey button')
-    c.js("sessionStorage.setItem('pl-ship', 'busy')")
-    c.page.reload()
-    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
-    c.until("/ne se lisent pas/.test(document.querySelector('[data-planches] [data-ship]').textContent)", what='an unreadable plan is said')
     c.js("sessionStorage.removeItem('pl-ship'); sessionStorage.setItem('pl-today', 'nodeliver')")
     c.page.reload()
     c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
@@ -1464,7 +1462,8 @@ def l1426(c):
     c.wait(250)
     d = width(poly())
     c.ok(1.001 < d / b < 1.004, str((b, d)), 'with Shift, by 0.2 %')
-    c.eq(runway(), mark, 'the map did not move')
+    now = runway()
+    c.ok(abs(now[0] - mark[0]) <= 2 and abs(now[1] - mark[1]) <= 2, str((mark, now)), 'the map did not move (a pixel of rounding after the easing of the earlier drag is not a move)')
     # the keys: arrows move by one pixel, ten with Shift ; + and − scale it ; nothing for the rotation, nothing for Enter and Escape
     q0 = poly()
     c.page.keyboard.press('ArrowRight')
@@ -1546,5 +1545,45 @@ def l1427(c):
     c.eq(c.count('[data-planches] .pl-legend input[data-layer]'), 0, 'and no box of a layer is offered')
     c.eq(c.count('[data-planches] [data-gesture=byHand]') + c.count('[data-planches] [data-gesture=good]') > 0, True, 'the screen is alive: the gestures are there')
     c.ok('impossible à charger' not in c.text('[data-planches]') and 'cannot be loaded' not in c.text('[data-planches]').lower(), '', 'the module is not broken')
+    c.check_errors()
+
+
+def _ship_state(c, state):
+    """Reload the page with the plan of delivery in `state` (the answer the launcher gave, kept by AeroDB) and read the line of the block."""
+    c.js(f"sessionStorage.setItem('pl-ship', '{state}')")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
+    c.until("!!document.querySelector('[data-planches] [data-ship] [data-ship-state]')", timeout=20000, what='the cause of a plan that does not read is said')
+    return c.js("(() => { const p = document.querySelector('[data-planches] [data-ship] [data-ship-state]'); return { kind: p.dataset.shipState, text: p.textContent.trim(), tone: p.closest('[data-ship]').dataset.tone }; })()")
+
+
+@case('L1428', 'Cartes: a plan of delivery that does not read says its cause BY THE FRAME (ctx.launcher.state) — « ne répond pas » of the unreachable launcher only; with no answer of the launcher to read it is a defect of the page, never « ne répond pas »',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 15 December 2026 (K1751): the cause is the frame\'s, said once; the screen never writes by hand that the launcher does not answer')
+def l1428(c):
+    if c.width < 1000:
+        return
+    _open(c, cards=ship_cards(), ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the plan reads')
+    got = _ship_state(c, 'down')
+    c.eq([got['kind'], got['tone']], ['unreachable', 'warn'], 'the launcher gave no answer: the frame says unreachable, in orange', what='unreachable')
+    c.ok('ne répond pas' in got['text'], got['text'], 'and its sentence is the frame\'s: the launcher does not answer')
+    got = _ship_state(c, 'nodata')
+    c.eq(got['kind'], 'bug', 'a plan that failed with NO answer of the launcher is not the launcher: a defect of the page')
+    c.ok('défaut de la page' in got['text'] and 'ne répond pas' not in got['text'], got['text'], 'said as a defect of the page, never « ne répond pas »')
+    c.check_errors()
+
+
+@case('L1429', 'Cartes: a plan of delivery refused because the launcher works says it BY THE FRAME — grey, « Reporté : le lanceur travaille », never « ne répond pas »',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 15 December 2026 (K1751): a busy launcher is not an unreachable one; the link of the jobs comes from the frame (busy.link)')
+def l1429(c):
+    if c.width < 1000:
+        return
+    _open(c, cards=ship_cards(), ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the plan reads')
+    got = _ship_state(c, 'busy')
+    c.eq([got['kind'], got['tone']], ['busy', 'info'], 'the launcher refuses (409): the frame says busy, in grey')
+    c.ok('le lanceur travaille' in got['text'] and 'ne répond pas' not in got['text'], got['text'], 'the sentence is the frame\'s: the launcher works, it is not unreachable')
     c.check_errors()
 

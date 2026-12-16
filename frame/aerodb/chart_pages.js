@@ -1302,13 +1302,18 @@
         state: job
       };
       try {
-        return acceptDelivery(await job({
+        const plan = acceptDelivery(await job({
           set: 'base',
           verb: 'charts',
           args: {
             action: 'delivery'
           }
         }));
+        // la réponse du lanceur est gardée avec tout état qui n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state) pour dire la cause une fois
+        return plan.state === 'ok' || job.answer === undefined ? plan : {
+          ...plan,
+          answer: job.answer
+        };
       } catch {
         return {
           state: 'unavailable'

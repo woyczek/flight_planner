@@ -765,6 +765,9 @@ function frame() {
     notify: note,
     reload: load,
     changed: () => V && drawSide(),
+    // la cause d'un plan qui ne se lit pas est dite par le cadre, d'après la réponse du lanceur (jamais écrite ici à la main)
+    state: res => V?.ctx.launcher?.state?.(res),
+    busyLink: () => V?.ctx.launcher?.busy?.link?.() || null,
     cardOf: key => V.cards.find(c => M.keyOf(c) === key) || null,
     signal: V.off.signal
   });

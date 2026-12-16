@@ -15,7 +15,8 @@ import {
 const T = TXP.ship;
 /** Les verdicts du vocabulaire fermé ; une entrée du plan qui en sort est ignorée. */
 const VERDICTS = ['good', 'bad', 'manual', 'not-a-map'];
-/** Les états du plan où le poste ne livre pas : le bloc n'est pas dessiné, sans un mot (il n'y a rien à faire ici). */
+/** Les états du plan où le poste ne livre pas (AeroDB le dit, ce n'est pas une réponse du lanceur) : le bloc n'est pas dessiné, sans un mot (il n'y a
+ *  rien à faire ici). Tout autre état qui n'est pas « ok » a une cause que le CADRE dit, d'après la réponse du lanceur (`answer` du plan, ctx.launcher.state). */
 const QUIET = ['no-repo', 'no-launcher', 'paired'];
 const NOTE = 'planches-ship';
 
@@ -67,11 +68,14 @@ export function createShip(host, {
   notify,
   reload,
   changed,
+  state = null, // ctx.launcher.state : la réponse d'UNE demande → { kind, tone, text } (le cadre dit la cause, une fois)
+  busyLink = () => null, // ctx.launcher.busy.link : { label, href } du panneau des travaux, ou null (rien à dessiner)
   cardOf = () => null, // la carte d'une clé (empreinte:page:terrain) dans ce que la page a reçu, ou null
   signal
 }) {
   let plan = null, // { entries, exported } quand le poste livre
-    unreadable = false,
+    cause =
+    null, // { kind, tone, text, link } : pourquoi le plan ne se lit pas, d'après le cadre ; null quand il se lit (ou que le poste ne livre pas)
     open = false,
     done = 0, // le nombre de calages que le dernier export a écrits, tant que l'écran n'a pas changé de plan
     writing = false;
@@ -108,7 +112,10 @@ export function createShip(host, {
 
   /** Le bloc, dans son état : rien, la ligne d'attente, la liste de ce qui part, ou la confirmation. */
   function draw() {
-    if (unreadable) return set(`<p>${esc(t(T.unreadable))}</p>`);
+    if (cause) {
+      host.dataset.tone = cause.tone === 'warn' ? 'warn' : 'info';
+      return set(`<p data-ship-state="${esc(cause.kind)}">${esc(cause.text)}</p>${cause.link ? `<p><a href="${esc(cause.link.href)}">${esc(cause.link.label)}</a></p>` : ''}`);
+    }
     if (!plan) return set('');
     const w = plan.entries.length,
       x = plan.exported;
@@ -128,6 +135,33 @@ export function createShip(host, {
     set(lines.join(''));
   }
 
+  /** La cause d'un plan qui ne se lit pas, dite par le cadre d'après la réponse du lanceur que le plan a gardée (`r.answer`) : « ne répond pas » seulement de
+   *  l'injoignable, « le lanceur travaille (…) » avec le lien des travaux de l'occupé. Une réponse lue mais refusée par le contrôle de forme (`refused`) est
+   *  « répondu, illisible ». Sans réponse du lanceur à passer au cadre, ce n'est pas le lanceur : c'est un défaut de la page, dit comme tel (jamais « ne répond pas »). */
+  async function causeOf(r) {
+    if (QUIET.includes(r?.state)) return null;
+    const answer = r?.state === 'refused' ? {
+      status: 200,
+      body: null,
+      unreadable: true
+    } : r?.answer;
+    const st = answer && typeof state === 'function' ? await Promise.resolve(state(answer)).catch(() => null) : null;
+    if (!st?.text) {
+      console.warn('chartDeliveryPlan: no answer of the launcher to read', r?.state);
+      return {
+        kind: 'bug',
+        tone: 'warn',
+        text: t(T.bug)
+      };
+    }
+    return {
+      kind: st.kind,
+      tone: st.tone,
+      text: st.text,
+      link: st.kind === 'busy' ? busyLink() || null : null
+    };
+  }
+
   /** Relire le plan (chartDeliveryPlan). Sans le verbe, ou sur un poste qui ne livre pas, rien n'est dessiné ; si le lanceur ne répond pas, on le dit. */
   async function refresh(keepDone = false) {
     if (!keepDone) done = 0;
@@ -137,7 +171,7 @@ export function createShip(host, {
     }
     const r = await Promise.resolve().then(() => aerodb.chartDeliveryPlan()).catch(() => null);
     if (signal?.aborted) return;
-    unreadable = false;
+    cause = null;
     if (r?.repo === false) {
       // pas de dépôt à la racine : le poste ne livre pas (le verbe d'export le refuserait), rien n'est dessiné
       plan = null;
@@ -151,7 +185,8 @@ export function createShip(host, {
     } else {
       plan = null;
       open = false;
-      unreadable = !r || !QUIET.includes(r.state);
+      cause = await causeOf(r);
+      if (signal?.aborted) return;
     }
     draw();
     changed?.();

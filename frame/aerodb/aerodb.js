@@ -1036,9 +1036,16 @@
     };
     /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou ce qui l'empêche : 'no-launcher', 'paired'. */
     const chartsJob = () => Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), loadOwn('chart_open.js', 'AeroDBChartOpen').catch(
-      () => {})]).then(() => typeof launcher?.job !== 'function' || !launcher
-      .info?.() ? 'no-launcher' : launcher.info().lan ? 'paired' : body => Promise.resolve(launcher.job('regen/job', body)).then(x => x
-        ?.result));
+      () => {})]).then(() => {
+      if (typeof launcher?.job !== 'function' || !launcher.info?.()) return 'no-launcher';
+      if (launcher.info().lan) return 'paired';
+      // `run.answer` : la réponse du lanceur à la dernière demande de CETTE fonction (le cadre en tire l'état : ctx.launcher.state), gardée pour les gestes qui la rendent
+      const run = body => Promise.resolve(launcher.job('regen/job', body)).then(x => {
+        run.answer = x;
+        return x?.result;
+      });
+      return run;
+    });
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
     const vacOnDisk = (icao, kind) => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao, kind), () => null);
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
