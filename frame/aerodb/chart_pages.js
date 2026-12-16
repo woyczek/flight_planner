@@ -436,10 +436,11 @@
         .cycle === null || typeof res.cycle ===
         'string' && CYCLE.test(res
           .cycle)) || typeof res.stopped !== 'boolean' || typeof res.complete !== 'boolean' || !keys || keys.length >
-      MAX_AERODROMES || keys.some(k => !/^[A-Z0-9]{4}$/.test(k) || !['read', 'stale', 'unread'].includes(a[k]))) return {
-      state: 'refused',
-      reason: 'bad-shape'
-    };
+      MAX_AERODROMES || keys.some(k => !ICAO.test(k) || !['read', 'stale', 'unread'].includes(a[k])))
+      return { // the key of an aerodrome is four OR five signs (ICAO): a heliport of the atlas has a five-sign list code (LF354), and one such key must not refuse the whole answer
+        state: 'refused',
+        reason: 'bad-shape'
+      };
     return {
       state: 'ok',
       onDisk: disk,

@@ -5072,6 +5072,7 @@ def k1561(c):
       out.vac3 = await mk([{ ...good, vac: 3 }]).chartsLocal();
       out.busy = await mk([{ ok: false, reason: 'busy' }, good]).chartsLocal();
       out.vacAt = await mk([{ ...good, vac: 1, vacAt: ['LFPG'] }]).chartsLocal();
+      out.heli = await mk([{ ...good, aerodromes: { LFPG: 'read', LF354: 'unread' } }]).chartsLocal();   // a heliport of the atlas: a five-sign list code
       const bad = [{ ...good, vacAt: ['lfpg'] }, { ...good, vacAt: 'LFPG' }, { ...good, calibrated: 7 }, { ...good, read: 11 }, { ...good, onDisk: -1 }, { ...good, read: 1.5 }, { ...good, cycle: '2612' }, { ...good, stopped: 'yes' },
         { ...good, aerodromes: { lfpg: 'read' } }, { ...good, aerodromes: { LFPG: 'done' } }, { ...good, vac: 11 }, { ...good, vac: -1 }, { ...good, vac: '1' }, { ...good, vac: null }, { ...good, stale: 5 }, { ...good, stale: -1 }, { ...good, stale: '1' }, { ...good, stale: 1.5 }, { ...good, stale: null }, { ...good, aerodromes: { LFPG: 'old' } }, { ...good, aerodromes: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['A' + String(i).padStart(3, '0'), 'read'])) }];
       out.bad = [];
@@ -5090,6 +5091,7 @@ def k1561(c):
     c.eq((r['fresh']['outdated'], r['fresh']['complete'], r['fresh']['read']), (False, True, 10), 'a cycle not older than the one in force: not outdated', what='fresh')
     c.eq((r['none']['state'], r['none']['onDisk'], r['none']['cycle'], r['none']['outdated']), ('ok', 0, None, False), 'no chart on the disk: 0, no cycle', what='none on disk')
     c.eq(r['busy']['state'], 'ok', 'a busy launcher is asked again, never read as « no chart »', what='busy then ok')
+    c.eq((r['heli']['state'], r['heli']['aerodromes']), ('ok', {'LFPG': 'read', 'LF354': 'unread'}), 'a heliport of the atlas (LF354, a five-sign list code) is one aerodrome of the answer: it never refuses the whole answer as bad-shape', what='heliport key')
     c.eq(r['vacAt']['vacAt'], ['LFPG'], 'the aerodromes that have a VAC on this disk (SOG-0903 lot 2): the line « VAC absente » of an aerodrome reads it', what='vacAt')
     c.eq(r['bad'], ['refused:bad-shape'] * 21, 'vacAt with a bad code or not a list, calibrated > read, read > on disk, a negative or fractional count, a cycle not a date, a boolean not a boolean, a bad ICAO, a bad state, 2 001 aerodromes, `vac` over the charts on the disk, negative, a string, null, `stale` over what is not read (5 for 10 on the disk and 6 read), negative, a string, fractional, null, an aerodrome state outside the three: refused', what='bad shapes')
     c.eq((r['paired'], r['noLauncher'], r['askedAfter']), ({'state': 'paired'}, {'state': 'no-launcher'}, 0), 'paired or without a launcher: said, no job asked', what='guards')
