@@ -35,6 +35,8 @@ import safe_json  # noqa: E402
 
 ROOTS = ('eaip', 'vac')
 KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC', 'VACH')
+AUTO_KINDS = ('IAC', 'VAC', 'VACH')      # the kinds a reader TRIES to calibrate by itself: the graticule of the approach charts (`iac_page`) and of the VFR atlas (GRATICULE_KINDS). A kind that gains a reader goes here and leaves NO_AUTO_KINDS by itself
+NO_AUTO_KINDS = tuple(k for k in KINDS if k not in AUTO_KINDS)      # SID, STAR, ADC, APDC, GMC: no automatic calage is tried; a page of these with no calage is served with the cause `no-auto` (tools/charts_queue.py)
 GRATICULE_KINDS = ('VAC', 'VACH')      # the charts of the VFR atlas, calibrated by their graticule; the circuits are read of a VAC alone (circuits)
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 # a space only inside a name, never two, never before « .pdf », never « .. » (the SIA publishes « …_CAT_ 1_2_3.pdf » at LFBO, « RWY_ 05-23_ENV » at LFBD)

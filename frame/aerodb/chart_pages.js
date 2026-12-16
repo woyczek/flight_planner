@@ -1019,7 +1019,7 @@
   const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
     Q_METHODS = ['publisher', 'grid', 'manual'],
-    Q_CAUSES = ['contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'],
+    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'skewed-graduations'],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
@@ -1069,7 +1069,9 @@
     if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
     if (own(c, 'print') && (typeof c.print !== 'string' || !SHA.test(c.print))) return null;
     if (own(c, 'verdictAt') && (typeof c.verdictAt !== 'string' || !BUILT.test(c.verdictAt))) return null;
-    if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map')) return null;
+    if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map' || c.cause ===
+        'no-auto' && c.status !== 'uncalibrated'))
+      return null; // `no-auto` : une page sans calage seulement (jamais « nogrid », dont la cause est no-frame)
     if (own(c, 'box') && (!boxOk(c.box) || c.georef === null && c.status !== 'uncalibrated' && c.status !== 'nogrid'))
       return null; // sans calage, la boîte est la page entière (repère « bl », en points), pour la poser à la main
     if (Q_JUDGED.includes(c.status) ? !own(c, 'method') || c.georef === null : own(c, 'method') || c.georef !== null || own(c,

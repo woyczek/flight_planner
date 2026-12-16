@@ -4436,7 +4436,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-frame', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5431,3 +5431,40 @@ def k1809(c):
         c.eq({p: by[p].get('box') for p in (3, 12)}, {3: [0.0, 0.0, 595.0, 842.0], 12: [0.0, 0.0, 595.0, 842.0]}, 'the page 12 of a PDF of fifteen pages carries its box, as the third does', what='queue')
     finally:
         d.tmp.cleanup()
+
+
+
+@case('K1816', "The queue of the charts says `no-auto` on a page with no calage of a kind for which no automatic calage is tried (SID, STAR, ADC, APDC, GMC; ONE constant of tools/, next to the readers): a VAC or VACH with no calage has no cause, an IAC keeps its own "
+      "cause, a calibrated page has none, and the page of AeroDB accepts `no-auto` on an uncalibrated card only", 'K', static=True,
+      rule="the relay, 16 Dec 2026 (decision): « la file sert une cinquième cause fermée, no-auto … la liste de ces genres est UNE constante de tools/, à côté de celles des lecteurs, pour qu'un genre qui gagne un lecteur en sorte de lui-même ; les VAC et VACH sans calage restent sans cause »")
+def k1816(c):
+    A = _mod()
+    import aero_chart_local as L
+    import charts_queue as Q
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC', 'SID', 'STAR'), ('IAC', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'skewed-graduations')),
+         'the constant: five kinds with no reader, the three with one; five causes in all, closed', what='constants')
+    c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
+    e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
+    rows = {'SID': e(1, 'SID'), 'STAR': e(2, 'STAR'), 'ADC': e(3, 'ADC'), 'APDC': e(4, 'APDC'), 'GMC': e(5, 'GMC'), 'VAC': e(6, 'VAC'), 'VACH': e(7, 'VACH'), 'IAC few': e(8, 'IAC', why='few-graduations'),
+            'IAC none': e(9, 'IAC'), 'SID calibrated': e(10, 'SID', georef=dict(_AUTO_GEOREF)), 'IAC no-frame': e(11, 'IAC', why='no-frame')}
+    cards = {k: Q.card(v) for k, v in rows.items()}
+    c.eq({k: cards[k].get('cause') for k in ('SID', 'STAR', 'ADC', 'APDC', 'GMC')}, {k: 'no-auto' for k in ('SID', 'STAR', 'ADC', 'APDC', 'GMC')}, 'a page with no calage of these five kinds: `no-auto`', what='no-auto')
+    c.eq([(k, cards[k]['status'], cards[k].get('cause')) for k in ('VAC', 'VACH', 'IAC few', 'IAC none', 'IAC no-frame')],
+         [('VAC', 'uncalibrated', None), ('VACH', 'uncalibrated', None), ('IAC few', 'uncalibrated', 'few-graduations'), ('IAC none', 'uncalibrated', None), ('IAC no-frame', 'nogrid', 'no-frame')],
+         'a VAC or VACH with no calage keeps NO cause; an IAC keeps its own cause, or none; « no frame » stays apart', what='unchanged')
+    c.eq((cards['SID calibrated']['status'], 'cause' in cards['SID calibrated']), ('pending', False), 'a calibrated page has no cause whatever its kind', what='calibrated')
+    # a verdict that replaces what the index said (the owner's calage, « not a map ») leaves no cause behind
+    gone = Q.card(rows['SID'], v={'verdict': 'not-a-map', 'at': '2026-12-15T10:00:00Z'})
+    c.eq((gone['status'], 'cause' in gone), ('not-a-map', False), 'a page judged « not a map » drops the cause', what='verdict')
+    # the page of AeroDB: no-auto is read on an uncalibrated card, refused on any other
+    sid = {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'kind': 'SID', 'status': 'uncalibrated', 'georef': None, 'cause': 'no-auto'}
+    calibrated = {'sha256': 'b' * 64, 'page': 2, 'icao': 'LFXA', 'kind': 'SID', 'status': 'pending', 'method': 'grid', 'controlled': True, 'residualPt': 12.5, 'points': 3, 'cause': 'no-auto',
+                  'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1, 45], [2, 45], [2, 44], [1, 44]]}, 'box': [0, 0, 595, 842]}
+    nogrid = {'sha256': 'c' * 64, 'page': 3, 'icao': 'LFXA', 'kind': 'IAC', 'status': 'nogrid', 'georef': None, 'cause': 'no-auto'}
+    body = ("const ok=(cards,x={})=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:0,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null},...x});"
+            "const sid=" + json.dumps(sid) + ",cal=" + json.dumps(calibrated) + ",ng=" + json.dumps(nogrid) + ";"
+            "const r=x=>{const a=CP.acceptQueue(ok([x]));return [a.state,a.cards&&a.cards.length,a.cardsDropped,a.cards&&a.cards[0]&&a.cards[0].cause];};"
+            "return {sid:r(sid),cal:r(cal),ng:r(ng)};")
+    got = _cp_run(c, body)
+    c.eq(got, {'sid': ['ok', 1, 0, 'no-auto'], 'cal': ['ok', 0, 1, None], 'ng': ['ok', 0, 1, None]},
+         '`no-auto` on an uncalibrated card is served; on a calibrated card or a no-grid card the card is DROPPED and counted', what='page')
