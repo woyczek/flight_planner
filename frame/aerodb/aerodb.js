@@ -5,8 +5,7 @@
   // construit rien, n'écrit rien. Deux formats de la base SIA, le découpé préféré :
   //   · découpé (lot 3) : sia/base/<zone>/<cycle>/<sorte>.json (airspaces, aerodromes, navaids, points, vrp, airways,
   //     obstacles, mora, magvar, obstaclemax, cities, meta), sia/base/cities_major.json (grandes villes du monde),
-  //     sia/base/index.json (manifeste : cycle, préfixes OACI et tailles par zone) — une sorte n'est lue qu'à sa
-  //     première demande ;
+  //     sia/base/index.json (manifeste : cycle, préfixes OACI et tailles par zone) — une sorte n'est lue qu'à sa première demande ;
   //   · entier (lot A de la V2, lu pendant la transition) : sia/base/<zone>/<cycle>.json, villes sia/base/cities.json.
   // Base des types : AircraftDB/aircraft_db.json et aircraft_perf.json, sinon les .js de la V2 lus comme littéraux.
   // Un module demande une emprise ou un identifiant, jamais une zone ni un fichier : aerodb charge ce qui sert, une fois,
@@ -1034,18 +1033,12 @@
       await Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), api.sources().catch(() => null)]);
       return window.AeroDBChartPages.inForce(url, c, icao, airacCycles(1, now())[0], window.AeroCatalogue) || [url, c];
     };
-    /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou ce qui l'empêche : 'no-launcher', 'paired'. */
+    /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou 'no-launcher', 'paired' ; `run.answer` : la réponse du lanceur à la dernière demande de CETTE fonction (ctx.launcher.state). */
     const chartsJob = () => Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), loadOwn('chart_open.js', 'AeroDBChartOpen').catch(
-      () => {})]).then(() => {
-      if (typeof launcher?.job !== 'function' || !launcher.info?.()) return 'no-launcher';
-      if (launcher.info().lan) return 'paired';
-      // `run.answer` : la réponse du lanceur à la dernière demande de CETTE fonction (le cadre en tire l'état : ctx.launcher.state), gardée pour les gestes qui la rendent
-      const run = body => Promise.resolve(launcher.job('regen/job', body)).then(x => {
-        run.answer = x;
-        return x?.result;
+      () => {})]).then(() => typeof launcher?.job !== 'function' || !launcher.info?.() ? 'no-launcher' : launcher.info().lan ?
+      'paired' : function run(body) {
+        return Promise.resolve(launcher.job('regen/job', body)).then(x => (run.answer = x)?.result);
       });
-      return run;
-    });
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
     const vacOnDisk = (icao, kind) => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao, kind), () => null);
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */

@@ -1217,6 +1217,10 @@
       } : {})
     };
   }
+  /** `res` avec la réponse du lanceur quand l'état n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state). */
+  const answered = (res, answer) => res.state === 'ok' || answer === undefined ? res : Object.assign({}, res, {
+    answer
+  });
   /** Les deux gestes du service des calages (aerodb.js les range dans l'API, `chartsJob` : le travail du lanceur de CE poste) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et
    *  `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
   async function send(chartsJob, args, undo, launcher) {
@@ -1235,10 +1239,7 @@
         }), undo),
         // la réponse du lanceur (celle du canal, ou celle du travail) est gardée avec tout état qui n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state) pour dire la vraie cause (occupé, injoignable…)
         answer = viaChannel ? r : job.answer;
-      return res.state === 'ok' || answer === undefined ? res : {
-        ...res,
-        answer
-      };
+      return answered(res, answer);
     } catch {
       return {
         state: 'unavailable'
@@ -1332,10 +1333,7 @@
           }
         }));
         // la réponse du lanceur est gardée avec tout état qui n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state) pour dire la cause une fois
-        return plan.state === 'ok' || job.answer === undefined ? plan : {
-          ...plan,
-          answer: job.answer
-        };
+        return answered(plan, job.answer);
       } catch {
         return {
           state: 'unavailable'
