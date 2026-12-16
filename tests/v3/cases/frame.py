@@ -16931,11 +16931,12 @@ def a488(c):
         r.continue_()
     c.until("() => !!document.querySelector('[data-module=atmosphere]') && !document.querySelector('#fView .f-wait')", timeout=20000, what='the module arrived, the wait gone')
     c.eq(c.js("() => document.querySelectorAll('#fView .f-wait, [data-wait-line]').length"), 0, 'nothing of the wait is left', what='wait nodes left')
-    # a fast load never shows the line
-    c.js("() => { window.__wait.line = 0 }")
+    # a fast load never shows the line. The rule is « only after 300 ms » : on a loaded station a module may take longer, and the line is then right ; so the three instants are reset and the line, if it came, must have waited 290 ms after its own title
+    c.js("() => { window.__wait = { at: 0, line: 0, gone: 0 } }")
     c.js("() => { location.hash = '#fuel' }")
     c.until("() => !!document.querySelector('[data-module=fuel]')", timeout=20000, what='Fuel')
-    c.ok(c.js("() => !window.__wait.line"), c.js("() => window.__wait"), 'a module that comes at once never shows the line')
+    w2 = c.js("() => window.__wait")
+    c.ok(not w2['line'] or w2['line'] - w2['at'] >= 290, w2, 'a module that comes at once never shows the line; a slower one shows it only 300 ms after its title')
     # a load that FAILS: the card that says why replaces the wait, nothing of the wait is left under it (the observer goes when the card arrives)
     c.context.route(re.compile(r'/modules/flightlog/module\.js'), lambda r: r.abort())
     c.js("() => { window.__wait.line = 0; location.hash = '#flightlog' }")
