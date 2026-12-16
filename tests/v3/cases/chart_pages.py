@@ -2691,7 +2691,7 @@ def k1556(c):
              'the resume counts the two charts already read: « 2 sur 4 », never « 0 sur 2 »; the VACs from zero, stopped before the second', what='resume')
         stop['vac'] = None
         last = run()
-        c.eq(last, [('lecture des cartes VAC', 1, 2), ('lecture des cartes', 0, 1), ('lecture des cartes', 1, 1)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »; then the approach chart of the tree, read by its graticule, the count ending on « 1 sur 1 »', what='resume vac')
+        c.eq(last, [('lecture des cartes VAC', 1, 2), ('lecture des cartes', 0, 2), ('lecture des cartes', 1, 2), ('lecture des cartes', 2, 2)], 'the VAC already calibrated is counted: « 1 sur 2 », never « 0 sur 1 »; then the two approach charts of the tree (its IAC and its SID: both go to the reader of the graticule), read by its graticule, the count ending on « 1 sur 1 »', what='resume vac')
     finally:
         for (m, n), v in zip(saved, old):
             setattr(m, n, v)
