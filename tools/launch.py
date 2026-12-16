@@ -958,6 +958,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         except ValueError:
             return self._json({'error': 'taille invalide'}, 400)
         limit = LAN_MAX_BODY if self._lan() else self.MAX_UPLOAD
+        if path == '/__setup/charts-verdict': limit = min(limit, 64 * 1024)      # un geste atomique : 64 Kio, refusé sur la longueur annoncée
         if path in JOB_POSTS:          # démarrer, annuler, libérer un travail : jamais plus de quelques Mio (audit 202) ; refusé sur la longueur annoncée, AVANT toute lecture du corps
             limit = min(limit, JOB_MAX_BODY)
         if size < 0 or size > limit:
@@ -972,6 +973,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         return self._json({'error': 'inconnu'}, 404)
 
     # ---------------------------------------------------------------- routes /__setup/ (table ROUTES)
+    @route('POST', '/__setup/charts-verdict', public='poste')
+    def _post_charts_verdict(self, path, body):      # canal des gestes atomiques (un verdict, un calage à la main) : jamais derrière un travail, jamais git ni PDF (tools/atomic_gestures.py)
+        import atomic_gestures
+        return atomic_gestures.post(self, body, DATA)
+
     @route('POST', '/__setup/chart-cache/prepare', public='poste')
     def _post_chart_cache(self, path, body):      # SOG-0903 : garder la carte d'une adresse de la table fermée, rendre le lien local (tools/chart_cache.py)
         import chart_cache, chart_keep      # lot 2 : une carte du catalogue va dans data/local/ (servie de là) puis est lue et calée en tâche de fond

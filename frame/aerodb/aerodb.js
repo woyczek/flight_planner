@@ -3912,7 +3912,7 @@
       if (here) lnmperf().then(c => c.start()).catch(() => {});
     }, 1500);
     for (const k of ['chartVerdict', 'chartVerdictUndo', 'chartDeliveryPlan', 'chartDeliver', 'chartWithdraw', 'chartWithdrawUndo']) api[
-      k] = x => window.AeroDBChartPages.gestures[k](chartsJob, x);
+      k] = x => window.AeroDBChartPages.gestures[k](chartsJob, x, launcher);
     return api;
   }
 

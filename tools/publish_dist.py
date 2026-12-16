@@ -70,7 +70,7 @@ TOOLS = (
     'chart_points.py iac_graticule.py pdf_iac_child.py satview_page.py '
     'aip_fact_budget.py aip_fact_encoding.py aip_ground_names.py aip_html_limits.py aip_html_mea.py aip_html_navaid_join.py aip_html_series.py '
     'aip_pdf_directions.py airnav_eaip.py avians_eaip.py avians_site.py base_gains.py base_upload.py basulm_child.py bhansa_ad.py bhansa_facts.py '
-    'build_world_weather.py chart_cache.py chart_catalogue.py chart_keep.py chart_original.py charts_delivery.py charts_queue.py charts_verdict.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
+    'atomic_gestures.py build_world_weather.py chart_cache.py chart_catalogue.py chart_keep.py chart_original.py charts_delivery.py charts_queue.py charts_verdict.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
     'data_guard.py data_inventory.py data_sync.py defa_reference.py device_access.py dfs_proc.py ead_probe.py eaip_annexe15.py eaip_fr_package.py '
     'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py iso9660.py '
     'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_relay.py nosim_dirs.py optional_libs.py outbound.py '

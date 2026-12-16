@@ -1206,13 +1206,15 @@
   }
   /** Les deux gestes du service des calages (aerodb.js les range dans l'API, `chartsJob` : le travail du lanceur de CE poste) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et
    *  `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
-  async function send(chartsJob, args, undo) {
+  async function send(chartsJob, args, undo, launcher) {
     const job = await chartsJob();
     if (typeof job === 'string') return {
       state: job
     };
     try {
-      return acceptVerdict(await job({
+      // le canal des gestes atomiques du lanceur (tools/atomic_gestures.py) : jamais derrière un travail ; un lanceur qui ne l'a pas (404, route non déclarée) laisse le travail
+      const r = typeof launcher?.call === 'function' ? await launcher.call('charts-verdict', args) : null;
+      return acceptVerdict(plain(r) && !r.refused && r.status !== 404 ? r : await job({
         set: 'base',
         verb: 'charts-verdict',
         args
@@ -1223,20 +1225,20 @@
       };
     }
   }
-  const verdict = async (chartsJob, v) => !plain(v) ? {
+  const verdict = async (chartsJob, v, launcher) => !plain(v) ? {
       state: 'refused',
       reason: 'bad-args'
     } : send(chartsJob, {
       action: 'set',
       ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef'].filter(k => own(v, k)).map(k => [k, v[k]]))
-    }, false),
-    verdictUndo = async (chartsJob, token) => typeof token !== 'string' ? {
+    }, false, launcher),
+    verdictUndo = async (chartsJob, token, launcher) => typeof token !== 'string' ? {
       state: 'refused',
       reason: 'bad-args'
     } : send(chartsJob, {
       action: 'undo',
       token
-    }, true);
+    }, true, launcher);
   /** La livraison (SOG-0903 lot B2) : les verdicts du pilote qui partent avec la prochaine version. `chartDeliveryPlan()` : base/charts { action: 'delivery' } (lecture seule, forme FERMÉE de tools/charts_delivery.py) →
    *  { state: 'ok', repo (un dépôt git à la racine : le poste de l'auteur), toExport, exported, delivered, entries: [{ sha256, page, icao, verdict, kind, was? (le verdict retiré), name?, runway? }], truncated, dropped } | { state: 'busy' | 'unavailable' |
    *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et
@@ -1348,16 +1350,16 @@
         };
       }
     },
-    chartWithdraw: (chartsJob, v) => withdrawing(chartsJob, v, 'withdraw'),
-    chartWithdrawUndo: (chartsJob, v) => withdrawing(chartsJob, v, 'withdraw-undo')
+    chartWithdraw: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw', launcher),
+    chartWithdrawUndo: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw-undo', launcher)
   };
-  const withdrawing = async (chartsJob, v, action) => !plain(v) ? {
+  const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? {
     state: 'refused',
     reason: 'bad-args'
   } : send(chartsJob, {
     action,
     ...Object.fromEntries(['sha256', 'page', 'icao'].filter(k => own(v, k)).map(k => [k, v[k]]))
-  }, true); // sans jeton : comme l'annulation d'un verdict
+  }, true, launcher); // sans jeton : comme l'annulation d'un verdict
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {
     const codes = [...new Set(cards.map(c => c.icao))].sort(),

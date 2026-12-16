@@ -5532,3 +5532,123 @@ def k1819(c):
     c.eq(r['known'], 123456, 'after `queue()` the card that carries `bytes` can be drawn: the bound is the size the queue gave', what='known')
     c.eq((r['otherPage'], r['otherSha'], r['nobytes'], r['toobig']), (0, 0, 0, 0), 'another page, another sha, a card with no `bytes` and a card dropped as invalid (bytes over 32 MB) stay unknown', what='unknown')
     c.eq((r['state2'], r['first'], r['last'], r['gone']), ('ok', 1000, 1000 + 2499, 0), 'a queue of 2500 cards (a real workstation has far more than the 2000 of the index of link()): the FIRST card and the last are known, and the cards of the old queue are gone (the table is replaced by each queue read)', what='long queue')
+
+
+@case('K1831', "The channel of the atomic gestures (16 Dec 2026, the rule of the user: « un geste sur UN objet n'est JAMAIS refusé parce qu'un travail de fond tourne »; tools/atomic_gestures.py, POST /__setup/charts-verdict): a verdict, a calage by hand or an undo "
+      "is written while a background reading holds the place of the jobs, at once and without touching that job; the verbs are a closed list, the body strict and at most 64 KiB, the guards those of the page of the workstation, "
+      "the channel runs no git, no process, no network, no PDF, writes only verdicts.json, and two gestures at once are written one after the other", 'K', static=True,
+      rule="Sécurisation (16 Dec 2026, conditions of the channel): route under /__setup/ with the full guard, POST only, no LAN, body at most 64 KiB, strict JSON; a CLOSED list of verbs each checked by charts_verdict.check; never git, a process, the network, "
+           "a PDF or a job; one file only, atomic, under the lock of the one writer, awaited at most one second; the cases")
+def k1831(c):
+    import ast
+    import threading
+    import time
+    A = _mod()
+    RJ = _verbs()
+    import atomic_gestures as G
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    read, _ = RJ.REGISTRY[('base', 'charts')]
+    src = lambda name: (c.root / 'tools' / name).read_text(encoding='utf-8')  # noqa: E731
+
+    class H:      # the handler as the guards of a page of this workstation see it
+        def __init__(self, ok=True, lan=False, host=True, site='same-origin'):
+            self.client_address = ('127.0.0.1', 1)
+            self.headers = {'Sec-Fetch-Site': site}
+            self.ok, self.lan, self.host, self.sent = ok, lan, host, None
+
+        _lan = lambda self: self.lan  # noqa: E731
+        _relay = lambda self: False  # noqa: E731
+        _local_host = lambda self: self.host  # noqa: E731
+        _allowed = lambda self: self.ok  # noqa: E731
+
+        def _json(self, v, status=200):
+            self.sent = (status, v)
+            return self.sent
+
+    def post(data, a, **kw):
+        h = H(**kw)
+        G.post(h, a if isinstance(a, bytes) else json.dumps(a).encode('utf-8'), data)
+        return h.sent
+
+    c.eq(sorted(G.ACTIONS), ['set', 'undo', 'withdraw', 'withdraw-undo'], 'the closed list of verbs: the actions of base/charts-verdict that write verdicts.json (`deliver` writes another file and stays a job)', what='verbs')
+    # nothing in the channel starts a process, reaches the network, opens a PDF, runs git, or builds a name to call
+    tree = {n: ast.parse(src(n)) for n in ('atomic_gestures.py', 'charts_verdict.py')}
+    imports = {n: {a.name.split('.')[0] for x in ast.walk(t) if isinstance(x, (ast.Import, ast.ImportFrom)) for a in (x.names if isinstance(x, ast.Import) else [ast.alias(name=(x.module or ''))])} for n, t in tree.items()}
+    bad = {n: sorted(i & {'subprocess', 'socket', 'urllib', 'http', 'ssl', 'ftplib', 'smtplib', 'pdf_guard', 'pdf_pool', 'pypdf', 'pdfplumber', 'data_sync', 'regen_jobs', 'importlib', 'multiprocessing', 'ctypes'}) for n, i in imports.items()}
+    c.eq(bad, {'atomic_gestures.py': [], 'charts_verdict.py': []}, 'no process, no network, no PDF reader, no synchronisation, no job in the files of the channel', what='imports')
+    names = {n: {x.id for x in ast.walk(t) if isinstance(x, ast.Name)} | {x.attr for x in ast.walk(t) if isinstance(x, ast.Attribute)} for n, t in tree.items()}
+    c.eq(sorted(names['atomic_gestures.py'] & {'getattr', 'setattr', '__import__', 'eval', 'exec', 'compile', 'open', 'system', 'popen', 'Popen', 'run_in_executor'}), [], 'no dispatch by a built name, no eval, no file opened by the channel itself', what='names')
+    c.ok("'git'" not in src('atomic_gestures.py').replace('git, a process', '') and 'commit' not in re.sub(r'#.*|""".*?"""', '', src('atomic_gestures.py'), flags=re.S), '', 'the module says no git and calls none', what='no git')
+    d = Data()
+    try:
+        file = d.path(*A.FOLDER, A.NAME)
+        with open(file, 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        vfile = os.path.join(d.root, *A.FOLDER, CV.NAME)
+        cards = lambda: {k['page']: k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards']}  # noqa: E731
+        good = lambda p, **kw: {'action': 'set', 'sha256': sha('queue'), 'page': p, 'icao': 'LFXA', 'print': cards()[p]['print'], 'verdict': 'good', **kw}  # noqa: E731
+        # the guards and the form: refused before anything is read or written
+        c.eq([post(d.root, good(1), ok=False)[0], post(d.root, good(1), lan=True)[0], post(d.root, good(1), host=False)[0], post(d.root, good(1), site='cross-site')[0]], [403] * 4,
+             'a header of the setup pages missing, the local network, a host that is not this workstation, another site: refused (403)', what='guards')
+        c.eq([post(d.root, b'x' * (G.MAX_BODY + 1))[0], post(d.root, b'')[0], post(d.root, b'{"action":')[0], post(d.root, b'["set"]')[0], post(d.root, b'{"action":"set","action":"undo"}')[0]], [413, 400, 400, 400, 400],
+             'a body over 64 KiB (413), an empty one, a truncated one, one that is not an object, a repeated key (400)', what='body')
+        c.eq([post(d.root, {**good(1), 'x': 1})[0], post(d.root, {k: v for k, v in good(1).items() if k != 'print'})[0], post(d.root, {'action': 'deliver'})[0], post(d.root, {'action': 'purge'})[0], post(d.root, {'action': 'undo'})[0]], [400] * 5,
+             'a key more or less, `deliver`, an unknown verb: refused (400), nothing built from the name', what='verb')
+        c.eq(os.path.exists(vfile), False, 'nothing refused wrote a file', what='nothing written')
+        # a background reading holds the place of the jobs: the gesture goes by, answers at once, and the job is not touched
+        gate = threading.Event()
+        started = threading.Event()
+        held = {}
+
+        def background(job, a, ctx):
+            started.set()
+            gate.wait(20)
+            held['seen'] = job.cancelled()
+            return {'ok': True}
+        import regen_jobs as RG
+        jb = RG.Jobs({('base', 'charts-build'): (background, lambda a: {})}, {'data': d.root})
+        jb.start('base', 'charts-build', {}, '')
+        c.ok(started.wait(5), 'the reading did not start', 'the background reading runs')
+        t0 = time.monotonic()
+        r = post(d.root, good(1))
+        took = time.monotonic() - t0
+        c.eq((r[0], r[1].get('ok'), r[1]['card']['status'], os.path.exists(vfile)), (200, True, 'verified', True), 'a verdict while a background reading holds the place: written and answered, no `busy`', what='during a job')
+        c.ok(took < 1.0, took, 'and at once (under one second)')
+        rm = post(d.root, {'action': 'set', 'sha256': sha('queue'), 'page': 2, 'icao': 'LFXA', 'print': cards()[2]['print'], 'verdict': 'manual', 'georef': dict(_MANUAL)})
+        c.eq((rm[1]['card']['status'], rm[1]['card']['method']), ('verified', 'manual'), 'a calage laid by hand: the same', what='by hand')
+        c.eq(post(d.root, {'action': 'undo', 'token': rm[1]['token']})[1]['card']['status'], 'nogrid', 'its undo: the same', what='undo')
+        c.eq((jb.cur.data['state'], jb.cur.cancel_at, 'seen' in held), ('running', None, False), 'the background reading was neither cancelled, nor replaced, nor finished by the gestures', what='job untouched')
+        gate.set()
+        # only verdicts.json was written under data/local/charts/
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME]), 'the channel wrote verdicts.json only: neither the chart file nor the file of local sources, no other file', what='one file')
+        # two gestures at once, on the same file: both written, one after the other, never half a file
+        out = []
+        pages = [p for p, k in cards().items() if k['status'] in ('pending', 'verified', 'refused')][:2]
+        bodies = [good(p, verdict='bad' if i else 'good') for i, p in enumerate(pages * 2)]      # read before the threads start: the queue is read one at a time
+
+        def one(body):
+            out.append(post(d.root, body))
+        ts = [threading.Thread(target=one, args=(b,)) for b in bodies]
+        [t.start() for t in ts]
+        [t.join(10) for t in ts]
+        doc = json.loads(open(vfile, 'rb').read())
+        c.eq((sorted({s[1].get('ok') for s in out}), {v['page'] for v in doc['verdicts']} >= set(pages), doc['schema']), ([True], True, 1), 'four gestures at once on the file: all four answered ok, the file whole and holding both pages', what='concurrent')
+        # a writer that holds the lock for a moment is awaited (at most one second): not `busy`; past that, `busy`
+        CV._WRITE.acquire()
+        threading.Timer(0.3, CV._WRITE.release).start()
+        r = post(d.root, good(pages[0], verdict='bad'))
+        c.eq((r[1].get('ok'), r[1]['card']['status']), (True, 'refused'), 'the one writer busy for 0.3 s: the gesture waits for it and is written', what='waits')
+        CV._WRITE.acquire()
+        saved, CV.WAIT_S = CV.WAIT_S, 0.1
+        try:
+            r = post(d.root, good(pages[0]))
+        finally:
+            CV.WAIT_S = saved
+            CV._WRITE.release()
+        c.eq(r, (200, {'ok': False, 'reason': 'busy'}), 'past the wait only: busy (a defect to report, never a queue)', what='busy')
+    finally:
+        d.close()
+    # the route: under /__setup/, POST only, this workstation only, with a small body
+    launch = src('launch.py')
+    c.ok("@route('POST', '/__setup/charts-verdict', public='poste')" in launch and "if path == '/__setup/charts-verdict': limit = min(limit, 64 * 1024)" in launch, '', 'the route is a POST of this workstation, its body capped before it is read', what='route')

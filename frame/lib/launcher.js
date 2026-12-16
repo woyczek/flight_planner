@@ -142,7 +142,9 @@ export const withScreen = (decl, screen) => ({
   screen
 });
 export const jobsFor = (client, info, who) => client && info && !info.lan ? client.forModule({
-  routes: ['regen/job']
+  routes: ['regen/job',
+    'charts-verdict'
+  ] // charts-verdict : le canal des gestes atomiques (tools/atomic_gestures.py), jamais derrière un travail
 }, {
   author: () => who || ''
 }) : null;

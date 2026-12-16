@@ -43,6 +43,7 @@ PAGE_KEYS = {'action', 'sha256', 'page', 'icao'}      # `withdraw` and `withdraw
 MAX_SPAN = 5.0      # degrees: a chart that covers more than this, in longitude or latitude, is not a chart of an aerodrome
 FRAME_KEYS = {'frame', 'box', 'corners'}
 
+WAIT_S = 1.0      # how long a gesture waits for the one writer (another gesture, a few milliseconds) and for the chart file when a reader holds it a moment: never refused for a job, `busy` only past this
 _WRITE = threading.Lock()
 _UNDO = collections.OrderedDict()      # token -> (key, the entry before, the entry set): memory only
 
@@ -265,18 +266,30 @@ def _withdraw(data, doc, entries, args):
     return {'ok': False, 'reason': why} if why else {'ok': True, 'card': _card(data, doc, key)}
 
 
+def _loaded(data, cancelled):
+    """The chart file, read as `aero_charts._load` does, but a reader that holds it a moment (`busy`) or the replacement of the file by a build (an OSError of the instant) is waited for, WAIT_S at most."""
+    end = time.monotonic() + WAIT_S
+    while True:
+        try:
+            return AC._load(data, cancelled)
+        except (AC.Refused, OSError) as e:
+            if (isinstance(e, AC.Refused) and e.code != 'busy') or time.monotonic() >= end:
+                raise
+            time.sleep(0.02)
+
+
 def run(job, args, ctx):
     """`base/charts-verdict`: { ok: True, token, card } | { ok: False, reason } with reason `busy` | `unavailable` | `unknown` (no such page, or not the aerodrome's) | `changed` | `no-calage` (good or bad
     on a page without a calage) | `too-many` | `too-large` | `bad-file` | `unwritable`. The card is the page as the queue now says it. Never an exception, never a path."""
     data = ctx['data']
-    if not _WRITE.acquire(blocking=False):
+    if not _WRITE.acquire(timeout=WAIT_S):
         return {'ok': False, 'reason': 'busy'}
     try:
         if args['action'] == 'deliver':      # the export (the complete file of the delivered verdicts and the owner's): tools/charts_delivery.py
             import charts_delivery
             return charts_delivery.deliver(data)
         try:
-            doc, _st = AC._load(data, job.cancelled)
+            doc, _st = _loaded(data, job.cancelled)
         except AC.Refused as r:
             return {'ok': False, 'reason': 'busy' if r.code == 'busy' else 'unavailable'}
         except (AC.Cancelled, OSError):
