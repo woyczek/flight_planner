@@ -18,7 +18,8 @@ import {
 } from './planches_traces.js';
 import {
   paintAids,
-  shows
+  shows,
+  groundWords
 } from './planches_aids.js';
 import {
   fill,
@@ -101,7 +102,7 @@ export function createPane(host, {
   lang,
   onAidsFailed = () => {}
 }) {
-  host.innerHTML = `<div class="pl-gl" data-gl></div><canvas class="pl-traces" data-traces aria-hidden="true"></canvas><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div>
+  host.innerHTML = `<div class="pl-gl" data-gl></div><canvas class="pl-traces" data-traces aria-hidden="true"></canvas><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div><div class="pl-attrib" data-attrib hidden></div>
 <div class="pl-pages" data-pages data-pa-ignore hidden></div><p class="pl-msg" data-msg role="status" hidden></p>`;
   const gl = host.querySelector('[data-gl]'),
     pageBox = host.querySelector('[data-page]'),
@@ -153,6 +154,10 @@ export function createPane(host, {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (!map || !seen) return;
+    // l'attribution d'OpenStreetMap, au coin de la carte tant que le sol est dessiné
+    const attrib = host.querySelector('[data-attrib]');
+    attrib.hidden = !(aids && !aids.note && aids.ground?.items?.length && shows('ground'));
+    attrib.textContent = attrib.hidden ? '' : groundWords()?.attribution || '';
     // l'aide de calage d'abord (elle est SOUS les tracés), puis les tracés
     const view = map.getBounds();
     paintAids(ctx, (lat, lon) => map.project([lon, lat]), aids, {

@@ -19,19 +19,20 @@ const ON = {
 };
 
 /** Ce que l'aide montre sous chaque genre de carte, à UN endroit : les calques à case, dans l'ordre de la légende. Les pistes (ou la FATO) sont dessinées d'office,
- *  sans case. Une VAC n'a pas de calque de procédures (elle n'a pas de genre de procédure) ni de routes ; une carte de sol n'a que ses pistes (les voies de
- *  circulation viendront quand la Carte exportera leur calque). */
+ *  sans case. Une VAC n'a pas de calque de procédures (elle n'a pas de genre de procédure) ni de routes ; une carte de sol a ses pistes et le sol du terrain
+ *  (les voies de circulation, les aires, les points d'attente), peint par le peintre du sol de la Carte. */
 const INSTRUMENT = ['aids', 'procedures', 'airspaces', 'airways'],
-  VISUAL = ['vfr', 'aids', 'airspaces'];
+  VISUAL = ['vfr', 'aids', 'airspaces'],
+  GROUND = ['ground'];
 export const LAYERS_BY_KIND = Object.freeze({
   VAC: VISUAL,
   VACH: VISUAL,
   IAC: INSTRUMENT,
   SID: INSTRUMENT,
   STAR: INSTRUMENT,
-  ADC: [],
-  APDC: [],
-  GMC: []
+  ADC: GROUND,
+  APDC: GROUND,
+  GMC: GROUND
 });
 
 /** Brancher le peintre commun (modules/maps/paint_aids.js, tel quel : `usePainter(await import(...))`) ; autre chose le débranche. */
@@ -78,8 +79,12 @@ const FILLED = {
   aids: d => d.navaids.length + d.points.length,
   procedures: d => d.procedures.length,
   airspaces: d => d.airspaces.length,
-  airways: d => d.airways.length
+  airways: d => d.airways.length,
+  ground: d => d.ground?.items?.length || 0
 };
+
+/** Les mots du calque « sol », ceux de la Carte (son nom en quatre langues, l'attribution d'OpenStreetMap), ou null tant que le peintre n'est pas là. */
+export const groundWords = () => painter?.GROUND_WORDS || null;
 
 /** Allumer ou éteindre un calque (le choix du pilote reste d'une carte à l'autre). */
 export const shows = k => ON[k] !== false;
@@ -113,6 +118,18 @@ export function boxAround(points) {
 
 const finite = p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon);
 
+/** Sous une carte de sol : le sol du terrain tel que CE poste le garde (aucune lecture au réseau d'ici) et les pistes. Un sol absent laisse son calque écrit,
+ *  éteint : la page le dit, sans phrase sur les points de la base. */
+async function readGround(A, card, out) {
+  const ask = fn => Promise.resolve().then(fn).catch(() => null),
+    [ground, runways] = await Promise.all([ask(() => A.ground?.(card.icao)), ask(() => A.runways?.(card.icao))]);
+  return {
+    ...out,
+    ground: ground || null,
+    runways: Array.isArray(runways) ? runways.filter(finite) : []
+  };
+}
+
 /** Ce que la base donne pour aider à caler une carte posée sur `corners` : { layers, navaids, points, procedures: [{ parts, n, dash }], vfr, note, noPosition }.
  *  `note` ('' | 'noAirfield' | 'noPainter' | 'none' | 'unread') est la phrase vraie quand il n'y a rien à montrer ; `noPosition` : une carte à vue dont le terrain
  *  n'a pas de position dans la base (ni piste ni FATO, les autres calques restent). Un genre sans calque (cartes de sol, autres) rend null. */
@@ -131,6 +148,7 @@ export async function readAids(A, card, corners) {
     airspaces: [],
     airways: [],
     runways: [],
+    ground: null,
     magVar: null,
     note: ''
   };
@@ -138,6 +156,7 @@ export async function readAids(A, card, corners) {
     ...out,
     note: 'noPainter'
   };
+  if (layers.includes('ground')) return readGround(A, card, out);
   const ask = fn => Promise.resolve().then(fn).catch(() => null),
     known = typeof A?.aerodromes === 'function' ? await ask(() => A.aerodromes({
       icao: card.icao
@@ -224,6 +243,7 @@ export function paintAids(ctx, toC, data, size, dark = false, bbox = null) {
       airspaces: data.airspaces,
       airways: data.airways,
       runways: data.runways,
+      ground: data.ground,
       magVar: data.magVar,
       procedures: data.procedures,
       // un calque hors de la table du genre ne se dessine jamais (le peintre allume de lui-même ceux qu'on ne nomme pas)

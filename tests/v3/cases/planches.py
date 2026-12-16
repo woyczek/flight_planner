@@ -112,9 +112,10 @@ def _stub(cfg):
       A.aerodromes = async q => cfg.airfields.filter(a => a.icao === q.icao && !(cfg.aids.missing || []).includes(a.icao));
       A.airspaces = async q => { window.__pl.aidQueries.push({ what: 'airspaces', bbox: q.bbox }); return structuredClone(cfg.aids.airspaces || []) };
       A.airways = async q => { window.__pl.aidQueries.push({ what: 'airways', bbox: q.bbox }); return structuredClone(cfg.aids.airways || []) };
-      A.runways = async icao => { (window.__pl.runwayQueries = window.__pl.runwayQueries || []).push(icao); return structuredClone(cfg.aids.runways || []) };
+      A.runways = async icao => { (window.__pl.runwayQueries = window.__pl.runwayQueries || []).push(icao); return structuredClone((cfg.aids.runwaysBy || {})[icao] || cfg.aids.runways || []) };
       A.navaids = async q => { window.__pl.aidQueries.push({ what: 'navaids', bbox: q.bbox }); return structuredClone(cfg.aids.navaids || []) };
       A.points = async q => { window.__pl.aidQueries.push({ what: 'points', bbox: q.bbox }); return structuredClone(cfg.aids.points || []) };
+      A.ground = async icao => structuredClone((cfg.aids.ground || {})[icao] || null);
       A.procedures = async (icao, q) => { window.__pl.aidQueries.push({ what: 'procedures', icao, kind: q.kind, runway: q.runway || '' }); return structuredClone((cfg.aids.procs || {})[q.kind] || []) } }
     A.vfrRoutes = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? { ad: icao, points: [{ code: 'E', lat: a.lat + .03, lon: a.lon + .08, origin: 'published' }, { code: 'W', lat: a.lat - .02, lon: a.lon - .08, origin: 'published' },
       ...(cfg.placed || []).map(p => ({ code: p.code, lat: a.lat + p.dy, lon: a.lon + p.dx, origin: 'manual' }))] } : null };
@@ -2122,4 +2123,50 @@ def l1442(c):
     for key, kind in kinds:
         _pick(c, SHA[key], 'LFXB', 'pending')
         c.until("!!document.querySelector('[data-planches] .pl-legend i[data-k=runway]')", timeout=25000, what=f'the runway under a {kind}')
+
+
+@case('L1443', 'Cartes: under a ground chart the layer « Sol » of the Map, lit, with its box and the OpenStreetMap attribution; without the ground of the airfield the row stays written, off, with its cause',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 Dec 2026: « paintAids reçoit un calque sol pour les cartes de sol (GMC, ADC, APDC) », key `ground`, on at first, the words of the Map')
+def l1443(c):
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXA')
+    lat, lon = a['lat'], a['lon']
+    ground = {'source': 'osm', 'attribution': 'OSM', 'items': [
+        {'id': 'w1', 'kind': 'twy', 'name': 'A', 'line': [[lon - .006, lat + .002], [lon, lat + .003], [lon + .006, lat + .002]]},
+        {'id': 'w2', 'kind': 'apron', 'name': 'P1', 'point': [lon, lat + .005]},
+        {'id': 'n1', 'kind': 'hold', 'name': 'A1', 'point': [lon - .003, lat + .0025]}]}
+    near = {'frame': 'bl', 'box': BOX, 'corners': corners('LFXA', scale=12000)}
+    two = [card('vac', 'LFXA', 'ADC', 'pending', 'grid', name='Carte d’aérodrome inventée', georef=near),
+           card('ils', 'LFXB', 'GMC', 'pending', 'grid', name='Carte de sol inventée',
+                georef={'frame': 'bl', 'box': BOX, 'corners': corners('LFXB', scale=12000)})]
+    b = next(x for x in AIRFIELDS if x['icao'] == 'LFXB')
+    runway = lambda f: [{'id': '09', 'lat': f['lat'] - .001, 'lon': f['lon'] - .006}, {'id': '27', 'lat': f['lat'] + .001, 'lon': f['lon'] + .006}]
+    aids = {'ground': {'LFXA': ground}, 'runwaysBy': {'LFXA': runway(a), 'LFXB': runway(b)}}
+    state = "[...document.querySelectorAll('[data-planches] .pl-legend [data-layer=ground]')].map(b => [b.checked, b.disabled])"
+    row = "(document.querySelector('[data-planches] .pl-legend [data-layer=ground]')?.closest('li')?.textContent || '').trim()"
+    note = "(document.querySelector('[data-planches] [data-attrib]:not([hidden])')?.textContent || '')"
+    _open(c, cards=two, aids=aids, ship=True)
+    _pick(c, SHA['vac'], 'LFXA', 'pending')
+    c.js(_REAL_PAINTER)
+    c.until("!!document.querySelector('[data-planches] [data-layer=ground]:checked')", timeout=25000, what='the layer of the ground, lit')
+    c.eq(c.js(f'() => {state}'), [[True, False]], 'with its box')
+    for _ in range(2):      # off and on again: the noting painter was put in after the first drawing
+        c.tap('[data-planches] [data-layer=ground]')
+    c.until("(window.__pl.real || []).some(p => p.r && p.r.ground > 0)", timeout=25000, what='the painter of the Map draws the taxiway, the apron, the holding point')
+    c.eq(c.js(f'() => {note}'), '© OpenStreetMap contributors, ODbL', 'the attribution in the corner')
+    if c.lang == 'fr':
+        c.eq([c.js(f'() => {row}'), c.text('[data-planches] [data-aids-note]') if c.count('[data-planches] [data-aids-note]') else ''], ['Sol', ''], 'the word of the Map, nothing about the points of the base')
+    c.settle()
+    _shot(c, 'L1443_sol')
+    c.tap('[data-planches] [data-layer=ground]')
+    c.wait(300)
+    c.eq(c.js(f'() => {note}'), '', 'the box puts the ground out, and its attribution')
+    c.tap('[data-planches] [data-layer=ground]')
+    _pick(c, SHA['ils'], 'LFXB', 'pending')
+    c.until("!!document.querySelector('[data-planches] [data-empty=ground]')", timeout=25000, what='no ground on this computer: the row stays written')
+    c.eq(c.js(f'() => {state}'), [[False, True]], 'off, and it cannot be lit')
+    if c.lang == 'fr':
+        c.eq(c.js(f'() => {row}'), 'Sol\u202f: pas encore lu pour ce terrain. La Carte le lit quand elle montre ce terrain.', 'with its cause')
+    c.settle()
+    _shot(c, 'L1443_sol_absent')
 

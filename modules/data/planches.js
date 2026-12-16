@@ -24,6 +24,7 @@ import {
 import {
   readAids,
   layersOf,
+  groundWords,
   setLayer,
   shows,
   procKindOf
@@ -153,6 +154,8 @@ const NOTE = 'planches-verdict',
 /* les espaces sont dessinés en bleu ou en rouge selon leur classe : la pastille garde un contour neutre */
 [data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
+[data-planches] .pl-legend i[data-k=ground]{background:#555}
+[data-planches] .pl-attrib{position:absolute;right:6px;top:6px;z-index:3;font-size:11px;background:rgba(255,255,255,.85);color:#333;padding:1px 5px;border-radius:3px}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
 [data-planches] [data-reload-app]+.pl-why{margin:6px 0 var(--sog-gap)}
@@ -411,9 +414,16 @@ function aidsLegend() {
     aids: TXP.legendAids,
     procedures: TXP.legendProcs,
     airspaces: TXP.legendAirspaces,
-    airways: TXP.legendRoutes
+    airways: TXP.legendRoutes,
+    ground: groundWords()?.name
   };
-  return layersOf(V.aids).map(([k, on]) => [k, words[k], on]);
+  const rows = layersOf(V.aids).map(([k, on]) => [k, words[k], on]),
+    a = V.aids;
+  // le sol que ce poste n'a pas : la ligne reste écrite, éteinte, avec sa cause
+  if (a && !a.note && a.layers.includes('ground') && !rows.length) rows.push(['ground', TXP.legendNoGround, false, {
+    empty: true
+  }]);
+  return rows;
 }
 
 /** Une légende : une ligne par ligne [clé, texte, allumé] ; une ligne qui porte « allumé » (vrai ou faux) est un calque, avec sa case ; rien
