@@ -623,11 +623,11 @@ def l1406(c):
     c.ok(c.js(_SHIP)['open'], 'cancel', '« Annuler » puts the line back, nothing written')
     c.tap('[data-planches] [data-ship-open]')
     c.tap('[data-planches] [data-ship-write]')
-    c.until("window.__pl.delivered === 1 && !!document.querySelector('[data-planches] [data-ship-done]')", what='the export is written and said')
+    c.until("window.__pl.delivered === 1 && window.__notes.some(n => n.startsWith('Export enregistré.') || n.startsWith('Export saved.') || n.startsWith('Export gespeichert.') || n.startsWith('Exportación guardada.'))", what='the export is written and said')
     got = c.js(_SHIP)
     c.ok(not got['open'] and got['waiting'] == '', got['text'], 'after the export nothing waits')
     if fr:
-        c.eq(got['done'], 'Export enregistré : 4 calages relus.', 'the confirmation')
+        c.eq(got['done'], '', 'the confirmation is the floating note, without a number: the banner alone counts')
         c.eq(got['exported'], '5 calages dans l’export\u202f: ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.', 'cumulative: the count does not go back to « attendent » nor to zero')
     _shot(c, 'L1406_fait')
     if not wide:
@@ -800,7 +800,7 @@ def l1409(c):
     c.until("!!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", what='withdrawn again')
     c.tap('[data-planches] [data-ship-open]')
     c.tap('[data-planches] [data-ship-write]')
-    c.until("window.__pl.delivered === 1 && !!document.querySelector('[data-planches] [data-ship-done]')", what='the export is written')
+    c.until("window.__pl.delivered === 1 && window.__notes.some(n => n.startsWith('Export enregistré.') || n.startsWith('Export saved.') || n.startsWith('Export gespeichert.') || n.startsWith('Exportación guardada.'))", what='the export is written')
     _pick(c, SHA['old'], 'LFXD', 'pending')
     got = c.js(_FACT)
     c.ok(not {'withdraw', 'withdrawUndo'} & set(c.js(gest)), str(c.js(gest)), 'once written there is no button: it is undone by giving a verdict')
@@ -1049,7 +1049,7 @@ def l1421(c):
 
 def _seen(c, expr, what, timeout=30000):
     """`c.until` for a page served by the REAL launcher: its Content-Security-Policy refuses the evaluation of a text IN the page, which `wait_for_function` does from its second
-    try on (the wait then never ends, however true the expression becomes); the expression is asked from outside, again and again."""
+    try on; the expression is asked from outside, again and again."""
     import time
     end = time.monotonic() + timeout / 1000
     while not c.js(f'() => !!({expr})'):
@@ -1058,9 +1058,10 @@ def _seen(c, expr, what, timeout=30000):
         c.page.wait_for_timeout(100)
 
 
-def _trial_launcher(data):
+def _trial_launcher(data, root=None):
     """The real tools/launch.py of this tree, on a FREE port (never 8000 nor 8001: those are the launchers of the user), with a throw-away data folder and no simulator
     (`--no-sim`): (process, port).  It serves the suite itself, so the page is opened on its origin and asks the real verbs.  The caller stops it by its pid.
+    `root`: another copy of the suite to serve (a case that needs its own delivered file never writes into the tree of the repository).
     Its user profile is an EMPTY folder of the trial: the launcher looks for eAIP packages in « Downloads », and a trial never reads the folders of the author."""
     import http.client
     import os
@@ -1079,7 +1080,7 @@ def _trial_launcher(data):
     log = open(Path(data).parent / 'launcher.log', 'w')
     home = Path(data).parent / 'home'
     (home / 'Downloads').mkdir(parents=True, exist_ok=True)
-    p = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log,
+    p = subprocess.Popen([sys.executable, str(Path(root or ROOT) / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log,
                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(Path(data).parent), env={**os.environ, 'PYTHONUTF8': '1', 'USERPROFILE': str(home), 'HOME': str(home)})
     for _ in range(80):
         try:
@@ -1194,10 +1195,7 @@ def l1420(c):
             except Exception:
                 proc.kill()
         journal = data / 'local' / 'last_results.json'       # a job of the launcher that wrote: its name is in the journal, said with the failure
-        # the launcher runs its own reading of the charts when the page opens (base/charts-build): its three files may move; anything else written by the trial is a write of the page
-        after, own = _tree(td), ('last_results.json', 'pages.json', 'local-sources.json')
-        moved = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k) and not k.endswith(own))
-        c.eq(moved, [], 'nothing was written by the page in the folder of the trial (no verdict, no calibration, no export)' +
+        c.eq(_tree(td), before, 'nothing was written in the folder of the trial (the author’s data is never reached)' +
              (f' — journal: {journal.read_text(encoding="utf-8")[:600]}' if journal.exists() else ''))
 
 
@@ -1806,6 +1804,9 @@ def l1437(c):
     _pick(c, SHA['rnav'], 'LFXA', 'uncalibrated')
     c.eq(c.js(gest), ['byHand', 'notAMap', 'pass'], 'no calibration: nothing to judge')
     c.eq(c.js(main), [], 'a page not read yet: the next step is the link of its sentence, no button is pushed forward')
+    c.eq(c.js("""async () => { const url = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/planches_model.js'));
+      const M = await import(url); return ['few-graduations', 'no-frame', 'no-position', 'base-unreadable', 'skewed-graduations', 'unread', ''].map(cause => M.byHandFirst({ status: 'uncalibrated', cause })) }"""),
+         [True, True, True, True, True, False, False], 'every cause makes « Caler à la main » the main gesture, but a page not read')
     _shot(c, 'L1437_pas_lue')
     _pick(c, SHA['vacb'], 'LFXB', 'uncalibrated')
     c.eq(c.js(main), ['byHand'], 'no automatic calibration to expect: « Caler à la main » is the main button')
@@ -1871,7 +1872,7 @@ def l1438(c):
     _open(c, cards=[{**heli, 'icao': 'LFXA'}], aids={**aids, 'runways': []}, ship=True)
     _plate_shown(c)
     c.until("!!document.querySelector('[data-planches] .pl-fato')", timeout=25000, what='the FATO of the heliport')
-    c.until("[...document.querySelectorAll('[data-planches] .pl-legend li')].some(x => x.textContent.trim() === 'FATO')", what='the legend names it')
+    c.until("[...document.querySelectorAll('[data-planches] .pl-legend li')].some(x => x.textContent.trim() === 'Hélistation')", what='the legend names it')
     c.eq(c.count('[data-planches] [data-aids-position]'), 0, 'nothing is said about a position')
     _shot(c, 'L1438_helistation')
     c.check_errors()
@@ -1894,12 +1895,122 @@ def l1439(c):
         c.eq((top('[data-chip]'), top('[data-ship-open]')), before, 'the head of the pane has not moved')
     c.tap('[data-planches] [data-ship-open]')
     c.until("!!document.querySelector('[data-planches] [data-ship-list]')", what='the list of what will be saved')
-    got = c.js("""(() => { const r = document.querySelector('[data-planches]'), u = r.querySelector('[data-ship-list]'), b = r.querySelector('[data-ship-write]').getBoundingClientRect();
-      return { above: b.bottom <= u.getBoundingClientRect().top, seen: b.top >= 0 && b.bottom <= innerHeight, scrolls: u.scrollHeight > u.clientHeight + 100,
+    got = c.js("""(() => { const r = document.querySelector('[data-planches]'), u = r.querySelector('[data-ship-list]'), b = r.querySelector('[data-ship-write]').getBoundingClientRect(),
+      x = r.querySelector('[data-ship-cancel]').getBoundingClientRect();
+      return { above: b.bottom <= u.getBoundingClientRect().top, seen: b.top >= 0 && b.bottom <= innerHeight, scrolls: u.scrollHeight > u.clientHeight + 100, line: Math.abs(b.top - x.top) < 1,
         over: document.documentElement.scrollWidth - innerWidth, word: r.querySelector('[data-ship-write]').textContent.trim() } })()""")
-    c.eq((got['above'], got['seen'], got['scrolls'], got['over'] <= 0), (True, True, True, True), f'the two buttons above the list, on screen; the list scrolls by itself; nothing sticks out ({got})')
+    c.eq((got['above'], got['seen'], got['scrolls'], got['line'], got['over'] <= 0), (True, True, True, True, True),
+         f'the two buttons on ONE line above the list, on screen; the list scrolls by itself; nothing sticks out ({got})')
     if c.lang == 'fr':
         c.eq(got['word'], 'Enregistrer l’export (30)', 'the verb of the page')
     _shot(c, 'L1439_liste_longue')
     c.check_errors()
+
+
+@case('L1440', 'Cartes: without the launcher of the computer (a phone paired or with no launcher), the page says where the charts are checked',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 16 Dec 2026: the sentence a real telephone shows on this page, read at 390')
+def l1440(c):
+    for state in ('paired', 'no-launcher'):
+        _open(c, ready=False, launcher=False, queue={'state': state})
+        c.until("!!document.querySelector('[data-planches] .pl-state')", timeout=20000, what='the sentence of the page')
+        c.until("!/…$/.test(document.querySelector('[data-planches] .pl-state').textContent.trim())", what='the reading is over')
+        said = c.text('[data-planches] .pl-state')
+        if c.lang == 'fr':
+            c.ok(said.startswith('Les cartes se vérifient sur le poste du lanceur.'), said, f'{state}: where the charts are checked')
+        c.eq(c.count('[data-planches] [data-retry]'), 0, f'{state}: nothing to try again from here')
+        _shot(c, f'L1440_{state}')
+    c.check_errors()
+
+
+def _suite_copy(root):
+    """A throw-away copy of the suite at `root`: the tracked files (no case, no document, no decoration), an empty `.git` folder (the workstation that delivers) and NO delivered file."""
+    import shutil
+    import subprocess
+    from lib import ROOT
+    names = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, capture_output=True, check=True).stdout.decode('utf-8').split('\0')
+    for name in names:
+        if name and not name.startswith(('tests/', 'docs/', 'shared/deco/')) and name != 'frame/aerodb/chart_verdicts.json' and (ROOT / name).is_file():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, root / name)
+    (root / '.git').mkdir()
+
+
+@case('L1441', 'Cartes: against the REAL launcher on a throw-away copy of the suite — three verdicts, « Enregistrer l’export » says it in a note, then one of them arrives in the delivered file: the banner counts the two that are not in the suite yet, and the delivered chart says « livré »',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user and the ergonomist, 16 Dec 2026: no confirmation was seen on the real workstation; once the delivered file is there, only what is not in the suite is counted')
+def l1441(c):
+    import base64
+    import hashlib
+    import json
+    import sys
+    import tempfile
+    from pathlib import Path
+    from lib import ROOT, aero_docs
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import Data, document, entry, raw, _mod
+    A = _mod()
+    import aero_chart_local as L
+    pdfs = [base64.b64decode(pdf(n)) for n in ('LFXA APPROCHE A VUE', 'LFXB DEPART', 'LFXA VAC')]
+    sha_of = lambda b: hashlib.sha256(b).hexdigest()
+    pages = [entry(A, sha256=sha_of(b), page=1, aerodrome='LFXA', genres=['VAC'], title=f'VAC inventée {i}', titleFrom='page', genreFrom='review', georef=None, bytes=len(b))
+             for i, b in enumerate(pdfs)]
+    pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, suite = Path(td) / 'data', Path(td) / 'suite'
+        data.mkdir()
+        _suite_copy(suite)
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        for b in pdfs:
+            d.write_bytes(A.REVIEW + ('sources', sha_of(b) + '.pdf'), b)
+        # a manifest of the current readers: the launcher has nothing to read again when the page opens (no job of its own runs during the case)
+        geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha_of(pdfs[0]), 'size': 1000, 'mtime': 1}},
+                                  'read': {sha_of(pdfs[0]): {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}})
+        for path, value, policy in aero_docs(extra={'aerodromes': [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]}):
+            if policy == 'reference':
+                d.write_json(tuple(path.split('/')), value)
+        proc, port = _trial_launcher(data, root=suite)
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            c.page.wait_for_timeout(6000)       # the launcher sends Clear-Site-Data on the page: the frame starts again against the real launcher
+            queue = lambda: _seen(c, "!!document.querySelector('[data-planches] [data-chip]')", timeout=30000, what='the queue served by the real launcher is drawn')
+            chip = lambda k: c.js(f"+document.querySelector('[data-planches] [data-chip={k}] small').textContent")
+            queue()
+            c.tap('[data-planches] [data-chip=uncalibrated]')
+            for left in (2, 1, 0):
+                _seen(c, "!!document.querySelector('[data-planches] [data-gesture=notAMap]:not([disabled])')", timeout=30000, what='the page is shown')
+                c.tap('[data-planches] [data-gesture=notAMap]')
+                _seen(c, f"+document.querySelector('[data-planches] [data-chip=uncalibrated] small').textContent === {left}", timeout=30000, what='the verdict is written')
+            c.tap('[data-planches] [data-ship-open]')
+            c.tap('[data-planches] [data-ship-write]')
+            _seen(c, "window.__notes.some(n => n.startsWith('Export enregistré.'))", timeout=30000, what='« Export enregistré. » is said, on the real launcher')
+            banner = lambda: c.text('[data-planches] [data-ship-exported]')
+            _seen(c, "!!document.querySelector('[data-planches] [data-ship-exported]')", timeout=30000, what='the banner of what is in the export')
+            c.ok(banner().startswith('3 calages dans l’export'), banner(), 'three in the export')
+            _shot(c, 'L1441_exporte')
+            # the file arrives with the suite holding ONE of the three verdicts (what the author's session copies under frame/aerodb/)
+            [export] = list(data.rglob('chart_verdicts.json'))
+            doc = json.loads(export.read_text(encoding='utf-8'))
+            mine = doc['entries'][0]
+            (suite / 'frame' / 'aerodb' / 'chart_verdicts.json').write_bytes(
+                json.dumps({**doc, 'entries': [mine]}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8'))
+            c.page.reload()
+            _seen(c, "!!document.querySelector('[data-planches] [data-ship-exported]')", timeout=30000, what='the banner, after the delivery')
+            c.ok(banner().startswith('2 calages dans l’export'), banner(), 'only what is not in the suite is counted')
+            c.eq(c.count('[data-planches] [data-ship-open]'), 0, 'and nothing waits to be delivered')
+            c.tap('[data-planches] [data-chip=verified]')
+            words = c.js("[...document.querySelectorAll('[data-planches] [data-key] .pl-w')].map(e => e.textContent).sort()")
+            c.eq(words, ['dans l’export', 'dans l’export', 'livré'], 'the delivered chart says so, the two others are in the export')
+            _shot(c, 'L1441_livre')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
 

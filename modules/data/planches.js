@@ -61,7 +61,7 @@ const NOTE = 'planches-verdict',
 /* l'en-tête du volet (livraison, filtres, « Suivante ») reste en place : seules les cartes défilent. min-height : sur un écran très bas, c'est le volet entier qui défile */
 [data-planches] .pl-list>*{flex:none}
 [data-planches] .pl-list>[data-groups]{flex:0 1 auto;min-height:180px;overflow:auto}
-[data-planches] .pl-list:has([data-ship-list])>[data-groups]{min-height:64px}
+[data-planches] .pl-list:has([data-ship-fold][open])>[data-groups]{min-height:64px}
 [data-planches] .pl-list h2{margin:0 0 var(--sog-gap-s);font-size:1.15rem}
 [data-planches] .pl-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:var(--sog-gap-s)}
 [data-planches] .pl-chips button{min-height:var(--sog-touch);padding:0 8px;gap:8px;font-size:var(--sog-size-s)}
@@ -111,7 +111,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
 [data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
 [data-planches] .pl-vfr{font-weight:700;font-size:13px;color:#8a3b00;text-shadow:0 0 3px #fff,0 0 3px #fff}
-[data-planches] .pl-fato{display:grid;place-items:center;width:22px;height:22px;border:3px solid #7b1fa2;border-radius:50%;background:#fff;color:#7b1fa2;font:700 12px/1 sans-serif;pointer-events:none}
+[data-planches] .pl-fato{z-index:3;display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border:3px solid #7b1fa2;border-radius:50%;background:#fff;color:#7b1fa2;font:700 16px/1 Arial,sans-serif;pointer-events:none}
 [data-planches] .pl-keys{display:flex;flex-wrap:wrap;gap:12px 20px;margin:2px 0}
 [data-planches] .pl-keygroup{display:flex;flex-direction:column;gap:4px}
 [data-planches] .pl-keytitle{color:var(--sog-muted);font-size:var(--sog-size-s)}
@@ -136,10 +136,12 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend li{display:flex;align-items:center;gap:8px}
 [data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
 [data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
+[data-planches] .pl-legend i[data-k=heli]{width:10px;height:10px;margin:0 6px;box-sizing:border-box;border:2px solid #7b1fa2;border-radius:50%;background:#fff}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
-[data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#0b7285}
+[data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#1d4a9e}
 [data-planches] .pl-legend i[data-k=procedures]{background:#0b7285}
-[data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #c2255c}
+/* les espaces sont dessinés en bleu ou en rouge selon leur classe : la pastille garde un contour neutre */
+[data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
 [data-planches] .pl-legend i[data-k=reviewed]{background:#111}
@@ -346,7 +348,7 @@ function legendRows() {
   const shown = V.plate,
     tr = shown?.ok && shown.onMap ? V.traces : null;
   const aids = aidsLegend();
-  return shown?.ok && shown.onMap ? [shown.runway && ['runway', cardOf(V.key)?.kind === 'VACH' ? TXP.legendFato : TXP.legendRunway],
+  return shown?.ok && shown.onMap ? [shown.runway && (shown.heli ? ['heli', TXP.legendHeli] : ['runway', TXP.legendRunway]),
     // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
     shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], tr?.reviewed
     .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],

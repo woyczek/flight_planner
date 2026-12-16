@@ -782,8 +782,10 @@ their cause written.
 **What the screen does.** A queue at the left (chips « À vérifier · Non calées · Vérifiées · Refusées · Rééditées », type,
 airfield search, « Suivante à vérifier », charts grouped by airfield, the current flight's first, pages without a grid folded),
 the chart laid on the map at the right with the gestures « Calage bon », « Calage faux », « Caler à la main », « Passer »
-(without a calibration: « Caler à la main », « Ce n’est pas un plan », « Passer »). A verdict moves to the next chart and leaves a
-note with « Annuler ». A gesture that judges is off, its cause written, while the chart is not shown. Below 720 px: the queue,
+(without a calibration: « Caler à la main », « Ce n’est pas un plan », « Passer »). « Caler à la main » is the main button on a chart with no
+calibration and nothing automatic to expect (any cause but « pas lue »). A verdict, a calibration by hand included, moves to the next chart and
+leaves a note with « Annuler ». The legend and the layers under the chart follow its kind (`planches_aids.js`, `LAYERS_BY_KIND`); a heliport with
+no runway in the base gets a « H » at the position of its airfield (« Hélistation »). A gesture that judges is off, its cause written, while the chart is not shown. Below 720 px: the queue,
 then the chart.
 
 **Contract (`ctx.aerodb`)**
@@ -810,7 +812,9 @@ not the AIRAC cycle. A page point is in PDF user space, origin at the bottom lef
 
 **« Livrer mes calages » (`planches_ship.js`, visual contract `maquette/livrer_v2_*`, ergonomist’s « bon » of 15 Dec 2026).** One line under
 the title of the queue: the live count of the proofread verdicts that wait to be delivered (« n calages relus attendent d’être
-livrés »), one button; the button shows what will be written in the export (airfield, page, action), then writes it. The two buttons of that list (« Enregistrer l’export », cancel) stand ABOVE it and stay on screen, and the list scrolls by itself. The head of the pane (this block, the filters, « next one ») stays in place: only the cards scroll (the user, 16 Dec 2026). ALL the
+livrés »), one button; the button shows what will be written in the export (airfield, page, action), then writes it. The two buttons of that list (« Enregistrer l’export », cancel) stand ABOVE it and stay on screen, and the list scrolls by itself. The head of the pane (this block, the filters, « next one ») stays in place: only the cards scroll (the user, 16 Dec 2026). Once written, a
+floating note says « Export enregistré. » with NO number: the call counts what was written this time, the line under the title counts the whole
+file, and two numbers side by side contradict each other. ALL the
 verdicts leave: « Calage bon », « Calage faux », by hand, page set aside. The export is the COMPLETE file, cumulative: after it the
 count of verdicts « dans l’export, pas encore dans la suite » stays, and the count of those waiting does not go back up. A delivered
 verdict is undone by an explicit entry, always naming the verdict: `verdict: 'withdrawn'` and `was` = a withdrawal (« retrait du

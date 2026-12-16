@@ -225,14 +225,7 @@ export const TXP = {
       'Der Export wird auf diesem Rechner gespeichert. Er gelangt nach der Prüfung in die Suite; von hier geht nichts ab.',
       'La exportación se guarda en este equipo. Entra en la suite tras la revisión; de aquí no sale nada.'
     ],
-    done1: ['Export enregistré : {n} calage relu.', 'Export saved: {n} proofread calibration.',
-      'Export gespeichert: {n} geprüfte Kalibrierung.',
-      'Exportación guardada: {n} calibración revisada.'
-    ],
-    doneN: ['Export enregistré : {n} calages relus.', 'Export saved: {n} proofread calibrations.',
-      'Export gespeichert: {n} geprüfte Kalibrierungen.',
-      'Exportación guardada: {n} calibraciones revisadas.'
-    ],
+    saved: ['Export enregistré.', 'Export saved.', 'Export gespeichert.', 'Exportación guardada.'],
     // la cause d'un plan qui ne se lit pas est celle du CADRE (ctx.launcher.state : injoignable, occupé, refus, illisible) ; ceci n'est dit que sans aucune réponse du lanceur à lui passer
     bug: ['Les calages à livrer n’ont pas pu être lus : défaut de la page, à signaler.',
       'The calibrations to deliver could not be read: a defect of the page, to be reported.',
@@ -497,7 +490,7 @@ export const TXP = {
   mapMentions: ['Mentions du fond de carte', 'Base map credits', 'Quellenangaben der Hintergrundkarte', 'Créditos del mapa de fondo'],
   // la légende sous les gestes
   legendRunway: ['Piste', 'Runway', 'Piste', 'Pista'],
-  legendFato: ['FATO', 'FATO', 'FATO', 'FATO'],
+  legendHeli: ['Hélistation', 'Heliport', 'Hubschrauberlandeplatz', 'Helipuerto'],
   legendVfr: ['Repères VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],
   legendPlate: ['La planche, en transparence', 'The chart, see-through', 'Das Blatt, durchscheinend', 'La carta, transparente'],
   // la note après un verdict

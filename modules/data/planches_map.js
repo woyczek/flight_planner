@@ -284,6 +284,7 @@ export function createPane(host, {
           element: el
         }).setLngLat([ad.lon, ad.lat]).addTo(map));
         drawn.runway = true;
+        drawn.heli = true; // la légende dit « Hélistation » en face du « H »
       }
     }
     const pts = (vfr?.points || []).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon));

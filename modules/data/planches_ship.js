@@ -29,7 +29,9 @@ export const SHIP_STYLE = `
 [data-planches] .pl-ship li{display:grid;border-top:1px solid var(--sog-line,#d8dde3);padding-top:4px}
 [data-planches] .pl-ship li span,[data-planches] .pl-ship small{color:var(--sog-muted)}
 [data-planches] .pl-ship small{font-size:var(--sog-size-s)}
-[data-planches] .pl-ship .pl-row-btns{display:flex;flex-wrap:wrap;gap:6px}
+/* les deux boutons de la confirmation tiennent sur UNE ligne, à toute largeur */
+[data-planches] .pl-ship .pl-row-btns{display:flex;gap:6px}
+[data-planches] .pl-ship .pl-row-btns button{min-width:0;padding-inline:8px}
 `;
 
 /** Une entrée du plan, si elle est bien formée : la clé de la carte, de quoi composer son titre, le verdict écrit et celui qu'il remplace
@@ -77,8 +79,9 @@ export function createShip(host, {
     cause =
     null, // { kind, tone, text, link } : pourquoi le plan ne se lit pas, d'après le cadre ; null quand il se lit (ou que le poste ne livre pas)
     open = false,
-    done = 0, // le nombre de calages que le dernier export a écrits, tant que l'écran n'a pas changé de plan
-    writing = false;
+    writing = false,
+    reading = null, // la lecture du plan en cours, ou null
+    again = false; // une relecture demandée pendant elle
   const n = v => M.num(v, lang(), 0),
     /** Le gabarit {n} avec le nombre en gras (le reste est échappé). */
     withN = (row, v) => esc(M.fill(t(row), {
@@ -110,7 +113,7 @@ export function createShip(host, {
     }) : word(e.verdict);
   }
 
-  /** Le bloc, dans son état : rien, la ligne d'attente, la liste de ce qui part, ou la confirmation. */
+  /** Le bloc, dans son état : rien, la ligne d'attente, la liste de ce qui part, ou ce qui est dans l'export (le bandeau est le seul à compter). */
   function draw() {
     if (cause) {
       host.dataset.tone = cause.tone === 'warn' ? 'warn' : 'info';
@@ -129,11 +132,10 @@ export function createShip(host, {
       ).join('')}</ul><small>${esc(t(T.listNote))}</small>`);
     }
     const lines = [];
-    if (done) lines.push(`<p data-ship-done>${withN(one(done, T.done1, T.doneN), done)}</p>`);
     if (w) lines.push(`<p data-ship-waiting>${withN(one(w, T.waiting1, T.waitingN), w)}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${
       esc(t(T.deliver))}</button></div>`);
     if (x) lines.push(`<p data-ship-exported><small>${withN(one(x, T.inExport1, T.inExportN), x)}</small></p>`);
-    host.dataset.tone = done && !w ? 'ok' : 'info';
+    host.dataset.tone = 'info';
     set(lines.join(''));
   }
 
@@ -164,9 +166,28 @@ export function createShip(host, {
     };
   }
 
-  /** Relire le plan (chartDeliveryPlan). Sans le verbe, ou sur un poste qui ne livre pas, rien n'est dessiné ; si le lanceur ne répond pas, on le dit. */
-  async function refresh(keepDone = false) {
-    if (!keepDone) done = 0;
+  /** Relire le plan. UNE lecture à la fois : deux demandes en même temps au lanceur (la file relue, puis l'export fini) reviennent l'une « indisponible », l'autre à
+   *  zéro partout, et le bandeau disparaît sans rien dire ; une demande faite pendant une lecture en fait une seule autre, après elle. */
+  function refresh() {
+    if (reading) {
+      again = true;
+      return reading;
+    }
+    reading = (async () => {
+      try {
+        do {
+          again = false;
+          await readPlan();
+        } while (again && !signal?.aborted);
+      } finally {
+        reading = null;
+      }
+    })();
+    return reading;
+  }
+
+  /** Lire le plan (chartDeliveryPlan). Sans le verbe, ou sur un poste qui ne livre pas, rien n'est dessiné ; si le lanceur ne répond pas, on le dit. */
+  async function readPlan() {
     if (typeof aerodb?.chartDeliveryPlan !== 'function') {
       plan = null;
       return draw();
@@ -195,8 +216,8 @@ export function createShip(host, {
     changed?.();
   }
 
-  /** Écrire l'export (chartDeliver), relire la file (les cartes passent à « dans l'export »), puis dire combien de calages ont été écrits.
-   *  Un refus est dit, jamais muet. */
+  /** Écrire l'export (chartDeliver), relire la file (les cartes passent à « dans l'export ») et le plan, puis le dire en note flottante, sans nombre : `written` compte
+   *  les calages écrits CETTE FOIS, le bandeau compte tout le fichier, et deux nombres côte à côte se contredisent. Un refus est dit, jamais muet. */
   async function write() {
     if (writing || !plan?.entries.length) return;
     writing = true;
@@ -213,10 +234,13 @@ export function createShip(host, {
       return refresh();
     }
     open = false;
+    // la note AVANT la relecture : elle est au cadre, et reste même si la file relue remplace l'écran (lanceur occupé, réponse illisible)
+    notify(t(T.saved), 'info', {
+      key: NOTE
+    });
     await reload?.();
     if (signal?.aborted) return;
-    done = r.written;
-    await refresh(true);
+    await refresh();
   }
 
   host.addEventListener('click', e => {
@@ -224,7 +248,6 @@ export function createShip(host, {
     if (!b || b.disabled) return;
     if ('shipOpen' in b.dataset) {
       open = true;
-      done = 0;
       draw();
     } else if ('shipCancel' in b.dataset) {
       open = false;
