@@ -5673,7 +5673,9 @@ def k1831(c):
         d.close()
     # the route: under /__setup/, POST only, this workstation only, with a small body
     launch = src('launch.py')
-    c.ok("@route('POST', '/__setup/charts-verdict', public='poste')" in launch and "if path == '/__setup/charts-verdict': limit = min(limit, 64 * 1024)" in launch, '', 'the route is a POST of this workstation, its body capped before it is read', what='route')
+    import launch as launch_module
+    c.ok("@route('POST', '/__setup/charts-verdict', public='poste', body=64 * 1024)" in launch and 'limit = min(limit, ROUTE_BODY.get(path, limit))' in launch
+         and launch_module.ROUTE_BODY.get('/__setup/charts-verdict') == 64 * 1024, '', 'the route is a POST of this workstation, its body capped by the table before it is read', what='route')
 
 
 @case('K1832', "The calage of an approach chart by its NAMED POINTS (16 Dec 2026, tools/iac_graticule.py fit_points, SOG-0933): a page that has no graduated frame is calibrated by a similitude fitted on the symbols whose name is a point that the base knows, "
