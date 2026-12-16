@@ -35,6 +35,7 @@ SCHEMA = 1
 MAX_ENTRIES = 50000      # the ceiling of Sécurisation; the author's index holds 4 015 current pages, the largest entry (a manual calage) ~520 bytes: the bytes bind first, with a margin of four
 MAX_FILE = 8 * 1024 * 1024
 MAX_LIST = 2000
+POINTS = 'automatic_points_fit'      # the calage by the named points (tools/iac_graticule.py fit_points): a « good » on it is delivered like the grid's, with its method said
 NEED = {'good': ('print', 'georef'), 'bad': ('print',), 'manual': ('georef',), 'not-a-map': (), 'withdrawn': ('was',)}
 SHOWN = re.compile(r'(?:[A-Za-z]:|https?|\\\\|//)', re.I)
 
@@ -69,7 +70,9 @@ def _entry_ok(x):
     need = NEED.get(kind) if isinstance(kind, str) else None
     if need is None:
         raise AC.Refused('bad-value')
-    AC._exact(x, ('sha256', 'page', 'icao', 'kind') + need, ('title',))
+    AC._exact(x, ('sha256', 'page', 'icao', 'kind') + need, ('title', 'method'))
+    if 'method' in x and (kind != 'good' or x['method'] != 'points'):      # the method of a « good » that is not the grid's: the named points (16 Dec 2026); absent, the grid
+        raise AC.Refused('bad-value')
     AC._text(x['sha256'], AC.SHA, 64)
     AC._text(x['icao'], AC.ICAO, 5)
     AC._int(x['page'], 1, AC.MAX_PAGE)
@@ -195,11 +198,13 @@ def export_of(le, title=None, e=None):
     out = {'sha256': le['sha256'], 'page': le['page'], 'icao': le['icao'], 'kind': k}
     if k in ('good', 'bad'):
         out['print'] = le['print']
-    if k == 'good':      # the calage that was judged: the page's own, when it is a calage of the grid with its frame (else a « good » is not exported: nothing to carry)
+    if k == 'good':      # the calage that was judged: the page's own, when it is a calage of the grid or of the named points with its frame (else a « good » is not exported: nothing to carry)
         g = e['georef'] if e is not None else None
-        if g is None or g['origin'] != 'automatic' or g['method'] != 'automatic_graticule_fit' or 'corners' not in g:      # a calage by the named points is not shared: a delivered « good » is applied as a calage of the grid
+        if g is None or g['origin'] != 'automatic' or g['method'] not in ('automatic_graticule_fit', POINTS) or 'corners' not in g:
             return None
         out['georef'] = {x: g[x] for x in ('frame', 'box', 'corners')}
+        if g['method'] == POINTS:      # the owner's verdict on his calage by the named points is delivered as it is; the method is said so that the other workstation does not call it the grid's
+            out['method'] = 'points'
     elif k == 'manual':
         out['georef'] = {x: le['georef'][x] for x in ('frame', 'box', 'corners')}
     elif k == 'withdrawn':
@@ -245,12 +250,12 @@ def resolve(e, ctx):
     elif d['kind'] == 'good':      # the judged calage replaces the page's automatic one when this workstation's differs or has none (a native or manual calage of the page is never replaced)
         g, p = d['georef'], e['georef']
         if p is None or (p['origin'] == 'automatic' and any(p.get(k) != g[k] for k in ('frame', 'box', 'corners'))):
-            v['georef'] = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
+            v['georef'] = {'origin': 'automatic', 'method': POINTS if d.get('method') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
     return v, None
 
 
 def leaving(le, e, ctx):
-    """`(entry, None)` of the export for the owner's verdict `le` on the page `e`, or `(None, cause)` when it cannot leave: `not-exportable` (a « good » on a page whose calage is not one of the grid with its frame),
+    """`(entry, None)` of the export for the owner's verdict `le` on the page `e`, or `(None, cause)` when it cannot leave: `not-exportable` (a « good » on a page whose calage is not one of the grid or of the named points, with its frame),
     `no-airport` or `too-far` (a calage, good or manual, that fails the check of position). The one place where the export decides; the card says `local-only` and the cause for what it refuses."""
     ex = export_of(le, title_of(e), e)
     if ex is None:

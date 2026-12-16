@@ -726,7 +726,7 @@ def iac_of(text):
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near'}:
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale'}:
         raise ValueError('page')
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
@@ -741,6 +741,8 @@ def iac_of(text):
             if not isinstance(t, list) or len(t) != 3 or (t[1] is not None and t[1] not in letters) or not A._finite([t[0], t[2]], 2) or not 0 <= t[0] <= limit:
                 raise ValueError('page')
     import iac_graticule
+    if type(doc['notScale']) is not bool:
+        raise ValueError('page')
     if not isinstance(doc['uses'], dict) or not isinstance(doc['near'], dict) or len(doc['uses']) > 600 or len(doc['near']) > 600:
         raise ValueError('page')
     for name, n in doc['uses'].items():      # how many times a name is written on the page, and where its word stands from its symbol: only for the names of the symbols
@@ -769,10 +771,12 @@ def iac_page(number, doc, points, arp, matches=None):
         why = G.refused(found)
         cal, on = (None, 0) if why else (cal, found['on'])
     rec = {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
-    if cal is None and why in G.GRID_OPEN and matches:
+    if cal is None and why in G.GRID_OPEN and doc.get('notScale'):
+        rec['why'] = 'not-to-scale'      # the chart says so: no fit by the points is tried (a drawing that is not to scale has no scale to fit)
+    elif cal is None and why in G.GRID_OPEN and matches:
         pcal, pwhy, facts = G.fit_points(doc, matches)
         if pcal is not None and (pcal['lon'][1] == pcal['lon'][3] or pcal['lat'][1] == pcal['lat'][3]):
-            pcal, pwhy = None, 'off-scale'
+            pcal, pwhy = None, 'points-disagree'
         if pcal is not None:
             rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias')})
         elif pwhy != 'few':
@@ -884,6 +888,8 @@ def entries(rows, read, frames):
                     frames[(sha, page)] = f
                 if kind in IAC_KINDS:
                     e['confirmed'] = a['on']
+                    if a.get('by') == 'points':
+                        e['facts'] = a['facts']
             elif a and kind in IAC_KINDS:
                 e['why'] = a['why']
             out.append(e)

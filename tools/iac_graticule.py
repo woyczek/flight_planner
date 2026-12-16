@@ -16,6 +16,7 @@ import re
 LAT = re.compile(r'(\d{2})°\s*([NS])?')
 MIN = re.compile(r'(\d{2})\s*[’\']\s*([NSEW])?')
 LON = re.compile(r'(\d{3})°\s*(\d{2})\s*[’\']\s*([EW])?')
+NOTSCALE = re.compile(r'hors\s+[eé]chelle|non\s+[aà]\s+l.[eé]chelle|not\s+to\s+scale|sin\s+escala|nicht\s+ma(?:ß|ss)st(?:a|ä)blich|nicht\s+maßstabsgetreu', re.I)      # the printed mention that a drawing is not to scale (fr, en, es, de)
 LONDEG = re.compile(r'(\d{3})°\s*([EW])?')      # the degrees of a longitude written as TWO words on a line, the graduation between them (« 000° | 30' »: the tick of the meridian stands between the degrees and the minutes)
 MAX_CHARS, MAX_LINES = 40000, 20000
 MAX_LABELS, MAX_MARKS, MAX_FIXES, MAX_WORDS = 100, 600, 500, 3000
@@ -35,8 +36,8 @@ FRAME_WIDE = 0.8                     # a horizontal rule of the frame of the pla
 # graduations too few; graduations not aligned (or the drawing turned); no frame of a north-up chart at this scale; the published points contradict the calage
 WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position')      # `no-position`: the labels have no letter of a hemisphere and the aerodrome is not in the base of this workstation (its position tells the sign): two defects are never said by one word
 # the calage by the NAMED POINTS (`fit_points`, 16 Dec 2026), for a page whose graticule gives none: why it fails, once at least POINTS_MIN named symbols are points that the base knows (with fewer, the cause of the grid
-# stays: it is the one to say): `off-scale` (one scale and one turn leave a residual beyond POINTS_RESIDUAL_PT, or a scale no chart has). A turn is never a cause: the hand calage writes a turned page by its four corners, so does this one
-WHY_POINTS = ('off-scale',)
+# stays: it is the one to say): `points-disagree` (one scale and one turn leave a residual beyond POINTS_RESIDUAL_PT, or a scale no chart has). A turn is never a cause: the hand calage writes a turned page by its four corners, so does this one
+WHY_POINTS = ('points-disagree', 'not-to-scale')      # `not-to-scale`: the chart says it is not drawn to scale (a printed mention, read: NOTSCALE): no fit is tried
 GRID_OPEN = ('few-graduations', 'not-aligned', 'no-frame', 'no-position')      # the causes of the grid that leave the points a chance: a page that the published points CONTRADICT is never overruled
 POINTS_MIN = 3
 POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn
@@ -97,7 +98,7 @@ def fit_points(doc, matches):
     miss = max(abs(a * v + b - z) for v, z in zip(ws, zs)) / metres if metres > 0 else math.inf
     facts.update(metres=round(metres, 2), turn=round(turn, 2), miss=round(miss, 2), bias=[round(sum(near[n][i] for _x, _y, n in pairs if n in near) / max(1, sum(1 for _x, _y, n in pairs if n in near)), 1) for i in (0, 1)])
     if not POINTS_METRES[0] <= metres <= POINTS_METRES[1] or miss > POINTS_RESIDUAL_PT:
-        return None, 'off-scale', facts
+        return None, 'points-disagree', facts
     m = M_PER_DEG
     east = lambda px, py: (a.real * px + a.imag * py + b.real) / (k * m) + lon_c      # noqa: E731
     north = lambda px, py: (a.imag * px - a.real * py + b.imag) / m + lat_c      # noqa: E731
@@ -120,13 +121,14 @@ def _frame(page, ys):
 def read(page):
     """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
     the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
-    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}}
+    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False}
     lines = page.lines
     if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
         return out
     words = page.dedupe_chars(tolerance=1).extract_words(x_tolerance=1.5, keep_blank_chars=True)
     for w in words:
         w['text'] = w['text'].replace('\x92', '’').strip()
+    out['notScale'] = any(NOTSCALE.search(w['text']) for w in words)
     hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
     vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
     for w in words:

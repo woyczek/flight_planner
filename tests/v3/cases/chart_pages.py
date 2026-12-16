@@ -4483,7 +4483,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'off-scale', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -4540,6 +4540,10 @@ def k1773(c):
         'notApplied unknown': {**card, 'notApplied': 'later'},
         'notApplied with a verdict': {**card, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered', 'notApplied': 'print'},
         'manual verdict without a manual card': {**card, 'status': 'verified', 'verdict': 'manual', 'source': 'delivered', 'delivery': 'delivered'},
+        'facts on a grid card': {**card, 'facts': {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0]}},
+        'facts with a key more': {**card, 'method': 'points', 'facts': {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0], 'x': 1}},
+        'facts metres 0': {**card, 'method': 'points', 'facts': {'metres': 0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0]}},
+        'facts bias of three': {**card, 'method': 'points', 'facts': {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0, 1.0]}},
     }
     delivered = {**card, 'page': 3, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered'}
     stay = {**card, 'page': 5, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'localOnly': 'not-exportable', 'verdictAt': '2026-12-15T10:00:00Z'}
@@ -5492,7 +5496,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'off-scale', 'skewed-graduations')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -5667,7 +5671,7 @@ def k1831(c):
 
 
 @case('K1832', "The calage of an approach chart by its NAMED POINTS (16 Dec 2026, tools/iac_graticule.py fit_points, SOG-0933): a page that has no graduated frame is calibrated by a similitude fitted on the symbols whose name is a point that the base knows, "
-      "turned or not; a name written twice, fewer than three points, or a residual beyond the guard are never a calage; the record says how (`by`) and on what (`facts`), the cause is `off-scale` and never a turn", 'K', static=True,
+      "turned or not; a name written twice, fewer than three points, or a residual beyond the guard are never a calage; the record says how (`by`) and on what (`facts`), the cause is `points-disagree` and never a turn", 'K', static=True,
       rule='the ergonomist (16 Dec 2026): similitude of four parameters, the residual as the guard, names exactly equal to a point near the aerodrome and written once, the result « automatic, to verify », method `points`; a turn is carried by the four corners, never refused')
 def k1832(c):
     import math
@@ -5695,15 +5699,15 @@ def k1832(c):
     twice = _graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for x, y in at.values()], names=[(n, x, y + 14) for n, (x, y) in at.items()] + [('AAAAA', 300, 700)])
     c.eq((G.read(twice)['uses']['AAAAA'], G.fit_points(G.read(twice), {n: m for n, m in matches.items() if n != 'DDDDD'})[1]), (2, 'few'), 'a name written twice proves no place: out, here two points left, `few`', what='twice')
     wrong = dict(matches, DDDDD=(lon_c + 0.1, lat_c))
-    c.eq(G.fit_points(doc, wrong)[1], 'off-scale', 'one point that the base puts 8 km away from where the chart draws it: a residual beyond the guard, `off-scale`', what='off scale')
-    c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'off-scale', 'a scale that no chart has: `off-scale`', what='no scale')
-    c.eq(sorted(G.WHY_POINTS), ['off-scale'], 'the causes of the points: one, a turn is never a cause (the four corners carry it)', what='causes')
+    c.eq(G.fit_points(doc, wrong)[1], 'points-disagree', 'one point that the base puts 8 km away from where the chart draws it: a residual beyond the guard, `points-disagree`', what='off scale')
+    c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
+    c.eq(sorted(G.WHY_POINTS), ['not-to-scale', 'points-disagree'], 'the causes of the points: the points disagree, or the chart says it is not to scale; a turn is never a cause (the four corners carry it)', what='causes')
     # the stored page: the grid fails, the points calibrate; the record says how and on what
     rec = L.iac_page(1, doc, {}, None, matches)
     c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
     c.eq(L.iac_page(1, doc, {}, None, None)['why'], 'few-graduations', 'with no match the grid says why, as before', what='no match')
     c.eq(L.iac_page(1, page(only=('AAAAA', 'BBBBB')), {}, None, matches)['why'], 'few-graduations', 'two points only: the cause of the grid stays (the one to say)', what='few keeps grid')
-    c.eq(L.iac_page(1, doc, {}, None, wrong)['why'], 'off-scale', 'a residual beyond the guard: the page says `off-scale`', what='page off scale')
+    c.eq(L.iac_page(1, doc, {}, None, wrong)['why'], 'points-disagree', 'a residual beyond the guard: the page says `points-disagree`', what='page off scale')
     # the stored record is read back as untrusted: the closed keys, the cross terms only with `by`
     check = lambda r: (L.check_iac({'sig': '0' * 16, 'pages': [r]}), None)[1]      # noqa: E731
     bad = {}
@@ -5737,3 +5741,74 @@ def k1832(c):
         c.eq(P.matches(d.root, 'LFXA', '2026-12-03', None)[0], {}, 'without the position of the aerodrome: the procedures\' points only (none here)', what='no arp')
     finally:
         d.close()
+
+    # the chart that says « hors échelle »: the cause is read, no fit is tried (even with the points that would fit)
+    said = G.read(_graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for x, y in at.values()], names=[(n, x, y + 14) for n, (x, y) in at.items()] + [('NOT TO SCALE', 300, 700)]))
+    c.eq((doc['notScale'], said['notScale'], G.read(_graticule_page(lats=(), lons=(), names=[('HORS ÉCHELLE', 300, 700)]))['notScale'], G.read(_graticule_page(lats=(), lons=(), names=[('ÉCHELLE 1:50 000', 300, 700)]))['notScale']), (False, True, True, False),
+         'the printed mention « not to scale » / « hors échelle » is read; a chart that gives a scale is not that', what='not to scale read')
+    c.eq((L.iac_page(1, said, {}, None, matches)['why'], L.iac_page(1, said, {}, None, matches)['cal']), ('not-to-scale', None), 'a chart that says it is not to scale: that is the cause, the points are not fitted even when they would fit', what='not to scale')
+    # the base is parsed once per (cycle, kind) in a pass, not once per aerodrome
+    d = Data()
+    try:
+        import chart_points as P
+        base = ('sia', 'base', 'fr', '2026-12-03')
+        d.write_json(base + ('navaids.json',), {'data': [{'id': 'NEAR', 'lon': 1.0, 'lat': 48.0}]})
+        d.write_json(base + ('points.json',), [{'id': 'PTONE', 'lon': 1.2, 'lat': 48.1}])
+        reads, real = [], P._base_read
+        P._base_read = lambda data, cycle, kind: (reads.append((cycle, kind)), real(data, cycle, kind))[1]
+        try:
+            cache = {}
+            for _ in range(3):
+                P.matches(d.root, 'LFXA', '2026-12-03', (1.0, 48.0), cache)
+            P.matches(d.root, 'LFXA', '2026-12-03', (1.0, 48.0))
+        finally:
+            P._base_read = real
+        c.eq(sorted(reads), [('2026-12-03', 'navaids'), ('2026-12-03', 'navaids'), ('2026-12-03', 'points'), ('2026-12-03', 'points')], 'with the cache of a pass: one parse per (cycle, kind) for three aerodromes (the fourth call, without it, reads again)', what='cache')
+    finally:
+        d.close()
+    # the measure goes on the card of the queue, and only with the calage it was measured on
+    import charts_queue as Q
+    e = {'sha256': sha('SID'), 'page': 1, 'aerodrome': 'LFZZ', 'genres': ['SID'], 'title': 'T', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-12-03', 'confirmed': 4, 'facts': rec['facts'],
+         'georef': {'origin': 'automatic', 'method': 'automatic_points_fit', 'datum': 'WGS84', 'residual': 0.01, 'unit': 'pt', **_MANUAL}}
+    _mod().check_entry(e)
+    cd = Q.card(e)
+    c.eq((cd['method'], cd['status'], cd['facts'], cd['points']), ('points', 'pending', rec['facts'], 4), 'the card of a page calibrated by its points: method `points`, the facts beside it (the field `facts`: metres, turn, miss, bias)', what='card facts')
+    refused = {}
+    for name, x in {'facts on a grid calage': {**e, 'georef': {**e['georef'], 'method': 'automatic_graticule_fit'}}, 'facts without a calage': {**e, 'georef': None}, 'metres 0': {**e, 'facts': {**e['facts'], 'metres': 0}},
+                    'a key more': {**e, 'facts': {**e['facts'], 'x': 1}}}.items():
+        try:
+            _mod().check_entry(x)
+            refused[name] = 'accepted'
+        except Exception:      # noqa: BLE001
+            pass
+    c.eq(refused, {}, 'the facts of a chart file entry: only beside a calage by the points, the four keys, in bounds', what='entry facts')
+    # the delivery: the owner's « good » on such a calage is exported with its method said, read back as a closed list, applied under THAT method
+    import charts_delivery as D
+    gv = {'verdict': 'good', 'sha256': e['sha256'], 'page': 1, 'icao': 'LFZZ', 'print': 'b' * 64}
+    ex = D.export_of(gv, None, e)
+    c.eq((ex['method'], sorted(ex['georef'])), ('points', ['box', 'corners', 'frame']), 'a « good » on a calage by the points is exported, its method said (`points`)', what='export')
+    grid = {**e, 'georef': {**e['georef'], 'method': 'automatic_graticule_fit'}}
+    c.eq(('method' in D.export_of(gv, None, grid), D.export_of(gv, None, {**e, 'georef': {**e['georef'], 'origin': 'native'}})), (False, None), 'the grid\'s good is exported as before, without a method; a native calage is not exported', what='export grid')
+    okv = {}
+    for name, x in {'points': ex, 'grid': {k: v for k, v in ex.items() if k != 'method'}}.items():
+        try:
+            D._entry_ok(x)
+            okv[name] = True
+        except Exception:      # noqa: BLE001
+            okv[name] = False
+    badm = {}
+    for name, x in {'method grid': {**ex, 'method': 'grid'}, 'method on a bad': {'sha256': ex['sha256'], 'page': 1, 'icao': 'LFZZ', 'kind': 'bad', 'print': 'b' * 64, 'method': 'points'}, 'method on a manual': {**ex, 'kind': 'manual', 'method': 'points'}}.items():
+        try:
+            D._entry_ok(x)
+            badm[name] = 'accepted'
+        except Exception:      # noqa: BLE001
+            pass
+    c.eq((okv, badm), ({'points': True, 'grid': True}, {}), 'the delivered file: the method of a « good » is a closed list (absent = the grid, `points`), refused on any other kind or any other word', what='file method')
+    ctx = {'local': {}, 'delivered': {(e['sha256'], 1): ex}, 'titles': {}, 'printVersion': 1, 'far': set(), 'arps': {'2026-12-03': {'LFZZ': (6.5, 45.5)}}, 'data': ''}
+    page_e = {**e, 'georef': None}
+    v, na = D.resolve(page_e, ctx)
+    c.eq((na, v['georef']['method'], v['georef']['corners']), (None, 'automatic_points_fit', _MANUAL['corners']), 'a « good » delivered for a calage by the points is applied under that method, never labelled the grid\'s; it passes the same check of position', what='resolve points')
+    ctx['delivered'] = {(e['sha256'], 1): {k: v2 for k, v2 in ex.items() if k != 'method'}}
+    c.eq(D.resolve(page_e, ctx)[0]['georef']['method'], 'automatic_graticule_fit', 'without a method: the grid, as before', what='resolve grid')
+    ctx['arps'] = {'2026-12-03': {'LFZZ': (30.0, 10.0)}}
+    c.eq(D.resolve(page_e, ctx)[1], 'too-far', 'a delivered calage by the points that fails the check of position is not applied, and said', what='resolve far')

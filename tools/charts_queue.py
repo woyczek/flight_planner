@@ -27,7 +27,7 @@ import charts_delivery as D
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'off-scale': 'off-scale'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'not-to-scale': 'not-to-scale'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 POINTS = 'automatic_points_fit'      # the calage by the named points: its own method, `points`, beside `grid` and `manual`
 NO_AUTO = 'no-auto'      # the fifth cause: a page with no calage of a kind for which no automatic calage is tried (aero_chart_local.NO_AUTO_KINDS); a VAC or VACH with no calage keeps NO cause
@@ -65,6 +65,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
                 out['residualPt'] = g['residual']
         if 'confirmed' in e:
             out['points'] = e['confirmed']
+        if 'facts' in e:      # the measure of a calage by the named points, beside it (the owner reads « écart restant » from it)
+            out['facts'] = e['facts']
         out['georef'] = {k: g[k] for k in ('frame', 'box', 'corners', 'blank') if k in g}
         out['box'] = g['box']
     else:      # no calage, or a calage that has no frame (the geometry of its page is not known: it cannot be drawn, so there is nothing to judge)
@@ -79,21 +81,21 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         if v.get('at'):
             out['verdictAt'] = v['at']
         if v['verdict'] == 'manual':      # the owner's own calage: what the index said (a method, a residual, a cause) is no longer the card's
-            for k in ('residualPt', 'controlled', 'points', 'cause'):
+            for k in ('residualPt', 'controlled', 'points', 'cause', 'facts'):
                 out.pop(k, None)
             g = v['georef']
             out.update({'status': 'verified', 'method': 'manual', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
         elif v['verdict'] == 'not-a-map':
-            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box'):
+            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box', 'facts'):
                 out.pop(k, None)
             out.update({'status': 'not-a-map', 'georef': None})
         else:
             out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
             if v.get('georef'):      # a delivered « good » carries the calage it judged and this workstation's differs or has none: the judged one is the card's (the reading of this workstation no longer describes it)
-                for k in ('residualPt', 'controlled', 'points', 'cause'):
+                for k in ('residualPt', 'controlled', 'points', 'cause', 'facts'):
                     out.pop(k, None)
                 g = v['georef']
-                out.update({'method': 'grid', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
+                out.update({'method': 'points' if g.get('method') == POINTS else 'grid', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
     if boxes and out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and (e['sha256'], e['page']) in boxes:
         out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
     out.update(extra or {})

@@ -19,7 +19,7 @@
     ], // tools/pdf_guard.py CAUSES (les valeurs de `pdf/status` cause) ; les phrases : frame/lib/pdf_cause.js
     UNITS = ['metre', 'degree', 'pt'],
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
-    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'off-scale'],
+    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale'],
     HOW = {
       automatic_graticule_fit: 'graticule',
       automatic_points_fit: 'points'
@@ -1028,11 +1028,13 @@
   const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
     Q_METHODS = ['publisher', 'grid', 'manual', 'points'],
-    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'off-scale', 'skewed-graduations'],
+    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree',
+      'skewed-graduations'
+    ],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'notApplied', 'localOnly'
+      'deliveredBehind', 'withdrawal', 'notApplied', 'localOnly', 'facts'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1076,6 +1078,11 @@
     if (own(c, 'controlled') && c.controlled !== true) return null;
     if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;
     if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
+    // la mesure d'un calage par les points nommés (tools/iac_graticule.py fit_points), à côté de ce calage seulement : mètres du terrain par point de la page, virage (degrés), plus grand écart et décalage moyen des mots (points)
+    if (own(c, 'facts') && (c.method !== 'points' || !plain(c.facts) || Object.keys(c.facts).sort().join() !== 'bias,metres,miss,turn' ||
+        !num(c.facts.metres, 3, 2000) || !num(c.facts.turn, -180, 180) || !num(c.facts.miss, 0,
+          MAX_RESIDUAL) || !Array.isArray(c.facts.bias) || c.facts.bias.length !== 2 || !c.facts.bias.every(v => num(v, -1000, 1000))))
+      return null;
     if (own(c, 'print') && (typeof c.print !== 'string' || !SHA.test(c.print))) return null;
     if (own(c, 'verdictAt') && (typeof c.verdictAt !== 'string' || !BUILT.test(c.verdictAt))) return null;
     if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map' || c.cause ===

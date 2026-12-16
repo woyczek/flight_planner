@@ -189,9 +189,9 @@ def overlay_pages(got, data):
         if v is None:
             rows.append(e)
         elif v['verdict'] == 'manual':
-            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed')} | {'georef': v['georef']})
+            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')} | {'georef': v['georef']})
         elif v['verdict'] == 'good':
-            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed')} | {'georef': v['georef']} if v.get('georef') else e)
+            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')} | {'georef': v['georef']} if v.get('georef') else e)
     return {**got, 'pages': rows}
 
 

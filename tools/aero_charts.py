@@ -66,7 +66,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'off-scale')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -219,12 +219,22 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts'))
     if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
         raise Refused('bad-value')       # the closed cause, on a page without a calage only
     if 'confirmed' in e:                 # « confirmed by n published points »: a fact beside an automatic calage, never a state of it
         _int(e['confirmed'], 0, MAX_CONFIRMED)
         if not isinstance(e['georef'], dict) or e['georef'].get('origin') != 'automatic':
+            raise Refused('bad-value')
+    if 'facts' in e:                     # what the calage by the named points measured (iac_graticule.fit_points), beside that calage only: metres of the ground for a point of the page, the turn (degrees), the largest miss and the mean offset of the words from their symbols (points)
+        f = e['facts']
+        if not isinstance(e['georef'], dict) or e['georef'].get('method') != 'automatic_points_fit':
+            raise Refused('bad-value')
+        _exact(f, ('metres', 'turn', 'miss', 'bias'))
+        _number(f['metres'], 3.0, 2000.0)
+        _number(f['turn'], -180.0, 180.0)
+        _number(f['miss'], 0, MAX_RESIDUAL)
+        if not isinstance(f['bias'], list) or len(f['bias']) != 2 or not _finite(f['bias'], 2):
             raise Refused('bad-value')
     if 'cycle' in e:
         _text(e['cycle'], CYCLE, 10)                # the AIRAC cycle of the folder a local chart comes from (SOG-0843: the page marks an older one « périmé »)
@@ -859,6 +869,8 @@ def merge(catalogue, review, native, counts, local=()):
             a['cycle'] = e['cycle']
         if a['georef'] is None and e['georef'] is not None and 'confirmed' in e:
             a['confirmed'] = e['confirmed']      # it goes with the calage it was measured on, never with another one
+            if 'facts' in e:
+                a['facts'] = e['facts']
         a['georef'] = e['georef'] if a['georef'] is None else a['georef']
         if 'why' in e:
             a['why'] = e['why']
@@ -883,6 +895,8 @@ def merge(catalogue, review, native, counts, local=()):
             a.pop('why', None)
         if not a['georef'] or a['georef']['origin'] != 'automatic':
             a.pop('confirmed', None)
+        if 'facts' in a and (not a['georef'] or a['georef'].get('method') != 'automatic_points_fit'):
+            a.pop('facts', None)
     return pages
 
 
@@ -971,7 +985,7 @@ def iac_todo(data, rows, read):
     aerodrome with no published point is calibrated all the same (nothing contradicts it)."""
     import aero_chart_local as L
     import chart_points
-    todo, published, bases, matched = {}, {}, {}, {}      # the points per aerodrome and the SIA base per cycle are read once, not once per chart
+    todo, published, bases, matched, parsed = {}, {}, {}, {}, {}      # the points per aerodrome and the SIA base per cycle are read once, not once per chart; the navaids and points of the base are PARSED once per (cycle, kind) in this pass (`parsed`)
     for s, icao, kind, _title, path, cycle in rows:
         if kind not in L.IAC_KINDS or s not in read or s in todo:
             continue
@@ -982,7 +996,7 @@ def iac_todo(data, rows, read):
         points, psig = published[(icao, cycle)]
         arp = bases[cycle].get(icao)
         if (icao, cycle) not in matched:
-            matched[(icao, cycle)] = chart_points.matches(data, icao, cycle, arp)
+            matched[(icao, cycle)] = chart_points.matches(data, icao, cycle, arp, parsed)
         match, msig = matched[(icao, cycle)]
         sig = hashlib.sha256(repr((psig, arp, msig)).encode('utf-8')).hexdigest()[:16]
         if (read[s].get('iac') or {}).get('sig') != sig:

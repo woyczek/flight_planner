@@ -113,8 +113,17 @@ MAX_MATCH = 20000
 MAX_BASE_FILE = 64 * 1024 * 1024
 
 
-def _base_rows(data, cycle, kind):
+def _base_rows(data, cycle, kind, cache=None):
     """The rows of `sia/base/fr/<cycle>/<kind>.json` (`navaids` or `points`: the most recent cycle not later than `cycle` that holds the file), read as an untrusted input, or []."""
+    if cache is not None and (cycle, kind) in cache:
+        return cache[(cycle, kind)]
+    rows = _base_read(data, cycle, kind)
+    if cache is not None:
+        cache[(cycle, kind)] = rows      # parsed ONCE per (cycle, kind) in a pass: the base is read for the first aerodrome only
+    return rows
+
+
+def _base_read(data, cycle, kind):
     base = os.path.join(os.path.realpath(data), *BASE, 'fr')
     try:
         if not A._chain_ok(data, BASE + ('fr',)) or not A._real_dir(base):
@@ -131,7 +140,7 @@ def _base_rows(data, cycle, kind):
     return []
 
 
-def matches(data, icao, cycle, arp):
+def matches(data, icao, cycle, arp, cache=None):
     """({ id: (lon, lat) }, sig): the places that a NAME written on a procedure chart can be matched to, for the calage by the named points (tools/iac_graticule.py `fit_points`): the points of the procedures of
     the aerodrome (`of`) and the navaids and points of the base of the cycle (the identifiers of three letters included) within MATCH_KM of the aerodrome `arp` (longitude, latitude; without it, the
     procedures' points only). It is for MATCHING names, never a witness: the witness of a calage by graticule stays `of`. A name that stands at two places more than CONFLICT_DEG apart (two points of one
@@ -141,7 +150,7 @@ def matches(data, icao, cycle, arp):
     if arp is not None and isinstance(cycle, str) and CYCLE.fullmatch(cycle):
         k = math.cos(math.radians(arp[1]))
         for kind in ('navaids', 'points'):
-            for row in _base_rows(data, cycle, kind):
+            for row in _base_rows(data, cycle, kind, cache):
                 i, lon, lat = (row.get('id'), row.get('lon'), row.get('lat')) if isinstance(row, dict) else (None, None, None)
                 if type(i) is not str or not ID.fullmatch(i) or type(lon) not in (int, float) or type(lat) not in (int, float) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
                     continue
