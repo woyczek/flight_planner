@@ -228,6 +228,32 @@ export const TXP = {
       'La exportación se guarda en este equipo. Entra en la suite tras la revisión; de aquí no sale nada.'
     ],
     saved: ['Export enregistré.', 'Export saved.', 'Export gespeichert.', 'Exportación guardada.'],
+    // l'export bloqué par des entrées illisibles ou en double (les mots de l'ergonome, 16/12/2026) : une phrase par fichier en cause
+    blocked1: [
+      'L’export n’a pas été enregistré : {n} entrée illisible ou en double dans {where}. Vos calages restent sur ce poste. {end}',
+      'The export was not saved: {n} unreadable or duplicate entry in {where}. Your calibrations stay on this computer. {end}',
+      'Der Export wurde nicht gespeichert: {n} unlesbarer oder doppelter Eintrag in {where}. Ihre Kalibrierungen bleiben auf diesem Rechner. {end}',
+      'La exportación no se ha guardado: {n} entrada ilegible o duplicada en {where}. Sus calibraciones quedan en este equipo. {end}'
+    ],
+    blockedN: [
+      'L’export n’a pas été enregistré : {n} entrées illisibles ou en double dans {where}. Vos calages restent sur ce poste. {end}',
+      'The export was not saved: {n} unreadable or duplicate entries in {where}. Your calibrations stay on this computer. {end}',
+      'Der Export wurde nicht gespeichert: {n} unlesbare oder doppelte Einträge in {where}. Ihre Kalibrierungen bleiben auf diesem Rechner. {end}',
+      'La exportación no se ha guardado: {n} entradas ilegibles o duplicadas en {where}. Sus calibraciones quedan en este equipo. {end}'
+    ],
+    blockedWhere: {
+      verdicts: ['vos verdicts', 'your verdicts', 'Ihren Urteilen', 'sus veredictos'],
+      export: ['l’export précédent', 'the previous export', 'dem vorherigen Export', 'la exportación anterior'],
+      delivered: ['les calages livrés avec la suite', 'the calibrations delivered with the suite',
+        'den mit der Suite gelieferten Kalibrierungen', 'las calibraciones entregadas con la suite'
+      ]
+    },
+    blockedReport: ['Signalez-le.', 'Report it.', 'Melden Sie es.', 'Comuníquelo.'],
+    blockedSuite: ['Défaut de la suite, à signaler.', 'A defect of the suite, to be reported.', 'Ein Fehler der Suite, bitte melden.',
+      'Defecto de la suite, a comunicar.'
+    ],
+    more1: ['et {n} autre', 'and {n} other', 'und {n} weitere', 'y {n} más'],
+    moreN: ['et {n} autres', 'and {n} others', 'und {n} weitere', 'y {n} más'],
     // la cause d'un plan qui ne se lit pas est celle du CADRE (ctx.launcher.state : injoignable, occupé, refus, illisible) ; ceci n'est dit que sans aucune réponse du lanceur à lui passer
     bug: ['Les calages à livrer n’ont pas pu être lus : défaut de la page, à signaler.',
       'The calibrations to deliver could not be read: a defect of the page, to be reported.',

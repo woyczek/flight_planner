@@ -19,6 +19,45 @@ const VERDICTS = ['good', 'bad', 'manual', 'not-a-map'];
  *  rien à faire ici). Tout autre état qui n'est pas « ok » a une cause que le CADRE dit, d'après la réponse du lanceur (`answer` du plan, ctx.launcher.state). */
 const QUIET = ['no-repo', 'no-launcher', 'paired'];
 const NOTE = 'planches-ship';
+/** Les fichiers qu'AeroDB peut mettre en cause quand il refuse l'export (liste fermée), dans l'ordre où ils se disent ; sept cartes au plus par fichier. */
+const FILES = ['verdicts', 'export', 'delivered'],
+  CARDS_MAX = 7;
+/** Le dernier refus d'export qui a dit sa cause : [{ file, count, cards, more }], ou null. Il reste tant que l'export est bloqué, d'un affichage de la page
+ *  à l'autre ; seul un export écrit (ou plus rien à exporter) le retire. */
+let blocked = null;
+
+/** Une carte en cause, si elle a au moins un terrain : de quoi composer sa ligne. Le nom est un titre lu dans un PDF : borné ici, écrit en texte seulement. */
+function culprit(c) {
+  if (!c || typeof c !== 'object' || !/^[A-Z0-9]{2,5}$/.test(String(c.icao))) return null;
+  const page = Number(c.page);
+  return {
+    icao: String(c.icao),
+    page: Number.isInteger(page) && page >= 1 && page <= 2000 ? page : null,
+    card: {
+      kind: Object.hasOwn(TXP.kinds, c.kind) ? c.kind : 'OTHER',
+      name: typeof c.name === 'string' ? c.name.slice(0, 80) : '',
+      runway: typeof c.runway === 'string' ? c.runway.slice(0, 4) : ''
+    }
+  };
+}
+
+/** Les causes d'un refus « invalid », bien formées, fichier par fichier ; null s'il n'en reste aucune (le refus se dit alors par sa phrase courte). */
+function causesOf(list) {
+  if (!Array.isArray(list)) return null;
+  const out = FILES.map(file => {
+    const g = list.find(c => c?.file === file);
+    if (!Number.isInteger(g?.count) || g.count < 1) return null;
+    const all = (Array.isArray(g.cards) ? g.cards : []).map(culprit).filter(Boolean),
+      cards = all.slice(0, CARDS_MAX);
+    return {
+      file,
+      count: g.count,
+      cards,
+      more: (Number.isInteger(g.more) && g.more > 0 ? g.more : 0) + all.length - cards.length
+    };
+  }).filter(Boolean);
+  return out.length ? out : null;
+}
 
 export const SHIP_STYLE = `
 [data-planches] .pl-ship{border-left:3px solid var(--sog-accent);background:var(--sog-surface,#fff);padding:8px 12px;margin:0 0 var(--sog-gap-s);display:grid;gap:8px}
@@ -32,6 +71,9 @@ export const SHIP_STYLE = `
 /* les deux boutons de la confirmation tiennent sur UNE ligne, à toute largeur */
 [data-planches] .pl-ship .pl-row-btns{display:flex;gap:6px}
 [data-planches] .pl-ship .pl-row-btns button{min-width:0;padding-inline:8px}
+/* l'export bloqué : un groupe par fichier en cause (sa phrase, sa liste), sous les boutons ; rien n'y est caché, c'est la colonne qui défile */
+[data-planches] .pl-ship [data-ship-blocked]{border-left:3px solid var(--sog-warn,#b26a00);padding-left:8px;display:grid;gap:6px;}
+[data-planches] .pl-ship [data-ship-blocked] ul{max-height:none;overflow:visible}
 `;
 
 /** Une entrée du plan, si elle est bien formée : la clé de la carte, de quoi composer son titre, le verdict écrit et celui qu'il remplace
@@ -88,12 +130,28 @@ export function createShip(host, {
       n: '\u0001'
     })).replace('\u0001', `<strong>${esc(n(v))}</strong>`),
     one = (v, a, b) => v === 1 ? a : b,
+    /** Le bloc de l'export bloqué : une phrase par fichier en cause, ses cartes dessous (lignes vides ici : leur texte est posé par fillBlocked). */
+    blockedHtml = () => blocked ? `<div data-ship-blocked role="status">${blocked.map((g, i) => `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
+      n: n(g.count),
+      where: t(T.blockedWhere[g.file]),
+      end: t(g.file === 'delivered' ? T.blockedSuite : T.blockedReport)
+    }))}</p>${g.cards.length || g.more ? `<ul>${g.cards.map((_, j) => `<li data-ship-card="${i}:${j}"></li>`).join('')}${g.more ?
+      `<li data-ship-more>${esc(M.fill(t(one(g.more, T.more1, T.moreN)), { n: n(g.more) }))}</li>` : ''}</ul>` : ''}`).join('')}</div>` : '',
+    /** Les lignes des cartes en cause, en TEXTE seulement : « LFXA · nom de la carte, page n ». */
+    fillBlocked = () => {
+      for (const li of host.querySelectorAll('[data-ship-card]')) {
+        const [i, j] = li.dataset.shipCard.split(':'),
+          c = blocked?.[i]?.cards[j];
+        if (c) li.textContent = `${c.icao} · ${M.titleOf(c.card, t, TXP)}${c.page ? `, ${M.fill(t(TXP.part), { n: c.page })}` : ''}`;
+      }
+    },
     set = html => {
       host.hidden = !html;
       if (host.dataset.html !== html) {
         host.dataset.html = html;
         host.innerHTML = html;
       }
+      fillBlocked();
     };
 
   /** L'action d'une ligne de la liste : « calage faux », « retrait du verdict livré (calage faux) », « …, remplace le verdict livré (…) ». Un
@@ -117,7 +175,7 @@ export function createShip(host, {
   function draw() {
     if (cause) {
       host.dataset.tone = cause.tone === 'warn' ? 'warn' : 'info';
-      return set(`<p data-ship-state="${esc(cause.kind)}">${esc(cause.text)}</p>${cause.link ? `<p><a href="${esc(cause.link.href)}">${esc(cause.link.label)}</a></p>` : ''}`);
+      return set(`${blockedHtml()}<p data-ship-state="${esc(cause.kind)}">${esc(cause.text)}</p>${cause.link ? `<p><a href="${esc(cause.link.href)}">${esc(cause.link.label)}</a></p>` : ''}`);
     }
     if (!plan) return set('');
     // `entries` = tout ce que l'export contiendra (les calages à exporter ET ceux qui y sont déjà) ; « attend d'être livré » ne compte que ceux qui n'y sont PAS
@@ -126,14 +184,14 @@ export function createShip(host, {
     if (open && w) {
       // les deux boutons AVANT la liste : elle peut compter des dizaines de lignes (elle défile seule)
       return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
-        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div><p><strong>${
+        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${blockedHtml()}<p><strong>${
         esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
         `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
       ).join('')}</ul><small>${esc(t(T.listNote))}</small>`);
     }
     const lines = [];
     if (w) lines.push(`<p data-ship-waiting>${withN(one(w, T.waiting1, T.waitingN), w)}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${
-      esc(t(T.deliver))}</button></div>`);
+      esc(t(T.deliver))}</button></div>${blockedHtml()}`);
     if (x) lines.push(`<p data-ship-exported><small>${withN(one(x, T.inExport1, T.inExportN), x)}</small></p>`);
     host.dataset.tone = 'info';
     set(lines.join(''));
@@ -205,7 +263,10 @@ export function createShip(host, {
         entries: r.entries.map(entryOf).filter(Boolean),
         exported: Number.isInteger(r.exported) && r.exported > 0 ? r.exported : 0
       };
-      if (!plan.toExport || !plan.entries.length) open = false;
+      if (!plan.toExport || !plan.entries.length) {
+        open = false;
+        blocked = null; // plus rien à exporter : rien n'est bloqué
+      }
     } else {
       plan = null;
       open = false;
@@ -226,14 +287,19 @@ export function createShip(host, {
     if (signal?.aborted) return;
     writing = false;
     if (r?.ok !== true || !Number.isInteger(r.written) || r.written < 1) {
+      // un refus qui dit sa cause devient un BLOC qui reste ; sinon une note, une phrase par raison de la liste fermée (le plan est relu, il a peut-être changé)
+      const causes = r?.reason === 'invalid' ? causesOf(r.causes) : null;
+      if (causes) blocked = causes;
+      else if (r?.reason === 'nothing' || r?.reason === 'invalid') blocked = null;
       draw();
-      // une phrase par raison de la liste fermée (busy, no-repo, too-large, bad-file, unwritable, nothing) ; le plan est relu, il a peut-être changé
-      notify(t(T.reasons[r?.reason] ?? (r?.reason === 'busy' ? T.busy : T.failed)), r?.reason === 'nothing' ? 'info' : 'warn', {
-        key: NOTE
-      });
+      if (!causes) notify(t(T.reasons[r?.reason] ?? (r?.reason === 'busy' ? T.busy : T.failed)), r?.reason === 'nothing' ? 'info' :
+        'warn', {
+          key: NOTE
+        });
       return refresh();
     }
     open = false;
+    blocked = null;
     // la note AVANT la relecture : elle est au cadre, et reste même si la file relue remplace l'écran (lanceur occupé, réponse illisible)
     notify(t(T.saved), 'info', {
       key: NOTE

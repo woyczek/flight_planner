@@ -162,6 +162,7 @@ def _stub(cfg):
         if (cfg.cards[i].withdrawal !== 'todo') return { state: 'refused', reason: 'exported' };
         cfg.cards[i] = structuredClone(cfg.before[key(k)]); return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
       A.chartDeliver = async () => { if (cfg.shipRefuse) return { ok: false, reason: cfg.shipRefuse };
+        const refusal = (cfg.shipCauses || []).shift(); if (refusal) { window.__pl.refused = (window.__pl.refused || 0) + 1; return { ok: false, reason: 'invalid', causes: structuredClone(refusal) } }
         const n = todo().length + cfg.cards.filter(c => c.withdrawal === 'todo').length + (cfg.shipExtra || []).length; cfg.delivered = (cfg.delivered || 0) + 1;
         cfg.cards.forEach(c => { if (c.delivery === 'todo') c.delivery = 'exported'; if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
         cfg.shipDone = (cfg.shipDone || 0) + (cfg.shipExtra || []).length; cfg.shipExtra = []; return { ok: true, written: n } };
@@ -2179,4 +2180,54 @@ def l1443(c):
     c.ok(head == '?app=pilot#maps?' and west < b['lon'] < east and south < b['lat'] < north, href, 'the word « Carte » is a link to the Map on this airfield')
     c.tap('[data-planches] [data-go-map]')
     c.until("location.search.includes('app=pilot') && !!document.querySelector('.mp-box canvas.mp-over')", timeout=25000, what='the Map opens')
+
+
+@case('L1444', 'Cartes: an export refused for unreadable or duplicate entries leaves a block that stays: one sentence and one list per file at fault, seven cards '
+      'then « et n autres »; a chart name is text only; the button still tries again, and an export that is written removes the block', 'L', tags=('data', 'planches'),
+      designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 December 2026 (his sentence and « un BLOC qui reste tant que l’export est bloqué ») ; Sécurisation: « name » is a title read in a PDF, text only')
+def l1444(c):
+    if c.width < 1000:
+        return
+    hostile = '<img src=x onerror="window.__pwn=1">'
+    nine = [{'icao': 'LFXA', 'page': i + 1, 'kind': 'IAC', 'name': 'Approche inventée %d' % (i + 1)} for i in range(7)]
+    causes = [{'file': 'delivered', 'count': 1, 'cards': [{'icao': 'LFXC', 'kind': 'SID', 'runway': '14'}], 'more': 0},
+              {'file': 'verdicts', 'count': 9, 'cards': nine, 'more': 2},
+              {'file': 'export', 'count': 2, 'cards': [{'icao': 'LFXB', 'page': 2, 'kind': 'VAC', 'name': 'Approche à vue inventée'}], 'more': 1},
+              {'file': 'ailleurs', 'count': 3, 'cards': [], 'more': 0}]
+    trap = [{'file': 'export', 'count': 1, 'cards': [{'icao': 'LFXB', 'page': 2, 'kind': 'VAC', 'name': hostile}], 'more': 0}]
+    said = ("() => [...document.querySelectorAll('[data-planches] [data-ship-blocked] [data-ship-cause]')].map(p => [p.dataset.shipCause, p.textContent, "
+            "p.nextElementSibling?.tagName === 'UL' ? [...p.nextElementSibling.children].map(li => li.textContent) : []])")
+    _open(c, cards=ship_cards(), ship=True, shipCauses=[causes, trap])
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the plan reads')
+    c.tap('[data-planches] [data-ship-open]')
+    c.tap('[data-planches] [data-ship-write]')
+    c.until("!!document.querySelector('[data-planches] [data-ship-blocked]')", what='the block of a refused export')
+    got = c.js(said)
+    c.eq([g[0] for g in got], ['verdicts', 'export', 'delivered'], 'one group per file of the closed list, in a fixed order; an unknown file says nothing')
+    c.eq([len(got[0][2]), got[0][2][-1][:4] in ('et 2', 'and ', 'und ', 'y 2 ')], [8, True], 'seven cards then the rest')
+    if c.lang == 'fr':
+        head = 'L’export n’a pas été enregistré\u202f: '
+        keep = ' Vos calages restent sur ce poste. '
+        c.eq([g[1] for g in got], [head + '9 entrées illisibles ou en double dans vos verdicts.' + keep + 'Signalez-le.',
+                                   head + '2 entrées illisibles ou en double dans l’export précédent.' + keep + 'Signalez-le.',
+                                   head + '1 entrée illisible ou en double dans les calages livrés avec la suite.' + keep + 'Défaut de la suite, à signaler.'],
+             'the sentences; the third ends on the defect of the suite, not on an advice')
+        c.eq([got[0][2][0], got[0][2][-1], got[1][2][1], got[2][2][0]], ['LFXA · Approche inventée 1, page 1', 'et 2 autres', 'et 1 autre', 'LFXC · ' + c.js(
+            "() => document.querySelector('[data-planches] [data-ship-blocked] ul:last-of-type li').textContent").split(' · ', 1)[1]], 'the lines of the cards')
+    c.ok(not c.js("() => window.__notes.some(n => /export/i.test(n))"), str(c.js("() => window.__notes")), 'no note that would fade: the block says it')
+    c.settle()
+    hidden = c.js("() => { const b = document.querySelector('[data-planches] [data-ship-blocked]'); return b.scrollHeight - b.clientHeight }")
+    below = c.js("() => document.querySelector('[data-planches] [data-ship-write]').compareDocumentPosition(document.querySelector('[data-planches] [data-ship-blocked]'))")
+    c.ok(hidden <= 1 and below == 4, str([hidden, below]), 'nothing of the block is hidden in a scroll of its own, and it stands under the buttons')
+    _shot(c, 'L1444_export_bloque')
+    c.eq(c.js("() => document.querySelector('[data-planches] [data-ship-write]').disabled"), False, 'the button stays active')
+    c.tap('[data-planches] [data-ship-write]')
+    c.until('window.__pl.refused === 2', what='tried again, refused again')
+    c.until("!!document.querySelector('[data-planches] [data-ship-blocked]') && !document.querySelector('[data-planches] [data-ship-write]')?.disabled", what='the block stays')
+    named = c.js(said)
+    c.ok(len(named) == 1 and hostile in named[0][2][0] and c.js("() => !window.__pwn && !document.querySelector('[data-planches] [data-ship] img')"), str(named), 'the block says the last refusal ; the name read in the PDF is text, never markup')
+    c.tap('[data-planches] [data-ship-write]')
+    c.until("window.__pl.delivered === 1 && !document.querySelector('[data-planches] [data-ship-blocked]')", what='written: the block goes')
+    c.check_errors()
 
