@@ -88,11 +88,9 @@ const TX = {
   stDown: ['Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'The launcher does not answer: check that it is running.',
     'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'El lanzador no responde: compruebe que está en marcha.'
   ],
-  stBusy: ['Lecture reportée : le lanceur travaille ({op}).', 'Reading postponed: the launcher is working ({op}).',
-    'Lesen verschoben: Der Starter arbeitet ({op}).', 'Lectura aplazada: el lanzador está trabajando ({op}).'
-  ],
-  stBusyAny: ['Lecture reportée : le lanceur travaille.', 'Reading postponed: the launcher is working.',
-    'Lesen verschoben: Der Starter arbeitet.', 'Lectura aplazada: el lanzador está trabajando.'
+  // 16 déc. 2026 (l'ergonome) : UN mot général, pour tout ce qui est reporté (une lecture, un envoi, un départ refusé), une seule clé ; {op} = « (Cartes · Lire) » avec son espace, ou rien quand le lanceur ne dit pas l'opération
+  stBusy: ['Reporté : le lanceur travaille{op}.', 'Postponed: the launcher is working{op}.',
+    'Verschoben: Der Starter arbeitet{op}.', 'Aplazado: el lanzador está trabajando{op}.'
   ],
   stUnread: ['Le lanceur a répondu, mais sa réponse n’a pas pu être lue.', 'The launcher answered, but its answer could not be read.',
     'Der Starter hat geantwortet, aber seine Antwort konnte nicht gelesen werden.',
@@ -110,7 +108,6 @@ const TX = {
 export const WORDS = Object.freeze({
   stDown: TX.stDown,
   stBusy: TX.stBusy,
-  stBusyAny: TX.stBusyAny,
   stUnread: TX.stUnread,
   stRefused: TX.stRefused,
   stLan: TX.stLan,
@@ -230,9 +227,9 @@ export function stateText(st, t, o = {}) {
     line
   } = lineOf(st.running, t, o),
     op = line?.name || opName(st.running);
-  return op ? t(TX.stBusy, {
-    op
-  }) : t(TX.stBusyAny);
+  return t(TX.stBusy, {
+    op: op ? ` (${op})` : ''
+  });
 }
 
 const refusedBusy = r => !!r && typeof r === 'object' && (r.status === 409 || r.reason === 'busy');

@@ -15,7 +15,7 @@
 //     déclare aussi son annulation (« regen/job/cancel ») : elle fait partie du protocole (29 oct. 2026).
 //   · busy { text(refus), later(libellé, relance) } (SOG-0658, frame/lib/busy.js) : `text` dit « Le poste est occupé : {opération}, depuis {heure}. Votre demande partira dès qu'il aura fini. » d'après le `running` d'un
 //     refus 409 ; `later` met LA demande de l'écran en attente (« En attente : … », « Annuler ») et la relance seule quand le poste est libre (une seule par écran ; le démontage l'abandonne).
-//   · state(res) → { kind, tone, text } : l'ÉTAT du lanceur d'après la réponse d'UNE demande — injoignable (orange, la SEULE phrase « ne répond pas »), occupé (gris, « Lecture reportée : le lanceur travaille (Cartes · Lire). »), réponse illisible, refus, « répond sans dépôt » (un état, pas de phrase) ; frame/lib/busy.js stateOf/stateText (15 déc. 2026, K1751) ;
+//   · state(res) → { kind, tone, text } : l'ÉTAT du lanceur d'après la réponse d'UNE demande — injoignable (orange, la SEULE phrase « ne répond pas »), occupé (gris, « Reporté : le lanceur travaille (Cartes · Lire). »), réponse illisible, refus, « répond sans dépôt » (un état, pas de phrase) ; frame/lib/busy.js stateOf/stateText (15 déc. 2026, K1751) ;
 // Ni page ni stockage ; fetch et racine donnés (le banc frame/lib/test/launcher.html les simule).
 
 import {
@@ -749,7 +749,7 @@ export function launcherClient({
     }
     /** L'ÉTAT du lanceur, d'après la réponse (`request()`, ou `call()` rendu tel) d'UNE demande : { kind, tone, text, running? } — kind 'ok' | 'norepo' | 'busy' | 'refused' | 'unreadable' | 'unreachable',
      *  tone '' | 'grey' (occupé) | 'warn' (orange : injoignable, illisible, refus), text la phrase du cadre (vide pour 'ok' et 'norepo', qui ne sont pas des états de phrase). Un lanceur occupé ou sans réponse est
-     *  interrogé sur regen/list (au plus 1,5 s) : le travail en cours est nommé « Lecture reportée : le lanceur travaille (Cartes · Lire). » ; « ne répond pas » ne se dit que de l'injoignable. */
+     *  interrogé sur regen/list (au plus 1,5 s) : le travail en cours est nommé « Reporté : le lanceur travaille (Cartes · Lire). » ; « ne répond pas » ne se dit que de l'injoignable. */
     async function state(answer) {
       // la réponse de `request()` ({ status, body }) ou celle de `call()` (le corps tel quel ; { ok: false, status, … } ; { ok: false, offline: true } : aucune réponse)
       const res = answerOf(answer);

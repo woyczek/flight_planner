@@ -20252,13 +20252,13 @@ def k1752(c):
 
 
 _K1751 = {
-    'fr': {'down': 'Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'busy': 'Lecture reportée : le lanceur travaille (Base · Télécharger (fr, gb)).', 'busyAny': 'Lecture reportée : le lanceur travaille.',
+    'fr': {'down': 'Le lanceur ne répond pas : vérifiez qu’il est lancé.', 'busy': 'Reporté : le lanceur travaille (Base · Télécharger (fr, gb)).', 'busyAny': 'Reporté : le lanceur travaille.',
            'unread': 'Le lanceur a répondu, mais sa réponse n’a pas pu être lue.', 'refused': 'Le lanceur n’accepte pas cette opération.', 'lan': 'Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.'},
-    'en': {'down': 'The launcher does not answer: check that it is running.', 'busy': 'Reading postponed: the launcher is working (Base · Download (fr, gb)).', 'busyAny': 'Reading postponed: the launcher is working.',
+    'en': {'down': 'The launcher does not answer: check that it is running.', 'busy': 'Postponed: the launcher is working (Base · Download (fr, gb)).', 'busyAny': 'Postponed: the launcher is working.',
            'unread': 'The launcher answered, but its answer could not be read.', 'refused': 'The launcher does not accept this operation.', 'lan': 'This function is offered only on the computer that runs the launcher, not on a paired device.'},
-    'de': {'down': 'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'busy': 'Lesen verschoben: Der Starter arbeitet (Basis · Herunterladen (fr, gb)).', 'busyAny': 'Lesen verschoben: Der Starter arbeitet.',
+    'de': {'down': 'Der Starter antwortet nicht: prüfen Sie, ob er läuft.', 'busy': 'Verschoben: Der Starter arbeitet (Basis · Herunterladen (fr, gb)).', 'busyAny': 'Verschoben: Der Starter arbeitet.',
            'unread': 'Der Starter hat geantwortet, aber seine Antwort konnte nicht gelesen werden.', 'refused': 'Der Starter akzeptiert diesen Vorgang nicht.', 'lan': 'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.'},
-    'es': {'down': 'El lanzador no responde: compruebe que está en marcha.', 'busy': 'Lectura aplazada: el lanzador está trabajando (Base · Descargar (fr, gb)).', 'busyAny': 'Lectura aplazada: el lanzador está trabajando.',
+    'es': {'down': 'El lanzador no responde: compruebe que está en marcha.', 'busy': 'Aplazado: el lanzador está trabajando (Base · Descargar (fr, gb)).', 'busyAny': 'Aplazado: el lanzador está trabajando.',
            'unread': 'El lanzador respondió, pero no se pudo leer su respuesta.', 'refused': 'El lanzador no acepta esta operación.', 'lan': 'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'},
 }
 
