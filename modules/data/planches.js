@@ -107,6 +107,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
 [data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
 [data-planches] .pl-vfr{font-weight:700;font-size:13px;color:#8a3b00;text-shadow:0 0 3px #fff,0 0 3px #fff}
+[data-planches] .pl-fato{display:grid;place-items:center;width:22px;height:22px;border:3px solid #7b1fa2;border-radius:50%;background:#fff;color:#7b1fa2;font:700 12px/1 sans-serif;pointer-events:none}
 [data-planches] .pl-keys{display:flex;flex-wrap:wrap;gap:12px 20px;margin:2px 0}
 [data-planches] .pl-keygroup{display:flex;flex-direction:column;gap:4px}
 [data-planches] .pl-keytitle{color:var(--sog-muted);font-size:var(--sog-size-s)}
@@ -339,15 +340,19 @@ async function withdraw(undo) {
 function legendRows() {
   const shown = V.plate,
     tr = shown?.ok && shown.onMap ? V.traces : null;
-  return shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr], tr?.reviewed
+  const aids = aidsLegend();
+  return shown?.ok && shown.onMap ? [shown.runway && ['runway', cardOf(V.key)?.kind === 'VACH' ? TXP.legendFato : TXP.legendRunway],
+    // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
+    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], tr?.reviewed
     .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
-    ...aidsLegend(), ['plate', TXP.legendPlate]
+    ...aids, ['plate', TXP.legendPlate]
   ].filter(Boolean) : [];
 }
 
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
 function aidsLegend() {
   const words = {
+    vfr: TXP.legendVfr,
     aids: TXP.legendAids,
     procedures: TXP.legendProcs,
     airspaces: TXP.legendAirspaces,
@@ -364,7 +369,7 @@ const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, 
 
 /** La phrase de l'aide de calage quand il n'y en a pas à montrer (jamais une couche vide et muette). */
 function aidsNote(a) {
-  return a?.note ? `<p class="pl-why" data-aids-note>${esc(t(TXP.aidsNotes[a.note]))}</p>` : '';
+  return (a?.noPosition && !V.plate?.runway ? `<p class="pl-why" data-aids-position>${esc(t(TXP.noPosition))}</p>` : '') + (a?.note ? `<p class="pl-why" data-aids-note>${esc(t(TXP.aidsNotes[a.note]))}</p>` : '');
 }
 
 /** Sous la légende : la phrase des tracés quand il n'y en a pas à montrer, ou chaque candidat avec « Refuser ce tracé ». */

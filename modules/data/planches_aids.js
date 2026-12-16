@@ -11,8 +11,26 @@
 let painter =
   null; // le module de la Carte : { paintAids(ctx, toC, opts) → { navs, points, … }, procTraces(rec, legs) → { parts }, AID_LAYERS }
 
-/** L'état des calques : [clé, allumé] dans l'ordre de AID_LAYERS (le départ vient de la Carte) ; le choix du pilote reste d'une carte à l'autre. */
-const ON = {};
+/** L'état des calques : clé → allumé (le départ vient de la Carte ; les repères VFR, à la page, sont allumés) ; le choix du pilote reste d'une carte à l'autre. */
+const ON = {
+  vfr: true
+};
+
+/** Ce que l'aide montre sous chaque genre de carte, à UN endroit : les calques à case, dans l'ordre de la légende. Les pistes (ou la FATO) sont dessinées d'office,
+ *  sans case. Une VAC n'a pas de calque de procédures (elle n'a pas de genre de procédure) ni de routes ; une carte de sol n'a que ses pistes (les voies de
+ *  circulation viendront quand la Carte exportera leur calque). */
+const INSTRUMENT = ['aids', 'procedures', 'airspaces', 'airways'],
+  VISUAL = ['vfr', 'aids', 'airspaces'];
+export const LAYERS_BY_KIND = Object.freeze({
+  VAC: VISUAL,
+  VACH: VISUAL,
+  IAC: INSTRUMENT,
+  SID: INSTRUMENT,
+  STAR: INSTRUMENT,
+  ADC: [],
+  APDC: [],
+  GMC: []
+});
 
 /** Brancher le peintre commun (modules/maps/paint_aids.js, tel quel : `usePainter(await import(...))`) ; autre chose le débranche. */
 export const usePainter = p => {
@@ -52,8 +70,9 @@ export function ensurePainter() {
   return loading;
 }
 
-/** Les quatre calques et ce que la base en a donné (data.<clé>) : un calque vide n'existe pas. */
+/** Les calques et ce que la base en a donné (data.<clé>) : un calque vide n'existe pas. */
 const FILLED = {
+  vfr: d => d.vfr.length,
   aids: d => d.navaids.length + d.points.length,
   procedures: d => d.procedures.length,
   airspaces: d => d.airspaces.length,
@@ -61,16 +80,16 @@ const FILLED = {
 };
 
 /** Allumer ou éteindre un calque (le choix du pilote reste d'une carte à l'autre). */
+export const shows = k => ON[k] !== false;
 export const setLayer = (k, on) => {
   if (k in ON) ON[k] = !!on;
 };
 
-/** Les calques qui existent pour cette aide, dans l'ordre de la Carte : [[clé, allumé]] ; un calque que la base ne garnit pas n'est pas listé
+/** Les calques qui existent pour cette aide, dans l'ordre de la table du genre : [[clé, allumé]] ; un calque que la base ne garnit pas n'est pas listé
  *  (rien à faire = pas dessiné). */
-export const layersOf = data => !painter || !data || data.note ? [] : (painter.AID_LAYERS || []).filter(([k]) => FILLED[k]?.(data) > 0).map(
-  ([k]) => [k, ON[k]]);
+export const layersOf = data => !painter || !data || data.note ? [] : data.layers.filter(k => FILLED[k](data) > 0).map(k => [k, ON[k]]);
 
-/** Le genre de procédure d'une carte, ou null quand la page garde ce qu'elle a (les VAC : la piste et les repères VFR). */
+/** Le genre de procédure d'une carte, ou null (une VAC n'en a pas). */
 export const procKindOf = card => ({
   SID: 'SID',
   STAR: 'STAR',
@@ -92,13 +111,18 @@ export function boxAround(points) {
 
 const finite = p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon);
 
-/** Ce que la base donne pour aider à caler une carte posée sur `corners` : { navaids, points, procedures: [{ parts, n, dash }], note }.
- *  `note` ('' | 'noAirfield' | 'noPainter' | 'none' | 'unread') est la phrase vraie quand il n'y a rien à montrer. Une carte dont le genre n'a
- *  pas d'aide (VAC, plans de terrain) rend null. */
+/** Ce que la base donne pour aider à caler une carte posée sur `corners` : { layers, navaids, points, procedures: [{ parts, n, dash }], vfr, note, noPosition }.
+ *  `note` ('' | 'noAirfield' | 'noPainter' | 'none' | 'unread') est la phrase vraie quand il n'y a rien à montrer ; `noPosition` : une carte à vue dont le terrain
+ *  n'a pas de position dans la base (ni piste ni FATO, les autres calques restent). Un genre sans calque (cartes de sol, autres) rend null. */
 export async function readAids(A, card, corners) {
-  const kind = procKindOf(card);
-  if (!kind) return null;
+  const layers = LAYERS_BY_KIND[card.kind];
+  if (!layers?.length) return null;
+  const kind = procKindOf(card),
+    visual = !kind;
   const out = {
+    layers,
+    vfr: [],
+    noPosition: false,
     navaids: [],
     points: [],
     procedures: [],
@@ -120,21 +144,23 @@ export async function readAids(A, card, corners) {
     ...out,
     note: 'unread'
   };
-  if (!known.length) return {
+  if (!known.length && !visual) return {
     ...out,
     note: 'noAirfield'
   };
+  // une carte à vue se cale aussi sur les points et les espaces de son emprise : sans position du terrain, seule la piste (la FATO) manque, et c'est dit
+  out.noPosition = visual && !finite(known[0]);
   const bbox = boxAround(corners),
     // une fonction que la base n'a pas : rien à lire ; une lecture qui échoue : la phrase « unread » (jamais un calque absent sans le dire)
     read = (fn, none = []) => typeof fn === 'function' ? ask(fn) : none,
-    [navaids, points, procs, zones, ways, runways] = await Promise.all([
+    [navaids, points, procs, zones, ways, runways, vfr] = await Promise.all([
       read(A.navaids && (() => A.navaids({
         bbox
       }))),
       read(A.points && (() => A.points({
         bbox
       }))),
-      read(A.procedures && (() => A.procedures(card.icao, card.runway ? {
+      read(kind && A.procedures && (() => A.procedures(card.icao, card.runway ? {
         kind,
         runway: card.runway
       } : {
@@ -143,15 +169,18 @@ export async function readAids(A, card, corners) {
       read(A.airspaces && (() => A.airspaces({
         bbox
       }))),
-      read(A.airways && (() => A.airways({
+      read(!visual && A.airways && (() => A.airways({
         bbox
       }))),
-      read(A.runways && (() => A.runways(card.icao)))
+      read(A.runways && (() => A.runways(card.icao))),
+      // les repères VFR (dessinés par le volet) : ici pour savoir si le calque existe
+      visual && typeof A.vfrRoutes === 'function' ? ask(() => A.vfrRoutes(card.icao)) : null
     ]);
   if (![navaids, points, procs, zones, ways, runways].every(Array.isArray)) return {
     ...out,
     note: 'unread'
   };
+  out.vfr = (Array.isArray(vfr?.points) ? vfr.points : []).filter(finite);
   out.navaids = navaids.filter(finite);
   out.points = points.filter(finite);
   // le découpage en morceaux est celui de la Carte (procTraces) : aucun trait ne relie deux morceaux, le trou d'un point sans position reste visible
@@ -194,7 +223,8 @@ export function paintAids(ctx, toC, data, size, dark = false, bbox = null) {
       runways: data.runways,
       magVar: data.magVar,
       procedures: data.procedures,
-      layers: Object.fromEntries(layersOf(data).map(([k, on]) => [k, on])),
+      // un calque hors de la table du genre ne se dessine jamais (le peintre allume de lui-même ceux qu'on ne nomme pas)
+      layers: Object.fromEntries((painter.AID_LAYERS || []).map(([k]) => [k, data.layers.includes(k) && ON[k]])),
       dark,
       scale: 1
     });

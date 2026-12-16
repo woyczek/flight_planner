@@ -492,8 +492,9 @@ export const TXP = {
   // le bouton « i » de la carte (MapLibre le nomme en anglais)
   mapMentions: ['Mentions du fond de carte', 'Base map credits', 'Quellenangaben der Hintergrundkarte', 'Créditos del mapa de fondo'],
   // la légende sous les gestes
-  legendRunway: ['Piste (base)', 'Runway (base)', 'Piste (Datenbasis)', 'Pista (base)'],
-  legendVfr: ['Repères VFR (base)', 'VFR points (base)', 'VFR-Punkte (Datenbasis)', 'Puntos VFR (base)'],
+  legendRunway: ['Piste', 'Runway', 'Piste', 'Pista'],
+  legendFato: ['FATO', 'FATO', 'FATO', 'FATO'],
+  legendVfr: ['Repères VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],
   legendPlate: ['La planche, en transparence', 'The chart, see-through', 'Das Blatt, durchscheinend', 'La carta, transparente'],
   // la note après un verdict
   noteGood: ['{t} : vérifiée', '{t}: checked', '{t}: geprüft', '{t}: comprobada'],

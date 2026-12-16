@@ -1238,7 +1238,7 @@ def l1423(c):
 
 # a painter of the case in the place of the Carte's (modules/maps/paint_aids.js, Features, contract of 16 Dec 2026): it keeps what it is given; procTraces gives ONE part and skips a point without position, as the Carte does
 _AIDS_PAINTER = """async () => { const url = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/planches_aids.js'));
-  const m = await import(url); window.__pl.aidsPainted = [];
+  const m = await import(url); window.__pl.aidsPainted = []; await m.ensurePainter();  // a load still running would replace the painter of the case
   m.usePainter({ AID_LAYERS: [['aids', true], ['procedures', true], ['airspaces', true], ['airways', false]],
     paintAids(ctx, toC, o) { window.__pl.aidsPainted.push({ navaids: o.navaids.length, points: o.points.length, procs: o.procedures.map(p => p.parts.map(q => q.length)), W: o.W, H: o.H, dark: o.dark, layers: o.layers, bbox: o.bbox });
       ctx.fillStyle = '#0b7285'; for (const p of [...o.navaids, ...o.points]) { const q = toC(p.lat, p.lon); ctx.fillRect(q.x - 4, q.y - 4, 8, 8) }
@@ -1247,7 +1247,7 @@ _AIDS_PAINTER = """async () => { const url = performance.getEntriesByType('resou
     procTraces(rec, legs) { return { parts: [legs.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map(p => ({ lat: p.lat, lon: p.lon }))] } } }) }"""
 
 
-@case('L1417', 'Cartes: the calibration aid — under the chart, the radio aids, the named points and the procedures of the airfield that suit its kind (SID, STAR, approaches), the legend names them, a true sentence when there is nothing to show; the VAC keep what they have',
+@case('L1417', 'Cartes: the calibration aid — under the chart, the radio aids, the named points and the procedures of the airfield that suit its kind (SID, STAR, approaches), the legend names them, a true sentence when there is nothing to show; a VAC has the aids and the airspaces, no procedure',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
       rule='the ergonomist’s request of 15 Dec 2026: the same mechanism as « Piste (base) », the painters of the Carte, no anchor tool; the proof will be an invented SID')
 def l1417(c):
@@ -1272,10 +1272,15 @@ def l1417(c):
     asked = lambda: c.js('window.__pl.aidQueries')
     fr = c.lang == 'fr'
     c.js(_AIDS_PAINTER)
-    c.js('window.__pl.aidQueries.length = 0')  # what the screen read before the painter of the case was plugged is not the case's
+    c.tap('[data-planches] [data-chip=pending]')
+    c.settle()
+    c.wait(600)  # the reads of the chart that was open end before the log is emptied
+    c.js('window.__pl.aidQueries.length = 0')  # what the screen read before this chart is not the case's
     pick('vac', 'LFXA')
-    c.eq(asked(), [], 'a chart of another kind than SID, STAR and approaches (the VAC) reads nothing')
-    c.eq(c.count('[data-planches] .pl-legend [data-k=aids]') + c.count('[data-planches] .pl-legend [data-k=procedures]'), 0, 'and has no line of legend for the aid')
+    c.until("!!document.querySelector('[data-planches] .pl-legend [data-k=aids]')", what='a VAC has its aids')
+    c.eq([x['what'] for x in asked()], ['navaids', 'points', 'airspaces'], 'a VAC asks the aids, the points and the airspaces: no procedure, no route')
+    c.eq(c.count('[data-planches] .pl-legend [data-k=procedures]'), 0, 'and has no line of procedures')
+    c.js('window.__pl.aidQueries.length = 0')
     pick('sid', 'LFXC')
     c.until("!!document.querySelector('[data-planches] .pl-legend [data-k=aids]')", what='the legend names the aid')
     c.settle()
@@ -1804,5 +1809,56 @@ def l1437(c):
     said = c.js("document.body.textContent")
     c.eq((said.count('La carte a changé depuis sa lecture'), 'n’ont pas de sens' in said), (1, False), 'said once, by the common notification; the old sentence is gone')
     c.eq(c.count('[data-planches] [data-gesture]:disabled'), 0, 'no button stays greyed')
+    c.check_errors()
+
+
+@case('L1438', 'Cartes: a VAC has its aids too, in the adjustment as before it — « Repères VFR », « Aides radio et points », « Espaces aériens » with a box each, the runway without one; no « Procédures », no « Routes »; a heliport with no position: no FATO, said',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user, 16 Dec 2026 (« quand je cale à la main, je n’ai pas les couches. Je ne peux donc pas caler. »); the ergonomist: one table by kind of chart')
+def l1438(c):
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXA')
+    near = lambda dx, dy, **k: {'lat': a['lat'] + dy, 'lon': a['lon'] + dx, **k}
+    ring = [[a['lat'] - .05, a['lon'] - .08], [a['lat'] + .05, a['lon'] - .08], [a['lat'] + .05, a['lon'] + .08], [a['lat'] - .05, a['lon'] - .08]]
+    aids = {'navaids': [near(.03, .02, id='XVR', kind='VOR', name='INVENTE', freq='113.30')], 'points': [near(.01, -.03, id='XPNTA')],
+            'airspaces': [{'type': 'CTR', 'cls': 'D', 'key': 'XCTR', 'name': 'INVENTEE', 'lower': 'SFC', 'upper': '2500 ft AMSL', 'rings': [ring]}],
+            'airways': [{'route': 'X25', 'lower': 'FL065', 'upper': 'FL195', 'a': near(.03, .02, id='XVR'), 'b': near(-.06, -.04, id='XPNTA')}],
+            'runways': [near(0, 0, id='09', true=90), near(.02, 0, id='27', true=270)]}
+    vac = card('vac', 'LFXA', 'VAC', 'uncalibrated', name='Approche à vue inventée')
+    _open(c, cards=[vac], aids=aids, ship=True)
+    rows = "[...document.querySelectorAll('[data-planches] .pl-legend input[data-layer]')].map(x => [x.dataset.layer, x.checked])"
+    words = "[...document.querySelectorAll('[data-planches] .pl-legend li')].map(x => x.textContent.trim())"
+    c.js(_REAL_PAINTER)
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment of the VAC')
+    c.until("document.querySelectorAll('[data-planches] .pl-legend input[data-layer]').length === 3", timeout=25000, what='the three layers of a VAC')
+    c.eq(c.js(rows), [['vfr', True], ['aids', True], ['airspaces', True]], 'the three layers of a visual chart, on at the start')
+    c.eq(c.js(words), ['Piste', 'Repères VFR', 'Aides radio et points', 'Espaces aériens', 'La planche, en transparence'], 'the legend, without « (base) », procedures nor routes')
+    c.until("window.__pl.real.length > 0", what='the painter of the Carte paints under the plate')
+    g = c.js('window.__pl.real.at(-1).r')
+    c.ok(g and g['airspaces'] == 1 and g['navs'] == 1 and g['runways'] == 2 and g['airways'] == 0 and g['procedures'] == 0, str(g), 'airspace, radio aid and runway under the plate, no route')
+    vfr = "[...document.querySelectorAll('[data-planches] .pl-vfr')].filter(e => e.style.display !== 'none').length"
+    c.eq(c.js(vfr), 2, 'the VFR points are shown')
+    c.eq(c.count('[data-planches] [data-aids-position]'), 0, 'the runway is drawn: nothing is said about a position')
+    _shot(c, 'L1438_vac_en_ajustement')
+    c.tap('[data-planches] input[data-layer=vfr]')
+    c.eq(c.js(vfr), 0, 'their box hides them')
+    c.tap('[data-planches] input[data-layer=vfr]')
+    # a heliport whose position the base does not have: no FATO, said; the other layers stay
+    heli = {**card('rnav', 'LFXA', 'VACH', 'pending', 'grid', name='Hélistation inventée'), 'icao': 'LF354'}
+    _open(c, cards=[heli], airfields=[{'icao': 'LF354', 'name': 'Hélistation inventée'}], aids={**aids, 'runways': []}, ship=True)
+    c.js(_REAL_PAINTER)
+    _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] [data-aids-position]')", timeout=25000, what='the missing position is said')
+    c.ok('Position du terrain inconnue de la base' in c.text('[data-planches] [data-aids-position]'), c.text('[data-planches] [data-aids-position]'), 'with the cause that exists')
+    c.eq([r[0] for r in c.js(rows)], ['aids', 'airspaces'], 'the aids and the airspaces of the view stay')
+    c.eq(c.count('[data-planches] .pl-fato'), 0, 'and no FATO is drawn')
+    # the same heliport with its position in the base: the FATO is drawn there, named in the legend, nothing is said missing
+    _open(c, cards=[{**heli, 'icao': 'LFXA'}], aids={**aids, 'runways': []}, ship=True)
+    _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] .pl-fato')", timeout=25000, what='the FATO of the heliport')
+    c.until("[...document.querySelectorAll('[data-planches] .pl-legend li')].some(x => x.textContent.trim() === 'FATO')", what='the legend names it')
+    c.eq(c.count('[data-planches] [data-aids-position]'), 0, 'nothing is said about a position')
+    _shot(c, 'L1438_helistation')
     c.check_errors()
 

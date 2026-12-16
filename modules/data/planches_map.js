@@ -15,7 +15,8 @@ import {
   paintTraces
 } from './planches_traces.js';
 import {
-  paintAids
+  paintAids,
+  shows
 } from './planches_aids.js';
 import {
   fill,
@@ -269,6 +270,22 @@ export function createPane(host, {
       });
       drawn.runway = true;
     }
+    // une hélistation : la base n'a pas de seuils de FATO, seulement la position du terrain : un « H » l'y marque ; sans position, rien (et l'aide le dit)
+    else if (card.kind === 'VACH') {
+      const ad = await Promise.resolve().then(() => aerodb?.aerodromes?.({
+        icao: card.icao
+      })).then(list => list?.[0]).catch(() => null);
+      if (me !== seq || !map) return drawn;
+      if (Number.isFinite(ad?.lat) && Number.isFinite(ad?.lon)) {
+        const el = document.createElement('span');
+        el.className = 'pl-fato';
+        el.textContent = 'H';
+        markers.push(new window.maplibregl.Marker({
+          element: el
+        }).setLngLat([ad.lon, ad.lat]).addTo(map));
+        drawn.runway = true;
+      }
+    }
     const pts = (vfr?.points || []).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon));
     if (pts.length) {
       map.addSource(VFR, {
@@ -311,6 +328,15 @@ export function createPane(host, {
       drawn.vfr = true;
     }
     return drawn;
+  }
+
+  /** La case « Repères VFR » : le calque et les codes des repères, montrés ou cachés. */
+  function showVfr() {
+    if (!map?.getLayer?.(VFR)) return;
+    const on = shows('vfr');
+    map.setLayoutProperty(VFR, 'visibility', on ? 'visible' : 'none');
+    for (const mk of markers)
+      if (mk.getElement().classList.contains('pl-vfr')) mk.getElement().style.display = on ? '' : 'none';
   }
 
   function endAdjust() {
@@ -482,6 +508,7 @@ export function createPane(host, {
     /** L'aide de calage de la planche posée (null : aucune). */
     aids(data) {
       aids = data;
+      showVfr();
       repaint();
     },
     /** Le centre de la vue ouverte, { lat, lon }, ou null tant qu'aucune carte n'est affichée (une carte jamais calée n'a pas encore de fond). */
