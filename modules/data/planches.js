@@ -490,13 +490,89 @@ const norm = r => r?.state === 'ok' ? {
   reason: r.card ? undefined : 'unknown'
 } : r && Object.hasOwn(r, 'ok') ? r : {
   ok: false,
-  reason: r?.state === 'busy' ? 'busy' : r?.state === 'refused' ? r.reason : undefined
+  reason: r?.state === 'busy' ? 'busy' : r?.state === 'refused' ? r.reason : undefined,
+  answer: r?.answer // la réponse du lanceur que le service a gardée (ctx.launcher.state la lit)
 };
 
 /** La carte relue par un verdict remplace l'ancienne. */
 function replace(card) {
   const i = V.cards.findIndex(c => M.keyOf(c) === M.keyOf(card));
   if (i >= 0) V.cards[i] = card;
+}
+
+/** Un verdict refusé : jamais muet, jamais perdu. La cause est celle du CADRE (ctx.launcher.state, d'après la réponse du lanceur que le service a gardée) : « le lanceur travaille (…) »,
+ *  « ne répond pas » (l'injoignable seul), refusé, illisible. Un lanceur OCCUPÉ ne refuse pas pour de bon : le verdict est GARDÉ et renvoyé tout seul quand le poste se libère (la file du
+ *  cadre, ctx.launcher.busy.later, comme un dépôt de fichier). Sans réponse du lanceur à lire, ce n'est pas le lanceur : un défaut de la page, dit comme tel. */
+async function refusedVerdict(me, r, c, kind, v) {
+  const reason = r?.reason;
+  if (reason === 'changed' || reason === 'unknown') return refused(reason);
+  const st = r?.answer ? await Promise.resolve(me.ctx.launcher?.state?.(r.answer)).catch(() => null) : null;
+  if (V !== me) return;
+  if (reason === 'busy' || st?.kind === 'busy') {
+    const held = holdVerdict(me, c, kind, v);
+    return note(held ? st?.text || t(TXP.writeBusy) : t(TXP.writeBusy), 'info', {
+      key: NOTE
+    });
+  }
+  const said = TXP.verdictRefused[reason === 'bad-shape' ? 'unreadable' : reason];
+  if (!said && !st?.text) console.warn('verdict refused with no answer of the launcher to read', reason);
+  note(said ? t(said) : st?.text ? `${t(TXP.writeBad)} ${st.text}` : t(TXP.verdictBug), 'warn', {
+    key: NOTE
+  });
+}
+
+/** Garde un verdict que le lanceur occupé a refusé et demande au cadre de le renvoyer dès que le poste est libre (UNE demande par écran : elle rejoue tous les verdicts gardés, dans l'ordre,
+ *  un verdict de la même page remplace le précédent). Faux sans file du cadre : le verdict reste refusé, la note le dit. */
+function holdVerdict(me, c, kind, v) {
+  const busy = me.ctx.launcher?.busy;
+  if (typeof busy?.later !== 'function') return false;
+  me.held = (me.held || []).filter(h => h.key !== M.keyOf(c)).concat({
+    key: M.keyOf(c),
+    c,
+    kind,
+    v
+  });
+  const n = me.held.length;
+  busy.later(n === 1 ? nameOf(c) : M.fill(t(TXP.heldMany), {
+    n: M.num(n, lang(), 0)
+  }), () => replayHeld(me), {
+    key: 'planches-verdicts'
+  });
+  return true;
+}
+
+/** Renvoie les verdicts gardés : chacun s'enregistre comme à son geste ; si le lanceur travaille encore, la demande reste en file (le refus 409 la remet en attente) ; un refus pour de bon est dit. */
+async function replayHeld(me) {
+  while (V === me && me.held?.length) {
+    const h = me.held[0],
+      r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdict(h.v)).then(norm).catch(() => null);
+    if (V !== me) return;
+    if (r?.ok === true && r.card) {
+      me.held.shift();
+      replace(r.card);
+      me.ship.refresh();
+      draw();
+      note(M.fill(t({
+        good: TXP.noteGood,
+        bad: TXP.noteBad,
+        manual: TXP.noteManual,
+        'not-a-map': TXP.noteNotMap
+      } [h.kind]), {
+        t: nameOf(h.c)
+      }), 'ok', {
+        key: NOTE
+      });
+      continue;
+    }
+    const st = r?.answer ? await Promise.resolve(me.ctx.launcher?.state?.(r.answer)).catch(() => null) : null;
+    if (V !== me) return;
+    if (r?.reason === 'busy' || st?.kind === 'busy') return {
+      status: 409,
+      reason: 'busy'
+    };
+    me.held.shift();
+    await refusedVerdict(me, r, h.c, h.kind, h.v);
+  }
 }
 
 /** Ce qu'un verdict refusé dit, jamais muet. */
@@ -535,7 +611,7 @@ async function verdict(kind, georef) {
   me.writing = false;
   if (r?.ok !== true || !r.card) {
     drawSide();
-    return refused(r?.reason);
+    return refusedVerdict(me, r, c, kind, v);
   }
   replace(r.card);
   me.ship.refresh();

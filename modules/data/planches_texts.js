@@ -54,6 +54,10 @@ export const TXP = {
       'sin georreferenciación automática'
     ],
     'no-reference': ['pas de point de référence', 'no reference point', 'kein Referenzpunkt', 'sin punto de referencia'],
+    // AeroDB (16 déc. 2026) : la position du terrain manque à la base, le signe d'une longitude écrite sans E ni W ne peut donc pas être lu
+    'no-position': ['position du terrain inconnue de la base', 'airfield position unknown to the base', 'Flugplatzposition der Datenbasis unbekannt',
+      'posición del aeródromo desconocida en la base'
+    ],
     'few-graduations': ['graduations insuffisantes', 'not enough graduations', 'zu wenige Gradmarken', 'graduaciones insuficientes'],
     'skewed-graduations': ['graduations non alignées', 'graduations not aligned', 'Gradmarken nicht ausgerichtet',
       'graduaciones no alineadas'
@@ -138,6 +142,11 @@ export const TXP = {
     'no-reference': ['aucun point de référence publié n’a été retrouvé sur la page', 'no published reference point was found on the page',
       'auf der Seite wurde kein veröffentlichter Referenzpunkt gefunden',
       'no se ha encontrado en la página ningún punto de referencia publicado'
+    ],
+    'no-position': ['la position du terrain est inconnue de la base : le signe d’une longitude écrite sans E ni W ne peut pas être lu',
+      'the position of the airfield is unknown to the base: the sign of a longitude written without E or W cannot be read',
+      'die Position des Flugplatzes ist der Datenbasis unbekannt: Das Vorzeichen einer Länge ohne E oder W kann nicht gelesen werden',
+      'la posición del aeródromo es desconocida en la base: no se puede leer el signo de una longitud escrita sin E ni W'
     ],
     'few-graduations': ['la grille n’a pas assez de graduations lisibles', 'the grid does not have enough readable graduations',
       'das Gitter hat nicht genug lesbare Gradmarken', 'la cuadrícula no tiene suficientes graduaciones legibles'
@@ -592,6 +601,48 @@ export const TXP = {
   writeBad: ['Le verdict n’a pas été enregistré.', 'The verdict was not saved.', 'Das Urteil wurde nicht gespeichert.',
     'El veredicto no se ha guardado.'
   ],
+  // un verdict refusé pour une cause que le lanceur a dite (le code du refus) ; la cause d'un lanceur occupé, injoignable… est celle du CADRE (ctx.launcher.state)
+  verdictRefused: {
+    'no-calage': ['Cette page n’a pas de calage : « Calage bon » et « Calage faux » n’ont pas de sens ici. Calez-la à la main.',
+      'This page has no calibration: “Calibration right” and “Calibration wrong” make no sense here. Calibrate it by hand.',
+      'Diese Seite hat keine Kalibrierung: „Kalibrierung richtig“ und „Kalibrierung falsch“ ergeben hier keinen Sinn. Kalibrieren Sie sie von Hand.',
+      'Esta página no tiene calibración: «Calibración buena» y «Calibración mala» no tienen sentido aquí. Calíbrela a mano.'
+    ],
+    'too-many': ['Le fichier des verdicts de ce poste est plein : le verdict n’a pas été enregistré.',
+      'The verdict file of this computer is full: the verdict was not saved.',
+      'Die Urteilsdatei dieses Rechners ist voll: Das Urteil wurde nicht gespeichert.',
+      'El archivo de veredictos de este equipo está lleno: el veredicto no se ha guardado.'
+    ],
+    'too-large': ['Le fichier des verdicts de ce poste est trop gros : le verdict n’a pas été enregistré.',
+      'The verdict file of this computer is too large: the verdict was not saved.',
+      'Die Urteilsdatei dieses Rechners ist zu groß: Das Urteil wurde nicht gespeichert.',
+      'El archivo de veredictos de este equipo es demasiado grande: el veredicto no se ha guardado.'
+    ],
+    'bad-file': ['Le fichier des verdicts de ce poste est refusé (un lien, ou un contenu illisible) : le verdict n’a pas été enregistré.',
+      'The verdict file of this computer is refused (a link, or unreadable content): the verdict was not saved.',
+      'Die Urteilsdatei dieses Rechners wird abgelehnt (ein Link oder unlesbarer Inhalt): Das Urteil wurde nicht gespeichert.',
+      'El archivo de veredictos de este equipo se rechaza (un enlace o un contenido ilegible): el veredicto no se ha guardado.'
+    ],
+    unwritable: ['Le fichier des verdicts de ce poste ne peut pas être écrit : le verdict n’a pas été enregistré.',
+      'The verdict file of this computer cannot be written: the verdict was not saved.',
+      'Die Urteilsdatei dieses Rechners kann nicht geschrieben werden: Das Urteil wurde nicht gespeichert.',
+      'El archivo de veredictos de este equipo no se puede escribir: el veredicto no se ha guardado.'
+    ],
+    unreadable: [
+      'Le lanceur a répondu, mais sa réponse n’a pas pu être lue : le verdict a peut-être été enregistré. La liste est à relire.',
+      'The launcher answered, but its answer could not be read: the verdict may have been saved. The list is to be read again.',
+      'Der Launcher hat geantwortet, aber seine Antwort konnte nicht gelesen werden: Das Urteil wurde möglicherweise gespeichert. Die Liste ist neu zu lesen.',
+      'El lanzador respondió, pero su respuesta no se pudo leer: es posible que el veredicto se haya guardado. La lista debe leerse de nuevo.'
+    ]
+  },
+  // sans réponse du lanceur à lire (et sans code de refus) : ce n'est pas le lanceur, c'est un défaut de la page
+  verdictBug: ['Le verdict n’a pas été enregistré : défaut de la page, à signaler.',
+    'The verdict was not saved: a defect of the page, to be reported.',
+    'Das Urteil wurde nicht gespeichert: Fehler der Seite, bitte melden.',
+    'El veredicto no se ha guardado: defecto de la página, a comunicar.'
+  ],
+  // le nom de la demande en attente (« En attente : … ») quand plusieurs verdicts attendent le lanceur
+  heldMany: ['{n} verdicts', '{n} verdicts', '{n} Urteile', '{n} veredictos'],
   writeBusy: ['Le lanceur fait un autre travail : le verdict n’a pas été enregistré. Recommencez ensuite.',
     'The launcher is doing another job: the verdict was not saved. Try again afterwards.',
     'Der Launcher erledigt gerade eine andere Aufgabe: Das Urteil wurde nicht gespeichert. Versuchen Sie es danach erneut.',

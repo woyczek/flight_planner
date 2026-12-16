@@ -117,7 +117,12 @@ def _stub(cfg):
       A.points = async q => { window.__pl.aidQueries.push({ what: 'points', bbox: q.bbox }); return structuredClone(cfg.aids.points || []) };
       A.procedures = async (icao, q) => { window.__pl.aidQueries.push({ what: 'procedures', icao, kind: q.kind, runway: q.runway || '' }); return structuredClone((cfg.aids.procs || {})[q.kind] || []) } }
     A.vfrRoutes = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? { ad: icao, points: [{ code: 'E', lat: a.lat + .03, lon: a.lon + .08 }, { code: 'W', lat: a.lat - .02, lon: a.lon - .08 }] } : null };
-    A.chartVerdict = async v => { if (cfg.refuse) return { state: 'refused', reason: cfg.refuse }; cfg.writes.push(structuredClone(v));
+    // what AeroDB hands back for a verdict that was not written: the ANSWER of the launcher (`answer`), the frame says the cause (ctx.launcher.state)
+    const BUSY = { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts-build', started: Date.now() / 1000 } };
+    A.chartVerdict = async v => { if (cfg.verdictBusy > 0) { cfg.verdictBusy--; cfg.busyAsked = (cfg.busyAsked || 0) + 1; return { state: 'unavailable', answer: BUSY } }
+      if (cfg.verdictDown) return { state: 'unavailable', answer: { ok: false, offline: true } };
+      if (cfg.verdictNoAnswer) return { state: 'unavailable' };
+      if (cfg.refuse) return { state: 'refused', reason: cfg.refuse }; cfg.writes.push(structuredClone(v));
       const i = cfg.cards.findIndex(c => key(c) === key(v)), c = cfg.cards[i], token = 't' + cfg.writes.length; cfg.hist[token] = structuredClone(c);
       const next = { ...c, status: { good: 'verified', bad: 'refused', 'not-a-map': 'not-a-map', manual: 'verified' }[v.verdict], verdictAt: '2026-12-14T16:00:00Z' };
       if (v.verdict === 'manual') { next.method = 'manual'; next.georef = v.georef }
@@ -1590,5 +1595,63 @@ def l1429(c):
     got = _ship_state(c, 'busy')
     c.eq([got['kind'], got['tone']], ['busy', 'info'], 'the launcher refuses (409): the frame says busy, in grey')
     c.ok('le lanceur travaille' in got['text'] and 'ne répond pas' not in got['text'], got['text'], 'the sentence is the frame\'s: the launcher works, it is not unreachable')
+    c.check_errors()
+
+
+@case('L1432', 'Cartes: a verdict refused because the launcher works is KEPT and sent again by itself when the computer is free (ctx.launcher.busy.later), with the cause said by the frame — never lost, never refused for good',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user, 16 Dec 2026: « il ne peut JAMAIS refuser une action individuelle » (« Le verdict n\'a pas été enregistré » on a chart judged while the launcher read the SID and STAR in the background)')
+def l1432(c):
+    _open(c, ship=True, verdictBusy=1)
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("/le lanceur travaille/.test(document.body.textContent)", what='the cause is said by the frame: the launcher works')
+    got = c.js("document.body.textContent")
+    c.ok('n’a pas été enregistré' not in got and 'ne répond pas' not in got, '', 'neither « pas enregistré » (it is kept) nor « ne répond pas » (it is not unreachable)')
+    c.ok(c.js("window.__pl.busyAsked") == 1 and c.js("window.__pl.writes.length") == 0, str(c.js("window.__pl.busyAsked")), 'the launcher refused once, nothing was written yet')
+    c.ok(c.js("!!document.body.textContent.match(/En attente/)"), '', 'the frame says the request waits (« En attente »), with its cancel')
+    c.until("window.__pl.writes.length === 1", timeout=40000, what='the verdict is sent again by itself and written')
+    c.eq(c.js("window.__pl.writes[0].verdict"), 'good', 'the very verdict of the gesture')
+    c.until("/vérifiée/.test(document.body.textContent)", timeout=15000, what='and said as done')
+    c.check_errors()
+
+
+@case('L1433', 'Cartes: a verdict that cannot be written says its cause by the frame — the launcher does not answer (the unreachable one only), or, with no answer of the launcher to read, a defect of the page — and a GMC calibrated by hand is recorded',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user, 16 Dec 2026; the relay: the same rule as the calibrations to deliver (ctx.launcher.state once; no answer = a defect of the page, never « ne répond pas »)')
+def l1433(c):
+    gmc = card('rnav', 'LFXA', 'GMC', 'uncalibrated', name='Circulation au sol inventée')
+    _open(c, cards=[gmc], ship=True, verdictDown=True)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    c.tap('[data-planches] [data-save]')
+    c.until("/ne répond pas/.test(document.body.textContent)", what='the launcher is unreachable: the frame says so')
+    c.ok('n’a pas été enregistré' in c.js("document.body.textContent"), '', 'and says the verdict was not saved')
+    c.eq(c.js("window.__pl.writes.length"), 0, 'nothing was written')
+    c.js("window.__pl.verdictDown = false; window.__pl.verdictNoAnswer = true")
+    c.tap('[data-planches] [data-save]')
+    c.until("/défaut de la page/.test(document.body.textContent)", what='with no answer of the launcher to read: a defect of the page')
+    c.js("window.__pl.verdictNoAnswer = false")
+    c.tap('[data-planches] [data-save]')
+    c.until("window.__pl.writes.length === 1", what='a GMC calibrated by hand is recorded')
+    c.eq(c.js("window.__pl.writes[0].verdict"), 'manual', 'the verdict is the calibration by hand')
+    c.check_errors()
+
+
+@case('L1434', 'Cartes: the cause « no-position » (the position of the airfield is unknown to the base) is said in a short word on the line and in a full sentence on the card — and the chart can still be calibrated by hand',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='AeroDB, 16 Dec 2026: the cause replaces « graduations insuffisantes » when it is the airfield that is missing')
+def l1434(c):
+    heli = card('rnav', 'LF354', 'VACH', 'uncalibrated', name='Hélistation inventée', cause='no-position')
+    _open(c, cards=[heli], airfields=[{'icao': 'LF354', 'name': 'Hélistation inventée'}], ship=True)
+    c.ok('position du terrain inconnue de la base' in c.text('[data-planches] [data-groups]'), c.text('[data-planches] [data-groups]'), 'the short word, on the line of the queue')
+    c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LF354"]')
+    _plate_shown(c)
+    c.ok('longitude écrite sans E ni W' in c.text('[data-planches] [data-side] .pl-fact'), c.text('[data-planches] [data-side] .pl-fact'), 'the full sentence, on the card')
+    c.ok(c.count('[data-planches] [data-gesture=byHand]') == 1, '', '« Caler à la main » is offered')
     c.check_errors()
 
