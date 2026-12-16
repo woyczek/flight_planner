@@ -4499,8 +4499,8 @@ export const TX = {
     rebuild: ['À reconstruire', 'To rebuild', 'Neu aufzubauen', 'Por reconstruir'],
     failed: ['En échec', 'Failed', 'Fehlgeschlagen', 'Fallidos'],
     // l'intitulé dit OÙ prendre le fichier (le pli « {g} », nom lu dans d4.foldSources) : le lieu est dans l'intitulé, les noms suivent comme avant (une seule ligne)
-    waiting: ['Attendent un fichier (à prendre dans « {g} »)', 'Waiting for a file (to take in “{g}”)',
-      'Warten auf eine Datei (zu holen unter „{g}“)', 'Esperan un archivo (a tomar en «{g}»)'
+    waiting: ['Fichier attendu (dans « {g} »)', 'File expected (in “{g}”)',
+      'Datei erwartet (unter „{g}“)', 'Archivo esperado (en «{g}»)'
     ],
     // où se prend le fichier : la ligne dit l'endroit, sans lien (rien n'ouvre encore le pli de la source depuis cette phrase) ; {g} : le nom du pli, celui de l'écran
     ead: ['À lire avec l’EAD', 'To read with the EAD', 'Mit dem EAD zu lesen', 'Por leer con el EAD'],
