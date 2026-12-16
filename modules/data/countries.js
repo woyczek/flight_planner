@@ -1075,7 +1075,7 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
     return `<p class="d-now" data-sheet-now data-now="${step.k}"><b>${esc(text)}</b></p>`;
   }
   const n = nowOf(id, seenAny, rename);
-  if (n && n.k === 'update' && needs
+  if (n && (n.k === 'update' || n.k === 'file') && needs
     .length
   ) { // « Rien à déposer » ne s'écrit que si aucune source à la main n'attend de fichier : la ligne nomme l'étape qui BLOQUE (SOG-0368)
     const w = needs[0];

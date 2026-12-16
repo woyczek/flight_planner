@@ -338,11 +338,11 @@ def _stub(cfg):
 _HEAD_DIAG = "({ module: !!document.querySelector('[data-module=data]'), children: document.querySelector('[data-module=data]')?.children.length ?? null, body: document.body?.children.length ?? null, stub: typeof window.__stub })"
 
 
-def _cohere(cfg):
+def _cohere(cfg, c=None):
     """The bench is COHERENT (every bench, dated zones only): base/status and the meta.json files read the SAME folder (`sia/base/<zone>/<cycle>/`), so a DATED zone (`cycleSource`) that the status
     calls « up-to-date » carries the cycle in force in its meta.json.  A zone the bench wants at the cycle before is « stale » in the status TOO (a source-old, a source-newer): the screen never says
     « 5 zones à jour » and « 1 zone au cycle précédent » together, which no real workstation does.  The status of a case can be a dict or a function of its arguments; read at open."""
-    st = _BENCH.get('st') or {}
+    st = (_BENCH.get('st') if _BENCH.get('c') is c else None) or {}   # the launcher of THIS case only (a case without launcher must not read the status left by the one before)
     fn = st.get('status')
     base = (cfg.get('publication') or {}).get('base') or {}
     try:
@@ -358,14 +358,14 @@ def _cohere(cfg):
             first = next(iter((p.get('cycles') or {}).values()), {})
             p['inForce'] = cur
             p['cycles'] = {cur: first}
-        if said.get('state') == 'up-to-date':   # built here with the parser the status says: the meta.json of the same folder carries it too (never an older parser beside « up-to-date »)
+        if said.get('state') == 'up-to-date' and _BENCH.get('parser', True):   # built here with the parser the status says: the meta.json of the same folder carries it too (never an older parser beside « up-to-date »)
             for e in (p.get('cycles') or {}).values():
                 if isinstance(e, dict) and isinstance(said.get('parserVersion'), int) and (e.get('parserVersion') or 0) < said['parserVersion']:
                     e['parserVersion'] = said['parserVersion']
 
 
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
-    _cohere(cfg)   # the same folder says both: a dated zone « à jour » in the status carries the cycle in force
+    _cohere(cfg, c)   # the same folder says both: a dated zone « à jour » in the status carries the cycle in force
     c.page.add_init_script(_stub(cfg))
     c.open(target, docs=LEVEL3 + list(docs), wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
@@ -722,6 +722,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
     (`_XP_BUILD_VERBS`).  Every such read is recorded in `st['posts']` (verb `cycle`).  `last_results` (SOG-0262, lot D3): the RESULT of the read-only job base/last (K191: the journal of the last pickup / fetch / build / update; a dict or a function of its args; None = the verb answers nothing)."""
     _BENCH['norepo'] = _is_norepo(sync)
     _BENCH['st'] = None
+    _BENCH['c'] = c
+    _BENCH['parser'] = True   # the meta.json carry the parser of the status of a zone « à jour » (_cohere); a case about a PUBLISHED version behind says False after the launcher
     st = {'status': None, 'posts': [], 'cancels': [], 'views': list(views), 'i': 0, 'current': last, 'cancelled': False, 'start': start, 'syncs': 0,
           'sync': sync or {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}, 'verbs': verbs, 'verbs_calls': 0,
           'inventory': inventory, 'inventory_calls': 0, 'personal': personal, 'personal_posts': [], 'personal_refuse': False, 'personal_gets': 0, 'xplane': None, 'xplane_posts': [], 'xplane_gets': 0, 'xplane_answer': None, 'xplane_build': None,
@@ -4161,7 +4163,7 @@ def l83(c):
     c.eq(c.js("(() => { const b = document.querySelector('[data-build] [data-verb=update]'); return [!!b.closest('[data-state-head]'), b.disabled, b.classList.contains('primary')] })()"), [True, False, True], 'it is in the head block, live and primary', what='button place')
     c.eq(norm(c.text('[data-verb=update]')), norm(UT('updateN').replace('{n}', '3')), 'whole coverage (everything ticked is the default): 3 = one to rebuild + one failed + one without state', what='label whole')
     doing = lambda dl, bd: UT('doLine').replace('{l}', ', '.join([UT('doDl').replace('{z}', z(dl))] + ([UT('doBuild').replace('{z}', z(bd))] if bd else [])))
-    c.eq(norm(c.text('[data-update-plan]')), norm(doing(3, 2)), 'under it one line says what it will do: download three zones, rebuild two (« Publier » stays its own step)', what='plan')
+    c.eq(norm(c.text('[data-update-plan]')), norm(doing(3, 2) + ' ' + _trow('doLeft', lang)), 'under it one line says what it will do: download three zones, rebuild two, and what is left (« Reste à publier la base. »: the base alone does not publish, the card « Publier la base » does)', what='plan')
     c.eq(norm(c.text('[data-update-notes]')), norm(UT('waitNote').replace('{z}', BT('waiting', 1))), 'and that the zone that waits for a file is left to the user', what='notes')
     # ---- a number unfolds its zones in place, no scroll
     y0 = top()
@@ -8580,10 +8582,9 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
     if tweak:
         tweak(cfg)   # D4: a case adds its own sub-zone names or catalogue steps
     # SOG-0776 (c): `today` is the day of the page when a case shows the screen to the ergonomist: the day of the WORLD of the bench (the cycle 2611 is in force: 29 Oct to 25 Nov 2026), so that the header (« en vigueur 2611 ») does not contradict the states that say « à jour » on 2611; the cases that measure the layout (L87, L102, L108, L179…) keep the real day, their numbers were taken on it
-    if today is None:
-        today = _WORLD_DAY   # the list of the launcher is of the cycle 2611: the page is at a day of THAT cycle, or the bar of the header says « another cycle » (K1825)
-    c.page.clock.install(time=today)
-    c.page.clock.resume()
+    if today is not None:   # no `today`: the REAL day (the cases that measure the layout, and L179 which draws its dates from the real cycle, were taken on it); a case that reads the bar gives the day of the world (K1825, L116)
+        c.page.clock.install(time=today)
+        c.page.clock.resume()
     _open(c, cfg, target=target, my_coverage=False, detail=detail)
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the real map and the list of the month')
     _ready(c, len(cover), timeout=20000, both=both)
@@ -9143,7 +9144,7 @@ def _l116_wrap(datasets, local=None):
       rule='frame/aerodb/INTEGRATION.md « base/cycle.datasets » (12 Nov 2026, K207): { id, label[4], state: up-to-date | todo | n/a, why?: absent | older-than-cycle | old | expired, at }; n/a = exists with no due date = DONE in « n done on m »; a launcher without `datasets` keeps the count of the base alone (the other L cases)')
 def l116(c):
     lang = c.lang
-    _l102_open(c, wrap=_l116_wrap(_L116_DATASETS))
+    _l102_open(c, wrap=_l116_wrap(_L116_DATASETS), today=_WORLD_DAY)
     c.until("!!document.querySelector('[data-body] > details.f-group[data-group=proc] [data-fold-why]')", timeout=8000, what='the folded line of the procedures says why')
     CW = lambda k: norm(_trow(k, lang, after='  cwb: {'))
     D5 = lambda k: norm(_trow(k, lang, after='  d5: {'))
@@ -9187,7 +9188,7 @@ def l117(c):
             {'id': 'aircraft', 'label': ['A'] * 4, 'state': 'up-to-date', 'why': 'expired', 'at': 'not a date'},
             {'id': 'nat', 'label': ['N'] * 4, 'state': 'todo', 'why': 'expired', 'at': None},
             {'id': '../evil', 'label': ['E'] * 4, 'state': 'todo'}, 'string', None, {'id': 'vfr', 'state': 'n/a', 'at': None, 'label': 'nope', 'counts': {'aerodromes': '9<script>'}}]
-    _l102_open(c, wrap=_l116_wrap(evil))
+    _l102_open(c, wrap=_l116_wrap(evil), today=_WORLD_DAY)
     c.until("!!document.querySelector('[data-body] > details.f-group[data-group=proc] .d-fstate')", timeout=8000, what='the folded line of the procedures')
     proc = c.js("(e => [e.dataset.foldState, e.dataset.foldWhy || '', e.textContent.length, e.innerHTML.includes('<img')])(document.querySelector('[data-body] > details.f-group[data-group=proc] .d-fstate'))")
     c.eq(proc[:2] + [proc[3]], ['todo', '', False], 'a reason outside the closed list is not shown as one (« à faire » alone), the word is plain text', what='proc line')
@@ -9264,7 +9265,7 @@ def _l120_tpl(template, **given):
       rule='the header counted the base sources plus every set the launcher lists (M.cycleCount) but the block listed only the sources: « 8 faits sur 15 » with a block that shows 4 lines. Now m minus the lines of the block = n: each `todo` set (procedures older than the cycle, expired NAT tracks, absent sheets) is a line with the gesture the screen already has for it (« Relire les procédures », « Reprendre les routes NAT », « Publier les fiches ») and its reason (« plus ancien que le cycle · cycle 2610 », « routes NAT périmées depuis le … », « absent »); `n/a` (vfr, aircraft: « exists, no due date ») counts as done in the header and has no line; `up-to-date` (the weather) is in « Déjà faits ». A button the gate greys says why next to it. The folded line of a set says its useful date and counts (procedures: cycle and aerodromes read, in the locale of the language).')
 def l120(c):
     lang = c.lang
-    _l102_open(c, wrap=_l116_wrap(_L116_DATASETS))
+    _l102_open(c, wrap=_l116_wrap(_L116_DATASETS), today=_WORLD_DAY)
     c.until("!!document.querySelector('[data-todo-list] [data-todo-dataset]')", timeout=8000, what='the sets to do are lines of the block')
     c.js("document.querySelector('[data-todo]').open = true")
     D6 = lambda k: norm(_trow(k, lang, after='  d6: {'))
@@ -11796,6 +11797,7 @@ def l172(c):
     lang = c.lang
     cfg, _ = _fixture()           # the constant is 19; the published United Kingdom (gb) is at 18: the rows fed by gb are « Parseur ancien » on the published base alone
     st = _launcher(c, [], verbs=_VERBS)
+    _BENCH['parser'] = False      # this case is about a published version BEHIND the one built here: the meta.json of the United Kingdom keeps its parser 18
     st['status'] = _ALL_OK()      # the launcher: the five zones up to date, built with parser 23 (>= 19): the United Kingdom was rebuilt here
     _open(c, _sized(cfg))
     c.page.add_init_script(_PUB_GB_CURRENT_JS)   # after the stub's own script (the witness 3)
@@ -14029,8 +14031,8 @@ def l208(c):
              'Was diese Schaltfläche tut: 4 Dokumente mit Ihrem EAD-Zugang lesen, dieses Land neu erstellen.', 'Lo que hace este botón: leer 4 documentos con su acceso EAD, reconstruir este país.')
     no_access = W(NO + ' : accès EAD non configuré, non lu.', NO + ': EAD access not configured, not read.', NO + ': EAD-Zugang nicht eingerichtet, nicht gelesen.', NO + ': acceso EAD no configurado, sin leer.')
     keys = W('→ Clés d’API de la compagnie (IVAO, EAD Basic)', '→ Airline API keys (IVAO, EAD Basic)', '→ API-Schlüssel der Fluggesellschaft (IVAO, EAD Basic)', '→ Claves API de la aerolínea (IVAO, EAD Basic)')
-    button = W('Ce que fait ce bouton : télécharger 4 zones, lire 5 documents de 2 zones avec votre accès EAD, reconstruire 6 zones.', 'What this button does: download 4 zones, read 5 documents of 2 zones with your EAD access, rebuild 6 zones.',
-               'Was diese Schaltfläche tut: 4 Zonen herunterladen, 5 Dokumente von 2 Zonen mit Ihrem EAD-Zugang lesen, 6 Zonen neu bauen.', 'Lo que hace este botón: descargar 4 zonas, leer 5 documentos de 2 zonas con su acceso EAD, reconstruir 6 zonas.')
+    button = W('Ce que fait ce bouton : télécharger 4 zones, lire 5 documents de 2 zones avec votre accès EAD, reconstruire 6 zones. Reste à publier la base.', 'What this button does: download 4 zones, read 5 documents of 2 zones with your EAD access, rebuild 6 zones. The base is still to be published.',
+               'Was diese Schaltfläche tut: 4 Zonen herunterladen, 5 Dokumente von 2 Zonen mit Ihrem EAD-Zugang lesen, 6 Zonen neu bauen. Die Basis ist noch zu veröffentlichen.', 'Lo que hace este botón: descargar 4 zonas, leer 5 documentos de 2 zonas con su acceso EAD, reconstruir 6 zonas. Queda por publicar la base.')
     names_line = W('À lire avec l’EAD : Tchéquie, Lituanie', 'To read with the EAD : Czech Republic, Lithuania', 'Mit dem EAD zu lesen : Tschechien, Litauen', 'Por leer con el EAD : República Checa, Lituania')
     plan_conn = W('Une seule connexion à l’EAD, au moins 21 s.', 'A single connection to the EAD, at least 21 s.', 'Eine einzige Verbindung zum EAD, mindestens 21 s.', 'Una sola conexión al EAD, al menos 21 s.')
     why_label = W('pourquoi ?', 'why?', 'warum?', '¿por qué?')
@@ -20148,7 +20150,7 @@ def k1824(c):
     li = ['fr', 'en', 'de', 'es'].index(lang)
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
     _sync_cfg(c, True)
-    st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository; France is published a cycle behind (the default fixture) and the zones of the post are up to date
+    st = _launcher(c, [], verbs=_real_verbs(), sync=_L170_SYNC)    # a repository; the launcher lists ALL its verbs (the sets of the chain are in it, as on a real post); France is published a cycle behind (the default fixture) and the zones of the post are up to date
     c.page.add_init_script(_SYNC_JS)
     st['status'] = _ALL_OK()
     cfg, _ = _fixture()
@@ -20190,7 +20192,7 @@ def k1824(c):
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1 && !!document.querySelector('[data-state-names=waiting]')", timeout=15000, what='the state is read: a zone waits for a file')
     r3b = equality('a zone that waits for a file')
-    c.eq([r3b['named']['waiting'], r3b['named']['rebuild'], r3b['button']], [1, 0, 0], 'the zone is named as waiting for a file, nothing to rebuild, and the button says nothing (it can do nothing for it)', what='waiting zone')
+    c.eq([r3b['named']['waiting'], r3b['named']['rebuild']], [1, 0], 'the zone is named as waiting for a file, nothing to rebuild: the button does not count it (it can do nothing for it; the equality above holds without it)', what='waiting zone')
     # ---- 4. a SHEET that is missing on this post (Canada never built, nothing of it in the data folder): the marker counts it
     st['status'] = lambda args: _status({z: (_zst('never-built', {'code': 'never-built'}) if z == 'ca' else _zst('up-to-date')) for z in (args.get('zones') or [])})
     c.page.add_init_script("(() => { if (window.__stub) delete window.__stub.publication.base.ca })()")
@@ -20271,7 +20273,8 @@ def k1826(c):
             c.shot(f'K1826_390_fr_{name}.png')
 
     def rule(s, what):
-        says = norm(W['pub']) in norm(s['plan']) or norm(W['now']) in norm(s['plan'])
+        plan = norm(s['plan']).replace(norm(W['left']), '')   # « Reste à publier la base. » contains the words « publier la base »: it is not the promise of a publication
+        says = norm(W['pub']) in plan or norm(W['now']) in plan
         if s['verb'] == 'all':
             c.ok(says, s, f'{what}: the button of the chain says the publication at the end')
         elif s['verb'] == 'update':
