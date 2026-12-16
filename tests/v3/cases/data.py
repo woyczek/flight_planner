@@ -7711,6 +7711,17 @@ def l119(c):
         c.until(f"!!document.querySelector('{block} [data-zone-msg][data-level=err]')", timeout=6000, what=f'{reason}: the refusal on the DIRCAM line')
         c.ok(norm(words) in msg(), (msg(), norm(words)), f'{reason}: said in words')
         c.ok('info_aero_dircam.zip' in msg(), msg(), f'{reason}: the line names the file the user chose')
+        if reason == 'busy':
+            # the page KEEPS the upload that the launcher answered « busy » (« le fichier partira dès qu'il aura fini », busy.later) and sends it again when the post is free, with whatever the launcher then answers:
+            # let it go NOW, with a good answer, before the next step changes the answer (a late resend would write the refusal of another step, or a second one, on the line)
+            held = len(sent)
+            answer.update(status=200, body=ok_body(True))
+            for _ in range(60):
+                if len(sent) > held:
+                    break
+                c.wait(250)
+            c.eq(len(sent) - held, 1, 'busy: the upload the page kept is sent again, once, when the post is free', what='held resend')
+            c.until(f"!!document.querySelector('{block} [data-zone-msg][data-level=ok]')", timeout=6000, what='busy: the resent upload is received')
     c.eq([c.count(f'{block} img'), c.js('window.__pwn === undefined')], [0, True], 'what the launcher says is escaped (no element, nothing runs)', what='escaped')
     c.ok(len(msg()) < 900, len(msg()), 'and bounded (240 characters of the launcher\'s message at most)')
     # ---- nothing the launcher would refuse leaves the page: a PDF under another name, a member that is not a PDF
