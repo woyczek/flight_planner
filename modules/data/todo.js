@@ -323,7 +323,8 @@ export function todoHtml() {
       .data); // « À faire ce mois-ci · n » : n = m − faits de la barre (la MÊME fonction, cycleCount), jamais un second compte
   if (!r.total && !r.gone.length && !ds.todo.length && !ds.done.length) return '';
   // à ZÉRO le pli ne se dessine pas, avec ou sans dépôt (l'ergonome, 16 déc. 2026), sauf s'il porte la carte d'une opération ou des lignes « indisponibles » ; le signal « liste lue » est sur la racine du bloc (todoStateOf), pas sur lui
-  const card = opAreaHtml('base', 'todo');
+  const card = opAreaHtml('base', 'todo')
+    .trim(); // la fonction rend toujours des blancs : sans trim, « pas de carte » ne serait jamais vrai
   if (!nTodo && cc.total - cc.done <= 0 && !card && !r.gone.length) return '';
   const sc = updateScope(),
     gate = updateGate(),

@@ -4,6 +4,7 @@
 // ce mois-ci » (todo.js) se lit sous la carte. Rien ici n'écrit dans data/ ; les lectures du lanceur (base/cycle, base/coverage) sont des travaux en lecture seule, passés l'un après l'autre (state.js : serial), à l'ouverture et après chaque opération.
 import * as M from './model.js';
 import {
+  pdfEnrIds,
   sourcesIndex
 } from './sources_index.js';
 import {
@@ -1077,7 +1078,7 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
     return `<p class="d-now" data-sheet-now data-now="${step.k}"><b>${esc(text)}</b></p>`;
   }
   const n = nowOf(id, seenAny, rename);
-  if (n && (n.k === 'update' || n.k === 'file') && needs
+  if (n && (n.k === 'update' || n.k === 'file' && !pdfEnrIds().includes(needs[0]?.sid)) && needs
     .length
   ) { // « Rien à déposer » ne s'écrit que si aucune source à la main n'attend de fichier : la ligne nomme l'étape qui BLOQUE (SOG-0368)
     const w = needs[0];
