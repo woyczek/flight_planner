@@ -1962,8 +1962,8 @@ def l15(c):
     _grey(c, 'a build running')
     # SOG-0696: the grey reason of a running operation names it (no longer the bare « Une autre opération est en cours ») ; SOG-0927: no link, the march of the build is in the same panel (L1304)
     said = norm(c.text('[data-build] [data-reason]'))
-    c.ok(said.startswith(norm(_trow('greyBusy', lang, after='    greyBusy: [').split('{op}')[0])) and c.count('[data-build] [data-reason] [data-act=see-busy]') == 0, said,
-         '« Une opération est en cours : … » without the link: the march of the build is in the same panel')
+    c.ok(said.startswith(norm(_trow('greyBusy', lang, after='    greyBusy: [').split('{op}')[0])) and c.count('[data-build] [data-act=see-busy]') == 0, said,
+         '« Une opération est en cours : … » without the link ANYWHERE in the panel: the march of the build is in the same panel, under the head (SOG-0927)')
     _screen_ok(c, 'a build running')
     c.check_errors()
 
@@ -12825,8 +12825,12 @@ def l189(c):
     c.eq(plain(h0), norm(_trow('busy', lang, after='  greyReason: {')) + '.', 'an operation the screen cannot name, with no card of it on the screen: the sentence of the grey reason with its full stop, no link', what='unnamed')
     c.ok('data-act="see-busy"' not in h0, h0, 'no link without the card of that operation')
     # the real screen: start the update, the grey reasons of the sheet and of the month block carry the link; a touch brings the progress under the eyes
-    c.tap('[data-verb=build]')
-    c.until("!!document.querySelector('[data-running]')", timeout=10000, what='the operation runs')
+    # the operation is the DOWNLOAD OF THE PROCEDURES: its march is in the panel of the procedures, not under the head of the base, so the line under « Mettre à jour » carries the link that leads there
+    # (a build of the BASE has its march under that very line: no link, L15 and L1304 — SOG-0927)
+    if c.js("document.querySelector('[data-set-panel=proc] [data-verb=download]').disabled"):
+        c.tap('[data-set-panel=proc] [data-item]')
+    c.tap('[data-set-panel=proc] [data-verb=download]')
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-running]')", timeout=10000, what='the operation runs')
     c.wait(500)
     # SOG-0696, the REAL screen (no « if »: a link that is never there delivers nothing): under « Mettre à jour » the sentence of the grey reason names the operation started from this screen and carries the link
     SEL = '[data-update-reason=busy] [data-act=see-busy]'

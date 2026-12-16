@@ -84,6 +84,8 @@ export function progressCards() {
   // SOG-0746 amendé : la mise à jour de la base (S.updating) porte sa ligne du paquet — le pays, le poids, la barre, « Annuler ce paquet » — dans la carte de la base : aucun des gris de cette carte (ses boutons, la liste du mois, un paquet de pays) ne renvoie ailleurs
   if (S.updating) cards.push('panel:base', 'base');
   if (S.run?.set) cards.push(`panel:${S.run.set}`);
+  // la marche d'un travail de la BASE se dessine dans la tête du panneau (opAreaHtml('base', 'head')) quand le geste y a été fait : la ligne grise de la tête l'a sous les yeux, sans lien (SOG-0927) ; le lien ne s'écrit que lorsque la marche est AILLEURS (un autre jeu, un autre endroit du geste)
+  if (S.run?.set && M.panelOf(S.run.set, S.run.verb) === 'base' && ['head', 'chain'].includes(S.at || 'head')) cards.push('chain');
   if (S.cw?.sheet && progressOn(S.cw.sheet)) cards.push('sheet');
   return cards;
 }
