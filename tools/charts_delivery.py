@@ -359,7 +359,7 @@ def plan(data, ctx=None):
         CV.say_unread('Calages à livrer non lus', data, [(x['file'], x['why'], paths[x['file']]) for x in cause])
         return {'ok': False, 'reason': 'busy' if [x['why'] for x in cause] == ['busy'] else 'unavailable', 'cause': cause}
     pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
-    final, items, local_only = dict(ctx['delivered']), [], 0
+    final, items, local_only, same = dict(ctx['delivered']), [], 0, set()
     for key, le in sorted(ctx['local'].items()):
         e = pages.get(key)
         d = ctx['delivered'].get(key)
@@ -377,10 +377,12 @@ def plan(data, ctx=None):
                 local_only += 1
             continue
         st = state_of(key, ex, ctx)
-        if st != 'delivered':
+        if st == 'delivered':
+            same.add(key)      # his verdict IS the delivered entry: whatever an older export holds for that card, the delivered one stays, and it is not counted
+        else:
             final[key] = ex
             items.append((key, ex, st))
-    done = {key for key, _ex, _st in items}
+    done = {key for key, _ex, _st in items} | same
     for key, x in sorted(ctx['export'].items()):      # what the last export holds and nothing above computed again stays in it
         le = ctx['local'].get(key)
         if key in done or (le is not None and le['verdict'] == 'withdrawn') or (key in ctx['delivered'] and le is None):

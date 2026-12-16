@@ -6942,3 +6942,73 @@ def k1855(c):
         c.eq((here, sorted(os.listdir(d.path(*A.FOLDER, *L.TRACKS)))), (True, ['notes.txt']), 'kept while its PDF is read, removed after', what='pruned')
     finally:
         d.close()
+
+@case('K1858', 'On the AUTHOR\'s station, where what is delivered with the suite is also his own: an identical entry is applied, marked « livré », counted as judged and never in the banner; one he judged otherwise is his '
+      '(« dans l\'export » once saved) and counted; judged back to the delivered one it is « livré » again, whatever an older export holds; another edition of the chart is said, not applied', 'K',
+      tags=('chart-pages',), static=True, rule='The ergonomist, 16 Dec 2026: the banner counts only the entries of HIS export that are absent from the delivered file; identical → « livré »; different → his wins')
+def k1858(c):
+    import shutil
+    A = _mod()
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None      # no SIA base in the trial folder: the check of position is another case's
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        s = sha('queue')
+        export = d.path(*A.FOLDER, D.NAME)
+        cards = lambda: {x['page']: x for x in Q.queue(d.root)['cards']}  # noqa: E731
+        calage = {'frame': 'bl', 'box': [0, 0, 420, 595], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 44.8], [1.0, 44.8]]}
+
+        def mark(n, what):
+            a = {'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': cards()[n]['print'], 'verdict': what, **({'georef': calage} if what == 'manual' else {})}
+            return CV.run(_Job(), CV.check(a), {'data': d.root}).get('ok')
+
+        def seen(*pages):
+            got = cards()
+            return [(got[n]['status'], got[n].get('delivery'), got[n].get('source')) for n in pages]
+
+        def banner():
+            p = D.delivery(d.root)
+            return p['toExport'], p['exported'], sorted(x['page'] for x in p['entries'])
+
+        def held():
+            return {x['page']: x['kind'] for x in D.parse(open(export, 'rb').read())['entries'].values()}
+        c.eq([mark(1, 'good'), mark(2, 'not-a-map'), mark(3, 'manual')], [True] * 3, 'three verdicts', what='verdicts')
+        c.eq(D.deliver(d.root).get('written'), 3, 'saved in the export', what='first export')
+        shutil.copy(export, D.suite_path())      # what the author does: his export becomes the delivered file of the suite
+        c.eq(seen(1, 2, 3), [('verified', 'delivered', 'local'), ('not-a-map', 'delivered', 'local'), ('verified', 'delivered', 'local')], 'applied, judged, « livré »', what='identical')
+        c.eq(banner(), (0, 0, []), 'nothing of it is « dans l\'export » any more', what='banner after delivery')
+        c.eq((mark(4, 'not-a-map'), banner()), (True, (1, 0, [4])), 'one of his that is not delivered waits', what='new')
+        D.deliver(d.root)
+        c.eq((banner(), sorted(held())), ((0, 1, [4]), [1, 2, 3, 4]), 'the banner counts his export less what is delivered; the export holds both', what='n - m')
+        # judged otherwise than what is delivered: his wins
+        c.eq(mark(2, 'manual'), True, 'judged otherwise', what='other verdict')
+        c.eq((seen(2), banner()), ([('verified', 'todo', 'local')], (1, 1, [2, 4])), 'his wins, and it waits', what='different')
+        D.deliver(d.root)
+        c.eq((seen(2), banner(), held()[2]), ([('verified', 'exported', 'local')], (0, 2, [2, 4]), 'manual'), '« dans l\'export »', what='different saved')
+        # judged back to what is delivered, while the export holds the other version
+        c.eq(mark(2, 'not-a-map'), True, 'judged back', what='back')
+        c.eq((seen(2), banner()), ([('not-a-map', 'delivered', 'local')], (0, 1, [4])), '« livré » again, and no longer counted', what='older export')
+        D.deliver(d.root)
+        mark(5, 'not-a-map')
+        D.deliver(d.root)
+        c.eq((held()[2], sorted(held())), ('not-a-map', [1, 2, 3, 4, 5]), 'the next export written holds the delivered version', what='next export')
+        # a station with no verdict of its own: the delivered ones are applied as delivered
+        os.remove(d.path(*A.FOLDER, CV.NAME))
+        os.remove(export)
+        c.eq((seen(1, 2, 3), banner()), ([('verified', 'delivered', 'delivered'), ('not-a-map', 'delivered', 'delivered'), ('verified', 'delivered', 'delivered')], (0, 0, [])), 'a delivered entry is applied and is never in the banner',
+             what='delivered alone')
+    finally:
+        D.ROOT, D.position = saved, real_position
+        d.close()
+
