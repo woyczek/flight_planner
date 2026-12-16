@@ -1,0 +1,60 @@
+{
+  "id": "armats",
+  "zone": "am",
+  "kind": "enr",
+  "publisher": "ARMATS",
+  "country": "Armenia",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "reader": "annex_package",
+  "file": "armats_am_enr_{amendment}_{deposit}.geojson",
+  "members": {
+    "cover": "html/UD-cover-en-GB.html",
+    "gen": "html/eAIP/UD-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/UD-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/UD-ENR-3.3-en-GB.html"
+    ],
+    "datum": "html/eAIP/UD-GEN-2.1-en-GB.html"
+  },
+  "layout": {
+    "parts": [
+      "3.3"
+    ],
+    "bounds": [
+      38,
+      42,
+      42,
+      48
+    ],
+    "headingRow": 1,
+    "inline": false,
+    "trueTracks": false,
+    "directionMode": "series-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      4,
+      5
+    ],
+    "coverStyle": "gen-amendment",
+    "bandSeparator": "slash",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  },
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ]
+}

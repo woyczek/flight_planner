@@ -1,5 +1,37 @@
 # eAIP reader roadmap and session handoff
 
+## 16 December coverage-first quick wins
+
+Priority remains AWY/points, then SID/STAR/APP. VAC complexity stays technical
+debt. Rank candidates by additional source facts per shared-layout change;
+prefer declaration-only reuse, supplied complete packages and retained originals.
+Do not spend this lot on OCR or publisher access workarounds.
+
+| Candidate / existing perimeter | Author evidence | State and next executable action |
+| --- | --- | --- |
+| Armenia ENR 3.3/4.4 plus source GEN identity/datum | Existing annex_package with two closed settings reads 17 route names, 35 joined segments and 41 valid point observations from the retained 29 October edition. All 35 segments have a read direction and vertical limits. Vertical minimum-flight-altitude notes remain explicit and incomplete. One malformed ENR 4.4 position is counted, never repaired. | Author-readable, unregistered proposal. Establish an ordinary supplied publisher package or owner-approved page intake before moving EAIP_ARMATS_PROFILE_CANDIDATE.json into live declarations. The constructed private replay ZIP is not a publisher archive. No active installation or operational permission. |
+| Existing annex users | Estonian and Latvian original identity, reading and common GeoJSON are byte-identical to the pre-lot blob. | Retain their own country cases and defaults; no installed-stage advance. |
+| Existing detached users | Replayed Albania, SMATSA and Slovenia; source identities and datum remain required. | Preserve source/intake gaps from the previous lot; do not count these facts again as new countries. |
+| Albania SID/STAR/APP native coding tables | Twelve retained chart originals assessed in one guarded batch. Published inline tables differ from available position/course grammar. | Next procedure layout candidate, not a declaration-only match or a claimed procedure gain. Start with one shared physical-grid extension and invented cases if cheaper than the next AWY candidate. |
+| Romania, North Macedonia, Malta, Morocco, Georgia | Official source assessment retained privately; Romania needs richer capture; direct public acquisitions for the other candidates were refused. | Defer this expensive path. No OCR work or access bypass, no absent-source conclusion and no reader-stage gain. |
+
+Before every new writing iteration read fresh origin/v3 SPEC.md and the invented
+fixture README. Before delivery rebase on origin/v3, replay all users affected
+by a shared helper, and update this ledger. Author tests use invented pages;
+original evidence and generated replay candidates stay in data/local. No noreg,
+browser, install, consumer/registry wiring or push in this lot. Commit only in
+the final delivery phase; existing reader changes have separately named fixes.
+
+The generic check_reader audit was run. Its static purity check passes, but the
+bounded child stops on the existing package dependency importing _winapi on this
+Windows Python installation. This is an unresolved audit-tool/dependency gate,
+not a passing audit; do not weaken the hook or silently call the reader accepted.
+The ordinary invented tests, disk-independence tests and real original replays
+are reported separately. Original identity is its actual sha256; HTML has no
+invented PDF page. There is no regenerated progress layer or new Data-screen
+source card until owner intake/declaration integration.
+
+
 ## 15 December quick-win expansion: shared ENR source layouts
 
 VAC interpretation remains parked as technical debt. This lot extends the

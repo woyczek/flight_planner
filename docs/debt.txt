@@ -249,3 +249,5 @@ documentation | modules/data/help/fr.md | new | Cartes, volet « Planches » : p
 documentation | tools/aip/paired_cover.py | changed | Explain explicit GEN amendment identity, source-date agreement and narrowly scoped datum typography without inferred coordinates or dates. | SOG-0754
 
 documentation | tools/aip/readers/annex_package.py | changed | Explain declared cover and slash-band variants, retained unread vertical notes, bounded input and the distinction between author reading and active country coverage. | SOG-0754
+
+documentation | docs/technique/EAIP_ARMATS_PROFILE_CANDIDATE.json | new | Explain the unregistered Armenian source candidate, retained original replay, counted malformed point and required ordinary publisher intake before any screen availability. | SOG-0754

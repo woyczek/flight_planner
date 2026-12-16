@@ -999,7 +999,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Sweden | 2-P | 2-P | 1-I | 1-I | 1-T | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Switzerland | 2-I | 1-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Iceland | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
-| Armenia | 1-U | 1-U | 1-U | 2-P | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Armenia | 1-I | 1-I | 1-U | 2-P | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Georgia | 1-U | 1-U | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 
 | Country | Rework / next action | Watch / acceptance condition |
@@ -1016,7 +1016,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Sweden | ENR 3.2/4.4 LFV reader registered; complete 3.1/3.3. Local procedure coding reader exists but launcher coverage is not established by that fact. | Do not equate local archives/point labels with integrated SID/STAR or traced VFR coverage; IAC and spaces/PRD pending. |
 | Switzerland | ENR 3.2 and explicit 3.1 NIL retain their existing reader path. New pure restricted_grid reads the indexed ENR 3.3 LFN layout, retaining physical conditions, levels, direction cells and occurrence-specific remarks; guarded_rnav_sections composes all three route sections without changing ordinary facts. Thirty-nine invented tests and private original layout/identification audits pass. | Remains 2-I: no source profile is switched. Public qualified reading refuses until the referenced GEN datum is retained and verified. ENR 4.4 inventory and current-edition verification remain open. AeroDB must bind native originals, preserve publishedUsage through base generation and gate specialised routes; source cells are not unrestricted permissions. Other families remain unassessed. |
 | Iceland | ENR 3.2/4.4 registered as all described sections; verify actual field and edition completeness before moving above stage 2. | No inferred procedure or official space/PRD capability; VFR/ground families unassessed. |
-| Armenia | STAR registered; AWY/points source/profile not established here. | OCR and position proof remain layout-specific; spaces/PRD and VFR/ground pending. |
+| Armenia | AWY/points author candidate: shared annex_package reads retained ENR 3.3/4.4 (17 routes, 35 joined segments, 41 valid points); directions and limits read, vertical notes retained. STAR registration is unchanged. | 1-I until ordinary publisher-package/page intake and declaration integration: candidate is outside live sources, no install. One malformed point is counted. Procedures, spaces/PRD and VFR/ground remain separate. |
 | Georgia | Procedure family is registered but kinds remain unproved. Establish kind/position proofs before claiming SID/STAR/APP support; AWY/points not established. | Official spaces/PRD and VFR/ground families unassessed; a registry entry alone is not MVP evidence. |
 
 ## Feeding steps by State — the six steps (SOG-0917, 11 December 2026)
@@ -1136,3 +1136,14 @@ The Swiss AWY stage remains 2-I because the new families are author deliveries. 
 | Compact points | Damaged hemisphere-first symbolic coordinates and semicolon/split foreign datum declarations refuse; wrapped lower-case AFTER/UNTIL notes retain both source lines. | No coordinate reconstruction or datum override; exact old limits and new boundary pairs remain due. |
 | Germany / reusable procedure grids | One unchanged Common grid implementation is proved for invented SID and STAR positions/constraints/refusals. | Matching a retained publication and wiring remain separate. No installed KIND or country stage is advanced. |
 | Other requested countries | See EAIP_PROCEDURE_REUSE.md for each candidate group and its next source-match operation. | Existing numeric family stages are unchanged. No source absence, EAD membership or layout match is invented. Bosnia's upstream AD 4 reader is preserved. |
+
+
+### 16 December author-only coverage increment
+
+The Armenian AWY/points cell advances only to 1-I, not an installed stage. A
+shared Annex layout accepts explicit GEN amendment metadata and slash-separated
+vertical bands with raw vertical notes retained. Existing Estonian/Latvian
+original outputs are identical. Twelve Albanian procedure originals assessed,
+but no SID/STAR/APP stage advances from that assessment. VAC debts and all other
+families are unchanged. Country-package intake and the generic Windows audit
+child remain separate unresolved gates; see the roadmap for the executable handoff.

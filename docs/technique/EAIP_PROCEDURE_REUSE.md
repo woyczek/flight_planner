@@ -141,3 +141,16 @@ Declared users/test scope still come from reader_reuse_usage.py, not a manual
 user list here. Each country keeps its own invented author cases. Proposals
 outside the live source folder remain excluded from that declared-user list.
 No dedicated publisher reader is copied or renamed for this family.
+
+
+## Shared Annex table package extension
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year or gen-amendment; bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
+
+Users are derived from declarations by reader_reuse_usage.py. The Armenian
+proposal is deliberately outside that live list until normal intake is proved;
+its invented country test and real retained-original proof are separate. Native
+Albanian procedure grids assessed in this lot are not yet a compatible declared
+user: coordinates/course layout needs a shared grammar extension first.
