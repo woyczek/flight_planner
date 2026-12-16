@@ -1033,7 +1033,9 @@ Layers content like the others, **off by default**, kept per mode on the device 
   the chip is enabled by them even if the profile has no other row.
 - **The pinned aerodrome's card** (§ 16), always when `aerodb.coverage` exists (the card is already a detail view), after the
   runway / procedure rows: a pin in the level's colour, the level in bold ("Procedures: held" / "readable on demand" / "none"),
-  then " · the reason" (`AeroCatalogue.COVERAGE[reason]`, four languages, read from `aerodb.sources()`; absent: the level alone),
+  then " · the reason" (`AeroCatalogue.COVERAGE[reason]`, four languages, read from `aerodb.sources()`; absent: the level alone) —
+  readable on demand (orange, reason `sia` or `ead`): ONE line, the level and its source said once, « Procédures : lisibles à la demande (eAIP du SIA) »
+  (`TX.covOnDemand`; the ergonomist, 16 Dec: the level then « · Lisible à la demande (eAIP du SIA) » said the same twice; D48),
   " · outdated" and, for green, " · SID n · STAR n · APP n". Partly read (orange, reason `partial`, V3 § 10.26: procedures held,
   part not read): the level "Procedures: partly held", the reason, " · n pages not read" and " · n records to check" (from
   `partial { pages, doubt }`, a zero left out, singular or plural), then the counts as for green. The card is made again when the

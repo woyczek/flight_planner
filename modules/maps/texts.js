@@ -866,6 +866,18 @@ export const TX = {
       'Procedimientos: disponibles en parte'
     ]
   },
+  // un terrain orange lisible à la demande (raisons sia, ead) : le niveau et sa source en UNE ligne, dite une fois (l'ergonome, 16/12 : « Procédures : lisibles à la
+  // demande » suivi de « · Lisible à la demande (eAIP du SIA) » disait deux fois la même chose)
+  covOnDemand: {
+    sia: ['Procédures : lisibles à la demande (eAIP du SIA)', 'Procedures: readable on demand (SIA eAIP)',
+      'Verfahren: auf Anfrage lesbar (eAIP des SIA)',
+      'Procedimientos: legibles a petición (eAIP del SIA)'
+    ],
+    ead: ['Procédures : lisibles à la demande (EAD Basic)', 'Procedures: readable on demand (EAD Basic)',
+      'Verfahren: auf Anfrage lesbar (EAD Basic)',
+      'Procedimientos: legibles a petición (EAD Basic)'
+    ]
+  },
   // ce qui manque d'un terrain lu en partie (aerodb.coverage : partial { pages, doubt }), au singulier et au pluriel
   covPages: {
     one: ['{n} page non lue', '{n} page not read', '{n} Seite nicht gelesen', '{n} página sin leer'],

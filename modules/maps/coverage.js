@@ -146,7 +146,9 @@ export function covCard(icao) {
   if (!e || !LEVELS.includes(e.level)) return '';
   const T = covTexts(),
     parts = [];
-  if (T?.[e.reason]) parts.push(tt(T[e.reason]));
+  // lisible à la demande (sia, ead) : la source rejoint le niveau, une seule ligne (covOnDemand) ; sans le catalogue du cadre, le niveau seul, comme avant
+  const ask = e.level === 'orange' && T?.[e.reason] && TX.covOnDemand[e.reason];
+  if (T?.[e.reason] && !ask) parts.push(tt(T[e.reason]));
   if (e.outdated) parts.push(tt(TX.procStale)); // le mot, jamais « ⌛ » (SOG-0602)
   // lu en partie (V3 § 10.26) : ce qui manque, puis les procédures détenues comme pour un terrain vert
   const part = e.reason === 'partial' ? e.partial || {} : null;
@@ -164,6 +166,6 @@ export function covCard(icao) {
     t: +e.counts.STAR || 0,
     a: +e.counts.APP || 0
   }));
-  const lv = tt(part ? TX.covLevel.partial : TX.covLevel[e.level]);
+  const lv = tt(part ? TX.covLevel.partial : ask || TX.covLevel[e.level]);
   return `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => ` · ${esc(p)}`).join('')}</p>`;
 }

@@ -1172,8 +1172,11 @@ def d48(c):
     c.js(_COV_PIN, ['LFAB', 47.30, -1.75])
     c.until("() => /SIA|sia/.test((document.querySelector('.mp-ad-cov') || {}).textContent || '')", timeout=8000, what='the card of an orange aerodrome')
     t = norm(c.text('.mp-ad-cov'))
-    c.ok(norm(tx(M, 'orange', c.lang, after='covLevel: {')) in t and _COV_TEXTS['sia'][lang] in t and 'SID' not in t, t,
-         'orange: the level and the reason, no counts')
+    # the ergonomist, 16 Dec: « Procédures : lisibles à la demande » then « · Lisible à la demande (eAIP du SIA) » said the same twice — ONE line, said once
+    c.eq(t, norm(['Procédures : lisibles à la demande (eAIP du SIA)', 'Procedures: readable on demand (SIA eAIP)', 'Verfahren: auf Anfrage lesbar (eAIP des SIA)',
+                  'Procedimientos: legibles a petición (eAIP del SIA)'][lang]),
+         'orange, readable on demand: the level and its source in one line, said once, no counts (red before: the level, then « · » and the reason of the catalogue)',
+         what='on demand')
 
 
 @case('D49', 'Procedures layer: no reason text without the catalogue; the cache is emptied on a coverage change', 'D', tags=('maps',), screens=False,
