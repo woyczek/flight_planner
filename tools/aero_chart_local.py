@@ -653,10 +653,12 @@ def epoch_of(pages):
 def auto_of(text, number, sha=None):
     """One page of the answer of the child, revalidated: { page, size, cal, circuits? } (check_auto); ValueError on anything else. `sha`: the hash of the PDF that was read: a circuit row that
     names another PDF or another page than this one is refused."""
-    if not isinstance(text, str) or len(text) > MAX_TEXT:
+    if not isinstance(text, str) or len(text) > MAX_TEXT + MAX_TRACK_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale'}:
+    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale', 'tracks'}:
+        raise ValueError('page')
+    if len(text) > MAX_TEXT and len(json.dumps({k: v for k, v in doc.items() if k != 'tracks'})) > MAX_TEXT:      # the tracks alone may pass the bound of a page
         raise ValueError('page')
     cal = doc['cal']
     rec = {'page': number, 'size': doc['size'], 'cal': None}
@@ -691,6 +693,109 @@ def auto_of(text, number, sha=None):
     except A.Refused:
         raise ValueError('page') from None
     return rec
+
+
+# ------------------------------------------------------------------------------------------------ the tracks that the reader found and nobody reviewed, kept beside the reads (one file a PDF)
+TRACKS = ('tracks',)                   # under the folder of the chart file: <sha256>.json. NOT in the file of local sources: one bad record there loses every read
+MAX_TRACK_TEXT = 160_000               # pdf_vac_child.TRACK_CHARS and its wrapping
+MAX_TRACK_FILE = 2 * 1024 * 1024       # pdf_vac_child.PDF_TRACK_CHARS and the sizes of twenty pages
+
+
+def check_tracks(tracks):
+    """[[id, [[[u, v], …], …]], …] within the bounds of the child: True, or False for anything else."""
+    if not isinstance(tracks, list) or len(tracks) > 256:
+        return False
+    points = 0
+    for t in tracks:
+        if not (isinstance(t, list) and len(t) == 2 and isinstance(t[0], str) and 0 < len(t[0]) <= 96 and isinstance(t[1], list) and len(t[1]) <= 512):
+            return False
+        for s in t[1]:
+            if not isinstance(s, list):
+                return False
+            points += len(s)
+            if points > 20_000 or not all(A._finite(p, 2) for p in s):
+                return False
+    return True
+
+
+def tracks_in(text):
+    """The tracks of one page of the child's answer, revalidated: [[id, segments]] | None (not kept). A bad shape loses the tracks of the page, never its calage."""
+    doc, why = safe_json.loads(text) if isinstance(text, str) and len(text) <= MAX_TEXT + MAX_TRACK_TEXT else (None, 'size')
+    tracks = None if why or not isinstance(doc, dict) else doc.get('tracks')
+    return tracks if check_tracks(tracks) else None
+
+
+def write_tracks(data, sha, pages, tracks):
+    """Replace the kept tracks of one PDF: { schema, sha256, pages: { '<n>': { size, tracks } } }, only the pages whose tracks are kept. Atomic; best effort (no file: « not kept »)."""
+    folder = os.path.join(os.path.realpath(data), *A.FOLDER, *TRACKS)
+    if not A.SHA.fullmatch(sha) or not A._chain_ok(data, A.FOLDER + TRACKS):
+        return False
+    sizes = {p['page']: p['size'] for p in pages}
+    doc = {'schema': 1, 'sha256': sha, 'pages': {str(n): {'size': sizes[n], 'tracks': t} for n, t in sorted(tracks.items()) if sizes.get(n) is not None}}
+    if not doc['pages']:      # nothing kept: no file (an older one says something else)
+        try:
+            os.remove(os.path.join(folder, sha + '.json'))
+        except OSError:
+            pass
+        return True
+    temp = None
+    try:
+        raw = json.dumps(doc, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        if len(raw) > MAX_TRACK_FILE:
+            return False
+        os.makedirs(folder, exist_ok=True)
+        fd, temp = tempfile.mkstemp(prefix='.tracks-', suffix='.tmp', dir=folder)
+        with os.fdopen(fd, 'wb') as f:
+            f.write(raw)
+        os.replace(temp, os.path.join(folder, sha + '.json'))
+        temp = None
+        return True
+    except (OSError, ValueError):
+        return False
+    finally:
+        if temp:
+            try:
+                os.remove(temp)
+            except OSError:
+                pass
+
+
+def prune_tracks(data, shas):
+    """Remove the kept tracks of the PDFs that are not read any more (a chart reissued or gone); only files of the closed name <sha256>.json."""
+    folder = os.path.join(os.path.realpath(data), *A.FOLDER, *TRACKS)
+    if not A._chain_ok(data, A.FOLDER + TRACKS):
+        return
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for name in names:
+        if name.endswith('.json') and A.SHA.fullmatch(name[:-5]) and name[:-5] not in shas:
+            try:
+                os.remove(os.path.join(folder, name))
+            except OSError:
+                pass
+
+
+def read_tracks(data, sha):
+    """{ page: { size, tracks } } kept for this PDF by this workstation's reader; {} when there is no file or it is refused (untrusted: bounded, strict, revalidated)."""
+    path = os.path.join(os.path.realpath(data), *A.FOLDER, *TRACKS, sha + '.json')
+    if not A.SHA.fullmatch(sha) or not A._chain_ok(data, A.FOLDER + TRACKS) or A._lstat_file(path, MAX_TRACK_FILE) is None:
+        return {}
+    try:
+        doc = A._strict(A._read_file(path, MAX_TRACK_FILE), MAX_TRACK_FILE, depth=8)
+        A._exact(doc, ('schema', 'sha256', 'pages'))
+        if doc['schema'] != 1 or doc['sha256'] != sha or not isinstance(doc['pages'], dict) or len(doc['pages']) > AUTO_PAGES:
+            return {}
+        out = {}
+        for n, p in doc['pages'].items():
+            A._exact(p, ('size', 'tracks'))
+            if not (n.isdigit() and 1 <= int(n) <= AUTO_PAGES) or not A._finite(p['size'], 2) or not check_tracks(p['tracks']):
+                return {}
+            out[int(n)] = p
+        return out
+    except (A.Refused, OSError, KeyError, TypeError, ValueError):
+        return {}
 
 
 def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None, checkpoint=None):
@@ -730,13 +835,17 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
             return None
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
             return ('count', 'auto-unreadable')
-        pages, bad = [], 0
+        pages, bad, tracks = [], 0, {}
         for number, text in enumerate(res['texts'][:AUTO_PAGES], 1):
             try:
                 pages.append(auto_of(text, number, sha))
             except ValueError:
                 bad += 1
-        return ('read', pages, bad)
+                continue
+            found = tracks_in(text)
+            if found is not None:
+                tracks[number] = found
+        return ('read', pages, bad, tracks)
 
     seen, late = [0], []
 
@@ -758,6 +867,7 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
             if got[2]:
                 count('auto-invalid', got[2])
             out[sha] = got[1]
+            write_tracks(data, sha, got[1], got[3])
         return True
 
     if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow, checkpoint=(lambda: checkpoint((out, [('local', code, n) for code, n in sorted(counts.items())]))) if checkpoint else None):

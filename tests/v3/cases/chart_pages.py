@@ -6860,3 +6860,85 @@ def k1857(c):
     c.eq(run.returncode, 0, run.stderr[-600:], what='page runs')
     c.eq(json.loads(run.stdout), [['unavailable', [{'file': 'export', 'why': 'bad-file'}]], ['unavailable', None]], 'the page gets the cause in its closed form only', what='page')
 
+
+@case('K1855', 'The reader keeps the tracks that it finds on a VAC, within bounds, beside its reads (16 Dec 2026, part 2): the child writes them after the calage of the page and drops them, never the calage, when a bound '
+      'is passed; the launcher revalidates them and writes one file per PDF; « Planches » is served from it before the batch of the author, a reviewed chart still says « none »; a file of a PDF that is not read any more goes',
+      'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 16 Dec 2026: the reader stays bounded, the isolated child stays isolated; the candidates kept have a ceiling written with its reason')
+def k1855(c):
+    A = _mod()
+    RJ = _verbs()
+    L = _local()
+    import pdf_guard
+    import pdf_vac_child as C
+    read = RJ.REGISTRY[('base', 'charts')][0]
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+    vertex = lambda u, v: {'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [u, v]}  # noqa: E731
+    feature = lambda key, pts: {'id': 'LFZZ:VAC:' + key, 'kind': 'automatic_track_candidate', 'segments': [{'id': 's0', 'vertices': [vertex(*p) for p in pts]}]}  # noqa: E731
+    page = {'widthPt': 400, 'heightPt': 600, 'calibration': cal, 'vectors': [['C1', 'black']], 'features': [feature('auto-p1-C1', [(10, 20), (30, 40)])]}
+    # 1. the child: kept after the calage; « none » when it read none; nothing when it gave up or a bound is passed
+    c.eq(json.loads(C.tracks_of(page)), [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]]]], 'the id and the points of each candidate', what='kept')
+    c.eq((C.tracks_of({**page, 'features': []}), C.tracks_of({**page, 'calibration': None}), C.tracks_of({**page, 'vectors': [0] * (C.MAX_DRAWN + 1), 'features': []}),
+          C.tracks_of({**page, 'features': [feature('a', [(1, 2), (3, 4)])] * (C.MAX_TRACKS + 1)}), C.tracks_of({**page, 'features': [feature('a', [(1, 2)] * (C.MAX_TRACK_POINTS + 1))]})),
+         ('[]', None, None, None, None), 'read and none; no calage; the reader gave up over its rows; too many tracks; too many points', what='bounds')
+    text = C.page_text(page)
+    kept, left = C.with_tracks(text, page, C.PDF_TRACK_CHARS, 200_000)
+    c.eq((json.loads(kept)['tracks'][0][0], left < C.PDF_TRACK_CHARS), ('LFZZ:VAC:auto-p1-C1', True), 'written in the page, taken from the budget of the PDF', what='written')
+    c.eq((C.with_tracks(text, page, 3, 200_000), C.with_tracks(text, page, C.PDF_TRACK_CHARS, len(text))), ((text, 3), (text, C.PDF_TRACK_CHARS)),
+         'over the budget of the PDF or the size of a page: the text of the calage is unchanged', what='budget')
+    # over a whole PDF: every page keeps its calage, the tracks stop at the budget of the PDF (a stub reader: the author's tool is not run)
+    import types
+    heavy = feature('auto-p1-C1', [(123.45, 456.78)] * 80)
+    many = [{**page, 'features': [heavy] * 100} for _ in range(12)]
+    stub = types.SimpleNamespace(circuit_family_detectors=lambda *a: {}, CIRCUIT_FAMILIES=(), automatic_seed=lambda spec: {'sources': {'VAC': {'pages': many}}})
+    one = len(C.tracks_of(many[0]))
+    held = sys.modules.get('vac_auto')
+    sys.modules['vac_auto'] = stub
+    try:
+        total, texts = C.read_one(lambda path: types.SimpleNamespace(pages=many), 'x.pdf', 200_000)
+    finally:
+        if held is None:
+            del sys.modules['vac_auto']
+        else:
+            sys.modules['vac_auto'] = held
+    c.eq((total, [('tracks' in json.loads(t), json.loads(t)['cal'] is not None) for t in texts]), (12, [(n < C.PDF_TRACK_CHARS // one, True) for n in range(12)]),
+         'every calage kept; the tracks of the first pages only, within the budget of the PDF', what='pdf budget')
+    # 2. the launcher: the calage without the tracks, the tracks in their own file; a bad shape loses the tracks only
+    c.eq((L.auto_of(kept, 1), L.tracks_in(kept)), (L.auto_of(text, 1), json.loads(kept)['tracks']), 'the record of the reads holds no track', what='split')
+    wrong = json.dumps({**json.loads(text), 'tracks': [['x', [[[1, 'a']]]]]})
+    c.eq((L.auto_of(wrong, 1), L.tracks_in(wrong)), (L.auto_of(text, 1), None), 'a track of the wrong shape: not kept, the calage kept', what='wrong')
+    d = Data()
+    try:
+        body = _blank_pdf(2, 'tracks')
+        s = hashlib.sha256(body).hexdigest()
+        d.write_bytes(('o', 'AD-2.LFZZ.pdf'), body)
+        real = pdf_guard.require
+        pdf_guard.require = lambda purpose, versions_of=None: None
+        try:
+            with _Guard(pdf_guard, [{'pages': 2, 'texts': [kept, '{"size": [400, 600], "cal": null}'], 'fonts': 0}]):
+                got, _ = L.auto_read(d.root, {s: os.path.join(d.root, 'o', 'AD-2.LFZZ.pdf')})
+        finally:
+            pdf_guard.require = real
+        c.eq((list(L.read_tracks(d.root, s)), [sorted(p) for p in got[s]]), ([1], [['cal', 'page', 'size'], ['cal', 'page', 'size']]), 'one file for the PDF, the pages with tracks only', what='file')
+        # 3. served to « Planches », before the batch of the author
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, [entry(A, sha256=s, page=n, aerodrome='LFZZ', genres=['VAC'], title='VAC', titleFrom='page', genreFrom='review') for n in (1, 2)])))
+        g = {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 0}
+        d.write_json(L.MANIFEST, {'schema': 1, 'tool': '', 'files': {}, 'read': {s: {'pages': 2, 'boxes': {'1': g, '2': g}, 'native': {}}}})
+        ask = lambda n: read(_Job(), {'action': 'candidates', 'sha256': s, 'page': n}, {'data': d.root})  # noqa: E731
+        c.eq(ask(1), {'ok': True, 'state': 'ok', 'traces': [{'id': 'LFZZ:VAC:auto-p1-C1', 'segments': [[[10, 580], [30, 560]]]}]}, 'what the reader of this workstation kept', what='served')
+        c.eq(ask(2)['state'], 'not-computed', 'a page whose tracks are not kept: never « none »', what='not kept')
+        d.write_json(A.REVIEW + ('base', 'LFZZ.json'), {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': s}, 'pages': []}}}})
+        c.eq(ask(1)['state'], 'none', 'a reviewed chart has no unreviewed track', what='reviewed')
+        os.remove(d.path(*A.REVIEW, 'base', 'LFZZ.json'))
+        d.write_bytes(A.FOLDER + L.TRACKS + (s + '.json',), b'{"schema": 1, "sha256": "' + s.encode() + b'", "pages": {"1": {"size": [400, 600], "tracks": [["a", [[[1, "x"]]]]]}}}')
+        c.eq((L.read_tracks(d.root, s), ask(1)['state']), ({}, 'not-computed'), 'a file that is not ours is refused whole', what='untrusted')
+        # 4. the file goes with its PDF; nothing else in the folder is touched
+        d.write_bytes(A.FOLDER + L.TRACKS + ('notes.txt',), b'x')
+        L.prune_tracks(d.root, {s})
+        here = os.path.isfile(d.path(*A.FOLDER, *L.TRACKS, s + '.json'))
+        L.prune_tracks(d.root, set())
+        c.eq((here, sorted(os.listdir(d.path(*A.FOLDER, *L.TRACKS)))), (True, ['notes.txt']), 'kept while its PDF is read, removed after', what='pruned')
+    finally:
+        d.close()

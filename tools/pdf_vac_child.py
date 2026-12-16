@@ -92,6 +92,41 @@ def page_text(p, reading=None):
         return json.dumps({'size': None, 'cal': None})
 
 
+# The tracks that the reader found on a page and that nobody reviewed, kept for the page that shows them (16 Dec 2026). Bounds, each with its reason:
+MAX_DRAWN = 250              # over that many drawn rows `vac_auto` groups nothing: an empty list would read « none found » though it gave up
+MAX_TRACKS = 256             # tracks of a page: no more than the reader can make from MAX_DRAWN rows
+MAX_TRACK_POINTS = 20_000    # points of a page: what the page can draw and the launcher revalidate at once
+TRACK_CHARS = 150_000        # text of one page: under the guard's 200 000 characters a page, the calage included
+PDF_TRACK_CHARS = 1_000_000  # text of one PDF: twenty pages stay far under the guard's 4 000 000 bytes of an answer, which would lose the whole PDF
+
+
+def tracks_of(p):
+    """The candidates of one page as compact JSON, [[id, [[[u, v], …], …]], …] in the reader's frame; None when they are not kept (no calage, the reader gave up, a bound passed): never cut, never « none »."""
+    if not isinstance(p, dict) or not isinstance(p.get('calibration'), dict) or not isinstance(p.get('features'), list):
+        return None
+    if len(p.get('vectors') or []) > MAX_DRAWN or len(p['features']) > MAX_TRACKS:
+        return None
+    out, points = [], 0
+    try:
+        for f in p['features']:
+            segments = [[[round(float(v['pdfXY'][0]), 2), round(float(v['pdfXY'][1]), 2)] for v in s['vertices']] for s in f['segments']]
+            points += sum(len(s) for s in segments)
+            if points > MAX_TRACK_POINTS:
+                return None
+            out.append([str(f['id'])[:96], segments])
+        return json.dumps(out, allow_nan=False, separators=(',', ':'))
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
+def with_tracks(text, p, left, max_chars):
+    """(the page's text with its tracks when they fit, what is left of the PDF's budget). The calage of the page never pays for them."""
+    tracks = tracks_of(p)
+    if tracks is None or len(tracks) > min(left, TRACK_CHARS) or not text.endswith('}') or len(text) + len(tracks) + 12 > max_chars:
+        return text, left
+    return text[:-1] + ',"tracks":' + tracks + '}', left - len(tracks)
+
+
 def read_one(PdfReader, path, max_chars):
     total = len(PdfReader(path).pages)
     if not 1 <= total <= AUTO_PAGES:
@@ -103,7 +138,11 @@ def read_one(PdfReader, path, max_chars):
     audit = vac_auto.automatic_seed({'icao': 'ZZZZ', 'sources': {'VAC': {'file': path}}})
     pages = audit['sources']['VAC']['pages']
     reading = (audit.get('vac') or {}).get('circuitReading')
-    return total, [page_text(p, reading)[:max_chars] for p in pages[:AUTO_PAGES]]
+    texts, left = [], PDF_TRACK_CHARS
+    for p in pages[:AUTO_PAGES]:
+        text, left = with_tracks(page_text(p, reading)[:max_chars], p, left, max_chars)
+        texts.append(text)
+    return total, texts
 
 
 def main():

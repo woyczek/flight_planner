@@ -1223,6 +1223,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             if not _replace(temp, os.path.join(folder, NAME), cancelled):
                 return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
             L.write_manifest(data, lman_out)
+            L.prune_tracks(data, lman_out['read'])
     except Cancelled:
         L.write_manifest(data, {**lman_out, 'stopped': True})      # the reads are kept as at a stop (not under the shield: it would refuse), the chart file is left as it was
         return {'ok': False, 'cancelled': True, 'kept': len(lread)}
