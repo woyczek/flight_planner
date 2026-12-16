@@ -1,5 +1,5 @@
 // V3 data — les tracés sur la planche : la façade de Maintenance › Cartes devant le peintre commun de Features
-// (modules/maps/lib/trace_paint.js, pas encore écrit). Rien n'est dessiné ici : sans peintre, aucun tracé n'est montré et l'écran le dit.
+// (modules/maps/lib/trace_paint.js). Rien n'est dessiné ici : sans peintre, aucun tracé n'est montré et l'écran le dit.
 // Candidats du lecteur (non relus) : ctx.aerodb.chartTraces(sha256, page), en points de page, pour suivre un recalage à la main ;
 // tracés relus : ctx.aerodb.vacTraces(icao), en longitude et latitude.
 
@@ -14,6 +14,17 @@ export const usePainter = fn => {
   painter = typeof fn === 'function' ? fn : null;
 };
 export const canPaint = () => !!painter;
+
+/** Brancher le peintre commun des tracés la première fois qu'il sert ; vrai quand il est là. Un échec se retente à la carte suivante. */
+export async function ensureTracePainter() {
+  if (painter) return true;
+  try {
+    usePainter((await import(new URL('../maps/lib/trace_paint.js?v=0', import.meta.url).href)).paint);
+  } catch {
+    painter = null;
+  }
+  return !!painter;
+}
 
 const merc = ([lon, lat]) => [R * lon * RAD, R * Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2))],
   unmerc = ([x, y]) => [x / R / RAD, (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) / RAD],
@@ -77,24 +88,31 @@ export function fromReviewed(t) {
   };
 }
 
-/** Les tracés d'une carte : { note, candidates, reviewed }. `note` : la phrase à dire quand il n'y a rien à montrer
- *  ('notComputed' | 'none' | 'noPainter' | 'unread' | ''). Une carte sans champ `traces` n'en dit rien. */
+/** Les tracés d'une carte : { note, candidates, reviewed, read }. `read` : la base a répondu pour cette carte (une VAC sans tracé se dit « aucun »). `note` : la
+ *  phrase à dire quand il n'y a rien à montrer ('notComputed' | 'none' | 'noPainter' | 'unread' | ''). */
 export async function readTraces(A, card) {
   const ask = fn => Promise.resolve().then(fn).catch(() => null),
     out = {
       note: '',
       candidates: [],
-      reviewed: []
+      reviewed: [],
+      read: false
     };
-  if (canPaint() && (card.kind === 'VAC' || card.kind === 'VACH') && typeof A?.vacTraces === 'function') {
-    const r = await ask(() => A.vacTraces(card.icao));
-    if (r?.state === 'ok') out.reviewed = r.traces.filter(t => t.chart === card.kind && (t.page === null || t.page === card.page)).map(
-      fromReviewed);
+  if ((card.kind === 'VAC' || card.kind === 'VACH') && typeof A?.vacTraces === 'function') {
+    if (!await ensureTracePainter()) out.note = 'noPainter';
+    else {
+      const r = await ask(() => A.vacTraces(card.icao));
+      // « stale » : les tracés relus sont d'une autre édition de la carte, il n'y en a aucun pour celle-ci
+      if (['ok', 'none', 'stale'].includes(r?.state)) out.read = true;
+      else out.note = 'unread';
+      if (r?.state === 'ok') out.reviewed = r.traces.filter(t => t.chart === card.kind && (t.page === null || t.page === card.page)).map(
+        fromReviewed);
+    }
   }
   if (card.traces === 'not-computed') out.note = 'notComputed';
   else if (card.traces === 'none') out.note = 'none';
   else if (card.traces === 'ok') {
-    if (!canPaint()) out.note = 'noPainter'; // on ne refuse pas un tracé qu'on ne voit pas
+    if (!await ensureTracePainter()) out.note = 'noPainter'; // on ne refuse pas un tracé qu'on ne voit pas
     else {
       const r = typeof A?.chartTraces === 'function' ? await ask(() => A.chartTraces(card.sha256, card.page)) : null;
       if (r?.state === 'ok' && Array.isArray(r.traces)) out.candidates = r.traces.filter(t => t?.state === 'unreviewed');

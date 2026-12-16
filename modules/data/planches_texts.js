@@ -578,7 +578,22 @@ export const TXP = {
     helicopter_route: ['Itinéraire hélicoptère', 'Helicopter route', 'Hubschrauberstrecke', 'Ruta de helicóptero'],
     other: ['Tracé', 'Track', 'Verlauf', 'Trazado']
   },
-  legendReviewed: ['Tracé relu', 'Reviewed track', 'Geprüfter Verlauf', 'Trazado revisado'],
+  // le calque des tracés lus du dessin, et sa ligne grise (mots de l'ergonome, 16/12/2026)
+  legendTraces: ['Tracés lus de cette carte', 'Tracks read from this chart', 'Aus diesem Blatt gelesene Verläufe',
+    'Trazados leídos de esta carta'
+  ],
+  legendNoTraces: ['Tracés lus de cette carte : aucun.', 'Tracks read from this chart: none.',
+    'Aus diesem Blatt gelesene Verläufe: keine.',
+    'Trazados leídos de esta carta: ninguno.'
+  ],
+  tracesOrigin: ['Placés avec le calage d’origine de la carte, pas avec le vôtre.',
+    'Placed with the original calibration of the chart, not with yours.',
+    'Mit der ursprünglichen Kalibrierung der Karte platziert, nicht mit Ihrer.',
+    'Situados con la calibración original de la carta, no con la suya.'
+  ],
+  legendNoProcs: ['Procédures du terrain : aucune lue pour ce terrain.', 'Procedures of the airfield: none read for this airfield.',
+    'Verfahren des Flugplatzes: für diesen Flugplatz keine gelesen.', 'Procedimientos del aeródromo: ninguno leído para este aeródromo.'
+  ],
   legendUnreviewed: ['Tracé non relu (lecteur)', 'Unreviewed track (reader)', 'Ungeprüfter Verlauf (Leser)',
     'Trazado sin revisar (lector)'
   ],

@@ -13,7 +13,8 @@ let painter =
 
 /** L'état des calques : clé → allumé (le départ vient de la Carte ; les repères VFR, à la page, sont allumés) ; le choix du pilote reste d'une carte à l'autre. */
 const ON = {
-  vfr: true
+  vfr: true,
+  traces: true // les tracés lus de la carte (planches_traces.js)
 };
 
 /** Ce que l'aide montre sous chaque genre de carte, à UN endroit : les calques à case, dans l'ordre de la légende. Les pistes (ou la FATO) sont dessinées d'office,
@@ -180,7 +181,8 @@ export async function readAids(A, card, corners) {
     ...out,
     note: 'unread'
   };
-  out.vfr = (Array.isArray(vfr?.points) ? vfr.points : []).filter(finite);
+  out.vfr = (Array.isArray(vfr?.points) ? vfr.points : []).filter(p => finite(p) && p.origin ===
+    'published'); // les autres sont avec les tracés lus
   out.navaids = navaids.filter(finite);
   out.points = points.filter(finite);
   // le découpage en morceaux est celui de la Carte (procTraces) : aucun trait ne relie deux morceaux, le trou d'un point sans position reste visible

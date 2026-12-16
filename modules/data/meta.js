@@ -47,6 +47,7 @@ export const meta = {
     '../../frame/lib/icons.js', // les icônes au trait du cadre (les boutons de l'ajustement)
     'plate_adjust.js',
     '../maps/chart_overlay.js',
+    '../maps/lib/trace_paint.js', // le peintre des tracés, celui de la Carte
     '../maps/state.js', '../maps/texts.js', '../../frame/lib/geo.js',
     '../../frame/lib/route_text.js'
   ],

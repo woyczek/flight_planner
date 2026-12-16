@@ -790,6 +790,12 @@ then the chart.
 A block speaks of calibrating by hand only when « Caler à la main » is drawn (delivered verdict, page without grid). In the sentence of an empty
 list, each chip name is a link to that chip, without quotation marks.
 
+**Layers by ORIGIN** (ergonomist, 16 Dec 2026). A position from published coordinates is an aid (`procedures`, navaids, points, airspaces, the runway, the `published`
+VFR points). A position taken from the DRAWING is on its own layer « Tracés lus de cette carte », lit, with its box: the reviewed tracks (`vacTraces`, painted by the
+common painter `modules/maps/lib/trace_paint.js`) and the VFR points placed by hand (`origin` other than `published`). They were placed with the original
+calibration of the chart, not with the pilot's: said in one grey line. An empty layer the pilot can fill stays written, off, with its cause (« Procédures du terrain :
+aucune lue pour ce terrain. » with the link that reads the charts; « Tracés lus de cette carte : aucun. »). `chartTraces` is not served yet. Cases L1404, L1442.
+
 **Contract (`ctx.aerodb`)**
 
 | call | answer |

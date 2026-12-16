@@ -162,7 +162,7 @@ export function createPane(host, {
       aids.told = true;
       onAidsFailed();
     }
-    if (!traces) return;
+    if (!traces || !shows('traces')) return;
     paintTraces(ctx, (lat, lon) => map.project([lon, lat]), traces, {
       box: seen.georef.box,
       corners: adjust ? adjust.current() : seen.georef.corners
@@ -287,7 +287,23 @@ export function createPane(host, {
         drawn.heli = true; // la légende dit « Hélistation » en face du « H »
       }
     }
-    const pts = (vfr?.points || []).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon));
+    // le tri des repères par leur ORIGINE : un point aux coordonnées publiées est une aide (« Repères VFR ») ; un sommet posé à la main sur le dessin
+    // va avec les tracés lus de la carte (son calque, sa case)
+    const all = (vfr?.points || []).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)),
+      pts = all.filter(p => p.origin === 'published'),
+      placed = all.filter(p => p.origin !== 'published');
+    for (const p of placed) {
+      const el = document.createElement('span');
+      el.className = 'pl-drawn';
+      const name = document.createElement('span');
+      name.textContent = String(p.code || p.vrp || '').slice(0, 12);
+      el.append(name);
+      el.style.display = shows('traces') ? '' : 'none';
+      markers.push(new window.maplibregl.Marker({
+        element: el
+      }).setLngLat([p.lon, p.lat]).addTo(map));
+    }
+    drawn.placed = placed.length > 0;
     if (pts.length) {
       map.addSource(VFR, {
         type: 'geojson',
@@ -331,8 +347,10 @@ export function createPane(host, {
     return drawn;
   }
 
-  /** La case « Repères VFR » : le calque et les codes des repères, montrés ou cachés. */
+  /** La case « Repères VFR » : le calque et les codes des repères, montrés ou cachés ; les sommets posés à la main suivent la case des tracés lus. */
   function showVfr() {
+    for (const mk of markers)
+      if (mk.getElement().classList.contains('pl-drawn')) mk.getElement().style.display = shows('traces') ? '' : 'none';
     if (!map?.getLayer?.(VFR)) return;
     const on = shows('vfr');
     map.setLayoutProperty(VFR, 'visibility', on ? 'visible' : 'none');

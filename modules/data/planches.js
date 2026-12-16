@@ -22,7 +22,9 @@ import {
 import {
   readAids,
   layersOf,
-  setLayer
+  setLayer,
+  shows,
+  procKindOf
 } from './planches_aids.js';
 import {
   esc
@@ -110,6 +112,8 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
 [data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
 [data-planches] .pl-vfr{font-weight:700;font-size:13px;color:#8a3b00;text-shadow:0 0 3px #fff,0 0 3px #fff}
+[data-planches] .pl-drawn{width:9px;height:9px;box-sizing:border-box;border:2px solid #111;border-radius:50%;background:#fff}
+[data-planches] .pl-drawn span{position:absolute;left:9px;bottom:7px;font-weight:700;font-size:13px;color:#111;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff}
 [data-planches] .pl-fato{z-index:3;display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border:3px solid #7b1fa2;border-radius:50%;background:#fff;color:#7b1fa2;font:700 16px/1 Arial,sans-serif;pointer-events:none}
 [data-planches] .pl-keys{display:flex;flex-wrap:wrap;gap:12px 20px;margin:2px 0}
 [data-planches] .pl-keygroup{display:flex;flex-direction:column;gap:4px}
@@ -137,6 +141,9 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i{width:22px;height:4px;flex:none;background:#777}
 [data-planches] .pl-legend i[data-k=runway]{background:#7b1fa2}
 [data-planches] .pl-legend i[data-k=heli]{width:10px;height:10px;margin:0 6px;box-sizing:border-box;border:2px solid #7b1fa2;border-radius:50%;background:#fff}
+[data-planches] .pl-legend i[data-k=traces]{background:#111}
+[data-planches] .pl-legend li.pl-sub{padding-left:50px;margin-top:-2px}
+[data-planches] .pl-legend li[data-empty] input{flex:none}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
 [data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#1d4a9e}
 [data-planches] .pl-legend i[data-k=procedures]{background:#0b7285}
@@ -144,7 +151,6 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
-[data-planches] .pl-legend i[data-k=reviewed]{background:#111}
 [data-planches] .pl-legend i[data-k=unreviewed]{height:6px;box-sizing:border-box;background:none;border:2px solid #111}
 [data-planches] .pl-cand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 [data-planches] .pl-cand li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
@@ -350,12 +356,29 @@ async function withdraw(undo) {
 function legendRows() {
   const shown = V.plate,
     tr = shown?.ok && shown.onMap ? V.traces : null;
-  const aids = aidsLegend();
+  const aids = aidsLegend(),
+    a = V.aids,
+    card = cardOf(V.key);
+  // sous un SID, une STAR ou une approche : le calque des procédures reste écrit quand la base n'en a lu aucune (« Lire les cartes » le remplit)
+  if (a && card && procKindOf(card) && a.layers.includes('procedures') && !a.procedures.length && !['noPainter', 'unread', 'noAirfield']
+    .includes(a.note))
+    aids.splice(aids.findIndex(([k]) => k === 'aids') + 1, 0, ['procedures', TXP.legendNoProcs, false, {
+      empty: true,
+      go: true
+    }]);
+  // les tracés lus du DESSIN de la carte (l'origine les range, pas le genre), sommets posés à la main compris : un calque à part des aides de la base ; ceux
+  // qui sont placés par le calage d'origine le disent (ils ne suivent pas un recalage fait ici)
+  const fixed = !!(tr?.reviewed.length || shown?.placed),
+    traced = fixed || tr?.candidates.length ? ['traces', TXP.legendTraces, shows('traces'), fixed ? {
+      note: TXP.tracesOrigin
+    } : null] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
+      empty: true
+    }] : null;
   return shown?.ok && shown.onMap ? [shown.runway && (shown.heli ? ['heli', TXP.legendHeli] : ['runway', TXP.legendRunway]),
     // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
-    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], tr?.reviewed
-    .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
-    ...aids, ['plate', TXP.legendPlate]
+    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced,
+    tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
+    ['plate', TXP.legendPlate]
   ].filter(Boolean) : [];
 }
 
@@ -373,9 +396,14 @@ function aidsLegend() {
 
 /** Une légende : une ligne par ligne [clé, texte, allumé] ; une ligne qui porte « allumé » (vrai ou faux) est un calque, avec sa case ; rien
  *  quand il n'y a pas de ligne. */
-const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on]) => on === undefined ?
-  `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>` :
-  `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</label></li>`).join('')}</ul>` : '';
+const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on, more]) => {
+  const mark = `<i data-k="${k}" aria-hidden="true"></i>`;
+  // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
+  if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row))}">${mark}<span>${esc(t(row))}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}</span></li>`;
+  const line = on === undefined ? `<li>${mark}${esc(t(row))}</li>` :
+    `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}>${mark}${esc(t(row))}</label></li>`;
+  return line + (more?.note ? `<li class="pl-sub">${esc(t(more.note))}</li>` : '');
+}).join('')}</ul>` : '';
 
 /** La phrase de l'aide de calage quand il n'y en a pas à montrer (jamais une couche vide et muette). */
 function aidsNote(a) {
@@ -920,7 +948,7 @@ async function load() {
       me.pane = null;
       me.watch?.disconnect();
       // des versions mêlées : le geste est de recharger l'application, et de le signaler si cela ne suffit pas
-      const reload = key === 'versionMismatch' ? `<button type="button" class="f-btn" data-reload-app>${esc(t(TXP.reload))}</button><p class="pl-why">${esc(t(TXP.reloadStill))}</p>` : '';
+      const reload = key === 'versionMismatch' ? `<button type="button" class="f-btn primary" data-reload-app>${esc(t(TXP.reload))}</button><p class="pl-why">${esc(t(TXP.reloadStill))}</p>` : '';
       put($('[data-body]'), `<p class="pl-state" role="status">${withGo(t(TXP[key]))}</p>${reload}${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
     };
   // sans la file, rien d'autre à montrer : au poste du lanceur c'est que l'API chargée est plus ancienne que la page, ailleurs on dit où aller
@@ -1085,7 +1113,7 @@ export async function mountPlanches(el, ctx) {
     // la case d'un calque de l'aide de calage : la planche est repeinte, la légende garde son état
     if (V === me && e.target.matches('[data-layer]')) {
       setLayer(e.target.dataset.layer, e.target.checked);
-      me.pane?.aids(me.aids);
+      me.pane?.aids(me.aids); // repeint les tracés, et montre ou cache les repères et les sommets
       return;
     }
     if (V !== me || !e.target.matches('[data-type]')) return;
