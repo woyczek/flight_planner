@@ -1226,12 +1226,19 @@
     };
     try {
       // le canal des gestes atomiques du lanceur (tools/atomic_gestures.py) : jamais derrière un travail ; un lanceur qui ne l'a pas (404, route non déclarée) laisse le travail
-      const r = typeof launcher?.call === 'function' ? await launcher.call('charts-verdict', args) : null;
-      return acceptVerdict(plain(r) && !r.refused && r.status !== 404 ? r : await job({
-        set: 'base',
-        verb: 'charts-verdict',
-        args
-      }), undo);
+      const r = typeof launcher?.call === 'function' ? await launcher.call('charts-verdict', args) : null,
+        viaChannel = plain(r) && !r.refused && r.status !== 404,
+        res = acceptVerdict(viaChannel ? r : await job({
+          set: 'base',
+          verb: 'charts-verdict',
+          args
+        }), undo),
+        // la réponse du lanceur (celle du canal, ou celle du travail) est gardée avec tout état qui n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state) pour dire la vraie cause (occupé, injoignable…)
+        answer = viaChannel ? r : job.answer;
+      return res.state === 'ok' || answer === undefined ? res : {
+        ...res,
+        answer
+      };
     } catch {
       return {
         state: 'unavailable'
