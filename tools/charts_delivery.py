@@ -247,14 +247,19 @@ def card_print(e, v):
 
 def judged(e, lv, ctx):
     """The page as the owner's verdict `lv` judged it, or None when `lv` judges another card: `e` when the print is its own; for a `good` or `bad` given on a card that showed the DELIVERED calage (this
-    workstation had none, or another), `e` with that calage (another delivered calage later is another card: the verdict no longer judges it)."""
+    workstation had none, or another), `e` with that calage (another delivered calage later is another card: the verdict no longer judges it). The calage of the owner's own EXPORT gives back the same way a
+    `good` whose page a later reading calibrates otherwise (16 Dec 2026): the verdicts file holds no calage, the export does, and only the print that was judged lets it back."""
     if CV.applies(e, lv):
         return e
-    d = ctx['delivered'].get((e['sha256'], e['page']))
-    if lv['verdict'] not in ('good', 'bad') or lv['icao'] != e['aerodrome'] or d is None or d['icao'] != e['aerodrome'] or d['kind'] not in ('good', 'manual'):
+    if lv['verdict'] not in ('good', 'bad') or lv['icao'] != e['aerodrome']:
         return None
-    seen = with_georef(e, shown_georef(d))
-    return seen if lv['print'] == CV.print_of(seen) else None
+    for held in (ctx['delivered'], ctx['export']):
+        d = held.get((e['sha256'], e['page']))
+        if d is not None and d['icao'] == e['aerodrome'] and d['kind'] in ('good', 'manual'):
+            seen = with_georef(e, shown_georef(d))
+            if lv['print'] == CV.print_of(seen):
+                return seen
+    return None
 
 
 def resolve(e, ctx):
@@ -332,7 +337,8 @@ def fields(e, ctx):
 
 def plan(data, ctx=None):
     """What the next export holds: `{ ok, final: { key: entry }, items: [(key, entry, state)], toExport, exported, delivered }`, only entries of CURRENT pages of the author's index (a verdict whose page is gone,
-    or whose card has changed since a `good` / `bad` was given, is left out); the delivered file's entries are kept whole. `{ ok: False, reason }` when the index cannot be read."""
+    or whose card has changed since a `good` / `bad` was given, adds nothing); the delivered file's entries are kept whole, and so are those of the PREVIOUS EXPORT: an entry leaves it only by the owner's own
+    withdrawal, never because a later reading, a base not read or a page gone stops it being computed again (16 Dec 2026). `{ ok: False, reason }` when the index or one of the three files cannot be read."""
     try:
         doc, _st = AC._load(data)
     except (AC.Refused, AC.Cancelled, OSError) as r:
@@ -340,7 +346,7 @@ def plan(data, ctx=None):
     if doc is None:
         return {'ok': False, 'reason': 'unavailable'}
     ctx = ctx or context(data)
-    if ctx['localRefused'] or ctx['deliveredRefused']:      # an export made without the verdicts or without what is already delivered would take them out of the suite at the next commit
+    if ctx['localRefused'] or ctx['deliveredRefused'] or ctx['exportRefused']:      # made without the verdicts, without what is delivered or without the last export, the new one would take entries away
         return {'ok': False, 'reason': 'unavailable'}
     pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
     final, items, local_only = dict(ctx['delivered']), [], 0
@@ -364,6 +370,16 @@ def plan(data, ctx=None):
         if st != 'delivered':
             final[key] = ex
             items.append((key, ex, st))
+    done = {key for key, _ex, _st in items}
+    for key, x in sorted(ctx['export'].items()):      # what the last export holds and nothing above computed again stays in it
+        le = ctx['local'].get(key)
+        if key in done or (le is not None and le['verdict'] == 'withdrawn') or (key in ctx['delivered'] and le is None):
+            continue
+        st = state_of(key, x, ctx)
+        if st != 'delivered':
+            final[key] = x
+            if key in pages and pages[key]['aerodrome'] == x['icao']:      # listed like the others, where its page is still there to name it
+                items.append((key, x, st))
     return {'ok': True, 'final': final, 'items': items, 'pages': pages, 'delivered': len(ctx['delivered']),
             'toExport': sum(1 for _k, _x, s in items if s == 'todo'), 'exported': sum(1 for _k, _x, s in items if s == 'exported'), 'localOnly': local_only}
 
@@ -412,7 +428,7 @@ def deliver(data, root=None):
         ctx = context(data, root)
         p = plan(data, ctx)
         if not p['ok']:      # a file refused for its size or its kind says so to the gesture; the list stays with the closed codes of a plan
-            why = ctx['localRefused'] or ctx['deliveredRefused']
+            why = ctx['localRefused'] or ctx['deliveredRefused'] or ctx['exportRefused']
             return {'ok': False, 'reason': why if why in ('too-large', 'bad-file') else p['reason']}
         if not p['toExport']:
             return {'ok': False, 'reason': 'nothing'}

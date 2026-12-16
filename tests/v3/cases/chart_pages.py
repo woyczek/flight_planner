@@ -6430,3 +6430,81 @@ def k1849(c):
         D.ROOT = saved
         d.close()
 
+
+@case('K1850', 'Verdicts knocked off by a reading made without the protection come back with no gesture (the relay, 16 Dec 2026): « good » judged, then the pages are written with other calages: the card takes back the '
+      'calage that was judged from the delivered file or from the owner\'s own export, proved by its print, and the next export keeps it; a « good » never exported and a « bad » stay to be checked', 'K',
+      tags=('chart-pages',), static=True, rule='The verdicts file holds no calage: only a copy whose print is the one judged gives it back; nothing is guessed')
+def k1850(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    position, D.position = D.position, lambda *a: None      # the check of position against the aerodrome base is not what is tried here
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        s = sha('restore')
+        frame = [0.0, 0.0, 420.0, 595.0]
+        corners = [[1.0, 45.0], [1.2, 45.0], [1.2, 44.8], [1.0, 44.8]]
+        georef = lambda dx: {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.3, 'unit': 'pt', 'frame': 'bl', 'box': frame, 'corners': [[x + dx, y] for x, y in corners]}  # noqa: E731
+
+        def index(pages, dx):
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(raw(A, document(A, [entry(A, sha256=s, page=n, aerodrome='LFXA', genres=['IAC'], title='PELE', titleFrom='page', genreFrom='review', georef=georef(dx)) for n in pages])))
+        pages = (1, 2, 3, 4, 5, 6, 7)
+        index(pages, 0)
+        judged_pages = {e['page']: e for e in json.loads(open(d.path(*A.FOLDER, A.NAME), 'rb').read())['pages']}
+        verdict = lambda n, what: {'sha256': s, 'page': n, 'icao': 'LFXA', 'print': CV.print_of(judged_pages[n]), 'verdict': what, 'at': '2026-12-16T10:00:00Z'}  # noqa: E731
+        export = d.path(*A.FOLDER, D.NAME)
+
+        def write_verdicts(rows):
+            with open(d.path(*A.FOLDER, CV.NAME), 'wb') as f:
+                f.write(json.dumps({'schema': CV.SCHEMA, 'verdicts': rows}).encode())
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        # page 1 is delivered, page 2 is in the owner's export only, page 3 was judged after the last export, page 4 is « bad »
+        write_verdicts([verdict(1, 'good'), verdict(2, 'good')])
+        c.eq(D.deliver(d.root).get('written'), 2, 'the export holds the calage of each « good »', what='exported')
+        with open(export, 'rb') as f:
+            both = D.parse(f.read())['entries']
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({(s, 1): both[(s, 1)]}))
+        with open(export, 'wb') as f:
+            f.write(D.body_of({(s, 2): both[(s, 2)]}))
+        write_verdicts([verdict(n, 'good') for n in (1, 2, 3)] + [verdict(4, 'bad')])
+        index(pages, 0.5)      # a later reading, without the protection
+
+        def in_export():
+            with open(export, 'rb') as f:
+                return sorted(k[1] for k in D.parse(f.read())['entries'])
+
+        def cards():
+            got = _verbs().REGISTRY[('base', 'charts')][0](_Job(), {'action': 'queue'}, {'data': d.root})
+            return {x['page']: (x['status'], (x.get('georef') or {}).get('corners')) for x in got['cards']}
+        now = cards()
+        c.eq([now[n] for n in (1, 2)], [('verified', georef(0)['corners'])] * 2, 'back, with the calage that was judged', what='restored')
+        c.eq([now[n][0] for n in (3, 4)], ['pending', 'pending'], 'never exported, or « bad »: no calage is held anywhere, nothing is guessed', what='not restorable')
+        c.eq(D.deliver(d.root), {'ok': False, 'reason': 'nothing'}, 'nothing new: the export is left', what='export again')
+        with open(export, 'rb') as f:
+            kept = D.parse(f.read())['entries']
+        c.eq({k[1]: kept[k]['georef']['corners'] for k in kept}, {2: georef(0)['corners']}, 'the judged calage that is not delivered is still in it', what='kept')
+        # the export never shrinks by itself: the same reread, and an export whose « good » cannot be computed again, then a page that is gone
+        with open(export, 'wb') as f:
+            f.write(D.body_of({(s, 2): both[(s, 2)], (s, 3): {**both[(s, 2)], 'page': 3, 'print': 'b' * 64}}))
+        write_verdicts([verdict(n, 'good') for n in (1, 2, 3)] + [verdict(5, 'not-a-map')])
+        c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 2, 3, 5]), 'the « good » whose calage the reading changed is still in it, with what is new', what='never shrinks')
+        index((1, 4, 5, 6), 0.5)
+        write_verdicts([verdict(n, 'good') for n in (1, 2, 3)] + [verdict(n, 'not-a-map') for n in (5, 6)])
+        c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 2, 3, 5, 6]), 'a page that is gone takes nothing with it', what='page gone')
+        index(pages, 0.5)
+        write_verdicts([verdict(1, 'good'), {**verdict(2, 'good'), 'verdict': 'withdrawn', 'was': 'good'}, verdict(3, 'good')] + [verdict(n, 'not-a-map') for n in (5, 6, 7)])
+        c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 3, 5, 6, 7]), 'the owner\'s own withdrawal takes it out', what='withdrawn')
+        with _out_of_reach(export, 'held'):
+            c.eq(D.deliver(d.root), {'ok': False, 'reason': 'unavailable'}, 'an export that cannot be read is not replaced', what='export held')
+    finally:
+        D.ROOT, D.position = saved, position
+        d.close()
+
