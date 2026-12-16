@@ -150,7 +150,7 @@
   };
   /** Les états de l'assistant de l'administrateur (cinq clés lues, jamais tapées) d'après ce que `readAssistant` a lu (env.assist) : { état: 'done' | 'todo' | 'optional' | 'unknown' } par étape. repo : un dépôt distant pour data/ (et, pour GitLab,
    *  le jeton d'administrateur posé sur ce poste) ; airline : un nom dans airline/settings.json ; base : une zone publiée au moins ; pilot : un jeton de projet actif (le compte du lanceur : { ok: true, active } ; un refus ou pas de lanceur : inconnu) ; devices : un appareil appairé ;
-   *  keys : la clé IVAO ou les identifiants EAD réglés ; done : les trois premières faites. */
+   *  keys : « fait » quand la clé IVAO ET les identifiants EAD sont réglés, sinon facultatif (l'EAD ne sert qu'aux pays lus par l'EAD : rien ne réclame ce que le poste n'utilise pas) ; `have` : ce que la phrase de l'étape dit de chacune ; done : les trois premières faites. */
   function assistantStates(env) {
     const {
       L,
@@ -161,6 +161,10 @@
     const gl = !!remote?.url && SogConfig.providerOf(remote.url, known).provider === 'gitlab',
       sec = a.secrets?.app || null,
       set = x => x?.set === true,
+      have = sec ? {
+        iv: set(sec.ivao?.apiKey),
+        ead: set(sec.ead?.user) && set(sec.ead?.password)
+      } : null,
       s = {
         repo: !L ? 'unknown' : !remote?.url ? 'todo' : gl && !sec ? 'unknown' : gl && !set(sec.gitlab?.token) ? 'todo' : gl && a.branch
           ?.open ===
@@ -169,9 +173,10 @@
         base: a.zones == null ? 'unknown' : a.zones > 0 ? 'done' : 'todo',
         pilot: a.tokens?.ok === true && Number.isFinite(a.tokens.active) ? (a.tokens.active > 0 ? 'done' : 'todo') : 'unknown',
         devices: a.devices > 0 ? 'done' : 'optional',
-        keys: set(sec?.ivao?.apiKey) || (set(sec?.ead?.user) && set(sec?.ead?.password)) ? 'done' : 'optional'
+        keys: have?.iv && have.ead ? 'done' : 'optional'
       };
     s.done = ['repo', 'airline', 'base'].every(k => s[k] === 'done') ? 'done' : 'todo';
+    s.have = have;
     return s;
   }
   /** Carte « Assistant de l'administrateur » (`#settings?card=assistant`, atteinte par son adresse seulement : vide ailleurs) : une phrase, puis une ligne par étape — l'état lu, une phrase et un bouton vers la carte qui existe déjà — et, à la fin,
@@ -201,10 +206,14 @@
         base: T.asBase,
         pilot: st.pilot !== 'unknown' ? T.asPilot : a.tokens?.reason === 'secret' ? T.asPilotSecret : T.asPilotLater,
         devices: T.asDevices,
-        keys: T.asKeys
+        keys: T.asKeys // remplacée plus bas par la phrase qui dit l'état de chaque clé
       },
+      keysSay = st.have ? t(T.asKeysNow, {
+        i: t(st.have.iv ? T.asIvaoOn : T.asIvaoOff),
+        e: t(st.have.ead ? T.asEadOn : T.asEadOff)
+      }) + (st.have.ead ? '' : ` ${t(T.asKeysEad)}`) : '',
       line = k => `<li data-step="${k}" data-state="${st[k]}"><b data-st>${esc(t(T.asState[st[k]]))}</b> <a class="f-btn${k === first ? ' primary' : ''}" href="${go[k]}">${esc(t(T.asGo[k]))}</a>
-        <span class="f-muted">${esc(t(says[k], { b: a.branch?.name || 'main' }))}</span></li>`;
+        <span class="f-muted">${esc(k === 'keys' && keysSay ? keysSay : t(says[k], { b: a.branch?.name || 'main' }))}</span></li>`;
     return `<div class="f-card" data-card="assistant"><h2>${esc(t(T.asTitle))}</h2><p class="f-muted">${esc(t(T.asIntro))}</p>
       <ul class="f-admin">${['repo', 'airline', 'base', 'pilot', 'devices', 'keys'].map(line).join('')}
         <li data-step="done" data-state="${st.done}"><b data-st>${esc(t(T.asState[st.done]))}</b> <span class="f-muted">${esc(t(T.asFinish))}</span>${c.status?.html() || ''}</li></ul></div>`;

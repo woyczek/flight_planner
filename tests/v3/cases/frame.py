@@ -3021,13 +3021,13 @@ def a75(c):
 def a76(c):
     settings_file = 'frame/settings/settings.js'
     _ap_launcher(c, 'https://gitlab.com/acme/data.git', tokens={'ok': True, 'active': 1}, secrets={'gitlab': {'instance': {'set': True, 'at': '2026-11-01'}, 'project': {'set': True, 'at': '2026-11-01'}, 'token': {'set': True, 'at': '2026-11-01'}},
-                                                         'ivao': {'apiKey': {'set': True, 'hint': '••••'}}})
+                                                         'ivao': {'apiKey': {'set': True, 'hint': '••••'}}, 'ead': {'user': {'set': True, 'at': '2026-11-01'}, 'password': {'set': True, 'at': '2026-11-01'}}})
     c.open('settings?card=assistant', docs=LEVEL3 + [['airline/settings.json', {'schema': 1, 'name': 'ACME Air', 'site': 'https://example.test'}, 'document']], aero=True)
     c.until("!!document.querySelector('[data-card=\"assistant\"] [data-step=\"done\"]')", timeout=20000, what='the assistant is drawn')
     c.wait(800)
     steps = _as_steps(c)
     c.eq({k: v[0] for k, v in steps.items()}, {'repo': 'done', 'airline': 'done', 'base': 'done', 'pilot': 'done', 'devices': 'optional', 'keys': 'done', 'done': 'done'},
-         'a GitLab remote with the administrator\u2019s token, an airline name, a published zone, an active project token, the IVAO key: done', what='states')
+         'a GitLab remote with the administrator\u2019s token, an airline name, a published zone, an active project token, the IVAO key and the EAD credentials: done', what='states')
     c.eq([k for k, v in steps.items() if v[2]], [], 'nothing is to do: no primary button', what='no primary')
     c.eq(c.count('[data-card="assistant"] [data-step]'), 7, 'seven lines', what='seven')
     # no project token yet: the pilot step is to do, and primary (the first three are done); the launcher refusing for lack of the administrator\u2019s token: unknown, and the sentence says it
@@ -3088,6 +3088,8 @@ def a77(c):
         device: draw({}, gh, { ...ok, devices: 2 }),
         ead: draw({}, gh, { ...ok, secrets: sec({ ead: { user: { set: true }, password: { set: true } } }) }),
         eadHalf: draw({}, gh, { ...ok, secrets: sec({ ead: { user: { set: true }, password: { set: false } } }) }),
+        ivaoOnly: draw({}, gh, { ...ok, secrets: sec({ ivao: { apiKey: { set: true } } }) }),
+        both: draw({}, gh, { ...ok, secrets: sec({ ivao: { apiKey: { set: true } }, ead: { user: { set: true }, password: { set: true } } }) }),
         noBase: draw({}, gh, { ...ok, zones: null }),
         emptyBase: draw({}, gh, { ...ok, zones: 0 }),
       } }""")
@@ -3097,7 +3099,8 @@ def a77(c):
     c.eq(got['pilotTodo'].split(' ')[3], 'pilot:todo*', 'a pilot token count of zero: to do, and the first one to do has the primary button', what='pilot todo')
     c.eq(got['pilotDone'].split(' ')[3], 'pilot:done', 'a pilot token active: done', what='pilot done')
     c.eq([got['pilotRefused'].split(' ')[3], got['pilotSentence']], ['pilot:unknown', tx('frame/settings/settings.js', 'asPilotSecret', 'fr')], 'a refusal of the count for want of the administrator\u2019s token: unknown, and the sentence says the token is missing', what='pilot refused')
-    c.eq([got['device'].split(' ')[4], got['ead'].split(' ')[5], got['eadHalf'].split(' ')[5]], ['devices:done', 'keys:done', 'keys:optional'], 'a paired device: done; both EAD fields (or the IVAO key): keys done; one only: optional', what='optional steps')
+    c.eq([got['device'].split(' ')[4], got['ead'].split(' ')[5], got['eadHalf'].split(' ')[5], got['ivaoOnly'].split(' ')[5], got['both'].split(' ')[5]],
+         ['devices:done', 'keys:optional', 'keys:optional', 'keys:optional', 'keys:done'], 'a paired device: done; the keys are done only when the IVAO key AND both EAD fields are set (the EAD is only for the countries read through it: nothing claims it)', what='optional steps')
     c.eq([got['noBase'].split(' ')[2], got['emptyBase'].split(' ')[2]], ['base:unknown', 'base:todo*'], 'an unreadable base is unknown, an empty one is to do (first, so primary)', what='base')
     c.check_errors()
 
@@ -20706,4 +20709,27 @@ def k1756(c):
       await new Promise(r => setTimeout(r, 400)); return d.scrollTop }""")
     c.eq(r, 300, 'a page that shrinks for a moment and grows back is put back where it was', what='shrink and grow')
     c.js("() => { document.getElementById('kst')?.remove(); return true }")
+    c.check_errors()
+
+
+@case('K1757', 'Administrator\u2019s assistant, the keys step: done only when the IVAO key AND the EAD credentials are set; otherwise optional, and the sentence names each key with its state in the words of the keys card, and says the EAD is only for the countries read through it',
+      'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
+      rule='the ergonomist, 16 Dec 2026: an IVAO key alone ticked a step that also covers the EAD; but « IVAO et EAD » would claim an EUROCONTROL account from an airline none of whose countries is read through the EAD: the step stays optional, nothing claims the EAD, and the sentence says what is set and what is not')
+def k1757(c):
+    f = 'frame/settings/settings.js'
+    for name, secrets, done, ead_note in (('IVAO only', {'ivao': {'apiKey': {'set': True, 'hint': '••••'}}}, 'optional', True),
+                                          ('both', {'ivao': {'apiKey': {'set': True, 'hint': '••••'}}, 'ead': {'user': {'set': True, 'at': '2026-11-01'}, 'password': {'set': True, 'at': '2026-11-01'}}}, 'done', False),
+                                          ('none', {}, 'optional', True)):
+        c.context.unroute(re.compile(r'/__setup/'))
+        _ap_launcher(c, 'https://github.com/acme/data.git', secrets=secrets)
+        c.open('settings?card=assistant', docs=LEVEL3 + [['airline/settings.json', {'schema': 1, 'name': 'ACME Air'}, 'document']], aero=True)
+        c.until("!!document.querySelector('[data-card=\"assistant\"] [data-step=\"done\"]')", timeout=20000, what=f'the assistant, {name}')
+        c.wait(800)
+        steps = _as_steps(c)
+        c.eq(steps['keys'][0], done, f'{name}: the keys step is {done}', what=f'{name} state')
+        say = norm(c.text('[data-card="assistant"] [data-step="keys"] .f-muted'))
+        iv, ea = ('IVAO' in name or name == 'both'), name == 'both'
+        want = norm(tx(f, 'asKeysNow', c.lang).replace('{i}', tx(f, 'asIvaoOn' if iv else 'asIvaoOff', c.lang)).replace('{e}', tx(f, 'asEadOn' if ea else 'asEadOff', c.lang)))
+        c.ok(say.startswith(want), say, f'{name}: the sentence names each key with its state')
+        c.eq(norm(tx(f, 'asKeysEad', c.lang)) in say, ead_note, f'{name}: the EAD is said to be only for the countries read through it, unless it is set', what=f'{name} EAD note')
     c.check_errors()

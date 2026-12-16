@@ -331,6 +331,20 @@
       'Die Schlüssel der Fluggesellschaft: IVAO und EAD Basic.',
       'Las claves de la aerolínea: IVAO y EAD Basic.'
     ],
+    // l'étape des clés : l'état de chacune, dans les mots de la carte « Clés et services externes » (clé enregistrée / absente ; identifiants enregistrés / absents) ; l'EAD ne sert qu'aux pays lus par l'EAD
+    asKeysNow: ['Clés de la compagnie — clé IVAO : {i} · EAD Basic : {e}.', 'The airline’s keys — IVAO key: {i} · EAD Basic: {e}.',
+      'Schlüssel der Fluggesellschaft — IVAO-Schlüssel: {i} · EAD Basic: {e}.',
+      'Claves de la aerolínea — clave IVAO: {i} · EAD Basic: {e}.'
+    ],
+    asKeysEad: ['L’EAD Basic n’est utile qu’aux pays lus par l’EAD.',
+      'EAD Basic is only useful for the countries read through the EAD.',
+      'EAD Basic wird nur für die über das EAD gelesenen Länder gebraucht.',
+      'EAD Basic solo sirve para los países que se leen por el EAD.'
+    ],
+    asIvaoOn: ['enregistrée', 'saved', 'gespeichert', 'guardada'],
+    asIvaoOff: ['absente', 'missing', 'fehlt', 'ausente'],
+    asEadOn: ['identifiants enregistrés', 'credentials saved', 'Zugangsdaten gespeichert', 'credenciales guardadas'],
+    asEadOff: ['identifiants absents', 'credentials missing', 'Zugangsdaten fehlen', 'credenciales ausentes'],
     asFinish: ['L’état de l’installation, tel que le cadre le donne :', 'The state of the installation, as the frame gives it:',
       'Der Zustand der Installation, wie der Rahmen ihn gibt:',
       'El estado de la instalación, tal como lo da el marco:'
