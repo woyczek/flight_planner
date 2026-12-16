@@ -4483,7 +4483,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5496,7 +5496,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -5701,7 +5701,7 @@ def k1832(c):
     wrong = dict(matches, DDDDD=(lon_c + 0.1, lat_c))
     c.eq(G.fit_points(doc, wrong)[1], 'points-disagree', 'one point that the base puts 8 km away from where the chart draws it: a residual beyond the guard, `points-disagree`', what='off scale')
     c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
-    c.eq(sorted(G.WHY_POINTS), ['not-to-scale', 'points-disagree'], 'the causes of the points: the points disagree, or the chart says it is not to scale; a turn is never a cause (the four corners carry it)', what='causes')
+    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused; a turn is never a cause (the four corners carry it)', what='causes')
     # the stored page: the grid fails, the points calibrate; the record says how and on what
     rec = L.iac_page(1, doc, {}, None, matches)
     c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
@@ -5764,6 +5764,12 @@ def k1832(c):
         finally:
             P._base_read = real
         c.eq(sorted(reads), [('2026-12-03', 'navaids'), ('2026-12-03', 'navaids'), ('2026-12-03', 'points'), ('2026-12-03', 'points')], 'with the cache of a pass: one parse per (cycle, kind) for three aerodromes (the fourth call, without it, reads again)', what='cache')
+        # a file of the base that is there and REFUSED is said, never read as empty: over the cap, not strict JSON, not a list
+        for name, body in {'over the cap': b'[' + b' ' * (P.MAX_BASE_FILE + 1) + b']', 'not json': b'{"data":[', 'not a list': b'{"data":3}'}.items():
+            d.write_bytes(base + ('points.json',), body)
+            c.eq(P.matches(d.root, 'LFXA', '2026-12-03', (1.0, 48.0)), ({}, 'unreadable'), f'the points of the base refused ({name}): `matches` says `unreadable`', what='unreadable ' + name)
+        c.eq((L.iac_page(1, doc, {}, None, 'unreadable')['why'], L.iac_page(1, doc, {}, None, 'unreadable')['cal']), ('base-unreadable', None), 'the page of such a base: the cause `base-unreadable`, not a silent failure of the grid\'s cause', what='base unreadable')
+        c.eq(P.MAX_BASE_FILE >= 4 * 675759, True, 'the cap is at least four times the largest points.json of the base, every zone (measured 16 Dec 2026: 675 759 bytes)', what='cap')
     finally:
         d.close()
     # the measure goes on the card of the queue, and only with the calage it was measured on

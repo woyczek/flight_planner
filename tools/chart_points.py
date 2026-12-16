@@ -110,7 +110,8 @@ def arps(data, cycle):
 
 MATCH_KM = 150.0      # the navaids and points of the base that a name may be matched to: within this distance of the aerodrome
 MAX_MATCH = 20000
-MAX_BASE_FILE = 64 * 1024 * 1024
+MAX_BASE_FILE = 2_800_000      # about four times the largest file of the base, every zone and cycle present (measured 16 Dec 2026: points.json of `us` 675 759 bytes, navaids.json of `us` 159 990; `fr` 322 448 and 58 822). A file over it, or one that is refused, is SAID (`UNREADABLE`), never read as empty
+UNREADABLE = 'unreadable'      # the signature of `matches` when a file of the base is there and refused: the calage by the points says `base-unreadable`
 
 
 def _base_rows(data, cycle, kind, cache=None):
@@ -124,19 +125,22 @@ def _base_rows(data, cycle, kind, cache=None):
 
 
 def _base_read(data, cycle, kind):
+    """The rows of the file, [] when there is none, None when the newest file that is there is REFUSED (over MAX_BASE_FILE, not strict JSON, not a list, a link): said, never read as empty."""
     base = os.path.join(os.path.realpath(data), *BASE, 'fr')
     try:
         if not A._chain_ok(data, BASE + ('fr',)) or not A._real_dir(base):
             return []
         for n in reversed(sorted(x for x in os.listdir(base)[:500] if CYCLE.fullmatch(x) and x <= cycle)):
             path = os.path.join(base, n, kind + '.json')
-            if A._lstat_file(path, MAX_BASE_FILE) is None or not A._chain_ok(data, BASE + ('fr', n)):
+            if not os.path.lexists(path):
                 continue
+            if A._lstat_file(path, MAX_BASE_FILE) is None or not A._chain_ok(data, BASE + ('fr', n)):
+                return None
             doc = A._strict(A._read_file(path, MAX_BASE_FILE), MAX_BASE_FILE, depth=8, chars=False)
             rows = doc.get('data') if isinstance(doc, dict) else doc      # a base file is { data: [...] } or the list itself
-            return rows[:200000] if isinstance(rows, list) else []
+            return rows[:200000] if isinstance(rows, list) else None
     except (OSError, A.Refused, KeyError, TypeError, ValueError):
-        return []
+        return None
     return []
 
 
@@ -150,7 +154,10 @@ def matches(data, icao, cycle, arp, cache=None):
     if arp is not None and isinstance(cycle, str) and CYCLE.fullmatch(cycle):
         k = math.cos(math.radians(arp[1]))
         for kind in ('navaids', 'points'):
-            for row in _base_rows(data, cycle, kind, cache):
+            rows = _base_rows(data, cycle, kind, cache)
+            if rows is None:
+                return {}, UNREADABLE      # a file of the base is there and refused: the caller says so (`base-unreadable`)
+            for row in rows:
                 i, lon, lat = (row.get('id'), row.get('lon'), row.get('lat')) if isinstance(row, dict) else (None, None, None)
                 if type(i) is not str or not ID.fullmatch(i) or type(lon) not in (int, float) or type(lat) not in (int, float) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
                     continue
