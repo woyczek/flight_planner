@@ -24,7 +24,8 @@
 import {
   S,
   esc,
-  tt
+  tt,
+  saveUi
 } from './state.js';
 import {
   TX
@@ -32,9 +33,6 @@ import {
 import {
   layCanvas
 } from './lib/map_base.js';
-import {
-  saveUi
-} from './data.js';
 import {
   opacitySlider,
   START_OPACITY,

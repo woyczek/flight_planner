@@ -225,3 +225,13 @@ export function need(name) {
 export const MODULE_MOVE = Object.freeze({
   module: true
 });
+/** Réglages de l'écran gardés sur cet appareil (cache/maps/ui.json) : mode et couches par mode (seulement ce qui diffère des
+ *  valeurs de départ, SPEC § 6.7). */
+export const saveUi = () => S.ctx.data.put('cache/maps/ui.json', {
+  preset: S.preset,
+  layers: S.layers || {},
+  ...(Number.isFinite(S.layOpacity) ? {
+    opacity: S.layOpacity // l'opacité de la carte posée, réglée au curseur de sa pastille (chart_overlay.js layOpacity)
+  } : {}),
+  mission: S.mthemes || {} // la vue retenue par carte de mission (SOG-0171) : « <mission>|<fichier> » → vfr | ifr | base | yaml
+}).catch(() => {});

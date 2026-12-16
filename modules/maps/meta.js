@@ -57,6 +57,7 @@ export const meta = {
     '../missions/drawers.js?v=0',
     '../../frame/lib/esc.js?v=0', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     '../../frame/lib/crossing.js?v=0',
+    '../../frame/lib/opacity_slider.js?v=0', // le curseur d'opacité commun, celui du calage : la pastille de la carte posée (chart_overlay.js)
     '../../frame/lib/fold.js?v=0', // SOG-0843 L2 : le pli commun des cartes du vol (flight_charts.js)
     '../../frame/lib/pdf_cause.js?v=0', // SOG-0843 : la cause d'une lecture de PDF non prête et son geste, une fonction en quatre langues (flight_charts.js)
     '../../frame/lib/hit_target.js?v=0', // (a1) : importé par choose.js (cible commune du doigt)
