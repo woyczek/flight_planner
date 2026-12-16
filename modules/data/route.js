@@ -186,8 +186,12 @@ export function wantRoute() {
 export function showRoute() {
   if (!S.route.focus) return;
   S.route.focus = false;
+  keepInView('[data-set="route"]');
+}
+/** Amène l'élément `selector` de l'écran monté au centre, et l'y garde tant que la taille de l'écran change (la ligne Route, la ligne « Cartes du poste » : showCharts, charts.js). */
+export function keepInView(selector) {
   const me = S,
-    bring = () => me.body?.querySelector('[data-set="route"]')?.scrollIntoView({
+    bring = () => me.body?.querySelector(selector)?.scrollIntoView({
       block: 'center'
     });
   bring();

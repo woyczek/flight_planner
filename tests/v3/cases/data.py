@@ -19833,3 +19833,25 @@ def k1815(c):
     c.eq(c.count('[data-publish] .f-warn'), 0, 'nothing in orange: no repository is not a failure', what='no warn')
     c.ok(norm(_trow('pubUnread', lang)) not in norm(c.js("document.querySelector('[data-publish]').textContent")), '', 'the card does not say the state could not be read', what='not unread')
     c.check_errors()
+
+
+@case('K1818', 'Données: the address #data?source=charts (the link behind « Lire les cartes » of Cartes and of Fiches) opens the procedures group and brings the line « Cartes du poste » on screen, marked as a link target; the route row is NOT marked, and without the query nothing is marked',
+      'K', tags=('data',), designs=('standard',), night=False,
+      rule='the ergonomist, 16 Dec 2026 (batch 4): the pages that need the charts read send the pilot to the line « Cartes du poste » of Données (Procédures › Cartes du poste › Lire les cartes), on the model of wantRoute (route.js)')
+def k1818(c):
+    cfg, _ = _fixture()
+    st = _launcher(c, verbs=_CHARTS_VERBS)
+    st['charts_local'] = _charts_state(10, 4, 1)
+    _open(c, cfg, target='data?source=charts')
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-charts-line]:not([hidden]) [data-charts-text]')", timeout=10000, what='the line « Cartes du poste » is drawn')
+    c.wait(300)
+    state = c.js("""() => { const l = document.querySelector('[data-set-panel=proc] [data-charts-line]'), r = document.querySelector('[data-set=route]'), b = l.getBoundingClientRect();
+      return { open: l.closest('details.f-group')?.open === true, marked: l.hasAttribute('data-target'), outline: getComputedStyle(l).outlineStyle, onScreen: b.top >= 0 && b.top < innerHeight,
+               routeMarked: !!r?.hasAttribute('data-target'), targets: [...document.querySelectorAll('[data-module=data] [data-target]')].map(e => e.dataset.set || e.className) } }""")
+    c.eq([state['open'], state['marked'], state['outline'], state['onScreen']], [True, True, 'solid', True], 'the group of the procedures is open, the line « Cartes du poste » is marked, outlined and on screen', what='charts line')
+    c.eq([state['routeMarked'], state['targets']], [False, ['d-charts']], 'the route row is NOT marked: the line of the charts is the only target of the screen', what='route not marked')
+    c.open('data', docs=LEVEL3, wait=False, app='maintenance')
+    c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen, no query')
+    c.settle()
+    c.eq(c.count('[data-module=data] [data-target]'), 0, 'without the query nothing is marked', what='no query')
+    c.check_errors()

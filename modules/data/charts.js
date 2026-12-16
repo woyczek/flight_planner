@@ -11,6 +11,9 @@
 // API : chartsLineHtml() (la ligne, ou rien), readCharts(force) (relit l'état puis redessine la ligne), startCharts() (le geste).
 import * as M from './model.js';
 import {
+  keepInView
+} from './route.js';
+import {
   plural
 } from '../../frame/lib/plural.js';
 import {
@@ -35,7 +38,10 @@ import {
 const C = () => S.charts ||= {
   state: null,
   review: null,
-  asked: false
+  asked: false,
+  linked: false, // l'adresse a déjà été lue pour ce montage (wantCharts)
+  focus: false, // l'adresse demandait cette ligne (?source=charts) : groupe ouvert, ligne amenée à l'écran dès qu'elle est dessinée (showCharts)
+  target: false // la même adresse : la ligne porte la marque d'une cible de lien (data-target) tant que l'écran est monté
 };
 /** SOG-0895 : les phrases d'une recherche des paquets qui a coupé un dossier du lanceur (`crowded` d'un résultat : [{ folder, n }]), UNE par dossier, le dossier standard dit comme le poste l'affiche ; [] sans. */
 export function crowdedSentences(list) {
@@ -140,6 +146,22 @@ function renderCharts() {
   const fresh = t.content.firstElementChild;
   if (!fresh) return el.remove();
   if (fresh.outerHTML !== el.outerHTML) el.replaceWith(fresh);
+  showCharts();
+}
+/** L'adresse `#data?source=charts` (le lien derrière « Lire les cartes » de Cartes et de Fiches, Features SOG) : à demander avant le premier dessin, elle ouvre le groupe des procédures et marque la ligne « Cartes du poste ». Une seule fois par montage ; la ligne Route n'est pas touchée. */
+export function wantCharts() {
+  if (C().linked) return;
+  C().linked = true;
+  if (S.ctx.query?.source !== 'charts') return;
+  C().focus = true;
+  C().target = true;
+  S.manual.proc = true;
+}
+/** Après un dessin : amène la ligne « Cartes du poste » à l'écran, une fois, dès qu'elle est dessinée (son état est lu après l'ouverture : la place cachée n'est pas amenée). */
+export function showCharts() {
+  if (!C().focus || !S.body?.querySelector('[data-charts-line]:not([hidden])')) return;
+  C().focus = false;
+  keepInView('[data-charts-line]');
 }
 
 /** Le texte de la ligne et son bouton ('go', 'resume' ou '') d'après l'état lu ; null : pas de ligne. Le cycle est dit par son numéro AIRAC (« 2612 »). */
@@ -212,7 +234,7 @@ export function chartsLineHtml(ask = true) {
   if (!l) return '<div data-charts-line hidden></div>'; // la place de la ligne, remplie quand l'état est lu
   const [text, verb] = l,
   btn = verb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="${verb}"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(verb === 'resume' ? TX.chartsLine.resume : TX.chartsLine.go))}</button></p>` : '';
-  return `<div class="d-charts" data-charts-line><p data-charts-text>${esc(text)}</p>${crowdedHtml(C().crowded)}${btn}${reviewHtml(C().review, verb)}</div>`;
+  return `<div class="d-charts" data-charts-line${C().target ? ' data-target' : ''}><p data-charts-text>${esc(text)}</p>${crowdedHtml(C().crowded)}${btn}${reviewHtml(C().review, verb)}</div>`;
 }
 
 /** La ligne d'un point de la carte des États (zonemap.js showInfo) : « … · cartes pas encore lues » quand les cartes de ce terrain sont sur le disque et pas
