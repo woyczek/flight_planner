@@ -1345,3 +1345,29 @@ def l1424(c):
     pick()
     c.settle()
     c.eq(rows(), [['aids', False], ['procedures', True], ['airspaces', False], ['airways', True]], 'the choice of the layers stays')
+
+
+@case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
+def l1425(c):
+    if c.width < 1000:
+        return
+    _open(c)
+    c.tap('[data-planches] [data-chip=pending]')
+    c.tap(f'[data-planches] [data-key="{SHA["ils"]}:1:LFXB"]')
+    _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] .sog-opacity:not([hidden])')", what='the slider of the plate')
+    got = c.js("""(() => { const e = document.querySelector('[data-planches] .sog-opacity'), r = e.querySelector('input');
+      return { label: e.querySelector('span')?.textContent || '', out: e.querySelector('output').textContent, min: r.min, max: r.max, step: r.step, name: r.getAttribute('aria-label'), value: r.value, place: e.classList.contains('pl-opacity') } })()""")
+    c.eq((got['min'], got['max'], got['step'], got['value'], got['place']), ('10', '100', '5', '55', True), 'range 10 to 100 by 5, 55 at the start, the place is the caller\'s')
+    c.ok(got['out'].startswith('55') and got['out'].endswith('\u202f%'), got['out'], 'the value is written with a narrow no-break space before «\u202f%\u202f»')
+    c.ok(bool(got['name']) and bool(got['label']), str(got), 'a label and a name for the screen reader')
+    solo = c.js("""(async () => { const m = await import(new URL('/frame/lib/opacity_slider.js', location.href).href), h = document.createElement('div'); document.body.append(h);
+      const seen = []; const o = m.opacitySlider(h, { name: 'Test', lang: 'fr', onChange: v => seen.push(v) }); const r = h.querySelector('input');
+      const before = { spans: h.querySelectorAll('span').length, start: m.START_OPACITY, value: o.value() };
+      o.set(.02); const low = o.value(); r.value = '80'; r.dispatchEvent(new Event('input')); const after = [o.value(), seen]; h.remove(); return { before, low, after } })()""")
+    c.eq((solo['before']['spans'], solo['before']['start'], solo['before']['value']), (0, .55, .55), 'without label: no word; the start value is the exported constant')
+    c.eq(solo['low'], .1, 'never under 10 %')
+    c.eq(solo['after'], [.8, [.8]], 'onChange tells the value at each gesture, never at the mount')
+

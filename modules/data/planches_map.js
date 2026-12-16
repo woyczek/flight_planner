@@ -26,13 +26,16 @@ import {
   esc
 } from './state.js';
 import {
+  opacitySlider,
+  START_OPACITY
+} from '../../frame/lib/opacity_slider.js';
+import {
   TXP
 } from './planches_texts.js';
 
 const PLATE = 'sog-plate',
   RWY = 'sog-plate-rwy',
   VFR = 'sog-plate-vfr',
-  OPACITY = .55,
   BUSY_MS = [1000, 2000, 4000, 8000],
   RWY_COLOR = '#7b1fa2',
   VFR_COLOR = '#e8590c';
@@ -95,14 +98,25 @@ export function createPane(host, {
   lang
 }) {
   host.innerHTML = `<div class="pl-gl" data-gl></div><canvas class="pl-traces" data-traces aria-hidden="true"></canvas><div class="pl-page" data-page hidden></div><div class="pl-banner" data-banner hidden></div>
-<div class="pl-pages" data-pages data-pa-ignore hidden></div><p class="pl-msg" data-msg role="status" hidden></p>
-<label class="pl-opacity" data-opacity data-pa-ignore hidden><span>${esc(t(TXP.plate))}</span><input type="range" min="10" max="100" step="5" value="${OPACITY * 100}" aria-label="${esc(t(TXP.opacity))}"><output></output></label>`;
+<div class="pl-pages" data-pages data-pa-ignore hidden></div><p class="pl-msg" data-msg role="status" hidden></p>`;
   const gl = host.querySelector('[data-gl]'),
     pageBox = host.querySelector('[data-page]'),
     banner = host.querySelector('[data-banner]'),
     msg = host.querySelector('[data-msg]'),
-    slider = host.querySelector('[data-opacity]'),
-    range = slider.querySelector('input');
+    // le curseur d'opacité est le composant commun du cadre (la Carte l'appelle aussi) : « Planche » ici, aucun libellé sur la Carte
+    op = opacitySlider(host, {
+      label: t(TXP.plate),
+      name: t(TXP.opacity),
+      lang,
+      value: START_OPACITY,
+      className: 'pl-opacity',
+      onChange: () => {
+        if (map?.getLayer(PLATE)) map.setPaintProperty(PLATE, 'raster-opacity', op.value());
+      }
+    }),
+    slider = op.el;
+  slider.hidden = true;
+  slider.setAttribute('data-pa-ignore', '');
   let map = null,
     mapP = null,
     pic = null, // le dessin posé : { canvas, coordinates }
@@ -119,13 +133,7 @@ export function createPane(host, {
     msg.textContent = text || '';
     msg.hidden = !text;
   };
-  const opacity = () => Number(range.value) / 100;
-  const paintOpacity = () => {
-    slider.querySelector('output').textContent = `${num(range.value, lang(), 0)} %`;
-    if (map?.getLayer(PLATE)) map.setPaintProperty(PLATE, 'raster-opacity', opacity());
-  };
-  range.addEventListener('input', paintOpacity);
-  paintOpacity();
+  const opacity = () => op.value();
 
   /** Les tracés par-dessus la carte, redessinés à chaque mouvement de la carte ou de la planche : le peintre est celui de Features. */
   function repaint() {

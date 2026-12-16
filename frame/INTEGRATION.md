@@ -1813,3 +1813,20 @@ open(hit.item);             // the nearest point of the radius
 
 `radiusFor(pointerType)`: `'touch'` / `'pen'` → 22, `'mouse'` → 8, unknown → the `(pointer: coarse)` media query. `pick(points, x, y, radius, at)` → `{ item, d, i }` or `null` (`at(item)` gives `{ x, y }` when the items are not already points). `crowded(points, radius, at)` lists the points closer to one another than the radius. Readers: Weather (`modules/atmosphere/screen_map.js`, first), then any map that lets one press a point.
 
+
+## 18. The opacity slider (`frame/lib/opacity_slider.js`, 16 Dec 2026)
+
+One slider, « Planche ──●── 55 % », for the chart laid on a map: Maintenance › Cartes (`modules/data/planches_map.js`) and the chip of a laid chart on the Carte call the SAME component. The label and the name for the screen reader are parameters (« Planche » on Maintenance, no label on the Carte); the start value is the exported constant `START_OPACITY` (55 %).
+
+```js
+import { opacitySlider, START_OPACITY } from '../../frame/lib/opacity_slider.js';
+const op = opacitySlider(host, { label: '', name: 'Opacity of the chart', lang: () => ctx.lang(), className: 'my-place', onChange: v => paint(v) });
+op.value(); // 0.1 … 1       op.set(.8)       op.refresh() // after a change of language
+```
+
+| Rule | Value |
+| --- | --- |
+| range, step | 10 % to 100 %, 5 % (never under 10 %: a chart that cannot be seen cannot be set) |
+| text | by `textContent` only; the value is written in the language of the screen, with a narrow no-break space before « % » |
+| place and background | the caller's (`className`); the component brings only its flex line and the hidden rule |
+| `onChange` | on each gesture, never at mount |
