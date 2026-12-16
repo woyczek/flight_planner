@@ -1689,3 +1689,78 @@ def k1817(c):
         jobs.ctx['data'] = ''
         jobs._queue_stale_charts()
         c.eq(jobs.queue, [], 'no data folder: nothing is queued, nothing raises', what='no data')
+
+
+@case('K1870', 'On the real trial launcher, the answer of a read stays readable after the next read is posted: POST A, A ends, POST B, GET A gives A (not « no such job »); the three reads that the '
+      'page Cartes posts one after the other are all readable; the kept reads stay bounded', 'K', static=True, tags=('launcher',),
+      rule='16 December 2026, the user (the page Cartes said that the launcher does not accept the operation): a PARALLEL read posted when nothing runs takes the single place of the current job; '
+           'the next read replaced it once it had ended, and the GET of the first answered 410 « no such job »')
+def k1870(c):
+    import http.client
+    import shutil
+    import socket
+    import subprocess
+    import time
+    td = tempfile.mkdtemp(prefix='k1870-')
+    (Path(td) / 'data_tree.js').write_text('window.DATA_TREE = {}\n', encoding='utf-8')
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    lp = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', td], cwd=str(ROOT), stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL)
+
+    def call(method, path, body=None):
+        h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        try:
+            h.request(method, path, body=None if body is None else json.dumps(body), headers={'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'})
+            r = h.getresponse()
+            raw = r.read()
+            return r.status, json.loads(raw) if raw[:1] == b'{' else {}
+        finally:
+            h.close()
+
+    def post(action):
+        return call('POST', '/__setup/regen/job', {'set': 'base', 'verb': 'charts', 'args': {'action': action}, 'author': 'TST'})[1].get('job')
+
+    def ended(job):
+        end = time.time() + 20
+        while time.time() < end:
+            st, v = call('GET', f'/__setup/regen/job?id={job}')
+            if st != 200 or v.get('state') != 'running':
+                return st, v.get('state')
+            time.sleep(0.05)
+        return 0, 'still running'
+    try:
+        for _ in range(100):
+            try:
+                if call('GET', '/__setup/status')[0] == 200:
+                    break
+            except OSError:
+                time.sleep(0.3)
+        a = post('delivery')
+        c.eq(ended(a), (200, 'done'), 'the first read ends and its answer is read', what='A alone')
+        b = post('review')
+        c.eq((ended(b), ended(a)), ((200, 'done'), (200, 'done')), 'after the second read, the first one is still answered', what='A after B')
+        ids = []
+        for action in ('delivery', 'review', 'queue'):
+            ids.append(post(action))
+            ended(ids[-1])
+        c.eq([ended(i) for i in ids], [(200, 'done')] * 3, 'three reads posted one after the other: the three answers are readable', what='three reads')
+        c.eq(call('GET', '/__setup/regen/job?id=nope')[0], 410, 'a job that never was: still « no such job »', what='unknown id')
+    finally:
+        lp.terminate()
+        try:
+            lp.wait(10)
+        except subprocess.TimeoutExpired:
+            lp.kill()
+        shutil.rmtree(td, ignore_errors=True)
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    jobs = J.Jobs({('base', 'charts'): (lambda job, a, ctx: {'ok': True}, lambda a: {})}, {}, auto_resume=False)
+    for _ in range(J.Jobs.READS_KEPT + 8):
+        jobs.start('base', 'charts', {})
+        jobs.cur.thread.join(5)
+    c.eq(len(jobs.reads), J.Jobs.READS_KEPT, 'the reads kept after they held the place are bounded like the others', what='bound')

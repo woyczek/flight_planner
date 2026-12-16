@@ -569,15 +569,19 @@ class Jobs:
             if running >= self.MAX_READS:
                 oldest = min((r for r in self.reads.values() if r.data['state'] == 'running'), key=lambda r: r.data['started'])      # SOG-0432 : la plus ancienne des lectures qui tiennent les places : son âge, ses signes de vie (la page dit « la plus ancienne tourne depuis n s »)
                 return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', **({'job': self.cur.id, 'running': self._summary(self.cur)} if self.cur and self.cur.data['state'] == 'running' else {}), 'reads': running, 'max_reads': self.MAX_READS, 'oldest_read': self._summary(oldest)}      # le refus habituel « occupé », avec le travail qui tient la place
-            self.reads[job.id] = job
-            while len(self.reads) > self.READS_KEPT:
-                old = next(iter(self.reads))
-                if self.reads[old].data['state'] == 'running':
-                    break
-                self.reads.pop(old)
+            self._keep_read(job)
         job.thread = threading.Thread(target=self._run_read, args=(job, fn, a), daemon=True)
         job.thread.start()
         return {'ok': True, 'job': job.id}
+
+    def _keep_read(self, job):
+        """Sous le verrou : la lecture est gardée par son identifiant (view, cancel) ; au plus READS_KEPT, la plus ancienne FINIE part la première."""
+        self.reads[job.id] = job
+        while len(self.reads) > self.READS_KEPT:
+            old = next(iter(self.reads))
+            if self.reads[old].data['state'] == 'running':
+                break
+            self.reads.pop(old)
 
     def _run_read(self, job, fn, a):
         try:
@@ -675,6 +679,8 @@ class Jobs:
             if side:
                 self.side = job
             else:
+                if self.cur and (self.cur.data.get('set'), self.cur.data.get('verb')) in PARALLEL:
+                    self._keep_read(self.cur)      # une lecture partie seule tient la place : finie, sa réponse reste lisible par son identifiant (sinon « no such job » à la page qui ne l'a pas encore prise)
                 self.cur = job
             self._save()
         job.thread = threading.Thread(target=self._run, args=(job, fn, a), daemon=True)
