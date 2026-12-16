@@ -648,7 +648,7 @@ def l1406(c):
     _pick(c, SHA['rnav'], 'LFXA', 'verified')
     c.eq(c.js(gest), ['bad', 'byHand', 'pass'], 'a « Calage bon » (to export): no « Calage bon »')
     _pick(c, SHA['old'], 'LFXD', 'verified')
-    c.eq(c.js(gest)[:3], ['good', 'bad', 'byHand'], 'a delivered calibration by hand: « Caler à la main » stays')
+    c.eq(c.js(gest)[:2], ['byHand', 'pass'], 'a delivered calibration by hand: nothing to judge, « Caler à la main » stays')
     _shot(c, 'L1406_ecartee_livree')
     # a delivered verdict that is not applied because the automatic calibration of the tester differs: one rule for the four causes, the sentence alone
     _pick(c, SHA['print'], 'LFXA', 'pending')
@@ -1773,5 +1773,36 @@ def l1436(c):
     got = c.js(_SHIP)
     c.eq((got['waiting'], c.count('[data-planches] [data-ship-open]')), ('', 0), 'nothing waits: no line, no button')
     c.ok(f'{n} calage' in got['exported'] and 'dans l’export' in got['exported'], got['exported'], 'only the line of the export, with its count')
+    c.check_errors()
+
+
+@case('L1437', 'Cartes: « Calage bon » and « Calage faux » are drawn only on a calibration the launcher judges — none on a chart without calibration (« Caler à la main » is the main button) nor on one calibrated by hand; a verdict refused « no-calage » reloads the chart, said once',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 Dec 2026 (the user: « c’est quoi la manip suivante ? »): the gestures come from the state of the card, never from a refusal after the tap; no greyed button afterwards')
+def l1437(c):
+    bare = card('rnav', 'LFXA', 'SID', 'uncalibrated', name='Départ inventé')
+    hand = card('ils', 'LFXB', 'VAC', 'verified', 'manual', name='Vue inventée', verdict='manual', source='local', verdictAt='2026-12-16T09:00:00Z')
+    judged = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée')
+    gest = "[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
+    main = "[...document.querySelectorAll('[data-planches] .pl-gestures .primary')].map(b => b.dataset.gesture)"
+    _open(c, cards=[judged, bare, hand], ship=True)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    _plate_shown(c)
+    c.eq(c.js(gest), ['byHand', 'notAMap', 'pass'], 'no calibration: nothing to judge')
+    c.eq(c.js(main), ['byHand'], '« Caler à la main » is the main button')
+    _shot(c, 'L1437_non_calee')
+    _pick(c, SHA['ils'], 'LFXB', 'verified')
+    c.eq(c.js(gest), ['byHand', 'pass'], 'calibrated by hand: the calibration is the pilot’s verdict already, nothing to judge')
+    c.eq(c.js(main), [], 'and nothing is pushed forward: the chart has its calibration')
+    _shot(c, 'L1437_calee_a_la_main')
+    # the chart was read again meanwhile and lost its calibration: the refusal reloads it, once, and no button stays greyed
+    _open(c, cards=[judged], refuse='no-calage', ship=True)
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("/La carte a changé/.test(document.body.textContent)", what='the refusal is said')
+    c.settle()
+    said = c.js("document.body.textContent")
+    c.eq((said.count('La carte a changé depuis sa lecture'), 'n’ont pas de sens' in said), (1, False), 'said once, by the common notification; the old sentence is gone')
+    c.eq(c.count('[data-planches] [data-gesture]:disabled'), 0, 'no button stays greyed')
     c.check_errors()
 

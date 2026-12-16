@@ -651,11 +651,6 @@ export const TXP = {
   ],
   // un verdict refusé pour une cause que le lanceur a dite (le code du refus) ; la cause d'un lanceur occupé, injoignable… est celle du CADRE (ctx.launcher.state)
   verdictRefused: {
-    'no-calage': ['Cette page n’a pas de calage : « Calage bon » et « Calage faux » n’ont pas de sens ici. Calez-la à la main.',
-      'This page has no calibration: “Calibration right” and “Calibration wrong” make no sense here. Calibrate it by hand.',
-      'Diese Seite hat keine Kalibrierung: „Kalibrierung richtig“ und „Kalibrierung falsch“ ergeben hier keinen Sinn. Kalibrieren Sie sie von Hand.',
-      'Esta página no tiene calibración: «Calibración buena» y «Calibración mala» no tienen sentido aquí. Calíbrela a mano.'
-    ],
     'too-many': ['Le fichier des verdicts de ce poste est plein : le verdict n’a pas été enregistré.',
       'The verdict file of this computer is full: the verdict was not saved.',
       'Die Urteilsdatei dieses Rechners ist voll: Das Urteil wurde nicht gespeichert.',

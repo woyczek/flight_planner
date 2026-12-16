@@ -284,11 +284,13 @@ const inForce = c => c.status === 'not-a-map' || c.verdict === 'not-a-map' ? 'no
   'bad' :
   c.verdict === 'good' ? 'good' : '';
 
-/** Les gestes d'une carte : une carte calée se juge ; une page non calée ou sans grille se cale à la main ou s'écarte. Le bouton du verdict en
+/** Les gestes d'une carte. « Calage bon » et « Calage faux » jugent le calage de la PAGE (éditeur, grille, points nommés), le seul que le lanceur juge : une page sans
+ *  calage, sans grille ou écartée ne les propose pas ; une carte calée À LA MAIN non plus (le calage à la main est déjà le verdict du pilote ; « bon » ou « faux »
+ *  porteraient sur le calage automatique, que la page n'a peut-être pas : refus « no-calage », ou calage à la main remplacé sans le dire). Le bouton du verdict en
  *  vigueur n'est pas dessiné (qu'il vienne du poste ou de la livraison) ; « Caler à la main » et « Passer » restent toujours. */
 export const gesturesOf = c => (c.status === 'uncalibrated' || c.status === 'nogrid' || c.status === 'not-a-map' ? ['byHand', 'notAMap',
   'pass'
-] : ['good', 'bad', 'byHand', 'pass']).filter(g => g !== inForce(c));
+] : c.method === 'manual' ? ['byHand', 'pass'] : ['good', 'bad', 'byHand', 'pass']).filter(g => g !== inForce(c));
 
 /** L'échelle de départ d'un calage à la main quand la page n'imprime pas la sienne (le n de 1:n), par genre de carte. Une VAC montre le circuit d'un terrain (une
  *  dizaine de kilomètres sur la page) : 1/50 000 ; une carte d'hélistation montre ses abords : 1/25 000 ; la page « ATT » (la FATO, les bâtiments, les routes) : 1/7 500 ;

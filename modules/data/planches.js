@@ -287,7 +287,9 @@ function drawSide() {
     noPlace = !c.georef && !!c.box && !startPlace(c),
     gestures = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')).map(g => {
       const off = g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap'));
-      return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
+      // une carte sans calage : « Caler à la main » est le geste qui la fait avancer, en bouton principal
+      const main = g === 'byHand' && (c.status === 'uncalibrated' || c.status === 'nogrid');
+      return `<button type="button" class="f-btn${main ? ' primary' : ''}" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join('') + withdrawGesture(c),
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = legendRows();
@@ -537,7 +539,8 @@ function replace(card) {
  *  cadre, ctx.launcher.busy.later, comme un dépôt de fichier). Sans réponse du lanceur à lire, ce n'est pas le lanceur : un défaut de la page, dit comme tel. */
 async function refusedVerdict(me, r, c, kind, v) {
   const reason = r?.reason;
-  if (reason === 'changed' || reason === 'unknown') return refused(reason);
+  // « no-calage » : la page n'a plus le calage que la carte montrait (elle a été relue entre-temps) : la carte est rechargée dans son état vrai, dit une fois
+  if (reason === 'changed' || reason === 'unknown' || reason === 'no-calage') return refused('changed');
   const st = r?.answer ? await Promise.resolve(me.ctx.launcher?.state?.(r.answer)).catch(() => null) : null;
   if (V !== me) return;
   if (reason === 'busy' || st?.kind === 'busy') {
