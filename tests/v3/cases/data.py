@@ -358,6 +358,10 @@ def _cohere(cfg):
             first = next(iter((p.get('cycles') or {}).values()), {})
             p['inForce'] = cur
             p['cycles'] = {cur: first}
+        if said.get('state') == 'up-to-date':   # built here with the parser the status says: the meta.json of the same folder carries it too (never an older parser beside « up-to-date »)
+            for e in (p.get('cycles') or {}).values():
+                if isinstance(e, dict) and isinstance(said.get('parserVersion'), int) and (e.get('parserVersion') or 0) < said['parserVersion']:
+                    e['parserVersion'] = said['parserVersion']
 
 
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
@@ -6366,9 +6370,9 @@ def l81(c):
 
 
 # ------------------------------------------------------------------------------------------------------ L85
-def _running(**kw):
+def _running(now=None, **kw):
     """What AeroDB's « busy » refusal names (`running`, SOG-0245): the Procédures download of two States, started five minutes ago, a quarter of the way, last sign 5 s ago."""
-    now = int(time.time())
+    now = int(time.time()) if now is None else now   # `now`: the instant of the page when the case pins it (the world of the cycle 2611: _WORLD_NOW)
     r = {'id': 'o1', 'set': 'proc', 'verb': 'fetch', 'args': {'action': 'plan'}, 'started': now - 300, 'step': 'Lecture des sources', 'done': 2, 'total': 10, 'unit': 'states',
          'seen': now - 5, 'silent': 5, 'alive': 'alive', 'cancelling': False}
     r.update(kw)
@@ -7264,7 +7268,7 @@ def l89(c):
     UP = lambda k: _trow(k, lang, after='  up: {')
     PICK = norm(_trow('pickup', lang))
     world = {'sia_seen': True}
-    R = _running()   # the Procédures download of two States (an operation the Données screen does not adopt: its card shows)
+    R = _running(_WORLD_NOW)   # the Procédures download of two States (an operation the Données screen does not adopt: its card shows)
     RV = {**_fview({}, state='running', step='Lecture des sources', jid='o1', verb='fetch'), 'set': 'proc'}
     st, _x4 = _l89_open(c, world, busy_running=R, busy_view=RV)
     st['upload_posts'] = []
@@ -8216,7 +8220,7 @@ def l98(c):
     B = lambda key: _trow(key, lang, after='  busy: {')
     ZX = lambda k: _trow(k, lang, after='  zx: {')
     name = f"{_trow('proc', lang, after='  groups: {')} · {_trow('fetch', lang, after='Ruta (RAD, FRA)')}"
-    R = _running()
+    R = _running(_WORLD_NOW)
     RV = {**_fview({}, state='running', step='Lecture des sources', jid='o1', verb='fetch'), 'set': 'proc'}
     busy = {'reason': 'busy', 'job': 'o1', 'running': R}
     world = _l93_world()
@@ -8308,7 +8312,7 @@ def l99(c):
     lang = c.lang
     ZX = lambda k: _trow(k, lang, after='  zx: {')
     world = _l97_world()
-    R = _running()
+    R = _running(_WORLD_NOW)
     st, _x4 = _l89_open(c, world, busy_running=R, busy_view={**_fview({}, state='running', step='Lecture des sources', jid='o1', verb='fetch'), 'set': 'proc'})
     _l89_sheet(c, 'gb')
     n_notes = len(c.note_log())
@@ -8541,6 +8545,7 @@ def _l102_cycle(world, labels):
 
 
 _WORLD_DAY = datetime.datetime(2026, 11, 10, 10, 0, 0)   # a day of the cycle 2611, the one of the world of the bench (SOG-0776 c)
+_WORLD_NOW = int(_WORLD_DAY.timestamp())   # the same instant, in seconds: the timestamps of the fake launcher in the worlds that pin the day
 
 
 def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs=(), setstate=None, world_tweak=None, cover_more=(), last_results=None, personal=None, both=0, today=None, scope=None, scope_hold=False, launcher_kw=None, st_set=None):
@@ -8575,9 +8580,10 @@ def _l102_open(c, tweak=None, wrap=None, target='data', detail=True, extra_verbs
     if tweak:
         tweak(cfg)   # D4: a case adds its own sub-zone names or catalogue steps
     # SOG-0776 (c): `today` is the day of the page when a case shows the screen to the ergonomist: the day of the WORLD of the bench (the cycle 2611 is in force: 29 Oct to 25 Nov 2026), so that the header (« en vigueur 2611 ») does not contradict the states that say « à jour » on 2611; the cases that measure the layout (L87, L102, L108, L179…) keep the real day, their numbers were taken on it
-    if today is not None:
-        c.page.clock.install(time=today)
-        c.page.clock.resume()
+    if today is None:
+        today = _WORLD_DAY   # the list of the launcher is of the cycle 2611: the page is at a day of THAT cycle, or the bar of the header says « another cycle » (K1825)
+    c.page.clock.install(time=today)
+    c.page.clock.resume()
     _open(c, cfg, target=target, my_coverage=False, detail=detail)
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length > 20 && !!document.querySelector('[data-todo-state=ready]')", timeout=30000, what='the real map and the list of the month')
     _ready(c, len(cover), timeout=20000, both=both)
@@ -20214,4 +20220,60 @@ def k1825(c):
     if lang == 'fr' and c.width == 390:
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
         c.shot('K1825_390_fr_liste_decalee.png')
+    c.check_errors()
+
+
+@case('K1826', 'Données: with a repository, the button of the head says what it does — the button of the CHAIN (several sets, or the publication alone) ends with ONE publication and says so; the base-only button (verb « update ») never publishes and says no word of it; captures of each state',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the relay, 16 Dec 2026 (the capture of K1823): « avec un dépôt, la ligne doit dire la publication de fin, ou la chaîne ne publie pas »; the chain ends with a publication (chain.js, phase « publishing »), the base update (update.js) does not")
+def k1826(c):
+    lang = c.lang
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository, something to send
+    c.page.add_init_script(_SYNC_JS)
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { pub: TX.d4.doPublish[i], now: TX.d4.doPublishNow[i] } }", ['fr', 'en', 'de', 'es'].index(lang))
+    state = lambda: c.js("(() => { const b = document.querySelector('[data-update-all] [data-update-row] button'), w = document.querySelector('[data-update-all] [data-update-plan]'); return { verb: b ? b.dataset.verb : null, label: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', plan: w ? w.textContent.replace(/\\s+/g, ' ').trim() : '', fresh: !!document.querySelector('[data-all-fresh]') } })()")
+
+    def reload():
+        c.page.reload()
+        _head(c)
+        _all_open(c)
+        c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
+
+    def shot(name):
+        if lang == 'fr' and c.width == 390:
+            c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+            c.js("document.querySelector('[data-state-head]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -90)")
+            c.shot(f'K1826_390_fr_{name}.png')
+
+    def rule(s, what):
+        says = norm(W['pub']) in norm(s['plan']) or norm(W['now']) in norm(s['plan'])
+        if s['verb'] == 'all':
+            c.ok(says, s, f'{what}: the button of the chain says the publication at the end')
+        elif s['verb'] == 'update':
+            c.ok(not says, s, f'{what}: the base-only button publishes nothing and says no word of publication')
+    # ---- 1. the zones are up to date, something to send: the publication alone
+    c.until("!!document.querySelector('[data-update-all] [data-update-row] button')", timeout=12000, what='the button')
+    s = state()
+    rule(s, 'publication alone / the sets that need something')
+    shot('1_publication_seule')
+    # ---- 2. a zone to rebuild, something to send: the base-only button
+    st['status'] = _FR_STALE()
+    reload()
+    s = state()
+    rule(s, 'a zone to rebuild')
+    shot('2_une_zone_a_reconstruire')
+    # ---- 3. nothing to send, everything up to date: « Tout est à jour. »
+    st['status'] = _ALL_OK()
+    st['sync'] = _L170_NOTHING
+    reload()
+    s = state()
+    c.ok(s['fresh'] or s['verb'] in ('all', 'update'), s, 'nothing to send: « Tout est à jour. » or the button of what is left')
+    rule(s, 'nothing to send')
+    shot('3_rien_a_envoyer')
     c.check_errors()
