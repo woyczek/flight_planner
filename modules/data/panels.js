@@ -71,6 +71,7 @@ import {
   refreshFoldStates
 } from './screen.js';
 import {
+  attnOf,
   chainBelowHtml,
   chainButton,
   zonesLeft
@@ -844,7 +845,7 @@ function verbsHtml(gate, panel, pk) {
     pick = pk ? `<button type="button"${miss ? ' class="primary"' : ''} data-verb="pickup"${pk.disabled ? ' disabled' : ''}>${esc(tt(TX.pickup))}</button>` : '',
     pickWhy = pk?.disabled && greyOnce(pk.reason, panel) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` :
     '', // le bouton est gris : sa raison est écrite à côté de lui
-    rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}${attnDot(S.attn?.[panel], panel === 'base' ? staleBy() : '')}</button>`,
+    rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}${attnDot(attnOf(panel), panel === 'base' ? staleBy() : '')}</button>`,
     purge = `<button type="button" data-verb="purge"${off('purge')}>${esc(tt(TX.purge))}</button>`;
   if (!base) return `<p class="d-verbs">${dl}\n      ${pick}${rebuild}\n      ${purge}</p>`;
   // la base : « Mettre à jour » est dans la tête du panneau (stateHeadHtml), seule en vue et primaire (règle 13 : un seul primaire par écran) ; ici le reste sous « Plus », replié. Quand un cycle manuel manque, la prise du fichier, qui passe avant
@@ -954,14 +955,14 @@ function stateHeadHtml() {
     miss = missingList().length > 0, // un cycle manuel manque : la prise du fichier est le primaire, pas « Mettre à jour »
     all = chainButton(); // « Tout mettre à jour (n) » : la base ET les autres jeux, la chaîne (chain.js)
   // « Tout est à jour. » seulement quand rien n'est à reconstruire, en échec, attendu de l'utilisateur ou sans état dans la portée, et que la chaîne n'a aucun jeu à lancer ; sinon, sans zone que le bouton traite, ce que les zones attendent : jamais deux phrases qui se contredisent
-  // (la condition est celle de zonesLeft, chain.js, que lit aussi la ligne du cycle publié) ; publication en retard : le conseil « publiez » de chainBelowHtml est le seul message, jamais « Tout est à jour. » à côté (SOG-0505)
+  // (la condition est celle de zonesLeft, chain.js) ; une publication due (dépôt là, base publiée en retard, quelque chose à envoyer) est un geste qui reste : le bouton la compte (n) et la carte « Publier la base » la dit, jamais « Tout est à jour. » (la ligne orange du cycle ne s'écrit que si son conseil est vrai : attnOf)
   const {
     lone,
     none,
     reason,
     tickOnly
   } = headReason(sc, all),
-    action = none ? tickOnly ? `<p class="d-verbs" data-update-row>${chainButton(true).html}</p>` : lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : S.attn?.base ? '' : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
+    action = none ? tickOnly ? `<p class="d-verbs" data-update-row>${chainButton(true).html}</p>` : lone ? `<p class="f-muted" data-hand-alone>${esc(tt(TX.handAlone[lone === 1 ? 0 : 1], { z: z(lone) }))}</p>` : `<p class="f-ok" data-all-fresh>${esc(tt(TX.allFresh))}</p>` :
     `<p class="d-verbs" data-update-row>${all.html}</p>`,
     why = tickOnly ? `<p class="f-muted" data-update-reason="waits-tick">${esc(bal('personal', lone))}.</p>` : !none && reason ? `<p class="f-muted" data-update-reason="${esc(all.gate.reason)}">${greyReasonHtml(all.gate.reason, 'chain')}</p>` :
     ''; // sous le bouton et sa phrase, dans l'ordre du clavier comme dans celui de l'écran

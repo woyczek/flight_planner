@@ -113,7 +113,8 @@ export function chainPlan() {
     skipped = [];
   if (!S.d) return {
     runs,
-    skipped
+    skipped,
+    publish: false
   };
   const sc = updateScope();
   for (const set of M.CHAIN_SETS) {
@@ -154,14 +155,25 @@ export function chainPlan() {
   }
   return {
     runs,
-    skipped
+    skipped,
+    publish: publishDue() // la publication est due : seule, elle est aussi ce que « Tout mettre à jour » fait (le compte la compte, la chaîne n'a alors aucun jeu et publie)
   };
 }
-/** L'état du bouton « Tout mettre à jour » : { disabled, reason } ; reason : no-launcher | busy | offline | no-set (aucun jeu à lancer). */
+/** Le poste a-t-il un dépôt où publier ? Sans lanceur ni dépôt (publishGate : no-launcher, no-repo), la base publiée n'est pas l'affaire de ce poste : aucune ligne orange, aucune publication due. */
+const hasRepo = () => !['no-launcher', 'no-repo'].includes(publishGate().reason);
+/** Une publication est-elle due ? La base publiée est en retard sur le cycle en vigueur, le dépôt est là, le cadre ou le lanceur sait publier et il y a quelque chose à envoyer (« rien à publier » : non). Les zones du poste peuvent être à jour : c'est alors le seul geste qui reste (la carte « Publier la base »). */
+export function publishDue() {
+  return !!S.attn?.base && hasRepo() && !['no-gesture', 'nothing'].includes(publishGate().reason);
+}
+/** Le cycle publié dépassé du groupe, quand la ligne orange (et son point d'attention) le dit : son conseil est vrai. Sans dépôt : jamais ; la base : seulement tant que des zones du poste ne sont pas à jour (« télécharger puis reconstruire » est un conseil déjà suivi sinon : la publication, quand elle est due, est dite par la carte « Publier la base ») ; null sinon. */
+export function attnOf(g) {
+  return S.attn?.[g] && hasRepo() && (g !== 'base' || !zonesLeft().zones) ? S.attn[g] : null;
+}
+/** L'état du bouton « Tout mettre à jour » : { disabled, reason } ; reason : no-launcher | busy | offline | no-set (aucun jeu à lancer, aucune publication due). */
 export function chainGate(plan) {
   const reason = !S.ctx.launcher ? 'no-launcher' : busyNow() ? 'busy' : navigator.onLine === false ? 'offline' : S.statusOld ? 'reading' : !
-    plan.runs.length ?
-    'no-set' : null; // l'état de la base montré est le dernier connu : rien ne part avant la lecture du lanceur (SOG-0511)
+    plan.runs.length || plan.publish ?
+    null : 'no-set'; // l'état de la base montré est le dernier connu : rien ne part avant la lecture du lanceur (SOG-0511)
   return {
     disabled: !!reason,
     reason
@@ -186,7 +198,7 @@ function chainHtml() {
   if (ch && ch.phase !== 'asking') {
     const run = ch.runs[ch.i],
       stopping = ch.phase === 'stopping';
-    return `<div data-chain data-phase="${ch.phase}"><div class="d-runhead"><b data-chain-count>${esc(tt(TX.chainCount, { n: Math.min(ch.i + 1, ch.runs.length), m: ch.runs.length }))}</b>
+    return `<div data-chain data-phase="${ch.phase}"><div class="d-runhead">${ch.runs.length ? `<b data-chain-count>${esc(tt(TX.chainCount, { n: Math.min(ch.i + 1, ch.runs.length), m: ch.runs.length }))}</b>` : ''}
       <span data-chain-step>${esc(stopping ? tt(TX.stopping) : ch.phase === 'publishing' ? tt(TX.pubRunning) : `${chainName(run.set)} : ${tt(ch.verb === 'fetch' ? TX.download : TX.build)}`)}</span></div>
       ${chainListHtml()}
       <p><button type="button" data-verb="stop-chain"${stopping ? ' disabled' : ''}>${esc(tt(TX.stop))}</button></p></div>`;
@@ -216,7 +228,8 @@ function doesText(plan) {
       z: z(bd)
     }) : '', others.length ? tt(TX.d4.doSets, {
       s: others.join(', ')
-    }) : '', others.length ? tt(TX.d4.doPublish) : ''].filter(Boolean); // une seule publication, à la fin de la chaîne seulement
+    }) : '', others.length ? tt(TX.d4.doPublish) : '', plan.publish && !plan.runs.length ? tt(TX.d4.doPublishNow) : ''].filter(
+      Boolean); // une seule publication, à la fin de la chaîne seulement ; seule (rien à reconstruire), elle est tout ce que le bouton fait
   return parts.length ? tt(TX.upd.doLine, {
     l: parts.join(', ')
   }) : '';
@@ -225,13 +238,15 @@ function doesText(plan) {
 export function chainCount(plan = chainPlan()) {
   const sc = updateScope(),
     others = plan.runs.filter(r => r.set !== 'base').length;
-  return sc.known ? sc.n + others : null;
+  return sc.known ? sc.n + others + (plan.publish && !plan.runs.length ? 1 : 0) : null; // la publication due, seule, compte pour un
 }
 /** Le bouton « Tout mettre à jour (n) » de l'en-tête : la chaîne de tous les jeux (base, procédures, points VFR, appareils : une seule question, une seule publication) ; quand seule la base a quelque chose à faire, le même bouton lance la mise à jour de la base. Rend { plan, gate, html (le bouton, son point d'attention), what (la phrase qui dit ce qu'il fait) }. */
 export function chainButton(off = false) {
   const plan = chainPlan(),
     only = !plan.runs.some(r => r.set !==
       'base'
+    ) && !(plan.publish && !plan.runs
+      .length
     ), // seule la base a quelque chose à faire : « tout » est la mise à jour de la base (son plan, sa question), sinon la chaîne de tous les jeux
     gate = only ? updateGate() : chainGate(plan),
     n = chainCount(plan);
@@ -239,7 +254,7 @@ export function chainButton(off = false) {
     plan,
     gate,
     only,
-    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(n === null || off ? tt(TX.upd.update) : tt(TX.upd.updateN, { n }))}${attnDot(S.attn?.base || S.attn?.proc, S.attn?.base ? staleBy() : '')}</button>`,
+    html: `<button type="button"${missingList().length ? '' : ' class="primary"'} data-verb="${only ? 'update' : 'all'}"${gate.disabled || off ? ' disabled' : ''}>${esc(n === null || off ? tt(TX.upd.update) : tt(TX.upd.updateN, { n }))}${attnDot(attnOf('base') || attnOf('proc'), attnOf('base') ? staleBy() : '')}</button>`,
     what: doesText(plan)
   };
 }
@@ -247,26 +262,28 @@ export function chainButton(off = false) {
  *  `fresh` : none sans lone, le seul cas où l'écran dit « Tout est à jour. ». La condition est ici, pour que l'en-tête de la base (panels.js) et la ligne du cycle publié (chainBelowHtml) lisent la même. */
 export function zonesLeft(sc = updateScope(), plan = chainPlan()) {
   const lone = sc.counts ? ['rebuild', 'failed', 'waiting', 'personal', 'unknown'].reduce((n, k) => n + sc.counts[k].length, 0) : 0,
-    none = sc.known && sc.n === 0 && !plan.runs.length;
+    zonesDone = sc.known && sc.n === 0, // le lanceur ne dit aucune zone à traiter
+    none = zonesDone && !plan.runs.length && !plan.publish; // rien à lancer, rien à publier
   return {
     lone,
     none,
-    fresh: none && !lone
+    fresh: none && !lone,
+    zones: zonesDone && !
+      lone // les zones du poste sont toutes à jour, rien d'attendu : les autres jeux et la publication ne comptent pas ici
   };
 }
-/** Les zones de la base sont-elles toutes au cycle courant, sans rien à faire ni à attendre ? (zonesLeft().fresh) */
-export const zonesFresh = (sc, plan) => zonesLeft(sc, plan).fresh;
-/** Sous le bouton de l'en-tête : le cycle dépassé, la carte de l'opération qui a refusé le départ, la marche de la chaîne ou sa fin. Quand les zones sont au cycle courant, que la publication de la base est en retard ET qu'il y a quelque chose à publier, la ligne dit de publier (data-stale-publish), pas de télécharger ni de reconstruire ; sans rien à publier (publishGate : 'nothing') le conseil de publier serait faux, l'ancienne ligne reste, seule (SOG-0505). */
+/** Sous le bouton de l'en-tête : le cycle dépassé, la carte de l'opération qui a refusé le départ, la marche de la chaîne ou sa fin. La ligne orange du cycle dépassé ne s'écrit que quand son conseil (télécharger, puis reconstruire) est vrai (attnOf) : jamais sans dépôt, jamais quand les zones du poste sont à jour ; une publication due est dite par la carte « Publier la base » et comptée par « Tout mettre à jour (n) » (la ligne « publiez » de SOG-0505 est retirée, le 16 déc. 2026). */
 export function chainBelowHtml() {
-  const publish = S.attn?.base ? zonesFresh() && publishGate().reason !== 'nothing' : false,
-    stale = ['base', 'proc'].filter(g => S.attn?.[g]).map(g => g === 'base' && publish ? `<p class="f-warn" data-stale="base" data-stale-publish>${esc(tt(TX.staleDone, { x: S.attn.base, y: S.cycleId }))}</p>` :
-      `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { s: staleSubject(g), x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
+  const stale = ['base', 'proc'].filter(attnOf).map(g => `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { s: staleSubject(g), x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
   return `${stale}${busyCardHtml('base', 'chain')}${chainHtml()}`;
 }
 
 /** La question du plan de la chaîne : le cycle AIRAC, les jeux dans l'ordre avec ce qu'ils touchent, la taille inconnue des téléchargements, pas de purge, une seule
  *  publication ; puis les jeux ignorés avec leur raison. */
 function chainAsk(plan) {
+  if (!plan.runs.length) return tt(TX.chainAskPublish, {
+    c: S.cycleId
+  }); // les zones sont à jour : il ne reste que la publication
   return tt(TX.chainAsk, {
     c: S.cycleId,
     sets: plan.runs.map(r => `${chainName(r.set)} : ${r.what}`).join(' ; '),
@@ -359,7 +376,7 @@ async function runChain(me, plan, prevRows = null) {
       result: 'waiting'
     } : {
       ...r
-    }) : chainStartRows(plan), // une reprise (« Réessayer ») garde ce que les autres jeux ont fait
+    }) : plan.runs.length ? chainStartRows(plan) : [], // une reprise (« Réessayer ») garde ce que les autres jeux ont fait
     allRuns: prevRows ? S.chainEnd?.runs || plan.runs : plan.runs,
     t0: Date.now(),
     job: `chain-${Date.now()}`
@@ -474,10 +491,10 @@ async function runChain(me, plan, prevRows = null) {
       p
     }), level);
   }
-  return endChain(me, ch, result, tt(TX.chainDone, {
+  return endChain(me, ch, result, ch.runs.length ? tt(TX.chainDone, {
     n: count('set', ch.runs.length),
     p
-  }), level);
+  }) : p, level); // la publication seule : la phrase de la publication, sans « 0 jeu »
 }
 /** « Réessayer » sur un jeu en échec de la fin de la chaîne : ce jeu seul est relancé (télécharger puis construire), puis la publication ; les autres jeux gardent leur résultat. */
 export async function retryChain(set) {

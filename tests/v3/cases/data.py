@@ -11623,9 +11623,9 @@ _L170_SYNC = {'changes': 3, 'ahead': 1, 'merging': False, 'last': None}   # buil
 _L170_NOTHING = {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}   # nothing to send: Publier is grey (« Rien à publier »)
 
 
-@case('L170', 'Données: zones all up to date, built and not published, the published set one cycle behind — ONE message: the line names the publication (« publiez la base ») with « Publier » live, never « Tout est à jour. » beside « téléchargez … reconstruisez »; the witnesses keep their line (SOG-0505)', 'L', tags=('data',), langs4=True,
+@case('L170', 'Données: zones all up to date, built and not published, the published set one cycle behind — NO orange line (its advice is already followed), « Publier la base » live and counted in « Tout mettre à jour (1) », never « Tout est à jour. »; the witnesses keep or lose their line by the same rule (SOG-0505, reversed 16 Dec 2026)', 'L', tags=('data',), langs4=True,
       designs=('standard',), screens=True, night=False,
-      rule='SOG-0505 (the ergonomist, L164/L169 capture): the state per zone of the launcher (all up to date) and S.attn.base (the published cycle, one behind) are two readings; zones at the cycle in force + publication late + something to publish = the advice is to publish (TX.staleDone, [data-stale-publish]) and « Tout est à jour. » is not said; zones NOT up to date + published cycle gone by = « téléchargez … reconstruisez » as before; zones up to date + nothing late = « Tout est à jour. » as before; published cycle late but NOTHING to publish = the former advice, alone (publishing is not possible, so never « publiez »)')
+      rule='REVERSED 16 Dec 2026 (the ergonomist: « un conseil déjà suivi est un conseil faux »): the orange cycle line is written only when its advice is TRUE (a repository on this device AND zones of the device not up to date), a due publication is said by the card « Publier la base » and counted by « Tout mettre à jour (n) »; K1821 holds the pair; the text below is the former rule, kept for its measures. SOG-0505 (the ergonomist, L164/L169 capture): the state per zone of the launcher (all up to date) and S.attn.base (the published cycle, one behind) are two readings; zones at the cycle in force + publication late + something to publish = the advice is to publish (TX.staleDone, [data-stale-publish]) and « Tout est à jour. » is not said; zones NOT up to date + published cycle gone by = « téléchargez … reconstruisez » as before; zones up to date + nothing late = « Tout est à jour. » as before; published cycle late but NOTHING to publish = the former advice, alone (publishing is not possible, so never « publiez »)')
 def l170(c):
     lang = c.lang
     _today, cur, prev, _nxt = _cycles()
@@ -11654,8 +11654,8 @@ def l170(c):
             c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
             c.js(f"document.querySelector('{sel}').scrollIntoView({{ block: 'start' }}); window.scrollBy(0, -90)")
             c.shot(f'L170_{c.width}_{lang}_{name}.png')
-    # ---- a. the zones are all up to date AND built, not published; the published set is one cycle behind: one line, naming the publication, « Publier » live
-    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-update-all] [data-stale=base]') && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence with its one number, the line of the published cycle and the Publier card')
+    # ---- a. the zones are all up to date AND built, not published; the published set is one cycle behind: NO orange line (its advice, « download … rebuild », is already followed); the Publier card says what is left and « Tout mettre à jour (1) » counts it
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-update-all] [data-verb=all]') && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence with its one number, « Tout mettre à jour » and the Publier card')
     # the measure of the fault itself, before any text of the new line is read: « Tout est à jour. » and « téléchargez … » must never be on the screen together
     fresh_said, download_said = c.count('[data-all-fresh]') > 0, _L170_DOWNLOAD[lang] in line().lower()
     c.ok(not (fresh_said and download_said), {'all_fresh': fresh_said, 'download': download_said}, 'never « Tout est à jour. » AND « téléchargez … » together')
@@ -11663,9 +11663,9 @@ def l170(c):
     want_state = f"{_trow('pubFiles', lang, row=1).replace('{n}', '3')} · {_trow('pubCommits', lang, row=0).replace('{n}', '1')}"
     c.eq([pub['disabled'], pub['reason'], pub['reasons'], pub['state']], [False, None, 0, norm(want_state)], 'the card « Publier la base » is live and says what is to publish (3 files · 1 commit): something is built and not published, no grey reason', what='Publier live')
     c.eq(_L170_DOWNLOAD[lang] in line().lower(), False, 'the line does not say to download', what='no download advice')
-    c.eq([gone(), line()], [['base+publish'], text('staleDone')], 'zones up to date, publication behind, Publier live: ONE line, the publication one — « Les zones sont au cycle Y, la publication reste au cycle X : publiez la base »', what='coherent line')
-    c.eq([c.count('[data-all-fresh]'), norm(c.text('[data-update-all]') or '').count(norm(_trow('allFresh', lang))), c.count('[data-build] [data-verb=update]')],
-         [0, 0, 0], '« Tout est à jour. » is not said beside it and the button stays absent (nothing to rebuild)', what='no all-fresh')
+    c.eq([gone(), line()], [[], ''], 'zones up to date, publication behind, Publier live: NO orange line (a line whose advice is already followed is false; the card « Publier la base » says what is left)', what='coherent line')
+    c.eq([c.count('[data-all-fresh]'), norm(c.text('[data-update-all]') or '').count(norm(_trow('allFresh', lang))), c.count('[data-build] [data-verb=update]'), norm(c.text('[data-update-all] [data-verb=all]'))],
+         [0, 0, 0, norm(_UT('updateN', lang).replace('{n}', '1'))], '« Tout est à jour. » is not said, the base-only button is absent (nothing to rebuild) and « Tout mettre à jour (1) » counts the publication', what='no all-fresh')
     shot('coherent')
     shot('coherent_publish', '[data-publish]')
     # ---- b. witness 1: one zone is to rebuild AND the published cycle is gone by — the advice is the old one, to download and rebuild
@@ -11686,11 +11686,10 @@ def l170(c):
     c.page.evaluate("sessionStorage.removeItem('__freshFr')")
     st['sync'] = _L170_NOTHING
     reload()
-    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-update-all] [data-stale=base]')", timeout=12000, what='the line of the published cycle')
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence and the Publier card (grey)')
     pub = _publish_state(c)
     c.eq([pub['disabled'], pub['reason']], [True, 'nothing'], 'sync-status sees nothing to send: Publier is grey, « Rien à publier »', what='Publier grey')
-    c.eq([gone(), line()], [['base'], text('staleCycle')], 'nothing to publish: the former advice, without the publication mark (publishing is not possible)', what='witness nothing')
-    c.eq([c.count('[data-all-fresh]'), c.count('[data-stale-publish]')], [0, 0], 'and never the pair: no « Tout est à jour. » beside it', what='witness nothing: one message')
+    c.eq([gone(), c.count('[data-all-fresh]')], [[], 1], 'nothing to publish and the zones all up to date: no orange line (« download … rebuild » would be a lie, « publish » is impossible) and « Tout est à jour. » (nothing is left to do)', what='witness nothing')
     c.check_errors()
 
 
@@ -19924,7 +19923,7 @@ def k1820(c):
     marker = norm(c.text('[data-todo-marker]'))
     c.ok('…' not in marker and re.fullmatch(re.escape(norm(tx(TX, 'tdMarker', lang))).replace(r'\{n\}', r'\d+'), marker) is not None, marker, 'the marker of the month has its count at rest, never « · … »', what='marker')
     stale = c.js("(e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '')(document.querySelector('[data-update-all] [data-stale=base]'))")
-    c.ok(not stale or norm(stale).startswith(norm(tx(TX, 'baseBare', lang))), stale, 'the cycle line, when it is there, starts with its subject (« Base publiée (n zones) : cycle X dépassé… »)', what='stale subject')
+    c.eq(stale, '', 'a device without a repository (here: no data repository) never gets the orange line about the published cycle', what='no line without a repository')
     if lang == 'fr' and c.width == 390:
         c.shot('K1820_390_fr_done.png')
     # ---- 3. a reading that fails: after the retry, our sentence once, the cause the frame says, « Réessayer »; never the « … »
@@ -19944,4 +19943,43 @@ def k1820(c):
         _all_open(c)      # the answer is held by the page and never released
         c.until("!!document.querySelector('[data-status-unread] [data-act=status-retry]')", timeout=12000, what='the silent reading is said not come back')
         c.eq([text().count(failed), text().count(loading), c.count('[data-state-loading]')], [1, 0, 0], 'a reading that does not come back in time says its cause once, never a « … » that stays', what='late')
+    c.check_errors()
+
+
+@case('K1821', 'Données: the orange cycle line is written only when its advice is TRUE — with a repository and the zones of the device up to date but the publication a cycle behind, there is NO line, no « Tout est à jour. », the card « Publier la base » says what is left and « Tout mettre à jour (1) » counts it (and asks one question about the publication only); without a repository, an old publication gives no line and no mark',
+      'K', tags=('data',), designs=('standard',), night=False,
+      rule='the ergonomist, 16 Dec 2026 (« un conseil déjà suivi est un conseil faux », SOG-0505 reversed): device without repository: never a line; zones of the device not up to date: the line with its subject; zones up to date: no line, « Tout est à jour. » only when nothing is left to do; the case to hold: repository, zones rebuilt, publication late — the gesture left is to publish, said by the card, counted in the button')
+def k1821(c):
+    lang = c.lang
+    _today, cur, _prev, _nxt = _cycles()
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)
+    c.page.add_init_script(_SYNC_JS)
+    st['status'] = _ALL_OK()        # the five zones up to date; France is published at the previous cycle (the default fixture)
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    lines = lambda: c.js("[...document.querySelectorAll('[data-update-all] [data-stale], [data-update-all] [data-verb] [data-attn], [data-build] [data-verb=build] [data-attn]')].map(e => e.dataset.stale || 'attn')")
+    # ---- 1. repository, zones up to date, publication behind, something to publish
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-update-all] [data-verb=all]') && !!document.querySelector('[data-publish] [data-verb=publish]')", timeout=12000, what='the sentence, « Tout mettre à jour » and the Publier card')
+    pub = _publish_state(c)
+    c.eq([lines(), c.count('[data-all-fresh]'), pub['disabled'], norm(c.text('[data-update-all] [data-verb=all]')), c.count('[data-build] [data-verb=update]')],
+         [[], 0, False, norm(_UT('updateN', lang).replace('{n}', '1')), 0], 'no orange line, no mark, no « Tout est à jour. »; « Publier la base » is live and « Tout mettre à jour (1) » counts the publication', what='publication due')
+    c.eq(norm(c.text('[data-update-all] [data-update-plan]')), norm(_UT('doLine', lang).replace('{l}', _trow('doPublishNow', lang))), 'what the button does: only the publication', what='plan')
+    posts = len(st['posts'])
+    c.tap('[data-update-all] [data-verb=all]')
+    q = _ask_text(c)
+    c.eq([norm(q['text']), norm(q['ok']), q['no'], len(st['posts']) - posts], [norm(_trow('chainAskPublish', lang).replace('{c}', _name(cur))), norm(_trow('updateAll', lang)), True, 0], 'ONE question about the publication only, nothing called before the answer', what='question')
+    c.tap('.f-modal [data-no]')
+    c.until("!document.querySelector('.f-modal')", what='the window closes')
+    c.wait(300)
+    c.eq([len(st['posts']) - posts, c.count('[data-chain]')], [0, 0], 'No: nothing is called', what='after No')
+    # ---- 2. no repository: an old publication gives no line and no mark; the zones are up to date and nothing is left to do
+    st['sync'] = (200, {'repo': False})
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the sentence and the line of the missing repository')
+    c.eq([lines(), c.count('[data-all-fresh]'), c.count('[data-update-all] [data-verb=all]')], [[], 1, 0], 'no repository: no orange line, no mark, « Tout est à jour. » and no button (nothing to do, nothing to publish)', what='no repository')
     c.check_errors()

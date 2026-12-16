@@ -3285,12 +3285,6 @@ export const TX = {
     baseBare: ['Base publiée', 'Published base', 'Veröffentlichte Basis', 'Base publicada'],
     proc: ['Procédures publiées', 'Published procedures', 'Veröffentlichte Verfahren', 'Procedimientos publicados']
   },
-  // les zones sont reconstruites au cycle en vigueur mais la publication est restée à l'ancien : c'est elle qu'il faut faire, pas retélécharger (SOG-0505)
-  staleDone: ['Les zones sont au cycle {y}, la publication reste au cycle {x} : publiez la base',
-    'The zones are at cycle {y}, the publication stays at cycle {x}: publish the base',
-    'Die Zonen sind im Zyklus {y}, die Veröffentlichung bleibt im Zyklus {x}: veröffentlichen Sie die Basis',
-    'Las zonas están en el ciclo {y}, la publicación sigue en el ciclo {x}: publique la base'
-  ],
   chainAsk: [
     'Tout mettre à jour, cycle AIRAC {c} : {sets}. Pour chaque jeu, télécharger puis construire, dans cet ordre ; la taille des téléchargements n’est pas connue d’avance ; aucune purge. Puis une seule publication, si tout a réussi.{skipped}',
     'Update all, AIRAC cycle {c}: {sets}. For each data set, download then build, in this order; the size of the downloads is not known beforehand; no purge. Then one publication, if everything succeeded.{skipped}',
@@ -3299,6 +3293,13 @@ export const TX = {
   ],
   chainSkipped: ['Ignorés : {s}.', 'Skipped: {s}.', 'Übersprungen: {s}.', 'Omitidos: {s}.'],
   chainFleet: ['types de la flotte', 'the fleet’s types', 'Muster der Flotte', 'tipos de la flota'],
+  // les zones du poste sont à jour, la base publiée est en retard et il y a quelque chose à envoyer : la question de « Tout mettre à jour » ne parle que de la publication
+  chainAskPublish: [
+    'Tout mettre à jour, cycle AIRAC {c} : les zones sont à jour, il ne reste qu’à publier la base. Une seule publication.',
+    'Update all, AIRAC cycle {c}: the zones are up to date, only the publication of the base is left. One publication.',
+    'Alle aktualisieren, AIRAC-Zyklus {c}: Die Zonen sind aktuell, es bleibt nur die Veröffentlichung der Basis. Eine einzige Veröffentlichung.',
+    'Actualizar todo, ciclo AIRAC {c}: las zonas están al día, solo queda publicar la base. Una sola publicación.'
+  ],
   chainCount: ['{n} / {m} jeux', '{n} / {m} data sets', '{n} / {m} Datensätze', '{n} / {m} conjuntos'],
   chainWord: {
     done: ['fait', 'done', 'erledigt', 'hecho'],
@@ -4339,6 +4340,7 @@ export const TX = {
     // « Tout mettre à jour (n) » : ce que la chaîne lance et ce qu'elle laisse
     setOk: ['à jour', 'up to date', 'aktuell', 'al día'],
     doSets: ['mettre à jour {s}', 'update {s}', '{s} aktualisieren', 'actualizar {s}'],
+    doPublishNow: ['publier la base', 'publish the base', 'die Basis veröffentlichen', 'publicar la base'],
     doPublish: ['publier une seule fois à la fin', 'publish once at the end', 'am Ende einmal veröffentlichen',
       'publicar una sola vez al final'
     ],
