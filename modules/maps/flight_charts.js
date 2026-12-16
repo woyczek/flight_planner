@@ -69,6 +69,38 @@ export const ORDER = {
   altn: ['VAC', 'VACH', 'ADC', 'APDC'],
   ad: ['VAC', 'VACH', 'ADC', 'GMC', 'APDC'] // SOG-0850 : la fiche d'un terrain
 };
+/** Le genre de l'index d'une sorte de ligne de procédure (une approche : sa carte est une IAC). */
+const GENRE = {
+  SID: 'SID',
+  STAR: 'STAR',
+  APP: 'IAC'
+};
+/** Le nom du fichier publié d'une adresse : son dernier segment, décodé, sans « .pdf » ('' s'il ne se lit pas). */
+function stemOf(url) {
+  try {
+    return decodeURIComponent(String(url || '').split(/[?#]/)[0].split('/').pop() || '').replace(/\.pdf$/i, '');
+  } catch {
+    return '';
+  }
+}
+/** Les pages de l'index qui SONT la carte d'une ligne (AeroDB, 15/12 : une page de l'eAIP lue sur ce poste porte title = le nom du fichier publié sans .pdf,
+ *  titleFrom « file », et son cycle) : celles de son nom de fichier et de son cycle quand les deux le disent. */
+function filePages(read, url, cycle) {
+  const stem = stemOf(url);
+  return stem && read?.state === 'ok' && Array.isArray(read.pages) ? read.pages.filter(p => p?.titleFrom === 'file' && p.title === stem && (
+    !p.cycle ||
+    !cycle || p.cycle === cycle)) : [];
+}
+/** Les feuilles calées d'une ligne de procédure (SID, STAR, approche) : celles de sa fiche (overlaysOf, la clé d'AeroDB ou les pages liées), et À DÉFAUT celles de SA
+ *  carte (l'ergonome, 15/12 : « superposer, c'est poser l'image calée : il ne faut que la carte et son calage » — la fiche ne sert qu'à tracer la procédure). Le même
+ *  overlaysOf, sur les pages de la carte, au genre de la carte. */
+function procLays(read, kind, rec, url, cycle) {
+  const mine = overlaysOf(read, kind, rec);
+  return mine.length || !GENRE[kind] ? mine : overlaysOf({
+    ...read,
+    pages: filePages(read, url, cycle)
+  }, GENRE[kind], null);
+}
 /** Les lignes d'une carte selon ses feuilles calées (SOG-0843, 14 déc., l'ergonome) : aucune ou une feuille, la ligne seule (avec son geste s'il y a une feuille) ; n feuilles, UNE LIGNE PAR FEUILLE, chacune
  *  avec son geste « Superposer » / « Retirer » à côté de son lien. Une feuille se nomme par son TITRE lu dans l'index, sinon par les mots de la carte et « feuille n » ; jamais un numéro de page. */
 function sheetRows(row, lays) {
@@ -257,7 +289,7 @@ async function procRows(A, icao, kind, recs, pages, seen) {
       cycle: d.cycle,
       outdated: d.outdated,
       ids: list.map(r => r?.id).filter(Boolean) // les fiches de la ligne : la cause d'une approche qui ne se superpose pas (whyNot)
-    }, canLay() ? list.map(r => overlaysOf(pages, kind, r)).find(l => l.length) || [] : []));
+    }, canLay() ? list.map(r => overlaysOf(pages, kind, r)).find(l => l.length) || procLays(pages, kind, null, url, d.cycle) : []));
   }
   return rows;
 }
@@ -285,9 +317,9 @@ async function chartOnlyRows(A, icao, seen, pages) {
       cycle: null,
       outdated: false,
       ids: []
-    }, canLay() && x.overlay ? overlaysOf(pages, 'APP', {
+    }, canLay() ? procLays(pages, 'APP', x.overlay ? {
       overlay: x.overlay
-    }) : []));
+    } : null, x.url, null) : []));
   }
   return rows;
 }
@@ -376,7 +408,8 @@ export async function foldData(A, side, icao, p, local) {
       cycle: got.cycle,
       outdated: got.outdated,
       ids: rec?.id ? [rec.id] : []
-    }, canLay() ? overlaysOf(pages, kind, rec || (kind === 'APP' ? appKey : null)) : []));
+    }, canLay() ? (GENRE[kind] ? procLays(pages, kind, rec || (kind === 'APP' ? appKey : null), url, got.cycle) : overlaysOf(pages,
+      kind, null)) : []));
   }
   // SOG-0850 : les autres procédures du terrain, sans les fiches douteuses (règle partagée) ; les approches listées une fois (sans les transitions), puis
   // celles que l'AIP ne donne qu'en carte ; à l'arrivée, celles de la piste choisie d'abord
@@ -401,7 +434,40 @@ export async function foldData(A, side, icao, p, local) {
   // ligne du terrain le dit)
   if (known) {
     for (const r of [...rows, ...subs.flatMap(s => s.rows)]) {
-      if (r.kind === 'APP' && !r.lay) r.why = whyNot(pages, r.ids);
+      if (r.lay) continue;
+      // K1787 (l'ergonome, 15/12 ; AeroDB : aucune SID ni STAR n'est calée, le lecteur n'en tente aucune) : une SID ou une STAR lue sur ce poste (sa page est dans
+      // l'index) et pas calée dit « pas de calage automatique pour ce genre de carte », son lien sur SA page ; absente, elle se tait (rien à faire de plus)
+      if (r.kind === 'SID' || r.kind === 'STAR') {
+        const page = filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string');
+        if (page) Object.assign(r, {
+          why: 'noauto',
+          at: {
+            icao,
+            sha: page.sha256,
+            page: Number.isInteger(page.page) ? page.page : 1
+          }
+        });
+        continue;
+      }
+      if (r.kind !== 'APP') continue;
+      r.why = whyNot(pages, r.ids);
+      // la phrase a (le relais et l'ergonome, 15/12 ; AeroDB 929f535928) : une cause RÉELLE par carte — le calage échoué mène à SA page dans Maintenance › Cartes ;
+      // la carte lue sur ce poste (une page de l'index est elle : filePages) et pas calée, c'est aussi un calage échoué (la superposition se lit par la carte, jamais
+      // par la fiche : « reliée à aucune procédure » ne se dit sur aucune ligne de carte) ; « absente » se partage entre celle d'un cycle passé (le lanceur ne garde pas
+      // une carte d'un cycle purgé : l'ouvrir ne suffit pas) et celle vraiment absente
+      const mine = r.why === 'absent' ? filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string') : null;
+      if (mine) Object.assign(r, {
+        why: 'failed',
+        at: {
+          icao,
+          sha: mine.sha256,
+          page: Number.isInteger(mine.page) ? mine.page : 1
+        }
+      });
+      else if (r.why === 'failed') r.at = pageAt(pages, r.ids, icao);
+      else if (r.outdated) r.why = 'old';
+      // la cause 1 dit ce que l'ouverture donnera (AeroDB cb558e94ca) : lue tout de suite, ou seulement à la mise à jour quand les lecteurs du poste sont anciens
+      else if (local?.readersOld === true) r.why = 'later';
     }
   }
   return {
@@ -409,6 +475,8 @@ export async function foldData(A, side, icao, p, local) {
     rows,
     subs,
     unread,
+    // la quatrième cause (AeroDB.chartReadCause, 6d4cf3af74) : le terrain pas encore lu en entier ET la lecture des cartes qui tourne — elles le seront sans rien faire
+    reading: unread && typeof A?.chartReadCause === 'function' && (await quiet(() => A.chartReadCause(icao))) === 'reading',
     known,
     // SOG-0843 (14 déc.) : de quoi dire la CAUSE quand rien ne se superpose — les feuilles VAC et IAC lues sur ce poste, l'atlas absent, la lecture des PDF du lanceur (true / false / null : pas dit)
     read: pages?.state === 'ok' ? {
@@ -421,6 +489,17 @@ export async function foldData(A, side, icao, p, local) {
       IAC: 0
     },
     vacHere: vacHere(local, icao),
+    // la phrase a : la feuille que le lien du calage échoué ouvre dans Cartes — la seule feuille VAC (VACH) lue de ce terrain, sinon le terrain seul
+    calAt: Object.fromEntries(['VAC', 'VACH'].map(g => {
+      const got = pages?.state === 'ok' ? pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres
+          .includes(g)) : [],
+        one = new Set(got.map(x => x.sha256)).size === 1 ? got[0] : null;
+      return [g, {
+        icao,
+        sha: one?.sha256 || '',
+        page: Number.isInteger(one?.page) ? one.page : 1
+      }];
+    })),
     vacNone: vacZero(local) && !local.vacAt?.length,
     pdf: typeof local?.pdf === 'boolean' ? local.pdf : null,
     pdfCause: pdfCauseWords(local?.pdfCause) ? local.pdfCause : null,
@@ -507,20 +586,86 @@ function oldCycle(rows) {
 /** L'entrée Maintenance › Cartes (la vue Planches de Données), où une carte se cale à la main. */
 const MAINT_CHARTS = '?app=maintenance#data?view=planches';
 
+/** L'adresse de Maintenance › Cartes sur une carte (la phrase a, l'adresse de Frame : &icao=…&sha=…&page=…) : at = { icao, sha, page } ; le terrain seul sans
+ *  sha ; l'entrée nue sans terrain. Le sha est celui de l'index d'AeroDB (64 signes hexadécimaux), jamais recalculé ; une valeur mal formée n'est pas écrite. */
+function chartsHref(at) {
+  const icao = icaoOk(at?.icao || '') ? at.icao : '', // le code du champ commun : une hélistation a cinq signes (LF418)
+    sha = icao && /^[0-9a-f]{64}$/.test(at?.sha || '') ? at.sha : '',
+    page = sha && Number.isInteger(at?.page) && at.page > 1 ? at.page : 0;
+  return MAINT_CHARTS + (icao ? `&icao=${icao}` : '') + (sha ? `&sha=${sha}` : '') + (page ? `&page=${page}` : '');
+}
+
 /** « {s} non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes. », le lien compris (HTML échappé) ; la seule
- *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). */
-export function noCalHtml(s) {
-  const [a, b] = esc(tt(TX.flCauseNoCal, {
+ *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). at : la carte que le lien ouvre dans Cartes (chartsHref) ; many : la phrase
+ *  au pluriel du pied d'un groupe (flCauseMany.failed, le lien sur le terrain seul). */
+export function noCalHtml(s, at = null, many = false, why = 'failed') {
+  // why : 'failed' (le calage automatique a échoué) ou 'noauto' (pas de calage automatique pour ce genre de carte : SID, STAR) — la même phrase, sa cause seule change
+  const one = why === 'noauto' ? TX.flCauseNoAuto : TX.flCauseNoCal,
+    [a, b] = esc(tt(many ? TX.flCauseMany[why] : one, {
+      s,
+      link: '\u0001'
+    })).split('\u0001');
+  return `${a}<a href="${esc(chartsHref(at))}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
+}
+
+/** « Lire les cartes » de Données › Procédures (l'ergonome, 15/12) : l'adresse de la ligne « Cartes du poste » du panneau des procédures. */
+const READ_CHARTS = '?app=maintenance#data?source=charts';
+/** Une phrase dont {link} est le chemin « Données › Procédures » en lien vers « Lire les cartes » (les causes 1b et 2), HTML échappé. */
+function readHtml(key, s) {
+  const [a, b] = esc(tt(key, {
     s,
     link: '\u0001'
   })).split('\u0001');
-  return `${a}<a href="${MAINT_CHARTS}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
+  return `${a}<a href="${READ_CHARTS}" data-read-go>${esc(tt(TX.flReadWhere))}</a>${b ?? ''}`;
 }
+
+/** La première page de l'index qu'une fiche de la ligne désigne (procedures[id].pages : sha256, page), pour le lien vers Cartes : { icao, sha, page } ou le terrain seul. */
+function pageAt(read, ids, icao) {
+  const k = (Array.isArray(ids) ? ids : []).flatMap(id => typeof id === 'string' && Array.isArray(read?.procedures?.[id]?.pages) ? read
+      .procedures[id].pages : [])
+    .find(x => x && typeof x.sha256 === 'string');
+  return {
+    icao,
+    sha: k?.sha256 || '',
+    page: Number.isInteger(k?.page) ? k.page : 1
+  };
+}
+
+/** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'later' (absente, et le lanceur ne la lira qu'à
+ *  la mise à jour : ses lecteurs sont anciens), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
+ *  pas calée) ; rien quand le lanceur lit encore la carte ouverte (ou la lira à la mise à jour) : sa ligne le dit d'abord. */
+function causeOf(r) {
+  const kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url);
+  return !r.lay && ['absent', 'later', 'old', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !== 'later' ? r.why : '';
+}
+/** Les causes que deux lignes ou plus d'un même groupe partagent (l'ergonome, 15/12) : chaque ligne dit alors la cause courte et la phrase vient une fois au pied. */
+function repeated(rows) {
+  const n = new Map();
+  for (const r of rows) {
+    const k = causeOf(r);
+    if (k) n.set(k, (n.get(k) || 0) + 1);
+  }
+  return new Set([...n].filter(([, c]) => c > 1).map(([k]) => k));
+}
+/** Le pied d'un groupe : la phrase de chaque cause répétée, au pluriel, avec son geste, dans l'ordre absent, cycle passé, calage échoué, pas de calage automatique ;
+ *  au sigle des cartes du groupe (IAC pour les approches, SID, STAR). */
+function causeFoot(rows, icao) {
+  const rep = repeated(rows),
+    sOf = k => acrOf(rows.find(r => causeOf(r) === k)?.kind);
+  return ['absent', 'later', 'old', 'failed', 'noauto'].filter(k => rep.has(k)).map(k =>
+    `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' ? noCalHtml(sOf(k), {
+      icao
+    }, true, k) : k === 'later' || k === 'old' ? readHtml(TX.flCauseMany[k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
+      s: sOf(k)
+    }))}</p>`).join('');
+}
+/** Le sigle d'une carte dans une phrase de cause : IAC pour une approche, sinon sa sorte (SID, STAR). */
+const acrOf = kind => kind === 'SID' || kind === 'STAR' ? kind : 'IAC';
 
 /** La ligne d'une carte (SOG-0850, la refonte du bloc : une ligne de 38 px au téléphone) : le TITRE est le lien qui ouvre la carte (l'original, dans un nouvel
  *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « overlay » de la suite,
  *  pleine quand la carte est posée) pour une page calée ; « périmé » et le symbole sont indépendants (une page périmée et calée porte les deux). */
-export function rowHtml(r, said = false) {
+export function rowHtml(r, said = false, rep = null) {
   const on = !!r.lay && S.laid?.id === r.lay.id,
     word = tt(on ? TX.remove : TX.flLay),
     lay = r.lay ? `<button type="button" class="mp-fl-lay" data-lay="${esc(r.lay.id)}" aria-pressed="${on}" aria-label="${esc(word)}" title="${esc(word)}">${svg('overlay', { size: 18, filled: on })}</button>` : '',
@@ -529,17 +674,21 @@ export function rowHtml(r, said = false) {
     // SOG-0903 : une carte que le lanceur garde (ouverte dans cette session) et que rien ne pose encore : la raison est dite, jamais un « Superposer » qui manque sans mot
     kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url),
     // SOG-0843 lot B : la cause d'une approche non calée ; une carte que le lanceur lit encore (ou lira à la mise à jour) le dit d'abord
-    why = !r.lay && (r.why === 'absent' || r.why === 'failed') && kept !== 'reading' && kept !== 'later' ? r.why : '',
-    // les phrases de la VAC, au sigle de l'approche (IAC) : absente du poste, ou son calage automatique a échoué
-    keptLine = why ? `<span class="mp-fl-kept" data-chart-why="${why}">${why === 'absent' ? esc(tt(TX.flVacAbsentOne, {
+    why = causeOf(r),
+    // la phrase a : une phrase par cause réelle, au sigle de l'approche (IAC) ; une cause que d'autres lignes du groupe partagent se dit courte, en gris (rep : repeated)
+    // — sa phrase est au pied du groupe (causeFoot)
+    whyHtml = !why ? '' : rep?.has(why) ? esc(tt(TX.flCauseShort[why] || '')) : why === 'absent' ? esc(tt(TX.flCauseAbsent, {
       s: 'IAC'
-    })) : noCalHtml('IAC')}</span>` : kept ?
-    `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? TX.flChartReading : kept === 'later' ? TX.flChartLater : TX.flChartKept))}</span>` : '',
+    })) : why === 'later' ? readHtml(TX.flCauseLater, 'IAC') : why === 'old' ? readHtml(TX.flCauseOld, 'IAC') : why === 'failed' ?
+    noCalHtml('IAC', r.at) : why ===
+    'noauto' ? noCalHtml(acrOf(r.kind), r.at, false, 'noauto') : '',
+    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : kept ?
+    `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? TX.flChartReading : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
     }) : ''].filter(Boolean).join(' — '))}">${esc(tt(TX.procStale))}</span>` : '';
-  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
+  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
 }
 
 /** SOG-0903 : le clic sur le titre d'une carte (le lien d'origine, un nouvel onglet) passe par AeroDB.openChart — « préparer puis ouvrir » : le lanceur de ce poste garde la carte et l'onglet
@@ -562,16 +711,18 @@ export function openTap(e, done) {
     if (S !== me || r?.via !== 'launcher') return;
     (S.chKept ??= new Map()).set(url, r.kept || 'kept');
     done?.();
-    if (r.kept === 'reading') awaitRead(me, A, url, done);
+    if (r.kept === 'reading') awaitRead(me, A, url, done, a.dataset.icao);
   }, () => {});
   return true;
 }
 
 /** SOG-0903 lot 2 : le lanceur lit et cale la carte en tâche de fond. Sa page paraît alors dans l'index de SON terrain (son titre est le nom publié du fichier) : on le relit toutes les 3 s,
  *  2 minutes au plus (une lecture du lanceur, pas un rattrapage du DOM), puis le bloc est relu et « Superposer » offert s'il y a un calage, sinon la ligne dit « pas encore calée ». */
-async function awaitRead(me, A, url, done) {
-  const name = decodeURIComponent(url.split('/').pop() || '').replace(/\.pdf$/i, ''),
-    icao = /^AD[-_]2[._]([A-Z0-9]{4})(?![A-Z0-9])/.exec(name)?.[1];
+async function awaitRead(me, A, url, done, at = '') {
+  // le terrain de la ligne (data-icao) ; à défaut celui du nom d'une VAC (AD-2.<OACI>) — la phrase a : une carte d'approche ne porte pas ce nom, et sans terrain l'attente
+  // s'arrêtait aussitôt sur « calée à la prochaine mise à jour », alors que le lanceur la lisait
+  const name = stemOf(url),
+    icao = isCode(at) ? at : /^AD[-_]2[._]([A-Z0-9]{4})(?![A-Z0-9])/.exec(name)?.[1];
   let read = false;
   for (let n = 0; icao && !read && n < 40 && S === me; n++) {
     await new Promise(ok => setTimeout(ok, 3000));
@@ -587,7 +738,8 @@ async function awaitRead(me, A, url, done) {
 /** Les lignes d'une liste : simple jusqu'à sept, au-delà rangées par piste avec un intitulé par groupe (« Piste 27 », dans l'ordre où les pistes paraissent ;
  *  une carte de toutes les pistes sous « Toutes », en dernier). */
 export function listHtml(rows, said = false) {
-  const row = r => rowHtml(r, said);
+  const rep = repeated(rows),
+    row = r => rowHtml(r, said, rep);
   if (rows.length <= MAX_PLAIN) return rows.map(row).join('');
   const groups = new Map();
   for (const r of rows) {
@@ -621,7 +773,7 @@ export function termBody(scope, d) {
       s: 'VAC'
     }))}</p>` : '',
     pdfCause = d.pdf === false && !!d.pdfCause && d.vacHere !== false && vacRow,
-    unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread>${esc(tt(TX.adChUnread))}</p>` : '',
+    unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread${d.reading ? '="reading"' : ''}>${esc(tt(d.reading ? TX.adChReading : TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
         // les départs et les arrivées : une ligne de cause au bas de leur pli (l'ergonome, 14 déc. : « star sid, c'est demandé depuis la première demande »), tant
@@ -642,7 +794,7 @@ export function termBody(scope, d) {
         sumAttrs: {
           'data-sub-tap': id
         },
-        body: `<ul class="mp-fl-charts">${listHtml(s.rows, allOld !== null || subOld !== null)}</ul>${none}`
+        body: `<ul class="mp-fl-charts">${listHtml(s.rows, allOld !== null || subOld !== null)}</ul>${causeFoot(s.rows, d.icao)}${none}`
       });
     }).join(''),
     // SOG-0850 : sans index lu ni lanceur, la cause en une ligne au même endroit (jamais rien ; « pas encore lues » de la base déjà dite en tête : rien de plus)
@@ -655,10 +807,10 @@ export function termBody(scope, d) {
     // la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
     // en HTML : la phrase du calage échoué porte son lien (noCalHtml)
     noCalVac = d.known && d.vacHere !== false && vacRow && d.read.VAC > 0,
-    vac = pdfCause ? esc(tt(pdfCauseWords(d.pdfCause))) : noCalVac ? noCalHtml('VAC') : null,
+    vac = pdfCause ? esc(tt(pdfCauseWords(d.pdfCause))) : noCalVac ? noCalHtml('VAC', d.calAt?.VAC) : null,
     // la VACH de même (l'ergonome, 14 déc.) : lue sur ce poste et aucune feuille calée (une page sans graticule n'est pas calée) — sa cause, une ligne
     vachRow = d.rows.some(r => r.kind === 'VACH') && !d.rows.some(r => r.kind === 'VACH' && r.lay),
-    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? noCalHtml('VACH') : null,
+    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? noCalHtml('VACH', d.calAt?.VACH) : null,
     // la cause dite, la ligne « pas encore calée » de la même carte se tait : une seule raison
     rows = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
       ...r,
@@ -666,7 +818,8 @@ export function termBody(scope, d) {
     } : r) : d.rows,
     nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${vac}</p>` : '') + (vach ?
       `<p class="f-muted mp-fl-say" data-cause="vach">${vach}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
-  return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null)).join('')}</ul>` : ''}${nolay}${subs}</div>`;
+  const rep = repeated(rows);
+  return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null, rep)).join('')}</ul>${causeFoot(rows, d.icao)}` : ''}${nolay}${subs}</div>`;
 }
 
 /** Le bloc « Cartes du vol » (la maquette, la refonte de SOG-0850) ; '' tant que la base n'a pas répondu, et quand aucun pli n'a de ligne.

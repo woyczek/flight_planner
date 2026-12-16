@@ -1125,6 +1125,84 @@ export const TX = {
     'Cartas de salida y de llegada: aún no superponibles.'
   ],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
+  // la phrase a (le relais et l'ergonome, 15/12 : une phrase par cause RÉELLE, « ouvrez-la » seulement si l'ouvrir suffit ; AeroDB 929f535928) : la quatrième cause, au niveau du terrain
+  // (AeroDB.chartReadCause : 'reading', la lecture des cartes tourne : elles le seront sans rien faire)
+  adChReading: ['Lecture des cartes de ce poste en cours.', 'The charts of this workstation are being read.',
+    'Die Karten dieses Rechners werden gelesen.',
+    'Lectura de las cartas de este equipo en curso.'
+  ],
+  // une carte d'un cycle passé, absente du poste : le lanceur ne garde pas une carte d'un cycle purgé, l'ouvrir ne suffit pas
+  // l'ergonome, 15/12 : un geste n'a qu'un nom — le bouton de Données est « Lire les cartes » (Données › Procédures › Cartes du poste) ; {link} : le chemin, en lien
+  flCauseOld: ['Carte {s} d’un cycle passé, absente de ce poste : lancez « Lire les cartes » dans {link}.',
+    '{s} chart of a past cycle, missing from this workstation: run "Read the charts" in {link}.',
+    '{s}-Karte eines früheren Zyklus, fehlt auf diesem Rechner: Starten Sie „Karten lesen“ unter {link}.',
+    'Carta {s} de un ciclo pasado, ausente de este equipo: inicie «Leer las cartas» en {link}.'
+  ],
+  flReadWhere: ['Données › Procédures', 'Data › Procedures', 'Daten › Verfahren', 'Datos › Procedimientos'],
+  // la cause 1 (l'ergonome, 15/12 : la phrase VRAIE jusqu'au bout du geste ; AeroDB cb558e94ca, readersOld de base/charts local) : la carte ouverte est lue tout de suite par
+  // le lanceur, sauf quand les lectures du poste sont d'anciens lecteurs — elle ne l'est alors qu'à la mise à jour des cartes dans Données (later)
+  flCauseAbsent: ['Carte {s} absente de ce poste : ouvrez-la, le lanceur la garde et la lit.',
+    '{s} chart missing from this workstation: open it and the launcher keeps it and reads it.',
+    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+    'Carta {s} ausente de este equipo: ábrala y el lanzador la guarda y la lee.'
+  ],
+  flCauseLater: ['Carte {s} absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans {link} pour la superposer.',
+    '{s} chart missing from this workstation: open it, then run "Read the charts" in {link} to overlay it.',
+    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}, um sie zu überlagern.',
+    'Carta {s} ausente de este equipo: ábrala y luego inicie «Leer las cartas» en {link} para superponerla.'
+  ],
+  // K1787 (l'ergonome, 15/12) : une SID ou une STAR lue sur ce poste et pas calée — aucun calage automatique n'en est tenté (AeroDB). La CAUSE seule (flNoAutoWhy) est
+  // celle que la page Cartes de Maintenance reprend mot pour mot (un cas les confronte) ; la phrase de la Carte y ajoute le sujet et le geste
+  flNoAutoWhy: ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
+    'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
+  ],
+  flCauseNoAuto: ['{s} non superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans {link}.',
+    '{s} chart cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference it by hand in {link}.',
+    '{s}-Karte nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter {link}.',
+    '{s} no superponible: sin georreferenciación automática para este tipo de carta. Georreferénciela a mano en {link}.'
+  ],
+  // les causes répétées (l'ergonome, 15/12) : quand deux cartes ou plus d'un même groupe ont la même cause, chaque ligne dit la cause courte, en gris, et la phrase
+  // et son geste viennent UNE fois au pied du groupe, au pluriel ; une carte seule garde la phrase entière
+  flCauseShort: {
+    absent: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
+    later: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
+    old: ['cycle passé, absente de ce poste', 'past cycle, missing from this workstation', 'früherer Zyklus, fehlt auf diesem Rechner',
+      'ciclo pasado, ausente de este equipo'
+    ],
+    failed: ['calage automatique échoué', 'automatic georeferencing failed', 'automatische Georeferenzierung fehlgeschlagen',
+      'georreferenciación automática fallida'
+    ],
+    noauto: ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
+      'sin georreferenciación automática'
+    ]
+  },
+  flCauseMany: {
+    absent: ['Cartes {s} absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.',
+      '{s} charts missing from this workstation: open them and the launcher keeps them and reads them.',
+      '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+      'Cartas {s} ausentes de este equipo: ábralas y el lanzador las guarda y las lee.'
+    ],
+    later: ['Cartes {s} absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans {link} pour les superposer.',
+      '{s} charts missing from this workstation: open them, then run "Read the charts" in {link} to overlay them.',
+      '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}, um sie zu überlagern.',
+      'Cartas {s} ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en {link} para superponerlas.'
+    ],
+    old: ['Cartes {s} d’un cycle passé, absentes de ce poste : lancez « Lire les cartes » dans {link}.',
+      '{s} charts of a past cycle, missing from this workstation: run "Read the charts" in {link}.',
+      '{s}-Karten eines früheren Zyklus, fehlen auf diesem Rechner: Starten Sie „Karten lesen“ unter {link}.',
+      'Cartas {s} de un ciclo pasado, ausentes de este equipo: inicie «Leer las cartas» en {link}.'
+    ],
+    failed: ['Cartes {s} non superposables : leur calage automatique a échoué. Calez-les à la main dans {link}.',
+      '{s} charts cannot be overlaid: their automatic georeferencing failed. Georeference them by hand in {link}.',
+      '{s}-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter {link}.',
+      'Cartas {s} no superponibles: su georreferenciación automática ha fallado. Georreferéncielas a mano en {link}.'
+    ],
+    noauto: ['Cartes {s} non superposables : pas de calage automatique pour ce genre de carte. Calez-les à la main dans {link}.',
+      '{s} charts cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference them by hand in {link}.',
+      '{s}-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter {link}.',
+      'Cartas {s} no superponibles: sin georreferenciación automática para este tipo de carta. Georreferéncielas a mano en {link}.'
+    ]
+  },
   // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
   flOther: {
     app: ['Autres approches', 'Other approaches', 'Weitere Anflüge', 'Otras aproximaciones'],
@@ -1236,10 +1314,12 @@ export const TX = {
   flChartReading: ['gardée sur ce poste, calage en cours', 'kept on this workstation, calibration under way',
     'auf diesem Rechner gespeichert, Einpassung läuft', 'guardada en este equipo, calibrando'
   ],
-  flChartLater: ['gardée sur ce poste : calée à la prochaine mise à jour dans Données',
-    'kept on this workstation: calibrated at the next update in Data',
-    'auf diesem Rechner gespeichert: Einpassung bei der nächsten Aktualisierung unter Daten',
-    'guardada en este equipo: se calibrará en la próxima actualización en Datos'
+  // le geste par son nom (l'ergonome, 15/12 : « Lire les cartes ») ; {link} : Données › Procédures, en lien. Jamais « superposable » : la lecture peut finir sur un échec
+  // ou sur « pas de calage automatique » — la ligne dit ensuite la cause vraie, d'après la lecture
+  flChartLater: ['gardée sur ce poste : elle sera lue par « Lire les cartes » dans {link}.',
+    'kept on this workstation: it will be read by "Read the charts" in {link}.',
+    'auf diesem Rechner gespeichert: Sie wird von „Karten lesen“ unter {link} gelesen.',
+    'guardada en este equipo: se leerá con «Leer las cartas» en {link}.'
   ],
   flChartKept: ['gardée sur ce poste, pas encore calée', 'kept on this workstation, not calibrated yet',
     'auf diesem Rechner gespeichert, noch nicht kalibriert',
