@@ -57,6 +57,7 @@ SLOWEST = 20  # report.md: the slowest cases, to replace their fixed waits by wa
 # an orphan (its process dead, by number AND start time) is said and freed, and a wait has a said end (--lock-timeout: it gives up, it never runs anyway).
 HEAVY = 30  # kept for the reports: a pass of more cases than this is « large »
 import heavy_lock as HL  # noqa: E402
+import profile_guard  # noqa: E402   # the profile of the machine is hidden from every process of a pass
 import train_gate as TG  # noqa: E402   # SOG-0922: a WIDE pass needs a departure in course (tests/v3/train_gate.py)
 FULL_LOCK = HL.LOCK
 pid_alive, lock_holder, drop_lock = HL.pid_alive, HL.holder, HL.drop
@@ -484,6 +485,8 @@ def main():
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
     args = ap.parse_args()
 
+    # BEFORE the cases are imported (some resolve paths at import): a throw-away profile, inherited by every process of the pass
+    profile_guard.isolate(lib.CHROME, TG.ledger_path().parent)
     registry = lib.load_cases()
     from cases.known_failures import KNOWN
     for pb in journeys.check_cases(registry):

@@ -7012,3 +7012,40 @@ def i107(c):
     for gone, word in (('tools/safe_json.py', 'import absent'), ('tools/regen/vfr.py', 'verbe du lanceur absent'), ('modules/fuel/model.js', 'fichier appel\u00e9 absent')):
         out = pd.check_package({p: d for p, d in files.items() if p != gone}, tracked)
         c.ok(any(word in x and gone in x for x in out), out[:3], f'a missing {gone} is said', what=gone)
+
+
+@case('I110', 'A pass never sees the profile of the machine (tests/v3/profile_guard.py): USERPROFILE, HOME, APPDATA, LOCALAPPDATA and XDG_* are a throw-away folder, for the pass and for '
+              'the reduced environment of a job of the launcher; the browser, the train register and the user site of Python stay the real ones; git has a test identity',
+      'I', static=True, rule='security, 16 Dec 2026: a test launcher (--no-sim) read the real Downloads of the user. Red before: run.py moved nothing')
+def i110(c):
+    import train_gate as TG
+    sys.path.insert(0, str(c.root / 'tools'))
+    import regen_jobs
+    mark = os.environ.get('SOG_TEST_PROFILE')
+    c.ok(bool(mark), str(mark), 'the pass is isolated (run.py calls profile_guard.isolate before the cases are imported)')
+    base = Path(mark).resolve()
+    c.ok(base.parent == Path(tempfile.gettempdir()).resolve(), str(base), 'the profile is a folder of the temporary directory')
+    under = lambda p: base == Path(p).resolve() or base in Path(p).resolve().parents
+    keys = ('USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'GIT_CONFIG_GLOBAL')
+    c.eq([k for k in keys if not (os.environ.get(k) and under(os.environ[k]))], [], 'every variable of the profile points into it', what='variables')
+    c.ok(under(os.path.expanduser('~')), os.path.expanduser('~'), '~ (the Downloads the launcher reads) is in the profile')
+    # a job of the launcher: the reduced environment of regen_jobs (no PYTHONUSERBASE, no GIT_CONFIG_GLOBAL)
+    code = 'import json, os, site, subprocess, sys\nprint(json.dumps([os.path.expanduser("~"), site.getusersitepackages(), sys.path, ' \
+           'subprocess.run(["git", "config", "--global", "user.email"], capture_output=True, text=True).stdout.strip()]))'
+    p = subprocess.run([sys.executable, '-c', code], env=regen_jobs.child_env(), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    home, child_site, paths, email = json.loads(p.stdout.strip().splitlines()[-1])
+    c.ok(under(home), home, 'the child sees the profile too')
+    c.eq(email, 'essais@example.invalid', 'and the test identity of git, not the one of the machine', what='git identity')
+    real = os.path.join(os.environ['PYTHONUSERBASE'], os.path.relpath(child_site, os.path.join(os.environ['APPDATA'], 'Python') if os.name == 'nt' else os.path.join(os.environ['HOME'], '.local')))
+    if os.path.isdir(real):
+        c.ok(any(os.path.normcase(x) == os.path.normcase(real) for x in paths), str(paths), 'the packages of the real user site stay importable in the child', what='user site')
+    # what stays real: the browser and the register of the trains
+    old = os.environ.pop('SOG_TRAIN_LEDGER', None)
+    try:
+        ledger = TG.ledger_path()
+    finally:
+        if old is not None:
+            os.environ['SOG_TRAIN_LEDGER'] = old
+    c.ok(not under(ledger), str(ledger), 'the register of the trains is outside the throw-away profile (a departure counts across passes)')
+    import lib
+    c.ok(not lib.CHROME or (not under(lib.CHROME) and os.path.isfile(lib.CHROME)), str(lib.CHROME), 'the browser is the real one')

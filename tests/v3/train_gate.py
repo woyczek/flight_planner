@@ -41,10 +41,14 @@ SHA = re.compile(r'[0-9a-f]{40}')
 
 
 def ledger_path():
-    """The register: outside the repository and outside the temporary folder (SOG_TRAIN_LEDGER for the cases)."""
+    """The register: outside the repository and outside the temporary folder (SOG_TRAIN_LEDGER for the cases; SOG_TRAIN_LEDGER_DIR: the
+    real folder, resolved by profile_guard before a pass moves the profile)."""
     env = os.environ.get('SOG_TRAIN_LEDGER')
     if env:
         return Path(env)
+    real = os.environ.get('SOG_TRAIN_LEDGER_DIR')
+    if real:
+        return Path(real) / 'trains.jsonl'
     base = os.environ.get('LOCALAPPDATA') if os.name == 'nt' else None
     base = Path(base) if base else Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local' / 'state')
     return base / 'SOG' / 'trains.jsonl'
