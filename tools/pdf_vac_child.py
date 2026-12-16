@@ -61,11 +61,33 @@ def classing_apart(tool):
     tool.circuit_family_detectors = apart
 
 
-def page_text(p, reading=None):
+def scales_of(path, count):
+    """The scale PRINTED on each of the first `count` pages (`iac_graticule.printed_scale`), None where there is none or where the page cannot be read: a printed number, the starting size of a hand calage."""
+    out = [None] * count
+    try:
+        import pdfplumber
+        from pdfminer.glyphlist import glyphname2unicode
+        import iac_graticule
+        glyphname2unicode.update({f'MT{n}': chr(n) for n in range(32, 8500)})
+        with pdfplumber.open(path) as pdf:
+            for i, page in enumerate(pdf.pages[:count]):
+                try:
+                    words = page.extract_words(x_tolerance=1.5, keep_blank_chars=True)
+                    out[i] = iac_graticule.printed_scale(str(w.get('text', '')) for w in words[:3000])
+                except Exception:      # noqa: BLE001  (a page that cannot be read has no scale; the others are read)
+                    continue
+    except Exception:      # noqa: BLE001  (no reader of pages: no scale, the calage is not concerned)
+        return [None] * count
+    return out
+
+
+def page_text(p, reading=None, scale=None):
     cal = p.get('calibration') if isinstance(p, dict) else None
     out = {'size': [p.get('widthPt'), p.get('heightPt')] if isinstance(p, dict) else None, 'cal': {k: cal.get(k) for k in KEEP} if isinstance(cal, dict) else None}
     if out['cal'] is not None and 'blankBoundsPdf' in cal:      # a second drawing found under the map: the two go together, only then
         out['cal'].update({k: cal.get(k) for k in ('mapFrameBoundsPdf', 'blankBoundsPdf')})
+    if type(scale) is int:
+        out['scale'] = scale      # printed on the page: only the starting size of a hand calage
     circuits = circuits_of(p, reading)
     if circuits is not None:
         out['circuits'] = circuits
@@ -86,7 +108,8 @@ def read_one(PdfReader, path, max_chars):
     audit = vac_auto.automatic_seed({'icao': 'ZZZZ', 'sources': {'VAC': {'file': path}}})
     pages = audit['sources']['VAC']['pages']
     reading = (audit.get('vac') or {}).get('circuitReading')
-    return total, [page_text(p, reading)[:max_chars] for p in pages[:AUTO_PAGES]]
+    scales = scales_of(path, min(len(pages), AUTO_PAGES))
+    return total, [page_text(p, reading, scales[i])[:max_chars] for i, p in enumerate(pages[:AUTO_PAGES])]
 
 
 def main():

@@ -17,6 +17,8 @@ LAT = re.compile(r'(\d{2})°\s*([NS])?')
 MIN = re.compile(r'(\d{2})\s*[’\']\s*([NSEW])?')
 LON = re.compile(r'(\d{3})°\s*(\d{2})\s*[’\']\s*([EW])?')
 NOTSCALE = re.compile(r'hors\s+[eé]chelle|non\s+[aà]\s+l.[eé]chelle|not\s+to\s+scale|sin\s+escala|nicht\s+ma(?:ß|ss)st(?:a|ä)blich|nicht\s+maßstabsgetreu', re.I)      # the printed mention that a drawing is not to scale (fr, en, es, de)
+SCALE = re.compile(r'(?<![0-9])1\s*[:/]\s*([1-9][0-9]{0,2}(?:[ .,\u00a0\u202f][0-9]{3})+|[1-9][0-9]{2,6})(?![0-9])')      # a printed scale « 1/50 000 », « 1:250000 »: the ratio, the thousands set apart by a space or a point
+SCALE_RANGE = (500, 2_000_000)      # the printed scales that count: 1:500 to 1:2 000 000 (anything else is a number that is not a scale)
 LONDEG = re.compile(r'(\d{3})°\s*([EW])?')      # the degrees of a longitude written as TWO words on a line, the graduation between them (« 000° | 30' »: the tick of the meridian stands between the degrees and the minutes)
 MAX_CHARS, MAX_LINES = 40000, 20000
 MAX_LABELS, MAX_MARKS, MAX_FIXES, MAX_WORDS = 100, 600, 500, 3000
@@ -43,6 +45,18 @@ POINTS_MIN = 3
 POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn
 POINTS_RESIDUAL_PT = 2.0              # PROVISIONAL: the one of the graticule (MAX_RESIDUAL_PT); the measure that the owner's proof gives sets it, it is not chosen from here
 POINTS_METRES = (3.0, 2000.0)         # metres on the ground for one point of the page, outside which no chart is drawn (1:8 000 to 1:5 600 000)
+
+
+def printed_scale(texts):
+    """The scale PRINTED on a page (« Échelle 1/50 000 ») as an integer between SCALE_RANGE, from the texts of its words; None when there is none, or when the page prints two different ones (a scale
+    of an inset beside that of the plan proves nothing). It is a printed number, read: it gives the STARTING SIZE of a hand calage, never a calage."""
+    found = set()
+    for text in texts:
+        for m in SCALE.finditer(text):
+            n = int(re.sub(r'[ .,\u00a0\u202f]', '', m.group(1)))
+            if SCALE_RANGE[0] <= n <= SCALE_RANGE[1]:
+                found.add(n)
+    return found.pop() if len(found) == 1 else None
 
 
 def _skew(mine, ticks):
@@ -121,7 +135,7 @@ def _frame(page, ys):
 def read(page):
     """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
     the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
-    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False}
+    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False, 'scale': None}
     lines = page.lines
     if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
         return out
@@ -129,6 +143,7 @@ def read(page):
     for w in words:
         w['text'] = w['text'].replace('\x92', '’').strip()
     out['notScale'] = any(NOTSCALE.search(w['text']) for w in words)
+    out['scale'] = printed_scale(w['text'] for w in words)
     hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
     vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
     for w in words:

@@ -4544,6 +4544,8 @@ def k1773(c):
         'facts with a key more': {**card, 'method': 'points', 'facts': {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0], 'x': 1}},
         'facts metres 0': {**card, 'method': 'points', 'facts': {'metres': 0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0]}},
         'facts bias of three': {**card, 'method': 'points', 'facts': {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0, 1.0]}},
+        'printed scale under 500': {**card, 'printedScale': 100},
+        'printed scale a text': {**card, 'printedScale': '50000'},
     }
     delivered = {**card, 'page': 3, 'status': 'verified', 'verdict': 'good', 'source': 'delivered', 'delivery': 'delivered'}
     stay = {**card, 'page': 5, 'status': 'verified', 'verdict': 'good', 'source': 'local', 'delivery': 'local-only', 'localOnly': 'not-exportable', 'verdictAt': '2026-12-15T10:00:00Z'}
@@ -5828,3 +5830,70 @@ def k1832(c):
     c.eq(D.resolve(page_e, ctx)[0]['georef']['method'], 'automatic_graticule_fit', 'without a method: the grid, as before', what='resolve grid')
     ctx['arps'] = {'2026-12-03': {'LFZZ': (30.0, 10.0)}}
     c.eq(D.resolve(page_e, ctx)[1], 'too-far', 'a delivered calage by the points that fails the check of position is not applied, and said', what='resolve far')
+
+
+@case('K1833', "The scale PRINTED on a chart (16 Dec 2026, iac_graticule.printed_scale): read by the two readers (the approach, SID and STAR child and the VAC child), an integer from 500 to 2 000 000, revalidated at every step, and only the STARTING SIZE of a hand calage: "
+      "it never calibrates; it reaches the card of the queue as `printedScale`", 'K', static=True,
+      rule='the ergonomist (16 Dec 2026): read the printed scale in a separate tools lot, both children, integer 500 to 2 000 000, revalidated, only the starting size of a hand placement, never a calage')
+def k1833(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    import aero_chart_local as L
+    import charts_queue as Q
+    A = _mod()
+    got = [G.printed_scale([t]) for t in ('ÉCHELLE 1/50 000', 'Scale 1:250000', '1 : 25 000', 'ÉCHELLE : 1/10.000', '1:500', '1:2 000 000')]
+    c.eq(got, [50000, 250000, 25000, 10000, 500, 2000000], 'the forms of a printed scale, the thousands set apart by a space or a point', what='forms')
+    c.eq([G.printed_scale([t]) for t in ('1/100', '1:5 000 000', 'TA : 5000', 'MAX 1:30', 'RDL 039° CNA', '')], [None] * 6, 'under 500, over 2 000 000, a transition altitude, a time: no scale', what='not')
+    c.eq((G.printed_scale(['1/50 000', '1:25 000']), G.printed_scale(['1/50 000', '1:50 000'])), (None, 50000), 'two different scales on a page prove nothing; the same printed twice is one', what='two')
+    page = _graticule_page(names=[('ÉCHELLE 1/250 000', 300, 700)])
+    doc = G.read(page)
+    c.eq((doc['scale'], G.read(_graticule_page())['scale']), (250000, None), 'the reader of the plan reads it with the graticule; none printed: none', what='read')
+    c.eq(L.iac_page(1, doc, {}, (1.5, 48 + 7 / 12))['scale'], 250000, 'the stored page carries it, the calage is the graticule\'s as before', what='page')
+    c.eq('scale' in L.iac_page(1, G.read(_graticule_page()), {}, (1.5, 48 + 7 / 12)), False, 'without a printed scale the record has no key', what='no key')
+    bad = []
+    for v in (100, 3_000_000, True, '250000', 250000.0):
+        try:
+            L.iac_of(json.dumps({**doc, 'scale': v}))
+            bad.append(v)
+        except ValueError:
+            pass
+    c.eq(bad, [], 'the answer of the child is untrusted: a scale out of the bounds, a boolean, a text or a float is refused', what='child bad')
+    c.eq(L.iac_of(json.dumps(doc))['scale'], 250000, 'a good one is kept', what='child ok')
+    rec = L.iac_page(1, doc, {}, (1.5, 48 + 7 / 12))
+    L.check_iac({'sig': '0' * 16, 'pages': [rec]})
+    refused = []
+    for v in (100, True, 'x'):
+        try:
+            L.check_iac({'sig': '0' * 16, 'pages': [{**rec, 'scale': v}]})
+            refused.append(v)
+        except Exception:      # noqa: BLE001
+            pass
+    c.eq(refused, [], 'a stored page with a scale out of the bounds is refused', what='stored bad')
+    # the VAC child: the same integer, the same bounds
+    V = _vac_child()
+    text = V.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'calibration': None}, None, 100000)
+    c.eq((json.loads(text)['scale'], L.auto_of(text, 1)['scale'], 'scale' in json.loads(V.page_text({'widthPt': 420.0, 'heightPt': 595.0}))), (100000, 100000, False), 'the VAC child says the scale of its page, the parent revalidates it; without one, no key', what='vac')
+    vbad = []
+    for v in (100, True, '100000'):
+        try:
+            L.auto_of(json.dumps({'size': [420, 595], 'cal': None, 'scale': v}), 1)
+            vbad.append(v)
+        except ValueError:
+            pass
+    c.eq(vbad, [], 'a VAC child that says a scale out of the bounds is refused', what='vac bad')
+    # to the chart file and the card
+    srow = [(sha('SIDS'), 'LFZZ', 'SID', 'T SID', 'x.pdf', '2026-11-26')]
+    entry_ = L.entries(srow, {sha('SIDS'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [rec]}}}, {})[0]
+    c.eq((entry_['scale'], 'georef' in entry_), (250000, True), 'the entry of the chart file carries the scale of the page', what='entry')
+    plain = {k: v for k, v in entry_.items() if k not in ('confirmed', 'georef')} | {'georef': None, 'why': 'no-frame'}      # an entry without a calage says no « confirmed »
+    A.check_entry(plain)
+    ebad = []
+    for v in (100, True, 'x'):
+        try:
+            A.check_entry({**plain, 'scale': v})
+            ebad.append(v)
+        except Exception:      # noqa: BLE001
+            pass
+    c.eq(ebad, [], 'the chart file refuses a scale out of the bounds', what='entry bad')
+    cd = Q.card({**plain, 'why': 'few-graduations'})
+    c.eq((cd['printedScale'], 'printedScale' in Q.card({k: v for k, v in plain.items() if k != 'scale'})), (250000, False), 'the card of the queue carries `printedScale` where the page has one, and nothing where it has none', what='card')

@@ -294,11 +294,14 @@ def check_circuits(c):
 
 def check_auto(pages):
     """The author's calage of the pages of one VAC: [{ page, size: [w, h], cal: { lon, lat, residual? } | None }], at most AUTO_PAGES."""
+    import iac_graticule
     if not isinstance(pages, list) or len(pages) > AUTO_PAGES:
         raise A.Refused('bad-shape')
     seen = set()
     for p in pages:
-        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch'))
+        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch', 'scale'))
+        if 'scale' in p:
+            A._int(p['scale'], iac_graticule.SCALE_RANGE[0], iac_graticule.SCALE_RANGE[1])
         if 'circuits' in p:
             check_circuits(p['circuits'])
         if 'epoch' in p:      # the child read this page at an epoch that this build does not understand: the calage is kept, the circuits are not (and the manifest says which epoch it was)
@@ -351,7 +354,9 @@ def check_iac(v):
         raise A.Refused('bad-shape')
     seen = set()
     for p in v['pages']:
-        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts'))
+        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale'))
+        if 'scale' in p:      # the scale printed on the page (iac_graticule.printed_scale)
+            A._int(p['scale'], iac_graticule.SCALE_RANGE[0], iac_graticule.SCALE_RANGE[1])
         A._int(p['on'], 0, iac_graticule.MAX_FIXES)
         if ('by' in p) != ('facts' in p) or ('by' in p and (p['by'] != 'points' or p['cal'] is None or p['on'] < iac_graticule.POINTS_MIN)):
             raise A.Refused('bad-value')
@@ -609,10 +614,12 @@ def auto_of(text, number, sha=None):
     if not isinstance(text, str) or len(text) > MAX_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits'}:
+    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale'}:
         raise ValueError('page')
     cal = doc['cal']
     rec = {'page': number, 'size': doc['size'], 'cal': None}
+    if doc.get('scale') is not None:      # the scale printed on the page, read by the child (iac_graticule.printed_scale): revalidated by check_auto below
+        rec['scale'] = doc['scale']
     circuits = doc.get('circuits')
     if circuits is not None:
         if isinstance(circuits, dict) and type(circuits.get('reading')) is int and circuits['reading'] not in CIRCUIT_UNDERSTOOD:
@@ -726,7 +733,7 @@ def iac_of(text):
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale'}:
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale'}:
         raise ValueError('page')
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
@@ -741,7 +748,7 @@ def iac_of(text):
             if not isinstance(t, list) or len(t) != 3 or (t[1] is not None and t[1] not in letters) or not A._finite([t[0], t[2]], 2) or not 0 <= t[0] <= limit:
                 raise ValueError('page')
     import iac_graticule
-    if type(doc['notScale']) is not bool:
+    if type(doc['notScale']) is not bool or (doc['scale'] is not None and (type(doc['scale']) is not int or not iac_graticule.SCALE_RANGE[0] <= doc['scale'] <= iac_graticule.SCALE_RANGE[1])):
         raise ValueError('page')
     if not isinstance(doc['uses'], dict) or not isinstance(doc['near'], dict) or len(doc['uses']) > 600 or len(doc['near']) > 600:
         raise ValueError('page')
@@ -771,6 +778,8 @@ def iac_page(number, doc, points, arp, matches=None):
         why = G.refused(found)
         cal, on = (None, 0) if why else (cal, found['on'])
     rec = {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
+    if doc.get('scale') is not None:
+        rec['scale'] = doc['scale']      # the scale PRINTED on the page: the starting size of a hand calage, never a calage
     if cal is None and why in G.GRID_OPEN and doc.get('notScale'):
         rec['why'] = 'not-to-scale'      # the chart says so: no fit by the points is tried (a drawing that is not to scale has no scale to fit)
     elif cal is None and why == 'no-position' and matches == 'foreign':
@@ -881,6 +890,8 @@ def entries(rows, read, frames):
         for page in range(1, total + 1):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)
+            if a and a.get('scale') is not None:
+                e['scale'] = a['scale']      # printed on the page: a fact of the page, with or without a calage
             if a and a['cal']:
                 e['georef'] = {'origin': 'automatic', 'method': 'automatic_points_fit' if a.get('by') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84'}
                 if 'residual' in a['cal']:

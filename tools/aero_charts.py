@@ -219,7 +219,9 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale'))
+    if 'scale' in e:                     # the scale printed on the page: a fact, the starting size of a hand calage (500 to 2 000 000)
+        _int(e['scale'], 500, 2_000_000)
     if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
         raise Refused('bad-value')       # the closed cause, on a page without a calage only
     if 'confirmed' in e:                 # « confirmed by n published points »: a fact beside an automatic calage, never a state of it
@@ -867,6 +869,8 @@ def merge(catalogue, review, native, counts, local=()):
             a['genreFrom'] = 'published'
         if 'cycle' in e and 'cycle' not in a:
             a['cycle'] = e['cycle']
+        if 'scale' in e and 'scale' not in a:
+            a['scale'] = e['scale']
         if a['georef'] is None and e['georef'] is not None and 'confirmed' in e:
             a['confirmed'] = e['confirmed']      # it goes with the calage it was measured on, never with another one
             if 'facts' in e:

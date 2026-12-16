@@ -1037,7 +1037,7 @@
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'notApplied', 'localOnly', 'facts'
+      'deliveredBehind', 'withdrawal', 'notApplied', 'localOnly', 'facts', 'printedScale'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1081,6 +1081,8 @@
     if (own(c, 'controlled') && c.controlled !== true) return null;
     if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;
     if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
+    if (own(c, 'printedScale') && !int(c.printedScale, 500, 2000000))
+      return null; // l'échelle imprimée sur la page (1:n) : la taille de départ d'un calage à la main, jamais un calage
     // la mesure d'un calage par les points nommés (tools/iac_graticule.py fit_points), à côté de ce calage seulement : mètres du terrain par point de la page, virage (degrés), plus grand écart et décalage moyen des mots (points)
     if (own(c, 'facts') && (c.method !== 'points' || !plain(c.facts) || Object.keys(c.facts).sort().join() !== 'bias,metres,miss,turn' ||
         !num(c.facts.metres, 3, 2000) || !num(c.facts.turn, -180, 180) || !num(c.facts.miss, 0,

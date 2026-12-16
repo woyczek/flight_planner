@@ -56,6 +56,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
     for k in ('runway', 'bytes'):
         if k in e:
             out[k] = e[k]
+    if 'scale' in e:
+        out['printedScale'] = e['scale']      # the scale printed on the page (an integer, 1:n): only the starting size of a hand calage, never a calage
     if g is not None and 'corners' in g:
         out['status'] = 'pending'
         out['method'] = 'points' if g['method'] == POINTS else METHOD[g['origin']]
