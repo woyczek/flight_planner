@@ -20107,8 +20107,8 @@ def k1823(c):
     # ---- 1. with a repository: the words are there
     t = body()
     c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
-    if what():
-        c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button says it publishes (once at the end, or the publication alone when it is all that is left)')
+    if what() and c.count('[data-update-all] [data-verb=all]'):   # the button of the chain (several sets, or the publication alone) ends with ONE publication; the base-only button (« Mettre à jour ») never publishes: the card « Publier la base » does
+        c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button of the chain says it publishes (once at the end, or the publication alone when it is all that is left)')
     names = norm(c.text('[data-state-names=waiting]') or '')
     c.ok(norm(W['stale']) in names, names, 'the state line names the zone that waits for a file AND its cause with the words of its row: « Cycle dépassé » (no orange line, one state one place)')
     if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page with a repository, France waiting for a file of the cycle in force (the head, the state of the base, the button, the line of the zone)
@@ -20166,7 +20166,7 @@ def k1824(c):
     btn = norm(c.text('[data-state-head] [data-update-row] button') or '')
     n_btn = r['count']
     c.eq(btn, norm(_UT('updateN', lang).replace('{n}', str(n_btn))) if n_btn else norm(_trow('updateAll', lang)), 'the label of the button is its count', what='label')
-    c.eq(n_btn, r['zones'] + shown, [r, 'button = zones + the markers of the other sets, as SHOWN'], 'the number of the button is the sum of the numbers the sections show (one function)', what='equality')
+    c.eq(n_btn or 0, (r['zones'] or 0) + shown, f'the number of the button is the sum of the numbers the sections show (one function): {r}', what='equality')
     # ---- 3. a zone of the post that is NOT up to date: the marker counts it
     st['status'] = lambda args: _status({z: (_zst('stale', _NEWER) if z == 'fr' else _zst('up-to-date')) for z in (args.get('zones') or [])})
     c.page.reload()

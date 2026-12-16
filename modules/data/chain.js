@@ -86,7 +86,6 @@ export function setStateOf(set) {
     n: st.n || f.n
   } : st;
 }
-const PUBLICATION_ONLY = new Set(['unpublished', 'stale-age']);
 /** Le « n à faire » d'un jeu pour ce poste : ce que dit son repère (un jeu à faire en dit au moins un : une phrase seule vaut 1) ; 0 pour un jeu à jour, inconnu ou sans ligne suivie (son repère ne dit pas « à faire » : le bouton ne le compte pas, la ligne « Ce que fait le bouton » dit qu'il part). */
 export function todoCountOf(set) {
   const s = setStateOf(set);
@@ -103,8 +102,8 @@ export function rowsState(all) {
     k: 'unknown',
     n: 0
   };
-  // le repère dit ce qui est à refaire SUR CE POSTE : un état qui ne parle que de la publication (« à publier », « plus de 28 jours ») n'y est pas compté ; il est dit par sa ligne et par la carte « Publier la base »
-  const n = rows.filter(r => r.attention && !PUBLICATION_ONLY.has(r.state)).length;
+  // le repère dit ce qui est à refaire SUR CE POSTE ; les fiches disent ce que le poste a construit (une fiche absente ou vieille est à refaire ici), l'envoi est dit par la carte « Publier la base »
+  const n = rows.filter(r => r.attention).length;
   return {
     k: n ? 'todo' : 'ok',
     n
