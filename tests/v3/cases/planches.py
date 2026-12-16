@@ -869,6 +869,8 @@ def l1412(c):
     c.tap('[data-planches] [data-gesture=byHand]')
     c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel: the chart is laid and can be moved')
     c.ok(c.count('[data-planches] .pa-layer polygon') == 1, 'plate', 'the chart is laid at the airfield, its four corners can be moved')
+    # the start of the adjustment is not the kind of the chart (a DÉPART is a SID): « Position initiale », never « Départ »
+    c.eq(c.js("document.querySelector('[data-planches] [data-side] .pl-fact span').textContent"), 'Position initiale\u202f: la planche au centre du terrain', 'the starting position is named, not « Départ »')
 
 
 @case('L1413', 'Cartes: a card without `box` says a true sentence (« Cette page n’a pas été mesurée : elle ne peut pas être calée à la main. »), once, in the drawing zone, with no « Caler à la main », never « Planche illisible »; a page that really cannot be read keeps « Planche illisible »',

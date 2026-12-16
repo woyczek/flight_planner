@@ -406,19 +406,21 @@ export const TXP = {
     'Ziehen: verschieben · Rad: Maßstab · runder Griff: drehen', 'Arrastrar: mover · rueda: escala · asa redonda: girar'
   ],
   scaleTurn: ['Échelle 1/{s}, rotation {r}°', 'Scale 1:{s}, rotation {r}°', 'Maßstab 1:{s}, Drehung {r}°', 'Escala 1:{s}, giro {r}°'],
-  fromAuto: ['Départ : le calage automatique', 'Start: the automatic calibration', 'Ausgangspunkt: die automatische Kalibrierung',
-    'Punto de partida: la calibración automática'
+  fromAuto: ['Position initiale : le calage automatique', 'Starting position: the automatic calibration',
+    'Ausgangsposition: die automatische Kalibrierung',
+    'Posición inicial: la calibración automática'
   ],
-  fromPublisher: ['Départ : le calage de l’éditeur', 'Start: the publisher’s calibration',
-    'Ausgangspunkt: die Kalibrierung des Herausgebers',
-    'Punto de partida: la calibración del editor'
+  fromPublisher: ['Position initiale : le calage de l’éditeur', 'Starting position: the publisher’s calibration',
+    'Ausgangsposition: die Kalibrierung des Herausgebers',
+    'Posición inicial: la calibración del editor'
   ],
-  fromManual: ['Départ : le calage à la main', 'Start: the calibration by hand', 'Ausgangspunkt: die Kalibrierung von Hand',
-    'Punto de partida: la calibración a mano'
+  fromManual: ['Position initiale : le calage à la main', 'Starting position: the calibration by hand',
+    'Ausgangsposition: die Kalibrierung von Hand',
+    'Posición inicial: la calibración a mano'
   ],
-  fromNothing: ['Départ : la planche au centre du terrain', 'Start: the chart at the centre of the airfield',
-    'Ausgangspunkt: das Blatt in der Mitte des Flugplatzes',
-    'Punto de partida: la carta en el centro del aeródromo'
+  fromNothing: ['Position initiale : la planche au centre du terrain', 'Starting position: the chart at the centre of the airfield',
+    'Ausgangsposition: das Blatt in der Mitte des Flugplatzes',
+    'Posición inicial: la carta en el centro del aeródromo'
   ],
   save: ['Enregistrer ce calage', 'Save this calibration', 'Diese Kalibrierung speichern', 'Guardar esta calibración'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
