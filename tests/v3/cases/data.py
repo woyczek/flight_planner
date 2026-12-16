@@ -19795,6 +19795,20 @@ def k1814(c):
     c.eq([x['reason'] for x in out], ['no-repo', 'no-launcher', 'nothing', None], 'no repository: its own reason, before the build and the rest; no launcher says no launcher; the others as before', what='publishState')
 
 
+_REAL_VERBS = []
+
+
+def _real_verbs():
+    """The verbs of the REAL launcher (what GET regen/verbs answers: `jeu/verbe` of every verb registered by tools/regen_jobs.py and tools/regen/<jeu>.py, read by `load_verbs` in a child process so that no case shares its registry): a list drawn from the code cannot fall behind it."""
+    if not _REAL_VERBS:
+        import subprocess
+        import sys
+        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import regen_jobs as J; J.load_verbs(); print(json.dumps(sorted(f'{a}/{b}' for a, b in J.REGISTRY)))"
+        out = subprocess.run([sys.executable, '-I', '-c', code, str(ROOT / 'tools')], capture_output=True, text=True, timeout=60, check=True).stdout
+        _REAL_VERBS.extend(json.loads(out.strip().splitlines()[-1]))
+    return list(_REAL_VERBS)
+
+
 _NODEPOT_COVERAGE = {'id': 'jc', 'state': 'done', 'step': 'Terminé', 'total': 2, 'done': 0, 'unit': 'zones', 'log': [], 'zones': {}, 'result': {'ok': True, 'zones': {
     'fr': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']}, 'us': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 3069, 'sources': {}, 'procSources': ['cifp']},
     'gb': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 0, 'sources': {}, 'procSources': []}}}}      # the read of base/coverage a workstation answers whatever its data folder is
@@ -19808,7 +19822,7 @@ def k1815(c):
     lang = c.lang
     # a REALISTIC workstation with no data repository: the launcher says `dataGit: false` at the load and `{ repo: false }` in sync-status, and it still answers the reads of the states of the files (base/status, data/inventory)
     st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV,
-                   verbs=ALL_VERBS + ['base/status', 'base/cycle', 'base/coverage', 'base/charts', 'base/charts-build'], cycle=_l89_cycle({'sia_seen': False, 'done': True}), views=[_NODEPOT_COVERAGE])      # the launcher LISTS ALL its verbs (a launcher that lists none, or only some, is an old one: the page then says it does not know the operation, and reads no state)
+                   verbs=_real_verbs(), cycle=_l89_cycle({'sia_seen': False, 'done': True}), views=[_NODEPOT_COVERAGE])      # the launcher LISTS ALL its verbs (a launcher that lists none, or only some, is an old one: the page then says it does not know the operation, and reads no state)
     c.until("!!document.querySelector('[data-module=data] [data-group-id]') && ![...document.querySelectorAll('[data-module=data] [data-group-id]')].some(e => e.textContent.includes(%s))" % json.dumps(_trow('sumUnread', lang).split('{m}')[-1].strip()), timeout=15000, what='the states of the zones are read (the groups no longer say « état non lu »)')
     sizes = [c.page.viewport_size] if c.width <= 390 else [{'width': 390, 'height': c.height}, c.page.viewport_size]
     for size in sizes:
