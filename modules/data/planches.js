@@ -57,7 +57,11 @@ const NOTE = 'planches-verdict',
   STYLE = `[data-planches]{container-type:inline-size}
 :has(>[data-planches][data-alone])~[data-help]{display:none}
 [data-planches] .pl-root{display:grid;grid-template-columns:296px minmax(0,1fr);gap:var(--sog-gap-l);align-items:start}
-[data-planches] .pl-list{min-width:0;border-right:1px solid var(--sog-line,#d8dde3);padding-right:var(--sog-gap-s);max-height:calc(100vh - 110px);overflow:auto}
+[data-planches] .pl-list{min-width:0;border-right:1px solid var(--sog-line,#d8dde3);padding-right:var(--sog-gap-s);max-height:calc(100vh - 110px);display:flex;flex-direction:column;overflow:auto}
+/* l'en-tête du volet (livraison, filtres, « Suivante ») reste en place : seules les cartes défilent. min-height : sur un écran très bas, c'est le volet entier qui défile */
+[data-planches] .pl-list>*{flex:none}
+[data-planches] .pl-list>[data-groups]{flex:0 1 auto;min-height:180px;overflow:auto}
+[data-planches] .pl-list:has([data-ship-list])>[data-groups]{min-height:64px}
 [data-planches] .pl-list h2{margin:0 0 var(--sog-gap-s);font-size:1.15rem}
 [data-planches] .pl-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:var(--sog-gap-s)}
 [data-planches] .pl-chips button{min-height:var(--sog-touch);padding:0 8px;gap:8px;font-size:var(--sog-size-s)}
@@ -147,6 +151,7 @@ const NOTE = 'planches-verdict',
 @container (max-width:720px){
   [data-planches] .pl-root{grid-template-columns:minmax(0,1fr)}
   [data-planches] .pl-list{border:0;padding:0;max-height:none;overflow:visible}
+  [data-planches] .pl-list>[data-groups]{flex:none;min-height:0;overflow:visible}
   [data-planches] .pl-root[data-detail] .pl-list{display:none}
   [data-planches] .pl-root:not([data-detail]) .pl-detail{display:none}
   [data-planches] .pl-back{display:inline-flex;align-items:center;gap:8px;min-height:var(--sog-touch)}

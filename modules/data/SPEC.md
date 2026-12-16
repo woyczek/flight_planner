@@ -810,7 +810,7 @@ not the AIRAC cycle. A page point is in PDF user space, origin at the bottom lef
 
 **« Livrer mes calages » (`planches_ship.js`, visual contract `maquette/livrer_v2_*`, ergonomist’s « bon » of 15 Dec 2026).** One line under
 the title of the queue: the live count of the proofread verdicts that wait to be delivered (« n calages relus attendent d’être
-livrés »), one button; the button shows what will be written in the export (airfield, page, action), then writes it. ALL the
+livrés »), one button; the button shows what will be written in the export (airfield, page, action), then writes it. The two buttons of that list (« Enregistrer l’export », cancel) stand ABOVE it and stay on screen, and the list scrolls by itself. The head of the pane (this block, the filters, « next one ») stays in place: only the cards scroll (the user, 16 Dec 2026). ALL the
 verdicts leave: « Calage bon », « Calage faux », by hand, page set aside. The export is the COMPLETE file, cumulative: after it the
 count of verdicts « dans l’export, pas encore dans la suite » stays, and the count of those waiting does not go back up. A delivered
 verdict is undone by an explicit entry, always naming the verdict: `verdict: 'withdrawn'` and `was` = a withdrawal (« retrait du

@@ -25,7 +25,7 @@ export const SHIP_STYLE = `
 [data-planches] .pl-ship[hidden]{display:none}
 [data-planches] .pl-ship[data-tone=ok]{border-left-color:var(--sog-ok)}
 [data-planches] .pl-ship p{margin:0}
-[data-planches] .pl-ship ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:var(--sog-size-s)}
+[data-planches] .pl-ship ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:var(--sog-size-s);max-height:min(26vh,260px);overflow:auto}
 [data-planches] .pl-ship li{display:grid;border-top:1px solid var(--sog-line,#d8dde3);padding-top:4px}
 [data-planches] .pl-ship li span,[data-planches] .pl-ship small{color:var(--sog-muted)}
 [data-planches] .pl-ship small{font-size:var(--sog-size-s)}
@@ -121,11 +121,12 @@ export function createShip(host, {
     const w = plan.toExport,
       x = plan.exported;
     if (open && w) {
-      return set(`<p><strong>${esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
+      // les deux boutons AVANT la liste : elle peut compter des dizaines de lignes (elle défile seule)
+      return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
+        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div><p><strong>${
+        esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
         `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
-      ).join('')}</ul><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
-        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div><small>${
-        esc(t(T.listNote))}</small>`);
+      ).join('')}</ul><small>${esc(t(T.listNote))}</small>`);
     }
     const lines = [];
     if (done) lines.push(`<p data-ship-done>${withN(one(done, T.done1, T.doneN), done)}</p>`);

@@ -615,7 +615,7 @@ def l1406(c):
                            ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon, remplace le verdict livré (calage faux)'],
                            ['LFXC · Départ PELE 2B · RWY 14', 'page 1 · page écartée'],
                            ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
-        c.eq(got['write'], 'Écrire l’export (4)', 'the button that writes, with its count')
+        c.eq(got['write'], 'Enregistrer l’export (4)', 'the button that writes, with its count')
         c.eq(got['note'], 'L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is written, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
     _shot(c, 'L1406_liste')

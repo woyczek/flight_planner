@@ -219,7 +219,7 @@ export const TXP = {
     listTitle: ['Ce qui sera écrit dans l’export', 'What will be written in the export', 'Was in den Export geschrieben wird',
       'Lo que se escribirá en la exportación'
     ],
-    write: ['Écrire l’export ({n})', 'Write the export ({n})', 'Export schreiben ({n})', 'Escribir la exportación ({n})'],
+    write: ['Enregistrer l’export ({n})', 'Save the export ({n})', 'Export speichern ({n})', 'Guardar la exportación ({n})'],
     listNote: ['L’export est écrit sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.',
       'The export is written on this computer. It enters the suite after proofreading; nothing leaves from here.',
       'Der Export wird auf diesem Rechner geschrieben. Er gelangt nach der Prüfung in die Suite; von hier geht nichts ab.',
