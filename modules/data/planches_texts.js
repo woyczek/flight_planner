@@ -246,7 +246,16 @@ export const TXP = {
     blockedN: ['Dans {where} : {n} entrées illisibles ou en double{end}.', 'In {where}: {n} unreadable or duplicate entries{end}.',
       'In {where}: {n} unlesbare oder doppelte Einträge{end}.', 'En {where}: {n} entradas ilegibles o duplicadas{end}.'
     ],
+    // un fichier non lu : la même forme de ligne que les entrées en cause, le pourquoi à la place du compte
+    unreadLine: ['Dans {where} : {why}{end}.', 'In {where}: {why}{end}.', 'In {where}: {why}{end}.', 'En {where}: {why}{end}.'],
+    why: {
+      absent: ['fichier absent', 'file missing', 'Datei fehlt', 'archivo ausente'],
+      unreadable: ['fichier illisible', 'unreadable file', 'Datei nicht lesbar', 'archivo ilegible'],
+      'bad-file': ['fichier refusé', 'file rejected', 'Datei abgelehnt', 'archivo rechazado'],
+      'too-large': ['fichier trop volumineux', 'file too large', 'Datei zu groß', 'archivo demasiado grande']
+    },
     blockedWhere: {
+      index: ['l’index des cartes', 'the chart index', 'dem Kartenindex', 'el índice de las cartas'],
       verdicts: ['vos verdicts', 'your verdicts', 'Ihren Urteilen', 'sus veredictos'],
       export: ['l’export précédent', 'the previous export', 'dem vorherigen Export', 'la exportación anterior'],
       delivered: ['les calages livrés avec la suite', 'the calibrations delivered with the suite',
@@ -589,9 +598,6 @@ export const TXP = {
   traceNotes: {
     noPainter: ['Les tracés de cette carte ne peuvent pas encore être dessinés.', 'The tracks of this chart cannot be drawn yet.',
       'Die Verläufe dieser Karte können noch nicht gezeichnet werden.', 'Los trazados de esta carta aún no se pueden dibujar.'
-    ],
-    unread: ['Les tracés de cette carte n’ont pas pu être lus.', 'The tracks of this chart could not be read.',
-      'Die Verläufe dieser Karte konnten nicht gelesen werden.', 'No se han podido leer los trazados de esta carta.'
     ]
   },
   // le calque des tracés lus du dessin, et sa ligne grise (mots de l'ergonome, 16/12/2026)
@@ -601,6 +607,10 @@ export const TXP = {
   legendNoTraces: ['Tracés relus de cette carte : aucun.', 'Reviewed tracks of this chart: none.',
     'Geprüfte Verläufe dieses Blatts: keine.',
     'Trazados revisados de esta carta: ninguno.'
+  ],
+  legendTracesLost: ['Tracés relus de cette carte : pas reçus du lanceur.',
+    'Reviewed tracks of this chart: not received from the launcher.', 'Geprüfte Verläufe dieses Blatts: nicht vom Launcher erhalten.',
+    'Trazados revisados de esta carta: no recibidos del lanzador.'
   ],
   tracesOrigin: ['Placés avec le calage d’origine de la carte, pas avec le vôtre.',
     'Placed with the original calibration of the chart, not with yours.',

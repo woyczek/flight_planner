@@ -22,6 +22,20 @@ const NOTE = 'planches-ship';
 /** Les fichiers qu'AeroDB peut mettre en cause quand il refuse l'export (liste fermée), dans l'ordre où ils se disent ; sept cartes au plus par fichier. */
 const FILES = ['verdicts', 'export', 'delivered'],
   CARDS_MAX = 7;
+/** Les fichiers qu'AeroDB dit non lus (liste fermée : ceux de l'export et l'index des cartes), et pourquoi ; « busy » ne s'écrit pas (la page le dit d'après le cadre). */
+const UNREAD = ['index', ...FILES],
+  WHYS = ['absent', 'unreadable', 'bad-file', 'too-large'];
+
+/** Les fichiers non lus (`cause` du plan ou d'un export refusé), bien formés : [{ file, why }] ; null s'il n'en reste aucun. */
+function unreadOf(list) {
+  if (!Array.isArray(list)) return null;
+  const out = list.filter(c => UNREAD.includes(c?.file) && WHYS.includes(c.why)).slice(0, UNREAD.length).map(c => ({
+    file: c.file,
+    why: c.why
+  }));
+  return out.length ? out : null;
+}
+
 /** Le dernier refus d'export qui a dit sa cause : [{ file, count, cards, more }], ou null. Il reste tant que l'export est bloqué, d'un affichage de la page
  *  à l'autre ; seul un export écrit (ou plus rien à exporter) le retire. */
 let blocked = null;
@@ -137,7 +151,11 @@ export function createShip(host, {
      *  ses cartes (lignes vides ici : leur texte est posé par fillBlocked), puis `tail` (la cause du cadre, quand aucune n'est servie par fichier). */
     blockHtml = (head, groups, tail = '', attrs = '') => {
       drawnGroups = groups;
-      return `<div data-ship-blocked role="status"${attrs}><p data-ship-head>${esc(head)}</p>${(groups || []).map((g, i) => `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
+      return `<div data-ship-blocked role="status"${attrs}><p data-ship-head>${esc(head)}</p>${(groups || []).map((g, i) => g.why ? `<p data-ship-cause="${g.file}">${esc(M.fill(t(T.unreadLine), {
+        where: t(T.blockedWhere[g.file]),
+        why: t(T.why[g.why]),
+        end: g.file === 'delivered' ? t(T.blockedSuite) : ''
+      }))}</p>` : `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
         n: n(g.count),
         where: t(T.blockedWhere[g.file]),
         end: g.file === 'delivered' ? t(T.blockedSuite) : ''
@@ -239,7 +257,7 @@ export function createShip(host, {
       tone: st.tone,
       text: st.text,
       say: st.kind === 'refused' && !noVerb ? '' : st.text,
-      groups: causesOf(r?.causes),
+      groups: causesOf(r?.causes) ?? unreadOf(r?.cause),
       link: st.kind === 'busy' ? busyLink() || null : null
     };
   }
@@ -308,7 +326,7 @@ export function createShip(host, {
     writing = false;
     if (r?.ok !== true || !Number.isInteger(r.written) || r.written < 1) {
       // un refus qui dit sa cause devient un BLOC qui reste ; sinon une note, une phrase par raison de la liste fermée (le plan est relu, il a peut-être changé)
-      const causes = r?.reason === 'invalid' ? causesOf(r.causes) : null;
+      const causes = (r?.reason === 'invalid' ? causesOf(r.causes) : null) ?? unreadOf(r?.cause);
       if (causes) blocked = causes;
       else if (r?.reason === 'nothing' || r?.reason === 'invalid') blocked = null;
       draw();

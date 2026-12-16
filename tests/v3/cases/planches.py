@@ -129,7 +129,8 @@ def _stub(cfg):
       const next = { ...c, status: { good: 'verified', bad: 'refused', 'not-a-map': 'not-a-map', manual: 'verified' }[v.verdict], verdictAt: '2026-12-14T16:00:00Z' };
       if (v.verdict === 'manual') { next.method = 'manual'; next.georef = v.georef }
       cfg.cards[i] = next; return { state: 'ok', token, card: structuredClone(next) } };
-    A.vacTraces = async icao => cfg.reviewed && icao === 'LFXA' ? { state: 'ok', traces: structuredClone(cfg.reviewed) } : { state: 'none' };
+    // a case sets window.__pl.reviewFail to the state AeroDB hands when the reviewed tracks do not come
+    A.vacTraces = async icao => window.__pl.reviewFail ? structuredClone(window.__pl.reviewFail) : cfg.reviewed && icao === 'LFXA' ? { state: 'ok', traces: structuredClone(cfg.reviewed) } : { state: 'none' };
     // the answers of AeroDB.chartTraces; « busy » and « down » as AeroDB should hand them: a state that is not read keeps the answer of the launcher
     A.chartTraces = async sha => { const list = cfg.candidates || []; const state = (cfg.reader || {})[sha] || (list.length ? 'ok' : 'none');
       if (state === 'down') return { state: 'unavailable', answer: { ok: false, offline: true } };
@@ -144,7 +145,7 @@ def _stub(cfg):
       // what AeroDB hands back: a plan that does not read keeps the ANSWER of the launcher (`answer`), the frame says the cause (ctx.launcher.state)
       const ANSWERS = { busy: { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts', started: Date.now() / 1000 } }, down: { ok: false, offline: true },
         refused: { ok: false, reason: 'unavailable', busy: false }, noverb: { ok: false, status: 400, reason: 'invalid' }, causes: { ok: false, reason: 'unavailable', busy: false } };
-      A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()], ...(st() === 'causes' ? { causes: cfg.planCauses } : {}) } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
+      A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()], ...(st() === 'causes' ? { causes: cfg.planCauses } : {}), ...(st() === 'refused' && cfg.planCause ? { cause: cfg.planCause } : {}) } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
         repo: true, exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
           .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
@@ -587,6 +588,30 @@ def l1404(c):
     c.until("!!document.querySelector('[data-planches] [data-empty=traces]')", timeout=25000, what='the legend is drawn')
     c.eq([c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), said()], [0, ''], 'no line and no sentence while the page waits')
     c.until("!!document.querySelector('[data-planches] [data-layer=unreviewed]:checked')", timeout=25000, what='they come by themselves')
+    # the REVIEWED tracks that do not come: their own row, off, never « could not be read »; busy says nothing and the page asks again
+    row = "(document.querySelector('[data-planches] [data-empty=traces] span')?.textContent || '').trim()"
+    _open(c, cards=traced, reviewed=reviewed)
+    for n, state in enumerate(({'state': 'unavailable'}, {'state': 'unavailable', 'answer': {'ok': False, 'offline': True}})):
+        pick('ils', 'LFXB')
+        c.js(f'() => {{ window.__pl.reviewFail = {json.dumps(state)} }}')
+        pick('vac', 'LFXA')
+        c.until(f"{row}.length > 0 && {row}.includes('lanceur') || !'{c.lang}'.startsWith('fr') && {row}.length > 0", timeout=25000, what='the row of the reviewed tracks')
+        c.eq(c.js("() => [...document.querySelectorAll('[data-planches] .pl-legend [data-layer=traces]')].map(b => [b.checked, b.disabled])"), [[False, True]], 'off, and it cannot be lit')
+        c.eq(said(), '', 'no sentence under the legend')
+        if c.lang == 'fr':
+            got = c.js(f'() => {row}')
+            head = 'Tracés relus de cette carte\u202f: pas reçus du lanceur.'
+            c.ok(got == head if n == 0 else got.startswith(head) and 'ne répond pas' in got, got, 'the sentence; the cause of the frame when the base keeps the answer')
+        c.settle()
+        if n == 0:
+            _shot(c, 'L1404_relus_pas_recus')
+    pick('ils', 'LFXB')
+    c.js("() => { window.__pl.reviewFail = { state: 'busy' } }")
+    pick('vac', 'LFXA')
+    c.until("!!document.querySelector('[data-planches] [data-empty=unreviewed]')", timeout=25000, what='the legend is drawn')
+    c.eq([c.count('[data-planches] .pl-legend [data-layer=traces]'), said()], [0, ''], 'no line and no sentence while the page waits')
+    c.js('() => { window.__pl.reviewFail = null }')
+    c.until("!!document.querySelector('[data-planches] [data-layer=traces]:checked')", timeout=25000, what='the reviewed tracks come by themselves')
 
 def ship_cards():
     """The queue of the delivery cases: a verdict to export (good, a replacement of a delivered « wrong », a page set aside), one already in the
@@ -1638,6 +1663,11 @@ def l1428(c):
     c.eq(got['text'], head, 'a plan the launcher refuses to compute: the head alone, never « n’accepte pas cette opération »')
     c.settle()
     _shot(c, 'L1428_plan_non_lu')
+    _open(c, cards=ship_cards(), ship=True, planCause=[{'file': 'verdicts', 'why': 'unreadable'}, {'file': 'delivered', 'why': 'bad-file'}, {'file': 'export', 'why': 'busy'}, {'file': '../x', 'why': 'absent'}])
+    got = _ship_state(c, 'refused')
+    c.eq(got['text'], head + 'Dans vos verdicts\u202f: fichier illisible.' + 'Dans les calages livrés avec la suite\u202f: fichier refusé\u00a0— défaut de la suite.',
+         'one line per file the base could not read ; a busy one and an unknown one are not written')
+    _open(c, cards=ship_cards(), ship=True)
     got = _ship_state(c, 'noverb')
     c.eq(got['text'], head + 'Le lanceur n’accepte pas cette opération.', 'a launcher that has not the verb: the cause of the frame, once')
     _open(c, cards=ship_cards(), ship=True, planCauses=[{'file': 'export', 'count': 1, 'cards': [{'icao': 'LFXB', 'page': 2, 'kind': 'VAC', 'name': 'Approche à vue inventée'}], 'more': 0}])

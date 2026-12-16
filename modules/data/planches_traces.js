@@ -116,7 +116,11 @@ export async function readTraces(A, card) {
   if (reviews) {
     // « stale » : les tracés relus sont d'une autre édition de la carte, il n'y en a aucun pour celle-ci
     if (['ok', 'none', 'stale'].includes(r?.state)) out.read = true;
-    else out.note = 'unread';
+    else {
+      // pas reçus : occupé (la page redemande) ou non ; la réponse du lanceur, quand la base la garde, donne la cause au cadre
+      out.lost = r?.state === 'busy' ? 'busy' : 'lost';
+      out.reviewAnswer = r?.answer;
+    }
     if (r?.state === 'ok') out.reviewed = r.traces.filter(t => t.chart === card.kind && (t.page === null || t.page === card.page)).map(
       fromReviewed);
   }

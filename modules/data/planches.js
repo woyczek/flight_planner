@@ -380,6 +380,9 @@ function legendRows() {
       note: TXP.tracesOrigin
     }] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
       empty: true
+    }] : tr?.lost && !reviewsBusy(tr) ? ['traces', TXP.legendTracesLost, false, {
+      empty: true,
+      cause: tr.reviewCause?.text
     }] : null;
   return shown?.ok && shown.onMap ? [shown.runway && (shown.heli ? ['heli', TXP.legendHeli] : ['runway', TXP.legendRunway]),
     // aucun seuil dans la base : la ligne reste écrite, éteinte, sans geste (une hélistation a sa propre phrase, sur la position du terrain)
@@ -418,6 +421,9 @@ const mapHref = p => p ? `?app=pilot#maps?view=${[p.lon - .022, p.lat - .015, p.
 
 /** Une phrase dont « {map} » devient le mot « Carte », en lien quand l'adresse existe. */
 const withMap = (s, href) => esc(s).replace('{map}', href ? `<a href="${esc(href)}" data-go-map>${esc(t(TXP.mapWord))}</a>` : esc(t(TXP.mapWord)));
+
+/** Les tracés relus ne sont pas venus parce que le lanceur est occupé : rien n'est dit, la page redemande. */
+const reviewsBusy = tr => tr?.lost === 'busy' || tr?.reviewCause?.kind === 'busy';
 
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
 function aidsLegend() {
@@ -459,7 +465,10 @@ function aidsNote(a) {
 
 /** Sous la légende : la phrase des tracés relus quand ils ne sont pas lus (ceux du lecteur le disent sur leur ligne). */
 function tracesBlock(tr) {
-  return tr?.note ? `<p class="pl-why" data-traces-note>${esc(t(TXP.traceNotes[tr.note]))}</p>` : '';
+  // des sommets posés à la main allument le calque : les tracés relus qui manquent se disent alors ici, jamais tus
+  const lost = tr?.lost && !reviewsBusy(tr) && V.plate?.placed ? TXP.legendTracesLost : null,
+    row = tr?.note ? TXP.traceNotes[tr.note] : lost;
+  return row ? `<p class="pl-why" data-traces-note>${esc(t(row))}</p>` : '';
 }
 
 /** Lire les tracés de la carte affichée (sa page en cours, pas l'ancienne) et les faire peindre. */
@@ -473,6 +482,8 @@ async function loadTraces() {
     [data, aids] = await Promise.all([readTraces(me.ctx.aerodb, c), corners ? readAids(me.ctx.aerodb, c, corners) : null]);
   // les tracés du lecteur ne sont pas venus : la cause est celle du CADRE, d'après la réponse du lanceur que le service a gardée
   if (data.reader === 'lost' && data.answer) data.cause = await Promise.resolve(me.ctx.launcher?.state?.(data.answer)).catch(() => null);
+  if (data.lost === 'lost' && data.reviewAnswer) data.reviewCause = await Promise.resolve(me.ctx.launcher?.state?.(data.reviewAnswer))
+    .catch(() => null);
   if (V !== me || cardOf(me.key) !== c || !me.plate?.onMap || me.which === 'old') return;
   me.traces = data;
   me.aids = aids;
@@ -480,7 +491,7 @@ async function loadTraces() {
   me.pane.aids(aids);
   drawSide();
   // six lectures à la fois, ou un lanceur suspendu : la page redemande seule, sans rien dire, une demande à la fois, pour la carte ouverte seulement
-  if (readerBusy(data)) me.ask = setTimeout(() => V === me && cardOf(me.key) === c && loadTraces(), ASK_AGAIN_MS);
+  if (readerBusy(data) || reviewsBusy(data)) me.ask = setTimeout(() => V === me && cardOf(me.key) === c && loadTraces(), ASK_AGAIN_MS);
 }
 
 /** Le titre et la pastille de la carte choisie, les pas fins, la bascule des pages. */
