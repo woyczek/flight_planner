@@ -146,7 +146,7 @@ def _stub(cfg):
       const ANSWERS = { busy: { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts', started: Date.now() / 1000 } }, down: { ok: false, offline: true },
         refused: { ok: false, reason: 'unavailable', busy: false }, noverb: { ok: false, status: 400, reason: 'invalid' }, causes: { ok: false, reason: 'unavailable', busy: false } };
       A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()], ...(st() === 'causes' ? { causes: cfg.planCauses } : {}), ...(st() === 'refused' && cfg.planCause ? { cause: cfg.planCause } : {}) } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
-        repo: true, exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
+        repo: true, ...('planAbsent' in cfg ? { deliveredAbsent: cfg.planAbsent } : {}), exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
           .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
           .concat(structuredClone(cfg.shipExtra || [])) };
@@ -2303,4 +2303,24 @@ def l1445(c):
     c.until("!!document.querySelector('[data-planches] [data-layer=vfr]')", timeout=25000, what='the legend of the other chart')
     c.settle()
     c.eq(c.count('[data-planches] .pl-legend [data-empty=runway]'), 0, 'thresholds there are: the row never says there is none')
+
+
+@case('L1446', 'Cartes: when the launcher finds no delivered file in its folder the banner adds one grey line, with no figure; a launcher that does not say it adds nothing', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 December 2026: « Les calages livrés avec la suite ne sont pas lus sur ce poste. », nothing else; an older launcher: unknown, nothing is said')
+def l1446(c):
+    line = '[data-planches] [data-ship-absent]'
+    _open(c, cards=ship_cards(), ship=True, planAbsent=True)
+    c.until(f"!!document.querySelector('{line}')", timeout=25000, what='the grey line of the banner')
+    if c.lang == 'fr':
+        c.eq(c.text(line).strip(), 'Les calages livrés avec la suite ne sont pas lus sur ce poste.', 'the sentence, alone')
+    c.eq(c.count(line), 1, 'once')
+    c.ok(c.js(f"() => getComputedStyle(document.querySelector('{line}')).color !== getComputedStyle(document.querySelector('[data-planches] [data-ship-waiting]')).color"),
+         'grey', 'in the muted colour, apart from the count')
+    c.settle()
+    _shot(c, 'L1446_livres_non_lus')
+    for over, what in (({'planAbsent': False}, 'the delivered file is read'), ({}, 'an older launcher: the field is absent')):
+        _open(c, cards=ship_cards(), ship=True, **over)
+        c.until("!!document.querySelector('[data-planches] [data-ship-waiting]')", timeout=25000, what='the banner')
+        c.eq(c.count(line), 0, what + ': no line')
 

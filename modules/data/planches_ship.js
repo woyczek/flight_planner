@@ -87,6 +87,7 @@ export const SHIP_STYLE = `
 [data-planches] .pl-ship .pl-row-btns button{min-width:0;padding-inline:8px}
 /* l'export bloqué : le bloc prend la borne de la liste de l'export et défile dedans ; liste ouverte, il la partage avec elle (une seule zone) */
 [data-planches] .pl-ship [data-ship-blocked],[data-planches] .pl-ship [data-ship-zone]{display:grid;gap:6px;align-content:start;max-height:min(26vh,260px);overflow:auto}
+[data-planches] .pl-ship [data-ship-absent]{color:var(--sog-muted);margin:4px 0 0}
 [data-planches] .pl-ship [data-ship-blocked]{border-left:3px solid var(--sog-warn,#b26a00);padding-left:8px}
 [data-planches] .pl-ship [data-ship-zone] [data-ship-blocked]{max-height:none;overflow:visible}
 [data-planches] .pl-ship [data-ship-blocked] ul,[data-planches] .pl-ship [data-ship-zone] ul{max-height:none;overflow:visible}
@@ -214,21 +215,23 @@ export function createShip(host, {
     if (!plan) return set('');
     // `entries` = tout ce que l'export contiendra (les calages à exporter ET ceux qui y sont déjà) ; « attend d'être livré » ne compte que ceux qui n'y sont PAS
     const w = plan.toExport,
-      x = plan.exported;
+      x = plan.exported,
+      // les calages livrés que le lanceur ne trouve pas dans son dossier : une ligne grise, sans chiffre (tout compte alors comme non livré)
+      absent = plan.absent ? `<p data-ship-absent><small>${esc(t(T.deliveredAbsent))}</small></p>` : '';
     if (open && w) {
       // les deux boutons AVANT la liste : elle peut compter des dizaines de lignes (elle défile seule)
       return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
         esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${zone(`<p><strong>${
         esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
         `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
-      ).join('')}</ul><small>${esc(t(T.listNote))}</small>`)}`);
+      ).join('')}</ul><small>${esc(t(T.listNote))}</small>`)}${absent}`);
     }
     const lines = [];
     if (w) lines.push(`<p data-ship-waiting>${withN(one(w, T.waiting1, T.waitingN), w)}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${
       esc(t(T.deliver))}</button></div>${blockedHtml()}`);
     if (x) lines.push(`<p data-ship-exported><small>${withN(one(x, T.inExport1, T.inExportN), x)}</small></p>`);
     host.dataset.tone = 'info';
-    set(lines.join(''));
+    set(lines.join('') + absent);
   }
 
   /** La cause d'un plan qui ne se lit pas, dite par le cadre d'après la réponse du lanceur que le plan a gardée (`r.answer`) : « ne répond pas » seulement de
@@ -299,7 +302,8 @@ export function createShip(host, {
       plan = {
         toExport: Number.isInteger(r.toExport) && r.toExport > 0 ? r.toExport : 0,
         entries: r.entries.map(entryOf).filter(Boolean),
-        exported: Number.isInteger(r.exported) && r.exported > 0 ? r.exported : 0
+        exported: Number.isInteger(r.exported) && r.exported > 0 ? r.exported : 0,
+        absent: r.deliveredAbsent === true // un lanceur d'avant ne rend pas ce champ : inconnu, rien à dire
       };
       if (!plan.toExport || !plan.entries.length) {
         open = false;

@@ -207,6 +207,11 @@ export const TXP = {
     waitingN: ['{n} calages relus attendent d’être livrés.', '{n} proofread calibrations are waiting to be delivered.',
       '{n} geprüfte Kalibrierungen warten auf die Lieferung.', '{n} calibraciones revisadas esperan ser entregadas.'
     ],
+    deliveredAbsent: ['Les calages livrés avec la suite ne sont pas lus sur ce poste.',
+      'The calibrations delivered with the suite are not read on this computer.',
+      'Die mit der Suite gelieferten Kalibrierungen werden auf diesem Rechner nicht gelesen.',
+      'Las calibraciones entregadas con la suite no se leen en este equipo.'
+    ],
     inExport1: ['{n} calage dans l’export : il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
       '{n} calibration in the export: it will leave with a later update, once checked and integrated.',
       '{n} Kalibrierung im Export: Sie geht mit einem späteren Update hinaus, sobald sie kontrolliert und integriert ist.',
