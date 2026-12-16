@@ -1023,7 +1023,8 @@ def l1421(c):
 
 def _trial_launcher(data):
     """The real tools/launch.py of this tree, on a FREE port (never 8000 nor 8001: those are the launchers of the user), with a throw-away data folder and no simulator
-    (`--no-sim`): (process, port).  It serves the suite itself, so the page is opened on its origin and asks the real verbs.  The caller stops it by its pid."""
+    (`--no-sim`): (process, port).  It serves the suite itself, so the page is opened on its origin and asks the real verbs.  The caller stops it by its pid.
+    Its user profile is an EMPTY folder of the trial: the launcher looks for eAIP packages in « Downloads », and a trial never reads the folders of the author."""
     import http.client
     import os
     import socket
@@ -1039,8 +1040,10 @@ def _trial_launcher(data):
         port = s.getsockname()[1]
         s.close()
     log = open(Path(data).parent / 'launcher.log', 'w')
+    home = Path(data).parent / 'home'
+    (home / 'Downloads').mkdir(parents=True, exist_ok=True)
     p = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log,
-                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(Path(data).parent), env={**os.environ, 'PYTHONUTF8': '1'})
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(Path(data).parent), env={**os.environ, 'PYTHONUTF8': '1', 'USERPROFILE': str(home), 'HOME': str(home)})
     for _ in range(80):
         try:
             h = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
@@ -1093,7 +1096,9 @@ def l1420(c):
         for b in (ok_pdf, sid_pdf, vac_pdf):
             d.write_bytes(A.REVIEW + ('sources', sha_of(b) + '.pdf'), b)
         geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
-        L.write_manifest(d.root, {'schema': 1, 'tool': '', 'files': {'eaip/2026-11-26/AD_2_LFXB_SID.pdf': {'sha256': sha_of(sid_pdf), 'size': 1000, 'mtime': 1}},
+        # a manifest of the CURRENT readers: with another one the launcher reads the charts again by itself when the page opens (base/charts-build), writes in the folder and
+        # answers « busy » to the queue meanwhile; the case then passed or failed according to which finished first
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXB_SID.pdf': {'sha256': sha_of(sid_pdf), 'size': 1000, 'mtime': 1}},
                                   'read': {sha_of(sid_pdf): {'pages': 5, 'boxes': {'1': geom}, 'native': {}}}})
         # the published base of the trial, as the launcher serves it (data/sia/base/...): the launcher sends Clear-Site-Data on the page, a base seeded in the cache would be wiped
         from lib import aero_docs
