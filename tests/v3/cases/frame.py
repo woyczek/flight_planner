@@ -20624,3 +20624,57 @@ def a607(c):
     c.wait(1200)
     c.eq(c.count('#fMenu a[data-link=charts]'), 0, 'from a paired device: no entry', what='paired')
     c.check_errors()
+
+
+@case('K1755', 'The colour of a synchronisation state is ONE table (frame/lib/sync_kind.js), read by the pill of the header on a screen AND by the dot of the gear on a phone: error and conflicts red, pending and offline orange, « on this device » (no repository) neutral, at both widths',
+      'K', langs4=False, designs=('standard',), screens=True, night=False, tags=('frame',),
+      rule='the ergonomist, 16 Dec 2026 (K1815 captures: the same error was orange at 390 and red at 1280): one table state → colour, read by #fSync and by paintBadge, the colours are tokens of the design (data-kind), never a value written twice')
+def k1755(c):
+    st = {'dataGit': True}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.open('fuel', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameData && window.FrameSyncKind && document.getElementById('fSync'))", timeout=20000, what='the frame and the table')
+    c.wait(1200)
+    table = c.js("window.FrameSyncKind.KIND")
+    c.eq({k: table.get(k) if hasattr(table, 'get') else table[k] for k in ('error', 'conflicts', 'pending', 'offline', 'local', 'ok')},
+         {'error': 'err', 'conflicts': 'err', 'pending': 'warn', 'offline': 'warn', 'local': '', 'ok': 'ok'}, 'the table: error and conflicts red, pending and offline orange, no repository neutral, up to date green', what='table')
+    base = "({ transport: 'launcher', online: true, pending: 0, conflicts: 0, lastError: '', lastSync: Date.now(), queue: [], noRepo: false, newer: 0 })"
+    PAINT = """async (over) => {
+      const real = FrameData.status.__real || FrameData.status;
+      FrameData.status = Object.assign(async () => ({ ...%s, ...over }), { __real: real });
+      await window.SogFrame.repaint(); await new Promise(r => setTimeout(r, 250));
+      const probe = v => { const p = document.createElement('span'); p.style.background = v; document.body.append(p); const col = getComputedStyle(p).backgroundColor; p.remove(); return col };
+      const b = document.getElementById('fSync'), d = document.getElementById('fDevice'), dot = b.querySelector('.f-dot');
+      return { state: b.dataset.state, dotKind: dot.dataset.kind || '', dotColor: getComputedStyle(dot).backgroundColor, shown: b.getClientRects().length > 0,
+               attn: d.hasAttribute('data-attn'), gearKind: d.dataset.kind || '', gearColor: getComputedStyle(d, '::after').backgroundColor, gearContent: getComputedStyle(d, '::after').content,
+               tok: { err: probe('var(--sog-err)'), warn: probe('var(--sog-warn)'), muted: probe('var(--sog-muted)'), ok: probe('var(--sog-ok)') } } }""" % base
+    token = {'err': 'err', 'warn': 'warn', '': 'muted', 'ok': 'ok'}
+    for name, over, kind in (('error', {'lastError': 'boom'}, 'err'), ('conflicts', {'conflicts': 2}, 'err'), ('pending', {'pending': 3}, 'warn'),
+                             ('offline', {'online': False}, 'warn'), ('norepo', {'noRepo': True, 'pending': 2}, '')):
+        r = c.js(PAINT, over)
+        want_state = 'local' if name == 'norepo' else name
+        c.eq(r['state'], want_state, f'{name}: the state the header says', what=f'{name} state')
+        c.eq(r['dotKind'], kind, f'{name}: the pill reads the table', what=f'{name} pill kind')
+        c.eq(r['dotColor'], r['tok'][token[kind]], f'{name}: the dot of the pill is the colour of the design token', what=f'{name} pill colour')
+        if c.phone:
+            c.eq([r['attn'], r['gearKind']], [kind in ('err', 'warn'), 'err' if kind == 'err' else ''], f'{name}: the gear asks for attention as the table says', what=f'{name} gear')
+            if kind in ('err', 'warn'):
+                c.eq(r['gearColor'], r['tok'][kind], f'{name}: the dot of the gear is the same colour as the pill', what=f'{name} gear colour')
+            else:
+                c.ok(r['gearContent'] in ('none', 'normal'), r['gearContent'], f'{name}: the gear has no dot')
+        else:
+            c.ok(r['shown'], r, f'{name}: the pill is shown')
+        if name in ('error', 'norepo'):
+            c.shot(f"K1755_{c.width}_{name}.png")
+    c.check_errors()

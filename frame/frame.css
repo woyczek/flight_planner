@@ -326,23 +326,9 @@ html .f-head button.f-stale:focus-visible {
   line-height: 1.2;
   text-align: left
 }
-.f-sync[data-state="ok"] .f-dot {
-  background: var(--sog-ok)
-}
-.f-sync[data-state="pending"] .f-dot,
-.f-sync[data-state="offline"] .f-dot {
-  background: var(--sog-warn)
-}
-.f-sync[data-state="conflicts"] .f-dot,
-.f-sync[data-state="error"] .f-dot {
-  background: var(--sog-err)
-}
-.f-sync[data-state="syncing"] .f-dot {
-  background: var(--sog-accent);
+/* la couleur du point vient de la table de frame/lib/sync_kind.js (data-kind du design : ok, warn, err, accent ; absent = neutre), la même que celle du point du ⚙ ; ici seulement le pouls d'un travail en cours */
+.f-sync .f-dot[data-kind="accent"] {
   animation: f-pulse 1s infinite alternate
-}
-.f-sync[data-state="local"] .f-dot {
-  background: var(--sog-muted)
 }
 .f-sync .f-dot {
   margin-right: 8px
@@ -1938,6 +1924,10 @@ html.f-land .f-notes-more {
     background: var(--sog-warn);
     box-shadow: 0 0 0 2px var(--sog-surface)
   }
+  /* la même table que la pastille de l'écran : une erreur ou des conflits au rouge du design, aux deux largeurs (16 déc. 2026, l'ergonome) */
+  #fDevice[data-attn][data-kind="err"]::after {
+    background: var(--sog-err)
+  }
 }
 /* bloc « État » de tête des Réglages : une ligne de 44 px au moins par information, un chevron quand elle mène quelque part,
    une pastille quand elle compte (verte : une nouvelle, orange : de l'attention) ; la carte garde son titre et ses bords, les
@@ -3030,13 +3020,6 @@ html.f-limited .f-view {
 .f-sync[data-state="workfail"] {
   position: relative;
   overflow: hidden
-}
-.f-sync[data-state="work"] .f-dot {
-  background: var(--sog-accent);
-  animation: f-pulse 1s infinite alternate
-}
-.f-sync[data-state="workfail"] .f-dot {
-  background: var(--sog-warn)
 }
 .f-fil {
   position: absolute;

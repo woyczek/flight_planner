@@ -20,8 +20,7 @@
   //     relayés par le lanceur s'il y en a un (ctx.net).
   // scripts du store posés avant le cadre (index.html) : un fichier perdu en route (réseau, copie du service worker
   // indisponible) laissait la page vide sur une erreur (« reading 'detect' », « reading 'persist' ») ; il est redemandé
-  // une fois, puis le cadre repart de zéro (app.js remis dans la page) ; toujours perdu, la page dit pourquoi et propose
-  // de recharger, au lieu de rester blanche
+  // une fois, puis le cadre repart de zéro (app.js remis dans la page) ; toujours perdu, la page dit pourquoi et propose de recharger, au lieu de rester blanche
   const STORE = [
       ['store/frame_data.js', () => window.FrameData],
       ['store/transport_git.js', () => window.FrameData?.git],
@@ -313,8 +312,7 @@
   };
   // Maintenance (V3_SPECIFICATION § 2) : les données de la compagnie (module Données), l'administration (les réglages ouverts
   // sur leur carte Administration) et la page V2 de maintenance tant que D3–D5 ne la couvrent pas (avec un lanceur seulement) ;
-  // l'aide est le « ? » de l'en-tête, une seule porte (1er nov. 2026) ; niveau Complet ; sans lanceur, ou depuis un appareil
-  // appairé, en lecture seule
+  // l'aide est le « ? » de l'en-tête, une seule porte (1er nov. 2026) ; niveau Complet ; sans lanceur, ou depuis un appareil appairé, en lecture seule
   APPS.maintenance = {
     id: 'maintenance',
     name: ['Maintenance', 'Maintenance', 'Wartung', 'Mantenimiento'],
@@ -2982,6 +2980,7 @@
     if (!b) return;
     if ((b.dataset.level || '') !== badge.level) badge.level ? b.dataset.level = badge.level : delete b.dataset.level;
     if (b.hasAttribute('data-badge') !== badge.news) badge.news ? b.setAttribute('data-badge', '') : b.removeAttribute('data-badge');
+    window.FrameSyncKind.gear(b, lastStatus && syncState(lastStatus)[0]);
     if (b.hasAttribute('data-attn') !== badge.attn) badge.attn ? b.setAttribute('data-attn', '') : b.removeAttribute('data-attn');
     if (b.hasAttribute('data-unsaved') !== badge.unsaved) badge.unsaved ? b.setAttribute('data-unsaved', '') : b.removeAttribute(
       'data-unsaved'); // SOG-0607 : le rouge d'erreur, à toute largeur
@@ -3436,6 +3435,7 @@
     lastSyncState = key;
     const b = $('fSync');
     b.dataset.state = state;
+    window.FrameSyncKind.dot(b, state);
     b.title = title + heldNote;
     b.setAttribute('aria-label', label);
     b.querySelector('.f-lbl').textContent = label;
