@@ -251,7 +251,7 @@ export const TXP = {
     why: {
       absent: ['fichier absent', 'file missing', 'Datei fehlt', 'archivo ausente'],
       unreadable: ['fichier illisible', 'unreadable file', 'Datei nicht lesbar', 'archivo ilegible'],
-      'bad-file': ['fichier refusé', 'file rejected', 'Datei abgelehnt', 'archivo rechazado'],
+      'bad-file': ['ce n’est pas un fichier ordinaire', 'not an ordinary file', 'keine gewöhnliche Datei', 'no es un archivo normal'],
       'too-large': ['fichier trop volumineux', 'file too large', 'Datei zu groß', 'archivo demasiado grande']
     },
     blockedWhere: {

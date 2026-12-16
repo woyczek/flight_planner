@@ -1665,7 +1665,7 @@ def l1428(c):
     _shot(c, 'L1428_plan_non_lu')
     _open(c, cards=ship_cards(), ship=True, planCause=[{'file': 'verdicts', 'why': 'unreadable'}, {'file': 'delivered', 'why': 'bad-file'}, {'file': 'export', 'why': 'busy'}, {'file': '../x', 'why': 'absent'}])
     got = _ship_state(c, 'refused')
-    c.eq(got['text'], head + 'Dans vos verdicts\u202f: fichier illisible.' + 'Dans les calages livrés avec la suite\u202f: fichier refusé\u00a0— défaut de la suite.',
+    c.eq(got['text'], head + 'Dans vos verdicts\u202f: fichier illisible.' + 'Dans les calages livrés avec la suite\u202f: ce n’est pas un fichier ordinaire\u00a0— défaut de la suite.',
          'one line per file the base could not read ; a busy one and an unknown one are not written')
     _open(c, cards=ship_cards(), ship=True)
     got = _ship_state(c, 'noverb')
