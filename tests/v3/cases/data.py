@@ -260,8 +260,9 @@ def _published(pub):
 
 
 def _fixture(pv=19, shape=True, repo=True):
-    """The stub's answers, relative to today's AIRAC cycle: the base of France one cycle behind, the others current.  `repo=False`: a workstation with no data repository publishes
-    nothing and reads no published state (it would be an IMPOSSIBLE state, which makes defects the real world does not have): the publication is EMPTY."""
+    """The stub's answers, relative to today's AIRAC cycle: the base of France one cycle behind, the others current.  `repo=False`: a workstation with no data repository.  The
+    `publication()` of AeroDB is what the post HAS BUILT (the meta.json files of its data folder, read by the data layer), NOT what was pushed: it stays as it is (an EMPTY publication is
+    another state, « no base », which AeroDB.baseAbsent() reads and the head answers with « Base construite. »); with no repository the page only says no word of publication."""
     today, cur, prev, nxt = _cycles()
     z = lambda n: [n, n, n, n]
     # cycleSource (AeroDB lot C): the source that dates the zone's cycle ('sia' France, 'nats' United Kingdom, 'enaire' Spain, null for the others)
@@ -287,8 +288,6 @@ def _fixture(pv=19, shape=True, repo=True):
             if p == 'LF' and shape:
                 e.update({'names': ['France', 'France', 'Frankreich', 'Francia']})
             states[p] = e
-    if not repo:
-        pub = _empty_pub()
     return {'zones': zones, 'publication': pub, 'states': states, 'pv': pv, 'fail': []}, (today, cur, prev, nxt)
 
 
@@ -339,8 +338,6 @@ _HEAD_DIAG = "({ module: !!document.querySelector('[data-module=data]'), childre
 
 
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
-    if _BENCH['norepo'] and _published(cfg.get('publication')):   # a guard of the bench: no repository AND a published state is impossible
-        raise AssertionError('BENCH ERROR: the launcher says `repo: false` and the stub publishes a state (an impossible state): build the configuration with _fixture(repo=False)')
     c.page.add_init_script(_stub(cfg))
     c.open(target, docs=LEVEL3 + list(docs), wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
@@ -20034,10 +20031,9 @@ def k1821(c):
     c.until("!!document.querySelector('[data-all-fresh]')", timeout=12000, what='« Tout est à jour. » once the base is published')
     c.eq([lines(), c.count('[data-update-all] [data-verb=all]'), c.count('[data-chain]'), '…' in norm(c.text('[data-update-all]'))], [[], 0, 0, False],
          'afterwards: no orange line, no mark, no button, no « … », « Tout est à jour. »', what='after Yes')
-    # ---- 2. no repository: an old publication gives no line and no mark; the zones are up to date and nothing is left to do
+    # ---- 2. no repository (the publication stays what the post has built, an old one here): it gives no line and no mark; the zones are up to date and nothing is left to do
     st['sync'] = (200, {'repo': False})
     _BENCH['norepo'] = True
-    c.page.add_init_script(_NOPUB_JS)   # no repository, nothing published (the impossible state is not made): the stub's publication is emptied after its own script
     c.page.reload()   # the stub is built again by the init script
     _head(c)
     _all_open(c)
@@ -20099,14 +20095,14 @@ def k1823(c):
     _open(c, _sized(cfg))
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
-    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], pubNow: TX.d4.doPublishNow[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
     body = lambda: norm(c.js("document.querySelector('[data-module=data]').textContent"))
     what = lambda: norm(c.js("[...document.querySelectorAll('[data-update-all] .d-what')].map(e => e.textContent).join(' ')"))
     # ---- 1. with a repository: the words are there
     t = body()
     c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
     if what():
-        c.ok(norm(W['pub']) in what(), what(), 'with a repository the button says it publishes once at the end')
+        c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button says it publishes (once at the end, or the publication alone when it is all that is left)')
     if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page « done » WITH a repository and a publication late (the contrast with K1820, no repository)
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
         c.shot('K1823_390_fr_depot_publication_en_retard.png')
@@ -20114,17 +20110,16 @@ def k1823(c):
     own = [r for r in rows if r[0] == 'sia']
     c.ok(own and norm(W['by']) not in norm(own[0][1]), own, 'the row of SIA France does not say « à cause de » itself')
     c.ok(any(norm(W['by']) in norm(r[1]) for r in rows if r[0] != 'sia'), rows, 'the other stale rows keep their cause')
-    # ---- 2. with no repository and nothing published: none of these words, anywhere
+    # ---- 2. with no repository: none of these words, anywhere (the built publication stays)
     st['sync'] = (200, {'repo': False})
     _BENCH['norepo'] = True
-    c.page.add_init_script(_NOPUB_JS)
     c.page.reload()
     _head(c)
     _all_open(c)
     c.until("!!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the line « no repository » is drawn')
     t = body()
     c.eq([norm(W[k]) in t for k in ('stale', 'today', 'toPub', 'pub')], [False] * 4, 'no repository: no « Cycle dépassé », no « publié aujourd\u2019hui », no « À publier », no « publier une seule fois »', what='no word')
-    c.ok(norm(W['pub']) not in what(), what(), 'the button does not promise a publication')
+    c.ok(norm(W['pub']) not in what() and norm(W['pubNow']) not in what(), what(), 'the button does not promise a publication')
     c.check_errors()
 
 
