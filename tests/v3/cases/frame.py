@@ -20263,7 +20263,7 @@ _K1751 = {
 }
 
 
-@case('K1751', 'The state of the launcher, said by ONE function of the frame (ctx.launcher.state, frame/lib/launcher.js): unreachable (orange, the ONLY one that says « ne répond pas »), busy (grey, « Lecture reportée : le lanceur travaille (job) », the job read on regen/list), unreadable (orange), refused (orange), answers with no repository (a state, no sentence); four languages',
+@case('K1751', 'The state of the launcher, said by ONE function of the frame (ctx.launcher.state, frame/lib/launcher.js): unreachable (orange, the ONLY one that says « ne répond pas »), busy (grey, « Reporté : le lanceur travaille (job) », the job read on regen/list), unreadable (orange), refused (orange), answers with no repository (a state, no sentence); four languages',
       'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
       rule='BUGS measured (15 Dec 2026): a new workstation answers GET /__setup/sync-status?fresh=1 with HTTP 200 in 2 ms {repo: false} and the page wrote « le lanceur ne répond pas », which is false; the same words covered a refusal, an unreadable body and a busy launcher. The ergonomist wrote one key per state, four languages; no number, no invented remedy')
 def k1751(c):
