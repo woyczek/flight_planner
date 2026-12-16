@@ -50,7 +50,7 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
     if ctx is not None:      # the verdicts read once (tools/charts_delivery.py `context`): the owner's own, the delivered ones, the export
         v, extra = D.fields(e, ctx)
     g = e['georef']
-    out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': CV.print_of(e)}
+    out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': D.card_print(e, v)}
     if e['titleFrom'] == 'page':
         out['name'] = e['title']
     for k in ('runway', 'bytes'):

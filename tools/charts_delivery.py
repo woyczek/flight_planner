@@ -230,21 +230,28 @@ def shown_georef(d):
     return {'origin': 'automatic', 'method': POINTS if d.get('method') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
 
 
-def on_delivered(e, d):
-    """The page `e`, which has no calage here, with the DELIVERED one that its card shows: what a `good` or `bad` given on that card judges. Its cause is left out, so that the print is the one of a
-    workstation that reads this calage itself."""
-    return {k: v for k, v in e.items() if k != 'why'} | {'georef': shown_georef(d)}
+def with_georef(e, g):
+    """The page `e` with the calage `g` that its card shows instead of what this workstation reads. Its cause is left out, so that the print is the one of a workstation that reads this calage itself."""
+    return {k: v for k, v in e.items() if k != 'why'} | {'georef': g}
+
+
+def card_print(e, v):
+    """The print of the card of `e` under the verdict `v` (`resolve`, or None): of the page, or, where the card shows the DELIVERED calage (and a `good` or `bad` given on it), of the page WITH it. A
+    gesture sends it back: a calage that changed since it was shown is another card (`changed`), never judged unseen."""
+    if v is not None and v.get('georef') and (v.get('source') == 'delivered' or v['verdict'] in ('good', 'bad')):
+        return CV.print_of(with_georef(e, v['georef']))
+    return CV.print_of(e)
 
 
 def judged(e, lv, ctx):
-    """The page as the owner's verdict `lv` judged it, or None when `lv` judges another card: `e` when the print is its own; for a `good` or `bad` given where this workstation has no calage and the card
-    showed the DELIVERED one, `e` with that calage (another delivered calage later is another card: the verdict no longer judges it)."""
+    """The page as the owner's verdict `lv` judged it, or None when `lv` judges another card: `e` when the print is its own; for a `good` or `bad` given on a card that showed the DELIVERED calage (this
+    workstation had none, or another), `e` with that calage (another delivered calage later is another card: the verdict no longer judges it)."""
     if CV.applies(e, lv):
         return e
     d = ctx['delivered'].get((e['sha256'], e['page']))
-    if lv['verdict'] not in ('good', 'bad') or e['georef'] is not None or lv['icao'] != e['aerodrome'] or d is None or d['icao'] != e['aerodrome'] or d['kind'] not in ('good', 'manual'):
+    if lv['verdict'] not in ('good', 'bad') or lv['icao'] != e['aerodrome'] or d is None or d['icao'] != e['aerodrome'] or d['kind'] not in ('good', 'manual'):
         return None
-    seen = on_delivered(e, d)
+    seen = with_georef(e, shown_georef(d))
     return seen if lv['print'] == CV.print_of(seen) else None
 
 
@@ -302,7 +309,7 @@ def fields(e, ctx):
     if v is not None:
         x['verdict'], x['source'] = v['verdict'], v['source']
         if v['source'] == 'local':
-            seen = {**e, 'georef': v['georef']} if e['georef'] is None and v['verdict'] in ('good', 'bad') and v.get('georef') else e
+            seen = with_georef(e, v['georef']) if v['verdict'] in ('good', 'bad') and v.get('georef') else e
             ex, why = leaving(v, seen, ctx)
             x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'local-only'      # `local-only`: a verdict that stays on this workstation (the export refuses it), `localOnly` says why
             if why:

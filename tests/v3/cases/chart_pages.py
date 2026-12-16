@@ -6048,3 +6048,54 @@ def k1836(c):
     c.eq((len(plain['lats']), len(plain['lons'])), (2, 2), 'and no graduation is counted twice', what='once')
     cal, why = G.fit(chained, (4 / 3, 48.5))
     c.eq((why, cal is not None), (None, True), 'the chart is calibrated', what='calibrated')
+
+
+@case('K1837', 'A card that shows a DELIVERED calage carries the print of what it shows (16 Dec 2026, Sécurisation): the delivered file changed or gone between the display and the gesture answers '
+      '`changed` and records nothing, on a page with no calage here as on one whose own automatic calage the delivered one replaces', 'K', static=True,
+      rule='A calage is never judged unseen')
+def k1837(c):
+    A = _mod()
+    RJ = _verbs()
+    import charts_delivery as D
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, _check_read = RJ.REGISTRY[('base', 'charts')]
+    first = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.05, 45.0], [2.0, 45.0], [2.0, 44.0], [1.05, 44.0]]}
+    second = {**first, 'corners': [[1.1, 45.0], [2.0, 45.0], [2.0, 44.0], [1.1, 44.0]]}
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        with open(d.path('sia', 'base', 'fr', '2026-11-26', 'aerodromes.json'), 'w', encoding='utf-8') as f:
+            json.dump({'data': [{'icao': 'LFXA', 'lon': 1.5, 'lat': 44.5}]}, f)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, [{**x, 'cycle': '2026-11-26'} for x in _queue_pages(A)])))
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        card = lambda p: next(k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards'] if k['page'] == p)  # noqa: E731
+        gesture = lambda p, seen, verdict: ask({'action': 'set', 'sha256': sha('queue'), 'page': p, 'icao': 'LFXA', 'print': seen['print'], 'verdict': verdict})  # noqa: E731
+        raw4, raw1 = card(4)['print'], card(1)['print']
+
+        def deliver(georef):
+            with open(D.suite_path(), 'wb') as f:
+                f.write(_deliv_file(D, [] if georef is None else [{'sha256': sha('queue'), 'page': p, 'icao': 'LFXA', 'kind': 'good', 'print': 'a' * 64, 'georef': georef} for p in (1, 4)]))
+        for p, own, what in ((4, raw4, 'no calage here'), (1, raw1, 'own calage replaced')):
+            deliver(first)
+            seen = card(p)
+            c.eq((seen['source'], seen['georef']['corners'], seen['print'] != own), ('delivered', first['corners'], True), f'{what}: the card shows the delivered calage, with a print of its own', what=what)
+            deliver(second)
+            c.eq((gesture(p, seen, 'good'), gesture(p, seen, 'bad')), ({'ok': False, 'reason': 'changed'},) * 2, f'{what}: the delivered calage changed since it was shown', what=what + ' changed')
+            deliver(None)
+            c.eq(gesture(p, seen, 'good'), {'ok': False, 'reason': 'changed'}, f'{what}: the delivered calage is gone', what=what + ' gone')
+            c.eq(CV.load(d.root)['entries'].get((sha('queue'), p)), None, f'{what}: nothing was recorded', what=what + ' nothing')
+            deliver(second)
+            r = gesture(p, card(p), 'good')
+            c.eq((r.get('ok'), r.get('card', {}).get('source'), r.get('card', {}).get('georef', {}).get('corners')), (True, 'local', second['corners']),
+                 f'{what}: seen again, the verdict is the one of the calage shown', what=what + ' good')
+            r = gesture(p, r['card'], 'bad')
+            c.eq((r.get('ok'), r.get('card', {}).get('status'), r.get('card', {}).get('georef', {}).get('corners')), (True, 'refused', second['corners']), f'{what}: and can be changed', what=what + ' bad')
+    finally:
+        D.ROOT = saved
+        d.close()
