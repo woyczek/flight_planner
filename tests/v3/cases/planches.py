@@ -2439,12 +2439,16 @@ def l1448(c):
             c.tap('[data-planches] [data-groups] [data-key]')
             _seen(c, "!!document.querySelector('[data-planches] [data-gesture=withdraw]:not([disabled])')", timeout=30000, what='« Retirer ce verdict » on the saved verdict')
             c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer ce verdict', 'the button')
+            c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")      # the notes hide the column that is shot
+            c.settle()
             _shot(c, 'L1448_dans_l_export')
             c.tap('[data-planches] [data-gesture=withdraw]')
             _seen(c, "!!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", timeout=30000, what='the withdrawal is written on this computer')
             _seen(c, "!!document.querySelector('[data-planches] [data-ship-waiting]')", timeout=30000, what='the banner says that something waits')
             after, waiting = chips(), block()
             word = c.js("[...document.querySelectorAll('[data-planches] [data-key] .pl-w')].map(e => e.textContent)")
+            c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")      # the notes hide the column that is shot
+            c.settle()
             _shot(c, 'L1448_retrait_a_exporter')
             c.tap('[data-planches] [data-ship-open]')
             rows = c.js("[...document.querySelectorAll('[data-planches] [data-ship-list] li')].map(e => e.innerText.replace(/\\n/g, ' | '))")
