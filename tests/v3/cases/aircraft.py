@@ -1821,3 +1821,34 @@ def m55(c):
     c.ok(r['tables'] >= 1 and r['cols'] >= 5 and r['inputs'] >= 8, r, 'the table of the editor is read: its columns of numbers and its input fields are found')
     c.eq(r['bad'], [], 'every header of a column of numbers and every input field of it is aligned like the numbers (right)')
     c.check_errors()
+
+
+@case('K1866', 'The derived registry kept on this workstation is read bounded (SOG-0468, Sécurisation): too large, nested too deep, NaN or a truncated text gives nothing, never a traceback', 'K', static=True,
+      rule='A file that is read is bounded')
+def k1866(c):
+    import os
+    import shutil
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import registry_fr as R
+    folder = tempfile.mkdtemp()
+    saved = R.MAX_BYTES
+    try:
+        path = os.path.join(folder, R.OUT_NAME)
+        good = {'columns': list(R.WHITELIST), 'rows': [['F-ABCD', 'a', 'b', 'c', 'd']]}
+
+        def put(text):
+            R._cache.clear()
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(text)
+            return R.load(folder)
+        c.eq(put(json.dumps(good)), good, 'a good file is read', what='good')
+        c.eq([put(x) for x in ('[' * 200000 + ']' * 200000, '{"columns": NaN}', '{"columns": ', '[]')], [None] * 4, 'deep, NaN, truncated, not an object: nothing', what='hostile')
+        R.MAX_BYTES = 10
+        c.eq(put(json.dumps(good)), None, 'above the bound: nothing', what='size')
+    finally:
+        R.MAX_BYTES = saved
+        R._cache.clear()
+        shutil.rmtree(folder, ignore_errors=True)
+

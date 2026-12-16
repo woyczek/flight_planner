@@ -15,6 +15,8 @@ import os
 import re
 import time
 
+import safe_json
+
 WHITELIST = ('IMMATRICULATION', 'CONSTRUCTEUR', 'MODELE', 'NUMERO_SERIE', 'AERODROME_ATTACHE')
 MAX_BYTES = 40 * 1024 * 1024        # le fichier fait 3,7 Mo (43 260 lignes)
 MAX_ROWS = 300000
@@ -235,12 +237,8 @@ def load(out_dir):
         return None
     key = (path, st.st_mtime_ns, st.st_size)
     if _cache.get('key') != key:
-        try:
-            with open(path, encoding='utf-8') as f:
-                doc = json.load(f)
-        except (OSError, ValueError):
-            return None
-        if not isinstance(doc, dict) or doc.get('columns') != list(WHITELIST) or not isinstance(doc.get('rows'), list):
+        doc, why = safe_json.read(path, MAX_BYTES)      # bounded and never raising: a file too large or nested too deep is « nothing », not a traceback
+        if why or not isinstance(doc, dict) or doc.get('columns') != list(WHITELIST) or not isinstance(doc.get('rows'), list):
             return None
         _cache['key'], _cache['doc'] = key, doc
     return _cache['doc']
