@@ -1086,3 +1086,18 @@ details[open]>summary [data-summary] {
     display: none
   }
 }
+
+/* Le curseur d'opacité commun (frame/lib/opacity_slider.js) : sa ligne et sa règle « caché » ; la place et le fond sont ceux de l'appelant. */
+.sog-opacity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--sog-touch, 44px)
+}
+.sog-opacity output {
+  min-width: 3.2em;
+  text-align: right
+}
+.sog-opacity[hidden] {
+  display: none
+}
