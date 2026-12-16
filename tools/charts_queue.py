@@ -93,11 +93,11 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
             out.update({'status': 'not-a-map', 'georef': None})
         else:
             out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
-            if v.get('georef'):      # a delivered « good » carries the calage it judged and this workstation's differs or has none: the judged one is the card's (the reading of this workstation no longer describes it)
+            if v.get('georef'):      # a delivered « good », or the owner's verdict on the delivered calage, carries the calage judged where this workstation's differs or has none: that one is the card's (the reading of this workstation no longer describes it)
                 for k in ('residualPt', 'controlled', 'points', 'cause', 'facts'):
                     out.pop(k, None)
                 g = v['georef']
-                out.update({'method': 'points' if g.get('method') == POINTS else 'grid', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
+                out.update({'method': 'points' if g.get('method') == POINTS else METHOD[g.get('origin', 'automatic')], 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
     if boxes and out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and (e['sha256'], e['page']) in boxes:
         out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
     out.update(extra or {})

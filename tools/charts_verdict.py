@@ -321,9 +321,15 @@ def run(job, args, ctx):
                 return {'ok': False, 'reason': 'unknown'}
             if print_of(e) != args['print']:
                 return {'ok': False, 'reason': 'changed'}
-            if args['verdict'] in ('good', 'bad') and e['georef'] is None:
-                return {'ok': False, 'reason': 'no-calage'}
             after = {k: args[k] for k in ('sha256', 'page', 'icao', 'print', 'verdict', 'georef') if k in args} | {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+            if args['verdict'] in ('good', 'bad') and e['georef'] is None:      # no calage read here: the card may show the DELIVERED one, and that one is judged (never refused)
+                import charts_delivery as D
+                ctx_d = D.context(data)
+                shown, _na = D.resolve(e, ctx_d)
+                d = ctx_d['delivered'].get(key)
+                if not shown or not shown.get('georef') or d is None or d['kind'] not in ('good', 'manual') or (shown['source'] == 'local' and shown['verdict'] not in ('good', 'bad')):
+                    return {'ok': False, 'reason': 'no-calage'}
+                after['print'] = print_of(D.on_delivered(e, d))
             before = entries.get(key)
             entries[key] = after
             token = secrets.token_hex(8)

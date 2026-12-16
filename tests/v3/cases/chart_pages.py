@@ -5978,6 +5978,63 @@ def k1834(c):
         d.close()
 
 
+@case('K1835', 'A verdict on the DELIVERED calage of a page that this workstation cannot calibrate (16 Dec 2026): « Calage bon » and « Calage faux » are accepted, judge the calage that the card shows, '
+      'take effect on the card and on the Map, can be changed and undone; the export carries a « faux »; a page with no delivered calage still answers no-calage', 'K', static=True,
+      rule='The owner\'s rule: an individual gesture is never refused for a calage that the card shows')
+def k1835(c):
+    A = _mod()
+    RJ = _verbs()
+    import charts_delivery as D
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, _check_read = RJ.REGISTRY[('base', 'charts')]
+    GEO = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        with open(d.path('sia', 'base', 'fr', '2026-11-26', 'aerodromes.json'), 'w', encoding='utf-8') as f:
+            json.dump({'data': [{'icao': 'LFXA', 'lon': 1.5, 'lat': 44.5}]}, f)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, [{**x, 'cycle': '2026-11-26'} for x in _queue_pages(A)])))
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        card = lambda p: next(k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards'] if k['page'] == p)  # noqa: E731
+        page4 = {'sha256': sha('queue'), 'page': 4, 'icao': 'LFXA'}      # no calage here: few-graduations
+        say = lambda p, verdict: ask({'action': 'set', 'sha256': sha('queue'), 'page': p, 'icao': 'LFXA', 'print': card(p)['print'], 'verdict': verdict})  # noqa: E731
+        c.eq(say(4, 'bad'), {'ok': False, 'reason': 'no-calage'}, 'nothing delivered and nothing read: there is no calage to judge', what='nothing to judge')
+        with open(D.suite_path(), 'wb') as f:
+            f.write(_deliv_file(D, [{**page4, 'kind': 'good', 'print': 'a' * 64, 'georef': GEO}]))
+        shown = card(4)
+        c.eq((shown['status'], shown['verdict'], shown['source'], shown['georef']), ('verified', 'good', 'delivered', GEO), 'the card shows the delivered calage', what='shown')
+        r = say(4, 'bad')
+        c.eq((r.get('ok'), r.get('reason'), r.get('card', {}).get('status'), r.get('card', {}).get('source'), r.get('card', {}).get('georef')), (True, None, 'refused', 'local', GEO),
+             '« Calage faux » on the delivered « good »: accepted, the card is refused and still shows what was judged', what='bad')
+        on_map = lambda: CV.overlay_pages({'pages': [next(x for x in _queue_pages(A) if x['page'] == 4)]}, d.root)['pages']  # noqa: E731
+        c.eq(on_map(), [], 'the page leaves the Map', what='off the map')
+        c.eq((card(4)['status'], card(4)['source']), ('refused', 'local'), 'read again: the verdict still applies', what='kept')
+        plan = D.plan(d.root)
+        c.eq([(k[1], x['kind']) for k, x, _s in plan['items']], [(4, 'bad')], 'the next export carries the « faux »', what='export')
+        back = ask({'action': 'undo', 'token': r['token']})
+        c.eq((back.get('ok'), back.get('card', {}).get('source'), back.get('card', {}).get('status')), (True, 'delivered', 'verified'), 'undone: the delivered one again', what='undo')
+        r = say(4, 'good')
+        c.eq((r.get('ok'), r.get('card', {}).get('status'), r.get('card', {}).get('source'), r.get('card', {}).get('method'), r.get('card', {}).get('georef')), (True, 'verified', 'local', 'grid', GEO),
+             '« Calage bon » on the delivered « good »', what='good')
+        c.eq([x.get('georef', {}).get('corners') for x in on_map()], [GEO['corners']], 'and the Map overlays it', what='on the map')
+        r = say(4, 'bad')
+        c.eq((r.get('ok'), r.get('card', {}).get('status')), (True, 'refused'), 'the owner changes their mind on the same card', what='changed mind')
+        other = {**GEO, 'corners': [[1.1, 45.0], [2.0, 45.0], [2.0, 44.0], [1.1, 44.0]]}
+        with open(D.suite_path(), 'wb') as f:
+            f.write(_deliv_file(D, [{**page4, 'kind': 'good', 'print': 'a' * 64, 'georef': other}]))
+        c.eq((card(4)['status'], card(4)['source'], card(4)['georef']), ('verified', 'delivered', other), 'another delivered calage is another card: the verdict given on the first does not judge it',
+             what='another calage')
+    finally:
+        D.ROOT = saved
+        d.close()
+
+
 @case('K1836', 'The graduations of a chart full of text (16 Dec 2026, tools/iac_graticule.py): where the grouping of the page\'s words mixes the degree and the minutes of a latitude label into single '
       'characters, the label is read by a second, tighter grouping of the lines; a page that the first grouping reads is read as before, no graduation twice', 'K', static=True,
       rule='A graduation that is printed is read')

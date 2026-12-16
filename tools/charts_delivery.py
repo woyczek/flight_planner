@@ -222,12 +222,39 @@ def state_of(key, ex, ctx):
     return 'exported' if x is not None and canon(ex) == canon(x) else 'todo'
 
 
+def shown_georef(d):
+    """The calage record of the DELIVERED entry `d` (`good` | `manual`), as the card and the Map show it on a workstation that reads none."""
+    g = d['georef']
+    if d['kind'] == 'manual':
+        return CV._manual(g)
+    return {'origin': 'automatic', 'method': POINTS if d.get('method') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
+
+
+def on_delivered(e, d):
+    """The page `e`, which has no calage here, with the DELIVERED one that its card shows: what a `good` or `bad` given on that card judges. Its cause is left out, so that the print is the one of a
+    workstation that reads this calage itself."""
+    return {k: v for k, v in e.items() if k != 'why'} | {'georef': shown_georef(d)}
+
+
+def judged(e, lv, ctx):
+    """The page as the owner's verdict `lv` judged it, or None when `lv` judges another card: `e` when the print is its own; for a `good` or `bad` given where this workstation has no calage and the card
+    showed the DELIVERED one, `e` with that calage (another delivered calage later is another card: the verdict no longer judges it)."""
+    if CV.applies(e, lv):
+        return e
+    d = ctx['delivered'].get((e['sha256'], e['page']))
+    if lv['verdict'] not in ('good', 'bad') or e['georef'] is not None or lv['icao'] != e['aerodrome'] or d is None or d['icao'] != e['aerodrome'] or d['kind'] not in ('good', 'manual'):
+        return None
+    seen = on_delivered(e, d)
+    return seen if lv['print'] == CV.print_of(seen) else None
+
+
 def resolve(e, ctx):
     """`(verdict, notApplied)` of the index entry `e`: the verdict in the form of the owner's own (with `source`: `local` | `delivered`), or None; `notApplied`: `print` | `edition` | `no-airport` | `too-far` | None."""
     key = (e['sha256'], e['page'])
     lv = ctx['local'].get(key)
-    if lv is not None and CV.applies(e, lv):
-        return {**lv, 'source': 'local'}, None
+    seen = judged(e, lv, ctx) if lv is not None else None
+    if seen is not None:      # a verdict on the delivered calage of a page with none here carries that calage: its card and the Map know what was judged
+        return {**lv, 'source': 'local', **({} if seen is e else {'georef': seen['georef']})}, None
     d = ctx['delivered'].get(key)
     if lv is not None and lv['verdict'] == 'withdrawn':
         return None, None
@@ -250,7 +277,7 @@ def resolve(e, ctx):
     elif d['kind'] == 'good':      # the judged calage replaces the page's automatic one when this workstation's differs or has none (a native or manual calage of the page is never replaced)
         g, p = d['georef'], e['georef']
         if p is None or (p['origin'] == 'automatic' and any(p.get(k) != g[k] for k in ('frame', 'box', 'corners'))):
-            v['georef'] = {'origin': 'automatic', 'method': POINTS if d.get('method') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
+            v['georef'] = shown_georef(d)
     return v, None
 
 
@@ -275,7 +302,8 @@ def fields(e, ctx):
     if v is not None:
         x['verdict'], x['source'] = v['verdict'], v['source']
         if v['source'] == 'local':
-            ex, why = leaving(v, e, ctx)
+            seen = {**e, 'georef': v['georef']} if e['georef'] is None and v['verdict'] in ('good', 'bad') and v.get('georef') else e
+            ex, why = leaving(v, seen, ctx)
             x['delivery'] = state_of(key, ex, ctx) if ex is not None else 'local-only'      # `local-only`: a verdict that stays on this workstation (the export refuses it), `localOnly` says why
             if why:
                 x['localOnly'] = why
@@ -308,8 +336,12 @@ def plan(data, ctx=None):
     for key, le in sorted(ctx['local'].items()):
         e = pages.get(key)
         d = ctx['delivered'].get(key)
-        if e is None or e['aerodrome'] != le['icao'] or (le['verdict'] in ('good', 'bad') and le['print'] != CV.print_of(e)):
+        if e is None or e['aerodrome'] != le['icao']:
             continue
+        if le['verdict'] in ('good', 'bad'):
+            e = judged(e, le, ctx)
+            if e is None:
+                continue
         if le['verdict'] == 'withdrawn' and (d is None or d['kind'] == 'withdrawn'):
             continue
         ex, _why = leaving(le, e, ctx)
