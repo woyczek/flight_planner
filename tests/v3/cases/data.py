@@ -7470,7 +7470,7 @@ def l91(c):
     _st, _x4 = _l89_open(c, world)
     c.wait(1500)   # the reads that follow the opening (list of the month, state of the countries) have redrawn the page
     m = c.js("""(() => { document.querySelector('[data-world-map]').scrollIntoView({ block: 'start', behavior: 'instant' }); const q = s => document.querySelector(s).getBoundingClientRect(), svg = document.querySelector('[data-wmap]'), g = document.querySelector('[data-group-id]');
-      return { map: q('[data-wmap]').height, mtop: q('[data-wmap]').top, ttop: q('[data-todo]').top, ih: window.innerHeight, gtop: g.getBoundingClientRect().top, max: getComputedStyle(svg).maxHeight, w: q('[data-wmap]').width } })()""")
+      return { map: q('[data-wmap]').height, mtop: q('[data-wmap]').top, ttop: document.querySelector('[data-todo]')?.getBoundingClientRect().top ?? null, ih: window.innerHeight, gtop: g.getBoundingClientRect().top, max: getComputedStyle(svg).maxHeight, w: q('[data-wmap]').width } })()""")
     if c.width >= 900:
         c.le(m['map'], m['ih'] * 0.46, 'wide, no sheet: the map is bounded to about 45 % of the visible height', what='map height')
         c.ok(m['gtop'] < m['ih'], m, 'and, the map being at the top of the screen, the first pack is on the first screen without scrolling')
@@ -19981,8 +19981,10 @@ def k1820(c):
     c.eq([c.count('[data-state-loading]'), text().count(loading)], [0, 0], 'the loading sentence is gone, the state is said', what='done')
     # the screen at rest: the list of the month is read too (it waits for the state), its marker has a count, never « · … »; the orange line names its subject (the published base and the count of its zones), never « Cycle X dépassé » alone
     c.until("!!document.querySelector('[data-todo-state=ready]')", timeout=20000, what='the list of the month is read')
-    marker = norm(c.text('[data-todo-marker]'))
-    c.ok('…' not in marker and re.fullmatch(re.escape(norm(tx(TX, 'tdMarker', lang))).replace(r'\{n\}', r'\d+'), marker) is not None, marker, 'the marker of the month has its count at rest, never « · … »', what='marker')
+    # this bench has nothing left to do this month: the fold is NOT drawn at zero (the ergonomist, 16 Dec 2026, 11005f5d2f), so there is no marker at all; a marker, if the bench ever has one, has its count
+    marker = norm(c.text('[data-todo-marker]') or '')
+    c.ok(c.count('[data-todo-marker]') == 0 if not marker else '…' not in marker and re.fullmatch(re.escape(norm(tx(TX, 'tdMarker', lang))).replace(r'\{n\}', r'\d+'), marker) is not None, marker, 'at rest the list of the month says nothing at zero (no fold), and never « · … » when it says a count', what='marker')
+    c.ok('· …' not in norm(c.js("document.querySelector('[data-countries]')?.textContent || ''")), '', 'and no « · … » anywhere in the block of the countries')
     stale = c.js("(e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '')(document.querySelector('[data-update-all] [data-stale=base]'))")
     c.eq(stale, '', 'a device without a repository (here: no data repository) never gets the orange line about the published cycle', what='no line without a repository')
     if lang == 'fr' and c.width == 390:
@@ -20238,7 +20240,10 @@ def k1825(c):
     c.ok(_airac_id(cur) in head and c.count('[data-cycle-bar]') == 1 and c.count('[data-cycle-mismatch]') == 0, head, 'the same cycle in the list and in the header: the bar and its count, no grey line')
     nums = [int(x) for x in re.findall(r'\d+', head)[-2:]]
     marker = [int(x) for x in re.findall(r'\d+', norm(c.text('[data-todo-marker]') or ''))[-1:]]
-    c.eq(marker, [nums[1] - nums[0]], 'the marker « À faire ce mois-ci · n » is m − done of the bar (one function, cycleCount)', what='marker = m - done')
+    if nums[1] - nums[0] == 0:   # nothing left this month: the fold is not drawn (11005f5d2f), the bar says « n faits sur n »
+        c.eq([c.count('[data-todo]'), c.count('[data-todo-marker]'), marker], [0, 0, []], 'm − done = 0: no fold, so no marker « À faire ce mois-ci · 0 » (the bar says it is all done)', what='zero: no marker')
+    else:
+        c.eq(marker, [nums[1] - nums[0]], 'the marker « À faire ce mois-ci · n » is m − done of the bar (one function, cycleCount)', what='marker = m - done')
     # ---- 2. the launcher still gives the list of the previous cycle: no green, no count, no bar, the grey line
     st['cycle'] = _l89_cycle({'sia_seen': False, 'done': True, 'clock': True, 'shift': True})
     c.page.reload()
