@@ -4,7 +4,7 @@ A gesture of the pilot on ONE object (a verdict on one chart, a calage laid by h
 launcher, never takes their place and is never refused for it: a background reading goes on, neither cancelled, nor delayed, nor changed. The page asks `POST /__setup/charts-verdict`.
 The export of the gestures (« Enregistrer l'export », `deliver`) goes the same way.
 
-What this channel does NOT do, ever: run git, start a process, reach the network, read a PDF, start a job. It writes two files of the folder of the charts of the workstation, one for each gesture: `verdicts.json`
+What this channel does NOT do, ever: run git, start a process, reach the network, read a PDF, start a job. It writes only in the folder of the charts of the workstation: `verdicts.json` (and, for a « good » or « bad », the calage judged in `verdict_calages.json`, written just before it)
 through the one writer of tools/charts_verdict.py (the same lock, the same atomic write), or the export (tools/charts_delivery.py `deliver`, atomic, its own lock: the writer of the verdicts is held only while
 they are read); never the suite (frame/), the chart file or the file of local sources. Nothing erases in bulk. Its verbs are a CLOSED list of this file, the actions
 of `base/charts-verdict` (ACTIONS); each is checked, as it is, by `charts_verdict.check`: an unknown action, a key more or less, a body that is not strict JSON or is over MAX_BODY bytes is refused

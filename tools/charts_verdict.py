@@ -274,17 +274,66 @@ def _body(entries):
     return json.dumps({'schema': SCHEMA, 'verdicts': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
+CALAGES = 'verdict_calages.json'      # beside the verdicts: the calage that each « good » / « bad » judged (SOG-0938), so that it comes back whatever a later reading says. A file of its own: an older copy of the suite
+# ignores it, where it would drop a verdict that had one key more
+
+
+def calages(data):
+    """`{ (sha256, page, print): calage record }` of CALAGES, `{}` when there is none, None when the file is not taken (the verdicts then hold as they did without it, and it is not written over). An entry that is not
+    taken is left out. Never an exception, never a path."""
+    path = os.path.join(AC._under(data, AC.FOLDER), CALAGES)
+    if not os.path.lexists(path):
+        return {}
+    try:
+        if not AC._chain_ok(data, AC.FOLDER) or AC._lstat_file(path, MAX_FILE) is None:
+            return None
+        doc = AC._strict(AC._read_file(path, MAX_FILE), MAX_FILE)
+        AC._exact(doc, ('schema', 'calages'))
+        if doc['schema'] != SCHEMA or not isinstance(doc['calages'], list):
+            return None
+    except (AC.Refused, OSError):
+        return None
+    out = {}
+    for x in doc['calages'][:MAX_ENTRIES]:
+        try:
+            AC._exact(x, ('sha256', 'page', 'print', 'georef'))
+            AC._text(x['sha256'], AC.SHA, 64)
+            AC._text(x['print'], AC.SHA, 64)
+            AC._int(x['page'], 1, AC.MAX_PAGE)
+            AC.check_georef(x['georef'])
+            if x['georef'] is None or 'corners' not in x['georef']:
+                continue
+        except AC.Refused:
+            continue
+        out[(x['sha256'], x['page'], x['print'])] = x['georef']
+    return out
+
+
+def _keep_calage(data, entries, key, pr, georef):
+    """The calage `georef` that the verdict being written on `key` (print `pr`) judged. Never a refusal of the gesture: what cannot be kept is only not there."""
+    held = calages(data)
+    if held is None or georef is None or 'corners' not in georef:
+        return
+    held[(*key, pr)] = georef
+    if len(held) > MAX_ENTRIES:      # only then: the calages of verdicts that are no longer the page's go
+        held = {k: g for k, g in held.items() if k[:2] == key or (entries.get(k[:2]) or {}).get('print') == k[2]}
+    rows = [{'sha256': s, 'page': n, 'print': p, 'georef': held[(s, n, p)]} for s, n, p in sorted(held)]
+    _replace(data, CALAGES, json.dumps({'schema': SCHEMA, 'calages': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8'))
+
+
 def _write(data, entries):
+    """The verdicts file. Closed code or None."""
+    return 'too-many' if len(entries) > MAX_ENTRIES else _replace(data, NAME, _body(entries))
+
+
+def _replace(data, name, body):
     """Atomically (temporary file beside it, fsync, replace). The folder of the chart file must exist (it is never created here) and neither it nor the target may be a link. Closed code or None."""
-    if len(entries) > MAX_ENTRIES:
-        return 'too-many'
-    body = _body(entries)
     if len(body) > MAX_FILE:
         return 'too-large'
     folder = AC._under(data, AC.FOLDER)
     if not AC._chain_ok(data, AC.FOLDER) or not AC._real_dir(folder):
         return 'unavailable'
-    path, tmp = os.path.join(folder, NAME), os.path.join(folder, NAME + '.tmp')
+    path, tmp = os.path.join(folder, name), os.path.join(folder, name + '.tmp')
     for p in (path, tmp):
         if os.path.lexists(p) and AC._lstat_file(p, 1 << 40) is None:
             return 'bad-file'
@@ -394,7 +443,8 @@ def run(job, args, ctx):
             if e is None or e['aerodrome'] != args['icao']:
                 return {'ok': False, 'reason': 'unknown'}
             import charts_delivery as D
-            shown, _na = D.resolve(e, D.context(data))
+            seen = D.context(data)
+            shown, _na = D.resolve(e, seen)
             if D.card_print(e, shown) != args['print']:      # the print of what the card SHOWS, the delivered calage included: one that changed since is never judged unseen
                 return {'ok': False, 'reason': 'changed'}
             if args['verdict'] in ('good', 'bad') and e['georef'] is None and args['print'] == print_of(e):      # no calage read here and none shown: nothing to judge
@@ -403,6 +453,10 @@ def run(job, args, ctx):
             before = entries.get(key)
             entries[key] = after
             token = secrets.token_hex(8)
+            if args['verdict'] in ('good', 'bad'):      # kept BEFORE the verdict is written: a verdict is never there without the calage that it judged
+                g, dg = D.card_georef(e, shown) or e['georef'], (seen['delivered'].get(key) or {}).get('georef')
+                if g and not (dg and all(g.get(k) == dg[k] for k in ('frame', 'box', 'corners'))):      # the DELIVERED calage is not kept: the delivery holds it, and another delivered one is another card
+                    _keep_calage(data, entries, key, args['print'], g)
         why = _write(data, entries)
         if why:
             return {'ok': False, 'reason': why}

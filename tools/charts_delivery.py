@@ -187,7 +187,7 @@ def context(data, root=None, known=None):
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
     lost = {'verdicts': known.get('lost', []), 'export': exp.get('lost', []), 'delivered': deliv.get('lost', [])}
     return {'lost': lost, 'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
-            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
+            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
 
 
 def canon(x):
@@ -238,12 +238,16 @@ def with_georef(e, g):
     return {k: v for k, v in e.items() if k != 'why'} | {'georef': g}
 
 
+def card_georef(e, v):
+    """The calage that the card of `e` shows instead of what this workstation reads, or None."""
+    return v['georef'] if v is not None and v.get('georef') and (v.get('source') == 'delivered' or v['verdict'] in ('good', 'bad')) else None
+
+
 def card_print(e, v):
     """The print of the card of `e` under the verdict `v` (`resolve`, or None): of the page, or, where the card shows the DELIVERED calage (and a `good` or `bad` given on it), of the page WITH it. A
     gesture sends it back: a calage that changed since it was shown is another card (`changed`), never judged unseen."""
-    if v is not None and v.get('georef') and (v.get('source') == 'delivered' or v['verdict'] in ('good', 'bad')):
-        return CV.print_of(with_georef(e, v['georef']))
-    return CV.print_of(e)
+    g = card_georef(e, v)
+    return CV.print_of(e if g is None else with_georef(e, g))
 
 
 def judged(e, lv, ctx):
@@ -254,6 +258,9 @@ def judged(e, lv, ctx):
         return e
     if lv['verdict'] not in ('good', 'bad') or lv['icao'] != e['aerodrome']:
         return None
+    kept = ctx['calages'].get((e['sha256'], e['page'], lv['print']))      # the calage that was judged, kept beside the verdicts (SOG-0938)
+    if kept is not None and lv['print'] == CV.print_of(with_georef(e, kept)):
+        return with_georef(e, kept)
     for held in (ctx['delivered'], ctx['export']):
         d = held.get((e['sha256'], e['page']))
         if d is not None and d['icao'] == e['aerodrome'] and d['kind'] in ('good', 'manual'):

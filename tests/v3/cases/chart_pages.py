@@ -4902,7 +4902,7 @@ def k1778(c):
         for i in range(CV.UNDO_KEEP + 5):
             ask(key(1, verdict='good' if i % 2 else 'bad'))
         c.eq(len(CV._UNDO) <= CV.UNDO_KEEP, True, 'the memory of the tokens is bounded', what='undo bound')
-        # the print: a rebuilt page makes good and bad void, not manual and not-a-map
+        # the print: under a rebuilt page a « good » keeps the calage that was judged (SOG-0938), a manual calage and « not a map » follow the page
         doc = A.parse(open(file, 'rb').read())
         doc['pages'][0]['georef']['corners'] = [[1.5, 45.0], [2.5, 45.0], [2.5, 44.0], [1.5, 44.0]]
         ask(key(1, verdict='good'))
@@ -4911,7 +4911,8 @@ def k1778(c):
         with open(file, 'wb') as f:
             f.write(raw(A, doc))
         after = cards()
-        c.eq((before[1]['status'], after[1]['status'], after[2]['status'], after[3]['status']), ('verified', 'pending', 'verified', 'not-a-map'), 'a new calage under a page: the old « good » no longer applies, a manual calage and « not a map » follow the page', what='print')
+        c.eq((before[1]['status'], after[1]['status'], after[2]['status'], after[3]['status']), ('verified', 'verified', 'verified', 'not-a-map'), 'a new calage under a page: the « good » stays, a manual calage and « not a map » follow the page', what='print')
+        c.eq(after[1]['georef']['corners'], before[1]['georef']['corners'], 'with the calage that was judged, not the new one', what='kept calage')
         # a file that cannot be read is never replaced, never read
         saved = open(vfile, 'rb').read()
         with open(vfile, 'wb') as f:
@@ -4951,7 +4952,7 @@ def k1778(c):
             c.eq(ask(key(1, verdict='bad')), {'ok': False, 'reason': 'busy'}, 'a second writer is refused: busy', what='busy')
         finally:
             CV._WRITE.release()
-        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME]), 'the verb creates no other file', what='no other file')
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES]), 'the verb creates no other file', what='no other file')
     finally:
         d.tmp.cleanup()
     c.eq(('base', 'charts-verdict') in RJ.READ_ONLY or ('base', 'charts-verdict') in RJ.PARALLEL, False, 'a verdict writes: it is neither a read-only nor a parallel verb (it waits for a build and takes the place)', what='not parallel')
@@ -5147,7 +5148,7 @@ def k1803(c):
         text = out.decode()
         c.eq([k for k in ('"at"', '\\\\', ':/', d.root, '.pdf', 'secret_name', 'titleFrom', 'verdictAt', 'token') if k in text], [], 'the file holds no instant, no path, no file name, no token', what='leaks')
         c.eq(out, D.body_of(D.parse(out)['entries']), 'canonical: read and written again gives the same bytes', what='canonical')
-        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, D.NAME]), 'the verb creates no other file', what='files')
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES, D.NAME]), 'the verb creates no other file', what='files')
         c.eq(ask({'action': 'deliver'}), {'ok': False, 'reason': 'nothing'}, 'a second export with nothing new: nothing', what='nothing')
         cs = cards()
         c.eq((cs[K(1)]['delivery'], cs[K(5)]['withdrawal'], cs[K(1)].get('deliveredBehind')), ('exported', 'exported', True), 'the cards say « in the export, not yet in the suite »', what='exported')
@@ -5646,8 +5647,8 @@ def k1831(c):
         c.eq(post(d.root, {'action': 'undo', 'token': rm[1]['token']})[1]['card']['status'], 'nogrid', 'its undo: the same', what='undo')
         c.eq((jb.cur.data['state'], jb.cur.cancel_at, 'seen' in held), ('running', None, False), 'the background reading was neither cancelled, nor replaced, nor finished by the gestures', what='job untouched')
         gate.set()
-        # only verdicts.json was written under data/local/charts/
-        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME]), 'the channel wrote verdicts.json only: neither the chart file nor the file of local sources, no other file', what='one file')
+        # only verdicts.json and the calage judged were written under data/local/charts/
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES]), 'the channel wrote the verdicts and the calage judged only: neither the chart file nor the file of local sources, no other file', what='one file')
         # two gestures at once, on the same file: both written, one after the other, never half a file
         out = []
         pages = [p for p, k in cards().items() if k['status'] in ('pending', 'verified', 'refused')][:2]
@@ -7028,6 +7029,78 @@ def k1858(c):
         with contextlib.redirect_stdout(window):
             got = D.delivery(d.root)
         c.eq((got['deliveredAbsent'], got['delivered'], 'fichier absent du dossier de l’appli' in window.getvalue(), root in window.getvalue()), (True, 0, True, False), 'the absent file is said, and the line carries no path', what='absent')
+    finally:
+        D.ROOT, D.position = saved, real_position
+        d.close()
+
+
+@case('K1859', 'A « good » or « bad » comes back whatever a later reading says (SOG-0938, « the verdict carries its calage »): the calage judged is kept beside the verdicts, so a reading that computes the page otherwise, '
+      'even one that ended while the verdict was given, leaves the card judged with the calage that was judged; the verdicts file keeps its form (an older copy of the suite drops nothing); a calage file that is not '
+      'taken says nothing and is never written over', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 16 Dec 2026: the verdict carries the calage it judges; only the owner takes a verdict back')
+def k1859(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    d = Data()
+    try:
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        s = sha('queue')
+        other = {**_AUTO_GEOREF, 'corners': [[x + 0.5, y] for x, y in _AUTO_GEOREF['corners']]}
+
+        def reading(georef):      # the chart file as a reading leaves it: the same pages, the calage of pages 1 and 2 as given (None: no calage any more)
+            pages = [entry(A, sha256=s, page=n, aerodrome='LFXA', genres=['IAC'], title='PELE 2B', titleFrom='page', genreFrom='review', georef=None if georef is None else dict(georef),
+                           **({'why': 'few-graduations'} if georef is None else {})) for n in (1, 2)]
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(raw(A, document(A, pages)))
+
+        def cards():
+            return {x['page']: x for x in Q.queue(d.root)['cards']}
+
+        def seen():
+            got = cards()
+            return [(got[n]['status'], (got[n].get('georef') or {}).get('corners')) for n in (1, 2)]
+
+        def mark(n, what):
+            return CV.run(_Job(), CV.check({'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': cards()[n]['print'], 'verdict': what}), {'data': d.root})
+        calage = d.path(*A.FOLDER, CV.CALAGES)
+        reading(_AUTO_GEOREF)
+        c.eq([mark(1, 'good')['ok'], mark(2, 'bad')['ok']], [True, True], 'two verdicts', what='verdicts')
+        judged = _AUTO_GEOREF['corners']
+        want = [('verified', judged), ('refused', judged)]
+        c.eq(seen(), want, 'judged, with their calage', what='before')
+        keys = {k for x in json.load(open(d.path(*A.FOLDER, CV.NAME), encoding='utf-8'))['verdicts'] for k in x}
+        c.eq(sorted(keys), ['at', 'icao', 'page', 'print', 'sha256', 'verdict'], 'the verdicts file has no key that an older copy of the suite would refuse', what='format')
+        reading(other)
+        c.eq(seen(), want, 'another calage read: the card keeps the calage judged', what='other calage')
+        reading(None)
+        c.eq(seen(), want, 'no calage read any more: the same', what='no calage')
+        os.makedirs(os.path.join(root, '.git'))
+        c.eq(D.deliver(d.root).get('written'), 2, 'both leave in the export', what='export')
+        held = D.parse(open(d.path(*A.FOLDER, D.NAME), 'rb').read())['entries']
+        c.eq(held[(s, 1)]['georef']['corners'], judged, 'the « good » leaves with the calage judged', what='exported calage')
+        os.remove(d.path(*A.FOLDER, D.NAME))
+        # judged again on the card as shown, then taken back by « Annuler »: the first verdict and its calage come back
+        r = mark(1, 'bad')
+        c.eq((r['ok'], r['card']['status']), (True, 'refused'), 'the kept card can be judged again', what='again')
+        CV.run(_Job(), {'action': 'undo', 'token': r['token']}, {'data': d.root})
+        c.eq(seen(), want, '« Annuler » gives the first back', what='undo')
+        # a calage file that is not taken: the verdicts hold as they did before there was one, a gesture passes, the file is left as it is
+        with open(calage, 'wb') as f:
+            f.write(b'not json')
+        c.eq(seen(), [('uncalibrated', None)] * 2, 'no calage kept: as before', what='broken file')
+        reading(_AUTO_GEOREF)
+        c.eq((seen(), mark(1, 'good')['ok'], open(calage, 'rb').read()), (want, True, b'not json'), 'the gesture passes and the file is not written over', what='left')
+        os.remove(calage)
+        reading(other)
+        c.eq([x[0] for x in seen()], ['pending', 'pending'], 'a verdict with no calage kept (given before): to be judged again, as it was', what='older verdicts')
     finally:
         D.ROOT, D.position = saved, real_position
         d.close()
