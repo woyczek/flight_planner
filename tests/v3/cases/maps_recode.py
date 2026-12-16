@@ -18123,13 +18123,9 @@ _K1860_SEE = r"""() => { const S = window.__mp.S, chip = document.querySelector(
     view: [+c.lng.toFixed(6), +c.lat.toFixed(6), +S.map.getZoom().toFixed(4)], laid: !!S.laid, moved: !!S.userMoved } }"""
 
 
-@case('K1860', 'On a mission map, the chip of the laid chart (its title, « Voir », « × », the opacity slider) is placed under the window of the mission, never under it: '
-      'all its gestures can be touched; dragging its slider changes the chart, never moves the map nor takes the chart away; the window folded, the chip goes back to '
-      'the top', 'K', tags=('maps',), designs=('standard',), night=False,
-      rule='the ergonomist (through the relay, 16 Dec 2026): the mission map shares the chip — if a chart can be laid there, a case holds the slider dragged without '
-           'the chart moving, before the lot is said delivered there. A chart is laid on a mission map through the search: « Fiche du terrain », then « Superposer » '
-           'in its « Cartes » section')
-def k1860(c):
+
+def _mission_lay(c):
+    """A mission map (ESSAI1, by its address) and the VAC of LFRS laid from the sheet of the aerodrome found by the search (K1860, K1861)."""
     import base64
     pdf = _d384_pdf()
     c.page.goto(c.base + '/frame/manifest.webmanifest')
@@ -18153,6 +18149,17 @@ def k1860(c):
     c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the chart laid')
     c.js("() => { const b = document.querySelector('.mp-find .mp-find-x'); b?.click(); return true }")
     c.wait(600)
+
+
+
+@case('K1860', 'On a mission map, the chip of the laid chart (its title, « Voir », « × », the opacity slider) is placed under the window of the mission, never under it: '
+      'all its gestures can be touched; dragging its slider changes the chart, never moves the map nor takes the chart away; the window folded, the chip goes back to '
+      'the top', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='the ergonomist (through the relay, 16 Dec 2026): the mission map shares the chip — if a chart can be laid there, a case holds the slider dragged without '
+           'the chart moving, before the lot is said delivered there. A chart is laid on a mission map through the search: « Fiche du terrain », then « Superposer » '
+           'in its « Cartes » section')
+def k1860(c):
+    _mission_lay(c)
     a = c.js(_K1860_SEE)
     c.eq([a['chip'], a['mission'], a['mbar']], [True, 'ESSAI1', True], 'a chart laid on the mission map, the window of the mission shown', what='state')
     c.ok(a['gap'] is not None and a['gap'] >= 0, str(a), 'the chip begins under the window of the mission (red before: under it, covered)')
@@ -18176,4 +18183,55 @@ def k1860(c):
     c.wait(300)
     d = c.js(_K1860_SEE)
     c.ok(d['top'] <= 12 and d['hit'] == [True, True, True], str(d), 'the window folded: the chip is back at the top of the map')
+    c.check_errors()
+
+
+_K1861_WIN = r"""() => { const mb = document.querySelector('.mp-mbar'), q = s => !!mb && !mb.hidden && !!mb.querySelector(s);
+  return { shown: !!mb && !mb.hidden, line: q('[data-mbline]'), title: mb && !mb.hidden ? mb.querySelector('.mp-mb-t')?.textContent || '' : '', lists: q('.mp-mb-sel') || q('.mp-mb-theme'),
+    h: mb && !mb.hidden ? Math.round(mb.getBoundingClientRect().height) : 0, laid: !!window.__mp.S.laid } }"""
+
+
+@case('K1861', 'On a mission map at a narrow screen (760 px and less), laying a chart folds the window of the mission to its title line; taking the chart away gives the '
+      'window the state it had BEFORE (folded by the pilot: it stays folded); on a large screen nothing moves', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='the ergonomist (through the relay, 16 Dec 2026): at the narrow screen ONLY (the threshold of the frame, 760 px and less), laying a chart folds the window '
+           'of the mission to its title line; taking the chart away gives the window back the state it had BEFORE — folded by the pilot, it stays so; on a large '
+           'screen nothing moves. A case (lay → folded; take away → given back) and a capture at 390')
+def k1861(c):
+    _mission_lay(c)
+    a = c.js(_K1861_WIN)
+    if c.width > 760:
+        c.eq([a['laid'], a['shown'], a['line'], a['lists']], [True, True, False, True], 'a large screen: the window of the mission stays whole with a chart laid', what=str(a))
+        c.check_errors()
+        return
+    c.eq([a['laid'], a['shown'], a['line'], a['lists'], bool(a['title'])], [True, True, True, False, True],
+         'laid at 390: the window is folded to its title line (its title, « + », « − », « × »; no lists) — red before: whole', what=str(a))
+    s = c.js(_K1860_SEE)
+    c.ok(s['gap'] is not None and s['gap'] >= 0 and s['hit'] == [True, True, True], str(s), 'the chip under the title line, all its gestures under the finger')
+    c.shot(f'K1861_standard_{c.width}_fr_line.png')
+    # taken away: the window whole again (the state it had before)
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='the chart taken away')
+    b = c.js(_K1861_WIN)
+    c.eq([b['shown'], b['line'], b['lists']], [True, False, True], 'taken away: the window is whole again', what=str(b))
+    # « + » on the title line gives the window back to the pilot: taking the chart away then changes nothing
+    c.tap('[data-ad-charts] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid again')
+    c.until("() => !!document.querySelector('.mp-mbar [data-mbline]')", timeout=3000, what='the title line again')
+    c.tap('.mp-mbar [data-mbline]')
+    d = c.js(_K1861_WIN)
+    c.eq([d['laid'], d['shown'], d['line'], d['lists']], [True, True, False, True], '« + »: the window whole, the chart still laid', what=str(d))
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    # folded by the pilot (« − »: the window hidden) before laying: it stays folded when the chart is laid, and when it is taken away
+    c.tap('.mp-mbar [data-mbmin]')
+    c.until("() => document.querySelector('.mp-mbar').hidden", timeout=4000, what='folded by the pilot')
+    c.tap('[data-ad-charts] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid with the window folded')
+    e = c.js(_K1861_WIN)
+    c.eq([e['laid'], e['shown']], [True, False], 'folded by the pilot: laying a chart leaves it folded', what=str(e))
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    c.wait(300)
+    g = c.js(_K1861_WIN)
+    c.eq(g['shown'], False, 'taken away: the window stays as the pilot left it, folded', what=str(g))
     c.check_errors()

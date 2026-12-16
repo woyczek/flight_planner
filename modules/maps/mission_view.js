@@ -560,6 +560,12 @@ export function missionEvents() {
   S.mbarEl.addEventListener('click', e => {
     if (e.target.closest('[data-mbmin]')) { // replier : rien n'est abandonné, un bouton de la colonne la rouvre (SOG-0311)
       S.mbarFold = true;
+      S.mbarLine = false; // le geste du pilote : retirer la carte posée ne la rouvre pas (K1861)
+      return bannerFill();
+    }
+    if (e.target.closest(
+        '[data-mbline]')) { // la ligne de titre (une carte posée à l'écran étroit, K1861) : « + » rend la fenêtre entière
+      S.mbarLine = false;
       return bannerFill();
     }
     if (e.target.closest('[data-mbkeep]')) { // la question d'abandon, dans la fenêtre : garder (le choix sûr, aussi Échap)
@@ -580,6 +586,8 @@ export function missionEvents() {
     bannerFill();
   };
   S.missionBtn?.addEventListener('click', open);
+  S.mbarRefill =
+    bannerFill; // la carte posée (chart_overlay.js) replie la fenêtre à sa ligne de titre et la rend, sans importer ce module (K1861)
   const off = () => S?.missionBtn?.removeEventListener('click', open),
     id = S.missionId || S.missionAside;
   if (!id) return off;
@@ -627,10 +635,10 @@ export function bannerFill() {
     ask = on && S.mbarAsk && !!S.missionAside, // la question d'abandon, dans la fenêtre
     html = ask ? `<div class="mp-mb-top"><b class="mp-mb-t">${esc(M.title || M.id || id)}</b></div>
 <p class="mp-mb-ask" role="alertdialog" aria-label="${esc(tt(TX.mbAbandonAsk, { id }))}">${esc(tt(TX.mbAbandonAsk, { id }))}</p>
-<div class="mp-mb-act"><button type="button" class="f-btn primary" data-mbkeep>${esc(tt(TX.mbKeep))}</button><button type="button" class="f-btn" data-mbyes>${esc(tt(TX.mbAbandonOk))}</button></div>` : on ? `<div class="mp-mb-top"><b class="mp-mb-t">${esc(M.title || M.id || id)}</b><button type="button" class="mp-mb-x mp-mb-min" data-mbmin title="${esc(tt(TX.mbFold))}" aria-label="${esc(tt(TX.mbFold))}">−</button><button type="button" class="mp-mb-x" data-mbx title="${esc(tt(TX.mbRemove))}" aria-label="${esc(tt(TX.mbRemove))}">×</button></div>
-<div class="mp-mb-sub"><span class="mp-mb-id">${esc(M.id || id)}</span>${fam ? ` · <span class="mp-mb-fam">${esc(fam)}</span>` : ''}</div>${mapSel}${themeSel}` : loading ? `<div class="mp-mb-top"><b class="mp-mb-t">${esc(id)}</b></div>
+<div class="mp-mb-act"><button type="button" class="f-btn primary" data-mbkeep>${esc(tt(TX.mbKeep))}</button><button type="button" class="f-btn" data-mbyes>${esc(tt(TX.mbAbandonOk))}</button></div>` : on ? `<div class="mp-mb-top"><b class="mp-mb-t">${esc(M.title || M.id || id)}</b>${S.mbarLine ? `<button type="button" class="mp-mb-x" data-mbline title="${esc(tt(TX.mbOpen))}" aria-label="${esc(tt(TX.mbOpen))}">+</button>` : ''}<button type="button" class="mp-mb-x mp-mb-min" data-mbmin title="${esc(tt(TX.mbFold))}" aria-label="${esc(tt(TX.mbFold))}">−</button><button type="button" class="mp-mb-x" data-mbx title="${esc(tt(TX.mbRemove))}" aria-label="${esc(tt(TX.mbRemove))}">×</button></div>
+${S.mbarLine ? '' : `<div class="mp-mb-sub"><span class="mp-mb-id">${esc(M.id || id)}</span>${fam ? ` · <span class="mp-mb-fam">${esc(fam)}</span>` : ''}</div>${mapSel}${themeSel}`}` : loading ? `<div class="mp-mb-top"><b class="mp-mb-t">${esc(id)}</b></div>
 <div class="mp-mb-sub" role="status">${esc(tt(TX.mbLoading))}</div>` : '';
-  if (!on && !loading) S.mbarFold = S.mbarAsk = false; // plus de mission : plus de fenêtre repliée, plus de question
+  if (!on && !loading) S.mbarFold = S.mbarAsk = S.mbarLine = false; // plus de mission : plus de fenêtre repliée, plus de question
   const shown = (on || loading) && !S.mbarFold;
   if (el.hidden === shown) el.hidden = !shown;
   if (S.missionBtn && S.missionBtn.hidden === (on && !!S.mbarFold)) S.missionBtn.hidden = !(on && !!S

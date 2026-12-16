@@ -192,9 +192,23 @@ function lay(row, done) {
     done // le redessin du bloc (« Superposer » ou « Retirer » de la ligne)
   };
   S.laid = L;
+  missionLine(true);
   chipDraw();
   done();
   load(S, L, done);
+}
+
+/** À l'écran étroit seulement (le seuil du cadre, 760 px et moins), poser une carte replie la fenêtre de la mission à sa ligne de titre ; retirer la
+ *  carte lui rend l'état qu'elle avait avant (l'ergonome, 16 déc. 2026, K1861). Repliée par le pilote (« − », la fenêtre cachée), absente ou posant sa
+ *  question d'abandon, elle ne bouge pas ; un geste du pilote sur la fenêtre (« + », « − ») la lui rend, et retirer la carte ne la touche plus. Sur
+ *  grand écran, rien ne bouge. La fenêtre se redessine par S.mbarRefill (mission_view.js bannerFill : ce bloc, lu aussi par Maintenance › Cartes,
+ *  n'importe pas la Carte). */
+function missionLine(laying) {
+  if (laying ? S.mbarLine || S.mbarFold || S.mbarAsk || !S.mbarEl || S.mbarEl.hidden || !matchMedia('(max-width: 760px)').matches : !S
+    .mbarLine)
+    return;
+  S.mbarLine = laying;
+  S.mbarRefill?.();
 }
 
 /** Retirer la carte posée (la source et sa couche, le dessin rendu à la mémoire, la pastille). */
@@ -202,6 +216,7 @@ export function unlay(done) {
   const L = S?.laid;
   if (!L) return;
   S.laid = null;
+  missionLine(false);
   L.ctrl.abort();
   L.handle?.remove();
   S.ctx?.dismissNote?.(AWAY); // « Carte posée hors de l'écran » ne tient plus
