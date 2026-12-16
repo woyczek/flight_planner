@@ -282,7 +282,8 @@ function drawSide() {
     side = $('[data-side]');
   if (!c) return put(side, '');
   if (V.adjust) {
-    const from = V.adjust.fromView ? TXP.fromView : V.adjust.fromNothing ? TXP.fromNothing : c.method === 'manual' ? TXP.fromManual : c
+    const from = V.adjust.from === 'view' ? TXP.fromView : V.adjust.from === 'runway' ? TXP.fromRunway : V.adjust.fromNothing ? TXP
+      .fromNothing : c.method === 'manual' ? TXP.fromManual : c
       .method === 'publisher' ? TXP
       .fromPublisher : TXP.fromAuto;
     return put(side,
@@ -499,6 +500,8 @@ async function loadTraces() {
     c = cardOf(me.key);
   clearTimeout(me.ask); // la redemande des tracés du lecteur se repose à chaque lecture
   if (!c || !me.plate?.onMap || me.which === 'old') return;
+  await placeRead(c);
+  if (V !== me || cardOf(me.key) !== c) return;
   // l'aide de calage (les points de la base sous la planche) se lit avec les tracés : un genre qui n'en a pas rend null
   const corners = startGeoref(c)?.georef.corners,
     [data, aids] = await Promise.all([readTraces(me.ctx.aerodb, c), corners ? readAids(me.ctx.aerodb, c, corners) : null]);
@@ -553,6 +556,9 @@ async function showPlate(keepView = false) {
   me.traces = null;
   me.aids = null;
   drawSide();
+  // l'échelle du départ lit la piste d'un terrain absent de la base : lue avant de dire si « Caler à la main » est offert
+  await placeRead(c);
+  if (V !== me || cardOf(me.key) !== c) return;
   const old = me.which === 'old' && c.previous,
     r = await me.pane.show(c, old ? {
       sha256: c.previous.sha256,
@@ -799,30 +805,62 @@ function startGeoref(c) {
       corners: M.startCorners(c.box, place.at, M.startScale(c))
     },
     fromNothing: true,
-    fromView: place.view
+    from: place.from
   };
 }
 
-/** Où poser une page sans calage : la position du terrain dans la base ; sinon le centre de la vue OUVERTE (le pilote l'a amenée sur le terrain) ; sinon nulle part
- *  (aucun lieu inventé : l'ajustement n'est pas proposé, la cause est dite). */
+/** La position du terrain dans la base, telle que la file la donne, ou null. */
+const atBase = icao => {
+  const a = V.airfields.find(x => x.icao === icao);
+  return Number.isFinite(a?.lat) && Number.isFinite(a?.lon) ? a : null;
+};
+
+/** La piste d'un terrain d'après les procédures, lue une fois : `at` (null tant qu'elle n'est pas lue, ou sans piste à dessiner), `read` sa lecture. */
+function runwayOf(icao) {
+  let r = V.runways.get(icao);
+  if (!r) {
+    const A = V.ctx.aerodb;
+    r = {
+      at: null
+    };
+    r.read = Promise.resolve().then(() => A?.runways?.(icao)).then(M.runwayCentre).catch(() => null).then(at => {
+      r.at = at;
+    });
+    V.runways.set(icao, r);
+  }
+  return r;
+}
+
+/** L'ÉCHELLE du départ d'une page sans calage, la seule : la position du terrain dans la base ; sinon la piste de ses procédures ; sinon le centre de la
+ *  vue OUVERTE (le pilote l'a amenée sur le terrain) ; sinon nulle part (aucun lieu inventé : l'ajustement n'est pas proposé, la cause est dite). */
 function startPlace(c) {
-  const a = V.airfields.find(x => x.icao === c.icao);
-  if (Number.isFinite(a?.lat) && Number.isFinite(a?.lon)) return {
-    at: a,
-    view: false
+  const field = atBase(c.icao);
+  if (field) return {
+    at: field,
+    from: 'field'
   };
-  const at = V.pane?.center?.();
-  return at ? {
-    at,
-    view: true
+  const runway = runwayOf(c.icao).at;
+  if (runway) return {
+    at: runway,
+    from: 'runway'
+  };
+  const view = V.pane?.center?.();
+  return view ? {
+    at: view,
+    from: 'view'
   } : null;
 }
+
+/** Ce que l'échelle doit avoir lu avant de répondre pour cette carte. */
+const placeRead = c => !c || c.georef || atBase(c.icao) ? null : runwayOf(c.icao).read;
 
 /** « Caler à la main » : la planche posée (au centre du terrain si elle n'avait pas de calage), puis l'ajustement. */
 async function byHand() {
   const me = V,
-    c = cardOf(me.key),
-    start = c && startGeoref(c);
+    c = cardOf(me.key);
+  await placeRead(c);
+  if (V !== me || cardOf(me.key) !== c) return;
+  const start = c && startGeoref(c);
   if (!start) return note(t(c && !c.georef && !c.box ? TXP.notMeasured : TXP.plateBad), 'warn', {
     key: NOTE
   });
@@ -848,7 +886,7 @@ async function byHand() {
     session,
     box: start.georef.box,
     fromNothing: start.fromNothing,
-    fromView: !!start.fromView,
+    from: start.from,
     start: JSON.stringify(session.corners())
   };
   me.ctx.unsaved?.(() => moved());
@@ -1092,6 +1130,7 @@ export async function mountPlanches(el, ctx) {
     off,
     cards: [],
     airfields: [],
+    runways: new Map(), // la piste (procédures) des terrains absents de la base, lue une fois
     flight: null,
     chip: 'pending',
     type: 'all',

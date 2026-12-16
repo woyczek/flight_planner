@@ -2580,3 +2580,27 @@ def l1450(c):
     shot = Image.open(SHOTS / f'L1450_en_ajustement_{c.width}_{c.lang}.png').convert('RGB')
     purple = sum(1 for r, g, b in shot.crop((545, 105, 980, 750)).getdata() if abs(r - 0x7b) < 30 and abs(g - 0x1f) < 40 and abs(b - 0xa2) < 30)
     c.ok(purple > 60, f'{purple} pixels of the colour of the runway on the map, in adjustment', 'the runway is still seen')
+
+@case('L1451', 'Cartes: the ladder of the starting position — a page never calibrated, an airfield that is not in the base but whose procedures give its runway: « Caler à la main » lays the chart on that runway, which is seen', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 16 December 2026: airfield of the base, else runway of the procedures, else centre of the view; one function')
+def l1451(c):
+    if c.width < 1000:
+        return
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXD')
+    runway = [{'id': '14', 'lat': a['lat'] + .01, 'lon': a['lon'] - .02}, {'id': '32', 'lat': a['lat'] - .01, 'lon': a['lon'] + .02}]
+    _open(c, aids={'missing': ['LFXD'], 'runwaysBy': {'LFXD': runway}}, airfields=[x if x['icao'] != 'LFXD' else {'icao': 'LFXD'} for x in AIRFIELDS])
+    c.js(_AIDS_PAINTER)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+    c.until("!!document.querySelector('[data-planches] [data-gesture=byHand]:not([disabled])')", timeout=25000, what='« Caler à la main » is offered: the runway gives a place')
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    if c.lang == 'fr':
+        c.ok('Position initiale\u202f: la planche sur la piste du terrain' in c.text('[data-planches] [data-side]'), c.text('[data-planches] [data-side]'), 'where the chart starts')
+    c.page.wait_for_timeout(1500)      # the map paints after its layer is added
+    _shot(c, 'L1451_depart_sur_la_piste')
+    from PIL import Image
+    shot = Image.open(SHOTS / f'L1451_depart_sur_la_piste_{c.width}_{c.lang}.png').convert('RGB')
+    purple = sum(1 for r, g, b in shot.crop((545, 105, 980, 750)).getdata() if abs(r - 0x7b) < 30 and abs(g - 0x1f) < 40 and abs(b - 0xa2) < 30)
+    c.ok(purple > 60, f'{purple} pixels of the colour of the runway on the map', 'the runway is in the picture')

@@ -368,3 +368,11 @@ export function runwayLines(list) {
   }
   return out;
 }
+/** Le milieu des pistes que `runwayLines` dessine ({ lat, lon }), ou null : on ne pose rien sur une piste qui ne se verrait pas. */
+export function runwayCentre(list) {
+  const ends = runwayLines(list).flat();
+  return ends.length ? {
+    lon: ends.reduce((s, p) => s + p[0], 0) / ends.length,
+    lat: ends.reduce((s, p) => s + p[1], 0) / ends.length
+  } : null;
+}

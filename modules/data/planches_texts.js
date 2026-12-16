@@ -547,6 +547,11 @@ export const TXP = {
     'Ausgangsposition: das Blatt in der Mitte des Flugplatzes',
     'Posición inicial: la carta en el centro del aeródromo'
   ],
+  // le terrain n'est pas dans la base mais les procédures donnent sa piste (la légende dit d'où elle vient)
+  fromRunway: ['Position initiale : la planche sur la piste du terrain', 'Starting position: the chart on the runway of the airfield',
+    'Ausgangsposition: das Blatt auf der Piste des Flugplatzes',
+    'Posición inicial: la carta sobre la pista del aeródromo'
+  ],
   // le terrain n'a pas de position dans la base (une hélistation…) : la planche est posée au centre de la vue, que le pilote a amenée sur le terrain
   fromView: ['Position initiale : le centre de la vue. Ce terrain n’a pas de position dans la base.',
     'Starting position: the centre of the view. This airfield has no position in the base.',
