@@ -391,6 +391,8 @@ def _mark(e, v):
 def _given_back(e, x):
     """The verdict of the entry `x` of the export, as the owner's own again."""
     out = {'sha256': x['sha256'], 'page': x['page'], 'icao': x['icao'], 'print': x.get('print') or print_of(e), 'verdict': x['kind'], 'at': _now()}
+    if x['kind'] == 'withdrawn':
+        out['was'] = x['was']
     if x['kind'] == 'manual':
         out['georef'] = _manual({k: x['georef'][k] for k in ('frame', 'box', 'corners')})
     return out
@@ -403,45 +405,50 @@ def _remember(token, key, before, after):
 
 
 def _withdraw(data, doc, entries, args):
-    """`withdraw` / `withdraw-undo`: the owner takes back the verdict DELIVERED with the suite for a page, or (SOG-0938) one that is SAVED in the export and not delivered (a local entry `withdrawn`, which the next
-    export writes as an explicit entry), or takes that back while nothing has been exported. A verdict that never left this station is simply taken away: the answer carries a `token` for `undo`. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo), `no-delivered` (neither a
-    delivered verdict nor a saved one for the page), `local-verdict` (the owner's own verdict is above the delivered one: undo that first), `exported` (the withdrawal is in the export).
-    → { ok: True, card } | { ok: False, reason }."""
+    """`withdraw` / `withdraw-undo` (SOG-0938). `withdraw` takes away the verdict SHOWN. Newer than what is under it (saved in the export, delivered with the suite, or nothing): what is under comes back, nothing
+    is written for the export, the answer carries a `token` for `undo` and, when a verdict came back, `withdrawTo: { from: 'export' | 'delivered', v }`. Delivered, or saved in the export: a local entry
+    `withdrawn`, which the next export writes; `withdraw-undo` takes that back while nothing has been exported. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo),
+    `no-delivered` (nothing to take away), `local-verdict` (saved over another delivered verdict), `export-unread` (nobody can say what is under it), `exported` (the withdrawal is in the export).
+    → { ok: True, card, token?, withdrawTo? } | { ok: False, reason }."""
     import charts_delivery as D
     key = (args['sha256'], args['page'])
     e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
     if e is None or e['aerodrome'] != args['icao']:
         return {'ok': False, 'reason': 'unknown'}
-    ctx, cur, token = D.context(data), entries.get(key), None
+    ctx, cur, token, back = D.context(data), entries.get(key), None, None
     d, x = (held if held is not None and held['icao'] == args['icao'] else None for held in (ctx['delivered'].get(key), ctx['export'].get(key)))
     if args['action'] == 'withdraw':
         mine = cur if cur is not None and cur['verdict'] != 'withdrawn' else None
-        if d is not None and d['kind'] != 'withdrawn':
-            if mine is not None:
-                return {'ok': False, 'reason': 'local-verdict'}
-            was, pr = d['kind'], None
-        elif d is None and x is not None and x['kind'] != 'withdrawn':
-            was, pr = x['kind'], D.mark_of(e, x)
-            if mine is not None and not D.takes_back(e, mine['verdict'], _mark(e, mine), x):      # a newer verdict of the owner, not saved yet, is above the saved one
-                return {'ok': False, 'reason': 'local-verdict'}
-        elif mine is not None and (d is None or d['kind'] == 'withdrawn') and (x is None or x['kind'] == 'withdrawn'):
-            # never left this station: the verdict is taken away, nothing goes to the export, and `undo` with the token gives it back. An export that cannot be read to say so: the trace, as « Annuler » leaves it
-            was, pr = None, None
-            if ctx['exportRefused'] or (x is None and ctx['exportDropped']):
-                entries[key] = _taken_back(e, key, args['icao'], mine['verdict'], _mark(e, mine) or mine['print'])
+        under = D.beneath(e, mine, ctx) if mine is not None else None
+        if under is not None:
+            # the verdict shown is newer than what is under it: IT is taken away and what was under comes back. Nothing goes to the export; `undo` with the token gives it again, as it was
+            if ctx['exportRefused'] or (x is None and ctx['exportDropped']):      # nobody can say what is under it
+                return {'ok': False, 'reason': 'export-unread'}
+            origin, held = under
+            if origin == 'export':
+                entries[key] = _given_back(e, held)
             else:
                 del entries[key]
             token = secrets.token_hex(8)
+            if held is not None and held['kind'] != 'withdrawn':
+                back = {'from': origin, 'v': held['kind']}
         else:
-            return {'ok': False, 'reason': 'no-delivered'}
-        if was is not None and (cur is None or cur['verdict'] != 'withdrawn'):
-            entries[key] = _taken_back(e, key, args['icao'], was, pr)
+            if d is not None and d['kind'] != 'withdrawn':
+                if mine is not None and not D.takes_back(e, mine['verdict'], _mark(e, mine), d):      # saved over another delivered verdict: not decided yet
+                    return {'ok': False, 'reason': 'local-verdict'}
+                was, pr = d['kind'], None
+            elif x is not None and x['kind'] != 'withdrawn':
+                was, pr = x['kind'], D.mark_of(e, x)
+            else:
+                return {'ok': False, 'reason': 'no-delivered'}
+            if cur is None or cur['verdict'] != 'withdrawn':
+                entries[key] = _taken_back(e, key, args['icao'], was, pr)
     else:
         if cur is None or cur['verdict'] != 'withdrawn':
             return {'ok': False, 'reason': 'unknown'}
         if x is not None and x['kind'] == 'withdrawn':
             return {'ok': False, 'reason': 'exported'}
-        if d is None and x is not None:      # a saved verdict that is not delivered: what comes back is what the export holds
+        if (d is None or d['kind'] == 'withdrawn') and x is not None:      # a saved verdict that is not delivered: what comes back is what the export holds
             entries[key] = _given_back(e, x)
         else:
             del entries[key]
@@ -452,6 +459,8 @@ def _withdraw(data, doc, entries, args):
     if token:
         _remember(token, key, cur, entries.get(key))
         out['token'] = token
+    if back and (out['card'] or {}).get('verdict') == back['v']:      # « revenu », never « retiré »: said only when the card does show it
+        out['withdrawTo'] = back
     return out
 
 

@@ -5121,7 +5121,9 @@ def k1803(c):
         put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO}, {**e1, 'page': 2, 'kind': 'not-a-map'}, {**e1, 'page': 3, 'kind': 'manual', 'georef': dict(MAN)}, {**e1, 'page': 8, 'kind': 'bad', 'print': cards()[K(8)]['print']},
              {**e1, 'page': 5, 'kind': 'not-a-map'}])
         c.eq((ask({**page, 'page': 4})['reason'], ask({**page, 'page': 10})['reason'], ask({**page, 'icao': 'LFXB'})['reason']), ('no-delivered', 'unknown', 'unknown'), 'withdraw: nothing delivered for the page, no such page, not the aerodrome\'s: refused', what='withdraw refused')
-        c.eq(ask({**page, 'page': 8})['reason'], 'local-verdict', 'withdraw above a verdict of mine: refused, undo that first', what='local verdict')
+        r8 = ask({**page, 'page': 8})
+        c.eq((r8['ok'], r8['card'].get('verdict'), r8['card'].get('source'), ask({'action': 'undo', 'token': r8['token']})['ok']), (True, 'bad', 'delivered', True),
+             'withdraw on a verdict of mine above the delivered one: mine is taken away, the delivered one comes back, « Annuler » gives mine again', what='local verdict')
         c.eq(5 in listing(), False, 'the Map: a page delivered as not a map is left out', what='map before')
         r = ask({**page, 'page': 5})
         c.eq((r['ok'], fl(r['card'])[:5], r['card']['withdrawal'], 'verdictAt' in r['card']), (True, ('uncalibrated', None, None, None, None), 'todo', False), 'withdraw: the page is back to what the reader says, the withdrawal waits for the export', what='withdrawn')
@@ -5238,6 +5240,7 @@ def k1804(c):
             "await G.chartDeliver(J(new Error('boom'))),await G.chartDeliver(async()=>'no-launcher'),await G.chartDeliver(J('x'))],"
             "withdraw:[await G.chartWithdraw(J({ok:true,card}),pg),await G.chartWithdrawUndo(J({ok:true,card:(({withdrawal,...x})=>x)(card)}),pg),await G.chartWithdraw(J({ok:true,card,token:'0123456789abcdef'}),pg),await G.chartWithdraw(J({ok:false,reason:'local-verdict'}),pg),"
             "await G.chartWithdraw(J({ok:true,card}),null),await G.chartWithdrawUndo(J({ok:false,reason:'busy'}),pg)].map(x=>x.state+(x.reason||'')),"
+            "back:await (async()=>{const K=(res)=>async()=>async()=>res,w={from:'export',v:'good'},o={ok:true,card,withdrawTo:w};return [(await G.chartWithdraw(K(o),pg)).withdrawTo,(await G.chartWithdrawUndo(K(o),pg)).reason,(await G.chartWithdraw(K({...o,withdrawTo:{...w,from:'x'}}),pg)).reason];})(),"
             "token:await (async()=>{const K=(res)=>async()=>async()=>res,o={ok:true,card,token:'0123456789abcdef'};return [(await G.chartWithdraw(K(o),pg)).token,(await G.chartWithdrawUndo(K(o),pg)).reason,(await G.chartWithdraw(K({...o,token:'x'}),pg)).reason];})(),"
             "asked};")
     r = _cp_run(c, body)
@@ -5252,6 +5255,7 @@ def k1804(c):
     c.eq(r['deliver'], [{'ok': True, 'written': 3}, {'ok': False, 'reason': 'no-repo'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'no-launcher'},
                           {'ok': False, 'reason': 'unavailable'}], 'the export answers { ok, written } or a closed reason', what='deliver')
     c.eq(r['withdraw'], ['ok', 'ok', 'ok', 'refusedlocal-verdict', 'refusedbad-args', 'busy'], 'a withdrawal answers with its card, a refusal is a closed reason, without a page nothing is asked, busy is busy', what='withdraw')
+    c.eq(r['back'], [{'from': 'export', 'v': 'good'}, 'bad-shape', 'bad-shape'], 'what came back travels to the page, on a withdrawal only, in its closed form', what='back')
     c.eq(r['token'], ['0123456789abcdef', 'bad-shape', 'bad-shape'], 'the withdrawal of a verdict never saved gives the token of its undo; withdraw-undo has none; a token of another form is refused', what='token')
     c.eq(r['asked'][0], {'set': 'base', 'verb': 'charts', 'args': {'action': 'delivery'}}, 'the plan is ONE read, without a free parameter', what='asked plan')
     c.eq([a['args'] for a in r['asked'] if a['args'].get('action') == 'deliver'], [{'action': 'deliver'}] * 6, 'the export is asked with its action only, once per gesture (not when there is no launcher)', what='asked deliver')
@@ -7367,25 +7371,60 @@ def k1863(c):
     _withdraw_bench(c, A, body)
 
 
-@case('K1864', 'Taking back a saved verdict never writes over a newer one that is not saved yet (SOG-0938, Sécurisation): `local-verdict`, nothing changes', 'K', tags=('chart-pages',), static=True,
-      rule='No verdict is lost without a word')
+@case('K1864', '« Retirer ce verdict » on a verdict newer than what is under it takes away THAT one, and what was under comes back (SOG-0938): the saved one, over a delivered one too, or the delivered one; the card says '
+      'it before (`withdrawTo`); nothing is written for the export; `undo` gives the newer one back exactly; an export that cannot be read refuses; saved over another delivered verdict: `local-verdict`', 'K',
+      tags=('chart-pages',), static=True, rule='The verdict shown is taken away, never what is under it')
 def k1864(c):
     A = _mod()
 
     def body(d, D, T, export, verdicts):
+        said = lambda n: (T.cards()[n].get('verdict'), T.cards()[n].get('withdrawTo'), T.cards()[n].get('withdrawal'))  # noqa: E731
+        mine = lambda: D.CV.load(d.root)['entries']  # noqa: E731
         T.mark(1, 'good')
         T.mark(3, 'manual', _A_HAND)
         D.deliver(d.root)
         T.mark(1, 'bad')
         T.mark(3, 'manual', _B_HAND)
+        newer, saved = mine(), open(export, 'rb').read()
+        c.eq([said(n) for n in (1, 3)], [('bad', {'from': 'export', 'v': 'good'}, None), ('manual', {'from': 'export', 'v': 'manual'}, None)], 'the card says what would come back', what='announced')
+        answers = [{'ok': True, 'card': T.cards()[n], 'token': '0' * 16} for n in (1, 3)]
+        got = _cp_run(c, 'return ' + json.dumps(answers) + '.map(a=>{const r=CP.acceptVerdict(a,false);return [r.state,r.card&&r.card.withdrawTo];});')
+        c.eq(got, [['ok', {'from': 'export', 'v': 'good'}], ['ok', {'from': 'export', 'v': 'manual'}]], 'and the page accepts these cards, as the launcher writes them', what='page reads them')
+        r = [T.page(n, 'withdraw') for n in (1, 3)]
+        c.eq([(x.get('ok'), x.get('withdrawTo'), bool(x.get('token'))) for x in r], [(True, {'from': 'export', 'v': 'good'}, True), (True, {'from': 'export', 'v': 'manual'}, True)], 'taken away, back to the saved one', what='back')
+        c.eq(([said(n) for n in (1, 3)], T.cards()[3]['georef']['corners'], T.listed(), open(export, 'rb').read() == saved), ([('good', None, None), ('manual', None, None)], _A_HAND, [(1, 'good', None), (3, 'manual', None)], True),
+             'the saved verdicts in their ordinary state, no mark of a withdrawal, the export untouched', what='state')
+        c.eq(([T.ask({'action': 'undo', 'token': x['token']}).get('ok') for x in r], mine() == newer), ([True, True], True), '« Annuler » gives the newer ones back exactly', what='undo')
+        open(export, 'wb').write(b'not json')
         before = open(verdicts, 'rb').read()
-        c.eq(([T.page(n, 'withdraw') for n in (1, 3)], open(verdicts, 'rb').read() == before), ([{'ok': False, 'reason': 'local-verdict'}] * 2, True), 'the newer verdicts stay', what='newer')
-        c.eq(T.page(1, 'withdraw-undo'), {'ok': False, 'reason': 'unknown'}, 'and nothing was taken back', what='nothing back')
+        c.eq((T.page(1, 'withdraw'), open(verdicts, 'rb').read() == before), ({'ok': False, 'reason': 'export-unread'}, True), 'nobody can say what is under it', what='unreadable')
+        open(export, 'wb').write(saved)
+        # over a delivered verdict: never saved, then saved and newer again
+        with open(D.suite_path(), 'wb') as f:
+            f.write(saved)
+        os.remove(export)
+        T.forget()
+        T.mark(1, 'bad')
+        c.eq(said(1), ('bad', {'from': 'delivered', 'v': 'good'}, None), 'the delivered one is under it', what='delivered announced')
+        r = T.page(1, 'withdraw')
+        c.eq((r.get('ok'), r.get('withdrawTo'), said(1), T.listed()), (True, {'from': 'delivered', 'v': 'good'}, ('good', None, None), []), 'it comes back, nothing to save', what='delivered back')
+        T.mark(1, 'bad')
+        D.deliver(d.root)
+        c.eq((said(1), T.page(1, 'withdraw')), (('bad', None, None), {'ok': False, 'reason': 'local-verdict'}), 'saved over another delivered one: not decided, refused', what='saved over delivered')
+        # a delivered withdrawal under a newer saved verdict: it can be taken back too
+        entries = D.parse(open(export, 'rb').read())['entries']
+        gone = {**entries[(T.sha256, 1)], 'kind': 'withdrawn', 'was': 'good'}
+        gone.pop('georef', None)
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({(T.sha256, 1): gone}))
+        r = T.page(1, 'withdraw')
+        c.eq((r.get('ok'), said(1), T.listed()[0]), (True, (None, None, 'todo'), (1, 'withdrawn', 'bad')), 'a withdrawal to save', what='over a withdrawal')
+        c.eq((T.page(1, 'withdraw-undo').get('ok'), said(1)), (True, ('bad', None, None)), 'and its undo gives the saved verdict back', what='over a withdrawal undo')
     _withdraw_bench(c, A, body)
 
 
 @case('K1865', 'A verdict that never left this station is taken back by the same gesture (SOG-0938): nothing is written for the export, the list to save no longer holds it, and `undo` with the answer\'s token gives it '
-      'back; an export that cannot be read at that moment leaves the trace', 'K', tags=('chart-pages',), static=True, rule='No verdict is lost without a word')
+      'back; an export that cannot be read at that moment refuses', 'K', tags=('chart-pages',), static=True, rule='No verdict is lost without a word')
 def k1865(c):
     A = _mod()
 
@@ -7408,6 +7447,6 @@ def k1865(c):
         open(export, 'wb').write(b'not json')
         r = T.page(4, 'withdraw')
         open(export, 'wb').write(good)
-        c.eq((r.get('ok'), [x for x in T.listed() if x[0] == 4]), (True, [(4, 'withdrawn', 'not-a-map')]), 'unreadable at that moment: the trace', what='unreadable')
+        c.eq((r, T.cards()[4]['verdict']), ({'ok': False, 'reason': 'export-unread'}, 'not-a-map'), 'unreadable at that moment: nobody can say what is under it', what='unreadable')
     _withdraw_bench(c, A, body)
 

@@ -233,6 +233,27 @@ def takes_back(e, was, pr, x):
     return x['kind'] == was and (m is None or m == pr)
 
 
+def beneath(e, mine, ctx):
+    """What is under the verdict `mine` of the owner on the page `e`, when `mine` is NEWER than it: `('export', x)` (the saved one), `('delivered', d)`, `(None, None)` (nothing: never saved); None when `mine` is
+    itself what is delivered or saved, so that taking it away is a withdrawal. The one rule of the card (`withdrawTo`) and of the gesture (SOG-0938: the verdict SHOWN is taken away, what was under it comes back)."""
+    key = (e['sha256'], e['page'])
+    d, x = (h if h is not None and h['icao'] == e['aerodrome'] else None for h in (ctx['delivered'].get(key), ctx['export'].get(key)))
+    pr = mark_of(e, {'kind': mine['verdict'], 'georef': mine.get('georef'), 'print': mine['print']})
+    if any(h is not None and h['kind'] != 'withdrawn' and takes_back(e, mine['verdict'], pr, h) for h in (d, x)):
+        return None
+    if x is not None and not (d is not None and canon(x) == canon(d)):
+        return 'export', x
+    return ('delivered', d) if d is not None and d['kind'] != 'withdrawn' else (None, None)
+
+
+def hides(e, lv, key, ctx):
+    """Does the entry `withdrawn` `lv` of the owner take back something: a delivered verdict, or the saved one that it names (over a delivered withdrawal too)?"""
+    d, x = ctx['delivered'].get(key), ctx['export'].get(key)
+    if d is not None and d['kind'] != 'withdrawn':
+        return True
+    return x is not None and takes_back(e, lv['was'], lv['print'], x) and (d is None or x['kind'] != 'withdrawn')
+
+
 def state_of(key, ex, ctx):
     """`delivered` (the same entry is in the delivered file), `exported` (in the export, not yet in the suite) or `todo` for the entry `ex` of the owner."""
     d, x = ctx['delivered'].get(key), ctx['export'].get(key)
@@ -351,8 +372,12 @@ def fields(e, ctx):
         else:
             x['delivery'] = 'delivered'
     lv = ctx['local'].get(key)
-    dk, xe = ctx['delivered'].get(key), ctx['export'].get(key)
-    if lv is not None and lv['verdict'] == 'withdrawn' and (dk['kind'] != 'withdrawn' if dk is not None else xe is not None and takes_back(e, lv['was'], lv['print'], xe)):      # of a delivered verdict, or of one saved in the export (SOG-0938)
+    xe = ctx['export'].get(key)
+    if v is not None and v['source'] == 'local' and not ctx['exportRefused'] and not (xe is None and ctx['exportDropped']):
+        under = beneath(e, ctx['local'][key], ctx)      # what « Retirer ce verdict » would bring back, for the page to say it before the gesture
+        if under is not None and under[1] is not None and under[1]['kind'] != 'withdrawn':
+            x['withdrawTo'] = {'from': under[0], 'v': under[1]['kind']}
+    if lv is not None and lv['verdict'] == 'withdrawn' and hides(e, lv, key, ctx):      # of a delivered verdict, or of one saved in the export (SOG-0938)
         x['withdrawal'] = 'exported' if xe is not None and xe['kind'] == 'withdrawn' else 'todo'
     if na:
         x['notApplied'] = na
@@ -392,8 +417,7 @@ def plan(data, ctx=None):
             e = judged(e, le, ctx)
             if e is None:
                 continue
-        x = ctx['export'].get(key)
-        if le['verdict'] == 'withdrawn' and (d['kind'] == 'withdrawn' if d is not None else x is None or not takes_back(e, le['was'], le['print'], x)):
+        if le['verdict'] == 'withdrawn' and not hides(e, le, key, ctx):
             continue
         ex, _why = leaving(le, e, ctx)
         if ex is None:

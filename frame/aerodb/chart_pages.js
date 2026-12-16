@@ -1010,7 +1010,7 @@
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'notApplied', 'localOnly', 'facts', 'printedScale'
+      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1024,6 +1024,7 @@
     MAX_CARDS = 20000,
     num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi; // NaN et Infinity échouent la comparaison
 
+  const backOk = b => plain(b) && Object.keys(b).length === 2 && ['export', 'delivered'].includes(b.from) && Q_KINDS.includes(b.v);
   const boxOk = b => Array.isArray(b) && b.length === 4 && b.every(v => num(v, -MAX_COORD, MAX_COORD)) && b[2] - b[0] >= 1 && b[3] - b[
     1] >= 1;
   /** Le calage d'une carte : null, ou { frame: 'bl', box, corners (quatre [lon, lat]), blank? (1 à 4 rectangles dans la boîte) } ; false s'il est refusé. */
@@ -1085,6 +1086,7 @@
       .includes(c.localOnly)) return null; // la cause d'un verdict qui reste sur ce poste, fermée
     if (own(c, 'deliveredBehind') && (c.deliveredBehind !== true || c.source !== 'local')) return null;
     if (own(c, 'withdrawal') && (!['todo', 'exported'].includes(c.withdrawal) || own(c, 'verdict') || own(c, 'verdictAt'))) return null;
+    if (own(c, 'withdrawTo') && (c.source !== 'local' || !backOk(c.withdrawTo))) return null;
     if (own(c, 'notApplied') && (!Q_NOT_APPLIED.includes(c.notApplied) || own(c, 'verdict') || own(c, 'withdrawal') || c.notApplied ===
         'print' && c.status !== 'pending' && c
         .status !== 'uncalibrated' && c.status !== 'nogrid')) return null;
@@ -1160,8 +1162,7 @@
       }
     };
   }
-  /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler » : après un verdict, ou le retrait d'un verdict jamais enregistré) } | { state: 'busy' | 'unavailable' } |
-   *  { state: 'refused', reason } (reason : `changed` (la carte a changé depuis celle qu'on a jugée : relire la file), `unknown`, `no-calage`, `too-many`, `too-large`, `bad-file`, `unreadable`, `unwritable`). */
+  /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler » : après un verdict, ou le retrait d'un verdict jamais enregistré) } | { state: 'busy' | 'unavailable' } | { state: 'refused', reason } (reason : `changed` (la carte a changé depuis celle qu'on a jugée : relire la file), `unknown`, `no-calage`, `too-many`, `too-large`, `bad-file`, `unreadable`, `unwritable`). */
   function acceptVerdict(res, undo) {
     if (!plain(res)) return {
       state: 'unavailable'
@@ -1179,15 +1180,15 @@
         reason: 'bad-shape'
       },
       card = !own(res, 'card') ? undefined : res.card === null ? null : queueCard(res.card);
-    if (res.ok !== true || card === undefined || res.card !== null && card === null || Object.keys(res).some(k => !['ok', 'card', 'token']
-        .includes(k)) || undo !== 'may' && own(res, 'token') === !!undo ||
+    const extra = undo === 'may' ? ['ok', 'card', 'token', 'withdrawTo'] : ['ok', 'card', 'token'],
+      odd = own(res, 'withdrawTo') && !backOk(res.withdrawTo) || undo !== 'may' && own(res, 'token') === !!undo;
+    if (res.ok !== true || card === undefined || res.card !== null && card === null || odd || Object.keys(res).some(k => !extra.includes(
+        k)) ||
       own(res, 'token') && (typeof res.token !== 'string' || !/^[0-9a-f]{16}$/.test(res.token))) return bad;
     return {
       state: 'ok',
       card,
-      ...(own(res, 'token') ? {
-        token: res.token
-      } : {})
+      ...Object.fromEntries(['token', 'withdrawTo'].filter(k => own(res, k)).map(k => [k, res[k]]))
     };
   }
   /** `res` avec la réponse du lanceur quand l'état n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state). */
@@ -1236,8 +1237,7 @@
     }, true, launcher);
   /** La livraison (SOG-0903 lot B2) : les verdicts du pilote qui partent avec la prochaine version. `chartDeliveryPlan()` : base/charts { action: 'delivery' } (lecture seule, forme FERMÉE de tools/charts_delivery.py) →
    *  { state: 'ok', repo (un dépôt git à la racine : le poste de l'auteur), toExport, exported, delivered, entries: [{ sha256, page, icao, verdict, kind, was? (le verdict retiré), name?, runway? }], truncated, dropped } | { state: 'busy' | 'unavailable' |
-   *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason, causes?: [{ file, count, cards: [{ icao, page?, kind?, name?, runway? }], more }] } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et
-   *  `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, exported. Un refus dit sa cause en forme fermée (`causeOk`, `unread`). */
+   *  'no-launcher' | 'paired' | 'refused' }. `chartDeliver()` : { ok: true, written } | { ok: false, reason, causes?: [{ file, count, cards: [{ icao, page?, kind?, name?, runway? }], more }] } (busy, no-repo, nothing, too-many, too-large, invalid, bad-file, unavailable, unwritable) ; `chartWithdraw({ sha256, page, icao })` et `chartWithdrawUndo(...)` : comme `chartVerdict`, la carte relue ({ state: 'ok', card }) ; raisons : unknown, no-delivered, local-verdict, export-unread, exported. Un refus dit sa cause en forme fermée (`causeOk`, `unread`). */
   const D_KINDS = ['good', 'bad', 'not-a-map', 'manual', 'withdrawn'],
     D_ROW = ['sha256', 'page', 'icao', 'verdict', 'kind'],
     D_SURE = ['inExport', 'matched', 'deliveredAbsent'], // absents d'un lanceur d'avant : « inconnu », la liste se lit
