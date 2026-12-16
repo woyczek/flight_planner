@@ -71,9 +71,11 @@ export const SHIP_STYLE = `
 /* les deux boutons de la confirmation tiennent sur UNE ligne, à toute largeur */
 [data-planches] .pl-ship .pl-row-btns{display:flex;gap:6px}
 [data-planches] .pl-ship .pl-row-btns button{min-width:0;padding-inline:8px}
-/* l'export bloqué : un groupe par fichier en cause (sa phrase, sa liste), sous les boutons ; rien n'y est caché, c'est la colonne qui défile */
-[data-planches] .pl-ship [data-ship-blocked]{border-left:3px solid var(--sog-warn,#b26a00);padding-left:8px;display:grid;gap:6px;}
-[data-planches] .pl-ship [data-ship-blocked] ul{max-height:none;overflow:visible}
+/* l'export bloqué : le bloc prend la borne de la liste de l'export et défile dedans ; liste ouverte, il la partage avec elle (une seule zone) */
+[data-planches] .pl-ship [data-ship-blocked],[data-planches] .pl-ship [data-ship-zone]{display:grid;gap:6px;align-content:start;max-height:min(26vh,260px);overflow:auto}
+[data-planches] .pl-ship [data-ship-blocked]{border-left:3px solid var(--sog-warn,#b26a00);padding-left:8px}
+[data-planches] .pl-ship [data-ship-zone] [data-ship-blocked]{max-height:none;overflow:visible}
+[data-planches] .pl-ship [data-ship-blocked] ul,[data-planches] .pl-ship [data-ship-zone] ul{max-height:none;overflow:visible}
 `;
 
 /** Une entrée du plan, si elle est bien formée : la clé de la carte, de quoi composer son titre, le verdict écrit et celui qu'il remplace
@@ -130,13 +132,17 @@ export function createShip(host, {
       n: '\u0001'
     })).replace('\u0001', `<strong>${esc(n(v))}</strong>`),
     one = (v, a, b) => v === 1 ? a : b,
-    /** Le bloc de l'export bloqué : une phrase par fichier en cause, ses cartes dessous (lignes vides ici : leur texte est posé par fillBlocked). */
-    blockedHtml = () => blocked ? `<div data-ship-blocked role="status">${blocked.map((g, i) => `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
+    /** Le bloc de l'export bloqué : une tête et un pied dits UNE fois ; entre les deux, une ligne courte par fichier en cause, ses cartes dessous (lignes vides ici :
+     *  leur texte est posé par fillBlocked). */
+    blockedHtml = () => blocked ? `<div data-ship-blocked role="status"><p data-ship-head>${esc(t(T.blockedHead))}</p>${blocked.map((g, i) => `<p data-ship-cause="${g.file}">${esc(M.fill(t(one(g.count, T.blocked1, T.blockedN)), {
       n: n(g.count),
       where: t(T.blockedWhere[g.file]),
-      end: t(g.file === 'delivered' ? T.blockedSuite : T.blockedReport)
+      end: g.file === 'delivered' ? t(T.blockedSuite) : ''
     }))}</p>${g.cards.length || g.more ? `<ul>${g.cards.map((_, j) => `<li data-ship-card="${i}:${j}"></li>`).join('')}${g.more ?
-      `<li data-ship-more>${esc(M.fill(t(one(g.more, T.more1, T.moreN)), { n: n(g.more) }))}</li>` : ''}</ul>` : ''}`).join('')}</div>` : '',
+      `<li data-ship-more>${esc(M.fill(t(one(g.more, T.more1, T.moreN)), { n: n(g.more) }))}</li>` : ''}</ul>` : ''}`).join('')}<p data-ship-foot>${esc(t(T.blockedReport))}</p></div>` : '',
+    /** Sous les boutons de la liste ouverte. Export bloqué : le bloc et la liste partagent UNE zone qui défile, à la borne de la liste, pour que les puces et la
+     *  file restent à l'écran ; sinon la liste seule, à sa borne. */
+    zone = list => blocked ? `<div data-ship-zone>${blockedHtml()}${list}</div>` : list,
     /** Les lignes des cartes en cause, en TEXTE seulement : « LFXA · nom de la carte, page n ». */
     fillBlocked = () => {
       for (const li of host.querySelectorAll('[data-ship-card]')) {
@@ -184,10 +190,10 @@ export function createShip(host, {
     if (open && w) {
       // les deux boutons AVANT la liste : elle peut compter des dizaines de lignes (elle défile seule)
       return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
-        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${blockedHtml()}<p><strong>${
+        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${zone(`<p><strong>${
         esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
         `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
-      ).join('')}</ul><small>${esc(t(T.listNote))}</small>`);
+      ).join('')}</ul><small>${esc(t(T.listNote))}</small>`)}`);
     }
     const lines = [];
     if (w) lines.push(`<p data-ship-waiting>${withN(one(w, T.waiting1, T.waitingN), w)}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${

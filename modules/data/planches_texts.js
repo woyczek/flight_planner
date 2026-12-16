@@ -229,17 +229,16 @@ export const TXP = {
     ],
     saved: ['Export enregistré.', 'Export saved.', 'Export gespeichert.', 'Exportación guardada.'],
     // l'export bloqué par des entrées illisibles ou en double (les mots de l'ergonome, 16/12/2026) : une phrase par fichier en cause
-    blocked1: [
-      'L’export n’a pas été enregistré : {n} entrée illisible ou en double dans {where}. Vos calages restent sur ce poste. {end}',
-      'The export was not saved: {n} unreadable or duplicate entry in {where}. Your calibrations stay on this computer. {end}',
-      'Der Export wurde nicht gespeichert: {n} unlesbarer oder doppelter Eintrag in {where}. Ihre Kalibrierungen bleiben auf diesem Rechner. {end}',
-      'La exportación no se ha guardado: {n} entrada ilegible o duplicada en {where}. Sus calibraciones quedan en este equipo. {end}'
+    blockedHead: ['L’export n’a pas été enregistré. Vos calages restent sur ce poste.',
+      'The export was not saved. Your calibrations stay on this computer.',
+      'Der Export wurde nicht gespeichert. Ihre Kalibrierungen bleiben auf diesem Rechner.',
+      'La exportación no se ha guardado. Sus calibraciones quedan en este equipo.'
     ],
-    blockedN: [
-      'L’export n’a pas été enregistré : {n} entrées illisibles ou en double dans {where}. Vos calages restent sur ce poste. {end}',
-      'The export was not saved: {n} unreadable or duplicate entries in {where}. Your calibrations stay on this computer. {end}',
-      'Der Export wurde nicht gespeichert: {n} unlesbare oder doppelte Einträge in {where}. Ihre Kalibrierungen bleiben auf diesem Rechner. {end}',
-      'La exportación no se ha guardado: {n} entradas ilegibles o duplicadas en {where}. Sus calibraciones quedan en este equipo. {end}'
+    blocked1: ['Dans {where} : {n} entrée illisible ou en double{end}.', 'In {where}: {n} unreadable or duplicate entry{end}.',
+      'In {where}: {n} unlesbarer oder doppelter Eintrag{end}.', 'En {where}: {n} entrada ilegible o duplicada{end}.'
+    ],
+    blockedN: ['Dans {where} : {n} entrées illisibles ou en double{end}.', 'In {where}: {n} unreadable or duplicate entries{end}.',
+      'In {where}: {n} unlesbare oder doppelte Einträge{end}.', 'En {where}: {n} entradas ilegibles o duplicadas{end}.'
     ],
     blockedWhere: {
       verdicts: ['vos verdicts', 'your verdicts', 'Ihren Urteilen', 'sus veredictos'],
@@ -249,9 +248,7 @@ export const TXP = {
       ]
     },
     blockedReport: ['Signalez-le.', 'Report it.', 'Melden Sie es.', 'Comuníquelo.'],
-    blockedSuite: ['Défaut de la suite, à signaler.', 'A defect of the suite, to be reported.', 'Ein Fehler der Suite, bitte melden.',
-      'Defecto de la suite, a comunicar.'
-    ],
+    blockedSuite: [' — défaut de la suite', ' — a defect of the suite', ' — ein Fehler der Suite', ' — defecto de la suite'],
     more1: ['et {n} autre', 'and {n} other', 'und {n} weitere', 'y {n} más'],
     moreN: ['et {n} autres', 'and {n} others', 'und {n} weitere', 'y {n} más'],
     // la cause d'un plan qui ne se lit pas est celle du CADRE (ctx.launcher.state : injoignable, occupé, refus, illisible) ; ceci n'est dit que sans aucune réponse du lanceur à lui passer

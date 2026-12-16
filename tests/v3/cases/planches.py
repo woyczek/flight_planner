@@ -2206,20 +2206,20 @@ def l1444(c):
     got = c.js(said)
     c.eq([g[0] for g in got], ['verdicts', 'export', 'delivered'], 'one group per file of the closed list, in a fixed order; an unknown file says nothing')
     c.eq([len(got[0][2]), got[0][2][-1][:4] in ('et 2', 'and ', 'und ', 'y 2 ')], [8, True], 'seven cards then the rest')
+    ends = c.js("() => [...document.querySelectorAll('[data-planches] [data-ship-head], [data-planches] [data-ship-foot]')].map(p => p.textContent)")
     if c.lang == 'fr':
-        head = 'L’export n’a pas été enregistré\u202f: '
-        keep = ' Vos calages restent sur ce poste. '
-        c.eq([g[1] for g in got], [head + '9 entrées illisibles ou en double dans vos verdicts.' + keep + 'Signalez-le.',
-                                   head + '2 entrées illisibles ou en double dans l’export précédent.' + keep + 'Signalez-le.',
-                                   head + '1 entrée illisible ou en double dans les calages livrés avec la suite.' + keep + 'Défaut de la suite, à signaler.'],
-             'the sentences; the third ends on the defect of the suite, not on an advice')
-        c.eq([got[0][2][0], got[0][2][-1], got[1][2][1], got[2][2][0]], ['LFXA · Approche inventée 1, page 1', 'et 2 autres', 'et 1 autre', 'LFXC · ' + c.js(
-            "() => document.querySelector('[data-planches] [data-ship-blocked] ul:last-of-type li').textContent").split(' · ', 1)[1]], 'the lines of the cards')
+        c.eq(ends, ['L’export n’a pas été enregistré. Vos calages restent sur ce poste.', 'Signalez-le.'], 'the head and the foot, once each')
+        c.eq([g[1] for g in got], ['Dans vos verdicts : 9 entrées illisibles ou en double.', 'Dans l’export précédent : 2 entrées illisibles ou en double.',
+                                   'Dans les calages livrés avec la suite : 1 entrée illisible ou en double — défaut de la suite.'],
+             'one short line per file')
+        c.eq([got[0][2][0], got[0][2][-1], got[1][2][1]], ['LFXA · Approche inventée 1, page 1', 'et 2 autres', 'et 1 autre'], 'the lines of the cards')
     c.ok(not c.js("() => window.__notes.some(n => /export/i.test(n))"), str(c.js("() => window.__notes")), 'no note that would fade: the block says it')
     c.settle()
-    hidden = c.js("() => { const b = document.querySelector('[data-planches] [data-ship-blocked]'); return b.scrollHeight - b.clientHeight }")
-    below = c.js("() => document.querySelector('[data-planches] [data-ship-write]').compareDocumentPosition(document.querySelector('[data-planches] [data-ship-blocked]'))")
-    c.ok(hidden <= 1 and below == 4, str([hidden, below]), 'nothing of the block is hidden in a scroll of its own, and it stands under the buttons')
+    seen = c.js("""() => { const r = document.querySelector('[data-planches]'), box = s => r.querySelector(s).getBoundingClientRect(), z = r.querySelector('[data-ship-zone]');
+      return { zone: z.clientHeight, more: z.scrollHeight - z.clientHeight, under: box('[data-ship-write]').bottom <= box('[data-ship-zone]').top + 1,
+        chips: box('.pl-chips').bottom, row: box('[data-groups] [data-key]').bottom, height: innerHeight } }""")
+    c.ok(seen['zone'] <= min(.26 * seen['height'], 260) + 1 and seen['more'] > 0 and seen['under'], str(seen), 'the block and the list share one bounded zone that scrolls, under the buttons')
+    c.ok(seen['chips'] < seen['height'] and seen['row'] < seen['height'] - 40, str(seen), 'the chips and the first chart of the queue stay on the screen')
     _shot(c, 'L1444_export_bloque')
     c.eq(c.js("() => document.querySelector('[data-planches] [data-ship-write]').disabled"), False, 'the button stays active')
     c.tap('[data-planches] [data-ship-write]')

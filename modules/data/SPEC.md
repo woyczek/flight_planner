@@ -845,10 +845,11 @@ screen. Entries of the plan: `{ sha256, page, icao, kind?, name?, runway?, part?
 `bad`, `manual`, `not-a-map`; `verdict: 'withdrawn'` takes `was`: the verdict withdrawn); an entry out of this form is ignored; `repo: false` = this computer does not deliver. `exported` is the number of verdicts in the export that are
 not yet in the suite.
 **An export refused for its entries** (`{ ok: false, reason: 'invalid', causes: [{ file: 'verdicts' | 'export' | 'delivered', count, cards, more }] }`; the
-ergonomist, 16 Dec 2026): a BLOCK in the delivery block that stays while the export is blocked (never a note that fades), the buttons stay active. One group per
-file at fault: its sentence (« L’export n’a pas été enregistré : {n} entrées illisibles ou en double dans {vos verdicts | l’export précédent | les calages
-livrés avec la suite}. Vos calages restent sur ce poste. » then « Signalez-le. », for the third « Défaut de la suite, à signaler. »), and under it its cards,
-« LFXA · name, page n », seven at most then « et n autres ». A name is a title read in a PDF: written as text only. Removed by an export that is written, or
+ergonomist, 16 Dec 2026): a BLOCK in the delivery block that stays while the export is blocked (never a note that fades), the buttons stay active. Said once at the head, « L’export
+n’a pas été enregistré. Vos calages restent sur ce poste. » ; then one short line per file at fault, « Dans {vos verdicts | l’export précédent | les calages
+livrés avec la suite} : {n} entrées illisibles ou en double. » (the third ends « — défaut de la suite. »), under it its cards, « LFXA · name, page n », seven
+at most then « et n autres » ; said once at the foot, « Signalez-le. ». The block takes the height bound of the export list and scrolls inside it (with the
+list open, both share that one zone), so that the chips and the queue stay on screen at 1280 × 800. A name is a title read in a PDF: written as text only. Removed by an export that is written, or
 when nothing is left to export; a busy or silent launcher leaves it. Without `causes`, the short note of before. Case L1444.
 
 The card carries the state of its verdict: `verdict` (`good`, `bad`, `manual`, `not-a-map`), `source` (`local` \| `delivered`: it is THIS field that says « verdict livré », the screen never deduces it) and `delivery` (`todo`, `exported`, `delivered`, `local-only`), all three or none; `delivery: 'local-only'` (a verdict that cannot leave) comes with `localOnly`, a TEXT, the closed cause (`not-exportable`, `no-airport`, `too-far`): the word of the line is « ce poste seulement », the sheet says one sentence per cause with the verdict in it, and these verdicts are not counted in « n calages relus attendent d’être livrés » (careful: `localOnly` is a number in the plan and a text on the card); `deliveredBehind: true` when a delivered verdict exists behind the one of this computer, `notApplied: 'edition' | 'print' | 'no-airport' | 'too-far'` when
