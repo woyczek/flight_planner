@@ -16,6 +16,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
   and a verdict is in one of three states (to export, in the export, delivered); drawn only on the computer that delivers. The address
   `#data?view=planches&icao=LFXA&sha=<64 hex>&page=2` opens the page on that chart (case L1408).
 
+- Extend the shared Annex ENR package grammar with explicit GEN amendment identity and slash-separated vertical bands. Retain all unparsed vertical notes and incomplete flags; preserve existing users and add exact-bound invented cases.
+
 - Qualify shared ENR source editions from explicit GEN amendment metadata and a matching full visible date. Accept only typographic System/1984 dash variants in closed datum statements; retain datum contradiction guards and existing detached source readings.
 
 - **Albania joins the sources of the Data page** (the author's Albanian profile, 15 Dec 2026): the card of the catalogue, the manual source of the page (« drop the complete eAIP package », points and airways, hand only, personal licence) and the zone `al` in the cycled zones; the sources index and the expectations of K63, K64 and K283 count `albcontrol`. This lot fetches nothing (no host contacted): a partial delivery, declared; the other rungs of the delivery (launcher zip, EAD PDF, eAIP pages, atlas line) are not examined here (SOG-0931). Serbia and Montenegro (SMATSA) stay a proposal outside the catalogue.

@@ -3585,3 +3585,30 @@ Unknown/foreign datum statements, source-identity/date mismatches and missing
 reference originals still refuse. The shared detached package result epoch is
 READING=3, in one place; MAX_PAGES exposes its existing 64-route-member bound.
 Every source remains original input, not a base or a previous interpreted result.
+
+
+### Shared Annex table source variants
+
+The annex_package family keeps exactly {points,segments,extra,stats}, with one
+READING=2 result epoch. The default coverStyle is full-year; gen-amendment uses
+the supplied full visible date and GEN metadata contract above. bandSeparator
+is the closed space/slash choice, default space. No country/host/file branch
+selects a variant. New cover/band variants, or an explicit datumRef, require a
+supplied GEN 2.1 original and the existing explicit datum qualification.
+
+Slash bands read only explicitly printed FL, FT AMSL, SFC/GND and UNL values.
+A lower bound cannot be a prefix of a longer or unknown level token. Reversed,
+unknown or invalid limits remain unknown. The unparsed remainder is retained
+as segment.verticalNotes (listed in extra) and marks the leg incomplete with vertical-notes; a
+minimum flight altitude note is not a silently inferred lower limit, permission
+or aircraft restriction. Own printed distance and two valid agreeing endpoint
+positions are still mandatory. Bad points/legs are counted, never bridged.
+
+MAX_PAGES=64 exposes the route-member bound; native route and point members are
+at most 8,000,000 characters, jointly at most 64 Mi characters. The bounded
+GEN/cover/datum identity helpers retain their stricter source limits. Exact
+page/member boundaries and one-over refusals, both direction senses, physical
+positions, source contradictions, common conversion and disk independence are
+proved on invented pages. Default declared users retain their original reading
+and GeoJSON. Real source replays stay private; a proposal outside live source
+profiles neither registers a country nor proves an ordinary acquisition path.

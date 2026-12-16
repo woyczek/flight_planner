@@ -1,4 +1,7 @@
-"""The family of the eAIP packages in the layout « Table-row-type » of the ENR 3.x: Estonia (SOG-0743, lot B).
+"""READS: supplied original package member texts and explicit layout parameters.
+WRITES: none; returns JSON for data/sia/<zone>/<filename>.geojson assembly.
+
+The family of the eAIP packages in the layout « Table-row-type » of the ENR 3.x: Estonia (SOG-0743, lot B).
 
 Contract `v1-package` (frame/aerodb/SPEC.md § 5 octies): the reader is given the TEXT of the members that the profile names, by role (`cover`, `gen`, `points`, `routes`), and says what the package holds: `identify(members, profile)` the edition, `read(members, profile)` the points and the legs. The archive, its bounds, the names and the writing of the set are the common part.
 
@@ -19,11 +22,14 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
+READING = 2
+MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
 _ROW = re.compile(r'\bTable-row-type-(\d)\b', re.A)
 _DISTANCE = re.compile(r'(\d{1,4}(?:\.\d{1,2})?)(?:\s*NM)?\Z', re.A)
 _BAND = re.compile(r'^\s*(FL\s*\d{2,3}|\d{3,5}\s*FT(?:\s*AMSL)?|UNL)\s+(FL\s*\d{2,3}|\d{3,5}\s*FT(?:\s*AMSL)?|SFC|GND)', re.A | re.I)
+_SLASH_BAND = re.compile(r'^\s*(FL\s*[0-9]{2,3}|[0-9]{3,5}\s*FT(?:\s*AMSL)?|UNL)\s*/\s*(FL\s*[0-9]{2,3}|[0-9]{3,5}\s*FT(?:\s*AMSL)?|SFC|GND)(?![A-Za-z0-9])', re.A | re.I)
 _TRACK = re.compile(r'(\d{3})°', re.A)
 EXTRA = ('nm', 'trueTracks', 'incomplete', 'remarks')
 
@@ -33,6 +39,8 @@ def _layout(profile):
     box = profile.get('layout') or {}
     if not isinstance(box.get('bounds'), list) or len(box['bounds']) != 4 or not isinstance(box.get('headingRow'), int):
         raise Refusal('not-enr', 'the profile does not say the layout of the tables')
+    if box.get('bandSeparator', 'space') not in ('space', 'slash'):
+        raise Refusal('bad-values', 'unknown vertical separator grammar')
     return box
 
 
@@ -48,6 +56,12 @@ def _direction(box):
 
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR of the profile, no-amendment when the date or the amendment is unreadable or of another year."""
+    style = (profile.get('layout') or {}).get('coverStyle', 'full-year')
+    if style == 'gen-amendment':
+        from aip.paired_cover import metadata_edition
+        return metadata_edition(members, profile)
+    if style != 'full-year':
+        raise Refusal('bad-values', 'unknown annex cover grammar')
     return cover_edition(members, profile)
 
 
@@ -65,7 +79,15 @@ def _read(members, profile):
     """{ points, segments, extra, stats } of the package: the points of the ENR 4.4, then the legs of the routes, each leg joined to its two points and kept only if its printed distance agrees with them."""
     box = _layout(profile)
     bounds, direction = box['bounds'], _direction(box)
+    if box.get('coverStyle') == 'gen-amendment' or box.get('bandSeparator') == 'slash' or box.get('datumRef') is not None:
+        from aip.paired_cover import datum
+        datum(members, profile, identify(members, profile)['latest']['date'])
     routes = members['routes'] if isinstance(members['routes'], list) else [members['routes']]
+    if (not isinstance(members.get('points'), str) or not 1 <= len(routes) <= MAX_PAGES
+            or any(not isinstance(page, str) or len(page) > MAX_MEMBER_CHARS for page in routes)
+            or len(members['points']) > MAX_MEMBER_CHARS
+            or sum(map(len, routes)) + len(members['points']) > 64 * 1024 * 1024):
+        raise Refusal('bad-values', 'invalid or oversized table members')
     registry, segments, unread, names = PointRegistry(), [], [], set()
     for table in Tables(members['points'], classes=('ENR-table',)).tables:
         for row in table['rows']:
@@ -82,7 +104,7 @@ def _read(members, profile):
         for table in Tables(page, classes=('ENR-table',)).tables:
             _route(table, box, direction, registry, segments, unread, names)
     points, kept = registry.settle(segments)
-    return {'points': points, 'segments': kept, 'extra': EXTRA,
+    return {'points': points, 'segments': kept, 'extra': EXTRA + (('verticalNotes',) if box.get('bandSeparator') == 'slash' else ()),
             'stats': {'routes': len(names), 'unread': len(unread), 'conflicting_points': len(registry.conflicts), 'precision_reconciled': len(registry.reconciled), 'unjoined': len(unread) + len(segments) - len(kept)}}
 
 
@@ -124,13 +146,17 @@ def _leg(v, box, direction):
     distance = _DISTANCE.fullmatch(v[2]) if len(v) > 3 else None
     if not distance or not 0 < float(distance[1]) <= MAX_NM:
         return {'unread': 'unread-distance'}
-    band = _BAND.match(v[3])
+    band = (_SLASH_BAND if box.get('bandSeparator') == 'slash' else _BAND).match(v[3])
     lo, up = (core.level_ft(band[2].upper()), core.level_ft(band[1].upper())) if band else (None, None)
     if lo is None or up is None or lo > up:
         lo, up = None, None
     tracks = [int(x) for x in _TRACK.findall(v[1])] if box.get('trueTracks') else []
     leg = {'nm': float(distance[1]), 'lower': lo, 'upper': up, 'trueTracks': [t for t in tracks if t <= 360], 'remarks': ' '.join(v[6:]),
            'incomplete': ['direction', 'availability', 'aircraft-eligibility'] + ([] if tracks else ['track']) + (['vertical-limits'] if lo is None else [])}
+    if box.get('bandSeparator') == 'slash':
+        leg['verticalNotes'] = v[3][band.end():].strip() if band else v[3]
+        if leg['verticalNotes']:
+            leg['incomplete'].append('vertical-notes')
     if direction:
         directions.apply(leg, directions.columns(v, direction))
     return leg
