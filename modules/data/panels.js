@@ -832,7 +832,8 @@ function headReason(sc, all) {
 export function headSaysBusy() {
   const all = chainButton(),
     h = headReason(updateScope(), all);
-  return all.gate.reason === 'busy' && !h.tickOnly && !h.none && !!h.reason;
+  return statusPhase() !== 'loading' && all.gate.reason === 'busy' && !h.tickOnly && !h.none && !!h
+    .reason; // pendant le chargement la tête ne dit que la lecture, sans sa raison grise : les autres blocs disent la leur
 }
 /** Les boutons Télécharger · Construire · Purger d'un panneau (gris pour la raison de M.setGate) ; pour la base, entre Télécharger et Construire, « Prendre le fichier téléchargé » (`pk` : l'état de
  *  son verbe base/pickup, grisé pour sa propre raison). */
@@ -866,13 +867,15 @@ export function zoneRowInner(z) {
 }
 /** Pourquoi l'état de la base n'est pas dit : le lanceur manque, ou il ne connaît pas base/status (rien ne peut être tenté) ; '' sinon (une lecture est possible : voir statusPhase). */
 function stateWhy() {
-  return !S.ctx.launcher ? tt(TX.greyReason['no-launcher']) : !statusKnown() ? tt(TX.greyReason['unknown-verb']) : '';
+  return !S.ctx.launcher ? tt(TX.greyReason['no-launcher']) : !statusKnown() ? tt(TX.greyReason['unknown-verb']) : statusPhase() ===
+    'busy' ? tt(TX.greyReason.busy) : '';
 }
-/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
+/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'busy' (une opération tourne et aucune lecture n'est en cours : le lanceur ne lit pas l'état pendant ce temps ; la tête reste celle de tous les jours, avec « une opération est en cours » pour cause, ses boutons gris pour la leur), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
  *  dans le délai : stateFailed et la cause du cadre), 'loading' (elle tourne, ou va partir : « Lecture de l'état de la base… », ni bouton ni « état non lu ») ; '' quand un état est montré. */
 export function statusPhase() {
   if (S.status) return '';
-  return !S.ctx.launcher || !statusKnown() ? 'blocked' : S.statusGaveUp || S.statusLate ? 'failed' : 'loading';
+  return !S.ctx.launcher || !statusKnown() ? 'blocked' : S.statusGaveUp || S.statusLate ? 'failed' : busyNow() && !S.statusP ? 'busy' :
+    'loading';
 }
 /** La phrase d'une lecture de l'état qui a échoué ou n'est pas revenue : la nôtre, puis la cause dite par le cadre (ctx.launcher.state : « ne répond pas » seulement de l'injoignable, le lanceur occupé nomme son travail ; rien pour 'ok' ni 'norepo'). */
 const failedText = () => `${tt(TX.stateFailed)}${S.statusState?.text ? ` ${S.statusState.text}` : ''}`;

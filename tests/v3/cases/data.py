@@ -4645,6 +4645,8 @@ def l42(c):
     _all_open(c)
     c.wait(600)
     c.eq(c.count('[data-zstate]'), 0, 'an unreadable state draws no pill', what='no pill')
+    # the first read failed and its retry (10 s) fails too: only then the head leaves « Lecture de l'état de la base… » and offers « Mettre à jour » again (K1820)
+    c.until("!!document.querySelector('[data-build] [data-verb=update]')", timeout=40000, what='the reading failed twice: « Mettre à jour » is there')
     c.tap('[data-build] [data-verb=update]')
     said = norm(_UT('noStatus', lang))
     for _ in range(48):
@@ -5197,6 +5199,8 @@ def l56(c):
         cfg['publication']['base'][z] = cfg['publication']['base']['ca']
     _open(c, cfg)
     _all_open(c)
+    # this fake launcher serves no state: the head says « Lecture de l'état de la base… » without its button until the reading failed twice (K1820), then « Mettre à jour » is there
+    c.until("!!document.querySelector('[data-build] [data-verb=update]')", timeout=40000, what='the state could not be read: « Mettre à jour » is there')
     # ---- the verbs row: « Mettre à jour » alone in view and primary; the rest folded under « Plus »
     row = c.js("""() => { const r = document.querySelector('[data-build] [data-verbs-row]'), f = r?.querySelector('details[data-verbs-more]');
       return { shown: r ? [...r.children].filter(e => e.tagName === 'BUTTON').map(b => b.dataset.verb) : null, open: f ? f.open : null, summary: f?.querySelector('summary').textContent.trim() || '',
