@@ -712,6 +712,12 @@ async function load() {
   if (V !== me) return;
   if (r?.state !== 'ok' || !Array.isArray(r.cards)) {
     const s = r?.state;
+    // la file absente : si la lecture des cartes de ce poste tourne, c'est ce que l'écran dit (le signal de la Carte : chartsLocal().reading), sans geste à faire
+    if (s === 'absent') {
+      const local = await Promise.resolve().then(() => A.chartsLocal?.()).catch(() => null);
+      if (V !== me) return;
+      return state(local?.state === 'ok' && local.reading === true ? 'absentReading' : 'absent', false);
+    }
     return state(s === 'absent' ? 'absent' : s === 'busy' ? 'busy' : s === 'no-launcher' || s === 'paired' ? 'launcherOnly' :
       'unavailable', s === 'busy' || s === 'unavailable' || s === 'refused' || !s);
   }

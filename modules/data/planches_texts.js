@@ -468,6 +468,11 @@ export const TXP = {
     'Auf diesem Rechner wurde keine Karte gelesen: Starten Sie „Karten lesen“ in {go}.',
     'No se ha leído ninguna carta en este ordenador: inicie «Leer las cartas» en {go}.'
   ],
+  // la lecture des cartes de ce poste tourne (AeroDB.chartsLocal().reading) : les mots de la Carte (TX.adChReading de modules/maps/texts.js), recopiés (cas L1423)
+  absentReading: ['Lecture des cartes de ce poste en cours.', 'The charts of this workstation are being read.',
+    'Die Karten dieses Rechners werden gelesen.',
+    'Lectura de las cartas de este equipo en curso.'
+  ],
   goProcedures: ['Données › Procédures', 'Data › Procedures', 'Daten › Verfahren', 'Datos › Procedimientos'],
   readGo: ['Lancez « Lire les cartes » dans {go}.', 'Run “Read the charts” in {go}.', 'Starten Sie „Karten lesen“ in {go}.',
     'Inicie «Leer las cartas» en {go}.'

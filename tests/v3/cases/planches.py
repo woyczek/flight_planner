@@ -102,6 +102,7 @@ def _stub(cfg):
   const patch = A => {
     const today = sessionStorage.getItem('pl-today');
     if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
+    A.chartsLocal = async () => cfg.local || { state: 'ok', reading: false, aerodromes: {} };
     A.chartQueue = async () => cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cards: structuredClone(cfg.cards), cardsDropped: cfg.dropped || 0 };
     cfg.reads = [];
     A.chartOriginal = async sha => cfg.reads.push(sha) && cfg.broken === sha ? { ok: false, error: 'not-on-disk' } : { ok: true, bytes: bytes(cfg.pdf) };
@@ -1156,3 +1157,37 @@ def _tree(root):
             if n not in ('launcher.log', 'frame_tree.json'):        # the launcher keeps its own list of the files of the suite
                 out[os.path.relpath(os.path.join(base, n), root)] = hashlib.sha256(open(os.path.join(base, n), 'rb').read()).hexdigest()
     return out
+
+
+@case('L1422', 'Cartes: no chart read yet and the reading of this computer is running — « Lecture des cartes de ce poste en cours. » (the signal of the Map: chartsLocal().reading), without the gesture, in four languages',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the relay of 16 Dec 2026: the same signal as the Map for the same sentence')
+def l1422(c):
+    want = {'fr': 'Lecture des cartes de ce poste en cours.', 'en': 'The charts of this workstation are being read.', 'de': 'Die Karten dieses Rechners werden gelesen.',
+            'es': 'Lectura de las cartas de este equipo en curso.'}[c.lang]
+    _open(c, queue={'state': 'absent'}, local={'state': 'ok', 'reading': True, 'aerodromes': {}}, ready=False)
+    c.until("!!document.querySelector('[data-planches] .pl-state') && !/…/.test(document.querySelector('[data-planches] .pl-state').textContent)", what='the sentence of the reading')
+    c.eq(c.text('[data-planches] .pl-state'), want, 'the reading is running: it is said')
+    c.eq(c.count('[data-planches] .pl-state a'), 0, 'and no gesture is asked: it will be read by itself')
+
+
+@case('L1423', 'Cartes: one name for a gesture and one sentence for a reading — « Lire les cartes » is the one of Données (modules/data/texts.js), « Lecture des cartes de ce poste en cours. » the one of the Map (TX.adChReading), in four languages',
+      'L', tags=('data', 'planches'), static=True,
+      rule='the relay of 16 Dec 2026: a gesture keeps ONE name on the screens of the suite')
+def l1423(c):
+    data = (c.root / 'modules' / 'data' / 'texts.js').read_text(encoding='utf-8')
+    found = re.search(r"go: \['(Lire les cartes)', '([^']*)', '([^']*)', '([^']*)'\]", data)
+    c.ok(found is not None, 'go: [...] not found in modules/data/texts.js', 'the gesture of Données, with its four names')
+    mine = (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8')
+    block = re.search(r"  absent: \[(.*?)\],\n  goProcedures", mine, re.S).group(1)
+    block += re.search(r"  readGo: \[(.*?)\],\n", mine, re.S).group(1)
+    for name in found.groups():
+        c.ok(name in block, name, f'the name « {name} » is the one of Données')
+    maps = (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8')
+    theirs = re.search(r"adChReading: \[(.*?)\]", maps, re.S)
+    if not theirs:
+        c.ok(False, 'TX.adChReading is missing from modules/maps/texts.js', 'the Map says the reading in four languages (same sentence on both screens)')
+    sentences = re.findall(r"'((?:[^'\\]|\\.)*)'", theirs.group(1))
+    reading = re.search(r"  absentReading: \[(.*?)\],\n", mine, re.S).group(1)
+    ours = re.findall(r"'((?:[^'\\]|\\.)*)'", reading)
+    c.eq(ours, sentences, 'the four sentences of the reading are those of the Map')
