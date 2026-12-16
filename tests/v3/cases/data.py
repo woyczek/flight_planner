@@ -1379,12 +1379,12 @@ def _pub_ok(c, what):
     c.ge(min(m['hs']), 44, f'{what}: the button is 44 px', what='touch height')
 
 
-def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hold=False, meta=None, status=None, inventory=None):
+def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hold=False, meta=None, status=None, inventory=None, verbs=None, cycle=None):
     """Opens the screen with the fake launcher (sync-status: `st_sync`) and the fake frame sync; returns the launcher's record."""
     if launcher is None:                       # the first opening: the fake launcher and the init scripts are installed once
         c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
         _sync_cfg(c, gesture, result, delay, hold)
-        st = _launcher(c, sync=st_sync, meta=meta, inventory=inventory)
+        st = _launcher(c, sync=st_sync, meta=meta, inventory=inventory, verbs=verbs, cycle=cycle)
         st['status'] = status      # what base/status answers (the states of the zones: a workstation reads them whatever its data folder is)
         c.page.add_init_script(_SYNC_JS)
         _open(c, _fixture()[0])
@@ -19804,7 +19804,8 @@ _FRAME_LOCAL = {'fr': 'Sur cet appareil', 'en': 'On this device', 'de': 'Auf die
 def k1815(c):
     lang = c.lang
     # a REALISTIC workstation with no data repository: the launcher says `dataGit: false` at the load and `{ repo: false }` in sync-status, and it still answers the reads of the states of the files (base/status, data/inventory)
-    st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV)
+    st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV,
+                   verbs=_VERBS + ['base/cycle'], cycle=_l89_cycle({'sia_seen': False, 'done': True}))      # the launcher LISTS its verbs (a launcher that lists none is an old one: the page then says it does not know the operation, and reads no state)
     sizes = [c.page.viewport_size] if c.width <= 390 else [{'width': 390, 'height': c.height}, c.page.viewport_size]
     for size in sizes:
         c.page.set_viewport_size(size)
@@ -19817,6 +19818,12 @@ def k1815(c):
     c.ok(c.count('[data-module=data] [data-group-id]') > 0, '', 'the groups of countries are there')
     groups = c.js("t => [...document.querySelectorAll('[data-module=data] [data-group-id]')].filter(e => e.textContent.replace(/\\s+/g, ' ').includes(t)).length", tail)
     c.eq(groups, 0, 'no group of countries says « état non lu »: the states of the files are read on a workstation with no repository', what='no unread')
+    page = norm(c.js("document.querySelector('[data-module=data]').textContent"))
+    stem = _trow('stateUnknown', lang).split('{r}')[0].strip()
+    c.ok(norm(stem) not in page, stem, 'the screen never says the state of the base is unknown on a workstation that has no repository: it reads the base of THIS workstation', what='state known')
+    c.ok(norm(_trow('unknown-verb', lang)) not in page, '', 'nor that the launcher does not know the operation (it lists its verbs)', what='verb known')
+    upd = c.js("(b => b ? { disabled: b.disabled, why: !!b.closest('[data-build]')?.querySelector('[data-reason]') } : null)(document.querySelector('[data-build] [data-verb=update]'))")
+    c.ok(upd is None or not upd['disabled'] or upd['why'], upd, '« Mettre à jour » is never grey without a written reason', what='update')
     s = _publish_state(c)
     c.eq([s['disabled'], s['reason'], s['reasons']], [None, None, 0], 'no button, no grey reason: the card says it once', what='no button')
     line = c.js("(e => e ? [e.textContent.replace(/\\s+/g, ' ').trim(), e.className, e.querySelector('a[data-publish-attach]')?.getAttribute('href'), e.querySelector('a[data-publish-attach]')?.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector('[data-publish] [data-publish-state=norepo]'))")
