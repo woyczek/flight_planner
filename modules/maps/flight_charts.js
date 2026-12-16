@@ -777,8 +777,9 @@ export function termBody(scope, d) {
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
         // les départs et les arrivées : une ligne de cause au bas de leur pli (l'ergonome, 14 déc. : « star sid, c'est demandé depuis la première demande »), tant
-        // que leur calage n'est pas là ; les approches n'en ont plus (SOG-0843 lot B, l'ergonome, 14 déc.) : chaque carte dit la sienne sur sa ligne
-        none = s.key !== 'app' && d.known && !s.rows.some(r => r.lay) ? `<p class="f-muted mp-fl-say" data-cause="${s.key}">${esc(tt(TX.flCauseSidStar))}</p>` :
+        // que leur calage n'est pas là ; les approches n'en ont plus (SOG-0843 lot B, l'ergonome, 14 déc.) : chaque carte dit la sienne sur sa ligne. Muette
+        // dès qu'une carte du pli dit sa propre cause (K1787 « pas de calage automatique… calez-la à la main ») : les deux phrases se contrediraient
+        none = s.key !== 'app' && d.known && !s.rows.some(r => r.lay || r.why === 'noauto') ? `<p class="f-muted mp-fl-say" data-cause="${s.key}">${esc(tt(TX.flCauseSidStar))}</p>` :
         '',
         subOld = allOld === null ? oldCycle(s.rows) : null,
         // « · périmées », puis le cycle s'il tient sur la ligne de l'intertitre (sinon rien : la ligne suivante de l'intertitre est cachée)

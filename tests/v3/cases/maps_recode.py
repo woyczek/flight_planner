@@ -17119,7 +17119,7 @@ def _k1782_reopen(c):
 
 
 @case('K1782', 'An approach chart missing from this workstation: the sentence says what OPENING it gives, and the case plays the gesture — read at once by the launcher: « ouvrez-la, '
-      'le lanceur la garde et la lit. », then « calage en cours », then « Superposer »; when the readers of the workstation are old (readersOld): « ouvrez-la, puis mettez à jour '
+      'le lanceur la garde et la lit. », then « calage en cours », then « Superposer »; when the readers of the workstation are old (readersOld): « ouvrez-la, puis lancez « Lire '
       'les cartes » dans Données › Procédures pour la superposer. », then « elle sera lue par « Lire les cartes » », the card reopened says « Cartes pas encore lues. », and « Superposer » after '
       'the update; two of a group: the short cause, the sentence once at the foot', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
       rule='The relay and the ergonomist, 15 Dec 2026: the sentence TRUE to the end of the gesture (the user: « carte absente alors que je l’ai ouverte 10× »), two sentences '
@@ -17151,6 +17151,8 @@ def k1782(c):
     c.until("() => !!document.querySelector('[data-ad-charts] [data-chart-kept=later]')", timeout=5000, what='the row after the gesture')
     c.eq(c.js(_K1782_ROW), {'why': None, 'kept': later_kept, 'lay': False}, 'right after: « elle sera lue par « Lire les cartes » », never « superposable »', what='later: kept')
     c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-kept='later']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]], 'its link', what='later: kept link')
+    if c.lang == 'fr':
+        c.shot(f'K1782_standard_{c.width}_fr_gardee_sera_lue.png')
     _k1782_reopen(c)
     line = "() => { const e = document.querySelector('[data-ad-charts] [data-charts-unread]'); return e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null }"
     c.eq([c.js(line), c.js(_K1782_ROW)['why']], [unread, None], 'the card reopened: « Cartes pas encore lues. », the row silent — as the sentence said', what='later: reopened')
@@ -17180,9 +17182,15 @@ def k1783(c):
          what='one')
     c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='old']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]], 'the path is the link to « Lire les cartes »',
          what='link')
+    if c.lang == 'fr':
+        c.shot(f'K1783_standard_{c.width}_fr_cycle_passe.png')
     _d431_card(c, {**o, 'old': True, 'extra': True, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VOR RWY 27']})
     c.eq(sorted(r[1:] for r in c.js(_K178X_WHY) if r[1]), [['old', short, True], ['old', short, True]], 'two of them: the short cause on each row', what='rows')
     c.eq(_k178x_foot(c, 'old'), [[many, [[_K178X['read'], _K178X['readWords'][c.lang]]]]], 'the sentence once at the foot, in the plural, with its link', what='foot')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector(\"[data-ad-charts] [data-cause-foot='old']\").scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'K1783_standard_{c.width}_fr_pied_pluriel.png')
     c.check_errors()
 
 
@@ -17281,6 +17289,11 @@ _K1787_SID = r"""() => { const d = document.querySelector('[data-ad-charts] deta
   return [...d.querySelectorAll('li[data-chart-kind]')].map(li => { const e = li.querySelector('[data-chart-why]');
     return e ? [e.dataset.chartWhy, T(e), e.classList.contains('mp-fl-short'), [...e.querySelectorAll('a')].map(a => a.getAttribute('href'))] : null }) }"""
 
+# the line of the fold of the departures (TX.flCauseSidStar), or None
+_K1787_GROUP = r"""() => { const e = document.querySelector('[data-ad-charts] details[data-sub=sid] [data-cause=sid]'); return e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null }"""
+_K1787_SOON = {'fr': 'Cartes de départ et d’arrivée : pas encore superposables.', 'en': 'Departure and arrival charts: cannot be overlaid yet.',
+               'de': 'Abflug- und Ankunftskarten: noch nicht überlagerbar.', 'es': 'Cartas de salida y de llegada: aún no superponibles.'}
+
 
 @case('K1787', 'A departure chart (SID, STAR) read on this workstation and not calibrated: no automatic calage is attempted for this kind of chart (AeroDB) — its row says « SID non '
       'superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans Maintenance › Cartes. », the link on ITS page, never « son calage automatique a '
@@ -17297,11 +17310,17 @@ def k1787(c):
     c.eq(c.js(_K1787_SID), [['noauto', one, False, [_K1780_HREF + '&icao=LFXA&sha=' + '1' * 64]]],
          'its cause and its link on ITS page (red before: the row of a SID said nothing)', what='one')
     c.eq(c.js("() => document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why] a').textContent.trim()"), link, 'the words of the link', what='link')
+    c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under it: the row says its own cause (red before: both sentences, contradicting)', what='one: group line')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'K1787_standard_{c.width}_fr_sid_une.png')
     # two charts of departures, both read here, not calibrated: the short cause on each, the sentence once at the foot
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': 'two', 'readFile': [{'t': 'SID27', 'genres': ['SID']}, {'t': 'SID27A', 'genres': ['SID']}]})
     c.eq([r[:3] for r in c.js(_K1787_SID)], [['noauto', short, True], ['noauto', short, True]], 'two of them: the short cause, grey, on each row', what='rows')
     c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-cause-foot='noauto']"), [[many, [[_K1780_HREF + '&icao=LFXA', link]]]],
          'the sentence once at the foot, in the plural, its link on the Cartes of LFXA', what='foot')
+    c.eq(c.js(_K1787_GROUP), None, 'no « pas encore superposables » under the foot', what='two: group line')
     if c.lang == 'fr':
         c.js("() => { document.querySelector(\"[data-ad-charts] [data-cause-foot='noauto']\").scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)
@@ -17309,6 +17328,7 @@ def k1787(c):
     # an absent SID (not on this workstation): nothing to say
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True})
     c.eq(c.js(_K1787_SID), [None], 'an absent departure: no cause', what='absent')
+    c.eq(c.js(_K1787_GROUP), _K1787_SOON[c.lang], 'an absent departure: the line of the fold stays', what='absent: group line')
     # the cause alone, the words the page Cartes takes again (its own case compares them)
     c.eq(c.js("async () => { const T = (await import('/modules/maps/texts.js')).TX.flNoAutoWhy; return T }"),
          ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
