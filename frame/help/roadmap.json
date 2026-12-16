@@ -4,9 +4,9 @@
  "updated": "2026-12-16",
  "generated": {
   "tool": "tools/roadmap_build.py",
-  "organisation": "21b5fc2",
-  "fiches": 932,
-  "untranslated": 384,
+  "organisation": "beccf68",
+  "fiches": 933,
+  "untranslated": 385,
   "priorities": 500,
   "capabilities_untranslated": 27,
   "plan_untranslated": 50
@@ -381,27 +381,6 @@
  ],
  "lanes": [
   {
-   "id": "pilote-autre",
-   "app": "pilote",
-   "label": {
-    "fr": "",
-    "en": "",
-    "de": "",
-    "es": ""
-   },
-   "items": [
-    {
-     "id": "SOG-0931",
-     "kind": "feature",
-     "state": "later",
-     "fr": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
-     "en": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
-     "de": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
-     "es": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)"
-    }
-   ]
-  },
-  {
    "id": "pilote-aerodb-catalogue-des-types-degagements",
    "app": "pilote",
    "label": {
@@ -507,6 +486,15 @@
      "de": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole",
      "es": "AeroDB : le périmètre des cartes par État, une table générée, puis l'élargissement là où l'utilisateur vole",
      "rank": 484
+    },
+    {
+     "id": "SOG-0931",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
+     "en": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
+     "de": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)",
+     "es": "Paquets eAIP pris par le lanceur (Slovénie, Albanie, puis Suède et Royaume-Uni)"
     }
    ]
   },
@@ -3768,6 +3756,27 @@
      "en": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
      "de": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
      "es": "Caler automatiquement SID, STAR et IAC par leurs points nommés"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte",
+    "en": "Map",
+    "de": "Karte",
+    "es": "Mapa"
+   },
+   "items": [
+    {
+     "id": "SOG-0937",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Cartes refusées : le lecteur propose un nouveau calage",
+     "en": "Cartes refusées : le lecteur propose un nouveau calage",
+     "de": "Cartes refusées : le lecteur propose un nouveau calage",
+     "es": "Cartes refusées : le lecteur propose un nouveau calage"
     }
    ]
   },
