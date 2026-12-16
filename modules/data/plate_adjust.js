@@ -342,8 +342,9 @@
     box.addEventListener('touchend', lift, opt);
     box.addEventListener('touchcancel', lift, opt);
 
-    // Clavier, hors d'un champ de saisie : flèches = déplacer, + et − = l'échelle ; Maj = dix fois plus (au pavé numérique ou aux flèches ; le
-    // « + » de la rangée du haut demande Maj sur bien des claviers, il garde donc le pas fin) ; Espace maintenue = les gestes vont à la carte
+    // Clavier, hors d'un champ de saisie : flèches = déplacer, + et − = l'échelle ; Maj = dix fois plus aux flèches et au pavé numérique SEULEMENT :
+    // « + » et « − » de la rangée du haut gardent toujours le pas fin (sur un clavier français Maj + « − » frappe un « 6 », et « + » demande Maj) ;
+    // Espace maintenue = les gestes vont à la carte
     const KEYS = {
       ArrowLeft: 'left',
       ArrowRight: 'right',

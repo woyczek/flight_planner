@@ -840,7 +840,7 @@ belong to the map (the whole view, the chart goes with it); Space held gives the
 zoomed in). The cursor says it before the click (« move » on the chart, the hand off it) and the frame thickens when hovered. Touch: one finger on
 the chart moves it (`onGesture(true)`: the host suspends its pan), one finger off it and two fingers stay with the map; scale and rotation by the
 handles and the buttons. Keyboard (outside a text field): the arrows move the chart, « + » and « − » scale it, Shift = ten times more (on the arrows
-and the numeric keypad; the « + » of the top row asks Shift on many keyboards, so it keeps the fine step); no key for the rotation, no Enter, no
+and the numeric keypad; « + » and « − » of the top row ALWAYS keep the fine step, never ×10: on a French keyboard Shift + « − » types a « 6 » ; the ×10 of the scale goes through Shift + numeric keypad, Shift + click on a button, or the wheel); no key for the rotation, no Enter, no
 Escape. STEPS: 1 px of the screen, 0.2 % of scale, 0.1° (ten times with Shift); a fine step moves the EDGE of the chart by about one pixel (a
 chart that fits the view is some 600 px wide) and the finesse follows the zoom of the view. The eight buttons are in the right column between the
 scale line and « Enregistrer ce calage », in three titled groups (« Déplacer » : four filled triangles in a cross, « Échelle » : − +, « Rotation » :
