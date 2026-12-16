@@ -293,7 +293,7 @@ function drawSide() {
     legend = legendRows();
   put(side,
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
-<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}${noPlace && !noBox ? `<p class="pl-why" data-noplace>${esc(t(TXP.noPosition))}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
+<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}${noPlace && !noBox && c.cause !== 'no-position' ? `<p class="pl-why" data-noplace>${esc(t(TXP.noPosition))}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
   );
 }
 

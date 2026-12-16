@@ -1106,8 +1106,8 @@ def l1420(c):
               'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
     pages = [entry(A, sha256=sha_of(ok_pdf), page=1, aerodrome='LFXA', genres=['IAC'], title='RNAV RWY 09', titleFrom='page', genreFrom='review', georef=georef,
                    confirmed=3, bytes=len(ok_pdf), runway='09'),
-             entry(A, sha256=sha_of(sid_pdf), page=1, aerodrome='LFXB', genres=['SID'], title='PELE 2B', titleFrom='page', genreFrom='review', georef=None, bytes=len(sid_pdf)),
-             entry(A, sha256=sha_of(sid_pdf), page=5, aerodrome='LFXB', genres=['SID'], title='PELE 2C', titleFrom='page', genreFrom='review', georef=None, bytes=len(sid_pdf)),
+             entry(A, sha256=sha_of(sid_pdf), page=1, aerodrome='LFXB', genres=['GMC'], title='PELE 2B', titleFrom='page', genreFrom='review', georef=None, bytes=len(sid_pdf)),
+             entry(A, sha256=sha_of(sid_pdf), page=5, aerodrome='LFXB', genres=['GMC'], title='PELE 2C', titleFrom='page', genreFrom='review', georef=None, bytes=len(sid_pdf)),
              entry(A, sha256=sha_of(vac_pdf), page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=None, bytes=len(vac_pdf))]
     pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))       # the file is refused when its pages are not in this order
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -1148,14 +1148,14 @@ def l1420(c):
             c.settle()
             keyof = lambda s_, pg, ad: f'[data-planches] [data-key="{sha_of(s_)}:{pg}:{ad}"]'
             fact = lambda: c.js("(() => { const f = document.querySelector('[data-planches] .pl-fact'); return f ? [f.dataset.tone, f.querySelector('strong').textContent] : null })()")
-            # a SID page: the real queue says « no-auto » — the grey block, the short line, and the box of its page opens « Caler à la main »
+            # a ground chart (the SID and STAR have an automatic calibration since 16 Dec): the real queue says « no-auto » — the grey block, the short line, and the box of its page opens « Caler à la main »
             c.tap(keyof(sid_pdf, 1, 'LFXB'))
             _seen(c, "!!document.querySelector('[data-planches] [data-gesture=byHand]:not([disabled])')", timeout=30000, what='« Caler à la main » on a page with its box')
             got = fact()
             c.eq(got[0], 'mute', 'the cause served by the launcher (no-auto) gives the grey block')
             c.ok('pas de calage automatique pour ce genre de carte' in got[1], str(got), 'with the words of the Map')
             c.ok('pas de calage automatique' in c.text(keyof(sid_pdf, 1, 'LFXB')), c.text(keyof(sid_pdf, 1, 'LFXB')), 'and the short line of the queue')
-            _shot(c, 'L1420_sid_no_auto')
+            _shot(c, 'L1420_sol_no_auto')
             c.tap('[data-planches] [data-gesture=byHand]')
             _seen(c, "!!document.querySelector('[data-planches] [data-save]')", timeout=30000, what='the chart is laid at its airfield to be moved by hand')
             _shot(c, 'L1420_caler_a_la_main')
@@ -1180,7 +1180,10 @@ def l1420(c):
             except Exception:
                 proc.kill()
         journal = data / 'local' / 'last_results.json'       # a job of the launcher that wrote: its name is in the journal, said with the failure
-        c.eq(_tree(td), before, 'nothing was written in the folder of the trial (the author’s data is never reached)' +
+        # the launcher runs its own reading of the charts when the page opens (base/charts-build): its three files may move; anything else written by the trial is a write of the page
+        after, own = _tree(td), ('last_results.json', 'pages.json', 'local-sources.json')
+        moved = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k) and not k.endswith(own))
+        c.eq(moved, [], 'nothing was written by the page in the folder of the trial (no verdict, no calibration, no export)' +
              (f' — journal: {journal.read_text(encoding="utf-8")[:600]}' if journal.exists() else ''))
 
 
@@ -1701,17 +1704,28 @@ def l1433(c):
     c.check_errors()
 
 
-@case('L1434', 'Cartes: the cause « no-position » (the position of the airfield is unknown to the base) is said in a short word on the line and in a full sentence on the card — and the chart can still be calibrated by hand',
+@case('L1434', 'Cartes: the cause « no-position » (the position of the airfield is unknown to the base) is said in a short word on the line and in a full sentence on the card — and the chart can still be calibrated by hand from a view that is open',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='AeroDB, 16 Dec 2026: the cause replaces « graduations insuffisantes » when it is the airfield that is missing')
 def l1434(c):
     heli = card('rnav', 'LF354', 'VACH', 'uncalibrated', name='Hélistation inventée', cause='no-position')
-    _open(c, cards=[heli], airfields=[{'icao': 'LF354', 'name': 'Hélistation inventée'}], ship=True)
+    fields = AIRFIELDS + [{'icao': 'LF354', 'name': 'Hélistation inventée'}]
+    _open(c, cards=[heli], airfields=fields, ship=True)
     c.ok('position du terrain inconnue de la base' in c.text('[data-planches] [data-groups]'), c.text('[data-planches] [data-groups]'), 'the short word, on the line of the queue')
     c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LF354"]')
     _plate_shown(c)
     c.ok('longitude écrite sans E ni W' in c.text('[data-planches] [data-side] .pl-fact'), c.text('[data-planches] [data-side] .pl-fact'), 'the full sentence, on the card')
-    c.ok(c.count('[data-planches] [data-gesture=byHand]') == 1, '', '« Caler à la main » is offered')
+    c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, 'no view open and no position: « Caler à la main » is not drawn')
+    c.eq(c.count('[data-planches] [data-noplace]'), 0, 'the cause is already said by the sentence of the card: it is not said twice')
+    # a view is open (a chart of a known airfield was shown): the chart of the heliport can be calibrated by hand
+    named = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée')
+    _open(c, cards=[named, heli], airfields=fields, ship=True)
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LF354"]')
+    _plate_shown(c)
+    c.eq(c.count('[data-planches] [data-gesture=byHand]'), 1, '« Caler à la main » is offered from the view')
     c.check_errors()
 
 
