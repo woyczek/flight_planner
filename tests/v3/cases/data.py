@@ -7156,6 +7156,9 @@ def _l89_cycle(world):
     """base/cycle from a LIVE `world` (the test flips `sia_seen` between steps): ten sources counted + one the publisher no longer offers; with `zone`, the view of that country (K182)."""
     today, cur, prev, nxt = _cycles()
     clock = bool(world.get('clock'))    # `clock`: the cycle of the list is the one of the DAY of the case (as the header of the page); without it, the fixed world of the cycle 2611 that the cases of the family read
+    shift = clock and bool(world.get('shift'))   # `shift`: the launcher still gives the list of the PREVIOUS cycle (the only use of this state in the benches: K1825)
+    if shift:
+        cur, nxt = prev, cur
     CYC, NXT = (cur.isoformat(), nxt.isoformat()) if clock else ('2026-10-29', '2026-11-26')
     IDS = {'inForce': _airac_id(cur), 'next': _airac_id(nxt)} if clock else {'inForce': '2611', 'next': '2612'}
 
@@ -7226,6 +7229,9 @@ def _l89_open(c, world, status=True, verbs=('base/pickup', 'base/cycle'), busy_r
                             'fr': _zst('stale', {'code': 'pickup-waiting', 'source': 'sia', 'cycle': '2026-11-26', 'zip': 'export_xml_bd_sia_2026-10-29-v01.zip'}, buildable=False), 'gb': _zst('stale', _NEWER)})
     if status:
         st['status'] = lambda args: _status(world['zs'])
+    if not world.get('clock'):   # the fixed world of the cycle 2611: the page is at a day of THAT cycle (SOG-0776 c), so that the bar of the header and the list of the launcher agree (K1825)
+        c.page.clock.install(time=_WORLD_DAY)
+        c.page.clock.resume()
     _open(c, cfg, my_coverage=my_coverage)
     _all_open(c)
     c.until("document.querySelectorAll('[data-wmap] path[data-zone]').length === 8 && !!document.querySelector('[data-todo-state=ready]')", timeout=20000, what='the map and the list of the month')
@@ -19866,7 +19872,7 @@ def k1815(c):
     lang = c.lang
     # a REALISTIC workstation with no data repository: the launcher says `dataGit: false` at the load and `{ repo: false }` in sync-status, and it still answers the reads of the states of the files (base/status, data/inventory)
     st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV,
-                   verbs=_real_verbs(), cycle=_l89_cycle({'sia_seen': False, 'done': True}), views=[_NODEPOT_COVERAGE])      # the launcher LISTS ALL its verbs (a launcher that lists none, or only some, is an old one: the page then says it does not know the operation, and reads no state)
+                   verbs=_real_verbs(), cycle=_l89_cycle({'sia_seen': False, 'done': True, 'clock': True}), views=[_NODEPOT_COVERAGE])      # the launcher LISTS ALL its verbs (a launcher that lists none, or only some, is an old one: the page then says it does not know the operation, and reads no state)
     c.until("!!document.querySelector('[data-module=data] [data-group-id]') && !!document.querySelector('[data-state-sentence] [data-filter]')", timeout=15000, what='the states of the zones are read (the sentence counts them)')
     sizes = [c.page.viewport_size] if c.width <= 390 else [{'width': 390, 'height': c.height}, c.page.viewport_size]
     for size in sizes:
@@ -20169,4 +20175,43 @@ def k1824(c):
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read again')
     mark = fold('sources')
     c.ok(mark and mark != norm(W['ok']), mark, 'a zone to rebuild on the post: the marker of « Sources de données » counts it (« n à faire »)')
+    c.check_errors()
+
+
+@case('K1825', 'Données: the bar of the cycle takes the cycle in force of the HEADER — when the list of the launcher is of another cycle there is no green, no count and no bar, a grey line says which list the launcher gives and which cycle is not read; no gesture is promised',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 16 Dec 2026 (the bar « Cycle AIRAC 2611 · 3 faits sur 3 » in green under « en vigueur 2612 »): la barre prend le cycle en vigueur de l'en-tête, le seul de la page ; si la liste du lanceur est d'un autre cycle : « Le lanceur donne encore la liste du cycle {a} : celle du cycle {b} n'est pas lue. »")
+def k1825(c):
+    lang = c.lang
+    li = ['fr', 'en', 'de', 'es'].index(lang)
+    _today, cur, prev, _nxt = _cycles()
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_real_verbs(), sync=(200, {'repo': False}), meta={'dataGit': False}, inventory=_INV, cycle=_l89_cycle({'sia_seen': False, 'done': True, 'clock': True}))
+    c.page.add_init_script(_SYNC_JS)
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture(repo=False)
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.until("document.querySelector('[data-todo-state=ready]') !== null", timeout=15000, what='the list of the launcher is read')
+    # ---- 1. the list is of the cycle in force: the bar says THE cycle of the header, with its count
+    head = norm(c.text('[data-todo-head]') or '')
+    c.ok(_airac_id(cur) in head and c.count('[data-cycle-bar]') == 1 and c.count('[data-cycle-mismatch]') == 0, head, 'the same cycle in the list and in the header: the bar and its count, no grey line')
+    nums = [int(x) for x in re.findall(r'\d+', head)[-2:]]
+    marker = [int(x) for x in re.findall(r'\d+', norm(c.text('[data-todo-marker]') or ''))[-1:]]
+    c.eq(marker, [nums[1] - nums[0]], 'the marker « À faire ce mois-ci · n » is m − done of the bar (one function, cycleCount)', what='marker = m - done')
+    # ---- 2. the launcher still gives the list of the previous cycle: no green, no count, no bar, the grey line
+    st['cycle'] = _l89_cycle({'sia_seen': False, 'done': True, 'clock': True, 'shift': True})
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("document.querySelector('[data-cycle-mismatch]') !== null", timeout=15000, what='the grey line of the list of another cycle')
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return TX.cwb.todoOtherCycle[i] }", li)
+    said = norm(c.text('[data-cycle-mismatch]') or '')
+    c.eq(said, norm(W.replace('{a}', _airac_id(prev)).replace('{b}', _airac_id(cur))), 'the grey line says which list the launcher gives and which cycle is not read', what='line')
+    c.eq([c.count('[data-cycle-bar]'), c.count('[data-todo-head]'), c.count('.d-title-ok'), c.count('[data-cycle-mismatch] button, [data-cycle-mismatch] a')], [0, 0, 0, 0], 'no bar, no count, no green, no gesture', what='nothing else')
+    c.ok(_airac_id(cur) in norm(c.text('[data-cycle-title]') or ''), c.text('[data-cycle-title]'), 'the title is the cycle in force of the header')
+    if lang == 'fr' and c.width == 390:
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+        c.shot('K1825_390_fr_liste_decalee.png')
     c.check_errors()

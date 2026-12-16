@@ -274,6 +274,8 @@ export function cycleBarHtml() {
     r = t?.state === 'ready' ? M.todoOf(t.data, it => M.isComputed(regimeOf(it.id, it))) : null;
   const c = r ? M.cycleCount(r, t.data) :
     null; // les sources de la base, plus un par autre jeu que le lanceur dit (procédures, points VFR, aéronefs, météo…)
+  // LA BARRE prend le cycle en vigueur de l'en-tête (S.cycleId), le seul de la page : si la liste du lanceur est d'un autre cycle, ni vert, ni compte, ni barre : une ligne grise, sans geste
+  if (r && c.total && S.cycleId && r.cycle && r.cycle !== S.cycleId) return `<p class="d-title" data-cycle-title>${esc(tt(TX.cycle, { c: S.cycleId }))}</p><p class="f-muted" data-cycle-mismatch>${esc(tt(TX.cwb.todoOtherCycle, { a: r.cycle, b: S.cycleId }))}</p>`;
   if (!r || !c.total) return S.cycleId ? `<p class="d-title" data-cycle-title>${esc(tt(TX.cycle, { c: S.cycleId }))}</p>` : '';
   const title = tt(TX.cwb.todoHead, {
       c: r.cycle || '?',
@@ -315,7 +317,9 @@ export function todoHtml() {
       .data
     ), // les autres jeux que le lanceur dit : leurs lignes à faire et faites, comptées avec celles des sources (l'en-tête compte la même chose : M.cycleCount)
     nTodo = r.todo.length + ds.todo.length,
-    nDone = r.done.length + ds.done.length;
+    nDone = r.done.length + ds.done.length,
+    cc = M.cycleCount(r, t
+      .data); // « À faire ce mois-ci · n » : n = m − faits de la barre (la MÊME fonction, cycleCount), jamais un second compte
   if (!r.total && !r.gone.length && !ds.todo.length && !ds.done.length) return '';
   const sc = updateScope(),
     gate = updateGate(),
@@ -323,7 +327,7 @@ export function todoHtml() {
   return wrap({
     'data-todo-state': 'ready',
     'aria-busy': t.dirty || t.reading ? 'true' : false
-  }, nTodo, `<p class="f-muted d-todo-help" data-todo-help>${esc(tt(TX.d2.tdHelp))}</p>
+  }, cc.total - cc.done, `<p class="f-muted d-todo-help" data-todo-help>${esc(tt(TX.d2.tdHelp))}</p>
     ${all}
     ${nTodo ? `<ul class="d-todo-l" data-todo-list>${r.todo.map(x => lineHtml(x.item, x.kind, t.data)).join('')}${ds.todo.map(d => datasetLineHtml(d, true)).join('')}</ul>` : `<p class="f-ok" data-todo-all>${esc(tt(TX.cwb.todoAll))}</p>`}
     ${opAreaHtml('base', 'todo')}
