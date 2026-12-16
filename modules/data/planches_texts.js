@@ -735,6 +735,13 @@ export const TXP = {
       'Dieser Flugplatz ist nicht in der Datenbank dieses Rechners: keine Punkte der Datenbasis als Hilfe beim Kalibrieren.',
       'Este aeródromo no está en la base de este equipo: no hay puntos de la base que ayuden a calibrar.'
     ],
+    // la piste ne se lit pas au même endroit que les points : la table des pistes des procédures (aerodb runways), pas la base des terrains
+    noAirfieldRunway: [
+      'Ce terrain n’est pas dans la base de ce poste : pas de points de la base pour aider à caler. La piste dessinée vient des procédures.',
+      'This airfield is not in the database of this computer: no points of the base to help calibrate. The runway drawn comes from the procedures.',
+      'Dieser Flugplatz ist nicht in der Datenbank dieses Rechners: keine Punkte der Datenbasis als Hilfe beim Kalibrieren. Die gezeichnete Piste stammt aus den Verfahren.',
+      'Este aeródromo no está en la base de este equipo: no hay puntos de la base que ayuden a calibrar. La pista dibujada procede de los procedimientos.'
+    ],
     noPainter: ['Les points de la base ne peuvent pas encore être dessinés sous la planche.',
       'The points of the base cannot yet be drawn under the chart.',
       'Die Punkte der Datenbasis können noch nicht unter dem Blatt gezeichnet werden.',

@@ -482,7 +482,7 @@ const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, 
 
 /** La phrase de l'aide de calage quand il n'y en a pas à montrer (jamais une couche vide et muette). */
 function aidsNote(a) {
-  return (a?.noPosition && !V.plate?.runway ? `<p class="pl-why" data-aids-position>${esc(t(TXP.noPosition))}</p>` : '') + (a?.note ? `<p class="pl-why" data-aids-note>${esc(t(TXP.aidsNotes[a.note]))}</p>` : '');
+  return (a?.noPosition && !V.plate?.runway ? `<p class="pl-why" data-aids-position>${esc(t(TXP.noPosition))}</p>` : '') + (a?.note ? `<p class="pl-why" data-aids-note>${esc(t(TXP.aidsNotes[a.note === 'noAirfield' && V.plate?.runway ? 'noAirfieldRunway' : a.note]))}</p>` : '');
 }
 
 /** Sous la légende : la phrase des tracés relus quand ils ne sont pas lus (ceux du lecteur le disent sur leur ligne). */

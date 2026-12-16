@@ -1340,7 +1340,8 @@ def l1417(c):
             'procs': {'SID': [{'id': 'LFXC.SID.PELE2B.14', 'kind': 'SID', 'name': 'PELE 2B', 'points': [near(0, 0), near(.02, .02), {'id': 'GONE'}, near(.05, .05)]}],
                       'STAR': [{'id': 'LFXD.STAR.MOUET3C', 'kind': 'STAR', 'name': 'MOUET 3C', 'points': [near(0, 0), near(.03, 0)]}],
                       'APP': [{'id': 'LFXB.APP.ILS27', 'kind': 'APP', 'name': 'ILS 27', 'points': [near(0, 0), near(.04, 0)]}]},
-            'missing': ['LFXD']}
+            'missing': ['LFXD'],      # not in the base of the airfields, yet the procedures give its runway: two sources, said
+            'runwaysBy': {'LFXD': [{'id': '14', **near(-.02, .01)}, {'id': '32', **near(.02, -.01)}]}}
     _open(c, aids=aids)
     key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
     note = lambda: c.text('[data-planches] [data-aids-note]') if c.count('[data-planches] [data-aids-note]') else ''
@@ -1387,6 +1388,8 @@ def l1417(c):
     c.until("!!document.querySelector('[data-planches] [data-aids-note]')", what='the airfield is not in the base: said')
     if fr:
         c.ok("n’est pas dans la base" in note(), note(), 'a base without this airfield says it')
+        c.until("/La piste dessinée vient des procédures\\./.test(document.querySelector('[data-planches] [data-aids-note]')?.textContent || '')", what='a runway drawn all the same says where it comes from')
+        _shot(c, 'L1417_terrain_absent_piste_des_procedures')
     pick('ils', 'LFXB')
     c.until("window.__pl.aidQueries.some(x => x.kind === 'APP')", what='an approach asks the approaches')
 
@@ -2514,7 +2517,7 @@ def l1449(c):
     by[SHA['rnav']].update(status='refused', verdict='bad', withdrawTo={'from': 'export', 'v': 'good'})          # a « wrong » over a saved « good »
     by[SHA['ils']]['withdrawTo'] = {'from': 'delivered', 'v': 'bad'}                                             # a « good » over a delivered « wrong »
     by[SHA['vac']].update(keptWithdrawn=True, status='verified', verdict='good', source='local', delivery='local-only', localOnly='no-airport')      # a newer « good » that cannot leave: the export keeps the withdrawal
-    _open(c, cards=cs, ship=True)
+    _open(c, cards=cs, ship=True, aids={})      # the airfields are in the base: the runway and the points come from the same computer
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
     fr = c.lang == 'fr'
     if fr:
