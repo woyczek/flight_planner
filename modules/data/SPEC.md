@@ -806,7 +806,7 @@ the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. The
 Cases L1404, L1442.
 **The ground** (ergonomist, 16 Dec 2026): under a GMC, ADC or APDC the layer « Sol » (the Map's word) is painted by the Map's ground painter from
 `aerodb.ground(icao)`, lit, with the OpenStreetMap attribution in the corner; the runway of the base stays ABOVE the ground; no network read from this page: without
-it the row stays written, off, « Sol : pas lu pour ce terrain. Il se lit sur la Carte. », « Carte » being a link to the Map framed on the airfield
+it the row stays written, off, « Sol : pas lu pour ce terrain. Sur la Carte, ouvrez la fiche du terrain, puis « Sol ». », « Carte » being a link to the Map framed on the airfield
 (`?app=pilot#maps?view=`, from the position in the base). Case L1443.
 
 **Contract (`ctx.aerodb`)**

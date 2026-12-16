@@ -2170,7 +2170,7 @@ def l1443(c):
     c.until("!!document.querySelector('[data-planches] [data-empty=ground]')", timeout=25000, what='no ground on this computer: the row stays written')
     c.eq(c.js(f'() => {state}'), [[False, True]], 'off, and it cannot be lit')
     if c.lang == 'fr':
-        c.eq(c.js(f'() => {row}'), 'Sol\u202f: pas lu pour ce terrain. Il se lit sur la Carte.', 'with its cause')
+        c.eq(c.js(f'() => {row}'), 'Sol\u202f: pas lu pour ce terrain. Sur la Carte, ouvrez la fiche du terrain, puis «\u202fSol\u202f».', 'with its cause')
     c.settle()
     _shot(c, 'L1443_sol_absent')
     href = c.js("() => document.querySelector('[data-planches] [data-go-map]')?.getAttribute('href') || ''")
