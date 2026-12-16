@@ -50,12 +50,22 @@ import {
   numSign,
   vecFrom,
   reserveRunways,
-  paintRunways
+  paintRunways,
+  place,
+  LINE_H,
+  NAME_GAP_PX,
+  innerOf,
+  linesWidth as widthOf,
+  paintLines,
+  paintFix,
+  fixParts
 } from './paint_aids.js'; // les pistes : le peintre que l'aide de calage de Cartes appelle aussi (un seul chemin de dessin)
 export {
   arrowOf,
   vecFrom,
-  reserveRunways
+  reserveRunways,
+  place,
+  LINE_H
 };
 
 /** Teintes des procédures, de jour puis de nuit (utilisateur, 29 octobre : « des couleurs de contraste autres que violet (vert ?
@@ -116,10 +126,10 @@ function linesOf(p, near, nameOnly = false) {
   const out = [],
     id = p.origin !== 'route' && p.id ? p.id : '';
   if ((near || nameOnly) && id) out.push({
-    parts: [{
-      t: id,
-      b: true
-    }]
+    parts: fixParts({
+      ...p,
+      id
+    })
   });
   const alt = near ? altParts(p.alt) : null,
     kt = near ? speedText(p.kt) : null;
@@ -220,52 +230,8 @@ export function routeLines() {
   if (run.length > 1) out.push(run);
   return out;
 }
-/** Une chose à écrire près de q (ou de l'une des places qs, dans l'ordre : un nom qui glisse le long de sa trace), dans un
- *  rectangle de la taille w × h : le premier des quatre coins qui ne recouvre rien de déjà placé, sinon null ; force : posé au
- *  premier coin de la première place quoi qu'il arrive. within : le rectangle { x0, y0, x1, y1 } dans lequel la boîte tient tout entière (un nom ne passe pas le bord de la carte : SOG-0569) ; une
- *  place dont la boîte en sort n'est pas proposée. */
-export function place(pl, q, w, h, force, key = '', within = null, rank = 'procedure', gap = 0) {
-  const qs = Array.isArray(q) ? q : [q];
-  w += 2 *
-    gap; // SOG-0760 : un écart visible autour d'un nom (gap, px écran) ; la boîte rendue est celle qui le contient, innerOf donne celle du texte
-  h += 2 * gap;
-  return MapsRender.kit.ask(pl, {
-    layer: 'screenLabels',
-    rank,
-    key,
-    anchor: qs[0],
-    force: force ? 'paint' : false,
-    boxes: qs.flatMap(p => [
-      [7, -h - 3],
-      [7, 4],
-      [-w - 7, -h - 3],
-      [-w - 7, 4]
-    ].map(([dx, dy]) => ({
-      x0: p.x + dx,
-      y0: p.y + dy,
-      x1: p.x + dx + w,
-      y1: p.y + dy + h
-    })).filter(b => !within || b.x0 >= within.x0 && b.y0 >= within.y0 && b.x1 <= within.x1 && b.y1 <= within.y1))
-  });
-}
-export const LINE_H = 16;
-/** Écart visible (px écran) laissé autour du nom d'une procédure ou de son point : jamais collé à un autre nom (SOG-0760). */
-const NAME_GAP_PX = 4;
-/** La boîte du texte dans la boîte de place() rendue : l'écart en moins de chaque côté. */
-const innerOf = (r, gap) => ({
-  ...r,
-  x0: r.x0 + gap,
-  y0: r.y0 + gap,
-  x1: r.x1 - gap,
-  y1: r.y1 - gap
-});
 /** Distance (px écran) sous laquelle un point de procédure est « sur le terrain » : son nom n'est pas écrit à tout zoom (SOG-0760). */
 const ON_AD_PX = 34;
-/** Largeur d'une ligne de morceaux (la police du libellé étant posée). */
-const widthOf = (ctx, line) => line.parts.reduce((w, c) => {
-  ctx.font = `${c.b ? 700 : 600} 11px Arial,sans-serif`;
-  return w + ctx.measureText(c.t).width;
-}, 0);
 
 /** Mise en page du chemin à l'écran (projection toC, échelle pxDeg en px par degré) : { segs (traits), dots (points de procédure),
  *  names (libellés « SID NOM » à placer), pts (points à écrire), reserve(pl), labels } ; null sans procédure dessinée. Les
@@ -574,24 +540,12 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
   return L;
 }
 
-/** Écrit des lignes de morceaux dans le rectangle r (la cartouche du noyau, sans cadre : un liseré du fond autour du texte), souligné
- *  ou surligné (SPEC § 5). */
-function drawLines(ctx, lines, r, col) {
-  MapsRender.cartouche(ctx, r, {
-    lineH: LINE_H,
-    halo: S.theme.bg,
-    rows: lines.map(line => ({
-      runs: line.parts.map(c => ({
-        t: c.t,
-        color: c.m ? S.theme.muted || col : col,
-        font: `${c.b ? 700 : 600} 11px Arial,sans-serif`,
-        u: c.u,
-        o: c.o,
-        deco: col
-      }))
-    }))
-  });
-}
+/** Écrit des lignes de morceaux dans le rectangle r : le peintre de paint_aids.js (paintLines), sur le fond et le gris du thème. */
+const drawLines = (ctx, lines, r, col) => paintLines(ctx, lines, r, {
+  col,
+  muted: S.theme.muted,
+  halo: S.theme.bg
+});
 /** Vitesse indiquée (kt) d'un virage quand le point n'en porte pas : par phase de la procédure. */
 const TURN_KT = {
   sid: 190,
@@ -704,15 +658,10 @@ export function draw(ctx, L) {
     trace(s);
   }
   ctx.setLineDash([]);
-  for (const q of L.dots) {
-    ctx.beginPath();
-    ctx.arc(q.x, q.y, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = S.theme.bg;
-    ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = q.src?.origin === 'missed' ? L.missCol : L.flight;
-    ctx.stroke();
-  }
+  for (const q of L.dots) paintFix(ctx, q, {
+    bg: S.theme.bg,
+    col: q.src?.origin === 'missed' ? L.missCol : L.flight
+  });
   ctx.restore();
 }
 /** Libellés de la mise en page L (noms des procédures, puis points et contraintes) : peints en dernier, par-dessus les traits

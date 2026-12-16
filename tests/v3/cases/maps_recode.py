@@ -17786,3 +17786,53 @@ def k1840(c):
     c.eq({k: g2[k] for k in ('procedures', 'runways', 'airspaces', 'airways', 'points', 'navs')},
          {'procedures': 0, 'runways': 2, 'airspaces': 0, 'airways': 1, 'points': 0, 'navs': 0},
          'the airways ticked, the other three unticked: the airway alone, and the runways always', what='airways on')
+
+
+_K1844_JS = r"""async () => {
+  const A = await import('/modules/maps/paint_aids.js'), P = await import('/modules/maps/procs.js');
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
+  const ctx = cv.getContext('2d'), box = { w: -2.0, s: 46.7, e: -1.0, n: 47.3 },
+    toC = (lat, lon) => ({ x: (lon - box.w) / (box.e - box.w) * 600, y: (box.n - lat) / (box.n - box.s) * 400 });
+  // an invented IAC: its initial and intermediate fixes, a FAF added from the published table (synthetic), the missed approach point, the threshold,
+  // a leg without a named fix but placed, an arc point (not a point), then the missed approach
+  const rec = { id: 'XR27', name: 'RNP 27', points: [{ id: 'XIAF', lat: 47.2, lon: -1.1, leg: 'IF' }, { id: 'XIF', lat: 47.1, lon: -1.15 },
+    { id: 'FAF27', lat: 47.0, lon: -1.25, synthetic: 'faf' }, { id: 'XMAP', lat: 47.0, lon: -1.40 }, { id: 'RW27', lat: 47.0, lon: -1.45, synthetic: 'threshold' },
+    { id: null, leg: 'CA', lat: 47.0, lon: -1.55, phase: 'missed' }, { id: null, arc: true, lat: 47.03, lon: -1.62, phase: 'missed' },
+    { id: 'XMAHF', lat: 47.1, lon: -1.7, phase: 'missed' }] };
+  const T = A.procTraces(rec);
+  const got = A.paintAids(ctx, toC, { W: 600, H: 400, bbox: box, dark: false, layers: { aids: false, airspaces: false },
+    procedures: [{ ...T, n: 1 }] });
+  const off = A.paintAids(ctx, toC, { W: 600, H: 400, bbox: box, dark: false, layers: { aids: false, airspaces: false, procedures: false },
+    procedures: [{ ...T, n: 1 }] });
+  return { points: T.points, fixes: got.fixes, names: got.fixNames, off: [off.fixes, off.fixNames],
+    served: A.procTraces({ points: [{ id: 'XIAF', lat: 47.2, lon: -1.1, role: ['IAF', 'IF'] }, { id: 'XB', lat: 47.1, lon: -1.2, role: 'premier point' }] }).points,
+    parts: A.fixParts({ id: 'NEPIX', role: 'IAF' }), bare: A.fixParts({ id: 'NEPIX' }),
+    same: P.place === A.place && P.LINE_H === A.LINE_H };
+}"""
+
+
+@case('K1844', 'The points of an aerodrome\'s procedure under the plate of Cartes: paintAids draws EVERY placed point of the procedure (a FAF added '
+      'from the table, the threshold, the missed approach in grey, a placed leg without a name: its dot alone) with the Carte\'s own painter of the flight\'s procedure points — the circled dot and the name (paint_aids.js paintFix, '
+      'fixParts, paintLines, moved from procs.js) — in the layer « Procédures du terrain »; a role is written only when the record carries it '
+      '(« NEPIX · IAF », smaller), never deduced', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The user, 16 Dec 2026: « sur les points affichés (calques), il manque les points spécifiques aux approches (IAF, IF, FAF., MATF...) »; the '
+           'ergonomist: the points drawn with their name now, the role READ, never deduced (no « premier point = IAF »), « NEPIX · IAF »')
+def k1844(c):
+    c.open('maps', docs=fdocs(flight()), flight=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!(window.MapsRender?.draw && window.MapsRender.parts?.route && window.SiaAero)", timeout=8000, what='the renderer loaded')
+    r = c.js(_K1844_JS)
+    c.eq(r['points'], [{'id': 'XIAF', 'lat': 47.2, 'lon': -1.1}, {'id': 'XIF', 'lat': 47.1, 'lon': -1.15}, {'id': 'FAF27', 'lat': 47.0, 'lon': -1.25},
+                       {'id': 'XMAP', 'lat': 47.0, 'lon': -1.4}, {'id': 'RW27', 'lat': 47.0, 'lon': -1.45},
+                       {'id': '', 'lat': 47.0, 'lon': -1.55, 'missed': True}, {'id': 'XMAHF', 'lat': 47.1, 'lon': -1.7, 'missed': True}],
+         'procTraces gives EVERY placed point: the FAF added from the table, the threshold, the placed leg without a named fix, the missed approach '
+         '(marked); not the arc point; no role (the record has none; a leg code IF is not a role) (red before: no points)', what='points')
+    c.eq([r['fixes'], r['names']], [7, 6], 'the seven dots drawn under the plate, the six named ones with their name (the unnamed one keeps its dot)',
+         what='drawn')
+    c.eq(r['off'], [0, 0], 'the layer « Procédures du terrain » unticked: no dot, no name', what='layer off')
+    c.eq(r['served'], [{'id': 'XIAF', 'lat': 47.2, 'lon': -1.1, 'role': 'IAF/IF'}, {'id': 'XB', 'lat': 47.1, 'lon': -1.2}],
+         'a role the record carries is read (two roles in the order given: « IAF/IF »); a text that is not a published abbreviation is not written',
+         what='role read')
+    c.eq(r['parts'], [{'t': 'NEPIX', 'b': True}, {'t': ' · IAF', 'b': True, 's': True}], '« NEPIX · IAF », the role smaller', what='form')
+    c.eq(r['bare'], [{'t': 'NEPIX', 'b': True}], 'without a role: the name alone', what='no role')
+    c.eq(r['same'], True, 'the Carte (procs.js) places its names with the same placer as the aid: one painter', what='one painter')

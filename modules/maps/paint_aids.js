@@ -14,7 +14,8 @@
 //
 // Le tracé des procédures DU VOL (procs.js layout : bout de 2 NM d'une jambe sans point, approche interrompue, virages arrondis) ne s'exporte pas sans être
 // réécrit : il lit le chemin du vol (S.route.path) et le choix des procédures (S.procs). Une procédure du terrain hors du vol est tracée ici comme la Carte
-// trace la procédure CONSULTÉE (consult.js) : ses points placés, l'approche interrompue à part, d'un seul trait (procTraces).
+// trace la procédure CONSULTÉE (consult.js) : ses points placés, l'approche interrompue à part, d'un seul trait (procTraces) ; ses points, le rond cerclé et
+// le nom des points du vol (paintFix, fixParts, paintLines : le peintre de procs.js), leur rôle publié quand la base le garde.
 
 import {
   nearLon
@@ -240,6 +241,114 @@ export function paintRunways(ctx, arrows, pl = null, {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- points de procédure (sortis de procs.js, le 16 déc. 2026 : le rond et le nom)
+/** Une chose à écrire près de q (ou de l'une des places qs, dans l'ordre : un nom qui glisse le long de sa trace), dans un
+ *  rectangle de la taille w × h : le premier des quatre coins qui ne recouvre rien de déjà placé, sinon null ; force : posé au
+ *  premier coin de la première place quoi qu'il arrive. within : le rectangle { x0, y0, x1, y1 } dans lequel la boîte tient tout entière (un nom ne passe pas le bord de la carte : SOG-0569) ; une
+ *  place dont la boîte en sort n'est pas proposée. */
+export function place(pl, q, w, h, force, key = '', within = null, rank = 'procedure', gap = 0) {
+  const qs = Array.isArray(q) ? q : [q];
+  w += 2 *
+    gap; // SOG-0760 : un écart visible autour d'un nom (gap, px écran) ; la boîte rendue est celle qui le contient, innerOf donne celle du texte
+  h += 2 * gap;
+  return MapsRender.kit.ask(pl, {
+    layer: 'screenLabels',
+    rank,
+    key,
+    anchor: qs[0],
+    force: force ? 'paint' : false,
+    boxes: qs.flatMap(p => [
+      [7, -h - 3],
+      [7, 4],
+      [-w - 7, -h - 3],
+      [-w - 7, 4]
+    ].map(([dx, dy]) => ({
+      x0: p.x + dx,
+      y0: p.y + dy,
+      x1: p.x + dx + w,
+      y1: p.y + dy + h
+    })).filter(b => !within || b.x0 >= within.x0 && b.y0 >= within.y0 && b.x1 <= within.x1 && b.y1 <= within.y1))
+  });
+}
+export const LINE_H = 16;
+/** Écart visible (px écran) laissé autour du nom d'une procédure ou de son point : jamais collé à un autre nom (SOG-0760). */
+export const NAME_GAP_PX = 4;
+/** La boîte du texte dans la boîte de place() rendue : l'écart en moins de chaque côté. */
+export const innerOf = (r, gap) => ({
+  ...r,
+  x0: r.x0 + gap,
+  y0: r.y0 + gap,
+  x1: r.x1 - gap,
+  y1: r.y1 - gap
+});
+/** La police d'un morceau de libellé : gras (b) ou non, petit (s : le rôle publié d'un point, « IAF ») ou non. */
+const partFont = c => `${c.b ? 700 : 600} ${c.s ? 9 : 11}px Arial,sans-serif`;
+/** Largeur d'une ligne de morceaux (la police de chaque morceau posée). */
+export const linesWidth = (ctx, line) => line.parts.reduce((w, c) => {
+  ctx.font = partFont(c);
+  return w + ctx.measureText(c.t).width;
+}, 0);
+
+/** Écrit des lignes de morceaux dans le rectangle r (la cartouche du noyau, sans cadre : un liseré halo autour du texte), soulignées ou surlignées
+ *  (SPEC § 5) : col la teinte, muted celle d'un morceau m (l'état d'une procédure). Le peintre des noms des procédures et de leurs points. */
+export function paintLines(ctx, lines, r, {
+  col,
+  muted = null,
+  halo
+}) {
+  MapsRender.cartouche(ctx, r, {
+    lineH: LINE_H,
+    halo,
+    rows: lines.map(line => ({
+      runs: line.parts.map(c => ({
+        t: c.t,
+        color: c.m ? muted || col : col,
+        font: partFont(c),
+        u: c.u,
+        o: c.o,
+        deco: col
+      }))
+    }))
+  });
+}
+/** Rayon et trait (px) du rond cerclé d'un point de procédure. */
+export const FIX_R = 3.2,
+  FIX_W = 1.8;
+/** Le rond cerclé d'un point de procédure en q (px écran) : le fond bg dedans, la teinte col autour. */
+export function paintFix(ctx, q, {
+  bg,
+  col
+}) {
+  ctx.beginPath();
+  ctx.arc(q.x, q.y, FIX_R, 0, Math.PI * 2);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = FIX_W;
+  ctx.strokeStyle = col;
+  ctx.stroke();
+}
+/** Le sigle d'un rôle tel que publié (IAF, IF, FAF, FAP, MAPt, MATF, MAHF) : lettres seules, jamais traduit. */
+const ROLE = /^[A-Za-z]{2,5}$/;
+/** Le rôle d'un point, LU dans sa fiche (la clé `role` servie par la base : un sigle, ou plusieurs dans l'ordre de l'approche, « IAF/IF »), jamais
+ *  déduit (l'ergonome, 16 déc. 2026 : ni « premier point = IAF », ni un code de jambe) ; '' sans rôle publié. */
+export function roleText(p) {
+  const v = Array.isArray(p?.role) ? p.role : typeof p?.role === 'string' ? p.role.split('/') : [];
+  const out = v.map(x => String(x ?? '').trim()).filter(x => ROLE.test(x));
+  return out.length === v.length ? out.join('/') : '';
+}
+/** Les morceaux du nom d'un point de procédure : son identifiant en gras, puis « · IAF », plus petit, quand la base garde son rôle (roleText). */
+export function fixParts(p) {
+  const role = roleText(p);
+  return [{
+    t: String(p?.id ?? ''),
+    b: true
+  }, ...(role ? [{
+    t: ` · ${role}`,
+    b: true,
+    s: true
+  }] : [])];
+}
+
 // ---------------------------------------------------------------- procédures (le trait sorti de choose.js, le 16 déc. 2026)
 /** Le trait d'une procédure, en points écran : le halo du fond bg (halo px), puis le trait (teinte col, alpha, épaisseur width, tireté dash). Le peintre du
  *  volet « choisir sur la carte », de la procédure consultée (consult.js : le même trait qu'une candidate cochée) et de l'aide de calage. */
@@ -279,8 +388,27 @@ export function procTraces(rec, legs = rec?.points) {
     lon: p.lon
   }));
   return {
-    parts: pts.length ? [pts] : []
+    parts: pts.length ? [pts] : [],
+    points: fixesOf(legs)
   };
+}
+/** TOUS les points placés d'une procédure, dessinés comme ceux du vol sur la Carte (procs.js : le rond cerclé, son nom) — l'utilisateur, 16 déc. 2026 :
+ *  « même si le nom exact (faf/if/iaf) n'est pas écrit, le point le doit. impossible de caler sinon. » : les points ajoutés d'une table publiée
+ *  (synthetic 'faf', 'if', 'threshold'), le seuil, ceux de l'approche interrompue (missed: true), ceux d'une jambe sans point nommé quand ils ont une
+ *  position (id '' : le rond sans nom) ; seul un point d'arc (jambe RF, arc: true) n'en est pas un. { id, lat, lon, missed?, role? } — role seulement
+ *  quand la fiche le porte (lu, jamais déduit : roleText). */
+function fixesOf(legs) {
+  return (legs || []).filter(p => p && p.arc !== true && num(p.lat) && num(p.lon)).map(p => ({
+    id: String(p.id ?? ''),
+    lat: +p.lat,
+    lon: +p.lon,
+    ...(p.phase === 'missed' ? {
+      missed: true
+    } : {}),
+    ...(p.role != null && roleText(p) ? {
+      role: roleText(p)
+    } : {})
+  }));
 }
 
 // ---------------------------------------------------------------- l'aide de calage
@@ -355,9 +483,9 @@ function boxOf(o) {
 }
 /** Peindre l'aide de calage avec les peintres de la Carte. opts : { W, H, bbox ({ w, s, e, n } ou [o, s, e, n] : la vue ; sans elle, celle des fiches),
  *  navaids, points (fiches d'aerodb : aides radio, points nommés), airspaces, airways, runways (les fiches de pistes du terrain : [{ id, lat, lon, … }]),
- *  magVar (la déclinaison du terrain, pour l'axe d'une piste sans relèvement vrai), procedures: [{ parts, n, dash }] (procTraces ; n : le numéro de sa teinte),
+ *  magVar (la déclinaison du terrain, pour l'axe d'une piste sans relèvement vrai), procedures: [{ parts, points, n, dash }] (procTraces ; n : le numéro de sa teinte ; points : ses points, le rond et le nom),
  *  layers: { aids, procedures, airspaces, airways } (absent : l'état de départ, AID_LAYERS), dark, scale, magVarAt }. Rend { navs, points, airspaces, airways,
- *  procedures, runways } (ce qui a été posé), ou null quand un script de PAINT_SCRIPTS manque (aidsReady). */
+ *  procedures, runways, fixes (ronds des points de procédure : tous, un point sans nom compris), fixNames (noms posés : un nom sans place libre n'est pas écrit) } (ce qui a été posé), ou null quand un script de PAINT_SCRIPTS manque (aidsReady). */
 export function paintAids(ctx, toC, opts = {}) {
   if (!aidsReady().ok) return null; // une partie des peintres manque : aidsReady() dit laquelle
   const R = window.MapsRender;
@@ -379,7 +507,15 @@ export function paintAids(ctx, toC, opts = {}) {
     profile = aidProfile(R, on),
     rw = opts.runways || [],
     arrows = rw.map(r => arrowOf(toC, r, rw, num(opts.magVar) ? +opts.magVar : null, T.fg)).filter(Boolean),
-    procs = on.procedures ? (opts.procedures || []).filter(p => p?.parts?.length) : [];
+    procs = on.procedures ? (opts.procedures || []).filter(p => p?.parts?.length) : [],
+    hueOf = p => P.procHues[((+p.n || 1) - 1) % P.procHues.length],
+    // les points des procédures à l'écran (le rond et le nom, comme la Carte : procs.js)
+    fixes = procs.flatMap(p => (p.points || []).filter(f => num(f?.lat) && num(f?.lon)).map(f => ({
+      ...toC(+f.lat, +f.lon),
+      f,
+      col: f.missed ? T.muted || hueOf(p) : hueOf(p) // l'approche interrompue en gris, comme sur la Carte
+    }))),
+    names = [];
   const hits = R.draw(ctx, {
     toC,
     W,
@@ -401,13 +537,45 @@ export function paintAids(ctx, toC, opts = {}) {
       bg: T.bg
     }) : null,
     runwayLabels: arrows.length ? (c, pl) => reserveRunways(c, arrows, pl) : null,
+    // les noms des points des procédures, demandés au placeur comme ceux de la Carte (rang procTag, un écart visible autour) ; rejoué par chaque tour de
+    // la passe : la liste repart vide
+    reserve: fixes.length ? pl => {
+      names.length = 0;
+      const within = {
+        x0: 0,
+        y0: 0,
+        x1: W,
+        y1: H
+      };
+      for (const q of fixes) {
+        if (!q.f.id) continue;
+        const lines = [{
+            parts: fixParts(q.f)
+          }],
+          r = place(pl, q, linesWidth(ctx, lines[0]) + 2, LINE_H, false, '', within, 'procTag', NAME_GAP_PX);
+        if (r) names.push({
+          r: innerOf(r, NAME_GAP_PX),
+          lines,
+          col: q.col
+        });
+      }
+    } : null,
+    // les noms, peints en dernier : jamais couverts
+    top: fixes.length ? c => {
+      c.save();
+      for (const n of names) paintLines(c, n.lines, n.r, {
+        col: n.col,
+        halo: T.bg
+      });
+      c.restore();
+    } : null,
     // les procédures du terrain au niveau de la route, du trait de la procédure consultée (consult.js) : la teinte de son numéro
     overRoute: procs.length ? c => {
       c.save();
       c.lineJoin = 'round';
       c.lineCap = 'round';
       for (const p of procs) {
-        const col = P.procHues[((+p.n || 1) - 1) % P.procHues.length];
+        const col = hueOf(p);
         for (const part of p.parts)
           if (part.length > 1) strokeTrace(c, part.map(q => toC(+q.lat, +q.lon)), {
             bg: T.bg,
@@ -419,6 +587,10 @@ export function paintAids(ctx, toC, opts = {}) {
       }
       c.setLineDash([]);
       c.globalAlpha = 1;
+      for (const q of fixes) paintFix(c, q, {
+        bg: T.bg,
+        col: q.col
+      });
       c.restore();
     } : null
   });
@@ -428,6 +600,8 @@ export function paintAids(ctx, toC, opts = {}) {
     airspaces: hits?.light?.airspaces?.length || 0,
     airways: hits?.light?.airways?.length || 0,
     procedures: procs.length,
-    runways: arrows.length
+    runways: arrows.length,
+    fixes: fixes.length,
+    fixNames: names.length
   };
 }
