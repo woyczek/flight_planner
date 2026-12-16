@@ -538,19 +538,24 @@ def read(data, icao, cancelled=None):
     if not isinstance(icao, str) or not ICAO.fullmatch(icao):
         return {'ok': False, 'reason': 'bad-icao'}
     path = os.path.join(os.path.realpath(data), *FOLDER, NAME)
-    if not A._chain_ok(data, FOLDER):
+
+    def unread(why):      # the launcher's window says which way the file failed: the answer keeps its one closed reason
+        import charts_verdict
+        charts_verdict.say_unread('Tracés relus non lus', data, [('traces', why, path)])
         return {'ok': False, 'reason': 'unreadable'}
+    if not A._chain_ok(data, FOLDER):
+        return unread('bad-file')
     st = A._lstat_file(path, MAX_FILE)
     if st is None:
         try:
             os.lstat(path)
         except OSError:
             return {'ok': True, 'state': 'none', 'charts': []}
-        return {'ok': False, 'reason': 'unreadable'}
+        return unread('bad-file')
     try:
         doc = check_doc(A._strict(A._read_file(path, MAX_FILE), MAX_FILE, depth=12))
     except (OSError, A.Refused):
-        return {'ok': False, 'reason': 'unreadable'}
+        return unread('unreadable')
     ad = doc['aerodromes'].get(icao)
     if ad is None:
         return {'ok': True, 'state': 'none', 'built': doc['built'], 'charts': []}

@@ -5193,7 +5193,8 @@ def k1803(c):
             D.MAX_ENTRIES = 1
             c.eq(ask({'action': 'deliver'}), {'ok': False, 'reason': 'too-many'}, 'over the entries ceiling: refused, the export is not written', what='too many')
             D.MAX_ENTRIES, D.MAX_FILE = saved_max, 100
-            c.eq(ask({'action': 'deliver'}), {'ok': False, 'reason': 'too-large'}, 'over the bytes ceiling: refused', what='too large export')
+            got = ask({'action': 'deliver'})
+            c.eq((got['ok'], got['reason'], [x['why'] for x in got['cause']]), (False, 'too-large', ['too-large', 'too-large']), 'over the bytes ceiling: refused, the files named', what='too large export')
         finally:
             D.MAX_ENTRIES, D.MAX_FILE = saved_max, saved_file
         c.eq(open(d.path(*A.FOLDER, D.NAME), 'rb').read(), out, 'a refused export leaves the file as it was', what='untouched')
@@ -6133,17 +6134,17 @@ def k1838(c):
         r = ask()
         c.eq((r.get('ok'), r.get('repo'), r.get('toExport'), r.get('entries')), (True, False, 0, []), 'no git folder: not the delivering workstation, zeros and no word', what='no repo')
         os.makedirs(os.path.join(root, '.git'))
-        c.eq(ask(), {'ok': False, 'reason': 'unavailable', 'busy': False}, 'the delivering one with no chart index: refused with its code', what='no index')
+        c.eq(ask(), {'ok': False, 'reason': 'unavailable', 'busy': False, 'cause': [{'file': 'index', 'why': 'absent'}]}, 'the delivering one with no chart index: refused with its code', what='no index')
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(b'{')
-        c.eq(ask(), {'ok': False, 'reason': 'unavailable', 'busy': False}, 'an index that cannot be read: the same', what='bad index')
+        c.eq(ask(), {'ok': False, 'reason': 'unavailable', 'busy': False, 'cause': [{'file': 'index', 'why': 'unreadable'}]}, 'an index that cannot be read: the same', what='bad index')
         loaded = D.AC._load
 
         def held(*_a):
             raise D.AC.Refused('busy')
         D.AC._load = held
         try:
-            c.eq(ask(), {'ok': False, 'reason': 'busy', 'busy': True}, 'an index held by a writer: busy, as the frame reads it', what='busy')
+            c.eq(ask(), {'ok': False, 'reason': 'busy', 'busy': True, 'cause': [{'file': 'index', 'why': 'busy'}]}, 'an index held by a writer: busy, as the frame reads it', what='busy')
         finally:
             D.AC._load = loaded
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
@@ -6405,7 +6406,8 @@ def k1851(c):
         export = d.path(*A.FOLDER, D.NAME)
         def asked(what, reason='unavailable'):
             got, seen = D.deliver(d.root), D.delivery(d.root)
-            c.eq((got, seen.get('ok'), seen.get('reason'), os.path.exists(export)), ({'ok': False, 'reason': reason}, False, 'unavailable', False), 'refused, the list too, and no export is written', what=what)
+            c.eq(({k: got.get(k) for k in ('ok', 'reason')}, seen.get('ok'), seen.get('reason'), os.path.exists(export), got.get('cause') == seen.get('cause') and bool(got.get('cause'))),
+                 ({'ok': False, 'reason': reason}, False, 'unavailable', False, True), 'refused, the list too, the same cause said by both, and no export is written', what=what)
 
         for name, path in (('delivered', D.suite_path()), ('verdicts', verdicts)):
             for how in ('held', 'folder'):
@@ -6506,7 +6508,7 @@ def k1850(c):
         write_verdicts([verdict(1, 'good'), {**verdict(2, 'good'), 'verdict': 'withdrawn', 'was': 'good'}, verdict(3, 'good')] + [verdict(n, 'not-a-map') for n in (5, 6, 7)])
         c.eq((D.deliver(d.root).get('ok'), in_export()), (True, [1, 3, 5, 6, 7]), 'the owner\'s own withdrawal takes it out', what='withdrawn')
         with _out_of_reach(export, 'held'):
-            c.eq(D.deliver(d.root), {'ok': False, 'reason': 'unavailable'}, 'an export that cannot be read is not replaced', what='export held')
+            c.eq(D.deliver(d.root), {'ok': False, 'reason': 'unavailable', 'cause': [{'file': 'export', 'why': 'unreadable'}]}, 'an export that cannot be read is not replaced', what='export held')
     finally:
         D.ROOT, D.position = saved, position
         d.close()
@@ -6732,4 +6734,101 @@ def k1854(c):
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), json.dumps([served, leak])], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='page runs')
     c.eq(json.loads(run.stdout), [served, {'ok': False, 'reason': 'invalid'}], 'the page hands the causes on in their closed form, and drops a form it does not know', what='page')
+
+
+@case('K1857', 'A list of calages to export that is refused says WHICH file is not read and why (the owner\'s station, 16 Dec 2026: « Le lanceur n\'accepte pas cette opération » and nothing else): `cause` in the answer '
+      '(a closed file and a closed code), one line in the launcher\'s window with the Windows attributes and the reparse mark of a `bad-file`, never a path; the reviewed traces say theirs too', 'K',
+      tags=('chart-pages',), static=True, rule='A refusal of the launcher says its cause: one that cannot be told apart cannot be repaired')
+def k1857(c):
+    import contextlib as cl
+    import io
+    import shutil
+    import subprocess
+    from cases.planches import _trial_launcher
+    A = _mod()
+    import aero_traces as T
+    import charts_delivery as D
+    import charts_verdict as CV
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        data, root = os.path.join(tmp, 'data'), os.path.join(tmp, 'suite')
+        folder = os.path.join(data, *A.FOLDER)
+        os.makedirs(folder)
+        os.makedirs(os.path.join(root, '.git'))
+        saved, D.ROOT = D.ROOT, root
+
+        def put(path, body):
+            with open(path, 'wb') as f:
+                f.write(body)
+        index, export, verdicts = os.path.join(folder, A.NAME), os.path.join(folder, D.NAME), os.path.join(folder, CV.NAME)
+        put(index, raw(A, document(A, _queue_pages(A))))
+
+        def plan():
+            CV._SAID.clear()
+            out = io.StringIO()
+            with cl.redirect_stdout(out):
+                got = D.delivery(data)
+            return got, out.getvalue()
+        try:
+            os.makedirs(os.path.dirname(D.suite_path()))
+            put(D.suite_path(), D.body_of({}))
+            got, said = plan()
+            c.eq((got['ok'], said), (True, ''), 'nothing to say when everything is read', what='clean')
+            os.mkdir(export)
+            got, said = plan()
+            c.eq((got['ok'], got['reason'], got['cause']), (False, 'unavailable', [{'file': 'export', 'why': 'bad-file'}]), 'the file and the way it failed', what='export')
+            c.ok('export (bad-file, file: attributes 0x' in said and said.count('\n') == 1 and tmp not in said and 'data' not in said, said, 'one line, the attributes, no path', what='line')
+            os.rmdir(export)
+            put(verdicts, b'not json')
+            put(D.suite_path(), b'{}')
+            got, _said = plan()
+            c.eq(got['cause'], [{'file': 'verdicts', 'why': 'unreadable'}, {'file': 'delivered', 'why': 'unreadable'}], 'every file that fails, not the first only', what='two')
+            os.remove(verdicts)
+            put(D.suite_path(), D.body_of({}))
+            os.remove(index)
+            got, _said = plan()
+            c.eq(got['cause'], [{'file': 'index', 'why': 'absent'}], 'no index', what='absent')
+            put(index, raw(A, document(A, _queue_pages(A))))
+            if os.name == 'nt':      # a folder that is a reparse point (a junction here; a synchronisation's « on demand » folder is another): never « absent »
+                import _winapi
+                real = folder + '.real'
+                os.rename(folder, real)
+                _winapi.CreateJunction(real, folder)
+                try:
+                    got, said = plan()
+                    c.eq((got['cause'][0], 'folder charts: attributes 0x' in said and 'reparse 0xa0000003' in said), ({'file': 'index', 'why': 'bad-file'}, True), 'the folder is named, with its mark', what='junction')
+                finally:
+                    os.rmdir(folder)
+                    os.rename(real, folder)
+            CV._SAID.clear()
+            out = io.StringIO()
+            os.mkdir(os.path.join(folder, T.NAME))
+            with cl.redirect_stdout(out):
+                got = [T.read(data, 'LFXA') for _ in range(2)]
+            c.eq((got[0], out.getvalue().count('\n'), 'traces (bad-file, file' in out.getvalue()), ({'ok': False, 'reason': 'unreadable'}, 1, True), 'the reviewed traces too, said once', what='traces')
+            os.rmdir(os.path.join(folder, T.NAME))
+        finally:
+            D.ROOT = saved
+        # the real launcher: the job answers with the cause, and the line is in its window
+        os.mkdir(export)
+        proc, port = _trial_launcher(data)
+        try:
+            job, _verdict = _launcher_api(port)
+            v = job('charts', {'action': 'delivery'})
+            served = v.get('result') or v
+        finally:
+            proc.terminate()
+            proc.wait(timeout=30)
+        c.eq((served.get('ok'), served.get('cause')), (False, [{'file': 'export', 'why': 'bad-file'}]), str(v)[:300], what='served')
+        with open(os.path.join(tmp, 'launcher.log'), encoding='utf-8', errors='replace') as f:
+            c.ok('export (bad-file' in f.read(), '', 'the line is in the launcher\'s window', what='window')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const G=window.AeroDBChartPages.gestures;"
+              "(async()=>{const out=[];for(const res of JSON.parse(process.argv[2])){const got=await G.chartDeliveryPlan(()=>Promise.resolve(()=>Promise.resolve(res)));out.push([got.state,got.cause||null]);}"
+              "process.stdout.write(JSON.stringify(out));})();")
+    leak = {'ok': False, 'reason': 'unavailable', 'cause': [{'file': 'export', 'why': 'bad-file', 'path': 'x'}]}
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), json.dumps([served, leak])], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='page runs')
+    c.eq(json.loads(run.stdout), [['unavailable', [{'file': 'export', 'why': 'bad-file'}]], ['unavailable', None]], 'the page gets the cause in its closed form only', what='page')
 

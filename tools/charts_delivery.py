@@ -340,15 +340,24 @@ def plan(data, ctx=None):
     """What the next export holds: `{ ok, final: { key: entry }, items: [(key, entry, state)], toExport, exported, delivered }`, only entries of CURRENT pages of the author's index (a verdict whose page is gone,
     or whose card has changed since a `good` / `bad` was given, adds nothing); the delivered file's entries are kept whole, and so are those of the PREVIOUS EXPORT: an entry leaves it only by the owner's own
     withdrawal, never because a later reading, a base not read or a page gone stops it being computed again (16 Dec 2026). `{ ok: False, reason }` when the index or one of the three files cannot be read."""
+    doc, why = None, None
     try:
         doc, _st = CV._loaded(data, None)      # a build that replaces the index is waited for, as for a verdict
     except (AC.Refused, AC.Cancelled, OSError) as r:
-        return {'ok': False, 'reason': 'busy' if getattr(r, 'code', None) == 'busy' else 'unavailable'}
-    if doc is None:
-        return {'ok': False, 'reason': 'unavailable'}
+        code = getattr(r, 'code', None)
+        why = 'busy' if code == 'busy' or isinstance(r, AC.Cancelled) else code if code in ('bad-file', 'too-large') else 'unreadable'
+    else:
+        if doc is None:
+            why = 'absent' if AC._chain_ok(data, AC.FOLDER) else 'bad-file'
     ctx = ctx or context(data)
-    if ctx['localRefused'] or ctx['deliveredRefused'] or ctx['exportRefused']:      # made without the verdicts, without what is delivered or without the last export, the new one would take entries away
-        return {'ok': False, 'reason': 'unavailable'}
+    cause = [{'file': 'index', 'why': why}] if why else []
+    # made without the verdicts, without what is delivered or without the last export, the new one would take entries away
+    cause += [{'file': f, 'why': w} for f, w in (('verdicts', ctx['localRefused']), ('export', ctx['exportRefused']), ('delivered', ctx['deliveredRefused'])) if w]
+    if cause:
+        folder = AC._under(data, AC.FOLDER)
+        paths = {'index': os.path.join(folder, AC.NAME), 'verdicts': os.path.join(folder, CV.NAME), 'export': os.path.join(folder, NAME), 'delivered': suite_path()}
+        CV.say_unread('Calages à livrer non lus', data, [(x['file'], x['why'], paths[x['file']]) for x in cause])
+        return {'ok': False, 'reason': 'busy' if [x['why'] for x in cause] == ['busy'] else 'unavailable', 'cause': cause}
     pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
     final, items, local_only = dict(ctx['delivered']), [], 0
     for key, le in sorted(ctx['local'].items()):
@@ -395,7 +404,7 @@ def delivery(data, root=None):
     out = {'ok': True, 'repo': has_repo(root), 'dropped': {'local': ctx['localDropped'], 'delivered': ctx['deliveredDropped'], 'export': ctx['exportDropped']}}
     if not p['ok']:
         if out['repo']:
-            return {'ok': False, 'reason': p['reason'], 'busy': p['reason'] == 'busy'}
+            return {'ok': False, 'reason': p['reason'], 'busy': p['reason'] == 'busy', 'cause': p['cause']}
         return {**out, 'toExport': 0, 'exported': 0, 'delivered': len(ctx['delivered']), 'localOnly': 0, 'entries': [], 'truncated': 0}
     rows = []
     for key, ex, _st in p['items']:
@@ -461,7 +470,7 @@ def deliver(data, root=None):
         p = plan(data, ctx)
         if not p['ok']:      # a file refused for its size or its kind says so to the gesture; the list stays with the closed codes of a plan
             why = ctx['localRefused'] or ctx['deliveredRefused'] or ctx['exportRefused']
-            return {'ok': False, 'reason': why if why in ('too-large', 'bad-file') else p['reason']}
+            return {'ok': False, 'reason': why if why in ('too-large', 'bad-file') else p['reason'], 'cause': p['cause']}
         if not p['toExport']:
             return {'ok': False, 'reason': 'nothing'}
         if len(p['final']) > MAX_ENTRIES:

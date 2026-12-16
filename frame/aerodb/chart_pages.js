@@ -115,8 +115,7 @@
     return out;
   }
 
-  /** Comment une carte est calée : { state: 'automatic' | 'verified', how: 'graticule' | 'native' | 'hand' | null } ; null sans calage. Un calage par le graticule est AUTOMATIQUE, qu'il s'agisse d'une VAC ou d'une
-   *  approche ; ce que les points publiés en confirment est un fait à part (`confirmed` de la page), jamais un autre état. */
+  /** Comment une carte est calée : { state: 'automatic' | 'verified', how: 'graticule' | 'native' | 'hand' | null } ; null sans calage. Un calage par le graticule est AUTOMATIQUE, qu'il s'agisse d'une VAC ou d'une approche ; ce que les points publiés en confirment est un fait à part (`confirmed` de la page), jamais un autre état. */
   function calageState(g) {
     if (!plain(g) || !own(g, 'origin')) return null;
     return {
@@ -225,8 +224,7 @@
     return false;
   }
 
-  /** La page à superposer pour une fiche : la SEULE page courante calée (l'une des trois origines) parmi celles qui lui sont
-   *  liées, quand elle porte le cadre de son calage (`corners`) et la taille de son original (`bytes`) ; null s'il n'y en a aucune ou plusieurs (jamais choisie), ou si la seule ne peut pas être dessinée. */
+  /** La page à superposer pour une fiche : la SEULE page courante calée (l'une des trois origines) parmi celles qui lui sont liées, quand elle porte le cadre de son calage (`corners`) et la taille de son original (`bytes`) ; null s'il n'y en a aucune ou plusieurs (jamais choisie), ou si la seule ne peut pas être dessinée. */
   function overlay(attached) {
     const cal = attached.filter(p => p.state === 'current' && p.georef !== null);
     // lot 3 : la seule page calée doit aussi porter le cadre de son calage et la taille de son original, sinon elle n'est pas dessinée (jamais une autre à sa place)
@@ -306,10 +304,8 @@
     });
   }
 
-  /** Les pages lues liées aux fiches du terrain, par deux faits seulement : le PDF que la fiche nomme par son empreinte
-   *  (`source.sha256` = celle de la page : toutes les pages de ce PDF) et le nom de la fiche lu entier dans le titre. Les deux
-   *  liaisons sont listées (`by`), jamais choisies. Rend { state: 'ok', built, pages: [{ …entrée, procedures: [{ id, by }] }],
-   *  procedures: { id: { pages: [{ sha256, page, by }], overlay } } }. Chaque page dit son `cycle` (celui du dossier d'où elle vient, null
+  /** Les pages lues liées aux fiches du terrain, par deux faits seulement : le PDF que la fiche nomme par son empreinte (`source.sha256` = celle de la page : toutes les pages de ce PDF) et le nom de la fiche lu entier dans le titre. Les deux
+   *  liaisons sont listées (`by`), jamais choisies. Rend { state: 'ok', built, pages: [{ …entrée, procedures: [{ id, by }] }], procedures: { id: { pages: [{ sha256, page, by }], overlay } } }. Chaque page dit son `cycle` (celui du dossier d'où elle vient, null
    *  sinon) et `outdated` : son cycle est antérieur à `inForce`, le cycle en vigueur que donne aerodb.js (SOG-0843 : montrée, marquée « périmé » par la page ; une page périmée peut être superposée). */
   function link(read, procs, inForce) {
     const now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '',
@@ -409,10 +405,8 @@
     };
   }
 
-  /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated, vac,
-   *  cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
-   *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas
-   *  est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
+  /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated, vac, cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
+   *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
    *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read', 'stale' ou 'unread'. `stale` (SOG-0863, E14) : les cartes dont le fichier est celui qui a été lu mais par d'AUTRES lecteurs
    *  (ils ont changé depuis) : encore servies, à relire ; entier de 0 à (sur le disque − lues), 0 quand le lanceur ne le dit pas ; un terrain est 'stale' quand toutes ses cartes sont lues ou à relire, 'unread' dès qu'une carte n'a jamais été lue. Un seul champ hors de sa forme refuse la réponse. */
   function acceptLocal(res, inForce) {
@@ -778,8 +772,7 @@
     };
   }
 
-  // SOG-0889 (a) : les tracés relus de l'auteur (base/charts { action: 'traces' }, tools/aero_traces.py). Mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse.
-  // Un tracé n'est rendu que pour une VAC encore en vigueur (`state: 'ok'` de sa carte) : une carte `stale` ne porte aucun tracé, jamais.
+  // SOG-0889 (a) : les tracés relus de l'auteur (base/charts { action: 'traces' }, tools/aero_traces.py). Mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un tracé n'est rendu que pour une VAC encore en vigueur (`state: 'ok'` de sa carte) : une carte `stale` ne porte aucun tracé, jamais.
   const TRACE_KINDS = ['circuit', 'report_route', 'helicopter_route'],
     TRACE_STATES = ['ok', 'none', 'stale'],
     MAX_TRACES = 64 * 8,
@@ -1275,14 +1268,20 @@
   const causeOk = x => plain(x) && Object.keys(x).length === 4 && ['verdicts', 'export', 'delivered'].includes(x.file) && int(x.count, 1,
     1e9) && int(x.more, 0, 1e9) && Array.isArray(x.cards) && x.cards.length <= 7 && x.cards.every(causeCard);
 
+  // les fichiers que le lanceur n'a pas lus (charts_delivery.plan `cause`) : forme fermée, transmise telle quelle
+  const unread = r => Array.isArray(r?.cause) && r.cause.length <= 4 && r.cause.every(x => plain(x) && Object.keys(x).length === 2 && [
+    'index', 'verdicts', 'export', 'delivered'
+  ].includes(x.file) && ['absent', 'busy', 'unreadable', 'bad-file', 'too-large'].includes(x.why)) ? {
+    cause: r.cause
+  } : {};
+
   function acceptDelivery(res) {
     if (!plain(res)) return {
       state: 'unavailable'
     };
-    if (res.ok === false) return res.reason === 'busy' ? {
-      state: 'busy'
-    } : {
-      state: 'unavailable'
+    if (res.ok === false) return {
+      state: res.reason === 'busy' ? 'busy' : 'unavailable',
+      ...unread(res)
     };
     const bad = {
         state: 'refused',
@@ -1359,7 +1358,8 @@
           reason: plain(r) && r.ok === false && D_REASONS.includes(r.reason) ? r.reason : 'unavailable',
           ...(r?.reason === 'invalid' && Array.isArray(r.causes) && r.causes.length <= 3 && r.causes.every(causeOk) ? {
             causes: r.causes
-          } : {})
+          } : {}),
+          ...unread(r)
         };
       } catch {
         return {

@@ -145,6 +145,33 @@ def lose(out, x):
         out.setdefault('lost', []).append(k)
 
 
+_SAID = set()      # the lines already said by this launcher: a page that reads the plan again does not repeat them
+
+
+def say_unread(what, data, rows):
+    """One line in the window of the launcher when files of the charts are not read, so that the owner can copy it: `rows` = [(word, why, path of the file | None)]. `why` is a closed code; for a
+    `bad-file`, the Windows attributes and the reparse mark of the file, or of the folder that is not a plain one (a file kept « on demand » by a synchronisation carries them). Never a path."""
+    parts = []
+    for word, why, path in rows:
+        if why == 'bad-file' and path:
+            cur, at, down = path, 'file', os.path.realpath(data)
+            for folder in AC.FOLDER:      # a folder of the chain that is not a plain one is the culprit, whatever the file says
+                down = os.path.join(down, folder)
+                if path.startswith(down) and os.path.lexists(down) and not AC._real_dir(down):
+                    cur, at = down, f'folder {folder}'
+                    break
+            try:
+                st = os.lstat(cur)
+                why += f", {at}: attributes 0x{getattr(st, 'st_file_attributes', 0):x}, reparse 0x{getattr(st, 'st_reparse_tag', 0):x}"
+            except OSError:
+                pass
+        parts.append(f'{word} ({why})')
+    line = f"  {what} : {' ; '.join(parts)}."
+    if line not in _SAID and len(_SAID) < 100:
+        _SAID.add(line)
+        print(line, flush=True)
+
+
 def load(data):
     """`{ 'entries': { (sha256, page): verdict }, 'dropped': n, 'refused': code | None }` (and `lost`, `lose`, when entries are not taken) — never an exception, never a path. A file that is absent is empty; a file that is a link, too big or not valid
     JSON is `refused` (and nothing is read from it); an entry that is invalid, or a second one for the same page, is `dropped` (counted)."""
