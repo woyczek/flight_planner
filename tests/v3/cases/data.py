@@ -656,7 +656,7 @@ def _zs(state, done=0, total=0, **extra):
     return {'state': state, 'done': done, 'total': total, **extra}
 
 
-def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=None, busy_view=None, sync=None, verbs=None, inventory=None, personal=None, busy_running=None, cycle=None, publish=None, last_results=None):
+def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=None, busy_view=None, sync=None, verbs=None, inventory=None, personal=None, busy_running=None, cycle=None, publish=None, last_results=None, meta=None):
     """A FAKE launcher (the technique of frame A32: c.context.route answers /__setup/*; never a real one).  `views`: what GET regen/job?id= answers one
     after the other (the last one stays); `last`: what GET regen/job (no id) answers at first (the running or the last job); `start`: (status, body) of the
     POST that starts a job; `cancel_view`: what the job becomes once POST regen/job/cancel was received; `busy_view`: the running job a refused start
@@ -673,7 +673,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
     st = {'status': None, 'posts': [], 'cancels': [], 'views': list(views), 'i': 0, 'current': last, 'cancelled': False, 'start': start, 'syncs': 0,
           'sync': sync or {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}, 'verbs': verbs, 'verbs_calls': 0,
           'inventory': inventory, 'inventory_calls': 0, 'personal': personal, 'personal_posts': [], 'personal_refuse': False, 'personal_gets': 0, 'xplane': None, 'xplane_posts': [], 'xplane_gets': 0, 'xplane_answer': None, 'xplane_build': None,
-          'running': busy_running, 'by_id': {}, 'gets': [], 'releases': [], 'release_alive': False, 'cycle': cycle, 'publish': publish, 'last_results': last_results}
+          'running': busy_running, 'by_id': {}, 'gets': [], 'releases': [], 'release_alive': False, 'cycle': cycle, 'publish': publish, 'last_results': last_results, 'meta': meta or {}}
 
     def own_id(p):
         """SOG-0841: the id of the job a POST starts when a branch of the handler below answers it from what the case scripts (st['collect'], st['cycle']...), else None (the job keeps the id of `start`, its views
@@ -722,7 +722,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
         code, body = 200, {}
         post = st['by_id'].get(urllib.parse.parse_qs(u.query).get('id', [''])[0])   # the post the polled id was given to (own_id); None: a job of `start` / `views`, or of the running operation
         if u.path.endswith('/__setup/status'):
-            body = STATUS
+            body = {**STATUS, **st['meta']}      # `meta`: what the launcher says of itself at the page load (`dataGit: False` = a workstation with no data repository)
         elif u.path.endswith('/__setup/sync-status'):
             st['syncs'] += 1
             body = st['sync']
@@ -1379,12 +1379,13 @@ def _pub_ok(c, what):
     c.ge(min(m['hs']), 44, f'{what}: the button is 44 px', what='touch height')
 
 
-def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hold=False):
+def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hold=False, meta=None, status=None, inventory=None):
     """Opens the screen with the fake launcher (sync-status: `st_sync`) and the fake frame sync; returns the launcher's record."""
     if launcher is None:                       # the first opening: the fake launcher and the init scripts are installed once
         c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
         _sync_cfg(c, gesture, result, delay, hold)
-        st = _launcher(c, sync=st_sync)
+        st = _launcher(c, sync=st_sync, meta=meta, inventory=inventory)
+        st['status'] = status      # what base/status answers (the states of the zones: a workstation reads them whatever its data folder is)
         c.page.add_init_script(_SYNC_JS)
         _open(c, _fixture()[0])
         return st
@@ -19794,12 +19795,28 @@ def k1814(c):
     c.eq([x['reason'] for x in out], ['no-repo', 'no-launcher', 'nothing', None], 'no repository: its own reason, before the build and the rest; no launcher says no launcher; the others as before', what='publishState')
 
 
+_FRAME_LOCAL = {'fr': 'Sur cet appareil', 'en': 'On this device', 'de': 'Auf diesem Gerät', 'es': 'En este dispositivo'}      # frame/app.js T.sync.local
+
+
 @case('K1815', "Données without a data repository (sync-status answers { repo: false }): the « Publier la base » card has NO button, one grey line and the link « Rattacher un dépôt »; never « le lanceur ne répond pas »",
       'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
       rule="the ergonomist, 15 December 2026 (BUGS measured it: a fresh workstation answers 200 { repo: false } in 2 ms and the page wrote « le lanceur ne répond pas »)")
 def k1815(c):
     lang = c.lang
-    st = _pub_open(c, (200, {'repo': False}))
+    # a REALISTIC workstation with no data repository: the launcher says `dataGit: false` at the load and `{ repo: false }` in sync-status, and it still answers the reads of the states of the files (base/status, data/inventory)
+    st = _pub_open(c, (200, {'repo': False}), meta={'dataGit': False}, status=_ALL_OK(), inventory=_INV)
+    sizes = [c.page.viewport_size] if c.width <= 390 else [{'width': 390, 'height': c.height}, c.page.viewport_size]
+    for size in sizes:
+        c.page.set_viewport_size(size)
+        c.wait(300)
+        head = c.js("(b => ({ state: b.dataset.state, label: b.querySelector('.f-lbl').textContent.trim() }))(document.getElementById('fSync'))")
+        c.eq(head['state'], 'local', f'at {size["width"]} the header of the frame reads « this device only »: no repository is neither an error nor something to send', what=f'header {size["width"]}')
+        c.eq(norm(head['label']), norm(_FRAME_LOCAL[lang]), f'at {size["width"]} the header says « Sur cet appareil »', what=f'label {size["width"]}')
+    c.page.set_viewport_size(sizes[-1])
+    tail = _trow('sumUnread', lang).split('{m}')[-1].strip()
+    c.ok(c.count('[data-module=data] [data-group-id]') > 0, '', 'the groups of countries are there')
+    groups = c.js("t => [...document.querySelectorAll('[data-module=data] [data-group-id]')].filter(e => e.textContent.replace(/\\s+/g, ' ').includes(t)).length", tail)
+    c.eq(groups, 0, 'no group of countries says « état non lu »: the states of the files are read on a workstation with no repository', what='no unread')
     s = _publish_state(c)
     c.eq([s['disabled'], s['reason'], s['reasons']], [None, None, 0], 'no button, no grey reason: the card says it once', what='no button')
     line = c.js("(e => e ? [e.textContent.replace(/\\s+/g, ' ').trim(), e.className, e.querySelector('a[data-publish-attach]')?.getAttribute('href'), e.querySelector('a[data-publish-attach]')?.textContent.replace(/\\s+/g, ' ').trim()] : null)(document.querySelector('[data-publish] [data-publish-state=norepo]'))")
