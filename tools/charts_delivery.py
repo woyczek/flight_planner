@@ -257,7 +257,7 @@ def hides(e, lv, key, ctx):
 def state_of(key, ex, ctx):
     """`delivered` (the same entry is in the delivered file), `exported` (in the export, not yet in the suite) or `todo` for the entry `ex` of the owner."""
     d, x = ctx['delivered'].get(key), ctx['export'].get(key)
-    if d is not None and canon(ex) == canon(d):
+    if d is not None and canon(ex) == canon(d) and (x is None or canon(x) == canon(d)):      # an export that still says otherwise is to be saved again, or ITS verdict would leave with the next copy
         return 'delivered'
     return 'exported' if x is not None and canon(ex) == canon(x) else 'todo'
 

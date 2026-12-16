@@ -6963,7 +6963,7 @@ def k1855(c):
         d.close()
 
 @case('K1858', 'On the AUTHOR\'s station, where what is delivered with the suite is also his own: an identical entry is applied, marked « livré », counted as judged and never in the banner; one he judged otherwise is his '
-      '(« dans l\'export » once saved) and counted; judged back to the delivered one it is « livré » again, whatever an older export holds; another edition of the chart is said, not applied', 'K',
+      '(« dans l\'export » once saved) and counted; judged back to the delivered one while the export says otherwise, it waits to be saved, then is « livré » again; another edition of the chart is said, not applied', 'K',
       tags=('chart-pages',), static=True, rule='The ergonomist, 16 Dec 2026: the banner counts only the entries of HIS export that are absent from the delivered file; identical → « livré »; different → his wins')
 def k1858(c):
     import contextlib
@@ -7021,8 +7021,8 @@ def k1858(c):
         c.eq((seen(2), banner(), held()[2]), ([('verified', 'exported', 'local')], (0, 2, [2, 4]), 'manual'), '« dans l\'export »', what='different saved')
         # judged back to what is delivered, while the export holds the other version
         c.eq(mark(2, 'not-a-map'), True, 'judged back', what='back')
-        c.eq((seen(2), banner()), ([('not-a-map', 'delivered', 'local')], (0, 1, [4])), '« livré » again, and no longer counted', what='older export')
-        D.deliver(d.root)
+        c.eq((seen(2), banner()), ([('not-a-map', 'todo', 'local')], (1, 1, [2, 4])), 'the export still says otherwise: to be saved', what='older export')
+        c.eq((D.deliver(d.root).get('written'), held()[2], seen(2), banner()), (1, 'not-a-map', [('not-a-map', 'delivered', 'local')], (0, 1, [4])), 'saved: « livré » again, no longer counted', what='older export saved')
         mark(5, 'not-a-map')
         D.deliver(d.root)
         c.eq((held()[2], sorted(held())), ('not-a-map', [1, 2, 3, 4, 5]), 'the next export written holds the delivered version', what='next export')
