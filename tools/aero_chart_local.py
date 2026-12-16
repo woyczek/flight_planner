@@ -351,22 +351,34 @@ def check_iac(v):
         raise A.Refused('bad-shape')
     seen = set()
     for p in v['pages']:
-        A._exact(p, ('page', 'size', 'cal', 'why', 'on'))
+        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts'))
         A._int(p['on'], 0, iac_graticule.MAX_FIXES)
+        if ('by' in p) != ('facts' in p) or ('by' in p and (p['by'] != 'points' or p['cal'] is None or p['on'] < iac_graticule.POINTS_MIN)):
+            raise A.Refused('bad-value')
+        if 'facts' in p:      # what the calage by the named points measured: metres of the ground for a point of the page, the turn (degrees), the largest miss (points), the offset of the words from their symbols (points)
+            f = p['facts']
+            A._exact(f, ('metres', 'turn', 'miss', 'bias'))
+            A._number(f['metres'], iac_graticule.POINTS_METRES[0], iac_graticule.POINTS_METRES[1])
+            A._number(f['turn'], -180.0, 180.0)
+            A._number(f['miss'], 0, iac_graticule.POINTS_RESIDUAL_PT)
+            if not isinstance(f['bias'], list) or len(f['bias']) != 2 or not A._finite(f['bias'], 2):
+                raise A.Refused('bad-value')
         if A._int(p['page'], 1, IAC_PAGES) in seen or not isinstance(p['size'], list) or len(p['size']) != 2 or (p['cal'] is None) == (p['why'] is None):
             raise A.Refused('bad-value')
         seen.add(p['page'])
         for x in p['size']:
             A._number(x, 1, A.MAX_COORD)
-        if p['why'] is not None and p['why'] not in iac_graticule.WHY:
+        if p['why'] is not None and p['why'] not in iac_graticule.WHY + iac_graticule.WHY_POINTS:
             raise A.Refused('bad-value')
         cal = p['cal']
         if cal is not None:
-            A._exact(cal, ('lon', 'lat', 'residual'))
+            A._exact(cal, ('lon', 'lat', 'residual'), ('lonV', 'latU'))
             A._number(cal['residual'], 0, A.MAX_RESIDUAL)
             for fit in (cal['lon'], cal['lat']):
                 if not A._finite(fit, 4) or fit[0] == fit[2] or fit[1] == fit[3]:
                     raise A.Refused('bad-value')
+            if ('lonV' in cal) != ('latU' in cal) or ('lonV' in cal and (not A._finite([cal['lonV'], cal['latU']], 2) or 'by' not in p)):      # the cross terms of a turned page: the calage by the named points only
+                raise A.Refused('bad-value')
     return v
 
 
@@ -714,7 +726,7 @@ def iac_of(text):
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame'}:
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near'}:
         raise ValueError('page')
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
@@ -729,13 +741,24 @@ def iac_of(text):
             if not isinstance(t, list) or len(t) != 3 or (t[1] is not None and t[1] not in letters) or not A._finite([t[0], t[2]], 2) or not 0 <= t[0] <= limit:
                 raise ValueError('page')
     import iac_graticule
+    if not isinstance(doc['uses'], dict) or not isinstance(doc['near'], dict) or len(doc['uses']) > 600 or len(doc['near']) > 600:
+        raise ValueError('page')
+    for name, n in doc['uses'].items():      # how many times a name is written on the page, and where its word stands from its symbol: only for the names of the symbols
+        if type(name) is not str or not iac_graticule.NAME.fullmatch(name) or type(n) is not int or not 1 <= n <= iac_graticule.MAX_WORDS:
+            raise ValueError('page')
+    for name, d in doc['near'].items():
+        if type(name) is not str or not iac_graticule.NAME.fullmatch(name) or not isinstance(d, list) or len(d) != 2 or not A._finite(d, 2) or max(abs(d[0]), abs(d[1])) > 200:
+            raise ValueError('page')
     if len(doc['marks']) > 600 or not all(isinstance(m, list) and len(m) == 3 and A._finite(m[:2], 2) and type(m[2]) is str and (not m[2] or iac_graticule.NAME.fullmatch(m[2])) for m in doc['marks']):
         raise ValueError('page')
     return doc
 
 
-def iac_page(number, doc, points, arp):
-    """The stored record of one page: the calage of its graticule, refused when the published points contradict it (tools/iac_graticule.py), and how many of them are on their symbol."""
+def iac_page(number, doc, points, arp, matches=None):
+    """The stored record of one page: the calage of its graticule, refused when the published points contradict it (tools/iac_graticule.py), and how many of them are on their symbol. A page that the
+    graticule does not calibrate (no graduated frame: the causes of GRID_OPEN) gets the calage by its NAMED POINTS when `matches` is given (`fit_points`; record `by: 'points'`, `n` the points it rests on,
+    `facts` the scale, the turn, the offset of the words from their symbols: shown with the page so that the owner sees the measure). Too few matches leave the cause of the grid; a page that the published points
+    contradict is never overruled."""
     import iac_graticule as G
     cal, why = G.fit(doc, arp)
     if cal is not None and (cal['residual'] > A.MAX_RESIDUAL or cal['lon'][1] == cal['lon'][3] or cal['lat'][1] == cal['lat'][3]):
@@ -745,7 +768,16 @@ def iac_page(number, doc, points, arp):
         found = G.contradiction(G.framed(G.laid(cal, points, doc['size']), doc['frame']), doc['marks'], G.scale(cal))
         why = G.refused(found)
         cal, on = (None, 0) if why else (cal, found['on'])
-    return {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
+    rec = {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
+    if cal is None and why in G.GRID_OPEN and matches:
+        pcal, pwhy, facts = G.fit_points(doc, matches)
+        if pcal is not None and (pcal['lon'][1] == pcal['lon'][3] or pcal['lat'][1] == pcal['lat'][3]):
+            pcal, pwhy = None, 'off-scale'
+        if pcal is not None:
+            rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias')})
+        elif pwhy != 'few':
+            rec['why'] = pwhy
+    return rec
 
 
 def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None, checkpoint=None):
@@ -769,7 +801,7 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
     shas = sorted(todo)
 
     def one(sha, cancel):
-        path, points, sig, arp = todo[sha]
+        path, points, sig, arp, matches = todo[sha]
         body = N._bytes(path, sha)
         if not body:
             return ('count', 'original-mismatch' if body == b'' else 'auto-unreadable')
@@ -789,7 +821,7 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
         pages, bad = [], 0
         for number, text in enumerate(res['texts'][:IAC_PAGES], 1):
             try:
-                pages.append(iac_page(number, iac_of(text), points, arp))
+                pages.append(iac_page(number, iac_of(text), points, arp, matches))
             except ValueError:
                 bad += 1
         return ('read', {'sig': sig, 'pages': pages}, bad)
@@ -842,10 +874,10 @@ def entries(rows, read, frames):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)
             if a and a['cal']:
-                e['georef'] = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}
+                e['georef'] = {'origin': 'automatic', 'method': 'automatic_points_fit' if a.get('by') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84'}
                 if 'residual' in a['cal']:
                     e['georef'].update(residual=a['cal']['residual'], unit='pt')
-                f = A._frame_record('media', (a['cal']['lon'], a['cal']['lat']), None, {'widthPt': a['size'][0], 'heightPt': a['size'][1]})
+                f = A._frame_record('media', (a['cal']['lon'], a['cal']['lat']), None, {'widthPt': a['size'][0], 'heightPt': a['size'][1]}, cross=(a['cal']['lonV'], a['cal']['latU']) if 'lonV' in a['cal'] else None)
                 if f is not None:
                     if 'blank' in a['cal']:
                         f['blank'] = a['cal']['blank']

@@ -197,7 +197,7 @@ def export_of(le, title=None, e=None):
         out['print'] = le['print']
     if k == 'good':      # the calage that was judged: the page's own, when it is a calage of the grid with its frame (else a « good » is not exported: nothing to carry)
         g = e['georef'] if e is not None else None
-        if g is None or g['origin'] != 'automatic' or 'corners' not in g:
+        if g is None or g['origin'] != 'automatic' or g['method'] != 'automatic_graticule_fit' or 'corners' not in g:      # a calage by the named points is not shared: a delivered « good » is applied as a calage of the grid
             return None
         out['georef'] = {x: g[x] for x in ('frame', 'box', 'corners')}
     elif k == 'manual':

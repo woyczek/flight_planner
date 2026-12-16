@@ -4212,7 +4212,7 @@ def k1730(c):
     ccal, cwhy = G.fit(cdoc, west)
     c.ok(cwhy is None and ccal is not None and ccal['lon'][1] < 0 and ccal['lon'][3] < 0 and abs(ccal['lon'][1] + 0.5) < 1e-6, str((ccal, cwhy)), 'no letter: the aerodrome west of Greenwich gives the sign (000° 30\' is 0.5° WEST), a reading and not a deduction', what='split fit')
     c.eq((G.fit(cdoc, None)[1], G.fit(G.read(_graticule_page(lons=('000° 30’',), split=True)), west)[1]), ('no-position', 'few-graduations'), 'the aerodrome unknown: `no-position`; one longitude only: `few-graduations` — two defects, two words', what='split why')
-    c.eq(sorted(G.WHY), sorted(_mod().CALAGE_WHY), 'the causes of the reader are the closed list of the chart file', what='closed list')
+    c.eq(sorted(G.WHY + G.WHY_POINTS), sorted(_mod().CALAGE_WHY), 'the causes of the reader (the graticule\'s and the named points\') are the closed list of the chart file', what='closed list')
 
     at = {'AAAAA': (150, 250), 'BBBBB': (250, 300), 'CCCCC': (180, 400)}
     here = G.laid(cal, {n: _graticule_point(*p) for n, p in at.items()}, doc['size'])
@@ -4293,7 +4293,7 @@ def k1731(c):
 
         def iac(todo, cancelled):
             asked.append(len(todo))
-            return {s: {'sig': sig, 'pages': [L.iac_page(1, on, points, where)]} for s, (_p, points, sig, where) in todo.items()}, []
+            return {s: {'sig': sig, 'pages': [L.iac_page(1, on, points, where)]} for s, (_p, points, sig, where, _m) in todo.items()}, []
         now = datetime.datetime(2026, 12, 9, 8, 0, tzinfo=datetime.timezone.utc)
 
         def chart():
@@ -4483,7 +4483,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'off-scale', 'skewed-graduations'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -4726,11 +4726,11 @@ def k1775(c):
             c.eq((n3 == n1, len(n1['pages'])), (True, 8), 'the native reading: the same answer with three children as with one', what='native')
             # the approach charts
             real_page = L.iac_page
-            L.iac_page = lambda number, doc, points, arp: {'page': number, 'doc': doc is None}
+            L.iac_page = lambda number, doc, points, arp, matches=None: {'page': number, 'doc': doc is None}
             real_of = L.iac_of
             L.iac_of = lambda text: None
             try:
-                todo = {s: (paths[s], {}, 'sig', None) for s in order}
+                todo = {s: (paths[s], {}, 'sig', None, {}) for s in order}
                 i1, ic1 = L.iac_read(d.root, todo, workers=1)
                 i3, ic3 = L.iac_read(d.root, todo, workers=3)
             finally:
@@ -5492,7 +5492,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'skewed-graduations')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'off-scale', 'skewed-graduations')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -5664,3 +5664,76 @@ def k1831(c):
     # the route: under /__setup/, POST only, this workstation only, with a small body
     launch = src('launch.py')
     c.ok("@route('POST', '/__setup/charts-verdict', public='poste')" in launch and "if path == '/__setup/charts-verdict': limit = min(limit, 64 * 1024)" in launch, '', 'the route is a POST of this workstation, its body capped before it is read', what='route')
+
+
+@case('K1832', "The calage of an approach chart by its NAMED POINTS (16 Dec 2026, tools/iac_graticule.py fit_points, SOG-0933): a page that has no graduated frame is calibrated by a similitude fitted on the symbols whose name is a point that the base knows, "
+      "turned or not; a name written twice, fewer than three points, or a residual beyond the guard are never a calage; the record says how (`by`) and on what (`facts`), the cause is `off-scale` and never a turn", 'K', static=True,
+      rule='the ergonomist (16 Dec 2026): similitude of four parameters, the residual as the guard, names exactly equal to a point near the aerodrome and written once, the result « automatic, to verify », method `points`; a turn is carried by the four corners, never refused')
+def k1832(c):
+    import math
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    import aero_chart_local as L
+    metres, turn, lon_c, lat_c = 40.0, 30.0, 1.5, 48.6667
+    k = math.cos(math.radians(lat_c))
+    a = metres * complex(math.cos(math.radians(turn)), math.sin(math.radians(turn)))
+
+    def truth(x, y):      # the place of a symbol of the page: a chart to scale, turned by 30 degrees
+        z = a * complex(x - 300.0, -(y - 350.0))
+        return (lon_c + z.real / (k * G.M_PER_DEG), lat_c + z.imag / G.M_PER_DEG)
+    at = {'AAAAA': (150, 250), 'BBBBB': (250, 450), 'CCCCC': (450, 300), 'DDDDD': (400, 480)}
+    matches = {n: truth(*p) for n, p in at.items()}
+    page = lambda names=None, only=None: G.read(_graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for n, (x, y) in at.items() if only is None or n in only], names=[(n, x, y + 14) for n, (x, y) in at.items() if (names or at).get(n) is not None and (only is None or n in only)]))      # noqa: E731
+    doc = page()
+    c.eq(sorted(doc['uses']), sorted(at), 'the page tells how many times each name is written: once', what='uses')
+    cal, why, facts = G.fit_points(doc, matches)
+    here = lambda x, y: (cal['lon'][1] + (cal['lon'][3] - cal['lon'][1]) / cal['lon'][2] * x + cal['lonV'] * y, cal['lat'][1] + (cal['lat'][3] - cal['lat'][1]) / cal['lat'][2] * y + cal['latU'] * x)      # noqa: E731
+    c.ok(why is None and cal is not None and all(abs(here(*at[n])[0] - matches[n][0]) < 1e-4 and abs(here(*at[n])[1] - matches[n][1]) < 1e-4 for n in at), str((why, facts)), 'four named symbols of a page turned by 30 degrees: the similitude lays each symbol on its point', what='fit')
+    c.eq((facts['n'], round(facts['metres'], 1), round(facts['turn']), facts['miss'] < 0.05), (4, 40.0, 30, True), 'the facts: four points, 40 m a point of the page, a turn of 30 degrees, a residual of next to nothing (the flat-earth drift of the test)', what='facts')
+    c.eq(G.fit_points(page(only=('AAAAA', 'BBBBB')), matches)[1], 'few', 'two points are no calage: `few`, the cause of the grid stays', what='two')
+    c.eq(G.fit_points(page(), {n: m for n, m in matches.items() if n != 'DDDDD' and n != 'CCCCC'})[1], 'few', 'a name that the base does not know is no point', what='unknown')
+    twice = _graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for x, y in at.values()], names=[(n, x, y + 14) for n, (x, y) in at.items()] + [('AAAAA', 300, 700)])
+    c.eq((G.read(twice)['uses']['AAAAA'], G.fit_points(G.read(twice), {n: m for n, m in matches.items() if n != 'DDDDD'})[1]), (2, 'few'), 'a name written twice proves no place: out, here two points left, `few`', what='twice')
+    wrong = dict(matches, DDDDD=(lon_c + 0.1, lat_c))
+    c.eq(G.fit_points(doc, wrong)[1], 'off-scale', 'one point that the base puts 8 km away from where the chart draws it: a residual beyond the guard, `off-scale`', what='off scale')
+    c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'off-scale', 'a scale that no chart has: `off-scale`', what='no scale')
+    c.eq(sorted(G.WHY_POINTS), ['off-scale'], 'the causes of the points: one, a turn is never a cause (the four corners carry it)', what='causes')
+    # the stored page: the grid fails, the points calibrate; the record says how and on what
+    rec = L.iac_page(1, doc, {}, None, matches)
+    c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
+    c.eq(L.iac_page(1, doc, {}, None, None)['why'], 'few-graduations', 'with no match the grid says why, as before', what='no match')
+    c.eq(L.iac_page(1, page(only=('AAAAA', 'BBBBB')), {}, None, matches)['why'], 'few-graduations', 'two points only: the cause of the grid stays (the one to say)', what='few keeps grid')
+    c.eq(L.iac_page(1, doc, {}, None, wrong)['why'], 'off-scale', 'a residual beyond the guard: the page says `off-scale`', what='page off scale')
+    # the stored record is read back as untrusted: the closed keys, the cross terms only with `by`
+    check = lambda r: (L.check_iac({'sig': '0' * 16, 'pages': [r]}), None)[1]      # noqa: E731
+    bad = {}
+    for name, r in {'by without facts': {k: v for k, v in rec.items() if k != 'facts'}, 'facts without by': {k: v for k, v in rec.items() if k != 'by'}, 'by grid': {**rec, 'by': 'grid'}, 'on 2': {**rec, 'on': 2},
+                    'cross terms without by': {**{k: v for k, v in rec.items() if k not in ('by', 'facts')}}, 'metres 0': {**rec, 'facts': {**rec['facts'], 'metres': 0.0}},
+                    'turn 200': {**rec, 'facts': {**rec['facts'], 'turn': 200.0}}, 'miss 5': {**rec, 'facts': {**rec['facts'], 'miss': 5.0}}, 'bias 3': {**rec, 'facts': {**rec['facts'], 'bias': [1.0, 2.0, 3.0]}},
+                    'unknown cause': {**rec, 'cal': None, 'by': None, 'why': 'rotated'}}.items():
+        try:
+            check(r)
+            bad[name] = 'accepted'
+        except Exception:      # noqa: BLE001 - the refusal is the point
+            pass
+    c.eq(bad, {}, 'a record that says `by` without its facts, a method that is not `points`, fewer than three points, a scale or a miss out of bounds, a cross term on a grid calage, a cause outside the list: refused', what='check bad')
+    check(rec)
+    w, h = doc['size']
+    fr = _mod().author_frame(_mod()._frame_record('media', (cal['lon'], cal['lat']), None, {'widthPt': w, 'heightPt': h}, cross=(cal['lonV'], cal['latU'])), {'media': [0, 0, w, h], 'crop': [0, 0, w, h], 'rotate': 0})
+    want = [here(0, h), here(w, h), here(w, 0), here(0, 0)]      # bottom-left, bottom-right, top-right, top-left of the page: the corners are those of a page turned by 30 degrees, not those of a rectangle
+    c.ok(fr is not None and all(abs(g[0] - t[0]) < 1e-6 and abs(g[1] - t[1]) < 1e-6 for g, t in zip(fr['corners'], want)) and len({round(p[1], 3) for p in fr['corners'][:2]}) == 2, str((fr, want)), 'the four corners written for a page turned by 30 degrees are the places of the corners of the page (a turn needs no cause: the corners carry it)', what='corners')
+    srow = [(sha('SID'), 'LFZZ', 'SID', 'T SID', str(Path('x.pdf')), '2026-11-26')]
+    frames = {}
+    got = L.entries(srow, {sha('SID'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [rec]}}}, frames)[0]
+    c.eq((got['georef']['method'], got['georef']['origin'], (sha('SID'), 1) in frames), ('automatic_points_fit', 'automatic', True), 'the entry of a chart calibrated by its points: its own method, automatic, the frame written for the page', what='entry')
+    d = Data()
+    try:
+        import chart_points as P
+        base = ('sia', 'base', 'fr', '2026-12-03')
+        d.write_json(base + ('navaids.json',), {'data': [{'id': 'NEAR', 'lon': 1.0, 'lat': 48.0}, {'id': 'FARAW', 'lon': 6.0, 'lat': 43.0}, {'id': 'DUPL', 'lon': 1.1, 'lat': 48.0}, {'id': 'bad id', 'lon': 1.0, 'lat': 48.0}]})
+        d.write_json(base + ('points.json',), [{'id': 'DUPL', 'lon': 1.3, 'lat': 48.2}, {'id': 'PTONE', 'lon': 1.2, 'lat': 48.1}, {'id': 'NOLAT', 'lon': 1.0}])
+        got, sig = P.matches(d.root, 'LFXA', '2026-12-03', (1.0, 48.0))
+        c.eq((sorted(got), bool(sig)), (['NEAR', 'PTONE'], True), 'the names a chart can be matched to: the navaids and points of the base within 150 km of the aerodrome; a name at two places (DUPL) and a bad row are left out; the one 600 km away is not near', what='matches')
+        c.eq(P.matches(d.root, 'LFXA', '2026-12-03', None)[0], {}, 'without the position of the aerodrome: the procedures\' points only (none here)', what='no arp')
+    finally:
+        d.close()

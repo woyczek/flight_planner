@@ -34,6 +34,14 @@ M_PER_DEG = 111195.0
 FRAME_WIDE = 0.8                     # a horizontal rule of the frame of the plan is at least this share of the page wide
 # graduations too few; graduations not aligned (or the drawing turned); no frame of a north-up chart at this scale; the published points contradict the calage
 WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position')      # `no-position`: the labels have no letter of a hemisphere and the aerodrome is not in the base of this workstation (its position tells the sign): two defects are never said by one word
+# the calage by the NAMED POINTS (`fit_points`, 16 Dec 2026), for a page whose graticule gives none: why it fails, once at least POINTS_MIN named symbols are points that the base knows (with fewer, the cause of the grid
+# stays: it is the one to say): `off-scale` (one scale and one turn leave a residual beyond POINTS_RESIDUAL_PT, or a scale no chart has). A turn is never a cause: the hand calage writes a turned page by its four corners, so does this one
+WHY_POINTS = ('off-scale',)
+GRID_OPEN = ('few-graduations', 'not-aligned', 'no-frame', 'no-position')      # the causes of the grid that leave the points a chance: a page that the published points CONTRADICT is never overruled
+POINTS_MIN = 3
+POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn
+POINTS_RESIDUAL_PT = 2.0              # PROVISIONAL: the one of the graticule (MAX_RESIDUAL_PT); the measure that the owner's proof gives sets it, it is not chosen from here
+POINTS_METRES = (3.0, 2000.0)         # metres on the ground for one point of the page, outside which no chart is drawn (1:8 000 to 1:5 600 000)
 
 
 def _skew(mine, ticks):
@@ -49,13 +57,52 @@ def _skew(mine, ticks):
 def _named(marks, words):
     """[[x, y, name]]: each symbol with the point name printed nearest to it within NAME_PT, '' when none; a name goes to one symbol only, the closest."""
     labels = [(t, w) for w in words for t in re.findall(r'[A-Z0-9]+', w['text']) if NAME.fullmatch(t)][:MAX_WORDS]
-    taken = {}
+    taken, box = {}, {}
     for n, (x, y) in enumerate(marks):
-        d, name = min(((math.hypot(max(w['x0'] - x, 0, x - w['x1']), max(w['top'] - y, 0, y - w['bottom'])), t) for t, w in labels), default=(math.inf, ''))
+        d, name, w = min(((math.hypot(max(w['x0'] - x, 0, x - w['x1']), max(w['top'] - y, 0, y - w['bottom'])), t, w) for t, w in labels), default=(math.inf, '', None), key=lambda c: c[0])
         if d <= NAME_PT and (name not in taken or d < taken[name][0]):
             taken[name] = (d, n)
+            box[name] = w
     names = {n: name for name, (_d, n) in taken.items()}
-    return [[x, y, names.get(n, '')] for n, (x, y) in enumerate(marks)]
+    rows = [[x, y, names.get(n, '')] for n, (x, y) in enumerate(marks)]
+    uses = {name: sum(1 for t, _w in labels if t == name) for name in taken}      # how many times the name is written on the page: a name written twice proves no place (`fit_points`)
+    near = {name: [round((box[name]['x0'] + box[name]['x1']) / 2 - marks[n][0], 1), round((box[name]['top'] + box[name]['bottom']) / 2 - marks[n][1], 1)] for name, (_d, n) in taken.items()}      # where the word stands from its symbol, shown with the calage as a fact
+    return rows, uses, near
+
+
+def fit_points(doc, matches):
+    """({ lon, lat, residual, lonV, latU }, None, facts) or (None, why, facts): the calage of a page by its NAMED SYMBOLS, a similitude (one scale, one turn, a move: four unknowns) fitted by least squares on the
+    symbols whose name is one point of `matches` { id: (lon, lat) } (the procedures' points and the base's navaids and points near the aerodrome), written ONCE on the page and beside ONE symbol
+    (`uses`, `_named`) and drawn inside the plan view. It is the symbol that gives the place, never the word: the word only says which point it is (the offset of the two is a fact, `bias`). `why` is None, `few`
+    (not enough of them: the caller keeps the cause of the grid), or one of WHY_POINTS. The calage reads as the graticule one (`lon`, `lat`: the axes, left and top edge) plus the two cross terms of a turned page:
+    longitude = lon(x) + lonV · y, latitude = lat(y) + latU · x. The residual is the largest distance, in points of the page, between a symbol and the place that its point has under the calage."""
+    uses, near = doc.get('uses') or {}, doc.get('near') or {}
+    w, h = doc['size']
+    x0, y0, x1, y1 = doc['frame'] if doc['frame'] is not None else (SIDE_PT, TOP_PT, w - SIDE_PT, h)
+    pairs = [(x, y, name) for x, y, name in doc['marks'][:MAX_MARKS] if name and name in matches and uses.get(name) == 1 and x0 < x < x1 and y0 < y < y1]
+    facts = {'n': len(pairs)}
+    if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:
+        return None, 'few', facts
+    lon_c = sum(matches[n][0] for _x, _y, n in pairs) / len(pairs)
+    lat_c = sum(matches[n][1] for _x, _y, n in pairs) / len(pairs)
+    k = math.cos(math.radians(lat_c))
+    ws = [complex(x, -y) for x, y, _n in pairs]
+    zs = [complex((matches[n][0] - lon_c) * k * M_PER_DEG, (matches[n][1] - lat_c) * M_PER_DEG) for _x, _y, n in pairs]
+    wm, zm = sum(ws) / len(ws), sum(zs) / len(zs)
+    var = sum(abs(v - wm) ** 2 for v in ws)
+    a = sum((v - wm).conjugate() * (z - zm) for v, z in zip(ws, zs)) / var
+    b = zm - a * wm
+    metres = abs(a)
+    turn = math.degrees(math.atan2(a.imag, a.real))
+    miss = max(abs(a * v + b - z) for v, z in zip(ws, zs)) / metres if metres > 0 else math.inf
+    facts.update(metres=round(metres, 2), turn=round(turn, 2), miss=round(miss, 2), bias=[round(sum(near[n][i] for _x, _y, n in pairs if n in near) / max(1, sum(1 for _x, _y, n in pairs if n in near)), 1) for i in (0, 1)])
+    if not POINTS_METRES[0] <= metres <= POINTS_METRES[1] or miss > POINTS_RESIDUAL_PT:
+        return None, 'off-scale', facts
+    m = M_PER_DEG
+    east = lambda px, py: (a.real * px + a.imag * py + b.real) / (k * m) + lon_c      # noqa: E731
+    north = lambda px, py: (a.imag * px - a.real * py + b.imag) / m + lat_c      # noqa: E731
+    cal = {'lon': [0.0, east(0, 0), float(w), east(w, 0)], 'lat': [0.0, north(0, 0), float(h), north(0, h)], 'residual': round(miss, 3), 'lonV': a.imag / (k * m), 'latU': a.imag / m}
+    return cal, None, facts
 
 
 def _frame(page, ys):
@@ -73,7 +120,7 @@ def _frame(page, ys):
 def read(page):
     """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
     the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
-    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None}
+    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}}
     lines = page.lines
     if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
         return out
@@ -120,7 +167,7 @@ def read(page):
             if len(out['marks']) >= MAX_MARKS:
                 break
     out['lats'], out['lons'] = out['lats'][:MAX_LABELS], out['lons'][:MAX_LABELS]
-    out['marks'] = _named(out['marks'], words)
+    out['marks'], out['uses'], out['near'] = _named(out['marks'], words)
     out['skew'] = round(float(out['skew']), 2)
     out['frame'] = _frame(page, [y for _v, _l, y in out['lats']])
     return out

@@ -9,6 +9,7 @@ aerodrome has no file for it, the most recent cycle before it is taken (the poin
 position of its aerodrome (`arps`), are not the ones it was judged with. Standard library only."""
 import hashlib
 import json
+import math
 import os
 import re
 
@@ -106,3 +107,51 @@ def arps(data, cycle):
         return {}
     return out
 
+
+MATCH_KM = 150.0      # the navaids and points of the base that a name may be matched to: within this distance of the aerodrome
+MAX_MATCH = 20000
+MAX_BASE_FILE = 64 * 1024 * 1024
+
+
+def _base_rows(data, cycle, kind):
+    """The rows of `sia/base/fr/<cycle>/<kind>.json` (`navaids` or `points`: the most recent cycle not later than `cycle` that holds the file), read as an untrusted input, or []."""
+    base = os.path.join(os.path.realpath(data), *BASE, 'fr')
+    try:
+        if not A._chain_ok(data, BASE + ('fr',)) or not A._real_dir(base):
+            return []
+        for n in reversed(sorted(x for x in os.listdir(base)[:500] if CYCLE.fullmatch(x) and x <= cycle)):
+            path = os.path.join(base, n, kind + '.json')
+            if A._lstat_file(path, MAX_BASE_FILE) is None or not A._chain_ok(data, BASE + ('fr', n)):
+                continue
+            doc = A._strict(A._read_file(path, MAX_BASE_FILE), MAX_BASE_FILE, depth=8, chars=False)
+            rows = doc.get('data') if isinstance(doc, dict) else doc      # a base file is { data: [...] } or the list itself
+            return rows[:200000] if isinstance(rows, list) else []
+    except (OSError, A.Refused, KeyError, TypeError, ValueError):
+        return []
+    return []
+
+
+def matches(data, icao, cycle, arp):
+    """({ id: (lon, lat) }, sig): the places that a NAME written on a procedure chart can be matched to, for the calage by the named points (tools/iac_graticule.py `fit_points`): the points of the procedures of
+    the aerodrome (`of`) and the navaids and points of the base of the cycle (the identifiers of three letters included) within MATCH_KM of the aerodrome `arp` (longitude, latitude; without it, the
+    procedures' points only). It is for MATCHING names, never a witness: the witness of a calage by graticule stays `of`. A name that stands at two places more than CONFLICT_DEG apart (two points of one
+    name, or one in the procedures and another in the base) is left out: it would prove nothing. Read only, bounded, the same strict reader."""
+    mine, _sig = of(data, icao, cycle)
+    seen, bad = dict(mine), set()
+    if arp is not None and isinstance(cycle, str) and CYCLE.fullmatch(cycle):
+        k = math.cos(math.radians(arp[1]))
+        for kind in ('navaids', 'points'):
+            for row in _base_rows(data, cycle, kind):
+                i, lon, lat = (row.get('id'), row.get('lon'), row.get('lat')) if isinstance(row, dict) else (None, None, None)
+                if type(i) is not str or not ID.fullmatch(i) or type(lon) not in (int, float) or type(lat) not in (int, float) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                    continue
+                if math.hypot((lon - arp[0]) * k, lat - arp[1]) * 111.195 > MATCH_KM:
+                    continue
+                if i in seen and (abs(seen[i][0] - lon) > CONFLICT_DEG or abs(seen[i][1] - lat) > CONFLICT_DEG):
+                    bad.add(i)
+                seen.setdefault(i, (float(lon), float(lat)))
+                if len(seen) > MAX_MATCH:
+                    return {}, ''
+    out = {i: seen[i] for i in sorted(seen) if i not in bad}
+    sig = hashlib.sha256(json.dumps([[i, round(p[0], 5), round(p[1], 5)] for i, p in out.items()], separators=(',', ':')).encode('ascii')).hexdigest()[:16] if out else ''
+    return out, sig

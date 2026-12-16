@@ -11,7 +11,7 @@
     METHODS = {
       native: ['four-corner-projected-affine', 'four-corner-geographic-affine'],
       manual: ['manual-references'],
-      automatic: ['automatic_graticule_fit']
+      automatic: ['automatic_graticule_fit', 'automatic_points_fit']
     },
     DATUMS = ['WGS84', 'SWEREF99'],
     CAUSE_CODES = ['absent', 'old',
@@ -19,9 +19,10 @@
     ], // tools/pdf_guard.py CAUSES (les valeurs de `pdf/status` cause) ; les phrases : frame/lib/pdf_cause.js
     UNITS = ['metre', 'degree', 'pt'],
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
-    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position'],
+    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'off-scale'],
     HOW = {
-      automatic_graticule_fit: 'graticule'
+      automatic_graticule_fit: 'graticule',
+      automatic_points_fit: 'points'
     },
     // published: the kind that a published file name says (the local charts of the eAIP, SOG-0843)
     GENRE_FROM = ['catalogue', 'review', 'published', 'none'],
@@ -1026,8 +1027,8 @@
      réponse), puis les terrains joints à leur nom et à leur position par la base. Aucune valeur lue ne devient un chemin, une commande ou du HTML (l'écran écrit par esc() ou textContent). */
   const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
-    Q_METHODS = ['publisher', 'grid', 'manual'],
-    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'skewed-graduations'],
+    Q_METHODS = ['publisher', 'grid', 'manual', 'points'],
+    Q_CAUSES = ['contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'off-scale', 'skewed-graduations'],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',

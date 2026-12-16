@@ -42,7 +42,7 @@ REVIEW = ('local', 'chart-review')                                         # the
 GENRES = ('SID', 'STAR', 'IAC', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'OTHER')      # the closed list, in the order that a page keeps its genres; OTHER only alone
 MAX_GENRES = 4
 ORIGINS = ('native', 'manual', 'automatic')
-METHODS = {'native': ('four-corner-projected-affine', 'four-corner-geographic-affine'), 'manual': ('manual-references',), 'automatic': ('automatic_graticule_fit',)}
+METHODS = {'native': ('four-corner-projected-affine', 'four-corner-geographic-affine'), 'manual': ('manual-references',), 'automatic': ('automatic_graticule_fit', 'automatic_points_fit')}
 DATUMS = ('WGS84', 'SWEREF99')
 FRAMES = ('bl',)                       # the frame of a calage in the file: PDF user space (SOG-0843 lot 3; the author's top-left frames are converted at the build)
 MAX_COORD = 1e6                        # points: the bound of a coordinate of a box (PDF pages are at most 14 400 user units a side)
@@ -66,7 +66,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'off-scale')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -744,7 +744,7 @@ def _manual_axes(refs):
     return [a['pdfXY'][0], a['value'], b['pdfXY'][0], b['value']], [c['pdfXY'][1], c['value'], d['pdfXY'][1], d['value']]
 
 
-def _frame_record(kind, axes, bounds, base_page):
+def _frame_record(kind, axes, bounds, base_page, cross=None):
     """{ kind: 'media' | 'crop', lon, lat, bounds, size } — the author's frame of one calage, all finite numbers — or None."""
     if not axes or not isinstance(base_page, dict):
         return None
@@ -756,7 +756,12 @@ def _frame_record(kind, axes, bounds, base_page):
         bounds = [0, 0, size[0], size[1]]            # his app: the whole page when the calage names no panel (vac-app.js)
     if not _finite(bounds, 4) or not (-1 <= bounds[0] < bounds[2] <= size[0] + 1 and -1 <= bounds[1] < bounds[3] <= size[1] + 1):
         return None
-    return {'kind': kind, 'lon': [float(x) for x in lon], 'lat': [float(x) for x in lat], 'bounds': [float(x) for x in bounds], 'size': [float(x) for x in size]}
+    out = {'kind': kind, 'lon': [float(x) for x in lon], 'lat': [float(x) for x in lat], 'bounds': [float(x) for x in bounds], 'size': [float(x) for x in size]}
+    if cross is not None:      # a TURNED page (the calage by the named points): longitude also moves by `cross[0]` per point down the page, latitude by `cross[1]` per point along it
+        if not _finite(list(cross), 2):
+            return None
+        out['cross'] = [float(x) for x in cross]
+    return out
 
 
 def _to_user(rot, box, u, v):
@@ -798,7 +803,8 @@ def author_frame(f, geometry):
     corners = []
     for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
         u, v = _from_user(rot, box, x, y)
-        corners.append([round(value(f['lon'], u / kx), 8), round(value(f['lat'], v / ky), 8)])
+        cu, cv = f.get('cross', (0.0, 0.0))      # a turned page: the cross terms of the similitude (longitude by the line, latitude by the column)
+        corners.append([round(value(f['lon'], u / kx) + cu * (v / ky), 8), round(value(f['lat'], v / ky) + cv * (u / kx), 8)])
     out = {'frame': 'bl', 'box': [round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4)], 'corners': corners}
     if f.get('blank'):
         out['blank'] = [[round(v, 4) for v in user(b)] for b in f['blank']]
@@ -961,11 +967,11 @@ def _replace(temp, target, cancelled):
 
 
 def iac_todo(data, rows, read):
-    """{ sha256: (path, points, sig, arp) } of the procedure charts (IAC, SID, STAR: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
+    """{ sha256: (path, points, sig, arp, matches) } of the procedure charts (IAC, SID, STAR: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
     aerodrome with no published point is calibrated all the same (nothing contradicts it)."""
     import aero_chart_local as L
     import chart_points
-    todo, published, bases = {}, {}, {}      # the points per aerodrome and the SIA base per cycle are read once, not once per chart
+    todo, published, bases, matched = {}, {}, {}, {}      # the points per aerodrome and the SIA base per cycle are read once, not once per chart
     for s, icao, kind, _title, path, cycle in rows:
         if kind not in L.IAC_KINDS or s not in read or s in todo:
             continue
@@ -975,9 +981,12 @@ def iac_todo(data, rows, read):
             bases[cycle] = chart_points.arps(data, cycle)
         points, psig = published[(icao, cycle)]
         arp = bases[cycle].get(icao)
-        sig = hashlib.sha256(repr((psig, arp)).encode('utf-8')).hexdigest()[:16]
+        if (icao, cycle) not in matched:
+            matched[(icao, cycle)] = chart_points.matches(data, icao, cycle, arp)
+        match, msig = matched[(icao, cycle)]
+        sig = hashlib.sha256(repr((psig, arp, msig)).encode('utf-8')).hexdigest()[:16]
         if (read[s].get('iac') or {}).get('sig') != sig:
-            todo[s] = (path, points, sig, arp)
+            todo[s] = (path, points, sig, arp, match)
     return todo
 
 

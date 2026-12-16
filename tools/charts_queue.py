@@ -27,8 +27,9 @@ import charts_delivery as D
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'off-scale': 'off-scale'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
+POINTS = 'automatic_points_fit'      # the calage by the named points: its own method, `points`, beside `grid` and `manual`
 NO_AUTO = 'no-auto'      # the fifth cause: a page with no calage of a kind for which no automatic calage is tried (aero_chart_local.NO_AUTO_KINDS); a VAC or VACH with no calage keeps NO cause
 CAUSES = tuple(sorted(set(WHY_CAUSE.values()) | {NO_AUTO}))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
@@ -57,7 +58,7 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
             out[k] = e[k]
     if g is not None and 'corners' in g:
         out['status'] = 'pending'
-        out['method'] = METHOD[g['origin']]
+        out['method'] = 'points' if g['method'] == POINTS else METHOD[g['origin']]
         if 'residual' in g:
             out['controlled'] = True
             if g['unit'] == 'pt':
