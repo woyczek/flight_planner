@@ -7065,7 +7065,7 @@ def i110(c):
     c.ok(not under(ledger), str(ledger), 'the register of the trains is outside the throw-away profile (a departure counts across passes)')
     import lib
     c.ok(not lib.CHROME or (not under(lib.CHROME) and os.path.isfile(lib.CHROME)), str(lib.CHROME), 'the browser is the real one')
-@case('K1820', 'A test launcher (--no-sim) reads NOTHING of the user profile: no registry, no real Downloads, no root of the suite, no Little Navmap folder — only data/local/upload, or a fake profile said by --profile (read with --no-sim only); the guard is inside the functions, so the jobs are covered',
+@case('K1872', 'A test launcher (--no-sim) reads NOTHING of the user profile: no registry, no real Downloads, no root of the suite, no Little Navmap folder — only data/local/upload, or a fake profile said by --profile (read with --no-sim only); the guard is inside the functions, so the jobs are covered',
       'K', static=True, tags=('launcher',),
       rule='Sécurisation, 16 Dec 2026 (a --no-sim launcher of a case read the user\'s real Downloads through the registry key « User Shell Folders » and copied the eAIP package into the temporary folder of the case: read only, nothing sent, forbidden); counter-proof: a witness in a fake profile is seen only with --profile, winreg is trapped and never opened')
 def k1820(c):

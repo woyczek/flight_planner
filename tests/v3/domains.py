@@ -529,7 +529,7 @@ RULES = [
     ('modules/data/setstate.js', ['L', 'I'], 'the read of the states of the other sets (SOG-0841: served beside a long job)'),
     ('modules/maps/circuits.js', ['D', 'D372', 'I', 'K1678'], 'the traffic circuits of the Map (SOG-0841: read beside a long job)'),
     ('tools/net_guard.py', ['I13', 'I74', 'I75', 'I108'], 'the network guard of the test launcher (--no-sim)'),
-    ('tools/nosim_dirs.py', ['K1820', 'I108', 'I74'], 'the closed profile of the test launcher (--no-sim, --profile)'),
+    ('tools/nosim_dirs.py', ['K1872', 'I108', 'I74'], 'the closed profile of the test launcher (--no-sim, --profile)'),
     ('tools/launch.py', ['I8', 'A12', 'A29', 'I', 'K1660', 'K1667'], 'the launcher: its routes, Settings, the client of the frame'),
     ('tools/jobs_view.py', ['K1660', 'K1661', 'K1662', 'K1663', 'K1664', 'K1666', 'K1667'], 'The list of the jobs of the launcher (SOG-0916): who asked, why, how each verb stops and what it leaves; « cancel all »'),
     ('tools/lock_watch.py', ['K1665', 'K1667'], 'The locks of the launcher that say who holds and who waits (SOG-0916): the synchronisation and the aeronautical download'),
