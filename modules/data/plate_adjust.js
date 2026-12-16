@@ -367,10 +367,13 @@
       }
       const kind = KEYS[e.key] || KEYS[e.code];
       if (!kind) return;
+      // la carte de l'hôte a ses propres flèches et + − (elle se déplacerait et zoomerait) : en capture, ces touches sont à la planche seule
       e.preventDefault();
+      e.stopPropagation();
       step(kind, e.shiftKey && /^Numpad|^Arrow/.test(e.code));
     }, {
-      signal: off.signal
+      signal: off.signal,
+      capture: true
     });
     document.addEventListener('keyup', e => {
       if (e.key !== ' ' || !space) return;
