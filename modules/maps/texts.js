@@ -1118,12 +1118,6 @@ export const TX = {
     '{s} no superponible: su georreferenciación automática ha fallado. Georreferénciela a mano en {link}.'
   ],
   flNoCalWhere: ['Maintenance › Cartes', 'Maintenance › Charts', 'Wartung › Karten', 'Mantenimiento › Cartas'],
-  // SOG-0843 (l'ergonome, 14 déc.) : la ligne « Cartes d’approche : pas encore superposables. » est retirée ; chaque carte d'approche sans « Superposer » dit
-  // SA cause sur sa ligne, par les phrases de la VAC au sigle IAC (flVacAbsentOne, flCauseNoCal) : aucun texte neuf
-  flCauseSidStar: ['Cartes de départ et d’arrivée : pas encore superposables.', 'Departure and arrival charts: cannot be overlaid yet.',
-    'Abflug- und Ankunftskarten: noch nicht überlagerbar.',
-    'Cartas de salida y de llegada: aún no superponibles.'
-  ],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
   // la phrase a (le relais et l'ergonome, 15/12 : une phrase par cause RÉELLE, « ouvrez-la » seulement si l'ouvrir suffit ; AeroDB 929f535928) : la quatrième cause, au niveau du terrain
   // (AeroDB.chartReadCause : 'reading', la lecture des cartes tourne : elles le seront sans rien faire)
@@ -1133,10 +1127,25 @@ export const TX = {
   ],
   // une carte d'un cycle passé, absente du poste : le lanceur ne garde pas une carte d'un cycle purgé, l'ouvrir ne suffit pas
   // l'ergonome, 15/12 : un geste n'a qu'un nom — le bouton de Données est « Lire les cartes » (Données › Procédures › Cartes du poste) ; {link} : le chemin, en lien
-  flCauseOld: ['Carte {s} d’un cycle passé, absente de ce poste : lancez « Lire les cartes » dans {link}.',
-    '{s} chart of a past cycle, missing from this workstation: run "Read the charts" in {link}.',
-    '{s}-Karte eines früheren Zyklus, fehlt auf diesem Rechner: Starten Sie „Karten lesen“ unter {link}.',
-    'Carta {s} de un ciclo pasado, ausente de este equipo: inicie «Leer las cartas» en {link}.'
+  // le cycle passé (l'ergonome, 16/12, d'après les faits d'AeroDB) : le POSTE est resté à l'ancien cycle — « Lire les cartes » ne lit que ce qui est sur le poste et ne
+  // ramène pas une carte absente ; le geste est « Mettre à jour », le bouton de Données qui télécharge puis construit (TX.upd.update de modules/data/texts.js, mot pour mot)
+  flCauseOld: ['Carte {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans {link}.',
+    '{s} chart of a past cycle: this workstation does not have the cycle in force. Update the procedures in {link}.',
+    '{s}-Karte eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter {link}.',
+    'Carta {s} de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en {link}.'
+  ],
+  // le VOL cite une carte d'un cycle ancien, le poste à jour : elle n'est plus publiée — sans geste ni promesse
+  flCauseGone: ['Carte {s} citée par le vol : elle n’est plus publiée dans le cycle en vigueur.',
+    '{s} chart cited by the flight: it is no longer published in the cycle in force.',
+    '{s}-Karte vom Flug genannt: Sie wird im gültigen Zyklus nicht mehr veröffentlicht.',
+    'Carta {s} citada por el vuelo: ya no se publica en el ciclo vigente.'
+  ],
+  // une SID ou une STAR absente, lecteurs anciens (l'ergonome, 16/12 : la cause d'absence comme pour les IAC) : « Lire les cartes » la LIT, sans promettre « pour la
+  // superposer » — lue, elle dit « pas de calage automatique » (K1787)
+  flCauseLaterRead: ['Carte {s} absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans {link}.',
+    '{s} chart missing from this workstation: open it, then run "Read the charts" in {link}.',
+    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}.',
+    'Carta {s} ausente de este equipo: ábrala y luego inicie «Leer las cartas» en {link}.'
   ],
   flReadWhere: ['Données › Procédures', 'Data › Procedures', 'Daten › Verfahren', 'Datos › Procedimientos'],
   // la cause 1 (l'ergonome, 15/12 : la phrase VRAIE jusqu'au bout du geste ; AeroDB cb558e94ca, readersOld de base/charts local) : la carte ouverte est lue tout de suite par
@@ -1166,9 +1175,10 @@ export const TX = {
   flCauseShort: {
     absent: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
     later: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
-    old: ['cycle passé, absente de ce poste', 'past cycle, missing from this workstation', 'früherer Zyklus, fehlt auf diesem Rechner',
-      'ciclo pasado, ausente de este equipo'
+    old: ['cycle passé, poste pas à jour', 'past cycle, workstation not up to date', 'früherer Zyklus, Rechner nicht aktuell',
+      'ciclo pasado, equipo no actualizado'
     ],
+    gone: ['plus publiée', 'no longer published', 'nicht mehr veröffentlicht', 'ya no publicada'],
     failed: ['calage automatique échoué', 'automatic georeferencing failed', 'automatische Georeferenzierung fehlgeschlagen',
       'georreferenciación automática fallida'
     ],
@@ -1187,10 +1197,20 @@ export const TX = {
       '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}, um sie zu überlagern.',
       'Cartas {s} ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en {link} para superponerlas.'
     ],
-    old: ['Cartes {s} d’un cycle passé, absentes de ce poste : lancez « Lire les cartes » dans {link}.',
-      '{s} charts of a past cycle, missing from this workstation: run "Read the charts" in {link}.',
-      '{s}-Karten eines früheren Zyklus, fehlen auf diesem Rechner: Starten Sie „Karten lesen“ unter {link}.',
-      'Cartas {s} de un ciclo pasado, ausentes de este equipo: inicie «Leer las cartas» en {link}.'
+    laterRead: ['Cartes {s} absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans {link}.',
+      '{s} charts missing from this workstation: open them, then run "Read the charts" in {link}.',
+      '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}.',
+      'Cartas {s} ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en {link}.'
+    ],
+    old: ['Cartes {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans {link}.',
+      '{s} charts of a past cycle: this workstation does not have the cycle in force. Update the procedures in {link}.',
+      '{s}-Karten eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter {link}.',
+      'Cartas {s} de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en {link}.'
+    ],
+    gone: ['Cartes {s} citées par le vol : elles ne sont plus publiées dans le cycle en vigueur.',
+      '{s} charts cited by the flight: they are no longer published in the cycle in force.',
+      '{s}-Karten vom Flug genannt: Sie werden im gültigen Zyklus nicht mehr veröffentlicht.',
+      'Cartas {s} citadas por el vuelo: ya no se publican en el ciclo vigente.'
     ],
     failed: ['Cartes {s} non superposables : leur calage automatique a échoué. Calez-les à la main dans {link}.',
       '{s} charts cannot be overlaid: their automatic georeferencing failed. Georeference them by hand in {link}.',
@@ -1311,6 +1331,11 @@ export const TX = {
   ],
   // SOG-0903 : l'onglet vide qu'ouvre le clic sur une carte pendant que le lanceur la garde, et la ligne d'une carte gardée par le lanceur mais pas encore calée
   flChartWait: ['Préparation de la carte…', 'Preparing the chart…', 'Karte wird vorbereitet…', 'Preparando la carta…'],
+  // une SID ou une STAR que le lanceur lit : jamais « calage en cours » (aucune n'est calée automatiquement, AeroDB)
+  flChartReadingRead: ['gardée sur ce poste, lecture en cours', 'kept on this workstation, being read',
+    'auf diesem Rechner gespeichert, wird gelesen',
+    'guardada en este equipo, leyéndose'
+  ],
   flChartReading: ['gardée sur ce poste, calage en cours', 'kept on this workstation, calibration under way',
     'auf diesem Rechner gespeichert, Einpassung läuft', 'guardada en este equipo, calibrando'
   ],

@@ -433,42 +433,8 @@ export async function foldData(A, side, icao, p, local) {
   // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
   // ligne du terrain le dit)
   if (known) {
-    for (const r of [...rows, ...subs.flatMap(s => s.rows)]) {
-      if (r.lay) continue;
-      // K1787 (l'ergonome, 15/12 ; AeroDB : aucune SID ni STAR n'est calée, le lecteur n'en tente aucune) : une SID ou une STAR lue sur ce poste (sa page est dans
-      // l'index) et pas calée dit « pas de calage automatique pour ce genre de carte », son lien sur SA page ; absente, elle se tait (rien à faire de plus)
-      if (r.kind === 'SID' || r.kind === 'STAR') {
-        const page = filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string');
-        if (page) Object.assign(r, {
-          why: 'noauto',
-          at: {
-            icao,
-            sha: page.sha256,
-            page: Number.isInteger(page.page) ? page.page : 1
-          }
-        });
-        continue;
-      }
-      if (r.kind !== 'APP') continue;
-      r.why = whyNot(pages, r.ids);
-      // la phrase a (le relais et l'ergonome, 15/12 ; AeroDB 929f535928) : une cause RÉELLE par carte — le calage échoué mène à SA page dans Maintenance › Cartes ;
-      // la carte lue sur ce poste (une page de l'index est elle : filePages) et pas calée, c'est aussi un calage échoué (la superposition se lit par la carte, jamais
-      // par la fiche : « reliée à aucune procédure » ne se dit sur aucune ligne de carte) ; « absente » se partage entre celle d'un cycle passé (le lanceur ne garde pas
-      // une carte d'un cycle purgé : l'ouvrir ne suffit pas) et celle vraiment absente
-      const mine = r.why === 'absent' ? filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string') : null;
-      if (mine) Object.assign(r, {
-        why: 'failed',
-        at: {
-          icao,
-          sha: mine.sha256,
-          page: Number.isInteger(mine.page) ? mine.page : 1
-        }
-      });
-      else if (r.why === 'failed') r.at = pageAt(pages, r.ids, icao);
-      else if (r.outdated) r.why = 'old';
-      // la cause 1 dit ce que l'ouverture donnera (AeroDB cb558e94ca) : lue tout de suite, ou seulement à la mise à jour quand les lecteurs du poste sont anciens
-      else if (local?.readersOld === true) r.why = 'later';
-    }
+    for (const r of [...rows, ...subs.flatMap(s => s.rows)])
+      if (!r.lay && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR')) Object.assign(r, chartCause(r, pages, local, icao));
   }
   return {
     icao,
@@ -619,6 +585,34 @@ function readHtml(key, s) {
   return `${a}<a href="${READ_CHARTS}" data-read-go>${esc(tt(TX.flReadWhere))}</a>${b ?? ''}`;
 }
 
+/** La cause VRAIE d'une carte de procédure qui ne se superpose pas (la phrase a), UN seul mécanisme pour tous les genres (l'ergonome, 16/12 : une SID ou une STAR
+ *  absente dit sa cause comme une IAC) : { why, at? }. Lue sur ce poste (une page de l'index est elle, par une fiche ou par son fichier) et pas calée : 'failed' pour
+ *  une approche (son calage automatique a échoué), 'noauto' pour une SID ou une STAR (AeroDB : aucune n'est calée, le lecteur n'en tente aucune — K1787), le lien sur
+ *  SA page ; absente : 'old' (cycle passé : le lanceur ne garde pas une carte d'un cycle purgé), 'later' (les lecteurs du poste sont anciens : AeroDB cb558e94ca),
+ *  sinon 'absent' (l'ouvrir suffit : le lanceur la garde et la lit). « reliée à aucune procédure » ne se dit sur aucune ligne. */
+function chartCause(r, pages, local, icao) {
+  const lost = r.kind === 'APP' ? 'failed' : 'noauto',
+    mine = filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string');
+  if (whyNot(pages, r.ids) === 'failed') return {
+    why: lost,
+    at: pageAt(pages, r.ids, icao)
+  };
+  if (mine) return {
+    why: lost,
+    at: {
+      icao,
+      sha: mine.sha256,
+      page: Number.isInteger(mine.page) ? mine.page : 1
+    }
+  };
+  return {
+    // un cycle passé (l'ergonome, 16/12) : le cycle de l'entrée comparé à celui du poste (chartsLocal) — le poste plus récent que l'entrée et à jour : le VOL cite une
+    // carte qui n'est plus publiée ('gone') ; sinon le poste est resté à l'ancien cycle ('old')
+    why: r.outdated ? local?.outdated !== true && !!local?.cycle && !!r.cycle && r.cycle < local.cycle ? 'gone' : 'old' : local
+      ?.readersOld === true ? 'later' : 'absent'
+  };
+}
+
 /** La première page de l'index qu'une fiche de la ligne désigne (procedures[id].pages : sha256, page), pour le lien vers Cartes : { icao, sha, page } ou le terrain seul. */
 function pageAt(read, ids, icao) {
   const k = (Array.isArray(ids) ? ids : []).flatMap(id => typeof id === 'string' && Array.isArray(read?.procedures?.[id]?.pages) ? read
@@ -636,7 +630,8 @@ function pageAt(read, ids, icao) {
  *  pas calée) ; rien quand le lanceur lit encore la carte ouverte (ou la lira à la mise à jour) : sa ligne le dit d'abord. */
 function causeOf(r) {
   const kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url);
-  return !r.lay && ['absent', 'later', 'old', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !== 'later' ? r.why : '';
+  return !r.lay && ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !== 'later' ? r
+    .why : '';
 }
 /** Les causes que deux lignes ou plus d'un même groupe partagent (l'ergonome, 15/12) : chaque ligne dit alors la cause courte et la phrase vient une fois au pied. */
 function repeated(rows) {
@@ -652,10 +647,10 @@ function repeated(rows) {
 function causeFoot(rows, icao) {
   const rep = repeated(rows),
     sOf = k => acrOf(rows.find(r => causeOf(r) === k)?.kind);
-  return ['absent', 'later', 'old', 'failed', 'noauto'].filter(k => rep.has(k)).map(k =>
+  return ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].filter(k => rep.has(k)).map(k =>
     `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' ? noCalHtml(sOf(k), {
       icao
-    }, true, k) : k === 'later' || k === 'old' ? readHtml(TX.flCauseMany[k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
+    }, true, k) : k === 'later' || k === 'old' ? readHtml(TX.flCauseMany[k === 'later' && sOf(k) !== 'IAC' ? 'laterRead' : k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
       s: sOf(k)
     }))}</p>`).join('');
 }
@@ -677,13 +672,16 @@ export function rowHtml(r, said = false, rep = null) {
     why = causeOf(r),
     // la phrase a : une phrase par cause réelle, au sigle de l'approche (IAC) ; une cause que d'autres lignes du groupe partagent se dit courte, en gris (rep : repeated)
     // — sa phrase est au pied du groupe (causeFoot)
+    acr = acrOf(r.kind),
     whyHtml = !why ? '' : rep?.has(why) ? esc(tt(TX.flCauseShort[why] || '')) : why === 'absent' ? esc(tt(TX.flCauseAbsent, {
-      s: 'IAC'
-    })) : why === 'later' ? readHtml(TX.flCauseLater, 'IAC') : why === 'old' ? readHtml(TX.flCauseOld, 'IAC') : why === 'failed' ?
-    noCalHtml('IAC', r.at) : why ===
-    'noauto' ? noCalHtml(acrOf(r.kind), r.at, false, 'noauto') : '',
+      s: acr
+    })) : why === 'later' ? readHtml(acr === 'IAC' ? TX.flCauseLater : TX.flCauseLaterRead, acr) : why === 'old' ? readHtml(TX.flCauseOld,
+      acr) : why === 'gone' ? esc(tt(TX.flCauseGone, {
+      s: acr
+    })) : why === 'failed' ?
+    noCalHtml(acr, r.at) : why === 'noauto' ? noCalHtml(acr, r.at, false, 'noauto') : '',
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : kept ?
-    `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? TX.flChartReading : TX.flChartKept))}</span>` : '',
+    `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
@@ -776,11 +774,6 @@ export function termBody(scope, d) {
     unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread${d.reading ? '="reading"' : ''}>${esc(tt(d.reading ? TX.adChReading : TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
-        // les départs et les arrivées : une ligne de cause au bas de leur pli (l'ergonome, 14 déc. : « star sid, c'est demandé depuis la première demande »), tant
-        // que leur calage n'est pas là ; les approches n'en ont plus (SOG-0843 lot B, l'ergonome, 14 déc.) : chaque carte dit la sienne sur sa ligne. Muette
-        // dès qu'une carte du pli dit sa propre cause (K1787 « pas de calage automatique… calez-la à la main ») : les deux phrases se contrediraient
-        none = s.key !== 'app' && d.known && !s.rows.some(r => r.lay || r.why === 'noauto') ? `<p class="f-muted mp-fl-say" data-cause="${s.key}">${esc(tt(TX.flCauseSidStar))}</p>` :
-        '',
         subOld = allOld === null ? oldCycle(s.rows) : null,
         // « · périmées », puis le cycle s'il tient sur la ligne de l'intertitre (sinon rien : la ligne suivante de l'intertitre est cachée)
         oldHead = subOld === null ? '' : ` <span class="mp-fl-subold" data-sub-old>· ${esc(tt(TX.flOldSub))}</span>${subOld ? `<span class="mp-fl-cyc"> · ${esc(tt(TX.flOldCyc, { c: dayText(subOld) }))}</span>` : ''}`;
@@ -795,7 +788,7 @@ export function termBody(scope, d) {
         sumAttrs: {
           'data-sub-tap': id
         },
-        body: `<ul class="mp-fl-charts">${listHtml(s.rows, allOld !== null || subOld !== null)}</ul>${causeFoot(s.rows, d.icao)}${none}`
+        body: `<ul class="mp-fl-charts">${listHtml(s.rows, allOld !== null || subOld !== null)}</ul>${causeFoot(s.rows, d.icao)}`
       });
     }).join(''),
     // SOG-0850 : sans index lu ni lanceur, la cause en une ligne au même endroit (jamais rien ; « pas encore lues » de la base déjà dite en tête : rien de plus)

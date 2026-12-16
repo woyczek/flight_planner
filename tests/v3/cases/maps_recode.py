@@ -9837,10 +9837,13 @@ def d388(c):
          'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); a chart whose genre is known keeps the words of the suite (SOG-0850, the ergonomist, '
          '9 Dec: never the index title « LFXA — CARTE D’AÉRODROME INVENTÉE » in capitals); « Superposer » for a calibrated page; an old cycle shown and marked « périmé »', what='direct')
     folds = [[k, h, o, len(r), x] for k, h, o, r, x in m['sec']['folds']]
-    SS = 'Cartes de départ et d’arrivée : pas encore superposables.'
-    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, SS],
-                 ['star', 'Arrivées · 4', False, 4, SS]],
-         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; at the bottom of the SIDs and of the STARs, as for the approaches, « Cartes de départ et d’arrivée : pas encore superposables. » while none of their charts is calibrated (SOG-0843, the user and the ergonomist, 14 Dec: « star sid, c’est demandé depuis la première demande »; red before: no line under them)', what='folds')
+    c.eq(folds, [['app', 'Approches · 7', False, 7, None], ['sid', 'Départs · 4', False, 4, None],
+                 ['star', 'Arrivées · 4', False, 4, None]],
+         'three closed folds with their count; FOXTROT and GOLF on one chart: one row; no line « pas encore superposables » under the SIDs and the STARs any more (the '
+         'ergonomist, 16 Dec: each absent chart says its cause, as an approach — K1788)', what='folds')
+    foot = "() => ['sid', 'star'].map(k => [...document.querySelectorAll(`[data-ad-charts] details[data-sub=${k}] [data-cause-foot]`)].map(e => e.textContent.replace(/[\\u00a0\\u202f]/g, ' ').trim()))"
+    c.eq(c.js(foot), [[_K1788['fr']['absent'][1]], [_K1788['fr']['star']]], 'the SIDs and the STARs absent from this workstation: their cause once at the foot of each fold',
+         what='feet')
     app, sid, star = (m['sec']['folds'][i][3] for i in range(3))
     c.eq(app[0], ['APP', 'ILS RWY 27 — carte inventée', U + 'LFXA.APP.ILSRWY27.27.pdf', 'Superposer'], 'the approach linked to its page: its index title and « Superposer »', what='ILS 27')
     c.eq([r[1] for r in app[1:]], ['Approche RNP RWY 27', 'Approche LOC RWY 27', 'Approche ILS RWY 09', 'Approche RNP RWY 09', 'Approche VOR RWY 09', 'Approche NDB RWY 09'],
@@ -9872,8 +9875,8 @@ def d388(c):
     # 4. nothing calibrated on the aerodrome: the line once, at the bottom of the section; no line in the folds
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
     c.eq([m['sec']['nolay'], [f[4] for f in m['sec']['folds']], any(r[3] for r in m['sec']['direct'])],
-         [['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], [None, SS, SS], False],
-         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated, the departures and the arrivals (one line at the bottom of each fold); the approaches have no line any more, each row says its own cause (SOG-0843 lot B, case D431); no « Superposer »', what='nothing calibrated')
+         [['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.'], [None, None, None], False],
+         'no calibrated chart (SOG-0843, the ergonomist, 14 Dec: « rien à superposer » is said nowhere): ONE cause per kind, the first that holds — the VAC read and not calibrated; no line at the bottom of any fold (K1788: each chart says its cause); the approaches have no line any more, each row says its own cause (SOG-0843 lot B, case D431); no « Superposer »', what='nothing calibrated')
     if c.width < 1000:
         c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }) } return true }")
         c.wait(300)
@@ -16852,12 +16855,15 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
   A.chartOnly = async icao => icao !== 'LFXA' ? [] : [{ name: 'RNAV RWY 09', runway: 'RW09', url: U + 'RNAV09.pdf', overlay: { sha256: 'b'.repeat(64), page: 1 } },
     { name: 'VPT RWY 09', runway: 'RW09', url: U + 'VPT09.pdf' }].filter(x => keep(x.name));
   const unread = () => o.unread || !!window.__k178xUnread;
-  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: unread() ? 'unread' : 'read' }, reading: !!o.reading, readersOld: !!o.readersOld });
+  // o.localCycle, o.localOld: the cycle of the charts of the workstation and whether it is older than the one in force (the past cycle, K1783)
+  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: unread() ? 'unread' : 'read' }, reading: !!o.reading, readersOld: !!o.readersOld,
+    cycle: o.localCycle || null, outdated: !!o.localOld });
   A.chartReadCause = async icao => icao !== 'LFXA' ? null : unread() ? (o.reading ? 'reading' : 'unread') : 'read';
   // the phrase a, cause 1: the gesture « ouvrir la carte » as the launcher answers it (chart_keep.after): 'reading' — read at once, its page enters the index of its
   // aerodrome; 'later' — kept, read at the next update in Data (the aerodrome is then « unread » until that update)
   if (o.open) A.openChart = (url, opts) => { window.__k178xOpened = url;
-    if (o.open === 'reading') setTimeout(() => { window.__k178xRead = [{ t: url.split('/').pop().replace(/\.pdf$/, ''), cal: true }] }, 800);
+    // o.openAs: what the read gives (K1788: a SID, read and not calibrated — AeroDB calibrates none); default an IAC calibrated
+    if (o.open === 'reading') setTimeout(() => { window.__k178xRead = [{ t: url.split('/').pop().replace(/\.pdf$/, ''), cal: true, ...(o.openAs || {}) }] }, 800);
     else window.__k178xUnread = true;
     return Promise.resolve({ via: 'launcher', kept: o.open }) };
   else delete A.openChart;
@@ -16928,8 +16934,7 @@ def d431(c):
          'each calibrated approach has its row and « Superposer », the chart-only RNAV by the key AeroDB gives with it; two calibrated pages of one approach: ONE ROW EACH '
          'with its gesture, never a cause (the rule of lot A); the others say their cause — absent from this workstation, or its automatic '
          'georeferencing failed, whatever AeroDB’s reason (too few graduations, contradicted by the published points); two of each here: the short cause (red before: nothing said, no gesture)', what='rows')
-    c.eq(m['causes'], [['sid', 'Cartes de départ et d’arrivée : pas encore superposables.']],
-         'no line of cause for the approaches any more; the one of the departures and arrivals stays', what='lines')
+    c.eq(m['causes'], [], 'no line of cause for a fold any more: the approaches since lot B, the departures and arrivals since K1788 (each chart says its cause)', what='lines')
     c.ok(not any(w in m['all'] for w in ('confirm', '3 points', 'points publiés, à vérifier', 'graduations')), m['all'][:200],
          'nothing of what the published points confirm, nor AeroDB’s precise reason, is said on the Map (facts for Maintenance › Cartes)', what='no reason')
     if c.lang == 'fr':
@@ -17053,14 +17058,27 @@ _K178X = {
     # the link of « Lire les cartes » (the ergonomist, 15 Dec): the row « Cartes du poste » of Données › Procédures — its opening is AeroDB's case
     'read': '?app=maintenance#data?source=charts',
     'readWords': {'fr': 'Données › Procédures', 'en': 'Data › Procedures', 'de': 'Daten › Verfahren', 'es': 'Datos › Procedimientos'},
-    'old': {'fr': ('Carte IAC d’un cycle passé, absente de ce poste : lancez « Lire les cartes » dans Données › Procédures.',
-                   'Cartes IAC d’un cycle passé, absentes de ce poste : lancez « Lire les cartes » dans Données › Procédures.', 'cycle passé, absente de ce poste'),
-            'en': ('IAC chart of a past cycle, missing from this workstation: run "Read the charts" in Data › Procedures.',
-                   'IAC charts of a past cycle, missing from this workstation: run "Read the charts" in Data › Procedures.', 'past cycle, missing from this workstation'),
-            'de': ('IAC-Karte eines früheren Zyklus, fehlt auf diesem Rechner: Starten Sie „Karten lesen“ unter Daten › Verfahren.',
-                   'IAC-Karten eines früheren Zyklus, fehlen auf diesem Rechner: Starten Sie „Karten lesen“ unter Daten › Verfahren.', 'früherer Zyklus, fehlt auf diesem Rechner'),
-            'es': ('Carta IAC de un ciclo pasado, ausente de este equipo: inicie «Leer las cartas» en Datos › Procedimientos.',
-                   'Cartas IAC de un ciclo pasado, ausentes de este equipo: inicie «Leer las cartas» en Datos › Procedimientos.', 'ciclo pasado, ausente de este equipo')},
+    # the past cycle (the ergonomist, 16 Dec, after AeroDB's facts): (a) the WORKSTATION stayed at the old cycle — « Mettre à jour », the button of Données that
+    # downloads then builds; (b) the FLIGHT cites a chart of an old cycle, the workstation up to date — no gesture, no promise
+    'old': {'fr': ('Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans Données › Procédures.',
+                   'Cartes IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans Données › Procédures.', 'cycle passé, poste pas à jour'),
+            'en': ('IAC chart of a past cycle: this workstation does not have the cycle in force. Update the procedures in Data › Procedures.',
+                   'IAC charts of a past cycle: this workstation does not have the cycle in force. Update the procedures in Data › Procedures.',
+                   'past cycle, workstation not up to date'),
+            'de': ('IAC-Karte eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter Daten › Verfahren.',
+                   'IAC-Karten eines früheren Zyklus: Dieser Rechner hat nicht den gültigen Zyklus. Aktualisieren Sie die Verfahren unter Daten › Verfahren.',
+                   'früherer Zyklus, Rechner nicht aktuell'),
+            'es': ('Carta IAC de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en Datos › Procedimientos.',
+                   'Cartas IAC de un ciclo pasado: este equipo no tiene el ciclo vigente. Actualice los procedimientos en Datos › Procedimientos.',
+                   'ciclo pasado, equipo no actualizado')},
+    'gone': {'fr': ('Carte IAC citée par le vol : elle n’est plus publiée dans le cycle en vigueur.',
+                    'Cartes IAC citées par le vol : elles ne sont plus publiées dans le cycle en vigueur.', 'plus publiée'),
+             'en': ('IAC chart cited by the flight: it is no longer published in the cycle in force.',
+                    'IAC charts cited by the flight: they are no longer published in the cycle in force.', 'no longer published'),
+             'de': ('IAC-Karte vom Flug genannt: Sie wird im gültigen Zyklus nicht mehr veröffentlicht.',
+                    'IAC-Karten vom Flug genannt: Sie werden im gültigen Zyklus nicht mehr veröffentlicht.', 'nicht mehr veröffentlicht'),
+             'es': ('Carta IAC citada por el vuelo: ya no se publica en el ciclo vigente.',
+                    'Cartas IAC citadas por el vuelo: ya no se publican en el ciclo vigente.', 'ya no publicada')},
     'failed': {'fr': (None, 'Cartes IAC non superposables : leur calage automatique a échoué. Calez-les à la main dans Maintenance › Cartes.', 'calage automatique échoué'),
                'en': (None, 'IAC charts cannot be overlaid: their automatic georeferencing failed. Georeference them by hand in Maintenance › Charts.', 'automatic georeferencing failed'),
                'de': (None, 'IAC-Karten nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter Wartung › Karten.',
@@ -17170,27 +17188,45 @@ def k1782(c):
     c.check_errors()
 
 
-@case('K1783', 'An approach chart of a past cycle, missing from this workstation: opening it is not enough (the launcher keeps no chart of a purged cycle) — « Carte IAC d’un cycle '
-      'passé, absente de ce poste : lancez « Lire les cartes » dans Données › Procédures. », never « ouvrez-la »', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
-      rule='The relay and the ergonomist, 15 Dec 2026: « ouvrez-la » only when opening is enough; AeroDB 929f535928 (chart_keep.place refuses a cycle that is not the one of its '
-           'catalogue, listed() is false once the old cycle is purged)')
+@case('K1783', 'An approach chart of a past cycle, missing from this workstation: the cycle of the entry compared to that of the workstation (chartsLocal) — (a) the '
+      'workstation stayed at the old cycle: « Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour dans Données › Procédures. », '
+      'the path a link, never « ouvrez-la » nor « Lire les cartes »; (b) the workstation up to date: « Carte IAC citée par le vol : elle n’est plus publiée dans le cycle en '
+      'vigueur. », no gesture; two of them: the short cause, the sentence at the foot', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The relay and the ergonomist, 16 Dec 2026, after AeroDB\'s facts: « Lire les cartes » reads only what is on the workstation and brings no absent chart; the verb '
+           'is the one of the button of Données that downloads then builds (« Mettre à jour », TX.upd.update); the data know nothing of the cycle of the flight')
 def k1783(c):
     one, many, short = _K178X['old'][c.lang]
+    gone1, gone2, gone_short = _K178X['gone'][c.lang]
+    link = [[_K178X['read'], _K178X['readWords'][c.lang]]]
     o = _k178x_open(c)
-    _d431_card(c, {**o, 'old': True, 'only': ['ILS RWY 27', 'VOR RWY 09']})
-    c.eq([r for r in c.js(_K178X_WHY) if r[1]], [['VOR RWY 09', 'old', one, False]], 'a past cycle: « Lire les cartes », no « ouvrez-la » (red before: « ouvrez-la »)',
-         what='one')
-    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='old']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]], 'the path is the link to « Lire les cartes »',
-         what='link')
+    # (a) the workstation stayed at the old cycle (its cycle that of the entry, outdated): « Mettez les procédures à jour », its link, never « ouvrez-la »
+    behind = {**o, 'old': True, 'localCycle': '2026-10-30', 'localOld': True}
+    _d431_card(c, {**behind, 'only': ['ILS RWY 27', 'VOR RWY 09']})
+    c.eq([r for r in c.js(_K178X_WHY) if r[1]], [['VOR RWY 09', 'old', one, False]],
+         'the workstation behind: « ce poste n’a pas le cycle en vigueur. Mettez les procédures à jour… » (red before: « lancez « Lire les cartes » », which reads only what is here)',
+         what='behind: one')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='old']")[0][1], link, 'the path is the link to Données › Procédures', what='behind: link')
     if c.lang == 'fr':
         c.shot(f'K1783_standard_{c.width}_fr_cycle_passe.png')
-    _d431_card(c, {**o, 'old': True, 'extra': True, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VOR RWY 27']})
-    c.eq(sorted(r[1:] for r in c.js(_K178X_WHY) if r[1]), [['old', short, True], ['old', short, True]], 'two of them: the short cause on each row', what='rows')
-    c.eq(_k178x_foot(c, 'old'), [[many, [[_K178X['read'], _K178X['readWords'][c.lang]]]]], 'the sentence once at the foot, in the plural, with its link', what='foot')
+    _d431_card(c, {**behind, 'extra': True, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VOR RWY 27']})
+    c.eq(sorted(r[1:] for r in c.js(_K178X_WHY) if r[1]), [['old', short, True], ['old', short, True]], 'two of them: « cycle passé, poste pas à jour » on each row',
+         what='behind: rows')
+    c.eq(_k178x_foot(c, 'old'), [[many, link]], 'the sentence once at the foot, in the plural, with its link', what='behind: foot')
     if c.lang == 'fr':
         c.js("() => { document.querySelector(\"[data-ad-charts] [data-cause-foot='old']\").scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)
         c.shot(f'K1783_standard_{c.width}_fr_pied_pluriel.png')
+    # (b) the workstation up to date (its cycle newer than the entry's, not outdated): the FLIGHT cites a chart no longer published — no gesture, no link
+    ahead = {**o, 'old': True, 'localCycle': '2026-11-26'}
+    _d431_card(c, {**ahead, 'only': ['ILS RWY 27', 'VOR RWY 09']})
+    c.eq([r for r in c.js(_K178X_WHY) if r[1]], [['VOR RWY 09', 'gone', gone1, False]], 'the workstation up to date: « citée par le vol : elle n’est plus publiée… »',
+         what='gone: one')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-why='gone']")[0][1], [], 'no gesture, no link', what='gone: no link')
+    if c.lang == 'fr':
+        c.shot(f'K1783_standard_{c.width}_fr_plus_publiee.png')
+    _d431_card(c, {**ahead, 'extra': True, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VOR RWY 27']})
+    c.eq(sorted(r[1:] for r in c.js(_K178X_WHY) if r[1]), [['gone', gone_short, True], ['gone', gone_short, True]], 'two of them: « plus publiée » on each row', what='gone: rows')
+    c.eq(_k178x_foot(c, 'gone'), [[gone2, []]], 'the sentence once at the foot, in the plural, no link', what='gone: foot')
     c.check_errors()
 
 
@@ -17291,8 +17327,36 @@ _K1787_SID = r"""() => { const d = document.querySelector('[data-ad-charts] deta
 
 # the line of the fold of the departures (TX.flCauseSidStar), or None
 _K1787_GROUP = r"""() => { const e = document.querySelector('[data-ad-charts] details[data-sub=sid] [data-cause=sid]'); return e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null }"""
-_K1787_SOON = {'fr': 'Cartes de départ et d’arrivée : pas encore superposables.', 'en': 'Departure and arrival charts: cannot be overlaid yet.',
-               'de': 'Abflug- und Ankunftskarten: noch nicht überlagerbar.', 'es': 'Cartas de salida y de llegada: aún no superponibles.'}
+# K1788: a SID or STAR absent from this workstation says its cause as an IAC: (one, many, short) per cause; 'reading': the row while the launcher reads it
+_K1788 = {
+    'fr': {'absent': ('Carte SID absente de ce poste : ouvrez-la, le lanceur la garde et la lit.',
+                      'Cartes SID absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.', 'absente de ce poste'),
+           'later': ('Carte SID absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures.',
+                     'Cartes SID absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans Données › Procédures.', 'absente de ce poste'),
+           'reading': 'gardée sur ce poste, lecture en cours',
+           'star': 'Cartes STAR absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.'},
+    'en': {'absent': ('SID chart missing from this workstation: open it and the launcher keeps it and reads it.',
+                      'SID charts missing from this workstation: open them and the launcher keeps them and reads them.', 'missing from this workstation'),
+           'later': ('SID chart missing from this workstation: open it, then run "Read the charts" in Data › Procedures.',
+                     'SID charts missing from this workstation: open them, then run "Read the charts" in Data › Procedures.', 'missing from this workstation'),
+           'reading': 'kept on this workstation, being read',
+           'star': 'STAR charts missing from this workstation: open them and the launcher keeps them and reads them.'},
+    'de': {'absent': ('SID-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+                      'SID-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.', 'fehlt auf diesem Rechner'),
+           'later': ('SID-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter Daten › Verfahren.',
+                     'SID-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter Daten › Verfahren.', 'fehlt auf diesem Rechner'),
+           'reading': 'auf diesem Rechner gespeichert, wird gelesen',
+           'star': 'STAR-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.'},
+    'es': {'absent': ('Carta SID ausente de este equipo: ábrala y el lanzador la guarda y la lee.',
+                      'Cartas SID ausentes de este equipo: ábralas y el lanzador las guarda y las lee.', 'ausente de este equipo'),
+           'later': ('Carta SID ausente de este equipo: ábrala y luego inicie «Leer las cartas» en Datos › Procedimientos.',
+                     'Cartas SID ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en Datos › Procedimientos.', 'ausente de este equipo'),
+           'reading': 'guardada en este equipo, leyéndose',
+           'star': 'Cartas STAR ausentes de este equipo: ábralas y el lanzador las guarda y las lee.'}}
+_K1788_ROW = r"""() => { const li = document.querySelector('[data-ad-charts] details[data-sub=sid] li[data-chart-kind]');
+  const T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return li ? { why: T(li.querySelector('[data-chart-why]')), kept: T(li.querySelector('[data-chart-kept]')), lay: !!li.querySelector('[data-lay]') } : null }"""
+_K1788_TAP = """() => { const a = document.querySelector('[data-ad-charts] details[data-sub=sid] .mp-fl-open'); a.click(); return !!window.__k178xOpened }"""
 
 
 @case('K1787', 'A departure chart (SID, STAR) read on this workstation and not calibrated: no automatic calage is attempted for this kind of chart (AeroDB) — its row says « SID non '
@@ -17327,14 +17391,56 @@ def k1787(c):
         c.shot(f'K1787_standard_{c.width}_fr_sid.png')
     # an absent SID (not on this workstation): nothing to say
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True})
-    c.eq(c.js(_K1787_SID), [None], 'an absent departure: no cause', what='absent')
-    c.eq(c.js(_K1787_GROUP), _K1787_SOON[c.lang], 'an absent departure: the line of the fold stays', what='absent: group line')
+    c.eq([r[:2] for r in c.js(_K1787_SID)], [['absent', _K1788[c.lang]['absent'][0]]], 'an absent departure: its cause of absence, as an IAC (K1788)', what='absent')
+    c.eq(c.js(_K1787_GROUP), None, 'never « pas encore superposables » (the ergonomist, 16 Dec: it announced a lot instead of saying a cause)', what='absent: group line')
     # the cause alone, the words the page Cartes takes again (its own case compares them)
     c.eq(c.js("async () => { const T = (await import('/modules/maps/texts.js')).TX.flNoAutoWhy; return T }"),
          ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
           'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'], 'the cause alone, four languages', what='cause')
     c.check_errors()
 
+
+
+@case('K1788', 'A departure or arrival chart (SID, STAR) absent from this workstation says its cause of absence as an IAC, by the same mechanism (chartCause): « Carte SID '
+      'absente de ce poste : ouvrez-la, le lanceur la garde et la lit. », the gesture, « gardée sur ce poste, lecture en cours » (never « calage en cours »), then the TRUE '
+      'cause once read: « pas de calage automatique… »; old readers: « … puis lancez « Lire les cartes » dans Données › Procédures. », never « pour la superposer »; two of '
+      'them: the short cause, the sentence at the foot; « Cartes de départ et d’arrivée : pas encore superposables. » said nowhere, its key gone', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The relay and the ergonomist, 16 Dec 2026: « OUI à la cause d\'absence comme pour les IAC, par la MÊME fonction (un seul mécanisme pour tous les genres) » ; '
+           'the fold line « announced a lot instead of saying a cause »')
+def k1788(c):
+    W = _K1788[c.lang]
+    one, many, short = W['absent']
+    noauto = _K1787[c.lang][0]
+    o = _k178x_open(c)
+    # 1. absent: its cause, the gesture, « lecture en cours », then the true cause once read
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'open': 'reading', 'openAs': {'cal': False, 'genres': ['SID']}})
+    c.eq(c.js(_K1788_ROW), {'why': one, 'kept': None, 'lay': False}, 'before: the cause of absence, as an IAC (red before: the row said nothing)', what='absent: before')
+    c.eq(c.js(_K1787_GROUP), None, 'no line « pas encore superposables » under the fold', what='absent: no fold line')
+    if c.lang == 'fr':
+        c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=sid]'); d.open = true; d.querySelector('[data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+        c.shot(f'K1788_standard_{c.width}_fr_sid_absente.png')
+    c.eq(c.js(_K1788_TAP), True, 'the gesture: the chart opened through the launcher', what='absent: opened')
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-kept=reading]')", timeout=5000, what='the row after the gesture')
+    c.eq(c.js(_K1788_ROW), {'why': None, 'kept': W['reading'], 'lay': False}, 'right after: « lecture en cours », never « calage en cours »', what='absent: reading')
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why=noauto]')", timeout=20000, what='the chart read')
+    c.eq(c.js(_K1788_ROW), {'why': noauto, 'kept': None, 'lay': False}, 'once read: the TRUE cause, « pas de calage automatique… » (K1787)', what='absent: read')
+    # 2. old readers: « Lire les cartes », its link, never « pour la superposer »
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readersOld': True})
+    c.eq(c.js(_K1788_ROW)['why'], W['later'][0], 'old readers: « Lire les cartes », without « pour la superposer »', what='later')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-chart-why='later']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]],
+         'the path is the link to « Lire les cartes »', what='later: link')
+    # 3. two absent: the short cause on each row, the sentence once at the foot
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': 'two'})
+    c.eq([r[:3] for r in c.js(_K1787_SID)], [['absent', short, True], ['absent', short, True]], 'two of them: the short cause on each row', what='two: rows')
+    c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-cause-foot='absent']"), [[many, []]], 'the sentence once at the foot, in the plural', what='two: foot')
+    c.eq(c.js(_K1787_GROUP), None, 'no line « pas encore superposables »', what='two: no fold line')
+    # 4. the key is gone
+    c.eq(c.js("async () => (await import('/modules/maps/texts.js')).TX.flCauseSidStar === undefined"), True, 'TX.flCauseSidStar removed', what='key')
+    c.check_errors()
 
 @case('D436', 'The « Cartes » section of an aerodrome card that fails is not silent: the exception goes to the console (an empty catch hid a table of texts cut short)', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
