@@ -95,6 +95,12 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-lay{flex:none;width:32px;height:32px;min-height:0;min-width:0;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--sog-border);background:var(--sog-surface);color:var(--sog-fg);cursor:pointer}
 [data-module="maps"] .mp-fl-lay[aria-pressed="true"]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-module="maps"] .mp-lay-chip,[data-module="maps"] .mp-cs-chip{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:stretch;gap:8px;max-width:calc(100% - 20px);padding:0 0 0 12px;background:var(--sog-surface);color:var(--sog-fg);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.2);font-weight:600;box-sizing:border-box}
+/* la pastille de la carte posée : la ligne du titre (et son « × »), puis celle du curseur d'opacité commun (frame/lib/opacity_slider.js), sans libellé écrit ; la piste
+   prend la largeur de la pastille et 44 px de haut (l'ergonome, 16 déc. 2026) */
+[data-module="maps"] .mp-lay-chip{flex-direction:column;gap:0}
+[data-module="maps"] .mp-lay-r{display:flex;align-items:stretch;gap:8px;min-width:0}
+[data-module="maps"] .mp-lay-op{gap:8px;padding:0 12px 0 0;border-top:1px solid var(--sog-border);font-weight:600}
+[data-module="maps"] .mp-lay-op input{flex:1 1 auto;min-width:96px;height:var(--sog-touch,44px);margin:0;cursor:pointer}
 [data-module="maps"] .mp-lay-c{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0}
 /* le titre (un bouton : il amène la vue sur la carte) : ce qui distingue la carte d'abord, entier ; le nom ensuite, que la coupe mange ; les marques sur une ligne quand elles tiennent */
 [data-module="maps"] .mp-lay-t{display:flex;align-items:baseline;gap:0 6px;max-width:100%;min-width:0;min-height:var(--sog-touch,44px);padding:0;font:inherit;font-weight:600;color:inherit;background:none;border:0;text-align:left;cursor:pointer}

@@ -1310,6 +1310,9 @@ export const TX = {
   // SOG-0843 lot 4 : « Superposer » (la maquette), la pastille de la carte posée, l'échec (les mots de l'ergonome)
   flLay: ['Superposer', 'Overlay', 'Überlagern', 'Superponer'],
   flLayOff: ['Retirer la carte posée', 'Remove the overlaid chart', 'Überlagerte Karte entfernen', 'Quitar la carta superpuesta'],
+  layOpacity: ['Opacité de la carte', 'Chart opacity', 'Deckkraft der Karte',
+    'Opacidad de la carta'
+  ], // le nom du curseur de la pastille pour le lecteur d'écran (aucun libellé écrit)
   flLayAuto: ['calage automatique, à vérifier', 'automatic georeferencing, to be checked', 'automatische Georeferenzierung, zu prüfen',
     'georreferenciación automática, por verificar'
   ],

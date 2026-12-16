@@ -9383,8 +9383,8 @@ def d384(c):
     red, blue = [255, 0, 0], [0, 0, 255]
     near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
     k_red, k_blue = m['co'].index(_D384_CORNERS[3]), m['co'].index(_D384_CORNERS[1])
-    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC Approche à vue (VAC)', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.5],
-         'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one layer at 50 %', what='laid')
+    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC Approche à vue (VAC)', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.55],
+         'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one layer at 55 % (the common start, K1856)', what='laid')
     c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _D384_CORNERS)), 'the four corners of the index, each once', what='corners')
     c.ok(near(m['at'][k_red], red) and near(m['at'][k_blue], blue), m, 'the corner (x0, y1) of the drawing is the red one and (x1, y0) the blue one: the rotation and the crop box '
          'of the page as pdf.js draws it put each corner of the box on its corner of the map', what='corner pixels')
@@ -9480,8 +9480,9 @@ def d385(c):
     c.js("() => { const A = window.__mp.S.ctx.aerodb, read = A.chartOriginal; window.__d385hold = null; A.chartOriginal = async (...a) => { await window.__d385hold; return read(...a) }; return true }")
     hold = "() => { window.__d385hold = new Promise(go => { window.__d385go = go }); return true }"
     let_go = "() => { window.__d385go(); window.__d385hold = null; return true }"
-    # 1. laid while whole in the view: the head whole, nothing more, the view where it was
-    c.js("() => { window.__mp.S.map.jumpTo({ center: [-1.5, 47.0], zoom: 5.5 }); return true }")
+    # 1. laid while whole in the view: the head whole, nothing more, the view where it was (at 390 a little wider since 16 Dec 2026: the chip has a second line, the
+    # opacity slider of K1856, and a chart whose north edge passes behind it is framed — the rule of 14 Dec)
+    c.js("(z) => { window.__mp.S.map.jumpTo({ center: [-1.5, 47.0], zoom: z }); return true }", 5.5 if c.width >= 1000 else 5.0)
     c.wait(300)
     before = c.js(_D385_VIEW)['center']
     c.tap(vac)
@@ -16960,7 +16961,7 @@ def d431(c):
     c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000,
             what='the view framed on the IAC laid (red before: the view stayed where it was)')
     L = c.js(_D384_LAID)
-    c.eq([L['n'], L['opacity']], [1, 0.5], 'the IAC drawn on the map, at 50 % (its source and its layer)', what='laid')
+    c.eq([L['n'], L['opacity']], [1, 0.55], 'the IAC drawn on the map, at 55 %, the common start (its source and its layer)', what='laid')
     c.eq(c.js("() => document.querySelector('.mp-lay-chip .mp-lay-auto')?.textContent.replace(/[\\u00a0\\u202f]/g, ' ')"),
          'calage automatique, à vérifier', 'the banner: « calage automatique, à vérifier », as for a VAC', what='banner')
     c.wait(400)
@@ -18037,4 +18038,73 @@ def k1849(c):
     c.eq(r['unknown'], r['map'], 'an unknown style name: the Map\'s vertex', what='unknown')
     c.eq([r['done'], r['centre'], r['far']], [True, '#e6007e', '#ffffff'], 'paintVertex paints the disc in its ink, nothing beyond it', what='painted')
     c.ok(r['edge'] != '#e6007e', str(r), 'just outside the disc: no ink (the ring of the background)')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K1856
+_K1856_OP = r"""() => { const S = window.__mp.S, chip = document.querySelector('.mp-lay-chip'), op = chip?.querySelector('.mp-lay-op'), r = op?.querySelector('input[type=range]'),
+    c = S.map.getCenter(), z = S.map.getZoom();
+  const cr = chip?.getBoundingClientRect(), rr = r?.getBoundingClientRect();
+  return { has: !!r, name: r?.getAttribute('aria-label') || null, value: r ? +r.value : null, out: op?.querySelector('output')?.textContent.replace(/[\u00a0\u202f]/g, ' ') || null,
+    words: op ? [...op.querySelectorAll('span')].map(s => s.textContent) : null, paint: S.map.getLayer('sog-chart-laid') ? S.map.getPaintProperty('sog-chart-laid', 'raster-opacity') : null,
+    view: [+c.lng.toFixed(6), +c.lat.toFixed(6), +z.toFixed(4)], laid: !!S.laid, moved: !!S.userMoved, trackH: rr ? Math.round(rr.height) : 0, trackW: rr ? Math.round(rr.width) : 0,
+    chipW: cr ? Math.round(cr.width) : 0, span: rr && cr ? [Math.round(rr.left - cr.left), Math.round(cr.right - op.querySelector('output').getBoundingClientRect().right)] : null, under: rr && cr ? rr.top >= cr.top + 20 : false, box: rr ? [rr.left, rr.top, rr.width, rr.height] : null } }"""
+
+
+@case('K1856', 'The opacity of the chart laid on the Map is set by the common slider of the calibration (frame/lib/opacity_slider.js), on the second line of its chip, always '
+      'visible while a chart is laid: no written word, « Opacité de la carte » for a screen reader, 55 % at first (the common start, instead of 50 %); dragging it '
+      'changes the chart, never moves the map nor touches « Voir » or « × »; the value is kept on the device (cache/maps/ui.json) for the charts laid next; at 390 the '
+      'track is 44 px high and as wide as the chip', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='the user (through the relay, 16 Dec 2026): « tu m\'avais promis un curseur de transparence lors de l\'affichage d\'une vac […] il n\'est pas encore sur la vue '
+           'carte »; the ergonomist: in the chip of the laid chart, second line, always visible; the SAME component as the calibration, no label on the Map; one start '
+           'value (55 %); kept on the device by the mechanism of the layer settings, never synchronised; 44 px at 390; THE TRAP held by a case: dragging the slider '
+           'does not move the map and triggers neither « Voir » nor « × »')
+def k1850(c):
+    import base64
+    pdf = _d384_pdf()
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=6))
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the chart laid')
+    c.wait(400)
+    a = c.js(_K1856_OP)
+    c.ok(a['has'], str(a), 'the chip of the laid chart carries the opacity slider (red before: none)')
+    c.eq([a['name'], a['words'], a['value'], a['out'], a['paint']], ['Opacité de la carte', [], 55, '55 %', 0.55],
+         'no written word, its name for a screen reader, 55 % at first: the common start of the calibration, the chart drawn at 55 %', what='first')
+    c.ok(a['under'], str(a), 'on the second line of the chip, under its title')
+    if c.width < 1000:
+        c.ok(a['trackH'] >= 44 and a['span'][0] <= 14 and a['span'][1] <= 14 and a['trackW'] >= a['chipW'] * .6, str(a),
+             'at 390: the track is 44 px high and takes the width of the chip (from its edge to the percentage, which ends at the other edge)')
+    c.shot(f'K1856_standard_{c.width}_fr_slider.png')
+    # THE TRAP: drag the slider from its middle to its first fifth
+    x, y, w, h = a['box']
+    c.page.mouse.move(x + w * .5, y + h / 2)
+    c.page.mouse.down()
+    for k in range(1, 9):
+        c.page.mouse.move(x + w * (.5 - .04 * k), y + h / 2)
+    c.page.mouse.up()
+    c.wait(900)
+    b = c.js(_K1856_OP)
+    c.eq([b['view'], b['moved'], b['laid']], [a['view'], a['moved'], True], 'dragging the slider moves neither the map nor its view, and the chart stays laid (no « × »)', what='trap')
+    c.ok(10 <= b['value'] < 55 and abs(b['paint'] - b['value'] / 100) < 1e-6 and b['out'] == f"{b['value']} %", str(b), 'the chart takes the value of the slider, written beside it')
+    kept = c.js("async () => (await window.__mp.S.ctx.data.get('cache/maps/ui.json'))?.opacity ?? null")
+    c.eq(kept, b['value'] / 100, 'the value is kept on the device (cache/maps/ui.json)', what='kept')
+    # the next chart laid takes it
+    c.tap('.mp-lay-chip [data-lay-off]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    c.tap('.mp-follow li[data-chart-kind=SID] [data-lay]')
+    c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('LFRS · SID') }}", timeout=20000, what='the SID laid')
+    d = c.js(_K1856_OP)
+    c.eq([d['value'], d['paint']], [b['value'], b['value'] / 100], 'the next chart laid takes the value kept, on its slider and its drawing', what='next chart')
     c.check_errors()

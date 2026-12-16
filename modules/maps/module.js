@@ -344,6 +344,8 @@ export async function mount(el, ctx) {
   }));
   S.preset = TX.presets[ui.preset] ? ui.preset : 'auto';
   S.layers = ui.layers && typeof ui.layers === 'object' ? ui.layers : {};
+  S.layOpacity = Number.isFinite(ui.opacity) && ui.opacity >= .1 && ui.opacity <= 1 ? ui.opacity :
+    null; // un fichier de l'appareil : vérifié, borné
   S.mthemes = Object.fromEntries(Object.entries(ui.mission && typeof ui.mission === 'object' ? ui.mission : {}).filter(([k, v]) => k
     .length < 200 && ['vfr', 'ifr', 'base', 'yaml'].includes(v)).slice(-60));
   fillModes();

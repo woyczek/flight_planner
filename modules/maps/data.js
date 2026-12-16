@@ -649,6 +649,9 @@ export async function readSettings() {
 export const saveUi = () => S.ctx.data.put('cache/maps/ui.json', {
   preset: S.preset,
   layers: S.layers || {},
+  ...(Number.isFinite(S.layOpacity) ? {
+    opacity: S.layOpacity // l'opacité de la carte posée, réglée au curseur de sa pastille (chart_overlay.js layOpacity)
+  } : {}),
   mission: S.mthemes || {} // la vue retenue par carte de mission (SOG-0171) : « <mission>|<fichier> » → vfr | ifr | base | yaml
 }).catch(() => {});
 

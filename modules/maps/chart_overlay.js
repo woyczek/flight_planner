@@ -32,11 +32,25 @@ import {
 import {
   layCanvas
 } from './lib/map_base.js';
+import {
+  saveUi
+} from './data.js';
+import {
+  opacitySlider,
+  START_OPACITY,
+  MIN_PERCENT,
+  MAX_PERCENT
+} from '../../frame/lib/opacity_slider.js'; // le curseur commun, celui du calage de Maintenance › Cartes : pas de jumeau ici
 
 export const MAX_BYTES = 32 * 1024 * 1024,
   MAX_PX = 16e6,
-  MAX_SCALE = 3,
-  OPACITY = .5;
+  MAX_SCALE = 3;
+/** L'opacité de la carte posée (part de 1) : celle que le pilote a réglée sur CET appareil (cache/maps/ui.json `opacity`, gardée pour les cartes posées
+ *  ensuite, jamais synchronisée), sinon la valeur de départ commune au calage (START_OPACITY, 55 %). Bornée au curseur : jamais sous 10 %. */
+export const layOpacity = () => {
+  const v = Number(S?.layOpacity);
+  return Number.isFinite(v) && v >= MIN_PERCENT / 100 && v <= MAX_PERCENT / 100 ? v : START_OPACITY;
+};
 const SRC = 'sog-chart-laid',
   SHA = /^[0-9a-f]{64}$/,
   ORIGINS = ['native', 'manual', 'automatic'],
@@ -336,7 +350,7 @@ export async function render(bytes, L) {
   }
 }
 
-/** La carte posée dans MapLibre (une source « canvas » et sa couche à 50 %, au-dessus du fond : la route et les marques restent par-dessus, dans le canevas de la
+/** La carte posée dans MapLibre (une source « canvas » et sa couche à l'opacité réglée, layOpacity, au-dessus du fond : la route et les marques restent par-dessus, dans le canevas de la
  *  Carte ; la pose est celle du socle, lib/map_base.js layCanvas, partagée avec l'écran Maintenance › Cartes) ; vrai si elle est posée (ou attend la carte),
  *  faux si MapLibre la refuse. */
 export function put() {
@@ -346,7 +360,7 @@ export function put() {
   if (!m) return true; // la carte n'est pas encore là : posée à son chargement (layRestore)
   L.handle = layCanvas(m, L.pic, {
     id: SRC,
-    opacity: OPACITY
+    opacity: layOpacity()
   });
   return !!L.handle;
 }
@@ -357,7 +371,9 @@ export function layRestore() {
 }
 
 /** La pastille de la carte posée, en haut à gauche de la carte (la maquette) : son titre, « périmé » s'il l'est, « calage automatique, à vérifier » pour un calage
- *  automatique (les marques passent sous le titre quand la place manque), « × » qui la retire. */
+ *  automatique (les marques passent sous le titre quand la place manque), « × » qui la retire ; en seconde ligne, toujours visible tant qu'une carte est posée, le
+ *  curseur d'opacité commun (l'ergonome, 16 déc. 2026 : sans libellé écrit, « Opacité de la carte » pour le lecteur d'écran ; la Carte de mission l'a aussi). La
+ *  ligne du titre est réécrite à chaque changement, le curseur jamais : un geste en cours n'est pas interrompu par un dessin. */
 export function chipDraw() {
   const box = S?.box;
   if (!box) return;
@@ -370,18 +386,39 @@ export function chipDraw() {
   if (!el) {
     el = document.createElement('div');
     el.className = 'mp-lay-chip';
+    const row = document.createElement('div');
+    row.className = 'mp-lay-r';
+    el.append(row);
     el.addEventListener('click', e => {
       if (e.target.closest('[data-lay-off]')) unlay(S?.laid?.done);
       else if (e.target.closest('[data-lay-go]')) layGo();
     });
+    const op = opacitySlider(el, {
+      name: tt(TX.layOpacity),
+      lang: () => S?.ctx?.lang?.() || 'fr',
+      value: layOpacity(),
+      className: 'mp-lay-op',
+      onChange: v => {
+        S.layOpacity = v;
+        S.laid?.handle?.setOpacity?.(v);
+        clearTimeout(S.layOpSave);
+        S.layOpSave = setTimeout(() => S && saveUi(), 400); // gardée sur l'appareil, une fois le geste posé
+      }
+    });
+    // le geste sur le curseur reste au curseur : ni la carte dessous (glisser, zoomer), ni « Voir » ni « × »
+    for (const t of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'dblclick', 'click']) op.el.addEventListener(t, e => e
+      .stopPropagation(), {
+        passive: true
+      });
     box.append(el);
   }
   const marks = `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${reserveOf(L) ? `<span class="mp-lay-auto">${esc(tt(reserveOf(L)))}</span>` : ''}`,
     html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${L.head ? `<span class="mp-lay-k">${esc(L.head)}</span> ` : ''}<span class="mp-lay-n">${esc(L.title)}</span></button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;
-  if (el.dataset.html !== html) {
-    el.dataset.html = html;
-    el.innerHTML = html;
+  const row = el.querySelector(':scope > .mp-lay-r');
+  if (row.dataset.html !== html) {
+    row.dataset.html = html;
+    row.innerHTML = html;
   }
   chipFit();
 }
@@ -496,7 +533,9 @@ export function chipFit() {
   for (const x of document.querySelectorAll('button, a[href], [role="button"]')) {
     if (el.contains(x) || !x.offsetParent) continue;
     const q = x.getBoundingClientRect();
-    if (q.bottom > r.top && q.top < r.top + 48 && q.left > r.left + 40 && q.left < right && q.right > b.left) right = q.left;
+    // sur toute la hauteur de la pastille : la ligne du curseur compte (l'ergonome, 16 déc. 2026)
+    if (q.bottom > r.top && q.top < Math.max(r.bottom, r.top + 48) && q.left > r.left + 40 && q.left < right && q.right > b.left) right = q
+      .left;
   }
   const w = `${Math.max(120, Math.floor(right - 8 - r.left))}px`;
   if (el.style.maxWidth !== w) el.style.maxWidth = w;
