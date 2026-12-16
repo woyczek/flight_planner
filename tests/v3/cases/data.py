@@ -20157,22 +20157,21 @@ def k1824(c):
     fold = lambda g: norm(c.js(f"(e => e ? ((e.querySelector('.d-fstate') || {{}}).textContent || '') : null)(document.querySelector('details[data-group={g}] > summary'))") or '')
     # ---- 1. the zones of the post are up to date: the published cycle behind is not « to redo here »
     c.eq(fold('sources'), norm(W['ok']), 'the marker of « Sources de données » says « à jour »: the zones of the post are up to date, the published cycle behind is the card of the publication', what='sources up to date')
-    # ---- 2. the button counts the SUM of the sections, read on the screen: the zones of the base + the « n à faire » that the marker of each other set of the chain SAYS
-    def equality():
-        r = c.js("""async (todoTpl) => {
-          const C = await import('/modules/data/chain.js'), U = await import('/modules/data/update.js');
-          const plan = C.chainPlan(), sc = U.updateScope(), re = new RegExp('^' + todoTpl.replace(/[.*+?^$()|[\\]\\\\]/g, '\\\\$&').replace('\\{n\\}', '(\\\\d+)') + '$');
-          const mark = id => { const e = document.querySelector(`details[data-group="${id}"] > summary .d-fstate`); if (!e) return null; const m = re.exec(e.textContent.replace(/\\s+/g, ' ').trim()); return { text: e.textContent.trim(), k: e.dataset.foldState, n: m ? +m[1] : e.dataset.foldState === 'todo' ? 1 : 0 } };
-          const sets = plan.runs.filter(x => x.set !== 'base').map(x => [x.set, mark(x.set)]);
-          return { count: C.chainCount(plan), zones: sc.known ? sc.n : null, sets };
+    # ---- 2. the button counts what the screen SHOWS: the zones NAMED by the state line (« À reconstruire : … », failed, without state; the zones that wait for a file are named too but the button cannot treat them) + the « n à faire » of the markers of the sets of the chain
+    def equality(stage):
+        r = c.js("""(todoTpl) => {
+          const norm = s => s.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+          const re = new RegExp('^' + todoTpl.replace(/[.*+?^$()|[\\]\\\\]/g, '\\\\$&').replace('\\{n\\}', '(\\\\d+)') + '$');
+          const named = k => { const e = document.querySelector(`[data-state-names="${k}"]`); if (!e) return 0; const t = norm(e.textContent), i = t.indexOf(' : '); return i < 0 ? 0 : t.slice(i + 3).split(' \\u2014 ')[0].split(', ').filter(Boolean).length };
+          const mark = id => { const e = document.querySelector(`details[data-group="${id}"] > summary .d-fstate`); if (!e) return 0; const m = re.exec(norm(e.textContent)); return m ? +m[1] : e.dataset.foldState === 'todo' ? 1 : 0 };
+          const b = document.querySelector('[data-state-head] [data-update-row] button'), d = b ? (norm(b.textContent).match(/\\d+/) || [])[0] : null;
+          return { button: d ? +d : 0, label: b ? norm(b.textContent) : '', named: { rebuild: named('rebuild'), failed: named('failed'), unknown: named('unknown'), waiting: named('waiting') }, marks: { proc: mark('proc'), vfr: mark('vfr'), aircraft: mark('aircraft') } };
         }""", W['todo'])
+        zones = r['named']['rebuild'] + r['named']['failed'] + r['named']['unknown']
+        shown = sum(r['marks'].values())
+        c.eq(r['button'], zones + shown, f'{stage}: the number of the button is the zones NAMED by the state line + the sum of the « n à faire » of the sections, all read on the screen: {r}', what=f'equality {stage}')
         return r
-    r = equality()
-    shown = sum((m or {'n': 0})['n'] for _s, m in r['sets'])
-    btn = norm(c.text('[data-state-head] [data-update-row] button') or '')
-    n_btn = r['count']
-    c.eq(btn, norm(_UT('updateN', lang).replace('{n}', str(n_btn))) if n_btn else norm(_trow('updateAll', lang)), 'the label of the button is its count', what='label')
-    c.eq(n_btn or 0, (r['zones'] or 0) + shown, f'the number of the button is the sum of the numbers the sections show (one function): {r}', what='equality')
+    equality('all up to date')
     # ---- 3. a zone to REBUILD (a newer source is there): that is a state of the zone, said by the state line; the sheets of the sources are current, so the marker of « Sources de données » stays « à jour »
     st['status'] = _FR_STALE()
     c.page.reload()
@@ -20180,6 +20179,8 @@ def k1824(c):
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1 && !!document.querySelector('[data-state-names=rebuild]')", timeout=15000, what='the state is read again')
     c.eq(fold('sources'), norm(W['ok']), 'a zone to rebuild is on the state line; the sheets of the sources are current: the marker of « Sources de données » stays « à jour »', what='sources marker, rebuild')
+    r3 = equality('a zone to rebuild')
+    c.eq(r3['named']['rebuild'], 1, 'the state line names the zone to rebuild, and the button says it', what='one zone named')
     # ---- 4. a SHEET that is missing on this post (Canada never built, nothing of it in the data folder): the marker counts it
     st['status'] = lambda args: _status({z: (_zst('never-built', {'code': 'never-built'}) if z == 'ca' else _zst('up-to-date')) for z in (args.get('zones') or [])})
     c.page.add_init_script("(() => { if (window.__stub) delete window.__stub.publication.base.ca })()")
