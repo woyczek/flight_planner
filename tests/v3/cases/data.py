@@ -8650,7 +8650,8 @@ def l102(c):
     c.eq(norm(c.text('[data-world-map] .d-sh small')), D2('mapHelp'), 'La carte · « touchez un pays, ou ouvrez un groupe plus bas »', what='map help')
     # ---- 3. the map: group open above-left, « voir le monde entier » on the right, the legend in pastilles on one line, « ? » at its end
     c.js("document.querySelector('[data-cycle-title]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy(0, -64)")   # the cycle title just under the header of the frame
-    mp, wl, mt = rect('[data-wmap]'), rect('[data-act=world-toggle]'), rect('[data-map-title]')
+    # the three rectangles are read in ONE call (the same layout): three calls let a late redraw above the map (the reads that follow the opening) move the page between two of them: « Voir le monde entier » measured before the shift, « Groupe ouvert » after (intermittent at 390)
+    mp, wl, mt = c.js("(sels => sels.map(s => (e => e ? (r => ({ l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }))(e.getBoundingClientRect()) : null)(document.querySelector(s))))(['[data-wmap]', '[data-act=world-toggle]', '[data-map-title]'])")
     c.ok(wl['l'] > mt['r'] and abs(wl['t'] - mt['t']) < 30 if c.width >= 640 else wl['t'] >= mt['t'], (mt, wl), '« Groupe ouvert » above-left of the map and « Voir le monde entier » on its right, on one line (under it on a phone)')
     lg = rect('.d-lgl')
     q_ = rect('[data-act=legend-more]')
