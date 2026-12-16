@@ -259,11 +259,11 @@ def _published(pub):
     return bool(p.get('base') or (p.get('proc') or {}).get('cycles') or p.get('vfr') or p.get('aircraft'))
 
 
-def _fixture(pv=19, shape=True, repo=True):
+def _fixture(pv=19, shape=True, repo=True, day=None):
     """The stub's answers, relative to today's AIRAC cycle: the base of France one cycle behind, the others current.  `repo=False`: a workstation with no data repository.  The
     `publication()` of AeroDB is what the post HAS BUILT (the meta.json files of its data folder, read by the data layer), NOT what was pushed: it stays as it is (an EMPTY publication is
     another state, « no base », which AeroDB.baseAbsent() reads and the head answers with « Base construite. »); with no repository the page only says no word of publication."""
-    today, cur, prev, nxt = _cycles()
+    today, cur, prev, nxt = _cycles(day)   # `day`: a FIXED day (the page is pinned on it by _pin_world), none: the real day
     z = lambda n: [n, n, n, n]
     # cycleSource (AeroDB lot C): the source that dates the zone's cycle ('sia' France, 'nats' United Kingdom, 'enaire' Spain, null for the others)
     zone = lambda d, v, src=None: {'inForce': d.isoformat(), 'cycleSource': src, 'cycles': {d.isoformat(): {'parserVersion': v, 'at': f'{today.isoformat()}T08:00:00Z', 'by': 'ABC', 'format': 'split'}}}
@@ -351,7 +351,7 @@ def _cohere(cfg, c=None):
         return
     if not isinstance(res, dict):
         return
-    cur = _cycles()[1].isoformat()
+    cur = _cycles(_BENCH.get('day') if _BENCH.get('c') is c else None)[1].isoformat()
     for z, p in base.items():
         said = ((res or {}).get('zones') or {}).get(z) or {}
         if p.get('cycleSource') and said.get('state') == 'up-to-date' and p.get('inForce') != cur:
@@ -362,6 +362,13 @@ def _cohere(cfg, c=None):
             for e in (p.get('cycles') or {}).values():
                 if isinstance(e, dict) and isinstance(said.get('parserVersion'), int) and (e.get('parserVersion') or 0) < said['parserVersion']:
                     e['parserVersion'] = said['parserVersion']
+
+
+def _pin_world(c):
+    """A bench on a FIXED day of the cycle 2611 (the one of the launcher list of the world): the page is pinned on it, the fixture and `_cohere` read the same day (a real day changes of cycle every 28 days). Call it AFTER `_launcher`, with `_fixture(day=_WORLD_DAY.date())`."""
+    _BENCH['day'] = _WORLD_DAY.date()
+    c.page.clock.install(time=_WORLD_DAY)
+    c.page.clock.resume()
 
 
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
@@ -434,8 +441,7 @@ def l2(c):
     for x in m['groups']:
         allst.update(x['states'])
     allrows = [r for x in m['groups'] for r in x['visible']] + [r.split(':')[0] for x in m['groups'] if x['more'] for r in x['more']['rows'] if r.endswith(':used')]
-    # no launcher = no data repository here: a row says NO word of publication (no « Cycle dépassé » of the published base, no age of it), whatever the published cycle; the parser stays a fact of the base (the decision of the ergonomist, the capture of K1820)
-    for rid, want in (('sia', 'ok'), ('openaip', 'ok'), ('ukmil', 'parser'), ('nats', 'parser'), ('enaire', 'ok'), ('eaip', 'ok'), ('aircraft', 'ok')):
+    for rid, want in (('sia', 'stale-cycle'), ('openaip', 'stale-cycle'), ('ukmil', 'parser'), ('nats', 'parser'), ('enaire', 'ok'), ('eaip', 'ok'), ('aircraft', 'stale-age')):   # no launcher: the published base is READ here, a cycle behind it says so (« sans dépôt, aucun mot de publication » vise un poste AVEC lanceur sans dépôt)
         c.eq(allst.get(rid) or _open_and_state(c, rid), want, f'state of {rid}', what=f'data-state {rid}')
     c.eq(g['sources']['cycles'].get('sia'), _name(prev), 'the France row carries the cycle published (one behind)', what='data-cycle of sia')
     c.eq(g['weather']['states'], {'world': 'absent'}, 'the weather rows from the catalogue have no state; the only one is the world synoptic row (SOG-0138), made on the workstation: absent until published', what='weather states')
@@ -724,6 +730,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
     _BENCH['norepo'] = _is_norepo(sync)
     _BENCH['st'] = None
     _BENCH['c'] = c
+    _BENCH['day'] = None
     _BENCH['parser'] = True   # the meta.json carry the parser of the status of a zone « à jour » (_cohere); a case about a PUBLISHED version behind says False after the launcher
     st = {'status': None, 'posts': [], 'cancels': [], 'views': list(views), 'i': 0, 'current': last, 'cancelled': False, 'start': start, 'syncs': 0,
           'sync': sync or {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}, 'verbs': verbs, 'verbs_calls': 0,
@@ -7019,7 +7026,7 @@ def l88(c):
     c.eq(c.js("document.querySelector('[data-cw-groups]').closest('details:not(.f-group)')"), None, 'the list of the packs is not inside a fold', what='no fold')
     sum = lambda g: norm(c.text(f'[data-group-id={g}] [data-group-sum]'))
     z = lambda n: n
-    ouest = ' · '.join([CW('sumOk').replace('{n}', '1').replace('{m}', '3'), CW('sumTodo').replace('{n}', '1'), CW('sumErr').replace('{n}', '1'), CW('sumOut').replace('{n}', '2')])
+    ouest = ' · '.join([CW('sumOk').replace('{n}', '1').replace('{m}', '3'), CW('sumNotOk').replace('{n}', '1'), CW('sumErr').replace('{n}', '1'), CW('sumOut').replace('{n}', '2')])
     c.eq(sum('ouest'), norm(_agree(ouest, lang)), 'Western Europe: 1 of its 3 countries in the coverage up to date, one to do, one failed, two outside the coverage', what='summary ouest')
     c.eq(sum('amerique'), norm(CW('sumOk').replace('{n}', '2').replace('{m}', '2')), 'North America: 2 of 2 up to date', what='summary amerique')
     c.eq(sum('asie'), norm(_agree(CW('sumNoCov') + ' · ' + CW('sumOut').replace('{n}', '1'), lang)), 'Asia: no country in the coverage, its one country outside it', what='summary asie')
@@ -9022,7 +9029,7 @@ def l109(c):
 def l110(c):
     _l102_open(c)
     # SOG-0918: the faded part of a group without any country of the coverage is its HEAD (and its lines), not the whole group — its gestures stay a normal link; the opacity is the product along the ancestors
-    rows = c.js("[...document.querySelectorAll('[data-group-id]')].map(g => [g.dataset.groupId, g.hasAttribute('data-nocov') ? 2 : g.querySelector('[data-sum-tone=warn], [data-sum-tone=err]') ? 0 : 1, String((e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o })(g.querySelector('.d-gh')))])")
+    rows = c.js("[...document.querySelectorAll('[data-group-id]')].map(g => [g.dataset.groupId, g.hasAttribute('data-nocov') ? 2 : g.querySelector('[data-sum-key=stale], [data-sum-tone=err]') ? 0 : 1, String((e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o })(g.querySelector('.d-gh')))])")
     ranks = [r[1] for r in rows]
     c.ok(ranks == sorted(ranks) and set(ranks) == {0, 1, 2}, rows, 'to do first (0), then up to date (1), then no country of your coverage (2): the three kinds are there and in that order')
     c.ok(all(float(r[2]) < 1 for r in rows if r[1] == 2) and all(float(r[2]) == 1 for r in rows if r[1] < 2), [r[2] for r in rows], 'the groups without any country of the coverage are faded')
@@ -12539,7 +12546,7 @@ def l181(c):
     c.eq(c.js("document.querySelector('[data-wmap] path[data-zone=fr]').getAttribute('aria-label')").split(' : ')[1].startswith(W['redo']), True, 'the label of the map path says « à jour · relecture possible »', what='map label')
     # ---- 2. ONE « Relire tous les pays (n) » above every list; two countries at least (here three); no grey
     c.eq([c.count('[data-reread-all] button'), norm(c.text('[data-reread-all] button')), c.js("(a => a ? !!(a.compareDocumentPosition(document.querySelector('[data-cw-groups]')) & Node.DOCUMENT_POSITION_FOLLOWING) : false)(document.querySelector('[data-reread-all]'))"),
-         c.js("(a => a ? !!(a.compareDocumentPosition(document.querySelector('[data-todo-state]')) & Node.DOCUMENT_POSITION_FOLLOWING) : false)(document.querySelector('[data-reread-all]'))")],
+         c.js("(a => a ? !!(a.compareDocumentPosition((document.querySelector('[data-todo]') || document.querySelector('[data-cw-groups]'))) & Node.DOCUMENT_POSITION_FOLLOWING) : false)(document.querySelector('[data-reread-all]'))")],
          [1, norm(W['all']), True, True], 'ONE « Relire tous les pays (3) » above the list of the month and the packs, with the number of countries to reread', what='reread all')
     c.eq(c.js("document.querySelector('[data-reread-all] button').disabled"), False, 'and it is never grey', what='not grey')
     note = norm(c.text('[data-reread-note]'))
@@ -17553,7 +17560,7 @@ def l255(c):
     c.eq(c.count(f'{g} [data-act=update-pack]'), 1, '« Mettre à jour » is still beside it', what='update beside')
     upd0 = num(f'{g} [data-act=update-pack]')
     c.eq(c.js(f"(() => {{ const a = document.querySelector('{g} [data-act=pack-add]'), b = document.querySelector('{g} [data-act=update-pack]'); return a.parentElement === b.parentElement && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : 0 }})()"), 1, 'the two buttons are on the same line of the pack, the new one first', what='same line')
-    todo0 = c.js(f"(() => {{ const e = document.querySelector('{g} [data-sum-tone=warn]'); return e ? parseInt(e.textContent, 10) : 0 }})()")
+    todo0 = c.js(f"(() => {{ const e = document.querySelector('{g} [data-sum-key=stale]'); return e ? parseInt(e.textContent, 10) : 0 }})()")
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{g}').scrollIntoView({{ block: 'start' }})")
         c.shot(f'L255_{c.width}_{lang}_before.png')
@@ -17562,7 +17569,7 @@ def l255(c):
     note = norm(c.text('#fNotes .f-note'))
     name = norm(c.text(f'{g} .d-gtitle b'))
     c.ok(str(n) in note and name in note, note, 'the notification of the switch of the pack says how many were added and the pack', what='notice')
-    c.until(f"(e => !!e && parseInt(e.textContent, 10) === {todo0 + n})(document.querySelector('{g} [data-sum-tone=warn]'))", timeout=15000, what='the summary of the pack says « n à faire » with the added countries')
+    c.until(f"(e => !!e && parseInt(e.textContent, 10) === {todo0 + n})(document.querySelector('{g} [data-sum-key=stale]'))", timeout=15000, what='the summary of the pack says « n à faire » with the added countries')
     c.until(f"document.querySelector('{g} [data-act=update-pack]') && parseInt(document.querySelector('{g} [data-act=update-pack]').textContent.match(/\\d+/)[0], 10) > {upd0}", timeout=15000, what='« Mettre à jour » takes the added countries')
     if c.width in (390, 1280):
         c.js(f"document.querySelector('{g}').scrollIntoView({{ block: 'start' }})")
@@ -20104,9 +20111,10 @@ def k1823(c):
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
     _sync_cfg(c, True)
     st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository, built zones not published yet
+    _pin_world(c)   # a FIXED day, the list of the launcher is of its cycle: a screen that can exist
     c.page.add_init_script(_SYNC_JS)
     st['status'] = _FR_OLD()   # France: its SIA file is of the cycle before (the status says it AND its meta.json: the same folder)
-    cfg, _ = _fixture()
+    cfg, _ = _fixture(day=_WORLD_DAY.date())
     _open(c, _sized(cfg))
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
@@ -20152,9 +20160,10 @@ def k1824(c):
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
     _sync_cfg(c, True)
     st = _launcher(c, [], verbs=_real_verbs(), sync=_L170_SYNC)    # a repository; the launcher lists ALL its verbs (the sets of the chain are in it, as on a real post); France is published a cycle behind (the default fixture) and the zones of the post are up to date
+    _pin_world(c)   # a FIXED day, the list of the launcher is of its cycle: a screen that can exist
     c.page.add_init_script(_SYNC_JS)
     st['status'] = _ALL_OK()
-    cfg, _ = _fixture()
+    cfg, _ = _fixture(day=_WORLD_DAY.date())
     _open(c, _sized(cfg))
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
@@ -20167,7 +20176,7 @@ def k1824(c):
         r = c.js("""(todoTpl) => {
           const norm = s => s.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
           const re = new RegExp('^' + todoTpl.replace(/[.*+?^$()|[\\]\\\\]/g, '\\\\$&').replace('\\{n\\}', '(\\\\d+)') + '$');
-          const named = k => { const e = document.querySelector(`[data-state-names="${k}"]`); if (!e) return 0; const t = norm(e.textContent), i = t.indexOf(' : '); return i < 0 ? 0 : t.slice(i + 3).split(' \\u2014 ')[0].split(', ').filter(Boolean).length };
+          const named = k => { const e = document.querySelector(`[data-state-names="${k}"]`); if (!e) return 0; const t = norm(e.textContent), i = t.indexOf(' : '); return i < 0 ? 0 : t.slice(i + 3).split(' \\u2014 ')[0].split('. ')[0].split(', ').filter(Boolean).length };
           const mark = id => { const e = document.querySelector(`details[data-group="${id}"] > summary .d-fstate`); if (!e) return 0; const m = re.exec(norm(e.textContent)); return m ? +m[1] : e.dataset.foldState === 'todo' ? 1 : 0 };
           const b = document.querySelector('[data-state-head] [data-update-row] button'), d = b ? (norm(b.textContent).match(/\\d+/) || [])[0] : null;
           return { button: d ? +d : 0, label: b ? norm(b.textContent) : '', named: { rebuild: named('rebuild'), failed: named('failed'), unknown: named('unknown'), waiting: named('waiting') }, marks: { proc: mark('proc'), vfr: mark('vfr'), aircraft: mark('aircraft') } };
@@ -20253,9 +20262,10 @@ def k1826(c):
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
     _sync_cfg(c, True)
     st = _launcher(c, [], verbs=_VERBS, sync=_L170_SYNC)    # a repository, something to send
+    _pin_world(c)   # a FIXED day, the list of the launcher is of its cycle: a screen that can exist
     c.page.add_init_script(_SYNC_JS)
     st['status'] = _ALL_OK()
-    cfg, _ = _fixture()
+    cfg, _ = _fixture(day=_WORLD_DAY.date())
     _open(c, _sized(cfg))
     _all_open(c)
     W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { pub: TX.d4.doPublish[i], now: TX.d4.doPublishNow[i], left: TX.d4.doLeft[i] } }", ['fr', 'en', 'de', 'es'].index(lang))
@@ -20302,4 +20312,38 @@ def k1826(c):
     c.ok(s['fresh'] or s['verb'] in ('all', 'update'), s, 'nothing to send: « Tout est à jour. » or the button of what is left')
     rule(s, 'nothing to send')
     shot('3_rien_a_envoyer')
+    c.check_errors()
+
+
+@case('K1827', 'Données: the fold « À faire ce mois-ci » is NOT drawn at zero, with or without a repository — the signal « the list is read » is an attribute of the block (data-todo-state on [data-countries]), the fold comes back as soon as something is to do',
+      'K', tags=('data',), langs4=False, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, 16 Dec 2026: « à ZÉRO, le pli ne se dessine pas, avec ou sans dépôt, sauf s'il porte la carte d'une opération ou des lignes indisponibles; le signal passe par un attribut sur un élément qui existe toujours »")
+def k1827(c):
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    done = _l89_cycle({'sia_seen': False, 'done': True, 'clock': True})
+    st = _launcher(c, [], verbs=_real_verbs(), sync=_L170_SYNC, cycle=done)    # a repository, something to send; the list of the cycle of the day, all done
+    c.page.add_init_script(_SYNC_JS)
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.until("!!document.querySelector('[data-countries][data-todo-state=ready]')", timeout=15000, what='the list of the launcher is read (the attribute of the block)')
+    c.eq([c.count('[data-todo]'), c.count('[data-todo-marker]')], [0, 0], 'with a repository, nothing to do this month: no fold « À faire ce mois-ci · 0 »', what='no fold with a repository, zero')
+    # ---- the same without a repository
+    st['sync'] = (200, {'repo': False})
+    st['meta'] = {'dataGit': False}
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-countries][data-todo-state=ready]')", timeout=15000, what='the list is read again')
+    c.eq([c.count('[data-todo]'), c.count('[data-todo-marker]')], [0, 0], 'without a repository: no fold either', what='no fold without a repository, zero')
+    # ---- something to do: the fold is there with its number
+    st['cycle'] = _l89_cycle({'sia_seen': False, 'done': False, 'clock': True})
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-countries][data-todo-state=ready]')", timeout=15000, what='the list with things to do is read')
+    n = c.js("(e => e ? parseInt(e.textContent.replace(/\\D+/g, ' ').trim().split(' ').pop(), 10) : 0)(document.querySelector('[data-todo-marker]'))")
+    c.ok(c.count('[data-todo]') == 1 and n > 0, [c.count('[data-todo]'), n], 'something to do this month: the fold is drawn with its number')
     c.check_errors()

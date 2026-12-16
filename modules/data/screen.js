@@ -824,7 +824,8 @@ function groupsOf() {
     now: S.now,
     parserVersion: d.cat.PARSER_VERSION,
     local: S.status?.zones || null,
-    noPublish: !hasRepo() // sans dépôt de données : aucun mot de publication sur les lignes
+    noPublish: !!S.ctx.launcher && !
+      hasRepo() // un poste AVEC lanceur et sans dépôt de données : aucun mot de publication sur les lignes ; sans lanceur (l'app de pilote qui lit la base publiée), la ligne dit « Cycle dépassé » de cette base
   }) : null;
 }
 /** L'état par zone du lanceur vient d'arriver ou de changer (status.js) : si l'état d'une ligne de jeu en dépend, l'écran se redessine ; sinon rien ne bouge (le seul coût est le recalcul des groupes). */

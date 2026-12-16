@@ -1522,7 +1522,9 @@ export const TX = {
       'Un paquete reúne países vecinos: abra uno para ver sus países, abrir su ficha o actualizarlo.'
     ],
     sumOk: ['{n} sur {m} à jour', '{n} of {m} up to date', '{n} von {m} aktuell', '{n} de {m} al día'],
-    sumTodo: ['{n} à faire', '{n} to do', '{n} zu tun', '{n} por hacer'],
+    sumNotOk: ['{n} pas à jour', '{n} not up to date', '{n} nicht aktuell',
+      '{n} no al día'
+    ], // « à faire » reste le mot du bouton ; ici, le compte des pays du paquet qui ne sont pas à jour (ni en échec, ni en cours, ni sans état)
     sumErr: ['{n} en échec', '{n} failed', '{n} fehlgeschlagen', '{n} fallida(s)'],
     sumBusy: ['{n} en cours', '{n} in progress', '{n} in Arbeit', '{n} en curso'],
     sumNone: ['{n} sans état', '{n} without a state', '{n} ohne Zustand', '{n} sin estado'],
@@ -4483,6 +4485,10 @@ export const TX = {
     rebuild: ['À reconstruire', 'To rebuild', 'Neu aufzubauen', 'Por reconstruir'],
     failed: ['En échec', 'Failed', 'Fehlgeschlagen', 'Fallidos'],
     waiting: ['Attendent un fichier', 'Waiting for a file', 'Warten auf eine Datei', 'Esperan un archivo'],
+    // où se prend le fichier : la ligne dit l'endroit, sans lien (rien n'ouvre encore le pli de la source depuis cette phrase) ; {g} : le nom du pli, celui de l'écran
+    waitWhere: ['Le fichier se prend dans « {g} », plus bas.', 'The file is taken in “{g}”, further down.',
+      'Die Datei wird unter „{g}“ geholt, weiter unten.', 'El archivo se toma en «{g}», más abajo.'
+    ],
     ead: ['À lire avec l’EAD', 'To read with the EAD', 'Mit dem EAD zu lesen', 'Por leer con el EAD'],
     personal: ['Attendent la coche d’usage personnel', 'Waiting for the personal-use tick',
       'Warten auf das Häkchen für den persönlichen Gebrauch', 'Esperan la casilla de uso personal'

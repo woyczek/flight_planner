@@ -286,6 +286,8 @@ export function cycleBarHtml() {
   return `<p class="d-title${c.done === c.total ? ' d-title-ok' : ''}" data-cycle-title data-todo-head>${esc(title)}</p>
     <div class="d-cbar" role="progressbar" aria-valuemin="0" aria-valuemax="${c.total}" aria-valuenow="${c.done}" aria-label="${esc(title)}" data-cycle-bar><i style="width:${pct}%"></i></div>`;
 }
+/** L'état de la liste du mois (`loading`, `busy`, `unread`, `ready`) : '' sans lanceur ; lu par la racine du bloc de la base (`data-todo-state`), qui existe toujours, le pli, lui, pas à zéro. */
+export const todoStateOf = () => S.cw?.todo?.state && S.cw.todo.state !== 'none' ? S.cw.todo.state : '';
 /** Le bloc « À faire ce mois-ci » ; '' sans lanceur (ou sans le verbe base/cycle), ou quand la liste ne compte aucune source. Replié d'origine sous son repère « À faire ce mois-ci · n » ; pendant la première lecture, une ligne le dit ; une lecture qui a échoué ou refusée (opération en cours) aussi. */
 export function todoHtml() {
   const t = S.cw?.todo;
@@ -306,9 +308,8 @@ export function todoHtml() {
     },
     body
   });
-  if (t.state !== 'ready') return wrap({
-    'data-todo-state': t.state
-  }, null, `<h3>${esc(tt(TX.cwb.todoTitle))}</h3><p class="f-muted">${esc(tt({
+  if (t.state !== 'ready') return wrap({}, null,
+    `<h3>${esc(tt(TX.cwb.todoTitle))}</h3><p class="f-muted">${esc(tt({
     loading: TX.cwb.todoLoading,
     busy: TX.cwb.todoBusy
   }[t.state] || TX.cwb.todoUnread) + (t.state === 'unread' && t.said ? ` ${t.said}` : ''))}</p>`); // pas de compte tant que la liste n'est pas lue : le repère dit son titre seul (jamais « · … »)
@@ -321,16 +322,18 @@ export function todoHtml() {
     cc = M.cycleCount(r, t
       .data); // « À faire ce mois-ci · n » : n = m − faits de la barre (la MÊME fonction, cycleCount), jamais un second compte
   if (!r.total && !r.gone.length && !ds.todo.length && !ds.done.length) return '';
+  // à ZÉRO le pli ne se dessine pas, avec ou sans dépôt (l'ergonome, 16 déc. 2026), sauf s'il porte la carte d'une opération ou des lignes « indisponibles » ; le signal « liste lue » est sur la racine du bloc (todoStateOf), pas sur lui
+  const card = opAreaHtml('base', 'todo');
+  if (!nTodo && cc.total - cc.done <= 0 && !card && !r.gone.length) return '';
   const sc = updateScope(),
     gate = updateGate(),
     all = r.todo.length && (!sc.known || sc.n > 0) ? `<p class="d-verbs" data-todo-all><button type="button" class="primary" data-todo-act="all"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.zx.tdAll, { n: sc.known ? sc.n : r.todo.length }))}</button>${gate.disabled ? greyNote(gate.reason) : ''}</p>` : '';
   return wrap({
-    'data-todo-state': 'ready',
     'aria-busy': t.dirty || t.reading ? 'true' : false
   }, cc.total - cc.done, `<p class="f-muted d-todo-help" data-todo-help>${esc(tt(TX.d2.tdHelp))}</p>
     ${all}
     ${nTodo ? `<ul class="d-todo-l" data-todo-list>${r.todo.map(x => lineHtml(x.item, x.kind, t.data)).join('')}${ds.todo.map(d => datasetLineHtml(d, true)).join('')}</ul>` : `<p class="f-ok" data-todo-all>${esc(tt(TX.cwb.todoAll))}</p>`}
-    ${opAreaHtml('base', 'todo')}
+    ${card}
     ${nDone ? `<details class="d-todo-done" data-todo-done${S.cw.doneOpen ? ' open' : ''}><summary data-act="todo-done">${esc(tt(TX.cwb.todoDone, { n: nDone }))}</summary><ul class="d-todo-l">${r.done.map(it => lineHtml(it, null, t.data)).join('')}${ds.done.map(d => datasetLineHtml(d, false)).join('')}</ul></details>` : ''}
     ${r.gone.length ? `<h4 class="f-muted" data-todo-unavailable-title>${esc(tt(TX.cw.unavailableTitle))}</h4><ul class="d-todo-l d-todo-gone" data-todo-gone>${r.gone.map(goneHtml).join('')}</ul>` : ''}`);
 }

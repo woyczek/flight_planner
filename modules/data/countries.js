@@ -144,7 +144,8 @@ import {
   DIRCAM_SOURCE
 } from './zipmember.js';
 import {
-  todoHtml
+  todoHtml,
+  todoStateOf
 } from './todo.js';
 import {
   lcInit,
@@ -393,7 +394,7 @@ function mapHtml() {
 }
 /** Le nom d'une origine de procédures (CIFP, eAIP, EAD) ; le code tel quel pour une autre. */
 const procName = s => tt(M.own(TX.cw.procSource, s) || [s, s, s, s]);
-/** La phrase du bilan d'un paquet : « 12 sur 14 à jour · 2 à faire · 1 en échec », puis les pays sans état et ceux hors de la couverture ; sans état lu, le nombre de pays de la couverture seul (la tête de la base dit où en est la lecture : jamais « état non lu » sur un groupe). */
+/** La phrase du bilan d'un paquet : « 12 sur 14 à jour · 2 pas à jour · 1 en échec », puis les pays sans état et ceux hors de la couverture ; sans état lu, le nombre de pays de la couverture seul (la tête de la base dit où en est la lecture : jamais « état non lu » sur un groupe). */
 export function groupSummary(tl) {
   return groupParts(tl).map(x => x[0]).join(' · ');
 }
@@ -416,15 +417,16 @@ function groupParts(tl) {
       }), 'muted']
     ] : [])
   ];
+  // « n sur m à jour » n'est vert que si n = m ; sinon il a la teinte de « pas à jour » (jamais un vert au-dessus de « 0 sur 1 »)
   const parts = [
     [tt(T.sumOk, {
       n: tl.ok,
       m: tl.inCov
-    }), 'ok']
+    }), tl.ok === tl.inCov ? 'ok' : 'warn', 'ok']
   ];
-  if (tl.warn) parts.push([tt(T.sumTodo, {
+  if (tl.warn) parts.push([tt(T.sumNotOk, {
     n: tl.warn
-  }), 'warn']);
+  }), 'warn', 'stale']);
   if (tl.err) parts.push([tt(T.sumErr, {
     n: tl.err
   }), 'err']);
@@ -441,7 +443,7 @@ function groupParts(tl) {
 }
 /** Le même bilan, une teinte par morceau (le texte est celui de groupSummary). */
 function groupSummaryHtml(tl) {
-  return groupParts(tl).map(([t, k]) => `<span data-sum-tone="${k}">${esc(t)}</span>`).join(' · ');
+  return groupParts(tl).map(([t, k, key]) => `<span data-sum-tone="${k}"${key ? ` data-sum-key="${key}"` : ''}>${esc(t)}</span>`).join(' · ');
 }
 /** Le signe d'un état sur une tuile de pays (jamais la couleur seule : le mot suit). */
 const SIGN_OF = {
@@ -1388,7 +1390,7 @@ export function countriesHtml() {
     todo = todoHtml(),
     groups = groupsHtml();
   if (!map && !sheet && !groups && !todo) return '';
-  return `<div class="d-cw" data-countries><div class="d-cwtop"${sheet ? ' data-sheet-open' : ''}>${map}${sheet || (map ? `<aside class="d-sheetph" data-sheet-empty><b>${esc(tt(TX.d2.emptyTitle))}</b><p class="f-muted">${esc(tt(TX.d2.emptyHint))}</p></aside>` : '')}</div>${rereadAllHtml()}${todo}${groups}</div>`;
+  return `<div class="d-cw" data-countries${todoStateOf() ? ` data-todo-state="${todoStateOf()}"` : ''}><div class="d-cwtop"${sheet ? ' data-sheet-open' : ''}>${map}${sheet || (map ? `<aside class="d-sheetph" data-sheet-empty><b>${esc(tt(TX.d2.emptyTitle))}</b><p class="f-muted">${esc(tt(TX.d2.emptyHint))}</p></aside>` : '')}</div>${rereadAllHtml()}${todo}${groups}</div>`;
 }
 /** « Relire tous les pays (n) » (SOG-0568), UN SEUL geste au-dessus de toutes les listes : les pays à jour dont une relecture apporterait quelque chose, le lecteur de la suite relisant ce que le poste détient — aucun téléchargement, aucun hôte.
  *  Offert à partir de deux pays seulement ; jamais lancé tout seul ; pas de bouton grisé : pendant une opération, il n'est pas montré (la marche parle). Il n'a pas d'équivalent pour « Mettre à jour » : les hôtes officiels se lisent un pays à la fois. */
