@@ -1,5 +1,38 @@
 # eAIP reader roadmap and session handoff
 
+## Current next lot: compact native departure coverage (16 December)
+
+Delivered author scope: proc_compact_departure_grid reuses the public native
+grid validator, DMS reader, result budget, GEN qualification and geometry helper.
+The ten-column coding plus two-column same-original point appendix is distinct
+from the eleven-column serial family. No delivered reader, registry, consumer,
+source profile or active data was changed. The reusable module contains no
+country, publisher, aerodrome, filename or host branch.
+
+Retained official Albanian package, two Tirana SID originals: 13 routes / 39
+coded legs, 35 positioned observations. Three CA legs have no point by design;
+one DF fix is absent from its own appendix and remains position-unread. All
+printed altitude constraints are read with their explicit FL or supplied GEN
+feet declaration. Source chart dates remain 19 March 2026; GEN reference edition
+is 26 November 2026. All 13 tables remain doubt/unread: true tracks, initial and
+CA/DF geometry, applicability and the missing point are not certified.
+
+The SID declaration proposal is EAIP_ALBANIA_SID_CANDIDATE.json, outside the live
+register. Its fixture scope is invented and its local source licence grants no
+redistribution permission here; retain originals privately. Owner work remains:
+review, normal native-grid/reference intake, record-policy consumption and
+registration. No progress layer is regenerated and no new pilot screen behaviour
+is claimed by this author lot. Albania SID is 1-I; STAR/IAC remain unchanged.
+
+Next executable action: find another supplied national SID layout with these
+same ten columns and an original point appendix before writing more code.
+Otherwise try a cheap source declaration for the eleven-column family. The
+Albanian STAR native grids are rotated/fragmented; defer them rather than forcing
+text rows into physical cells. AWY/points still outrank a costly procedure layout.
+Read current origin/v3 SPEC and fixture rules each iteration; rebase before
+final delivery. No noreg, Chromium, OCR installation, active install or push.
+
+
 ## 16 December coverage-first quick wins
 
 Priority remains AWY/points, then SID/STAR/APP. VAC complexity stays technical
@@ -12,7 +45,7 @@ Do not spend this lot on OCR or publisher access workarounds.
 | Armenia ENR 3.3/4.4 plus source GEN identity/datum | Existing annex_package with two closed settings reads 17 route names, 35 joined segments and 41 valid point observations from the retained 29 October edition. All 35 segments have a read direction and vertical limits. Vertical minimum-flight-altitude notes remain explicit and incomplete. One malformed ENR 4.4 position is counted, never repaired. | Author-readable, unregistered proposal. Establish an ordinary supplied publisher package or owner-approved page intake before moving EAIP_ARMATS_PROFILE_CANDIDATE.json into live declarations. The constructed private replay ZIP is not a publisher archive. No active installation or operational permission. |
 | Existing annex users | Estonian and Latvian original identity, reading and common GeoJSON are byte-identical to the pre-lot blob. | Retain their own country cases and defaults; no installed-stage advance. |
 | Existing detached users | Replayed Albania, SMATSA and Slovenia; source identities and datum remain required. | Preserve source/intake gaps from the previous lot; do not count these facts again as new countries. |
-| Albania SID/STAR/APP native coding tables | Twelve retained chart originals assessed in one guarded batch. Published inline tables differ from available position/course grammar. | Next procedure layout candidate, not a declaration-only match or a claimed procedure gain. Start with one shared physical-grid extension and invented cases if cheaper than the next AWY candidate. |
+| Albania SID/STAR/APP native coding tables | Twelve originals assessed; the current compact-grid lot now reads 13 SID routes / 39 legs on two originals. STAR grids are rotated/fragmented; IAC is not claimed. | SID author declaration and tests delivered; owner intake/registration remains pending. Defer the more expensive STAR capture. |
 | Romania, North Macedonia, Malta, Morocco, Georgia | Official source assessment retained privately; Romania needs richer capture; direct public acquisitions for the other candidates were refused. | Defer this expensive path. No OCR work or access bypass, no absent-source conclusion and no reader-stage gain. |
 
 Before every new writing iteration read fresh origin/v3 SPEC.md and the invented

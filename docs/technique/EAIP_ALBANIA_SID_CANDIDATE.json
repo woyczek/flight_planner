@@ -1,0 +1,30 @@
+{
+  "id": "al-compact-sid",
+  "reader": "proc_compact_departure_grid",
+  "layouts": [
+    "compact-departure-grid"
+  ],
+  "kinds": [
+    "SID"
+  ],
+  "zones": [
+    "al"
+  ],
+  "prefixes": [
+    "LA"
+  ],
+  "state": "Albania",
+  "source": {
+    "name": "ALBCONTROL eAIP",
+    "id": "albcontrol"
+  },
+  "licence": {
+    "name": "Publisher copyright unresolved; local personal-use source only",
+    "redistribution": null,
+    "written_in": "docs/technique/EAIP_READER_ROADMAP.md"
+  },
+  "fixtures": [
+    "compact_departure_grid"
+  ],
+  "page": "Ten-column native RNAV SID coding and two-column point appendix in the same original; candidate only, author fixtures outside the live register."
+}

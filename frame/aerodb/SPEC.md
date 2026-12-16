@@ -3612,3 +3612,70 @@ positions, source contradictions, common conversion and disk independence are
 proved on invented pages. Default declared users retain their original reading
 and GeoJSON. Real source replays stay private; a proposal outside live source
 profiles neither registers a country nor proves an ordinary acquisition path.
+
+
+### Compact departure grids and original point appendix
+
+The pure author API proc_compact_departure_grid.read(pages, sha256=...,
+reference=None) reads schema-1 native PDF grids, not extracted text guessed into
+columns. Its single READER constant defines name, result version and schema.
+Pages retain physical PDF page numbers, boxes and native cell ownership under
+proc_native_grid.validate. The ten physical columns are Serial Number, P&T,
+Waypoint Name, FO, Track M°, Distance (NM), Turn Direction, MCA/MCL, Speed Limit
+(KT), Navigation Specification. A merged route name scopes subsequent numbered
+rows; a different physical structure is not converted into this one.
+
+Each interpreted page must print one aerodrome AD 2.24 identity, one RNAV SID
+runway and one copyright publisher. A source AIRAC AMDT date is read where
+present; no date comes from a clock, package name or reference. Missing date is
+unknown with source-cycle in partial.unread. Routes have explicit serials in
+steps of ten and IF/CF/TF/DF/CA terminators. Unknown/missing physical coding rows,
+unknown merged titles and duplicate route identities refuse the named route;
+no successful prefix replaces a refused route. Other grids and orphan rows are
+kept in source.unreadTables. No interpreted field silently supplies a default.
+
+The same-page, same-original two-column Waypoint Name/Coordinates appendix is
+read by the public compact DMS validator. All observations, invalid/conflicting
+points and exact source cells remain; invalid duplicates cannot restore a
+position. Coordinates are never joined from another page, base or reader output.
+A CA keeps a null point and gap; CA/DF geometry remains explicitly partial.
+Magnetic printed tracks never become true tracks. Unknown printed cells warn
+and retain their raw evidence. Altitude signs are min/max, and FL supplies its
+explicit unit. An unqualified numeric altitude is unknown; feet require the
+supplied reference's exact global measurement row. KT is explicit in the speed
+header; decimal speeds are retained without integer truncation. Source turn,
+flyover and RNAV 1/RNP 1 values use closed grammars, with unknown cells marked.
+
+Optional reference is exactly {gen: original_GEN_0_1_bytes, datum:
+original_GEN_2_1_bytes}. It is source input, never a preinterpreted datum fact.
+The chart publisher must occur as whole words in GEN 0.1. The source GEN edition
+must be valid and no earlier than the chart; the shared GEN authority/date and
+closed global WGS84 rules bind GEN 2.1 to GEN 0.1. This explicitly qualifies a
+retained older chart in the supplied edition without relabelling its own date.
+The caller must supply originals belonging to its retained publisher edition;
+a date comparison alone does not establish archive membership.
+Contradictory/foreign/unknown references refuse. No reference means unqualified
+positions stay unknown, while raw coordinate observations remain available.
+Each reference is hashed from its actual bytes and has no invented PDF page.
+
+The return is {kind,tables,warnings,source}, plus refused when needed. Source
+contains sha256, reader, physical pages and their source cycles, coordinateRows,
+unreadTables and references. Tables retain title, name, kind, icao, runways,
+transition, legs, status, doubt, reader, source, partial and chart_data. Every
+leg retains its original sourceCells and coordinateEvidence. No leg seq is
+exported. Table status remains doubt/unread or doubt/geometry; the existing
+proc_native_grid.geometry_check/proc_geometry is the only geometry comparison.
+A missing printed true track leaves that comparison uncheckable. No route
+availability, operational approval, extrapolated path or registration is implied.
+
+Bounds per call: 8 PDF pages, 64 tables, 4,096 rows, 8,192 cells, 128 route scopes,
+256 legs per route, 1,000,000 serialized input characters and 8,000,000 serialized
+output characters. Each GEN original is at most 2,000,000 bytes. Counts/physical
+validation precede final JSON accounting; the common Result budget guards
+output incrementally. Native per-cell/context/lattice bounds still apply.
+Invented exact-limit/one-over tests cover page/table/row/cell/route/leg/input and
+reference limits, both position senses, constraints, refusal and three replay
+independence cases. Real originals stay under data/local. A candidate outside
+the live register is not installed; integration must preserve refused, warnings,
+partial, source observations and CA/DF gaps. It must not advertise STAR/IAC
+coverage from a SID proof or draw a complete departure from these partial facts.

@@ -251,3 +251,5 @@ documentation | tools/aip/paired_cover.py | changed | Explain explicit GEN amend
 documentation | tools/aip/readers/annex_package.py | changed | Explain declared cover and slash-band variants, retained unread vertical notes, bounded input and the distinction between author reading and active country coverage. | SOG-0754
 
 documentation | docs/technique/EAIP_ARMATS_PROFILE_CANDIDATE.json | new | Explain the unregistered Armenian source candidate, retained original replay, counted malformed point and required ordinary publisher intake before any screen availability. | SOG-0754
+
+documentation | tools/proc_compact_departure_grid.py | new | Explain shared compact SID grids, explicit source/reference identity, unknown path and datum handling, and owner integration gates for the Albanian candidate. | SOG-0754

@@ -154,3 +154,17 @@ proposal is deliberately outside that live list until normal intake is proved;
 its invented country test and real retained-original proof are separate. Native
 Albanian procedure grids assessed in this lot are not yet a compatible declared
 user: coordinates/course layout needs a shared grammar extension first.
+
+
+## Compact native departure family
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| proc_compact_departure_grid | Ten physical serial/P&T/point/FO/magnetic track/distance/turn/MCA-MCL/speed/navspec columns, merged route-name rows and same-page two-column point appendix. | Original pages and sha256; optional supplied GEN 0.1/2.1 original bytes. Source identity, runway and date are printed facts, not country dispatch settings. | True tracks and full CA/DF/initial geometry, eligibility/applicability and availability. Unknown fields retain evidence and doubt; no base or cross-page point join. |
+
+Declared users continue to come from declarations. The Albanian proposal is
+outside the live register and therefore is not a registered-user coverage count.
+Its own invented country test and retained original replay prove only SID.
+Prefer a second country declaration on this exact layout; do not copy this
+reader to adapt a publisher name. The eleven-column serial layout remains
+separate because its physical columns and coordinate appendix differ.

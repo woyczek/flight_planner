@@ -16,6 +16,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
   and a verdict is in one of three states (to export, in the export, delivered); drawn only on the computer that delivers. The address
   `#data?view=planches&icao=LFXA&sha=<64 hex>&page=2` opens the page on that chart (case L1408).
 
+- Add a pure shared compact ten-column departure-grid reader using existing native geometry and source-identity helpers. Retained Albanian originals yield 13 SID routes and 39 coded legs, with 35 positioned observations and explicit CA/missing-point gaps. Supply an unregistered SID proposal, invented country/boundary tests and updated coverage roadmap; no active procedure wiring or operational-completion claim.
+
 - Supply an unregistered Armenian ENR source-profile proposal and its invented country tests using the shared Annex family. Retained originals yield 17 routes, 35 joined segments with directions/limits and 41 valid points; one malformed point remains counted. Update the coverage-first roadmap; normal publisher package intake and installation remain unproved.
 
 - Extend the shared Annex ENR package grammar with explicit GEN amendment identity and slash-separated vertical bands. Retain all unparsed vertical notes and incomplete flags; preserve existing users and add exact-bound invented cases.
