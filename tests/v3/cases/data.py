@@ -20396,4 +20396,17 @@ def k1829(c):
     old = ['Parseur ancien', 'Old parser', 'Alter Parser', 'Analizador antiguo']
     c.ok(not any(norm(o) in page for o in old), page[:80], 'the old words of the pill are gone')
     c.ok(norm(W['parser']) in page or 'parser' not in [x for x in m['groups'][-1]['states'].values()], W['parser'], 'the pill of an old reader says « lecteur » (the key was renamed, not doubled)')
+    # ---- the other state of the bench: no launcher, EVERY source at the cycle in force (the sentence most pilots read): « Base publiée : à jour. », no link, no button
+    cfg2, _ = _fixture()
+    base2 = cfg2['publication']['base']
+    for z, src in (('fr', 'sia'), ('gb', 'nats')):
+        base2[z] = json.loads(json.dumps(base2['es']))   # the published zone of Spain: the cycle in force, the current reader
+        base2[z]['cycleSource'] = src
+    _open(c, cfg2)
+    c.until("!!document.querySelector('[data-state-sentence][data-state-late]')", timeout=15000, what='the head says the published base (every source at the cycle in force)')
+    m2 = c.js(_ROWS_JS)
+    late2 = [k for k, s in {x['id']: x for x in m2['groups']}['sources']['states'].items() if s == 'stale-cycle']
+    c.eq(late2, [], 'the bench: no line of the fold says « Cycle dépassé »', what='bench fresh')
+    c.eq([c.attr('[data-state-sentence]', 'data-state-late'), norm(c.text('[data-state-sentence]'))], ['0', norm(W['fresh'])], '« Base publiée : à jour. » in the language of the run', what='fresh sentence')
+    c.eq([c.count('[data-state-sentence] button, [data-state-sentence] a'), c.count('[data-state-sentence].f-warn'), c.count('[data-update-all]'), c.count('[data-state-head] button[data-verb]')], [0, 0, 0, 0], 'no link, no amber, no button: nothing to tell, nothing to try', what='no gesture')
     c.check_errors()
