@@ -894,7 +894,8 @@ function stateNamesHtml(groups) {
       code = kinds.size === 1 ? [...kinds][0] : '',
       key = `r_${code}`,
       // un cycle dépassé (la source du poste porte un cycle plus ancien que celui en vigueur) : la zone attend un fichier à déposer, et la ligne d'état le dit avec les mots de la ligne de sa source (un état, un endroit : plus de ligne orange)
-      why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : k === 'waiting' && code === 'source-old' ?
+      why = (k === 'rebuild' || k === 'failed') && code && M.own(TX.sn, key) ? ` — ${tt(TX.sn[key])}` : (k === 'waiting' || k === 'rebuild') &&
+      code === 'source-old' ?
       ` — ${tt(TX.state['stale-cycle'])}` : '';
     return `<span data-state-names="${k}"><b>${esc(tt(TX.sn[k]))}</b> : ${esc(names)}${esc(more)}${esc(why)}</span>`;
   });

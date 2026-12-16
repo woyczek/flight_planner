@@ -20115,8 +20115,8 @@ def k1823(c):
     c.ok(norm(W['stale']) in t and norm(W['today']) in t, [norm(W['stale']) in t, norm(W['today']) in t], 'with a repository the rows say « Cycle dépassé » and « publié aujourd\u2019hui »')
     if what() and c.count('[data-update-all] [data-verb=all]'):   # the button of the chain (several sets, or the publication alone) ends with ONE publication; the base-only button (« Mettre à jour ») never publishes: the card « Publier la base » does
         c.ok(norm(W['pub']) in what() or norm(W['pubNow']) in what(), what(), 'with a repository the button of the chain says it publishes (once at the end, or the publication alone when it is all that is left)')
-    names = norm(c.text('[data-state-names=waiting]') or '')
-    c.ok(norm(W['stale']) in names, names, 'the state line names the zone that waits for a file AND its cause with the words of its row: « Cycle dépassé » (no orange line, one state one place)')
+    names = norm(c.text('[data-state-names=rebuild]') or '')
+    c.ok(norm(W['stale']) in names and not c.count('[data-state-names=waiting]'), names, 'the state line names the zone the button downloads and rebuilds (its source is older than the cycle in force; the launcher says nothing of a file to drop) AND its cause with the words of its row: « Cycle dépassé » (no orange line, one state one place)')
     if lang == 'fr' and c.width == 390:   # the capture for the ergonomist: the page with a repository, France waiting for a file of the cycle in force (the head, the state of the base, the button, the line of the zone)
         c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
         c.shot('K1823_390_fr_depot_cycle_depasse.png')
@@ -20181,6 +20181,14 @@ def k1824(c):
     c.eq(fold('sources'), norm(W['ok']), 'a zone to rebuild is on the state line; the sheets of the sources are current: the marker of « Sources de données » stays « à jour »', what='sources marker, rebuild')
     r3 = equality('a zone to rebuild')
     c.eq(r3['named']['rebuild'], 1, 'the state line names the zone to rebuild, and the button says it', what='one zone named')
+    # ---- 3b. a zone that WAITS for a file (the SIA file is seen in Downloads: the launcher says `pickup-waiting`): the button can do nothing for it — it is named « Attendent un fichier », it is not counted, and the button is the same as with nothing to do
+    st['status'] = lambda args: _status({z: (_zst('stale', {'code': 'pickup-waiting', 'source': 'sia', 'cycle': '2026-11-26', 'zip': 'export_xml_bd_sia_2026-10-29-v01.zip'}, buildable=False) if z == 'fr' else _zst('up-to-date')) for z in (args.get('zones') or [])})
+    c.page.reload()
+    _head(c)
+    _all_open(c)
+    c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1 && !!document.querySelector('[data-state-names=waiting]')", timeout=15000, what='the state is read: a zone waits for a file')
+    r3b = equality('a zone that waits for a file')
+    c.eq([r3b['named']['waiting'], r3b['named']['rebuild'], r3b['button']], [1, 0, 0], 'the zone is named as waiting for a file, nothing to rebuild, and the button says nothing (it can do nothing for it)', what='waiting zone')
     # ---- 4. a SHEET that is missing on this post (Canada never built, nothing of it in the data folder): the marker counts it
     st['status'] = lambda args: _status({z: (_zst('never-built', {'code': 'never-built'}) if z == 'ca' else _zst('up-to-date')) for z in (args.get('zones') or [])})
     c.page.add_init_script("(() => { if (window.__stub) delete window.__stub.publication.base.ca })()")

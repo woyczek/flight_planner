@@ -310,6 +310,11 @@ export function updatePlan(status, ids) {
     unknown
   };
 }
+/** Une zone non constructible à raison d'un fichier à donner : le bouton ne peut rien pour elle (le fichier est vu dans Téléchargements, sa source se dépose à la main, ou les sources du cycle sont déjà là) : vrai ; sinon le bouton la télécharge puis la construit : faux. */
+function handWaits(z) {
+  return z.reasons.some(r => r.code === 'pickup-waiting' || (HAND.includes(r.source) && !z.buildable && isHandReason(r))) || !!(z
+    .download && (z.download.done || z.download.sources === 0));
+}
 /** Ce que « Mettre à jour » fait d'une sélection d'après l'état lu AVANT de rien télécharger (SOG-0180) : { upToDate: [ids] sautées, fetch: [ids] à télécharger, build: [ids] à reconstruire (celles à télécharger en font partie, les zones qui attendent un fichier non), waiting: [ids] qui attendent un fichier déposé à la main, personal: [ids] qui attendent la coche d'usage personnel (rien à télécharger), unknown }.
  *  Une zone dont les sources du cycle sont déjà là (`download.done`) n'est pas téléchargée de nouveau : sa construction seule ; une zone dont le lanceur ne dit rien du téléchargement est téléchargée. */
 export function downloadPlan(status, ids) {
@@ -404,7 +409,8 @@ export function balanceOf(status, ids) {
       id); // paquet complet pris par « Mettre à jour » (SOG-0746 amendé) : ni un fichier à donner, ni une zone sans état
     else {
       const k = waitKind(z);
-      out[k === 'hand' ? 'waiting' : k === 'personal' ? 'personal' : 'unknown'].push(id);
+      // UNE seule décision, celle de downloadPlan : une zone « attend un fichier » seulement si le bouton ne peut rien pour elle (fichier vu dans Téléchargements, source à la main, sources du cycle déjà là) ; sinon le bouton la télécharge puis la construit, et la ligne d'état la compte « à reconstruire » (un état, un compte)
+      out[k === 'hand' ? handWaits(z) ? 'waiting' : 'rebuild' : k === 'personal' ? 'personal' : 'unknown'].push(id);
     }
   }
   return out;
