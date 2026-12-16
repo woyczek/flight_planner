@@ -991,3 +991,28 @@ def l1419(c):
         c.eq(c.js("document.querySelector('[data-planches] .pl-fact strong').textContent"), long[c.lang], f'the sentence of {cause or "no cause"}')
         c.ok(short[c.lang] in c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'), c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'),
              f'the short line of the queue says {short[c.lang]!r}')
+
+
+@case('L1421', 'Cartes: no chart read on this computer, and a page with no cause, say the gesture that reads them — « Lire les cartes » in Données › Procédures, the path being a LINK to ?app=maintenance#data?source=charts (its address checked, not its opening), in four languages',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist’s words of 16 Dec 2026: the path is a link to the panel, not a parenthesis')
+def l1421(c):
+    go = {'fr': 'Données › Procédures', 'en': 'Data › Procedures', 'de': 'Daten › Verfahren', 'es': 'Datos › Procedimientos'}[c.lang]
+    absent = {'fr': 'Aucune carte lue sur ce poste\u202f: lancez «\u202fLire les cartes\u202f» dans ', 'en': 'No chart read on this computer: run “Read the charts” in ',
+              'de': 'Auf diesem Rechner wurde keine Karte gelesen: Starten Sie „Karten lesen“ in ', 'es': 'No se ha leído ninguna carta en este ordenador: inicie «Leer las cartas» en '}[c.lang]
+    _open(c, queue={'state': 'absent'}, ready=False)
+    c.until("!!document.querySelector('[data-planches] .pl-state a[data-go-charts]')", what='the sentence of a queue that is absent, with its link')
+    c.eq(c.text('[data-planches] .pl-state'), absent + go + '.', 'the sentence, in the language of the screen')
+    c.eq(c.js("document.querySelector('[data-planches] .pl-state a').getAttribute('href')"), '?app=maintenance#data?source=charts', 'the path is a link to the panel that reads the charts')
+    c.eq(c.text('[data-planches] .pl-state a'), go, 'and the link is the path itself')
+    # a page with no cause: the gesture is the second line of its block
+    cs = cards()
+    for x in cs:
+        if x['sha256'] == SHA['star']:
+            x.pop('cause')
+    _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+    c.until("!!document.querySelector('[data-planches] .pl-fact a[data-go-charts]')", what='the block of a page with no cause carries the gesture')
+    c.eq(c.js("document.querySelector('[data-planches] .pl-fact a').getAttribute('href')"), '?app=maintenance#data?source=charts', 'its link has the same address')
+    c.eq(c.text('[data-planches] .pl-fact a'), go, 'and the same path')

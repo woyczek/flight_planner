@@ -198,6 +198,8 @@ export function factOf(c, t, T, lang, was = null) {
       why: t(T.causes[c.cause || 'unread'] || T.causes.unreadable)
     });
     sub.push(t(T.notOverlaid));
+    if (!c.cause) sub.push(t(T
+      .readGo)); // une page sans cause n'a pas été lue sur ce poste : le geste qui la lit ({go} : le lien, posé par l'écran)
   } else if (c.status === 'nogrid') text = t(T.nogrid);
   else if (c.status === 'not-a-map') text = t(T.notMap);
   else if (c.status === 'refused') {

@@ -176,6 +176,11 @@ function drawList() {
   }).join('') : `<p class="pl-why">${esc(t(TXP.none))}</p>`);
 }
 
+/** Un texte d'écran échappé, où `{go}` devient le lien vers le panneau « Données › Procédures » qui lit les cartes (jamais une parenthèse). */
+function withGo(s) {
+  return esc(s).replace('{go}', `<a href="?app=maintenance#data?source=charts" data-go-charts>${esc(t(TXP.goProcedures))}</a>`);
+}
+
 /** Les gestes d'une carte (ou de l'ajustement) et ce qui les éteint. */
 function drawSide() {
   const c = cardOf(V.key),
@@ -215,7 +220,7 @@ function drawSide() {
       ]
     ].filter(Boolean).map(([k, row]) => `<li><i data-k="${k}" aria-hidden="true"></i>${esc(t(row))}</li>`).join('') : '';
   put(side,
-    `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${esc(s)}</span>`).join('')}</div>
+    `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
 <div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legend ? `<ul class="pl-legend">${legend}</ul>` : ''}${tracesBlock(tr)}`
   );
 }
@@ -697,7 +702,7 @@ async function load() {
       me.watch?.disconnect();
       // la suite qui ne sert pas encore les calages : la phrase est seule, sans le pli d'aide que le cadre pose sous l'écran
       me.el.querySelector('[data-planches]').toggleAttribute('data-alone', key === 'notYet');
-      put($('[data-body]'), `<p class="pl-state" role="status">${esc(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
+      put($('[data-body]'), `<p class="pl-state" role="status">${withGo(t(TXP[key]))}</p>${retry ? `<button type="button" class="f-btn" data-retry>${esc(t(TXP.retry))}</button>` : ''}`);
     };
   // sans la file, rien d'autre à montrer : au poste du lanceur on dit que la suite ne sert pas encore les calages, ailleurs où aller
   if (typeof A?.chartQueue !== 'function') return state(['up', 'down'].includes(me.ctx.launcherState?.()) ? 'notYet' : 'launcherOnly',

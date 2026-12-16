@@ -462,10 +462,15 @@ export const TXP = {
   undone: ['{t} : verdict annulé', '{t}: verdict undone', '{t}: Urteil zurückgenommen', '{t}: veredicto anulado'],
   // refus et états : jamais muets
   reading: ['Lecture des cartes…', 'Reading the charts…', 'Karten werden gelesen…', 'Leyendo las cartas…'],
-  absent: ['Aucune carte lue sur ce poste. Construisez-les dans Données, pli Procédures.',
-    'No chart read on this computer. Build them in Data, Procedures fold.',
-    'Auf diesem Rechner wurde keine Karte gelesen. Erstellen Sie sie in Daten, Abschnitt Verfahren.',
-    'No se ha leído ninguna carta en este ordenador. Constrúyalas en Datos, apartado Procedimientos.'
+  // « Lire les cartes » : le geste de Données › Procédures ; {go} est le lien vers ce panneau (?app=maintenance#data?source=charts), jamais une parenthèse
+  absent: ['Aucune carte lue sur ce poste : lancez « Lire les cartes » dans {go}.',
+    'No chart read on this computer: run “Read the charts” in {go}.',
+    'Auf diesem Rechner wurde keine Karte gelesen: Starten Sie „Karten lesen“ in {go}.',
+    'No se ha leído ninguna carta en este ordenador: inicie «Leer las cartas» en {go}.'
+  ],
+  goProcedures: ['Données › Procédures', 'Data › Procedures', 'Daten › Verfahren', 'Datos › Procedimientos'],
+  readGo: ['Lancez « Lire les cartes » dans {go}.', 'Run “Read the charts” in {go}.', 'Starten Sie „Karten lesen“ in {go}.',
+    'Inicie «Leer las cartas» en {go}.'
   ],
   busy: ['Le lanceur fait un autre travail. La liste des cartes se lira ensuite.',
     'The launcher is doing another job. The chart list will be read afterwards.',
