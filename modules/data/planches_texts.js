@@ -331,8 +331,9 @@ export const TXP = {
       manual: ['calage à la main', 'calibration by hand', 'von Hand kalibriert', 'calibración a mano'],
       'not-a-map': ['page écartée', 'page set aside', 'Seite ausgesondert', 'página descartada']
     },
-    withdraw: ['retrait du verdict livré ({was})', 'withdrawal of the delivered verdict ({was})',
-      'Rücknahme des gelieferten Urteils ({was})', 'retirada del veredicto entregado ({was})'
+    // mots d'après le retrait : valables pour un verdict livré comme pour un verdict seulement enregistré (la carte ne dit plus lequel)
+    withdraw: ['retrait du verdict ({was})', 'withdrawal of the verdict ({was})', 'Rücknahme des Urteils ({was})',
+      'retirada del veredicto ({was})'
     ],
     // une seule clé : {was} est « (verdict remplacé) » quand la carte le nomme, vide sinon
     replace: ['{what}, remplace le verdict livré{was}', '{what}, replaces the delivered verdict{was}',
@@ -375,8 +376,12 @@ export const TXP = {
     'Si la calibra usted, su calibración tiene prioridad.'
   ],
   // « Retirer le verdict livré » (poste qui livre seulement) : le geste, sa conséquence, l'état du retrait
-  withdraw: ['Retirer le verdict livré', 'Withdraw the delivered verdict', 'Geliefertes Urteil zurücknehmen',
-    'Retirar el veredicto entregado'
+  withdraw: ['Retirer ce verdict', 'Withdraw this verdict', 'Dieses Urteil zurücknehmen', 'Retirar este veredicto'],
+  // un verdict enregistré dans l'export, pas encore livré (SOG-0938)
+  withdrawSavedWhy: ['Ce verdict est dans l’export, pas encore dans la suite : il n’y entrera pas.',
+    'This verdict is in the export, not yet in the suite: it will not enter it.',
+    'Dieses Urteil ist im Export, noch nicht in der Suite: Es kommt nicht hinein.',
+    'Este veredicto está en la exportación, aún no en la suite: no entrará en ella.'
   ],
   withdrawUndo: ['Annuler le retrait', 'Cancel the withdrawal', 'Rücknahme abbrechen', 'Cancelar la retirada'],
   withdrawWhy: ['Au prochain export : chez les testeurs, la carte reviendra à leur propre calage.',
@@ -385,10 +390,8 @@ export const TXP = {
     'Con la próxima exportación: para los probadores, la carta volverá a su propia calibración.'
   ],
   withdrawRefused: {
-    'no-delivered': ['Ce verdict n’est pas livré avec la suite : il n’y a rien à retirer.',
-      'This verdict is not delivered with the suite: there is nothing to withdraw.',
-      'Dieses Urteil wird nicht mit der Suite geliefert: Es gibt nichts zurückzunehmen.',
-      'Este veredicto no se entrega con la suite: no hay nada que retirar.'
+    'no-delivered': ['Il n’y a pas de verdict à retirer sur cette carte.', 'There is no verdict to withdraw on this chart.',
+      'Auf dieser Karte gibt es kein Urteil zurückzunehmen.', 'No hay ningún veredicto que retirar en esta carta.'
     ],
     'local-verdict': ['Un verdict de ce poste passe devant le verdict livré : il n’y a rien à retirer ici.',
       'A verdict of this computer comes before the delivered one: there is nothing to withdraw here.',
@@ -411,9 +414,7 @@ export const TXP = {
       'Rücknahme im Export, noch nicht in der Suite', 'Retirada en la exportación, aún no en la suite'
     ]
   },
-  withdrawSub: ['Verdict livré retiré : {v}', 'Delivered verdict withdrawn: {v}', 'Gelieferte Urteil zurückgenommen: {v}',
-    'Veredicto entregado retirado: {v}'
-  ],
+  withdrawSub: ['Verdict retiré : {v}', 'Verdict withdrawn: {v}', 'Urteil zurückgenommen: {v}', 'Veredicto retirado: {v}'],
   // la page demandée par l'adresse n'est pas dans la file de ce poste
   notInQueue: ['La carte demandée n’est pas dans la file de ce poste : voici les cartes de {a}.',
     'The requested chart is not in the queue of this computer: here are the charts of {a}.',

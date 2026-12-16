@@ -157,7 +157,7 @@ def _stub(cfg):
       // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
       cfg.before = {};
       A.chartWithdraw = async k => { (cfg.withdraws = cfg.withdraws || []).push(k); const i = cfg.cards.findIndex(c => key(c) === key(k)), c = cfg.cards[i];
-        if (c.source !== 'delivered') return { state: 'refused', reason: c.verdict ? 'local-verdict' : 'no-delivered' };
+        if (c.source !== 'delivered' && !(c.source === 'local' && c.delivery === 'exported' && !c.deliveredBehind)) return { state: 'refused', reason: c.verdict ? 'local-verdict' : 'no-delivered' };
         cfg.before[key(c)] = structuredClone(c); for (const f of ['verdict', 'source', 'delivery']) delete c[f];
         Object.assign(c, { status: 'pending', method: 'grid', withdrawal: 'todo' }); return { state: 'ok', card: structuredClone(c) } };
       A.chartWithdrawUndo = async k => { (cfg.withdrawUndos = cfg.withdrawUndos || []).push(k); const i = cfg.cards.findIndex(c => key(c) === key(k));
@@ -673,7 +673,7 @@ def l1406(c):
         c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'page 1 · calage bon'],
                            ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon, remplace le verdict livré (calage faux)'],
                            ['LFXC · Départ PELE 2B · RWY 14', 'page 1 · page écartée'],
-                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (page écartée)']], 'airfield, page and action; a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
+                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict (page écartée)']], 'airfield, page and action; a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
         c.eq(got['write'], 'Enregistrer l’export (4)', 'the button that writes, with its count')
         c.eq(got['note'], 'L’export est enregistré sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is saved, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
@@ -714,9 +714,9 @@ def l1406(c):
     gest = "() => [...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
     c.eq(c.js(gest), ['byHand', 'pass', 'withdraw'], 'a page set aside (delivered): no « Ce n’est pas un plan », it is the verdict in force (and the withdrawal, at this computer)')
     _pick(c, SHA['vacb'], 'LFXB', 'refused')
-    c.eq(c.js(gest), ['good', 'byHand', 'pass'], 'a « Calage faux » of this computer: no « Calage faux »')
+    c.eq(c.js(gest), ['good', 'byHand', 'pass', 'withdraw'], 'a « Calage faux » of this computer: no « Calage faux »')
     _pick(c, SHA['rnav'], 'LFXA', 'verified')
-    c.eq(c.js(gest), ['bad', 'byHand', 'pass'], 'a « Calage bon » (to export): no « Calage bon »')
+    c.eq(c.js(gest), ['bad', 'byHand', 'pass', 'withdraw'], 'a « Calage bon » saved in the export: no « Calage bon », and it can be withdrawn')
     _pick(c, SHA['old'], 'LFXD', 'verified')
     c.eq(c.js(gest)[:2], ['byHand', 'pass'], 'a delivered calibration by hand: nothing to judge, « Caler à la main » stays')
     _shot(c, 'L1406_ecartee_livree')
@@ -819,7 +819,7 @@ def l1408(c):
     c.ok(len(got['ads']) > 1, str(got['ads']), 'and the whole queue is shown')
 
 
-@case('L1409', 'Cartes: « Retirer le verdict livré » — drawn on a delivered verdict at the computer that delivers only; « retrait à exporter » and « Annuler le retrait »; once written, no button',
+@case('L1409', 'Cartes: « Retirer ce verdict » — drawn on a delivered verdict at the computer that delivers only; « retrait à exporter » and « Annuler le retrait »; once written, no button',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
       rule='the ergonomist’s decision of 15 Dec 2026: a delivered verdict is withdrawn by an explicit entry, never at a tester’s')
 def l1409(c):
@@ -834,20 +834,20 @@ def l1409(c):
     _pick(c, SHA['old'], 'LFXD', 'verified')
     c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a delivered verdict has its button')
     if fr:
-        c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer le verdict livré', 'the button')
+        c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer ce verdict', 'the button')
         c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Au prochain export : chez les testeurs, la carte reviendra à leur propre calage.', 'and its consequence beside it')
     _shot(c, 'L1409_retirer')
     c.tap('[data-planches] [data-gesture=withdraw]')
     c.until("(window.__pl.withdraws || []).length === 1 && !!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", what='the withdrawal is asked and the button becomes « Annuler le retrait »')
     got = c.js(_FACT)
     if fr:
-        c.eq((got['text'], got['sub'], got['word']), ('Retrait à exporter', ['Verdict livré retiré : Calage à la main'], 'retrait à exporter'), 'the card says « retrait à exporter »')
+        c.eq((got['text'], got['sub'], got['word']), ('Retrait à exporter', ['Verdict retiré : Calage à la main'], 'retrait à exporter'), 'the card says « retrait à exporter »')
         c.eq(c.text('[data-planches] [data-gesture=withdrawUndo]'), 'Annuler le retrait', 'the button')
         c.eq(c.js(_SHIP)['waiting'], '4 calages relus attendent d’être livrés.', 'the withdrawal counts in the line')
     c.eq(c.count('[data-planches] [data-withdraw-why]'), 0, 'the consequence is not repeated')
     c.tap('[data-planches] [data-ship-open]')
     if fr:
-        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'page 1 · retrait du verdict livré (calage à la main)'], 'in the list, the verdict withdrawn is named')
+        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'page 1 · retrait du verdict (calage à la main)'], 'in the list, the verdict withdrawn is named')
     c.tap('[data-planches] [data-ship-cancel]')
     _shot(c, 'L1409_a_exporter')
     c.tap('[data-planches] [data-gesture=withdrawUndo]')
@@ -882,7 +882,7 @@ def l1409(c):
 
 @case('L1410', 'Cartes: the verdict named in a withdrawal is the one the card carried (the list and the line of fact say the same verdict) — to be played with the real answer of AeroDB',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
-      rule='the ergonomist’s check of 15 Dec 2026: « retrait du verdict livré (page écartée) » beside « Calage à la main · verdict livré » is a contradiction')
+      rule='the ergonomist’s check of 15 Dec 2026: « retrait du verdict (page écartée) » beside « Calage à la main · verdict livré » is a contradiction')
 def l1410(c):
     if c.width < 1000:
         return
@@ -899,7 +899,7 @@ def l1410(c):
     c.eq(named, carried, 'the line of fact of a withdrawal names the verdict that the card carried')
     c.tap('[data-planches] [data-ship-open]')
     rows = c.js(_SHIP)['rows']
-    said = [r[1].split('(', 1)[1].rstrip(')') for r in rows if 'retrait du verdict livré' in r[1]]
+    said = [r[1].split('(', 1)[1].rstrip(')') for r in rows if 'retrait du verdict' in r[1]]
     c.eq(sorted(said), sorted(carried.values()), 'each withdrawal of the list names the verdict that its card carried')
 
 
@@ -2329,4 +2329,130 @@ def l1446(c):
         _open(c, cards=ship_cards(), ship=True, **over)
         c.until("!!document.querySelector('[data-planches] [data-ship-waiting]')", timeout=25000, what='the banner')
         c.eq(c.count(line), 0, what + ': no line')
+
+
+@case('L1447', 'Cartes: a verdict saved in the export and not delivered is withdrawn by the same gesture, « Retirer ce verdict », with the grey line of its case; none above a delivered verdict', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0938 (part 2) and the words of the ergonomist, 16 December 2026: one gesture, one name')
+def l1447(c):
+    gest = "() => [...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
+    cs = ship_cards()
+    next(x for x in cs if x['sha256'] == SHA['ils'])['delivery'] = 'exported'      # saved too, but above a delivered verdict
+    _open(c, cards=cs, ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
+    fr = c.lang == 'fr'
+    _pick(c, SHA['ils'], 'LFXB', 'verified')
+    c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'above a delivered verdict the launcher refuses: no button')
+    _pick(c, SHA['vacb'], 'LFXB', 'refused')
+    c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'a verdict saved in the export has its button')
+    if fr:
+        c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer ce verdict', 'one gesture, one name')
+        c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Ce verdict est dans l’export, pas encore dans la suite\u202f: il n’y entrera pas.', 'the grey line says the case')
+
+
+def _launcher_read(port, args):
+    """One read of `base/charts` asked to the trial launcher on `port`, ALONE: the job started, followed until it is done, its result."""
+    import http.client
+    import json
+    import time
+
+    def ask(method, path, body=None):
+        h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        h.request(method, path, body=body, headers={'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Origin': f'http://127.0.0.1:{port}'})
+        return json.loads(h.getresponse().read())
+
+    job = ask('POST', '/__setup/regen/job', json.dumps({'set': 'base', 'verb': 'charts', 'args': args, 'author': 'ABC'}))['job']
+    for _ in range(100):
+        v = ask('GET', f'/__setup/regen/job?id={job}')
+        if v.get('state') not in (None, 'running'):
+            return v['result']
+        time.sleep(0.2)
+    raise AssertionError(f'the trial launcher did not finish: {args} {v}')
+
+
+@case('L1448', 'Cartes: against the REAL launcher on a throw-away copy of the suite — a « Calage faux » saved in the export and not delivered is withdrawn; where the card goes, what the banner says, then the export saved again', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0938 (part 2), 16 December 2026: the ergonomist’s two facts (where the card goes; must the export be saved again, and does the banner say it)')
+def l1448(c):
+    import base64
+    import hashlib
+    import sys
+    import tempfile
+    from pathlib import Path
+    from lib import ROOT, aero_docs
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import Data, document, entry, raw, _mod
+    A = _mod()
+    import aero_chart_local as L
+    import charts_delivery as D
+    pdfs = [base64.b64decode(pdf(n)) for n in ('LFXA APPROCHE A VUE', 'LFXB DEPART')]
+    sha_of = lambda b: hashlib.sha256(b).hexdigest()
+    georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [10.0, 20.0, 410.0, 575.0],
+              'corners': [[1.45, 44.45], [1.55, 44.45], [1.55, 44.55], [1.45, 44.55]]}
+    pages = [entry(A, sha256=sha_of(b), page=1, aerodrome='LFXA', genres=['VAC'], title=title, titleFrom='page', genreFrom='review', georef=g, bytes=len(b))
+             for b, title, g in zip(pdfs, ('VAC calée inventée', 'VAC sans calage inventée'), (georef, None))]
+    pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, suite = Path(td) / 'data', Path(td) / 'suite'
+        data.mkdir()
+        _suite_copy(suite)
+        (suite / 'frame' / 'aerodb' / 'chart_verdicts.json').write_bytes(D.body_of({}))      # the suite carries a delivered file, empty
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        for b in pdfs:
+            d.write_bytes(A.REVIEW + ('sources', sha_of(b) + '.pdf'), b)
+        geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha_of(pdfs[0]), 'size': 1000, 'mtime': 1}},
+                                  'read': {sha_of(pdfs[0]): {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}})
+        for path, value, policy in aero_docs(extra={'aerodromes': [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]}):
+            if policy == 'reference':
+                d.write_json(tuple(path.split('/')), value)
+        proc, port = _trial_launcher(data, root=suite)
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            c.page.wait_for_timeout(6000)       # the launcher sends Clear-Site-Data on the page: the frame starts again against the real launcher
+            chip = lambda k: c.js(f"+document.querySelector('[data-planches] [data-chip={k}] small').textContent")
+            chips = lambda: {k: chip(k) for k in ('pending', 'uncalibrated', 'verified', 'refused')}
+            block = lambda: c.js("(document.querySelector('[data-planches] [data-ship]')?.innerText || '').split('\\n').map(x => x.trim()).filter(Boolean)")
+            _seen(c, "!!document.querySelector('[data-planches] [data-gesture=bad]:not([disabled])')", timeout=30000, what='the calibrated chart is shown')
+            start = chips()
+            c.tap('[data-planches] [data-gesture=bad]')
+            _seen(c, "+document.querySelector('[data-planches] [data-chip=refused] small').textContent === 1", timeout=30000, what='« Calage faux » is written')
+            c.tap('[data-planches] [data-ship-open]')
+            c.tap('[data-planches] [data-ship-write]')
+            _seen(c, "!!document.querySelector('[data-planches] [data-ship-exported]')", timeout=30000, what='saved in the export')
+            saved = block()
+            c.tap('[data-planches] [data-chip=refused]')
+            c.tap('[data-planches] [data-groups] [data-key]')
+            _seen(c, "!!document.querySelector('[data-planches] [data-gesture=withdraw]:not([disabled])')", timeout=30000, what='« Retirer ce verdict » on the saved verdict')
+            c.eq(c.text('[data-planches] [data-gesture=withdraw]'), 'Retirer ce verdict', 'the button')
+            _shot(c, 'L1448_dans_l_export')
+            c.tap('[data-planches] [data-gesture=withdraw]')
+            _seen(c, "!!document.querySelector('[data-planches] [data-gesture=withdrawUndo]')", timeout=30000, what='the withdrawal is written on this computer')
+            _seen(c, "!!document.querySelector('[data-planches] [data-ship-waiting]')", timeout=30000, what='the banner says that something waits')
+            after, waiting = chips(), block()
+            word = c.js("[...document.querySelectorAll('[data-planches] [data-key] .pl-w')].map(e => e.textContent)")
+            _shot(c, 'L1448_retrait_a_exporter')
+            c.tap('[data-planches] [data-ship-open]')
+            rows = c.js("[...document.querySelectorAll('[data-planches] [data-ship-list] li')].map(e => e.innerText.replace(/\\n/g, ' | '))")
+            c.tap('[data-planches] [data-ship-write]')
+            _seen(c, "!document.querySelector('[data-planches] [data-ship-waiting]') && !document.querySelector('[data-planches] [data-ship-write]')", timeout=30000, what='saved again')
+            # the plan is then asked ALONE: the launcher keeps ONE « current » job (tools/regen_jobs.py), and of the three reads the page asks in a row only the last one is still
+            # there when the page comes for it — the others answer 410 « no such job » (a defect of the launcher, reported; its case belongs there)
+            plan = _launcher_read(port, {'action': 'delivery'})
+            c.eq((plan['toExport'], plan['exported'], [(x['verdict'], x.get('was')) for x in plan['entries']]), (0, 1, [('withdrawn', 'bad')]), 'saved again: nothing waits, the export holds the withdrawal')
+            _seen(c, "document.querySelector('[data-planches] [data-side] .pl-fact strong')?.textContent === 'Retrait dans l’export, pas encore dans la suite'", timeout=30000, what='the card says the withdrawal is in the export')
+            c.eq((start['pending'], after['pending'], after['refused']), (1, 1, 0), 'the card goes back under « À vérifier »')
+            c.ok('retrait à exporter' in word, str(word), 'with « retrait à exporter » on its line')
+            c.ok(any('Livrer mes calages' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
+            c.eq(rows, ['LFXA · VAC calée inventée | page 1 · retrait du verdict (calage faux)'], 'what the export writes')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
 
