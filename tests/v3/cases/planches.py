@@ -1318,7 +1318,7 @@ def l1424(c):
             'airspaces': [{'type': 'CTR', 'cls': 'D', 'key': 'XCTR', 'name': 'INVENTEE', 'lower': 'SFC', 'upper': '2500 ft AMSL', 'rings': [ring]}],
             'airways': [{'route': 'X25', 'lower': 'FL065', 'upper': 'FL195', 'a': near(.03, .02, id='XVR'), 'b': near(-.06, -.04, id='XPNTA')}],
             'runways': [near(0, 0, id='RW27', true=270), near(-.02, 0, id='RW09', true=90)]}
-    _open(c, aids=aids)
+    _open(c, aids=aids, ship=True)
     rows = lambda: c.js("[...document.querySelectorAll('[data-planches] .pl-legend input[data-layer]')].map(x => [x.dataset.layer, x.checked])")
     last = lambda: c.js('window.__pl.real.at(-1)')
     c.js(_REAL_PAINTER)
@@ -1377,7 +1377,7 @@ def l1425(c):
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
       rule='the ergonomist’s decisions of 16 Dec 2026 on the words of the user: shortcuts and mouse, buttons off the rectangle, filled triangles')
 def l1426(c):
-    _open(c)
+    _open(c, ship=True)  # the plan of delivery is answered: the capture says nothing about a bench that does not answer
     c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
     _plate_shown(c)
     c.tap('[data-planches] [data-gesture=byHand]')
@@ -1401,6 +1401,9 @@ def l1426(c):
     c.ok(all(k[1] >= 44 and k[2] >= 44 and k[3] and k[4] and k[5] == '' for k in got['keys']), str(got['keys']), 'each key is 44 px, has its name = its tooltip and an SVG icon, no character')
     c.eq(got['filled'], ['currentColor'] * 4, 'the four moves are FILLED triangles')
     c.eq((got['old'], got['order']), (0, ['scale', 'keys', 'save']), 'the old row of eight is gone; the keys sit between the scale line and « Enregistrer ce calage »')
+    # the legend stays in the column while the chart is adjusted (under « Annuler »), with the boxes
+    c.ok(c.count('[data-planches] [data-side] .pl-legend li') >= 2, str(c.count('[data-planches] [data-side] .pl-legend li')), 'the legend stays under « Annuler » while the chart is adjusted')
+    c.ok(c.shown('[data-planches] [data-side] .pl-help'), 'help', 'the line of help is shown, on a phone too (the new sentence is as true for a finger as for a wheel)')
     _shot(c, 'L1426_boutons')
     if c.width < 1000:
         return

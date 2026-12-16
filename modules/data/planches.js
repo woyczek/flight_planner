@@ -143,7 +143,6 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-cand li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
 [data-planches] .pl-cand button{min-height:var(--sog-touch)}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
-@media (pointer:coarse){[data-planches] .pl-help{display:none}}
 @container (max-width:720px){
   [data-planches] .pl-root{grid-template-columns:minmax(0,1fr)}
   [data-planches] .pl-list{border:0;padding:0;max-height:none;overflow:visible}
@@ -237,7 +236,7 @@ function drawSide() {
       .fromPublisher : TXP.fromAuto;
     return put(side,
       `<div class="pl-fact" data-tone="info"><strong data-scale>${esc(adjustLine(V.adjust.session.corners(), V.adjust.box, t, lang()))}</strong><span>${esc(t(from))}</span></div>
-<p class="pl-help">${esc(t(TXP.adjustHelp))}</p>${stepKeys()}<div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>${legendHtml(aidsLegend())}${aidsNote(V.aids)}`
+<p class="pl-help">${esc(t(TXP.adjustHelp))}</p>${stepKeys()}<div class="pl-gestures"><button type="button" class="f-btn primary" data-save ${V.writing ? 'disabled' : ''}>${esc(t(TXP.save))}</button><button type="button" class="f-btn" data-cancel>${esc(t(TXP.cancel))}</button></div>${legendHtml(legendRows())}${aidsNote(V.aids)}`
     );
   }
   const fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c)),
@@ -259,12 +258,7 @@ function drawSide() {
       return `<button type="button" class="f-btn" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
     }).join('') + withdrawGesture(c),
     tr = shown?.ok && shown.onMap ? V.traces : null,
-    legend = shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr], tr?.reviewed
-      .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
-      ...aidsLegend(), ['plate', TXP
-        .legendPlate
-      ]
-    ].filter(Boolean) : [];
+    legend = legendRows();
   put(side,
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${esc(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
 <div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
@@ -304,6 +298,17 @@ async function withdraw(undo) {
   me.stay = me.key; // la carte change de puce (un retrait la rend au calage automatique) : elle reste montrée là où on l'a choisie
   me.ship.refresh();
   draw();
+}
+
+/** Les lignes de la légende sous la carte : la piste, les repères VFR, les tracés lus, les calques de l'aide (avec leurs cases), la planche. La même en
+ *  ajustement, où l'on en a le plus besoin : elle reste sous « Annuler », avec l'état choisi avant d'entrer. */
+function legendRows() {
+  const shown = V.plate,
+    tr = shown?.ok && shown.onMap ? V.traces : null;
+  return shown?.ok && shown.onMap ? [shown.runway && ['runway', TXP.legendRunway], shown.vfr && ['vfr', TXP.legendVfr], tr?.reviewed
+    .length && ['reviewed', TXP.legendReviewed], tr?.candidates.length && ['unreviewed', TXP.legendUnreviewed],
+    ...aidsLegend(), ['plate', TXP.legendPlate]
+  ].filter(Boolean) : [];
 }
 
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
