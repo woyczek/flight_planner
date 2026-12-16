@@ -26,6 +26,7 @@ import {
 } from './screen.js';
 import {
   attnDot,
+  staleSubject,
   itemName,
   missingList,
   renderBuild,
@@ -259,7 +260,7 @@ export const zonesFresh = (sc, plan) => zonesLeft(sc, plan).fresh;
 export function chainBelowHtml() {
   const publish = S.attn?.base ? zonesFresh() && publishGate().reason !== 'nothing' : false,
     stale = ['base', 'proc'].filter(g => S.attn?.[g]).map(g => g === 'base' && publish ? `<p class="f-warn" data-stale="base" data-stale-publish>${esc(tt(TX.staleDone, { x: S.attn.base, y: S.cycleId }))}</p>` :
-      `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
+      `<p class="f-warn" data-stale="${g}">${esc(tt(TX.staleCycle, { s: staleSubject(g), x: S.attn[g], y: S.cycleId }) + (g === 'base' ? staleBy() : ''))}</p>`).join('');
   return `${stale}${busyCardHtml('base', 'chain')}${chainHtml()}`;
 }
 

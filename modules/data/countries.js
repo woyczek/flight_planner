@@ -31,6 +31,7 @@ import {
   ROUTE,
   runText,
   S,
+  launcherState,
   serial,
   tt
 } from './state.js';
@@ -1716,7 +1717,10 @@ export async function wantTodo() {
     personal: personalPicked(buildZones().ids)
   });
   if (S !== me || S.cw.todo !== mine) return;
-  const data = M.cycleRead(final);
+  const data = M.cycleRead(final),
+    said = data || final?.status === 409 ? null : await launcherState(
+      final); // la cause d'une lecture qui échoue : dite par la fonction du cadre, une fois
+  if (S !== me || S.cw.todo !== mine) return;
   S.cw.todo = data ? {
     state: 'ready',
     data
@@ -1731,7 +1735,8 @@ export async function wantTodo() {
     at: Date.now(),
     tries: (c?.tries || 0) + 1
   } : {
-    state: 'unread'
+    state: 'unread',
+    said: said?.text || ''
   };
   renderBuild();
   refreshFoldStates(); // les plis des autres jeux disent ce que la liste du cycle vient d'en lire (`datasets`)

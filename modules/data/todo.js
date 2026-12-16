@@ -298,7 +298,7 @@ export function todoHtml() {
     },
     key: 'todo',
     open,
-    head: `<span>${esc(tt(TX.zx.tdMarker, { n }))}</span><i class="d-chev" aria-hidden="true"></i>`,
+    head: `<span>${esc(n === null ? tt(TX.zx.tdMarkerBare) : tt(TX.zx.tdMarker, { n }))}</span><i class="d-chev" aria-hidden="true"></i>`,
     sumAttrs: {
       'data-todo-marker': true
     },
@@ -306,10 +306,10 @@ export function todoHtml() {
   });
   if (t.state !== 'ready') return wrap({
     'data-todo-state': t.state
-  }, '…', `<h3>${esc(tt(TX.cwb.todoTitle))}</h3><p class="f-muted">${esc(tt({
+  }, null, `<h3>${esc(tt(TX.cwb.todoTitle))}</h3><p class="f-muted">${esc(tt({
     loading: TX.cwb.todoLoading,
     busy: TX.cwb.todoBusy
-  }[t.state] || TX.cwb.todoUnread))}</p>`);
+  }[t.state] || TX.cwb.todoUnread) + (t.state === 'unread' && t.said ? ` ${t.said}` : ''))}</p>`); // pas de compte tant que la liste n'est pas lue : le repère dit son titre seul (jamais « · … »)
   const r = M.todoOf(t.data, it => M.isComputed(regimeOf(it.id, it)));
   const ds = M.datasetLines(t
       .data

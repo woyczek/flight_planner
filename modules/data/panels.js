@@ -1422,5 +1422,15 @@ function replanHtml(out) {
 }
 /** Le point d'attention du cadre (le même que celui d'un groupe) : le cycle publié est dépassé ; `title` dit pour quel cycle reconstruire. */
 export function attnDot(oldCycle, by = '') {
-  return oldCycle ? ` <i class="f-status-dot" data-attn title="${esc(tt(TX.staleCycle, { x: oldCycle, y: S.cycleId }) + by)}"></i>` : '';
+  return oldCycle ? ` <i class="f-status-dot" data-attn title="${esc(tt(TX.staleCycle, { s: staleSubject('base'), x: oldCycle, y: S.cycleId }) + by)}"></i>` : '';
+}
+/** Le sujet de « cycle X dépassé » : « Base publiée (1 zone) » (les zones publiées restées à un cycle antérieur à celui en vigueur, comptées une fois), « Base publiée » sans cette connaissance, « Procédures publiées » pour le groupe des procédures. */
+export function staleSubject(g) {
+  if (g !== 'base') return tt(TX.staleOf.proc);
+  const cur = S.airac?.cycleOf(S.now).date,
+    late = new Set((S.groups || []).filter(x => x.id === 'base').flatMap(x => [...x.rows, ...x.more]).filter(r => r.state === 'stale-cycle')
+      .flatMap(r => (r.zones || []).filter(z => z.published && z.cycleSource !== null && cur && z.cycle < cur).map(z => z.zone)));
+  return late.size ? tt(TX.staleOf.base, {
+    n: `${late.size} ${tt(TX.unit.zone[late.size === 1 ? 0 : 1])}`
+  }) : tt(TX.staleOf.baseBare);
 }

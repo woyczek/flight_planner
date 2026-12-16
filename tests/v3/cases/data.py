@@ -2804,7 +2804,7 @@ def l18(c):
          'the card sits above the other groups (the base group, which the screen shows under the cycle header, comes before it: lot D3)', what='position')
     c.eq([c.count('[data-build] [data-verb=build] [data-attn]'), c.count('[data-update-all] [data-verb=all] [data-attn]'), c.count('[data-set-panel=proc] [data-verb=build] [data-attn]')], [1, 1, 0],
          'the attention mark on the base\'s Construire and on « Tout mettre à jour » (fr published one cycle behind); none on the procedures', what='attention')
-    c.eq(norm(c.text('[data-update-all] [data-stale=base]')), norm(T('staleCycle').replace('{x}', _name(prev)).replace('{y}', _name(cur))), 'cycle X out of date, to rebuild for Y, in words', what='stale line')
+    c.eq(norm(c.text('[data-update-all] [data-stale=base]')), norm(T('staleCycle').replace('{s}', _stale_of(lang, 1)).replace('{x}', _name(prev)).replace('{y}', _name(cur))), 'published base (1 zone): cycle X out of date, to rebuild for Y, in words', what='stale line')
     _card_ok(c, 'before')
     # ---- B: the plan, ONE question; No calls nothing
     ask_sets = ' ; '.join([f"{base_label} : 3 {_unit('zone', lang, 3)} ({', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ('fr', 'gb', 'us'))})",
@@ -3544,7 +3544,7 @@ def l25(c):
     names = lambda *ids: ', '.join(z['names'][li] for z in cfg['zones'] if z['id'] in ids)
     _open(c, cfg)
     primary = lambda: c.js("[...document.querySelectorAll('[data-build] .d-verbs [data-verb]')].filter(b => b.classList.contains('primary')).map(b => b.dataset.verb)")
-    stale_line = lambda by='': norm(_trow('staleCycle', lang).replace('{x}', _name(prev)).replace('{y}', _name(cur)) + by)
+    stale_line = lambda by='': norm(_trow('staleCycle', lang).replace('{s}', _stale_of(lang, 1)).replace('{x}', _name(prev)).replace('{y}', _name(cur)) + by)
     by = _trow('staleBy', lang).replace('{s}', f"{_short(lang, 'sia')} {_name(prev)}")
     # ---- A: nothing is known yet: Construire is the primary gesture, no line, the out-of-date phrase without a source
     c.eq([primary(), c.count('[data-missing-source]'), norm(c.text('[data-update-all] [data-stale=base]'))], [['update'], 0, stale_line()],
@@ -11642,7 +11642,7 @@ def l170(c):
     _all_open(c)
     line = lambda: norm(c.text('[data-update-all] [data-stale=base]') or '')
     gone = lambda: c.js("[...document.querySelectorAll('[data-update-all] [data-stale]')].map(p => p.dataset.stale + (p.hasAttribute('data-stale-publish') ? '+publish' : ''))")
-    text = lambda key: norm(_trow(key, lang).replace('{x}', x).replace('{y}', y))   # read AFTER the measure of the pair: on the old base TX.staleDone does not exist
+    text = lambda key: norm(_trow(key, lang).replace('{s}', _stale_of(lang, 1)).replace('{x}', x).replace('{y}', y))   # read AFTER the measure of the pair: on the old base TX.staleDone does not exist
 
     def reload():
         c.page.reload()
@@ -19812,6 +19812,11 @@ def _real_verbs():
 _NODEPOT_COVERAGE = {'id': 'jc', 'state': 'done', 'step': 'Terminé', 'total': 2, 'done': 0, 'unit': 'zones', 'log': [], 'zones': {}, 'result': {'ok': True, 'zones': {
     'fr': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 9, 'sources': {}, 'procSources': ['eaip']}, 'us': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 3069, 'sources': {}, 'procSources': ['cifp']},
     'gb': {'cycle': '2026-10-29', 'counts': {}, 'procedures': 0, 'sources': {}, 'procSources': []}}}}      # the read of base/coverage a workstation answers whatever its data folder is
+def _stale_of(lang, n):
+    """The subject of « cycle X out of date » (TX.staleOf.base): the published base and the count of its zones left at an older cycle (n = 1: the default fixture, France only)."""
+    return tx(TX, 'base', lang, after='  staleOf: {').replace('{n}', str(n) + ' ' + {'fr': 'zone', 'en': 'zone', 'de': 'Zone', 'es': 'zona'}[lang])
+
+
 _UNREAD_WORD = {'fr': 'état non lu', 'en': 'state not read', 'de': 'Zustand nicht gelesen', 'es': 'estado sin leer'}      # what a group of countries must never say: the sentence of the head says where the reading is
 _FRAME_LOCAL = {'fr': 'Sur cet appareil', 'en': 'On this device', 'de': 'Auf diesem Gerät', 'es': 'En este dispositivo'}      # frame/app.js T.sync.local
 
@@ -19914,6 +19919,12 @@ def k1820(c):
     _l173_release(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=12000, what='the state arrives')
     c.eq([c.count('[data-state-loading]'), text().count(loading)], [0, 0], 'the loading sentence is gone, the state is said', what='done')
+    # the screen at rest: the list of the month is read too (it waits for the state), its marker has a count, never « · … »; the orange line names its subject (the published base and the count of its zones), never « Cycle X dépassé » alone
+    c.until("!!document.querySelector('[data-todo-state=ready]')", timeout=20000, what='the list of the month is read')
+    marker = norm(c.text('[data-todo-marker]'))
+    c.ok('…' not in marker and re.fullmatch(re.escape(norm(tx(TX, 'tdMarker', lang))).replace(r'\{n\}', r'\d+'), marker) is not None, marker, 'the marker of the month has its count at rest, never « · … »', what='marker')
+    stale = c.js("(e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '')(document.querySelector('[data-update-all] [data-stale=base]'))")
+    c.ok(not stale or norm(stale).startswith(norm(tx(TX, 'baseBare', lang))), stale, 'the cycle line, when it is there, starts with its subject (« Base publiée (n zones) : cycle X dépassé… »)', what='stale subject')
     if lang == 'fr' and c.width == 390:
         c.shot('K1820_390_fr_done.png')
     # ---- 3. a reading that fails: after the retry, our sentence once, the cause the frame says, « Réessayer »; never the « … »

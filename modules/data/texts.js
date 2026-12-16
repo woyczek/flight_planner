@@ -3274,11 +3274,17 @@ export const TX = {
   srcSiteAny: ['la page de la source', 'the source page', 'der Seite der Quelle', 'la página de la fuente'],
   staleBy: [' — à cause de {s}', ' — because of {s}', ' — wegen {s}', ' — por {s}'],
   // le verbe qui manque d'abord : reconstruire sans les sources du nouveau cycle refait l'ancien (retour du 1er nov. 2026)
-  staleCycle: ['Cycle {x} dépassé : téléchargez les sources du cycle {y}, puis reconstruisez',
-    'Cycle {x} out of date: download the sources of cycle {y}, then rebuild',
-    'Zyklus {x} überholt: Laden Sie die Quellen des Zyklus {y} herunter und bauen Sie dann neu auf',
-    'Ciclo {x} superado: descargue las fuentes del ciclo {y} y luego reconstruya'
+  // la phrase nomme toujours son SUJET ({s}, staleOf : la base publiée avec le compte de ses zones restées à un cycle antérieur, ou les procédures publiées), jamais « Cycle X dépassé » seul
+  staleCycle: ['{s} : cycle {x} dépassé, téléchargez les sources du cycle {y}, puis reconstruisez',
+    '{s}: cycle {x} out of date, download the sources of cycle {y}, then rebuild',
+    '{s}: Zyklus {x} überholt, laden Sie die Quellen des Zyklus {y} herunter und bauen Sie dann neu auf',
+    '{s}: ciclo {x} superado, descargue las fuentes del ciclo {y} y luego reconstruya'
   ],
+  staleOf: {
+    base: ['Base publiée ({n})', 'Published base ({n})', 'Veröffentlichte Basis ({n})', 'Base publicada ({n})'],
+    baseBare: ['Base publiée', 'Published base', 'Veröffentlichte Basis', 'Base publicada'],
+    proc: ['Procédures publiées', 'Published procedures', 'Veröffentlichte Verfahren', 'Procedimientos publicados']
+  },
   // les zones sont reconstruites au cycle en vigueur mais la publication est restée à l'ancien : c'est elle qu'il faut faire, pas retélécharger (SOG-0505)
   staleDone: ['Les zones sont au cycle {y}, la publication reste au cycle {x} : publiez la base',
     'The zones are at cycle {y}, the publication stays at cycle {x}: publish the base',
@@ -4266,6 +4272,8 @@ export const TX = {
     ],
     // la liste du mois : un bloc encadré, replié, dont chaque ligne porte son geste
     tdMarker: ['À faire ce mois-ci · {n}', 'To do this month · {n}', 'Diesen Monat zu tun · {n}', 'Por hacer este mes · {n}'],
+    // tant que la liste n'est pas lue (ou ne l'a pas été) le repère n'a pas de compte : jamais « · … » ; le corps du pli dit où en est la lecture ou pourquoi elle a échoué
+    tdMarkerBare: ['À faire ce mois-ci', 'To do this month', 'Diesen Monat zu tun', 'Por hacer este mes'],
     tdAll: ['Tout mettre à jour ({n})', 'Update everything ({n})', 'Alles aktualisieren ({n})', 'Actualizar todo ({n})'],
     tdUpdate: ['Mettre à jour ({z})', 'Update ({z})', 'Aktualisieren ({z})', 'Actualizar ({z})'],
     tdBuild: ['Construire ({z})', 'Build ({z})', 'Erstellen ({z})', 'Construir ({z})'],
