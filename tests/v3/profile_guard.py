@@ -7,8 +7,9 @@ static server, launchers).  What must stay the real one is resolved BEFORE the m
 
   the browser           SOG_CHROME, PLAYWRIGHT_BROWSERS_PATH (both live under the profile on Windows)
   the train register    SOG_TRAIN_LEDGER_DIR (the gate of SOG-0922 counts across passes and across worktrees)
-  Python's user site    PYTHONUSERBASE, plus a .pth in the throw-away profile: the jobs of the launcher keep APPDATA but drop
-                        PYTHONUSERBASE (tools/regen_jobs.py, CHILD_KEEP), and their packages (pypdf, pdfplumber…) live in the user site
+  Python's user site    a .pth in the throw-away profile: the packages (pypdf, pdfplumber…) live in the real user site and every Python of
+                        the pass finds it, the jobs of the launcher included.  NOT PYTHONUSERBASE: no PYTHON* variable is added (case K284:
+                        none reaches pip), and an install made by a test with --user lands in the throw-away profile
   git                   GIT_CONFIG_GLOBAL, a test identity; the LFS filters of the real configuration are copied (the repository uses LFS)
 
 What the machine would still give is closed too (Sécurisation, 16 Dec 2026): the SYSTEM configuration of git names a credential helper (the
@@ -68,7 +69,7 @@ def isolate(chrome=None, ledger_dir=None):
     # ---- what stays real, read BEFORE anything moves
     userbase = site.getuserbase()
     usersite = site.getusersitepackages()
-    for key, value in (('PYTHONUSERBASE', userbase), ('SOG_CHROME', chrome), ('PLAYWRIGHT_BROWSERS_PATH', _browsers_dir()),
+    for key, value in (('SOG_REAL_USER_SITE', usersite), ('SOG_CHROME', chrome), ('PLAYWRIGHT_BROWSERS_PATH', _browsers_dir()),
                        ('SOG_TRAIN_LEDGER_DIR', str(ledger_dir) if ledger_dir else None)):
         if value and not os.environ.get(key):
             os.environ[key] = str(value)
@@ -84,7 +85,7 @@ def isolate(chrome=None, ledger_dir=None):
         d.mkdir(parents=True, exist_ok=True)
     (home / '.gitconfig').write_text(gitconfig, encoding='utf-8', newline='\n')
 
-    # the user site of a child that lost PYTHONUSERBASE is computed from the moved profile: a .pth there brings the real one back
+    # the user site of a child is computed from the moved profile: a .pth there brings the real one back
     if os.path.isdir(usersite):
         fake_userbase = roaming / 'Python' if os.name == 'nt' else home / '.local'
         fake_site = fake_userbase / os.path.relpath(usersite, userbase)

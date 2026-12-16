@@ -96,7 +96,7 @@ only a **dead** process frees it, judged by its number AND its start time (Windo
 **A pass never sees the profile of the machine** (`tests/v3/profile_guard.py`, case I110; 16 Dec 2026: a test launcher started with `--no-sim` read the real
 Downloads folder): `run.py` moves `USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA` and `XDG_*` to a throw-away folder of the temporary directory before the cases are
 imported, and every process of the pass inherits it. What stays real is resolved before: the browser (`SOG_CHROME`, `PLAYWRIGHT_BROWSERS_PATH`), the train register
-(`SOG_TRAIN_LEDGER_DIR`), Python's user site (`PYTHONUSERBASE` and a `.pth` for the jobs of the launcher that drop it); git gets a test identity (`GIT_CONFIG_GLOBAL`,
+(`SOG_TRAIN_LEDGER_DIR`), the packages of Python's user site (a `.pth` in the throw-away user site; no `PYTHON*` variable is added); git gets a test identity (`GIT_CONFIG_GLOBAL`,
 the LFS filters copied). A script that starts a launcher outside `run.py` calls `profile_guard.isolate()` itself. It is not a sandbox: a program that asks Windows
 for a known folder still finds the real one.
 
