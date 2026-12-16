@@ -48,7 +48,7 @@
     };
   }
 
-  /** `job` : le travail base/charts de ce poste (ou 'no-launcher', 'paired'). Rien n'est gardé. */
+  /** `job` : le travail base/charts de ce poste (ou 'no-launcher', 'paired'). Rien n'est gardé. Tout état NON LU porte la réponse du lanceur (`answer`, job.answer) : le cadre en dit la cause (ctx.launcher.state). */
   async function read(job, sha256, page) {
     if (typeof job === 'string') return {
       state: job
@@ -58,7 +58,7 @@
       reason: 'bad-args'
     };
     try {
-      return accept(await job({
+      const res = accept(await job({
         set: 'base',
         verb: 'charts',
         args: {
@@ -67,6 +67,10 @@
           page
         }
       }));
+      return ['ok', 'none', 'not-computed'].includes(res.state) || job.answer === undefined ? res : {
+        ...res,
+        answer: job.answer
+      };
     } catch {
       return {
         state: 'unavailable'

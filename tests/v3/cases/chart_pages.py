@@ -6221,11 +6221,14 @@ def k1845(c):
     script = ("global.window={};require(process.argv[1]);const R=window.AeroDBChartCandidates.read,S='" + s + "';const J=res=>async()=>res;"
               "const t={id:'a',segments:[[[1,2],[3,4]]]};(async()=>{const o=[];for(const res of [{ok:true,state:'ok',traces:[t]},{ok:true,state:'none',traces:[]},{ok:true,state:'not-computed',traces:[]},"
               "{ok:false,reason:'busy'},{ok:true,state:'ok',traces:[]},{ok:true,state:'ok',traces:[{id:'a',segments:[[[1,'x'],[3,4]]]}]}])o.push(await R(J(res),S,1));o.push(await R('paired',S,1));"
-              "process.stdout.write(JSON.stringify(o));})();")
+              "o.push(await R(Object.assign(J(undefined),{answer:{status:409}}),S,1));process.stdout.write(JSON.stringify(o));})();")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     got = json.loads(run.stdout)
     c.eq(got[0], {'state': 'ok', 'traces': [{'id': 'a', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[1, 2], [3, 4]]], 'arrows': []}]}, 'the page gets unreviewed tracks', what='page ok')
-    c.eq([g['state'] for g in got[1:]], ['none', 'not-computed', 'busy', 'refused', 'refused', 'paired'], 'each state is told apart; a bad shape is refused', what='page states')
+    c.eq([g['state'] for g in got[1:]], ['none', 'not-computed', 'busy', 'refused', 'refused', 'paired', 'unavailable'], 'each state is told apart; a bad shape is refused', what='page states')
+    c.eq((got[-1].get('answer'), [('answer' in g) for g in got[:3]]), ({'status': 409}, [False] * 3), 'what was not read carries the launcher\'s answer, for the frame to say the cause; what was read does not', what='answer')
+    api = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok("loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => window.AeroDBChartPages.gestures[k]" in api, '', 'the chart gestures load their file before they read it: the first one asked for does not throw', what='loaded first')
 
 
 def _launcher_api(port):
