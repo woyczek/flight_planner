@@ -30,6 +30,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import registry_fr as R
+import safe_json
 
 RULE = 1
 OUT_NAME = 'fr_models.json'
@@ -72,13 +73,9 @@ def _boundary(text, idx, k):
 
 def read_types(path):
     """The types of the Doc 8643 cache of this workstation: [(ModelFullName, ManufacturerCode, Designator)], bounded and strict (an entry that is not of the form is left out); [] when absent or unreadable."""
-    try:
-        if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > MAX_DOC_BYTES:
-            return []
-        with open(path, encoding='utf-8') as f:
-            doc = json.load(f)
-    except (OSError, ValueError, RecursionError, MemoryError):
+    if os.path.islink(path):
         return []
+    doc = safe_json.load(path, MAX_DOC_BYTES, default=[])      # bounded, never raises (safe_json: missing, too big, unreadable)
     out = []
     for t in (doc if isinstance(doc, list) else [])[:MAX_DOC_ENTRIES]:
         if isinstance(t, dict) and all(isinstance(t.get(k), str) for k in ('ModelFullName', 'ManufacturerCode', 'Designator')) and CODE.fullmatch(t['Designator']) and len(t['ModelFullName']) <= 120 and len(t['ManufacturerCode']) <= 120:
@@ -210,11 +207,11 @@ def update(data_dir, publish, root=None):
     types = read_types(os.path.join(root or os.path.dirname(TOOLS), *DOC_PATH))
     if not types:
         return {'lines': 0, 'why': 'no-doc'}
-    try:
-        with open(os.path.join(local, R.OUT_NAME), encoding='utf-8') as f:
-            rows, _blanked, date = R.rebuild(json.load(f))
-    except (OSError, ValueError, RecursionError, MemoryError):
+    register, why = safe_json.read(os.path.join(local, R.OUT_NAME), R.MAX_BYTES)
+    if why:
         return {'lines': 0, 'why': 'no-register'}
+    try:
+        rows, _blanked, date = R.rebuild(register)
     except R.RegistryError as e:
         return {'lines': 0, 'why': e.code}
     lines = build(rows, types)
@@ -248,10 +245,12 @@ def _load(path, key_name, register):
         return None
     key = (path, st.st_mtime_ns, st.st_size, id(register))
     if _cache.get(key_name, (None,))[0] != key:
+        doc, why = safe_json.read(path, MAX_BYTES)
+        if why:
+            return None
         try:
-            with open(path, encoding='utf-8') as f:
-                got = rebuild(json.load(f), register['rows'])
-        except (OSError, ValueError, RecursionError, MemoryError, IndexError, TypeError, KeyError):
+            got = rebuild(doc, register['rows'])
+        except (IndexError, TypeError, KeyError, ValueError):      # a register whose rows are not rows
             return None
         _cache[key_name] = (key, None if got is None else {(m, l): c for m, l, c in got[0]})
     return _cache[key_name][1]
