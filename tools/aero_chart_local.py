@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import time
@@ -250,37 +251,43 @@ def scan(data, today, manifest, counts):
     return rows, files
 
 
-def _gone(path):
-    """True only when nothing is at `path`: any other failure (a lock, a disk of synchronisation that does not answer) is a source that could not be read, never a file that has left."""
-    try:
-        os.lstat(path)
-    except (FileNotFoundError, NotADirectoryError):
-        return True
-    except OSError:
-        return False
-    return False
+def _on_disk(data, parts):
+    """What is at data/<parts>, walked from data/ one name at a time and NEVER beyond a link: 'gone' (a name is not found), 'unreadable' (a link or a junction on the way, whose target may be a disk
+    that is unplugged, or any other failure: a lock, a disk of synchronisation that does not answer), 'there'."""
+    cur = os.path.realpath(data)
+    for part in parts:
+        cur = os.path.join(cur, part)
+        try:
+            st = os.lstat(cur)
+        except (FileNotFoundError, NotADirectoryError):
+            return 'gone'
+        except OSError:
+            return 'unreadable'
+        if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & A.REPARSE:
+            return 'unreadable'
+    return 'there'
 
 
 def unread(data, today, manifest, files):
-    """{ rel: record } of the files recorded in `manifest` that this pass did not take up (`files`, from `scan`) because they COULD NOT BE READ: the chart is listed but its file or its chain gave
-    nothing, a folder above it is there and cannot be listed, or the list of the clicks cannot be read. Nothing of them is retired (the reads cost hours). A file that has left, or that a newer
-    cycle replaces, is not one."""
+    """{ rel: record } of the files recorded in `manifest` that this pass did not take up (`files`, from `scan`) because they COULD NOT BE READ: a link or a junction on their way (not looked beyond),
+    the chart listed but its file giving nothing, a folder above it that is there and cannot be listed, or the list of the clicks unreadable. Nothing of them is retired (the reads cost hours). A file
+    that has left, or that a newer cycle replaces, is not one."""
     listed = {r[0] for r in listing(data, today, A.Counts())}
     clicks = read_list(data) is None
     shut = {}
 
     def closed(parts):
         if parts not in shut:
-            folder = os.path.join(os.path.realpath(data), *parts)
-            shut[parts] = not _gone(folder) and not (A._real_dir(folder) and _names(folder, A.Counts()) is not None)
+            shut[parts] = _on_disk(data, parts) == 'there' and _names(os.path.join(os.path.realpath(data), *parts), A.Counts()) is None
         return shut[parts]
 
     out = {}
     for rel, record in manifest['files'].items():
         if rel in files:
             continue
-        root, cycle, _name = rel.split('/')
-        if (clicks or rel in listed or closed(('local',)) or closed(('local', root)) or closed(('local', root, cycle))) and not _gone(path_of(data, rel)):
+        root, cycle, name = rel.split('/')
+        state = _on_disk(data, ('local', root, cycle, name))
+        if state == 'unreadable' or state == 'there' and (clicks or rel in listed or closed(('local',)) or closed(('local', root)) or closed(('local', root, cycle))):
             out[rel] = record
     return out
 
