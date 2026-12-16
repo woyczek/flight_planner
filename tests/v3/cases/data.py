@@ -239,8 +239,29 @@ def _aero_personal():
 
 
 # ------------------------------------------------------------------------------------------------------ L2
-def _fixture(pv=19, shape=True):
-    """The stub's answers, relative to today's AIRAC cycle: the base of France one cycle behind, the others current."""
+def _empty_pub():
+    """The publication of a workstation with no data repository: nothing is published."""
+    return {'base': {}, 'proc': {'cycles': {}, 'inForce': None}, 'vfr': None, 'aircraft': None}
+
+
+_BENCH = {'norepo': False}   # the repository the fake launcher of the case says it has (set by _launcher, read by _open)
+
+
+def _is_norepo(sync):
+    """Does this `sync` of _launcher (a body, or (status, body)) say `repo: false`?"""
+    body = sync[1] if isinstance(sync, tuple) and len(sync) > 1 else sync
+    return isinstance(body, dict) and body.get('repo') is False
+
+
+def _published(pub):
+    """Does this publication of a bench say anything is published?"""
+    p = pub or {}
+    return bool(p.get('base') or (p.get('proc') or {}).get('cycles') or p.get('vfr') or p.get('aircraft'))
+
+
+def _fixture(pv=19, shape=True, repo=True):
+    """The stub's answers, relative to today's AIRAC cycle: the base of France one cycle behind, the others current.  `repo=False`: a workstation with no data repository publishes
+    nothing and reads no published state (it would be an IMPOSSIBLE state, which makes defects the real world does not have): the publication is EMPTY."""
     today, cur, prev, nxt = _cycles()
     z = lambda n: [n, n, n, n]
     # cycleSource (AeroDB lot C): the source that dates the zone's cycle ('sia' France, 'nats' United Kingdom, 'enaire' Spain, null for the others)
@@ -266,6 +287,8 @@ def _fixture(pv=19, shape=True):
             if p == 'LF' and shape:
                 e.update({'names': ['France', 'France', 'Frankreich', 'Francia']})
             states[p] = e
+    if not repo:
+        pub = _empty_pub()
     return {'zones': zones, 'publication': pub, 'states': states, 'pv': pv, 'fail': []}, (today, cur, prev, nxt)
 
 
@@ -316,6 +339,8 @@ _HEAD_DIAG = "({ module: !!document.querySelector('[data-module=data]'), childre
 
 
 def _open(c, cfg, target='data', my_coverage=True, detail=True, docs=()):
+    if _BENCH['norepo'] and _published(cfg.get('publication')):   # a guard of the bench: no repository AND a published state is impossible
+        raise AssertionError('BENCH ERROR: the launcher says `repo: false` and the stub publishes a state (an impossible state): build the configuration with _fixture(repo=False)')
     c.page.add_init_script(_stub(cfg))
     c.open(target, docs=LEVEL3 + list(docs), wait=False, app='maintenance')  # le module Données est dans l'application Maintenance
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the head of the Données screen is drawn', diag=_HEAD_DIAG)
@@ -670,6 +695,7 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
     `st['xplane']` (Q-0108): the local X-Plane folder the launcher holds, a LIVE dict `{'configured', 'state', 'cycle', 'zones'}` that GET /__setup/xplane answers as `{ok: True, ...}` (None = an older launcher, 404); `st['xplane_gets']` counts the reads, `st['xplane_posts']` records the bodies posted, `st['xplane_answer']` is what the next POST answers (a body dict, a `(status, body)` tuple, or a function of the posted body; None = the launcher accepts: ok, state ok, cycle 2610, and `st['xplane']` follows).
     `st['xplane_build']` (Q-0108): the RESULT of the job xplane/build (`set: 'xplane'`; a dict, or a function of its args; None = the invented network `_XP_NET`: cycle 2610, 12 segments); a result with `ok: True` ends the job `done`, any other `error`; a success makes the GET say the zones (and `built`, when the GET says it).  The verb is announced by `verbs`
     (`_XP_BUILD_VERBS`).  Every such read is recorded in `st['posts']` (verb `cycle`).  `last_results` (SOG-0262, lot D3): the RESULT of the read-only job base/last (K191: the journal of the last pickup / fetch / build / update; a dict or a function of its args; None = the verb answers nothing)."""
+    _BENCH['norepo'] = _is_norepo(sync)
     st = {'status': None, 'posts': [], 'cancels': [], 'views': list(views), 'i': 0, 'current': last, 'cancelled': False, 'start': start, 'syncs': 0,
           'sync': sync or {'changes': 0, 'ahead': 0, 'merging': False, 'last': None}, 'verbs': verbs, 'verbs_calls': 0,
           'inventory': inventory, 'inventory_calls': 0, 'personal': personal, 'personal_posts': [], 'personal_refuse': False, 'personal_gets': 0, 'xplane': None, 'xplane_posts': [], 'xplane_gets': 0, 'xplane_answer': None, 'xplane_build': None,
@@ -1387,7 +1413,7 @@ def _pub_open(c, st_sync, gesture=True, result=None, delay=0, launcher=None, hol
         st = _launcher(c, views, sync=st_sync, meta=meta, inventory=inventory, verbs=verbs, cycle=cycle)
         st['status'] = status      # what base/status answers (the states of the zones: a workstation reads them whatever its data folder is)
         c.page.add_init_script(_SYNC_JS)
-        _open(c, _fixture()[0])
+        _open(c, _fixture(repo=not _is_norepo(st_sync))[0])
         return st
     _sync_cfg(c, gesture, result, delay, hold)       # the next ones: the same page, another configuration at the next load
     launcher['sync'] = st_sync
@@ -2720,6 +2746,7 @@ def _unit(key, lang, n):
 
 
 # ------------------------------------------------------------------------------------------------------ L18
+_NOPUB_JS = """(() => { if (window.__stub) window.__stub.publication = { base: {}, proc: { cycles: {}, inForce: null }, vfr: null, aircraft: null } })()"""
 _FRESH_JS = """(() => { try { if (sessionStorage.getItem('__freshFr') && window.__stub) { const b = window.__stub.publication.base; b.fr = b.es } } catch {} })()"""
 
 
@@ -7110,6 +7137,11 @@ def _l89_item(i, reg, dl, build=(1, 1), pub=(1, 0, 0), zones=None, why=None, han
 
 def _l89_cycle(world):
     """base/cycle from a LIVE `world` (the test flips `sia_seen` between steps): ten sources counted + one the publisher no longer offers; with `zone`, the view of that country (K182)."""
+    today, cur, prev, nxt = _cycles()
+    clock = bool(world.get('clock'))    # `clock`: the cycle of the list is the one of the DAY of the case (as the header of the page); without it, the fixed world of the cycle 2611 that the cases of the family read
+    CYC, NXT = (cur.isoformat(), nxt.isoformat()) if clock else ('2026-10-29', '2026-11-26')
+    IDS = {'inForce': _airac_id(cur), 'next': _airac_id(nxt)} if clock else {'inForce': '2611', 'next': '2612'}
+
     def answer(args):
         seen = world['sia_seen']
         sia = _l89_item('sia', 'hand', {'state': 'waiting' if seen else 'missing'}, (1, 0), (0, 1, 0), ['fr'], 'newer-in-downloads' if seen else 'no-file',
@@ -7119,14 +7151,14 @@ def _l89_cycle(world):
         lfv = _l89_item('lfv', 'hand', {'state': 'missing'}, (1, 0), (0, 1, 0), ['se'], 'no-file', {'link': 'https://lfv.example/', 'expected': ['AIP_OFFLINE.zip'], 'inDownloads': []})
         story = world.get('dircam_story')   # L119: a coherent story for DIRCAM - nothing taken (« missing », the file not seen) until the launcher has received the PDF, then taken (« done », the file seen in the upload folder)
         have = not story or world.get('dircam_in')
-        dircam = _l89_item('dircam', 'hand', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-11-02T08:00:00Z'} if have else {'state': 'missing'}, (1, 1 if have else 0), (1, 0, 0) if have else (0, 1, 0), ['fr'], None if have else 'no-file',
+        dircam = _l89_item('dircam', 'hand', {'state': 'done', 'cycle': CYC, 'at': '2026-11-02T08:00:00Z'} if have else {'state': 'missing'}, (1, 1 if have else 0), (1, 0, 0) if have else (0, 1, 0), ['fr'], None if have else 'no-file',
                            {'link': 'https://sia.example/info_dircam', 'expected': ['MIAM_OACI_ENR 5.7.pdf'], 'inDownloads': ['MIAM_OACI_ENR 5.7.pdf'] if story and have else []})
         mora = _l89_item('mora', 'local', {'state': 'n/a'}, (5, 5), (5, 0, 0))
-        faa = _l89_item('faa', 'auto', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-11-02T08:00:00Z'}, (1, 1), (0, 1, 0), ['us'])
+        faa = _l89_item('faa', 'auto', {'state': 'done', 'cycle': CYC, 'at': '2026-11-02T08:00:00Z'}, (1, 1), (0, 1, 0), ['us'])
         navcan = _l89_item('navcan', 'auto', {'state': 'missing'}, (1, 0), (0, 1, 0), ['ca'], 'not-downloaded')
         xplane = _l89_item('xplane', 'local', {'state': 'n/a'}, (5, 3), (3, 2, 0), None, None, None, ['X-Plane <img src=x onerror=window.__pwn=1>', 'X-Plane', 'X-Plane', 'X-Plane'])
-        openaip = _l89_item('openaip', 'auto', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-11-02T08:00:00Z'}, (5, 5), (5, 0, 0))
-        enaire = _l89_item('enaire', 'auto', {'state': 'done', 'cycle': '2026-10-29', 'at': '2026-11-02T08:00:00Z'}, (1, 1), (1, 0, 0), ['es'])
+        openaip = _l89_item('openaip', 'auto', {'state': 'done', 'cycle': CYC, 'at': '2026-11-02T08:00:00Z'}, (5, 5), (5, 0, 0))
+        enaire = _l89_item('enaire', 'auto', {'state': 'done', 'cycle': CYC, 'at': '2026-11-02T08:00:00Z'}, (1, 1), (1, 0, 0), ['es'])
         ukmil = _l89_item('ukmil', 'hand', {'state': 'unavailable'}, (1, 0), (0, 0, 1), ['gb'], 'unavailable-at-publisher', {'link': 'https://ukmil.example/', 'expected': ['ENR-5-2.pdf'], 'inDownloads': []}, None, {'since': '2025-11'})
         items = [mora, openaip, enaire, dircam] if world.get('done') else [mora, faa, navcan, xplane, lfv, openaip, nats, enaire, sia, dircam, ukmil]
         local = None
@@ -7136,7 +7168,7 @@ def _l89_cycle(world):
             local = [{'id': 'mora', 'label': _L89_LABEL('MORA'), 'at': '2026-11-05T08:00:00Z', 'personal': False, 'zoneCount': 5},
                      {'id': 'xplane', 'label': _L89_LABEL('X-Plane'), 'at': None, 'personal': False, 'zoneCount': 3},
                      {'id': 'gebco', 'label': [f'GEBCO {l} {inj}' for l in ('fr', 'en', 'de', 'es')], 'at': '2026-10-20T09:00:00Z', 'personal': True, 'zoneCount': 0}]
-        res = {'ok': True, 'cycle': {'inForce': '2026-10-29', 'next': '2026-11-26', 'ids': {'inForce': '2611', 'next': '2612'}}, 'items': items, 'unavailable': ['ukmil'], 'next': world.get('next', {'cycle': '2026-11-26', 'items': []}), 'unread': world.get('unread', [])}
+        res = {'ok': True, 'cycle': {'inForce': CYC, 'next': NXT, 'ids': IDS}, 'items': items, 'unavailable': ['ukmil'], 'next': world.get('next', {'cycle': NXT, 'items': []}), 'unread': world.get('unread', [])}
         if local is not None:
             res['local'] = local
         # world['next'] / world['unread']: the cycle after and what is seen but not read (lot C)
@@ -19872,7 +19904,7 @@ def k1815(c):
       'K', tags=('data',), designs=('standard',), night=False,
       rule='the ergonomist, 16 Dec 2026 (batch 4): the pages that need the charts read send the pilot to the line « Cartes du poste » of Données (Procédures › Cartes du poste › Lire les cartes), on the model of wantRoute (route.js)')
 def k1818(c):
-    cfg, _ = _fixture()
+    cfg, _ = _fixture(repo=False)
     st = _launcher(c, verbs=_CHARTS_VERBS, sync=(200, {'repo': False}), meta={'dataGit': False})      # a workstation with no data repository, as in K1815: the header of the frame reads « this device only », never a sync error
     st['charts_local'] = _charts_state(10, 4, 1)
     _open(c, cfg, target='data?source=charts')
@@ -19901,12 +19933,12 @@ def k1820(c):
     lang = c.lang
     c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
     _sync_cfg(c, True)
-    st = _launcher(c, [], verbs=_real_verbs(), sync=(200, {'repo': False}), meta={'dataGit': False}, inventory=_INV, cycle=_l89_cycle({'sia_seen': False, 'done': True}))
+    st = _launcher(c, [], verbs=_real_verbs(), sync=(200, {'repo': False}), meta={'dataGit': False}, inventory=_INV, cycle=_l89_cycle({'sia_seen': False, 'done': True, 'clock': True}))   # the list follows the clock of the case: the same cycle as the header
     c.page.add_init_script(_SYNC_JS)
     c.page.add_init_script(_L173_HOLD_JS)
     c.page.add_init_script(_L1820_SHORT_JS)
     st['status'] = _ALL_OK()
-    cfg, _ = _fixture()
+    cfg, _ = _fixture(repo=False)
     _open(c, _sized(cfg))
     _all_open(c)
     loading = norm(tx(TX, 'stateLoading', lang))
@@ -20004,7 +20036,9 @@ def k1821(c):
          'afterwards: no orange line, no mark, no button, no « … », « Tout est à jour. »', what='after Yes')
     # ---- 2. no repository: an old publication gives no line and no mark; the zones are up to date and nothing is left to do
     st['sync'] = (200, {'repo': False})
-    c.page.reload()   # the stub is built again by the init script: France is published a cycle behind again
+    _BENCH['norepo'] = True
+    c.page.add_init_script(_NOPUB_JS)   # no repository, nothing published (the impossible state is not made): the stub's publication is emptied after its own script
+    c.page.reload()   # the stub is built again by the init script
     _head(c)
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the sentence and the line of the missing repository')
