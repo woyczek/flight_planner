@@ -20004,3 +20004,38 @@ def k1821(c):
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length === 1 && !!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the sentence and the line of the missing repository')
     c.eq([lines(), c.count('[data-all-fresh]'), c.count('[data-update-all] [data-verb=all]')], [[], 1, 0], 'no repository: no orange line, no mark, « Tout est à jour. » and no button (nothing to do, nothing to publish)', what='no repository')
     c.check_errors()
+
+
+@case('K1822', 'Données: an operation holds the post and no state is being read — the state is DEFERRED, not unknown: « L\u2019état de votre base sera lu à la fin de l\u2019opération en cours ({op}). » with the operation named when the screen knows it, the plain sentence when not, never « n\u2019est pas connu » (which stays for « no launcher » and « no base/status » only)',
+      'K', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 16 Dec 2026 (busy phase of the loading): the sentence of K1812 (deferredText, the operation named by the existing mechanism, no « ({op}) » without a name), the grey reason of the buttons stays the one of greyBusyHtml, once per group')
+def k1822(c):
+    lang = c.lang
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    _sync_cfg(c, True)
+    st = _launcher(c, [], verbs=_VERBS)      # the launcher lists base/status and serves no state: the first read fails at once, its retry is 10 s away (no read in progress)
+    c.page.add_init_script(_SYNC_JS)
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.wait(1500)
+    setup = lambda s: c.js("async (s) => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); Object.assign(St.S, s); P.renderBuild() }", s)
+    sentence = lambda: norm(c.text('[data-state-sentence]'))
+    stem = norm(_trow('stateUnknown', lang).split('{r}')[0]).strip(' :')
+    text = lambda: norm(c.js("document.querySelector('[data-module=data]').innerText"))
+    c.eq(sentence(), norm(_trow('stateLoading', lang)), 'nothing runs and the reading is pending: « Lecture de l\u2019état de la base… »', what='loading')
+    # an operation the screen names (« Tout mettre à jour »)
+    setup({'updating': True})
+    c.eq(sentence(), norm(_trow('stateDeferredNamed', lang).replace('{op}', norm(_trow('updateAll', lang)))), 'an operation runs: the state will be read at its end, and which operation', what='named')
+    c.eq([stem in text(), c.count('[data-state-loading]'), c.js("document.querySelector('[data-build] [data-verb=update]')?.disabled")], [False, 0, True], 'never « n\u2019est pas connu », no « Lecture… », the update button is the usual one and grey', what='named, the rest')
+    if lang == 'fr' and c.width == 390:
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+        c.shot('K1822_390_fr_busy.png')
+    # an operation the screen cannot name: the plain sentence, without « ({op}) »
+    setup({'updating': False, 'other': {'id': 'x'}})
+    c.eq(sentence(), norm(_trow('stateDeferred', lang)), 'an operation the screen cannot name: the plain sentence', what='plain')
+    c.ok('{op}' not in sentence() and '()' not in sentence() and stem not in text(), sentence(), 'no empty « () », no « n\u2019est pas connu »')
+    # free again: back to the reading
+    setup({'other': None})
+    c.eq(sentence(), norm(_trow('stateLoading', lang)), 'the operation is over: « Lecture… » again (the reading does run)', what='free')
+    c.check_errors()

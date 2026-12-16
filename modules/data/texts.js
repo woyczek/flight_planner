@@ -1297,6 +1297,17 @@ export const TX = {
     'Der Zustand Ihrer Basis ist nicht bekannt: {r}.', 'No se conoce el estado de su base: {r}.'
   ],
   // le chargement de la page : la lecture de l'état de la base tourne (aucun état montré, aucun bouton) ; sa fin dit l'état, son échec ou son silence dit la cause (stateFailed, puis la phrase du cadre : ctx.launcher.state)
+  // une opération tient le poste et aucune lecture n'est en cours : l'état est DIFFÉRÉ, pas inconnu ; la phrase suit celle de K1812 (SOG-0929 d, deferredText : l'opération nommée quand l'écran sait la nommer, sinon la phrase seule)
+  stateDeferred: ['L’état de votre base sera lu à la fin de l’opération en cours.',
+    'The state of your base will be read when the running operation ends.',
+    'Der Zustand Ihrer Basis wird gelesen, sobald der laufende Vorgang endet.',
+    'El estado de su base se leerá al terminar la operación en curso.'
+  ],
+  stateDeferredNamed: ['L’état de votre base sera lu à la fin de l’opération en cours ({op}).',
+    'The state of your base will be read when the running operation ends ({op}).',
+    'Der Zustand Ihrer Basis wird gelesen, sobald der laufende Vorgang endet ({op}).',
+    'El estado de su base se leerá al terminar la operación en curso ({op}).'
+  ],
   stateLoading: ['Lecture de l’état de la base…', 'Reading the state of the base…', 'Der Zustand der Basis wird gelesen…',
     'Leyendo el estado de la base…'
   ],

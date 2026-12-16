@@ -32,7 +32,7 @@ export const TIMING = {
   statusLoadMs: 3e4 // la lecture de l'état de la base qui n'est pas revenue après ce délai est dite non revenue (la cause est celle du cadre) ; un objet, pour que les cas le raccourcissent
 };
 export const STATUS_RETRY_MS =
-  1e4; // une lecture COMPLÈTE de base/status qui n'a pas abouti : UNE relance automatique après ce délai, puis le bouton « Réessayer » (SOG-0511)
+  1e4; // une lecture COMPLÈTE de base/status qui n'a pas abouti : UNE relance automatique après ce délai, puis le bouton « Réessayer » (SOG-0511). La mesure : une lecture normale revient en quelques secondes au plus ; une seule relance dans ce délai suffit donc, la tête dit « Lecture… » jusque-là, puis l'échec et sa cause
 export const PERSONAL = 'cache/data/personal.json'; // { sources: [id], updated_at } : sources personnelles cochées, mémorisées (SOG-0079)
 export const ROUTE_MEM =
   'cache/data/route.json'; // { rad: [dates], fra: [dates], at, commit } : les cycles RAD et points FRA importés sur ce poste (SOG-0125)

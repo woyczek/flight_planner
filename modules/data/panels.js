@@ -65,6 +65,7 @@ import {
 import {
   busyCardHtml,
   busyName,
+  deferredText,
   greyReasonHtml
 } from './busy.js';
 import {
@@ -867,10 +868,9 @@ export function zoneRowInner(z) {
 }
 /** Pourquoi l'état de la base n'est pas dit : le lanceur manque, ou il ne connaît pas base/status (rien ne peut être tenté) ; '' sinon (une lecture est possible : voir statusPhase). */
 function stateWhy() {
-  return !S.ctx.launcher ? tt(TX.greyReason['no-launcher']) : !statusKnown() ? tt(TX.greyReason['unknown-verb']) : statusPhase() ===
-    'busy' ? tt(TX.greyReason.busy) : '';
+  return !S.ctx.launcher ? tt(TX.greyReason['no-launcher']) : !statusKnown() ? tt(TX.greyReason['unknown-verb']) : '';
 }
-/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'busy' (une opération tourne et aucune lecture n'est en cours : le lanceur ne lit pas l'état pendant ce temps ; la tête reste celle de tous les jours, avec « une opération est en cours » pour cause, ses boutons gris pour la leur), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
+/** Où en est la lecture de l'état de la base quand AUCUN état n'est montré : 'blocked' (pas de lanceur, ou il ne connaît pas base/status : rien ne peut être tenté, stateWhy le dit), 'busy' (une opération tourne et aucune lecture n'est en cours : le lanceur ne lit pas l'état pendant ce temps, il est DIFFÉRÉ, pas inconnu ; la tête reste celle de tous les jours, sa phrase dit que l'état sera lu à la fin de l'opération en cours, nommée quand l'écran sait la nommer ; ses boutons sont gris pour leur raison), 'failed' (la lecture a échoué deux fois ou n'est pas revenue
  *  dans le délai : stateFailed et la cause du cadre), 'loading' (elle tourne, ou va partir : « Lecture de l'état de la base… », ni bouton ni « état non lu ») ; '' quand un état est montré. */
 export function statusPhase() {
   if (S.status) return '';
@@ -948,7 +948,8 @@ function stateHeadHtml() {
     });
   const parts = groups ? ZONE_KEYS.filter(k => groups[k].length) : [],
     phase = statusPhase(),
-    tail = !groups ? phase === 'loading' ? `<span data-state-loading role="status">${esc(tt(TX.stateLoading))}</span>` : phase === 'failed' ? esc(failedText()) : esc(tt(TX.stateUnknown, {
+    tail = !groups ? phase === 'busy' ? esc(deferredText(TX.stateDeferred, TX.stateDeferredNamed)) : phase === 'loading' ? `<span data-state-loading role="status">${esc(tt(TX.stateLoading))}</span>` :
+    phase === 'failed' ? esc(failedText()) : esc(tt(TX.stateUnknown, {
       r: stateWhy()
     })) : parts.length ? `${esc(tt(TX.stateBase))} ${parts.map((k, i) => `<span class="d-pi">${i ? '<span class="d-sep" aria-hidden="true">· </span>' : ''}<button type="button" data-act="zone-filter" data-filter="${k}" aria-expanded="${S.zoneFilter === k}">${esc(bal(k, groups[k].length))}</button></span>`).join(' ')}` : esc(tt(TX.stateEmpty)),
     open = groups && S.zoneFilter && groups[S.zoneFilter]?.length ? S.zoneFilter : null;
