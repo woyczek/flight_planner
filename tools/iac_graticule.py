@@ -170,6 +170,12 @@ def _graduations(labels, hz, vt):
     return lats, lons, skew
 
 
+def _distinct(found):
+    """How many graduations `found` (`[degrees, letter, position]`) holds: the same value west and east of Greenwich is two; a label with no letter beside the same value with one is that one, printed twice."""
+    signed = {(round(v, 5), l) for v, l, _p in found}
+    return len({(v, l) for v, l in signed if l or not any(w == v and m for w, m in signed)})
+
+
 def read(page):
     """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
     the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
@@ -186,7 +192,7 @@ def read(page):
     hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
     vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
     lats, lons, skew = _graduations(words, hz, vt)
-    if min(len({(round(v, 5), l) for v, l, _p in lats}), len({(round(v, 5), l) for v, l, _p in lons})) < 2:      # this reading cannot calibrate the page (`fit`): only THEN read again, so that no calibrated page ever changes
+    if min(_distinct(lats), _distinct(lons)) < 2:      # this reading cannot calibrate the page (`fit`): only THEN read again, so that no calibrated page ever changes
         close = text.extract_words(x_tolerance=1.5, y_tolerance=LINE_PT, keep_blank_chars=True)
         for w in close:
             w['text'] = w['text'].replace('\x92', '’').strip()

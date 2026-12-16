@@ -6070,6 +6070,11 @@ def k1836(c):
     page.extract_words = lambda **kw: asked.append(kw.get('y_tolerance')) or words(**kw)
     cal, why = G.fit(G.read(page), (0.0, 48.5))
     c.eq((asked, why, cal is not None), ([None], None, True), 'the same minutes west and east of Greenwich are two graduations: the page is not read again', what='greenwich')
+    page, asked = _graticule_page(lons=('001° 20’ E', '001° 20’')), []      # one meridian, printed with its letter and without
+    words = page.extract_words
+    page.extract_words = lambda **kw: asked.append(kw.get('y_tolerance')) or words(**kw)
+    G.read(page)
+    c.eq(asked, [None, G.LINE_PT], 'a label without a letter beside the same value with one is that graduation: the page is read again', what='greenwich inverse')
     c.eq(sorted(round(v, 4) for v, _l, _p in enough['lats']), [48.3333, 48.5], 'a page that the first grouping calibrates is left as it was: nothing is added to it', what='unchanged')
     cal, why = G.fit(chained, (4 / 3, 48.5))
     c.eq((why, cal is not None), (None, True), 'the chart is calibrated', what='calibrated')
