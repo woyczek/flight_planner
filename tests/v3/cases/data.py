@@ -20107,7 +20107,7 @@ def k1823(c):
     _open(c, _sized(cfg))
     _all_open(c)
     c.until("document.querySelectorAll('[data-state-sentence] [data-filter]').length >= 1", timeout=15000, what='the state is read')
-    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], pubNow: TX.d4.doPublishNow[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { stale: TX.state['stale-cycle'][i], today: TX.ageToday[i], toPub: TX.state.unpublished[i], pub: TX.d4.doPublish[i], pubNow: TX.d4.doPublishNow[i], left: TX.d4.doLeft[i], by: TX.staleBy[i].split('{s}')[0].trim() } }", li)
     body = lambda: norm(c.js("document.querySelector('[data-module=data]').textContent"))
     what = lambda: norm(c.js("[...document.querySelectorAll('[data-update-all] .d-what')].map(e => e.textContent).join(' ')"))
     # ---- 1. with a repository: the words are there
@@ -20134,7 +20134,7 @@ def k1823(c):
     c.until("!!document.querySelector('[data-publish-state=norepo]')", timeout=12000, what='the line « no repository » is drawn')
     t = body()
     c.eq([norm(W[k]) in t for k in ('stale', 'today', 'toPub', 'pub')], [False] * 4, 'no repository: no « Cycle dépassé », no « publié aujourd\u2019hui », no « À publier », no « publier une seule fois »', what='no word')
-    c.ok(norm(W['pub']) not in what() and norm(W['pubNow']) not in what(), what(), 'the button does not promise a publication')
+    c.ok(norm(W['pub']) not in what() and norm(W['pubNow']) not in what() and norm(W['left']) not in what(), what(), 'the button does not promise a publication, nor say one is left')
     c.check_errors()
 
 
@@ -20236,7 +20236,7 @@ def k1826(c):
     cfg, _ = _fixture()
     _open(c, _sized(cfg))
     _all_open(c)
-    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { pub: TX.d4.doPublish[i], now: TX.d4.doPublishNow[i] } }", ['fr', 'en', 'de', 'es'].index(lang))
+    W = c.js("async (i) => { const { TX } = await import('/modules/data/texts.js'); return { pub: TX.d4.doPublish[i], now: TX.d4.doPublishNow[i], left: TX.d4.doLeft[i] } }", ['fr', 'en', 'de', 'es'].index(lang))
     state = lambda: c.js("(() => { const b = document.querySelector('[data-update-all] [data-update-row] button'), w = document.querySelector('[data-update-all] [data-update-plan]'); return { verb: b ? b.dataset.verb : null, label: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', plan: w ? w.textContent.replace(/\\s+/g, ' ').trim() : '', fresh: !!document.querySelector('[data-all-fresh]') } })()")
 
     def reload():
@@ -20256,7 +20256,7 @@ def k1826(c):
         if s['verb'] == 'all':
             c.ok(says, s, f'{what}: the button of the chain says the publication at the end')
         elif s['verb'] == 'update':
-            c.ok(not says, s, f'{what}: the base-only button publishes nothing and says no word of publication')
+            c.ok(not says and norm(W['left']) in norm(s['plan']), s, f'{what}: the base-only button does not publish and its line says what is left: « Reste à publier la base. »')
     # ---- 1. the zones are up to date, something to send: the publication alone
     c.until("!!document.querySelector('[data-update-all] [data-update-row] button')", timeout=12000, what='the button')
     s = state()
@@ -20267,6 +20267,9 @@ def k1826(c):
     reload()
     s = state()
     rule(s, 'a zone to rebuild')
+    if s['verb'] == 'update':
+        pub = _publish_state(c)
+        c.eq([pub['disabled'], pub['reason']], [False, None], 'what is left to send is on the card « Publier la base » (live, with what it will send)', what='card')
     shot('2_une_zone_a_reconstruire')
     # ---- 3. nothing to send, everything up to date: « Tout est à jour. »
     st['status'] = _ALL_OK()

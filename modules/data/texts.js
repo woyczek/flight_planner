@@ -4348,6 +4348,10 @@ export const TX = {
     setOk: ['à jour', 'up to date', 'aktuell', 'al día'],
     doSets: ['mettre à jour {s}', 'update {s}', '{s} aktualisieren', 'actualizar {s}'],
     doPublishNow: ['publier la base', 'publish the base', 'die Basis veröffentlichen', 'publicar la base'],
+    // la base seule (le verbe `update` ne publie pas) : avec un dépôt, la ligne dit ce qui reste après, avec les mots de la carte « Publier la base »
+    doLeft: ['Reste à publier la base.', 'The base is still to be published.', 'Die Basis ist noch zu veröffentlichen.',
+      'Queda por publicar la base.'
+    ],
     doPublish: ['publier une seule fois à la fin', 'publish once at the end', 'am Ende einmal veröffentlichen',
       'publicar una sola vez al final'
     ],
