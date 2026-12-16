@@ -322,18 +322,21 @@ function drawSide() {
   );
 }
 
-/** « Retirer ce verdict » (ou « Annuler le retrait ») et sa conséquence : seulement sur le poste qui livre, pour une carte dont le verdict est livré ;
- *  une fois le retrait écrit, plus de bouton (on le défait en posant un verdict). */
+/** « Retirer ce verdict » (ou « Annuler le retrait ») sur toute carte qui porte un verdict, et la ligne grise qui dit la suite. Ce qui n'écrit rien pour
+ *  l'export (un verdict plus ancien revient, ou le verdict est simplement ôté) se fait partout ; le reste seulement sur le poste qui livre. */
 function withdrawGesture(c) {
-  // un seul geste, un seul nom ; la ligne grise dit le cas, et un verdict jamais sorti du poste n'en a pas (rien à écrire : « Annuler » de la note le rend)
   const undo = c.withdrawal === 'todo',
-    never = !undo && M.unshipped(c) && c.delivery === 'todo',
-    why = M.unshipped(c) ? TXP.withdrawSavedWhy : TXP.withdrawWhy;
+    back = undo ? null : c.withdrawTo,
+    never = !undo && !back && M.neverLeft(c);
   if (!(undo || M.withdrawable(c)) || typeof V.ctx.aerodb?.chartWithdraw !== 'function') return '';
-  // ce qui est livré ou enregistré ne se retire que sur le poste qui livre ; son propre verdict jamais enregistré, partout
-  if (!never && !V.ship?.delivers()) return '';
-  return `<button type="button" class="f-btn" data-gesture="${undo ? 'withdrawUndo' : 'withdraw'}" ${V.writing ? 'disabled' : ''}>${esc(t(undo ? TXP.withdrawUndo : TXP.withdraw))}</button>${undo || never ? '' :
-    `<p class="pl-why" data-withdraw-why>${esc(t(why))}</p>`}`;
+  if (!back && !never && !V.ship?.delivers()) return '';
+  // la ligne grise : ce qui revient dessous, ou ce que l'export en fera ; rien quand le verdict est simplement ôté, ni quand le lanceur le refusera
+  const why = back ? M.fill(t(TXP.withdrawBack[back.from]), {
+    v: t(TXP.ship.act[back.v])
+  }) : never ? '' : M.unshipped(c) ? t(TXP.withdrawSavedWhy) : c.source === 'delivered' || c.delivery === 'delivered' ? t(TXP
+    .withdrawWhy) : '';
+  return `<button type="button" class="f-btn" data-gesture="${undo ? 'withdrawUndo' : 'withdraw'}" ${V.writing ? 'disabled' : ''}>${esc(t(undo ? TXP.withdrawUndo : TXP.withdraw))}</button>${undo || !why ? '' :
+    `<p class="pl-why" data-withdraw-why>${esc(why)}</p>`}`;
 }
 
 /** Poser ou défaire le retrait d'un verdict livré (chartWithdraw / chartWithdrawUndo) ; la carte relue remplace l'ancienne, le plan est relu. */
@@ -362,9 +365,11 @@ async function withdraw(undo) {
   if (r.card.status === 'nogrid') me.open.add(r.card.icao);
   me.ship.refresh();
   draw();
-  // un verdict jamais enregistré est ôté pour de bon : le jeton rendu le fait revenir par « Annuler », comme après un verdict
-  if (!undo && r.token) note(M.fill(t(TXP.noteWithdrawn), {
-    t: nameOf(r.card)
+  // rien n'est écrit pour l'export (verdict ôté, ou revenu au précédent) : le jeton rendu le fait revenir par « Annuler », comme après un verdict
+  const back = r.withdrawTo;
+  if (!undo && r.token) note(M.fill(t(back ? TXP.noteBack[back.from] : TXP.noteWithdrawn), {
+    t: nameOf(r.card),
+    v: back ? t(TXP.ship.act[back.v]) : ''
   }), 'ok', {
     key: NOTE,
     at: 'gesture',
@@ -597,6 +602,7 @@ const norm = r => r?.state === 'ok' ? {
   ok: !!r.card,
   card: r.card,
   token: r.token,
+  withdrawTo: r.withdrawTo,
   reason: r.card ? undefined : 'unknown'
 } : r && Object.hasOwn(r, 'ok') ? r : {
   ok: false,

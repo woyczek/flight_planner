@@ -149,14 +149,17 @@ def _stub(cfg):
         repo: true, ...('planAbsent' in cfg ? { deliveredAbsent: cfg.planAbsent } : {}), exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
           .concat(cfg.cards.filter(c => c.withdrawal === 'todo' || c.withdrawal === 'exported').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
+          .concat(cfg.cards.filter(c => c.keptWithdrawn).map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: 'good' })))
           .concat(structuredClone(cfg.shipExtra || [])) };
       // the real plan (tools/charts_delivery.py): `entries` holds what the export will hold, `toExport` counts only what is NOT in it yet
       const plain = A.chartDeliveryPlan;
-      A.chartDeliveryPlan = async () => { const p = await plain(); return p.state === 'ok' ? { ...p, toExport: cfg.shipToExport ?? p.entries.length - cfg.cards.filter(c => c.withdrawal === 'exported').length } : p };
+      A.chartDeliveryPlan = async () => { const p = await plain(); return p.state === 'ok' ? { ...p, toExport: cfg.shipToExport ?? p.entries.length - cfg.cards.filter(c => c.withdrawal === 'exported' || c.keptWithdrawn).length } : p };
       const mine = k => cfg.cards.find(c => key(c) === key(k));
       // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
       cfg.before = {};
       A.chartWithdraw = async k => { (cfg.withdraws = cfg.withdraws || []).push(k); const i = cfg.cards.findIndex(c => key(c) === key(k)), c = cfg.cards[i];
+        if (c.withdrawTo) { const b = c.withdrawTo, token = 'w' + i; cfg.hist[token] = structuredClone(c); delete c.withdrawTo; delete c.deliveredBehind;
+          Object.assign(c, { verdict: b.v, source: b.from === 'export' ? 'local' : 'delivered', delivery: b.from === 'export' ? 'exported' : 'delivered', status: b.v === 'bad' ? 'refused' : 'verified' }); return { state: 'ok', card: structuredClone(c), token, withdrawTo: b } }
         if (c.source === 'local' && c.delivery === 'todo' && !c.deliveredBehind) { const token = 'w' + i; cfg.hist[token] = structuredClone(c); for (const f of ['verdict', 'source', 'delivery']) delete c[f]; Object.assign(c, { status: 'pending', method: 'grid' }); return { state: 'ok', card: structuredClone(c), token } }
         if (c.source !== 'delivered' && !(c.source === 'local' && c.delivery === 'exported' && !c.deliveredBehind)) return { state: 'refused', reason: c.verdict ? 'local-verdict' : 'no-delivered' };
         cfg.before[key(c)] = structuredClone(c); for (const f of ['verdict', 'source', 'delivery']) delete c[f];
@@ -2341,7 +2344,7 @@ def l1446(c):
         c.eq(c.count(line), 0, what + ': no line')
 
 
-@case('L1447', 'Cartes: a verdict saved in the export and not delivered is withdrawn by the same gesture, « Retirer ce verdict », with the grey line of its case; none above a delivered verdict', 'L',
+@case('L1447', 'Cartes: a verdict saved in the export and not delivered is withdrawn by the same gesture, « Retirer ce verdict », with the grey line of its case; above a delivered verdict no grey line, and the refusal says why', 'L',
       tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='SOG-0938 (part 2) and the words of the ergonomist, 16 December 2026: one gesture, one name')
 def l1447(c):
@@ -2352,10 +2355,14 @@ def l1447(c):
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
     fr = c.lang == 'fr'
     _pick(c, SHA['ils'], 'LFXB', 'verified')
-    c.ok('withdraw' not in c.js(gest), str(c.js(gest)), 'above a delivered verdict the launcher refuses: no button')
+    c.ok('withdraw' in c.js(gest) and not c.count('[data-planches] [data-withdraw-why]'), str(c.js(gest)), 'above a delivered verdict: the button, no grey line')
+    c.tap('[data-planches] [data-gesture=withdraw]')
+    c.until("(window.__pl.withdraws || []).length === 1 && window.__notes.length > 0", what='the launcher refuses, and the page says it')
+    if fr:
+        c.ok(c.js("() => window.__notes.some(n => n.startsWith('Ce verdict remplace un verdict livré\u202f: pour en changer, donnez un autre verdict.'))"), str(c.js('() => window.__notes')), 'why, and what to do')
     _pick(c, SHA['rnav'], 'LFXA', 'verified')      # never saved: no grey line, and « Annuler » of the note gives it back
     c.tap('[data-planches] [data-gesture=withdraw]')
-    c.until("(window.__pl.withdraws || []).length === 1 && [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Annuler')", what='the note of the withdrawal, with « Annuler »')
+    c.until("(window.__pl.withdraws || []).length === 2 && [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Annuler')", what='the note of the withdrawal, with « Annuler »')
     if fr:
         c.ok(c.js("() => window.__notes.some(n => n.startsWith('LFXA · Approche RNAV RWY 09\u202f: verdict retiré'))"), str(c.js('() => window.__notes')), 'what the note says')
     c.eq(c.count('[data-planches] [data-gesture=withdrawUndo]'), 0, 'nothing to cancel in the export: no « Annuler le retrait »')
@@ -2377,7 +2384,7 @@ def l1448(c):
     import sys
     import tempfile
     from pathlib import Path
-    from lib import ROOT, aero_docs
+    from lib import ROOT, AERO_CYCLE, aero_docs
     sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
     from cases.chart_pages import Data, document, entry, raw, _mod
     A = _mod()
@@ -2387,7 +2394,7 @@ def l1448(c):
     sha_of = lambda b: hashlib.sha256(b).hexdigest()
     georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [10.0, 20.0, 410.0, 575.0],
               'corners': [[1.45, 44.45], [1.55, 44.45], [1.55, 44.55], [1.45, 44.55]]}
-    pages = [entry(A, sha256=sha_of(b), page=1, aerodrome='LFXA', genres=['VAC'], title=title, titleFrom='page', genreFrom='review', georef=g, bytes=len(b))
+    pages = [entry(A, sha256=sha_of(b), page=1, aerodrome='LFXA', genres=['VAC'], title=title, titleFrom='page', genreFrom='review', georef=g, bytes=len(b), cycle=AERO_CYCLE)
              for b, title, g in zip(pdfs, ('VAC calée inventée', 'VAC sans calage inventée'), (georef, None))]
     pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -2454,6 +2461,33 @@ def l1448(c):
             c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")
             c.settle()
             _shot(c, 'L1448_retrait_dans_l_export')
+            # and the other branch, with the REAL answer: a « wrong » given over a saved « good » comes back to it, with no mark of a withdrawal
+            close = "() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())"
+            def card_of(k, gesture):
+                c.tap(f'[data-planches] [data-chip={k}]')
+                c.tap('[data-planches] [data-groups] [data-key]')
+                _seen(c, f"!!document.querySelector('[data-planches] [data-gesture={gesture}]:not([disabled])')", timeout=30000, what=f'the card, with « {gesture} »')
+            c.tap('[data-planches] [data-gesture=good]')
+            _seen(c, "+document.querySelector('[data-planches] [data-chip=verified] small').textContent === 1", timeout=30000, what='« Calage bon » over the withdrawal')
+            c.tap('[data-planches] [data-ship-open]')
+            c.tap('[data-planches] [data-ship-write]')
+            _seen(c, "!document.querySelector('[data-planches] [data-ship-waiting]') && !document.querySelector('[data-planches] [data-ship-write]')", timeout=30000, what='the « good » is saved')
+            c.js(close)
+            card_of('verified', 'bad')
+            c.tap('[data-planches] [data-gesture=bad]')
+            _seen(c, "+document.querySelector('[data-planches] [data-chip=refused] small').textContent === 1", timeout=30000, what='« Calage faux » over the saved « good »')
+            c.js(close)
+            card_of('refused', 'withdraw')
+            _seen(c, "!!document.querySelector('[data-planches] [data-withdraw-why]')", timeout=30000, what='the grey line')
+            c.eq(c.text('[data-planches] [data-withdraw-why]'), 'Revient au verdict déjà dans l’export\u202f: calage bon.', 'what the real launcher says comes back')
+            c.js(close)
+            c.tap('[data-planches] [data-gesture=withdraw]')
+            _seen(c, "[...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Annuler')", timeout=30000, what='the note, with « Annuler »')
+            c.ok(c.js("() => document.body.innerText.includes('revenu au verdict déjà dans l’export, calage bon.')"), 'note', 'what the note says')
+            c.eq((chip('verified'), chip('refused'), c.text('[data-planches] [data-side] .pl-fact strong'), c.count('[data-planches] [data-gesture=withdrawUndo]')),
+                 (1, 0, 'Dans l’export, pas encore dans la suite', 0), 'the saved verdict is back, and nothing says « retiré »')
+            c.tap('button:has-text("Annuler"), a:has-text("Annuler")')
+            _seen(c, "+document.querySelector('[data-planches] [data-chip=refused] small').textContent === 1", timeout=30000, what='« Annuler » gives the « wrong » back')
             c.eq((start['pending'], after['pending'], after['refused']), (1, 1, 0), 'the card goes back under « À vérifier »')
             c.ok('retrait à exporter' in word, str(word), 'with « retrait à exporter » on its line')
             c.ok(any('Livrer mes calages' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
@@ -2467,3 +2501,48 @@ def l1448(c):
             except Exception:
                 proc.kill()
 
+
+@case('L1449', 'Cartes: a verdict newer than what is under it — the grey line « Revient au verdict … » before the gesture, « revenu au verdict … » with « Annuler » after it, and no mark of a withdrawal; on a computer that does not deliver too', 'L',
+      tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0938 and the words of the ergonomist, 16 December 2026: nothing says « retiré » when an older verdict comes back')
+def l1449(c):
+    gest = "() => [...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
+    close = "() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())"
+    marks = "() => /retrait|retiré|withdraw/i.test(document.querySelector('[data-planches] [data-side] .pl-fact')?.textContent + [...document.querySelectorAll('[data-planches] [data-key] .pl-w')].map(e => e.textContent).join(' '))"
+    cs = ship_cards()
+    by = {x['sha256']: x for x in cs}
+    by[SHA['rnav']].update(status='refused', verdict='bad', withdrawTo={'from': 'export', 'v': 'good'})          # a « wrong » over a saved « good »
+    by[SHA['ils']]['withdrawTo'] = {'from': 'delivered', 'v': 'bad'}                                             # a « good » over a delivered « wrong »
+    by[SHA['vac']].update(keptWithdrawn=True, status='verified', verdict='good', source='local', delivery='local-only', localOnly='no-airport')      # a newer « good » that cannot leave: the export keeps the withdrawal
+    _open(c, cards=cs, ship=True)
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
+    fr = c.lang == 'fr'
+    if fr:
+        c.until("/retrait dans l’export/.test(document.querySelector('[data-planches] [data-ship-exported]')?.textContent || '')", what='a withdrawal the export keeps is named a withdrawal')
+        c.ok(c.text('[data-planches] [data-ship-exported]').startswith('1 retrait dans l’export'), c.text('[data-planches] [data-ship-exported]'), 'never counted as a calibration')
+    for n, (sha, icao, chip, line, word, name) in enumerate((
+            ('rnav', 'LFXA', 'refused', 'Revient au verdict déjà dans l’export\u202f: calage bon.', 'revenu au verdict déjà dans l’export, calage bon.', 'export'),
+            ('ils', 'LFXB', 'verified', 'Revient au verdict livré avec la suite\u202f: calage faux.', 'revenu au verdict livré avec la suite, calage faux.', 'livre')), 1):
+        _pick(c, SHA[sha], icao, chip)
+        if fr:
+            c.eq(c.text('[data-planches] [data-withdraw-why]'), line, 'what comes back, said before the gesture')
+        c.js(close)
+        c.settle()
+        _shot(c, f'L1449_revient_{name}_avant')
+        c.tap('[data-planches] [data-gesture=withdraw]')
+        c.until(f"(window.__pl.withdraws || []).length === {n} && [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Annuler')", what='the note, with « Annuler »')
+        if fr:
+            c.ok(c.js(f"() => window.__notes.some(n => n.includes('{word}'))"), str(c.js('() => window.__notes')), 'what the note says')
+        c.ok(not c.js(marks), c.text('[data-planches] [data-side] .pl-fact'), 'no mark of a withdrawal on the card or its line')
+        c.eq(c.count('[data-planches] [data-gesture=withdrawUndo]'), 0, 'no « Annuler le retrait »')
+        _shot(c, f'L1449_revient_{name}_apres')
+        c.tap('button:has-text("Annuler"), a:has-text("Annuler")')
+        c.until(f"(window.__pl.undos || []).length === {n}", what='undone by the token')
+        c.js(close)
+    # nothing is written for the export: the same gesture on a computer that does not deliver
+    c.js("sessionStorage.setItem('pl-ship', 'no-repo')")
+    c.page.reload()
+    c.until("!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=20000, what='the queue is drawn')
+    _pick(c, SHA['rnav'], 'LFXA', 'refused')
+    c.settle()
+    c.ok('withdraw' in c.js(gest), str(c.js(gest)), 'what only comes back needs no repository')

@@ -872,7 +872,7 @@ is shown: by hand on this computer, then delivered, then automatic. A page set a
 for failures) and says « Page écartée · verdict livré ».
 
 **A verdict saved in the export and not delivered** (SOG-0938, 16 Dec 2026) is withdrawn by the same gesture: `source: 'local'`, `delivery: 'exported'`, no
-`deliveredBehind` (above a delivered verdict the launcher answers `local-verdict`: no button). Same button, « Retirer ce verdict »; its grey line says the case:
+`deliveredBehind` (saved over ANOTHER delivered verdict the launcher answers `local-verdict`, said as « Ce verdict remplace un verdict livré : pour en changer, donnez un autre verdict »). Same button, « Retirer ce verdict »; its grey line says the case:
 « Retiré, il n’entrera pas dans la suite. ». « Annuler » after the export was saved makes the same withdrawal. The words after it fit both cases, as the card
 no longer says which: « Retrait à exporter », « Verdict retiré : {v} », in the list « retrait du verdict ({was}) ». Case L1447.
 The banner names a withdrawal as such: « {m} retrait attend d’être livré. », once saved « {m} retrait dans l’export : … » ; with calibrations too,
@@ -909,3 +909,5 @@ scale line and « Enregistrer ce calage », in three titled groups (« Déplacer
 
 **Files**: `planches.js` (the screen), `planches_model.js` (pure), `planches_map.js` (the map pane), `planches_traces.js`,
 `plate_adjust.js`, `planches_ship.js`, `planches_texts.js`; loaded by `module.js` only for this view.
+
+**A verdict newer than what is under it** (16 Dec 2026, cases L1447, L1449, L1448). The button is drawn on every card that carries a verdict. A card with `withdrawTo` (`{ from: 'export' | 'delivered', v }`) says before the gesture « Revient au verdict déjà dans l’export : {v}. » or « Revient au verdict livré avec la suite : {v}. », and after it « {t} : revenu au verdict …, {v}. » with « Annuler »: nothing is written for the export, the card wears no mark of a withdrawal, and the gesture is offered on a computer that does not deliver too. A withdrawal the export keeps under a newer verdict that cannot leave is still counted as a withdrawal by the banner. Refusal `export-unread`: « Le verdict n’a pas été retiré : l’export enregistré n’est pas lu sur ce poste. Signalez-le. ».

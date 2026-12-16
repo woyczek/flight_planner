@@ -150,7 +150,9 @@ export function createShip(host, {
     })).replace('\u0001', `<strong>${esc(n(v))}</strong>`),
     one = (v, a, b) => v === 1 ? a : b,
     /** Les retraits parmi ce que le plan liste, dans l'état donné (`todo` à exporter, `exported` dans l'export) : la ligne du plan dit « retrait », la carte dit où il en est. */
-    withdrawals = state => plan.entries.filter(e => e.verdict === 'withdrawn' && cardOf(`${e.sha}:${e.page}:${e.icao}`)?.withdrawal === state).length,
+    /** L'état du retrait d'une ligne : la marque de sa carte ; sans marque, un verdict plus récent qui ne peut pas partir laisse le retrait dans l'export. */
+    stateOf = c => c?.withdrawal ?? (!c || c.delivery === 'local-only' ? 'exported' : ''),
+    withdrawals = state => plan.entries.filter(e => e.verdict === 'withdrawn' && stateOf(cardOf(`${e.sha}:${e.page}:${e.icao}`)) === state).length,
     /** La phrase de `total` entrées dont `m` retraits : les calages seuls, les retraits seuls, ou les deux (chaque nom à son nombre, le verbe au pluriel). */
     sentence = (total, m, rows) => {
       const k = total - m,

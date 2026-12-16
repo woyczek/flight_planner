@@ -280,7 +280,9 @@ export function badgeOf(c, adjusting = false) {
  *  (`deliveredBehind`), le lanceur refuse : pas de geste. */
 export const unshipped = c => c.source === 'local' && (c.delivery === 'exported' || c.delivery === 'todo') && !c.deliveredBehind;
 /** Le verdict de cette carte peut-il être retiré : livré avec la suite, ou pas encore livré ? */
-export const withdrawable = c => (fromSuite(c) || unshipped(c)) && VERDICTS.includes(c.verdict);
+export const withdrawable = c => VERDICTS.includes(c.verdict);
+/** Un verdict jamais sorti du poste, sans rien dessous : l'ôter n'écrit rien pour l'export. */
+export const neverLeft = c => c.source === 'local' && (c.delivery === 'todo' || c.delivery === 'local-only') && !c.deliveredBehind;
 
 /** Le verdict en vigueur d'une carte, dans le nom de son geste : celui du poste ou celui de la livraison (`verdict` du contrat), ou celui que dit
  *  son état (« faux » = refusée, « pas un plan » = page écartée) ; '' si elle n'en a pas. « Caler à la main » n'en est jamais un : il reste. */

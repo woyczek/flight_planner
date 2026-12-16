@@ -421,10 +421,15 @@ export const TXP = {
     'no-delivered': ['Il n’y a pas de verdict à retirer sur cette carte.', 'There is no verdict to withdraw on this chart.',
       'Auf dieser Karte gibt es kein Urteil zurückzunehmen.', 'No hay ningún veredicto que retirar en esta carta.'
     ],
-    'local-verdict': ['Un verdict de ce poste passe devant le verdict livré : il n’y a rien à retirer ici.',
-      'A verdict of this computer comes before the delivered one: there is nothing to withdraw here.',
-      'Ein Urteil dieses Rechners hat Vorrang vor dem gelieferten: Hier gibt es nichts zurückzunehmen.',
-      'Un veredicto de este equipo tiene prioridad sobre el entregado: aquí no hay nada que retirar.'
+    'local-verdict': ['Ce verdict remplace un verdict livré : pour en changer, donnez un autre verdict.',
+      'This verdict replaces a delivered one: to change it, give another verdict.',
+      'Dieses Urteil ersetzt ein geliefertes: Um es zu ändern, geben Sie ein anderes Urteil ab.',
+      'Este veredicto sustituye a uno entregado: para cambiarlo, dé otro veredicto.'
+    ],
+    'export-unread': ['Le verdict n’a pas été retiré : l’export enregistré n’est pas lu sur ce poste. Signalez-le.',
+      'The verdict was not withdrawn: the saved export is not read on this computer. Report it.',
+      'Das Urteil wurde nicht zurückgenommen: Der gespeicherte Export wird auf diesem Rechner nicht gelesen. Melden Sie es.',
+      'El veredicto no se ha retirado: la exportación guardada no se lee en este equipo. Señálelo.'
     ],
     exported: ['Le retrait est déjà dans l’export : on le défait en posant un verdict.',
       'The withdrawal is already in the export: it is undone by giving a verdict.',
@@ -579,6 +584,23 @@ export const TXP = {
     '{t}: apartada, no es un plano'
   ],
   undo: ['Annuler', 'Undo', 'Rückgängig', 'Deshacer'],
+  // « Retirer ce verdict » quand un verdict plus ancien est dessous : la ligne grise d'avant le geste, puis la note ({v} : le mot court du verdict)
+  withdrawBack: {
+    export: ['Revient au verdict déjà dans l’export : {v}.', 'Goes back to the verdict already in the export: {v}.',
+      'Zurück zum Urteil, das schon im Export steht: {v}.', 'Vuelve al veredicto que ya está en la exportación: {v}.'
+    ],
+    delivered: ['Revient au verdict livré avec la suite : {v}.', 'Goes back to the verdict shipped with the suite: {v}.',
+      'Zurück zum mit der Suite gelieferten Urteil: {v}.', 'Vuelve al veredicto entregado con la suite: {v}.'
+    ]
+  },
+  noteBack: {
+    export: ['{t} : revenu au verdict déjà dans l’export, {v}.', '{t}: back to the verdict already in the export, {v}.',
+      '{t}: zurück zum Urteil, das schon im Export steht, {v}.', '{t}: de vuelta al veredicto que ya está en la exportación, {v}.'
+    ],
+    delivered: ['{t} : revenu au verdict livré avec la suite, {v}.', '{t}: back to the verdict shipped with the suite, {v}.',
+      '{t}: zurück zum mit der Suite gelieferten Urteil, {v}.', '{t}: de vuelta al veredicto entregado con la suite, {v}.'
+    ]
+  },
   noteWithdrawn: ['{t} : verdict retiré', '{t}: verdict withdrawn', '{t}: Urteil entfernt', '{t}: veredicto retirado'],
   undone: ['{t} : verdict annulé', '{t}: verdict undone', '{t}: Urteil zurückgenommen', '{t}: veredicto anulado'],
   // refus et états : jamais muets
