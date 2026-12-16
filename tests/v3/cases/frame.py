@@ -20678,3 +20678,32 @@ def k1755(c):
         if name in ('error', 'norepo'):
             c.shot(f"K1755_{c.width}_{name}.png")
     c.check_errors()
+
+
+@case('K1756', 'keepScroll puts the scroll back after a redraw that shrinks the page, but never undoes a scroll made by the hand in the two frames that follow (the page went back up under the pilot\u2019s finger, one time in ten)',
+      'K', langs4=False, designs=('standard',), screens=True, night=False, tags=('frame',),
+      rule='Essais (L102 at 390: scrollY 70, then 0 a second later, no change in height) read by Data, 16 Dec 2026: keepScroll wrote the old scroll again in two requestAnimationFrame, which cancelled a scrollIntoView or a finger\u2019s momentum made since the redraw; '
+           'the two replays now happen only if the scroll has not moved since the previous restoring')
+def k1756(c):
+    c.open('fuel', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameData && document.getElementById('fSync'))", timeout=20000, what='the frame')
+    c.wait(800)
+    PREP = """() => { document.getElementById('kst')?.remove(); const w = document.createElement('div'); w.id = 'kst'; w.innerHTML = '<div id="kbox" style="height:4000px;background:#ddd"></div>'; document.body.append(w); return true }"""
+    c.js(PREP)
+    # the hand scrolls right after the redraw (a scrollIntoView, a finger\u2019s momentum): the two replays must not bring the page back to where it was
+    r = c.js("""async () => { const { keepScroll } = await import('/frame/lib/dom.js'); const box = document.getElementById('kbox'), d = document.scrollingElement;
+      d.scrollTop = 300; await new Promise(r => setTimeout(r, 100)); const before = d.scrollTop;
+      keepScroll(box, () => { box.innerHTML = '<p>redrawn</p>' }); const kept = d.scrollTop; d.scrollTop = 700; const hand = d.scrollTop;
+      await new Promise(r => setTimeout(r, 400)); return { before, kept, hand, after: d.scrollTop } }""")
+    c.eq([r['before'], r['kept']], [300, 300], 'the redraw keeps the scroll where it was', what='kept')
+    c.eq([r['hand'], r['after']], [700, 700], 'a scroll made by the hand after the redraw is still there 400 ms later', what='the hand')
+    # the guard that stays: a redraw that shrinks the page for a moment (the browser clamps the scroll) and gives it back: the scroll comes back
+    c.js(PREP)
+    r = c.js("""async () => { const { keepScroll } = await import('/frame/lib/dom.js'); const box = document.getElementById('kbox'), d = document.scrollingElement;
+      d.scrollTop = 300; await new Promise(r => setTimeout(r, 100));
+      keepScroll(box, () => { box.style.height = ''; box.innerHTML = '<p>short</p>' });
+      requestAnimationFrame(() => { box.innerHTML = ''; box.style.height = '4000px' });
+      await new Promise(r => setTimeout(r, 400)); return d.scrollTop }""")
+    c.eq(r, 300, 'a page that shrinks for a moment and grows back is put back where it was', what='shrink and grow')
+    c.js("() => { document.getElementById('kst')?.remove(); return true }")
+    c.check_errors()

@@ -10,7 +10,8 @@
 //       retrouvé après le rendu : sa valeur, son focus (sans défiler) et sa sélection ; une case à cocher ou une liste
 //       garde la valeur que le rendu lui donne.
 //     Un changement d'écran voulu (pas suivant d'un formulaire) remonte en haut lui-même, hors de keepScroll.
-//     Piège : pendant ces deux images, l'ancien défilement est remis, ce qui défait un défilement voulu par le dessin (vers un champ demandé par l'adresse) : un dessin qui mène vers un champ demandé ne passe pas par keepScroll (INTEGRATION § 6).
+//     Un défilement fait par la main pendant ces deux images (geste, élan du doigt, scrollIntoView) n'est pas défait : une remise n'a lieu que si le défilement n'a pas bougé depuis la précédente.
+//     Piège : juste après le dessin, l'ancien défilement est remis, ce qui défait un défilement voulu par le dessin (vers un champ demandé par l'adresse) : un dessin qui mène vers un champ demandé ne passe pas par keepScroll (INTEGRATION § 6).
 
 /** Champ en cours de frappe dans box : de quoi le retrouver après le rendu ; null s'il n'y en a pas. */
 function activeField(box) {
@@ -68,10 +69,25 @@ export function keepScroll(box, draw, {
         if (e.scrollTop !== t) e.scrollTop = t;
     };
     put();
+    // les deux remises des images suivantes ne défont que ce que le navigateur défait de lui-même (un contenu qui rétrécit) : si le défilement a bougé depuis la
+    // remise précédente, c'est la main (geste, élan du doigt, scrollIntoView) : on le laisse (16 déc. 2026, L102 à 390 : 70 puis 0, une fois sur dix)
+    const at = new Map(sc.map(([e]) => [e, e.scrollTop]));
+    const replay = () => {
+      for (const [e, t] of sc) {
+        if (!at.has(e)) continue;
+        if (e.scrollTop !== at.get(e)) at.delete(e);
+        else if (e.scrollTop !== t) {
+          e.scrollTop = t;
+          at.set(e, e.scrollTop);
+        }
+      }
+    };
     requestAnimationFrame(() => {
-      put();
+      replay();
       if (box) box.style.minHeight = '';
-      requestAnimationFrame(put);
+      for (const [e] of sc)
+        if (at.has(e)) at.set(e, e.scrollTop);
+      requestAnimationFrame(replay);
     });
   }
 }
