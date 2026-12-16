@@ -3565,3 +3565,23 @@ virtue of matching this grammar.
 **The click copies at the ceiling** (17 December 2026, K1879, K1882; `tools/chart_keep.py`): the exception to « nothing is removed from data/ ». The click copy opened longest ago leaves (`data/local/charts/copies.json`), never one of a package, a coding table or a judged one; anything unreadable, nothing. `base/purge` keeps the judged PDFs and says `kept-judged`.
 
 **The cause of a page** (17 December 2026, K1883): a page of `chartPages` that nothing draws carries `cause`, one of `few-graduations`, `skewed-graduations`, `no-frame`, `contradicted`, `no-position`, `points-disagree`, `not-to-scale`, `base-unreadable`, `zone-not-read`, `no-auto`, `not-a-map`, `bad` — the list of the queue of Maintenance › Cartes.
+
+### Shared source amendment metadata and datum typography
+
+The pure aip.paired_cover helper may identify a source edition from a full
+visible effective date plus the supplied GEN amendment metadata. It requires
+exactly one EM.effectiveDateStart, EM.number and EM.year. The visible full date,
+valid ISO source date and source year must agree; the amendment number is a
+positive decimal integer from 1 through 999. A two-digit source year is qualified
+only by that full visible year, never by the clock. Any printed cover amendment
+must agree too. Missing, duplicate, contradictory or unsupported metadata refuses.
+Source country/publisher and the declared route/point sections remain mandatory.
+Metadata member limits and native markup preflight apply before parsing.
+
+A supported global GEN 2.1 datum statement may use a hyphen, en dash or em dash
+between the words System and 1984, with whitespace there. This is typography
+only: datum identifiers, coordinate text and other prose are not repaired.
+Unknown/foreign datum statements, source-identity/date mismatches and missing
+reference originals still refuse. The shared detached package result epoch is
+READING=3, in one place; MAX_PAGES exposes its existing 64-route-member bound.
+Every source remains original input, not a base or a previous interpreted result.

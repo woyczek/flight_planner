@@ -14,6 +14,7 @@ class Metadata(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.values = []
         self.authority = []
+        self.amendment = {'EM.number': [], 'EM.year': []}
         from proc_html_cells import preflight
         try:
             preflight(source.encode('utf-8'))
@@ -26,6 +27,11 @@ class Metadata(HTMLParser):
             if len(attrs) > 24 or len({k for k, _ in attrs}) != len(attrs):
                 raise Refusal('bad-values', 'ambiguous edition metadata')
             data = dict(attrs)
+            if data.get('name') in self.amendment:
+                values = self.amendment[data['name']]
+                if len(values) >= 128:
+                    raise Refusal('bad-values', 'edition metadata count bound')
+                values.append(data.get('content'))
             if data.get('name') == 'EM.authorityCountry':
                 self.authority.append(data.get('content'))
                 if len(self.authority) > 1:
@@ -107,7 +113,53 @@ def datum(members, profile, issue):
         text = p['text']
         if re.search(r'\b(?:ED50|Pulkovo|Potsdam)\b', text, re.I) or re.match(r'^Datum(?:\s+|[:=])', text) and text not in supported:
             raise Refusal('bad-values', 'foreign or unsupported printed datum')
-        if text in supported:
+        canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
+        if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
     if not found:
         raise Refusal('bad-values', 'WGS84 declaration not read in GEN 2.1')
+
+
+def metadata_edition(members, profile):
+    """Full visible issue date with amendment read from the supplied GEN metadata."""
+    if not isinstance(members, dict) or not isinstance(profile, dict):
+        raise Refusal('not-enr', 'bounded package identity required')
+    cover, gen, points, routes = (members.get(k) for k in ('cover', 'gen', 'points', 'routes'))
+    pages = routes if isinstance(routes, list) else [routes]
+    if (not all(isinstance(s, str) and len(s) <= 2000000 for s in (cover, gen, points))
+            or not 1 <= len(pages) <= 64 or any(not isinstance(s, str) or len(s) > 8000000 for s in pages)):
+        raise Refusal('bad-values', 'bounded edition members required')
+    shown = ' '.join(lines_of(text_of(cover)))
+    owner = shown + ' ' + ' '.join(lines_of(text_of(gen)))
+    if (not isinstance(profile.get('country'), str) or not profile['country']
+            or not isinstance(profile.get('publisher'), str) or not profile['publisher']
+            or profile['country'].casefold() not in shown.casefold() or profile['publisher'].casefold() not in owner.casefold()):
+        raise Refusal('not-enr', 'source country or publisher not printed')
+    dates = re.findall(r'\bEffective Date\s*:\s*([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?![0-9])', shown, re.I)
+    meta = Metadata(gen)
+    nums, years = meta.amendment['EM.number'], meta.amendment['EM.year']
+    if (len(dates) != 1 or len(meta.values) != 1 or len(nums) != 1 or len(years) != 1
+            or not isinstance(nums[0], str) or not re.fullmatch(r'[0-9]{1,3}', nums[0]) or int(nums[0]) == 0
+            or not isinstance(years[0], str) or not re.fullmatch(r'(?:20)?[0-9]{2}', years[0])):
+        raise Refusal('no-amendment', 'unambiguous source amendment metadata required')
+    issue = core.date_of(*dates[0])
+    year = dates[0][2]
+    if issue is None or meta.values[0] != issue or years[0] not in (year, year[-2:]):
+        raise Refusal('no-amendment', 'visible issue date and GEN metadata disagree')
+    visible_amdt = re.findall(r'\bAMDT ([0-9]{1,3})/([0-9]{2}|20[0-9]{2})(?![0-9])', shown)
+    if visible_amdt and (len(visible_amdt) != 1 or int(visible_amdt[0][0]) != int(nums[0]) or visible_amdt[0][1] not in (year, year[-2:])):
+        raise Refusal('no-amendment', 'visible and metadata amendments disagree')
+    parts = profile.get('layout', {}).get('parts') or ['3.2']
+    if (not isinstance(parts, list) or not 1 <= len(parts) <= 3
+            or any(p not in ('3.1', '3.2', '3.3') for p in parts) or len(set(parts)) != len(parts)
+            or 'ENR 4.4' not in ' '.join(lines_of(text_of(points))[:40])):
+        raise Refusal('not-enr', 'source sections do not match the declaration')
+    seen = set()
+    for page in pages:
+        headings = [line[4:] for line in lines_of(text_of(page))[:8] if re.fullmatch(r'ENR 3[.][123]', line)]
+        if len(headings) != 1 or headings[0] not in parts:
+            raise Refusal('not-enr', 'unambiguous declared route section required')
+        seen.add(headings[0])
+    if seen != set(parts):
+        raise Refusal('not-enr', 'a declared route section is missing')
+    return {'latest': {'date': issue, 'amdt': nums[0] + '/' + year}, 'pages': 1 + len(pages)}

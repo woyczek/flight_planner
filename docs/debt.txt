@@ -245,3 +245,5 @@ documentation | tools/aip/readers/detached_package.py | changed | Explain shared
 
 documentation | frame/aerodb/sources/albcontrol.json | new | Explain the whole-edition Albanian deposit and covered ENR parts; distinguish the unregistered joint SMATSA proposal and its unresolved acquisition from installed coverage. | SOG-0754
 documentation | modules/data/help/fr.md | new | Cartes, volet « Planches » : pas encore dans le manuel (l’écran n’est pas livré)
+
+documentation | tools/aip/paired_cover.py | changed | Explain explicit GEN amendment identity, source-date agreement and narrowly scoped datum typography without inferred coordinates or dates. | SOG-0754

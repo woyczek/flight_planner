@@ -1,0 +1,51 @@
+{
+  "members": {
+    "cover": "<p>Serbia Invented Service Effective Date: 20 FEB 31 AIRAC AIP AMDT 02/31</p>",
+    "gen": "<meta name=\"EM.effectiveDateStart\" content=\"2031-02-20\"/><meta name=\"EM.authorityCountry\" content=\"ZZ\"/><p>Invented Service GEN 0.1</p>",
+    "points": "<h2>ENR 4.4</h2><table class=\"ENR-table\"><tr><td>ZALFA</td><td>440000N 0220000E</td><td>Z901</td><td>FRA (I)</td></tr><tr><td>ZBRAV</td><td>440100N 0220000E</td><td>Z901</td><td>FRA (I)</td></tr><tr><td>ZCHAR</td><td>440200N 0220000E</td><td>Z901</td><td>FRA (I)</td></tr></table>",
+    "routes": [
+      "<h2>ENR 3.1</h2><table class=\"ENR-table\"><tr class=\"Table-row-type-1\"><td>Z901</td><td></td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZALFA</td><td>440000N 0220000E<div><p>ZNN (300 FT), 100.0 4.0 NM</p></div></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\">(RNAV 5)</td><td>100° 280°</td><td>1.0 NM</td><td>FL 205 4000 FT ALT</td><td>10 NM</td><td>Odd(1)</td><td>Even(1)</td><td>(1) An invented condition.</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZBRAV</td><td>440100N 0220000E<div><p>ZNN (300 FT), 100.0 4.0 NM</p></div></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\">(RNAV 5)</td><td>100° 280°</td><td>1.0 NM</td><td>FL 205 4000 FT ALT</td><td>10 NM</td><td>Odd(1)</td><td>Even(1)</td><td>(1) An invented condition.</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZCHAR</td><td>440200N 0220000E<div><p>ZNN (300 FT), 100.0 4.0 NM</p></div></td></tr></table>",
+      "<h2>ENR 3.2</h2><table class=\"ENR-table\"><tr class=\"Table-row-type-1\"><td>Z902</td><td></td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZALFA</td><td>440000N 0220000E<div><p>ZNN (300 FT), 100.0 4.0 NM</p></div></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\">(RNAV 5)</td><td>100° 280°</td><td>1.0 NM</td><td>FL 205 7000 FT ALT</td><td>Odd(1)</td><td>Even(1)</td><td>(1) An invented condition.</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZBRAV</td><td>440100N 0220000E<div><p>ZNN (300 FT), 100.0 4.0 NM</p></div></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\">(RNAV 5)</td><td>100° 280°</td><td>1.0 NM</td><td>FL 205 7000 FT ALT</td><td>Odd(1)</td><td>Even(1)</td><td>(1) An invented condition.</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZCHAR</td><td>440200N 0220000E<div><p>ZNN (300 FT), 100.0 4.0 NM</p></div></td></tr></table>"
+    ],
+    "datum": "<html><head><meta name=\"EM.effectiveDateStart\" content=\"2030-01-01\"/><meta name=\"EM.authorityCountry\" content=\"ZZ\"/></head><body><h2>GEN 2.1</h2><table><tr><td>Datum: WGS84</td></tr></table></body></html>"
+  },
+  "profile": {
+    "country": "Serbia",
+    "publisher": "Invented Service",
+    "layout": {
+      "parts": [
+        "3.1",
+        "3.2"
+      ],
+      "bounds": [
+        40,
+        48,
+        16,
+        25
+      ],
+      "distanceColumn": 2,
+      "bandColumn": 3,
+      "directionColumns": [
+        4,
+        5
+      ],
+      "directionMode": "series-by-direction",
+      "legColumns": 7,
+      "blockSeparators": true,
+      "bandReference": "ALT",
+      "coverStyle": "paired-short-year",
+      "sectionColumns": [
+        8,
+        7
+      ],
+      "sectionDirections": [
+        5,
+        6,
+        4,
+        5
+      ],
+      "datum": "WGS84",
+      "datumRef": "GEN 2.1"
+    }
+  }
+}

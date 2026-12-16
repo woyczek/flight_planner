@@ -21,7 +21,8 @@ from aip.common import MAX_NM, Refusal, lines_of
 from aip.html_tables import Tables, PointRegistry, cells, point_of, is_id, nm, cover_edition, text_of
 
 FAMILY = 'detached_package'
-READING = 2
+READING = 3
+MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _ROUTE = re.compile(r'^([A-Z]{1,2}[0-9]{1,4}[A-Z]?)$')
 _ROW = re.compile(r'^Table-row-type-([123])$')
@@ -119,7 +120,7 @@ def read(members, profile):
     pages = members.get('routes')
     pages = [pages] if isinstance(pages, str) else pages
     if (not isinstance(members.get('points'), str) or not isinstance(pages, list) or not pages
-            or len(pages) > 64 or any(not isinstance(p, str) or len(p) > MAX_MEMBER_CHARS for p in pages)
+            or len(pages) > MAX_PAGES or any(not isinstance(p, str) or len(p) > MAX_MEMBER_CHARS for p in pages)
             or len(members['points']) > MAX_MEMBER_CHARS
             or sum(map(len, pages)) + len(members['points']) > 64 * 1024 * 1024):
         raise Refusal('bad-values', 'invalid or oversized table members')

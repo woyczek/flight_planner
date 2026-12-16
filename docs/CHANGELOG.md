@@ -16,6 +16,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
   and a verdict is in one of three states (to export, in the export, delivered); drawn only on the computer that delivers. The address
   `#data?view=planches&icao=LFXA&sha=<64 hex>&page=2` opens the page on that chart (case L1408).
 
+- Qualify shared ENR source editions from explicit GEN amendment metadata and a matching full visible date. Accept only typographic System/1984 dash variants in closed datum statements; retain datum contradiction guards and existing detached source readings.
+
 - **Albania joins the sources of the Data page** (the author's Albanian profile, 15 Dec 2026): the card of the catalogue, the manual source of the page (« drop the complete eAIP package », points and airways, hand only, personal licence) and the zone `al` in the cycled zones; the sources index and the expectations of K63, K64 and K283 count `albcontrol`. This lot fetches nothing (no host contacted): a partial delivery, declared; the other rungs of the delivery (launcher zip, EAD PDF, eAIP pages, atlas line) are not examined here (SOG-0931). Serbia and Montenegro (SMATSA) stay a proposal outside the catalogue.
 - Add the Albanian ENR 3.2/4.4 profile using the existing shared detached family and an official whole-edition package. Retained original replay yields 17 routes and 37 joined segments. Supply a separate unregistered SMATSA profile proposal with 50 routes/161 joined segments; its normal whole-package intake remains unproved. Update country stages without claiming installed or operational coverage.
 
