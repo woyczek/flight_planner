@@ -1764,3 +1764,96 @@ def k1870(c):
         jobs.start('base', 'charts', {})
         jobs.cur.thread.join(5)
     c.eq(len(jobs.reads), J.Jobs.READS_KEPT, 'the reads kept after they held the place are bounded like the others', what='bound')
+
+
+@case('K1871', 'On the real trial launcher, the answer of a finished job that is not a read stays readable after the next job starts: the verdict gesture, then a read, then GET of the gesture; '
+      'a replaced job of the side lane too; a ceded job whose place is taken still says where its request is; the kept jobs stay bounded', 'K', static=True, tags=('launcher',),
+      rule='16 December 2026 (the relay, after K1870): the fallback of the verdict is a gesture of the pilot; if its answer is lost the page shows a refusal although the verdict may have passed')
+def k1871(c):
+    import http.client
+    import shutil
+    import socket
+    import subprocess
+    import time
+    td = tempfile.mkdtemp(prefix='k1871-')
+    (Path(td) / 'data_tree.js').write_text('window.DATA_TREE = {}\n', encoding='utf-8')
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    lp = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', td], cwd=str(ROOT), stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL)
+
+    def call(method, path, body=None):
+        h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        try:
+            h.request(method, path, body=None if body is None else json.dumps(body), headers={'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'})
+            r = h.getresponse()
+            raw = r.read()
+            return r.status, json.loads(raw) if raw[:1] == b'{' else {}
+        finally:
+            h.close()
+
+    def post(verb, args):
+        return call('POST', '/__setup/regen/job', {'set': 'base', 'verb': verb, 'args': args, 'author': 'TST'})[1].get('job')
+
+    def ended(job):
+        end = time.time() + 20
+        while time.time() < end:
+            st, v = call('GET', f'/__setup/regen/job?id={job}')
+            if st != 200 or v.get('state') != 'running':
+                return st, v.get('state'), v.get('result')
+            time.sleep(0.05)
+        return 0, 'still running', None
+    try:
+        for _ in range(100):
+            try:
+                if call('GET', '/__setup/status')[0] == 200:
+                    break
+            except OSError:
+                time.sleep(0.3)
+        a = post('charts-verdict', {'action': 'undo', 'token': '0' * 16})
+        first = ended(a)
+        c.eq(first[:2], (200, 'done'), 'the gesture ends and its answer is read', what='gesture alone')
+        ended(post('charts', {'action': 'review'}))
+        c.eq(ended(a), first, 'after the next job, the gesture is still answered, with the same result', what='gesture after a read')
+    finally:
+        lp.terminate()
+        try:
+            lp.wait(10)
+        except subprocess.TimeoutExpired:
+            lp.kill()
+        shutil.rmtree(td, ignore_errors=True)
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    gate = threading.Event()
+
+    def held(job, a, ctx):      # holds the place until the gate opens or the job is asked to stop
+        while not gate.is_set() and not job.cancelled():
+            time.sleep(0.01)
+        return {'ok': gate.is_set()}
+
+    quick = (lambda job, a, ctx: {'ok': True}, lambda a: {})
+    jobs = J.Jobs({('ground', 'fetch'): (held, lambda a: {'dry': False}), ('route', 'compute'): quick, ('base', 'build'): quick}, {}, auto_resume=False, min_gap={})
+    try:
+        ground = jobs.start('ground', 'fetch', {}, page_auto=True)['job']
+        one = jobs.start('route', 'compute', {})['job']
+        jobs.side.thread.join(5)
+        two = jobs.start('route', 'compute', {})['job']
+        jobs.side.thread.join(5)
+        c.eq((jobs.view(one).get('state'), jobs.view(two).get('state')), ('done', 'done'), 'the job of the side lane replaced by the next one is still answered', what='side lane')
+        build = jobs.start('base', 'build', {})['job']      # the gesture: the automatic reading cedes
+        jobs.cur.thread.join(5)
+        jobs.start('base', 'build', {})
+        jobs.cur.thread.join(5)
+        v = jobs.view(ground)
+        c.eq((v.get('state'), v.get('yielded'), v.get('queued')), ('cancelled', True, True), 'the ceded job, its place taken twice: its view and where its request is', what='ceded')
+        c.eq(jobs.view(build).get('state'), 'done', 'the build replaced by the next one is still answered', what='build')
+        for _ in range(J.Jobs.READS_KEPT + 8):
+            jobs.start('base', 'build', {})
+            jobs.cur.thread.join(5)
+        c.eq(len(jobs.reads), J.Jobs.READS_KEPT, 'the kept jobs are bounded', what='bound')
+    finally:
+        gate.set()

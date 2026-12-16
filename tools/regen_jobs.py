@@ -464,7 +464,7 @@ class Jobs:
         self.kept = None  # dernier travail d'un lancement précédent (« interrupted » s'il courait encore)
         self.work = None  # la vue du dernier travail qui n'est pas une simple lecture (une construction, une reprise…) : un base/status juste après ne l'écrase pas
         self.held = ''  # raison d'une suspension des départs (la mise à jour de la suite) ; vide : les travaux partent
-        self.reads = collections.OrderedDict()  # SOG-0384 : les dernières lectures parallèles (PARALLEL), par identifiant : view et cancel les trouvent ; au plus READS_KEPT
+        self.reads = collections.OrderedDict()  # SOG-0384 : les lectures parallèles (PARALLEL) et les travaux remplacés à leur place, par identifiant : view et cancel les trouvent ; au plus READS_KEPT
         self.clock = clock or time.monotonic      # SOG-0841 (lot 2) : horloge MONOTONE des bornes de la file de reprise (les essais en passent une simulée)
         self.resume_quiet = dict(RESUME_QUIET_S if resume_quiet_s is None else resume_quiet_s)
         self.auto_resume = auto_resume      # faux : les essais appellent resume_tick à la main
@@ -575,7 +575,7 @@ class Jobs:
         return {'ok': True, 'job': job.id}
 
     def _keep_read(self, job):
-        """Sous le verrou : la lecture est gardée par son identifiant (view, cancel) ; au plus READS_KEPT, la plus ancienne FINIE part la première."""
+        """Sous le verrou : la lecture (ou le travail fini dont la place est reprise) est gardée par son identifiant (view, cancel) ; au plus READS_KEPT, le plus ancien FINI part le premier."""
         self.reads[job.id] = job
         while len(self.reads) > self.READS_KEPT:
             old = next(iter(self.reads))
@@ -676,11 +676,12 @@ class Jobs:
             if key == ('ground', 'fetch'):
                 self.net_last[key] = self.clock()
             job.gap = None if free else (key, prev, now)      # le départ rendu si le travail dit qu'il n'a pas atteint le réseau (_run)
+            old = self.side if side else self.cur
+            if old:
+                self._keep_read(old)      # fini (sinon pas de départ à sa place) : sa réponse reste lisible par son identifiant, sinon « no such job » à la page qui ne l'a pas encore prise
             if side:
                 self.side = job
             else:
-                if self.cur and (self.cur.data.get('set'), self.cur.data.get('verb')) in PARALLEL:
-                    self._keep_read(self.cur)      # une lecture partie seule tient la place : finie, sa réponse reste lisible par son identifiant (sinon « no such job » à la page qui ne l'a pas encore prise)
                 self.cur = job
             self._save()
         job.thread = threading.Thread(target=self._run, args=(job, fn, a), daemon=True)
@@ -956,7 +957,9 @@ class Jobs:
                 r = self.reads.get(id_)
             if r is not None:      # SOG-0384 : une lecture parallèle
                 r.polled = time.time()      # SOG-0432 : la page la suit encore
-                return {**r.view(), **(self.vitals(r) if r.data['state'] == 'running' else {})}
+                with self.lock:
+                    c = self.ceded.get(id_)      # un travail cédé dont la place est reprise : sa vue ET où en est sa demande
+                return {**r.view(), **(self.vitals(r) if r.data['state'] == 'running' else {}), **(c or {})}
             if s and s.id == id_ and not (v and v.get('id') == id_):
                 return {**s.view(), **(self.vitals(s) if s.data['state'] == 'running' else {})}
             with self.lock:
