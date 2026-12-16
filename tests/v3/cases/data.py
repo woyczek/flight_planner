@@ -19719,8 +19719,8 @@ def k1812(c):
     c.until("!!document.querySelector('[data-dn-title]')", timeout=15000, what='the line of the title')
     idle = c.js("(e => [e.dataset.scopeState, e.hasAttribute('data-deferred'), e.textContent.trim()])(document.querySelector('[data-dn-title]'))")
     c.eq([idle[0], idle[1], norm(idle[2])], ['loading', False, T('loading', '  sc: {')], 'nothing runs: the line says « lecture… » as before, not deferred', what='idle')
-    html = lambda setup: c.js("async (setup) => { const St = await import('/modules/data/state.js'), Sc = await import('/modules/data/scope.js'), S = St.S, keep = { chain: S.chain, updating: S.updating, run: S.run };"
-                              " S.chain = null; S.updating = false; S.run = null; Object.assign(S, setup); const h = Sc.scopeTitleHtml(); Object.assign(S, keep); return h }", setup)
+    html = lambda setup: c.js("async (setup) => { const St = await import('/modules/data/state.js'), Sc = await import('/modules/data/scope.js'), S = St.S, keep = { chain: S.chain, updating: S.updating, run: S.run, other: S.other, busy: S.busy };"
+                              " S.chain = null; S.updating = false; S.run = null; S.other = null; S.busy = null; Object.assign(S, setup); const h = Sc.scopeTitleHtml(); Object.assign(S, keep); return h }", setup)
     plain = lambda h: norm(re.sub(r'<[^>]+>', '', h))
     h = html({'updating': True})
     c.eq(plain(h), T('deferredNamed', '  sc: {').replace('{op}', norm(_trow('updateAll', lang))), 'the post is busy with « Tout mettre à jour »: the line says the reading comes when it ends, and which operation', what='named')
