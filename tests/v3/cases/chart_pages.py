@@ -5238,6 +5238,7 @@ def k1804(c):
             "await G.chartDeliver(J(new Error('boom'))),await G.chartDeliver(async()=>'no-launcher'),await G.chartDeliver(J('x'))],"
             "withdraw:[await G.chartWithdraw(J({ok:true,card}),pg),await G.chartWithdrawUndo(J({ok:true,card:(({withdrawal,...x})=>x)(card)}),pg),await G.chartWithdraw(J({ok:true,card,token:'0123456789abcdef'}),pg),await G.chartWithdraw(J({ok:false,reason:'local-verdict'}),pg),"
             "await G.chartWithdraw(J({ok:true,card}),null),await G.chartWithdrawUndo(J({ok:false,reason:'busy'}),pg)].map(x=>x.state+(x.reason||'')),"
+            "token:await (async()=>{const K=(res)=>async()=>async()=>res,o={ok:true,card,token:'0123456789abcdef'};return [(await G.chartWithdraw(K(o),pg)).token,(await G.chartWithdrawUndo(K(o),pg)).reason,(await G.chartWithdraw(K({...o,token:'x'}),pg)).reason];})(),"
             "asked};")
     r = _cp_run(c, body)
     c.eq(r['names'], ['chartDeliver', 'chartDeliveryPlan', 'chartVerdict', 'chartVerdictUndo', 'chartWithdraw', 'chartWithdrawUndo'], 'the six gestures of the service of the calages', what='names')
@@ -5250,7 +5251,8 @@ def k1804(c):
     c.eq(r['states'], [{'state': 'busy', 'answer': {'ok': False, 'reason': 'busy'}}, {'state': 'unavailable'}, {'state': 'unavailable'}, {'state': 'paired'}, {'state': 'unavailable'}], 'busy is busy, a reason that is not a closed code never travels, paired is said, a failing launcher is unavailable', what='states')
     c.eq(r['deliver'], [{'ok': True, 'written': 3}, {'ok': False, 'reason': 'no-repo'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'no-launcher'},
                           {'ok': False, 'reason': 'unavailable'}], 'the export answers { ok, written } or a closed reason', what='deliver')
-    c.eq(r['withdraw'], ['ok', 'ok', 'refusedbad-shape', 'refusedlocal-verdict', 'refusedbad-args', 'busy'], 'a withdrawal answers with its card (no token), a token is refused, a refusal is a closed reason, without a page nothing is asked, busy is busy', what='withdraw')
+    c.eq(r['withdraw'], ['ok', 'ok', 'ok', 'refusedlocal-verdict', 'refusedbad-args', 'busy'], 'a withdrawal answers with its card, a refusal is a closed reason, without a page nothing is asked, busy is busy', what='withdraw')
+    c.eq(r['token'], ['0123456789abcdef', 'bad-shape', 'bad-shape'], 'the withdrawal of a verdict never saved gives the token of its undo; withdraw-undo has none; a token of another form is refused', what='token')
     c.eq(r['asked'][0], {'set': 'base', 'verb': 'charts', 'args': {'action': 'delivery'}}, 'the plan is ONE read, without a free parameter', what='asked plan')
     c.eq([a['args'] for a in r['asked'] if a['args'].get('action') == 'deliver'], [{'action': 'deliver'}] * 6, 'the export is asked with its action only, once per gesture (not when there is no launcher)', what='asked deliver')
     c.eq([a['args'] for a in r['asked'] if a['args'].get('action', '').startswith('withdraw')], [{'action': 'withdraw', **{k: v for k, v in {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}.items()}}] * 1 + [{'action': 'withdraw-undo', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}] + [{'action': 'withdraw', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}] * 2 + [{'action': 'withdraw-undo', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}],

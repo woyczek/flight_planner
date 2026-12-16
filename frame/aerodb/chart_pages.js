@@ -1160,7 +1160,7 @@
       }
     };
   }
-  /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler », seulement après un verdict) } | { state: 'busy' | 'unavailable' } |
+  /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler » : après un verdict, ou le retrait d'un verdict jamais enregistré) } | { state: 'busy' | 'unavailable' } |
    *  { state: 'refused', reason } (reason : `changed` (la carte a changé depuis celle qu'on a jugée : relire la file), `unknown`, `no-calage`, `too-many`, `too-large`, `bad-file`, `unreadable`, `unwritable`). */
   function acceptVerdict(res, undo) {
     if (!plain(res)) return {
@@ -1180,7 +1180,7 @@
       },
       card = !own(res, 'card') ? undefined : res.card === null ? null : queueCard(res.card);
     if (res.ok !== true || card === undefined || res.card !== null && card === null || Object.keys(res).some(k => !['ok', 'card', 'token']
-        .includes(k)) || own(res, 'token') === !!undo ||
+        .includes(k)) || undo !== 'may' && own(res, 'token') === !!undo ||
       own(res, 'token') && (typeof res.token !== 'string' || !/^[0-9a-f]{16}$/.test(res.token))) return bad;
     return {
       state: 'ok',
@@ -1377,7 +1377,7 @@
   } : send(chartsJob, {
     action,
     ...Object.fromEntries(['sha256', 'page', 'icao'].filter(k => own(v, k)).map(k => [k, v[k]]))
-  }, true, launcher); // sans jeton : comme l'annulation d'un verdict
+  }, action === 'withdraw' ? 'may' : true, launcher); // jeton : seulement au retrait d'un verdict jamais enregistré
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {
     const codes = [...new Set(cards.map(c => c.icao))].sort(),
