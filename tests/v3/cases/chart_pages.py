@@ -6052,6 +6052,11 @@ def k1836(c):
     page.extract_words = lambda **kw: asked.append(kw.get('y_tolerance')) or words(**kw)
     enough = G.read(page)
     c.eq(asked, [None], 'a page with two graduations on each axis is not read a second time', what='not read again')
+    page, asked = _graticule_page(lons=('000° 10’ W', '000° 10’ E')), []      # across Greenwich: one VALUE, two meridians
+    words = page.extract_words
+    page.extract_words = lambda **kw: asked.append(kw.get('y_tolerance')) or words(**kw)
+    cal, why = G.fit(G.read(page), (0.0, 48.5))
+    c.eq((asked, why, cal is not None), ([None], None, True), 'the same minutes west and east of Greenwich are two graduations: the page is not read again', what='greenwich')
     c.eq(sorted(round(v, 4) for v, _l, _p in enough['lats']), [48.3333, 48.5], 'a page that the first grouping calibrates is left as it was: nothing is added to it', what='unchanged')
     cal, why = G.fit(chained, (4 / 3, 48.5))
     c.eq((why, cal is not None), (None, True), 'the chart is calibrated', what='calibrated')

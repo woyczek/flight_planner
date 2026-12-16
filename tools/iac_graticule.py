@@ -186,7 +186,7 @@ def read(page):
     hz = [l for l in lines if l['height'] < 0.3 and 2 <= l['width'] <= 14]
     vt = [l for l in lines if l['width'] < 0.3 and 2 <= l['height'] <= 14]
     lats, lons, skew = _graduations(words, hz, vt)
-    if min(len({round(v, 5) for v, _l, _p in lats}), len({round(v, 5) for v, _l, _p in lons})) < 2:      # this reading cannot calibrate the page (`fit`): only THEN read again, so that no calibrated page ever changes
+    if min(len({(round(v, 5), l) for v, l, _p in lats}), len({(round(v, 5), l) for v, l, _p in lons})) < 2:      # this reading cannot calibrate the page (`fit`): only THEN read again, so that no calibrated page ever changes
         close = text.extract_words(x_tolerance=1.5, y_tolerance=LINE_PT, keep_blank_chars=True)
         for w in close:
             w['text'] = w['text'].replace('\x92', '’').strip()
