@@ -43,6 +43,20 @@ import {
 import {
   groundHas
 } from './ground.js';
+import {
+  ahead,
+  rwNo,
+  arrowOf,
+  numSign,
+  vecFrom,
+  reserveRunways,
+  paintRunways
+} from './paint_aids.js'; // les pistes : le peintre que l'aide de calage de Cartes appelle aussi (un seul chemin de dessin)
+export {
+  arrowOf,
+  vecFrom,
+  reserveRunways
+};
 
 /** Teintes des procédures, de jour puis de nuit (utilisateur, 29 octobre : « des couleurs de contraste autres que violet (vert ?
  *  orange ? bleu ?) ») : SID en vert, STAR en orange, approche (et son approche interrompue) en bleu ciel — ni le violet de la
@@ -145,11 +159,6 @@ export function procLabel(kind, rec, id, key = null, withSource = true) {
 }
 
 // ---------------------------------------------------------------- tracé sur la carte
-/** Point à nm de a le long du cap crs (degrés ; plan local, le trait est court). */
-const ahead = (a, crs, nm) => ({
-  lat: a.lat + nm / 60 * Math.cos(crs * RAD),
-  lon: a.lon + nm / 60 * Math.sin(crs * RAD) / Math.max(.2, Math.cos(a.lat * RAD))
-});
 /** Le trou entre la fin d'une arrivée (A) et le début d'une approche qui n'y est pas rattachée (B) : { a, b } deux points du chemin, ou
  *  null. Rattachée (un point commun), l'approche reprend la fin de la STAR et rien ne les sépare (flight_path.js) ; sinon AUCUN
  *  tronçon n'est dessiné de A à B (une coupure, jamais un trait inventé) et la Carte dit le fait en une phrase (SOG-0569). */
@@ -974,8 +983,6 @@ function seeHtml(icao, role) {
 
 // ---------------------------------------------------------------- les pistes en vecteur de seuil (V3_SPECIFICATION § 10.30)
 /** Longueur du vecteur (px écran, jamais géographique). */
-const VEC_PX = 24;
-const rwNo = id => String(id ?? '').trim().toUpperCase().replace(/^RW/, '');
 /** Déclinaison (degrés, + à l'est) d'un terrain d'après sa fiche (les terrains lus pour la vue, indexés une fois par lecture) ; null
  *  sinon. */
 const magVars = new WeakMap();
@@ -1072,80 +1079,6 @@ export function wantRunways(icaos) {
 export function wantDrawnRunways(zoom) {
   if (zoom >= S.runwayZoom) wantRunways((S.adHits || []).map(h => h.a?.icao));
 }
-/** Vecteur de seuil d'une piste rw (fiche d'aerodb) parmi les pistes list du terrain : { a (le seuil), b (VEC_PX plus loin le long du
- *  relèvement vrai, sur l'écran), name, col } ; null sans position ni relèvement. Partagé avec le mode « choisir sur la carte »
- *  (choose.js), qui les dessine toutes. */
-export function arrowOf(toC, rw, list, magVar, col) {
-  if (!num(rw?.lat) || !num(rw?.lon)) return null;
-  const brg = runwayAxis(rw, {
-    list,
-    magVar
-  });
-  if (brg === null) return null;
-  // le sens sur l'écran : un point 1 NM plus loin, projeté ; le vecteur a toujours VEC_PX, quel que soit le zoom
-  const end = ahead({
-      lat: +rw.lat,
-      lon: +rw.lon
-    }, brg, 1),
-    a = toC(+rw.lat, +rw.lon),
-    e = toC(end.lat, nearLon(end.lon, +rw.lon)),
-    len = Math.hypot(e.x - a.x, e.y - a.y) || 1;
-  return {
-    a,
-    b: {
-      x: a.x + (e.x - a.x) / len * VEC_PX,
-      y: a.y + (e.y - a.y) / len * VEC_PX
-    },
-    name: rwNo(rw.id),
-    col
-  };
-}
-/** Les places du numéro d'un vecteur de seuil (SOG-0319) : le CARTOUCHE entier, tel qu'il est dessiné (blanc sur noir, 16 px de haut, le texte plus 8 px de large, 16 px au moins), liseré d'un pixel
- *  compris — pas la boîte plus étroite de l'ancien dessin, que le nom du terrain pouvait déborder ; d'abord en queue, derrière le seuil, puis plus loin derrière, puis de chaque côté : quand la
- *  première est prise, c'est tout le cartouche (fond et texte ensemble) qui se déplace à la suivante. Chaque place porte son centre (cx, cy). */
-function numPlaces(ctx, w) {
-  // la deuxième place dans l'axe, plus loin derrière, est celle du vecteur quand il est tracé (vecFrom) : elle ne sert qu'à une piste sans vecteur
-  const dx = w.b.x - w.a.x,
-    dy = w.b.y - w.a.y,
-    len = Math.hypot(dx, dy) || 1,
-    ux = dx / len,
-    uy = dy / len;
-  ctx.font = '700 11px Arial,sans-serif';
-  const bw = Math.max(16, ctx.measureText(w.name).width + 8),
-    side = bw / 2 + 11;
-  return [
-    [11, 0],
-    ...(w.noVec ? [
-      [27, 0]
-    ] : []),
-    [14, side],
-    [14, -side],
-    [30, side],
-    [30, -side]
-  ].map(([back, lat]) => {
-    const cx = w.a.x - ux * back - uy * lat,
-      cy = w.a.y - uy * back + ux * lat;
-    return {
-      x0: cx - bw / 2 - 1,
-      y0: cy - 9,
-      x1: cx + bw / 2 + 1,
-      y1: cy + 9,
-      cx,
-      cy,
-      bw
-    };
-  });
-}
-/** Le cartouche d'un numéro de piste sur le contexte brut `raw` : blanc sur noir, liseré blanc, centré en (nx, ny), large de bw. */
-function numSign(raw, name, nx, ny, bw) {
-  raw.fillStyle = '#000000';
-  raw.fillRect(nx - bw / 2, ny - 8, bw, 16);
-  raw.lineWidth = 1;
-  raw.strokeStyle = '#ffffff';
-  raw.strokeRect(nx - bw / 2 + .5, ny - 7.5, bw - 1, 15);
-  raw.fillStyle = '#ffffff';
-  raw.fillText(name, nx, ny);
-}
 /** SOG-0388 (l'utilisateur, 16/11 : « z-order des cartouches rwy sous les twy » ; l'ergonome : les surfaces, puis les traits, puis TOUS
  *  les cartouches) : repeint, à la place prise par drawRunways (w.numAt), chaque numéro de piste au-dessus de ce que la couche sol vient
  *  de peindre (le surlignage d'une voie, une barre d'attente). Un dessin seul : rien n'est lu ni écrit hors du canevas ; au tour muet de
@@ -1162,127 +1095,11 @@ export function repaintRunwayNumbers(ctx, arrows) {
     if (w.numAt) numSign(raw, w.name, w.numAt.nx, w.numAt.ny, w.numAt.bw);
   raw.restore();
 }
-/** Réserve dans la passe de collision la place des numéros de piste avant les balises (l'utilisateur, 30/10 : « a minima le numéro
- *  de piste au seuil » ; une balise cachée coûte moins qu'une piste muette) : w.num = la place prise, ou false. */
-export function reserveRunways(ctx, arrows, pl) {
-  if (!arrows?.length || !pl) return;
-  ctx.save();
-  for (const w of arrows) w.num = MapsRender.kit.ask(pl, {
-    layer: 'points',
-    rank: 'runway',
-    key: `rwy:${w.name}@${Math.round(w.a.x)},${Math.round(w.a.y)}`,
-    anchor: w.a,
-    boxes: numPlaces(ctx, w)
-  }) || false;
-  ctx.restore();
-}
-/** Le vecteur de seuil d'une piste, hors de la piste (l'utilisateur, 14 déc. 2026 : « vue ifr : flèche au delà de la piste ») : sur le
- *  prolongement de l'axe, côté approche, derrière la place du numéro (11 px derrière le seuil, la demi-longueur du cartouche dans l'axe et
- *  4 px d'air), long de VEC_PX et pointé vers le seuil, dans le sens de la piste. Jamais sur la piste ni sur la bande de la couche sol : la
- *  flèche peinte contre le numéro, sur le seuil, se lisait comme une marque au sol (« retour du bug de la flèche sur le seuil de piste »).
- *  Rend { tail, head, ux, uy } en px de la vue. */
-export function vecFrom(w, bw = 16) {
-  const dx = w.b.x - w.a.x,
-    dy = w.b.y - w.a.y,
-    len = Math.hypot(dx, dy) || 1,
-    ux = dx / len,
-    uy = dy / len,
-    back = 11 + (bw / 2 + 1) * Math.abs(ux) + 9 * Math.abs(uy) + 4;
-  return {
-    head: {
-      x: w.a.x - ux * back,
-      y: w.a.y - uy * back
-    },
-    tail: {
-      x: w.a.x - ux * (back + VEC_PX),
-      y: w.a.y - uy * (back + VEC_PX)
-    },
-    ux,
-    uy
-  };
-}
-/** Dessine les vecteurs de seuil (vecFrom : hors de la piste, côté approche, derrière le numéro, pointés vers le seuil ; épaisseur lw,
- *  liseré du fond, une petite pointe), puis l'indicatif derrière le seuil (à la place réservée par reserveRunways, sinon à une place
- *  libre de pl). Une piste marquée `noVec` (vue VFR, sa main connue : draw.js) n'a que son numéro. */
+/** Dessine les vecteurs de seuil et les numéros des pistes : le peintre de paint_aids.js (paintRunways), sur le fond du thème ; chaque numéro écrit est
+ *  rangé dans S.rwySigns (les cas lisent ses couleurs). */
 export function drawRunways(ctx, arrows, pl = null) {
-  if (!arrows?.length) return;
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const w of arrows) {
-    ctx.font = '700 11px Arial,sans-serif';
-    const {
-      head,
-      tail,
-      ux,
-      uy
-    } = vecFrom(w, Math.max(16, ctx.measureText(w.name).width + 8)),
-      lw = w.lw || 2,
-      h = 5 + lw,
-      base = {
-        x: head.x - ux * h,
-        y: head.y - uy * h
-      };
-    if (!w.noVec) {
-      for (const [col, k] of [
-          [S.theme.bg, lw + 3],
-          [w.col, lw]
-        ]) {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = k;
-        ctx.beginPath();
-        ctx.moveTo(tail.x, tail.y);
-        ctx.lineTo(base.x, base.y);
-        ctx.stroke();
-      }
-      ctx.fillStyle = w.col;
-      ctx.strokeStyle = S.theme.bg;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(head.x, head.y);
-      ctx.lineTo(base.x - uy * h * .55, base.y + ux * h * .55);
-      ctx.lineTo(base.x + uy * h * .55, base.y - ux * h * .55);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fill();
-    }
-    // l'indicatif en queue, derrière le seuil
-    ctx.font = `${lw > 2.5 ? 700 : 600} 11px Arial,sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    // le cartouche entier à la place prise (réservée d'avance par reserveRunways, sinon demandée ici à la passe de collision) ; sans placeur, derrière le seuil
-    w.numAt = null; // SOG-0388 : posé plus bas si le numéro est écrit à cette image
-    if (w.num === false) continue;
-    const place = w.num || (pl ? MapsRender.kit.ask(pl, {
-      layer: 'points',
-      rank: 'runway',
-      key: `rwy:${w.name}@${Math.round(w.a.x)},${Math.round(w.a.y)}`,
-      anchor: w.a,
-      boxes: numPlaces(ctx, w)
-    }) : numPlaces(ctx, w)[0]);
-    if (!place) continue; // sans place, le numéro n'est pas écrit (le vecteur reste)
-    const nx = place.cx,
-      ny = place.cy;
-    // le numéro de piste : blanc sur noir, comme sur le tarmac (SOG-0297 : le code couleur du terrain, pas celui du design)
-    ctx.font = `700 11px Arial,sans-serif`;
-    const bw = place.bw;
-    w.numAt = {
-      nx,
-      ny,
-      bw
-    }; // SOG-0388 : la place du cartouche écrit, pour le repeindre au-dessus de la couche sol (repaintRunwayNumbers)
-    const
-      // le contexte brut : le contexte thématique de la Carte remplacerait le noir pur par l'encre du design et foncerait un blanc trop proche du fond (render.js themed) ; SAUF au tour MUET de la passe de
-      // collision (aero_symbols.js pass : un contexte muet, dont les écritures ne vont nulle part) : en prendre le canevas le ferait écrire pour de bon, et chaque numéro serait écrit DEUX fois, au premier tour
-      // à sa place d'essai (sous le voile du mode « choisir » : un pavé grisé) et au second à sa place retenue (SOG-0626)
-      raw = Object.prototype.hasOwnProperty.call(ctx, 'measureText') ? ctx : ctx.canvas?.getContext?.('2d') || ctx;
-    numSign(raw, w.name, nx, ny, bw);
-    (S.rwySigns ||= []).push({
-      name: w.name,
-      fs: 11,
-      bg: '#000000',
-      fg: '#ffffff'
-    });
-  }
-  ctx.restore();
+  paintRunways(ctx, arrows, pl, {
+    bg: S.theme.bg,
+    sign: s => (S.rwySigns ||= []).push(s)
+  });
 }

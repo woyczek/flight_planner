@@ -780,32 +780,12 @@ const rowWidth = (ctx, it, g = null) => 12 + ctx.measureText(cartText(it, g)).wi
  *  (estompées sauf la choisie quand il y en a une), la procédure choisie des autres familles et la transition choisie de l'approche.
  *  Les cadres touchables (tracés, lignes des cartouches) sont rangés dans S.choose.hits pour le toucher et le survol. Tant que les
  *  données ne sont pas lues, rien n'est tracé (les couches de la Carte sont déjà estompées). */
-/** Le trait d'une procédure, en points écran : le halo du fond (halo px), puis le trait (teinte col, alpha, épaisseur width, tireté dash). Le peintre du
- *  volet, et celui de la procédure consultée (consult.js : le même trait qu'une candidate cochée). */
-export function strokeTrace(c, pts, {
-  halo = 0,
-  alpha = 1,
-  col,
-  width,
-  dash = false
-}) {
-  const path = () => {
-    c.beginPath();
-    pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
-    c.stroke();
-  };
-  c.setLineDash(dash ? [7, 5] : []);
-  if (halo) {
-    c.globalAlpha = .8;
-    c.strokeStyle = S.theme.bg;
-    c.lineWidth = halo;
-    path();
-  }
-  c.globalAlpha = alpha;
-  c.strokeStyle = col;
-  c.lineWidth = width;
-  path();
-}
+/** Le trait d'une procédure, en points écran (halo, alpha, col, width, dash) sur le fond du thème : le peintre de paint_aids.js (strokeTrace), celui du volet,
+ *  de la procédure consultée (consult.js : le même trait qu'une candidate cochée) et de l'aide de calage de Cartes. */
+export const strokeTrace = (c, pts, o) => paintTrace(c, pts, {
+  bg: S.theme.bg,
+  ...o
+});
 export function chooseLayout(ctx, toC, W = 0, H = 0) {
   const C = S.choose;
   if (!C) return null;

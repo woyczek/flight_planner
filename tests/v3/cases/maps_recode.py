@@ -17729,3 +17729,56 @@ def k1790(c):
     row = _k1790_row(c, 'arr')
     c.eq([c.count(f'{row} [data-choose=arr]'), c.count(f'{row} [data-go]'), c.count(f'{row} [data-consult]')], [1, 1, 0], 'the arrival keeps its gestures', what='arrival')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- K1840: the Carte's painters, exported for the calibration aid of Cartes
+# invented data around a made-up aerodrome at 47.0 N, 1.5 W: one VOR, one named point, one CTR, one low airway, two runways, one procedure whose
+# second leg has no position (a VA leg) and whose missed approach is apart; the projection is a plain linear one over a 600 × 400 canvas
+_K1840_JS = r"""async (layers) => {
+  const A = await import('/modules/maps/paint_aids.js'), P = await import('/modules/maps/procs.js');
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 400;
+  const ctx = cv.getContext('2d'), box = { w: -2.0, s: 46.7, e: -1.0, n: 47.3 },
+    toC = (lat, lon) => ({ x: (lon - box.w) / (box.e - box.w) * 600, y: (box.n - lat) / (box.n - box.s) * 400 });
+  const rec = { id: 'XAPP', name: 'RNP 27', points: [{ id: 'XFAF', lat: 47.0, lon: -1.2 }, { id: null, crs: 270, lat: null, lon: null },
+    { id: 'XTHR', lat: 47.0, lon: -1.45 }, { id: 'XMAP', lat: 47.05, lon: -1.6, phase: 'missed' }] };
+  const parts = A.procTraces(rec).parts;
+  const got = A.paintAids(ctx, toC, { W: 600, H: 400, bbox: box, dark: false, layers,
+    navaids: [{ id: 'XVR', kind: 'VOR', name: 'INVENTE', freq: '113.30', lat: 47.1, lon: -1.3 }],
+    points: [{ id: 'XPNTA', lat: 46.9, lon: -1.7 }],
+    airspaces: [{ type: 'CTR', cls: 'D', key: 'XCTR', name: 'INVENTEE', lower: 'SFC', upper: '2500 ft AMSL',
+      rings: [[[46.9, -1.6], [47.1, -1.6], [47.1, -1.3], [46.9, -1.3], [46.9, -1.6]]] }],
+    airways: [{ route: 'X25', lower: 'FL065', upper: 'FL195', a: { id: 'XVR', lat: 47.1, lon: -1.3 }, b: { id: 'XPNTA', lat: 46.9, lon: -1.7 } }],
+    runways: [{ id: 'RW27', lat: 47.0, lon: -1.45, true: 270 }, { id: 'RW09', lat: 47.0, lon: -1.55, true: 90 }],
+    magVar: 0, procedures: [{ parts, n: 1, dash: false }] });
+  const px = ctx.getImageData(0, 0, 600, 400).data; let inked = 0;
+  for (let i = 3; i < px.length; i += 4) if (px[i] > 0) inked++;
+  return { got, parts: parts.map(p => p.length), inked: inked > 2000, layers: A.AID_LAYERS.map(l => [...l]),
+    same: P.arrowOf === A.arrowOf && P.vecFrom === A.vecFrom && P.reserveRunways === A.reserveRunways };
+}"""
+
+
+@case('K1840', 'The Carte\'s painters exported for the calibration aid of Cartes (modules/maps/paint_aids.js): paintAids draws the radio aids and '
+      'points, the aerodrome\'s procedures, the airspaces and the airways with MapsRender.draw and the Carte\'s IFR profile and zoom thresholds, the '
+      'runways of the aerodrome always (no layer of their own); the airways start OFF; procTraces cuts a procedure as the Carte traces a consulted one '
+      '(positioned points, the missed approach apart); the Carte calls the same runway painter (procs.js re-exports it)', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule='The relay and the ergonomist, 16 Dec 2026: « Sous la planche, ce sont les PEINTRES DE LA CARTE, exportés par paintAids : Cartes ne redessine '
+           'rien » ; four layers, three on at first, the airways off; the runways drawn without a box')
+def k1840(c):
+    c.open('maps', docs=fdocs(flight()), flight=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!(window.MapsRender?.draw && window.MapsRender.parts?.airspace && window.SiaAero)", timeout=8000, what='the renderer loaded')
+    r = c.js(_K1840_JS, None)
+    c.eq(r['layers'], [['aids', True], ['procedures', True], ['airspaces', True], ['airways', False]],
+         'four layers in the order of the legend, the airways off at first (red before: no paint_aids.js)', what='layers')
+    c.eq(r['parts'], [2], 'procTraces: one part, the two positioned points of the approach; the VA leg skipped, the missed approach apart', what='procTraces')
+    g = r['got']
+    c.eq({k: g[k] for k in ('procedures', 'runways', 'airspaces', 'airways', 'points')},
+         {'procedures': 1, 'runways': 2, 'airspaces': 1, 'airways': 0, 'points': 1}, 'start: the procedure, both runways, the CTR; no airway', what='start')
+    c.ok(g['navs'] >= 1, g, 'the VOR drawn by the Carte\'s navaid painter', what='navaid')
+    c.eq(r['inked'], True, 'something is painted on the canvas', what='ink')
+    c.eq(r['same'], True, 'the Carte (procs.js) and the aid call the same runway painter: one drawing path', what='one path')
+    g2 = c.js(_K1840_JS, {'airways': True, 'aids': False, 'procedures': False, 'airspaces': False})['got']
+    c.eq({k: g2[k] for k in ('procedures', 'runways', 'airspaces', 'airways', 'points', 'navs')},
+         {'procedures': 0, 'runways': 2, 'airspaces': 0, 'airways': 1, 'points': 0, 'navs': 0},
+         'the airways ticked, the other three unticked: the airway alone, and the runways always', what='airways on')
