@@ -143,6 +143,9 @@ def _stub(cfg):
         entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
           .concat(cfg.cards.filter(c => c.withdrawal === 'todo').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
           .concat(structuredClone(cfg.shipExtra || [])) };
+      // the real plan (tools/charts_delivery.py): `entries` holds what the export will hold, `toExport` counts only what is NOT in it yet
+      const plain = A.chartDeliveryPlan;
+      A.chartDeliveryPlan = async () => { const p = await plain(); return p.state === 'ok' ? { ...p, toExport: cfg.shipToExport ?? p.entries.length } : p };
       const mine = k => cfg.cards.find(c => key(c) === key(k));
       // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
       cfg.before = {};
@@ -1749,5 +1752,26 @@ def l1435(c):
           return document.querySelector('[data-planches] .pa-layer polygon').getAttribute('points').split(' ').map(q => q.split(',').map(Number))
             .every(q => q[0] >= 0 && q[0] <= m.width && q[1] >= 0 && q[1] <= m.height) })()""")
         c.ok(inside, f'{name}', 'the whole chart is on the screen', what=f'framed {name}')
+    c.check_errors()
+
+
+@case('L1436', 'Cartes: « Livrer mes calages » — calibrations already in the export do not « wait to be delivered »: no line, no button, only « in the export, not yet in the suite »',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user, 16 Dec 2026 (a capture: « 38 calages relus attendent d’être livrés » above « 38 calages dans l’export », and « rien à écrire »)')
+def l1436(c):
+    cards = ship_cards()
+    for x in cards:
+        if x.get('delivery') == 'todo':
+            x['delivery'] = 'exported'
+        if x.get('withdrawal') == 'todo':
+            x['withdrawal'] = 'exported'
+    n = sum(1 for x in cards if x.get('delivery') == 'exported' or x.get('withdrawal') == 'exported')
+    # as the launcher serves it: the calibrations of the export are still listed, nothing is left to export
+    listed = [{'sha256': SHA['rnav'], 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'verdict': 'good'}]
+    _open(c, cards=cards, ship=True, shipExtra=listed, shipToExport=0)
+    c.until("!!document.querySelector('[data-planches] [data-ship-exported]')", what='the line of the export')
+    got = c.js(_SHIP)
+    c.eq((got['waiting'], c.count('[data-planches] [data-ship-open]')), ('', 0), 'nothing waits: no line, no button')
+    c.ok(f'{n} calage' in got['exported'] and 'dans l’export' in got['exported'], got['exported'], 'only the line of the export, with its count')
     c.check_errors()
 

@@ -73,7 +73,7 @@ export function createShip(host, {
   cardOf = () => null, // la carte d'une clé (empreinte:page:terrain) dans ce que la page a reçu, ou null
   signal
 }) {
-  let plan = null, // { entries, exported } quand le poste livre
+  let plan = null, // { entries, exported, toExport } quand le poste livre
     cause =
     null, // { kind, tone, text, link } : pourquoi le plan ne se lit pas, d'après le cadre ; null quand il se lit (ou que le poste ne livre pas)
     open = false,
@@ -117,13 +117,14 @@ export function createShip(host, {
       return set(`<p data-ship-state="${esc(cause.kind)}">${esc(cause.text)}</p>${cause.link ? `<p><a href="${esc(cause.link.href)}">${esc(cause.link.label)}</a></p>` : ''}`);
     }
     if (!plan) return set('');
-    const w = plan.entries.length,
+    // `entries` = tout ce que l'export contiendra (les calages à exporter ET ceux qui y sont déjà) ; « attend d'être livré » ne compte que ceux qui n'y sont PAS
+    const w = plan.toExport,
       x = plan.exported;
     if (open && w) {
       return set(`<p><strong>${esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
         `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
       ).join('')}</ul><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
-        esc(M.fill(t(T.write), { n: n(w) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div><small>${
+        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div><small>${
         esc(t(T.listNote))}</small>`);
     }
     const lines = [];
@@ -178,10 +179,11 @@ export function createShip(host, {
       open = false;
     } else if (r?.state === 'ok' && Array.isArray(r.entries)) {
       plan = {
+        toExport: Number.isInteger(r.toExport) && r.toExport > 0 ? r.toExport : 0,
         entries: r.entries.map(entryOf).filter(Boolean),
         exported: Number.isInteger(r.exported) && r.exported > 0 ? r.exported : 0
       };
-      if (!plan.entries.length) open = false;
+      if (!plan.toExport || !plan.entries.length) open = false;
     } else {
       plan = null;
       open = false;
