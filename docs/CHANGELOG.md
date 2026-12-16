@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix open move/line VAC strokes carrying a PDF fill flag: zero fill area no longer discards their actual stroke. Preserve exact source vertices and gaps; two additional LFBA source lines are recovered. Reader epoch 35. Replay all 15 existing reference AD and the six newly reported sources with no lost old source segment, calibration or hand observation. Numeric/pictogram continuity and LFAW category association remain tracked separately.
+
 - Fix VAC source strokes just below the former 1.3-point threshold: share the inclusive 1.28–1.52 PDF-point interval across capture and native consumers. Retain the six missing dashed source fragments at LFAU and six thin source fragments at LFBA, without adding geometry across printed gaps. Reader epoch 34; source categories and complete circuit verdicts remain separate.
 - **Maintenance › Cartes, « Planches » (in progress, not reachable from a menu yet)** (cases L1400 to L1404): the page that will
   check where each published chart lies on the map, correct it by hand and set aside a track of the reader. It waits for the

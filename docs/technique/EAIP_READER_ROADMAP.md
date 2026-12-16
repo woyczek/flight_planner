@@ -1,5 +1,62 @@
 # eAIP reader roadmap and session handoff
 
+## Active VAC source reports and replay (16 December)
+
+The user reopened this perimeter with six chart observations. Two extraction
+causes are corrected: the shared stroke interval now starts at 1.28 PDF points,
+and an explicit open move/line with a fill flag still has zero fill area. These
+recover six source fragments at LFAU and eight at LFBA. No glyph, text mask or
+numeric caption receives invented connecting geometry. Reader epoch 35; no
+active data install, caller wiring, Chromium, noreg or push.
+
+| Report | Source finding / delivered change | Open work |
+| --- | --- | --- |
+| LFAO: interruption by aircraft | Nine source segments already retained; a separate glider detector recognises one symbol. | In progress: qualify source fragment/glyph continuity and aircraft role; no complete hand or closed circuit claimed. |
+| LFAI: interruption by aircraft | Three source segments already retained; the current aircraft detector returns no recognised symbol. | In progress: identify the actual symbol family and qualify its interrupted source paths. |
+| LFAT: interruption by digits | Thirteen source segments on two chart pages already retained. | In progress: qualify actual numeric mask boxes and logical continuity; no hidden stroke invented. |
+| LFAU: missing glider trace | Six additional dashed original fragments now retained at their measured ~1.294-point width. | Source extraction corrected. Aircraft/whole-circuit qualification and display consumption remain separate. |
+| LFAW: missing alternative | Eight original source segments, including three dash-dot fragments, already retained. | In progress: bind the explicit home-based ULM legend/category to its paths; no glider or generic alternative inferred from dash alone. |
+| LFBA: direct from WB and W-WA | Eight additional original lines now retained: six below the old width cutoff, two with zero-area fill flags. Exact source vertices preserved. | Source extraction corrected; named endpoint/complete-route interpretation and actual map display need owner verification. |
+
+Next executable source task: demonstrate LFAT's actual numeric masking boxes
+against the exact native endpoints, then implement a bounded, explicit source
+occlusion observation with invented absent/ambiguous/foreign/over-limit pairs.
+Keep the missing visible stroke distinct from a logical relation between source
+fragments. LFAO/LFAI symbol families and LFAW ULM scope are separate cases. Resume
+cheap national-family expansion after the remaining chosen VAC work; do not
+rewrite a reader merely because a path already extracted is not yet qualified.
+
+Source replay uses current original PDFs only, never a compiled VFR/AeroDB file.
+All prior native segments, calibrations and hand observations are preserved on
+all 21 originals below. This is a preservation check, not validation against all
+expected operational circuit meanings. LFTW/LFMN still have no automatic feature
+segment in this invocation; no absence or completion is inferred from zero.
+
+| AD | Original segments before → after | Replay state |
+| --- | ---: | --- |
+| LFRN | 25 → 25 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFRS | 12 → 12 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFST | 10 → 10 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFTW | 0 → 0 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFPN | 32 → 32 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFBD | 32 → 32 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFLJ | 6 → 6 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFLC | 17 → 17 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFMI | 7 → 7 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFMD | 23 → 23 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFLE | 4 → 4 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFMX | 5 → 5 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFSB | 22 → 22 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFPB | 15 → 15 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFMN | 0 → 0 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFAO | 9 → 9 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFAI | 3 → 3 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFAT | 13 → 13 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFAU | 6 → 12 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFAW | 8 → 8 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+| LFBA | 10 → 18 | Existing source positions, calibration and hand observations preserved; interpretation not revalidated. |
+
+
 ## Current next lot: compact native departure coverage (16 December)
 
 Delivered author scope: proc_compact_departure_grid reuses the public native

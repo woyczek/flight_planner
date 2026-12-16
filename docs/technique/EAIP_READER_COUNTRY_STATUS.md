@@ -1147,3 +1147,15 @@ original outputs are identical. Twelve Albanian procedure originals assessed,
 but no SID/STAR/APP stage advances from that assessment. VAC debts and all other
 families are unchanged. Country-package intake and the generic Windows audit
 child remain separate unresolved gates; see the roadmap for the executable handoff.
+
+
+### France VAC source reports — 16 December
+
+No national family stage advances. The source-width and zero-area-fill fixes
+recover six LFAU fragments and eight LFBA fragments. All old source paths,
+calibrations and hand observations are preserved on the 15 previous reference
+AD plus LFAO/LFAI/LFAT/LFAU/LFAW/LFBA. The roadmap lists each AD and its measured
+counts. This does not close complex-hand/category debts or certify circuit
+absence. LFAO/LFAI symbol interruption, LFAT numeric-mask continuity and LFAW
+ULM-alternative association remain explicitly open; no active install or
+AeroDB map-display result is claimed.

@@ -10,7 +10,7 @@ import bisect,copy,hashlib,itertools,json,math,re,unicodedata
 from datetime import date
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_digest,source_metadata,source_cycle,reader_stamp
-from vac_trace_geometry import TRACK_WIDTH_MIN,TRACK_WIDTH_MAX,read as read_trace_geometry,TRACE_SCHEMA,MAX_SOURCE_OUTPUT_CHARS,MAX_OUTPUT_CHARS as TRACE_PAGE_OUTPUT_CHARS
+from vac_trace_geometry import TRACK_WIDTH_MIN,TRACK_WIDTH_MAX,has_no_fill_area,read as read_trace_geometry,TRACE_SCHEMA,MAX_SOURCE_OUTPUT_CHARS,MAX_OUTPUT_CHARS as TRACE_PAGE_OUTPUT_CHARS
 from vac_parser import normalise,make_vertex,sample_path,sync_routes
 
 def rgb(color):
@@ -341,7 +341,7 @@ def candidate_vectors(page,bounds=None):
     for prefix,objects in [('C',page.curves),('L',page.lines)]:
         for index,obj in enumerate(objects):
             ink=ink_kind(obj.get('stroking_color'))
-            if not ink or not obj.get('stroke')or obj.get('fill')or not TRACK_WIDTH_MIN<=obj.get('linewidth',0)<=TRACK_WIDTH_MAX:continue
+            if not ink or not obj.get('stroke')or not has_no_fill_area(obj)or not TRACK_WIDTH_MIN<=obj.get('linewidth',0)<=TRACK_WIDTH_MAX:continue
             pts=obj['pts'];length=sum(math.dist(a,b)for a,b in zip(pts,pts[1:]))
             if length<6 or math.dist(pts[0],pts[-1])<.1:continue
             # The small zigzags printed at Nantes' outer points are point symbols, not tracks.
@@ -410,7 +410,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=34
+CIRCUIT_READING=35
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -484,7 +484,7 @@ def circuit_rows(objects,labels,text,code,kind,page,sha256=None):
    width=math.dist(points[(notch-1)%4],points[(notch+1)%4])
    if unit and 4<=length<=16 and .2<=width/length<=1 and 0<_dot(_v(base,points[notch]),unit)<length*.5:arrows.append((ref,tip,unit,length))
   dash=o.get('dash');width=o.get('linewidth')
-  if not o.get('stroke') or o.get('fill') or not _black(o.get('stroking_color')) or type(width) not in (int,float) or not TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX:continue
+  if not o.get('stroke') or not has_no_fill_area(o) or not _black(o.get('stroking_color')) or type(width) not in (int,float) or not TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX:continue
   if dash and (not isinstance(dash,(list,tuple)) or dash[0]):continue
   if path[0][0]!='m' or any(c[0] in ('m','h') for c in path[1:]):continue
   previous=list(path[0][1]);points=[previous];curved=False
@@ -668,7 +668,7 @@ def circuit_family_detectors(objects,labels,text,fork,page):
         dart=_circuit_dart(o)
         if dart:arrows.append((o['ref'],dart))
         width=o.get('linewidth')
-        if not o.get('stroke') or o.get('fill') or not _black(o.get('stroking_color')) or type(width) not in (int,float) or not TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX:continue
+        if not o.get('stroke') or not has_no_fill_area(o) or not _black(o.get('stroking_color')) or type(width) not in (int,float) or not TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX:continue
         if o.get('dash') and o['dash'][0]:continue
         points=_circuit_flat(path);samples+=len(points)
         if samples>MAX_CIRCUIT_SAMPLES:raise ValueError('circuit family sample bound')

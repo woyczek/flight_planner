@@ -3691,8 +3691,25 @@ they are not rescaled to a nominal pen width. Other ink, fill-area, dash and
 map-scope rules remain independent. Admitting a stroke is not proof of its use,
 aircraft category, route completeness or hand. No hidden or connecting geometry
 is drawn across aircraft, digits, text masks or separate native subpaths.
-The owner result epoch is vac_auto.CIRCUIT_READING=34, in one place. Exact width
+The owner result epoch is vac_auto.CIRCUIT_READING=35, in one place. Exact width
 edges and immediately outside, solid/dashed source styles, native positions,
 unchanged inputs, deterministic replay and open-gap preservation have invented
 cases. Real replay compares original byte hashes, calibration and source paths,
 not a prior AeroDB result. No full coverage or default circuit hand follows.
+
+
+### PDF fill flags on zero-area source lines
+
+vac_trace_geometry.has_no_fill_area admits a source with no fill flag, or an
+explicit open path consisting exactly of m(point), l(other_point), with finite,
+distinct source points and no other command. The latter has zero fill area even
+when the PDF paint operator requests fill and stroke. It still requires a
+published eligible stroke, ink, width and scope; no stroke means no retained
+track. Filled polygons, implicit/explicit closures, curves, repeated moves,
+missing commands, coincident or invalid points do not qualify by this exception.
+Automatic features, source geometry and source turn detectors use the same
+predicate. The original points, path commands, dash array and gaps remain
+unchanged. No connecting line is added across words, digits or aircraft symbols.
+The owner result epoch is CIRCUIT_READING=35. Invented positive/negative, source
+position and no-bridge pairs plus whole-original source replays protect this
+exception; admitting a painted line never supplies its aircraft family or use.

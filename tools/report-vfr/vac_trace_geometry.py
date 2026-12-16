@@ -30,6 +30,18 @@ _QFU=re.compile(r'([0-3][0-9]{2})[°º]')
 
 
 def _point(p):return isinstance(p,(tuple,list)) and len(p)==2 and all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=10000 for v in p)
+def has_no_fill_area(obj):
+    """An open move/line has zero fill area even with the PDF fill flag set."""
+    if not obj.get('fill'):return True
+    if obj.get('fill') is not True:return False
+    path=obj.get('path')
+    return (isinstance(path,(list,tuple)) and len(path)==2
+            and all(isinstance(c,(list,tuple)) and len(c)==2 for c in path)
+            and path[0][0]=='m' and path[1][0]=='l'
+            and _point(path[0][1]) and _point(path[1][1])
+            and math.dist(path[0][1],path[1][1])>1e-8)
+
+
 def _v(a,b):return [b[0]-a[0],b[1]-a[1]]
 def _dot(a,b):return a[0]*b[0]+a[1]*b[1]
 def _cross(a,b):return a[0]*b[1]-a[1]*b[0]
@@ -150,7 +162,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     for obj in sorted(objects,key=lambda x:x['ref']):
         path=obj.get('path') or [];width=obj.get('linewidth');dash=obj.get('dash')
         dot_width=stroke_family=='short-dash' and type(width) in (int,float) and 2.1<=width<=2.4 and isinstance(dash,(list,tuple)) and len(dash)==2 and isinstance(dash[0],(list,tuple)) and len(dash[0])==2 and all(type(v) in (int,float) and 0<=v<=1000 for v in dash[0]) and 0<dash[0][0]<=.1*width and 1.5*width<=dash[0][1]<=3*width
-        stroke=bool(obj.get('stroke')) and not obj.get('fill') and type(width) in (int,float) and (TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX or dot_width)
+        stroke=bool(obj.get('stroke')) and has_no_fill_area(obj) and type(width) in (int,float) and (TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX or dot_width)
 
         selected=stroke and _paint(obj.get('stroking_color'),ink)
         arrow=bool(obj.get('fill')) and _paint(obj.get('non_stroking_color'),ink) and 3<=len(path)<=6
