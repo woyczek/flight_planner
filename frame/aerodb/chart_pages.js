@@ -168,8 +168,7 @@
   }
 
   /** La réponse du verbe base/charts { action: 'page', icao } lue : { state: 'ok', built, pages } | { state: 'absent' } |
-   *  { state: 'busy' } | { state: 'unavailable' } | { state: 'refused', reason }. `busy` n'est JAMAIS « aucune carte » : il n'a
-   *  pas de pages. Une seule entrée invalide refuse toute la réponse (comme le fichier). */
+   *  { state: 'busy' } | { state: 'unavailable' } | { state: 'refused', reason }. `busy` n'est JAMAIS « aucune carte » : il n'a pas de pages. Une seule entrée invalide refuse toute la réponse (comme le fichier). */
   function accept(res, icao) {
     if (!plain(res)) return {
       state: 'unavailable'
@@ -317,8 +316,7 @@
    *  (`source.sha256` = celle de la page : toutes les pages de ce PDF) et le nom de la fiche lu entier dans le titre. Les deux
    *  liaisons sont listées (`by`), jamais choisies. Rend { state: 'ok', built, pages: [{ …entrée, procedures: [{ id, by }] }],
    *  procedures: { id: { pages: [{ sha256, page, by }], overlay } } }. Chaque page dit son `cycle` (celui du dossier d'où elle vient, null
-   *  sinon) et `outdated` : son cycle est antérieur à `inForce`, le cycle en vigueur que donne aerodb.js (SOG-0843 : montrée, marquée
-   *  « périmé » par la page ; une page périmée peut être superposée). */
+   *  sinon) et `outdated` : son cycle est antérieur à `inForce`, le cycle en vigueur que donne aerodb.js (SOG-0843 : montrée, marquée « périmé » par la page ; une page périmée peut être superposée). */
   function link(read, procs, inForce) {
     const now = typeof inForce === 'string' && CYCLE.test(inForce) ? inForce : '',
       pages = read.pages.map(p => ({
@@ -423,8 +421,7 @@
    *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas
    *  est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
    *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read', 'stale' ou 'unread'. `stale` (SOG-0863, E14) : les cartes dont le fichier est celui qui a été lu mais par d'AUTRES lecteurs
-   *  (ils ont changé depuis) : encore servies, à relire ; entier de 0 à (sur le disque − lues), 0 quand le lanceur ne le dit pas ; un terrain est 'stale' quand toutes ses cartes sont lues ou
-   *  à relire, 'unread' dès qu'une carte n'a jamais été lue. Un seul champ hors de sa forme refuse la réponse. */
+   *  (ils ont changé depuis) : encore servies, à relire ; entier de 0 à (sur le disque − lues), 0 quand le lanceur ne le dit pas ; un terrain est 'stale' quand toutes ses cartes sont lues ou à relire, 'unread' dès qu'une carte n'a jamais été lue. Un seul champ hors de sa forme refuse la réponse. */
   function acceptLocal(res, inForce) {
     if (!plain(res) || res.ok !== true) return accept(res, '');
     const n = k => int(res[k], 0, 1e6) ? res[k] : -1,
@@ -575,8 +572,7 @@
    *  verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes (sauf l'abandon sur une borne, piste par piste). `proof` : null.
    *  Le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur, et il est ASYMÉTRIQUE (la VAC fait foi pour le tour de piste ; la base peut manquer d'une piste : herbe, FATO, terrain sans AD 2.12) :
    *  lue ET dans la base : servie ; dans la base, PAS lue : `unread` ; lue, PAS dans la base, ET la base tient la liste officielle du terrain (`known.official`) : `unread` / `piste-non-trouvee` ; lue, PAS dans la base, SANS liste
-   *  officielle : SERVIE avec sa main, `check: 'non-recoupee'`. `check` (liste fermée CHECK) : `recoupee` (la base a pu dire) ou `non-recoupee` (elle n'a rien dit de cette piste : l'écran ne doit pas y voir un recoupement fait).
-   *  `asked` : les pistes que l'appelant veut voir ; `known` : { ids, official } de la base du terrain (les seuils : étage 2). */
+   *  officielle : SERVIE avec sa main, `check: 'non-recoupee'`. `check` (liste fermée CHECK) : `recoupee` (la base a pu dire) ou `non-recoupee` (elle n'a rien dit de cette piste : l'écran ne doit pas y voir un recoupement fait). `asked` : les pistes que l'appelant veut voir ; `known` : { ids, official } de la base du terrain (les seuils : étage 2). */
   const WHY = ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'],
     CHECK = ['recoupee', 'non-recoupee'];
 
@@ -1222,6 +1218,9 @@
     answer
   });
   /** Les deux gestes du service des calages (aerodb.js les range dans l'API, `chartsJob` : le travail du lanceur de CE poste) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
+  const asked = (launcher, args) => typeof launcher?.request === 'function' ? launcher.request('charts-verdict', {
+    json: args
+  }) : undefined;
   async function send(chartsJob, args, undo, launcher) {
     const job = await chartsJob();
     if (typeof job === 'string') return {
@@ -1229,10 +1228,8 @@
     };
     try {
       // le canal des gestes atomiques (tools/atomic_gestures.py) : jamais derrière un travail ; `request` du cadre : { status, body } | null (sans réponse : rien n'est rejoué) ; sans la route (404) : le travail. La réponse est gardée avec tout état non « ok » : le cadre en dit la cause
-      const r = typeof launcher?.request === 'function' ? await launcher.request('charts-verdict', {
-          json: args
-        }) : undefined,
-        said = r === null ? null : plain(r) && [200, 400, 413].includes(r.status) ? r.body : undefined,
+      const r = await asked(launcher, args),
+        said = r === null ? null : plain(r) && r.status !== 404 ? r.body : undefined,
         res = acceptVerdict(said !== undefined ? said : await job({
           set: 'base',
           verb: 'charts-verdict',
@@ -1340,20 +1337,23 @@
         };
       }
     },
-    chartDeliver: async chartsJob => {
+    chartDeliver: async (chartsJob, _none, launcher) => {
       const job = await chartsJob();
       if (typeof job === 'string') return {
         ok: false,
         reason: job
       };
       try {
-        const r = await job({
-          set: 'base',
-          verb: 'charts-verdict',
-          args: {
+        const args = {
             action: 'deliver'
-          }
-        });
+          },
+          said = await asked(launcher, args),
+          r = said === null ? null : said && said.status !== 404 && !(said.status === 400 && said.body?.reason === 'invalid') ? said
+          .body : await job({
+            set: 'base',
+            verb: 'charts-verdict',
+            args
+          }); // 400 « invalid » : un lanceur d'avant ce canal pour l'export (rien n'est écrit) : le travail
         return plain(r) && r.ok === true && int(r.written, 1, 1e6) ? {
           ok: true,
           written: r.written

@@ -312,12 +312,12 @@ def run(job, args, ctx):
     """`base/charts-verdict`: { ok: True, token, card } | { ok: False, reason } with reason `busy` | `unavailable` | `unknown` (no such page, or not the aerodrome's) | `changed` | `no-calage` (good or bad
     on a page without a calage) | `too-many` | `too-large` | `bad-file` | `unwritable`. The card is the page as the queue now says it. Never an exception, never a path."""
     data = ctx['data']
+    if args['action'] == 'deliver':      # the export (the complete file of the delivered verdicts and the owner's): tools/charts_delivery.py, its own lock: a verdict given meanwhile never waits for it
+        import charts_delivery
+        return charts_delivery.deliver(data)
     if not _WRITE.acquire(timeout=WAIT_S):
         return {'ok': False, 'reason': 'busy'}
     try:
-        if args['action'] == 'deliver':      # the export (the complete file of the delivered verdicts and the owner's): tools/charts_delivery.py
-            import charts_delivery
-            return charts_delivery.deliver(data)
         try:
             doc, _st = _loaded(data, job.cancelled)
         except AC.Refused as r:

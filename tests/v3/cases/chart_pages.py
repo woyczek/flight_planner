@@ -5594,7 +5594,7 @@ def k1831(c):
         G.post(h, a if isinstance(a, bytes) else json.dumps(a).encode('utf-8'), data)
         return h.sent
 
-    c.eq(sorted(G.ACTIONS), ['set', 'undo', 'withdraw', 'withdraw-undo'], 'the closed list of verbs: the actions of base/charts-verdict that write verdicts.json (`deliver` writes another file and stays a job)', what='verbs')
+    c.eq(sorted(G.ACTIONS), ['deliver', 'set', 'undo', 'withdraw', 'withdraw-undo'], 'the closed list of verbs: the actions of base/charts-verdict, each writing one file of the charts folder', what='verbs')
     # nothing in the channel starts a process, reaches the network, opens a PDF, runs git, or builds a name to call
     tree = {n: ast.parse(src(n)) for n in ('atomic_gestures.py', 'charts_verdict.py')}
     imports = {n: {a.name.split('.')[0] for x in ast.walk(t) if isinstance(x, (ast.Import, ast.ImportFrom)) for a in (x.names if isinstance(x, ast.Import) else [ast.alias(name=(x.module or ''))])} for n, t in tree.items()}
@@ -5616,8 +5616,8 @@ def k1831(c):
              'a header of the setup pages missing, the local network, a host that is not this workstation, another site: refused (403)', what='guards')
         c.eq([post(d.root, b'x' * (G.MAX_BODY + 1))[0], post(d.root, b'')[0], post(d.root, b'{"action":')[0], post(d.root, b'["set"]')[0], post(d.root, b'{"action":"set","action":"undo"}')[0]], [413, 400, 400, 400, 400],
              'a body over 64 KiB (413), an empty one, a truncated one, one that is not an object, a repeated key (400)', what='body')
-        c.eq([post(d.root, {**good(1), 'x': 1})[0], post(d.root, {k: v for k, v in good(1).items() if k != 'print'})[0], post(d.root, {'action': 'deliver'})[0], post(d.root, {'action': 'purge'})[0], post(d.root, {'action': 'undo'})[0]], [400] * 5,
-             'a key more or less, `deliver`, an unknown verb: refused (400), nothing built from the name', what='verb')
+        c.eq([post(d.root, {**good(1), 'x': 1})[0], post(d.root, {k: v for k, v in good(1).items() if k != 'print'})[0], post(d.root, {'action': 'deliver', 'x': 1})[0], post(d.root, {'action': 'purge'})[0], post(d.root, {'action': 'undo'})[0]], [400] * 5,
+             'a key more or less, an unknown verb: refused (400), nothing built from the name', what='verb')
         c.eq(os.path.exists(vfile), False, 'nothing refused wrote a file', what='nothing written')
         # a background reading holds the place of the jobs: the gesture goes by, answers at once, and the job is not touched
         gate = threading.Event()
@@ -6527,7 +6527,7 @@ def k1852(c):
     script = ("global.window={};require(process.argv[1]);const G=window.AeroDBChartPages.gestures,S='a'.repeat(64);"
               "const v={sha256:S,page:1,icao:'LFXA',print:S,verdict:'good'};const said={ok:false,reason:'changed'};"
               "(async()=>{const out=[];for(const [what,answer] of [['ok',{status:200,body:said}],['bad',{status:400,body:{ok:false,reason:'invalid'}}],['silent',null],['absent',{status:404,body:{}}],"
-              "['guard',{status:403,body:{}}],['old','none']]){const asked=[],jobs=[];const run=b=>{jobs.push(b.verb+':'+b.args.action);return Promise.resolve(said)};"
+              "['guard',{status:403,body:{error:'refus'}}],['old','none']]){const asked=[],jobs=[];const run=b=>{jobs.push(b.verb+':'+b.args.action);return Promise.resolve(said)};"
               "const job=()=>Promise.resolve(run);const L=answer==='none'?{}:{request:(r,o)=>{asked.push(r+':'+o.json.action);return Promise.resolve(answer)}};"
               "const got=await G.chartVerdict(job,v,L);await G.chartVerdictUndo(job,'t',L);await G.chartWithdraw(job,v,L);await G.chartWithdrawUndo(job,v,L);out.push([what,got.state,asked,jobs]);}"
               "process.stdout.write(JSON.stringify(out));})();")
@@ -6539,7 +6539,126 @@ def k1852(c):
     for what in ('ok', 'bad'):
         c.eq(got[what][1:], [channel, []], 'the four gestures take the channel, never a job', what=what)
     c.eq(got['silent'], ['unavailable', channel, []], 'no answer: said, and not replayed as a job', what='silent')
-    for what in ('absent', 'guard'):
-        c.eq(got[what][1:], [channel, jobs], 'a launcher without the route, or a channel that refuses the caller: the job, as before', what=what)
+    c.eq(got['absent'][1:], [channel, jobs], 'a launcher without the route (404): the job, as before', what='absent')
+    c.eq((got['guard'][0] != 'ok', got['guard'][1:]), (True, [channel, []]), 'a channel that refuses the caller: said, the job is not a way round it', what='guard')
     c.eq(got['old'][1:], [[], jobs], 'a frame that gives no `request`: the job', what='old frame')
+
+
+@case('K1853', '« Enregistrer l\'export » never waits behind a job either (the ergonomist, 16 Dec 2026, Sécurisation\'s conditions): it goes on the atomic channel, a verdict given while it is being written is recorded, '
+      'a build that replaces the index is waited for, an entry that would be left out refuses the whole export; a page on a launcher not restarted takes the job', 'K', tags=('chart-pages',), static=True,
+      rule='The rule of the user (no individual gesture is refused), Sécurisation: one file, atomically, nothing of the suite, a refused or dropped entry writes nothing')
+def k1853(c):
+    import shutil
+    import subprocess
+    import threading
+    A = _mod()
+    RJ = _verbs()
+    import atomic_gestures as G
+    import charts_delivery as D
+    import charts_verdict as CV
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+
+    class H:
+        client_address = ('127.0.0.1', 0)
+        headers = {'Sec-Fetch-Site': 'same-origin'}
+        _lan = _relay = staticmethod(lambda: False)
+        _local_host = _allowed = staticmethod(lambda: True)
+
+        def _json(self, body, code=200):
+            self.said = (code, body)
+
+    def gesture(args):
+        h = H()
+        G.post(h, json.dumps(args).encode(), d.root)
+        return h.said
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        s = sha('queue')
+        export = d.path(*A.FOLDER, D.NAME)
+        cards = lambda: {x['page']: x for x in RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'queue'}, {'data': d.root})['cards']}  # noqa: E731
+        mark = lambda n: gesture({'action': 'set', 'sha256': s, 'page': n, 'icao': 'LFXA', 'print': cards()[n]['print'], 'verdict': 'not-a-map'})  # noqa: E731
+        c.eq(mark(2)[1].get('ok'), True, 'a first verdict', what='verdict')
+        code, got = gesture({'action': 'deliver'})
+        c.eq((code, got.get('ok'), got.get('written'), os.path.isfile(export)), (200, True, 1, True), 'the export goes by the channel', what='channel')
+        # a verdict given while the export is being written
+        entered, release, out = threading.Event(), threading.Event(), {}
+        real = D.plan
+
+        def slow(*a, **k):
+            entered.set()
+            release.wait(30)
+            return real(*a, **k)
+        third = cards()[3]['print']
+        mark(4)
+        D.plan = slow
+        try:
+            worker = threading.Thread(target=lambda: out.update(export=gesture({'action': 'deliver'})))
+            worker.start()
+            entered.wait(30)
+            D.plan = real      # the gesture below is not slowed
+            given = gesture({'action': 'set', 'sha256': s, 'page': 3, 'icao': 'LFXA', 'print': third, 'verdict': 'not-a-map'})
+        finally:
+            D.plan = real
+            release.set()
+            worker.join(60)
+        c.eq((given[1].get('ok'), out['export'][1].get('ok')), (True, True), 'the verdict is recorded at once, the export ends', what='while exporting')
+        # a build that replaces the index at this instant
+        load, seen = A._load, []
+
+        def once(*a, **k):
+            if not seen:
+                seen.append(1)
+                raise PermissionError('being replaced')
+            return load(*a, **k)
+        mark(5)
+        A._load = once
+        try:
+            got = gesture({'action': 'deliver'})[1]
+        finally:
+            A._load = load
+        c.eq((got.get('ok'), bool(seen)), (True, True), 'waited for', what='index replaced')
+        # an entry that would be left out: nothing is written
+        mark(7)
+        with open(export, 'rb') as f:
+            before = f.read()
+        twice = json.loads(before)
+        twice['entries'].append(dict(twice['entries'][0]))
+        for name, path, body in (('delivered', D.suite_path(), twice), ('export', export, twice), ('verdicts', d.path(*A.FOLDER, CV.NAME), None)):
+            with open(path, 'rb') as f:
+                was = f.read()
+            if body is None:
+                body = json.loads(was)
+                body['verdicts'].append(dict(body['verdicts'][0]))
+            with open(path, 'wb') as f:
+                f.write(json.dumps(body, separators=(',', ':')).encode())
+            with open(export, 'rb') as f:
+                held = f.read()
+            got = gesture({'action': 'deliver'})[1]
+            with open(export, 'rb') as f:
+                c.eq((got, f.read() == held), ({'ok': False, 'reason': 'invalid'}, True), 'refused, the export is left as it was', what=f'dropped {name}')
+            with open(path, 'wb') as f:
+                f.write(was)
+    finally:
+        D.ROOT = saved
+        d.close()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const G=window.AeroDBChartPages.gestures;"
+              "(async()=>{const out={};for(const [what,answer] of [['ok',{status:200,body:{ok:true,written:2}}],['no',{status:200,body:{ok:false,reason:'invalid'}}],['silent',null],"
+              "['absent',{status:404,body:{}}],['older',{status:400,body:{ok:false,reason:'invalid'}}],['old','none']]){const jobs=[];const run=b=>{jobs.push(b.args.action);return Promise.resolve({ok:true,written:1})};"
+              "const L=answer==='none'?{}:{request:()=>Promise.resolve(answer)};const got=await G.chartDeliver(()=>Promise.resolve(run),undefined,L);out[what]=[got.ok,got.written||got.reason,jobs.length];}"
+              "process.stdout.write(JSON.stringify(out));})();")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='page runs')
+    c.eq(json.loads(run.stdout), {'ok': [True, 2, 0], 'no': [False, 'invalid', 0], 'silent': [False, 'unavailable', 0], 'absent': [True, 1, 1], 'older': [True, 1, 1], 'old': [True, 1, 1]},
+         'the channel\'s answer; nothing replayed; a launcher of before (404, or 400 « invalid » for this action) takes the job', what='page')
 

@@ -178,9 +178,9 @@ def position(e, corners, ctx):
     return 'too-far'
 
 
-def context(data, root=None):
+def context(data, root=None, known=None):
     """Everything that decides a card, read ONCE: the owner's verdicts (`local`), the delivered ones, the export, the titles of the delivered ones (for `edition`)."""
-    known, deliv, exp = CV.load(data), read_delivered(root), read_export(data)
+    known, deliv, exp = known or CV.load(data), read_delivered(root), read_export(data)
     titles = {}
     for (sha, page), d in deliv['entries'].items():
         if 'title' in d:
@@ -340,7 +340,7 @@ def plan(data, ctx=None):
     or whose card has changed since a `good` / `bad` was given, adds nothing); the delivered file's entries are kept whole, and so are those of the PREVIOUS EXPORT: an entry leaves it only by the owner's own
     withdrawal, never because a later reading, a base not read or a page gone stops it being computed again (16 Dec 2026). `{ ok: False, reason }` when the index or one of the three files cannot be read."""
     try:
-        doc, _st = AC._load(data)
+        doc, _st = CV._loaded(data, None)      # a build that replaces the index is waited for, as for a verdict
     except (AC.Refused, AC.Cancelled, OSError) as r:
         return {'ok': False, 'reason': 'busy' if getattr(r, 'code', None) == 'busy' else 'unavailable'}
     if doc is None:
@@ -425,7 +425,13 @@ def deliver(data, root=None):
     if not _WRITE.acquire(blocking=False):
         return {'ok': False, 'reason': 'busy'}
     try:
-        ctx = context(data, root)
+        if not CV._WRITE.acquire(timeout=CV.WAIT_S):      # the writer of the verdicts is held only while they are read (a replacement of an open file fails under Windows)
+            return {'ok': False, 'reason': 'busy'}
+        try:
+            known = CV.load(data)
+        finally:
+            CV._WRITE.release()
+        ctx = context(data, root, known)
         p = plan(data, ctx)
         if not p['ok']:      # a file refused for its size or its kind says so to the gesture; the list stays with the closed codes of a plan
             why = ctx['localRefused'] or ctx['deliveredRefused'] or ctx['exportRefused']
@@ -434,6 +440,8 @@ def deliver(data, root=None):
             return {'ok': False, 'reason': 'nothing'}
         if len(p['final']) > MAX_ENTRIES:
             return {'ok': False, 'reason': 'too-many'}
+        if ctx['localDropped'] or ctx['deliveredDropped'] or ctx['exportDropped']:      # an entry that is not read would be left out of the new file: nothing is written
+            return {'ok': False, 'reason': 'invalid'}
         body = body_of(p['final'])
         if len(body) > MAX_FILE:
             return {'ok': False, 'reason': 'too-large'}
