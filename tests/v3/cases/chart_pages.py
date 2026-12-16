@@ -7190,7 +7190,7 @@ def k1862(c):
         def held():
             return {x['page']: (x['kind'], x.get('was')) for x in D.parse(open(export, 'rb').read())['entries'].values()}
         c.eq([mark(n, w)['ok'] for n, w in ((1, 'good'), (3, 'manual'), (4, 'not-a-map'))], [True] * 3, 'three verdicts', what='verdicts')
-        c.eq(page(4, 'withdraw'), {'ok': False, 'reason': 'no-delivered'}, 'nothing saved yet: « Annuler » is the gesture, not the withdrawal', what='not saved')
+        c.eq(page(2, 'withdraw'), {'ok': False, 'reason': 'no-delivered'}, 'no verdict at all: nothing to take back', what='nothing')
         D.deliver(d.root)
         # the withdrawal of a card « dans l'export »
         r = page(4, 'withdraw')
@@ -7379,5 +7379,33 @@ def k1864(c):
         before = open(verdicts, 'rb').read()
         c.eq(([T.page(n, 'withdraw') for n in (1, 3)], open(verdicts, 'rb').read() == before), ([{'ok': False, 'reason': 'local-verdict'}] * 2, True), 'the newer verdicts stay', what='newer')
         c.eq(T.page(1, 'withdraw-undo'), {'ok': False, 'reason': 'unknown'}, 'and nothing was taken back', what='nothing back')
+    _withdraw_bench(c, A, body)
+
+
+@case('K1865', 'A verdict that never left this station is taken back by the same gesture (SOG-0938): nothing is written for the export, the list to save no longer holds it, and `undo` with the answer\'s token gives it '
+      'back; an export that cannot be read at that moment leaves the trace', 'K', tags=('chart-pages',), static=True, rule='No verdict is lost without a word')
+def k1865(c):
+    A = _mod()
+
+    def body(d, D, T, export, verdicts):
+        T.mark(1, 'good')
+        T.mark(4, 'not-a-map')
+        r = T.page(4, 'withdraw')
+        c.eq((r.get('ok'), r['card'].get('verdict'), r['card'].get('withdrawal'), T.listed(), os.path.exists(export)), (True, None, None, [(1, 'good', None)], False), 'taken away, nothing for the export',
+             what='taken away')
+        c.eq((T.ask({'action': 'undo', 'token': r['token']}).get('ok'), T.listed()), (True, [(1, 'good', None), (4, 'not-a-map', None)]), '« Annuler » gives it back', what='undo')
+        r = T.page(1, 'withdraw')      # a « good » too
+        c.eq((r.get('ok'), T.listed(), T.ask({'action': 'undo', 'token': r['token']}).get('ok'), T.cards()[1]['verdict']), (True, [(4, 'not-a-map', None)], True, 'good'), 'and a « good » with it', what='good')
+        r = T.page(4, 'withdraw')
+        T.mark(4, 'not-a-map')
+        c.eq(T.ask({'action': 'undo', 'token': r['token']}), {'ok': False, 'reason': 'changed'}, 'judged again since: that one stays', what='changed')
+        D.deliver(d.root)
+        T.forget()
+        T.mark(4, 'not-a-map')
+        good = open(export, 'rb').read()
+        open(export, 'wb').write(b'not json')
+        r = T.page(4, 'withdraw')
+        open(export, 'wb').write(good)
+        c.eq((r.get('ok'), [x for x in T.listed() if x[0] == 4]), (True, [(4, 'withdrawn', 'not-a-map')]), 'unreadable at that moment: the trace', what='unreadable')
     _withdraw_bench(c, A, body)
 

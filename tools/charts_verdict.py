@@ -396,9 +396,15 @@ def _given_back(e, x):
     return out
 
 
+def _remember(token, key, before, after):
+    _UNDO[token] = (key, before, after)
+    while len(_UNDO) > UNDO_KEEP:
+        _UNDO.popitem(last=False)
+
+
 def _withdraw(data, doc, entries, args):
     """`withdraw` / `withdraw-undo`: the owner takes back the verdict DELIVERED with the suite for a page, or (SOG-0938) one that is SAVED in the export and not delivered (a local entry `withdrawn`, which the next
-    export writes as an explicit entry), or takes that back while nothing has been exported. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo), `no-delivered` (neither a
+    export writes as an explicit entry), or takes that back while nothing has been exported. A verdict that never left this station is simply taken away: the answer carries a `token` for `undo`. Refused: `unknown` (no such current page, or not the aerodrome's, or nothing withdrawn to undo), `no-delivered` (neither a
     delivered verdict nor a saved one for the page), `local-verdict` (the owner's own verdict is above the delivered one: undo that first), `exported` (the withdrawal is in the export).
     → { ok: True, card } | { ok: False, reason }."""
     import charts_delivery as D
@@ -406,7 +412,7 @@ def _withdraw(data, doc, entries, args):
     e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
     if e is None or e['aerodrome'] != args['icao']:
         return {'ok': False, 'reason': 'unknown'}
-    ctx, cur = D.context(data), entries.get(key)
+    ctx, cur, token = D.context(data), entries.get(key), None
     d, x = (held if held is not None and held['icao'] == args['icao'] else None for held in (ctx['delivered'].get(key), ctx['export'].get(key)))
     if args['action'] == 'withdraw':
         mine = cur if cur is not None and cur['verdict'] != 'withdrawn' else None
@@ -418,9 +424,17 @@ def _withdraw(data, doc, entries, args):
             was, pr = x['kind'], D.mark_of(e, x)
             if mine is not None and not D.takes_back(e, mine['verdict'], _mark(e, mine), x):      # a newer verdict of the owner, not saved yet, is above the saved one
                 return {'ok': False, 'reason': 'local-verdict'}
+        elif mine is not None and (d is None or d['kind'] == 'withdrawn') and (x is None or x['kind'] == 'withdrawn'):
+            # never left this station: the verdict is taken away, nothing goes to the export, and `undo` with the token gives it back. An export that cannot be read to say so: the trace, as « Annuler » leaves it
+            was, pr = None, None
+            if ctx['exportRefused'] or (x is None and ctx['exportDropped']):
+                entries[key] = _taken_back(e, key, args['icao'], mine['verdict'], _mark(e, mine) or mine['print'])
+            else:
+                del entries[key]
+            token = secrets.token_hex(8)
         else:
             return {'ok': False, 'reason': 'no-delivered'}
-        if cur is None or cur['verdict'] != 'withdrawn':
+        if was is not None and (cur is None or cur['verdict'] != 'withdrawn'):
             entries[key] = _taken_back(e, key, args['icao'], was, pr)
     else:
         if cur is None or cur['verdict'] != 'withdrawn':
@@ -432,7 +446,13 @@ def _withdraw(data, doc, entries, args):
         else:
             del entries[key]
     why = _write(data, entries)
-    return {'ok': False, 'reason': why} if why else {'ok': True, 'card': _card(data, doc, key)}
+    if why:
+        return {'ok': False, 'reason': why}
+    out = {'ok': True, 'card': _card(data, doc, key)}
+    if token:
+        _remember(token, key, cur, entries.get(key))
+        out['token'] = token
+    return out
 
 
 def _loaded(data, cancelled):
@@ -517,9 +537,7 @@ def run(job, args, ctx):
         if why:
             return {'ok': False, 'reason': why}
         if token:
-            _UNDO[token] = (key, before, after)
-            while len(_UNDO) > UNDO_KEEP:
-                _UNDO.popitem(last=False)
+            _remember(token, key, before, after)
         out = {'ok': True, 'card': _card(data, doc, key)}
         if token:
             out['token'] = token
