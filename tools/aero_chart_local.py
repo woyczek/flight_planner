@@ -35,7 +35,8 @@ import safe_json  # noqa: E402
 
 ROOTS = ('eaip', 'vac')
 KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC', 'VACH')
-AUTO_KINDS = ('IAC', 'VAC', 'VACH')      # the kinds a reader TRIES to calibrate by itself: the graticule of the approach charts (`iac_page`) and of the VFR atlas (GRATICULE_KINDS). A kind that gains a reader goes here and leaves NO_AUTO_KINDS by itself
+IAC_KINDS = ('IAC', 'SID', 'STAR')      # the charts of the procedures, read by ONE reader (`iac_graticule`, `iac_page`): the graticule printed on the frame of their plan view (the SID and STAR enter it on 16 Dec 2026: a plan with no graduated frame says `few-graduations`, as an IAC does)
+AUTO_KINDS = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')      # the kinds a reader TRIES to calibrate by itself: the graticule of the procedure charts (`iac_page`, IAC_KINDS) and of the VFR atlas (GRATICULE_KINDS). A kind that gains a reader goes here and leaves NO_AUTO_KINDS by itself
 NO_AUTO_KINDS = tuple(k for k in KINDS if k not in AUTO_KINDS)      # SID, STAR, ADC, APDC, GMC: no automatic calage is tried; a page of these with no calage is served with the cause `no-auto` (tools/charts_queue.py)
 GRATICULE_KINDS = ('VAC', 'VACH')      # the charts of the VFR atlas, calibrated by their graticule; the circuits are read of a VAC alone (circuits)
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
@@ -835,7 +836,7 @@ def entries(rows, read, frames):
         r = read.get(sha) or {}
         total = r.get('pages') if type(r.get('pages')) is int else 1
         auto = {p['page']: p for p in r.get('auto') or []} if kind in GRATICULE_KINDS else {}
-        if kind == 'IAC':      # the calage of its graticule, in the shape of the one of a VAC: the same method, the same frame
+        if kind in IAC_KINDS:      # the calage of its graticule, in the shape of the one of a VAC: the same method, the same frame
             auto = {p['page']: p for p in (r.get('iac') or {}).get('pages') or []}
         for page in range(1, total + 1):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
@@ -849,9 +850,9 @@ def entries(rows, read, frames):
                     if 'blank' in a['cal']:
                         f['blank'] = a['cal']['blank']
                     frames[(sha, page)] = f
-                if kind == 'IAC':
+                if kind in IAC_KINDS:
                     e['confirmed'] = a['on']
-            elif a and kind == 'IAC':
+            elif a and kind in IAC_KINDS:
                 e['why'] = a['why']
             out.append(e)
     return out

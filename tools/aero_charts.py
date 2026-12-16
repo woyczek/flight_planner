@@ -961,12 +961,13 @@ def _replace(temp, target, cancelled):
 
 
 def iac_todo(data, rows, read):
-    """{ sha256: (path, points, sig, arp) } of the approach charts of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
+    """{ sha256: (path, points, sig, arp) } of the procedure charts (IAC, SID, STAR: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
     aerodrome with no published point is calibrated all the same (nothing contradicts it)."""
+    import aero_chart_local as L
     import chart_points
     todo, published, bases = {}, {}, {}      # the points per aerodrome and the SIA base per cycle are read once, not once per chart
     for s, icao, kind, _title, path, cycle in rows:
-        if kind != 'IAC' or s not in read or s in todo:
+        if kind not in L.IAC_KINDS or s not in read or s in todo:
             continue
         if (icao, cycle) not in published:
             published[(icao, cycle)] = chart_points.of(data, icao, cycle)
@@ -1080,7 +1081,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             todo = iac_todo(data, lrows, lread)
             if todo:
                 if already is not None:
-                    already('iacs', sum(1 for r in lrows if r[2] == 'IAC' and r[0] in lread and 'iac' in lread[r[0]]))
+                    already('iacs', sum(1 for r in lrows if r[2] in L.IAC_KINDS and r[0] in lread and 'iac' in lread[r[0]]))
                 try:
                     got, icounts = iac(todo, cancelled, lambda part: save('iacs', part)) if checkpoint else iac(todo, cancelled)
                 except Cancelled as e:
