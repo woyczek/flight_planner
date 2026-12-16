@@ -7030,10 +7030,10 @@ def i110(c):
     c.eq([k for k in keys if not (os.environ.get(k) and under(os.environ[k]))], [], 'every variable of the profile points into it', what='variables')
     c.ok(under(os.path.expanduser('~')), os.path.expanduser('~'), '~ (the Downloads the launcher reads) is in the profile')
     # a job of the launcher: the reduced environment of regen_jobs (no GIT_CONFIG_GLOBAL)
-    code = 'import json, os, site, subprocess, sys\nprint(json.dumps([os.path.expanduser("~"), site.getusersitepackages(), sys.path, ' \
+    code = 'import json, os, site, subprocess, sys\nprint(json.dumps([os.path.expanduser("~"), site.getusersitepackages(), sys.path, site.getuserbase(), ' \
            'subprocess.run(["git", "config", "--global", "user.email"], capture_output=True, text=True).stdout.strip()]))'
     p = subprocess.run([sys.executable, '-c', code], env=regen_jobs.child_env(), capture_output=True, text=True, encoding='utf-8', timeout=60)
-    home, child_site, paths, email = json.loads(p.stdout.strip().splitlines()[-1])
+    home, child_site, paths, child_base, email = json.loads(p.stdout.strip().splitlines()[-1])
     c.ok(under(home), home, 'the child sees the profile too')
     c.eq(email, 'essais@example.invalid', 'and the test identity of git, not the one of the machine', what='git identity')
     # no credential store, no prompt, no OneDrive (Sécurisation)
@@ -7041,9 +7041,10 @@ def i110(c):
         helpers = subprocess.run(['git', 'config', '--get-all', 'credential.helper'], cwd=td, capture_output=True, text=True, encoding='utf-8', timeout=30).stdout.split('\n')[:-1]
     c.eq(helpers[-1:], [''], 'the last credential helper of git is empty: the one of the system configuration (the Windows store) is reset', what='credential helper')
     c.eq([os.environ.get('GIT_TERMINAL_PROMPT'), sorted(k for k in os.environ if k.upper().startswith('ONEDRIVE'))], ['0', []], 'git never prompts, no OneDrive variable', what='prompt, OneDrive')
-    c.ok(under(child_site), child_site, 'a --user install of a test would land in the profile')
+    c.ok(under(child_base), child_base, 'a --user install of a test would land in the profile')
     real = os.environ.get('SOG_REAL_USER_SITE', '')
     if os.path.isdir(real):
+        c.eq(os.path.normcase(child_site), os.path.normcase(real), 'the user site a child is told is the real one (pdf_guard hands it to its -I child)', what='getusersitepackages')
         c.ok(any(os.path.normcase(x) == os.path.normcase(real) for x in paths), str(paths), 'the packages of the real user site stay importable in the child', what='user site')
     # what stays real: the browser and the register of the trains
     old = os.environ.pop('SOG_TRAIN_LEDGER', None)

@@ -85,12 +85,13 @@ def isolate(chrome=None, ledger_dir=None):
         d.mkdir(parents=True, exist_ok=True)
     (home / '.gitconfig').write_text(gitconfig, encoding='utf-8', newline='\n')
 
-    # the user site of a child is computed from the moved profile: a .pth there brings the real one back
+    # the user site of a child is computed from the moved profile: a .pth there brings the real one back, on sys.path AND as the answer of
+    # site.getusersitepackages() (tools/pdf_guard.py gives that folder to its `python -I` child, which would otherwise read an older pypdf)
     if os.path.isdir(usersite):
         fake_userbase = roaming / 'Python' if os.name == 'nt' else home / '.local'
         fake_site = fake_userbase / os.path.relpath(usersite, userbase)
         fake_site.mkdir(parents=True, exist_ok=True)
-        (fake_site / 'sog_real_user_site.pth').write_text(f'import site; site.addsitedir({usersite!r})\n', encoding='utf-8')
+        (fake_site / 'sog_real_user_site.pth').write_text(f'import site; site.addsitedir({usersite!r}); site.USER_SITE = {usersite!r}\n', encoding='utf-8')
 
     moved = {'USERPROFILE': home, 'HOME': home, 'APPDATA': roaming, 'LOCALAPPDATA': local, **xdg, 'GIT_CONFIG_GLOBAL': home / '.gitconfig', MARK: base}
     if os.name == 'nt':   # the fallback of expanduser() and of cmd.exe
