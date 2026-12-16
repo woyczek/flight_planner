@@ -250,6 +250,41 @@ def scan(data, today, manifest, counts):
     return rows, files
 
 
+def _gone(path):
+    """True only when nothing is at `path`: any other failure (a lock, a disk of synchronisation that does not answer) is a source that could not be read, never a file that has left."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def unread(data, today, manifest, files):
+    """{ rel: record } of the files recorded in `manifest` that this pass did not take up (`files`, from `scan`) because they COULD NOT BE READ: the chart is listed but its file or its chain gave
+    nothing, a folder above it is there and cannot be listed, or the list of the clicks cannot be read. Nothing of them is retired (the reads cost hours). A file that has left, or that a newer
+    cycle replaces, is not one."""
+    listed = {r[0] for r in listing(data, today, A.Counts())}
+    clicks = read_list(data) is None
+    shut = {}
+
+    def closed(parts):
+        if parts not in shut:
+            folder = os.path.join(os.path.realpath(data), *parts)
+            shut[parts] = not _gone(folder) and not (A._real_dir(folder) and _names(folder, A.Counts()) is not None)
+        return shut[parts]
+
+    out = {}
+    for rel, record in manifest['files'].items():
+        if rel in files:
+            continue
+        root, cycle, _name = rel.split('/')
+        if (clicks or rel in listed or closed(('local',)) or closed(('local', root)) or closed(('local', root, cycle))) and not _gone(path_of(data, rel)):
+            out[rel] = record
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the file of local sources (written by the build, read back as an untrusted input)
 def _empty(tool=''):
     return {'schema': 1, 'tool': tool, 'files': {}, 'read': {}}

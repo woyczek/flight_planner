@@ -5901,3 +5901,62 @@ def k1833(c):
     c.eq(ebad, [], 'the chart file refuses a scale out of the bounds', what='entry bad')
     cd = Q.card({**plain, 'why': 'few-graduations'})
     c.eq((cd['printedScale'], 'printedScale' in Q.card({k: v for k, v in plain.items() if k != 'scale'})), (250000, False), 'the card of the queue carries `printedScale` where the page has one, and nothing where it has none', what='card')
+
+
+@case('K1834', "charts-build when a source of the local charts cannot be read for a moment (a lock, a disk of synchronisation): nothing is retired — the file of local sources keeps the records and the reads, the chart file keeps the pages, and the next pass reads nothing again; a file that has left, or that a newer cycle replaces, is retired as before",
+      'K', tags=('chart-pages',), static=True,
+      rule='Cartes then the relay (16 Dec 2026): a build that lists no chart removed local-sources.json; « quand une source a été illisible, ne rien retirer » : a folder unreadable for an instant must not throw away hours of reading')
+def k1834(c):
+    A = _mod()
+    L = _local()
+    saved = (L._names, L._digest)
+    d = Data()
+    try:
+        _local_tree(d)
+        read_of = []
+
+        def reader(originals, cancelled=None):
+            read_of.extend(originals)
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
+
+        def run():
+            del read_of[:]
+            return A.build(d.root, reader=reader)
+
+        def held():
+            man = L.read_manifest(d.root)
+            pages = Path(d.root, 'local', 'charts', 'pages.json')
+            doc = json.loads(pages.read_text(encoding='utf-8')) if pages.is_file() else {'pages': []}
+            return sorted(man['files']), len(man['read']), sorted(p['sha256'] for p in doc['pages'])
+
+        run()
+        whole = held()
+        c.eq((len(whole[0]), whole[1], len(whole[2]), len(read_of)), (3, 3, 3, 3), 'the first pass reads the three charts of the workstation', what='first')
+        L._names = lambda path, counts: None if Path(path).name == d.cycle else saved[0](path, counts)
+        run()
+        c.eq((held(), read_of), (whole, []), 'the two cycle folders cannot be listed: the records, the reads and the pages all stay, nothing is retired', what='folders')
+        L._names = lambda path, counts: None if Path(path).name == 'eaip' else saved[0](path, counts)
+        run()
+        c.eq((held(), read_of), (whole, []), 'the folder of one place cannot be listed: the same', what='place')
+        L._names = saved[0]
+        L._digest = lambda path, known: None if Path(path).parts[-3] == 'vac' else saved[1](path, known)
+        run()
+        c.eq((held(), read_of), (whole, []), 'a file that is listed and gives nothing (held open by another program): its record, its read and its page stay', what='file')
+        L._digest = saved[1]
+        run()
+        c.eq((held(), read_of), (whole, []), 'the source answers again: nothing is read a second time', what='back')
+        Path(d.root, 'local', 'vac', d.cycle, 'AD-2.LFZZ.pdf').unlink()
+        run()
+        files, reads, pages = held()
+        c.eq(([f.split('/')[0] for f in files], reads, len(pages)), (['eaip', 'eaip'], 2, 2), 'a file that has left is retired as before: a removal is not a source that cannot be read', what='gone')
+        d.close()
+        d = Data()
+        _local_tree(d, '2026-01-22')
+        run()
+        d.write_bytes(('local', 'eaip', L.in_force(_today()), 'AD_2_LFZY_IAC_RWY27_FNA_ILS_Z.pdf'), _blank_pdf(1, 'newer'))
+        run()
+        files, reads, pages = held()
+        c.eq(([f.split('/')[1] for f in files if f.startswith('eaip/')], reads, len(pages)), ([L.in_force(_today())], 2, 2), 'a newer cycle replaces the older one: the older records, reads and pages of the place are retired as before', what='newer cycle')
+    finally:
+        L._names, L._digest = saved
+        d.close()

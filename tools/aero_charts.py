@@ -1036,6 +1036,10 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     lrows, lfiles = L.scan(data, _stamp(now)[:10], lman, counts)
     lpaths = {r[0]: r[4] for r in lrows}
     lread = {s: known[s] for s in lpaths if s in known}
+    held = L.unread(data, _stamp(now)[:10], lman, lfiles)      # recorded charts whose source could not be read in this pass: their records, their reads and their pages are not retired
+    held_shas = {v['sha256'] for v in held.values()}
+    held_reads = {s: known[s] for s in held_shas if s in known and s not in lpaths}
+    mfiles = {**held, **lfiles}      # the file of local sources: what is read now, and what could not be
     stopped = False
     vacs = todo = {}
 
@@ -1057,7 +1061,8 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             if cancelled is not None and cancelled():
                 return
             with shield():
-                L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: cur[s] for s in sorted(cur)}, 'stopped': True})
+                cur = {**held_reads, **cur}
+                L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: cur[s] for s in sorted(cur)}, 'stopped': True})
         except (Cancelled, OSError, ValueError, KeyError, TypeError):
             return
     try:
@@ -1128,11 +1133,13 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         # the reads of the local charts made before the stop are kept in the file of local sources (whole PDFs only): the next pass reads only the others. The chart file itself is
         # left as it was (no half-built file).
         if lread:
-            L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}, 'stopped': True})
+            reads = {**held_reads, **lread}
+            L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: reads[s] for s in sorted(reads)}, 'stopped': True})
         return {'ok': False, 'cancelled': True, 'kept': len(lread), 'failed': counts.failed()}
     lframes = {}
     local = framed(L.entries(lrows, lread, lframes), lframes, geometry)
-    lman_out = {'schema': 1, 'tool': tool, 'files': lfiles, 'read': {s: lread[s] for s in sorted(lread)}}
+    reads = {**held_reads, **lread}
+    lman_out = {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: reads[s] for s in sorted(reads)}}
     folder = os.path.join(data, *FOLDER)
     if not _chain_ok(data, FOLDER):
         return {'ok': False, 'reason': 'unsafe-folder'}
@@ -1146,7 +1153,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         if on_disk(os.path.join(review_sources, sha + '.pdf'), sha):
             return True
         rel = manifest.get(sha)
-        return (isinstance(rel, str) and _catalogue_file(catalogue_root, rel)) or sha in lpaths
+        return (isinstance(rel, str) and _catalogue_file(catalogue_root, rel)) or sha in lpaths or sha in held_shas
 
     stale = retain(previous, derived, original, pinfo) if previous else {}
     current, old = cut(derived, stale, counts)
