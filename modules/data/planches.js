@@ -146,7 +146,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=traces],[data-planches] .pl-legend i[data-k=unreviewed]{width:28px;height:12px;margin:0 -3px;background:none}
 [data-planches] .pl-legend i canvas{display:block;width:28px;height:12px}
 [data-planches] .pl-legend li.pl-sub{padding-left:50px;margin-top:-2px}
-[data-planches] .pl-legend li[data-empty] input{flex:none}
+[data-planches] .pl-legend input{flex:none}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
 [data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#1d4a9e}
 [data-planches] .pl-legend i[data-k=procedures]{background:#0b7285}
@@ -154,9 +154,6 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
-[data-planches] .pl-cand{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-[data-planches] .pl-cand li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
-[data-planches] .pl-cand button{min-height:var(--sog-touch)}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
 [data-planches] [data-reload-app]+.pl-why{margin:6px 0 var(--sog-gap)}
 @container (max-width:720px){
@@ -178,6 +175,8 @@ const t = row => V.ctx.t(row);
 const lang = () => V.ctx.lang();
 const $ = sel => V.el.querySelector(sel);
 const note = (text, level = 'info', opts) => V.ctx.notify(text, level, opts);
+/** Le délai avant de redemander au lanceur occupé (celui de la file du cadre). */
+const ASK_AGAIN_MS = 5000;
 /** L'écriture dans le DOM, seulement si le contenu change (CLAUDE.md). */
 function put(node, html) {
   if (!node) return;
@@ -386,19 +385,24 @@ function legendRows() {
 }
 
 /** La ligne de légende des tracés trouvés par le lecteur, non relus : allumée avec sa case quand il y en a, éteinte avec sa cause sinon ; rien tant que la
- *  réponse n'est pas là, ni quand elle n'est pas lue (la phrase est sous la légende). */
+ *  réponse n'est pas là, ni tant que la page redemande à un lanceur occupé (rien n'est dit). */
 function readerRow(tr) {
   if (tr?.reader === 'ok') return ['unreviewed', TXP.legendFound, shows('unreviewed'), {
     note: TXP.foundFollows
   }];
   const why = {
     none: TXP.legendNoFound,
-    'not-computed': TXP.legendFoundNotKept
+    'not-computed': TXP.legendFoundNotKept,
+    lost: TXP.legendFoundLost
   } [tr?.reader];
-  return why ? ['unreviewed', why, false, {
-    empty: true
+  return why && !readerBusy(tr) ? ['unreviewed', why, false, {
+    empty: true,
+    cause: tr.cause?.text
   }] : null;
 }
+
+/** Les tracés du lecteur ne sont pas venus parce que le lanceur est occupé (la base le dit, ou le cadre d'après sa réponse). */
+const readerBusy = tr => tr?.reader === 'busy' || tr?.cause?.kind === 'busy';
 
 /** Les lignes de légende de l'aide de calage : seulement ce que la base a donné (les aides et points, les procédures). */
 function aidsLegend() {
@@ -417,7 +421,7 @@ function aidsLegend() {
 const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on, more]) => {
   const mark = `<i data-k="${k}" aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
   // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
-  if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row))}">${mark}<span>${esc(t(row))}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}</span></li>`;
+  if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row))}">${mark}<span>${esc(t(row))}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}${more.cause ? ` <span data-cause>${esc(more.cause)}</span>` : ''}</span></li>`;
   const line = on === undefined ? `<li>${mark}${esc(t(row))}</li>` :
     `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}>${mark}${esc(t(row))}</label></li>`;
   return line + (more?.note ? `<li class="pl-sub">${esc(t(more.note))}</li>` : '');
@@ -428,74 +432,30 @@ function aidsNote(a) {
   return (a?.noPosition && !V.plate?.runway ? `<p class="pl-why" data-aids-position>${esc(t(TXP.noPosition))}</p>` : '') + (a?.note ? `<p class="pl-why" data-aids-note>${esc(t(TXP.aidsNotes[a.note]))}</p>` : '');
 }
 
-/** Sous la légende : la phrase des tracés quand il n'y en a pas à montrer, ou chaque candidat avec « Refuser ce tracé ». */
+/** Sous la légende : la phrase des tracés relus quand ils ne sont pas lus (ceux du lecteur le disent sur leur ligne). */
 function tracesBlock(tr) {
-  if (!tr) return '';
-  const lost = tr.reader === 'busy' ? 'readerBusy' : tr.reader === 'unread' && !tr.note ? 'readerUnread' : '',
-    word = [tr.note, lost].filter(Boolean).map(n => `<p class="pl-why" data-traces-note>${esc(t(TXP.traceNotes[n]))}</p>`).join(''),
-    many = tr.candidates.length > 1,
-    canRefuse = typeof V.ctx.aerodb?.chartTraceRefuse === 'function';
-  // un candidat se refuse quand la base le sait ; son identifiant vient du lecteur : il n'est jamais écrit dans la page (le bouton porte son rang)
-  return word + (canRefuse && tr.candidates.length ? `<ul class="pl-cand" data-candidates>${tr.candidates.map((c, i) => `<li><span>${esc(t(TXP.traceKinds[c.kind] || TXP.traceKinds.other))}${many ? ` ${i + 1}` : ''}</span><button type="button" class="f-btn" data-refuse="${i}" ${V.writing ? 'disabled' : ''}>${esc(t(TXP.refuseTrace))}</button></li>`).join('')}</ul>` : '');
+  return tr?.note ? `<p class="pl-why" data-traces-note>${esc(t(TXP.traceNotes[tr.note]))}</p>` : '';
 }
 
 /** Lire les tracés de la carte affichée (sa page en cours, pas l'ancienne) et les faire peindre. */
 async function loadTraces() {
   const me = V,
     c = cardOf(me.key);
+  clearTimeout(me.ask); // la redemande des tracés du lecteur se repose à chaque lecture
   if (!c || !me.plate?.onMap || me.which === 'old') return;
   // l'aide de calage (les points de la base sous la planche) se lit avec les tracés : un genre qui n'en a pas rend null
   const corners = startGeoref(c)?.georef.corners,
     [data, aids] = await Promise.all([readTraces(me.ctx.aerodb, c), corners ? readAids(me.ctx.aerodb, c, corners) : null]);
+  // les tracés du lecteur ne sont pas venus : la cause est celle du CADRE, d'après la réponse du lanceur que le service a gardée
+  if (data.reader === 'lost' && data.answer) data.cause = await Promise.resolve(me.ctx.launcher?.state?.(data.answer)).catch(() => null);
   if (V !== me || cardOf(me.key) !== c || !me.plate?.onMap || me.which === 'old') return;
   me.traces = data;
   me.aids = aids;
   me.pane.traces(data);
   me.pane.aids(aids);
   drawSide();
-}
-
-/** « Refuser ce tracé » d'un candidat, puis la note avec « Annuler » (annulé comme un verdict). */
-async function refuseTrace(rank) {
-  const me = V,
-    c = cardOf(me.key),
-    id = me.traces?.candidates[Number(rank)]?.id;
-  if (!c || !id || me.writing) return;
-  me.writing = true;
-  drawSide();
-  const r = await Promise.resolve().then(() => me.ctx.aerodb.chartTraceRefuse(id)).catch(() => null);
-  if (V !== me) return;
-  me.writing = false;
-  if (r?.ok !== true) {
-    drawSide();
-    return refused(r?.reason);
-  }
-  await loadTraces();
-  if (V !== me) return;
-  drawSide();
-  note(M.fill(t(TXP.noteTrace), {
-    t: nameOf(c)
-  }), 'ok', {
-    key: NOTE,
-    at: 'gesture',
-    action: {
-      label: t(TXP.undo),
-      run: () => V === me && undoTrace(r.token, c)
-    }
-  });
-}
-
-async function undoTrace(token, c) {
-  const me = V,
-    r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdictUndo(token)).catch(() => null);
-  if (V !== me) return;
-  if (r?.ok !== true && r?.state !== 'ok') return refused(r?.reason);
-  await loadTraces();
-  if (V === me) note(M.fill(t(TXP.traceUndone), {
-    t: nameOf(c)
-  }), 'info', {
-    key: NOTE
-  });
+  // six lectures à la fois, ou un lanceur suspendu : la page redemande seule, sans rien dire, une demande à la fois, pour la carte ouverte seulement
+  if (readerBusy(data)) me.ask = setTimeout(() => V === me && cardOf(me.key) === c && loadTraces(), ASK_AGAIN_MS);
 }
 
 /** Le titre et la pastille de la carte choisie, les pas fins, la bascule des pages. */
@@ -904,7 +864,6 @@ function onClick(e) {
   }
   if ('retry' in d) return load();
   if ('reloadApp' in d) return window.SogFrame.reloadApp('reload: cartes');
-  if (d.refuse) return refuseTrace(d.refuse);
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
   if (d.gesture === 'notAMap') return verdict('not-a-map');
   if (d.gesture === 'withdraw' || d.gesture === 'withdrawUndo') return withdraw(d.gesture === 'withdrawUndo');

@@ -564,21 +564,7 @@ export const TXP = {
     ],
     unread: ['Les tracés de cette carte n’ont pas pu être lus.', 'The tracks of this chart could not be read.',
       'Die Verläufe dieser Karte konnten nicht gelesen werden.', 'No se han podido leer los trazados de esta carta.'
-    ],
-    readerUnread: ['Les tracés trouvés par le lecteur n’ont pas pu être lus.', 'The tracks found by the reader could not be read.',
-      'Die vom Leser gefundenen Verläufe konnten nicht gelesen werden.', 'No se han podido leer los trazados encontrados por el lector.'
-    ],
-    readerBusy: ['Tracés trouvés par le lecteur : pas lus, le lanceur est occupé. Rouvrez la carte quand il a fini.',
-      'Tracks found by the reader: not read, the launcher is busy. Open the chart again when it has finished.',
-      'Vom Leser gefundene Verläufe: nicht gelesen, der Launcher ist beschäftigt. Öffnen Sie die Karte erneut, wenn er fertig ist.',
-      'Trazados encontrados por el lector: no leídos, el lanzador está ocupado. Vuelva a abrir la carta cuando haya terminado.'
     ]
-  },
-  traceKinds: {
-    circuit: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
-    report_route: ['Itinéraire', 'Route', 'Strecke', 'Itinerario'],
-    helicopter_route: ['Itinéraire hélicoptère', 'Helicopter route', 'Hubschrauberstrecke', 'Ruta de helicóptero'],
-    other: ['Tracé', 'Track', 'Verlauf', 'Trazado']
   },
   // le calque des tracés lus du dessin, et sa ligne grise (mots de l'ergonome, 16/12/2026)
   legendTraces: ['Tracés relus de cette carte', 'Reviewed tracks of this chart', 'Geprüfte Verläufe dieses Blatts',
@@ -603,18 +589,19 @@ export const TXP = {
   legendNoFound: ['Tracés trouvés par le lecteur, non relus : aucun.', 'Tracks found by the reader, not reviewed: none.',
     'Vom Leser gefundene Verläufe, ungeprüft: keine.', 'Trazados encontrados por el lector, sin revisar: ninguno.'
   ],
-  legendFoundNotKept: ['Tracés trouvés par le lecteur : pas gardés pour ce terrain.',
-    'Tracks found by the reader: not kept for this airfield.', 'Vom Leser gefundene Verläufe: für diesen Flugplatz nicht aufbewahrt.',
-    'Trazados encontrados por el lector: no conservados para este aeródromo.'
+  legendFoundNotKept: ['Tracés trouvés par le lecteur : pas gardés pour cette carte.',
+    'Tracks found by the reader: not kept for this chart.', 'Vom Leser gefundene Verläufe: für diese Karte nicht aufbewahrt.',
+    'Trazados encontrados por el lector: no conservados para esta carta.'
+  ],
+  legendFoundLost: ['Tracés trouvés par le lecteur : pas reçus du lanceur.',
+    'Tracks found by the reader: not received from the launcher.', 'Vom Leser gefundene Verläufe: nicht vom Launcher erhalten.',
+    'Trazados encontrados por el lector: no recibidos del lanzador.'
   ],
   foundFollows: ['Ils suivent la planche : ils montrent la lecture, pas le calage.',
     'They follow the chart: they show the reading, not the calibration.',
     'Sie folgen dem Blatt: Sie zeigen das Gelesene, nicht die Kalibrierung.',
     'Siguen a la carta: muestran la lectura, no la calibración.'
   ],
-  refuseTrace: ['Refuser ce tracé', 'Reject this track', 'Diesen Verlauf ablehnen', 'Rechazar este trazado'],
-  noteTrace: ['{t} : tracé refusé', '{t}: track rejected', '{t}: Verlauf abgelehnt', '{t}: trazado rechazado'],
-  traceUndone: ['{t} : tracé rétabli', '{t}: track restored', '{t}: Verlauf wiederhergestellt', '{t}: trazado restablecido'],
   plateReading: ['Lecture de la planche…', 'Reading the chart…', 'Blatt wird gelesen…', 'Leyendo la carta…'],
   // une carte sans `box` (la page n'a pas été mesurée) : une phrase vraie, distincte de « illisible » (une page qui ne se lit vraiment pas)
   notMeasured: ['Cette page n’a pas été mesurée : elle ne peut pas être calée à la main.',

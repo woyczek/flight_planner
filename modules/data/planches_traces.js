@@ -57,12 +57,12 @@ export function pageToGeo({
 }
 
 /** Un candidat (points de page, sans flèche) devenu un tracé à peindre, au calage donné. */
-export function fromPage(t, geo, aircraft, label = null) {
+export function fromPage(t, geo, aircraft) {
   return {
     id: t.id,
     aircraft,
     kind: t.kind,
-    label,
+    label: null,
     segments: (t.segments || []).map(s => s.filter(isPoint).map(geo)).filter(s => s.length > 1),
     arrows: []
   };
@@ -87,9 +87,9 @@ export function fromReviewed(t) {
   };
 }
 
-/** Les tracés d'une carte : { note, reviewed, read, candidates, reader, numbered }. `read` : la base a répondu pour les tracés relus de cette carte (une VAC sans
+/** Les tracés d'une carte : { note, reviewed, read, candidates, reader, answer }. `read` : la base a répondu pour les tracés relus de cette carte (une VAC sans
  *  tracé se dit « aucun ») ; `note` : la phrase quand ils ne sont pas lus ('noPainter' | 'unread' | ''). `reader` : la réponse sur les tracés trouvés par le
- *  lecteur ('ok' | 'none' | 'not-computed' | 'busy' | 'unread', '' quand rien n'est demandé) ; `numbered` : la base sait en refuser un, chacun a son rang. */
+ *  lecteur ('ok' | 'none' | 'not-computed' | 'busy' | 'lost' : pas reçus ; '' quand rien n'est demandé) ; `answer` : la réponse du lanceur, quand la base la garde. */
 export async function readTraces(A, card) {
   const ask = fn => Promise.resolve().then(fn).catch(() => null),
     out = {
@@ -97,10 +97,9 @@ export async function readTraces(A, card) {
       reviewed: [],
       read: false,
       candidates: [],
-      reader: '',
-      numbered: typeof A?.chartTraceRefuse === 'function'
+      reader: ''
     };
-  // seule une carte à vue (VAC, VACH) porte des tracés dessinés ; on ne refuse pas un tracé qu'on ne voit pas : sans peintre, rien n'est demandé
+  // seule une carte à vue (VAC, VACH) porte des tracés dessinés ; sans peintre, rien n'est demandé
   if (card.kind !== 'VAC' && card.kind !== 'VACH') return out;
   const reviews = typeof A?.vacTraces === 'function',
     reads = typeof A?.chartTraces === 'function';
@@ -120,7 +119,8 @@ export async function readTraces(A, card) {
       fromReviewed);
   }
   if (reads) {
-    out.reader = ['ok', 'none', 'not-computed', 'busy'].includes(found?.state) ? found.state : 'unread';
+    out.reader = ['ok', 'none', 'not-computed', 'busy'].includes(found?.state) ? found.state : 'lost';
+    out.answer = found?.answer;
     if (found?.state === 'ok') out.candidates = (found.traces || []).filter(t => t?.state === 'unreviewed');
     if (out.reader === 'ok' && !out.candidates.length) out.reader = 'none';
   }
@@ -135,13 +135,12 @@ export function paintTraces(ctx, toC, data, georef, aircraft, theme) {
     look: LOOK.traces,
     theme
   });
-  const geo = pageToGeo(georef),
-    many = data.numbered && data.candidates.length > 1;
-  data.candidates.forEach((t, i) => painter(ctx, toC, fromPage(t, geo, aircraft, many ? String(i + 1) : null), {
+  const geo = pageToGeo(georef);
+  for (const t of data.candidates) painter(ctx, toC, fromPage(t, geo, aircraft), {
     state: 'unreviewed',
     look: LOOK.unreviewed,
     theme
-  }));
+  });
 }
 
 /** Peindre les pastilles de légende des calques de tracés (`canvas[data-swatch]`) : le MOTIF du trait, par le peintre commun lui-même. */

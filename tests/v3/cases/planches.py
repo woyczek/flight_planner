@@ -128,14 +128,16 @@ def _stub(cfg):
       const next = { ...c, status: { good: 'verified', bad: 'refused', 'not-a-map': 'not-a-map', manual: 'verified' }[v.verdict], verdictAt: '2026-12-14T16:00:00Z' };
       if (v.verdict === 'manual') { next.method = 'manual'; next.georef = v.georef }
       cfg.cards[i] = next; return { state: 'ok', token, card: structuredClone(next) } };
-    cfg.refused = [];
     A.vacTraces = async icao => cfg.reviewed && icao === 'LFXA' ? { state: 'ok', traces: structuredClone(cfg.reviewed) } : { state: 'none' };
-    A.chartTraces = async sha => { const list = (cfg.candidates || []).filter(t => !cfg.refused.includes(t.id)); const state = (cfg.reader || {})[sha] || (list.length ? 'ok' : 'none');
+    // the answers of AeroDB.chartTraces; « busy » and « down » as AeroDB should hand them: a state that is not read keeps the answer of the launcher
+    A.chartTraces = async sha => { const list = cfg.candidates || []; const state = (cfg.reader || {})[sha] || (list.length ? 'ok' : 'none');
+      if (state === 'down') return { state: 'unavailable', answer: { ok: false, offline: true } };
+      if ((cfg.foundBusy || {})[sha] > 0) { cfg.foundBusy[sha]--; return { state: 'unavailable', answer: BUSY } }
       return { state, traces: state === 'ok' ? structuredClone(list) : [] } };
-    if (cfg.refuser) A.chartTraceRefuse = async id => { cfg.refused.push(id); return { ok: true, token: 'r:' + id } };      // the base does not serve a refusal today: only the case of the gesture has it
     A.chartVerdictUndo = async token => { cfg.undos.push(token);
-      if (token.startsWith('r:')) { cfg.refused = cfg.refused.filter(x => x !== token.slice(2)); return { ok: true } }
       const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { state: 'ok', card: structuredClone(c) } };
+    // a case without delivery is a workstation that does not deliver: the real plan was read with a stubbed queue, and said « a defect of the page »
+    if (!cfg.ship) A.chartDeliveryPlan = async () => ({ state: 'no-repo' });
     if (cfg.ship && today !== 'nodeliver') {
       const todo = () => cfg.cards.filter(c => c.delivery === 'todo'), st = () => sessionStorage.getItem('pl-ship') || 'ok';
       // what AeroDB hands back: a plan that does not read keeps the ANSWER of the launcher (`answer`), the frame says the cause (ctx.launcher.state)
@@ -490,15 +492,14 @@ def l1403(c):
 # a painter of the case in the place of the common one (modules/maps/lib/trace_paint.js, Features): it keeps what it is given and draws it
 _PAINTER = """async () => { const url = performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/planches_traces.js'));
   const m = await import(url); window.__pl.painted = [];
+  const P = await import(new URL('../maps/lib/trace_paint.js?v=0', url).href);      // the REAL painter draws; the case only notes what it is given
   m.usePainter((ctx, toC, t, o) => { window.__pl.painted.push({ id: t.id, state: o.state, look: o.look || null, first: t.segments[0][0], az: t.arrows[0] ? t.arrows[0].az : null });
-    const path = () => { ctx.beginPath(); for (const s of t.segments) s.forEach((p, i) => { const q = toC(p.lat, p.lon); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y) }); ctx.stroke() };
-    ctx.strokeStyle = '#111'; ctx.lineWidth = o.state === 'reviewed' ? 3 : 7; path();
-    if (o.state === 'unreviewed') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; path() } }) }"""
+    return P.paint(ctx, toC, t, o) }) }"""
 
 
-@case('L1404', 'Cartes: the tracks on the chart — without the common painter nothing is drawn and it is said; the reviewed ones and the candidates of the reader, which follow the chart; « Refuser ce tracé » and « Annuler »',
+@case('L1404', 'Cartes: the tracks on the chart — without the common painter nothing is drawn and it is said; the reviewed ones and the candidates of the reader, which follow the chart; each layer with its box; what is not received is said, and asked again when the launcher is busy',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
-      rule='brief of 14 Dec 2026: candidates in page coordinates, hollow line, « Refuser ce tracé » + « Annuler », the two sentences')
+      rule='brief of 14 Dec 2026 and the ergonomist, 16 Dec 2026: candidates in page coordinates, two looks, no verdict on them, never « reopen the chart »')
 def l1404(c):
     traced = cards()
     for one in ('rnav', 'ils'):      # three charts of the VAC kind: the reader is asked for those only
@@ -508,7 +509,7 @@ def l1404(c):
     candidates = [{'id': hostile, 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x, y], [x + 120, y + 30], [x + 130, y - 90], [x - 60, y - 110]]], 'arrows': []}]
     reviewed = [{'id': 'read-1', 'kind': 'report_route', 'aircraft': 'fixed', 'chart': 'VAC', 'page': 1,
                  'segments': [[[-3.00, 48.00], [-2.95, 48.03]]], 'arrows': []}]
-    _open(c, cards=traced, candidates=candidates, refuser=True, reviewed=reviewed, reader={SHA['rnav']: 'none', SHA['ils']: 'not-computed'})
+    _open(c, cards=traced, candidates=candidates, reviewed=reviewed, reader={SHA['rnav']: 'none', SHA['ils']: 'not-computed'})
     key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
 
     def pick(one, ad):
@@ -524,7 +525,7 @@ def l1404(c):
     c.js(_PAINTER)
     empty = "(document.querySelector('[data-planches] [data-empty=unreviewed]')?.textContent || '').trim()"
     boxed = "[...document.querySelectorAll('[data-planches] .pl-legend [data-layer=unreviewed]')].map(b => [b.checked, b.disabled])"
-    for one, ad, sentence in (('rnav', 'LFXA', 'Tracés trouvés par le lecteur, non relus\u202f: aucun.'), ('ils', 'LFXB', 'Tracés trouvés par le lecteur\u202f: pas gardés pour ce terrain.')):
+    for one, ad, sentence in (('rnav', 'LFXA', 'Tracés trouvés par le lecteur, non relus\u202f: aucun.'), ('ils', 'LFXB', 'Tracés trouvés par le lecteur\u202f: pas gardés pour cette carte.')):
         pick(one, ad)
         c.until("!!document.querySelector('[data-planches] [data-empty=unreviewed]')", what=f'the row of the reader, empty ({one})')
         c.eq(c.js(f'() => {boxed}'), [[False, True]], f'off, and it cannot be lit ({one})')
@@ -532,7 +533,7 @@ def l1404(c):
             c.eq(c.js(f'() => {empty}'), sentence, f'with its cause ({one})')
     c.js('window.__pl.painted = []')
     pick('vac', 'LFXA')
-    c.until("!!document.querySelector('[data-planches] [data-refuse]')", what='the candidate, with « Refuser ce tracé »')
+    c.until("!!document.querySelector('[data-planches] [data-layer=unreviewed]:checked')", what='the layer of the tracks of the reader, lit')
     c.settle()
     painted = c.js('window.__pl.painted')
     c.eq(sorted({(p['id'], p['state'], p['look']) for p in painted}), [(hostile, 'unreviewed', 'candidate'), ('read-1', 'reviewed', 'check')], 'both are given to the painter: state, and the NAME of a look')
@@ -556,11 +557,6 @@ def l1404(c):
         c.eq(sorted({p['id'] for p in c.js('window.__pl.painted')}), left, f'the box « {layer} » hides its layer only')
         c.tap(f'[data-planches] [data-layer={layer}]')
         c.wait(300)
-    c.tap('[data-planches] [data-refuse]')
-    c.until("window.__pl.refused.length === 1 && !document.querySelector('[data-planches] [data-refuse]')", what='refused: the candidate is gone')
-    c.until("/tracé refusé/.test(document.body.textContent)", what='the note with « Annuler »')
-    c.page.get_by_role('button', name='Annuler').first.click()
-    c.until("!!document.querySelector('[data-planches] [data-refuse]')", what='and back')
     c.tap('[data-planches] [data-gesture=byHand]')
     c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment')
     c.settle()
@@ -572,15 +568,22 @@ def l1404(c):
     c.tap('[data-planches] [data-cancel]')
     c.wait(200)
     c.ok(abs(last()['first']['lon'] - before['lon']) < 1e-9, str((before, last()['first'])), 'and comes back with it')
-    # the reader's answer that does not come: a busy launcher and a failure are said under the legend, and no row claims « none »
-    for state, sentence in (('busy', 'le lanceur est occupé'), ('refused', 'Les tracés trouvés par le lecteur n’ont pas pu être lus.')):
-        _open(c, cards=traced, reader={SHA['vac']: state})
-        pick('vac', 'LFXA')
-        c.until("!!document.querySelector('[data-planches] [data-traces-note]')", timeout=25000, what=f'the sentence ({state})')
-        c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 0, f'no row for what was not read ({state})')
-        if c.lang == 'fr':
-            c.ok(sentence in said(), said(), f'its cause ({state})')
-
+    # the reader's answer that does not come: said on its own line, with the cause of the frame; never « none »
+    line = "(document.querySelector('[data-planches] [data-empty=unreviewed] span')?.textContent || '').trim()"
+    _open(c, cards=traced, reader={SHA['vac']: 'down'})
+    pick('vac', 'LFXA')
+    c.until("!!document.querySelector('[data-planches] [data-empty=unreviewed] [data-cause]')", timeout=25000, what='the line, with its cause')
+    if c.lang == 'fr':
+        got = c.js(f'() => {line}')
+        c.ok(got.startswith('Tracés trouvés par le lecteur\u202f: pas reçus du lanceur.') and 'ne répond pas' in got, got, 'the sentence, then the cause of the frame')
+    c.settle()
+    _shot(c, 'L1404_pas_recus')
+    # a launcher that cannot take the read (six of them running, or suspended): nothing is said, and the page asks again by itself
+    _open(c, cards=traced, candidates=candidates, foundBusy={SHA['vac']: 1})      # the reader is busy for this chart only: another one opens first
+    pick('vac', 'LFXA')
+    c.until("!!document.querySelector('[data-planches] [data-empty=traces]')", timeout=25000, what='the legend is drawn')
+    c.eq([c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), said()], [0, ''], 'no line and no sentence while the page waits')
+    c.until("!!document.querySelector('[data-planches] [data-layer=unreviewed]:checked')", timeout=25000, what='they come by themselves')
 
 def ship_cards():
     """The queue of the delivery cases: a verdict to export (good, a replacement of a delivered « wrong », a page set aside), one already in the
@@ -2078,8 +2081,13 @@ def l1442(c):
     c.eq([c.js(f"() => {seen % 'pl-drawn'}"), c.js(f"() => {seen % 'pl-vfr'}")], [0, 2], 'the box of the tracks hides the vertex, not the published points')
     c.tap('[data-planches] [data-layer=traces]')
     c.eq(c.js(f'() => {state % "unreviewed"}'), [[True, False]], 'the tracks of the reader, lit, their own box')
-    c.eq(c.count('[data-planches] [data-candidates]'), 0, 'no verdict on them: the base serves no refusal, nothing is listed')
+    c.eq(c.count('[data-planches] [data-candidates]'), 0, 'no verdict on them: nothing is listed')
     c.settle()
+    sizes = c.js("() => [...document.querySelectorAll('[data-planches] .pl-legend input')].map(b => Math.round(b.getBoundingClientRect().width))")
+    c.ok(len(sizes) >= 3 and len(set(sizes)) == 1, str(sizes), 'one box for the whole legend')
+    c.page.mouse.move(0, 0)      # no hover colour on the capture
+    c.js('() => document.activeElement?.blur()')
+    c.wait(200)
     _shot(c, 'L1442_calque_allume')
     _open(c, cards=one, reviewed=[], ship=True)
     c.until("!!document.querySelector('[data-planches] [data-empty=traces]')", timeout=25000, what='no track: the layer stays written')

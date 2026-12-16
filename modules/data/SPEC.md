@@ -797,8 +797,10 @@ calibration of the chart, not with the pilot's: said in one grey line. An empty 
 aucune lue pour ce terrain. » with the link that reads the charts; « Tracés relus de cette carte : aucun. »).
 **The tracks the reader found** (ergonomist, 16 Dec 2026): `chartTraces` is called for every VAC and VACH; they are a second layer « Tracés trouvés par le lecteur,
 non relus » with its own box, painted as `unreviewed` with the look `candidate` (round teal dots) from page points, so they follow the calibration on screen (« Ils suivent la planche : ils
-montrent la lecture, pas le calage. »). `none` and `not-computed` leave the row written, off, with its sentence; `busy` and the other states are said under the
-legend. No verdict is given on them: the numbered list and « Refuser ce tracé » exist only if `ctx.aerodb.chartTraceRefuse` does (it does not today). The id of a
+montrent la lecture, pas le calage. »). `none` and `not-computed` leave the row written, off, with its sentence (« pas gardés pour cette carte »). Not received: the
+row says « pas reçus du lanceur. » with the cause of the frame (`ctx.launcher.state` on the `answer` the base keeps); the launcher refuses these reads
+only when six of them already run or when it is suspended (update, merge): then nothing is said and the page asks again by itself every 5 s, one request at a
+time, for the open chart only. No verdict is given on them and no list is drawn. The id of a
 candidate comes from the reader: it is never written into the page. The reviewed tracks ask the painter for its look `check` (a NAME, never a colour here);
 the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. The vertices placed by hand stay black dots.
 Cases L1404, L1442.
@@ -812,7 +814,6 @@ Cases L1404, L1442.
 | `chartVerdict({ sha256, page, icao, print?, verdict: 'good'\|'bad'\|'manual'\|'not-a-map', georef? })` | `{ state: 'ok', card, token }` (`card` null when the page is gone), or `{ state: 'busy' \| 'unavailable' }`, or `{ state: 'refused', reason: 'changed'\|… }` (AeroDB’s form; the page reads it through one function and still accepts the older `{ ok, … }` of a track) |
 | `chartVerdictUndo(token)` | `{ state: 'ok', card }` (`{ ok }` for a track) |
 | `chartTraces(sha256, page)` | `{ state: 'ok', traces: [{ id, state: 'unreviewed', kind: 'other', segments, arrows: [] }] }`, in page points, or `{ state: 'none' \| 'not-computed' \| 'busy' \| … }` |
-| `chartTraceRefuse(id)` | `{ ok, token }` — not served: no gesture is drawn without it |
 | `vacTraces(icao)` | existing: the reviewed tracks, in longitude and latitude |
 | `chartDeliveryPlan()` | `{ state: 'ok', repo, toExport, exported, delivered, localOnly (a COUNT: the verdicts that stay on this computer), entries: [...] }`, or a state (`no-repo`, `no-launcher`, `paired`: nothing is drawn; `busy`, `unavailable`, `refused`: said) |
 | `chartWithdraw({ sha256, page, icao })`, `chartWithdrawUndo({ sha256, page, icao })` | `{ state: 'ok', card }` (a card whose delivered verdict is withdrawn carries NO `verdict`, `source` or `delivery` any more, but `withdrawal: 'todo'`; its `status` goes back to its automatic calage) or `{ state: 'refused', reason: 'no-delivered'\|'local-verdict'\|'exported'\|'unknown' }` |
@@ -870,7 +871,7 @@ scale line and « Enregistrer ce calage », in three titled groups (« Déplacer
 
 **DOM contract (cases L1400 to L1404)**: `data-planches`, `data-chip`, `data-type`, `data-q`, `data-next`, `data-key`
 (`sha256:page:icao`), `data-nogrid`, `data-gesture`, `data-why`, `data-step`, `data-save`, `data-cancel`, `data-which`,
-`data-refuse`, `data-traces-note`, `data-scale`, `data-ship`, `data-ship-open`, `data-ship-write`, `data-ship-cancel`, `data-ship-list`,
+`data-traces-note`, `data-scale`, `data-ship`, `data-ship-open`, `data-ship-write`, `data-ship-cancel`, `data-ship-list`,
 `data-ship-waiting`, `data-ship-done`, `data-ship-exported` (case L1406).
 
 **Files**: `planches.js` (the screen), `planches_model.js` (pure), `planches_map.js` (the map pane), `planches_traces.js`,
