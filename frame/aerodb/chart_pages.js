@@ -1325,15 +1325,15 @@
         state: job
       };
       try {
-        const plan = acceptDelivery(await job({
+        const res = await job({
           set: 'base',
           verb: 'charts',
           args: {
             action: 'delivery'
           }
-        }));
-        // la réponse du lanceur est gardée avec tout état qui n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state) pour dire la cause une fois
-        return answered(plan, job.answer);
+        });
+        // la réponse du lanceur (ou le plan qu'il refuse) est gardée avec tout état qui n'est pas « ok » : le cadre la classe (ctx.launcher.state) et dit la cause une fois
+        return answered(acceptDelivery(res), res?.ok === false && D_REASONS.includes(res.reason) ? res : job.answer);
       } catch {
         return {
           state: 'unavailable'

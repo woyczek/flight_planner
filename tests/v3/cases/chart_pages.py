@@ -5242,7 +5242,7 @@ def k1804(c):
     c.eq((r['ok']['state'], r['ok']['repo'], r['ok']['toExport'], r['ok']['exported'], r['ok']['delivered'], r['ok']['localOnly'], r['ok']['entries'], r['ok']['dropped']), ('ok', True, 1, 0, 5, 2, [row, wd], {'local': 0, 'delivered': 0, 'export': 0}), 'a valid plan is read field for field', what='plan')
     c.eq(r['bad'], [k + ':refused' for k in bad], 'each invalid row refuses the whole answer', what='bad rows')
     c.eq(r['shape'], ['refusedbad-shape'] * 7, 'a field more, a count out of bounds, a bad count of the verdicts that stay here, a boolean, a partial dropped, over 2 000 rows, a bare answer: refused', what='shape')
-    c.eq(r['states'], [{'state': 'busy'}, {'state': 'unavailable'}, {'state': 'unavailable'}, {'state': 'paired'}, {'state': 'unavailable'}], 'busy is busy, a reason that is not a closed code never travels, paired is said, a failing launcher is unavailable', what='states')
+    c.eq(r['states'], [{'state': 'busy', 'answer': {'ok': False, 'reason': 'busy'}}, {'state': 'unavailable'}, {'state': 'unavailable'}, {'state': 'paired'}, {'state': 'unavailable'}], 'busy is busy, a reason that is not a closed code never travels, paired is said, a failing launcher is unavailable', what='states')
     c.eq(r['deliver'], [{'ok': True, 'written': 3}, {'ok': False, 'reason': 'no-repo'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'unavailable'}, {'ok': False, 'reason': 'no-launcher'},
                           {'ok': False, 'reason': 'unavailable'}], 'the export answers { ok, written } or a closed reason', what='deliver')
     c.eq(r['withdraw'], ['ok', 'ok', 'refusedbad-shape', 'refusedlocal-verdict', 'refusedbad-args', 'busy'], 'a withdrawal answers with its card (no token), a token is refused, a refusal is a closed reason, without a page nothing is asked, busy is busy', what='withdraw')
@@ -6110,6 +6110,45 @@ def k1837(c):
                  f'{what}: seen again, the verdict is the one of the calage shown', what=what + ' good')
             r = gesture(p, r['card'], 'bad')
             c.eq((r.get('ok'), r.get('card', {}).get('status'), r.get('card', {}).get('georef', {}).get('corners')), (True, 'refused', second['corners']), f'{what}: and can be changed', what=what + ' bad')
+    finally:
+        D.ROOT = saved
+        d.close()
+
+
+@case('K1838', 'A delivery plan that cannot be computed is SAID, never served as zeros (16 Dec 2026, Cartes; base/charts { action: delivery }): on the workstation that delivers, `{ ok: False, reason: '
+      'busy | unavailable }` which the frame classes (refused, busy); on one that does not (no git folder) the counts stay zeros and nothing is drawn', 'K', static=True,
+      rule='A block that cannot be filled says why')
+def k1838(c):
+    A = _mod()
+    RJ = _verbs()
+    import charts_delivery as D
+    read, _check_read = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = Data()
+    try:
+        ask = lambda: read(_Job(), {'action': 'delivery'}, {'data': d.root})  # noqa: E731
+        r = ask()
+        c.eq((r.get('ok'), r.get('repo'), r.get('toExport'), r.get('entries')), (True, False, 0, []), 'no git folder: not the delivering workstation, zeros and no word', what='no repo')
+        os.makedirs(os.path.join(root, '.git'))
+        c.eq(ask(), {'ok': False, 'reason': 'unavailable', 'busy': False}, 'the delivering one with no chart index: refused with its code', what='no index')
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(b'{')
+        c.eq(ask(), {'ok': False, 'reason': 'unavailable', 'busy': False}, 'an index that cannot be read: the same', what='bad index')
+        loaded = D.AC._load
+
+        def held(*_a):
+            raise D.AC.Refused('busy')
+        D.AC._load = held
+        try:
+            c.eq(ask(), {'ok': False, 'reason': 'busy', 'busy': True}, 'an index held by a writer: busy, as the frame reads it', what='busy')
+        finally:
+            D.AC._load = loaded
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, _queue_pages(A))))
+        r = ask()
+        c.eq((r.get('ok'), r.get('repo'), r.get('toExport')), (True, True, 0), 'a readable index: the plan', what='plan')
     finally:
         D.ROOT = saved
         d.close()

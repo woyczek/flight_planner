@@ -367,11 +367,14 @@ def plan(data, ctx=None):
 def delivery(data, root=None):
     """`base/charts { action: 'delivery' }` (READ ONLY): `{ ok: True, repo, toExport, exported, delivered, localOnly, entries, truncated, dropped }` — the counts of the three states and the LIST of what the export
     adds to the delivered file, each in the closed fields of a card (`sha256`, `page`, `icao`, `verdict`, `was`, `kind` (the genre of the page), `name`, `runway`); never a path. `dropped`: the entries
-    that the three files lost on reading (counted, never served)."""
+    that the three files lost on reading (counted, never served). On the workstation that delivers, a plan that cannot be computed is REFUSED, `{ ok: False, reason: 'busy' | 'unavailable', busy }` (`busy` as the frame reads it: ctx.launcher.state): zeros would
+    empty the block without a word. Elsewhere (no git folder: nothing is drawn) the counts are zeros."""
     ctx = context(data, root)
     p = plan(data, ctx)
     out = {'ok': True, 'repo': has_repo(root), 'dropped': {'local': ctx['localDropped'], 'delivered': ctx['deliveredDropped'], 'export': ctx['exportDropped']}}
     if not p['ok']:
+        if out['repo']:
+            return {'ok': False, 'reason': p['reason'], 'busy': p['reason'] == 'busy'}
         return {**out, 'toExport': 0, 'exported': 0, 'delivered': len(ctx['delivered']), 'localOnly': 0, 'entries': [], 'truncated': 0}
     rows = []
     for key, ex, _st in p['items']:
