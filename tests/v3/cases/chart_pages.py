@@ -6508,3 +6508,35 @@ def k1850(c):
         D.ROOT, D.position = saved, position
         d.close()
 
+
+@case('K1852', 'A verdict never waits behind a job (the user, 16 Dec 2026: « Le verdict n\'a pas été enregistré » while a reading held the place): the page sends it on the atomic channel with the `request` that the frame '
+      'gives to AeroDB (it has no `call`: the channel had never been taken), verdict, undo and withdrawal alike; no answer is never replayed; only a launcher without the route falls back to the job', 'K',
+      tags=('chart-pages',), static=True, rule='The rule of the user: a gesture on ONE object is never refused because a background job runs')
+def k1852(c):
+    import shutil
+    import subprocess
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    start = app.index('aerodb = window.AeroDB ? AeroDB.create(')
+    c.ok('request: launcherRequest' in app[start:start + 800], app[start:start + 200], 'the frame gives AeroDB a `request`', what='contract')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const G=window.AeroDBChartPages.gestures,S='a'.repeat(64);"
+              "const v={sha256:S,page:1,icao:'LFXA',print:S,verdict:'good'};const said={ok:false,reason:'changed'};"
+              "(async()=>{const out=[];for(const [what,answer] of [['ok',{status:200,body:said}],['bad',{status:400,body:{ok:false,reason:'invalid'}}],['silent',null],['absent',{status:404,body:{}}],"
+              "['guard',{status:403,body:{}}],['old','none']]){const asked=[],jobs=[];const run=b=>{jobs.push(b.verb+':'+b.args.action);return Promise.resolve(said)};"
+              "const job=()=>Promise.resolve(run);const L=answer==='none'?{}:{request:(r,o)=>{asked.push(r+':'+o.json.action);return Promise.resolve(answer)}};"
+              "const got=await G.chartVerdict(job,v,L);await G.chartVerdictUndo(job,'t',L);await G.chartWithdraw(job,v,L);await G.chartWithdrawUndo(job,v,L);out.push([what,got.state,asked,jobs]);}"
+              "process.stdout.write(JSON.stringify(out));})();")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = {r[0]: r[1:] for r in json.loads(run.stdout)}
+    actions = ['set', 'undo', 'withdraw', 'withdraw-undo']
+    channel, jobs = ['charts-verdict:' + a for a in actions], ['charts-verdict:' + a for a in actions]
+    for what in ('ok', 'bad'):
+        c.eq(got[what][1:], [channel, []], 'the four gestures take the channel, never a job', what=what)
+    c.eq(got['silent'], ['unavailable', channel, []], 'no answer: said, and not replayed as a job', what='silent')
+    for what in ('absent', 'guard'):
+        c.eq(got[what][1:], [channel, jobs], 'a launcher without the route, or a channel that refuses the caller: the job, as before', what=what)
+    c.eq(got['old'][1:], [[], jobs], 'a frame that gives no `request`: the job', what='old frame')
+

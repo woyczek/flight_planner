@@ -1221,24 +1221,24 @@
   const answered = (res, answer) => res.state === 'ok' || answer === undefined ? res : Object.assign({}, res, {
     answer
   });
-  /** Les deux gestes du service des calages (aerodb.js les range dans l'API, `chartsJob` : le travail du lanceur de CE poste) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et
-   *  `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
+  /** Les deux gestes du service des calages (aerodb.js les range dans l'API, `chartsJob` : le travail du lanceur de CE poste) : `chartVerdict({ sha256, page, icao, print, verdict: 'good' | 'bad' | 'not-a-map' | 'manual', georef? (seulement avec 'manual') })` et `chartVerdictUndo(token)`. Une écriture n'est jamais rejouée : un lanceur occupé est dit `busy`, la page propose de recommencer. `job` : le travail du lanceur de CE poste, ou ce qui l'empêche. */
   async function send(chartsJob, args, undo, launcher) {
     const job = await chartsJob();
     if (typeof job === 'string') return {
       state: job
     };
     try {
-      // le canal des gestes atomiques du lanceur (tools/atomic_gestures.py) : jamais derrière un travail ; un lanceur qui ne l'a pas (404, route non déclarée) laisse le travail
-      const r = typeof launcher?.call === 'function' ? await launcher.call('charts-verdict', args) : null,
-        viaChannel = plain(r) && !r.refused && r.status !== 404,
-        res = acceptVerdict(viaChannel ? r : await job({
+      // le canal des gestes atomiques (tools/atomic_gestures.py) : jamais derrière un travail ; `request` du cadre : { status, body } | null (sans réponse : rien n'est rejoué) ; sans la route (404) : le travail. La réponse est gardée avec tout état non « ok » : le cadre en dit la cause
+      const r = typeof launcher?.request === 'function' ? await launcher.request('charts-verdict', {
+          json: args
+        }) : undefined,
+        said = r === null ? null : plain(r) && [200, 400, 413].includes(r.status) ? r.body : undefined,
+        res = acceptVerdict(said !== undefined ? said : await job({
           set: 'base',
           verb: 'charts-verdict',
           args
         }), undo),
-        // la réponse du lanceur (celle du canal, ou celle du travail) est gardée avec tout état qui n'est pas « ok » : l'écran la passe au cadre (ctx.launcher.state) pour dire la vraie cause (occupé, injoignable…)
-        answer = viaChannel ? r : job.answer;
+        answer = said !== undefined ? said : job.answer;
       return answered(res, answer);
     } catch {
       return {
