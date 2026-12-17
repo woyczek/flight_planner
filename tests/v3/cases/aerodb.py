@@ -33183,3 +33183,27 @@ def k1874(c):
         c.eq((same['ok'], len(os.listdir(folder))), (True, 1), 'the path asked for: kept', what='same')
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+@case('K1875', 'The journal of a reading that broke never carries a piece of a path, even when the account name has spaces: an OSError gives its reason only, another message is cut where a path begins', 'K',
+      tags=('aerodb',), static=True, rule='Sécurisation, 17 Dec 2026, on 2bf35b9bd8: a PermissionError on a folder with spaces wrote pieces of the path')
+def k1875(c):
+    import sys
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen.base_charts as B
+
+    class Job:
+        def __init__(self):
+            self.lines = []
+
+        def log(self, line):
+            self.lines.append(line)
+    for what, error, said in (('posix', PermissionError(13, 'Permission denied', '/Users/Jean Pierre Dupont/data/local/x.pdf'), 'Permission denied'),
+                              ('windows', PermissionError(13, 'Permission denied', 'C:\\Users\\Jean Pierre Dupont\\data\\x.pdf'), 'Permission denied'),
+                              ('message', ValueError('cannot read /Users/Jean Pierre Dupont/data/x.pdf here'), 'cannot read …')):
+        job = Job()
+        B._read_failed(job, error)
+        line = ''.join(job.lines)
+        c.eq((said in line, [w for w in ('Jean', 'Pierre', 'Dupont', 'x.pdf') if w in line]), (True, []), f'{what}: {line}', what=what)

@@ -80,7 +80,9 @@ def _shield(job):
 def _read_failed(job, e):
     """A reading that broke is SAID: the class and a short message, without any path, in the journal of the job and in the window of the launcher ONLY; the answer carries a closed cause (CAUSES)."""
     import regen_jobs
-    text = ' '.join('…' if '/' in w or '\\' in w else w for w in str(e).split())[:160]
+    words = ((e.strerror or '') if isinstance(e, OSError) else str(e)).split()      # never str(OSError): it quotes the file
+    cut = next((i for i, w in enumerate(words) if '/' in w or '\\' in w), len(words))      # from a path on, nothing: a name with spaces leaves pieces
+    text = ' '.join(words[:cut] + ['…'] * (cut < len(words)))[:160]
     said = regen_jobs.clean_error(f'lecture des cartes : échec ({type(e).__name__} : {text})')
     job.log(said)
     print(said, file=sys.stderr, flush=True)
