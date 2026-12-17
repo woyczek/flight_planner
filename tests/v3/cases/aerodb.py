@@ -8443,7 +8443,8 @@ def k147(c):
         data = root / 'data'
         data.mkdir()
         (data / 'data_tree.js').write_text('window.DATA_TREE = {};\n', encoding='utf-8')
-        appdata = Path(td) / 'appdata'
+        profile = Path(td) / 'profile'      # a launcher under --no-sim reads nothing of the user profile (tools/nosim_dirs.py): the database of the case is in the fake profile it is GIVEN
+        appdata = profile / 'AppData' / 'Roaming'
         lnm = appdata / 'ABarthel' / 'little_navmap_db'
         s = socket.socket()
         s.bind(('127.0.0.1', 0))
@@ -8452,8 +8453,8 @@ def k147(c):
         tmp = Path(td) / 'tmp'
         tmp.mkdir()
         log = open(Path(td) / 'launcher.log', 'w')
-        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=log, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp), 'APPDATA': str(appdata), 'HOME': str(appdata), 'USERPROFILE': str(appdata)})
+        p = subprocess.Popen([sys.executable, str(root / 'tools' / 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--profile', str(profile), '--data', str(data)], stdout=log,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=td, env={**os.environ, 'TEMP': str(tmp), 'TMP': str(tmp), 'TMPDIR': str(tmp)})
         try:
             hdr = {'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json'}
 

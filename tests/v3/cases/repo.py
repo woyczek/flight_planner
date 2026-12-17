@@ -7075,6 +7075,9 @@ def k1820(c):
     import time
     import types
     import urllib.request
+    tools = str(c.root / 'tools')      # the case runs alone too: no other case has to have put tools/ on the path
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
     L = importlib.import_module('launch')
     N = importlib.import_module('nosim_dirs')
     witness, decoy = 'export_xml_bd_SIA_2026-11-26.zip', 'export_xml_bd_SIA_1999-01-01.zip'
