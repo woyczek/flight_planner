@@ -1,0 +1,169 @@
+"""Pure positioned source captions and masks for VAC/VACH drawn tracks.
+READS: same-original source words, native glyphs and original text.
+WRITES: none; metadata for data/sia/vac/<ICAO>.json assembly.
+No IO, prior product/base, inferred unit, operating permission or host clock.
+"""
+import math,re,unicodedata
+from vac_track_geometry import box,point,bbox,distance,inside,unit,dot,cross
+
+MAX_WORDS=4096
+MAX_CAPTIONS=8192
+MAX_MASKS=512
+MAX_METADATA=128
+MAX_CAPTION_CHARS=500
+TYPES=(('ultralight',r'\b(?:ULM|ULTRALIGHTS?|MICROLIGHTS?)\b'),('glider',r'\b(?:PLANEURS?|GLIDERS?|GLD)\b'),('towing',r'\b(?:REMORQUEURS?|TRACTEURS?|TOWING|CABLE TOW)\b'),('helicopter',r'\b(?:HELICOPTERES?|HELICOPTERS?|ROTORCRAFT)\b'),('powered-aircraft',r'\b(?:AVIONS?(?: MOTEUR)?|POWERED ACFT)\b'),('jet',r'\bJETS?\b'),('turboprop',r'\bTURBOPROPS?\b'))
+TYPE_PATTERNS=[(kind,re.compile(pattern)) for kind,pattern in TYPES]
+NEGATION=re.compile(r'\b(?:NO|NOT|EXCEPT|UNLESS|SAUF|INTERDIT(?:E|S|ES)?|PROHIBITED|FORBIDDEN)\b')
+PAIR=re.compile(r'^(?:(?:DEP|DEPART|DEPARTURE|ARR|ARRIVEE|ARRIVAL|TDP) +)?([0-9]{2,5}) *\( *([0-9]{2,5}) *\)(?: +(?:DEP|DEPART|ARR|TDP))?$')
+NUM=re.compile(r'^[0-9]{2,5}$')
+PAREN=re.compile(r'^\( *([0-9]{2,5}) *\)$')
+FL=re.compile(r'^FL *([0-9]{2,3})$')
+ALT=re.compile(r'^(?:(ALT|HGT|DEP|ARR|TDP) +)?([0-9]{2,5}) *(FT|AMSL|ASFC|AGL|AAL)$')
+CONDITIONS=re.compile(r'\b(?:RADIO|MAX|MIN|SEULEMENT|OBLIGATOIRE|AVOID|ONLY|CAUTION|NOTAM|VENT|WIND|TREUIL|CABLE|NIGHT|NUIT|HJ|H24)\b|RESERV|INTERDIT|VOIR TXT|SEE TXT')
+
+
+def normalized(value):return ''.join(c for c in unicodedata.normalize('NFKD',value.upper()) if not unicodedata.combining(c))
+
+def _caption(words,indexes,sha,page,ident):
+    return {'id':ident,'wordIds':list(indexes),'text':' '.join(words[i]['text'] for i in indexes),'box':[min(words[i]['box'][0] for i in indexes),min(words[i]['box'][1] for i in indexes),max(words[i]['box'][2] for i in indexes),max(words[i]['box'][3] for i in indexes)],'source':{'sha256':sha,'page':page}}
+
+def captions(report,sha,page,budget):
+    if not isinstance(report,dict) or report.get('sha256')!=sha or report.get('page')!=page or not isinstance(report.get('words'),list) or len(report['words'])>MAX_WORDS:raise ValueError('VAC caption source identity or count')
+    words=[];seen=set();rejected=[]
+    for i,w in enumerate(report['words']):
+        budget.charge()
+        if not isinstance(w,dict) or set(w)!= {'text','box'} or not isinstance(w['text'],str) or len(w['text'])>MAX_CAPTION_CHARS:raise ValueError('VAC caption word')
+        b=w['box']
+        if not isinstance(b,(list,tuple)) or len(b)!=4 or not point(b[:2]) or not point(b[2:]) or b[0]>b[2] or b[1]>b[3]:raise ValueError('VAC caption position')
+        if b[0]==b[2] or b[1]==b[3] or not w['text'].strip():rejected.append({'word':i,'reason':'zero-area-or-empty-word'});continue
+        key=(w['text'],tuple(b))
+        if key in seen:continue
+        seen.add(key);words.append({'text':w['text'],'box':list(b)})
+    out=[_caption(words,[i],sha,page,'word-'+str(i)) for i in range(len(words))]
+    def add(c):
+        if len(out)>=MAX_CAPTIONS or len(c['text'])>MAX_CAPTION_CHARS:raise ValueError('VAC caption count or text bound')
+        out.append(c)
+    lines={}
+    for i,w in enumerate(words):lines.setdefault(round((w['box'][1]+w['box'][3])/4),[]).append(i)
+    for line in lines.values():
+        line=sorted(line,key=lambda i:(words[i]['box'][0],i));chunk=[]
+        for index in line:
+            budget.charge()
+            if chunk and (words[index]['box'][0]-words[chunk[-1]]['box'][2]>8 or len(chunk)>=8):
+                if len(chunk)>1:add(_caption(words,chunk,sha,page,'line-'+str(len(out))))
+                chunk=[]
+            chunk.append(index)
+        if len(chunk)>1:add(_caption(words,chunk,sha,page,'line-'+str(len(out))))
+    # Parentheses identify height even when the pair is printed on two lines.
+    nums=[i for i,w in enumerate(words) if NUM.fullmatch(w['text'])];parens=[i for i,w in enumerate(words) if PAREN.fullmatch(w['text'])]
+    for a in nums:
+        for b in parens:
+            budget.charge();aa,bb=words[a]['box'],words[b]['box']
+            if max(abs((aa[0]+aa[2]-bb[0]-bb[2])/2),abs((aa[1]+aa[3]-bb[1]-bb[3])/2))<=25:
+                c=_caption(words,[a,b],sha,page,'pair-'+str(len(out)))
+                if c['box'][2]-c['box'][0]<=65 and c['box'][3]-c['box'][1]<=40:add(c)
+    if len(out)>MAX_CAPTIONS or any(len(c['text'])>MAX_CAPTION_CHARS for c in out):raise ValueError('VAC caption count or text bound')
+    return out,rejected
+
+def masks(captions,glyphs,fragments,budget):
+    ends=[p for f in fragments if not f['closed'] for p in (f['points'][0],f['points'][-1])]
+    out=[]
+    def add(mask):
+        if len(out)>=MAX_MASKS:raise ValueError('VAC mask count bound')
+        out.append(mask)
+    def hit(b):
+        for p in ends:
+            budget.charge()
+            if inside(p,b,2):return True
+        return False
+    for c in captions:
+        budget.charge()
+        if hit(c['box']):add({**c,'kind':'text-mask'})
+    for report in glyphs:
+        for symbol in report.get('symbols',[]):
+            budget.charge();b=symbol.get('footprintPdf')
+            if b is None:
+                a,z=symbol['tailPdf'],symbol['nosePdf'];b=[min(a[0],z[0])-2,min(a[1],z[1])-2,max(a[0],z[0])+2,max(a[1],z[1])+2]
+            if not box(b):raise ValueError('VAC symbol mask position')
+            if hit(b):add({'id':'symbol-'+symbol['id'],'kind':'aircraft-symbol-mask','box':list(b),'wordIds':[],'text':symbol['aircraftKind'],'source':{'sha256':report['sha256'],'page':report['page'],'objectRef':symbol['id']}})
+    if len(out)>MAX_MASKS:raise ValueError('VAC mask count bound')
+    return out
+
+def observation(c,feet,keep_unknown=False):
+    n=' '.join(normalized(c['text']).split());result={'text':c['text'],'source':{**c['source'],'box':c['box'],'wordIds':c['wordIds']},'aircraftTypes':[],'phase':None,'preferred':None,'altitudeFt':None,'heightFt':None,'altitudeReference':None,'heightReference':None,'unread':[]}
+    neg=bool(NEGATION.search(n))
+    if not neg:result['aircraftTypes']=[kind for kind,pattern in TYPE_PATTERNS if pattern.search(n)]
+    if re.search(r'\b(?:DEP|DEPART|DEPARTURE)\b',n):result['phase']='departure'
+    if re.search(r'\b(?:ARR|ARRIVEE|ARRIVAL)\b',n):result['phase']='arrival' if result['phase'] is None else 'mixed'
+    if re.search(r'NON[- ]+PREFER|NOT PREFER|NON[- ]+PREF|NOT RECOMMENDED',n):result['preferred']=False
+    elif 'PREFER' in n:result['preferred']=True
+    pair=PAIR.fullmatch(n);fl=FL.fullmatch(n);alt=ALT.fullmatch(n)
+    if pair and 0<int(pair[1])<=100000 and 0<int(pair[2])<=50000:
+        if feet:result.update(altitudeFt=int(pair[1]),heightFt=int(pair[2]))
+        else:result['unread'].append('altitude-unit-unread')
+    elif fl:result.update(altitudeFt=int(fl[1])*100,altitudeReference='STD')
+    elif alt and 0<int(alt[2])<=100000:
+        unit=feet or alt[3]=='FT';height=alt[1]=='HGT' or alt[3] in ('ASFC','AGL','AAL')
+        if unit:result['heightFt' if height else 'altitudeFt']=int(alt[2])
+        else:result['unread'].append('altitude-unit-unread')
+        if alt[3]!='FT':result['heightReference' if height else 'altitudeReference']=alt[3]
+    if neg:result['unread'].append('condition-not-interpreted')
+    known=bool(pair or fl or alt or result['aircraftTypes'] or result['phase'] or result['preferred'] is not None or CONDITIONS.search(n) or neg)
+    if not known and (NUM.fullmatch(n) or PAREN.fullmatch(n)):result['unread'].append('numeric-label-role-unqualified');known=True
+    if not known and keep_unknown:result['unread'].append('caption-role-unqualified')
+    return result if known or keep_unknown else None
+
+def associate(points,captions,glyphs,ink,kind,text,budget):
+    feet=bool(re.search(r'ALT\s*/\s*HGT\s*[:=]\s*(?:FT|FEET)\b',text,re.I));observations=[];used=set()
+    b=bbox(points)
+    for c in captions:
+        budget.charge();cb=c['box'];center=[(cb[0]+cb[2])/2,(cb[1]+cb[3])/2]
+        if not b[0]-12<=center[0]<=b[2]+12 or not b[1]-12<=center[1]<=b[3]+12:continue
+        near=False
+        for a,z in zip(points,points[1:]):
+            budget.charge()
+            if distance(center,a,z)<=10:near=True;break
+        if not near:continue
+        o=observation(c,feet,keep_unknown=True)
+        if o is not None:
+            signature=(o['text'],tuple(cb))
+            if signature not in used:
+                if len(observations)>=MAX_METADATA:raise ValueError('VAC trace metadata bound')
+                observations.append(o);used.add(signature)
+    # Prefer the combined altitude/height reading over its standalone numbers.
+    pairs=[set(o['source']['wordIds']) for o in observations if PAIR.fullmatch(' '.join(normalized(o['text']).split()))]
+    observations=[o for o in observations if not ('numeric-label-role-unqualified' in o['unread'] and any(set(o['source']['wordIds'])<=p for p in pairs))]
+    if len(observations)>MAX_METADATA:raise ValueError('VAC trace metadata bound')
+    types=set();type_evidence=[]
+    for o in observations:
+        if o['aircraftTypes']:types.update(o['aircraftTypes']);type_evidence.append({'kind':'caption','observation':o})
+    for report in glyphs:
+        for s in report.get('symbols',[]):
+            budget.charge();tail,nose=s['tailPdf'],s['nosePdf'];u=unit(tail,nose);length=math.dist(tail,nose)
+            if u is None:continue
+            hit=False
+            for a,z in zip(points,points[1:]):
+                budget.charge();v=unit(a,z)
+                if v is None or abs(dot(u,v))<math.cos(math.radians(25)):continue
+                if min(distance(p,a,z) for p in (tail,nose))<=3:hit=True
+                for p,sign in ((tail,-1),(nose,1)):
+                    for endpoint in (a,z):
+                        delta=[endpoint[k]-p[k] for k in (0,1)];along=sign*dot(delta,u)
+                        if 0<=along<=.3*length and abs(cross(u,delta))<=.75:hit=True
+                if hit:break
+            if hit:
+                typ={'fixed-wing':'powered-aircraft','rotorcraft':'helicopter','glider':'glider'}[s['aircraftKind']];types.add(typ);type_evidence.append({'kind':'pictogram','type':typ,'symbol':s['id'],'source':{'sha256':report['sha256'],'page':report['page']}})
+    unread=sorted({reason for o in observations for reason in o['unread']})
+    if ink=='green':
+        if types-{'helicopter'}:unread.append('aircraft-category-conflict')
+        types={'helicopter'};type_evidence.append({'kind':'source-green-stroke'})
+    elif kind=='VACH' and not types:
+        for c in captions:
+            budget.charge()
+            if c['box'][1]<150 and re.search(r'\b(?:HELIPORT|HELISTATION|HELICOPTERS?)\b',normalized(c['text'])):
+                types={'helicopter'};type_evidence.append({'kind':'published-vach-heading','source':c['source'],'box':c['box'],'text':c['text']});break
+    explicit=bool(types);phases={o['phase'] for o in observations if o['phase']};phase='departure' if ink=='purple' else next(iter(phases)) if len(phases)==1 else 'mixed' if phases else None
+    if ink=='purple' and phases-{'departure'}:unread.append('phase-source-conflict')
+    preferred={o['preferred'] for o in observations if o['preferred'] is not None}
+    if len(preferred)>1:unread.append('preference-conflict')
+    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or 'altitude-unit-unread' in o['unread']],'additionalIndications':observations,'unread':unread}

@@ -1,0 +1,57 @@
+# VAC/VACH source-reader contract
+
+The normative wire and finite rules are in [AeroDB SPEC](../../frame/aerodb/SPEC.md),
+“VAC/VACH drawn tracks and entry indications”. This guide separates three outputs.
+
+| Source evidence | Returned information | Drawable flight geometry |
+| --- | --- | --- |
+| Curved MG/MD entry indication | Hand when read, runway when read, aircraft category, captions and original sha256/page | No shaft, curve or tip in primary features |
+| Published full or partial track | At most 15 characteristic positions TOTAL, original fragments, shape status and measured approximation error | Yes, candidate geometry; geographical points only with source calibration |
+| Unresolved mark, missing calibration or failed interpretation | Positioned original evidence where available, explicit unread/reason | No invented connection, hand, runway, category or geographic position |
+
+A published long/multi-turn or closed circuit remains a track even when it
+contains arrowheads. Two opposing entry branches sharing a point do not become
+a circuit. VAC and VACH are different document families and retain different
+original identities, even where an AD's sheets overlap.
+
+`automatic_seed` exposes page `traceModel` records. `extract_automatic` also
+exposes `vac.traceModels`, `vac.entryIndications`, and calibrated primary geometry
+in `vac.charts.<VAC|VACH>.pages[].features`. Native diagnostic collections remain
+source evidence, not an alternative drawing collection. A trace's `metadata`
+contains aircraft scope, phase, altitude/height observations, preference,
+additional indications and their source positions. Green source ink means
+helicopter, purple means departure. An unspecified aircraft family is `all` with
+`aircraftScope=default-all`; this is not an operating permission. A user-coloured
+screenshot never supplies source ink. A dotted line alone supplies no aircraft
+category or preference; an explicit matching legend or pictogram must do so.
+
+Fifteen positions is a trace-wide bound, not a per-section allowance. Reduction
+keeps endpoints and characteristic shape and reports the maximum PDF-space
+error against the native samples. More source points never cause prefix
+truncation. A closed source loop includes its closing position within the bound.
+The 0.35-point approximation objective can remain unmet: the error and unread
+flag must survive review. This is not a certified geographic accuracy estimate.
+
+Only uniquely facing, collinear sections beneath actual positioned source text
+or a recognised source pictogram may be continued. Mask, endpoints, gap, angle
+and reconstruction status remain addressable. No mask, ambiguity, crossings,
+contradictory styles or unsupported glyphs leave separate partial paths.
+
+Altitude/height observations require an explicit source unit. Unknown vertical
+references remain null; an unassigned number remains unassigned. Other nearby
+captions remain literal evidence if their role is not understood. Notes on every
+original page remain available separately and cannot silently become a
+restriction attached to an arbitrary nearby track.
+
+Readers accept original documents and parameters only. They never consult
+AeroDB, thresholds in proc/, another reader product or their previous output.
+Source identity is the content sha256 plus physical PDF page (1..2000). A missing
+AIRAC statement stays an unknown cycle. No reference expectation repairs a
+source reading. The six-condition absence proof and closed runway doubt reasons
+remain required; this track model certifies no new absence or operational hand.
+
+The owner version is defined once in each reader. Any detector, interpretation,
+calibration or parameter change invalidates its cache through source hashes,
+version and parameters. Invented positive/negative, position, exact-boundary and
+disk-independence tests accompany changes. Actual source-panel replays and their
+hashes stay under data/local and never become test fixtures or active output.

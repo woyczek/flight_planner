@@ -3689,8 +3689,8 @@ selected circuit-strokes-v1 convention share these constants. Bounds are
 inclusive. Published source widths around 1.294 points are retained unchanged;
 they are not rescaled to a nominal pen width. Other ink, fill-area, dash and
 map-scope rules remain independent. Admitting a stroke is not proof of its use,
-aircraft category, route completeness or hand. No hidden or connecting geometry
-is drawn across aircraft, digits, text masks or separate native subpaths.
+aircraft category, route completeness or hand. The native decoder preserves
+source gaps; the drawn-track model separately records any evidenced mask reconstruction.
 The owner result epoch is vac_auto.CIRCUIT_READING=35, in one place. Exact width
 edges and immediately outside, solid/dashed source styles, native positions,
 unchanged inputs, deterministic replay and open-gap preservation have invented
@@ -3709,7 +3709,136 @@ track. Filled polygons, implicit/explicit closures, curves, repeated moves,
 missing commands, coincident or invalid points do not qualify by this exception.
 Automatic features, source geometry and source turn detectors use the same
 predicate. The original points, path commands, dash array and gaps remain
-unchanged. No connecting line is added across words, digits or aircraft symbols.
+unchanged in native evidence. The drawn-track model may separately record an
+evidenced text/symbol-mask reconstruction under its own rules.
 The owner result epoch is CIRCUIT_READING=35. Invented positive/negative, source
 position and no-bridge pairs plus whole-original source replays protect this
 exception; admitting a painted line never supplies its aircraft family or use.
+
+
+### VAC/VACH drawn tracks and entry indications
+
+The primary drawn geometry is vac.charts.<VAC|VACH>.pages[].features. A curved
+entry arrow giving MG/MD is an entry indication, not a flight track: its shaft,
+curve and tip never appear in that geometry collection. It is returned in
+vac.entryIndications and the page's traceModel.entryIndications, with the printed
+hand, runway where read, source identity and attached indications. Raw native
+paths and former diagnostic fields remain source evidence only, not drawings.
+A long, multi-turn or closed published circuit is not discarded merely because
+it contains a direction arrow. Unresolved entry identity stays explicitly flagged.
+
+Each plotted trace has at most 15 characteristic positions TOTAL, including
+endpoints of its sections. The reader keeps complete or partial published paths,
+with shape status and measured simplification error. Original source commands
+remain separately addressable by sha256/page/fragment, not substituted with a
+silently truncated prefix. Endpoints, source junctions and characteristic turns
+are retained subject to the 15-point limit; exceeding the accuracy objective is
+explicit, never presented as exact. Unsupported/ambiguous parts stay unresolved.
+
+A unique, facing, collinear continuation visibly interrupted by printed text
+may be reconstructed inside that text's actual source box. Original and
+reconstructed sections remain distinct and every reconstruction records the
+mask, source endpoints, gap and angular deviation. A supported aircraft-symbol
+mask may likewise relate its source fragments. A crossing, proximity alone,
+missing mask or ambiguous pairing never creates a connector. Geometric
+reconstruction is source interpretation, not an airway or flight permission.
+
+Per trace metadata contains aircraftTypes, aircraftScope, phase, runways, hand,
+altitude/height observations, additionalIndications, preference and their actual
+source locations. The default aircraftTypes is ['all'], which describes the
+drawing's unspecified aircraft scope, never an operating permission. Explicit
+published ULM/glider/towing/helicopter/other categories override that default;
+the vocabulary is extensible. Unknown named categories and conditions remain
+literal evidence. Green source strokes mean helicopter; purple source strokes
+mean departure. User screenshot highlights never select these meanings. VAC
+and VACH remain distinct source kinds; conflicting source evidence is explicit.
+
+Altitudes need a printed unit or the original's explicit ALT/HGT unit statement.
+A printed altitude/height pair is retained as two values. An unknown reference
+remains unknown: altitude is not silently AMSL and height is not silently AGL.
+Unassigned numeric/condition labels remain evidence, never assumed restrictions.
+Source notes for the complete original, including text pages, remain available.
+No point, runway threshold, datum, previous output or AeroDB value is read to
+repair a source. Absence and unread remain distinct; prior six-condition runway
+absence proof and closed doubt reasons still apply. The 15-point drawing model
+does not certify absence, operational completeness, availability or safe use.
+
+All new source fields use sha256 and physical PDF page (1..2000). The source
+cycle is read from the original, not the clock; missing cycle stays unknown.
+The automatic and reviewed readers stamp their own single version definition
+and their schema. Native capture, topology/mask inference, simplification,
+metadata association and output each have independent finite work/count/size
+bounds with invented positive, negative and exact-boundary cases. Replay with
+and without old output/AeroDB files is byte-identical. Real panel originals and
+replay reports stay under data/local. No active installation or consumer wiring
+is performed by the source reader.
+
+
+#### Drawn-track wire shape and finite interpretation rules
+
+The page traceModel has schema=1, sha256, page, chartKind, cycle, reader
+{name,version,schema}, traces, entryIndications, legends, unresolved, unread,
+requiresReview and integer stats. Primary automatic features keep the existing
+kind=automatic_track_candidate. Their segments contain the characteristic
+positions; their directionArrows is empty. Source diagnostics carry
+sourceOnly=true/drawable=false and must never be treated as primary features.
+
+A drawn trace has pointsPdf, closed, geometryCompleteness, sourcePointCount,
+simplification, reconstructions, metadata and source. Completeness means only
+closed native topology versus a partial source path, not completeness of a
+procedure. Simplification returns at most 15 positions, including a closing
+position, source count, maximum deviation from sampled native geometry and the
+0.35 PDF-point objective. The native curve sampler's own approximation remains
+separate. Geographic accuracy is unknown; no metre accuracy is invented.
+Exceeding that objective adds characteristic-approximation-over-tolerance.
+
+Entry recognition is source-shape evidence, always review-required. A native
+landing/VACH bend with a supported endpoint arrow, monotonic 15..125 degree
+turn, at most 12 degrees cumulative counterturn and 250 PDF-point length is
+kept as metadata. Its hand is unknown below 40 degrees. Purple departures,
+closed paths and thin-dash circuit paths do not qualify. Recognition precedes
+endpoint joining so two entry branches cannot become a false plotted circuit.
+Long/multi-turn paths retain their drawn geometry. Tiny unsupported right-angle
+marks (under 8 PDF points, at most four source samples) remain unresolved source
+symbols, not silently plotted circuits or declared absent.
+
+Native capture admits the standard source widths and published thicker-dot
+family, plus a separate thin-dash family: width 0.45..0.65 PDF points inclusive,
+dash [4,2] within 0.1 point per operand. Other thin patterns are not guessed.
+The original dash array/phase, width and ink are retained. Before spending the
+64-arrow quota, capture associates actual filled dart heads with actual stroke
+segments; unrelated obstacle symbols spend the capture work budget but not that
+quota. The original source count/command bounds still apply to every object.
+
+Mask reconstruction requires a unique reciprocal pairing of facing endpoints,
+identical ink/width/dash family, gap 1..80 PDF points, deviation at most 12 degrees
+and both endpoints within the same actual text/symbol box padded by 2 points.
+A source-native endpoint match is separate from reconstruction. Nested word and
+phrase boxes can describe one mask; independent competing masks remain ambiguous.
+Mask provenance, source endpoints, gap and angular deviation are retained.
+
+metadata contains aircraftTypes, aircraftScope, aircraftEvidence, phase,
+preferred, hands, runways, directionSigns, altitudes, additionalIndications and unread. Source directionSigns retain the actual arrow ref, tip, axis and ambiguity as metadata; a native point order never becomes an inferred flight direction. A nearby
+uninterpreted caption remains literal positioned evidence with
+caption-role-unqualified. A recognised, explicitly labelled source legend sample
+is metadata, not a flight: its exact stroke family may carry the printed category
+to matching traces/entries. Conflicting legends/categories stay unread. A dotted
+style alone never means glider, alternative, or non-preferred. Negated aircraft
+words remain conditions, never positive eligibility. Towing does not silently
+supply an air/cable towing method.
+
+Finite ceilings: 6,000 original objects and 250,000 original commands per capture;
+500,000 charged capture comparisons per channel; 64 associated darts; 512
+fragments, 60,000 combined source samples and 20,000 samples in one joined path;
+4,096 words, 512 local text frames, 8,192 captions, 512 masks/unresolved records,
+128 observations per trace, 128 entry indications and 250 drawn traces. Topology,
+metadata and reduction share 3,000,000 charged operations. Model input is bounded
+by 2,000,000 nodes, depth 20 and 16,000,000 characters; model output by 8,000,000
+characters per page and 16,000,000 per original. A bound refusal is explicit,
+never a silently retained prefix. A refused native fragment is preserved in
+unresolved; an unread word detector cannot certify missing indications.
+
+The automatic owner epoch is CIRCUIT_READING=36, defined only in vac_auto.py.
+Consumers must explicitly review the epoch and fingerprint all its source
+helpers. This contract does not register a new caller, install active data or
+claim that the Map already consumes these facts.

@@ -9,6 +9,12 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix `vac_auto` drawn-track semantics: curved entry arrows become metadata;
+  published full/partial tracks retain at most 15 characteristic positions.
+  Add bounded thin-dash capture, uniquely evidenced text/symbol continuations,
+  rotated altitude captions and per-trace aircraft/phase/source metadata.
+  Preserve unknowns and source-only diagnostics; epoch 36, no active install.
+
 - Fix open move/line VAC strokes carrying a PDF fill flag: zero fill area no longer discards their actual stroke. Preserve exact source vertices and gaps; two additional LFBA source lines are recovered. Reader epoch 35. Replay all 15 existing reference AD and the six newly reported sources with no lost old source segment, calibration or hand observation. Numeric/pictogram continuity and LFAW category association remain tracked separately.
 
 - Fix VAC source strokes just below the former 1.3-point threshold: share the inclusive 1.28–1.52 PDF-point interval across capture and native consumers. Retain the six missing dashed source fragments at LFAU and six thin source fragments at LFBA, without adding geometry across printed gaps. Reader epoch 34; source categories and complete circuit verdicts remain separate.

@@ -29,7 +29,7 @@ _RW=re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 _QFU=re.compile(r'([0-3][0-9]{2})[°º]')
 
 
-def _point(p):return isinstance(p,(tuple,list)) and len(p)==2 and all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=10000 for v in p)
+def _point(p):return isinstance(p,(tuple,list)) and len(p)==2 and all(type(v) in (int,float) and abs(v)<=10000 and math.isfinite(v) for v in p)
 def has_no_fill_area(obj):
     """An open move/line has zero fill area even with the PDF fill flag set."""
     if not obj.get('fill'):return True
@@ -92,8 +92,17 @@ def _dart(path):
     return (tip,base,axis) if axis and 4<=math.dist(base,tip)<=20 else None
 
 
+def arrow_shape(obj,ink):
+    """Validated source dart geometry; no inference from a symbol's colour alone."""
+    if not isinstance(obj,dict) or not obj.get('fill') or not _paint(obj.get('non_stroking_color'),ink):return None
+    path=obj.get('path')
+    if not isinstance(path,(list,tuple)) or not 3<=len(path)<=6:return None
+    if any(not isinstance(c,(list,tuple)) or not c or c[0] not in ('m','l','h') or len(c)!={'m':2,'l':2,'h':1}[c[0]] or any(not _point(p) for p in c[1:]) for c in path):return None
+    return _dart(path)
+
+
 def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',styles='solid',stroke_family='standard'):
-    if stroke_family not in ('standard','short-dash') or stroke_family=='short-dash' and styles!='published':raise ValueError('native trace stroke family')
+    if stroke_family not in ('standard','short-dash','thin-dash') or stroke_family in ('short-dash','thin-dash') and styles!='published':raise ValueError('native trace stroke family')
     if styles not in ('solid','published'):raise ValueError('native trace style selector')
     if ink not in ('black','green','purple'):raise ValueError('native trace ink')
     """Retain measured black tracks, native subpaths and exact endpoint topology.
@@ -105,7 +114,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     if not isinstance(labels,list) or len(labels)>MAX_LABELS:raise ValueError('native trace label bound')
     if not isinstance(text,str) or len(text)>200000:raise ValueError('native trace text bound')
     if not isinstance(sha256,str) or not re.fullmatch(r'[a-f0-9]{64}',sha256) or type(page)is not int or not 1<=page<=2000 or kind not in ('VAC','VACH'):raise ValueError('native trace source identity')
-    if not isinstance(size,(tuple,list)) or len(size)!=2 or not all(type(v) in (int,float) and math.isfinite(v) and 20<=v<=4000 for v in size):raise ValueError('native trace page size')
+    if not isinstance(size,(tuple,list)) or len(size)!=2 or not all(type(v) in (int,float) and 20<=v<=4000 and math.isfinite(v) for v in size):raise ValueError('native trace page size')
     if bounds is not None and (not isinstance(bounds,(tuple,list)) or len(bounds)!=4 or not _point(bounds[:2]) or not _point(bounds[2:]) or bounds[0]>=bounds[2] or bounds[1]>=bounds[3]):raise ValueError('native trace map bounds')
     clean=[]
     for r in labels:
@@ -162,7 +171,10 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     for obj in sorted(objects,key=lambda x:x['ref']):
         path=obj.get('path') or [];width=obj.get('linewidth');dash=obj.get('dash')
         dot_width=stroke_family=='short-dash' and type(width) in (int,float) and 2.1<=width<=2.4 and isinstance(dash,(list,tuple)) and len(dash)==2 and isinstance(dash[0],(list,tuple)) and len(dash[0])==2 and all(type(v) in (int,float) and 0<=v<=1000 for v in dash[0]) and 0<dash[0][0]<=.1*width and 1.5*width<=dash[0][1]<=3*width
-        stroke=bool(obj.get('stroke')) and has_no_fill_area(obj) and type(width) in (int,float) and (TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX or dot_width)
+        thin_width=(stroke_family=='thin-dash' and type(width) in (int,float) and .45<=width<=.65
+                    and isinstance(dash,(list,tuple)) and len(dash)==2 and isinstance(dash[0],(list,tuple)) and len(dash[0])==2
+                    and all(type(v) in (int,float) for v in dash[0]) and abs(dash[0][0]-4)<=.1 and abs(dash[0][1]-2)<=.1)
+        stroke=bool(obj.get('stroke')) and has_no_fill_area(obj) and type(width) in (int,float) and ((TRACK_WIDTH_MIN<=width<=TRACK_WIDTH_MAX if stroke_family!='thin-dash' else False) or dot_width or thin_width)
 
         selected=stroke and _paint(obj.get('stroking_color'),ink)
         arrow=bool(obj.get('fill')) and _paint(obj.get('non_stroking_color'),ink) and 3<=len(path)<=6

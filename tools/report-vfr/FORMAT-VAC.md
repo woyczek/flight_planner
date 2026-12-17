@@ -1,5 +1,21 @@
 # Format VAC — extension 1.0 du JSON cible schema 2
 
+## Primary drawn geometry and metadata-only entry signs
+
+The [VAC/VACH contract](../../docs/technique/VAC_VACH_READER_CONTRACT.md) and
+AeroDB SPEC define the current wire shape. Curved MG/MD entry indications are
+metadata only, never primary drawn geometry. Full/partial published tracks use
+at most 15 characteristic positions TOTAL, with measured approximation error.
+Unique source text/pictogram masks can support explicit reconstructed sections;
+old statements below about retaining native gaps describe raw evidence only.
+Every reconstruction is separate proof, not a change to native source commands.
+Aircraft defaults to all; exact published categories, green helicopter source
+ink, purple departures, altitudes and additional source captions remain
+metadata. VACH is kept separate. Source-only diagnostics cannot be drawn as
+flight tracks. Epoch 36 and all source helper fingerprints require owner review;
+no consumer or active data is changed by this source-reader delivery.
+
+
 `data/sia/vac/index.json` (version 1.1) contient l’inventaire VAC/VACH, les SHA-256, les noms, l’ordre des tests, `processingScope`, `complete` et le bilan `summary`. Les états sont `inventoried`, `extracted` (sélection relue), `automatic` (candidats), `needs_georeferencing`, `text_only`, `stale_review`, `error`. `sourceAirac: null` signifie inconnu. Un traitement terminé peut contenir des erreurs : consulter également `errors`.
 
 `data/sia/vac/<OACI>.json` conserve l’enveloppe des précédents `sia/vfr` (`schema`, `ad`, `source`, `analysis`, `points`, `routes`, `notes`) et ajoute `vac`. Les anciennes données ne sont reprises que si leur empreinte correspond. Le statut obsolète d’une interprétation antérieure n’est pas effacé par l’extraction vectorielle.

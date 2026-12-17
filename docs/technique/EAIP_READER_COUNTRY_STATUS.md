@@ -1,5 +1,27 @@
 # Reader completion ledger by country
 
+## 17 December VAC/VACH source-contract refinement
+
+France VAC/VACH remains **stage 2/4**, not complete. Routes, FRA, procedures and
+other countries retain their recorded states below; this lot changes no country
+profile, active base or consumer. Automatic source epoch 36 separates curved
+entry signs from actual drawing geometry and supplies bounded characteristic
+points and literal/typed source metadata.
+
+The [per-AD table](VAC_VACH_REPLAY_2026-12-17.md) is the current replay status for
+LFRN, LFRS, LFST, LFTW, LFPN, LFBD, LFLJ, LFLC, LFMI, LFMD, LFLE, LFMX, LFSB,
+LFPB, LFMN, LFAO, LFAI, LFAT, LFAU, LFAW, LFBA, LFML and LFMT, including three
+separate VACH documents. All 26 source reads complete without a model refusal;
+all 438 candidate paths obey the 15-position bound, and 98 source entry signs
+are metadata-only. 445 invented VAC tests and eight delivery-contract tests pass.
+
+Watch: remaining uncalibrated paths, category/preference/parallel-strip meanings,
+LFAI's unsupported pictogram, complex LFSB arrivals/circuit debt and unknown source
+AIRAC cycles. No new absence, preferred hand, active-map coverage or national
+completion percentage is asserted. Historical rows below describe their own
+source-reader epochs and must not override this revised drawing contract.
+
+
 ## 15 December quick-win expansion: shared ENR source layouts
 
 VAC interpretation remains parked as technical debt. This lot extends the

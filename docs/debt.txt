@@ -257,3 +257,5 @@ documentation | tools/proc_compact_departure_grid.py | new | Explain shared comp
 documentation | tools/report-vfr/vac_trace_geometry.py | changed | Explain shared native stroke-width bounds, unchanged published dash patterns and why retained geometry does not by itself qualify aircraft use or a circuit hand. | SOG-0754
 
 documentation | tools/report-vfr/vac_auto.py | changed | Explain retained zero-area fill-flag lines, preserved native gaps, six reported source issues and the difference between source replay preservation and validated circuit interpretation. | SOG-0754
+
+documentation | tools/report-vfr/vac_auto.py | changed | Explain metadata-only entry signs, 15-point full/partial tracks, evidenced masked continuations, source aircraft/altitude scope and remaining calibration/category doubts. | SOG-0754

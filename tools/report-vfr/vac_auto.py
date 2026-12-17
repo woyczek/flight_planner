@@ -384,12 +384,13 @@ def cluster_vectors(rows):
     return list(groups.values())
 
 def automatic_features(page,cal,code,kind,page_no):
+    """Legacy stroke diagnostics only; primary drawings use drawn_features."""
     rows=candidate_vectors(page,cal['mapBoundsPdf']);features=[]
     if len(rows)>250:return features
     for group in cluster_vectors(rows):
         ink=group[0][1];key='auto-p'+str(page_no)+'-'+group[0][0]
         f={'key':key,'id':f'{code}:{kind}:{key}','label':('Départ violet candidat'if ink=='purple'else'Tracé candidat')+' · p.'+str(page_no)+' · '+group[0][0],
-            'chartKind':kind,'kind':'automatic_track_candidate','pdfPage':page_no,'sourceSha256':None,'extractionMethod':'automatic_stroke_candidate',
+            'chartKind':kind,'kind':'automatic_track_candidate','pdfPage':page_no,'sourceSha256':None,'extractionMethod':'automatic_stroke_candidate','sourceOnly':True,'drawable':False,
             'status':'candidate','direction':'unknown','runways':None,'mandatory':None,'phase':'departure_candidate'if ink=='purple'else None,
             'accuracyM':None,'geometryPartial':True,'reviewRequired':['semantic_identity','runway_assignment','direction','restrictions','georeferencing'],
             'segments':[],'directionArrows':[],'displayColor':'#972e9d'if ink=='purple'else'#009c48'if kind=='VACH'or ink=='green'else'#181818'}
@@ -404,13 +405,45 @@ def automatic_features(page,cal,code,kind,page_no):
     return features
 
 
+def drawn_features(model,cal,code,kind,page_no):
+    """Only drawn tracks become geometry; entry indications have no vertices."""
+    if cal is None:return []
+    features=[]
+    for trace in model.get('traces',[]):
+        key=trace['id']+'-'+model['sha256'][:12];meta=trace['metadata'];ink=trace['source']['ink']
+        features.append({'key':key,'id':f'{code}:{kind}:{key}','label':code+' '+kind+' '+trace['id'],
+            'chartKind':kind,'kind':'automatic_track_candidate','pdfPage':page_no,'page':page_no,'sha256':model['sha256'],'sourceSha256':model['sha256'],
+            'extractionMethod':'source_drawn_track_model','status':'candidate','direction':'unknown','runways':meta['runways'] or None,'mandatory':None,
+            'phase':meta['phase'],'aircraftTypes':meta['aircraftTypes'],'metadata':copy.deepcopy(meta),'source':copy.deepcopy(trace['source']),
+            'accuracyM':None,'geometryPartial':not trace['closed'],'geometryCompleteness':trace['geometryCompleteness'],
+            'reviewRequired':['semantic_identity','runway_assignment','direction','restrictions','georeferencing',*trace['unread']],
+            'simplification':copy.deepcopy(trace['simplification']),'reconstructions':copy.deepcopy(trace['reconstructions']),
+            'segments':[{'id':key,'vertices':[make_vertex(f'{code}:{kind}:{key}:v{i}',xy,cal,'source_drawn_track',sha256=model['sha256'],page=page_no) for i,xy in enumerate(trace['pointsPdf'])]}],
+            'directionArrows':[],'displayColor':'#972e9d' if ink=='purple' else '#009c48' if ink=='green' else '#181818'})
+    return features
+
+
+def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,turns=()):
+    from vac_trace_capture import read as capture
+    from vac_drawn_tracks import read as model_read
+    parameters=dict(sha256=sha256,page=page,size=size,kind=kind,bounds=bounds,styles='published')
+    tracks={ink:capture(native,records,text,ink=ink,**parameters) for ink in ('black','green','purple')}
+    extras=[{'ink':ink,'family':'thin-dash','report':capture(native,records,text,ink=ink,stroke_family='thin-dash',**parameters)} for ink in tracks]
+    extras.append({'ink':'black','family':'short-dash','report':capture(native,records,text,stroke_family='short-dash',**parameters)})
+    model=model_read(tracks,words,glyphs,sha256=sha256,page=page,kind=kind,text=text,additional=extras,turns=turns,reader_version=CIRCUIT_READING)
+    model['captureStats']=[{'ink':ink,'family':family,**report['captureStats']} for ink,report,family in [(ink,report,'standard') for ink,report in tracks.items()]+[(e['ink'],e['report'],e['family']) for e in extras]]
+    for report in glyphs:
+        if report.get('detail'):model['unread'].append('aircraft-symbol-detector-unread')
+    return model
+
+
 MAX_CIRCUIT_OBJECTS=6000
 MAX_CIRCUIT_LABELS=4096
 MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=35
+CIRCUIT_READING=36
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -827,7 +860,7 @@ def automatic_seed(entry):
         if source.get('drawingConvention') not in (None,'circuit-strokes-v1'):raise ValueError('unsupported VAC drawing convention')
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
-        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0
+        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0;drawn_model_chars=0
         with pdfplumber.open(source['file'])as pdf:
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -847,6 +880,11 @@ def automatic_seed(entry):
                     from vac_trace_roles import source_words as read_style_words
                     if re.search(r'VISUAL\s+(?:LANDING|APPROACH)|(?:ATTERRISSAGE|APPROCHE)\s+[AÀ]\s+VUE',text,re.I) and not p.images:style_words=read_style_words(p,raw.get('/Resources',{}),sha256=digest,number=n)
                 except ValueError as error:style_words['detail']=str(error)
+                track_words={'sha256':digest,'page':n,'words':[],'stats':{}}
+                try:
+                    from vac_track_words import read as read_track_words
+                    if re.search(r'VISUAL\s+(?:LANDING|APPROACH)|(?:ATTERRISSAGE|APPROCHE)\s+[AÀ]\s+VUE',text,re.I) and not p.images:track_words=read_track_words(p,raw.get('/Resources',{}),sha256=digest,number=n)
+                except ValueError as error:track_words['detail']=str(error)
                 if arp is None:arp=arp_position(text)
                 # Only map pages carry a usable calibrated graticule; tables and profiles are not map geometry.
                 vertical,horizontal=ticks(p)
@@ -1129,8 +1167,19 @@ def automatic_seed(entry):
                 runway_labels=[]
                 try:runway_labels=circuit_runway_labels(circuit_records)
                 except ValueError as error:circuit_read['unread'].append(str(error))
+                trace_model={'schema':1,'sha256':digest,'page':n,'chartKind':kind,'cycle':None,'reader':{'name':'vac_auto','version':CIRCUIT_READING,'schema':1},'traces':[],'entryIndications':[],'unresolved':[],'unread':['drawn-model-unread'],'requiresReview':True,'stats':{}}
+                empty_model=trace_model
+                try:
+                    if LANDING.search(text) or re.search(r'VISUAL\s+APPROACH|APPROCHE\s+[AÀ]\s+VUE',text,re.I):
+                        if p.images:raise ValueError('page-image')
+                        trace_model=drawn_model(native,circuit_records,text,track_words,[glider_glyphs,glyphs],sha256=digest,page=n,kind=kind,size=[p.width,p.height],bounds=cal['mapBoundsPdf'] if cal else None,turns=circuit_read['circuits'])
+                        if track_words.get('detail'):trace_model['unread'].append('track-words-unread');trace_model['wordDetail']=track_words['detail']
+                        encoded_size=len(json.dumps(trace_model,ensure_ascii=False,allow_nan=False,separators=(',',':')))
+                        if drawn_model_chars+encoded_size>16000000:raise ValueError('drawn model source output bound')
+                        drawn_model_chars+=encoded_size
+                except ValueError as error:trace_model={**empty_model,'detail':str(error)}
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
-                    'features':automatic_features(p,cal,entry['icao'],kind,n)if cal else [],
+                    'features':drawn_features(trace_model,cal,entry['icao'],kind,n),'traceModel':trace_model,
                     'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativeTrackGeometry':trace_geometry,'fontLabelEvidence':font_labels,'runwayTableEvidence':runway_table,'gliderGlyphEvidence':glider_glyphs,'traceRoleEvidence':style_roles,'forwardCategoryEvidence':forward_categories,'routeLegendEvidence':route_legends,'drawingConventionEvidence':drawing_convention,'sourceFrameEvidence':source_frame,'runwayAxisEvidence':runway_axes,'headingOverprintEvidence':heading_overprints,'nativeCircuitEvidence':native_indications,'endpointTurnEvidence':endpoint_turns,'mapObservationEvidence':map_observations,'captionInterruptionEvidence':caption_turns,'shortDashTrackEvidence':short_tracks,'shortDashTurnEvidence':short_turns,'returnLoopEvidence':return_loops,'strokeHandEvidence':stroke_hands,'arrowPathEvidence':arrow_paths,'publishedTrackEvidence':published_tracks,'publishedTurnEvidence':published_turns,'aircraftGlyphEvidence':glyphs,'greenTrackEvidence':green,'pictogramDirectionEvidence':pictograms,'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
         audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[circuit_source_indication(row) for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
@@ -1139,6 +1188,10 @@ def automatic_seed(entry):
         metadata=source_metadata(source,texts)
         if metadata['sha256']!=digest:raise ValueError('VAC source changed during reading')
         audit['sources'][kind]['source']=metadata
+        for page_row in pages:
+            model=page_row['traceModel'];model['cycle']=metadata['cycle']
+            for row in [*model['traces'],*model['entryIndications']]:row['source']['cycle']=metadata['cycle']
+            for f in page_row['features']:f['source']['cycle']=metadata['cycle']
         audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,metadata['cycle'])
         audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
         from vac_circuit_text import read as read_circuit_text
@@ -1149,6 +1202,8 @@ def automatic_seed(entry):
         except ValueError as error:audit['sources'][kind]['familyDirections']={'schema':1,'sha256':digest,'chartKind':kind,'runways':[],'stats':{},'requiresReview':True,'unread':['family-directions-unread'],'detail':str(error)}
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
     audit['vac']={'drawingConventionCandidates':{kind:[p['drawingConventionEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'routeLegendCandidates':{kind:[p['routeLegendEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'endpointTurnCandidates':{kind:[p['endpointTurnEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'headingOverprintCandidates':{kind:[p['headingOverprintEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'circuitTextCandidates':{kind:chart['circuitText'] for kind,chart in audit['sources'].items()},'forwardCategoryCandidates':{kind:[p['forwardCategoryEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'circuitsScope':'source-indications-not-runway-verdicts','familyDirectionCandidates':{kind:chart['familyDirections'] for kind,chart in audit['sources'].items()},'gliderGlyphCandidates':{kind:[p['gliderGlyphEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'traceRoleCandidates':{kind:[p['traceRoleEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'sourceFrameCandidates':{kind:[p['sourceFrameEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'mapObservationCandidates':{kind:[p['mapObservationEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'captionInterruptionCandidates':{kind:[p['captionInterruptionEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'shortDashTrackCandidates':{kind:[p['shortDashTrackEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'shortDashTurnCandidates':{kind:[p['shortDashTurnEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'returnLoopCandidates':{kind:[p['returnLoopEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'strokeHandCandidates':{kind:[p['strokeHandEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'arrowPathCircuitCandidates':{kind:[p['arrowPathEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'publishedTrackCandidates':{kind:[p['publishedTrackEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'publishedTurnCandidates':{kind:[p['publishedTurnEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'aircraftGlyphCandidates':{kind:[p['aircraftGlyphEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'greenTrackCandidates':{kind:[p['greenTrackEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'pictogramCircuitObservations':{kind:[p['pictogramDirectionEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayAxisCandidates':{kind:[p['runwayAxisEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'nativeCircuitCandidates':{kind:[p['nativeCircuitEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayTableCandidates':{kind:[p['runwayTableEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'fontLabelCandidates':{kind:[p['fontLabelEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'nativeTrackCandidates':{kind:[p['nativeTrackGeometry'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
+    audit['vac']['traceModels']={kind:[p['traceModel'] for p in chart['pages']] for kind,chart in audit['sources'].items()}
+    audit['vac']['entryIndications']=[row for models in audit['vac']['traceModels'].values() for model in models for row in model['entryIndications']]
     audit['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,[x['source'] for x in audit['sources'].values()])
     return canonical(audit)
 
@@ -1189,14 +1244,18 @@ def extract_automatic(entry):
             a['notes'].append({'chartKind':kind,'page':p['pdfPage'],'title':kind+' · p.'+str(p['pdfPage']),'text':p['text']})
             for m in re.finditer(r'(?<!\d)(\d{3,5})\s*\(\s*(\d{2,5})\s*\)',p['text']):
                 alt,hgt=map(int,m.groups())
-                if 100<=alt<=20000 and 50<=hgt<=10000:a['vac']['circuitCandidates'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'altitudeFt':alt,'heightFt':hgt,'runways':None,'hand':None,'sourceText':m[0],'status':'unassigned_candidate'})
+                if 100<=alt<=20000 and 50<=hgt<=10000:
+                    feet=bool(re.search(r'ALT\s*/\s*HGT\s*[:=]\s*(?:FT|FEET)\b',p['text'],re.I))
+                    a['vac']['circuitCandidates'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'page':p['pdfPage'],'sha256':source['sha256'],'altitudeFt':alt if feet else None,'heightFt':hgt if feet else None,'runways':None,'hand':None,'sourceText':m[0],'status':'unassigned_candidate','unread':['numeric-label-role-unqualified']+([] if feet else ['altitude-unit-unread'])})
             if p['calibration']:
                 for f in p['features']:f['sourceSha256']=source['sha256']
                 pages.append({'pdfPage':p['pdfPage'],'widthPt':p['widthPt'],'heightPt':p['heightPt'],'calibration':p['calibration'],
-                    'image':f'{kind}-{code}-{p["pdfPage"]}.png','features':p['features']})
+                    'image':f'{kind}-{code}-{p["pdfPage"]}.png','features':p['features'],'traceModel':p['traceModel']})
             elif p['vectors']:a['vac']['quality']['unresolvedMapPages'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'rawVectorCount':len(p['vectors']),'reason':'Graticule non résolu ; géométrie non positionnée.'})
         a['vac']['quality'].setdefault('circuitUnread',[]).extend({'chartKind':kind,'page':p['pdfPage'],'reasons':p['circuitUnread']} for p in chart['pages'] if p['circuitUnread'])
         a['vac']['charts'][kind]={'status':'automatic_candidate','source':source,'pages':pages,'notes':['Tracés détectés par couleur et épaisseur ; identité et restrictions à contrôler.'],'displayColor':'#181818'if kind=='VAC'else'#009c48'}
+    a['vac']['traceModels']=copy.deepcopy(audit['vac']['traceModels'])
+    a['vac']['entryIndications']=copy.deepcopy(audit['vac']['entryIndications'])
     a['source']=a['vac']['sources'].get('VAC') or next(iter(a['vac']['sources'].values()))
     all_sources=[s for source in a['vac']['sources'].values() for s in [source,*source.get('supplements',[])]]
     a['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,all_sources)

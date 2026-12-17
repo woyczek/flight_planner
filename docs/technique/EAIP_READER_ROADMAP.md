@@ -1,5 +1,38 @@
 # eAIP reader roadmap and session handoff
 
+## Active VAC/VACH contract correction — 17 December
+
+The latest user request reopens VAC/VACH source interpretation before national
+expansion: entry MG/MD arrows are metadata, never plotted curves; complete or
+partial actual tracks retain at most 15 characteristic positions, units,
+indications, explicit aircraft scope and source identity. The normative contract
+is in SPEC and [the reader guide](VAC_VACH_READER_CONTRACT.md).
+
+Automatic epoch 36 is delivered with bounded capture/topology/metadata/reduction;
+all 445 invented VAC tests pass. [The per-AD replay table](VAC_VACH_REPLAY_2026-12-17.md)
+covers every required reference AD plus the six later reports and LFML/LFMT,
+with separate VACH originals for LFBD/LFML/LFMT: 26 originals, 197 pages, 438
+candidate paths, 98 metadata-only entry indications and 146 supported mask joins.
+The older native-segment counts below are historical evidence counts, not
+primary flight tracks under the revised user contract.
+
+Remaining work, in order within this perimeter: qualify missing source
+calibration (PDF points are already retained), remaining pictogram/aircraft and
+preferred/alternative scope, complex LFSB source roles (technical debt), then
+any unsupported families needed for absence. Do not equate empty drawn output,
+a source hand observation or a closed path with operational absence/completeness.
+LFAI's unsupported pictogram still prevents one source-symbol continuation;
+LFAW's explicit ULM dash-dot legend must not be transferred to its thin-dash path.
+
+Resume cheap shared-country declarations after the chosen VAC perimeter is
+reviewed; routes/FRA first, SID/STAR/APP next, ground/VAC/VACH later, spaces/PRD
+last. Before any new writing, re-read origin/v3 SPEC and the invented-fixture
+README. Source-only inputs, deterministic stamps, local originals first, no
+AeroDB/product/prior-output reference, no noreg/browser/install/push continue.
+Rebase on origin/v3 before delivery; commit only in the final delivery phase.
+Existing-reader rewrites keep a separately named fix commit and its durable spec.
+
+
 ## Active VAC source reports and replay (16 December)
 
 The user reopened this perimeter with six chart observations. Two extraction
