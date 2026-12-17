@@ -3,7 +3,8 @@ the same build reads and calibrates it, the same counters count it and « Superp
 
 What the ergonomist and Sécurisation ask (14 Dec 2026):
 - France (SIA) only; the path of the address has EXACTLY the form that the readers build (`Cartes/<ICAO>/<name>` of the eAIP, the atlas VAC); the name is the last segment decoded once and matches
-  `EAIP_NAME` / `VAC_NAME`; the cycle is a real AIRAC date written in the address; the launcher's OWN catalogue (`data/proc/<cycle>/<ICAO>.json`) lists that address. Else: the cache, without a word;
+  `EAIP_NAME` / `VAC_NAME`; the cycle is a real AIRAC date written in the address. Else: the cache, without a word. The workstation's own catalogue is NOT asked (SOG-0941, 17 Dec 2026):
+  a chart the pilot opens is read although this workstation never built its base; the launcher keeps only what it downloaded itself, and nothing that the SIA redirected elsewhere (`chart_cache`);
 - the copies made by a click are written down in `data/local/charts/opened.json` BEFORE the file is renamed into place, so that the listing takes them one by one: one chart never hides a package;
 - the bytes are read once, `%PDF-` and 32 MiB checked on them, a temporary file that no listing reads, a rename, never an overwrite, real folders only, 1 GiB left free, and a ceiling of their own
   (CEILING): at the ceiling nothing more is copied, nothing is ever removed from data/.
@@ -22,15 +23,12 @@ import aero_chart_local as L
 import aero_charts as A
 import aero_cycles
 import chart_cache
-import safe_json
 
 HOST = 'www.sia.aviation-civile.gouv.fr'
 DISC = r'/(?:media/)?dvd/eAIP_(\d{2})_([A-Z]{3})_(\d{4})/'
 FORM_EAIP = re.compile(DISC + r'[A-Z0-9_-]{2,20}/AIRAC-(\d{4}-\d{2}-\d{2})/html/eAIP/Cartes/([A-Z0-9]{4})/([^/]+)', re.ASCII)
 FORM_VAC = re.compile(DISC + r'Atlas-VAC/PDF_AIPparSSection/VAC/AD/([^/]+)', re.ASCII)
 MONTHS = ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC')
-MAX_CATALOGUE = 4 * 1024 * 1024
-MAX_ITEMS = 2000
 CEILING = 500 * 1024 * 1024       # all the copies made by clicks, together
 BUILDS = 3          # builds tried for one burst of charts: a PDF that no reader takes is not read again and again
 WAITS = 60          # waits of RETRY seconds while another job holds the place
@@ -70,26 +68,6 @@ def place(url):
     if not n or (folder is not None and n.group(1) != folder) or not L.REL.fullmatch(f'{root}/{cycle}/{name}'):
         return None
     return root, cycle, name, n.group(1)
-
-
-def listed(data, url, cycle, icao):
-    """True when the launcher's own catalogue of that aerodrome and cycle lists this address."""
-    chain = ('proc', cycle)
-    file = os.path.join(os.path.realpath(data), *chain, icao + '.json')
-    if not A._chain_ok(data, chain) or A._lstat_file(file, MAX_CATALOGUE) is None:
-        return False
-    try:
-        doc, why = safe_json.loads(A._read_file(file, MAX_CATALOGUE).decode('utf-8', 'replace'))
-    except OSError:
-        return False
-    charts = None if why or not isinstance(doc, dict) else doc.get('charts')
-    if not isinstance(charts, dict):
-        return False
-    base, items, said = charts.get('base'), charts.get('items'), [charts.get('vac')]
-    if isinstance(base, str) and isinstance(items, list):
-        said += [base + i['path'] for i in items[:MAX_ITEMS] if isinstance(i, dict) and isinstance(i.get('path'), str)]
-    want = urllib.parse.unquote(url)
-    return any(isinstance(s, str) and urllib.parse.unquote(s) == want for s in said)
 
 
 def locate(data, url):
@@ -189,13 +167,13 @@ def keep(data, url, copy):
     at = place(url)
     if at is None:
         return None
-    root, cycle, name, icao = at
+    root, cycle, name, _icao = at
     rel = f'{root}/{cycle}/{name}'
     base = os.path.realpath(data)
     with _LOCK:
         if locate(data, url) is not None:
             return rel
-        if copy is None or not listed(data, url, cycle, icao) or not _folders(base, ('local', root, cycle)):
+        if copy is None or not _folders(base, ('local', root, cycle)):
             return None
         folder = os.path.join(base, 'local', root, cycle)
         target = os.path.join(folder, name)

@@ -32,6 +32,7 @@ FREE_MIN = 1 << 30      # a fetch is refused when the free space of the disk, le
 TIMEOUT = 30
 PER_MINUTE = 12
 QUERY_KEYS = ('read', 'native', 'auto')
+SIA = 'www.sia.aviation-civile.gouv.fr'
 HOSTS = {      # the CLOSED table: host -> the form of the path of a chart it publishes; a host is ADDED here by a decision (frame/aerodb/DECISIONS.md), never read from a page
     'www.sia.aviation-civile.gouv.fr': re.compile(r'/(?:media/)?dvd/eAIP_\d{2}_[A-Z]{3}_\d{4}/[A-Za-z0-9._~%/-]{1,240}\.pdf', re.ASCII),
     'www.aurora.nats.co.uk': re.compile(r'/htmlAIP/Publications/\d{4}-\d{2}-\d{2}-AIRAC/graphics/\d{1,12}\.pdf', re.ASCII),
@@ -222,7 +223,7 @@ def prepare(url, ua='', folder=None, opener=None, now=None, local=None):
         try:
             with op.open(req, timeout=TIMEOUT) as r:
                 final = urllib.parse.urlsplit(r.geturl()) if hasattr(r, 'geturl') else None
-                if final is not None and (final.hostname != host or final.scheme != 'https'):
+                if final is not None and (final.hostname != host or final.scheme != 'https' or (host == SIA and final.path != path)):      # SIA: a chart kept is filed under its address (chart_keep)
                     return {'ok': False, 'reason': 'unreachable'}
                 size = r.headers.get('Content-Length') if getattr(r, 'headers', None) else None
                 if size is not None and str(size).isdigit() and int(size) > FILE_MAX:

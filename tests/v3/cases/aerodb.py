@@ -4704,7 +4704,7 @@ def k1559(c):
 
 
 @case('K1709', "A chart opened in the Map becomes a chart of the workstation (SOG-0903, lot 2; tools/chart_keep.py): through the route the page calls (chart_cache.post), a chart of the SIA whose address "
-      "has exactly the readers' form AND is listed by the launcher's own catalogue goes ONCE into data/local/eaip|vac/<cycle>/ (the cache entry removed), is served from there without a request, and ONE "
+      "has exactly the readers' form goes ONCE into data/local/eaip|vac/<cycle>/ (the cache entry removed), is served from there without a request, and ONE "
       "job base/charts-build { kept: true } is queued, the launcher's own; that job only ADDS entries to the chart file, notes a PDF no reader takes and never asks it again; one clicked chart never "
       "hides a package; never an overwrite, no junction, a ceiling; data/local/ is ignored by the data repository", 'K', tags=('aerodb',), static=True,
       rule="the ergonomist, 14 Dec 2026: ONE copy, where « Données » would have put it, the same build, calage and counter; Sécurisation: SIA only, exact form, cycle of the address, catalogue, ceiling, "
@@ -4731,7 +4731,7 @@ def k1709(c):
     vac = f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZZ.pdf'
     adc = base + 'Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'
     two = base + 'Cartes/LFZZ/AD_2_LFZZ_ADC_02.pdf'
-    off = base + 'Cartes/LFZZ/AD_2_LFZZ_SID_01.pdf'
+    off = base + 'Autres/LFZZ/AD_2_LFZZ_SID_01.pdf'
     forms = [vac.replace('www.sia.aviation-civile.gouv.fr', 'www.aurora.nats.co.uk'), base + 'Autres/LFZZ/AD_2_LFZZ_ADC_01.pdf', base + 'Cartes/LFAA/AD_2_LFZZ_ADC_01.pdf',
              base + 'Cartes/LFZZ/AD_2_LFZZ%2FADC_01.pdf', base + 'Cartes/LFZZ/../LFZZ/AD_2_LFZZ_ADC_01.pdf', adc.replace('26_NOV', '29_OCT'), vac.replace('26_NOV', '27_NOV')]
     c.eq([[K.place(u) for u in (vac, adc)], [K.place(u) for u in forms]],
@@ -4778,7 +4778,7 @@ def k1709(c):
         copies = lambda: sorted(str(p.relative_to(data / 'local')).replace('\\', '/') for p in (data / 'local').rglob('*.pdf'))
         c.eq([h.answered, copies(), [cached(u).exists() for u in (vac, adc, off)]],
              [[(200, True, False, 'reading'), (200, True, False, 'reading'), (200, True, False, None)], ['eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'], [False, False, True]],
-             'the two charts of the catalogue go where « Données » would put them and leave the cache; an address the catalogue does not list stays in the cache, without a word (red before: all in the cache)',
+             'the two charts of the catalogue go where « Données » would put them and leave the cache; an address without a place stays in the cache, without a word (red before: all in the cache)',
              what='kept')
         c.eq([jobs.asked[0][:3], jobs.asked[0][3]], [('base', 'charts-build', {'kept': True}), {'auto': True}], 'the job is the launcher\'s own, which gives way to a gesture', what='queued')
         post(vac)
@@ -33095,3 +33095,91 @@ def k1873(c):
                  f'said {args}', what=str(args))
     finally:
         aero_charts.build, chart_keep.add, B._take_package, eaip_fr_package.crowded, regen_jobs.merge_pending = saved
+
+
+@case('K1867', 'A chart opened on a workstation that has not built its base is not lost in silence (the user, 17 Dec 2026: « Elles ne sont pas calées. Dans maintenance/cartes, elles n\'apparaissent pas »): '
+      'the answer says it will not be read, or the workstation counts it among its charts', 'K', tags=('aerodb',), static=True,
+      rule='No gesture without an effect or a word; Red before: the chart stayed in the launcher\'s cache, never read, never counted, and the page said « kept »')
+def k1867(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import chart_cache as C
+    import chart_keep as K
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    urls = [f'{web}/FRANCE/AIRAC-2026-11-26/html/eAIP/Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf', f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFZZ.pdf']
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1867-'))
+    try:
+        data, cache = tmp / 'data', tmp / 'cache'
+        data.mkdir()      # a workstation that has not run « Construire »: no data/proc/<cycle>/<ICAO>.json
+        cache.mkdir()
+        for url in urls:
+            (cache / (C.key(*C.split(url)) + '.pdf')).write_bytes(b'%PDF-1.4 invented ' + url[-20:].encode())
+
+        class H:
+            client_address = ('127.0.0.1', 1)
+            headers = {'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'invented'}
+            _lan = _relay = staticmethod(lambda: False)
+            _local_host = _allowed = staticmethod(lambda: True)
+            answered = []
+
+            def _json(self, obj, status=200):
+                self.answered.append(obj)
+        h = H()
+        for url in urls:
+            C.post(h, json.dumps({'url': url}).encode(), str(cache), local=lambda u: K.locate(str(data), u), then=K.after(str(data), lambda: None))
+        said, counted = [a.get('kept') for a in h.answered], L.state(str(data), '2026-12-17')['onDisk']
+        c.ok(all(said) or counted == len(urls), f'said {said}, counted {counted}', 'each opened chart is said or counted')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1874', 'The SIA redirects a chart to ANOTHER path: nothing is kept (the page keeps the remote link), since a kept copy is filed under the address the pilot opened; the same path is kept', 'K',
+      tags=('aerodb',), static=True, rule='Sécurisation, 17 Dec 2026, condition 3 of filing without the catalogue; red before: the redirected body kept under the asked address')
+def k1874(c):
+    import os
+    import shutil
+    import sys
+    import tempfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import chart_cache as C
+    url = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/FRANCE/AIRAC-2026-11-26/html/eAIP/Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'
+
+    def opener(final):
+        class Answer:
+            headers = {}
+
+            def __init__(self):
+                self.blocks = [b'%PDF-1.4 invented', b'']
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def geturl(self):
+                return final
+
+            def read(self, n):
+                return self.blocks.pop(0)
+
+        class Opener:
+            def open(self, req, timeout=None):
+                return Answer()
+        return Opener()
+    folder = tempfile.mkdtemp(prefix='sog-k1874-')
+    try:
+        moved = C.prepare(url, folder=folder, opener=opener(url.replace('ADC_01', 'ADC_02')), now=1.0)
+        c.eq((moved, os.listdir(folder)), ({'ok': False, 'reason': 'unreachable'}, []), 'another path: refused, nothing on the disk', what='moved')
+        same = C.prepare(url, folder=folder, opener=opener(url), now=2.0)
+        c.eq((same['ok'], len(os.listdir(folder))), (True, 1), 'the path asked for: kept', what='same')
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)

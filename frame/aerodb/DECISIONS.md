@@ -6357,3 +6357,10 @@ The relay, next train: a point outside the frame is not compared. One published 
 
 - **Host `www.albcontrol.al`: decided by the ergonomist on 15 Dec 2026, outgoing link only.** Conditions: https; a new tab (`target="_blank"`); `rel="noopener noreferrer"`; the address sits in the catalogue alone (`url` of the card `albcontrol`); NO connection table is touched (no CSP, no launcher allow-list, no service worker); the package that is dropped stays an untrusted input (never fetched, read in a bounded child). Closed: nothing else is decided for this host.
 - **Slovenia (1 Dec 2026 entry above, « NO host »)**: the same reading applies, it is a PARTIAL delivery, declared (the user's rule of 14 Dec 2026, six rungs of 11 Dec, valid for every State; SOG-0931), not a final state.
+
+## 17 December 2026 — SOG-0941: a chart opened in the Map is filed without the catalogue (cases K1867, K1874)
+
+- **Seen by the user** on a second computer: charts opened from the map stayed in the launcher's cache, never read, never counted, while the screen said « kept ».
+- **Cause:** the filing asked the workstation's own catalogue (`data/proc/<cycle>/<ICAO>.json`), which exists only after « Build ».
+- **Decision (ergonomics, path A of Sécurisation):** the catalogue condition is dropped. Unchanged: SIA only, the exact forms, a real AIRAC cycle, strict names, `%PDF-`, 32 MiB, real folders, never an overwrite, 1 GiB free, the ceiling, `opened.json` written before the rename. Added: a redirect to another path keeps nothing. « Lire les cartes » downloads nothing.
+- **Already cached charts** are filed at their next click: a cache name is a hash, the address cannot be found again.
