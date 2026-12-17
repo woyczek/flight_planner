@@ -330,6 +330,8 @@ function withdrawGesture(c) {
     back = undo ? null : c.withdrawTo,
     never = !undo && !back && M.neverLeft(c);
   if (!(undo || M.withdrawable(c)) || typeof V.ctx.aerodb?.chartWithdraw !== 'function') return '';
+  // un calage à la main qui ne vit que sur ce poste (« à exporter » ou refusé par l'export) serait perdu avec le verdict : pas de bouton (SOG-0940 le gardera)
+  if (!undo && c.verdict === 'manual' && (c.delivery === 'todo' || c.delivery === 'local-only')) return '';
   if (!back && !never && !V.ship?.delivers()) return '';
   // la ligne grise : ce qui revient dessous, ou ce que l'export en fera ; rien quand le verdict est simplement ôté, ni quand le lanceur le refusera
   const why = back ? M.fill(t(TXP.withdrawBack[back.from]), {

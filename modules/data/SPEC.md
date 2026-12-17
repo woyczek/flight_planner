@@ -915,3 +915,5 @@ scale line and « Enregistrer ce calage », in three titled groups (« Déplacer
 **Runway and points are two reads** (16 Dec 2026, case L1417): the runway comes from the table of the procedures (`runways`), the points and the « not in the base » line from the airfields of the base (`aerodromes`). When the airfield is not in the base and a runway is drawn all the same, the line adds « La piste dessinée vient des procédures du terrain. ».
 
 **The ladder of the starting position** (16 Dec 2026, case L1451), for a page that has no calibration, one function (`startPlace`): the airfield's position in the base; else the runway of its procedures (the middle of the runways that can be drawn), « Position initiale : la planche sur la piste du terrain »; else the centre of the open view; else nowhere. The view is framed on the chart, so on that runway.
+
+**No withdrawal on a hand calibration that lives only here** (17 Dec 2026, case L1437): a `manual` verdict whose delivery is `todo` or `local-only` would be lost with it (it survives only behind the token), so « Retirer ce verdict » is not drawn; « dans l’export » and « livré » keep the button. It comes back with SOG-0940.

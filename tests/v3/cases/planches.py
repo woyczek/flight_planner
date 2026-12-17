@@ -1905,9 +1905,16 @@ def l1437(c):
     c.eq(c.js(main), ['byHand'], 'no automatic calibration to expect: « Caler à la main » is the main button')
     _shot(c, 'L1437_non_calee')
     _pick(c, SHA['ils'], 'LFXB', 'verified')
-    c.eq(c.js(gest), ['byHand', 'pass', 'withdraw'], 'calibrated by hand: the calibration is the pilot’s verdict already, nothing to judge, and it can be withdrawn')
+    c.eq(c.js(gest), ['byHand', 'pass'], 'calibrated by hand and only on this computer: nothing to judge, and no withdrawal that would lose the calibration')
     c.eq(c.js(main), [], 'and nothing is pushed forward: the chart has its calibration')
     _shot(c, 'L1437_calee_a_la_main')
+    # the same calibration once the export refuses it (« local-only »): still nothing; saved in the export: the button is there
+    for state, want in (('local-only', ['byHand', 'pass']), ('exported', ['byHand', 'pass', 'withdraw'])):
+        _open(c, cards=[judged, dict(hand, delivery=state)], ship=True)
+        _pick(c, SHA['ils'], 'LFXB', 'verified')
+        c.until("!!document.querySelector('[data-planches] [data-gesture=pass]')", what='the gestures of the card')
+        c.settle()
+        c.eq(c.js(gest), want, 'calibrated by hand, ' + state)
     # the chart was read again meanwhile and lost its calibration: the refusal reloads it, once, and no button stays greyed
     _open(c, cards=[judged], refuse='no-calage', ship=True)
     _plate_shown(c)
