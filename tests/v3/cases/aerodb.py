@@ -33499,3 +33499,31 @@ def k1882(c):
     finally:
         charts_verdict.load = real
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1884', 'A file larger than any chart carries no verdict: « Purge the caches » removes it even while a chart is judged; a file that cannot be read stays', 'K', tags=('aerodb',), static=True,
+      rule='Sécurisation, 17 Dec 2026; red before: every PDF over 32 MiB was kept and counted « kept-judged » as soon as one chart was judged')
+def k1884(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_charts as A
+    import chart_keep as K
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1884-'))
+    real = A.MAX_ORIGINAL
+    try:
+        big = tmp / 'big.pdf'
+        big.write_bytes(b'%PDF-1.4 ' + b' ' * 100)
+        small = tmp / 'small.pdf'
+        small.write_bytes(b'%PDF-1.4 judged')
+        judged = {K._sha(str(small))}
+        A.MAX_ORIGINAL = 40
+        c.eq((K.protected(str(big), judged), K.protected(str(small), judged)), (False, True), 'over the bound: not protected; the judged chart is', what='bound')
+        c.eq((K.protected(str(tmp / 'gone.pdf'), judged), K.protected(str(big), None)), (True, True), 'unreadable, or verdicts that cannot be read: it stays', what='closed')
+    finally:
+        A.MAX_ORIGINAL = real
+        shutil.rmtree(tmp, ignore_errors=True)

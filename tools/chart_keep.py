@@ -222,6 +222,11 @@ def protected(path, spared):
         return True
     if not spared:
         return False
+    try:
+        if os.path.getsize(path) > A.MAX_ORIGINAL:      # no verdict can bear on a file that no reader takes (Sécurisation, 17 Dec 2026)
+            return False
+    except OSError:
+        return True
     sha = _sha(path)
     return sha is None or sha in spared
 
