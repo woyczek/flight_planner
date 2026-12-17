@@ -18235,3 +18235,59 @@ def k1861(c):
     g = c.js(_K1861_WIN)
     c.eq(g['shown'], False, 'taken away: the window stays as the pilot left it, folded', what=str(g))
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------------------------------------------------------
+# K1881: « gardée sur ce poste » is read again from the index of the workstation when the pilot comes back to the page, never from a variable of the session
+_K1881_ADC = 'AD_2_LFRS_ADC_01'   # the stem of _D380_URLS['LFRS|RWY']: the page of the index that IS this chart (titleFrom 'file')
+_K1881_KEPT = r"""() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold=dep] li')].map(li => [li.dataset.chartKind,
+  li.querySelector('[data-chart-kept]')?.dataset.chartKept || null, li.querySelector('[data-chart-kept]')?.textContent.replace(/\s+/g, ' ').trim() || null])"""
+_K1881_INDEX = """(adc) => { const A = window.__mp.S.ctx.aerodb;   // the launcher has read the chart: its page enters the index of its aerodrome
+  A.chartPages = async icao => icao === 'LFRS' ? { state: 'ok', built: '2026-12-17T08:00:00Z', procedures: {},
+    pages: [{ sha256: 'c'.repeat(64), page: 1, title: adc, titleFrom: 'file', state: 'current', genres: [] }] } : { state: 'paired' };
+  return true }"""
+
+
+@case('K1881', 'A chart the launcher kept and read is said « gardée sur ce poste » again when the pilot comes back to the Map: the state is read again from the index of '
+      'the workstation (a page of the index IS the chart, by its file), never from a variable of the session that a new visit forgets', 'K', tags=('maps',),
+      designs=('standard',), night=False,
+      rule='the user, on another workstation (v3 4fcad8f92f, LFRN, through the relay 17 Dec 2026): « Pire. Si je reviens sur la page, elles ne sont plus déclarées kept on this '
+           'work station. » — nothing is emptied on the launcher side (the charts are in data/local); the relay: the state « gardée » read again from the launcher or from '
+           'what the Map already knows, one same source, not a second count')
+def k1881(c):
+    _d38x_open(c)
+    empty = {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, empty, ''])
+    _d38x_redraw(c)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind=ADC] .mp-fl-open')", timeout=10000, what='the ADC row')
+    c.eq([r for r in c.js(_K1881_KEPT) if r[1]], [], 'nothing kept yet: no row says « gardée »', what='before')
+    # the pilot opens the ADC: the launcher keeps it and reads it (« calage en cours »), then its page enters the index
+    c.js("() => { window.__mp.S.ctx.aerodb.openChart = () => Promise.resolve({ ok: true, via: 'launcher', kept: 'reading' }); return true }")
+    c.js(r"""() => { const a = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind=ADC] .mp-fl-open'), spy = e => e.preventDefault();
+      document.addEventListener('click', spy); a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })); document.removeEventListener('click', spy); return true }""")
+    c.until("() => !!document.querySelector('.mp-follow li[data-chart-kind=ADC] [data-chart-kept=reading]')", timeout=5000, what='« calage en cours »')
+    c.js(_K1881_INDEX, _K1881_ADC)
+    c.until("() => !!document.querySelector('.mp-follow li[data-chart-kind=ADC] [data-chart-kept=kept]')", timeout=12000, what='read: « gardée sur ce poste »')
+    first = [r for r in c.js(_K1881_KEPT) if r[1]]
+    c.eq(first, [['ADC', 'kept', 'gardée sur ce poste, pas encore calée']], 'the launcher read it: its row says it is kept', what='kept')
+    # the pilot goes to another page and comes back: a new Map, the launcher and its index unchanged
+    c.js("() => { window.__k1881 = window.__mp.S; location.hash = '#fuel'; return true }")
+    c.until("() => !window.__mp?.S || window.__mp.S !== window.__k1881", timeout=10000, what='left the Map')
+    c.wait(800)
+    c.js("() => { location.hash = '#maps'; return true }")
+    c.until("() => !!window.__mp?.S && window.__mp.S !== window.__k1881 && !!window.__mp.S.map", timeout=20000, what='the Map again')
+    c.js(_STATE_JS)
+    c.eq(c.js("() => window.__mp.S.chKept?.size || 0"), 0, 'a new visit: nothing kept in the session', what='session')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, empty, ''])   # the bench's AeroDB as it was…
+    c.js(_K1881_INDEX, _K1881_ADC)                          # …with the launcher's index, which has the chart
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden", timeout=20000, what='the follow-up')
+    _d38x_redraw(c)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind=ADC]')", timeout=10000, what='the ADC row again')
+    c.wait(600)
+    back = [r for r in c.js(_K1881_KEPT) if r[1]]
+    c.eq(back, first, 'back on the page: the row still says « gardée sur ce poste », read again from the index (red before: gone)', what='back')
+    if c.width < 1000:
+        c.js("() => { document.querySelector('.mp-follow [data-chart-kept]').scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+    c.shot(f'K1881_standard_{c.width}_fr_back.png')
+    c.check_errors()

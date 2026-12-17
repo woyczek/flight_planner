@@ -430,6 +430,9 @@ export async function foldData(A, side, icao, p, local) {
       rows: got
     });
   }
+  // « gardée sur ce poste » se relit de l'index à chaque lecture du bloc : une page de l'index EST la carte (son fichier lu ici, filePages). Jamais d'une variable de la
+  // session seule : revenir sur la page la redit (le relais, 17/12, sur le Mac de l'utilisateur : LFRN, K1881)
+  for (const r of [...rows, ...subs.flatMap(s => s.rows)]) r.here = filePages(pages, r.url, r.cycle).length > 0;
   const unread = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread',
     known = pages?.state === 'ok' && canLay() && !unread;
   // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
@@ -637,11 +640,15 @@ function pageAt(read, ids, icao) {
   };
 }
 
+/** L'état « gardée » d'une ligne : 'kept' quand l'index du poste porte sa carte (r.here, relu à chaque lecture du bloc : la même source au retour sur la page) ;
+ *  sinon la réponse du lanceur à un clic de CETTE session (S.chKept : 'reading', il la lit ; 'later', à la prochaine lecture ; 'kept'), le temps que l'index la porte ; null. */
+const keptOf = r => r.here ? 'kept' : S.chKept?.get(r.url) || null;
+
 /** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'later' (absente, et le lanceur ne la lira qu'à
  *  la mise à jour : ses lecteurs sont anciens), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
  *  pas calée) ; rien quand le lanceur lit encore la carte ouverte (ou la lira à la mise à jour) : sa ligne le dit d'abord. */
 function causeOf(r) {
-  const kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url);
+  const kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r);
   return !r.lay && ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !== 'later' ? r
     .why : '';
 }
@@ -679,7 +686,7 @@ export function rowHtml(r, said = false, rep = null) {
     // SOG-0843 « périmé » ; SOG-0850 (l'ergonome, 09/12) : le mot seul sur la ligne, le cycle et le sens dans l'infobulle ; rien quand le terrain ou
     // le sous-pli le dit déjà (said)
     // SOG-0903 : une carte que le lanceur garde (ouverte dans cette session) et que rien ne pose encore : la raison est dite, jamais un « Superposer » qui manque sans mot
-    kept = !r.lay && !(r.told && S.chKept?.get(r.url) === 'kept') && S.chKept?.get(r.url),
+    kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r),
     // SOG-0843 lot B : la cause d'une approche non calée ; une carte que le lanceur lit encore (ou lira à la mise à jour) le dit d'abord
     why = causeOf(r),
     // la phrase a : une phrase par cause réelle, au sigle de l'approche (IAC) ; une cause que d'autres lignes du groupe partagent se dit courte, en gris (rep : repeated)
@@ -778,7 +785,7 @@ export function termBody(scope, d) {
     // SOG-0903 lot 2 : la VAC de CE terrain absente du poste se dit ici, par terrain (au pluriel s'il en a plusieurs ; « ou téléchargez-les toutes » quand
     // aucune VAC n'est sur le poste) ; dès qu'une de ses cartes est ouverte ou gardée, la ligne s'efface et c'est la ligne de la carte qui parle
     vacs = d.rows.filter(r => r.kind === 'VAC'),
-    absent = d.vacHere === false && !!vacs.length && !vacs.some(r => S.chKept?.has(r.url)),
+    absent = d.vacHere === false && !!vacs.length && !vacs.some(keptOf),
     away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne), {
       s: 'VAC'
     }))}</p>` : '',
