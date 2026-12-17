@@ -20511,6 +20511,18 @@ def k1753(c):
     st['view'] = {'ok': True, 'id': 'c1', 'state': 'cancelled', 'step': '', 'done': 1000, 'total': 2074, 'unit': 'charts', 'result': {'ok': False, 'reason': 'cancelled'}}
     st['list']['place'] = None
     c.until(f"[...document.querySelectorAll('.f-note')].some(n => n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(norm(w['cut']))}))", timeout=15000, what='a job stopped by the pilot: « stopped », the count read')
+    # a job « done » whose result says ok: false did not succeed: the frame writes nothing (the page of the verb says the failure, one note)
+    st['list']['place'] = job(**ch)
+    says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the job runs a last time')
+    c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+    v0 = st['views']
+    st['view'] = {'ok': True, 'id': 'c1', 'state': 'done', 'step': '', 'done': 0, 'total': 2074, 'unit': 'charts', 'result': {'ok': False, 'reason': 'failed'}}
+    st['list']['place'] = None
+    c.until("(() => { const s = (" + SEE + ")(); return s.state !== 'work' })()", timeout=15000, what='the pill goes back to the sync state')
+    c.wait(1500)
+    c.eq(st['views'] - v0, 1, 'the view of the failed job was read', what='view read')
+    note = norm(c.js("[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"))
+    c.eq(note, '', 'a result ok: false: no « finished », no « 0 charts read »', what='no end note')
     # ---- 11. a failure: the pill stays orange until the detail is opened, the line of the failure stays in the block
     st['list']['place'] = job()
     says(f"{w['name']} — {cnt(117, 141)}", 'a job runs again')

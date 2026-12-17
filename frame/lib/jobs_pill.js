@@ -75,7 +75,8 @@
         seen: false
       };
       save();
-    } else {
+    } else if (!(v.state === 'done' && v.result?.ok === false)) {
+      // (un travail « done » dont le résultat dit ok: false n'a pas abouti : ni « terminé » ni un compte, la page du verbe dit l'échec — une seule note)
       if (fail && fail.name === name) fail = null; // le même travail a fini sans échec : la ligne de l'échec n'a plus d'objet
       save();
       // cédé à un geste du pilote (cancelled + yielded) : il sera repris seul, ce n'est pas une fin
