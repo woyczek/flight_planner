@@ -2177,16 +2177,29 @@ export const TX = {
   // SOG-0843 (condition de l'ergonome pour le train du 9 déc.) : sous « Arrêter », pendant la phase des cartes seulement (l'index des cartes à la fin de « Construire », ou la lecture lancée
   // seule) ; la phrase nomme « Reprendre la lecture » de la ligne « Cartes du poste » (l'ergonome, 9 déc.) ; français seul, en, de et es reprennent le français (dette SOG-0680)
   chartsStop: [
-    'Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s’est arrêtée. Les procédures restent construites.'
+    'Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s’est arrêtée. Les procédures restent construites.',
+    'Stop now: the charts already read are kept; “Resume reading” will carry on where it stopped. The procedures stay built.',
+    'Jetzt anhalten: Die schon gelesenen Karten bleiben erhalten; „Lesen fortsetzen“ macht dort weiter, wo angehalten wurde. Die Verfahren bleiben aufgebaut.',
+    'Detener ahora: las cartas ya leídas se conservan; «Reanudar la lectura» continuará donde se detuvo. Los procedimientos siguen construidos.'
   ],
-  // SOG-0843 (les mots de l'ergonome du 9 déc. 2026, ligne « Cartes du poste » du panneau Procédures : l'état des cartes de CE poste, lu sans lire de PDF) ; français seul,
-  // en, de et es reprennent le français (dette SOG-0680). `partial` : lues en partie sans arrêt (des cartes arrivées depuis), dire ce qui reste sans supposer pourquoi (l'ergonome, 9 déc.).
+  // SOG-0843 (les mots de l'ergonome du 9 déc. 2026, ligne « Cartes du poste » du panneau Procédures : l'état des cartes de CE poste, lu sans lire de PDF) ; quatre
+  // langues depuis le 17 déc. 2026. `partial` : lues en partie sans arrêt (des cartes arrivées depuis), dire ce qui reste sans supposer pourquoi (l'ergonome, 9 déc.).
   chartsLine: {
-    none: ['Cartes du poste : pas encore téléchargées.'],
-    unread: ['Cartes du poste : pas encore lues. La première lecture est longue : vous pouvez l’arrêter et la reprendre.'],
-    // SOG-0863 (les mots de l'ergonome, 9 déc. 2026 ; français seul, dette SOG-0680) : le lecteur des cartes a changé depuis la dernière lecture : les cartes lues restent servies (titres, calage, superposition) et sont à relire
+    none: ['Cartes du poste : pas encore téléchargées.', 'Charts of this workstation: not downloaded yet.',
+      'Karten dieses Rechners: noch nicht heruntergeladen.',
+      'Cartas de este equipo: aún no descargadas.'
+    ],
+    unread: ['Cartes du poste : pas encore lues. La première lecture est longue : vous pouvez l’arrêter et la reprendre.',
+      'Charts of this workstation: not read yet. The first reading is long: you can stop it and resume it.',
+      'Karten dieses Rechners: noch nicht gelesen. Das erste Lesen dauert lange: Sie können es anhalten und fortsetzen.',
+      'Cartas de este equipo: aún sin leer. La primera lectura es larga: puede detenerla y reanudarla.'
+    ],
+    // SOG-0863 (les mots de l'ergonome, 9 déc. 2026) : le lecteur des cartes a changé depuis la dernière lecture : les cartes lues restent servies (titres, calage, superposition) et sont à relire
     stale: [
-      'Cartes du poste : {n} carte(s) à relire, le lecteur a changé. Elles restent affichées en attendant ; la relecture est longue : vous pouvez l’arrêter et la reprendre.'
+      'Cartes du poste : {n} carte(s) à relire, le lecteur a changé. Elles restent affichées en attendant ; la relecture est longue : vous pouvez l’arrêter et la reprendre.',
+      'Charts of this workstation: {n} chart(s) to read again, the reader has changed. They stay displayed meanwhile; reading again is long: you can stop it and resume it.',
+      'Karten dieses Rechners: {n} Karte(n) neu zu lesen, der Leser hat sich geändert. Sie werden solange weiter angezeigt; das erneute Lesen dauert lange: Sie können es anhalten und fortsetzen.',
+      'Cartas de este equipo: {n} carta(s) por releer, el lector ha cambiado. Mientras tanto se siguen mostrando; la relectura es larga: puede detenerla y reanudarla.'
     ],
     // SOG-0929 (lot 4) : la lecture des cartes tourne en tâche de fond après « Construire » ; quatre langues
     queued: ['Cartes du poste : la lecture va démarrer seule, en tâche de fond. Vous pouvez continuer à travailler.',
@@ -2205,21 +2218,27 @@ export const TX = {
       'Karten dieses Rechners: Lesen im Hintergrund, Schritt {a} von {b}: {r} von {n} gelesen. Es pausiert, sobald Sie etwas anderes starten, und setzt sich von selbst fort.',
       'Cartas de este equipo: lectura en segundo plano, paso {a} de {b}: {r} de {n} leídas. Se detiene en cuanto inicie otra cosa y continúa sola.'
     ],
-    stopped: ['Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée.'],
-    partial: ['Cartes du poste : {r} lue(s) sur {n}, {m} à lire.'],
-    read: ['Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e}'],
-    cal: ['dont {k} calée(s)'],
-    cal0: ['dont aucune calée'],
-    end: ['.'],
-    old: [' (périmées).'],
-    old1: [' (périmée).'],
-    // les deux boutons de la ligne : des noms de boutons sur un écran traduit, en quatre langues (la phrase sous « Arrêter » qui nomme « Reprendre la lecture » reste
-    // en français, dette SOG-0680 ; L62)
+    stopped: ['Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée.', 'Charts of this workstation: {r} of {n} read, reading stopped.',
+      'Karten dieses Rechners: {r} von {n} gelesen, Lesen angehalten.', 'Cartas de este equipo: {r} de {n} leídas, lectura detenida.'
+    ],
+    partial: ['Cartes du poste : {r} lue(s) sur {n}, {m} à lire.', 'Charts of this workstation: {r} of {n} read, {m} to read.',
+      'Karten dieses Rechners: {r} von {n} gelesen, {m} noch zu lesen.', 'Cartas de este equipo: {r} de {n} leídas, {m} por leer.'
+    ],
+    read: ['Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e}', 'Charts of this workstation: {n} chart(s) read, {k}, cycle {c}{e}',
+      'Karten dieses Rechners: {n} Karte(n) gelesen, {k}, Zyklus {c}{e}',
+      'Cartas de este equipo: {n} carta(s) leída(s), {k}, ciclo {c}{e}'
+    ],
+    cal: ['dont {k} calée(s)', '{k} of them calibrated', 'davon {k} kalibriert', 'de ellas {k} calibrada(s)'],
+    cal0: ['dont aucune calée', 'none of them calibrated', 'keine davon kalibriert', 'ninguna calibrada'],
+    end: ['.', '.', '.', '.'],
+    old: [' (périmées).', ' (out of date).', ' (veraltet).', ' (caducadas).'],
+    old1: [' (périmée).', ' (out of date).', ' (veraltet).', ' (caducada).'],
+    // les deux boutons de la ligne (la phrase sous « Arrêter » nomme « Reprendre la lecture » ; L62)
     go: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
     resume: ['Reprendre la lecture', 'Resume reading', 'Lesen fortsetzen', 'Reanudar la lectura'],
     // la ligne d'un point de la carte des États (la fiche d'un terrain) : ses cartes sont sur le disque, pas encore lues (rien quand elles le sont)
-    point: ['{s} · cartes pas encore lues'],
-    pointStale: ['{s} · cartes à relire']
+    point: ['{s} · cartes pas encore lues', '{s} · charts not read yet', '{s} · Karten noch nicht gelesen', '{s} · cartas aún sin leer'],
+    pointStale: ['{s} · cartes à relire', '{s} · charts to read again', '{s} · Karten neu zu lesen', '{s} · cartas por releer']
   },
   // SOG-0903 (écran A, les mots de l'ergonome, 10 déc. 2026 ; quatre langues) : la ligne « Cartes gardées par le lanceur » sous « Cartes du poste » : l'espace pris, le plafond, le nombre de cartes que la Carte a ouvertes ;
   // « Vider… » (nom accessible « Vider les cartes gardées… ») pose UNE question avec le compte et la taille ; en dépliant la ligne, le plafond (64 à 4 096 Mio)

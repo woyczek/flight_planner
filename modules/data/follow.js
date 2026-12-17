@@ -162,13 +162,10 @@ async function endRun(me, final, live) {
   return endBuild(final, live, seconds, set);
 }
 /** La fin d'une lecture des cartes du poste (base/charts-build, SOG-0843) : la ligne « Cartes du poste » dit le nouvel état (relu par endRun) ; un arrêt
- *  y est dit (« lecture arrêtée ») ; seul un échec sous nos yeux est dit en notification. */
+ *  y est dit (« lecture arrêtée »). La FIN d'un travail (réussite, arrêt, échec) est dite par le CADRE, une fois, sur toute page (17 déc. 2026, l'ergonome) :
+ *  ici, aucune notification de fin ; la phrase d'un échec est dans meta.js (`jobFail`). */
 function endCharts(final, live) {
-  const r = final?.result,
-    fine = final?.state === 'cancelled' || r?.ok === true || r?.cancelled === true;
-  if (live && !fine) S.ctx.notify(refusedText({
-    key: typeof r?.reason === 'string' ? r.reason : 'failed'
-  }), 'err');
+  const r = final?.result;
   const crowded = M.crowdedOf(
     r
   ); // SOG-0895 : un dossier de téléchargement plus plein que la borne : dit (une note par dossier, et écrit sous la ligne « Cartes du poste »), jamais coupé en silence

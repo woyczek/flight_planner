@@ -14,6 +14,14 @@ export const meta = {
     routes: ['regen/job', 'regen/job/release', 'regen/verbs', 'sync-status', 'data/inventory', 'base/upload', 'personal', 'xplane'],
     read: []
   },
+  // la phrase de la FIN d'un travail qui n'a pas abouti, par « jeu/verbe » : le cadre la dit, sur toute page (17 déc. 2026, les mots de l'ergonome)
+  jobFail: {
+    'base/charts-build': ['La lecture des cartes a échoué. Vos cartes restent sur ce poste. Signalez-le.',
+      'Reading the charts failed. Your charts stay on this computer. Report it.',
+      'Das Lesen der Karten ist fehlgeschlagen. Ihre Karten bleiben auf diesem Rechner. Melden Sie es.',
+      'La lectura de las cartas ha fallado. Sus cartas quedan en este equipo. Comuníquelo.'
+    ]
+  },
   files: ['meta.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js', 'model_chain.js',
     'model_map.js',
     'model_publish.js',

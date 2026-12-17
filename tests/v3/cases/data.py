@@ -17109,7 +17109,10 @@ def l252(c):
 
 
 # ------------------------------------------------------------------------------------------------------ K1547, K1548 (SOG-0843: « Arrêter » during the chart index)
-_CHARTS_STOP = "Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s’est arrêtée. Les procédures restent construites."      # the ergonomist's words of 9 Dec 2026 (the day « Reprendre la lecture » exists), narrow no-break spaces (U+202F) included      # French only (texts.js chartsStop, debt SOG-0680)
+_CHARTS_STOP = {"fr": "Arrêter maintenant : les cartes déjà lues sont gardées ; « Reprendre la lecture » continuera où elle s’est arrêtée. Les procédures restent construites.",
+                "en": "Stop now: the charts already read are kept; “Resume reading” will carry on where it stopped. The procedures stay built.",
+                "de": "Jetzt anhalten: Die schon gelesenen Karten bleiben erhalten; „Lesen fortsetzen“ macht dort weiter, wo angehalten wurde. Die Verfahren bleiben aufgebaut.",
+                "es": "Detener ahora: las cartas ya leídas se conservan; «Reanudar la lectura» continuará donde se detuvo. Los procedimientos siguen construidos."}      # four languages since 17 Dec 2026
 
 
 @case('L254', 'Données: the BASULM row offers « Choisir le fichier… » (SOG-0846, the mechanism of SOG-0199, the word it already uses): a KML or a GPX is sent as basulm.kml / basulm.gpx, then read like « Lire l’export » (the plan, the take, the line read FRESH); '
@@ -17187,9 +17190,9 @@ def k1547(c):
     c.until("!!document.querySelector('[data-set-panel=proc] [data-running]')", what='the running bar of the procedures')
     c.eq(c.count('[data-set-panel=proc] [data-stop-note]'), 0, 'while the procedures are built: « Arrêter » alone', what='before the charts')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-stop-note]')", timeout=10000, what='the phase of the charts')
-    c.eq(norm(c.text('[data-set-panel=proc] [data-stop-note]')), norm(_CHARTS_STOP), 'the sentence under « Arrêter »', what='sentence')
+    c.eq(norm(c.text('[data-set-panel=proc] [data-stop-note]')), norm(_CHARTS_STOP[c.lang]), 'the sentence under « Arrêter »', what='sentence')
     if c.lang == 'fr':
-        c.eq(c.text('[data-set-panel=proc] [data-stop-note]').strip(), _CHARTS_STOP, 'word for word, the narrow no-break spaces included', what='exact')
+        c.eq(c.text('[data-set-panel=proc] [data-stop-note]').strip(), _CHARTS_STOP[c.lang], 'word for word, the narrow no-break spaces included', what='exact')
     step, count = norm(c.text('[data-set-panel=proc] [data-step]')), norm(c.text('[data-set-panel=proc] [data-count]'))
     c.ok('lecture des cartes VAC' in step and not any(ch.isdigit() for ch in step) and count.startswith(f"3 {_unit('chart', c.lang, 3)}"), f'{step} | {count}',
          'ONE count: the step names the phase with no number, the count « 3 cartes sur 10 » is on its own line (the ergonomist, lot after train 1)', what='one count')
@@ -17223,9 +17226,9 @@ def k1548(c):
     R.update(phase='charts', step='lecture des cartes VAC', done=3, total=10, unit='charts')      # the units of base/charts-build: charts, aerodromes
     c.tap(f'{card} [data-busy-act=see]')      # Voir reads the job again (GET regen/job?id=o1)
     c.until(f"!!document.querySelector('{card} [data-stop-note]')", timeout=10000, what='the phase of the charts, read by the card')
-    c.eq(norm(c.text(f'{card} [data-stop-note]')), norm(_CHARTS_STOP), 'the sentence under the verbs of the card', what='sentence')
+    c.eq(norm(c.text(f'{card} [data-stop-note]')), norm(_CHARTS_STOP[c.lang]), 'the sentence under the verbs of the card', what='sentence')
     if c.lang == 'fr':
-        c.eq(c.text(f'{card} [data-stop-note]').strip(), _CHARTS_STOP, 'word for word, the narrow no-break spaces included', what='exact')
+        c.eq(c.text(f'{card} [data-stop-note]').strip(), _CHARTS_STOP[c.lang], 'word for word, the narrow no-break spaces included', what='exact')
     c.ok(f"3 {_unit('chart', c.lang, 3)}" in norm(c.text(card)), norm(c.text(card)), 'the count says charts, never States', what='unit')
     # the count is looked for WITHOUT the clock of the departure (« Lancée à 10:05Z » is a time, not a count; started = now − 5 min made the case red whenever the UTC hour of departure held « 10 »)
     # and WITHOUT the sentence of the frame (« Le lanceur est pris : …, depuis 10 h 35 min »: a DURATION since the departure at 10:05Z holds « 10 » for an hour of every day: the case was red from 20:05Z to 21:05Z)
@@ -17466,7 +17469,7 @@ def k1563(c):
     st['charts_local'] = _charts_state(10, 10, 3, cur.isoformat())
     c.eq([(p.get('set'), p.get('verb'), p.get('args')) for p in st['posts'] if p.get('verb') == 'charts-build'], [('base', 'charts-build', {})], 'the read of the charts, no argument', what='job')
     c.until("!!document.querySelector('[data-set-panel=proc] [data-stop-note]')", timeout=8000, what='the sentence under « Arrêter »')
-    c.eq(c.text('[data-set-panel=proc] [data-stop-note]').strip(), _CHARTS_STOP, 'the sentence under « Arrêter » names « Reprendre la lecture »', what='stop sentence')
+    c.eq(c.text('[data-set-panel=proc] [data-stop-note]').strip(), _CHARTS_STOP[c.lang], 'the sentence under « Arrêter » names « Reprendre la lecture »', what='stop sentence')
     c.ok(norm(c.text('[data-set-panel=proc] [data-count]')).startswith('3 cartes sur 10'), norm(c.text('[data-set-panel=proc] [data-count]')), 'the count says charts', what='count')
     c.eq(c.js("(() => document.querySelector('[data-set-panel=proc] [data-verb=charts-read]')?.disabled ?? null)()"), True, 'while the read runs, « Reprendre la lecture » is grey (one operation at a time)', what='no second gesture')
     c.until(f"document.querySelector('[data-set-panel=proc] [data-charts-text]')?.textContent?.includes('10 cartes lues')", timeout=15000, what='the line says the new state')
@@ -20436,3 +20439,47 @@ def k1829(c):
     c.eq([c.attr('[data-state-sentence]', 'data-state-late'), norm(c.text('[data-state-sentence]'))], ['0', norm(W['fresh'])], '« Base publiée : à jour. » in the language of the run', what='fresh sentence')
     c.eq([c.count('[data-state-sentence] button, [data-state-sentence] a'), c.count('[data-state-sentence].f-warn'), c.count('[data-update-all]'), c.count('[data-state-head] button[data-verb]')], [0, 0, 0, 0], 'no link, no amber, no button: nothing to tell, nothing to try', what='no gesture')
     c.check_errors()
+
+
+@case('L1873', 'Données against the REAL trial launcher, a reading of the charts that raises: ONE red note with the sentence of the reading (never the one of a start that was refused, never « finished » nor « 0 charts »), and the line « Cartes du poste » stays as it was', 'L', tags=('data',), designs=('standard',),
+      screens=True, phone=False, night=False,
+      rule='the ergonomist, 17 Dec 2026 (the user on a Mac: « The launcher could not start the operation » after a reading that had started): `refused.*` is for a start that did not happen; a failed run is an END, said by the sentence of its verb')
+def l1873(c):
+    import base64
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.planches import _seen, _suite_copy, _trial_launcher, pdf
+    said = {'fr': 'La lecture des cartes a échoué. Vos cartes restent sur ce poste. Signalez-le.', 'en': 'Reading the charts failed. Your charts stay on this computer. Report it.',
+            'de': 'Das Lesen der Karten ist fehlgeschlagen. Ihre Karten bleiben auf diesem Rechner. Melden Sie es.', 'es': 'La lectura de las cartas ha fallado. Sus cartas quedan en este equipo. Comuníquelo.'}[c.lang]
+    text = '[data-charts-line] [data-charts-text]'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, suite = Path(td) / 'data', Path(td) / 'suite'
+        (data / 'local' / 'eaip' / '2026-11-26').mkdir(parents=True)
+        (data / 'local' / 'eaip' / '2026-11-26' / 'AD_2_LFXA_VAC.pdf').write_bytes(base64.b64decode(pdf('LFXA VAC')))
+        _suite_copy(suite)
+        with open(suite / 'tools' / 'aero_charts.py', 'a', encoding='utf-8') as f:      # the reader of this copy raises, as the one of the user's Mac did
+            f.write("\n\ndef build(data, *a, **k):\n    import time\n    time.sleep(6)      # long enough for the page to see it running, as on the Mac\n    raise RuntimeError('invented by the case: the reading raises')\n")
+        proc, port = _trial_launcher(data, root=suite)
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('data?source=charts', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            c.page.wait_for_timeout(6000)       # the launcher sends Clear-Site-Data on the page: the frame starts again against the real launcher
+            go = '[data-charts-line] button[data-verb=charts-read]:not([disabled])'
+            _seen(c, f"document.querySelector('{go}')", what='the line « Cartes du poste » offers the reading')      # _seen: the page of the real launcher refuses an evaluated text
+            before = c.text(text)
+            c.js("() => { window.__notes.length = 0 }")
+            c.tap(go)
+            _seen(c, "(window.__notes || []).length", what='the failure is said')
+            c.page.wait_for_timeout(9000)       # the frame announces the end of a job by its own reading of the list (frame/lib/jobs_pill.js): waited for, to see that it says nothing
+            notes = [norm(n.rstrip('\u2715')) for n in c.notes()]
+            c.eq(notes, [norm(said)], 'one note, the sentence of the reading that failed', what='notes')
+            _seen(c, f"document.querySelector('{go}')", what='the line offers the reading again', timeout=15000)
+            c.eq(c.text(text), before, 'the line « Cartes du poste » is as before', what='line')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()

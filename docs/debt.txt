@@ -10,25 +10,12 @@ translation | frame/lib/busy.js | new | En attente : {label} | SOG-0680
 translation | frame/lib/busy.js | new | Le poste est occupé : {op}{since}. Votre demande partira dès | SOG-0680
 translation | frame/lib/busy.js | new | Le poste est occupé par une autre opération{since}. Votre de | SOG-0680
 translation | frame/lib/busy.js | new | depuis {t} | SOG-0680
-translation | modules/data/texts.js | new | (périmée). | SOG-0680
-translation | modules/data/texts.js | new | (périmées). | SOG-0680
-translation | modules/data/texts.js | new | Arrêter maintenant : les cartes déjà lues sont gardées ; « R | SOG-0680
 translation | modules/data/texts.js | new | Base du cycle {c} absente : {n} point(s) en route non placé( | SOG-0680
-translation | modules/data/texts.js | new | Cartes du poste : pas encore lues. La première lecture est l | SOG-0680
-translation | modules/data/texts.js | new | Cartes du poste : pas encore téléchargées. | SOG-0680
-translation | modules/data/texts.js | new | Cartes du poste : {n} carte(s) lue(s), {k}, cycle {c}{e} | SOG-0680
-translation | modules/data/texts.js | new | Cartes du poste : {n} carte(s) à relire, le lecteur a changé | SOG-0680
-translation | modules/data/texts.js | new | Cartes du poste : {r} lue(s) sur {n}, lecture arrêtée. | SOG-0680
-translation | modules/data/texts.js | new | Cartes du poste : {r} lue(s) sur {n}, {m} à lire. | SOG-0680
 translation | modules/data/texts.js | new | Ce PDF n’est pas la partie ENR 3.2. Déposez « EB_ENR_3_2_en. | SOG-0680
 translation | modules/data/texts.js | new | La Carte ne les affiche pas encore. | SOG-0680
 translation | modules/data/texts.js | new | L’index des procédures du cycle {c} était illisible : il est | SOG-0680
 translation | modules/data/texts.js | new | Ouvrir l’ENR 3.2 de la Belgique (PDF) | SOG-0680
 translation | modules/data/texts.js | new | Un zip n’est pas lu : sortez-en « EB_ENR_3_2_en.pdf ». | SOG-0680
-translation | modules/data/texts.js | new | dont aucune calée | SOG-0680
-translation | modules/data/texts.js | new | dont {k} calée(s) | SOG-0680
-translation | modules/data/texts.js | new | {s} · cartes pas encore lues | SOG-0680
-translation | modules/data/texts.js | new | {s} · cartes à relire | SOG-0680
 translation | modules/fuel/altn_nolen.js | new | Pas de fiche pour {type} : dégagements proposés sans vérifie | SOG-0680
 translation | modules/fuel/altn_wx.js | new | Détail | SOG-0680
 translation | modules/fuel/altn_wx.js | new | Impossible : {r}. | SOG-0680
