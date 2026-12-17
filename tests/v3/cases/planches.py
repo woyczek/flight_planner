@@ -1485,6 +1485,18 @@ def l1426(c):
     width = lambda q: math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])
     runway = lambda: c.js("(() => { const p = [...document.querySelectorAll('[data-planches] .pl-vfr')].map(e => e.getBoundingClientRect()); return [Math.round(p[0].x), Math.round(p[0].y)] })()")
     scale = lambda: c.text('[data-planches] [data-scale]')
+
+    def still():
+        # the map glides on after a drag: a wheel sent then is held by MapLibre and never zooms. Three reads alike: the view stands still
+        seen = [runway()]
+        for _ in range(60):
+            c.wait(150)
+            seen.append(runway())
+            if len(seen) >= 3 and seen[-1] == seen[-2] == seen[-3]:
+                return seen[-1]
+        c.ok(False, str(seen[-3:]), 'the view comes to rest')
+        return seen[-1]
+
     # the buttons: three groups with their title, 44 px keys, a name and a tooltip (the same), SVG icons, no row of eight under the map
     got = c.js("""(() => { const q = s => [...document.querySelectorAll('[data-planches] ' + s)];
       const side = document.querySelector('[data-planches] [data-side]'), kids = [...side.querySelectorAll('[data-scale], [data-keys], [data-save]')].map(e => e.hasAttribute('data-scale') ? 'scale' : e.hasAttribute('data-keys') ? 'keys' : 'save');
@@ -1522,8 +1534,8 @@ def l1426(c):
     c.page.mouse.down()
     c.page.mouse.move(ox + 30, oy + 20, steps=5)
     c.page.mouse.up()
-    c.wait(250)
-    p1, m1 = poly(), runway()
+    m1 = still()
+    p1 = poly()
     # the map keeps a little inertia after the release: the distance is « at least the drag », and the chart and the base move TOGETHER
     dx, dy = p1[0][0] - p0[0][0], p1[0][1] - p0[0][1]
     c.ok(dx >= 25 and dy >= 15, str((p0[0], p1[0])), 'off the chart a drag moves the whole view')
@@ -1533,28 +1545,21 @@ def l1426(c):
     w0 = width(poly())
     c.page.mouse.move(ox + 40, oy)
     c.page.mouse.wheel(0, -200)
-    c.wait(500)
-    c.ok(width(poly()) > w0 * 1.05, str((w0, width(poly()))), 'off the chart the wheel zooms the view')
+    c.until("""w => { const q = document.querySelector('[data-planches] .pa-layer polygon').getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+      return Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) > w }""", arg=w0 * 1.05, timeout=6000, what='off the chart the wheel zooms the view')
     c.eq(scale(), s0, 'the scale of the chart is the same')
-    # Space held: the view, wherever the cursor is
-    m2 = runway()
+    # Space held: the view, wherever the cursor is (the zoom has ended)
+    m2 = still()
     c.page.mouse.move(cx, cy)
     c.page.keyboard.down(' ')
     c.page.mouse.down()
     c.page.mouse.move(cx + 25, cy + 10, steps=5)
     c.page.mouse.up()
     c.page.keyboard.up(' ')
-    c.wait(250)
-    m3 = runway()
+    m3 = still()
     c.ok(m3[0] - m2[0] >= 20, str((m2, m3)), 'Space held: the drag on the chart moves the view')
     # on the chart: the wheel scales it (2 % a notch, 0.2 % with Shift), the map does not move: measured at ZERO, once the easing of the drag before has ended
-    mark = runway()
-    for _ in range(40):
-        c.wait(150)
-        again = runway()
-        if again == mark:
-            break
-        mark = again
+    mark = m3
     c.page.mouse.move(cx, cy)
     a = width(poly())
     c.page.mouse.wheel(0, -100)
