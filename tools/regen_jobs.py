@@ -1314,8 +1314,8 @@ def new_charts(ctx, before):
 def charts_left(ctx):
     """SOG-0941 (2) : ce que la lecture des cartes aurait à lire maintenant (toutes les cartes du poste pas lues, ou lues par d'autres lecteurs), 0 si cela ne se dit pas. Ne lève jamais."""
     try:
-        import aero_chart_local as L
-        got = L.state(ctx['data'], _charts_day(ctx))
+        import chart_keep      # son état, pas celui de aero_chart_local : il retire les cartes que deux lectures n'ont pas prises (elles ne seront pas lues)
+        got = chart_keep.state(ctx['data'], _charts_day(ctx))
         return max(0, got['onDisk'] - got['read'])
     except Exception:  # noqa: BLE001
         return 0

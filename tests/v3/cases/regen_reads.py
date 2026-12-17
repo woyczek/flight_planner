@@ -1890,6 +1890,13 @@ def k1880(c):
         c.eq(J.new_charts(ctx, before), False, 'a menu or a page is not a chart', what='page')
         (vac / 'AD-2.LFBB.pdf').write_bytes(b'%PDF-1.4 new')
         c.eq((J.new_charts(ctx, before), J.charts_left(ctx)), (True, 2), 'one new chart: the reading has two to read, the old one too', what='new')
+        keep = importlib.import_module('chart_keep')
+        real = keep.state
+        try:
+            keep.state = lambda d, t: {'onDisk': 5, 'read': 2}      # the state of chart_keep: without the charts no reading took
+            c.eq(J.charts_left(ctx), 3, 'the count is the one of chart_keep.state, which leaves the unreadable charts out', what='unreadable')
+        finally:
+            keep.state = real
         for key in (('proc', 'fetch'), ('proc', 'eaip-fetch'), ('vfr', 'fetch')):
             c.eq(J.FOLLOW_UP.get(key), ('base', 'charts-build'), f'{key[0]}/{key[1]} is followed by the reading', what=key[1])
         J._HELPERS.clear()
