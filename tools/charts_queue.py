@@ -35,6 +35,14 @@ CAUSES = tuple(sorted(set(WHY_CAUSE.values()) | {NO_AUTO}))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
 
 
+def cause_of(e, kind):
+    """The closed cause of a page of the index that no calage draws, or None: ONE table, for the queue of Maintenance › Cartes and for the pages that the Map reads."""
+    why = e.get('why')
+    if why in WHY_CAUSE:
+        return WHY_CAUSE[why]
+    return NO_AUTO if not why and kind in L.NO_AUTO_KINDS else None
+
+
 def boxes_of(data):
     """{ (sha256, page): [x0, y0, x1, y1] }: the visible page (the CropBox cut to the MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept, read of the file of local sources (validated as a whole:
     one bad record, none of it is trusted). The geometry is read for the first three pages of a PDF only (the limit of the native reader): a later page of a long PDF has none."""
@@ -75,10 +83,9 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         why = e.get('why')
         out['status'] = 'nogrid' if why == 'no-frame' else 'uncalibrated'
         out['georef'] = None
-        if why in WHY_CAUSE:
-            out['cause'] = WHY_CAUSE[why]
-        elif not why and out['status'] == 'uncalibrated' and out['kind'] in L.NO_AUTO_KINDS:
-            out['cause'] = NO_AUTO
+        cause = cause_of(e, out['kind'])
+        if cause:
+            out['cause'] = cause
     if v is not None:
         if v.get('at'):
             out['verdictAt'] = v['at']

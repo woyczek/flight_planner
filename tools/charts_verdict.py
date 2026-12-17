@@ -250,22 +250,27 @@ def keep_judged(data, previous, derived, listed):
 
 def overlay_pages(got, data):
     """The answer of `base/charts { action: 'page' }` with the verdicts (the owner's own, then those DELIVERED with the suite: tools/charts_delivery.py `resolve`): a manual calage replaces the page's (no cause,
-    no « confirmed »), a page `bad` or `not-a-map` is left out; `good` changes nothing there."""
+    no « confirmed »), a page `bad` is left out; `good` changes nothing there. A page that nothing draws carries `cause`, the closed list of the queue of Maintenance › Cartes (charts_queue.cause_of);
+    a page that the owner said is no map stays, without calage, with the cause `not-a-map`."""
     if not isinstance(got, dict) or not got.get('pages'):
         return got
     import charts_delivery as D
+    import charts_queue as Q
     ctx = D.context(data)
-    if not ctx['local'] and not ctx['delivered']:
-        return got
+    said = bool(ctx['local'] or ctx['delivered'])
+    bare = lambda e: {k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')}
     rows = []
     for e in got['pages']:
-        v, _na = D.resolve(e, ctx)
-        if v is None:
-            rows.append(e)
-        elif v['verdict'] == 'manual':
-            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')} | {'georef': v['georef']})
-        elif v['verdict'] == 'good':
-            rows.append({k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')} | {'georef': v['georef']} if v.get('georef') else e)
+        v = D.resolve(e, ctx)[0] if said else None
+        if v is not None and v['verdict'] == 'not-a-map':
+            rows.append(bare(e) | {'georef': None, 'cause': 'not-a-map'})
+            continue
+        if v is not None and v['verdict'] == 'manual' or v is not None and v['verdict'] == 'good' and v.get('georef'):
+            e = bare(e) | {'georef': v['georef']}
+        elif v is not None and v['verdict'] != 'good':
+            continue
+        cause = None if e['georef'] is not None else Q.cause_of(e, e['genres'][0])
+        rows.append(e | {'cause': cause} if cause else e)
     return {**got, 'pages': rows}
 
 

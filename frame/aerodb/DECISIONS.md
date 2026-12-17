@@ -6388,3 +6388,7 @@ The relay, next train: a point outside the frame is not compared. One published 
 - **`copies.json`**, a new file (`{ rel: [sha256, last opened] }`, 4 MiB): raising the bound of `opened.json` would have changed a file of the readers and made every workstation read all its charts again. A copy made before this day has no record and never leaves.
 - **Claimed by another writer:** the two takings of a package (and the « same package » shortcut) and the VFR reading take the names they want off the clicks. The network reading of the procedures (`proc_sia`) does not: a chart it found there may leave, and would be downloaded again.
 - **One answer to « is this chart protected? »:** `chart_keep.judged` / `protected`, asked by the eviction and by `base/purge`, which keeps those PDFs (dry too) and says `{ code: 'kept-judged', count }`. `base_sources` asks it only to KEEP a file, never to decide a content.
+
+## 17 December 2026 — one table of causes (case K1883)
+
+- Each page of `base/charts { action: 'page' }` that nothing draws carries `cause` (`charts_queue.cause_of`, the queue's own rule): the Map reads it instead of a rule by kind. A page the owner said is no map is no longer left out: it comes with `georef: null` and `cause: 'not-a-map'`. A calage judged `bad` is left out, as before. A VAC with no calage and no reason keeps no cause.

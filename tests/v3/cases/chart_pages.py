@@ -4826,7 +4826,7 @@ _MANUAL = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[6.0, 46.0], [7.0
 
 @case('K1778', 'The verdicts of the owner on the charts (SOG-0903 lot 2, lot B1; base/charts-verdict, tools/charts_verdict.py): strict arguments (an unknown key, a boolean page, NaN, 10**400, a bad terrain or key refused), a verdict only for a page '
       'of the chart file whose print is the one that was judged (`changed` otherwise), one entry per page in a sorted bounded file written atomically, undo through an opaque token used once, a corrupt file never replaced and never read, '
-      'a manual calage replaces the page on the Map, a page judged bad or not a map leaves it, no path anywhere', 'K', static=True,
+      'a manual calage replaces the page on the Map, a page judged bad leaves it, a page not a map draws nothing there, no path anywhere', 'K', static=True,
       rule='Sécurisation (15 Dec 2026, conditions 10 to 18 of the calibration service, lot B1): POST only through the regen route, strict schema, a verdict only for a known card, a fixed place under data/local/, atomic write under a lock, '
            'the file read back is untrusted, answers are codes, counter-proofs written with the code')
 def k1778(c):
@@ -4890,7 +4890,8 @@ def k1778(c):
         rm = ask(key(2, verdict='manual', georef=dict(_MANUAL)))
         c.eq((rm['card']['status'], rm['card']['method'], rm['card']['georef'], rm['card']['box'], 'cause' in rm['card']), ('verified', 'manual', _MANUAL, _MANUAL['box'], False), 'manual on a page without a grid: verified by hand, the owner\'s calage, no cause', what='manual')
         mp = {p['page']: p for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}
-        c.eq((3 in mp, mp[2]['georef']['origin'], mp[2]['georef']['corners'], 'why' in mp[2]), (False, 'manual', _MANUAL['corners'], False), 'the Map: a manual calage replaces the page\'s (origin manual, no cause), a page that is not a map leaves', what='map manual')
+        # 17 Dec 2026 (K1883): a page that is not a map stays in the pages of the Map, without calage, with its cause
+        c.eq(((mp[3]['georef'], mp[3].get('cause')), mp[2]['georef']['origin'], mp[2]['georef']['corners'], 'why' in mp[2]), ((None, 'not-a-map'), 'manual', _MANUAL['corners'], False), 'the Map: a manual calage replaces the page\'s (origin manual, no cause), a page that is not a map draws nothing', what='map manual')
         c.eq([(v['sha256'], v['page']) for v in json.loads(open(vfile, 'rb').read())['verdicts']], sorted((sha('queue'), p) for p in (1, 2, 3)), 'the file is sorted by (sha256, page)', what='sorted')
         # undo
         c.eq(ask({'action': 'undo', 'token': rm['token']})['card']['status'], 'nogrid', 'undo puts the page back as it was', what='undo')
@@ -5086,7 +5087,7 @@ def k1803(c):
         c.eq((cs[K(3)]['georef'], cs[K(3)]['method']), (MAN, 'manual'), 'a delivered manual calage is the page\'s calage', what='delivered manual')
         mp = {p['page']: p for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}
         c.eq((mp[3]['georef']['origin'], mp[3]['georef']['corners']), ('manual', MAN['corners']), 'the Map: the delivered manual calage replaces the page\'s (origin manual)', what='map delivered manual')
-        c.eq((2 in mp, 7 in mp), (False, False), 'the Map: a page delivered as not a map, or as « faux », is left out', what='map delivered left out')
+        c.eq(((mp[2]['georef'], mp[2].get('cause')), 7 in mp), ((None, 'not-a-map'), False), 'the Map: a page delivered as not a map says so and draws nothing; a « faux » is left out', what='map delivered left out')
         # another edition of the chart: same terrain, same title, same page, another PDF
         put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'PELE 2B'}])
         c.eq(fl(cards()[K(1, 'other')]), ('nogrid', None, None, None, 'edition', False), 'the same title of another edition: said `edition`, nothing applied', what='edition')
@@ -5109,7 +5110,7 @@ def k1803(c):
         c.eq(pk(8, 'good')['card']['status'], 'verified', 'my « bon » against a delivered « faux »', what='good vs bad')
         c.eq(pk(3, 'not-a-map')['card']['status'], 'not-a-map', 'my « pas une carte » against a delivered manual calage', what='not-a-map vs manual')
         mp = listing()
-        c.eq((1 in mp, 2 in mp, 3 in mp, 8 in mp, mp[2]['georef']['corners'][3]), (False, True, False, True, [1.6, 44.3]), 'the Map follows MY verdicts, not the delivered ones', what='map owner wins')
+        c.eq((1 in mp, 2 in mp, mp[3].get('cause'), 8 in mp, mp[2]['georef']['corners'][3]), (False, True, 'not-a-map', True, [1.6, 44.3]), 'the Map follows MY verdicts, not the delivered ones', what='map owner wins')
         c.eq(ask({'action': 'undo', 'token': r2['token']})['card']['status'], 'not-a-map', 'my verdict taken back: the delivered one applies again', what='undo mine')
         # the order: mine, then the delivered one, then the automatic one
         put([{**e1, 'page': 4, 'kind': 'manual', 'georef': dict(MAN)}])
@@ -5124,10 +5125,10 @@ def k1803(c):
         r8 = ask({**page, 'page': 8})
         c.eq((r8['ok'], r8['card'].get('verdict'), r8['card'].get('source'), ask({'action': 'undo', 'token': r8['token']})['ok']), (True, 'bad', 'delivered', True),
              'withdraw on a verdict of mine above the delivered one: mine is taken away, the delivered one comes back, « Annuler » gives mine again', what='local verdict')
-        c.eq(5 in listing(), False, 'the Map: a page delivered as not a map is left out', what='map before')
+        c.eq(listing()[5].get('cause'), 'not-a-map', 'the Map: a page delivered as not a map says so', what='map before')
         r = ask({**page, 'page': 5})
         c.eq((r['ok'], fl(r['card'])[:5], r['card']['withdrawal'], 'verdictAt' in r['card']), (True, ('uncalibrated', None, None, None, None), 'todo', False), 'withdraw: the page is back to what the reader says, the withdrawal waits for the export', what='withdrawn')
-        c.eq(5 in listing(), True, 'the Map: a page whose « pas une carte » is withdrawn is back', what='map withdrawn')
+        c.eq((5 in listing(), listing()[5].get('cause') != 'not-a-map'), (True, True), 'the Map: a page whose « pas une carte » is withdrawn is a chart again', what='map withdrawn')
         c.eq([(v['verdict'], v.get('was')) for v in json.loads(open(d.path(*A.FOLDER, CV.NAME), 'rb').read())['verdicts'] if v['page'] == 5], [('withdrawn', 'not-a-map')], 'the withdrawal is an entry that names the verdict it takes back', what='entry')
         plan = read(_Job(), {'action': 'delivery'}, {'data': d.root})
         c.eq((plan['ok'], plan['repo'], [(x['page'], x['verdict'], x.get('was')) for x in plan['entries'] if x['page'] == 5], (plan['toExport'], plan['exported'], plan['delivered'])), (True, False, [(5, 'withdrawn', 'not-a-map')], (4, 0, 5)),

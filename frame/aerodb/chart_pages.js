@@ -128,7 +128,8 @@
   function entry(e, icao) {
     if (!plain(e)) return null;
     const keys = Object.keys(e);
-    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed'].includes(k)))
+    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed', 'cause']
+        .includes(k)))
       return null;
     if (own(e, 'cycle') && (typeof e.cycle !== 'string' || !CYCLE.test(e.cycle))) return null;
     if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
@@ -145,6 +146,7 @@
     // la cause : sur une page sans calage seulement ; « confirmé par n points publiés » : un fait à part, sur un calage automatique seulement
     if (own(e, 'why') && (!CALAGE_WHY.includes(e.why) || cal !== null)) return null;
     if (own(e, 'confirmed') && (!int(e.confirmed, 0, 5000) || cal?.origin !== 'automatic')) return null;
+    if (own(e, 'cause') && (![...Q_CAUSES, 'not-a-map'].includes(e.cause) || e.georef?.corners)) return null;
     const out = {
       sha256: e.sha256,
       page: e.page,
@@ -160,6 +162,7 @@
     if (own(e, 'bytes')) out.bytes = e.bytes;
     if (own(e, 'cycle')) out.cycle = e.cycle;
     if (own(e, 'why')) out.why = e.why;
+    if (own(e, 'cause')) out.cause = e.cause;
     if (own(e, 'confirmed')) out.confirmed = e.confirmed;
     return out;
   }
@@ -248,8 +251,7 @@
     } : null;
   }
 
-  /** Les fiches d'un terrain (en doute comprises), chacune avec `chart` : le nom (sans .pdf) de la carte publiée que le fichier du terrain lui désigne (procedures.js chartFor, la
-   *  règle du lien « carte »), quand il en désigne une — `link` y rattache la page calée de cette carte. Les lectures sont celles d'aerodb.js, passées en argument. */
+  /** Les fiches d'un terrain (en doute comprises), chacune avec `chart` : le nom (sans .pdf) de la carte publiée que le fichier du terrain lui désigne (procedures.js chartFor, la règle du lien « carte »), quand il en désigne une — `link` y rattache la page calée de cette carte. Les lectures sont celles d'aerodb.js, passées en argument. */
   async function charted(icao, procedures, procEntry, procLib) {
     const procs = await procedures(icao, {
         doubt: true
@@ -270,8 +272,7 @@
     });
   }
 
-  /** Les « cartes seulement » d'un terrain du SIA (l'en-tête d'aerodb.js chartOnly) : les cartes `what` de `items` qu'aucune fiche d'approche ne porte (`taken`), sauf les cartes
-   *  d'ENVIRONNEMENT (« RWY_ 05-23_ENV » : rangée parmi les IAC par le SIA, SOG-0298) ; STAR / SID : les seules conventionnelles (« CONV »). Triées par piste puis par nom. */
+  /** Les « cartes seulement » d'un terrain du SIA (l'en-tête d'aerodb.js chartOnly) : les cartes `what` de `items` qu'aucune fiche d'approche ne porte (`taken`), sauf les cartes d'ENVIRONNEMENT (« RWY_ 05-23_ENV » : rangée parmi les IAC par le SIA, SOG-0298) ; STAR / SID : les seules conventionnelles (« CONV »). Triées par piste puis par nom. */
   function chartsOnly(items, {
     icao,
     what,
@@ -500,8 +501,7 @@
     MAX_VAC_PAGES = 12,
     MAX_CIRCUIT_ROWS = 32 * MAX_VAC_PAGES;
 
-  /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'newer-reader' | 'obsolete' | 'unreadable' } | l'état d'accept
-   *  (busy, unavailable, refused). Un seul champ hors de sa forme refuse la réponse ({ state: 'refused', reason: 'bad-shape' }). */
+  /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'newer-reader' | 'obsolete' | 'unreadable' } | l'état d'accept (busy, unavailable, refused). Un seul champ hors de sa forme refuse la réponse ({ state: 'refused', reason: 'bad-shape' }). */
   function acceptCircuits(res, icao) {
     if (!plain(res)) return accept(res, '');
     if (res.ok === false) return plain(res) && Object.keys(res).length === 2 && CIRCUIT_REASONS.includes(res.reason) ? {
