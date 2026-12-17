@@ -1,12 +1,12 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "generated": {
   "tool": "tools/roadmap_build.py",
-  "organisation": "beccf68",
-  "fiches": 933,
-  "untranslated": 385,
+  "organisation": "7a4439e",
+  "fiches": 936,
+  "untranslated": 388,
   "priorities": 500,
   "capabilities_untranslated": 27,
   "plan_untranslated": 50
@@ -3777,6 +3777,15 @@
      "en": "Cartes refusées : le lecteur propose un nouveau calage",
      "de": "Cartes refusées : le lecteur propose un nouveau calage",
      "es": "Cartes refusées : le lecteur propose un nouveau calage"
+    },
+    {
+     "id": "SOG-0938",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Un verdict porte le calage qu'il juge",
+     "en": "Un verdict porte le calage qu'il juge",
+     "de": "Un verdict porte le calage qu'il juge",
+     "es": "Un verdict porte le calage qu'il juge"
     }
    ]
   },
@@ -4872,6 +4881,36 @@
      "de": "Carte : l'étiquette d'un terrain (et ses pistes) peut s'écrire deux fois selon l'ordre du dessin (cas D79)",
      "es": "Carte : l'étiquette d'un terrain (et ses pistes) peut s'écrire deux fois selon l'ordre du dessin (cas D79)",
      "test": true
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-aerodb",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes ; AeroDB",
+    "en": "Cartes ; AeroDB",
+    "de": "Cartes ; AeroDB",
+    "es": "Cartes ; AeroDB"
+   },
+   "items": [
+    {
+     "id": "SOG-0939",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Tracés des VAC : bons tracés, mauvaises significations",
+     "en": "Tracés des VAC : bons tracés, mauvaises significations",
+     "de": "Tracés des VAC : bons tracés, mauvaises significations",
+     "es": "Tracés des VAC : bons tracés, mauvaises significations"
+    },
+    {
+     "id": "SOG-0940",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Retirer un verdict garde le calage à la main",
+     "en": "Retirer un verdict garde le calage à la main",
+     "de": "Retirer un verdict garde le calage à la main",
+     "es": "Retirer un verdict garde le calage à la main"
     }
    ]
   },
