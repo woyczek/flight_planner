@@ -867,7 +867,7 @@ def purge(job, args, ctx):
         warnings.append({'code': 'kept-tracked', 'count': kept})
     if unsafe_n:
         warnings.append({'code': 'unsafe-path', 'count': unsafe_n})
-    warnings += [{'code': code, 'count': n} for code, n in (('kept-judged', judged),) if n]
+    warnings += [{'code': code, 'count': n} for code, n in (('kept-judged' if spared is not None else 'kept-unread', judged),) if n]
     if 'sources' in what and 'fr' in zones:
         warnings.append({'code': 'shared-fr'})  # les contours des FIR de France (XML_SIA) servent la construction de toutes les zones
     reason = 'cancelled' if cancelled else 'failed' if failed_zones and failed_zones == len(zones) else 'partial' if failed_zones else None

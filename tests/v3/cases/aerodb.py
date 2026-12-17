@@ -33486,7 +33486,9 @@ def k1882(c):
         c.eq((purge(False), (folder / a).is_file(), (folder / b).is_file()), ((1, [1]), True, False), 'the judged chart is there, the other is gone', what='purge')
         c.eq(verdicts.read_bytes(), b'{"the":"bytes of the owner"}', 'verdicts.json untouched, byte for byte', what='verdicts')
         charts_verdict.load = lambda d: {'entries': {}, 'dropped': 0, 'refused': 'unreadable'}
-        c.eq((purge(False), (folder / a).is_file()), ((0, [1]), True), 'the verdicts cannot be read: every chart stays', what='fail closed')
+        r = BS.purge(Job(), {'zones': ['fr'], 'what': ['caches'], 'dry': False}, {'data': str(data)})
+        said = [(w['code'], w['count']) for w in r['warnings'] if w['code'].startswith('kept-')]
+        c.eq((r['removed']['fr']['files'], said, (folder / a).is_file()), (0, [('kept-unread', 1)], True), 'the verdicts cannot be read: every chart stays, said as such, never « judged »', what='fail closed')
 
         import eaip_fr_package as P
         rel = 'eaip/2026-11-26/' + a
