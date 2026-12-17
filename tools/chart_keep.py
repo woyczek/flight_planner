@@ -396,15 +396,16 @@ def note(data, originals, got):
 
 def state(data, today):
     """`aero_chart_local.state` without the charts that no reading took: after STRIKES failed readings (same PDF, same readers) a chart leaves the count of the charts to read and is named in
-    `unreadable` ({ ICAO: [title] }). Here and not in the module of the readers: a change there makes every workstation read all its charts again."""
+    `unreadable` ({ ICAO: [title] }); `unreadAt` names, the same way, the charts still to be read, so that a card says WHICH one. Here and not in the module of the readers: a change there makes
+    every workstation read all its charts again."""
     got = L.state(data, today)
-    got['unreadable'] = {}
+    got['unreadable'], got['unreadAt'] = {}, {}
     gone = {s for s, n in fails(data).items() if n >= STRIKES}
-    if not gone or not got.get('ok'):
+    if not got.get('ok') or not gone and 'unread' not in got['aerodromes'].values():
         return got
     man = L.read_manifest(data)
     same = man['tool'] == L.tool_print()
-    by, out, atlas = {}, {}, 0
+    by, out, todo, atlas = {}, {}, {}, 0
     for rel, icao, _kind, title in L.listing(data, today, A.Counts()):
         f = man['files'].get(rel)
         st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL) if f else None
@@ -415,6 +416,8 @@ def state(data, today):
             atlas += _kind == 'VAC' and rel.startswith('vac/')
         else:
             by.setdefault(icao, []).append('unread' if read is None else 'read' if same else 'stale')
+            if read is None:
+                todo.setdefault(icao, []).append(title)
     got['onDisk'] -= sum(len(v) for v in out.values())
     got['vac'] = max(0, got['vac'] - atlas)
     got['complete'] = got['onDisk'] > 0 and got['read'] == got['onDisk']
@@ -422,7 +425,7 @@ def state(data, today):
         if icao in got['aerodromes']:
             v = by.get(icao, [])
             got['aerodromes'][icao] = 'unread' if 'unread' in v else 'stale' if 'stale' in v else 'read'
-    got['unreadable'] = {k: v[:MAX_TITLES] for k, v in sorted(out.items())[:L.MAX_STATE_AERODROMES]}
+    got['unreadable'], got['unreadAt'] = ({k: v[:MAX_TITLES] for k, v in sorted(named.items())[:L.MAX_STATE_AERODROMES]} for named in (out, todo))
     return got
 
 

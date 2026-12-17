@@ -26,7 +26,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 
 - **The charts have 2 GiB instead of 500 MB** (K1877): the cache of the launcher and the copies made by opening a chart. A ceiling already set by hand is kept.
-- **A chart that no reading can take no longer stays « to be read » for ever** (SOG-0941, K1876). After two failed readings it leaves the count and is named per aerodrome; new readers or a new edition start again. A chart with nothing to overlay is read, as before. The page lines are still to be written.
+- **A chart that no reading can take no longer stays « to be read » for ever** (SOG-0941, K1876). After two failed readings it leaves the count and is named per aerodrome; new readers or a new edition start again. A chart with nothing to overlay is read, as before. The charts still to be read are named per aerodrome too. The page lines are still to be written.
 - **A chart opened in the Map is read even on a workstation that never built its base** (SOG-0941, K1867, K1874). It went to the launcher's hidden cache, never read, while the screen said « kept on this workstation ». It is now filed with the other charts of the workstation and read on its own. A chart the SIA redirects to another path is not kept.
 - **A download that brings new charts now has them read** (SOG-0941, case K1880). Only « Construire » queued the reading; the two
   downloads of the Data page and the reading of one aerodrome now queue it too, for every chart left to read. A download that brings no chart queues

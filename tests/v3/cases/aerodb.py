@@ -33239,10 +33239,12 @@ def k1876(c):
         failed = lambda counts=(): K.note(str(data), {bad: 'x'}, {'pages': {}, 'counts': list(counts)})
         failed()
         c.eq(said(), (2, 1, 'unread', {}), 'one failure: still to be read', what='once')
+        c.eq(K.state(str(data), day)['unreadAt'], {'LFZZ': ['AD-2.LFZZ']}, 'and it is named, so that the card says which one (the other is read)', what='which one')
         failed([('native', 'native-unavailable', 1)])
         c.eq(said(), (2, 1, 'unread', {}), 'a reader that could not run counts nothing', what='no library')
         failed()
         c.eq(said(), (1, 1, 'read', {'LFZZ': ['AD-2.LFZZ']}), 'twice: out of the count, and named', what='twice')
+        c.eq(K.state(str(data), day)['unreadAt'], {}, 'never in both lists', what='one list')
 
         class Job:
             def cancelled(self):

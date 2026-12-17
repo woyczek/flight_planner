@@ -406,8 +406,7 @@
   }
 
   /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated, vac, cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
-   *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
-   *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read', 'stale' ou 'unread'. `stale` (SOG-0863, E14) : les cartes dont le fichier est celui qui a été lu mais par d'AUTRES lecteurs
+   *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read', 'stale' ou 'unread'. `stale` (SOG-0863, E14) : les cartes dont le fichier est celui qui a été lu mais par d'AUTRES lecteurs
    *  (ils ont changé depuis) : encore servies, à relire ; entier de 0 à (sur le disque − lues), 0 quand le lanceur ne le dit pas ; un terrain est 'stale' quand toutes ses cartes sont lues ou à relire, 'unread' dès qu'une carte n'a jamais été lue. Un seul champ hors de sa forme refuse la réponse. */
   const titlesBy = v => Object.fromEntries(Object.entries(plain(v) ? v : {}).slice(0, MAX_AERODROMES).filter(([k, t]) => ICAO.test(k) &&
     Array.isArray(t)).map(([k, t]) => [k, t.filter(x =>
@@ -449,7 +448,8 @@
       complete: res.complete,
       reading: res.reading === true,
       aerodromes: Object.fromEntries(keys.map(k => [k, a[k]])),
-      unreadable: titlesBy(res.unreadable) // les cartes qu'aucune lecture n'a prises, par terrain (titre : texte d'un tiers)
+      unreadable: titlesBy(res.unreadable),
+      unreadAt: titlesBy(res.unreadAt)
     };
   }
 
