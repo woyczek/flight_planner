@@ -33336,3 +33336,166 @@ def k1878(c):
         c.eq(K.fails(str(data)), {b2: 2}, 'the witness is read: a lone broken chart is still counted, and leaves the count at the second fault', what='lone broken')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _click_station(c, prefix):
+    """A station with nothing: the modules, a data folder, and `click(name)` that makes the copy of a chart of the SIA from a cached PDF, as a click on the Map does."""
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import chart_keep as K
+    tmp = Path(tempfile.mkdtemp(prefix=prefix))
+    data = tmp / 'data'
+    data.mkdir()
+    disc = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/'
+
+    def click(name, said=None):
+        icao = name.split('.')[1] if name.startswith('AD-2.') else name.split('_')[2]
+        url = disc + (f'Atlas-VAC/PDF_AIPparSSection/VAC/AD/{name}' if name.startswith('AD-2.') else f'FRANCE/AIRAC-2026-11-26/html/eAIP/Cartes/{icao}/{name}')
+        cached = tmp / 'cached.pdf'
+        cached.write_bytes(b'%PDF-1.4 ' + name.encode() + b' ' * (100 - len(name)))      # 109 bytes each
+        return K.keep(str(data), url, str(cached), said)
+    return K, tmp, data, click
+
+
+@case('K1879', 'At the ceiling the click copy opened longest ago leaves; a chart of a package, a judged one, one replaced by hand, anything unreadable or outside the folder stays', 'K',
+      tags=('aerodb',), static=True, rule='the user, 17 Dec 2026: « the least used one leaves »; conditions of Sécurisation; red before: at the ceiling nothing more was copied')
+def k1879(c):
+    import json
+    import os
+    import shutil
+    K, tmp, data, click = _click_station(c, 'sog-k1879-')
+    ceiling = K.CEILING
+    try:
+        chart = lambda n: f'AD_2_LF{n}_ADC_01.pdf'
+        there = lambda n: (data / 'local' / 'eaip' / '2026-11-26' / chart(n)).is_file()
+        K.CEILING = 250      # two copies fit, not three
+        for n in ('AA', 'BB'):
+            click(chart(n))
+        rel = lambda n: 'eaip/2026-11-26/' + chart(n)
+        copies = lambda: K._copies(str(data))
+        c.eq(sorted(copies()), [rel('AA'), rel('BB')], 'each click copy has its record', what='records')
+        K._record(str(data), {rel('AA'): [copies()[rel('AA')][0], 100], rel('BB'): [copies()[rel('BB')][0], 200]})
+        click(chart('AA'))      # opened again: it is now the most recent
+        c.ok(copies()[rel('AA')][1] > 200, copies(), 'a click renews the date', what='renew')
+        click(chart('CC'))
+        c.eq((there('AA'), there('BB'), there('CC'), sorted(copies())), (True, False, True, [rel('AA'), rel('CC')]), 'the one opened longest ago leaves, with its record', what='lru')
+        c.eq(sorted(K._doc(str(data))[0]), [rel('AA'), rel('CC')], 'and its name in the list of the clicks', what='list')
+
+        def refused(what, why):
+            said = []
+            got = click(chart('DD'), said)
+            c.eq((got, said, there('AA'), there('CC'), there('DD')), (None, ['no-room'], True, True, False), why, what=what)
+        charts_dir = data / 'local' / 'charts'
+        verdicts = charts_dir / 'verdicts.json'
+        verdicts.write_bytes(b'{ damaged')
+        refused('damaged verdicts', 'the verdicts cannot be read: nothing is removed')
+        verdicts.unlink()
+        good = (charts_dir / 'copies.json').read_bytes()
+        (charts_dir / 'copies.json').write_bytes(b'{ damaged')
+        refused('damaged records', 'the records cannot be read: nothing is removed')
+        (charts_dir / 'copies.json').unlink()
+        refused('no records', 'no record (a copy of before): never removed')
+        (charts_dir / 'copies.json').write_bytes(good)
+        done = data / 'local' / 'eaip' / 'package-charts.json'
+        done.write_text(json.dumps({'package': 'x', 'eaip': [chart('AA'), chart('CC')], 'vac': []}), encoding='ascii')
+        refused('of a package', 'the list of a package names them: they stay')
+        done.unlink()
+        for n in ('AA', 'CC'):
+            (data / 'local' / 'eaip' / '2026-11-26' / chart(n)).write_bytes(b'%PDF-1.4 by hand ' + n.encode() + b' ' * 90)
+        refused('replaced by hand', 'the file is no longer the one the click wrote: it stays')
+
+        import charts_verdict
+        real = charts_verdict.load
+        shutil.rmtree(data)
+        data.mkdir()
+        for n in ('AA', 'BB'):
+            click(chart(n))
+        sha = {n: copies()[rel(n)][0] for n in ('AA', 'BB')}
+        K._record(str(data), {rel('AA'): [sha['AA'], 100], rel('BB'): [sha['BB'], 200]})
+        charts_verdict.load = lambda d: {'entries': {(sha['AA'], 1): {}}, 'dropped': 0, 'refused': None}      # a hand calage on the oldest
+        try:
+            click(chart('CC'))
+        finally:
+            charts_verdict.load = real
+        c.eq((there('AA'), there('BB'), there('CC')), (True, False, True), 'the judged chart stays although it is the oldest; the next one leaves', what='judged')
+
+        K.claim(str(data), [rel('AA')])
+        c.eq((rel('AA') in K._doc(str(data))[0], rel('AA') in copies()), (False, False), 'taken by a package: neither listed nor recorded any more', what='claimed')
+        said = []
+        K.CEILING = 100
+        c.eq((click(chart('DD'), said), there('AA'), there('CC')), (None, True, True), 'a chart that does not fit at all removes nothing', what='too small')
+
+        outside = tmp / 'outside'
+        outside.mkdir()
+        target = outside / chart('EE')
+        target.write_bytes(b'%PDF-1.4 outside')
+        junction = data / 'local' / 'eaip' / '2026-10-29'
+        if os.name == 'nt':
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(junction))
+        else:
+            os.symlink(outside, junction, target_is_directory=True)
+        K.CEILING = 250
+        far = 'eaip/2026-10-29/' + chart('EE')
+        K._save(str(data), K._doc(str(data))[0] | {far, 'eaip/2026-11-26/../../charts/verdicts.pdf'}, {})
+        K._record(str(data), {**copies(), far: [K._sha(str(target)), 1]})
+        click(chart('FF'))
+        c.eq(target.is_file(), True, 'a cycle folder that is a junction to elsewhere: the file there survives', what='junction')
+        os.rmdir(junction) if os.name == 'nt' else os.unlink(junction)
+    finally:
+        K.CEILING = ceiling
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1882', 'A package that finds a click copy « already there » takes it off the clicks; base/purge keeps the judged charts, says how many (dry too), and leaves verdicts.json as it was', 'K',
+      tags=('aerodb',), static=True, rule='Sécurisation and the ergonomist, 17 Dec 2026: one answer to « is this chart protected? »; red before: the purge removed the charts the owner judged')
+def k1882(c):
+    import importlib
+    import shutil
+    K, tmp, data, click = _click_station(c, 'sog-k1882-')
+    BS = importlib.import_module('regen.base_sources')
+    import charts_verdict
+    real = charts_verdict.load
+    try:
+        a, b = 'AD_2_LFAA_ADC_01.pdf', 'AD_2_LFBB_ADC_01.pdf'
+        click(a)
+        click(b)
+        folder = data / 'local' / 'eaip' / '2026-11-26'
+        sha = K._sha(str(folder / a))
+        verdicts = data / 'local' / 'charts' / 'verdicts.json'
+        verdicts.write_bytes(b'{"the":"bytes of the owner"}')
+        charts_verdict.load = lambda d: {'entries': {(sha, 1): {}}, 'dropped': 0, 'refused': None}
+
+        class Job:
+            data = {}
+
+            def cancelled(self):
+                return False
+
+            def __getattr__(self, name):
+                return lambda *x, **k: None
+
+        def purge(dry):
+            r = BS.purge(Job(), {'zones': ['fr'], 'what': ['caches'], 'dry': dry}, {'data': str(data)})
+            return r['removed']['fr']['files'], [w['count'] for w in r['warnings'] if w['code'] == 'kept-judged']
+        c.eq((purge(True), (folder / a).is_file(), (folder / b).is_file()), ((1, [1]), True, True), 'dry: one to remove, one kept, nothing touched', what='dry')
+        c.eq((purge(False), (folder / a).is_file(), (folder / b).is_file()), ((1, [1]), True, False), 'the judged chart is there, the other is gone', what='purge')
+        c.eq(verdicts.read_bytes(), b'{"the":"bytes of the owner"}', 'verdicts.json untouched, byte for byte', what='verdicts')
+        charts_verdict.load = lambda d: {'entries': {}, 'dropped': 0, 'refused': 'unreadable'}
+        c.eq((purge(False), (folder / a).is_file()), ((0, [1]), True), 'the verdicts cannot be read: every chart stays', what='fail closed')
+
+        import eaip_fr_package as P
+        rel = 'eaip/2026-11-26/' + a
+        c.ok(rel in K._doc(str(data))[0], K._doc(str(data)), 'still a click copy before the package', what='before')
+        P._claim(str(data), [rel])
+        c.eq((rel in K._doc(str(data))[0], rel in K._copies(str(data)), (folder / a).is_file()), (False, False, True), 'the taking claims it: off the clicks, the file stays', what='claim')
+        src = (c.root / 'tools' / 'eaip_fr_package.py').read_text(encoding='utf-8')
+        c.ok(src.count('_claim(data, ') >= 2 and 'chart_keep.claim(data, ' in src and 'chart_keep.claim(data, ' in (c.root / 'tools' / 'regen' / 'vfr.py').read_text(encoding='utf-8'), None,
+             'both takings of a package (and the shortcut « same package ») and the VFR reading claim what they want', what='writers')
+    finally:
+        charts_verdict.load = real
+        shutil.rmtree(tmp, ignore_errors=True)

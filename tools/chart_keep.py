@@ -7,9 +7,11 @@ What the ergonomist and Sécurisation ask (14 Dec 2026):
   a chart the pilot opens is read although this workstation never built its base; the launcher keeps only what it downloaded itself, and nothing that the SIA redirected elsewhere (`chart_cache`);
 - the copies made by a click are written down in `data/local/charts/opened.json` BEFORE the file is renamed into place, so that the listing takes them one by one: one chart never hides a package;
 - the bytes are read once, `%PDF-` and 32 MiB checked on them, a temporary file that no listing reads, a rename, never an overwrite, real folders only, 1 GiB left free, and a ceiling of their own
-  (CEILING): at the ceiling nothing more is copied, nothing is ever removed from data/.
+  (CEILING): at the ceiling the click copy opened longest ago leaves (17 Dec 2026, the one decided exception to « nothing is removed from data/ »). Only a file that a click made and nobody else
+  wanted since (opened.json AND copies.json, same fingerprint), never a chart of a package, a coding table or a chart the owner judged; anything unreadable: nothing is removed.
 Standard library only."""
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -38,6 +40,9 @@ STRIKES = 2          # a second reading absorbs a timeout or a cut; past that «
 MAX_FAILS = 5000          # as many as one reading takes (aero_chart_native.MAX_ORIGINALS)
 MAX_FAILS_BYTES = 512 * 1024
 MAX_TITLES = 200
+COPIES = ('local', 'charts', 'copies.json')      # { schema, copies: { rel: [sha256, last opened] } }: the click copies that may ever leave
+MAX_COPIES_BYTES = 4 * 1024 * 1024
+NO_ROOM = 'no-room'
 RETRY = 15
 _LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
 _STATE = threading.Lock()
@@ -99,22 +104,20 @@ def _doc(data):
     return {r for r in files[:L.MAX_OPENED] if isinstance(r, str) and L.REL.fullmatch(r)}, failed
 
 
-def _save(data, files, failed):
-    """Write the list of the clicks, a temporary file then a rename. → False when it cannot be written, or would be too big to be read again."""
+def _write(data, parts, doc, bound):
+    """A small JSON file of data/local/charts/, a temporary file then a rename. → False when it cannot be written, or would be too big to be read again."""
     base = os.path.realpath(data)
-    body = json.dumps({'schema': 1, 'files': sorted(files), 'failed': failed}, separators=(',', ':'), sort_keys=True).encode('utf-8')
-    if len(body) > L.MAX_OPENED_BYTES:
-        return False
-    if not _folders(base, L.OPENED[:-1]):
+    body = json.dumps(doc, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    if len(body) > bound or not _folders(base, parts[:-1]):
         return False
     temp = None
     try:
-        fd, temp = tempfile.mkstemp(prefix='.opened-', suffix='.tmp', dir=os.path.join(base, *L.OPENED[:-1]))
+        fd, temp = tempfile.mkstemp(prefix='.' + parts[-1] + '-', suffix='.tmp', dir=os.path.join(base, *parts[:-1]))
         with os.fdopen(fd, 'wb') as f:
             f.write(body)
-        for attempt in range(5):      # Windows refuses the rename while another thread reads the list: tried again, as for the chart file
+        for attempt in range(5):      # Windows refuses the rename while another thread reads the file: tried again, as for the chart file
             try:
-                os.replace(temp, os.path.join(base, *L.OPENED))
+                os.replace(temp, os.path.join(base, *parts))
                 break
             except PermissionError:
                 if attempt == 4:
@@ -128,21 +131,160 @@ def _save(data, files, failed):
         _drop(temp)
 
 
-def _mark(data, rel):
-    """Write `rel` down in the list of the copies made by clicks (the others that still exist are kept). → False when the ceiling would be passed or the list cannot be written."""
-    base = os.path.realpath(data)
-    opened, failed = _doc(data)
-    if opened is None:
+def _save(data, files, failed):
+    """Write the list of the clicks. → False when it cannot be written."""
+    return _write(data, L.OPENED, {'schema': 1, 'files': sorted(files), 'failed': failed}, L.MAX_OPENED_BYTES)
+
+
+def _small(data, parts, bound):
+    """The object of a small JSON file of data/: {} when there is none, None when it is there and cannot be read whole."""
+    path = os.path.join(os.path.realpath(data), *parts)
+    if not os.path.lexists(path):
+        return {}
+    if not A._chain_ok(data, parts[:-1]) or A._lstat_file(path, bound) is None:
+        return None
+    try:
+        doc, why = safe_json.loads(A._read_file(path, bound).decode('utf-8', 'replace'))
+    except OSError:
+        return None
+    return None if why or not isinstance(doc, dict) else doc
+
+
+def _copies(data):
+    """{ rel: [sha256, last opened (seconds)] } of the click copies with a record; {} with no file; None when it cannot be read."""
+    doc = _small(data, COPIES, MAX_COPIES_BYTES)
+    if doc == {}:
+        return {}
+    if doc is None or doc.get('schema') != 1 or not isinstance(doc.get('copies'), dict):
+        return None
+    return {r: v for r, v in list(doc['copies'].items())[:L.MAX_OPENED] if L.REL.fullmatch(r) and isinstance(v, list) and len(v) == 2
+            and isinstance(v[0], str) and A.SHA.fullmatch(v[0]) and type(v[1]) is int}
+
+
+def _record(data, copies):
+    return _write(data, COPIES, {'schema': 1, 'copies': copies}, MAX_COPIES_BYTES)
+
+
+def _listed(data):
+    """{ (root, name) } of the charts that the last complete taking of a package wrote down; None when that list is there and cannot be read."""
+    import eaip_fr_package as P
+    doc = _small(data, ('local', 'eaip', P.DONE_NAME), P.DONE_MAX)
+    if doc is None:
+        return None
+    if not doc:
+        return set()
+    if not all(isinstance(doc.get(root), list) for root in ('eaip', 'vac')):
+        return None
+    return {(root, name) for root in ('eaip', 'vac') for name in doc[root] if isinstance(name, str)}
+
+
+def claim(data, rels):
+    """A writer other than a click wants these files (a package took them, or found them there): they are click copies no more, and an old record never makes them removable again."""
+    rels = {r for r in rels if L.REL.fullmatch(r)}
+    if not rels:
+        return
+    with _LOCK:
+        copies = _copies(data)
+        if copies and rels & set(copies):      # the record first: were the list not written, the file still could not leave
+            _record(data, {r: v for r, v in copies.items() if r not in rels})
+        opened, failed = _doc(data)
+        if opened and rels & opened:
+            _save(data, opened - rels, failed)
+
+
+def _sha(path):
+    h, size = hashlib.sha256(), 0
+    try:
+        with open(path, 'rb') as f:
+            while block := f.read(1 << 20):
+                size += len(block)
+                if size > A.MAX_ORIGINAL:
+                    return None
+                h.update(block)
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def judged(data):
+    """The SHA-256 of the charts that carry a verdict or a hand calage of the owner (verdicts.json, and the export not delivered yet); None when one of them cannot be read whole."""
+    import charts_delivery
+    import charts_verdict
+    own, out = charts_verdict.load(data), charts_delivery.read_export(data)
+    if own['refused'] or own['dropped'] or out['refused'] or out.get('dropped'):
+        return None
+    return {k[0] for k in own['entries']} | {k[0] for k in out['entries']}
+
+
+def protected(path, spared):
+    """THE answer to « may a mass gesture remove this PDF? » (the eviction, base/purge, any gesture to come): True = it stays. `spared` = judged(data)."""
+    if spared is None:
+        return True
+    if not spared:
         return False
-    have, total = [], 0
-    for r in sorted(opened):
+    sha = _sha(path)
+    return sha is None or sha in spared
+
+
+def _room(data, rel, size):
+    """[rel] of the click copies to remove, the one opened longest ago first, so that `size` more bytes fit under CEILING and L.MAX_OPENED ([]: they fit already); None when they cannot:
+    then nothing is removed, and the window of the launcher says the two counts."""
+    base = os.path.realpath(data)
+    have = {}
+    for r in _doc(data)[0] or ():
         st = A._lstat_file(os.path.join(base, 'local', *r.split('/')), A.MAX_ORIGINAL)
         if st is not None and r != rel:
-            have.append(r)
-            total += st.st_size
-    if total >= CEILING or len(have) >= L.MAX_OPENED:
+            have[r] = st.st_size
+    total, count = sum(have.values()), len(have)
+    fits = lambda: total + size <= CEILING and count < L.MAX_OPENED
+    if fits():
+        return []
+    copies, listed, spared = _copies(data), _listed(data), judged(data)
+    out, kept = [], 0
+    if copies is not None and listed is not None and spared is not None and size <= CEILING:
+        for r in sorted((r for r in have if r in copies), key=lambda r: (copies[r][1], r)):
+            root, cycle, name = r.split('/')
+            path = os.path.join(base, 'local', root, cycle, name)
+            chart = (L.EAIP_NAME if root == 'eaip' else L.VAC_NAME).fullmatch(name)
+            if not chart or (root, name) in listed or not A._chain_ok(data, ('local', root, cycle)) or A._lstat_file(path, A.MAX_ORIGINAL) is None or _sha(path) != copies[r][0]:
+                continue
+            if protected(path, spared):
+                kept += 1
+                continue
+            out.append(r)
+            total -= have[r]
+            count -= 1
+            if fits():
+                return out
+    print(f'  cartes : plus de place pour les cartes ouvertes ({len(have)} gardées, {kept} protégées par un verdict, plafond {CEILING // (1024 * 1024)} Mio) ; rien n’est retiré.', flush=True)
+    return None
+
+
+def _evict(data, rels):
+    """Remove these click copies, one file at a time, forget them, and say which in the window of the launcher."""
+    base, gone = os.path.realpath(data), []
+    for r in rels:
+        try:
+            os.remove(os.path.join(base, 'local', *r.split('/')))
+            gone.append(r)
+        except OSError:
+            pass
+    if not gone:
+        return
+    opened, failed = _doc(data)
+    if opened is not None:
+        _save(data, opened - set(gone), failed)
+    _record(data, {r: v for r, v in (_copies(data) or {}).items() if r not in gone})
+    print(f"  cartes : {len(gone)} carte(s) ouverte(s) il y a le plus longtemps retirée(s) pour faire de la place : {', '.join(r.rsplit('/', 1)[1] for r in gone)}.", flush=True)
+
+
+def _mark(data, rel, sha):
+    """Write `rel` down in the list of the copies made by clicks, with its record. → False when the list cannot be written."""
+    opened, failed = _doc(data)
+    if opened is None or not _save(data, opened | {rel}, failed):
         return False
-    return _save(data, have + [rel], failed)
+    _record(data, {**(_copies(data) or {}), rel: [sha, int(time.time())]})
+    return True
 
 
 def _folders(base, parts):
@@ -168,8 +310,9 @@ def _drop(path):
             pass
 
 
-def keep(data, url, copy):
-    """Put the cached copy `copy` of the chart of `url` at its place in data/local/. → its path under data/local/ when the chart is there (now or already), or None (it stays in the cache)."""
+def keep(data, url, copy, said=None):
+    """Put the cached copy `copy` of the chart of `url` at its place in data/local/. → its path under data/local/ when the chart is there (now or already), or None (it stays in the cache;
+    NO_ROOM is added to `said` when that is why). A click on a chart already there renews the date of its record."""
     at = place(url)
     if at is None:
         return None
@@ -178,6 +321,9 @@ def keep(data, url, copy):
     base = os.path.realpath(data)
     with _LOCK:
         if locate(data, url) is not None:
+            copies = _copies(data)
+            if copies and rel in copies:
+                _record(data, {**copies, rel: [copies[rel][0], int(time.time())]})
             return rel
         if copy is None or not _folders(base, ('local', root, cycle)):
             return None
@@ -194,10 +340,18 @@ def keep(data, url, copy):
             fd, temp = tempfile.mkstemp(prefix='.opened-', suffix='.tmp', dir=folder)
             with os.fdopen(fd, 'wb') as f:
                 f.write(body)
-            if not _mark(data, rel) or os.path.lexists(target):
+            if _doc(data)[0] is None:
+                return None
+            leaving = _room(data, rel, len(body))
+            if leaving is None:
+                if said is not None:
+                    said.append(NO_ROOM)
+                return None
+            if not _mark(data, rel, hashlib.sha256(body).hexdigest()) or os.path.lexists(target):
                 return None
             os.rename(temp, target)
             temp = None
+            _evict(data, leaving)      # after the new copy passed every check and is in place
             return rel
         except OSError:
             return None
@@ -386,7 +540,7 @@ def note(data, originals, got, again=None):
     Nothing is counted either when the reader could not run (no library); a stopped pass, a reader not started and a disk error raise before this. Never an exception towards the reading."""
     if any(code == 'native-unavailable' for _source, code, _n in got.get('counts', ())):
         return
-    read, base, temp = got.get('pages') or {}, os.path.realpath(data), None
+    read = got.get('pages') or {}
     if originals and not any(s in read for s in originals):
         try:
             witness = _witness(data, originals)
@@ -402,18 +556,8 @@ def note(data, originals, got, again=None):
                 new.pop(sha, None)
             else:
                 new[sha] = min(new.get(sha, 0) + 1, STRIKES)
-        if new == known or not _folders(base, FAILS[:-1]):
-            return
-        try:
-            fd, temp = tempfile.mkstemp(prefix='.unread-', suffix='.tmp', dir=os.path.join(base, *FAILS[:-1]))
-            with os.fdopen(fd, 'wb') as f:
-                f.write(json.dumps({'schema': 1, 'tool': L.tool_print(), 'failed': dict(list(new.items())[-MAX_FAILS:])}, separators=(',', ':')).encode('utf-8'))
-            os.replace(temp, os.path.join(base, *FAILS))
-            temp = None
-        except OSError:
-            pass
-        finally:
-            _drop(temp)
+        if new != known:
+            _write(data, FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': dict(list(new.items())[-MAX_FAILS:])}, MAX_FAILS_BYTES)
 
 
 def state(data, today):
@@ -488,13 +632,14 @@ def _run(data, jobs, sleep):
 
 
 def after(data, jobs):
-    """What chart_cache.post does with a chart it answers: give it its place in data/local/ (the entry of the cache is then removed) and have it read. → 'reading' (a read is queued), or None
+    """What chart_cache.post does with a chart it answers: give it its place in data/local/ (the entry of the cache is then removed) and have it read. → 'reading' (a read is queued), 'no-room', or None
     or 'later' (kept, to be read by the next « Lire les cartes »), None (nothing to say: already read, or no place in data/local/). Never an exception towards the answer."""
     def then(url, copy):
         try:
-            rel = keep(data, url, copy)
+            said = []
+            rel = keep(data, url, copy, said)
             if not rel:
-                return None
+                return said[0] if said else None
             _drop(copy)
             if rel in unread(data):
                 man = L.read_manifest(data)

@@ -67,7 +67,7 @@
       if (!LOCAL.test(link) || /\.\.|\/\/|%2e|%2f|%5c|%25/i.test(link)) return null;
       return {
         link,
-        kept: a.kept === 'reading' || a.kept === 'later' ? a.kept : null
+        kept: ['reading', 'later', 'no-room'].includes(a.kept) ? a.kept : null
       };
     } catch {
       return null;

@@ -168,6 +168,8 @@ def fetch(job, args, ctx):
     failed = []
     not_published = set(read_state(data, cycle)) & set(icaos)  # SOG-0191 : ce que le SIA ne publie pas, retenu d'une passe à l'autre (« reprendre où il s'est arrêté » sait ce qui manque vraiment)
     view.set(state='fetching', total=len(icaos))
+    import chart_keep      # these VACs are wanted by this reading: click copies no more, never removed to make room
+    chart_keep.claim(data, [f'vac/{os.path.basename(folder)}/AD-2.{icao}.pdf' for icao in icaos])
     for n, icao in enumerate(icaos):
         if job.cancelled():
             break

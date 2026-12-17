@@ -804,7 +804,8 @@ def purge(job, args, ctx):
     view = _View(job, {z: {'state': 'waiting', 'files': 0, 'bytes': 0} for z in zones})
     _step(job, 0, len(zones))
     removed, kept, unsafe_n, failed_zones = {}, 0, 0, 0
-    cancelled = False
+    import chart_keep      # the one answer to « may this PDF be removed? »
+    spared, judged, cancelled = chart_keep.judged(data), 0, False
     for n, z in enumerate(zones):
         if job.cancelled():
             cancelled = True
@@ -830,6 +831,9 @@ def purge(job, args, ctx):
                 continue
             if not _inside(full, base):
                 unsafe_n += 1
+                continue
+            if rel.lower().endswith('.pdf') and chart_keep.protected(full, spared):
+                judged += 1
                 continue
             try:
                 nbytes = os.lstat(full).st_size
@@ -863,6 +867,7 @@ def purge(job, args, ctx):
         warnings.append({'code': 'kept-tracked', 'count': kept})
     if unsafe_n:
         warnings.append({'code': 'unsafe-path', 'count': unsafe_n})
+    warnings += [{'code': code, 'count': n} for code, n in (('kept-judged', judged),) if n]
     if 'sources' in what and 'fr' in zones:
         warnings.append({'code': 'shared-fr'})  # les contours des FIR de France (XML_SIA) servent la construction de toutes les zones
     reason = 'cancelled' if cancelled else 'failed' if failed_zones and failed_zones == len(zones) else 'partial' if failed_zones else None

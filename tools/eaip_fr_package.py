@@ -289,6 +289,11 @@ def _source(pick):
     return _ZipSource(pick['path']) if pick['kind'] == 'zip' else _FolderSource(pick['path'])
 
 
+def _claim(data, rels):
+    import chart_keep
+    chart_keep.claim(data, rels)
+
+
 def take(data, dirs, calendar, icaos=None):
     """Copies the most recent package in force (cycle ≤ `calendar`) into data/local/eaip/<its cycle>/: the menu, the AD 2 pages and the PDFs proc_sia reads, for every aerodrome of the menu or for `icaos` only.
     Returns None without a package in force, else { name (the file or folder name, never a path), cycle, copied, unchanged, bytes, aerodromes, vac }. ValueError if the package cannot be read."""
@@ -299,6 +304,7 @@ def take(data, dirs, calendar, icaos=None):
     cache.mkdir(parents=True, exist_ok=True)
     html = pick['base'] + 'html/eAIP/'
     copied = unchanged = total = 0
+    mine = []      # the charts this taking wants: click copies no more (tools/chart_keep.py)
     try:
         with _source(pick) as src:
             menu = src.read(html + proc_sia.MENU_NAME, PAGE_MAX)
@@ -334,6 +340,7 @@ def take(data, dirs, calendar, icaos=None):
                     continue
                 for name in wanted:
                     target = safe_path(cache, name)
+                    mine.append(f"eaip/{pick['cycle']}/{name}")
                     if target.is_file():
                         unchanged += 1
                         continue
@@ -350,6 +357,8 @@ def take(data, dirs, calendar, icaos=None):
                 _write_vac_index(cache, pick, vac)
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # a damaged zip (bad deflate data), deflate64 (Windows' Explorer) or an encrypted one: said as unreadable
         raise ValueError(f'unreadable: {type(e).__name__}') from None
+    finally:
+        _claim(data, mine)
     return {'name': pick['name'], 'cycle': pick['cycle'], 'copied': copied, 'unchanged': unchanged, 'bytes': total, 'aerodromes': done, 'vac': len(vac)}
 
 
@@ -435,6 +444,8 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
     sig = _signature(pick)
     known = _done(eaip, vac, sig)
     if known is not None:                 # the same package, all of it already here: not one page of it read again
+        import chart_keep
+        chart_keep.claim(data, [f"{root}/{pick['cycle']}/{name}" for root, name in chart_keep._listed(data) or ()])
         return {'name': pick['name'], 'cycle': pick['cycle'], **dict(n, unchanged=known), 'stopped': False}
     got = {'eaip': [], 'vac': []}
 
@@ -488,6 +499,8 @@ def take_charts(data, dirs, calendar, cancelled=None, progress=None):
                         put(src, vac, name, folder + name)
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, KeyError, EOFError, RuntimeError) as e:      # as in take: said as unreadable
         raise ValueError(f'unreadable: {type(e).__name__}') from None
+    finally:
+        _claim(data, [f"{root}/{pick['cycle']}/{name}" for root in got for name in got[root]])
     if not stopped:                       # a complete copy only: a stopped one is read again at the next pass
         eaip.parent.mkdir(parents=True, exist_ok=True)
         _write(eaip.parent / DONE_NAME, json.dumps({'package': sig, **got}, ensure_ascii=True, separators=(',', ':')).encode('ascii'))

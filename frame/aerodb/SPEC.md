@@ -3562,3 +3562,4 @@ virtue of matching this grammar.
   read). Never said as « none ».
 - The reader of the workstation computes candidates and does not keep them: keeping them and reading the PDFs again is a decision of the user, not taken.
 
+**The click copies at the ceiling** (17 December 2026, K1879, K1882; `tools/chart_keep.py`): the exception to « nothing is removed from data/ ». The click copy opened longest ago leaves (`data/local/charts/copies.json`), never one of a package, a coding table or a judged one; anything unreadable, nothing. `base/purge` keeps the judged PDFs and says `kept-judged`.
