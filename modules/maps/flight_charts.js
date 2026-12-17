@@ -433,13 +433,32 @@ export async function foldData(A, side, icao, p, local) {
   // « gardée sur ce poste » se relit de l'index à chaque lecture du bloc : une page de l'index EST la carte (son fichier lu ici, filePages). Jamais d'une variable de la
   // session seule : revenir sur la page la redit (le relais, 17/12, sur le Mac de l'utilisateur : LFRN, K1881)
   for (const r of [...rows, ...subs.flatMap(s => s.rows)]) r.here = filePages(pages, r.url, r.cycle).length > 0;
-  const unread = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread',
-    known = pages?.state === 'ok' && canLay() && !unread;
+  // « Cartes pas encore lues. » ne se dit que si AUCUNE carte du terrain n'est lue (l'ergonome, 17/12, K1891) : une seule page de l'index suffit à la taire. Chaque
+  // carte encore à lire dit alors SA marque (« gardée sur ce poste : elle sera lue par « Lire les cartes »… », keptOf), par son nom (AeroDB chartsLocal
+  // unreadAt, ef36bf2188) ; une carte qu'aucune lecture n'a prise (unreadable) s'ouvre par son titre, sans geste ni ligne de cause. Les titres sont un texte
+  // de tiers : comparés au nom du fichier, jamais écrits.
+  const all = [...rows, ...subs.flatMap(s => s.rows)],
+    some = pages?.state === 'ok' && Array.isArray(pages.pages) && pages.pages.length > 0,
+    raw = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread',
+    named = k => new Set(Array.isArray(local?.[k]?.[icao]) ? local[k][icao] : []),
+    todo = named('unreadAt'),
+    none = named('unreadable');
+  for (const r of all) {
+    r.todo = some && todo.has(stemOf(r.url));
+    r.noread = none.has(stemOf(r.url));
+    if (r.noread) r.lay = null;
+  }
+  // « Lecture des cartes de ce poste en cours. » reste au niveau du terrain (l'ergonome, 17/12) : sur l'état brut, même quand une carte est déjà lue ; tant
+  // qu'elle tourne, les lignes ne disent pas de cause (elle peut encore changer)
+  const reading = raw && typeof A?.chartReadCause === 'function' && (await quiet(() => A.chartReadCause(icao))) === 'reading',
+    unread = raw && !some,
+    known = pages?.state === 'ok' && canLay() && !unread && !reading;
   // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
   // ligne du terrain le dit)
   if (known) {
-    for (const r of [...rows, ...subs.flatMap(s => s.rows)])
-      if (!r.lay && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR')) Object.assign(r, chartCause(r, pages, local, icao));
+    for (const r of all)
+      if (!r.lay && !r.noread && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR')) Object.assign(r, chartCause(r, pages, local,
+        icao));
   }
   return {
     icao,
@@ -447,7 +466,7 @@ export async function foldData(A, side, icao, p, local) {
     subs,
     unread,
     // la quatrième cause (AeroDB.chartReadCause, 6d4cf3af74) : le terrain pas encore lu en entier ET la lecture des cartes qui tourne — elles le seront sans rien faire
-    reading: unread && typeof A?.chartReadCause === 'function' && (await quiet(() => A.chartReadCause(icao))) === 'reading',
+    reading,
     known,
     // SOG-0843 (14 déc.) : de quoi dire la CAUSE quand rien ne se superpose — les feuilles VAC et IAC lues sur ce poste, l'atlas absent, la lecture des PDF du lanceur (true / false / null : pas dit)
     read: pages?.state === 'ok' ? {
@@ -642,14 +661,17 @@ function pageAt(read, ids, icao) {
 
 /** L'état « gardée » d'une ligne : 'kept' quand l'index du poste porte sa carte (r.here, relu à chaque lecture du bloc : la même source au retour sur la page) ;
  *  sinon la réponse du lanceur à un clic de CETTE session (S.chKept : 'reading', il la lit ; 'later', à la prochaine lecture ; 'kept'), le temps que l'index la porte ; null. */
-const keptOf = r => r.here ? 'kept' : S.chKept?.get(r.url) || null;
+const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) === 'reading' ? 'reading' : r.todo ? 'later' : S.chKept?.get(r
+    .url) ||
+  null;
 
 /** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'later' (absente, et le lanceur ne la lira qu'à
  *  la mise à jour : ses lecteurs sont anciens), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
  *  pas calée) ; rien quand le lanceur lit encore la carte ouverte (ou la lira à la mise à jour) : sa ligne le dit d'abord. */
 function causeOf(r) {
   const kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r);
-  return !r.lay && ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !== 'later' ? r
+  return !r.lay && !r.noread && ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !==
+    'later' ? r
     .why : '';
 }
 /** Les causes que deux lignes ou plus d'un même groupe partagent (l'ergonome, 15/12) : chaque ligne dit alors la cause courte et la phrase vient une fois au pied. */
@@ -790,7 +812,7 @@ export function termBody(scope, d) {
       s: 'VAC'
     }))}</p>` : '',
     pdfCause = d.pdf === false && !!d.pdfCause && d.vacHere !== false && vacRow,
-    unread = d.unread && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread${d.reading ? '="reading"' : ''}>${esc(tt(d.reading ? TX.adChReading : TX.adChUnread))}</p>` : '',
+    unread = (d.unread || d.reading) && !pdfCause ? `<p class="f-muted mp-fl-say" data-charts-unread${d.reading ? '="reading"' : ''}>${esc(tt(d.reading ? TX.adChReading : TX.adChUnread))}</p>` : '',
     subs = d.subs.map(s => {
       const id = `${scope}:${d.icao}:${s.key}`,
         subOld = allOld === null ? oldCycle(s.rows) : null,
@@ -846,7 +868,7 @@ export function chartsHtml(phase, done) {
       arr: TX.adProcArr,
       altn: TX.flFoldAltn
     },
-    html = ['dep', 'arr', 'altn'].filter(k => termRows(folds[k]).length || folds[k]?.unread).map(k => {
+    html = ['dep', 'arr', 'altn'].filter(k => termRows(folds[k]).length || folds[k]?.unread || folds[k]?.reading).map(k => {
       const f = folds[k];
       // le pli commun de la suite (frame/lib/fold.js) ; l'ouverture est celle de ce bloc (openFold), jamais retenue ailleurs
       return fold({

@@ -70,7 +70,7 @@ export function adChartsHtml(icao, done) {
   S.adCharts.done = done;
   const d = S.adCharts.data;
   if (!d) return '';
-  if (!d.unread && !termRows(d).length) return '';
+  if (!d.unread && !d.reading && !termRows(d).length) return '';
   return `<section class="mp-fl-grp mp-ad-charts" data-ad-charts><h3 class="mp-fl-h">${esc(tt(TX.adCharts))}</h3>${termBody('ad', d)}</section>`;
 }
 

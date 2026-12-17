@@ -25,6 +25,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: « Charts not read yet. » no longer condemns an aerodrome whose charts are read but one** (the user, the Mac, LFRN; the ergonomist, 17 Dec 2026; case K1891): the line is said only when no chart of the aerodrome is read; otherwise the chart still to read says it on its own row, named by AeroDB, and a chart no reading took opens by its title without a cause.
 - **Map: « gardée sur ce poste » no longer disappears when the pilot comes back to the page** (the user, 17 Dec 2026, LFRN; case K1881): the state is read again from the index of the workstation each time the charts of an aerodrome are read, no longer from a memory of the visit that a new visit forgot.
 - **The charts have 2 GiB instead of 500 MB** (K1877): the cache of the launcher and the copies made by opening a chart. A ceiling already set by hand is kept.
 - **A chart that no reading can take no longer stays « to be read » for ever** (SOG-0941, K1876). After two failed readings by a reader shown to work (K1878: a station where every reading fails counts nothing) it leaves the count and is named per aerodrome; new readers or a new edition start again. A chart with nothing to overlay is read, as before. The charts still to be read are named per aerodrome too. The page lines are still to be written.

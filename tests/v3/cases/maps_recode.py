@@ -9783,7 +9783,7 @@ _D388_SET = r"""([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https
   const page = (sha, genres, title, geo) => ({ sha256: sha.repeat(64), page: 1, aerodrome: 'LFXA', genres, title, state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo });
   const ils = apps.find(r => r.name === 'ILS RWY 27');
   A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : o.pages ? { state: o.pages } : { state: 'ok', built: '2026-12-09T08:00:00Z',
-    pages: [page('a', ['VAC'], 'AD-2.LFXA', o.cal.includes('VAC') ? o.geo : null), page('b', ['ADC'], 'LFXA — CARTE D’AÉRODROME INVENTÉE', o.cal.includes('ADC') ? o.geo : null),
+    pages: o.none ? [] : [page('a', ['VAC'], 'AD-2.LFXA', o.cal.includes('VAC') ? o.geo : null), page('b', ['ADC'], 'LFXA — CARTE D’AÉRODROME INVENTÉE', o.cal.includes('ADC') ? o.geo : null),
       ...(ils ? [page('c', ['APP'], 'ILS RWY 27 — carte inventée', o.cal.includes('ILS') ? o.geo : null)] : [])],
     procedures: ils ? { [ils.id]: { pages: [{ sha256: 'c'.repeat(64), page: 1, by: 'name' }], overlay: o.cal.includes('ILS') ? { sha256: 'c'.repeat(64), page: 1 } : null } } : {} };
   A.procedures = async icao => icao === 'LFXA' ? recs.map(r => ({ ...r })) : [];
@@ -9892,7 +9892,7 @@ def d388(c):
         c.wait(300)
         c.shot(f'D388_standard_{c.width}_fr_approches_non_superposables.png')      # the Approches fold: each row its cause (SOG-0843 lot B)
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
-    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True})
+    m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True, 'none': True})   # no chart of it read (K1891: one read silences the line)
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
          ['Cartes pas encore lues.', 'Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', [], [None, None, None]],
          'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the line of the aerodrome, one VAC, the singular', what='unread')
@@ -16858,7 +16858,7 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
   const page = (sha, genres, title, g, more = {}) => ({ sha256: sha.repeat(64), page: 1, aerodrome: 'LFXA', genres, title, titleFrom: 'page', state: 'current', cycle: '2026-11-26', bytes: o.size, georef: g, ...more });
   const key = s => ({ sha256: s.repeat(64), page: 1, by: ['name'] });
   A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : { state: 'ok', built: '2026-12-14T08:00:00Z',
-    pages: [page('a', ['VAC'], 'AD-2.LFXA', geo), page('c', ['IAC'], 'ILS RWY 27 — carte inventée', ils, o.verified ? {} : { confirmed: 3 }),
+    pages: o.none ? [] : [page('a', ['VAC'], 'AD-2.LFXA', geo), page('c', ['IAC'], 'ILS RWY 27 — carte inventée', ils, o.verified ? {} : { confirmed: 3 }),
       page('d', ['IAC'], 'RNP RWY 27 — carte inventée', null, { why: o.why || 'few-graduations' }), page('e', ['IAC'], 'LOC RWY 27 — carte inventée', null, { why: 'contradicted' }),
       page('f', ['IAC'], 'NDB RWY 09 — feuille 1', geo), page('9', ['IAC'], 'NDB RWY 09 — feuille 2', geo),
       page('b', ['IAC'], 'RNAV RWY 09 — carte inventée', geo),
@@ -16872,6 +16872,7 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
   const unread = () => o.unread || !!window.__k178xUnread;
   // o.localCycle, o.localOld: the cycle of the charts of the workstation and whether it is older than the one in force (the past cycle, K1783)
   A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: unread() ? 'unread' : 'read' }, reading: !!o.reading, readersOld: !!o.readersOld,
+    unreadAt: window.__k178xTodo ? { LFXA: window.__k178xTodo } : {},
     cycle: o.localCycle || null, outdated: !!o.localOld });
   A.chartReadCause = async icao => icao !== 'LFXA' ? null : unread() ? (o.reading ? 'reading' : 'unread') : 'read';
   // the phrase a, cause 1: the gesture « ouvrir la carte » as the launcher answers it (chart_keep.after): 'reading' — read at once, its page enters the index of its
@@ -16879,7 +16880,7 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
   if (o.open) A.openChart = (url, opts) => { window.__k178xOpened = url;
     // o.openAs: what the read gives (K1788: a SID, read and not calibrated — AeroDB calibrates none); default an IAC calibrated
     if (o.open === 'reading') setTimeout(() => { window.__k178xRead = [{ t: url.split('/').pop().replace(/\.pdf$/, ''), cal: true, ...(o.openAs || {}) }] }, 800);
-    else window.__k178xUnread = true;
+    else { window.__k178xUnread = true; window.__k178xTodo = [url.split('/').pop().replace(/\.pdf$/, '')] }   // on the disk, named by the launcher (unreadAt)
     return Promise.resolve({ via: 'launcher', kept: o.open }) };
   else delete A.openChart;
   // the original: the invented PDF of D384 (a pale box, a red square at its corner (x0, y1), a blue one at (x1, y0)), so that the chart laid is SEEN
@@ -17166,7 +17167,7 @@ def k1782(c):
     o = _k178x_open(c)
     only = ['ILS RWY 27', 'VOR RWY 09']
     # 1. read at once: the sentence, the gesture, what the row says next, then « Superposer » once read
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': only, 'open': 'reading'})
     c.eq(c.js(_K1782_ROW), {'why': one, 'kept': None, 'lay': False}, 'before: « ouvrez-la, le lanceur la garde et la lit. »', what='reading: before')
     c.eq(c.js(_K1782_TAP), True, 'the gesture: the chart opened through the launcher', what='reading: opened')
@@ -17177,7 +17178,7 @@ def k1782(c):
     if c.lang == 'fr':
         c.shot(f'K1782_standard_{c.width}_fr_lue.png')
     # 2. old readers: the sentence says the update, the gesture keeps it, the card reopened says « pas encore lues », the update gives « Superposer »
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': only, 'open': 'later', 'readersOld': True})
     c.eq(c.js(_K1782_ROW), {'why': later, 'kept': None, 'lay': False}, 'before: « ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures pour la superposer. »',
          what='later: before')
@@ -17189,14 +17190,16 @@ def k1782(c):
         c.shot(f'K1782_standard_{c.width}_fr_gardee_sera_lue.png')
     _k1782_reopen(c)
     line = "() => { const e = document.querySelector('[data-ad-charts] [data-charts-unread]'); return e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null }"
-    c.eq([c.js(line), c.js(_K1782_ROW)['why']], [unread, None], 'the card reopened: « Cartes pas encore lues. », the row silent — as the sentence said', what='later: reopened')
+    c.eq([c.js(line), c.js(_K1782_ROW)], [None, {'why': None, 'kept': later_kept, 'lay': False}],
+         'the card reopened: other charts of the aerodrome are read, so no « Cartes pas encore lues. » (the ergonomist, 17/12, K1891); the row says it is kept, to be read by '
+         '« Lire les cartes » — named by the launcher (unreadAt), nothing kept of the gesture', what='later: reopened')
     if c.lang == 'fr':
         c.shot(f'K1782_standard_{c.width}_fr_pas_encore_lues.png')
-    c.js("() => { window.__k178xRead = [{ t: 'LFXA.APP.VORRWY09.09', cal: true }]; delete window.__k178xUnread; return true }")   # the update in Data
+    c.js("() => { window.__k178xRead = [{ t: 'LFXA.APP.VORRWY09.09', cal: true }]; delete window.__k178xUnread; delete window.__k178xTodo; return true }")   # the update in Data
     _k1782_reopen(c)
     c.eq(c.js(_K1782_ROW), {'why': None, 'kept': None, 'lay': True}, 'after the update: « Superposer »', what='later: laid')
     # 3. two of a group: the short cause on each row, the sentence once at the foot, in the plural
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VPT RWY 09']})
     c.eq([r for r in c.js(_K178X_WHY) if r[1]], [['VOR RWY 09', 'absent', short, True], ['VPT RWY 09', 'absent', short, True]],
          'two charts of the group: the short cause, grey, on each row (red before: the whole sentence twice)', what='rows')
@@ -17301,8 +17304,10 @@ def k1785(c):
     _d431_card(c, {**o, 'unread': True, 'reading': True})
     c.eq(c.js(line), ['reading', reading], 'the reading under way: said (red before: « pas encore lues », as if something had to be done)', what='reading')
     c.eq([r for r in c.js(_K178X_WHY) if r[1]], [], 'no cause on the rows while the aerodrome is not all read', what='rows')
+    _d431_card(c, {**o, 'unread': True, 'reading': False, 'none': True})   # no chart of the aerodrome read (one read silences the line: K1891)
+    c.eq(c.js(line), ['', unread], 'nothing running, no chart read: « pas encore lues »', what='unread')
     _d431_card(c, {**o, 'unread': True, 'reading': False})
-    c.eq(c.js(line), ['', unread], 'nothing running: « pas encore lues »', what='unread')
+    c.eq(c.js(line), None, 'nothing running, charts of the aerodrome read: the line is silent, each chart says its own state (the ergonomist, 17/12, K1891)', what='some read')
     c.check_errors()
 
 
@@ -17430,7 +17435,7 @@ def k1788(c):
     noauto = _K1787[c.lang][0]
     o = _k178x_open(c)
     # 1. absent: its cause, the gesture, « lecture en cours », then the true cause once read
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'open': 'reading', 'openAs': {'cal': False, 'genres': ['SID']}})
     c.eq(c.js(_K1788_ROW), {'why': one, 'kept': None, 'lay': False}, 'before: the cause of absence, as an IAC (red before: the row said nothing)', what='absent: before')
     c.eq(c.js(_K1787_GROUP), None, 'no line « pas encore superposables » under the fold', what='absent: no fold line')
@@ -17444,7 +17449,7 @@ def k1788(c):
     c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why=noauto]')", timeout=20000, what='the chart read')
     c.eq(c.js(_K1788_ROW), {'why': noauto, 'kept': None, 'lay': False}, 'once read: the TRUE cause, « pas de calage automatique… » (K1787)', what='absent: read')
     # 2. old readers: « Lire les cartes », its link, never « pour la superposer »
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xOpened; return true }")
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readersOld': True})
     c.eq(c.js(_K1788_ROW)['why'], W['later'][0], 'old readers: « Lire les cartes », without « pour la superposer »', what='later')
     c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-chart-why='later']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]],
@@ -18290,4 +18295,59 @@ def k1881(c):
         c.js("() => { document.querySelector('.mp-follow [data-chart-kept]').scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)
     c.shot(f'K1881_standard_{c.width}_fr_back.png')
+    c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------------------------------------------------------
+# K1891: « Cartes pas encore lues. » only when NO chart of the aerodrome is read; otherwise each chart still to read says it on its own row (AeroDB unreadAt)
+_K1891_SEE = r"""() => { const f = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep]'), T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return { line: T(f?.querySelector('[data-charts-unread]')), reading: f?.querySelector('[data-charts-unread]')?.dataset.chartsUnread || null,
+    rows: f ? [...f.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, li.querySelector('[data-chart-kept]')?.dataset.chartKept || null,
+      !!li.querySelector('[data-chart-why]'), !!li.querySelector('[data-lay]'), !!li.querySelector('.mp-fl-open')]) : null } }"""
+_K1891_PAGE = {'sha256': 'd' * 64, 'page': 1, 'aerodrome': 'LFRS', 'title': 'AD_2_LFRS_ADC_01', 'titleFrom': 'file', 'genreFrom': 'file', 'state': 'current',
+               'genres': ['ADC'], 'georef': None}
+_K1891_LOCAL = {'state': 'ok', 'onDisk': 4, 'read': 2, 'calibrated': 0, 'vac': 1, 'vacAt': ['LFRS'], 'aerodromes': {'LFRS': 'unread', 'LFML': 'read'},
+                'unreadAt': {'LFRS': ['vac']}, 'unreadable': {'LFRS': ['AD_2_LFRS_APDC_01']}}
+
+
+@case('K1891', 'The aerodrome of the panel: « Cartes pas encore lues. » is said only when NO chart of the aerodrome is read; as soon as one is, the line is silent and the chart '
+      'still to read says it on its own row (« gardée sur ce poste : elle sera lue par « Lire les cartes »… »), named by AeroDB (chartsLocal unreadAt); a chart that no '
+      'reading took (unreadable) opens by its title, without « Superposer » nor a line of cause; « Lecture des cartes de ce poste en cours. » stays at the aerodrome', 'K',
+      tags=('maps',), designs=('standard',), night=False,
+      rule='the user (the Mac, after the hotfix, LFRN): « Charts not read yet. » at the head while ADC, GMC and the approaches were read and calibrated, the VAC alone '
+           'not read; the ergonomist (17 Dec 2026, through the relay): no new word, no « partly » state — the rule of 14/12, one line of cause per kind, the first that '
+           'holds; adChUnread only when no chart is read; adChReading stays at the aerodrome; a chart that no reader takes is not « not read »')
+def k1891(c):
+    _d38x_open(c)
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-17T08:00:00Z', 'pages': [_K1891_PAGE], 'procedures': {}}, ''])
+    c.js(_D387_LOCAL, _K1891_LOCAL)
+    _d38x_redraw(c)
+    c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind]').length >= 4", timeout=10000, what='the charts of LFRS')
+    c.wait(600)
+    a = c.js(_K1891_SEE)
+    c.eq(a['line'], None, 'one chart of LFRS is read: « Cartes pas encore lues. » is silent (red before: said at the head)', what=str(a))
+    rows = {r[0]: r[1:] for r in a['rows']}
+    c.eq(rows.get('VAC'), ['later', False, False, True], 'the VAC still to read says it on its row: « gardée sur ce poste : elle sera lue par « Lire les cartes »… »', what=str(a))
+    c.eq(rows.get('ADC'), ['kept', False, False, True], 'the ADC read (in the index) is kept on this workstation', what=str(a))
+    c.eq(rows.get('APDC'), [None, False, False, True], 'the APDC that no reading took opens by its title: no mark, no cause, no « Superposer »', what=str(a))
+    if c.width < 1000:
+        c.js("() => { document.querySelector('.mp-follow li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")
+        c.wait(300)
+    c.shot(f'K1891_standard_{c.width}_fr_one_unread.png')
+    # no chart of LFRS read: the line of the aerodrome, and no mark on the rows (it says it once)
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-17T08:00:00Z', 'pages': [], 'procedures': {}}, ''])
+    c.js(_D387_LOCAL, _K1891_LOCAL)
+    _d38x_redraw(c, fold=False)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] [data-charts-unread]')", timeout=10000, what='the line of the aerodrome')
+    b = c.js(_K1891_SEE)
+    c.eq([b['line'], b['reading']], ['Cartes pas encore lues.', None], 'no chart of LFRS read: « Cartes pas encore lues. »', what=str(b))
+    c.eq([r[1] for r in b['rows'] if r[0] == 'VAC'], [None], 'and the VAC row does not say it a second time', what=str(b))
+    # the reading under way: said at the aerodrome, even with a chart already read
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-17T08:00:00Z', 'pages': [_K1891_PAGE], 'procedures': {}}, ''])
+    c.js(_D387_LOCAL, _K1891_LOCAL)
+    c.js("() => { window.__mp.S.ctx.aerodb.chartReadCause = async () => 'reading'; return true }")
+    _d38x_redraw(c, fold=False)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] [data-charts-unread=reading]')", timeout=10000, what='the reading under way')
+    d = c.js(_K1891_SEE)
+    c.eq(d['line'], 'Lecture des cartes de ce poste en cours.', 'the reading under way stays at the aerodrome, a chart already read or not', what=str(d))
     c.check_errors()
