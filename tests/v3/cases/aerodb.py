@@ -33236,7 +33236,8 @@ def k1876(c):
         good, bad = files[rels[0]]['sha256'], files[rels[1]]['sha256']
         L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {good: {'pages': 1, 'boxes': {}, 'native': {}}}})
         said = lambda: (lambda s: (s['onDisk'], s['read'], s['aerodromes'].get('LFZZ'), s['unreadable']))(K.state(str(data), day))
-        failed = lambda counts=(): K.note(str(data), {bad: 'x'}, {'pages': {}, 'counts': list(counts)})
+        well = lambda w: {'pages': {s: 1 for s in w}}      # the reader still reads the chart it read before
+        failed = lambda counts=(): K.note(str(data), {bad: 'x'}, {'pages': {}, 'counts': list(counts)}, well)
         failed()
         c.eq(said(), (2, 1, 'unread', {}), 'one failure: still to be read', what='once')
         c.eq(K.state(str(data), day)['unreadAt'], {'LFZZ': ['AD-2.LFZZ']}, 'and it is named, so that the card says which one (the other is read)', what='which one')
@@ -33286,3 +33287,52 @@ def k1877(c):
         c.eq((folder / 'limit.json').read_text(encoding='ascii'), '{"mio": 500}', 'and it is not rewritten', what='kept')
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+@case('K1878', 'A reader that fails on EVERYTHING writes no chart off: a pass that reads none counts a fault only when a chart already read is read again', 'K', tags=('aerodb',), static=True,
+      rule='Sécurisation, 17 Dec 2026 (the Mac of the morning: every reading failed); red before: two such passes took every chart out of the charts to read')
+def k1878(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_keep as K
+    day = '2026-12-17'
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1878-'))
+    try:
+        data = tmp / 'data'
+        rels = ('eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf', 'vac/2026-11-26/AD-2.LFZY.pdf')
+        for rel in rels:
+            (data / 'local' / rel).parent.mkdir(parents=True, exist_ok=True)
+            (data / 'local' / rel).write_bytes(b'%PDF-1.4 ' + rel.encode())
+        K._save(str(data), list(rels), {})
+        _rows, files = L.scan(str(data), day, L.read_manifest(str(data)), A.Counts())
+        good, b1, b2 = (files[r]['sha256'] for r in rels)
+        two = {b1: 'x', b2: 'y'}
+        none = {'pages': {}, 'counts': [('native', 'native-unreadable', 2)]}
+        asked = []
+
+        def broken(w):
+            asked.append(sorted(w))
+            return {'pages': {}, 'counts': []}
+        K.note(str(data), two, none, broken)
+        K.note(str(data), two, none, broken)
+        c.eq((K.fails(str(data)), asked), ({}, []), 'nothing read yet by these readers: no witness, nothing counted', what='no witness')
+        L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {good: {'pages': 1, 'boxes': {}, 'native': {}}}})
+        K.note(str(data), two, none, broken)
+        K.note(str(data), {b1: 'x'}, none, broken)
+        c.eq((K.fails(str(data)), asked), ({}, [[good], [good]]), 'the chart read before is not read either: the station is broken, not the PDFs (one PDF or several)', what='broken station')
+        K.note(str(data), two, none, None)
+        K.note(str(data), two, none, lambda w: (_ for _ in ()).throw(OSError('disk')))
+        c.eq(K.fails(str(data)), {}, 'no way to prove it, or the proof raises: nothing', what='no proof')
+        K.note(str(data), two, {'pages': {b1: 1}, 'counts': []}, broken)
+        c.eq(K.fails(str(data)), {b2: 1}, 'one PDF of the pass read: the other one is at fault, no witness asked', what='partial')
+        K.note(str(data), {b2: 'y'}, none, lambda w: {'pages': {s: 1 for s in w}})
+        c.eq(K.fails(str(data)), {b2: 2}, 'the witness is read: a lone broken chart is still counted, and leaves the count at the second fault', what='lone broken')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

@@ -366,12 +366,34 @@ def fails(data):
     return {s: n for s, n in list(said.items())[:MAX_FAILS] if A.SHA.fullmatch(s) and type(n) is int and 1 <= n <= STRIKES}
 
 
-def note(data, originals, got):
-    """One pass of the reader over `originals` ({ sha256: path }): a PDF it gave nothing for is counted, one it read is forgotten. Nothing is counted when the reader itself could not run
-    (no library); a stopped pass raises before this. Never an exception towards the reading."""
+def _witness(data, originals):
+    """{ sha256: path } of ONE chart, not among `originals`, that the current readers have already read and that is still the same file: the largest, the closest to a real load. {} when none."""
+    man = L.read_manifest(data)
+    if man['tool'] != L.tool_print():
+        return {}
+    known = []
+    for rel, f in man['files'].items():
+        if f['sha256'] in man['read'] and f['sha256'] not in originals:
+            st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL)
+            if st is not None and st.st_size == f['size']:
+                known.append((f['size'], f['sha256'], L.path_of(data, rel)))
+    return {max(known)[1]: max(known)[2]} if known else {}
+
+
+def note(data, originals, got, again=None):
+    """One pass of the reader over `originals` ({ sha256: path }): a PDF it gave nothing for is counted, one it read is forgotten. A fault is the PDF's only when the reader is SHOWN to work: a
+    pass that reads none counts nothing unless `again(witness)` reads a chart already read before (a broken station must not write every chart off: the Mac of 17 Dec 2026, Sécurisation).
+    Nothing is counted either when the reader could not run (no library); a stopped pass, a reader not started and a disk error raise before this. Never an exception towards the reading."""
     if any(code == 'native-unavailable' for _source, code, _n in got.get('counts', ())):
         return
     read, base, temp = got.get('pages') or {}, os.path.realpath(data), None
+    if originals and not any(s in read for s in originals):
+        try:
+            witness = _witness(data, originals)
+            if not witness or again is None or not set(witness) <= set((again(witness) or {}).get('pages') or {}):
+                return
+        except Exception:  # noqa: BLE001  (no proof that the reader works: nothing is counted)
+            return
     with _LOCK:
         known = fails(data)
         new = dict(known)

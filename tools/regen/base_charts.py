@@ -108,7 +108,7 @@ def build(job, args, ctx):
         k = done_before['charts']
         got = aero_chart_native.read(ctx['data'], originals, cancelled, progress=_reading(job, 'eaip', k), checkpoint=save)
         import chart_keep
-        chart_keep.note(ctx['data'], originals, got)
+        chart_keep.note(ctx['data'], originals, got, lambda witness: aero_chart_native.read(ctx['data'], witness, cancelled))
         return got
 
     def auto(originals, cancelled, save=None):

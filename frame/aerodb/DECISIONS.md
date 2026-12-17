@@ -6374,3 +6374,9 @@ The relay, next train: a point outside the frame is not compared. One published 
 ## 17 December 2026 — the charts have 2 GiB (case K1877)
 
 - **The user's word** (through the relay): 500 MB is too small. `chart_cache.LIMIT_DEFAULT` and `chart_keep.CEILING` are 2 048 MiB; a saved `limit.json` wins and is not rewritten; `MAX_OPENED`, `FILE_MAX`, `FREE_MIN` unchanged (Sécurisation agrees).
+
+## 17 December 2026 — a broken station writes no chart off (case K1878)
+
+- **Sécurisation's reservation** on the two-failure rule: a reader that fails on everything (the Mac of that morning) would count one fault on every PDF. Their proposal: a pass of several PDFs that reads none counts nothing.
+- **Built:** stricter and wider: a pass that reads NONE, of one PDF or several, counts only when a chart that the current readers had already read (the largest one) is read again. Without that proof nothing is counted. This keeps the lone broken chart countable, which the proposal alone did not: once every other chart is read, a pass holds only broken ones.
+- **Not counted at all:** no library, a reader that did not start, a disk error raised by the reading, a stopped pass. A file that could not be opened inside a pass is counted only under the same proof.
