@@ -10,6 +10,12 @@
 // Script classique (window.FrameJobsPill), chargé après frame/lib/jobs_view.js. `start(deps)` : deps = { jobs: () => ctx.launcher du cadre (ou null), request: (route, opts) → { status, body } | null, t, me: () => trigramme, notify, ask, changed: () => void }.
 (function() {
   'use strict';
+  const ROOT = new URL('../../', document.currentScript.src).href;
+  // les travaux dont le CADRE dit l'échec (l'ergonome, 17 déc. 2026 : une fin est dite par le cadre, une fois, sur toute page) : « ensemble|verbe » → le module
+  // qui donne la phrase (meta.jobFail) et ne notifie plus cette fin. Liste FERMÉE : un verbe n'y entre que quand son module s'est tu (sinon deux notes).
+  const FAIL_SAID = {
+    'base|charts-build': 'data'
+  };
   const EVERY_IDLE = 5000,
     EVERY_RUN = 2000,
     KEY = 'sogFrame:jobFail',
@@ -33,7 +39,9 @@
     fail = null, // { id, name, at, seen } : l'échec, jusqu'à ce que le détail ait été ouvert
     sig = '';
   const hw = new Map(), // le plus haut compte vu par travail
-    running = new Map(); // id → { name, key } : ce qui courait à la lecture d'avant (pour voir ce qui vient de finir)
+    running = new Map(), // id → { name, key } : ce qui courait à la lecture d'avant (pour voir ce qui vient de finir)
+    asked =
+    new Map(); // id → { name, key, left } : lancé par la page (sog-job-start), pas encore vu dans la liste ; les verbes de FAIL_SAID seulement
   try {
     fail = JSON.parse(sessionStorage.getItem(KEY) || 'null');
   } catch {
@@ -62,11 +70,25 @@
       /* stockage de session refusé : l'échec reste dans la page */
     }
   };
-  /** La fin d'un travail vu courir : sa vue, une fois, dit comment il a fini. Ne lève jamais ; sans réponse (lanceur relancé, travail oublié) : rien n'est dit. */
-  async function finished(id, name) {
+  /** La note rouge d'un échec : la phrase du module (meta.jobFail['set/verbe'] : quatre langues, ou { '': …, cause: … } choisi par result.cause, liste close
+   *  du module), sinon « {travail} : échec. Signalez-le. » ; des phrases entières, rien n'est composé ; jamais le texte de l'exception. */
+  async function sayFail(id, name, key, cause) {
+    const e = await import(new URL(`modules/${FAIL_SAID[key]}/meta.js`, ROOT).href).then(x => x.meta?.jobFail?.[key.replace('|', '/')], () => null),
+      r = Array.isArray(e) ? e : e && typeof e === 'object' ? e[typeof cause === 'string' && Object.hasOwn(e, cause) ? cause : ''] :
+      null;
+    deps.notify(Array.isArray(r) && r.length === 4 && r.every(s => typeof s === 'string' && s) ? deps.t(r) : deps.t(V().T.endFailed, {
+      name
+    }), 'err', {
+      key: `job-fail-${id}`
+    });
+  }
+  /** La fin d'un travail vu courir ou lancé par la page : sa vue, une fois, dit comment il a fini. Ne lève jamais ; sans fin lue (lanceur relancé, travail oublié) : rien n'est dit, faux. */
+  async function finished(id, name, key) {
     const res = await deps.request(`regen/job?id=${encodeURIComponent(id)}`).catch(() => null),
       v = res && res.status < 400 && res.body && typeof res.body === 'object' ? res.body : null;
-    if (!v || !['done', 'error', 'cancelled'].includes(v.state)) return;
+    if (!v || !['done', 'error', 'cancelled'].includes(v.state)) return false;
+    if (FAIL_SAID[key] && (v.state === 'error' || (v.state === 'done' && v.result?.ok === false))) await sayFail(id, name, key, v.result
+      ?.cause);
     if (v.state === 'error') {
       fail = {
         id,
@@ -86,6 +108,7 @@
       }
     }
     deps.changed();
+    return true;
   }
   /** Une lecture appliquée : la pastille, les travaux finis. */
   function apply(next) {
@@ -105,8 +128,15 @@
     for (const [id, r] of running)
       if (!now.has(id)) {
         hw.delete(id);
-        if (!queued.has(r.key)) void finished(id, r.name);
+        if (!queued.has(r.key)) void finished(id, r.name, r.key);
       }
+    // un travail lancé par la page et fini avant toute lecture (un échec immédiat) : sa fin est lue quand même
+    for (const [id, r] of asked)
+      if (now.has(id)) asked.delete(id);
+      else if (!queued.has(r.key)) {
+      asked.delete(id);
+      void finished(id, r.name, r.key).then(said => said || --r.left < 1 || asked.set(id, r));
+    }
     running.clear();
     for (const [id, r] of now) running.set(id, r);
     const first = jobs[0];
@@ -191,7 +221,26 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) kick();
     });
-    window.addEventListener('sog-job-start', () => kick(true));
+    window.addEventListener('sog-job-start', e => {
+      const d = e.detail || {},
+        key = `${d.set}|${d.verb}`;
+      if (FAIL_SAID[key] && /^[A-Za-z0-9]{1,40}$/.test(d.id) && V()) asked.set(d.id, {
+        key,
+        name: V().nameOf({
+          set: d.set,
+          verb: d.verb,
+          charts: d.verb === 'charts-build', // le même nom que vu courir (« Cartes · Lire »)
+          args: {
+            zones: [],
+            icao: '',
+            level: 0,
+            levels: []
+          }
+        }, opts()),
+        left: 5
+      });
+      kick(true);
+    });
     window.addEventListener('frame-launcher', kick); // un lanceur détecté après le démarrage
     window.addEventListener('hashchange', () => {
       if (!/^#settings(\?|$)/.test(location.hash)) try {

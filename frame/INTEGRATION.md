@@ -72,6 +72,7 @@ A module is mounted only after `MOUNT_SETTLE_MS` (one frame, 16 ms) without anot
   keeps them offline from the first visit, before the module is ever opened. A file left out is kept only once it has
   been loaded, so declare them all; `[]` when there is none.
 - `lazy`: heavy files (a map library) that must not be preloaded: kept at their first use only.
+- `jobFail`: `{ 'set/verb': [fr, en, de, es] }`, or `{ 'set/verb': { '': [...], cause: [...] } }` chosen by `result.cause` — the sentence of a job that FAILED (`error`, or `done` with `result.ok: false`). The FRAME says it, once, in red, on any page; without it, « {job}: failed. Please report it. ». Whole sentences, never an exception text. Only for the verbs of the frame's closed list (`FAIL_SAID`, `frame/lib/jobs_pill.js`; today `base/charts-build`): a module listed there no longer notifies the end of that job; it still says the refusal of its own gesture.
 - `net`: only when a library you use calls a public host by itself (map tiles): list the hosts (`host` or
   `host/path`), https only. Your own calls still go through `ctx.net`. The page's security policy lets these hosts
   in; any other direct call is blocked.

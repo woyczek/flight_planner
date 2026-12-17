@@ -20511,7 +20511,11 @@ def k1753(c):
     st['view'] = {'ok': True, 'id': 'c1', 'state': 'cancelled', 'step': '', 'done': 1000, 'total': 2074, 'unit': 'charts', 'result': {'ok': False, 'reason': 'cancelled'}}
     st['list']['place'] = None
     c.until(f"[...document.querySelectorAll('.f-note')].some(n => n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(norm(w['cut']))}))", timeout=15000, what='a job stopped by the pilot: « stopped », the count read')
-    # a job « done » whose result says ok: false did not succeed: the frame writes nothing (the page of the verb says the failure, one note)
+    # a job « done » whose result says ok: false did not succeed: no « finished », ONE red note with the module's sentence (meta.jobFail) or the fallback
+    fail_say = c.js("""async lang => { const m = await import(new URL('../modules/data/meta.js', document.baseURI).href), r = m.meta.jobFail?.['base/charts-build']
+      return r ? (Array.isArray(r) ? r : r[''])[['fr', 'en', 'de', 'es'].indexOf(lang)] : null }""", lang) or {'fr': 'Cartes · Lire : échec. Signalez-le.', 'en': 'Charts · Read: failed. Please report it.',
+        'de': 'Karten · Lesen: fehlgeschlagen. Bitte melden Sie es.', 'es': 'Cartas · Leer: ha fallado. Notifíquelo.'}[lang]
+    errs = "[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"
     st['list']['place'] = job(**ch)
     says(f"{w['kind']} · {cnt(120, 420)} ({cnt(2, 3)})", 'the job runs a last time')
     c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
@@ -20522,7 +20526,7 @@ def k1753(c):
     c.wait(1500)
     c.eq(st['views'] - v0, 1, 'the view of the failed job was read', what='view read')
     note = norm(c.js("[...document.querySelectorAll('.f-note')].map(n => n.textContent).join(' ')"))
-    c.eq(note, '', 'a result ok: false: no « finished », no « 0 charts read »', what='no end note')
+    c.ok(norm(fail_say) in note and norm(w['end']) not in note and note.count(norm(fail_say)) == 1, note, 'one failure note, no « finished », no « 0 charts read »')
     # ---- 11. a failure: the pill stays orange until the detail is opened, the line of the failure stays in the block
     st['list']['place'] = job()
     says(f"{w['name']} — {cnt(117, 141)}", 'a job runs again')
@@ -20538,6 +20542,12 @@ def k1753(c):
     c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job-warn')", timeout=15000, what='the failure line in the State card')
     c.js("() => { location.hash = '#help' }")
     c.until("(() => { const s = (" + SEE + ")(); return s.state !== 'workfail' })()", timeout=15000, what='the pill goes back once the detail was opened')
+    # a reading started by the page that fails before the list ever shows it: its end is read all the same
+    c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+    st['view'] = {'ok': True, 'id': 'c7', 'state': 'error', 'step': '', 'done': 0, 'total': 0, 'unit': 'charts', 'result': {'message': 'Traceback SECRET'}}
+    c.js("() => dispatchEvent(new CustomEvent('sog-job-start', { detail: { id: 'c7', set: 'base', verb: 'charts-build' } }))")
+    c.until(f"{errs}.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(norm(fail_say))})", timeout=15000, what='the failure of a job never seen running is said')
+    c.ok('SECRET' not in c.js(errs), c.js(errs), 'never the text of the exception')
     c.check_errors()
 
 

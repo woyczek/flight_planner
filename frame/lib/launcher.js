@@ -197,8 +197,14 @@ export function launcherClient({
     let unreadable = false;
     const body = await res.json().catch(() => (unreadable = true, {}));
     // un travail lancé par un geste de la page : la pastille de l'en-tête le lit tout de suite (frame/lib/jobs_pill.js)
-    if ((method === 'POST' || json !== undefined) && r === 'regen/job' && res.status < 400) globalThis.dispatchEvent?.(new Event(
-      'sog-job-start'));
+    if ((method === 'POST' || json !== undefined) && r === 'regen/job' && res.status < 400) globalThis.dispatchEvent?.(new CustomEvent(
+      'sog-job-start', {
+        detail: {
+          id: body?.job,
+          set: json?.set,
+          verb: json?.verb
+        }
+      }));
     return {
       status: res.status,
       body,

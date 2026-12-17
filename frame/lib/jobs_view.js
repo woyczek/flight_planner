@@ -127,6 +127,8 @@
     stop: row('Arrêter', 'Stop', 'Anhalten', 'Detener'),
     endDone: row('{name} : terminé — {c}.', '{name}: finished — {c}.', '{name}: beendet — {c}.', '{name}: terminado — {c}.'),
     endRead: row('{n} lues', '{n} read', '{n} gelesen', '{n} leídas'),
+    endFailed: row('{name} : échec. Signalez-le.', '{name}: failed. Please report it.', '{name}: fehlgeschlagen. Bitte melden Sie es.',
+      '{name}: ha fallado. Notifíquelo.'),
     endUnread: row('{n} non lues', '{n} unread', '{n} nicht gelesen', '{n} sin leer'),
     endCut: row('{name} : arrêté — {c}.', '{name}: stopped — {c}.', '{name}: angehalten — {c}.', '{name}: detenido — {c}.'),
     // les phrases du refus d'une coupure
