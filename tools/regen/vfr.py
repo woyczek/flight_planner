@@ -335,7 +335,9 @@ def purge(job, args, ctx):
         tracked = _tracked(ctx, rels) if rels else set()
     except (OSError, RuntimeError, subprocess.SubprocessError):
         return {'ok': False, 'reason': 'failed', 'message': 'git ls-files failed: nothing removed', 'removed': {}, 'warnings': []}
-    files = size = kept = 0
+    import chart_keep      # the one answer to « may this PDF be removed? » (SOG-0941)
+    spared = chart_keep.judged(data)
+    files = size = kept = judged = 0
     job.step('purge', 0, len(cands), 'files')
     for n, (full, rel) in enumerate(zip(cands, rels)):
         if job.cancelled():
@@ -345,6 +347,9 @@ def purge(job, args, ctx):
             continue
         if not regen_jobs.inside(full, base):  # revérifié juste avant le retrait
             refused += 1
+            continue
+        if rel.lower().endswith('.pdf') and chart_keep.protected(full, spared):      # a chart the owner judged or calibrated by hand stays (dry too)
+            judged += 1
             continue
         try:
             nb = os.lstat(full).st_size
@@ -362,7 +367,7 @@ def purge(job, args, ctx):
                 regen_jobs.prune_empty(r, base)  # les dossiers vidés ; jamais au travers d'une jonction
     job.log(f"{'à retirer' if dry else 'retiré'} : {files} fichier(s), {size // 1024} Ko" + (f', {kept} suivi(s) par git gardé(s)' if kept else ''))
     res = {'ok': not job.cancelled(), 'dry': dry, 'removed': {'files': files, 'bytes': size},
-           'warnings': ([{'code': 'kept-tracked', 'count': kept}] if kept else []) + ([{'code': 'unsafe-path', 'count': refused}] if refused else [])}
+           'warnings': ([{'code': 'kept-tracked', 'count': kept}] if kept else []) + ([{'code': 'unsafe-path', 'count': refused}] if refused else []) + ([{'code': 'kept-judged', 'count': judged}] if judged else [])}
     if job.cancelled():
         res['reason'] = 'cancelled'
     return res

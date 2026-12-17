@@ -1932,3 +1932,40 @@ def k1880(c):
         (vac / 'AD-2.LFCC.pdf').write_bytes(b'%PDF-1.4 newer')      # one more chart before the restart: the count is not read from the file
         again = J.Jobs(registry, ctx=ctx, clock=lambda: clk[0], auto_resume=False, store=store)
         c.eq([(e['why'], e.get('n')) for e in again.queue], [('downloaded', 3)], 'after a restart the reading still says why, with a count made again', what='restart')
+@case('K1890', 'The purge of the procedures (proc/purge) and of the VFR points (vfr/purge) keeps the PDF of a chart the owner judged or calibrated by hand, dry too, and says how many (kept-judged); when the verdicts cannot be read, '
+      'every PDF stays', 'K', static=True, tags=('launcher',),
+      rule='SOG-0941, the ergonomist (17 Dec 2026): one answer to « is this chart protected? » for every mass gesture (chart_keep.protected), and the same line on screen')
+def k1890(c):
+    _imports()
+    K = importlib.import_module('chart_keep')
+    P, V = importlib.import_module('regen.proc'), importlib.import_module('regen.vfr')
+    import charts_verdict
+    real = charts_verdict.load
+    class Job:
+        data = {}
+        def cancelled(self):
+            return False
+        def __getattr__(self, name):
+            return lambda *x, **k: None
+    try:
+        for what, folder, run in (('proc/purge', 'eaip', lambda d, dry: P.states_purge(Job(), {'states': ['LF'], 'dry': dry}, {'data': d})),
+                                  ('vfr/purge', 'vac', lambda d, dry: V.purge(Job(), {'cycle': cycle, 'dry': dry}, {'data': d}))):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                data = Path(td) / 'data'
+                at = data / 'local' / folder / cycle
+                at.mkdir(parents=True)
+                (data / 'local' / 'charts').mkdir()
+                seen, other = at / 'AD-2.LFAA.pdf', at / 'AD-2.LFBB.pdf'
+                seen.write_bytes(b'%PDF-1.4 judged')
+                other.write_bytes(b'%PDF-1.4 other')
+                sha = K._sha(str(seen))
+                charts_verdict.load = lambda d: {'entries': {(sha, 1): {}}, 'dropped': 0, 'refused': None}
+                def purge(dry):
+                    r = run(str(data), dry)
+                    return r['removed']['files'], [w['count'] for w in r['warnings'] if w['code'] == 'kept-judged']
+                c.eq((purge(True), seen.is_file(), other.is_file()), ((1, [1]), True, True), f'{what}, dry: one to remove, one kept, nothing touched', what=f'{what} dry')
+                c.eq((purge(False), seen.is_file(), other.is_file()), ((1, [1]), True, False), f'{what}: the judged chart is there, the other is gone', what=what)
+                charts_verdict.load = lambda d: {'entries': {}, 'dropped': 0, 'refused': 'unreadable'}
+                c.eq((purge(False), seen.is_file()), ((0, [1]), True), f'{what}: the verdicts cannot be read: every chart stays', what=f'{what} fail closed')
+    finally:
+        charts_verdict.load = real

@@ -29,6 +29,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Map: « gardée sur ce poste » no longer disappears when the pilot comes back to the page** (the user, 17 Dec 2026, LFRN; case K1881): the state is read again from the index of the workstation each time the charts of an aerodrome are read, no longer from a memory of the visit that a new visit forgot.
 - **Each chart page the Map reads says why nothing can be laid over it** (K1883), from the same table as Maintenance › Charts; a page you marked as not a map, or a calage you judged wrong, is kept with that word. The Map is still to use it.
 - **When the space for the charts opened in the Map is full, the one opened longest ago leaves** (K1879, K1882) instead of nothing more being kept. Never a downloaded chart, a chart of a package or one you judged. **« Purge the caches » now keeps the charts that carry a verdict or a hand calage** and says how many (a file larger than any chart carries none, K1884).
+- **Purging the procedures or the VFR points no longer removes the charts you reviewed** (SOG-0941, case K1890). Only the purge of the
+  bases kept the PDFs of judged or hand-calibrated charts; the two other purges now keep them too and say how many.
 - **The purge says which files it keeps because of your review** (SOG-0941, case L15). « {n} files are kept: they hold charts judged or
   calibrated by hand. », in the question before the purge and in its end.
 - **When the space for the charts opened in the Map is full, the one opened longest ago leaves** (K1879, K1882) instead of nothing more being kept. Never a downloaded chart, a chart of a package or one you judged. **« Purge the caches » now keeps the charts that carry a verdict or a hand calage** and says how many.
