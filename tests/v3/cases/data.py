@@ -17381,13 +17381,13 @@ def k1627(c):
     _all_open(c)
     c.until("!!document.querySelector('[data-set-panel=proc] [data-cache-text]')", timeout=10000, what='the line of the kept charts')
     text = c.text('[data-set-panel=proc] [data-cache-text]').replace('\u202f', '')
-    want = {'fr': 'Cartes gardées par le lanceur: 212 sur 500 Mio · 340 cartes', 'en': 'Charts kept by the launcher: 212 of 500 MiB · 340 charts',
-            'de': 'Vom Starter gehaltene Karten: 212 von 500 MiB · 340 Karten', 'es': 'Cartas guardadas por el lanzador: 212 de 500 MiB · 340 cartas'}[c.lang]
+    want = {'fr': 'Copies temporaires des cartes ouvertes: 212 sur 500 Mio · 340 copies', 'en': 'Temporary copies of opened charts: 212 of 500 MiB · 340 copies',
+            'de': 'Temporäre Kopien geöffneter Karten: 212 von 500 MiB · 340 Kopien', 'es': 'Copias temporales de las cartas abiertas: 212 de 500 MiB · 340 copias'}[c.lang]
     c.eq(text.replace(' ', ' ').replace(' :', ':'), want, 'the line in the four languages: the unit once (« 212 sur 500 Mio »)', what='words')
     c.ok('500 ' in text and '340 ' in text, repr(text), 'a number is never separated from its name: a no-break space between 500 and the unit and between 340 and the noun', what='nbsp')
     c.eq(c.js("(() => { const b = document.querySelector('[data-set-panel=proc] [data-cache-line] [data-verb=cache-clear]'); return [b.getAttribute('aria-label'), b.textContent.trim()] })()"),
-         {'fr': ['Vider les cartes gardées…', 'Vider…'], 'en': ['Clear the kept charts…', 'Clear…'], 'de': ['Die gehaltenen Karten leeren…', 'Leeren…'], 'es': ['Vaciar las cartas guardadas…', 'Vaciar…']}[c.lang],
-         'the symbol button and its accessible name', what='button')
+         {'fr': [None, 'Vider les copies temporaires…'], 'en': [None, 'Clear the temporary copies…'], 'de': [None, 'Temporäre Kopien leeren…'], 'es': [None, 'Vaciar las copias temporales…']}[c.lang],
+         'the button, its words read as they are', what='button')
     c.eq(c.js("[document.querySelectorAll('[data-cache-line] .d-cache-bar, [data-cache-line] progress, [data-cache-line] meter').length, !!document.querySelector('[data-cache-line] [data-cache-fold] > .d-chev:first-child'), document.querySelector('[data-cache-fold]').getAttribute('aria-expanded')]"), [0, True, 'false'], 'no bar (a cache that turns is full: a full bar reads « act »); the chevron of the page leads the line and says it unfolds', what='chevron')
     order = c.js("""(() => { const p = document.querySelector('[data-set-panel=proc]'), a = p.querySelector('[data-charts-line]'), l = p.querySelector('[data-cache-line]'), b = p.querySelector('[data-verb=build]');
       return [!!(a.compareDocumentPosition(l) & 4), !!(l.compareDocumentPosition(b) & 4)] })()""")
@@ -17416,8 +17416,8 @@ def k1627(c):
     # 2. under what is kept: a deletion, never silent: ONE question with what goes; « Annuler » does nothing
     setv('128')
     ask = _ask_text(c)
-    want = {'fr': 'Abaisser le plafond à 128 Mio retire environ 84 Mio de cartes gardées.', 'en': 'Lowering the ceiling to 128 MiB removes about 84 MiB of kept charts.',
-            'de': 'Das Senken der Obergrenze auf 128 MiB entfernt etwa 84 MiB gehaltener Karten.', 'es': 'Bajar el límite a 128 MiB retira unos 84 MiB de cartas guardadas.'}[c.lang]
+    want = {'fr': 'Abaisser le plafond à 128 Mio retire environ 84 Mio de copies temporaires.', 'en': 'Lowering the ceiling to 128 MiB removes about 84 MiB of temporary copies.',
+            'de': 'Das Senken der Obergrenze auf 128 MiB entfernt etwa 84 MiB temporärer Kopien.', 'es': 'Bajar el límite a 128 MiB retira unos 84 MiB de copias temporales.'}[c.lang]
     c.eq([norm(ask['text']), ask['ok']], [norm(want), {'fr': 'Abaisser', 'en': 'Lower', 'de': 'Senken', 'es': 'Bajar'}[c.lang]], 'a ceiling under what is kept: the same single question, with what goes', what='lower question')
     _cache_shot(c, 'lower')
     c.js("document.querySelector('.f-modal [data-no]')?.click()")
@@ -17431,8 +17431,8 @@ def k1627(c):
     # « Vider… »: ONE question with the count, "no" does nothing, "yes" purges
     c.tap('[data-cache-line] [data-verb=cache-clear]')
     ask = _ask_text(c)
-    each = {'fr': 'Chacune sera téléchargée de nouveau à sa prochaine ouverture.', 'en': 'Each one will be downloaded again the next time it is opened.', 'de': 'Jede wird beim nächsten Öffnen erneut heruntergeladen.', 'es': 'Cada una se descargará de nuevo la próxima vez que se abra.'}[c.lang]
-    c.ok('340' in ask['text'] and ('128 Mio' in ask['text'] or '128 MiB' in ask['text']) and each in ask['text'], ask['text'], 'the question says the count, the size and that each chart is downloaded again', what='question')
+    each = {'fr': 'Les cartes gardées sur ce poste ne sont pas touchées.', 'en': 'The charts kept on this computer are not touched.', 'de': 'Die auf diesem Rechner gespeicherten Karten bleiben unberührt.', 'es': 'Las cartas guardadas en este equipo no se tocan.'}[c.lang]
+    c.ok('340' in ask['text'] and ('128 Mio' in ask['text'] or '128 MiB' in ask['text']) and each in ask['text'], ask['text'], 'the question says the count, the size and that the charts kept on the workstation are not touched', what='question')
     _cache_shot(c, 'question')
     c.js("document.querySelector('.f-modal [data-no]')?.click()")
     c.wait(500)
@@ -17442,7 +17442,7 @@ def k1627(c):
     c.tap('.f-modal [data-ok]')
     c.until("/(aucune|none|keine|ninguna)/i.test(document.querySelector('[data-cache-text]')?.textContent || '')", timeout=8000, what='the line says none after the purge')
     c.eq(state['purged'], 1, 'yes: one purge', what='purged')
-    none = {'fr': 'Cartes gardées par le lanceur: aucune · plafond 128 Mio', 'en': 'Charts kept by the launcher: none · ceiling 128 MiB', 'de': 'Vom Starter gehaltene Karten: keine · Obergrenze 128 MiB', 'es': 'Cartas guardadas por el lanzador: ninguna · límite 128 MiB'}[c.lang]
+    none = {'fr': 'Copies temporaires des cartes ouvertes: aucune · plafond 128 Mio', 'en': 'Temporary copies of opened charts: none · ceiling 128 MiB', 'de': 'Temporäre Kopien geöffneter Karten: keine · Obergrenze 128 MiB', 'es': 'Copias temporales de las cartas abiertas: ninguna · límite 128 MiB'}[c.lang]
     c.eq([norm(c.text('[data-cache-text]')).replace(' :', ':'), c.count('[data-cache-line] [data-verb=cache-clear]')], [norm(none).replace(' :', ':'), 0], 'nothing kept: the line says « aucune · plafond », and no « Vider… » (nothing to do, nothing drawn)', what='none')
     c.check_errors()
 

@@ -105,12 +105,11 @@ export function cacheLineHtml(ask = true) {
   const sp = k.space;
   if (!sp) return '<div data-cache-line hidden></div>'; // la place de la ligne, remplie quand l'espace est lu
   const T = TX.chartCache,
-    off = frozen() || busyNow() || k.working ? ' disabled' : '',
-    clear = tt(T.clearName);
+    off = frozen() || busyNow() || k.working ? ' disabled' : '';
   return `<div class="d-charts d-cache" data-cache-line>
     <div class="d-cache-row">
       <button type="button" class="d-cache-sum" data-cache-fold aria-expanded="${k.open}"><i class="d-chev" aria-hidden="true"></i><span data-cache-text>${esc(lineText(sp))}</span></button>${sp.count === 0 ? '' : `
-      <button type="button" data-verb="cache-clear" aria-label="${esc(clear)}" title="${esc(clear)}"${off}>${esc(tt(T.clear))}</button>`}
+      <button type="button" data-verb="cache-clear"${off}>${esc(tt(T.clear))}</button>`}
     </div>${k.open ? `
     <div class="d-cache-fold" data-cache-fold-body><label>${esc(tt(T.limit))} <input type="number" data-cache-limit min="${LIMIT.min}" max="${LIMIT.max}" step="${LIMIT.step}" value="${esc(k.bad ?? sp.mio)}"${k.bad == null ? '' : ' aria-invalid="true"'}${off}> ${esc(tt(T.unit))}</label>
       <small class="${k.bad == null ? 'f-muted' : 'd-warn'}" data-cache-hint${k.bad == null ? '' : ' data-bad'}>${esc(tt(T.hint, { a: num(LIMIT.min), b: num(LIMIT.max) }))}</small></div>` : ''}
@@ -132,10 +131,8 @@ export async function askClear() {
   if (!sp || sp.count === 0 || frozen() || busyNow() || k.working) return;
   k.working = true;
   renderCache();
-  const yes = await S.ctx.ask(tt(TX.chartCache.ask, {
-    n: tt(plural(lang(), sp.count, [TX.chartCache.card1, TX.chartCache.cards]), {
-      n: sp.count
-    }),
+  const yes = await S.ctx.ask(tt(sp.count === 1 ? TX.chartCache.ask1 : TX.chartCache.ask, {
+    n: sp.count,
     s: size(sp.bytes)
   }), {
     ok: tt(TX.chartCache.ok)

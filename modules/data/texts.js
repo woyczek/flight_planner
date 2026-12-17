@@ -2224,26 +2224,31 @@ export const TX = {
   // SOG-0903 (écran A, les mots de l'ergonome, 10 déc. 2026 ; quatre langues) : la ligne « Cartes gardées par le lanceur » sous « Cartes du poste » : l'espace pris, le plafond, le nombre de cartes que la Carte a ouvertes ;
   // « Vider… » (nom accessible « Vider les cartes gardées… ») pose UNE question avec le compte et la taille ; en dépliant la ligne, le plafond (64 à 4 096 Mio)
   chartCache: {
-    line: ['Cartes gardées par le lanceur : {u} sur {m} · {n}', 'Charts kept by the launcher: {u} of {m} · {n}',
-      'Vom Starter gehaltene Karten: {u} von {m} · {n}', 'Cartas guardadas por el lanzador: {u} de {m} · {n}'
+    line: ['Copies temporaires des cartes ouvertes : {u} sur {m} · {n}', 'Temporary copies of opened charts: {u} of {m} · {n}',
+      'Temporäre Kopien geöffneter Karten: {u} von {m} · {n}', 'Copias temporales de las cartas abiertas: {u} de {m} · {n}'
     ],
-    none: ['Cartes gardées par le lanceur : aucune · plafond {m}', 'Charts kept by the launcher: none · ceiling {m}',
-      'Vom Starter gehaltene Karten: keine · Obergrenze {m}', 'Cartas guardadas por el lanzador: ninguna · límite {m}'
+    none: ['Copies temporaires des cartes ouvertes : aucune · plafond {m}', 'Temporary copies of opened charts: none · ceiling {m}',
+      'Temporäre Kopien geöffneter Karten: keine · Obergrenze {m}', 'Copias temporales de las cartas abiertas: ninguna · límite {m}'
     ],
-    card1: ['{n} carte', '{n} chart', '{n} Karte', '{n} carta'],
-    cards: ['{n} cartes', '{n} charts', '{n} Karten', '{n} cartas'],
-    clear: ['Vider…', 'Clear…', 'Leeren…', 'Vaciar…'],
-    clearName: ['Vider les cartes gardées…', 'Clear the kept charts…', 'Die gehaltenen Karten leeren…', 'Vaciar las cartas guardadas…'],
-    ask: ['Vider les {n} gardées ({s}) ? Chacune sera téléchargée de nouveau à sa prochaine ouverture.',
-      'Clear the {n} kept ({s})? Each one will be downloaded again the next time it is opened.',
-      'Die {n} gehaltenen ({s}) leeren? Jede wird beim nächsten Öffnen erneut heruntergeladen.',
-      '¿Vaciar las {n} guardadas ({s})? Cada una se descargará de nuevo la próxima vez que se abra.'
+    card1: ['{n} copie', '{n} copy', '{n} Kopie', '{n} copia'],
+    cards: ['{n} copies', '{n} copies', '{n} Kopien', '{n} copias'],
+    clear: ['Vider les copies temporaires…', 'Clear the temporary copies…', 'Temporäre Kopien leeren…', 'Vaciar las copias temporales…'],
+    ask: ['Vider les {n} copies temporaires ({s}) ? Les cartes gardées sur ce poste ne sont pas touchées.',
+      'Clear the {n} temporary copies ({s})? The charts kept on this computer are not touched.',
+      'Die {n} temporären Kopien ({s}) leeren? Die auf diesem Rechner gespeicherten Karten bleiben unberührt.',
+      '¿Vaciar las {n} copias temporales ({s})? Las cartas guardadas en este equipo no se tocan.'
+    ],
+    // une seule copie : la même question au singulier
+    ask1: ['Vider la copie temporaire ({s}) ? Les cartes gardées sur ce poste ne sont pas touchées.',
+      'Clear the temporary copy ({s})? The charts kept on this computer are not touched.',
+      'Die temporäre Kopie ({s}) leeren? Die auf diesem Rechner gespeicherten Karten bleiben unberührt.',
+      '¿Vaciar la copia temporal ({s})? Las cartas guardadas en este equipo no se tocan.'
     ],
     ok: ['Vider', 'Clear', 'Leeren', 'Vaciar'],
-    lowerAsk: ['Abaisser le plafond à {m} retire environ {r} de cartes gardées.',
-      'Lowering the ceiling to {m} removes about {r} of kept charts.',
-      'Das Senken der Obergrenze auf {m} entfernt etwa {r} gehaltener Karten.',
-      'Bajar el límite a {m} retira unos {r} de cartas guardadas.'
+    lowerAsk: ['Abaisser le plafond à {m} retire environ {r} de copies temporaires.',
+      'Lowering the ceiling to {m} removes about {r} of temporary copies.',
+      'Das Senken der Obergrenze auf {m} entfernt etwa {r} temporärer Kopien.',
+      'Bajar el límite a {m} retira unos {r} de copias temporales.'
     ],
     lowerOk: ['Abaisser', 'Lower', 'Senken', 'Bajar'],
     limit: ['Plafond', 'Ceiling', 'Obergrenze', 'Límite'],
