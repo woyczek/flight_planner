@@ -33261,3 +33261,26 @@ def k1876(c):
             L.tool_print = real
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1877', 'The charts have 2 GiB by default: the cache of the launcher and the copies made by clicks (2 048 MiB); a setting already saved in limit.json still wins', 'K', tags=('aerodb',),
+      static=True, rule='the user, 17 Dec 2026: « 500M is too small »; red before: both were 500 MiB')
+def k1877(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import chart_cache as CC
+    import chart_keep as K
+    folder = Path(tempfile.mkdtemp(prefix='sog-k1877-'))
+    try:
+        c.eq((CC.LIMIT_DEFAULT, K.CEILING, CC.LIMIT_MAX), (2048, 2048 * 1024 * 1024, 4096), 'both ceilings are 2 048 MiB, the largest setting is unchanged', what='defaults')
+        c.eq(CC.limit(str(folder)), 2048, 'no setting: the default', what='no file')
+        (folder / 'limit.json').write_text('{"mio": 500}', encoding='ascii')
+        c.eq(CC.limit(str(folder)), 500, 'a saved setting wins, even the old default', what='saved')
+        c.eq((folder / 'limit.json').read_text(encoding='ascii'), '{"mio": 500}', 'and it is not rewritten', what='kept')
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)

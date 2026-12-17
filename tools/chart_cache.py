@@ -6,7 +6,7 @@ How it works (decisions of 10 Dec 2026: the user, the ergonomist, Sécurisation)
   launcher fetch). Whatever goes wrong, the page keeps the remote link, silently.
 - the launcher acts as a TRANSPARENT proxy towards the origin: the User-Agent of the browser is kept (printable ASCII, 300 signs at most), NO X-Forwarded-For (the origin sees what it sees today).
 - bounds (Sécurisation): a CLOSED table of hosts, each with the closed form of its paths (https only, no port, no credentials, no query, no fragment, no `..`); the redirections only to the same host
-  (outbound.SameHost); 32 MiB a file; the type by signature (`%PDF-`); ONE fetch at a time; 12 a minute; a ceiling in MiB (500 by default, 64 to 4 096), eviction of the least recently used copy.
+  (outbound.SameHost); 32 MiB a file; the type by signature (`%PDF-`); ONE fetch at a time; 12 a minute; a ceiling in MiB (2 048 by default, 64 to 4 096), eviction of the least recently used copy.
 - the folder is `<suite>/.launcher/chartcache/` (a cache that evicts itself does not belong in data/, where « never purged » holds): `<sha256 of host + path>.pdf`, nothing else but `limit.json`
   ({ "mio": n }) and the temporary files of a fetch under way. Names are the whole truth: no index to get out of step; the last use is the modification time of the copy.
 The query of the local link (`?read=1&native=0&auto=1`: the data to keep with the chart, lot 2) is checked against the closed keys read, native, auto (0 / 1) and ignored today.
@@ -26,7 +26,7 @@ import outbound
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(ROOT, '.launcher', 'chartcache')
 MIB = 1 << 20
-LIMIT_DEFAULT, LIMIT_MIN, LIMIT_MAX = 500, 64, 4096      # MiB
+LIMIT_DEFAULT, LIMIT_MIN, LIMIT_MAX = 2048, 64, 4096      # MiB (2 GiB since 17 Dec 2026: 500 was too small, the user's word)
 FILE_MAX = 32 * MIB
 FREE_MIN = 1 << 30      # a fetch is refused when the free space of the disk, less the largest file, would fall under 1 GiB (Sécurisation, 10 Dec 2026)
 TIMEOUT = 30
@@ -70,7 +70,7 @@ def key(host, path):
 
 
 def limit(folder=None):
-    """The ceiling in MiB: limit.json, an integer in 64 to 4 096, else 500 (a hostile or damaged file is the default, never a value out of bounds)."""
+    """The ceiling in MiB: limit.json, an integer in 64 to 4 096, else 2 048 (a hostile or damaged file is the default, never a value out of bounds)."""
     folder = folder or FOLDER
     try:
         with open(os.path.join(folder, 'limit.json'), 'rb') as f:

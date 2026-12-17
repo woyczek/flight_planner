@@ -6370,3 +6370,7 @@ The relay, next train: a point outside the frame is not compared. One published 
 - **Ruling (ergonomics):** threshold 2 (a second reading absorbs a timeout or a cut; past that « Reprendre la lecture » would turn for ever). Only a FAILED reading counts: a chart with nothing to overlay is read. New readers or a new PDF start again. Never silent: the screens say how many, the aerodrome card opens it by its title.
 - **Contract:** `base/charts { action: 'local' }` gives `unreadable: { ICAO: [title] }`; those charts are out of `onDisk` and of the aerodrome's `unread`. The titles are a third party's text.
 - **File:** `data/local/charts/unread-failed.json`, never published. Kept out of `aero_chart_local` on purpose: a change there is a change of the readers.
+
+## 17 December 2026 — the charts have 2 GiB (case K1877)
+
+- **The user's word** (through the relay): 500 MB is too small. `chart_cache.LIMIT_DEFAULT` and `chart_keep.CEILING` are 2 048 MiB; a saved `limit.json` wins and is not rewritten; `MAX_OPENED`, `FILE_MAX`, `FREE_MIN` unchanged (Sécurisation agrees).
