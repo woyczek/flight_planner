@@ -409,6 +409,10 @@
    *  entiers bornés (calées ≤ lues ≤ sur le disque), `vac` (SOG-0851) les VAC de l'atlas sur le disque (≤ sur le disque ; 0 : l'atlas est absent de ce poste ; null : le lanceur ne le dit pas, jamais 0), le cycle a sa forme ou vaut null, `outdated` : il est
    *  antérieur à `inForce` ; les terrains (2 000 au plus) disent 'read', 'stale' ou 'unread'. `stale` (SOG-0863, E14) : les cartes dont le fichier est celui qui a été lu mais par d'AUTRES lecteurs
    *  (ils ont changé depuis) : encore servies, à relire ; entier de 0 à (sur le disque − lues), 0 quand le lanceur ne le dit pas ; un terrain est 'stale' quand toutes ses cartes sont lues ou à relire, 'unread' dès qu'une carte n'a jamais été lue. Un seul champ hors de sa forme refuse la réponse. */
+  const titlesBy = v => Object.fromEntries(Object.entries(plain(v) ? v : {}).slice(0, MAX_AERODROMES).filter(([k, t]) => ICAO.test(k) &&
+    Array.isArray(t)).map(([k, t]) => [k, t.filter(x =>
+    typeof x === 'string' && x.length <= 200).slice(0, 200)]));
+
   function acceptLocal(res, inForce) {
     if (!plain(res) || res.ok !== true) return accept(res, '');
     const n = k => int(res[k], 0, 1e6) ? res[k] : -1,
@@ -444,7 +448,8 @@
       stopped: res.stopped,
       complete: res.complete,
       reading: res.reading === true,
-      aerodromes: Object.fromEntries(keys.map(k => [k, a[k]]))
+      aerodromes: Object.fromEntries(keys.map(k => [k, a[k]])),
+      unreadable: titlesBy(res.unreadable) // les cartes qu'aucune lecture n'a prises, par terrain (titre : texte d'un tiers)
     };
   }
 
@@ -487,8 +492,7 @@
     };
   }
 
-  // SOG-0855 voie (B) : les lignes de circuit que le lecteur de l'auteur a lues sur la VAC (base/charts { action: 'circuits' }). Listes FERMÉES de tools/aero_chart_local.py (mêmes
-  // valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
+  // SOG-0855 voie (B) : les lignes de circuit que le lecteur de l'auteur a lues sur la VAC (base/charts { action: 'circuits' }). Listes FERMÉES de tools/aero_chart_local.py (mêmes valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
   const CIRCUIT_REASONS = ['not-read', 'newer-reader', 'obsolete', 'unreadable'],
     CIRCUIT_UNREAD = ['unsupported-circuit-layout', 'circuit-unread', 'ambiguous-turn-association', 'page-bound', 'failed'],
     CIRCUIT_HANDS = ['MG', 'MD'],
@@ -549,12 +553,9 @@
     };
   }
 
-  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why, check }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux
-   *  tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee` (une piste de la base ou demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la liste OFFICIELLE du terrain ne connaît pas), `plusieurs-candidats` (`ambiguous-turn-association`),
-   *  `detecteur-en-echec` (`failed`), `page-illisible` (moins de pages lues que de pages ; ou `page-bound` pour une piste sans aucune main : un lecteur qui abandonne sur une borne ne contredit pas la main d'un autre) ; les deux autres motifs de la liste de l'utilisateur (page-image, texte-et-dessin-en-conflit) demandent un
-   *  verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes (sauf l'abandon sur une borne, piste par piste). `proof` : null.
-   *  Le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur, et il est ASYMÉTRIQUE (la VAC fait foi pour le tour de piste ; la base peut manquer d'une piste : herbe, FATO, terrain sans AD 2.12) :
-   *  lue ET dans la base : servie ; dans la base, PAS lue : `unread` ; lue, PAS dans la base, ET la base tient la liste officielle du terrain (`known.official`) : `unread` / `piste-non-trouvee` ; lue, PAS dans la base, SANS liste
+  /** Le verdict de chaque piste d'une lecture revalidée : [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof, why, check }]. Une ligne MG seule : `mg` ; MD seule : `md` ; les deux : `two-hands` (les deux tracés, jamais un choix). `unread` est le DOUTE (jamais « absent » : l'absence se prouve, le lecteur n'en rend pas) et dit POURQUOI dans `why`, une liste fermée (WHY, SOG-0855 durcissement) : `piste-non-trouvee` (une piste de la base ou demandée n'a aucune ligne sur la VAC, ou une ligne lue porte une piste que la liste OFFICIELLE du terrain ne connaît pas), `plusieurs-candidats` (`ambiguous-turn-association`),
+   *  `detecteur-en-echec` (`failed`), `page-illisible` (moins de pages lues que de pages ; ou `page-bound` pour une piste sans aucune main : un lecteur qui abandonne sur une borne ne contredit pas la main d'un autre) ; les deux autres motifs de la liste de l'utilisateur (page-image, texte-et-dessin-en-conflit) demandent un verdict du lecteur que cette réponse ne porte pas. `unsupported-circuit-layout` et `circuit-unread` sont normaux (une page sans circuit). Un doute de la lecture touche toutes les pistes (sauf l'abandon sur une borne, piste par piste). `proof` : null.
+   *  Le recoupement des seuils est fait ICI, par l'assembleur, jamais par le lecteur, et il est ASYMÉTRIQUE (la VAC fait foi pour le tour de piste ; la base peut manquer d'une piste : herbe, FATO, terrain sans AD 2.12) : lue ET dans la base : servie ; dans la base, PAS lue : `unread` ; lue, PAS dans la base, ET la base tient la liste officielle du terrain (`known.official`) : `unread` / `piste-non-trouvee` ; lue, PAS dans la base, SANS liste
    *  officielle : SERVIE avec sa main, `check: 'non-recoupee'`. `check` (liste fermée CHECK) : `recoupee` (la base a pu dire) ou `non-recoupee` (elle n'a rien dit de cette piste : l'écran ne doit pas y voir un recoupement fait). `asked` : les pistes que l'appelant veut voir ; `known` : { ids, official } de la base du terrain (les seuils : étage 2). */
   const WHY = ['piste-non-trouvee', 'plusieurs-candidats', 'detecteur-en-echec', 'page-illisible'],
     CHECK = ['recoupee', 'non-recoupee'];
@@ -638,8 +639,7 @@
     };
   }
 
-  // SOG-0917 (lot 2) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain de Bosnie-Herzégovine (base/charts { action: 'circuit-text' }, tools/bhansa_facts.py). Le fichier vient du dépôt des données (n'importe quel
-  // pilote y pousse) : le lanceur le revalide, la page le revalide ENCORE, champ par champ, mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un côté publié n'est JAMAIS une main : le verdict dit « côté publié en texte » (`text-side`), jamais « main gauche » ou « main droite ».
+  // SOG-0917 (lot 2) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain de Bosnie-Herzégovine (base/charts { action: 'circuit-text' }, tools/bhansa_facts.py). Le fichier vient du dépôt des données (n'importe quel pilote y pousse) : le lanceur le revalide, la page le revalide ENCORE, champ par champ, mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un côté publié n'est JAMAIS une main : le verdict dit « côté publié en texte » (`text-side`), jamais « main gauche » ou « main droite ».
   const TEXT_ICAO = /^LQ[A-Z]{2}$/,
     TEXT_AMDT = /^(?:\d{3}\/20\d\d|NEW)$/,
     TEXT_DAY = /^20\d\d-\d\d-\d\d$/,

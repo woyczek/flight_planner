@@ -33207,3 +33207,57 @@ def k1875(c):
         B._read_failed(job, error)
         line = ''.join(job.lines)
         c.eq((said in line, [w for w in ('Jean', 'Pierre', 'Dupont', 'x.pdf') if w in line]), (True, []), f'{what}: {line}', what=what)
+
+
+@case('K1876', 'A chart that TWO readings could not take leaves the count of the charts to read and is named in `unreadable`; one failure, a missing library or new readers leave it to be read', 'K', tags=('aerodb',),
+      static=True, rule='the ergonomist, 17 Dec 2026: threshold 2; the count starts again with new readers or a new PDF; never silently; red before: the aerodrome stayed « unread » for ever')
+def k1876(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_keep as K
+    import regen.base_charts as B
+    day = '2026-12-17'
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1876-'))
+    try:
+        data = tmp / 'data'
+        rels = ('eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf')
+        for rel in rels:
+            (data / 'local' / rel).parent.mkdir(parents=True, exist_ok=True)
+            (data / 'local' / rel).write_bytes(b'%PDF-1.4 ' + rel.encode())
+        K._save(str(data), list(rels), {})
+        _rows, files = L.scan(str(data), day, L.read_manifest(str(data)), A.Counts())
+        good, bad = files[rels[0]]['sha256'], files[rels[1]]['sha256']
+        L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {good: {'pages': 1, 'boxes': {}, 'native': {}}}})
+        said = lambda: (lambda s: (s['onDisk'], s['read'], s['aerodromes'].get('LFZZ'), s['unreadable']))(K.state(str(data), day))
+        failed = lambda counts=(): K.note(str(data), {bad: 'x'}, {'pages': {}, 'counts': list(counts)})
+        failed()
+        c.eq(said(), (2, 1, 'unread', {}), 'one failure: still to be read', what='once')
+        failed([('native', 'native-unavailable', 1)])
+        c.eq(said(), (2, 1, 'unread', {}), 'a reader that could not run counts nothing', what='no library')
+        failed()
+        c.eq(said(), (1, 1, 'read', {'LFZZ': ['AD-2.LFZZ']}), 'twice: out of the count, and named', what='twice')
+
+        class Job:
+            def cancelled(self):
+                return False
+        got = B.read(Job(), {'action': 'local'}, {'data': str(data)})
+        c.eq((got.get('unreadable'), got.get('vac') <= got.get('onDisk')), ({'LFZZ': ['AD-2.LFZZ']}, True), 'the answer of the launcher carries it, and stays one the page accepts', what='verb')
+        K.note(str(data), {bad: 'x'}, {'pages': {bad: 1}, 'counts': []})
+        c.eq(said(), (2, 1, 'unread', {}), 'read at last: forgotten', what='read')
+        failed()
+        failed()
+        real = L.tool_print
+        L.tool_print = lambda: 'f' * 64
+        try:
+            c.eq(K.fails(str(data)), {}, 'new readers: the count starts again', what='new readers')
+        finally:
+            L.tool_print = real
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

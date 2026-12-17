@@ -6364,3 +6364,9 @@ The relay, next train: a point outside the frame is not compared. One published 
 - **Cause:** the filing asked the workstation's own catalogue (`data/proc/<cycle>/<ICAO>.json`), which exists only after « Build ».
 - **Decision (ergonomics, path A of Sécurisation):** the catalogue condition is dropped. Unchanged: SIA only, the exact forms, a real AIRAC cycle, strict names, `%PDF-`, 32 MiB, real folders, never an overwrite, 1 GiB free, the ceiling, `opened.json` written before the rename. Added: a redirect to another path keeps nothing. « Lire les cartes » downloads nothing.
 - **Already cached charts** are filed at their next click: a cache name is a hash, the address cannot be found again.
+
+## 17 December 2026 — SOG-0941: a chart that two readings could not take (case K1876)
+
+- **Ruling (ergonomics):** threshold 2 (a second reading absorbs a timeout or a cut; past that « Reprendre la lecture » would turn for ever). Only a FAILED reading counts: a chart with nothing to overlay is read. New readers or a new PDF start again. Never silent: the screens say how many, the aerodrome card opens it by its title.
+- **Contract:** `base/charts { action: 'local' }` gives `unreadable: { ICAO: [title] }`; those charts are out of `onDisk` and of the aerodrome's `unread`. The titles are a third party's text.
+- **File:** `data/local/charts/unread-failed.json`, never published. Kept out of `aero_chart_local` on purpose: a change there is a change of the readers.

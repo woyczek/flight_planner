@@ -106,7 +106,10 @@ def build(job, args, ctx):
 
     def reader(originals, cancelled, save=None):
         k = done_before['charts']
-        return aero_chart_native.read(ctx['data'], originals, cancelled, progress=_reading(job, 'eaip', k), checkpoint=save)
+        got = aero_chart_native.read(ctx['data'], originals, cancelled, progress=_reading(job, 'eaip', k), checkpoint=save)
+        import chart_keep
+        chart_keep.note(ctx['data'], originals, got)
+        return got
 
     def auto(originals, cancelled, save=None):
         k = done_before['vacs']
@@ -192,7 +195,8 @@ def read(job, args, ctx):
             if args['action'] == 'published':
                 return aero_chart_local.published(ctx['data'], today)
             if args['action'] == 'local':
-                got = aero_chart_local.state(ctx['data'], today)
+                import chart_keep
+                got = chart_keep.state(ctx['data'], today)
                 running = ctx['running']() if callable(ctx.get('running')) else None      # the launcher's own question « which work holds the place? » (tools/regen_jobs.py): a reading of the charts is under way
                 got['reading'] = bool(isinstance(running, dict) and (running.get('set'), running.get('verb')) == ('base', 'charts-build'))
                 return got

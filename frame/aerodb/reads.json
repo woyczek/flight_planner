@@ -1009,6 +1009,7 @@
     }
    ]
   },
+  "tools/chart_keep.py": {"when": "build", "parts": [{"name": "copy", "reads": [], "writes": ["local_eaip", "local_vac"], "gates": [{"family": "charts", "why": "the list of the clicks only says whether a copy is made, never what it holds"}]}, {"name": "read", "reads": ["local_eaip", "local_vac", "charts", "charts_manifest"], "writes": ["charts", "charts_manifest"], "selfReads": [{"family": "charts", "stamp": "an entry already listed keeps what it says, only a missing calage is filled; the readers print of the failed reads"}, {"family": "charts_manifest", "stamp": "the print of the readers"}]}]},
   "tools/regen/base_charts.py": {
    "when": "build",
    "parts": [

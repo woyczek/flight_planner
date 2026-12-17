@@ -23,6 +23,7 @@ import aero_chart_local as L
 import aero_charts as A
 import aero_cycles
 import chart_cache
+import safe_json
 
 HOST = 'www.sia.aviation-civile.gouv.fr'
 DISC = r'/(?:media/)?dvd/eAIP_(\d{2})_([A-Z]{3})_(\d{4})/'
@@ -32,6 +33,11 @@ MONTHS = ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 
 CEILING = 500 * 1024 * 1024       # all the copies made by clicks, together
 BUILDS = 3          # builds tried for one burst of charts: a PDF that no reader takes is not read again and again
 WAITS = 60          # waits of RETRY seconds while another job holds the place
+FAILS = ('local', 'charts', 'unread-failed.json')      # { schema, tool, failed: { sha256: n } }: the PDFs a reading could not take
+STRIKES = 2          # a second reading absorbs a timeout or a cut; past that « Reprendre la lecture » would turn for ever on the same charts (the ergonomist, 17 Dec 2026)
+MAX_FAILS = 5000          # as many as one reading takes (aero_chart_native.MAX_ORIGINALS)
+MAX_FAILS_BYTES = 512 * 1024
+MAX_TITLES = 200
 RETRY = 15
 _LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
 _STATE = threading.Lock()
@@ -343,6 +349,81 @@ def _append(data, rows, read, got, counts, now, new_files):
         return False
     finally:
         _drop(temp)
+
+
+def fails(data):
+    """{ sha256: n } of the PDFs that the CURRENT readers could not take; {} for another fingerprint of the readers or a file that is not exactly this one."""
+    path = os.path.join(os.path.realpath(data), *FAILS)
+    if not A._chain_ok(data, FAILS[:-1]) or A._lstat_file(path, MAX_FAILS_BYTES) is None:
+        return {}
+    try:
+        doc, why = safe_json.loads(A._read_file(path, MAX_FAILS_BYTES).decode('utf-8', 'replace'))
+    except OSError:
+        return {}
+    said = None if why or not isinstance(doc, dict) or doc.get('schema') != 1 or doc.get('tool') != L.tool_print() else doc.get('failed')
+    if not isinstance(said, dict):
+        return {}
+    return {s: n for s, n in list(said.items())[:MAX_FAILS] if A.SHA.fullmatch(s) and type(n) is int and 1 <= n <= STRIKES}
+
+
+def note(data, originals, got):
+    """One pass of the reader over `originals` ({ sha256: path }): a PDF it gave nothing for is counted, one it read is forgotten. Nothing is counted when the reader itself could not run
+    (no library); a stopped pass raises before this. Never an exception towards the reading."""
+    if any(code == 'native-unavailable' for _source, code, _n in got.get('counts', ())):
+        return
+    read, base, temp = got.get('pages') or {}, os.path.realpath(data), None
+    with _LOCK:
+        known = fails(data)
+        new = dict(known)
+        for sha in sorted(originals)[:MAX_FAILS]:
+            if sha in read:
+                new.pop(sha, None)
+            else:
+                new[sha] = min(new.get(sha, 0) + 1, STRIKES)
+        if new == known or not _folders(base, FAILS[:-1]):
+            return
+        try:
+            fd, temp = tempfile.mkstemp(prefix='.unread-', suffix='.tmp', dir=os.path.join(base, *FAILS[:-1]))
+            with os.fdopen(fd, 'wb') as f:
+                f.write(json.dumps({'schema': 1, 'tool': L.tool_print(), 'failed': dict(list(new.items())[-MAX_FAILS:])}, separators=(',', ':')).encode('utf-8'))
+            os.replace(temp, os.path.join(base, *FAILS))
+            temp = None
+        except OSError:
+            pass
+        finally:
+            _drop(temp)
+
+
+def state(data, today):
+    """`aero_chart_local.state` without the charts that no reading took: after STRIKES failed readings (same PDF, same readers) a chart leaves the count of the charts to read and is named in
+    `unreadable` ({ ICAO: [title] }). Here and not in the module of the readers: a change there makes every workstation read all its charts again."""
+    got = L.state(data, today)
+    got['unreadable'] = {}
+    gone = {s for s, n in fails(data).items() if n >= STRIKES}
+    if not gone or not got.get('ok'):
+        return got
+    man = L.read_manifest(data)
+    same = man['tool'] == L.tool_print()
+    by, out, atlas = {}, {}, 0
+    for rel, icao, _kind, title in L.listing(data, today, A.Counts()):
+        f = man['files'].get(rel)
+        st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL) if f else None
+        mine = st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns
+        read = man['read'].get(f['sha256']) if mine else None
+        if mine and read is None and f['sha256'] in gone:
+            out.setdefault(icao, []).append(title)
+            atlas += _kind == 'VAC' and rel.startswith('vac/')
+        else:
+            by.setdefault(icao, []).append('unread' if read is None else 'read' if same else 'stale')
+    got['onDisk'] -= sum(len(v) for v in out.values())
+    got['vac'] = max(0, got['vac'] - atlas)
+    got['complete'] = got['onDisk'] > 0 and got['read'] == got['onDisk']
+    for icao in out:
+        if icao in got['aerodromes']:
+            v = by.get(icao, [])
+            got['aerodromes'][icao] = 'unread' if 'unread' in v else 'stale' if 'stale' in v else 'read'
+    got['unreadable'] = {k: v[:MAX_TITLES] for k, v in sorted(out.items())[:L.MAX_STATE_AERODROMES]}
+    return got
 
 
 def queue(data, jobs, sleep=time.sleep):
