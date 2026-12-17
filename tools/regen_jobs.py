@@ -427,7 +427,9 @@ RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0, ('base', '
 # le lanceur met LUI-MÊME la lecture en file (FOLLOW_UP : le résultat de proc/build porte `chartsNext: true`), elle part seule quand la place est libre, CÈDE à tout geste du pilote et est reprise seule, comme les travaux de SOG-0841 (AUCUN second mécanisme).
 # Ses bornes de reprise sont les siennes : une lecture d'une heure cédée par une chaîne de travaux épuiserait RESUME_TRIES (5) et RESUME_TTL_S (15 min), faits pour ground/fetch. (cessions, durée en secondes, horloge monotone)
 RESUME_BOUNDS = {('base', 'charts-build'): (60, 12 * 3600)}
-FOLLOW_UP = {('proc', 'build'): ('base', 'charts-build')}      # le travail qui finit → le travail de fond mis en file après lui (liste FERMÉE ; seulement si son résultat porte `chartsNext` à True, jamais sur un arrêt)
+# SOG-0941 (2) : un « Télécharger » qui pose une carte nouvelle met aussi la lecture en file (les verbes ne disent `chartsNext` que dans ce cas)
+DOWNLOADS = (('proc', 'fetch'), ('proc', 'eaip-fetch'), ('vfr', 'fetch'))
+FOLLOW_UP = {k: ('base', 'charts-build') for k in (('proc', 'build'), *DOWNLOADS)}      # le travail qui finit → le travail de fond mis en file après lui (liste FERMÉE ; seulement si son résultat porte `chartsNext: true`)
 PERSIST_QUEUE = {('base', 'charts-build')}      # les entrées de la file que le lanceur garde d'un lancement à l'autre (tools/.regen_last.json, `pending`) : fermé pendant la lecture, il la reprend à la relance ; les cartes lues sont gardées par le verbe (rien n'est relu)
 OVERPASS_GAP_S = 10.0          # jamais deux requêtes d'Overpass parties à moins de 10 s l'une de l'autre, même cédées et reprises à la chaîne : le plancher de 30 s (MIN_GAP) ne s'applique pas à une reprise, c'est la seule borne de débit
 YIELD_WAIT_S, YIELD_SHIELD_WAIT_S = 8, 20      # l'attente d'une cession (le geste reçoit « occupé » au-delà, comme avant) ; 20 s tant que le travail écrit (bouclier)
@@ -690,6 +692,8 @@ class Jobs:
             if not free:
                 self.last[key] = now
             job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
+            if why == 'downloaded' and isinstance(_resume, dict):
+                job.data['n'] = _resume.get('n') or 0      # SOG-0941 (2) : « Lire {n} cartes » : le compte pris à la mise en file
             job.auto = bool(auto) or resumable
             job.resumable = resumable
             if resumable or key in BACKGROUND:
@@ -800,6 +804,7 @@ class Jobs:
     def _queue_yielded(self, job):
         """Un travail cédé à un geste est remis en file (bornes : RESUME_MAX entrées, RESUME_TRIES cessions, RESUME_TTL_S) ; au-delà, abandon dit (`gaveUp`) : la page reçoit « occupé », jamais un échec."""
         key, a, now = (job.data['set'], job.data['verb']), job.data['args'], self.clock()
+        left = {'n': charts_left(self.ctx)} if job.data.get('why') == 'downloaded' else {}      # SOG-0941 (2) : « Lire {n} cartes » : ce qui reste après ce qui vient d'être lu (des noms et des tailles, hors du verrou)
         with self.lock:
             tries, born = job.tries + 1, job.first if job.first is not None else now
             for e in [e for e in self.queue if e['key'] == key and e['args'] == a]:      # une entrée par (verbe, arguments) : rafraîchie, jamais doublée
@@ -812,7 +817,7 @@ class Jobs:
                 self._save()
                 return
             self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', ''),
-                               'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks', 'failed') if k in job.data}})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
+                               'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks', 'failed') if k in job.data}, **left})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
             self._settle(job.id, queued=True)
             while len(self.queue) > RESUME_MAX:
                 self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
@@ -825,11 +830,20 @@ class Jobs:
         nxt, res = FOLLOW_UP.get(key), job.data.get('result')
         if nxt is None or job.data.get('state') != 'done' or not isinstance(res, dict) or res.get('chartsNext') is not True or nxt not in self.registry or not auto_allowed(nxt, {}):
             return
+        n = charts_left(self.ctx) if key in DOWNLOADS else 0      # SOG-0941 (2), les mots de l'ergonome (17 déc. 2026) : « Lire {n} cartes » compte tout ce qui sera lu
+        if key in DOWNLOADS and not n:
+            return
         with self.lock:
-            if any(e['key'] == nxt and e['args'] == {} for e in self.queue) or any(j and j.data['state'] == 'running' and (j.data.get('set'), j.data.get('verb')) == nxt for j in (self.cur, self.side)):
-                return      # la même demande attend déjà (ou court déjà) : rien de plus
+            if any(j and j.data['state'] == 'running' and (j.data.get('set'), j.data.get('verb')) == nxt for j in (self.cur, self.side)):
+                return      # la même demande court déjà : rien de plus
+            waiting = next((e for e in self.queue if e['key'] == nxt and e['args'] == {}), None)
+            if waiting is not None:      # elle attend déjà (le plus souvent : la lecture de fond qui vient de céder à ce téléchargement) : elle dit sa nouvelle cause, jamais deux entrées
+                if key in DOWNLOADS and waiting.get('why') != 'readers-changed':
+                    waiting['why'], waiting['n'] = 'downloaded', n
+                return
             # `origin` vide : la page qui suivait la construction la voit FINIE (jamais « cédée » ni « reprise comme tel travail »), la lecture est un autre travail
-            self.queue.append({'key': nxt, 'args': {}, 'author': job.author, 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})
+            self.queue.append({'key': nxt, 'args': {}, 'author': job.author, 'tries': 0, 'born': self.clock(), 'origin': '',
+                               **({'why': 'downloaded', 'n': n} if key in DOWNLOADS else {'why': 'keep-fresh'}), 'screen': ''})
             self._save()
 
     def resume_tick(self):
@@ -1270,6 +1284,37 @@ def stale_charts(data):
         return bool(man['files']) and (man['tool'] != L.tool_print() or A.reads_fewer(data))
     except Exception:  # noqa: BLE001  (un fichier illisible n'empêche jamais le lanceur de démarrer)
         return False
+
+
+def _charts_day(ctx):
+    t = ctx.get('today')
+    return t.strftime('%Y-%m-%d') if hasattr(t, 'strftime') else time.strftime('%Y-%m-%d', time.gmtime())
+
+
+def chart_names(ctx):
+    """SOG-0941 (2) : les cartes de ce poste que la lecture listerait (noms seuls, aucun PDF ouvert), ou None si elles ne se disent pas. Ne lève jamais."""
+    try:
+        import aero_chart_local as L
+        import aero_charts as A
+        return frozenset(rel for rel, *_ in L.listing(ctx['data'], _charts_day(ctx), A.Counts()))
+    except Exception:  # noqa: BLE001  (compter les cartes n'arrête jamais un téléchargement)
+        return None
+
+
+def new_charts(ctx, before):
+    """SOG-0941 (2) : vrai quand une carte que `before` (chart_names, pris avant le téléchargement) n'avait pas est là : la lecture a de quoi faire. Un menu, une page ou un zip CIFP n'en est pas une."""
+    after = chart_names(ctx)
+    return before is not None and after is not None and bool(after - before)
+
+
+def charts_left(ctx):
+    """SOG-0941 (2) : ce que la lecture des cartes aurait à lire maintenant (toutes les cartes du poste pas lues, ou lues par d'autres lecteurs), 0 si cela ne se dit pas. Ne lève jamais."""
+    try:
+        import aero_chart_local as L
+        got = L.state(ctx['data'], _charts_day(ctx))
+        return max(0, got['onDisk'] - got['read'])
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def merge_pending(ctx):

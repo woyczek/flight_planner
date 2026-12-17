@@ -501,7 +501,19 @@ def fetch(name):
     return run
 
 
-VERBS = {('proc', src['verb']): (fetch(name), check_icao(name)) for name, src in SOURCES.items()}
+def _with_charts(fn):
+    """SOG-0941 (2) : la lecture d'un terrain de l'eAIP du SIA peut poser des cartes : `chartsNext` quand une carte nouvelle est là, quoi que dise la lecture des procédures (jamais sur un arrêt)."""
+    def run(job, args, ctx):
+        before = regen_jobs.chart_names(ctx)
+        res = fn(job, args, ctx)
+        if isinstance(res, dict) and res.get('reason') != 'cancelled' and not job.cancelled() and regen_jobs.new_charts(ctx, before):
+            res = {**res, 'chartsNext': True}
+        return res
+    run.__name__ = fn.__name__
+    return run
+
+
+VERBS = {('proc', src['verb']): (_with_charts(fetch(name)) if src['verb'] == 'eaip-fetch' else fetch(name), check_icao(name)) for name, src in SOURCES.items()}
 
 
 # ---------------------------------------------------------------------------------------------------- l'outre-mer du SIA (SOG-0054)
@@ -634,6 +646,7 @@ def states_fetch(job, args, ctx):
     import proc_sia
     data, cycle = ctx['data'], _cycle(ctx['data'])
     view, ead = _States(job, args['states']), set(_ead_states())
+    charts = regen_jobs.chart_names(ctx)      # SOG-0941 (2) : ce qu'il y avait avant : seule une carte NOUVELLE met la lecture en file
     fetched = unchanged = 0
     crowded = []
     failed, current = [], _built_current(data, args['states'], cycle)
@@ -715,6 +728,8 @@ def states_fetch(job, args, ctx):
     res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'upToDate': sorted(current)} if current else {}), **({'crowded': crowded} if crowded else {})}
     if reason:
         res['reason'] = reason
+    if reason != 'cancelled' and regen_jobs.new_charts(ctx, charts):
+        res['chartsNext'] = True
     return res
 
 

@@ -163,6 +163,7 @@ def fetch(job, args, ctx):
     folder = cache_dir(data, cycle)
     os.makedirs(folder, exist_ok=True)
     eaip = proc_sia.eaip_url(cycle)
+    charts = regen_jobs.chart_names(ctx)      # SOG-0941 (2) : ce qu'il y avait avant : seule une carte NOUVELLE met la lecture en file
     fetched = unchanged = absent = 0
     failed = []
     not_published = set(read_state(data, cycle)) & set(icaos)  # SOG-0191 : ce que le SIA ne publie pas, retenu d'une passe à l'autre (« reprendre où il s'est arrêté » sait ce qui manque vraiment)
@@ -210,6 +211,8 @@ def fetch(job, args, ctx):
     res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'notPublished': absent, 'failed': failed, 'remaining': len(remaining)}  # remaining : les cartes encore à prendre (une passe arrêtée ou en échec ; 0 : le cache est complet)
     if reason:
         res['reason'] = reason
+    if reason != 'cancelled' and regen_jobs.new_charts(ctx, charts):
+        res['chartsNext'] = True
     return res
 
 

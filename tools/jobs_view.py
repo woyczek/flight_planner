@@ -14,7 +14,7 @@ import time
 
 import lock_watch
 
-WHY = ('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'other')
+WHY = ('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'downloaded', 'other')
 SCREEN = ('fuel', 'maps', 'report', 'data', 'flightlog', 'website', 'settings', 'help', 'missions', 'frame')
 CUT_BY = ('pilot', 'yield', 'release', 'guard')      # pilot : { id } annulé ; yield : cédé à un geste ; release : place rendue par un geste (« Libérer ») ; guard : arrêté par le lanceur lui-même
 CUT_WHY = ('silent', 'cancel-ignored', 'orphan')      # seulement avec guard : sans signe de vie, arrêt demandé et pas obéi, la page ne suit plus
@@ -118,7 +118,7 @@ def entry(jobs, j):
     d = j.data
     s = jobs._summary(j)
     s['args'] = _args(d.get('args'), (d['set'], d['verb']))      # la FORME de chaque valeur est bornée ici, pas seulement la clé (le résumé « busy » reste tel qu'il est)
-    return {**{'failed': 0}, **s, 'author': d.get('author') or '', 'screen': d.get('screen') or '', 'why': d.get('why') or '', 'auto': bool(getattr(j, 'auto', False)), **stop_of((d['set'], d['verb']))}
+    return {**{'failed': 0}, **s, 'author': d.get('author') or '', 'screen': d.get('screen') or '', 'why': d.get('why') or '', 'auto': bool(getattr(j, 'auto', False)), **({'n': _count(d.get('n'), 100000)} if d.get('why') == 'downloaded' else {}), **stop_of((d['set'], d['verb']))}
 
 
 def _count(v, top):
@@ -130,7 +130,7 @@ def _queued(jobs, e, now):
     last = e.get('last') if isinstance(e.get('last'), dict) else {}
     ranked = 1 <= _count(last.get('rank'), 20) <= _count(last.get('ranks'), 20)
     return {'id': e['origin'], 'set': e['key'][0], 'verb': e['key'][1], 'args': _args(e['args'], e['key']), 'author': e.get('author') or '', 'screen': e.get('screen') or '', 'why': e.get('why') or '',
-            'tries': e['tries'], 'age': max(0, int(now - e['born'])), 'done': _count(last.get('done'), 10 ** 9), 'total': _count(last.get('total'), 10 ** 9), 'step': str(last.get('step') or '')[:200], 'unit': str(last.get('unit') or '')[:20],
+            **({'n': _count(e.get('n'), 100000)} if e.get('why') == 'downloaded' else {}), 'tries': e['tries'], 'age': max(0, int(now - e['born'])), 'done': _count(last.get('done'), 10 ** 9), 'total': _count(last.get('total'), 10 ** 9), 'step': str(last.get('step') or '')[:200], 'unit': str(last.get('unit') or '')[:20],
             **({'rank': last['rank'], 'ranks': last['ranks']} if ranked else {}), 'failed': _count(last.get('failed'), 100000), 'background': True, **NONE, 'stop': 'clean', 'effect': 'nothing-undone'}
 
 

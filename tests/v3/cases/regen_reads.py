@@ -1150,7 +1150,7 @@ def k1666(c):
          ('rad-write', 'report', 'zone-not-installed', 'runs-to-end'), 'the import of the RAD (in writing) and a report are forbidden with their cause; a zone build leaves the zone not installed; a computation runs to its end', what='named')
     c.eq([k for k in J.PARALLEL if k in found and (V.stop_of(k)['stop'], V.stop_of(k)['effect']) != ('clean', 'nothing-undone')], [], 'every verb of the lane PARALLEL (a read that writes nothing, not even a cache: K1461) is clean, nothing undone', what='reads')
     c.eq([k for k in found if k[0] == 'proc' and k not in J.PARALLEL and V.stop_of(k)['stop'] != 'clean'], [], 'every proc verb that writes is clean (the stop is read before the file and before the commit of an aerodrome)', what='proc')
-    c.eq((V.WHY, V.SCREEN, V.CUT_BY), (('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'other'),
+    c.eq((V.WHY, V.SCREEN, V.CUT_BY), (('flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state', 'report-issue', 'readers-changed', 'downloaded', 'other'),
                                        ('fuel', 'maps', 'report', 'data', 'flightlog', 'website', 'settings', 'help', 'missions', 'frame'), ('pilot', 'yield', 'release', 'guard')), 'the closed lists are the ones announced to the screen', what='lists')
     c.eq(V.CUT_WHY, ('silent', 'cancel-ignored', 'orphan'), 'and the reasons of the guard', what='guard reasons')
 
@@ -1866,3 +1866,53 @@ def k1871(c):
         c.eq([jobs.view(i).get('state') for i in ids], [None, None, 'done'], 'the heavy results are bounded by their weight: the last one kept stays, the older ones leave', what='weight')
     finally:
         gate.set()
+
+
+@case('K1880', 'A « Télécharger » that puts a new chart on the workstation queues the reading of the charts by itself (proc/fetch, proc/eaip-fetch, vfr/fetch), saying why (`downloaded`) and how many charts it will read (every '
+      'chart of the workstation not yet read, not only the new ones); a download that brings no chart queues nothing, even with older charts left to read; a reading that had ceded to the download says the new cause, never two entries',
+      'K', static=True, tags=('launcher',),
+      rule="SOG-0941 point 2, the ergonomist (17 Dec 2026): « après chacun des deux « Télécharger », la lecture se met en file seule »; {n} = what the job will read; « Zéro carte nouvelle : rien en file, rien de dit »")
+def k1880(c):
+    J, _ = _imports()
+    import importlib
+    A, L = importlib.import_module('aero_charts'), importlib.import_module('aero_chart_local')
+    cycle = '2026-11-26'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        vac = data / 'local' / 'vac' / cycle
+        vac.mkdir(parents=True)
+        ctx = {'data': str(data), 'secrets': str(data), 'today': __import__('datetime').date(2026, 12, 17)}
+        (vac / 'AD-2.LFAA.pdf').write_bytes(b'%PDF-1.4 old')      # an older chart, never read
+        before = J.chart_names(ctx)
+        c.eq((len(before), J.new_charts(ctx, before), J.charts_left(ctx)), (1, False, 1), 'the names of the charts, nothing new, one left to read', what='start')
+        (data / 'local' / 'eaip' / cycle).mkdir(parents=True)
+        (data / 'local' / 'eaip' / cycle / 'menu.html').write_bytes(b'<html>')
+        c.eq(J.new_charts(ctx, before), False, 'a menu or a page is not a chart', what='page')
+        (vac / 'AD-2.LFBB.pdf').write_bytes(b'%PDF-1.4 new')
+        c.eq((J.new_charts(ctx, before), J.charts_left(ctx)), (True, 2), 'one new chart: the reading has two to read, the old one too', what='new')
+        for key in (('proc', 'fetch'), ('proc', 'eaip-fetch'), ('vfr', 'fetch')):
+            c.eq(J.FOLLOW_UP.get(key), ('base', 'charts-build'), f'{key[0]}/{key[1]} is followed by the reading', what=key[1])
+        J._HELPERS.clear()
+        ok = lambda a: a if isinstance(a, dict) else None
+        said = {'chartsNext': True}
+        fetch = lambda job, a, ctx_: {'ok': True, **said}
+        charts = lambda job, a, ctx_: {'ok': True}
+        registry = {('vfr', 'fetch'): (fetch, ok), ('base', 'charts-build'): (charts, lambda a: {} if a == {} else None)}
+        clk = [0.0]
+        jobs = J.Jobs(registry, ctx=ctx, clock=lambda: clk[0], auto_resume=False)
+        def download():
+            clk[0] += 100      # vfr/fetch keeps 30 s between two starts
+            jobs.start('vfr', 'fetch', {}, author='TST')
+            jobs.cur.thread.join(5)
+        download()
+        c.eq([(e['key'], e['why'], e.get('n'), e['author']) for e in jobs.queue], [(('base', 'charts-build'), 'downloaded', 2, 'TST')], 'the reading is queued with its cause and its count', what='queued')
+        V = importlib.import_module('jobs_view')
+        row = V.listing(jobs)['queue'][0]
+        c.eq((row['why'], row.get('n')), ('downloaded', 2), 'the list of the jobs carries the cause and the count', what='row')
+        jobs.queue[0]['why'] = 'keep-fresh'
+        download()
+        c.eq([(e['why'], e.get('n')) for e in jobs.queue], [('downloaded', 2)], 'a reading already waiting says the new cause: never two entries', what='once')
+        jobs.queue.clear()
+        said.clear()
+        download()
+        c.eq(jobs.queue, [], 'a download that brought no new chart queues nothing', what='silent')

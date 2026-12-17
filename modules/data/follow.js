@@ -141,7 +141,8 @@ async function endRun(me, final, live) {
     dry
   ); // les fichiers ont peut-être bougé (une prise, un téléchargement, une construction) : la liste du cycle et la fiche ouverte se relisent dès que l'écran est libre
   // SOG-0843 : la ligne « Cartes du poste » se relit après une lecture des cartes et après une construction des procédures (qui finit par elle)
-  if (verb === M.CHARTS.verb || set === 'proc' && verb === 'build') readCharts(true);
+  if (verb === M.CHARTS.verb || set === 'proc' && verb === 'build' || final?.result?.chartsNext === true) readCharts(
+    true); // SOG-0941 (2) : après un téléchargement qui a posé des cartes aussi
   if (final?.result?.chartsNext === true)
     chartsQueued(); // SOG-0929 : « Construire » est FINI ; la lecture des cartes vient seule, en tâche de fond (le lanceur la met en file)
   if (verb === M.CHARTS.verb) return endCharts(final, live);
