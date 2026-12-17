@@ -1889,7 +1889,7 @@ def l1436(c):
 def l1437(c):
     bare = card('rnav', 'LFXA', 'SID', 'uncalibrated', name='Départ inventé')
     never = card('vacb', 'LFXB', 'GMC', 'uncalibrated', name='Sol inventé', cause='no-auto')
-    hand = card('ils', 'LFXB', 'VAC', 'verified', 'manual', name='Vue inventée', verdict='manual', source='local', verdictAt='2026-12-16T09:00:00Z')
+    hand = card('ils', 'LFXB', 'VAC', 'verified', 'manual', name='Vue inventée', verdict='manual', source='local', delivery='todo', verdictAt='2026-12-16T09:00:00Z')
     judged = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée')
     gest = "[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"
     main = "[...document.querySelectorAll('[data-planches] .pl-gestures .primary')].map(b => b.dataset.gesture)"
@@ -1905,7 +1905,7 @@ def l1437(c):
     c.eq(c.js(main), ['byHand'], 'no automatic calibration to expect: « Caler à la main » is the main button')
     _shot(c, 'L1437_non_calee')
     _pick(c, SHA['ils'], 'LFXB', 'verified')
-    c.eq(c.js(gest), ['byHand', 'pass'], 'calibrated by hand: the calibration is the pilot’s verdict already, nothing to judge')
+    c.eq(c.js(gest), ['byHand', 'pass', 'withdraw'], 'calibrated by hand: the calibration is the pilot’s verdict already, nothing to judge, and it can be withdrawn')
     c.eq(c.js(main), [], 'and nothing is pushed forward: the chart has its calibration')
     _shot(c, 'L1437_calee_a_la_main')
     # the chart was read again meanwhile and lost its calibration: the refusal reloads it, once, and no button stays greyed
