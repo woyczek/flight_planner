@@ -281,3 +281,15 @@ Map/AeroDB caller or active file is installed by this reader delivery.
 The owner must explicitly review epoch 33 and fingerprint the new caption,
 endpoint, route-legend and drawing-convention modules. Source epoch 30 contains
 the isolated caption fix. Complete schemas/bounds are in frame/aerodb/SPEC.md.
+
+
+### Reviewed-selection characteristic positions
+
+vac_parser VERSION=0.3.0 applies the same entry/track separation to explicit
+reviewed selections. A selected entry subpath cannot erase another plotted
+subpath of its object. A feature's entire section set shares fifteen positions;
+if endpoints alone do not fit, drawable=false and sourceSelection/unread survive.
+No blind occlusion stitching remains in this reading path. The current-AD review
+parameters, source/model and feature outputs are bounded independently; invalid
+calibration or absent selected source pages/vectors refuse clearly. Changes to a
+shared source helper must advance every affected owner version and fingerprint.

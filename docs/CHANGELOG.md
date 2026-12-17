@@ -9,6 +9,12 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix `vac_reviewed` with the same metadata-only entry and 15-position TOTAL
+  contract for manual selections. Retain other subpaths, refuse excess disconnected
+  geometry without truncation, require source-mask proof for automatic stitching,
+  bound current-AD parameters/output and refuse absent source pages/vectors clearly.
+  Reviewed owner version 0.3.0; source-only and no consumer wiring.
+
 - Fix `vac_auto` drawn-track semantics: curved entry arrows become metadata;
   published full/partial tracks retain at most 15 characteristic positions.
   Add bounded thin-dash capture, uniquely evidenced text/symbol continuations,

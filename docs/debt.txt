@@ -259,3 +259,5 @@ documentation | tools/report-vfr/vac_trace_geometry.py | changed | Explain share
 documentation | tools/report-vfr/vac_auto.py | changed | Explain retained zero-area fill-flag lines, preserved native gaps, six reported source issues and the difference between source replay preservation and validated circuit interpretation. | SOG-0754
 
 documentation | tools/report-vfr/vac_auto.py | changed | Explain metadata-only entry signs, 15-point full/partial tracks, evidenced masked continuations, source aircraft/altitude scope and remaining calibration/category doubts. | SOG-0754
+
+documentation | tools/report-vfr/vac_reviewed.py | changed | Explain entry-subpath exclusion, one 15-position budget across reviewed sections, retained sourceSelection on refusal, source-mask continuation proof and the reviewed version/cache contract. | SOG-0754

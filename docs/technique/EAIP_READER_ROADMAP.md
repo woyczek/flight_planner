@@ -9,7 +9,7 @@ indications, explicit aircraft scope and source identity. The normative contract
 is in SPEC and [the reader guide](VAC_VACH_READER_CONTRACT.md).
 
 Automatic epoch 36 is delivered with bounded capture/topology/metadata/reduction;
-all 445 invented VAC tests pass. [The per-AD replay table](VAC_VACH_REPLAY_2026-12-17.md)
+all 457 invented VAC tests pass. [The per-AD replay table](VAC_VACH_REPLAY_2026-12-17.md)
 covers every required reference AD plus the six later reports and LFML/LFMT,
 with separate VACH originals for LFBD/LFML/LFMT: 26 originals, 197 pages, 438
 candidate paths, 98 metadata-only entry indications and 146 supported mask joins.

@@ -13,7 +13,7 @@ LFRN, LFRS, LFST, LFTW, LFPN, LFBD, LFLJ, LFLC, LFMI, LFMD, LFLE, LFMX, LFSB,
 LFPB, LFMN, LFAO, LFAI, LFAT, LFAU, LFAW, LFBA, LFML and LFMT, including three
 separate VACH documents. All 26 source reads complete without a model refusal;
 all 438 candidate paths obey the 15-position bound, and 98 source entry signs
-are metadata-only. 445 invented VAC tests and eight delivery-contract tests pass.
+are metadata-only. 457 invented VAC tests and eight delivery-contract tests pass.
 
 Watch: remaining uncalibrated paths, category/preference/parallel-strip meanings,
 LFAI's unsupported pictogram, complex LFSB arrivals/circuit debt and unknown source

@@ -1,11 +1,12 @@
 # VAC/VACH source replay — 17 December 2026
 
-The actual source APIs were replayed on 26 retained originals (23 VAC, 3 VACH),
+The automatic source API (extract_automatic, including automatic_seed) was
+replayed on 26 retained originals (23 VAC, 3 VACH),
 197 physical PDF pages, from data/local/aip-replay/sources only. No download,
 active data installation, AeroDB/Map change, browser or noreg was performed.
 Original hashes were checked before/after each bounded child reading.
 
-445 invented VAC tests pass, including source positions, positive/negative
+457 invented VAC tests pass, including source positions, positive/negative
 interpretation, exact finite boundaries, automatic/reviewed APIs and byte
 identity with/without an old product or AeroDB files. The eight procedure
 delivery-contract tests also pass. The actual-original replay is an audit,

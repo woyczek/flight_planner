@@ -3842,3 +3842,42 @@ The automatic owner epoch is CIRCUIT_READING=36, defined only in vac_auto.py.
 Consumers must explicitly review the epoch and fingerprint all its source
 helpers. This contract does not register a new caller, install active data or
 claim that the Map already consumes these facts.
+
+
+#### Reviewed original selections use the same drawing contract
+
+vac_reviewed reads only supplied original PDFs and explicit review parameters.
+A selection naming an entry/inclusion/circuit_entry/circuit_join/entry-indication,
+or a native subpath recognised as an entry, becomes metadata rather than plotted
+geometry. Removing an entry subpath never removes a different drawn subpath of
+the same source object. Reviewed source selection and native direction evidence
+remain independently addressable; no parameter imports an AeroDB product.
+
+One reviewed logical feature has a TOTAL budget of 15 positions across all its
+sections. All endpoints are preserved before spending the remaining positions
+on maximum-deviation shape detail. If disconnected sections alone need more
+than 15 endpoints, the feature returns drawable=false, no geometry prefix,
+characteristic-disconnected-budget, sha256/page and sourceSelection (original
+vector references). Otherwise it retains measured error, source count and
+explicit unread when the approximation objective is unmet.
+
+joinOccludedSegments is not permission for nearest-endpoint stitching. Only
+same-original model continuations with actual source-mask proof and selected
+source fragments are eligible; supplied reviewed continuation parameters remain
+explicit interpretation parameters. No old product supplies a bridge.
+
+A current-AD review selection is bounded before canonicalisation: 500,000 nodes,
+depth 16, 2,000,000 characters, 20,000 items per list and 2,000 dictionary entries;
+250 feature declarations, 2,000 physical calibration pages (1..2000), 512 vector
+references per feature, 128 reviewed continuations and 60,000 continuation
+samples. Calibration axes are finite, non-degenerate and geographically bounded.
+A selected page/vector absent from the actual original raises a clear refusal.
+Feature output is bounded at 8,000,000 characters individually and 16,000,000
+cumulatively; source-model output has its separate cumulative bound.
+
+The reviewed owner version is VERSION=0.3.0, defined only in vac_parser.py.
+A shared detector/calibration/helper change that can affect both readers requires
+both affected owner versions to advance; source, versions and parameters remain
+in the cache contract. Existing feature envelopes retain their legacy aliases
+for existing extractors, alongside common sha256/page; new model/proof records
+use only the common identity fields. No consumer registry/gate is changed here.

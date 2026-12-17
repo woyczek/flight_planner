@@ -55,3 +55,15 @@ calibration or parameter change invalidates its cache through source hashes,
 version and parameters. Invented positive/negative, position, exact-boundary and
 disk-independence tests accompany changes. Actual source-panel replays and their
 hashes stay under data/local and never become test fixtures or active output.
+
+
+Reviewed selections obey the same contract (owner VERSION=0.3.0): selected entry
+subpaths are metadata only; a different drawn subpath survives. Fifteen positions
+is shared across all sections of one feature. Too many disconnected endpoints
+returns drawable=false with sourceSelection and an unread reason, never a prefix.
+Blind nearest-endpoint stitching is disabled: source-mask proof or an explicitly
+supplied reviewed continuation is required. Review parameters and source/model
+outputs have separate finite bounds, and absent source pages/vectors refuse
+clearly. A shared helper change affecting both readers must advance both owner
+versions. Existing feature aliases remain for existing extractors; new proofs
+use sha256/page. Consumer integration remains the owner's separate review.
