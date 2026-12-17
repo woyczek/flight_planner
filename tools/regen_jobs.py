@@ -535,7 +535,9 @@ class Jobs:
             tries = e['tries'] if isinstance(e, dict) and type(e.get('tries')) is int and 0 <= e['tries'] <= 10 ** 6 else 0
             if k in PERSIST_QUEUE and k in self.registry and auto_allowed(k, {}) and not any(q['key'] == k for q in self.queue):
                 author = e['author'] if type(e.get('author')) is str and TRIGRAM.fullmatch(e['author']) else ''
-                self.queue.append({'key': k, 'args': {}, 'author': author, 'tries': tries + 1, 'born': self.clock(), 'origin': '', 'why': 'keep-fresh', 'screen': ''})      # +1 : un lancement de plus l'a coupée
+                left = charts_left(self.ctx) if e.get('why') == 'downloaded' else 0      # SOG-0941 (2) : la cause est gardée d'un lancement à l'autre ; le compte est RECOMPTÉ, jamais lu du fichier
+                said = {'why': 'downloaded', 'n': left} if left else {'why': 'keep-fresh'}
+                self.queue.append({'key': k, 'args': {}, 'author': author, 'tries': tries + 1, 'born': self.clock(), 'origin': '', **said, 'screen': ''})      # +1 : un lancement de plus l'a coupée
 
     def _queue_stale_charts(self):
         """SOG-0929 : une lecture invalidée par une mise à jour est une lecture à reprendre. À ce lancement, si les cartes locales ont été lues avec d'autres lecteurs, ou si le fichier des pages en lit moins que le code, la lecture des
@@ -552,10 +554,11 @@ class Jobs:
 
     def _pending(self):
         """SOG-0929 : ce que le lanceur reprendra à sa relance : les entrées de la file de PERSIST_QUEUE et le travail de ce genre qui court (cédé ou non), { key, author, tries } ; la fin d'un tel travail (fini, arrêté par le pilote, en erreur) le retire d'ici."""
-        out = [{'key': list(e['key']), 'author': e['author'], 'tries': e['tries']} for e in self.queue if e['key'] in PERSIST_QUEUE]
+        said = lambda d: {'why': 'downloaded'} if d.get('why') == 'downloaded' else {}      # SOG-0941 (2) : la seule cause gardée (le compte se refait à la relance)
+        out = [{'key': list(e['key']), 'author': e['author'], 'tries': e['tries'], **said(e)} for e in self.queue if e['key'] in PERSIST_QUEUE]
         c = self.cur
         if c is not None and c.resumable and c.data['state'] == 'running' and (c.data.get('set'), c.data.get('verb')) in PERSIST_QUEUE and not any(o['key'] == [c.data['set'], c.data['verb']] for o in out):
-            out.append({'key': [c.data['set'], c.data['verb']], 'author': c.author, 'tries': c.tries})
+            out.append({'key': [c.data['set'], c.data['verb']], 'author': c.author, 'tries': c.tries, **said(c.data)})
         return out
 
     def _save(self):
@@ -840,6 +843,7 @@ class Jobs:
             if waiting is not None:      # elle attend déjà (le plus souvent : la lecture de fond qui vient de céder à ce téléchargement) : elle dit sa nouvelle cause, jamais deux entrées
                 if key in DOWNLOADS and waiting.get('why') != 'readers-changed':
                     waiting['why'], waiting['n'] = 'downloaded', n
+                    self._save()      # la cause nouvelle est gardée aussi
                 return
             # `origin` vide : la page qui suivait la construction la voit FINIE (jamais « cédée » ni « reprise comme tel travail »), la lecture est un autre travail
             self.queue.append({'key': nxt, 'args': {}, 'author': job.author, 'tries': 0, 'born': self.clock(), 'origin': '',

@@ -1916,3 +1916,12 @@ def k1880(c):
         said.clear()
         download()
         c.eq(jobs.queue, [], 'a download that brought no new chart queues nothing', what='silent')
+        # across a restart of the launcher: the cause is kept, the count is made again; a waiting entry that takes the new cause is written too
+        said['chartsNext'] = True
+        store = str(Path(td) / 'last.json')
+        jobs = J.Jobs(registry, ctx=ctx, clock=lambda: clk[0], auto_resume=False, store=store)
+        jobs.queue.append({'key': ('base', 'charts-build'), 'args': {}, 'author': '', 'tries': 0, 'born': clk[0], 'origin': '', 'why': 'keep-fresh', 'screen': ''})
+        download()
+        (vac / 'AD-2.LFCC.pdf').write_bytes(b'%PDF-1.4 newer')      # one more chart before the restart: the count is not read from the file
+        again = J.Jobs(registry, ctx=ctx, clock=lambda: clk[0], auto_resume=False, store=store)
+        c.eq([(e['why'], e.get('n')) for e in again.queue], [('downloaded', 3)], 'after a restart the reading still says why, with a count made again', what='restart')
