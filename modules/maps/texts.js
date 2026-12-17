@@ -1129,6 +1129,12 @@ export const TX = {
     '{s}-Karte nicht überlagerbar: die automatische Georeferenzierung ist fehlgeschlagen. Georeferenzieren Sie sie von Hand unter {link}.',
     '{s} no superponible: su georreferenciación automática ha fallado. Georreferénciela a mano en {link}.'
   ],
+  // le calage de la carte jugé « faux » (f32aa1d4b4 ; l'ergonome, 17/12) : vrai pour un verdict de l'utilisateur comme pour un verdict livré, sans dire qui a jugé
+  flCauseBad: ['{s} non superposable : son calage a été jugé faux. Calez-la à la main dans {link}.',
+    '{s} chart cannot be overlaid: its georeferencing was judged wrong. Georeference it by hand in {link}.',
+    '{s}-Karte nicht überlagerbar: ihre Georeferenzierung wurde als falsch beurteilt. Georeferenzieren Sie sie von Hand unter {link}.',
+    '{s} no superponible: su georreferenciación se juzgó errónea. Georreferénciela a mano en {link}.'
+  ],
   flNoCalWhere: ['Maintenance › Cartes', 'Maintenance › Charts', 'Wartung › Karten', 'Mantenimiento › Cartas'],
   adChUnread: ['Cartes pas encore lues.', 'Charts not read yet.', 'Karten noch nicht gelesen.', 'Cartas aún no leídas.'],
   // la phrase a (le relais et l'ergonome, 15/12 : une phrase par cause RÉELLE, « ouvrez-la » seulement si l'ouvrir suffit ; AeroDB 929f535928) : la quatrième cause, au niveau du terrain
@@ -1199,6 +1205,9 @@ export const TX = {
     ],
     noauto: ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
       'sin georreferenciación automática'
+    ],
+    bad: ['calage jugé faux', 'georeferencing judged wrong', 'Georeferenzierung als falsch beurteilt',
+      'georreferenciación juzgada errónea'
     ]
   },
   flCauseMany: {
@@ -1236,6 +1245,11 @@ export const TX = {
       '{s} charts cannot be overlaid: no automatic georeferencing for this kind of chart. Georeference them by hand in {link}.',
       '{s}-Karten nicht überlagerbar: keine automatische Georeferenzierung für diese Kartenart. Georeferenzieren Sie sie von Hand unter {link}.',
       'Cartas {s} no superponibles: sin georreferenciación automática para este tipo de carta. Georreferéncielas a mano en {link}.'
+    ],
+    bad: ['Cartes {s} non superposables : leur calage a été jugé faux. Calez-les à la main dans {link}.',
+      '{s} charts cannot be overlaid: their georeferencing was judged wrong. Georeference them by hand in {link}.',
+      '{s}-Karten nicht überlagerbar: ihre Georeferenzierung wurde als falsch beurteilt. Georeferenzieren Sie sie von Hand unter {link}.',
+      'Cartas {s} no superponibles: su georreferenciación se juzgó errónea. Georreferéncielas a mano en {link}.'
     ]
   },
   // SOG-0850 (la maquette ebdc7a472) : le sous-pli d'une sorte dont une procédure est choisie pour le vol (elle reste une ligne directe)
@@ -1364,10 +1378,13 @@ export const TX = {
     'auf diesem Rechner gespeichert: Sie wird von „Karten lesen“ unter {link} gelesen.',
     'guardada en este equipo: se leerá con «Leer las cartas» en {link}.'
   ],
-  flChartKept: ['gardée sur ce poste, pas encore calée', 'kept on this workstation, not calibrated yet',
-    'auf diesem Rechner gespeichert, noch nicht kalibriert',
-    'guardada en este equipo, aún sin calibrar'
+  // une carte lue et sans calage n'attend plus rien du lanceur (l'ergonome, 17/12) : « non calée », sans « pas encore » ; toutes ses pages écartées (« pas un
+  // plan ») : « gardée sur ce poste » seul
+  flChartKept: ['gardée sur ce poste, non calée', 'kept on this workstation, not calibrated',
+    'auf diesem Rechner gespeichert, nicht kalibriert',
+    'guardada en este equipo, sin calibrar'
   ],
+  flChartKeptOnly: ['gardée sur ce poste', 'kept on this workstation', 'auf diesem Rechner gespeichert', 'guardada en este equipo'],
   flLayBad: ['Carte illisible : elle n’est pas superposée.', 'Unreadable chart: it is not overlaid.',
     'Karte nicht lesbar: Sie wird nicht überlagert.',
     'Carta ilegible: no se superpone.'

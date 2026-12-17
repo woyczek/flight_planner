@@ -9735,8 +9735,8 @@ def d423(c):
     _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open')", timeout=10000, what='a row of the fold Départ')
     wait = {'fr': 'Préparation de la carte…', 'en': 'Preparing the chart…', 'de': 'Karte wird vorbereitet…', 'es': 'Preparando la carta…'}[c.lang]
-    kept = {'fr': 'gardée sur ce poste, pas encore calée', 'en': 'kept on this workstation, not calibrated yet',
-            'de': 'auf diesem Rechner gespeichert, noch nicht kalibriert', 'es': 'guardada en este equipo, aún sin calibrar'}[c.lang]
+    kept = {'fr': 'gardée sur ce poste, non calée', 'en': 'kept on this workstation, not calibrated',      # the ergonomist, 17/12: « non calée »
+            'de': 'auf diesem Rechner gespeichert, nicht kalibriert', 'es': 'guardada en este equipo, sin calibrar'}[c.lang]
     c.js("() => { const A = window.__mp.S.ctx.aerodb; window.__d418 = []; A.openChart = (url, o) => { window.__d418.push([url, o]); return window.__d418Answer(url) }; "
          "window.__d418Answer = () => Promise.resolve({ ok: true, via: 'launcher' }); return true }")
     # 1. a plain click: openChart called with the address and the words; the link does not run
@@ -16863,7 +16863,9 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
       page('f', ['IAC'], 'NDB RWY 09 — feuille 1', geo), page('9', ['IAC'], 'NDB RWY 09 — feuille 2', geo),
       page('b', ['IAC'], 'RNAV RWY 09 — carte inventée', geo),
       // the phrase a: charts read on this workstation and linked to no record (a page titled by the file name), calibrated or not
-      ...[...(o.readFile || []), ...(window.__k178xRead || [])].map((x, i) => page(String(i + 1), x.genres || ['IAC'], x.t, x.cal ? geo : null, { titleFrom: 'file' }))],
+      ...[...(o.readFile || []), ...(window.__k178xRead || [])].map((x, i) => page(String(i + 1), x.genres || ['IAC'], x.t, x.cal ? geo : null, { titleFrom: 'file',
+        // the closed cause AeroDB gives a page that nothing lays (b4b62cc3d9): no-auto for a SID or a STAR (none is calibrated automatically), a failed calage otherwise
+        ...(x.cal ? {} : { cause: x.cause || ((x.genres || []).some(g => g === 'SID' || g === 'STAR') ? 'no-auto' : 'few-graduations') }) }))],
     procedures: { [apps[0].id]: { pages: [key('c')], overlay: { sha256: 'c'.repeat(64), page: 1 } }, [apps[1].id]: { pages: [key('d')], overlay: null },
       [apps[2].id]: { pages: [key('e')], overlay: null }, [apps[4].id]: { pages: [key('f'), key('9')], overlay: null } } };
   A.procedures = async icao => icao === 'LFXA' ? recs.filter(r => r.kind !== 'APP' || keep(r.name)).map(r => ({ ...r })) : [];
@@ -18274,7 +18276,7 @@ def k1881(c):
     c.js(_K1881_INDEX, _K1881_ADC)
     c.until("() => !!document.querySelector('.mp-follow li[data-chart-kind=ADC] [data-chart-kept=kept]')", timeout=12000, what='read: « gardée sur ce poste »')
     first = [r for r in c.js(_K1881_KEPT) if r[1]]
-    c.eq(first, [['ADC', 'kept', 'gardée sur ce poste, pas encore calée']], 'the launcher read it: its row says it is kept', what='kept')
+    c.eq(first, [['ADC', 'kept', 'gardée sur ce poste, non calée']], 'the launcher read it: its row says it is kept', what='kept')
     # the pilot goes to another page and comes back: a new Map, the launcher and its index unchanged
     c.js("() => { window.__k1881 = window.__mp.S; location.hash = '#fuel'; return true }")
     c.until("() => !window.__mp?.S || window.__mp.S !== window.__k1881", timeout=10000, what='left the Map')
@@ -18350,4 +18352,62 @@ def k1891(c):
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] [data-charts-unread=reading]')", timeout=10000, what='the reading under way')
     d = c.js(_K1891_SEE)
     c.eq(d['line'], 'Lecture des cartes de ce poste en cours.', 'the reading under way stays at the aerodrome, a chart already read or not', what=str(d))
+    c.check_errors()
+
+
+
+# the cause of each page that nothing lays (AeroDB b4b62cc3d9, the list and the rule of the queue of Maintenance › Cartes): one plan and three pages set aside
+_K1892_SEE = r"""() => { const f = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep]'), T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return f ? { vac: T(f.querySelector('[data-cause=vac]')), rows: [...f.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind,
+    li.querySelector('[data-chart-why]')?.dataset.chartWhy || null, T(li.querySelector('[data-chart-kept]')), !!li.querySelector('[data-lay]')]) } : null }"""
+
+
+def _k1892_page(sha, n, title, genre, cause):
+    return dict({'sha256': sha * 64, 'page': n, 'aerodrome': 'LFRS', 'title': title, 'titleFrom': 'file', 'genreFrom': 'file', 'state': 'current', 'genres': [genre],
+                 'georef': None}, **({'cause': cause} if cause else {}))
+
+
+def _k1892_index(vac, adc, apdc, sid=()):
+    return {'state': 'ok', 'built': '2026-12-17T08:00:00Z', 'procedures': {},
+            'pages': [_k1892_page('a', n + 1, 'vac', 'VAC', w) for n, w in enumerate(vac)]
+            + [_k1892_page('b', n + 1, 'AD_2_LFRS_SID_RWY21_LUGEN', 'SID', w) for n, w in enumerate(sid)] + [_k1892_page('d', n + 1, 'AD_2_LFRS_ADC_01', 'ADC', w) for n, w in enumerate(adc)]
+            + [_k1892_page('e', n + 1, 'AD_2_LFRS_APDC_01', 'APDC', w) for n, w in enumerate(apdc)]}
+
+
+@case('K1892', 'Each page that nothing lays says its cause, from AeroDB (chartPages cause, b4b62cc3d9: the list and the rule of the queue of Maintenance › Cartes): a failed '
+      'calage → « non superposable : son calage automatique a échoué », a kind without automatic calage (no-auto, the ADC) → its own sentence, whatever the kind of the '
+      'row; a page « pas un plan » (not-a-map) is never a sheet and is silent as soon as another page of the chart is a plan; a chart whose pages are all set aside says '
+      '« gardée sur ce poste » alone, no « non calée », no line of cause', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 17 Dec 2026 (through the relay): one table, that of Cartes, instead of a rule of the Map by kind of row; the change of contract of AeroDB (a page « pas '
+           'un plan » comes with georef null and cause not-a-map) read in the same train')
+def k1892(c):
+    local = {'state': 'ok', 'onDisk': 3, 'read': 3, 'calibrated': 0, 'vac': 1, 'vacAt': ['LFRS'], 'aerodromes': {'LFRS': 'read', 'LFML': 'read'}}
+
+    def see(vac, adc, apdc, sid=(), first=False):
+        c.js(_D384_SET, [_D380_URLS, _D380_RECS, _k1892_index(vac, adc, apdc, sid), ''])
+        c.js(_D387_LOCAL, local)
+        _d38x_redraw(c, fold=first)
+        c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind]').length >= 3", timeout=10000, what='the charts')
+        c.wait(600)
+        got = c.js(_K1892_SEE)
+        return {r[0]: r[1:] for r in got['rows']}, [r[0] for r in got['rows']], got['vac']
+
+    _d38x_open(c)
+    rows, kinds, vac = see(['few-graduations', 'not-a-map', 'not-a-map', 'not-a-map'], ['no-auto'], ['not-a-map', 'not-a-map'], first=True)
+    c.eq(kinds.count('VAC'), 1, 'a VAC of one plan and three pages set aside: one row, one sheet', what=str(kinds))
+    c.eq([vac, rows.get('VAC')], ['VAC non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes.', [None, None, False]],
+         'its plan failed: the line of the VAC says it once (the rule of 14/12), the pages set aside silent, no mark on the row', what=str([vac, rows]))
+    c.eq(rows.get('ADC'), ['noauto', None, False], 'the ADC (no-auto, by the table of Cartes): its own sentence, and no mark beside it (one reason, the ergonomist, 17/12)',
+         what=str(rows))
+    c.eq(rows.get('APDC'), [None, 'gardée sur ce poste', False], 'the APDC all set aside: « gardée sur ce poste » alone, no « non calée », no line of cause', what=str(rows))
+    c.shot(f'K1892_standard_{c.width}_fr_causes.png')
+    # the cause is that of the page, never that of the kind of the row: an ADC whose calage failed says it failed; a VAC without cause nor calage, the failed sentence
+    rows, _, _ = see([], ['skewed-graduations'], ['no-auto'])
+    c.eq([rows.get('ADC')[0], rows.get('APDC')[0]], ['failed', 'noauto'], 'the ADC failed, the APDC no-auto: the page says it, not the kind', what=str(rows))
+    # the only plan judged « faux » (AeroDB f32aa1d4b4: the page stays, georef null, cause bad): the verdict, never « absente de ce poste : ouvrez-la »
+    rows, _, vac = see(['bad', 'not-a-map'], ['bad'], [], sid=['bad'])
+    c.eq(vac, 'VAC non superposable : son calage a été jugé faux. Calez-la à la main dans Maintenance › Cartes.', 'the VAC judged false: its sentence', what=str([vac, rows]))
+    c.eq([rows.get('ADC')[0], rows.get('SID')[0]], ['bad', 'bad'], 'the ADC and the SID judged false: the same cause (red before: the SID « absente de ce poste »)',
+         what=str(rows))
+    c.shot(f'K1892_standard_{c.width}_fr_faux.png')
     c.check_errors()

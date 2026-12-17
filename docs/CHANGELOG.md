@@ -25,6 +25,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map, the charts of the flight: each page says its own cause, from the index (K1892).** A read chart that nothing lays now says the cause AeroDB gives its page (the table of Maintenance › Cartes: « calage automatique échoué », « pas de calage automatique pour ce genre », or « son calage a été jugé faux »), whatever its kind — the VAC and the ADC included. A page « pas un plan » is never a sheet; a chart whose pages are all set aside says « gardée sur ce poste » alone. The mark of a chart read without calage reads « gardée sur ce poste, non calée ».
 - **Map: « Charts not read yet. » no longer condemns an aerodrome whose charts are read but one** (the user, the Mac, LFRN; the ergonomist, 17 Dec 2026; case K1891): the line is said only when no chart of the aerodrome is read; otherwise the chart still to read says it on its own row, named by AeroDB, and a chart no reading took opens by its title without a cause.
 - **Map: « gardée sur ce poste » no longer disappears when the pilot comes back to the page** (the user, 17 Dec 2026, LFRN; case K1881): the state is read again from the index of the workstation each time the charts of an aerodrome are read, no longer from a memory of the visit that a new visit forgot.
 - **Each chart page the Map reads says why nothing can be laid over it** (K1883), from the same table as Maintenance › Charts; a page you marked as not a map, or a calage you judged wrong, is kept with that word. The Map is still to use it.

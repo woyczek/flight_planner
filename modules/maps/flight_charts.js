@@ -444,6 +444,9 @@ export async function foldData(A, side, icao, p, local) {
     todo = named('unreadAt'),
     none = named('unreadable');
   for (const r of all) {
+    // toutes les pages de sa carte écartées (« pas un plan », b4b62cc3d9) : « gardée sur ce poste » seul, ni « non calée » ni cause (l'ergonome, 17/12)
+    const own = rowPages(pages, r);
+    r.notMap = own.length > 0 && own.every(p => p.cause === 'not-a-map');
     r.todo = some && todo.has(stemOf(r.url));
     r.noread = none.has(stemOf(r.url));
     if (r.noread) r.lay = null;
@@ -455,9 +458,13 @@ export async function foldData(A, side, icao, p, local) {
     known = pages?.state === 'ok' && canLay() && !unread && !reading;
   // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
   // ligne du terrain le dit)
+  // la cause de chaque page que rien ne pose (b4b62cc3d9) : toute carte lue dont une page la porte, quelle que soit la sorte de sa ligne (une VAC, une ADC)
   if (known) {
     for (const r of all)
-      if (!r.lay && !r.noread && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR')) Object.assign(r, chartCause(r, pages, local,
+      if (!r.lay && !r.noread && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR' || (r.here && r.kind !== 'VAC' && r.kind !==
+          'VACH' && rowPages(pages, r).some(p =>
+            typeof p.cause === 'string')))) Object.assign(r, chartCause(r,
+        pages, local,
         icao));
   }
   return {
@@ -470,9 +477,12 @@ export async function foldData(A, side, icao, p, local) {
     known,
     // SOG-0843 (14 déc.) : de quoi dire la CAUSE quand rien ne se superpose — les feuilles VAC et IAC lues sur ce poste, l'atlas absent, la lecture des PDF du lanceur (true / false / null : pas dit)
     read: pages?.state === 'ok' ? {
-      VAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('VAC')).length,
-      VACH: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('VACH')).length,
-      IAC: pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres.includes('IAC')).length
+      VAC: pages.pages.filter(x => x?.state === 'current' && x.cause !== 'not-a-map' && Array.isArray(x.genres) && x.genres.includes(
+        'VAC')).length,
+      VACH: pages.pages.filter(x => x?.state === 'current' && x.cause !== 'not-a-map' && Array.isArray(x.genres) && x.genres.includes(
+        'VACH')).length,
+      IAC: pages.pages.filter(x => x?.state === 'current' && x.cause !== 'not-a-map' && Array.isArray(x.genres) && x.genres.includes(
+        'IAC')).length
     } : {
       VAC: 0,
       VACH: 0,
@@ -480,8 +490,13 @@ export async function foldData(A, side, icao, p, local) {
     },
     vacHere: vacHere(local, icao),
     // la phrase a : la feuille que le lien du calage échoué ouvre dans Cartes — la seule feuille VAC (VACH) lue de ce terrain, sinon le terrain seul
+    // la cause de ses feuilles (b4b62cc3d9, f32aa1d4b4) : « jugé faux » quand toutes l'ont été, sinon l'échec du calage automatique
+    calWhy: Object.fromEntries(['VAC', 'VACH'].map(g => [g, causeWhy(pages?.state === 'ok' && Array.isArray(pages.pages) ? pages.pages
+      .filter(x => x
+        ?.state === 'current' && Array.isArray(x.genres) && x.genres.includes(g)) : []) === 'bad' ? 'bad' : 'failed'])),
     calAt: Object.fromEntries(['VAC', 'VACH'].map(g => {
-      const got = pages?.state === 'ok' ? pages.pages.filter(x => x?.state === 'current' && Array.isArray(x.genres) && x.genres
+      const got = pages?.state === 'ok' ? pages.pages.filter(x => x?.state === 'current' && x.cause !== 'not-a-map' && Array
+          .isArray(x.genres) && x.genres
           .includes(g)) : [],
         one = new Set(got.map(x => x.sha256)).size === 1 ? got[0] : null;
       return [g, {
@@ -590,7 +605,8 @@ function chartsHref(at) {
  *  au pluriel du pied d'un groupe (flCauseMany.failed, le lien sur le terrain seul). */
 export function noCalHtml(s, at = null, many = false, why = 'failed') {
   // why : 'failed' (le calage automatique a échoué) ou 'noauto' (pas de calage automatique pour ce genre de carte : SID, STAR) — la même phrase, sa cause seule change
-  const one = why === 'noauto' ? TX.flCauseNoAuto : TX.flCauseNoCal,
+  // 'bad' : son calage jugé faux (le verdict de l'utilisateur ou un verdict livré, sans dire lequel ; l'ergonome, 17/12)
+  const one = why === 'noauto' ? TX.flCauseNoAuto : why === 'bad' ? TX.flCauseBad : TX.flCauseNoCal,
     [a, b] = esc(tt(many ? TX.flCauseMany[why] : one, {
       s,
       link: '\u0001'
@@ -625,8 +641,11 @@ function oldHtml(key, s) {
  *  SA page ; absente : 'old' (cycle passé : le lanceur ne garde pas une carte d'un cycle purgé), 'later' (les lecteurs du poste sont anciens : AeroDB cb558e94ca),
  *  sinon 'absent' (l'ouvrir suffit : le lanceur la garde et la lit). « reliée à aucune procédure » ne se dit sur aucune ligne. */
 function chartCause(r, pages, local, icao) {
-  const lost = r.kind === 'APP' ? 'failed' : 'noauto',
-    mine = filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string');
+  const lost = causeWhy(rowPages(pages, r)),
+    mine = filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string' && x.cause !== 'not-a-map');
+  if (lost === '') return {
+    why: ''
+  }; // toutes ses pages sont écartées (« pas un plan ») : « gardée sur ce poste » seul, sans ligne de cause (r.notMap)
   if (whyNot(pages, r.ids) === 'failed') return {
     why: lost,
     at: pageAt(pages, r.ids, icao)
@@ -645,6 +664,28 @@ function chartCause(r, pages, local, icao) {
     why: r.outdated ? local?.outdated !== true && !!local?.cycle && !!r.cycle && r.cycle < local.cycle ? 'gone' : 'old' : local
       ?.readersOld === true ? 'later' : 'absent'
   };
+}
+
+/** Les pages de l'index qui sont la carte d'une ligne : celles de sa fiche (procedures[id].pages) et celles de son fichier (filePages). */
+function rowPages(read, r) {
+  const keys = (Array.isArray(r.ids) ? r.ids : []).flatMap(id => typeof id === 'string' && Array.isArray(read?.procedures?.[id]?.pages) ?
+      read
+      .procedures[id].pages : []),
+    byKey = read?.state === 'ok' && Array.isArray(read.pages) ? keys.map(k => read.pages.find(p => p && k && p.sha256 === k.sha256 && p
+      .page === k
+      .page)).filter(Boolean) : [];
+  return [...new Set([...byKey, ...filePages(read, r.url, r.cycle)])];
+}
+/** La cause d'une carte lue et non calée, par la cause FERMÉE qu'AeroDB donne à chaque page que rien ne superpose (b4b62cc3d9 : la liste et la règle de la file de
+ *  Maintenance › Cartes, une seule table ; l'ergonome, 17/12) : 'noauto' pour un genre sans calage automatique (no-auto), 'failed' pour un échec ou une page sans
+ *  cause, 'bad' quand ses plans ont été jugés « faux » ; '' quand TOUTES ses pages sont écartées (not-a-map : « gardée sur ce poste » seul) ; 'failed' sans page (la fiche désigne une page absente). Une page
+ *  « pas un plan » se tait dès qu'une autre page de la carte est un plan. */
+function causeWhy(list) {
+  if (list.length && list.every(p => p.cause === 'not-a-map')) return '';
+  const plan = list.filter(p => p.cause !== 'not-a-map'),
+    all = c => plan.length > 0 && plan.every(p => p.cause === c);
+  // 'bad' (f32aa1d4b4) : le seul plan, ou tous, jugés « faux » — la phrase dit le verdict, jamais qui l'a rendu (l'ergonome, 17/12)
+  return all('no-auto') ? 'noauto' : all('bad') ? 'bad' : 'failed';
 }
 
 /** La première page de l'index qu'une fiche de la ligne désigne (procedures[id].pages : sha256, page), pour le lien vers Cartes : { icao, sha, page } ou le terrain seul. */
@@ -670,7 +711,8 @@ const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) ===
  *  pas calée) ; rien quand le lanceur lit encore la carte ouverte (ou la lira à la mise à jour) : sa ligne le dit d'abord. */
 function causeOf(r) {
   const kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r);
-  return !r.lay && !r.noread && ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].includes(r.why) && kept !== 'reading' && kept !==
+  return !r.lay && !r.noread && ['absent', 'later', 'old', 'gone', 'failed', 'noauto', 'bad'].includes(r.why) && kept !== 'reading' &&
+    kept !==
     'later' ? r
     .why : '';
 }
@@ -689,7 +731,7 @@ function causeFoot(rows, icao) {
   const rep = repeated(rows),
     sOf = k => acrOf(rows.find(r => causeOf(r) === k)?.kind);
   return ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].filter(k => rep.has(k)).map(k =>
-    `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' ? noCalHtml(sOf(k), {
+    `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' || k === 'bad' ? noCalHtml(sOf(k), {
       icao
     }, true, k) : k === 'old' ? oldHtml(TX.flCauseMany.old, sOf(k)) : k === 'later' ? readHtml(TX.flCauseMany[sOf(k) !== 'IAC' ? 'laterRead' : k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
       s: sOf(k)
@@ -720,9 +762,9 @@ export function rowHtml(r, said = false, rep = null) {
       acr) : why === 'gone' ? esc(tt(TX.flCauseGone, {
       s: acr
     })) : why === 'failed' ?
-    noCalHtml(acr, r.at) : why === 'noauto' ? noCalHtml(acr, r.at, false, 'noauto') : '',
+    noCalHtml(acr, r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(acr, r.at, false, why) : '',
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : kept ?
-    `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : TX.flChartKept))}</span>` : '',
+    `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
@@ -842,10 +884,10 @@ export function termBody(scope, d) {
     // la lecture des PDF absente du lanceur (seulement quand pdf/status le dit), le calage automatique qui a échoué
     // en HTML : la phrase du calage échoué porte son lien (noCalHtml)
     noCalVac = d.known && d.vacHere !== false && vacRow && d.read.VAC > 0,
-    vac = pdfCause ? esc(tt(pdfCauseWords(d.pdfCause))) : noCalVac ? noCalHtml('VAC', d.calAt?.VAC) : null,
+    vac = pdfCause ? esc(tt(pdfCauseWords(d.pdfCause))) : noCalVac ? noCalHtml('VAC', d.calAt?.VAC, false, d.calWhy?.VAC) : null,
     // la VACH de même (l'ergonome, 14 déc.) : lue sur ce poste et aucune feuille calée (une page sans graticule n'est pas calée) — sa cause, une ligne
     vachRow = d.rows.some(r => r.kind === 'VACH') && !d.rows.some(r => r.kind === 'VACH' && r.lay),
-    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? noCalHtml('VACH', d.calAt?.VACH) : null,
+    vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? noCalHtml('VACH', d.calAt?.VACH, false, d.calWhy?.VACH) : null,
     // la cause dite, la ligne « pas encore calée » de la même carte se tait : une seule raison
     rows = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
       ...r,
