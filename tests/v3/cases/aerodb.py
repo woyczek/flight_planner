@@ -32914,8 +32914,8 @@ def k1806(c):
     c.eq(r['keys'], ['reg', 'maker', 'model', 'serial', 'base', 'codes'], 'only `codes` is added to the row', what='keys')
 
 
-@case('K1868', 'A reading of the charts just opened that CANNOT read (no PDF library on this workstation) says so (the user, 17 Dec 2026: « calage en cours » with no job running): the job fails with no-pypdf '
-      'and the script to run, once, and the chart stays to be read', 'K', tags=('aerodb',), static=True, rule='No work ends in silence; red before: { ok: True, added: 0 }, three jobs, then nothing')
+@case('K1868', 'A reading of the charts just opened that CANNOT read (no PDF library on this workstation) says so (the user, 17 Dec 2026: « calage en cours » with no job running): the job fails with read-failed, '
+      'cause no-library, once, and the chart stays to be read', 'K', tags=('aerodb',), static=True, rule='No work ends in silence; red before: { ok: True, added: 0 }, three jobs, then nothing')
 def k1868(c):
     import shutil
     import sys
@@ -32942,7 +32942,7 @@ def k1868(c):
         def reader(originals, cancelled):      # what aero_chart_native.read answers when pypdf is absent
             return {'counts': [('eaip', 'native-unavailable', 1)]}
         r = K.add(str(data), reader, lambda vacs, cancelled: ({}, None))
-        c.eq([r.get('ok'), r.get('reason'), 'installer_bibliotheques' in r.get('message', ''), K.unread(str(data), '2026-12-17')], [False, 'no-pypdf', True, waiting], 'said, and still to be read')
+        c.eq([r, K.unread(str(data), '2026-12-17')], [{'ok': False, 'reason': 'read-failed', 'cause': 'no-library'}, waiting], 'said, and still to be read')
 
         class Jobs:
             asked = []
@@ -33051,3 +33051,47 @@ def k1869(c):
             sys.modules.pop('resource', None)
         else:
             sys.modules['resource'] = saved[3]
+
+
+@case('K1873', 'A reading of the charts that breaks is said (the user, 17 Dec 2026, a Mac: « finished — 0 charts read » and nothing in any journal): the class of the error and a short message without a path '
+      'in the journal of the job only, a closed reason `read-failed` and a closed cause, both for « Lire les cartes » and for the charts just opened', 'K', tags=('aerodb',), static=True,
+      rule='No failure without its cause written; red before: { ok: False, reason: failed }, not one line')
+def k1873(c):
+    import subprocess
+    import sys
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_charts
+    import chart_keep
+    import eaip_fr_package
+    import regen_jobs
+    import regen.base_charts as B
+
+    class Job:
+        def __init__(self):
+            self.lines = []
+
+        def log(self, line):
+            self.lines.append(line)
+
+        def cancelled(self):
+            return False
+
+        def step(self, *a):
+            pass
+
+    def broke(*a, **kw):
+        raise subprocess.SubprocessError('Exception occurred in preexec_fn. at /Users/invented/data/x.pdf')
+    saved = aero_charts.build, chart_keep.add, B._take_package, eaip_fr_package.crowded, regen_jobs.merge_pending
+    try:
+        aero_charts.build = chart_keep.add = broke
+        B._take_package, eaip_fr_package.crowded, regen_jobs.merge_pending = lambda job, ctx: None, lambda: [], lambda ctx: False
+        for args in ({}, {'kept': True}):
+            job = Job()
+            r = B.build(job, args, {'data': 'invented'})
+            said = ''.join(job.lines)
+            c.eq([r, len(job.lines), 'SubprocessError' in said, 'preexec_fn' in said, 'invented' in said], [{'ok': False, 'reason': 'read-failed', 'cause': 'reader-not-started'}, 1, True, True, False],
+                 f'said {args}', what=str(args))
+    finally:
+        aero_charts.build, chart_keep.add, B._take_package, eaip_fr_package.crowded, regen_jobs.merge_pending = saved

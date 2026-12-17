@@ -14,6 +14,7 @@
 No path, no URL and no corner in any answer. Standard library only."""
 import os
 import re
+import subprocess
 import sys
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -76,6 +77,17 @@ def _shield(job):
     return shield
 
 
+def _read_failed(job, e):
+    """A reading that broke is SAID: the class and a short message, without any path, in the journal of the job and in the window of the launcher ONLY; the answer carries a closed cause (CAUSES)."""
+    import regen_jobs
+    text = ' '.join('…' if '/' in w or '\\' in w else w for w in str(e).split())[:160]
+    said = regen_jobs.clean_error(f'lecture des cartes : échec ({type(e).__name__} : {text})')
+    job.log(said)
+    print(said, file=sys.stderr, flush=True)
+    cause = 'reader-not-started' if isinstance(e, subprocess.SubprocessError) else 'disk' if isinstance(e, OSError) else 'internal'
+    return {'ok': False, 'reason': 'read-failed', 'cause': cause}
+
+
 def build(job, args, ctx):
     """`base/charts-build`: derive, retain, validate, replace. Never an exception towards the launcher."""
     import aero_charts
@@ -105,11 +117,12 @@ def build(job, args, ctx):
         import chart_keep
         try:
             r = chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac)
-            if r.get('message'):
-                job.log(r['message'])
+            if r.get('cause') == 'no-library':
+                import pdf_guard
+                job.log(f'lecture de PDF impossible sur ce poste : une bibliothèque manque ou ne convient pas. {pdf_guard.HOW_TO}')
             return r
-        except Exception:  # noqa: BLE001
-            return {'ok': False, 'reason': 'failed'}
+        except Exception as e:  # noqa: BLE001
+            return _read_failed(job, e)
     _take_package(job, ctx)
     import eaip_fr_package
     crowded = eaip_fr_package.crowded()      # SOG-0895: a folder of the launcher cut at the bound is said in the result (the screen writes the sentence)
@@ -118,8 +131,8 @@ def build(job, args, ctx):
     job.step('chart pages', 0, 1, 'steps')
     try:
         result = aero_charts.build(ctx['data'], cancelled=job.cancelled, reader=reader, auto=auto, already=already, iac=iac, shield=_shield(job), checkpoint=True)
-    except Exception:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
-        return {'ok': False, 'reason': 'failed'}
+    except Exception as e:  # noqa: BLE001  (a source, a PDF library or a disk failure is a closed reason, not a traceback)
+        return _read_failed(job, e)
     job.step('chart pages', 1, 1, 'steps')
     if isinstance(result, dict) and result.get('ok'):
         result['traces'] = _traces(job, ctx)

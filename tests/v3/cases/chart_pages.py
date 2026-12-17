@@ -810,7 +810,7 @@ def k1449(c):
             r = build(_Job(), {}, ctx)
         finally:
             A.build = real
-        c.eq(r, {'ok': False, 'reason': 'failed'}, 'an exception of the module becomes a closed reason', what='failure')
+        c.eq(r, {'ok': False, 'reason': 'read-failed', 'cause': 'disk'}, 'an exception of the module becomes a closed reason and a closed cause (K1873)', what='failure')
         real = A.pages
         A.pages = lambda *a, **k: (_ for _ in ()).throw(ValueError('x'))
         try:

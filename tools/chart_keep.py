@@ -22,7 +22,6 @@ import aero_chart_local as L
 import aero_charts as A
 import aero_cycles
 import chart_cache
-import pdf_guard
 import safe_json
 
 HOST = 'www.sia.aviation-civile.gouv.fr'
@@ -295,7 +294,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
         return {'ok': False, 'cancelled': True}
     failed = [s for s in paths if s not in read]
     if unable and failed and not done:      # nothing could be read: said, never a mute « ok »; nothing is noted against the PDF
-        return {'ok': False, 'reason': 'no-pypdf', 'message': f'lecture de PDF impossible sur ce poste : une bibliothèque manque ou ne convient pas. {pdf_guard.HOW_TO}'}
+        return {'ok': False, 'reason': 'read-failed', 'cause': 'no-library'}
     if failed and not unable:      # a missing library is not the fault of the PDF
         with _LOCK:
             opened, said = _doc(data)
@@ -397,7 +396,7 @@ def _run(data, jobs, sleep):
             builds += 1
             while (seen := jobs().view(r['job'])).get('state') == 'running':
                 sleep(2)
-            if (seen.get('result') or {}).get('reason') == 'no-pypdf':
+            if (seen.get('result') or {}).get('reason') == 'read-failed':
                 builds = BUILDS      # asking again would fail the same way; a new click asks again
     except Exception:  # noqa: BLE001  (a background convenience: « Lire les cartes » of the Data screen remains)
         with _STATE:
