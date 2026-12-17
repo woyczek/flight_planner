@@ -1962,10 +1962,10 @@ def k1890(c):
                 charts_verdict.load = lambda d: {'entries': {(sha, 1): {}}, 'dropped': 0, 'refused': None}
                 def purge(dry):
                     r = run(str(data), dry)
-                    return r['removed']['files'], [w['count'] for w in r['warnings'] if w['code'] == 'kept-judged']
-                c.eq((purge(True), seen.is_file(), other.is_file()), ((1, [1]), True, True), f'{what}, dry: one to remove, one kept, nothing touched', what=f'{what} dry')
-                c.eq((purge(False), seen.is_file(), other.is_file()), ((1, [1]), True, False), f'{what}: the judged chart is there, the other is gone', what=what)
+                    return r['removed']['files'], [w['count'] for w in r['warnings'] if w['code'] == 'kept-judged'], [w['count'] for w in r['warnings'] if w['code'] == 'kept-unread']
+                c.eq((purge(True), seen.is_file(), other.is_file()), ((1, [1], []), True, True), f'{what}, dry: one to remove, one kept, nothing touched', what=f'{what} dry')
+                c.eq((purge(False), seen.is_file(), other.is_file()), ((1, [1], []), True, False), f'{what}: the judged chart is there, the other is gone', what=what)
                 charts_verdict.load = lambda d: {'entries': {}, 'dropped': 0, 'refused': 'unreadable'}
-                c.eq((purge(False), seen.is_file()), ((0, [1]), True), f'{what}: the verdicts cannot be read: every chart stays', what=f'{what} fail closed')
+                c.eq((purge(False), seen.is_file()), ((0, [], [1]), True), f'{what}: the verdicts cannot be read: every chart stays, said as such, never « judged »', what=f'{what} fail closed')
     finally:
         charts_verdict.load = real

@@ -422,7 +422,7 @@ export function fmtBytes(n, lang = 'fr') {
  *  level } ; kind : 'done' | 'partial' | 'failed' | 'cancelled' | 'interrupted' ; files / bytes : le total de result.removed (à défaut les
  *  zones de la vue) ; zones : celles qui ont des fichiers ; shared : l'avertissement 'shared-fr' ; kept : les fichiers suivis par git
  *  gardés (le total des 'kept-tracked') ; judged : les PDF jugés ou calés à la main, gardés
- *  (le total des 'kept-judged') ; unsafe : les chemins refusés ; nothing : réussi et rien à retirer ; level : 'ok' | 'warn' | 'err'. */
+ *  (le total des 'kept-judged') ; unread : les PDF gardés faute de lire les verdicts ('kept-unread') ; unsafe : les chemins refusés ; nothing : réussi et rien à retirer ; level : 'ok' | 'warn' | 'err'. */
 export function purgeOutcome(final) {
   const r = obj(final?.result),
     zs = obj(final?.zones),
@@ -439,6 +439,7 @@ export function purgeOutcome(final) {
     bytes = Object.values(removed).reduce((a, e) => a + e.bytes, 0),
     kept = warned(warns, 'kept-tracked'),
     judged = warned(warns, 'kept-judged'), // SOG-0941 : les PDF épargnés (verdict ou calage à la main)
+    unread = warned(warns, 'kept-unread'), // les PDF gardés parce que la liste des verdicts ne se lit pas
     unsafe = warned(warns, 'unsafe-path'),
     shared = warns.some(w => w.code === 'shared-fr');
   const kind = kindOf(final, r, ['partial', 'failed'], 'done');
@@ -451,6 +452,7 @@ export function purgeOutcome(final) {
     shared,
     kept,
     judged,
+    unread,
     unsafe,
     nothing: kind === 'done' && files === 0,
     level: kind === 'failed' ? 'err' : kind === 'done' && unsafe <= 0 ? 'ok' : 'warn'
@@ -486,6 +488,7 @@ export function mergePurge(outs) {
     shared: list.some(o => o.shared),
     kept: list.reduce((a, o) => a + Math.max(0, o.kept || 0), 0),
     judged: list.reduce((a, o) => a + Math.max(0, o.judged || 0), 0),
+    unread: list.reduce((a, o) => a + Math.max(0, o.unread || 0), 0),
     unsafe,
     nothing: kind === 'done' && files === 0,
     level: kind === 'failed' ? 'err' : kind === 'done' && unsafe <= 0 ? 'ok' : 'warn'

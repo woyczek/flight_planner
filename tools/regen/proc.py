@@ -1004,7 +1004,7 @@ def states_purge(job, args, ctx):
             if os.path.isdir(r) and regen_jobs.inside(r, base):
                 regen_jobs.prune_empty(r, base)
     res = {'ok': not job.cancelled(), 'dry': dry, 'removed': {'files': files, 'bytes': size},
-           'warnings': ([{'code': 'kept-tracked', 'count': kept}] if kept else []) + ([{'code': 'unsafe-path', 'count': refused}] if refused else []) + ([{'code': 'kept-judged', 'count': judged}] if judged else [])}
+           'warnings': ([{'code': 'kept-tracked', 'count': kept}] if kept else []) + ([{'code': 'unsafe-path', 'count': refused}] if refused else []) + ([{'code': 'kept-unread' if spared is None else 'kept-judged', 'count': judged}] if judged else [])}
     if job.cancelled():
         res['reason'] = 'cancelled'
     return res

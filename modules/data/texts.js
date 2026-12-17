@@ -2650,6 +2650,24 @@ export const TX = {
       '{n} archivos se conservan: contienen cartas juzgadas o calibradas a mano.'
     ]
   ],
+  // verdicts illisibles : TOUT PDF de carte est gardé, et la phrase ne peut plus dire « jugées » (l'ergonome, 17 déc. 2026) ; à la place de la ligne ordinaire, jamais les deux
+  purgeUnread: [
+    ['{n} fichier de cartes est gardé : la liste de vos verdicts n’a pas pu être lue. Signalez-le.',
+      '{n} chart file is kept: the list of your verdicts could not be read. Report it.',
+      '{n} Kartendatei bleibt erhalten: Die Liste Ihrer Urteile konnte nicht gelesen werden. Melden Sie es.',
+      '{n} archivo de cartas se conserva: no se ha podido leer la lista de sus veredictos. Comuníquelo.'
+    ],
+    ['{n} fichiers de cartes sont gardés : la liste de vos verdicts n’a pas pu être lue. Signalez-le.',
+      '{n} chart files are kept: the list of your verdicts could not be read. Report it.',
+      '{n} Kartendateien bleiben erhalten: Die Liste Ihrer Urteile konnte nicht gelesen werden. Melden Sie es.',
+      '{n} archivos de cartas se conservan: no se ha podido leer la lista de sus veredictos. Comuníquelo.'
+    ]
+  ],
+  purgeNothingUnread: ['Rien à purger : les fichiers de cartes sont gardés, la liste de vos verdicts n’a pas pu être lue. Signalez-le.',
+    'Nothing to purge: the chart files are kept, the list of your verdicts could not be read. Report it.',
+    'Nichts zu bereinigen: Die Kartendateien bleiben erhalten, die Liste Ihrer Urteile konnte nicht gelesen werden. Melden Sie es.',
+    'Nada que purgar: los archivos de cartas se conservan, no se ha podido leer la lista de sus veredictos. Comuníquelo.'
+  ],
   purgeUnsafe: [
     ['{n} chemin refusé, laissé en place.', '{n} path refused, left in place.', '{n} Pfad abgelehnt, bleibt an Ort und Stelle.',
       '{n} ruta rechazada, dejada en su sitio.'

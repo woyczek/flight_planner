@@ -2003,6 +2003,24 @@ def l15(c):
     c.eq([norm(c.text('[data-build-result]')), c.count('.f-modal'), len(st['posts']) - posts, len(_notes_with(c, _trow('purgeNothing', lang))), _verbs(c)],
          [norm(_trow('purgeNothing', lang)), 0, 1, 1, ['download', 'build', 'purge']], 'an empty plan: the sentence, no question, no second job, one notification', what='nothing to purge')
     c.eq(len([o for o in c.doc('cache/data/journal.json')['ops'] if o['verb'] == 'purge']), 1, 'still one purge in the journal', what='journal')
+    # ---- G2: the verdicts cannot be read (kept-unread): nothing left to purge = no question, a note that says why; with something left, the second sentence, never the first
+    dry_unread = _fview({'es': {'state': 'done', 'files': 0, 'bytes': 0}, 'fr': {'state': 'done', 'files': 0, 'bytes': 0}}, state='done', step='Plan', done=2, verb='purge', args={'zones': ['es', 'fr'], 'dry': True},
+                        jid='d4', result={'ok': True, 'removed': {'es': {'files': 0, 'bytes': 0}, 'fr': {'files': 0, 'bytes': 0}}, 'warnings': [{'code': 'kept-unread', 'count': 4}]})
+    st['views'], st['i'], st['start'] = [dry_unread], 0, (200, {'job': 'p4'})
+    posts = len(st['posts'])
+    c.tap('[data-verb=purge]')
+    said = _trow('purgeNothingUnread', lang)
+    c.until(f"(document.querySelector('[data-build-result]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({norm(said)!r})", timeout=8000, what='the note of the unreadable verdicts')
+    c.eq([c.count('.f-modal'), len(st['posts']) - posts, len(_notes_with(c, said))], [0, 1, 1], 'nothing to purge because of it: no question, the plan alone, one note', what='nothing, unread')
+    dry_some = _fview({'es': {'state': 'done', 'files': 2, 'bytes': 2048}, 'fr': {'state': 'done', 'files': 0, 'bytes': 0}}, state='done', step='Plan', done=2, verb='purge', args={'zones': ['es', 'fr'], 'dry': True},
+                      jid='d5', result={'ok': True, 'removed': {'es': {'files': 2, 'bytes': 2048}, 'fr': {'files': 0, 'bytes': 0}}, 'warnings': [{'code': 'kept-unread', 'count': 4}]})
+    st['views'], st['i'], st['start'] = [dry_some], 0, (200, {'job': 'p5'})
+    c.tap('[data-verb=purge]')
+    text = norm(_ask_text(c)['text'])
+    c.eq([norm(_trow('purgeUnread', lang, row=1).replace('{n}', '4')) in text, norm(_trow('purgeJudged', lang, row=1).replace('{n}', '4')) in text], [True, False],
+         'the question says the files kept because the verdicts cannot be read, never that they hold judged charts', what='unread question')
+    c.tap('.f-modal [data-no]')
+    c.until("!document.querySelector('.f-modal')", what='the window closes')
     # ---- H: a running download found at mount is followed with its own lines; the other verbs are grey
     run = _fview({'fr': _fz('fetching', 1, 3, {'openaip': {'state': 'downloaded', 'files': 2, 'bytes': 1500000}}), 'gb': _fz('waiting')}, step='Zone fr', jid='j7')
     end2 = _fview({'fr': _fz('done', 3, 3, {'openaip': {'state': 'downloaded', 'files': 2, 'bytes': 1500000}}), 'gb': _fz('done', 2, 2, {'ukmil': {'state': 'unchanged'}})}, state='done', done=2, jid='j7',

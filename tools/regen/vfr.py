@@ -367,7 +367,7 @@ def purge(job, args, ctx):
                 regen_jobs.prune_empty(r, base)  # les dossiers vidés ; jamais au travers d'une jonction
     job.log(f"{'à retirer' if dry else 'retiré'} : {files} fichier(s), {size // 1024} Ko" + (f', {kept} suivi(s) par git gardé(s)' if kept else ''))
     res = {'ok': not job.cancelled(), 'dry': dry, 'removed': {'files': files, 'bytes': size},
-           'warnings': ([{'code': 'kept-tracked', 'count': kept}] if kept else []) + ([{'code': 'unsafe-path', 'count': refused}] if refused else []) + ([{'code': 'kept-judged', 'count': judged}] if judged else [])}
+           'warnings': ([{'code': 'kept-tracked', 'count': kept}] if kept else []) + ([{'code': 'unsafe-path', 'count': refused}] if refused else []) + ([{'code': 'kept-unread' if spared is None else 'kept-judged', 'count': judged}] if judged else [])}
     if job.cancelled():
         res['reason'] = 'cancelled'
     return res

@@ -563,7 +563,12 @@ export function fetchSummary(out, set = 'base') {
 }
 /** Le résumé de la fin d'une purge : { text, notes (les phrases des avertissements), level } ; `none` : le plan n'avait rien à retirer. */
 export function purgeSummary(out, none = false) {
-  if (none) return {
+  if (none) return out?.unread > 0 ?
+  { // rien à retirer PARCE QUE les verdicts ne se lisent pas : une note qui le dit, pas « rien à purger » seul
+    text: tt(TX.purgeNothingUnread),
+    notes: [],
+    level: 'warn'
+  } : {
     text: tt(TX.purgeNothing),
     notes: [],
     level: 'ok'
@@ -584,11 +589,16 @@ export function purgeSummary(out, none = false) {
     level: out.level
   };
 }
+/** Les PDF de cartes gardés : la phrase des verdicts illisibles À LA PLACE de celle des cartes jugées, jamais les deux. */
+function keptForReview(out) {
+  return out.unread > 0 ? plural('purgeUnread', out.unread) : out.judged > 0 ? plural('purgeJudged', out.judged) : '';
+}
 /** Les phrases des avertissements d'une purge : les fichiers du SIA partagés (purger la France), les fichiers suivis par git gardés,
  *  les chemins refusés. */
 function purgeNotes(out) {
-  return [out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', out.judged > 0 ? plural('purgeJudged',
-    out.judged) : '', out.unsafe > 0 ? plural('purgeUnsafe', out.unsafe) : ''].filter(Boolean);
+  return [out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', keptForReview(out), out.unsafe > 0 ?
+    plural('purgeUnsafe', out.unsafe) : ''
+  ].filter(Boolean);
 }
 /** La question de la purge, faite du plan (le résultat à blanc) : « Purger 12 fichiers (13,8 Mo) des sources de France, Espagne ? » puis,
  *  s'il y a lieu, la phrase des fichiers du SIA partagés et celle des fichiers suivis par git gardés. */
@@ -600,8 +610,8 @@ export function purgeAsk(out, set = 'base') {
     n: count('file', out.files),
     s: M.fmtBytes(out.bytes, lang()),
     z: names
-  }), out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', out.judged > 0 ? plural('purgeJudged',
-    out.judged) : ''].filter(Boolean).join(' ');
+  }), out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', keptForReview(out)].filter(Boolean).join(
+    ' ');
 }
 /** Les sources à déposer à la main : leur nom (×4) en lien seulement si l'adresse est en https://, sinon le nom seul. */
 function manualHtml(list, set = 'base') {
