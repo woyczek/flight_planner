@@ -184,6 +184,16 @@
       'lectura del estado del equipo')],
     'report-issue': [row('pour un signalement', 'for a report', 'für eine Meldung', 'para una notificación')]
   };
+  // « downloaded » (SOG-0941, les mots de l'ergonome) : le titre et la cause dépendent du compte `n` publié avec elle ([une carte, plusieurs]) ; sans compte, rien
+  const LOADED = {
+    name: [row('Lire 1 carte', 'Reading 1 chart', '1 Karte lesen', 'Leer 1 carta'), row('Lire {n} cartes', 'Reading {n} charts',
+      '{n} Karten lesen', 'Leer {n} cartas')],
+    why: [row('une carte vient d’être téléchargée', 'a chart has just been downloaded', 'gerade wurde eine Karte heruntergeladen',
+        'se acaba de descargar una carta'),
+      row('des cartes viennent d’être téléchargées', 'charts have just been downloaded', 'es wurden gerade Karten heruntergeladen',
+        'se acaban de descargar cartas')
+    ]
+  };
   // demandé depuis (`screen`, liste fermée de BUGS) ; 'frame' : le cadre lui-même, aucun écran : rien n'est écrit
   const SCREEN = {
     fuel: row('Carburant', 'Fuel', 'Kraftstoff', 'Combustible'),
@@ -281,7 +291,8 @@
       cancelling: r.cancelling === true,
       author: trig(r.author),
       screen: has(SCREEN, r.screen) ? r.screen : '',
-      why: has(WHY, r.why) ? r.why : '',
+      why: has(WHY, r.why) || (r.why === 'downloaded' && num(r.n, 100000) > 0) ? r.why : '',
+      n: num(r.n, 100000),
       stop: code(STOPS, r.stop) || 'forbidden',
       effect: has(EFFECT, r.effect) ? r.effect : '',
       also: has(EFFECT, r.also) ? r.also : '',
@@ -353,7 +364,7 @@
       }) : '',
       at = ['fr', 'en', 'de', 'es'].indexOf(lang(t, o.lang)),
       screen = j.screen ? SCREEN[j.screen][at < 0 ? 0 : at] : '',
-      whyRows = j.why ? WHY[j.why] : null,
+      whyRows = j.why === 'downloaded' ? [LOADED.why[j.n === 1 ? 0 : 1]] : j.why ? WHY[j.why] : null,
       why = whyRows ? whyRows[mine || whyRows.length < 2 ? 0 : 1][at < 0 ? 0 : at] : '';
     return [
       [who, screen].filter(Boolean).join(', '), why
@@ -416,7 +427,9 @@
     return {
       id: j.id,
       kind: j.kind,
-      name: nameOf(j, o),
+      name: j.why === 'downloaded' ? t(LOADED.name[j.n === 1 ? 0 : 1], {
+        n: j.n.toLocaleString(lang(t, o.lang))
+      }) : nameOf(j, o),
       dur: queue ? t(T.waiting, {
         d: dur(j.age, t)
       }) : dur(j.age, t),

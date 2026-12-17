@@ -20775,3 +20775,26 @@ def k1758(c):
     c.eq(got['changed'], say, 'the cause of a reading queued after an update', what='readers-changed')
     c.ok(got['fresh'] and got['fresh'] != say, got['fresh'], 'the other cause keeps its own words')
     c.eq(got['unknown'], '', 'a code out of the closed list writes nothing', what='unknown')
+
+
+@case('K1759', 'A chart reading queued because charts were just downloaded says how many and why (cause downloaded + n): singular and plural, the four languages; without a count nothing', 'K',
+      langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'launcher'),
+      rule='the ergonomist (17 Dec 2026): « Lire {n} cartes — des cartes viennent d’être téléchargées », « Lire 1 carte — une carte vient d’être téléchargée »; n absent: nothing written')
+def k1759(c):
+    one, many = {'fr': (('Lire 1 carte', 'une carte vient d’être téléchargée'), ('Lire 654 cartes', 'des cartes viennent d’être téléchargées')),
+                 'en': (('Reading 1 chart', 'a chart has just been downloaded'), ('Reading 654 charts', 'charts have just been downloaded')),
+                 'de': (('1 Karte lesen', 'gerade wurde eine Karte heruntergeladen'), ('654 Karten lesen', 'es wurden gerade Karten heruntergeladen')),
+                 'es': (('Leer 1 carta', 'se acaba de descargar una carta'), ('Leer 654 cartas', 'se acaban de descargar cartas'))}[c.lang]
+    c.open('hello')
+    c.until('!!window.FrameJobsView', timeout=20000, what='the jobs view')
+    got = c.js("""lang => { const t = (v, o) => { const s = Array.isArray(v) ? v[Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang))] : v
+          return typeof s === 'string' ? s.replace('{n}', o?.n) : s }
+        const line = (key, extra) => { const j = FrameJobsView.accept({ ok: true, [key]: key === 'queue' ? [{ id: 'q1', set: 'base', verb: 'charts-build', age: 5, ...extra }]
+          : { id: 'r1', set: 'base', verb: 'charts-build', age: 5, background: true, ...extra } })
+          const l = FrameJobsView.view(j, { t, lang }).lines[0]; return [l.name, l.by] }
+        return { one: line('queue', { why: 'downloaded', n: 1 }), many: line('place', { why: 'downloaded', n: 654 }), none: line('queue', { why: 'downloaded' }),
+                 zero: line('queue', { why: 'downloaded', n: 0 }), plain: line('queue', {}) } }""", c.lang)
+    c.eq(got['one'], list(one), 'one chart: the singular', what='one')
+    c.eq(got['many'], list(many), 'several: the count and the plural, on the running job too', what='many')
+    c.eq([got['none'], got['zero']], [got['plain'], got['plain']], 'no count: nothing is written', what='no count')
+    c.check_errors()

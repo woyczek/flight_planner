@@ -36,6 +36,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - **Charts: « Temporary copies of opened charts »** (case K1627): the line that said « Charts kept by the launcher » now says what it
   holds, and the question before clearing says that the charts kept on this computer are not touched.
 - **Launcher jobs: a job that did not succeed is no longer announced as finished** (case K1753): when a job ends `done` with `result.ok: false` (for instance a chart reading that raised), the frame writes neither « finished » nor « 0 charts read »; the page of the verb says the failure.
+- **Launcher jobs: a chart reading queued after a download says so** (case K1759): cause `downloaded` with its count `n`, the line reads « Lire {n} cartes » / « des cartes viennent d’être téléchargées » (singular for one chart, four languages); without a count nothing more is written.
+
 - **Launcher jobs: a job that did not succeed is no longer announced as finished** (case K1753): when a job ends `done` with `result.ok: false`, the frame writes neither « finished » nor « 0 charts read ». For the chart reading (`base/charts-build`) it now says the failure itself, once, in red, on any page, with the owning module’s sentence (`meta.jobFail`) or « {job}: failed. Please report it. ».
 
 - **Charts: a reading that fails now says so** (case L1873): it was reported as « The launcher could not start the operation », although
