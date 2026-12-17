@@ -104,7 +104,10 @@ def build(job, args, ctx):
     if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
         import chart_keep
         try:
-            return chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac)
+            r = chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac)
+            if r.get('message'):
+                job.log(r['message'])
+            return r
         except Exception:  # noqa: BLE001
             return {'ok': False, 'reason': 'failed'}
     _take_package(job, ctx)

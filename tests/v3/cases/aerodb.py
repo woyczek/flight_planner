@@ -32912,3 +32912,52 @@ def k1806(c):
     c.eq(sorted(r['junk']), sorted(r['table'] + ['|DR 400-120=B1,C172']), 'rebuilt row by row: a duplicate, a maker that the register does not keep, a bad code, no code or more than seven, a model without a maker that fewer than ten aircraft carry (« CESSNA 172 DUPONT JEAN »), a model missing, an extra cell, a wrong type, a row that is no list: dropped; a control character is cleaned and the codes are sorted and distinct', what='rows')
     c.eq(r['look'], [[['F-A000', ['C172']], ['F-A001', ['C172']]], [['F-BAAA', ['C150', 'C15X']]], [['F-BA00', ['DR40']]], [['F-BA00', None]]], 'the lookup gives `codes` to the rows that have some; without the table, none (the question stays as before); a maker emptied by the reader keeps the line of its model', what='lookup')
     c.eq(r['keys'], ['reg', 'maker', 'model', 'serial', 'base', 'codes'], 'only `codes` is added to the row', what='keys')
+
+
+@case('K1868', 'A reading of the charts just opened that CANNOT read (no PDF library on this workstation) says so (the user, 17 Dec 2026: « calage en cours » with no job running): the job fails with no-pypdf '
+      'and the script to run, once, and the chart stays to be read', 'K', tags=('aerodb',), static=True, rule='No work ends in silence; red before: { ok: True, added: 0 }, three jobs, then nothing')
+def k1868(c):
+    import shutil
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import chart_keep as K
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    base = f'{web}/FRANCE/AIRAC-2026-11-26/html/eAIP/'
+    url = base + 'Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k1868-'))
+    try:
+        data = tmp / 'data'
+        (data / 'proc/2026-11-26').mkdir(parents=True)
+        (data / 'proc/2026-11-26/LFZZ.json').write_text(json.dumps({'charts': {'base': base, 'items': [{'path': 'Cartes/LFZZ/AD_2_LFZZ_ADC_01.pdf'}]}}), encoding='utf-8')
+        copy = tmp / 'copy.pdf'
+        copy.write_bytes(b'%PDF-1.4 invented')
+        K.keep(str(data), url, str(copy))
+        waiting = ['eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf']
+
+        def reader(originals, cancelled):      # what aero_chart_native.read answers when pypdf is absent
+            return {'counts': [('eaip', 'native-unavailable', 1)]}
+        r = K.add(str(data), reader, lambda vacs, cancelled: ({}, None))
+        c.eq([r.get('ok'), r.get('reason'), 'installer_bibliotheques' in r.get('message', ''), K.unread(str(data), '2026-12-17')], [False, 'no-pypdf', True, waiting], 'said, and still to be read')
+
+        class Jobs:
+            asked = []
+
+            def start(self, *a, **kw):
+                self.asked.append(a)
+                return {'ok': True, 'job': 'j1'}
+
+            def view(self, id_):
+                return {'id': id_, 'state': 'done', 'result': r}
+        K.queue(str(data), lambda: Jobs(), sleep=lambda s: None)
+        for _ in range(300):
+            if K._QUEUE['thread'] is None:
+                break
+            time.sleep(0.02)
+        c.eq(len(Jobs.asked), 1, 'one job, not three that fail the same way', what='asked once')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
