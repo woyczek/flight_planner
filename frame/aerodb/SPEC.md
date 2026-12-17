@@ -3564,4 +3564,4 @@ virtue of matching this grammar.
 
 **The click copies at the ceiling** (17 December 2026, K1879, K1882; `tools/chart_keep.py`): the exception to « nothing is removed from data/ ». The click copy opened longest ago leaves (`data/local/charts/copies.json`), never one of a package, a coding table or a judged one; anything unreadable, nothing. `base/purge` keeps the judged PDFs and says `kept-judged`.
 
-**The cause of a page** (17 December 2026, K1883): a page of `chartPages` that nothing draws carries `cause`, one of `few-graduations`, `skewed-graduations`, `no-frame`, `contradicted`, `no-position`, `points-disagree`, `not-to-scale`, `base-unreadable`, `zone-not-read`, `no-auto`, `not-a-map` — the list of the queue of Maintenance › Cartes.
+**The cause of a page** (17 December 2026, K1883): a page of `chartPages` that nothing draws carries `cause`, one of `few-graduations`, `skewed-graduations`, `no-frame`, `contradicted`, `no-position`, `points-disagree`, `not-to-scale`, `base-unreadable`, `zone-not-read`, `no-auto`, `not-a-map`, `bad` — the list of the queue of Maintenance › Cartes.

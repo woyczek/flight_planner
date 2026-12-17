@@ -4826,7 +4826,7 @@ _MANUAL = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[6.0, 46.0], [7.0
 
 @case('K1778', 'The verdicts of the owner on the charts (SOG-0903 lot 2, lot B1; base/charts-verdict, tools/charts_verdict.py): strict arguments (an unknown key, a boolean page, NaN, 10**400, a bad terrain or key refused), a verdict only for a page '
       'of the chart file whose print is the one that was judged (`changed` otherwise), one entry per page in a sorted bounded file written atomically, undo through an opaque token used once, a corrupt file never replaced and never read, '
-      'a manual calage replaces the page on the Map, a page judged bad leaves it, a page not a map draws nothing there, no path anywhere', 'K', static=True,
+      'a manual calage replaces the page on the Map, a page judged bad or not a map draws nothing there, no path anywhere', 'K', static=True,
       rule='Sécurisation (15 Dec 2026, conditions 10 to 18 of the calibration service, lot B1): POST only through the regen route, strict schema, a verdict only for a known card, a fixed place under data/local/, atomic write under a lock, '
            'the file read back is untrusted, answers are codes, counter-proofs written with the code')
 def k1778(c):
@@ -4884,7 +4884,8 @@ def k1778(c):
         # bad, not-a-map, manual on three pages; the Map's listing
         ask(key(1, verdict='bad'))
         c.eq(cards()[1]['status'], 'refused', 'bad: refused, the calage still shown with its method', what='bad')
-        c.eq([p['page'] for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']], [2, 3, 4, 5, 6, 7], 'a page judged bad is left out of the pages of the Map', what='map bad')
+        first = read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages'][0]
+        c.eq((first['page'], first['georef'], first.get('cause')), (1, None, 'bad'), 'a page judged bad stays in the pages of the Map, without calage, with its cause', what='map bad')
         rn = ask(key(3, verdict='not-a-map'))
         c.eq((rn['card']['status'], rn['card']['georef'], 'method' in rn['card'], 'cause' in rn['card']), ('not-a-map', None, False, False), 'not-a-map: no calage, no method, no cause', what='not a map')
         rm = ask(key(2, verdict='manual', georef=dict(_MANUAL)))
@@ -5087,7 +5088,7 @@ def k1803(c):
         c.eq((cs[K(3)]['georef'], cs[K(3)]['method']), (MAN, 'manual'), 'a delivered manual calage is the page\'s calage', what='delivered manual')
         mp = {p['page']: p for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}
         c.eq((mp[3]['georef']['origin'], mp[3]['georef']['corners']), ('manual', MAN['corners']), 'the Map: the delivered manual calage replaces the page\'s (origin manual)', what='map delivered manual')
-        c.eq(((mp[2]['georef'], mp[2].get('cause')), 7 in mp), ((None, 'not-a-map'), False), 'the Map: a page delivered as not a map says so and draws nothing; a « faux » is left out', what='map delivered left out')
+        c.eq(((mp[2]['georef'], mp[2].get('cause')), (mp[7]['georef'], mp[7].get('cause'))), ((None, 'not-a-map'), (None, 'bad')), 'the Map: a page delivered as not a map, or as « faux », says so and draws nothing', what='map delivered left out')
         # another edition of the chart: same terrain, same title, same page, another PDF
         put([{**e1, 'kind': 'good', 'print': auto['print'], 'georef': GEO, 'title': 'PELE 2B'}])
         c.eq(fl(cards()[K(1, 'other')]), ('nogrid', None, None, None, 'edition', False), 'the same title of another edition: said `edition`, nothing applied', what='edition')
@@ -5110,7 +5111,7 @@ def k1803(c):
         c.eq(pk(8, 'good')['card']['status'], 'verified', 'my « bon » against a delivered « faux »', what='good vs bad')
         c.eq(pk(3, 'not-a-map')['card']['status'], 'not-a-map', 'my « pas une carte » against a delivered manual calage', what='not-a-map vs manual')
         mp = listing()
-        c.eq((1 in mp, 2 in mp, mp[3].get('cause'), 8 in mp, mp[2]['georef']['corners'][3]), (False, True, 'not-a-map', True, [1.6, 44.3]), 'the Map follows MY verdicts, not the delivered ones', what='map owner wins')
+        c.eq((mp[1].get('cause'), 2 in mp, mp[3].get('cause'), 8 in mp, mp[2]['georef']['corners'][3]), ('bad', True, 'not-a-map', True, [1.6, 44.3]), 'the Map follows MY verdicts, not the delivered ones', what='map owner wins')
         c.eq(ask({'action': 'undo', 'token': r2['token']})['card']['status'], 'not-a-map', 'my verdict taken back: the delivered one applies again', what='undo mine')
         # the order: mine, then the delivered one, then the automatic one
         put([{**e1, 'page': 4, 'kind': 'manual', 'georef': dict(MAN)}])
@@ -6027,7 +6028,7 @@ def k1835(c):
         c.eq((r.get('ok'), r.get('reason'), r.get('card', {}).get('status'), r.get('card', {}).get('source'), r.get('card', {}).get('georef')), (True, None, 'refused', 'local', GEO),
              '« Calage faux » on the delivered « good »: accepted, the card is refused and still shows what was judged', what='bad')
         on_map = lambda: CV.overlay_pages({'pages': [next(x for x in _queue_pages(A) if x['page'] == 4)]}, d.root)['pages']  # noqa: E731
-        c.eq(on_map(), [], 'the page leaves the Map', what='off the map')
+        c.eq([(x['georef'], x.get('cause')) for x in on_map()], [(None, 'bad')], 'the page is no longer drawn on the Map: it says why', what='off the map')
         c.eq((card(4)['status'], card(4)['source']), ('refused', 'local'), 'read again: the verdict still applies', what='kept')
         plan = D.plan(d.root)
         c.eq([(k[1], x['kind']) for k, x, _s in plan['items']], [(4, 'bad')], 'the next export carries the « faux »', what='export')

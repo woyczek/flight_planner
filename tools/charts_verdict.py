@@ -250,8 +250,8 @@ def keep_judged(data, previous, derived, listed):
 
 def overlay_pages(got, data):
     """The answer of `base/charts { action: 'page' }` with the verdicts (the owner's own, then those DELIVERED with the suite: tools/charts_delivery.py `resolve`): a manual calage replaces the page's (no cause,
-    no « confirmed »), a page `bad` is left out; `good` changes nothing there. A page that nothing draws carries `cause`, the closed list of the queue of Maintenance › Cartes (charts_queue.cause_of);
-    a page that the owner said is no map stays, without calage, with the cause `not-a-map`."""
+    no « confirmed »); `good` changes nothing there. A page that nothing draws carries `cause`, the closed list of the queue of Maintenance › Cartes (charts_queue.cause_of); a page judged `bad` or
+    `not-a-map` stays, without calage, with that word as its cause."""
     if not isinstance(got, dict) or not got.get('pages'):
         return got
     import charts_delivery as D
@@ -262,8 +262,8 @@ def overlay_pages(got, data):
     rows = []
     for e in got['pages']:
         v = D.resolve(e, ctx)[0] if said else None
-        if v is not None and v['verdict'] == 'not-a-map':
-            rows.append(bare(e) | {'georef': None, 'cause': 'not-a-map'})
+        if v is not None and v['verdict'] in ('not-a-map', 'bad'):
+            rows.append(bare(e) | {'georef': None, 'cause': v['verdict']})
             continue
         if v is not None and v['verdict'] == 'manual' or v is not None and v['verdict'] == 'good' and v.get('georef'):
             e = bare(e) | {'georef': v['georef']}

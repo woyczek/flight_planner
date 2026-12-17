@@ -33529,7 +33529,7 @@ def k1884(c):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-@case('K1883', 'Each page that the Map reads and that nothing draws says its cause, from the one table of the queue of Maintenance; « not a map » stays, with that cause', 'K', tags=('aerodb',),
+@case('K1883', 'Each page that the Map reads and that nothing draws says its cause, from the one table of the queue of Maintenance; « not a map » and « wrong » stay, with that cause', 'K', tags=('aerodb',),
       static=True, rule='the ergonomist, 17 Dec 2026: « one table »; red before: no cause in the pages, a not-a-map page left out')
 def k1883(c):
     import re
@@ -33551,10 +33551,10 @@ def k1883(c):
         rows = {r['sha256'][0]: r for r in CV.overlay_pages(got, 'nowhere')['pages']}
     finally:
         D.context, D.resolve = real
-    c.eq({k: r.get('cause') for k, r in rows.items()}, {'1': 'no-auto', '2': None, '3': 'skewed-graduations', '4': None, '5': 'not-a-map'},
-         'no calage: the cause of the queue (a VAC keeps none); a drawn page: none; not a map: kept with it; a calage judged bad: left out, as before', what='causes')
-    c.eq(rows['5']['georef'], None, 'and it draws nothing', what='not a map')
+    c.eq({k: r.get('cause') for k, r in rows.items()}, {'1': 'no-auto', '2': None, '3': 'skewed-graduations', '4': None, '5': 'not-a-map', '6': 'bad'},
+         'no calage: the cause of the queue (a VAC keeps none); a drawn page: none; not a map, and a calage judged bad: kept with that word', what='causes')
+    c.eq((rows['5']['georef'], rows['6']['georef']), (None, None), 'and they draw nothing', what='not a map')
     c.ok('ADC' in L.NO_AUTO_KINDS and 'VAC' not in L.NO_AUTO_KINDS, L.NO_AUTO_KINDS, 'the kinds of the table', what='kinds')
     src = (c.root / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
-    words = re.findall(r"'([a-z-]+)'", re.search(r'Q_CAUSES = \[([^\]]*)\]', src).group(1) + " 'not-a-map'")
-    c.eq(sorted(words), sorted({*Q.WHY_CAUSE.values(), Q.NO_AUTO, 'not-a-map'}), 'the page knows exactly the causes that the launcher gives', what='one table')
+    words = re.findall(r"'([a-z-]+)'", re.search(r'Q_CAUSES = \[([^\]]*)\]', src).group(1) + " 'not-a-map' 'bad'")
+    c.eq(sorted(words), sorted({*Q.WHY_CAUSE.values(), Q.NO_AUTO, 'not-a-map', 'bad'}), 'the page knows exactly the causes that the launcher gives', what='one table')

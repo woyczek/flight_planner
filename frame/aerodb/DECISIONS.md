@@ -6391,4 +6391,4 @@ The relay, next train: a point outside the frame is not compared. One published 
 
 ## 17 December 2026 — one table of causes (case K1883)
 
-- Each page of `base/charts { action: 'page' }` that nothing draws carries `cause` (`charts_queue.cause_of`, the queue's own rule): the Map reads it instead of a rule by kind. A page the owner said is no map is no longer left out: it comes with `georef: null` and `cause: 'not-a-map'`. A calage judged `bad` is left out, as before. A VAC with no calage and no reason keeps no cause.
+- Each page of `base/charts { action: 'page' }` that nothing draws carries `cause` (`charts_queue.cause_of`, the queue's own rule): the Map reads it instead of a rule by kind. A page the owner said is no map is no longer left out: it comes with `georef: null` and `cause: 'not-a-map'`. A calage judged `bad` comes the same way, with `cause: 'bad'` (the ergonomist, the same evening): a sheet of its chart that cannot be laid over. A VAC with no calage and no reason keeps no cause.

@@ -146,7 +146,7 @@
     // la cause : sur une page sans calage seulement ; « confirmé par n points publiés » : un fait à part, sur un calage automatique seulement
     if (own(e, 'why') && (!CALAGE_WHY.includes(e.why) || cal !== null)) return null;
     if (own(e, 'confirmed') && (!int(e.confirmed, 0, 5000) || cal?.origin !== 'automatic')) return null;
-    if (own(e, 'cause') && (![...Q_CAUSES, 'not-a-map'].includes(e.cause) || e.georef?.corners)) return null;
+    if (own(e, 'cause') && (![...Q_CAUSES, 'not-a-map', 'bad'].includes(e.cause) || e.georef?.corners)) return null;
     const out = {
       sha256: e.sha256,
       page: e.page,
