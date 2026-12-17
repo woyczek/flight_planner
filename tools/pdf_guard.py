@@ -7,7 +7,7 @@ Règles (celles de l'ergonomie et de Sécurisation, toutes tenues ici) :
     déni de service avant), pdfplumber ≥ 0.11.10 (qui exige pdfminer.six 20260107, sans avis), Pillow ≥ 13.0.0 (39 avis avant, tous corrigés) ; la version est comparée en NOMBRES (pdfminer.six est une date) ; un fichier des bornes refusé
     rend l'état « bornes illisibles » et n'autorise AUCUNE lecture ;
   · le sous-processus de lecture : `python -I` (ni dossier courant ni variables PYTHON*), dossier courant = un dossier temporaire VIDE, environnement NETTOYÉ (rien d'autre que SYSTEMROOT), délai dur avec arrêt de TOUT l'arbre
-    de processus (objet Job sous Windows, groupe de processus ailleurs), mémoire limitée (MEMORY_LIMIT : objet Job sous Windows, RLIMIT_AS ailleurs), pages comptées, rend son résultat dans UN fichier de son dossier temporaire (taille
+    de processus (objet Job sous Windows, groupe de processus ailleurs), mémoire limitée (MEMORY_LIMIT : objet Job sous Windows ; sur macOS, qui refuse RLIMIT_AS, la mémoire résidente du groupe est SURVEILLÉE par le lanceur ; RLIMIT_AS ailleurs), pages comptées, rend son résultat dans UN fichier de son dossier temporaire (taille
     bornée) ; ce résultat est une ENTRÉE NON FIABLE : JSON sans nombre non fini, deux champs fermés, textes nettoyés des caractères de contrôle et bornés ;
   · le PDF lu reste sous data/local/upload/ ou data/sia/zones/<zone>/ (chemin réel, sans lien, nom par motif, taille bornée), jamais pris d'une donnée du dépôt.
 Bibliothèque standard seulement."""
@@ -290,19 +290,61 @@ def _refuse(name):
     raise ValueError('nombre non fini : ' + name)
 
 
-def _wait(proc, timeout, cancel):
+PS = ('/bin/ps', '-A', '-o', 'pgid=,rss=')      # macOS refuse RLIMIT_AS : la mémoire du lecteur y est SURVEILLÉE (K1869, conditions de Sécurisation du 17 décembre 2026)
+WATCH_EVERY = 0.5
+
+
+def _ps():
+    """Le relevé des processus (« groupe mémoire-en-Kio » par ligne), ou None quand il ne peut pas être fait."""
+    try:
+        r = subprocess.run(list(PS), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=2, env={'LC_ALL': 'C'})
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _group_rss(pgid):
+    """La mémoire résidente (octets) de TOUT le groupe `pgid`, ou None : pas de relevé, une ligne qui n'est pas deux entiers, ou aucun processus de ce groupe."""
+    total = None
+    for line in (_ps() or '').splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if len(words) != 2 or not all(w.isascii() and w.isdigit() for w in words):
+            return None
+        if int(words[0]) == pgid:
+            total = (total or 0) + int(words[1]) * 1024
+    return total
+
+
+def _watch_memory(proc, memory):
+    """Un relevé : lève PdfError quand le groupe du lecteur dépasse `memory`, ou quand il ne peut pas être surveillé (un seul raté toléré) ; rien pour un lecteur fini."""
+    used = _group_rss(proc.pid)
+    if used is None:
+        used = _group_rss(proc.pid)
+    if used is None:
+        if proc.poll() is None:
+            raise PdfError('failed', 'surveillance impossible de la mémoire du lecteur de PDF : lecture arrêtée')
+    elif used > memory:
+        raise PdfError('failed', f'le lecteur de PDF a été arrêté : mémoire au-delà de {int(memory) // 1024 ** 2} Mo')
+
+
+def _wait(proc, timeout, cancel, watch=None):
     """Attend la fin du processus au plus `timeout` secondes (subprocess.TimeoutExpired au-delà) ; avec `cancel` (une fonction sans argument), elle est sondée toutes les 0,25 s et, vraie, la lecture est
     arrêtée : PdfError('cancelled') (SOG-0903 lot 4 : un geste du pilote met en pause la lecture des cartes sans attendre la fin de la carte en cours ; l'appelant la relira)."""
-    if cancel is None:
+    if cancel is None and watch is None:
         proc.wait(timeout=timeout)
         return
-    end = time.monotonic() + timeout
+    end, due = time.monotonic() + timeout, 0.0
     while True:
+        if watch is not None and time.monotonic() >= due:      # le premier relevé AUSSITÔT, puis toutes les WATCH_EVERY secondes, dans ce fil
+            watch()
+            due = time.monotonic() + WATCH_EVERY
         try:
             proc.wait(timeout=max(0.01, min(0.25, end - time.monotonic())))
             return
         except subprocess.TimeoutExpired:
-            if cancel():
+            if cancel is not None and cancel():
                 raise PdfError('cancelled', 'lecture arrêtée à la demande') from None
             if time.monotonic() >= end:
                 raise
@@ -316,7 +358,8 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES, canc
     proc = job = None
     try:
         kw = {'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)} if os.name == 'nt' else {'start_new_session': True}
-        if os.name != 'nt':
+        watched = os.name != 'nt' and sys.platform == 'darwin'      # macOS : pas de RLIMIT_AS (refusé par le système), TOUJOURS surveillé
+        if os.name != 'nt' and not watched:
             import resource
 
             def limit():
@@ -330,7 +373,7 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES, canc
             _kill(proc, None)
             raise PdfError('failed', 'la limite de mémoire du lecteur de PDF n’a pas pu être posée : lecture refusée')
         try:
-            _wait(proc, timeout, cancel)
+            _wait(proc, timeout, cancel, (lambda: _watch_memory(proc, memory)) if watched else None)
         except subprocess.TimeoutExpired:
             _kill(proc, job)
             raise PdfError('timeout', f'lecture abandonnée après {timeout} s') from None

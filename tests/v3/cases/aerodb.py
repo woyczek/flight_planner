@@ -32961,3 +32961,93 @@ def k1868(c):
         c.eq(len(Jobs.asked), 1, 'one job, not three that fail the same way', what='asked once')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1869', 'macOS refuses the memory limit of the PDF reader, so no PDF was ever read there (the user, 17 Dec 2026: « Read: finished — 0 charts read » with every library ready): on darwin the reader starts '
+      'without it and the launcher WATCHES the memory of its whole group; above the bound, or with no way to watch, it is killed and said; elsewhere nothing changes', 'K', tags=('aerodb',), static=True,
+      rule='Sécurisation, 17 Dec 2026: fail closed, one missed reading at most, /bin/ps only; red before: SubprocessError out of the reader')
+def k1869(c):
+    import os
+    import subprocess
+    import sys
+    import types
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import pdf_guard as G
+
+    class Proxy:
+        def __init__(self, real, **own):
+            self.__dict__.update(own, _real=real)
+
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
+    limits, killed = [], []
+
+    def refuses(*a):
+        limits.append(a)
+        raise ValueError('current limit exceeds maximum limit')
+
+    class Popen:      # as the real one: what preexec_fn raises in the child comes back as SubprocessError
+        busy = 0
+
+        def __init__(self, argv, **kw):
+            try:
+                (kw.get('preexec_fn') or (lambda: None))()
+            except Exception:  # noqa: BLE001
+                raise subprocess.SubprocessError('Exception occurred in preexec_fn.') from None
+            with open(argv[-1], 'w', encoding='utf-8') as f:
+                f.write('{}')
+            self.returncode, self.pid, self.left = None, 4321, Popen.busy
+
+        def wait(self, timeout=None):
+            if self.left:
+                self.left -= 1
+                raise subprocess.TimeoutExpired('pdf', timeout)
+            self.returncode = 0
+            return 0
+
+        def poll(self):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -9
+
+    def read():
+        del killed[:]
+        try:
+            return G._run_child(lambda out: [out], 30, G.MEMORY_LIMIT), list(killed)
+        except G.PdfError as e:
+            return (e.reason, 'surveillance' if 'surveillance' in str(e) else 'memory' if 'mémoire au-delà' in str(e) else str(e)), list(killed)
+        except Exception as e:  # noqa: BLE001
+            return type(e).__name__, list(killed)
+    saved = G.os, G.sys, G.subprocess, sys.modules.get('resource'), getattr(G, '_ps', None), G._kill
+    try:
+        G.os = Proxy(os, name='posix')
+        G.sys = Proxy(sys, platform='darwin')
+        G.subprocess = Proxy(subprocess, Popen=Popen)
+        sys.modules['resource'] = types.SimpleNamespace(RLIMIT_AS=9, setrlimit=refuses)
+        G._kill = lambda proc, job: (killed.append(proc.pid), proc.kill())
+        G._ps = lambda: ' 4321  1000\n  77  999999999\n'
+        Popen.busy = 3
+        c.eq([read(), limits], [({}, []), []], 'darwin: no RLIMIT_AS is asked, the reader reads; another group\'s memory is not its own', what='starts')
+        half = G.MEMORY_LIMIT // 2048 + 1024
+        G._ps = lambda: f'4321 {half}\n4321 {half}\n'
+        c.eq(read(), (('failed', 'memory'), [4321]), 'the grandchild counts with the reader: above the bound together, killed and said', what='group above')
+        for said, listing in (('no ps', None), ('not two integers', '4321 12\nerror: nothing\n'), ('reader absent', '77 12\n'), ('empty', '')):
+            G._ps = lambda listing=listing: listing
+            c.eq(read(), (('failed', 'surveillance'), [4321]), f'{said}: killed, never read unwatched', what=said)
+        answers = iter([None])
+        G._ps = lambda: next(answers, '4321 1000\n')
+        c.eq(read(), ({}, []), 'one missed reading is tolerated', what='one miss')
+        G.sys, G._ps = Proxy(sys, platform='linux'), lambda: None
+        c.eq((read(), len(limits)), (('SubprocessError', []), 1), 'elsewhere: the limit is asked, and refused it means no reader, as before', what='not darwin')
+    finally:
+        G.os, G.sys, G.subprocess, G._kill = saved[0], saved[1], saved[2], saved[5]
+        if saved[4] is not None:
+            G._ps = saved[4]
+        if saved[3] is None:
+            sys.modules.pop('resource', None)
+        else:
+            sys.modules['resource'] = saved[3]
