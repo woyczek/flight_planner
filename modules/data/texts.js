@@ -2637,6 +2637,19 @@ export const TX = {
       '{n} archivos seguidos por git se conservan.'
     ]
   ],
+  // SOG-0941 (les mots de l'ergonome, 17 déc. 2026) : les PDF qu'une purge épargne parce qu'ils portent un verdict ou un calage à la main ; l'unité est le FICHIER, comme la tête
+  purgeJudged: [
+    ['{n} fichier est gardé : il contient une carte jugée ou calée à la main.',
+      '{n} file is kept: it holds a chart judged or calibrated by hand.',
+      '{n} Datei bleibt erhalten: Sie enthält eine beurteilte oder von Hand kalibrierte Karte.',
+      '{n} archivo se conserva: contiene una carta juzgada o calibrada a mano.'
+    ],
+    ['{n} fichiers sont gardés : ils contiennent des cartes jugées ou calées à la main.',
+      '{n} files are kept: they hold charts judged or calibrated by hand.',
+      '{n} Dateien bleiben erhalten: Sie enthalten beurteilte oder von Hand kalibrierte Karten.',
+      '{n} archivos se conservan: contienen cartas juzgadas o calibradas a mano.'
+    ]
+  ],
   purgeUnsafe: [
     ['{n} chemin refusé, laissé en place.', '{n} path refused, left in place.', '{n} Pfad abgelehnt, bleibt an Ort und Stelle.',
       '{n} ruta rechazada, dejada en su sitio.'

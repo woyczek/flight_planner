@@ -587,8 +587,8 @@ export function purgeSummary(out, none = false) {
 /** Les phrases des avertissements d'une purge : les fichiers du SIA partagés (purger la France), les fichiers suivis par git gardés,
  *  les chemins refusés. */
 function purgeNotes(out) {
-  return [out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', out.unsafe > 0 ? plural('purgeUnsafe',
-    out.unsafe) : ''].filter(Boolean);
+  return [out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', out.judged > 0 ? plural('purgeJudged',
+    out.judged) : '', out.unsafe > 0 ? plural('purgeUnsafe', out.unsafe) : ''].filter(Boolean);
 }
 /** La question de la purge, faite du plan (le résultat à blanc) : « Purger 12 fichiers (13,8 Mo) des sources de France, Espagne ? » puis,
  *  s'il y a lieu, la phrase des fichiers du SIA partagés et celle des fichiers suivis par git gardés. */
@@ -600,7 +600,8 @@ export function purgeAsk(out, set = 'base') {
     n: count('file', out.files),
     s: M.fmtBytes(out.bytes, lang()),
     z: names
-  }), out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : ''].filter(Boolean).join(' ');
+  }), out.shared ? tt(TX.purgeShared) : '', out.kept > 0 ? plural('purgeKept', out.kept) : '', out.judged > 0 ? plural('purgeJudged',
+    out.judged) : ''].filter(Boolean).join(' ');
 }
 /** Les sources à déposer à la main : leur nom (×4) en lien seulement si l'adresse est en https://, sinon le nom seul. */
 function manualHtml(list, set = 'base') {

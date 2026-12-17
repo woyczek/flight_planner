@@ -1942,11 +1942,12 @@ def l15(c):
     # ---- E: Purger: the plan first, then ONE question; No does nothing
     _untick(c, 'gb')
     rem = {'fr': {'files': 12, 'bytes': 14470348}, 'es': {'files': 3, 'bytes': 524288}}
-    warn = [{'code': 'shared-fr'}, {'code': 'kept-tracked', 'count': 2}, {'code': 'unsafe-path', 'count': 1}]
+    warn = [{'code': 'shared-fr'}, {'code': 'kept-tracked', 'count': 2}, {'code': 'unsafe-path', 'count': 1}, {'code': 'kept-judged', 'count': 3}]
     dry_zones = {'es': {'state': 'done', 'files': 3, 'bytes': 524288}, 'fr': {'state': 'done', 'files': 12, 'bytes': 14470348}}
     dry_done = _fview(dry_zones, state='done', step='Plan', done=2, verb='purge', args={'zones': ['es', 'fr'], 'dry': True}, jid='d1', result={'ok': True, 'removed': rem, 'warnings': warn})
     ask = ' '.join([_trow('purgeAsk', lang).replace('{n}', f'15 {FILES[lang][1]}').replace('{s}', _size(14994636, lang)).replace('{z}', names('es', 'fr')),
-                    _trow('purgeShared', lang), _trow('purgeKept', lang, row=1).replace('{n}', '2')])
+                    _trow('purgeShared', lang), _trow('purgeKept', lang, row=1).replace('{n}', '2'),
+                    _trow('purgeJudged', lang, row=1).replace('{n}', '3')])      # SOG-0941: the PDF kept because judged or calibrated by hand, said last
     st['views'], st['i'], st['start'] = [dry_done], 0, (200, {'job': 'p1'})
     posts = len(st['posts'])
     c.tap('[data-verb=purge]')
@@ -1979,7 +1980,8 @@ def l15(c):
     done = _trow('purgeDone', lang).replace('{n}', f'15 {FILES[lang][1]}').replace('{s}', _size(14994636, lang))
     c.eq(norm(c.text('[data-build-result] [data-result-text]')), norm(done), 'the end: « Purgé : 15 fichiers, 14,3 Mo »', what='summary')
     c.eq(c.js("[...document.querySelectorAll('[data-build-result] [data-line]')].map(p => p.textContent.replace(/\\s+/g, ' ').trim())"),
-         [norm(_trow('purgeShared', lang)), norm(_trow('purgeKept', lang, row=1).replace('{n}', '2')), norm(_trow('purgeUnsafe', lang, row=0).replace('{n}', '1'))],
+         [norm(_trow('purgeShared', lang)), norm(_trow('purgeKept', lang, row=1).replace('{n}', '2')), norm(_trow('purgeJudged', lang, row=1).replace('{n}', '3')),
+          norm(_trow('purgeUnsafe', lang, row=0).replace('{n}', '1'))],
          'the sentences of the warnings: SIA shared, files kept, one path refused and left in place', what='warning lines')
     es_name = c.text('[data-build-result] [data-zone-state=es] b')
     c.eq(norm(c.text('[data-build-result] [data-zone-state=es]')), norm(f"{es_name} : {_trow('done', lang, 'purgeState: {').replace('{n}', f'3 {FILES[lang][1]}').replace('{s}', _size(524288, lang))}"), 'a zone line: its files and size', what='es line')
