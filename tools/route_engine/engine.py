@@ -961,7 +961,7 @@ class Nav:
         def links(path):return {(self.nodes[a]['id'],self.nodes[b]['id'],e['route'],e.get('fra_area')) for a,b,e in path if e.get('kind')!='FRA_GATE' and not e.get('connector')}
         for attempt in range(max(8,count*3)):
             if STATE_CEIL is not None and getattr(self,'states_total',0)>=STATE_CEIL:break      # SOG-0524 : le budget de la phase, en états (avant : un instant)
-            modified=RoutingGraph({u:[(v,dict(e,_cost=e.get('_cost',e['nm'])*(1+.4*usage[(u,v,e['route'],e.get('fra_area'))]))) for v,e in es] for u,es in g.items()})      # SOG-0524 : une arête sans `_cost` (les routes NAT GARDÉES d'un message précédent, hors fenêtre : sections._previous_system) coûte sa distance, comme la recherche le lit (`ratios`) ; `e['_cost']` levait KeyError : KJFK → EGLL avec des alternatives
+            modified=RoutingGraph({u:[(v,dict(e,_cost=e.get('_cost',e['nm'])*(1+.4*n)) if (n:=usage[(u,v,e['route'],e.get('fra_area'))]) or '_cost' not in e else e) for v,e in es] for u,es in g.items()})      # une arête jamais prise et déjà chiffrée est gardée telle quelle (la recherche ne change pas les arêtes) : plus de copie du graphe entier à chaque essai      # SOG-0524 : une arête sans `_cost` (les routes NAT GARDÉES d'un message précédent, hors fenêtre : sections._previous_system) coûte sa distance, comme la recherche le lit (`ratios`) ; `e['_cost']` levait KeyError : KJFK → EGLL avec des alternatives
             modified.flight=g.flight
             path=self.constrained_path(modified,start,end,mandatory,bool((terminal or {}).get('require_fra')))
             if path is None:break
