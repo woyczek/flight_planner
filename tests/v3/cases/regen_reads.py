@@ -2044,3 +2044,75 @@ def k1898(c):
     finally:
         V._get, P._build_eaip, P._built_current, RJ.commit_outputs, E.lib_cycle, P._cycle, S.cache_page, S.icao_list, P.time.monotonic = kept
 
+
+
+@case('K1900', 'SOG-0951: the `_state.json` of a cache of VAC says how far a download went — `done` (the charts put in the cache: taken now or already there) and `cancelled` (the download was stopped on the way) — so that a stopped download no longer has the shape of a finished one',
+      'K', tags=('procedure-readers',), rule='SOG-0951 (AeroDB, on the export of the data/local of the user\'s Mac: the download of the VAC stopped at 30 of 40, `_state.json` looked finished): write_state is written after the loop, a stop included; the state carries `done` and `cancelled`, the screen says the stop and the gesture to resume')
+def k1899(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    V, RJ = importlib.import_module('regen.vfr'), importlib.import_module('regen_jobs')
+    kept = V.GET, V.PAUSE
+    cycle = '2026-11-26'
+    wanted = ['LFAA', 'LFAB', 'LFAC', 'LFAD', 'LFAE']      # invented aerodromes
+    taken = [0]
+    stop_after = [2]
+
+    class Stopping(RJ.Job):
+        def cancelled(self):
+            return taken[0] >= stop_after[0]
+
+    def get(url):
+        taken[0] += 1
+        return 200, b'%PDF-1.4 invented'
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            base = data / 'sia' / 'base' / 'fr' / cycle
+            base.mkdir(parents=True)
+            (base / 'aerodromes.json').write_text(json.dumps({'data': [{'icao': k} for k in wanted]}), encoding='utf-8')
+            ctx = {'data': str(data), 'secrets': str(Path(td) / 's'), 'git_cmd': None, 'git_env': dict}
+            V.GET, V.PAUSE = get, 0
+            state = data / 'local' / 'eaip' / cycle / 'vac' / V.STATE
+            state = Path(V.cache_dir(str(data), cycle)) / V.STATE
+
+            def said():
+                return {k: v for k, v in json.loads(state.read_text(encoding='utf-8')).items() if k in ('expected', 'done', 'cancelled', 'ended', 'absent')}
+
+            def how():
+                st = V.status(RJ.Job('vfr', 'status', {}), {'cycle': cycle}, ctx)
+                return st.get('pass'), st['cached']['have'], st['cached']['expected']
+            r = V.fetch(Stopping('vfr', 'fetch', {}), {'cycle': cycle, 'icaos': []}, ctx)
+            c.eq((r['reason'], r['fetched'], said()), ('cancelled', 2, {'expected': 5, 'absent': [], 'done': 2, 'cancelled': True, 'ended': True}), 'a download stopped after two charts: the state says two of five, and the stop', what='stopped')
+            c.eq(how(), ('stopped', 2, 5), 'vfr/status says the pass was stopped, with the charts in the cache and the charts expected', what='status stopped')
+            taken[0], stop_after[0] = 0, 99
+            r = V.fetch(RJ.Job('vfr', 'fetch', {}), {'cycle': cycle, 'icaos': []}, ctx)
+            c.eq((r['ok'], r['unchanged'], r['fetched'], said()), (True, 2, 3, {'expected': 5, 'absent': [], 'done': 5, 'cancelled': False, 'ended': True}), 'resumed to the end: five of five, no stop', what='finished')
+            c.eq((V.read_state(str(data), cycle), how()), ([], (None, 5, 5)), 'the unpublished charts are still read the same way (none here), and a finished pass says nothing', what='read_state')
+            # a launcher that dies on the way (not the gesture of the user): the state written on the way was never closed
+            many = [f'LF{a}{d}' for a in 'ABC' for d in '0123456789']
+            cycle2 = '2026-12-24'
+            base2 = data / 'sia' / 'base' / 'fr' / cycle2
+            base2.mkdir(parents=True)
+            (base2 / 'aerodromes.json').write_text(json.dumps({'data': [{'icao': k} for k in many]}), encoding='utf-8')
+            cycle, state = cycle2, Path(V.cache_dir(str(data), cycle2)) / V.STATE
+            taken[0] = 0
+
+            def dying(url):
+                taken[0] += 1
+                if taken[0] > V.STATE_EVERY + 1:
+                    raise KeyboardInterrupt('the launcher dies')
+                return 200, b'%PDF-1.4 invented'
+            V.GET = dying
+            try:
+                V.fetch(RJ.Job('vfr', 'fetch', {}), {'cycle': cycle2, 'icaos': []}, ctx)
+            except KeyboardInterrupt:
+                pass
+            c.eq((said(), how()), ({'expected': 30, 'absent': [], 'done': V.STATE_EVERY, 'cancelled': False, 'ended': False}, ('interrupted', V.STATE_EVERY + 1, 30)),
+                 'a pass cut short with no stop: the state written on the way is not closed, vfr/status says « interrupted »', what='interrupted')
+    finally:
+        V.GET, V.PAUSE = kept
+

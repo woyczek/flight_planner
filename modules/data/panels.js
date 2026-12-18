@@ -1099,10 +1099,23 @@ function setInner(panel) {
     ${panel === 'base' ? missingHtml() + countriesHtml() : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
     ${panel === 'proc' ? chartsLineHtml() + cacheLineHtml() : ''}
     ${panel === 'base' ? vatsimLineHtml() : ''}
+    ${panel === 'vfr' ? fetchPassHtml() : ''}
     ${verbsHtml(gate, panel, pk)}
     ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
     ${hintHtml(ui.hint)}
     ${panel === 'base' ? '' : opAreaHtml(panel)}${panel === 'vfr' ? oldViewerHtml() : ''}`;
+}
+/** SOG-0951 (les mots de l'ergonome, 18 déc. 2026) : la dernière passe de téléchargement des VAC s'est arrêtée en route — « téléchargement arrêté : 30 sur 40 cartes » (par le geste du pilote) ou « interrompu » (sans lui) — et la ligne
+ *  grise qui dit le geste pour reprendre : le bouton de téléchargement, sous son nom ; il saute les cartes déjà rangées. Jamais pendant un travail ; neutre, grise, sans mot qui dise qu'il manque des cartes. */
+function fetchPassHtml() {
+  const p = S.ctx.launcher && S.run?.phase !== 'running' ? launcherSetState('vfr')?.fetchPass : null;
+  return p ? `<p class="f-muted" data-fetch-pass="${p.kind}">${esc(tt(TX.vfrPass[p.kind], {
+    d: p.have.toLocaleString(lang()),
+    n: p.of.toLocaleString(lang())
+  }))}</p>
+    <p class="f-muted" data-fetch-pass-hint>${esc(tt(TX.vfrPass.hint, {
+      b: tt(TX.download)
+    }))}</p>` : '';
 }
 /** La ligne provisoire vers l'ancienne visionneuse VFR, pour comparer : sur le poste du lanceur, quand il dit la date de la compilation qu'elle
  *  charge. Elle part avec tools/report-vfr/affichage-vfr.html. */

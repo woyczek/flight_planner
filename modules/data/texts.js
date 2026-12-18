@@ -2429,6 +2429,21 @@ export const TX = {
     'Der Index der SIA-VAC-Karten konnte nicht gelesen werden. Flugplätze, deren VAC nicht auf diesem Arbeitsplatz liegt, haben keine VAC-Zeile. Wiederholen Sie den Vorgang später.',
     'No se pudo leer el índice de las cartas VAC del SIA. Los aeródromos cuya VAC no está en este puesto no tienen línea VAC. Repita la operación más tarde.'
   ],
+  // SOG-0951 (les mots de l'ergonome, 18 déc.) : la ligne du jeu des points VFR quand le dernier téléchargement des VAC s'est arrêté en route, et la ligne grise du geste pour reprendre ({b} : le libellé du bouton de téléchargement)
+  vfrPass: {
+    stopped: ['téléchargement arrêté : {d} sur {n} cartes', 'download stopped: {d} of {n} charts',
+      'Herunterladen angehalten: {d} von {n} Karten', 'descarga detenida: {d} de {n} cartas'
+    ],
+    interrupted: ['téléchargement interrompu : {d} sur {n} cartes', 'download interrupted: {d} of {n} charts',
+      'Herunterladen unterbrochen: {d} von {n} Karten',
+      'descarga interrumpida: {d} de {n} cartas'
+    ],
+    hint: ['Les cartes déjà téléchargées sont gardées ; « {b} » ne reprend que les autres.',
+      'The charts already downloaded are kept; “{b}” only fetches the others.',
+      'Die bereits heruntergeladenen Karten bleiben erhalten; „{b}“ holt nur die übrigen.',
+      'Las cartas ya descargadas se conservan; «{b}» solo trae las demás.'
+    ]
+  },
   // SOG-0909 (l'ergonome, 10 déc.) : la construction reste sans réseau ; quand elle ne pose aucune VAC, le résultat le dit (quatre langues)
   procNoVac: ['Aucune VAC posée : atlas du cycle absent de ce poste.',
     'No VAC put: the atlas of the cycle is absent from this workstation.',

@@ -95,28 +95,47 @@ def base_icaos(data, cycle):
     return sorted({r.get('icao') for r in rows or [] if isinstance(r, dict) and isinstance(r.get('icao'), str) and ICAO.fullmatch(r['icao'])})
 
 
-STATE = '_state.json'  # dans le cache du cycle : { cycle, expected, absent: [OACI non publiés], at } (SOG-0191)
+STATE_EVERY = 25      # cartes entre deux écritures de l'état pendant une passe
+STATE = '_state.json'  # dans le cache du cycle : { cycle, expected, absent: [OACI non publiés], done, cancelled, at } (SOG-0191 ; done et cancelled : SOG-0951)
+
+
+def _state_doc(data, cycle):
+    """L'état écrit pour CE cycle (un objet), ou None : sans fichier, plus de 1 Mio (SOG-0841, échec fermé), illisible ou d'un autre cycle."""
+    try:
+        path = os.path.join(cache_dir(data, cycle), STATE)
+        if os.path.getsize(path) > MAX_STATE_BYTES:
+            return None
+        with open(path, encoding='utf-8') as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return st if isinstance(st, dict) and st.get('cycle') == cycle else None
 
 
 def read_state(data, cycle):
     """Les terrains que le SIA ne publie pas (404) lors d'un téléchargement de ce cycle : [OACI] ; [] sans état ou état d'un autre cycle (jamais pris tel quel)."""
-    try:
-        path = os.path.join(cache_dir(data, cycle), STATE)
-        if os.path.getsize(path) > MAX_STATE_BYTES:
-            return []      # SOG-0841 : un état de plus de 1 Mio n'est pas lu (échec fermé)
-        with open(path, encoding='utf-8') as f:
-            st = json.load(f)
-    except (OSError, ValueError):
-        return []
-    absent = st.get('absent') if isinstance(st, dict) and st.get('cycle') == cycle else None
+    st = _state_doc(data, cycle)
+    absent = st.get('absent') if st else None
     return sorted({x for x in absent if isinstance(x, str) and ICAO.fullmatch(x)}) if isinstance(absent, list) else []
 
 
-def write_state(data, cycle, expected, absent):
+def read_pass(data, cycle):
+    """Comment s'est arrêtée la dernière passe de téléchargement de ce cycle : 'stopped' (par le geste du pilote : `cancelled`), 'interrupted' (sans lui : l'état écrit en route n'a jamais été clos, le lanceur s'est arrêté) ou None
+    (passe finie, ou état d'avant SOG-0951 qui n'a pas ces champs : jamais deviné)."""
+    st = _state_doc(data, cycle)
+    if not st:
+        return None
+    return 'stopped' if st.get('cancelled') is True else 'interrupted' if st.get('ended') is False else None
+
+
+def write_state(data, cycle, expected, absent, done=0, cancelled=False, ended=True):
+    """L'état d'une passe de téléchargement. `done` : les cartes rangées dans le cache parmi les `expected` de la passe (prises maintenant ou déjà là) ; `cancelled` : la passe s'est arrêtée en route (SOG-0951 : une passe arrêtée à 30 sur 40
+    avait la forme d'une passe finie, et le pilote croyait avoir les terrains d'après). `ended` : la passe est close ; écrit False toutes les STATE_EVERY cartes pendant la passe, un lanceur arrêté en route laisse donc un état
+    « non clos » (read_pass : 'interrupted')."""
     path = os.path.join(cache_dir(data, cycle), STATE)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'cycle': cycle, 'expected': expected, 'absent': sorted(absent), 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, f)
+        json.dump({'cycle': cycle, 'expected': expected, 'absent': sorted(absent), 'done': done, 'cancelled': bool(cancelled), 'ended': bool(ended), 'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, f)
     os.replace(tmp, path)
 
 
@@ -196,8 +215,10 @@ def fetch(job, args, ctx):
                 failed.append({'item': icao, 'error': e.__class__.__name__})
             time.sleep(PAUSE)
         view.set(done=n + 1)
+        if (n + 1) % STATE_EVERY == 0:      # SOG-0951 : l'état en route, non clos : un lanceur tué ici ne laisse pas un état de passe finie
+            write_state(data, cycle, len(icaos), not_published, fetched + unchanged, False, False)
     job.step('', len(icaos), len(icaos), 'aerodromes')
-    write_state(data, cycle, len(icaos), not_published)
+    write_state(data, cycle, len(icaos), not_published, fetched + unchanged, job.cancelled())
     have, _, remaining = coverage(data, cycle, icaos)
     job.log(f'{cycle} : {fetched} téléchargée(s), {unchanged} déjà là, {absent} absente(s), {len(failed)} échec(s), {len(remaining)} restante(s)')
     if job.cancelled():
@@ -444,7 +465,8 @@ def status(job, args, ctx):
             reasons.append({'code': 'unknown-cycle', 'count': len(unknown)})
         state = 'stale' if reasons else 'up-to-date'
     old = viewer_date()  # la ligne « Comparer avec l'ancienne visionneuse » de Données ; elle part avec l'outil
-    return {'ok': True, 'cycle': cycle, 'state': state, 'reasons': reasons, 'cached': {'have': len(have), 'expected': len(expected), 'remaining': len(remaining)},
+    how = read_pass(data, cycle) if remaining else None      # SOG-0951 : la dernière passe s'est arrêtée en route (geste du pilote) ou a été interrompue, et il reste des cartes : la page le dit
+    return {'ok': True, 'cycle': cycle, 'state': state, 'reasons': reasons, 'cached': {'have': len(have), 'expected': len(expected), 'remaining': len(remaining)}, **({'pass': how} if how else {}),
             'built': {'total': len(built), 'atCycle': len(at), 'older': len(older), 'unknown': len(unknown)}, **({'viewer': old} if old else {})}
 
 

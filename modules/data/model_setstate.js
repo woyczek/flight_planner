@@ -88,6 +88,14 @@ export function setStateOf(set, final) {
     cycle: dayIso(r.cycle),
     ...(set === 'vfr' && dayIso(r.viewer) ? {
       viewer: dayIso(r.viewer) // la compilation de l'ancienne visionneuse VFR, quand elle est sur le poste
+    } : {}),
+    // SOG-0951 : la dernière passe de téléchargement des VAC s'est arrêtée en route ('stopped' : par le geste du pilote ; 'interrupted' : sans lui) et il reste des cartes : { kind, have (dans le cache), of (attendues) }
+    ...(set === 'vfr' && ['stopped', 'interrupted'].includes(r.pass) && int(r.cached?.expected) > int(r.cached?.have) ? {
+      fetchPass: {
+        kind: r.pass,
+        have: int(r.cached.have),
+        of: int(r.cached.expected)
+      }
     } : {})
   };
 }

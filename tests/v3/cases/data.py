@@ -19478,6 +19478,32 @@ def k1715(c):
     c.check_errors()
 
 
+@case('K1901', "Données › Points VFR: when the last download of the VAC stopped on the way, the set says it — « téléchargement arrêté : 30 sur 40 cartes » (by the gesture of the pilot) or « interrompu » (without it) — and ONE grey line says the gesture to resume: the download button, which keeps the charts already there; nothing when the pass is finished", 'K',
+      tags=('data',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0951 (the ergonomist, 18 Dec 2026): two states with the words the page already uses (« arrêté » = by the gesture, « interrompu » = without it), a grey line « Les cartes déjà téléchargées sont gardées ; « {b} » ne reprend que les autres. », {b} read from the label of the download button; neutral, grey, no orange, no word that says charts are missing')
+def k1901(c):
+    lang = c.lang
+    button = _trow('download', lang, after='  build: [')
+    for kind in ('stopped', 'interrupted'):
+        setstate = _old_viewer_status()
+        setstate['vfr'] = {**setstate['vfr'], 'pass': kind, 'cached': {'have': 237, 'expected': 454, 'remaining': 217}}
+        _l102_open(c, extra_verbs=_OLD_VIEWER_VERBS, setstate=setstate)
+        _old_viewer_open_fold(c)
+        c.until(f"!!document.querySelector('[data-group=vfr] [data-fetch-pass={kind}]')", timeout=15000, what=f'the line of the {kind} download')
+        said = c.js("() => [...document.querySelectorAll('[data-group=vfr] [data-fetch-pass], [data-group=vfr] [data-fetch-pass-hint]')].map(e => [e.dataset.fetchPass || 'hint', e.textContent.replace(/\\s+/g, ' ').trim(), e.classList.contains('f-warn')])")
+        want = [norm(_trow(kind, lang, after='vfrPass: {').replace('{d}', '237').replace('{n}', '454')), norm(_trow('hint', lang, after='vfrPass: {').replace('{b}', button))]
+        c.eq([[x[0] for x in said], [norm(x[1]) for x in said]], [[kind, 'hint'], want], 'two lines, in this order: the state with the charts in the cache and the charts expected, then the grey line naming the download button', what=f'{kind} lines')
+        c.ok(not any(x[2] for x in said), said, 'neutral and grey: no warning class')
+        c.js("document.querySelector('[data-group=vfr] [data-fetch-pass]').scrollIntoView({block: 'center'})")
+        if c.width in (390, 1280):
+            c.shot(f'K1901_{kind}_{c.width}_{lang}.png')
+        c.check_errors()
+    _l102_open(c, extra_verbs=_OLD_VIEWER_VERBS, setstate=_old_viewer_status())
+    _old_viewer_open_fold(c)
+    c.eq(c.count('[data-group=vfr] [data-fetch-pass]') + c.count('[data-group=vfr] [data-fetch-pass-hint]'), 0, 'a finished pass (no `pass` in the answer): neither line', what='nothing')
+    c.check_errors()
+
+
 @case('K1716', "Données › Points VFR: a workstation that does not hold the old compilation shows no line to the old viewer", 'K', tags=('data',), designs=('standard',),
       rule='The ergonomist, 14 Dec 2026: file absent, the line is not drawn.')
 def k1716(c):
