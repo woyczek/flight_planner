@@ -3406,6 +3406,99 @@ def a389(c):
     c.check_errors()
 
 
+def _a620_scroll(c):
+    """The line in the window (above the tab bar), whatever re-draws the screen meanwhile: scrolled again until it is seen."""
+    c.js("() => { const e = document.querySelector('[data-diag] dd[data-dg=\"routeEngine\"]'); for (let x = e; x; x = x.parentElement) if (x.tagName === 'DETAILS') x.open = true; e.scrollIntoView({block: 'center', behavior: 'instant'}) }")
+    c.wait(500)
+    c.until("(() => { const r = document.querySelector('[data-diag] dd[data-dg=\"routeEngine\"]')?.getBoundingClientRect(); return !!r && r.top > 60 && r.bottom < innerHeight - 90 })()", timeout=8000, what='the line is in the window')
+
+
+_A620_LABEL = {'fr': 'Moteur de route', 'en': 'Route engine', 'de': 'Routenmotor', 'es': 'Motor de rutas'}
+# what the line says per language: the engine that serves, then (only when a fallback is recorded) the date in UTC and the cause (a fragment per CLOSED code)
+_A620_RUST = {'fr': 'module compilé (Rust).', 'en': 'compiled module (Rust).', 'de': 'kompiliertes Modul (Rust).', 'es': 'módulo compilado (Rust).'}
+_A620_FALL = {'fr': 'Dernier repli sur Python : 2026-12-18 09:05 UTC', 'en': 'Last fallback to Python: 2026-12-18 09:05 UTC',
+              'de': 'Letzter Rückfall auf Python: 2026-12-18 09:05 UTC', 'es': 'Último retorno a Python: 2026-12-18 09:05 UTC'}
+_A620_NONE = {'fr': 'Python (pas de module compilé sur ce poste).', 'en': 'Python (no compiled module on this computer).', 'de': 'Python (kein kompiliertes Modul auf diesem Rechner).',
+              'es': 'Python (sin módulo compilado en este equipo).'}
+_A620_CAUSE = {
+    'sources': {'fr': 'module compilé sur d’autres sources : recompilez-le', 'en': 'module built from other sources: rebuild it',
+              'de': 'Modul aus anderen Quellen kompiliert: neu kompilieren', 'es': 'módulo compilado con otras fuentes: vuelva a compilarlo'},
+    'error': {'fr': 'erreur du module', 'en': 'module error', 'de': 'Modulfehler', 'es': 'error del módulo'},
+    'timeout': {'fr': 'délai dépassé', 'en': 'timed out', 'de': 'Zeitüberschreitung', 'es': 'tiempo agotado'},
+}
+
+
+@case('A620', 'Settings › About › Diagnostic: the line « Route engine » says which engine serves (compiled module (Rust) or Python) and, when a fallback is recorded, its date in UTC and its cause (a fragment per closed code, never the launcher’s text); no reply, no line; the module’s path is never shown', 'A',
+      langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 18 Dec (at the user’s request): the route engine will have two engines, Rust with Python as fallback; nothing on the pilot’s screen, ONE line in the Maintenance diagnostic: « Route engine : compiled module (Rust). » or « Python. », then only if a fallback is recorded « Last fallback to Python : {date and time} UTC, {cause}. » (the unit said); the causes are the launcher’s closed codes, one fragment each, an unknown code writes no cause and is never shown; the module’s path is not shown; no reply from the launcher (older launcher, page elsewhere): no line')
+def a620(c):
+    lang = c.lang
+    reply = {'status': 200, 'body': None}
+    status = {'server': True, 'data': True, 'dataGit': True, 'host': 'TEST', 'lan': False, 'lnm': []}
+
+    def launcher(route):
+        p = urllib.parse.urlparse(route.request.url).path
+        if p.endswith('/__setup/workstation'):
+            # the field routeEngine of the launcher’s workstation reply (this computer only); the body None: a reply without the field (an older launcher)
+            body = reply['body']
+            return route.fulfill(status=reply['status'], content_type='application/json', body=json.dumps({'server': True, 'host': 'TEST', **({'routeEngine': body} if body is not None else {})} if reply['status'] == 200 else body))
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(status if p.endswith('/__setup/status') else {}))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    row = '[data-diag] dd[data-dg="routeEngine"]'
+    # 18 Dec 2026, 09:05 UTC (milliseconds): the date does not depend on the time zone of the computer
+    when = 1797584700000
+
+    def show(code, body):
+        reply.update(status=code, body=body)
+        c.page.evaluate("location.hash = '#help'")
+        c.wait(300)
+        c.page.evaluate("location.hash = '#settings'")
+        c.js("() => { const d = document.querySelector('[data-diagbox]'); if (d) { d.open = true; d.closest('details.f-group')?.setAttribute('open', '') } }")
+        c.until("!!document.querySelector('[data-diag] dt')", timeout=15000, what='the diagnostic is painted')
+        c.wait(600)
+
+    def line():
+        return norm(c.text(row)) if c.count(row) else None
+    c.open('settings', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-diagbox]')", timeout=20000, what='the About card')
+    # the compiled module serves, no fallback: one sentence
+    show(200, {'engine': 'rust', 'ready': True, 'cause': None, 'when': None, 'module': 'C:\\secret\\route_core.pyd', 'built': True})
+    c.eq(norm(c.text('[data-diag] dt[data-dg="routeEngine"]')), norm(_A620_LABEL[lang]), 'the label of the language of the run', what='label')
+    c.eq(line(), norm(_A620_RUST[lang]), 'Rust serves, nothing recorded: the engine alone', what='rust')
+    if lang == 'fr':
+        _a620_scroll(c)
+        c.shot(f'A620_{c.width}_fr_rust.png')
+    c.eq(c.js("['route_core', '.pyd'].some(x => document.body.textContent.includes(x))"), False, 'the path of the module is never shown', what='no path')
+    # Python serves after a fallback: the engine, then the date in UTC and the cause of each closed code
+    for code, frag in _A620_CAUSE.items():
+        show(200, {'engine': 'python', 'cause': code, 'when': when, 'module': 'C:\\secret\\route_core.pyd', 'ready': False, 'built': True})
+        c.eq(line(), norm(f'Python. {_A620_FALL[lang]}, {frag[lang]}.'), f'Python after a fallback ({code}): the date in UTC (not the zone of the computer), the cause', what=code)
+        if lang == 'fr' and code == 'sources':
+            _a620_scroll(c)
+            c.shot(f'A620_{c.width}_fr_repli.png')
+    # the normal state without a compilation (code « absent »): one sentence, no « last fallback »; its date, if any, is not said
+    show(200, {'engine': 'python', 'ready': False, 'cause': 'absent', 'when': when, 'built': False})
+    c.eq(line(), norm(_A620_NONE[lang]), 'no compiled module on this computer: the engine and why, no fallback sentence', what='absent')
+    if lang == 'fr':
+        _a620_scroll(c)
+        c.shot(f'A620_{c.width}_fr_absent.png')
+    # an unknown code (or the launcher’s own words): no cause, and what it said is never on the screen
+    show(200, {'engine': 'python', 'cause': '<b id="evil">boom</b>', 'when': when, 'built': False})
+    c.eq(line(), norm(f'Python. {_A620_FALL[lang]}.'), 'an unknown code writes no cause', what='unknown')
+    c.eq([c.count('[data-diag] #evil'), c.js("document.body.textContent.includes('boom')")], [0, False], 'the launcher’s text is never shown', what='no text')
+    # before any computation the launcher says 'python': a module ready for the next one and no fallback is the module that serves
+    show(200, {'engine': 'python', 'ready': True, 'cause': None, 'when': None, 'built': True})
+    c.eq(line(), norm(_A620_RUST[lang]), 'ready and nothing recorded: the compiled module serves', what='ready')
+    # Python without any fallback recorded (no module built): the engine alone
+    show(200, {'engine': 'python', 'cause': None, 'when': None, 'built': False})
+    c.eq(line(), 'Python.', 'Python, nothing recorded: the engine alone', what='python')
+    # no usable reply: no line (an older launcher, a refusal, an engine this screen does not know)
+    for code, body in ((404, {}), (403, {'error': 'refusé'}), (200, {'engine': 'cobol', 'cause': None}), (200, None)):
+        show(code, body)
+        c.eq(c.count(row) + c.count('[data-diag] dt[data-dg="routeEngine"]'), 0, f'no usable reply ({code}, {body}): no line', what='absent')
+    c.check_errors()
+
+
 def location_has(c):
     return 'mission=X-1' in c.js('location.hash')
 

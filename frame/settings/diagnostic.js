@@ -114,7 +114,32 @@
       // SOG-0606 : les écritures que le navigateur a refusées (en mémoire chez le cadre, vidées au rechargement)
       writeFailures: ['Écritures refusées', 'Refused writes', 'Abgelehnte Schreibvorgänge', 'Escrituras rechazadas'],
       // SOG-0828 : les lectures en échec — peintes ici et prises par « Copier » ; hors de diagnostic()
-      readFailures: ['Lectures en échec', 'Failed reads', 'Fehlgeschlagene Lesevorgänge', 'Lecturas fallidas']
+      readFailures: ['Lectures en échec', 'Failed reads', 'Fehlgeschlagene Lesevorgänge', 'Lecturas fallidas'],
+      // le moteur de route servi (le lanceur : GET /__setup/workstation, champ routeEngine, ce poste seulement ; cause : absent, sources, error, timeout) ; la ligne n'existe pas sans réponse
+      routeEngine: ['Moteur de route', 'Route engine', 'Routenmotor', 'Motor de rutas']
+    },
+    // le moteur de route : la phrase de celui qui sert, puis, si un repli est enregistré, la date (UTC, l'unité dite) et la cause — un fragment par code FERMÉ du lanceur ; un code inconnu : aucune cause
+    engRust: ['module compilé (Rust).', 'compiled module (Rust).', 'kompiliertes Modul (Rust).', 'módulo compilado (Rust).'],
+    engPython: ['Python.', 'Python.', 'Python.', 'Python.'],
+    // l'état normal sans compilation (cause « absent ») : une seule phrase, pas de « dernier repli »
+    engNone: ['Python (pas de module compilé sur ce poste).', 'Python (no compiled module on this computer).',
+      'Python (kein kompiliertes Modul auf diesem Rechner).',
+      'Python (sin módulo compilado en este equipo).'
+    ],
+    engFall: ['Dernier repli sur Python : {at} UTC, {cause}.', 'Last fallback to Python: {at} UTC, {cause}.',
+      'Letzter Rückfall auf Python: {at} UTC, {cause}.',
+      'Último retorno a Python: {at} UTC, {cause}.'
+    ],
+    engFallNone: ['Dernier repli sur Python : {at} UTC.', 'Last fallback to Python: {at} UTC.',
+      'Letzter Rückfall auf Python: {at} UTC.', 'Último retorno a Python: {at} UTC.'
+    ],
+    engCause: {
+      sources: ['module compilé sur d’autres sources : recompilez-le', 'module built from other sources: rebuild it',
+        'Modul aus anderen Quellen kompiliert: neu kompilieren',
+        'módulo compilado con otras fuentes: vuelva a compilarlo'
+      ],
+      error: ['erreur du module', 'module error', 'Modulfehler', 'error del módulo'],
+      timeout: ['délai dépassé', 'timed out', 'Zeitüberschreitung', 'tiempo agotado']
     },
     yes: ['oui', 'yes', 'ja', 'sí'],
     no: ['non', 'no', 'nein', 'no'],
@@ -130,8 +155,26 @@
     copied: ['Diagnostic copié.', 'Diagnostics copied.', 'Diagnose kopiert.', 'Diagnóstico copiado.'],
   });
 
-  /** Lignes lisibles du diagnostic du cadre (libellés traduits, valeurs brutes) ; absent : « — ». */
-  function paintDiag(dl, d, t, reads = []) {
+  /** La ligne « Moteur de route » (le lanceur, GET /__setup/workstation, champ routeEngine : { engine, ready, cause, when, built }) : la phrase de celui qui sert, puis, si un repli est enregistré, sa date (UTC) et sa cause
+   *  — la cause n'est jamais le texte du lanceur : un fragment par code connu, rien pour un autre ; le chemin du module n'est jamais dit ; sans réponse ou d'un autre moteur que rust/python : '' (pas de ligne). */
+  function engineText(e, t) {
+    if (!e || typeof e !== 'object' || (e.engine !== 'rust' && e.engine !== 'python')) return '';
+    const code = typeof e.cause === 'string' ? e.cause : '',
+      cause = Object.hasOwn(T.engCause, code) ? t(T.engCause[code]) : '',
+      w = e.when == null ? NaN : new Date(e.when).getTime(),
+      at = Number.isNaN(w) ? '—' : new Date(w).toISOString().slice(0, 16).replace('T', ' '),
+      fell = e.cause != null && e.cause !== '' || e.when != null && e.when !== '';
+    // celui qui sert MAINTENANT : le dernier calcul en Rust, ou, avant tout calcul (le lanceur dit 'python'), le module prêt pour le prochain et aucun repli enregistré
+    const rust = e.engine === 'rust' || e.ready === true && !fell;
+    if (!rust && e.cause === 'absent') return t(T.engNone);
+    return [t(rust ? T.engRust : T.engPython), fell ? t(cause ? T.engFall : T.engFallNone, {
+      at,
+      cause
+    }) : ''].filter(Boolean).join(' ');
+  }
+
+  /** Lignes lisibles du diagnostic du cadre (libellés traduits, valeurs brutes) ; absent : « — » ; eng : la réponse du lanceur sur le moteur de route (null : pas de ligne). */
+  function paintDiag(dl, d, t, reads = [], eng = null) {
     if (!dl) return;
     /** Valeur brute lisible : tiret si vide, liste jointe, objet en JSON. */
     const raw = v => v == null || v === '' ? '—' : Array.isArray(v) ? (v.length ? v.join(', ') : '—') : typeof v === 'object' ? JSON
@@ -167,6 +210,9 @@
       ['aeroMissing', ae.missing],
       ['aeroError', ae.error]
     ];
+    // sa phrase est bâtie ici de textes connus seulement (jamais le texte du lanceur) ; sans réponse, pas de ligne
+    const engine = engineText(eng, t);
+    if (engine) rows.push(['routeEngine', esc(engine), true]);
     // SOG-0606 : une entrée par écriture refusée (dix au plus) — l'heure, la tête du module, le texte brut du navigateur, le nom du fichier refusé (jamais son contenu) ;
     // le texte du navigateur n'est pas fiable : chaque morceau passe par esc(), la ligne est bâtie ici (h = déjà du HTML) ; la ligne n'existe pas quand il n'y a rien à dire
     const hhmmss = at => {
@@ -252,6 +298,8 @@
       if (next.outerHTML !== row.outerHTML) row.replaceWith(next);
     };
     window.addEventListener('frame-update-state', onUpd);
+    // le moteur de route : une lecture du poste au lanceur (le champ routeEngine), lancée avec celle du cadre (sans lanceur, ou un plus ancien : null, pas de ligne)
+    const engRead = setup('workstation').then(w => w?.routeEngine ?? null, () => null);
     const dg = c.diagnostic ? await c.diagnostic().catch(e => ({
       error: e?.message || String(e)
     })) : {};
@@ -275,7 +323,7 @@
       online: navigator.onLine,
       agent: navigator.userAgent
     }, null, 1);
-    paintDiag(view.querySelector('[data-diag]'), dg, t, c.readFailures?.() || []);
+    paintDiag(view.querySelector('[data-diag]'), dg, t, c.readFailures?.() || [], await engRead);
   }
   /** Actions : copier le diagnostic ; l'ouvrir depuis la carte Administration. */
   async function run(env, act, b, e) {
