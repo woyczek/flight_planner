@@ -15471,10 +15471,10 @@ def d418(c):
     arr = _arrows(c)
     c.eq(arr['list'], [['28', 'right', 'vac'], ['32', 'left', 'vac']], 'one arrow per runway read, turning to the side read; none for 14, not read '
          '(red before: no arrow)', what='arrows')
-    c.eq(arr['size'], [20], 'the arrow has a fixed size on screen (14 px ahead, 14 px to the side)', what='size at zoom 12')
+    c.eq(arr['size'], [31], 'the arrow has a fixed size on screen (22 px ahead, 22 px to the side: the longer tail of 18 Dec 2026, K1961)', what='size at zoom 12')
     c.js("() => { window.__mpMap.jumpTo({ zoom: 13.5 }); return true }")
     c.wait(800)
-    c.eq(_arrows(c)['size'], [20], 'zoomed in: the same size on screen, never a size on the ground', what='size at zoom 13.5')
+    c.eq(_arrows(c)['size'], [31], 'zoomed in: the same size on screen, never a size on the ground', what='size at zoom 13.5')
     # the arrow is seen at the zooms where the Map draws the runways, never elsewhere (the ergonomist, 14 Dec 2026): the runways of the Map
     # (procs.js runwayArrows) and the hand arrows, each side of the company's threshold S.runwayZoom
     c.js("async () => { const S = window.__mp.S, P = await import('/modules/maps/procs.js'); S.runways = null; await P.wantRunways(['LFXA']); return true }")
@@ -18954,4 +18954,25 @@ def k1960(c):
          'the hands read stay, with the cause of the tracks', what='hands')
     c.eq(kinds({'found': {'state': 'refused'}}), ['unread', 'found-cause'], 'nothing received from the launcher: nothing is known of the VAC, « non lu » stays', what='launcher')
     c.eq(kinds({'found': {'state': 'none'}}), ['unread'], 'nothing found at all: « non lu »', what='nothing')
+    c.check_errors()
+
+
+# SOG-0957: the longer tail of the hand arrow (the user on LFRN, 18 Dec 2026; the ergonomist chose 22 px among 14, 22 and 30)
+_K1961_GEO = """async (icao) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S, m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const R = new Map((S.runways.get(icao) || []).map(r => [String(r.id), toC(+r.lat, +r.lon)])), d = (a, b) => Math.round(Math.hypot(a.x - b.x, a.y - b.y));
+  return C.handArrows(icao, toC).map(a => [a.runway, a.hand, d(a.s, a.c), d(a.c, a.e), d(a.e, R.get(a.runway))]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])) }"""
+
+
+@case('K1961', 'SOG-0957: the hand arrow has a longer tail — 22 px to the side, then 22 px along the axis — its tip still 28 px behind the threshold, its size fixed on screen', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The user on LFRN, 18 Dec 2026: « la flèche TDP doit avoir une queue plus longue » ; the ergonomist: « 22 px. La pointe et sa place ne bougent pas, et la taille reste '
+           'fixe à l\'écran. » Invented aerodrome; the lengths written by hand')
+def k1961(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG']), ('05', 'md', ['MD']))})
+    want = [['05', 'right', 22, 22, 28], ['32', 'left', 22, 22, 28]]
+    c.eq(c.js(_K1961_GEO, 'LFXA'), want, 'side 22 px, approach 22 px, the tip 28 px behind the threshold (red before: 14 and 14)', what='zoom 12')
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 13.5 }); return true }")
+    c.wait(800)
+    c.eq(c.js(_K1961_GEO, 'LFXA'), want, 'zoomed in: the same lengths on screen', what='zoom 13.5')
+    _d418_shots(c, 'K1961')
     c.check_errors()

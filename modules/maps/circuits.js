@@ -629,8 +629,10 @@ export function circuitVerdict(icao, vac) {
  *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
  *  elle finit sur l'axe prolongé côté approche, pointée vers le seuil du QFU, derrière son numéro ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
  *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand la Carte ne dessine pas la piste (ses deux seuils dans S.runways : jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
- *  contrôle et la pointe de la courbe, et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)). */
-const ARROW = 14,
+ *  contrôle et la pointe de la courbe (ARROW : 22 px de côté et 22 px d'approche), et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)). */
+// ARROW : la queue, de côté puis sur l'axe (22 px : l'utilisateur, 18 déc. 2026, « la flèche TDP doit avoir une queue plus longue », l'ergonome a choisi 22 entre 14, 22 et 30) ;
+// BACK : la place de la pointe derrière le seuil, inchangée
+const ARROW = 22,
   BACK = 28;
 export function handArrows(icao, toC) {
   loadRunways(icao);
