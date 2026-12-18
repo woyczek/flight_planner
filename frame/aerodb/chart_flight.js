@@ -5,6 +5,8 @@
 // réponse (jamais un objet partagé qu'un autre modifierait). Tout travail du lanceur qui n'est pas une LECTURE (`note`, appelé par le travail de aerodb.js chartsJob : un verdict, un calage, une remise à zéro)
 // oublie les questions en vol : une lecture demandée après un geste ne rejoint jamais une lecture lancée avant lui. Un échec est rendu à chaque appelant et oublié.
 (() => {
+  if (window.AeroDBChartFlight)
+    return; // loadOwn (aerodb.js) can run this file twice when two callers ask before the first load ends: the first file stays, its questions in flight with it
   const READ_ACTIONS = ['page', 'local', 'circuits', 'circuit-text', 'traces', 'review', 'published', 'queue', 'delivery', 'candidates',
     'status'
   ];
