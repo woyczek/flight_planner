@@ -7457,3 +7457,26 @@ def k1865(c):
         c.eq((r, T.cards()[4]['verdict']), ({'ok': False, 'reason': 'export-unread'}, 'not-a-map'), 'unreadable at that moment: nobody can say what is under it', what='unreadable')
     _withdraw_bench(c, A, body)
 
+
+@case('K1899', "The page verb never carries `facts` nor `scale`: the reader of AeroDB has a CLOSED list of keys and a key more refuses the aerodrome's WHOLE answer, so one SID calibrated by its points "
+      "(`facts`, written since 16 Dec 2026) took the VAC line of every sheet of its aerodrome (SOG-0948)", 'K', tags=('chart-pages',), static=True,
+      rule="The user (18 Dec 2026): « LFOF est un terrain dont j'ai téléchargé la VAC » and no VAC line; the Mac's index, read by the reader of train-22, refused ONE aerodrome entirely on ONE entry: a SID calibrated by points "
+           "carrying `facts`; `overlay_pages` removed `facts` only when a verdict applied, and `scale` never")
+def k1899(c):
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import charts_verdict as CV
+    geo = {'origin': 'automatic', 'method': 'automatic_points_fit', 'datum': 'WGS84', 'residual': 0.5, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1, 44], [2, 44], [2, 45], [1, 45]]}
+    page = lambda n, kind, title, **more: {'sha256': str(n) * 64, 'page': 1, 'aerodrome': 'LFZZ', 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current',
+                                           'cycle': '2026-11-26', 'georef': None, **more}
+    facts = {'bias': [0.0, 14.0], 'metres': 40.0, 'miss': 0.5, 'turn': 30.0}
+    pages = [page(1, 'VAC', 'AD-2.LFZZ'), page(2, 'SID', 'AD-2.LFZZ SID', georef=geo, confirmed=4, facts=facts), page(3, 'IAC', 'AD-2.LFZZ IAC', georef=geo, confirmed=4, scale=50000)]
+    raw = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'pages': pages}
+    served = CV.overlay_pages(raw, 'nowhere')
+    c.eq([sorted(set(e) & {'facts', 'scale', 'confirmed'}) for e in served['pages']], [[], ['confirmed'], ['confirmed']], 'neither `facts` nor `scale` leaves the launcher; `confirmed` stays (the page reads it)', what='keys')
+    c.eq([sorted(k for k in e if k in ('facts', 'scale')) for e in raw['pages']], [[], ['facts'], ['scale']], 'what was asked is not changed in place', what='input')
+    got = _cp_run(c, "const raw=" + json.dumps(raw) + ",served=" + json.dumps(served) + ";const a=CP.accept(raw,'LFZZ'),b=CP.accept(served,'LFZZ');"
+                  "return [a.state,a.reason||'',b.state,(b.pages||[]).map(p=>p.title),CP.vacOf(b,'LFZZ')?1:0];")
+    c.eq(got, ['refused', 'bad-entry', 'ok', ['AD-2.LFZZ', 'AD-2.LFZZ SID', 'AD-2.LFZZ IAC'], 1],
+         'the reader still refuses an entry that carries a key it does not know (closed list, by design); the served answer is accepted whole, and the VAC of the aerodrome is found', what='reader')

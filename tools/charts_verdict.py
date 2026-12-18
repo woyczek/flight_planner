@@ -259,18 +259,19 @@ def overlay_pages(got, data):
     ctx = D.context(data)
     said = bool(ctx['local'] or ctx['delivered'])
     bare = lambda e: {k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')}
+    served = lambda e: {k: x for k, x in e.items() if k not in ('facts', 'scale')}      # the page reads neither: its entry has a closed list of keys, and a key more refuses the aerodrome's WHOLE answer (SOG-0948)
     rows = []
     for e in got['pages']:
         v = D.resolve(e, ctx)[0] if said else None
         if v is not None and v['verdict'] in ('not-a-map', 'bad'):
-            rows.append(bare(e) | {'georef': None, 'cause': v['verdict']})
+            rows.append(served(bare(e) | {'georef': None, 'cause': v['verdict']}))
             continue
         if v is not None and v['verdict'] == 'manual' or v is not None and v['verdict'] == 'good' and v.get('georef'):
             e = bare(e) | {'georef': v['georef']}
         elif v is not None and v['verdict'] != 'good':
             continue
         cause = None if e['georef'] is not None else Q.cause_of(e, e['genres'][0])
-        rows.append(e | {'cause': cause} if cause else e)
+        rows.append(served(e | {'cause': cause} if cause else e))
     return {**got, 'pages': rows}
 
 
