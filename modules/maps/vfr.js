@@ -292,17 +292,20 @@ function vacTone(icao, v, map = false) {
     V = circuitVerdict(icao, true),
     hands = circ && V.vac.some(w => w.verdict !== 'unread');
   // les tracés trouvés passent avant le fichier d'extraction (circuitVerdict : un seul dessin par terrain) : le XML n'est à vérifier que s'il est dessiné
-  const found = circ && !read && foundOf(icao).length > 0;
+  // SOG-0960 (l'ergonome, 18 déc. 2026) : un tracé trouvé d'une page jugée bonne compte comme relu ; un seul non jugé montré, et c'est « à vérifier »
+  const fo = circ && !read ? foundOf(icao) : [],
+    found = fo.some(t => !t.good),
+    foundGood = fo.length > 0 && !found;
   // la fiche (l'ergonome, 18 déc. 2026) : sa phrase entière (vfrLabel) dit « ce n'est pas l'itinéraire publié » — seulement quand elle LISTE quelque chose d'extrait dans
   // sa section (points, séquences, l'état et les notes de l'analyse) ; les mains et le tour de piste ont leur ligne (« tracé extrait », « lecture en cours, à vérifier ») et ne la déclenchent pas. La Carte garde la règle entière
   const listed = v && (pts && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint')) ||
       TX
       .vfrStatus[A.status] || A.notes?.length || v.notes?.length
     ), // l'état et les notes de l'analyse sont listés aussi, sous « Points de report VFR »
-    other = circ && !read && !found && circuitsOf(icao).length || hands && !V.validated;
+    other = circ && !read && !fo.length && circuitsOf(icao).length || hands && !V.validated;
   if (listed || map && other) return 'extracted'; // un élément à vérifier : la VAC lue non validée en est un (sur la Carte)
   if (found) return 'found'; // seuls des tracés trouvés sont à vérifier : leur phrase à eux (SOG-0957)
-  return read && !hands ? 'read' : '';
+  return (read || foundGood) && !hands ? 'read' : '';
 }
 /** La phrase de la fiche pour un ton de vacTone (SOG-0889 (a), SOG-0957). */
 function toneLabel(t) {

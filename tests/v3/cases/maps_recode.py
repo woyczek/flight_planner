@@ -19416,3 +19416,38 @@ def k1921(c):
         c.eq(norm(c.text(f'.mp-dbody [data-proc-read="{mode}"]')), want, f'{mode}: the sentence of Fuel', what=mode)
         c.js("async () => { window.__cov.levels.LFAC = 'red'; (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
     c.check_errors()
+
+
+# SOG-0960 (the ergonomist, 18 Dec 2026): the verdict of the pilot on the found tracks is PER PAGE (AeroDB: a page judged good serves its tracks `judged: 'good'`, a page
+# judged wrong serves none). Each stroke of the painter by its width: 2.4 = a solid line (« relu »), 4.4 = the wide line of a hollow one (lib/trace_paint.js, a circuit)
+_K1968_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), n = { solid: 0, hollow: 0 };
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.solid++;
+    if (Math.abs(o.lineWidth - 4.4) < 0.01) n.hollow++ } }, set: (o, k, v) => (o[k] = v, true) });
+  C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
+  return n }"""
+_K1968_GOOD = {'id': 'LFXA:p1:1', 'page': 1, 'sha256': _K1924_SHA, 'judged': 'good', 'segments': [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]]}
+_K1968_TODO = {'id': 'LFXA:p2:1', 'page': 2, 'sha256': _K1924_SHA, 'segments': [[[-0.70, 46.39], [-0.69, 46.40]]]}
+
+
+@case('K1968', 'SOG-0960: the verdict on the found tracks is per page — the tracks of a page judged good are drawn SOLID, those of a page not judged hollow, both on the '
+      'same aerodrome, each in its state (a gesture of validation never removes information); « VFR, à vérifier » as soon as one not judged is shown, « VFR, relu » '
+      'when all those shown are judged good', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0960): « page jugée bonne : plein ; non jugée : creux ; jugée fausse : rien ; même terrain, une page bonne et une non jugée : '
+           'les DEUX, chacun dans son état — un geste de validation ne retire jamais d\'information ; les tracés trouvés ne cèdent qu\'aux tracés relus de l\'outil de '
+           'tracé » — AeroDB serves `judged: \'good\'` (chart_candidates.js). Invented aerodrome and answers')
+def k1968(c):
+    mixed = {'state': 'ok', 'traces': [_K1968_GOOD, _K1968_TODO]}
+    kinds, warn, strokes, tags = _k1924(c, {'found': mixed})
+    n = c.js(_K1968_DRAW, 'LFXA')
+    c.eq([n['solid'], n['hollow']], [1, 1], 'a page judged good and one not judged: BOTH drawn, the good one solid, the other hollow (red before: both hollow)',
+         what='mixed')
+    c.eq(tags, ['VFR, à vérifier'], 'one track not judged is shown: « VFR, à vérifier »', what='mixed tag')
+    kinds, warn, strokes, tags = _k1924(c, {'found': {'state': 'ok', 'traces': [_K1968_GOOD]}})
+    n = c.js(_K1968_DRAW, 'LFXA')
+    c.eq([n['solid'], n['hollow']], [1, 0], 'all judged good: solid', what='good')
+    c.eq(tags, ['VFR, relu'], 'all those shown judged good: « VFR, relu » (red before: « VFR, à vérifier »)', what='good tag')
+    c.ok(not any(w.startswith('Tracés extraits') for w in warn), str(warn), 'the card no longer says « à vérifier » of them', what='good sentence')
+    # a reviewed trace of the tracing tool still wins over the found ones, judged or not (the only source they give way to)
+    kinds, warn, strokes, tags = _k1924(c, {'found': mixed, 'relu': _K1924_RELU})
+    c.eq([kinds, strokes[0], tags], [['read'], 0, ['VFR, relu']], 'a reviewed trace wins: the found ones are not drawn', what='reviewed wins')
+    c.check_errors()

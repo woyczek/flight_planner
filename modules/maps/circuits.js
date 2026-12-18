@@ -316,7 +316,10 @@ export function foundSanitize(r) {
       }
       if (segments.length) items.push({
         id: clean(t.id, 96),
-        segments
+        segments,
+        // SOG-0960 (l'ergonome, 18 déc. 2026) : le verdict du pilote est PAR PAGE — une page jugée bonne sert ses tracés `judged: 'good'` (AeroDB, chart_candidates.js), une
+        // page jugée fausse n'en sert aucun ; une autre valeur : non jugé
+        good: t.judged === 'good'
       });
     }
   // `seen` (AeroDB 3d73ae1667) : pourquoi la réponse peut être vide, cinq entiers fermés — gardé seulement entier et cohérent, sinon aucun (la fiche ne dit alors rien)
@@ -851,8 +854,10 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     }
     return;
   }
-  // SOG-0957 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu : tous pareils, en CREUX (« non relu », l'état du peintre commun), à l'encre
-  // générale (celle de l'avion), sans main ni flèche ni altitude (le lecteur n'en donne pas) ; ils suivent la vue VFR comme les tours de piste
+  // SOG-0957 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu : en CREUX (« non relu », l'état du peintre commun), à l'encre générale (celle
+  // de l'avion), sans main ni flèche ni altitude (le lecteur n'en donne pas) ; ils suivent la vue VFR comme les tours de piste. SOG-0960 (l'ergonome, 18 déc. 2026) : le
+  // verdict est PAR PAGE — les tracés d'une page jugée bonne PLEINS (« relu »), ceux d'une page non jugée creux, chacun dans son état sur le même terrain (un geste de
+  // validation ne retire jamais d'information) ; une page jugée fausse : rien (AeroDB ne la sert pas)
   if (V.draw === 'found') {
     for (const t of vfrView() ? V.found : []) paint(ctx, toC, {
       aircraft: 'fixed',
@@ -861,7 +866,7 @@ export function drawCircuits(ctx, toC, icao, under = false) {
       arrows: [],
       label: null
     }, {
-      state: 'unreviewed',
+      state: t.good ? 'reviewed' : 'unreviewed',
       theme
     });
     return;
