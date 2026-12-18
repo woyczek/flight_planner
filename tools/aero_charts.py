@@ -829,18 +829,7 @@ def author_frame(f, geometry):
 def framed(rows, frames, geometry):
     """The author's rows with the frame of their calage where the geometry of the page is known; a frame that cannot be made, or that the file would refuse, leaves the calage without it (the page
     is kept, calibrated, and is not drawn)."""
-    for e in rows:
-        key = (e['sha256'], e['page'])
-        f, g = frames.get(key), geometry.get(key)
-        if e['georef'] is None or f is None or g is None:
-            continue
-        try:
-            frame = author_frame(f, g)
-            if frame is not None:
-                e['georef'] = check_georef({**e['georef'], **frame})
-        except (Refused, ZeroDivisionError, KeyError, TypeError, ValueError):
-            pass
-    return rows
+    return PLAN.framed(rows, frames, geometry, author_frame, check_georef, (Refused, ZeroDivisionError, KeyError, TypeError, ValueError))
 
 
 # ------------------------------------------------------------------------------------------------ merging, the stale pages, the cut
@@ -1148,7 +1137,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
             L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: reads[s] for s in sorted(reads)}, 'stopped': True})
         return {'ok': False, 'cancelled': True, 'kept': len(lread), 'failed': counts.failed()}
     lframes = {}
-    local = framed(L.entries(lrows, lread, lframes), lframes, geometry)
+    local = framed(L.entries(lrows, lread, lframes, L.runway_ends(data, lrows)), lframes, geometry)
     reads = {**held_reads, **lread}
     lman_out = {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: reads[s] for s in sorted(reads)}}
     folder = os.path.join(data, *FOLDER)

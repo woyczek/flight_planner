@@ -33,6 +33,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import aero_charts as A  # noqa: E402
+import plan_fit as PFIT  # noqa: E402
 import vac_plan_facts as PF  # noqa: E402
 import safe_json  # noqa: E402
 
@@ -83,7 +84,7 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
 TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('report-vfr', 'vac_caption_mask_turns.py'), ('report-vfr', 'vac_family_directions.py'), ('report-vfr', 'vac_glider_glyphs.py'), ('report-vfr', 'vac_map_observations.py'), ('report-vfr', 'vac_source_frames.py'), ('report-vfr', 'vac_trace_roles.py'), ('report-vfr', 'vac_circuit_text.py'), ('report-vfr', 'vac_drawing_conventions.py'), ('report-vfr', 'vac_endpoint_turns.py'), ('report-vfr', 'vac_forward_categories.py'), ('report-vfr', 'vac_heading_overprints.py'), ('report-vfr', 'vac_route_legends.py'), ('report-vfr', 'vac_drawn_tracks.py'), ('report-vfr', 'vac_trace_capture.py'), ('report-vfr', 'vac_track_geometry.py'), ('report-vfr', 'vac_track_metadata.py'), ('report-vfr', 'vac_track_words.py'), ('report-vfr', 'vac_reference_pair.py'), ('report-vfr', 'vac_graticule_labels.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
               ('ground_geo.py',), ('pdf_guard.py',), ('pdf_pool.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',),
-              ('iac_graticule.py',), ('pdf_iac_child.py',), ('vac_plan_facts.py',), ('chart_points.py',))
+              ('iac_graticule.py',), ('pdf_iac_child.py',), ('vac_plan_facts.py',), ('plan_fit.py',), ('chart_points.py',))
 
 
 def tool_print():
@@ -395,7 +396,7 @@ def check_blank(frame, blank, size):
 def check_plan(plan, size, cal):
     """The facts that the child read on the PLAN of a page, { frame, axes: [{ ends: [{ runway, xy }, { runway, xy }], width }] }: revalidated on what the child says (SOG-0947). The frame is one of the rectangles that the author's
     reader found under the map (`cal['blank']`), every end stands in it, the two numbers of an axis are reciprocal, no number is printed at two ends, at most PF.MAX_AXES axes, a strip is longer than PF.STRIP_LENGTH_PT[0]."""
-    A._exact(plan, ('frame', 'axes'))
+    A._exact(plan, ('frame', 'axes'), ('bar', 'north'))
     frame, axes = plan['frame'], plan['axes']
     if cal is None or 'blank' not in cal or not A._finite(frame, 4) or not any(all(abs(a - b) <= .05 for a, b in zip(frame, r)) for r in cal['blank']):
         raise A.Refused('bad-value')
@@ -418,6 +419,19 @@ def check_plan(plan, size, cal):
             raise A.Refused('bad-value')
     if len(set(names)) != len(names):
         raise A.Refused('bad-value')
+    inside = lambda q: A._finite(q, 2) and frame[0] - 1 <= q[0] <= frame[2] + 1 and frame[1] - 1 <= q[1] <= frame[3] + 1
+    if 'bar' in plan:      # the graphic scale: its length on the page and on the ground
+        bar = plan['bar']
+        A._exact(bar, ('metres', 'pt', 'xy'))
+        A._int(bar['metres'], PF.BAR_METRES[0], PF.BAR_METRES[1])
+        A._number(bar['pt'], PF.BAR_PT[0], PF.BAR_PT[1])
+        if not inside(bar['xy']):
+            raise A.Refused('bad-value')
+    if 'north' in plan:      # the north arrow: from its tail to its head
+        north = plan['north']
+        A._exact(north, ('tail', 'head'))
+        if not inside(north['tail']) or not inside(north['head']) or not PF.SHAFT_PT[0] - 1 <= math.dist(north['tail'], north['head']) <= PF.SHAFT_PT[1] + 1:
+            raise A.Refused('bad-value')
     return plan
 
 
@@ -1068,9 +1082,11 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
 
 
 # ------------------------------------------------------------------------------------------------ what the build takes
-def entries(rows, read, frames):
+def entries(rows, read, frames, runways=None, whys=None):
     """The entries of the local charts: one per page of each PDF (its page count read, else page 1), genre and title as published, the author's automatic calage on the pages of a VAC that it
-    calibrated (`frames` is filled with its frame, put in the frame of the drawn page by the build), and the `cycle` of its folder. The same PDF in the two places gives one entry per page."""
+    calibrated (`frames` is filled with its frame, put in the frame of the drawn page by the build), and the `cycle` of its folder. The same PDF in the two places gives one entry per page.
+    `runways` ({ (aerodrome, cycle): { number: { lon, lat } } }, `chart_points.runways`) adds the SECOND sheet of a VAC page, its plan (SOG-0947): see `plan_entry`. `whys` is filled with the cause of the log of each plan
+    that stays uncalibrated, per (sha256, page)."""
     out, seen = [], set()
     for sha, icao, kind, title, _path, cycle in rows:
         if sha in seen:
@@ -1102,7 +1118,47 @@ def entries(rows, read, frames):
             elif a and kind in IAC_KINDS:
                 e['why'] = a['why']
             out.append(e)
+            if a and a.get('cal') and kind in GRATICULE_KINDS:
+                p = plan_entry(e, a, (runways or {}).get((icao, cycle)) or {}, frames, whys)
+                if p is not None:
+                    out.append(p)
     return out
+
+
+def runway_ends(data, rows):
+    """{ (aerodrome, cycle): { number: { lon, lat } } } of the VACs of `rows` (`chart_points.runways`): the published ends that the plans are paired with, read once per aerodrome and cycle."""
+    import chart_points
+    out = {}
+    for _sha, icao, kind, _title, _path, cycle in rows:
+        if kind in GRATICULE_KINDS and (icao, cycle) not in out:
+            out[(icao, cycle)] = chart_points.runways(data, icao, cycle)[0]
+    return out
+
+
+def plan_entry(e, a, ends, frames, whys=None):
+    """The entry of the PLAN of the VAC page `e` (`drawing: 'plan'`, SPEC § 5 octies), or None when the page has no plan to speak of: the plan facts of the child (`a['plan']`), else the ONE rectangle of the second drawing that the
+    author's reader found (`cal.blank`); several rectangles and no facts say nothing of which is the plan. The plan is calibrated by the thresholds of its runways (`plan_fit.fit`, `ends` the published ends of the aerodrome) or has
+    no calage and says why (`no-thresholds`, `contradicted`); `frames` gets its frame (the box of `drawingBox` is put by the build, `aero_charts_plan.framed`). Never judged: a plan waits for its verdict."""
+    plan, blank = a.get('plan'), (a['cal'] or {}).get('blank') or []
+    frame = plan['frame'] if plan else (blank[0] if len(blank) == 1 else None)
+    if frame is None:
+        return None
+    p = {k: e[k] for k in ('sha256', 'page', 'aerodrome', 'title', 'titleFrom', 'genreFrom', 'state', 'cycle') if k in e}
+    p.update(genres=['VAC'], georef=None, drawing='plan')
+    size = {'widthPt': a['size'][0], 'heightPt': a['size'][1]}
+    cal, why = PFIT.fit(plan, ends, a['size']) if plan else (None, 'no-runway-drawn')
+    axes = (cal['lon'], cal['lat']) if cal else ([0.0, 0.0, size['widthPt'], 1.0], [0.0, 0.0, size['heightPt'], 1.0])      # a plan with no calage still has its frame (its box), on axes that say nothing
+    f = A._frame_record('media', axes, frame, size, cross=(cal['lonV'], cal['latU']) if cal else None)
+    if f is None:
+        return None
+    frames[(e['sha256'], e['page'], 'plan')] = f
+    if cal:
+        p['georef'] = {'origin': 'automatic', 'method': PFIT.METHOD, 'datum': 'WGS84', 'residual': cal['residual'], 'unit': 'pt'}
+    else:
+        p['why'] = PFIT.WHY_FILE[why]
+        if whys is not None:
+            whys[(e['sha256'], e['page'])] = why
+    return p
 
 
 def stored(sha, got):

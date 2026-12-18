@@ -41,3 +41,28 @@ def check(e, refused, number, limit):
         raise refused('bad-value')      # the calage of the plan is the plan's own: its box is the frame of the plan, nothing is left to patch
     if 'why' in e and e['why'] not in PLAN_CAUSES:
         raise refused('bad-value')
+
+
+def framed(rows, frames, geometry, author_frame, check_georef, errors):
+    """The rows with the frame of their calage where the geometry of the page is known (`aero_charts.framed`). A PLAN row (`drawing`) has its `drawingBox` put here, from the frame the producer made for it (`frames` is keyed by
+    `key_of`, the geometry by the page): a plan whose frame cannot be made is dropped (nothing says where it is); a plan whose calage the file would refuse keeps its sheet and loses the calage (`contradicted`)."""
+    out = []
+    for e in rows:
+        f, g = frames.get(key_of(e)), geometry.get((e['sha256'], e['page']))
+        plan = 'drawing' in e
+        try:
+            frame = author_frame(f, g) if f is not None and g is not None else None
+        except errors:
+            frame = None
+        if plan:
+            if frame is None:
+                continue      # no box, no sheet
+            e['drawingBox'] = frame['box']
+        if e['georef'] is not None and frame is not None:
+            try:
+                e['georef'] = check_georef({**e['georef'], **frame})
+            except errors:
+                if plan:
+                    e['georef'], e['why'] = None, 'contradicted'
+        out.append(e)
+    return out

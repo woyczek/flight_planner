@@ -74,6 +74,43 @@ def of(data, icao, cycle):
     return points, sig
 
 
+RUNWAY_ID = re.compile(r'(?:RW)?((?:0[1-9]|[12][0-9]|3[0-6])[LRC]?)')
+MAX_RUNWAYS = 64
+
+
+def runways(data, icao, cycle):
+    """({ number: { lon, lat } }, sig): the published ENDS of the runways of an aerodrome for the calage of its plan (SOG-0947, `tools/plan_fit.py`), from the `runways` of the same aerodrome file (`of`): the number (`10`, `RW10` of
+    the CIFP read as `10`; `10L`) and the THR, `lat` / `lon`, the end of the pavement. Never the displaced threshold (`dthr`), never a record that carries `approx`. A number written twice with places more than CONFLICT_DEG
+    apart is left out; so is a record whose place is not on the earth. ({}, '') when there is no file or it is not of the closed form. Read only, bounded, the same strict reader. `sig`: 16 hexadecimal characters of the set, so that
+    a plan is read again when the published ends change."""
+    if not isinstance(icao, str) or not A.ICAO.fullmatch(icao) or not isinstance(cycle, str) or not CYCLE.fullmatch(cycle):
+        return {}, ''
+    found = _cycle_folder(data, icao, cycle)
+    if found is None:
+        return {}, ''
+    path = os.path.join(os.path.realpath(data), *PROC, found, icao + '.json')
+    try:
+        rows = A._strict(A._read_file(path, MAX_FILE), MAX_FILE, depth=12, chars=False)['runways']
+        if not isinstance(rows, list):
+            return {}, ''
+    except (OSError, A.Refused, KeyError, TypeError, ValueError):
+        return {}, ''
+    seen, bad = {}, set()
+    for row in rows[:MAX_RUNWAYS]:
+        if not isinstance(row, dict) or row.get('approx'):
+            continue
+        m = RUNWAY_ID.fullmatch(row['id']) if isinstance(row.get('id'), str) else None
+        lon, lat = row.get('lon'), row.get('lat')
+        if not m or type(lon) not in (int, float) or type(lat) not in (int, float) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            continue
+        if m[1] in seen and (abs(seen[m[1]]['lon'] - lon) > CONFLICT_DEG or abs(seen[m[1]]['lat'] - lat) > CONFLICT_DEG):
+            bad.add(m[1])
+        seen.setdefault(m[1], {'lon': float(lon), 'lat': float(lat)})
+    out = {i: seen[i] for i in sorted(seen) if i not in bad}
+    sig = hashlib.sha256(json.dumps([[i, round(p['lon'], 6), round(p['lat'], 6)] for i, p in out.items()], separators=(',', ':')).encode('ascii')).hexdigest()[:16] if out else ''
+    return out, sig
+
+
 BASE = ('sia', 'base')
 MAX_AERODROMES_FILE = 24 * 1024 * 1024
 

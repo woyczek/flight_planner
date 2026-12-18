@@ -22,6 +22,12 @@ LABEL_REACH_PT = 32.0                # the number of a runway is printed within 
 LABEL_SIDE_PT = 12.0                 # and within this distance of the axis, besides half the width of the strip
 NUMBER = re.compile(r'(0[1-9]|[12][0-9]|3[0-6])([LRC]?)')
 SIDE = {'L': 'R', 'R': 'L', 'C': 'C', '': ''}
+BAR_TEXT = re.compile(r'0(?: [0-9]{1,5})* ([0-9]{1,5}) ?(km|m)')      # « 0 500 m », « 0 250 500 m », « 0 1 km »: the last number is the length of the whole bar
+BAR_METRES = (50, 20000)      # a graphic scale of a plan of an aerodrome: 50 m to 20 km
+BAR_PT = (15.0, 250.0)        # drawn: under 15 pt it is no bar, over 250 pt it is no part of a plan
+BAR_REACH_PT = 8.0            # the bar starts under the « 0 » of its caption, within this distance, and its line is within this distance of the base line of the caption
+SHAFT_PT = (15.0, 150.0)      # the shaft of a north arrow
+SHAFT_REACH_PT = 20.0         # its head end is this near the « N » at most
 REF = re.compile(r'[A-Za-z]{1,2}[0-9]{1,6}')
 
 
@@ -159,6 +165,43 @@ def axes_of(strips, labels):
     return axes
 
 
+def bar_of(objects, records, frame):
+    """{ metres, pt, xy } of the GRAPHIC SCALE of the frame, or None: a caption « 0 500 m » (the last number is the whole length) and ONE black stroked line or open path under it, flat, that starts under the « 0 » and is 15 to 250 pt long: its
+    length on the page is the length that the caption says. Two bars, or none, or a caption with no bar: None (nothing is read)."""
+    out = []
+    for r in records:
+        m = BAR_TEXT.fullmatch(r['text'].strip()) if isinstance(r, dict) and isinstance(r.get('text'), str) and len(r['text']) <= 24 else None
+        if not m or any(type(r.get(k)) not in (int, float) or not math.isfinite(r[k]) for k in ('x', 'y')) or not (frame[0] <= r['x'] <= frame[2] and frame[1] <= r['y'] <= frame[3]):
+            continue
+        metres = int(m[1]) * (1000 if m[2] == 'km' else 1)
+        if not BAR_METRES[0] <= metres <= BAR_METRES[1]:
+            continue
+        for o in objects[:MAX_OBJECTS]:
+            pts = points_of(o) if isinstance(o, dict) and o.get('stroke') and not o.get('fill') and black(o.get('stroking_color')) else None
+            if not pts or len(pts) > 8:
+                continue
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            if abs(min(xs) - r['x']) <= BAR_REACH_PT and abs(max(ys) - r['y']) <= BAR_REACH_PT and abs(min(ys) - r['y']) <= BAR_REACH_PT and max(ys) - min(ys) <= 6 and BAR_PT[0] <= max(xs) - min(xs) <= BAR_PT[1]:
+                out.append({'metres': metres, 'pt': round(max(xs) - min(xs), 2), 'xy': [round(min(xs), 2), round(max(ys), 2)]})
+    return out[0] if len(out) == 1 else None
+
+
+def north_of(objects, records, frame):
+    """{ tail: [x, y], head: [x, y] } of the NORTH ARROW of the frame, or None: a word « N » alone and ONE black straight stroke of 15 to 150 pt whose end is within 20 pt of the word (that end is the head). Two, or none: None."""
+    out = []
+    for r in records:
+        if not isinstance(r, dict) or r.get('text') != 'N' or any(type(r.get(k)) not in (int, float) or not math.isfinite(r[k]) for k in ('x', 'y')) or not (frame[0] <= r['x'] <= frame[2] and frame[1] <= r['y'] <= frame[3]):
+            continue
+        for o in objects[:MAX_OBJECTS]:
+            pts = points_of(o) if isinstance(o, dict) and o.get('stroke') and not o.get('fill') and black(o.get('stroking_color')) else None
+            if not pts or len(pts) != 2 or not SHAFT_PT[0] <= math.dist(*pts) <= SHAFT_PT[1]:
+                continue
+            near, far = sorted(pts, key=lambda p: math.dist(p, (r['x'], r['y'])))
+            if math.dist(near, (r['x'], r['y'])) <= SHAFT_REACH_PT:
+                out.append({'tail': [round(far[0], 2), round(far[1], 2)], 'head': [round(near[0], 2), round(near[1], 2)]})
+    return out[0] if len(out) == 1 else None
+
+
 def read_frame(objects, records, frame):
     """{ axes, why? } of one rectangle of the page: the axes found, else why none (`no-strip`, `no-number`, `no-pair`); the facts of the parent's fit."""
     strips = strips_of(objects, frame)
@@ -168,7 +211,9 @@ def read_frame(objects, records, frame):
     if not labels:
         return {'axes': [], 'why': 'no-number'}
     axes = axes_of(strips, labels)
-    return {'axes': axes} if axes else {'axes': [], 'why': 'no-pair'}
+    if not axes:
+        return {'axes': [], 'why': 'no-pair'}
+    return {'axes': axes, **{k: v for k, v in (('bar', bar_of(objects, records, frame)), ('north', north_of(objects, records, frame))) if v}}
 
 
 def read_page(plumber_page, records, frames):
@@ -183,5 +228,5 @@ def read_page(plumber_page, records, frames):
     if len(held) > 1:
         return {'why': 'two-plans'}
     if held:
-        return {'frame': [round(v, 2) for v in held[0][0]], 'axes': held[0][1]['axes']}
+        return {'frame': [round(v, 2) for v in held[0][0]], **{k: v for k, v in held[0][1].items() if k != 'why'}}
     return {'why': found[0][1].get('why', 'no-strip') if found else 'no-strip'}

@@ -4042,7 +4042,10 @@ def k1724(c):
         pages = [read, L.auto_of(json.dumps(page()), 2, hv)]
         A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {x: 2 for x in o}, 'geometry': {(hv, 1): geometry, (hv, 2): geometry}, 'counts': []},
                 auto=lambda o, cancelled: ({hv: pages}, []))
-        got = {e['page']: e['georef'] for e in json.loads(open(d.path(*A.FOLDER, A.NAME), encoding='utf-8').read())['pages'] if e['sha256'] == hv}
+        written = json.loads(open(d.path(*A.FOLDER, A.NAME), encoding='utf-8').read())['pages']
+        got = {e['page']: e['georef'] for e in written if e['sha256'] == hv and 'drawing' not in e}
+        c.eq([(e['page'], e['drawing'], e['georef'], e['why'], e['drawingBox']) for e in written if 'drawing' in e and e['sha256'] == hv][:1], [(1, 'plan', None, 'no-thresholds', [50.0, 113.0, 403.0, 190.0])],
+             'the one rectangle to blank of the page 1 is its plan sheet (SOG-0947): no facts, no thresholds, its box in the frame bl, the rectangle of the `blank` of the page itself', what='plan sheet')
         c.eq((got[1].get('blank'), got[1]['box']), ([[50.0, 113.0, 403.0, 190.0]], [0.0, 0.0, 420.0, 595.0]),
              'the rectangle in the frame of the box (PDF user space); the emprise stays the whole page', what='index')
         c.ok('blank' not in got[2], str(got[2]), 'a page without a second drawing carries no field', what='without')
@@ -8301,6 +8304,21 @@ def k1953(c):
     c.eq(F.axes_of([{'a': [60.0, 441.0], 'b': [257.0, 441.0], 'width': 4.0}, {'a': [60.0, 447.0], 'b': [257.0, 447.0], 'width': 4.0}],
                    [{'name': '10', 'at': [52.0, 444.0]}, {'name': '28', 'at': [266.0, 441.0]}, {'name': '28', 'at': [266.0, 447.0]}]), [], 'a number midway between two ends (equally far from both): nobody claims it', what='claimed')
     c.eq((F.reciprocal('10'), F.reciprocal('28'), F.reciprocal('09L'), F.reciprocal('36'), F.reciprocal('18C')), ('28', '10', '27R', '18', '36C'), 'the reciprocal number and side', what='reciprocal')
+    # the graphic scale and the north arrow (SOG-0947, lot iii)
+    stroke = lambda *pts: {'stroke': True, 'fill': False, 'stroking_color': (0.0, 0.0, 0.0, 1.0), 'linewidth': 0.4, 'pts': list(pts)}
+    bar = stroke((290.0, 552.0), (290.0, 554.5), (337.0, 554.5), (337.0, 552.0))
+    cap = word('0 500 m', 290.2, 551.0)
+    c.eq(F.bar_of([bar], [cap], frame), {'metres': 500, 'pt': 47.0, 'xy': [290.0, 554.5]}, 'a caption « 0 500 m » and the U-shaped line that starts under its « 0 »: 500 m are 47 points', what='bar')
+    c.eq(F.bar_of([bar], [word('0 250 500 m', 290.2, 551.0)], frame)['metres'], 500, 'the last number is the whole length', what='bar long')
+    c.eq(F.bar_of([bar], [word('0 2 km', 290.2, 551.0)], frame)['metres'], 2000, 'kilometres', what='km')
+    c.eq([F.bar_of(o, r, frame) for o, r in (([bar, stroke((291.0, 552.0), (338.0, 552.0))], [cap]), ([], [cap]), ([bar], []), ([bar], [word('0 500 m', 330.0, 551.0)]), ([bar], [word('0 5 m', 290.2, 551.0)]),
+                                              ([bar], [word('0 500 m', 290.2, 700.0)]), ([stroke((290.0, 552.0), (290.0, 554.5), (297.0, 554.5), (297.0, 552.0))], [cap]))], [None] * 7,
+         'two bars, no bar, no caption, a bar that does not start under the caption, a length that is no scale, a caption out of the frame, a bar of 7 points: nothing is read', what='no bar')
+    shaft = stroke((353.0, 535.0), (344.0, 488.0))
+    n_ = word('N', 340.0, 476.0)
+    c.eq(F.north_of([shaft], [n_], frame), {'tail': [353.0, 535.0], 'head': [344.0, 488.0]}, 'the end of the shaft that is near the « N » is the head', what='north')
+    c.eq([F.north_of(o, r, frame) for o, r in (([shaft, stroke((330.0, 500.0), (338.0, 482.0))], [n_]), ([shaft], []), ([], [n_]), ([stroke((353.0, 535.0), (344.0, 520.0))], [n_]), ([shaft], [word('N', 100.0, 100.0)]))], [None] * 5,
+         'two shafts, no word, no shaft, a shaft far from the word, a word far from the shaft: nothing is read', what='no north')
     try:
         import pdfplumber
         import pypdf
@@ -8332,6 +8350,8 @@ def k1954(c):
     page = lambda p, cl=cal: json.dumps({'size': [420, 595], 'cal': cl, **({} if p is None else {'plan': p})})
     ok = L.auto_of(page(plan), 1)
     c.eq((ok['plan'], ok['cal']['blank']), (plan, [frame]), 'the plan facts are kept with the rectangles of the calage', what='good')
+    more = {**plan, 'bar': {'metres': 500, 'pt': 47.0, 'xy': [290.0, 554.5]}, 'north': {'tail': [353.0, 535.0], 'head': [344.0, 488.0]}}
+    c.eq(L.auto_of(page(more), 1)['plan'], more, 'with the graphic scale and the north arrow', what='bar north')
     c.ok('plan' not in L.auto_of(page(None), 1), '', 'a page with no plan carries no key', what='absent')
     bad = {}
     bad['frame not found'] = {**plan, 'frame': [14.0, 381.0, 366.0, 560.0]}
@@ -8347,6 +8367,14 @@ def k1954(c):
     bad['end key more'] = {**plan, 'axes': [{'ends': [{'runway': '10', 'xy': [60.0, 441.2], 'x': 1}, plan['axes'][0]['ends'][1]], 'width': 4.4}]}
     bad['number'] = {**plan, 'axes': [{'ends': [{'runway': '37', 'xy': [60.0, 441.2]}, {'runway': '19', 'xy': [257.0, 441.2]}], 'width': 4.4}]}
     bad['not a dict'] = [plan]
+    bad['bar key'] = {**more, 'bar': {**more['bar'], 'x': 1}}
+    bad['bar metres'] = {**more, 'bar': {**more['bar'], 'metres': 5}}
+    bad['bar float'] = {**more, 'bar': {**more['bar'], 'metres': 500.5}}
+    bad['bar long'] = {**more, 'bar': {**more['bar'], 'pt': 900.0}}
+    bad['bar out'] = {**more, 'bar': {**more['bar'], 'xy': [900.0, 554.5]}}
+    bad['north short'] = {**more, 'north': {'tail': [353.0, 535.0], 'head': [353.0, 530.0]}}
+    bad['north key'] = {**more, 'north': {**more['north'], 'x': 1}}
+    bad['north out'] = {**more, 'north': {'tail': [353.0, 535.0], 'head': [344.0, 100.0]}}
     kept = {}
     for name, p in bad.items():
         got = L.auto_of(page(p), 1)
@@ -8396,3 +8424,174 @@ def k1954(c):
         vac_plan_facts.read_page = former
     c.eq((sorted(late), asked), ([1], [1]), 'a page that passes the budget: the pages that are left have no plan, are not even read, and the answer comes whole (the child keeps its 120 s for the calages)', what='budget')
     c.eq(V.PLAN_SECONDS < V.CHILD_SECONDS / 2, True, 'the budget of the plans is under half of the time of the child', what='half')
+
+
+def _plan_world(scale=5.0, turn=8.0, mirror=False, shift=0.0, bar=0.0, north=None):
+    """An invented plan (SOG-0947): two runways of an invented aerodrome at (1 E, 48 N), 10 / 28 and 14 / 32, drawn at `scale` metres a point and turned by `turn` degrees; (the facts of the plan with each end on the page, the base: { number: record }).
+    `mirror` draws the plan as in a mirror; `shift` moves ONE end of the second runway (points)."""
+    import cmath
+    m, lon0, lat0 = 111195.0, 1.0, 48.0
+    k = math.cos(math.radians(lat0))
+    base = {}
+
+    def put(number, east, north):
+        base[number] = {'id': number, 'lon': lon0 + east / (k * m), 'lat': lat0 + north / m, 'displaced': 0}
+        return complex(east, north)
+    r = lambda bearing, length: complex(math.sin(math.radians(bearing)), math.cos(math.radians(bearing))) * length
+    t10 = put('10', 0, 0)
+    t28 = put('28', *(lambda z: (z.real, z.imag))(t10 + r(100, 2000)))
+    t14 = put('14', 500, 300)
+    t32 = put('32', *(lambda z: (z.real, z.imag))(t14 + r(140, 1200)))
+    a = scale * cmath.exp(1j * math.radians(turn))
+    b = t10 - a * complex(60, -440)
+
+    def page(z):
+        w = (z - b) / a
+        return [round(w.real, 3), round(-w.imag if not mirror else w.imag - 880, 3)]
+    ends = lambda n1, z1, n2, z2: {'ends': [{'runway': n1, 'xy': page(z1)}, {'runway': n2, 'xy': page(z2)}], 'width': 4.4}
+    second = ends('14', t14, '32', t32)
+    second['ends'][1]['xy'][0] += shift
+    plan = {'frame': [14.0, 380.0, 366.0, 560.0], 'axes': [ends('10', t10, '28', t28), second]}
+    if bar:      # a graphic scale of 500 m, drawn `bar` points longer than it should
+        plan['bar'] = {'metres': 500, 'pt': round(500 / scale + bar, 3), 'xy': [290.0, 554.5]}
+    if north is not None:      # a north arrow, drawn `north` degrees off true north (clockwise)
+        v = complex(0, 1) / a      # the page vector of the ground north
+        ang = math.atan2(-v.imag, v.real) + math.radians(north)
+        plan['north'] = {'tail': [353.0, 535.0], 'head': [round(353.0 + 47 * math.cos(ang), 3), round(535.0 + 47 * math.sin(ang), 3)]}
+    return plan, base
+
+
+@case('K1955', 'The calage of the plan by the runway thresholds (SOG-0947, `tools/plan_fit.py`): the ends of the strips are paired with the published THR of the runway of the same number (`lat` / `lon`, never `dthr`, never a record derived from a procedure) and ONE similarity is fitted on a strip '
+      'and judged on the ends of the OTHER strips (each in turn): the number kept is that control, in points; no control, no calage; a control end off by more than the written tolerance, a plan drawn as in a mirror, a scale out of the bounds: refused with the cause of the log; '
+      'the calage reproduces the base to a few centimetres', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (18 Dec 2026): « écart maximal 2,4 pt » ne veut rien dire avec deux points appariés : le nombre affiché est l\'écart sur le point de contrôle indépendant ; sans contrôle indépendant, pas de calage automatique')
+def k1955(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import plan_fit as PFIT
+    size = [420.0, 600.0]
+    plan, base = _plan_world()
+    cal, why = PFIT.fit(plan, base, size)
+    c.eq(why, None, 'two strips, both numbered, both published: a calage', what='fit')
+    c.ok(cal['residual'] < .01, str(cal['residual']), 'the number kept is the control: the second strip (not fitted on) lies where the first one puts it', what='control')
+    c.eq((cal['facts']['metres'], cal['facts']['turn'], cal['facts']['paired'], cal['facts']['controlled']), (5.0, 8.0, ['10', '14', '28', '32'], ['10', '14', '28', '32']), 'five metres a point, turned by eight degrees, every end paired, every end controlled by the other strip', what='facts')
+    lon = lambda x, y: cal['lon'][1] + (x - cal['lon'][0]) * (cal['lon'][3] - cal['lon'][1]) / (cal['lon'][2] - cal['lon'][0]) + cal['lonV'] * y
+    lat = lambda x, y: cal['lat'][1] + (y - cal['lat'][0]) * (cal['lat'][3] - cal['lat'][1]) / (cal['lat'][2] - cal['lat'][0]) + cal['latU'] * x
+    worst = max(math.hypot((lon(*e['xy']) - base[e['runway']]['lon']) * math.cos(math.radians(48.0)), lat(*e['xy']) - base[e['runway']]['lat']) * 111195.0 for a in plan['axes'] for e in a['ends'])
+    c.ok(worst < .05, str(worst), 'the calage in the form of the author\'s (axis fits and cross terms) puts every end on its published THR to a few centimetres', what='ground')
+    near, _ = _plan_world(shift=2.0)
+    ok2 = PFIT.fit(near, base, size)
+    c.ok(ok2[1] is None and 0.5 < ok2[0]['residual'] <= PFIT.TOLERANCE_PT, str(ok2), 'a control end 2 points off: accepted, and the number says it (the control, not zero)', what='two points')
+    c.eq(PFIT.fit(_plan_world(shift=10.0)[0], base, size), (None, 'outside-tolerance'), 'a control end 10 points off: refused', what='ten points')
+    c.eq(PFIT.fit(_plan_world(mirror=True)[0], base, size), (None, 'outside-tolerance'), 'a plan drawn as in a mirror cannot be a similarity: refused', what='mirror')
+    c.eq(PFIT.fit(_plan_world(scale=0.4)[0], base, size), (None, 'outside-tolerance'), 'a scale out of the bounds (under a metre a point): refused', what='scale')
+    one = {'frame': plan['frame'], 'axes': plan['axes'][:1]}
+    c.eq(PFIT.fit(one, base, size), (None, 'no-control'), 'one strip only: the fit has no residual by construction, there is no independent control: no calage', what='no control')
+    c.eq(PFIT.fit(plan, {k: v for k, v in base.items() if k in ('10', '28')}, size), (None, 'no-control'), 'the second runway has no published end: nothing to control with', what='no control 2')
+    c.eq(PFIT.fit(plan, {k: v for k, v in base.items() if k in ('10', '14')}, size), (None, 'one-point'), 'one end per strip: scale and turn cannot both be found', what='one point')
+    c.eq(PFIT.fit(plan, {}, size), (None, 'no-published-threshold'), 'no published end of these numbers', what='no threshold')
+    c.eq(PFIT.fit(plan, {k: {**v, 'approx': True} for k, v in base.items()}, size), (None, 'no-published-threshold'), 'a record derived from a procedure (approx) is never paired', what='approx')
+    c.eq(PFIT.fit({'frame': plan['frame'], 'axes': []}, base, size), (None, 'no-runway-drawn'), 'no strip', what='no strip')
+    far = {k: {**v, 'dthr': {'lat': 10.0, 'lon': 10.0, 'elev': 0}, 'displaced': 300} for k, v in base.items()}
+    c.eq(PFIT.fit(plan, far, size)[0]['facts'], cal['facts'], 'the displaced threshold of the base is never the end paired: the same calage', what='dthr')
+    # the graphic scale and the north arrow (lot iii)
+    solo = lambda **k: (lambda p, b: ({**p, 'axes': p['axes'][:1]}, b))(*_plan_world(**k))
+    p1, b1 = solo(bar=0.1)
+    cal1, why1 = PFIT.fit(p1, b1, size)
+    c.eq((why1, cal1['facts']['controls'], cal1['facts']['controlled']), (None, ['scale'], []), 'ONE strip and the graphic scale of the plan: the scale is the independent control, and the number says where it comes from', what='scale')
+    c.ok(abs(cal1['residual'] - 0.1) < .01, str(cal1['residual']), 'the number is the deviation on the control: the bar is 0.1 point off', what='scale residual')
+    c.eq(PFIT.fit(*solo(bar=10.0), size), (None, 'outside-tolerance'), 'a bar 10 points too long: the scale of the fit is not the scale of the plan: refused', what='bar off')
+    c.eq(PFIT.fit(*solo(north=0.0), size), (None, 'no-control'), 'one strip and a north arrow that agrees: the arrow checks the turn, it is no control of the place: still no calage', what='north alone')
+    pn, bn = _plan_world(north=2.0)
+    calnn, whynn = PFIT.fit(pn, bn, size)
+    c.eq((whynn, calnn['facts']['north']), (None, 2.0), 'two strips and an arrow 2 degrees off true north: accepted, the gap said', what='north ok')
+    c.eq(PFIT.fit(*_plan_world(north=9.0), size), (None, 'north-disagrees'), 'an arrow 9 degrees off the north that the fit gives: refused, with its own cause', what='north off')
+    c.eq(PFIT.fit(*_plan_world(north=-9.0), size), (None, 'north-disagrees'), 'on either side', what='north off 2')
+    c.eq(sorted(set(PFIT.WHY_FILE.values())), ['contradicted', 'no-thresholds'], 'the causes of the log fall in the two of the file (`no-thresholds`, `contradicted`)', what='file')
+    c.eq(sorted(k for k, v in PFIT.WHY_FILE.items() if v == 'no-thresholds'), ['no-published-threshold', 'no-runway-drawn', 'one-point'], 'the first three are « no thresholds »', what='split')
+
+
+@case('K1956', 'The published runway ends for the calage of the plan (SOG-0947, `chart_points.runways`): read from the `runways` of the aerodrome file of the cycle (or the most recent before it): the number (`10`, `RW10`, `14L`) and the THR `lat` / `lon`; never the displaced threshold, never a record that '
+      'carries `approx`, never a number that stands at two places, never a place off the earth; no file, a file that is not of the closed form, a bad code: nothing; the signature changes when an end moves', 'K',
+      tags=('chart-pages',), static=True,
+      rule='the ergonomist (18 Dec 2026): the point of the base paired with the end drawn is the THR, the end of the pavement; a displaced threshold is not the end of the pavement')
+def k1956(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import chart_points as CP_
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'data'
+        put = lambda cycle, doc: ((data / 'proc' / cycle).mkdir(parents=True, exist_ok=True), (data / 'proc' / cycle / 'LFZZ.json').write_text(json.dumps(doc), encoding='utf-8'))
+        rows = [{'id': '10', 'lat': 48.0, 'lon': 1.0, 'displaced': 300, 'dthr': {'lat': 48.1, 'lon': 1.1, 'elev': 0}}, {'id': 'RW28', 'lat': 48.01, 'lon': 1.03}, {'id': '14L', 'lat': 48.0, 'lon': 1.01, 'approx': True},
+                {'id': '32R', 'lat': 91.0, 'lon': 1.0}, {'id': '18', 'lat': 48.0, 'lon': 1.0}, {'id': '18', 'lat': 48.5, 'lon': 1.5}, {'id': '37', 'lat': 48.0, 'lon': 1.0}, 'x', {'id': '09C', 'lat': True, 'lon': 1.0}]
+        put('2026-12-17', {'schema': 1, 'procedures': [], 'runways': rows})
+        got, sig = CP_.runways(str(data), 'LFZZ', '2026-12-17')
+        c.eq(got, {'10': {'lon': 1.0, 'lat': 48.0}, '28': {'lon': 1.03, 'lat': 48.01}}, 'the THR of `10` (the displaced threshold ignored) and of `RW28` read as `28`; an `approx` record, a place off the earth, a number at two places, a number that is not a runway, a bad row: left out', what='ends')
+        c.ok(len(sig) == 16, sig, 'a signature of 16 hexadecimal characters', what='sig')
+        put('2026-12-17', {'schema': 1, 'procedures': [], 'runways': [dict(rows[0], lat=48.0001)] + rows[1:]})
+        c.ok(CP_.runways(str(data), 'LFZZ', '2026-12-17')[1] != sig, '', 'the signature moves with an end', what='sig moves')
+        c.eq(CP_.runways(str(data), 'LFZZ', '2026-12-18')[0].keys(), got.keys(), 'a cycle with no file: the most recent one before it', what='older')
+        c.eq(CP_.runways(str(data), 'LFZZ', '2026-12-16'), ({}, ''), 'a cycle before every file: nothing', what='before')
+        c.eq([CP_.runways(str(data), icao, '2026-12-17') for icao in ('LFXA', '../x', 7)], [({}, '')] * 3, 'another aerodrome (no file), a bad code, a code that is not text: nothing', what='codes')
+        for bad in ({'schema': 1}, {'schema': 1, 'runways': 'x'}, {'schema': 1, 'runways': {'10': 1}}):
+            put('2026-12-19', bad)
+            c.eq(CP_.runways(str(data), 'LFZZ', '2026-12-19'), ({}, ''), 'a file with no list of runways: nothing', what='closed form')
+        (data / 'proc' / '2026-12-20').mkdir()
+        (data / 'proc' / '2026-12-20' / 'LFZZ.json').write_text('{"runways": [{"id": "10", "lat": 1, "lon": 1}', encoding='utf-8')
+        c.eq(CP_.runways(str(data), 'LFZZ', '2026-12-20'), ({}, ''), 'a file that is not JSON: nothing', what='broken')
+
+
+@case('K1957', 'The plan sheet of a VAC page, produced (SOG-0947, `aero_chart_local.entries` / `plan_entry`, `aero_charts_plan.framed`): the page keeps its entry and its calage; the plan has its own entry (`drawing: plan`, `drawingBox` = its frame) calibrated by the thresholds '
+      'of the published runways, or with no calage and a cause (`no-thresholds`, `contradicted`); a page with no plan facts and ONE second drawing has a plan with no thresholds; two second drawings and no facts: no plan; every entry passes the reader of the file', 'K',
+      tags=('chart-pages',), static=True,
+      rule='SOG-0947, SPEC § 5 octies: the plan is calibrated by the thresholds of its runways, the result is « à vérifier »; a plan with no calage still has its sheet (the Map line exists, « Caler à la main »)')
+def k1957(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    L = _local()
+    import aero_charts as AC
+    frame = [14.0, 380.0, 366.0, 560.0]
+    plan, base = _plan_world(scale=8.0)
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8, 'mapFrameBoundsPdf': [14.0, 45.0, 366.0, 380.0], 'blankBoundsPdf': [frame]}
+    rec = lambda p, cl=cal: L.auto_of(json.dumps({'size': [420, 595], 'cal': cl, **({} if p is None else {'plan': p})}), 1)
+    geometry = {('a' * 64, 1): {'media': [0, 0, 420, 595], 'crop': [0, 0, 420, 595], 'rotate': 0}}
+    rows = [('a' * 64, 'LFZZ', 'VAC', 'VAC LFZZ', '/x.pdf', '2026-12-17')]
+
+    def build(p, ends, cl=cal):
+        frames, whys = {}, {}
+        got = AC.framed(L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [rec(p, cl)]}}, frames, {('LFZZ', '2026-12-17'): ends}, whys), frames, geometry)
+        for e in got:
+            AC.check_entry(e)      # what the builder writes is what the reader of the file accepts
+        return got, whys
+    got, whys = build(plan, base)
+    page, sheet = got
+    c.eq((len(got), 'drawing' in page, sheet['drawing'], sheet['genres'], whys), (2, False, 'plan', ['VAC'], {}), 'the page keeps its entry; the plan has its own, a VAC\'s, and nothing is said of a calibrated plan', what='rows')
+    g = sheet['georef']
+    c.eq((g['origin'], g['method'], g['datum'], g['frame'], g['unit'], 'blank' in g, 'confirmed' in sheet, 'why' in sheet), ('automatic', 'automatic_runway_thresholds', 'WGS84', 'bl', 'pt', False, False, False), 'the calage of the plan: automatic, by the thresholds, in the frame bl, no `blank`, nothing judged', what='georef')
+    c.eq((sheet['drawingBox'], g['box']), ([14.0, 35.0, 366.0, 215.0], [14.0, 35.0, 366.0, 215.0]), 'the box of the calage is the frame of the plan (the page is 595 high: 380 to 560 from the top is 35 to 215 from the bottom)', what='box')
+    c.ok(page['georef'] is not None and 'drawing' not in page, '', 'the calage of the page itself is untouched', what='page georef')
+    # the corners put every drawn end on its published threshold: the affine of the three first corners
+    (x0, y0, x1, y1), cs = g['box'], g['corners']
+    at = lambda x, y: (cs[0][0] + (x - x0) / (x1 - x0) * (cs[1][0] - cs[0][0]) + (y - y0) / (y1 - y0) * (cs[3][0] - cs[0][0]), cs[0][1] + (x - x0) / (x1 - x0) * (cs[1][1] - cs[0][1]) + (y - y0) / (y1 - y0) * (cs[3][1] - cs[0][1]))
+    worst = 0.0
+    for a in plan['axes']:
+        for e in a['ends']:
+            lon, lat = at(e['xy'][0], 595 - e['xy'][1])
+            worst = max(worst, math.hypot((lon - base[e['runway']]['lon']) * math.cos(math.radians(48.0)), lat - base[e['runway']]['lat']) * 111195.0)
+    c.ok(worst < 1.0, str(worst), 'the corners of the box, read as the page is drawn (bottom-left), put each runway end of the plan within a metre of its published threshold (the corners are rounded to 8 decimals)', what='corners')
+    none, why = build(plan, {})
+    c.eq((none[1]['georef'], none[1]['why'], none[1]['drawingBox'], why), (None, 'no-thresholds', [14.0, 35.0, 366.0, 215.0], {('a' * 64, 1): 'no-published-threshold'}), 'no published runway: the plan keeps its sheet, has no calage, says `no-thresholds`, and the log has the finer cause', what='no base')
+    mirror, why = build(_plan_world(scale=8.0, shift=10.0)[0], base)
+    c.eq((mirror[1]['georef'], mirror[1]['why'], list(why.values())), (None, 'contradicted', ['outside-tolerance']), 'a plan whose second runway is 10 points off the first (the control refuses): `contradicted`', what='contradicted')
+    bare, why = build(None, base)
+    c.eq((len(bare), bare[1]['why'], bare[1]['drawingBox'], list(why.values())), (2, 'no-thresholds', [14.0, 35.0, 366.0, 215.0], ['no-runway-drawn']), 'no plan facts and ONE second drawing: a plan with no thresholds, on that rectangle', what='one blank')
+    two, _ = build(None, base, {**cal, 'blankBoundsPdf': [frame, [20.0, 400.0, 100.0, 470.0]]})
+    c.eq(len(two), 1, 'two second drawings and no facts: nothing says which is the plan: no plan row', what='two blanks')
+    noframe = AC.framed(L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [rec(plan)]}}, {}, {('LFZZ', '2026-12-17'): base}), {}, geometry)
+    c.eq(len(noframe), 1, 'a plan whose frame is not known (no frame was made): no sheet, nothing to place', what='no frame')
+    sheetless = AC.framed(L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [rec(plan)]}}, (lambda f: (L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [rec(plan)]}}, f, {('LFZZ', '2026-12-17'): base}), f)[1])({}), {}), {}, {})
+    c.eq(len(sheetless), 1, 'a page whose geometry is not known: the plan has no box and is not kept', what='no geometry')
+    import chart_points
+    with tempfile.TemporaryDirectory() as td:
+        data = Path(td) / 'data'
+        (data / 'proc' / '2026-12-17').mkdir(parents=True)
+        (data / 'proc' / '2026-12-17' / 'LFZZ.json').write_text(json.dumps({'schema': 1, 'procedures': [], 'runways': [{'id': k, 'lat': v['lat'], 'lon': v['lon']} for k, v in base.items()]}), encoding='utf-8')
+        c.eq(sorted(L.runway_ends(str(data), rows)[('LFZZ', '2026-12-17')]), sorted(base), 'the ends are read once per aerodrome and cycle, from the aerodrome file of the base', what='runway_ends')
+        c.eq(L.runway_ends(str(data), rows + [('b' * 64, 'LFXA', 'IAC', 't', '/y.pdf', '2026-12-17')]).keys(), {('LFZZ', '2026-12-17')}, 'a chart that is not a VAC does not ask for the ends', what='kinds')
