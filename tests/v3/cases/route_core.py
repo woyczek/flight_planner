@@ -81,12 +81,13 @@ def k1951(c):
         broken = _run(engine, rust_core, Broken)
     finally:
         rust_core._journal = real
-    c.eq((broken[:3], broken[3]['engine'], 'panne simulée' in (broken[3]['cause'] or ''), len(lines)), (python[:3], 'python', True, 1),
-         'a failing module: the same answer as Python (the Nav as before the call), the diagnostic says Python served and keeps the cause, one line to the journal', what='fallback')
+    c.eq((broken[:3], broken[3]['engine'], broken[3]['cause'], len(lines), 'panne simulée' in ''.join(lines)), (python[:3], 'python', 'error', 1, True),
+         'a failing module: the same answer as Python (the Nav as before the call), the diagnostic says Python served with the closed code « error », the detail goes to the journal only', what='fallback')
+    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout'), 'the causes of a fallback are four closed codes (the ergonomist\'s words are the screen\'s)', what='codes')
 
     module = rust_core.active()
     if module is None:
-        c.eq(rust_core.status()['cause'] is not None, True, 'no module compiled here (or another build): the cause is said, the answers are Python\'s', what='absent')
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error'), True, 'no module compiled here (or another build): the cause is a closed code, the answers are Python\'s', what='absent')
         return
     rust = _run(engine, rust_core, module)
     c.eq(rust[3]['engine'], 'rust', 'the compiled module served the trial loop', what='rust used')

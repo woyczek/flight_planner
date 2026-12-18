@@ -12,3 +12,7 @@ crate-type = ["cdylib"]
 [dependencies]
 pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py310"] }
 rustc-hash = "2.1.5"
+
+# Sécurisation (b) : une panique Rust se déroule et devient une exception Python (le repli du moteur la rattrape), jamais un abandon du processus
+[profile.release]
+panic = "unwind"

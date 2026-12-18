@@ -136,6 +136,13 @@ impl RGraph {
         Ok((rg, names, index))
     }
 
+    /// La mémoire tenue par ce graphe converti, en octets (tables de Rust ; les noms et l'index rendus à Python sont à part).
+    fn nbytes(&self) -> usize {
+        use std::mem::size_of;
+        self.g.adj.capacity() * size_of::<Vec<Arc>>() + self.g.adj.iter().map(|a| a.capacity() * size_of::<Arc>()).sum::<usize>()
+            + self.edges.capacity() * size_of::<EdgeAttr>() + self.nodes.capacity() * size_of::<Node>()
+    }
+
     /// Nav._search : (« path » | « goals » | « none » | « raise » | « interrupted », chemin ou buts, coût, bande, états, travail, coupure, route libre atteinte).
     #[pyo3(signature = (start, end, waypoints, require_fra, fra_already, initial_band, gate, goals, need, cap, work_cap, rejected, seconds_left))]
     #[allow(clippy::too_many_arguments)]

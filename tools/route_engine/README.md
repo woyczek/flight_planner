@@ -29,12 +29,17 @@ The engine is half Python, half Rust for a while; **Python is the reference**. `
 `Nav.alternate_routes` (repeated A* searches on the same graph) runs in the Rust core (`tools/route_core`, module `route_core_native`) when
 the module is compiled on the workstation, at the fixed place `tools/route_core/py/target/release/`, from the sources of the repository
 (its fingerprint is checked). Otherwise, and on any failure of the module, Python computes, the cause goes to the launcher's journal and
-`rust_core.status()` (engine used, cause of the last fallback) feeds the diagnostic. `ROUTE_CORE=python` forces Python. No compiled file
+`rust_core.status()` (engine used, cause of the last fallback as a closed code: `absent`, `sources`, `error`, `timeout`; the detail of an
+error goes to the journal only) feeds the diagnostic. To go back to Python alone, remove `tools/route_core/py/target`. No compiled file
 enters the repository: without a local build nothing changes. A single search (`Nav._search`) stays in Python: converting the graph costs
 more than the search.
 
-- **Build (developers):** `cd tools/route_core/py && cargo build --release` (Rust stable; `PYO3_PYTHON` names the Python if several are
-  installed). On Windows the launcher holds the module open: stop it before rebuilding.
+- **Build (developers):** `tools/route_core/compiler_coeur.sh` or `.cmd`, or by hand `cd tools/route_core/py && cargo build --release --locked`
+  (Rust stable; `PYO3_PYTHON` names the Python if several are installed). Only the owner of the workstation builds and loads the module, never
+  a pilot's install (Sécurisation, 18 Dec 2026: a delivery to pilots would need a child process, like `pdf_guard`). Cargo is never started by
+  the launcher nor by a case. On Windows the launcher holds the module open: stop it before rebuilding. `target/` is the build folder: keep
+  the checkout out of a synchronised folder (Synology Drive, OneDrive…), or exclude `target/` from the synchronisation.
+- **Memory:** nothing is kept: a graph is converted for one loop of alternate routes and dropped with it.
 - **Maintain both:** a rule of the search or of the alternate routes changed in `engine.py` is changed in `tools/route_core/src/core.rs`
   too, **in the same commit**; the bench (`tools/route_core/bench`, the user's flights, kept out of the repository) proves the two equal
   call by call, and case K1990 on invented data.

@@ -113,7 +113,7 @@ TOOLS_IN = {
     'route_engine': (
         '__init__.py airway_permissions.py base_stamp.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '
         'fra_floor.py fra_recovery.py free_route.py geo.py import_books.py layered.py leg_alerts.py level_rule.py nat_layer.py nat_refresh.py '
-        'nav_data.py official.py plan.py planning.py procedures.py rad_diagnostics.py rad_flight.py rad_geometry.py rad_via.py recovery.py '
+        'nav_data.py official.py plan.py planning.py procedures.py rad_diagnostics.py rad_flight.py rad_geometry.py rad_via.py rust_core.py recovery.py '
         'results_cache.py rules_reading.py sections.py space_compose.py space_dct.py spaces.py view.py xlsx.py xplane_fill.py '
     ),
 }

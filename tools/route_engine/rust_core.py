@@ -5,10 +5,10 @@ compilé `route_core_native` quand trois choses sont vraies : son fichier est l�
 chemin venu d'une requête ni d'une variable), il a été construit depuis les sources du dépôt (son empreinte = celle des fichiers de
 SOURCES), et l'appel aboutit. Sinon le moteur Python fait le calcul, comme avant : sans compilation locale, rien ne change.
 
-La bascule est UNE, ici : `active()`. La variable d'environnement ROUTE_CORE=python force le moteur Python (un essai, une panne qu'on
-veut écarter). Toute panne du module (exception, panique Rust) est écrite au journal du lanceur, le calcul est refait en Python et le
-module n'est plus appelé jusqu'au redémarrage : le pilote ne voit jamais d'erreur venue du module. `status()` dit quel moteur a servi
-au dernier calcul et la cause du dernier repli (le diagnostic de Maintenance).
+La bascule est UNE, ici : `active()` (pour revenir au seul Python : supprimer tools/route_core/py/target). Toute panne du module
+(exception, panique Rust) est écrite au journal du lanceur, le calcul est refait en Python et le module n'est plus appelé jusqu'au
+redémarrage : le pilote ne voit jamais d'erreur venue du module. `status()` dit quel moteur a servi au dernier calcul et la cause du
+dernier repli, un code fermé de CAUSES (le diagnostic de Maintenance ; le détail d'une erreur va au journal seulement).
 
 Une recherche seule (`Nav._search`) reste en Python : convertir le graphe coûte plus que la recherche, qui n'en parcourt qu'une partie.
 Les réponses sont les mêmes au bit près, types compris (banc : tools/route_core/bench ; un cas sur des données inventées) ; les
@@ -18,7 +18,6 @@ tools/route_core/src/core.rs, dans le même commit (tools/route_engine/README.md
 """
 import importlib.machinery
 import importlib.util
-import os
 import sys
 import threading
 import time
@@ -29,11 +28,10 @@ SOURCES = (ROOT / 'src' / 'core.rs', ROOT / 'src' / 'fra.rs', ROOT / 'py' / 'src
 FILE = {'win32': 'route_core_native.dll', 'darwin': 'libroute_core_native.dylib'}.get(sys.platform, 'libroute_core_native.so')
 CHEMIN = ROOT / 'py' / 'target' / 'release' / FILE      # là où `cargo build --release` (dans tools/route_core/py) pose le module
 ALGORITHM = 'A* / labels altitude non dominés'
-MAX_GRAPHS = 8
+CAUSES = ('absent', 'sources', 'error', 'timeout')      # l'ergonome (18/12) : module absent de ce poste ; compilé sur d'autres sources (recompiler) ; erreur du module ; délai dépassé
 
 _lock = threading.Lock()
 _state = {'module': False, 'engine': 'python', 'cause': None, 'when': None}      # module : False pas encore cherché, None écarté, sinon le module
-_GRAPHS = {}         # (id(graphe), bare) -> (graphe, signature, conversion) : les derniers graphes convertis (le graphe gardé ici ne peut pas être remplacé par un autre au même id)
 
 
 def _journal(text):
@@ -60,10 +58,16 @@ def fingerprint():
     return f'{h:016x}'
 
 
-def _drop(cause):
-    """Le module est écarté jusqu'au redémarrage ; la cause est gardée (diagnostic) et dite au journal."""
-    _state.update(module=None, cause=cause, when=time.strftime('%Y-%m-%d %H:%M:%S'))
-    _journal('cœur Rust écarté, calcul en Python (' + cause + ')')
+def _note(cause, detail):
+    """Un repli : le code de CAUSES et son heure (époque en ms) gardés pour le diagnostic, le détail au journal seulement."""
+    _state.update(cause=cause, when=int(time.time() * 1000))
+    _journal(detail)
+
+
+def _drop(cause, detail):
+    """Le module est écarté jusqu'au redémarrage."""
+    _state['module'] = None
+    _note(cause, 'cœur Rust écarté, calcul en Python (' + detail + ')')
 
 
 def active():
@@ -71,10 +75,8 @@ def active():
     with _lock:
         if _state['module'] is False:
             _state['module'] = None
-            if os.environ.get('ROUTE_CORE', '').strip().lower() == 'python':
-                _state['cause'] = 'ROUTE_CORE=python'
-            elif not CHEMIN.is_file():
-                _state['cause'] = 'module non compilé sur ce poste'
+            if not CHEMIN.is_file():
+                _state['cause'] = 'absent'      # le cas ordinaire, sans heure ni ligne au journal
             else:
                 try:
                     loader = importlib.machinery.ExtensionFileLoader('route_core_native', str(CHEMIN))
@@ -84,10 +86,10 @@ def active():
                 except BaseException as x:      # un module illisible ou d'une autre plateforme : le repli, jamais une erreur
                     if isinstance(x, (KeyboardInterrupt, SystemExit)):
                         raise
-                    _drop(f'module illisible : {type(x).__name__}')
+                    _drop('error', f'module illisible : {type(x).__name__}')
                     return None
                 if getattr(module, 'SOURCES', None) != fingerprint():
-                    _drop('module construit depuis d’autres sources : le recompiler')
+                    _drop('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
                     return None
                 _state['module'] = module
         return _state['module']
@@ -105,20 +107,12 @@ def _band(b, ty):
     return (int(b[0]) if ty & 1 else b[0], int(b[1]) if ty & 2 else b[1])
 
 
-def convert(module, nav, g, bare=False):
-    """Le graphe `g` converti par le module, qui le lit lui-même (une fois par graphe : gardé tant que sa taille ne change pas). `bare` : sans le niveau
-    d'atteinte des portes ni l'aire de route libre exigée (le graphe de travail des routes de rechange, refait à chaque essai par Python, ne les porte pas)."""
-    sig = (len(g), sum(len(es) for es in g.values()), bare)
-    hit = _GRAPHS.get((id(g), bare))
-    if hit is not None and hit[0] is g and hit[1] == sig:
-        return hit[2]
-    fa = getattr(g, 'required_fra_area', None)
-    out = module.RGraph.from_graph(g, nav.nodes, nav.__dict__.setdefault('_rc_intern', {}), list(nav.TURN_FREE_KINDS), getattr(g, 'flight', None),
-                                   None if bare else getattr(g, 'goal_reach_ft', None), None if bare else fa, float(nav.TURN_MAX_DEG or 0))
-    _GRAPHS[(id(g), bare)] = (g, sig, out)
-    while len(_GRAPHS) > MAX_GRAPHS:
-        _GRAPHS.pop(next(iter(_GRAPHS)))
-    return out
+def convert(module, nav, g):
+    """Le graphe `g` converti par le module, qui le lit lui-même, sans le niveau d'atteinte des portes ni l'aire de route libre exigée (le graphe de
+    travail des routes de rechange, refait à chaque essai par Python, ne les porte pas). Rien n'est gardé (Sécurisation, M1) : la conversion sert
+    à UNE boucle de routes de rechange et disparaît avec elle."""
+    return module.RGraph.from_graph(g, nav.nodes, nav.__dict__.setdefault('_rc_intern', {}), list(nav.TURN_FREE_KINDS), getattr(g, 'flight', None),
+                                    None, None, float(nav.TURN_MAX_DEG or 0))
 
 
 def alternates(nav, engine, g, start, end, mandatory, count, require_fra):
@@ -131,7 +125,7 @@ def alternates(nav, engine, g, start, end, mandatory, count, require_fra):
         return NotImplemented
     states_before, last_before = getattr(nav, 'states_total', 0), getattr(nav, 'last_search', None)
     try:
-        rg, names, index = convert(module, nav, g, bare=True)
+        rg, names, index = convert(module, nav, g)
         if any(k not in index for k in [start, end, *mandatory]):
             _state['engine'] = 'python'
             return NotImplemented
@@ -153,7 +147,7 @@ def alternates(nav, engine, g, start, end, mandatory, count, require_fra):
         if isinstance(x, (KeyboardInterrupt, SystemExit)):
             raise
         nav.states_total, nav.last_search = states_before, last_before
-        _drop(f'panne pendant les routes de rechange : {type(x).__name__}: {x}'[:300])
+        _drop('error', f'panne pendant les routes de rechange : {type(x).__name__}: {x}'[:300])
         _state['engine'] = 'python'
         return NotImplemented
     _state['engine'] = 'rust'
@@ -167,7 +161,8 @@ def alternates(nav, engine, g, start, end, mandatory, count, require_fra):
             nav.last_search = dict(algorithm=ALGORITHM, expanded=expanded, work=work, seconds=seconds, found=False, fra_reachable=fra_reachable)
         else:
             nav.last_search = dict(algorithm=ALGORITHM, expanded=expanded, work=work, seconds=seconds, found=False, truncated='time' if kind == 'interrupted' else True, fra_reachable=fra_reachable)
-    if status_ == 'interrupted':
+    if status_ == 'interrupted':      # le garde-fou de temps : la réponse du moteur (Python, plus lent, n'aurait pas fini non plus) ; le module reste
+        _note('timeout', 'routes de rechange interrompues par le garde-fou de temps (cœur Rust)')
         raise engine.interrupted(round(stop_at - begun))
     if status_ == 'raise':
         before = states - (last[1] if last else 0)      # le total d'états AVANT la recherche qui a levé : son plafond, comme Python l'a calculé
