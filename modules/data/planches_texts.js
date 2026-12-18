@@ -136,9 +136,17 @@ export const TXP = {
     'Automatische Kalibrierung an den Pistenenden, nicht kontrolliert',
     'Calibración automática con los extremos de pista, sin control'
   ],
-  // les symboles que le calage par points a écartés parce qu'ils contredisaient les autres (SOG-0963) ; {l} : leurs noms, séparés par une virgule
+  // les symboles que le calage par points a écartés (SOG-0963) ; {l} : leurs noms, séparés par une virgule
   pointsLeftOne: ['Point écarté\u202f: {l}', 'Point left out: {l}', 'Ausgelassener Punkt: {l}', 'Punto descartado: {l}'],
   pointsLeftMany: ['Points écartés\u202f: {l}', 'Points left out: {l}', 'Ausgelassene Punkte: {l}', 'Puntos descartados: {l}'],
+  // la raison de chaque point écarté, entre parenthèses après les noms (SOG-0963, les mots de l'ergonome du 18/12) ; les groupes se séparent par un point-virgule
+  pointReasonScale: ['au-delà d’une rupture d’échelle', 'beyond a scale break', 'hinter einer Maßstabsunterbrechung',
+    'más allá de una ruptura de escala'
+  ],
+  pointReasonOdd: ['en désaccord avec les autres', 'at odds with the others', 'im Widerspruch zu den anderen',
+    'en desacuerdo con los demás'
+  ],
+  pointsLeftSep: ['\u202f; ', '; ', '; ', '; '],
   // l'écart restant au sol d'un calage par points nommés
   remaining: ['Écart restant : {n} m', 'Remaining gap: {n} m', 'Verbleibende Abweichung: {n} m', 'Desviación restante: {n} m'],
   dataPage: ['Données', 'Data', 'Daten', 'Datos'],

@@ -1860,33 +1860,50 @@ def l1461(c):
     _shot(c, 'L1461_plan_titre')
 
 
-@case('L1462', 'Cartes: the symbols that the calibration on named points left out because they contradicted the others are said under the state — « Points écartés : ANG, LUGEN » (one: « Point écarté »), nothing for another method or when none was left out',
+@case('L1462', 'Cartes: the symbols that the calibration on named points left out are said under the state with the reason of each in brackets, grouped by reason, the scale break first — « Points écartés : ANG, LUGEN (au-delà d’une rupture d’échelle) ; RZ802 (en désaccord avec les autres) » (one point in all: « Point écarté »; a reason the screen does not know: the names without brackets, never a code), nothing for another method or when none was left out',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
-      rule='the ergonomist, 18 December 2026 (SOG-0963): the points left out are seen in Maintenance › Cartes; AeroDB `facts.dropped`, 1 to 8 names')
+      rule='the ergonomist, 18 December 2026 (SOG-0963): the points left out are seen in Maintenance › Cartes with their reason; AeroDB `facts.dropped` (1 to 8 names) and `facts.droppedWhy` { name: scale-break | contradicts }')
 def l1462(c):
-    word = {'fr': ('Points écartés\u202f: ', 'Point écarté\u202f: '), 'en': ('Points left out: ', 'Point left out: '), 'de': ('Ausgelassene Punkte: ', 'Ausgelassener Punkt: '),
-            'es': ('Puntos descartados: ', 'Punto descartado: ')}[c.lang]
+    one, many = {'fr': ('Point écarté\u202f: ', 'Points écartés\u202f: '), 'en': ('Point left out: ', 'Points left out: '), 'de': ('Ausgelassener Punkt: ', 'Ausgelassene Punkte: '),
+                 'es': ('Punto descartado: ', 'Puntos descartados: ')}[c.lang]
+    scale, odd = {'fr': ('au-delà d’une rupture d’échelle', 'en désaccord avec les autres'), 'en': ('beyond a scale break', 'at odds with the others'),
+                  'de': ('hinter einer Maßstabsunterbrechung', 'im Widerspruch zu den anderen'), 'es': ('más allá de una ruptura de escala', 'en desacuerdo con los demás')}[c.lang]
+    sep = '\u202f; ' if c.lang == 'fr' else '; '
     facts = lambda **k: {'turn': 0.3, 'bias': [0.1, 0.2], 'metres': 30, 'miss': 1.2, **k}
     cs = cards()
-    cs[0].update(method='points', controlled=True, residualPt=1.3, points=5, facts=facts(dropped=['ANG', 'LUGEN']))
-    cs[1].update(method='points', controlled=True, residualPt=0.9, points=4, facts=facts(dropped=['ANG']))
+    # the order of the names is that of the contract; the reasons are grouped, the scale break first, whatever the order of the names
+    cs[0].update(method='points', controlled=True, residualPt=1.3, points=5,
+                 facts=facts(dropped=['RZ802', 'ANG', 'LUGEN'], droppedWhy={'RZ802': 'contradicts', 'ANG': 'scale-break', 'LUGEN': 'scale-break'}))
+    cs[1].update(method='points', controlled=True, residualPt=0.9, points=4, facts=facts(dropped=['ANG'], droppedWhy={'ANG': 'contradicts'}))
     # AeroDB refuses a card whose names are not codes of 2 to 8 letters or figures; the eight names of the contract are all said
-    cs[3].update(method='points', controlled=True, residualPt=0.8, points=4, facts=facts(dropped=['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP']))
+    cs[3].update(method='points', controlled=True, residualPt=0.8, points=4, facts=facts(dropped=['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP'],
+                 droppedWhy=dict.fromkeys(['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP'], 'scale-break')))
     cs[4].update(method='points', controlled=True, residualPt=0.7, points=4, facts=facts())
     _open(c, cards=cs)
-    lines = lambda: [x for x in c.js("[...document.querySelectorAll('[data-planches] .pl-fact span')].map(s => s.textContent)") if any(x.startswith(w) for w in word)]
+    lines = lambda: [x for x in c.js("[...document.querySelectorAll('[data-planches] .pl-fact span')].map(s => s.textContent)") if x.startswith((one, many))]
     pick = lambda key: (c.tap('[data-planches] [data-back]') if c.width <= 760 and c.shown('[data-planches] [data-back]') else None, _pick_key(c, key, 'pending'))
     pick(f'{SHA["vac"]}:1:LFXA')
-    c.eq(lines(), [word[0] + 'ANG, LUGEN'], 'two points left out: both said, in the order of the contract')
+    c.eq(lines(), [many + f'ANG, LUGEN ({scale}){sep}RZ802 ({odd})'], 'two reasons: the names grouped by reason, the scale break first, the reason in brackets, a semicolon between the groups')
     _shot(c, 'L1462_points_ecartes')
     pick(f'{SHA["rnav"]}:1:LFXA')
-    c.eq(lines(), [word[1] + 'ANG'], 'one point left out: the singular')
+    c.eq(lines(), [one + f'ANG ({odd})'], 'one point in all: the singular, and its reason')
     pick(f'{SHA["vacb"]}:1:LFXB')
-    c.eq(lines(), [word[0] + 'AB, CD, EF, GH, IJ, KL, MN, OP'], 'the eight names of the contract, all said')
+    c.eq(lines(), [many + f'AB, CD, EF, GH, IJ, KL, MN, OP ({scale})'], 'the eight names of the contract, all said, one reason said once')
     pick(f'{SHA["sid"]}:1:LFXC')
     c.eq(lines(), [], 'a calibration on named points that left none out says nothing')
     pick(f'{SHA["ils"]}:1:LFXB')
     c.eq(lines(), [], 'another method says nothing of the points')
+    # a reason that the screen does not know (AeroDB refuses it today, so it is given to the model itself): the names without brackets, never a code
+    said = c.js("""async lang => { const at = n => performance.getEntriesByType('resource').map(e => e.name).find(u => u.includes(n));
+      const [M, X] = await Promise.all([import(at('/planches_model.js')), import(at('/planches_texts.js'))]);
+      const i = ['fr', 'en', 'de', 'es'].indexOf(lang), t = row => row[i];
+      const line = facts => M.factOf({ status: 'pending', method: 'points', controlled: true, residualPt: 1, points: 4, facts: { turn: 0, bias: [0, 0], metres: 30, miss: 1, ...facts } }, t, X.TXP, lang)
+        .sub.filter(s => /ANG/.test(s));
+      return { unknown: line({ dropped: ['ANG', 'LUGEN'], droppedWhy: { ANG: 'scale-break', LUGEN: 'new-reason' } }), only: line({ dropped: ['ANG'], droppedWhy: { ANG: 'new-reason' } }),
+        none: line({ dropped: ['ANG', 'LUGEN'] }) } }""", c.lang)
+    c.eq(said['unknown'], [many + f'ANG ({scale}){sep}LUGEN'], 'a known reason in brackets, the unknown one without brackets and without its code')
+    c.eq(said['only'], [one + 'ANG'], 'an unknown reason alone: the name, no brackets, no code')
+    c.eq(said['none'], [many + 'ANG, LUGEN'], 'a card without `droppedWhy`: the names, no brackets')
 
 
 @case('L1463', 'Cartes: the address names the sheet of the plan (&drawing=plan, the link of the Map): the plan of the page is chosen, not the page; without it the page; a value other than « plan » is the page; a plan that is not in the queue says so and leaves the airfield',

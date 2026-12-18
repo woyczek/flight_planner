@@ -195,6 +195,12 @@ export const num = (v, lang, digits = 1) => Number(v).toLocaleString(lang, {
   minimumFractionDigits: 0
 });
 
+/** Les raisons qu'AeroDB donne à un point écarté (`facts.droppedWhy`) et la clé du texte de chacune, dans l'ordre où l'écran les dit. */
+const POINT_REASONS = [
+  ['scale-break', 'pointReasonScale'],
+  ['contradicts', 'pointReasonOdd']
+];
+
 /** La ligne de fait d'une carte : { tone: 'info' | 'warn' | 'err' | 'mute', text, sub: [lignes] }. `was` : le verdict livré que le plan dit retiré
  *  (la carte dont le retrait est demandé ne porte plus de verdict : il se lit dans le plan), ou null. */
 export function factOf(c, t, T, lang, was = null, hand = true) {
@@ -301,13 +307,24 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
   if (gap !== null) sub.push(fill(t(T.remaining), {
     n: num(gap < 1000 ? Math.round(gap / 10) * 10 : Math.round(gap / 100) * 100, lang, 0)
   }));
-  // calage par points nommés : les symboles que le calage a écartés parce qu'ils contredisaient les autres (AeroDB `facts.dropped`, SOG-0963, 1 à 8 noms) ;
-  // un nom est lu comme un texte de fichier : seul un code de 2 à 8 lettres ou chiffres est dit (jamais un mot libre), au plus huit
+  // calage par points nommés : les symboles que le calage a écartés (AeroDB `facts.dropped`, SOG-0963, 1 à 8 noms) et la raison de chacun (`facts.droppedWhy`,
+  // { nom : raison }) ; un nom est lu comme un texte de fichier : seul un code de 2 à 8 lettres ou chiffres est dit (jamais un mot libre), au plus huit
   const dropped = c.method === 'points' && Array.isArray(c.facts?.dropped) ? [...new Set(c.facts.dropped.filter(n => typeof n ===
-    'string' && /^[A-Z0-9]{2,8}$/.test(n)))].slice(0, 8) : [];
-  if (dropped.length) sub.push(fill(t(dropped.length === 1 ? T.pointsLeftOne : T.pointsLeftMany), {
-    l: dropped.join(', ')
-  }));
+    'string' && /^[A-Z0-9]{2,8}$/
+    .test(n)))].slice(0, 8) : [];
+  if (dropped.length) {
+    const why = c.facts.droppedWhy && typeof c.facts.droppedWhy === 'object' ? c.facts.droppedWhy : {};
+    const reasonOf = n => Object.hasOwn(why, n) ? why[n] : null;
+    // les noms groupés par raison, la rupture d'échelle d'abord ; une raison que l'écran ne connaît pas dit les noms sans parenthèse, jamais un code
+    const groups = POINT_REASONS.map(([key, word]) => [dropped.filter(n => reasonOf(n) === key), t(T[word])]).filter(([names]) => names
+        .length)
+      .map(([names, word]) => `${names.join(', ')} (${word})`);
+    const bare = dropped.filter(n => !POINT_REASONS.some(([key]) => reasonOf(n) === key));
+    if (bare.length) groups.push(bare.join(', '));
+    sub.push(fill(t(dropped.length === 1 ? T.pointsLeftOne : T.pointsLeftMany), {
+      l: groups.join(t(T.pointsLeftSep))
+    }));
+  }
   return {
     tone,
     text,
