@@ -2086,6 +2086,58 @@ def l1465(c):
     c.eq(c.js('window.__curves'), 0, 'and no arrow')
 
 
+@case('L1468', 'VAC workbench (tools/report-vfr): the two places that open a PDF with pypdfium2 — the preview of the workbench server and the previews of the assembler — check the version of the library against its security floor BEFORE the first import, and leave by the fixed sentence when it is under, over or absent; nothing is imported then',
+      'L', tags=('tools', 'security'), static=True,
+      rule='Q-0388 (Sécurisation, SOG-0754): « branche ces fichiers sur pdf_guard.check_library avant leur premier import de pypdfium2 »')
+def l1468(c):
+    import subprocess
+    import sys
+    from lib import ROOT
+    tools = ROOT / 'tools'
+    # the two entries, run in a process of their own with the version of the library faked (importlib.metadata), as the other tools of the family are judged
+    code = r'''
+import importlib.metadata as M, json, sys, tempfile
+sys.path[:0] = [sys.argv[1], sys.argv[1] + "/report-vfr"]
+have = sys.argv[2]
+def fake(name):
+    if have == "absent":
+        raise M.PackageNotFoundError(name)
+    return have
+M.version = fake
+which = sys.argv[3]
+out = {}
+try:
+    if which == "server":
+        import vac_server
+        vac_server._render_preview(sys.argv[4], 1)
+    else:
+        import vac_parser
+        vac_parser.render_previews({"sources": {"VAC": {"file": sys.argv[4]}}}, {"vac": {"charts": {"VAC": {"pages": [{"image": "a.png", "pdfPage": 1}]}}}}, tempfile.gettempdir())
+except SystemExit as e:
+    out["exit"] = e.code
+except BaseException as e:
+    out["error"] = type(e).__name__
+out["imported"] = "pypdfium2" in sys.modules
+print(json.dumps(out))
+'''
+    sys.path.insert(0, str(tools))
+    import pdf_guard as G
+    sentence = lambda state: G.library_sentence('pypdfium2', state)
+
+    def play(have, which):
+        r = subprocess.run([sys.executable, '-I', '-c', code, str(tools), have, which, str(ROOT / 'nothing.pdf')], capture_output=True, text=True, timeout=60)
+        return json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {'stderr': r.stderr[-300:]}
+    for which in ('server', 'parser'):
+        for have, state in (('5.14.0', 'old'), ('6.0.0', 'new'), ('absent', 'missing')):
+            got = play(have, which)
+            c.eq(got, {'exit': sentence(state), 'imported': False}, f'{which} with pypdfium2 {have}: the fixed sentence, nothing imported', what=f'{which} {have}')
+    # and in the text: the check comes before the first import of the library, in each of the two files
+    for rel in ('tools/report-vfr/vac_server.py', 'tools/report-vfr/vac_parser.py'):
+        text = (ROOT / rel).read_text(encoding='utf-8')
+        check, first = text.find("check_library('pypdfium2'"), text.find('import pypdfium2')
+        c.ok(0 <= check < first, f'{rel}: check at {check}, first import at {first}', f'{rel} checks pypdfium2 before importing it', what=rel)
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
