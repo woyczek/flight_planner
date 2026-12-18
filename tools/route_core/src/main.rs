@@ -201,7 +201,7 @@ fn mode_fra(path: &str) {
         let resolved: Vec<(String, f64, f64)> = c["resolved"].as_array().unwrap().iter().map(|x| (st(&x[0]), f64v(&x[1]), f64v(&x[2]))).collect();
         let ckey = st(&c["ckey"]);
         let call = Call { dep: c["dep"].as_str().unwrap(), arr: c["arr"].as_str().unwrap(), dep_pos: p(&c["dep_pos"]), arr_pos: p(&c["arr_pos"]), fl: c["fl"].as_i64().unwrap(),
-            hour: c["hour"].as_i64().unwrap(), minute: c["minute"].as_i64().unwrap(), via: &via, steps: c["steps"].as_bool().unwrap(), wide: c["density"].as_str() == Some("wide"), lvls: &lvls, resolved: &resolved };
+            hour: c["hour"].as_i64().unwrap(), minute: c["minute"].as_i64().unwrap(), via: &via, steps: c["steps"].as_bool().unwrap(), wide: c["density"].as_str() == Some("wide"), lvls: &lvls, resolved: &resolved, texts: true };
         let cached = if c["hit"].as_bool().unwrap() { match kept.take() { Some((k, x)) if k == ckey => Some(x), _ => { eprintln!("contexte de voisins attendu absent"); None } } } else { None };
         let t = Instant::now();
         let (res, ctx) = graph(&recs, corridor, &call, cached);

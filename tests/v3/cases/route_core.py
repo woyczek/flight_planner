@@ -8,6 +8,9 @@ Rules covered
   * K1993 the speed of the Python engine changes no answer: the costs of a whole graph read once per request are the costs of
     planning.edge_cost (same numbers, same types, same errors), and the cycle collector paused during one computation is always
     given back (after an answer, after an error, and left off when it was off).
+  * K1995 on invented data the free-route graph of the Rust core (fra.Fra.graph) is Python's: the same edges in the same order, the same
+    dictionaries (keys in order, values and types, a gate shared by its entry and its exit), the same nodes, discards and neighbour
+    work, over the levels of one click; a list the core cannot reproduce to the bit, or a failing module, gives Python's graph.
   * K1994 a tweak of the pilot that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the
     graph: those fields are read by the cost of an edge only, never by what builds the graph; the graphs kept from one request to the
     next stay bounded.
@@ -231,9 +234,117 @@ def k1994(c):
     build = build.replace(build[build.index('cost_fields={'):build.index('\n', build.index('cost_fields={'))], '')
     builders = {'graph_build.build': build, 'Nav.terminal_gates': inspect.getsource(engine.Nav.terminal_gates), 'Nav.bridge_gap': inspect.getsource(engine.Nav.bridge_gap),
                 'Nav.no_network_anchor': inspect.getsource(engine.Nav.no_network_anchor), 'procedures.add_graph': inspect.getsource(procedures.Catalog.add_graph),
-                'fra.graph': ''.join(inspect.getsource(k.graph) for k in vars(fra).values() if isinstance(k, type) and 'graph' in vars(k))}
+                'fra.graph': ''.join(inspect.getsource(k.graph) for k in vars(fra).values() if isinstance(k, type) and 'graph' in vars(k)),
+                'rust_core.fra_graph': inspect.getsource(rust_core.fra_graph)}
     c.eq(sorted(k for k, v in builders.items() if 'def ' not in v), [], 'every builder is read', what='read')
     found = sorted((name, f) for name, src in builders.items() for f in graph_build.COST_ONLY if "'" + f + "'" in src)
     c.eq(found, [], 'nothing that builds the graph reads a field of the cost only', what='structure')
     c.eq((graph_build.KEEP, 'move_to_end' in build, 'while len(self._routing_base)>KEEP' in build, 'while len(self._fra_graph_cache)>KEEP' in build), (2, True, True, True),
          'two graphs kept (the head route and the level of the alternatives), the least recently served goes first', what='bounded')
+
+
+def _fra_world(fra):
+    """A Fra with no base: two invented free-route areas side by side on a grid (entry, exit, intermediate and terminal rows, level
+    orientations, a night window, a row with remarks, one point shared by both areas), and the Nav it reads."""
+    class Nav:
+        pass
+    nav = Nav()
+    nav.nodes, nav.ads = {}, {'XDEP': {'lat': 44.0, 'lon': 0.5}, 'XARR': {'lat': 47.6, 'lon': 6.2}}
+    nav.resolve = lambda k: k
+    nav.resolve_sequence = lambda via, s, e: [v for v in via if v in nav.nodes]
+    f = fra.Fra.__new__(fra.Fra)
+    f.nav, f.records, f._neigh, f.near_pairs, f.discards = nav, [], None, 0, []
+    roles = (('E', ''), ('X', ''), ('I', ''), ('EX', ''), ('', 'D'), ('', 'A'), ('I', ''))
+    flos = ('-', 'ODD', 'EVEN', 'EVEN/ODD', 'ODD/EVEN', 'ALL', '')
+    row = 1
+    for i in range(8):
+        for j in range(9):
+            key = f'Q{i}{j}'
+            nav.nodes[key] = {'id': key, 'lat': 43.5 + i * 0.55 + (j % 3) * 0.05, 'lon': -0.5 + j * 0.85}
+            areas = ('AREA1',) if j < 4 else ('AREA2',) if j > 4 else ('AREA1', 'AREA2')
+            for area in areas:
+                en, te = roles[(i + j) % len(roles)] if j != 4 else ('I', '')
+                f.records.append(dict(key=key, id=key, area=area, enroute=en, terminal=te, arr='XARR LFXX' if te == 'A' else '', dep='XDEP' if te == 'D' else '',
+                                      flos=flos[(i * 3 + j) % len(flos)], lower=(i % 3) * 5000 if (i + j) % 5 else 9500, upper=66000 if j % 4 else 34500,
+                                      time='22:00-06:00' if (i, j) == (2, 2) else 'H24', remarks='SEE NOTE' if (i, j) == (3, 6) else '', row=row, cycle='2026-12-04'))
+                row += 1
+    return f
+
+
+def _fra_run(fra, rust_core, module, records_edit=None):
+    """The graphs of one click (three levels, then wide, then with steps and a via) with the Rust core `module` (None: Python alone)."""
+    import datetime
+    f = _fra_world(fra)
+    if records_edit:
+        records_edit(f.records)
+    nav = f.nav
+    saved, hint = dict(rust_core._state), fra.LEVEL_HINT
+    rust_core._state.update(module=module, cause=None)
+    out = []
+    try:
+        when = datetime.datetime(2026, 12, 18, 10, 0)
+        fra.LEVEL_HINT = frozenset((290, 330, 360))
+        calls = [(290, (), False, 'normal'), (330, (), False, 'normal'), (360, (), False, 'normal'), (330, (), False, 'wide'), (360, ('Q35',), True, 'normal')]
+        for fl, via, steps, density in calls:
+            g = {'XDEP': [('Q00', {'route': 'DCT', 'nm': 1.0})]}
+            n0 = len(nav.nodes)
+            f.graph(g, 'XDEP', 'XARR', fl, when, via, steps, density)
+            ids, share = {}, []
+            norm = lambda x: [(k, type(v).__name__, repr(v)) for k, v in x.items()]
+            edges = [(u, [(v, norm(e)) for v, e in es]) for u, es in g.items()]
+            for es in g.values():
+                share += [ids.setdefault(id(e), len(ids)) for v, e in es]
+            new = list(nav.nodes)[n0:]
+            out.append((edges, share, new, all(nav.nodes[k] is nav.nodes[k.split('|')[0]] for k in new), list(f.discards), f.near_pairs))
+        state = dict(rust_core._state)
+    finally:
+        fra.LEVEL_HINT = hint
+        rust_core._state.clear()
+        rust_core._state.update(saved)
+    return out, state
+
+
+@case('K1995', 'Route engine, two engines: on invented data the free-route graph of the Rust core (fra.Fra.graph) is Python\'s — the same edges in the same order, the same dictionaries (keys in order, values and their types, a gate shared by its entry and its exit), the same nodes, discards and neighbour work, over the levels of one click; a list it cannot reproduce to the bit, or a failing module, gives Python\'s graph',
+      'K', static=True, tags=('route-core',),
+      rule='The user (18 Dec 2026): the strongest gain first; the ergonomist: no lot without the Python fallback and an equality case on invented data; a difference between the two engines is a blocking defect')
+def k1995(c):
+    engine, rust_core = _engine()
+    from route_engine import fra
+    python, _ = _fra_run(fra, rust_core, None)
+    c.eq((len(python), all(len(x[0]) > 20 for x in python), any(x[4] for x in python), python[-1][5] > python[0][5]), (5, True, True, True),
+         'Python alone: five graphs of one click, each with free-route edges, some entries or exits set aside for their level orientation, neighbour work counted', what='python')
+    c.eq(any(('chained', 'bool', 'True') in e for x in python for u, es in x[0] for v, e in es), True, 'the point shared by both areas chains them', what='chained')
+
+    class Broken:      # a module that fails as a panic would: Python's graph, the cause « error »
+        class FraRecs:
+            def __init__(self, *a):
+                raise RuntimeError('panne simulée')
+    lines = []
+    real = rust_core._journal
+    rust_core._journal = lines.append
+    try:
+        broken, state = _fra_run(fra, rust_core, Broken)
+    finally:
+        rust_core._journal = real
+    c.eq((broken == python, state['cause'], state['module'], len(lines)), (True, 'error', None, 1), 'a failing module: Python\'s graph, the closed code « error », the module set aside, one line to the journal', what='fallback')
+
+    module = rust_core.active()
+    if module is None:
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error'), True, 'no module compiled here (or another build): the graph is Python\'s', what='absent')
+        return
+    rust, state = _fra_run(fra, rust_core, module)
+    c.eq((state['cause'], state['module'] is module), (None, True), 'the compiled module served, without a fallback', what='rust used')
+    for k, (a, b) in enumerate(zip(rust, python)):
+        c.eq(a, b, f'graph {k + 1}: the same edges in the same order (keys, values, types), the same sharing of the gates, the same new nodes, discards and neighbour work', what=f'equality {k + 1}')
+
+    def floats(records):      # a floor written 9500.0: the core keeps whole feet only, Python builds this graph
+        records[0]['lower'] = float(records[0]['lower'])
+    seen = []
+    real = rust_core.fra_graph
+    rust_core.fra_graph = lambda *a: seen.append(real(*a)) or seen[-1]
+    try:
+        mixed, state = _fra_run(fra, rust_core, module, floats)
+        pure, _ = _fra_run(fra, rust_core, None, floats)
+    finally:
+        rust_core.fra_graph = real
+    c.eq((mixed == pure, all(x is NotImplemented for x in seen), state['cause']), (True, True, None), 'a list the core cannot reproduce to the bit: Python builds the graph, no fallback is recorded', what='guard')

@@ -1,7 +1,7 @@
 """Le cœur Rust du moteur de route (tools/route_core) : deux moteurs, Python reste la référence.
 
-La boucle d'essais des routes de rechange (`Nav.alternate_routes` : des recherches A* répétées sur le même graphe) passe par le module
-compilé `route_core_native` quand trois choses sont vraies : son fichier est là où la compilation locale le pose (CHEMIN, jamais un
+La boucle d'essais des routes de rechange (`Nav.alternate_routes` : des recherches A* répétées sur le même graphe) et le graphe de route
+libre (`fra.Fra.graph`, fra_graph) passent par le module compilé `route_core_native` quand trois choses sont vraies : son fichier est là où la compilation locale le pose (CHEMIN, jamais un
 chemin venu d'une requête ni d'une variable), il a été construit depuis les sources du dépôt (son empreinte = celle des fichiers de
 SOURCES), et l'appel aboutit. Sinon le moteur Python fait le calcul, comme avant : sans compilation locale, rien ne change.
 
@@ -14,8 +14,9 @@ Une recherche seule (`Nav._search`) reste en Python : convertir le graphe coûte
 Les réponses sont les mêmes au bit près, types compris (banc : tools/route_core/bench ; un cas sur des données inventées) ; les
 chemins rendus portent les arêtes du graphe Python elles-mêmes (le module rend des rangs d'arcs, jamais des copies).
 Maintenir les deux : une règle de la recherche ou des routes de rechange changée dans engine.py l'est aussi dans
-tools/route_core/src/core.rs, dans le même commit (tools/route_engine/README.md, « Deux moteurs »).
+tools/route_core/src/core.rs, une règle du graphe de route libre changée dans fra.py l'est dans tools/route_core/src/fra.rs, dans le même commit (tools/route_engine/README.md, « Deux moteurs »).
 """
+import array
 import importlib.machinery
 import importlib.util
 import sys
@@ -180,3 +181,106 @@ def alternates(nav, g, start, end, mandatory, count, require_fra):
         cap = max(1, min(100000, engine.STATE_CEIL - before)) if engine.STATE_CEIL is not None else 100000
         raise ValueError(f'Budget de recherche atteint ({cap:,} états). Ce résultat ne prouve pas l’absence de route ; réduire les contraintes ou examiner la couverture des bases.'.replace(',', ' '))
     return out
+
+
+def _fra_rows(module, fra):
+    """Les lignes de la liste de route libre converties pour le module, gardées sur l'objet Fra tant que c'est la même liste (même objet, même
+    longueur) : (FraRecs, états des lignes) ; None si une ligne sort de ce que le module reproduit au bit près (bornes ou numéro non entiers,
+    heures hors ASCII) : Python fait alors le graphe."""
+    records, nav = fra.records, fra.nav
+    kept = fra.__dict__.get('_rs_recs')
+    if kept is not None and kept[0] is records and kept[1] == len(records):
+        return kept[2]
+    out = None
+    whole = lambda x: x is None or type(x) is int
+    if all(whole(r['lower']) and whole(r['upper']) and type(r['row']) is int and isinstance(r['time'], str) and r['time'].isascii()
+           and all(isinstance(r[k], str) for k in ('key', 'id', 'area', 'enroute', 'terminal', 'arr', 'dep', 'flos')) for r in records):
+        pos = [nav.nodes[r['key']] for r in records]
+        recs = module.FraRecs([(r['key'], r['id'], r['area'], r['enroute'], r['terminal'], r['arr'], r['dep'], r['flos'], r['time']) for r in records],
+                              [r['lower'] for r in records], [r['upper'] for r in records], [bool(r['remarks']) for r in records], [r['row'] for r in records],
+                              [float(p['lat']) for p in pos], [float(p['lon']) for p in pos])
+        out = (recs, [r['key'] + '|FRA|' + r['area'] + '|' + str(r['row']) for r in records])
+    fra._rs_recs = (records, len(records), out)
+    return out
+
+
+def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
+    """fra.Fra.graph par le module : les mêmes arêtes, dans le même ordre, aux mêmes nœuds, faites ici depuis les lignes de Python (types et
+    objets de Python : une porte d'entrée et de sortie partagent leur dictionnaire comme en Python), les mêmes écartés et le même travail des
+    voisins ; ou NotImplemented : Python fait le graphe (module écarté, données hors de ce que le module reproduit, panne)."""
+    module = active()
+    if module is None:
+        return NotImplemented
+    F = sys.modules[type(fra).__module__]      # LEVEL_HINT, CORRIDOR_EXCESS_NM, orientation : lus au module de Fra, à l'appel (plan.levels pose LEVEL_HINT)
+    via = tuple(via)
+    if type(fl) is not int or not all(isinstance(v, str) for v in via) or not (isinstance(dep, str) and isinstance(arr, str)):
+        return NotImplemented
+    lvls = F.LEVEL_HINT if F.LEVEL_HINT and fl in F.LEVEL_HINT else frozenset((fl,))
+    if not all(type(x) is int for x in lvls):
+        return NotImplemented
+    try:
+        rows = _fra_rows(module, fra)
+    except BaseException as x:
+        if isinstance(x, (KeyboardInterrupt, SystemExit)):
+            raise
+        _drop('error', f'panne à la conversion de la route libre : {type(x).__name__}: {x}'[:300])
+        return NotImplemented
+    if rows is None:
+        return NotImplemented
+    recs, states = rows
+    nav = fra.nav
+    fra.discards = []
+    resolved = nav.resolve_sequence(via, nav.resolve(dep), nav.resolve(arr))      # comme Python, dans le même ordre (ses erreurs sont celles de Python)
+    dp, ap, rp = nav.ads[dep], nav.ads[arr], [(k, nav.nodes[k]) for k in resolved]
+    ckey = (dep, arr, via, when.isoformat(timespec='minutes'), bool(steps), density, lvls)
+    kept = fra._neigh      # LE contexte des voisins du clic (SOG-0587 : un seul gardé), de l'un ou l'autre moteur : chacun ne reprend que le sien
+    ctx = kept[1] if kept and kept[0] == ckey and isinstance(kept[1], module.FraCtx) else None
+    if ctx is None and len(lvls) > 1:
+        ctx = module.FraCtx()
+        fra._neigh = (ckey, ctx)
+    try:
+        kinds, rows_a, rows_b, dists, admitted, disc, pairs = recs.graph(float(F.CORRIDOR_EXCESS_NM), dep, arr, (float(dp['lat']), float(dp['lon'])), (float(ap['lat']), float(ap['lon'])), fl,
+                                                when.hour, when.minute, list(via), bool(steps), density == 'wide', sorted(lvls),
+                                                [(k, float(p['lat']), float(p['lon'])) for k, p in rp], ctx)
+    except BaseException as x:      # une panne du module : le repli, rien n'a été ajouté au graphe
+        if isinstance(x, (KeyboardInterrupt, SystemExit)):
+            raise
+        fra._neigh = None
+        _drop('error', f'panne pendant le graphe de route libre : {type(x).__name__}: {x}'[:300])
+        return NotImplemented
+    records, nodes = fra.records, nav.nodes
+    for i in admitted:
+        nodes[states[i]] = nodes[records[i]['key']]
+    for code, i in disc:
+        r = records[i]
+        role = 'E' if code == 0 else 'X'
+        fra.discards.append(dict(code='fra_entry_orientation' if code == 0 else 'fra_exit_orientation', area=r['area'], point=r['id'], fl=fl, parity=F.orientation(r['flos'], role)))
+    rows_a, rows_b, dists = array.array('I', rows_a), array.array('I', rows_b), array.array('d', dists)      # les colonnes du module (u32, u32, f64), ordre de la machine
+    gates, last, edges = {}, None, None      # last, edges : le nœud de l'arête précédente et sa liste (les directs d'un point se suivent)
+    for kind, a, b, d in zip(kinds, rows_a, rows_b, dists):
+        r = records[a]
+        if kind == 3:      # un direct : le dictionnaire de Python, clés dans le même ordre ; max et min rendent le premier à égalité, comme ici
+            u = states[a]
+            if u is not last:
+                last, edges = u, g.setdefault(u, [])
+            o = records[b]
+            rl, ol, ru, ou = r['lower'], o['lower'], r['upper'], o['upper']
+            edges.append((states[b], {'route': 'DCT', 'kind': 'FRA', 'fra_area': r['area'], 'nm': d, 'lower': rl if rl >= ol else ol, 'upper': ru if ru <= ou else ou,
+                                      'from_role': r['enroute'] or r['terminal'], 'to_role': o['enroute'] or o['terminal'], 'fra_rows': [r['row'], o['row']],
+                                      'source_cycle': r['cycle']}))
+            continue
+        last = None
+        if kind < 2:      # une porte : un seul dictionnaire par ligne, partagé par son entrée et sa sortie, comme en Python
+            gate = gates.get(a)
+            if gate is None:
+                gate = gates[a] = {'route': 'DCT', 'nm': 0, 'kind': 'FRA_GATE', 'fra_area': r['area'], 'lower': r['lower'], 'upper': r['upper']}
+            if kind == 0:
+                g.setdefault(r['key'], []).append((states[a], gate))
+            else:
+                g.setdefault(states[a], []).append((r['key'], gate))
+        else:
+            o = records[b]
+            g.setdefault(states[a], []).append((states[b], {'route': 'DCT', 'nm': 0, 'kind': 'FRA_GATE', 'fra_area': o['area'], 'lower': max(r['lower'], o['lower']),
+                                                            'upper': min(r['upper'], o['upper']), 'chained': True}))
+    fra.near_pairs += pairs
+    return g

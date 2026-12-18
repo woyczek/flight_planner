@@ -9,7 +9,7 @@ mod fra;
 
 use crate::core::*;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyFloat, PyInt, PyList};
+use pyo3::types::{PyBytes, PyDict, PyFloat, PyInt, PyList};
 use std::time::{Duration, Instant};
 
 /// Un graphe du moteur, converti.
@@ -180,9 +180,65 @@ impl RGraph {
     }
 }
 
+/// Les lignes de la liste de route libre (fra.Fra.records) et la position du point de chacune (nav.nodes), converties une fois par liste.
+#[pyclass(frozen)]
+struct FraRecs { recs: Vec<fra::Rec> }
+
+#[pymethods]
+impl FraRecs {
+    /// Colonnes de même longueur : textes (clé, nom, aire, rôle en route, rôle terminal, arrivées, départs, orientation, heures), bornes (None : absente),
+    /// remarques (vrai : la ligne ne sert pas), numéro de ligne, position.
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    fn new(text: Vec<(String, String, String, String, String, String, String, String, String)>, lower: Vec<Option<i64>>, upper: Vec<Option<i64>>, remarks: Vec<bool>,
+           row: Vec<i64>, lat: Vec<f64>, lon: Vec<f64>) -> PyResult<Self> {
+        let n = text.len();
+        if [lower.len(), upper.len(), remarks.len(), row.len(), lat.len(), lon.len()].iter().any(|&x| x != n) { return Err(pyo3::exceptions::PyValueError::new_err("colonnes de longueurs différentes")); }
+        let recs = text.into_iter().enumerate().map(|(i, (key, id, area, enroute, terminal, arr, dep, flos, time))| fra::Rec { key, id, area, enroute, terminal, arr, dep, flos,
+            lower: lower[i], upper: upper[i], time, remarks: remarks[i], row: row[i], cycle: String::new(), lat: lat[i], lon: lon[i] }).collect();
+        Ok(FraRecs { recs })
+    }
+    fn __len__(&self) -> usize { self.recs.len() }
+
+    /// fra.Fra.graph sans la mise en arêtes : (arcs dans l'ordre, en quatre colonnes d'octets — sortes (u8), lignes de départ et d'arrivée (u32), distances
+    /// (f64), ordre de la machine, lues par array.array —, lignes admises, écartés [(0 entrée | 1 sortie, ligne)], paires de voisins examinées). `ctx` : le contexte des voisins du clic (FraCtx), pris puis rendu ; None : rien n'est gardé.
+    #[pyo3(signature = (corridor, dep, arr, dep_pos, arr_pos, fl, hour, minute, via, steps, wide, lvls, resolved, ctx))]
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    fn graph(&self, py: Python<'_>, corridor: f64, dep: String, arr: String, dep_pos: (f64, f64), arr_pos: (f64, f64), fl: i64, hour: i64, minute: i64, via: Vec<String>, steps: bool,
+             wide: bool, lvls: Vec<i64>, resolved: Vec<(String, f64, f64)>, ctx: Option<&FraCtx>) -> PyResult<(Py<PyBytes>, Py<PyBytes>, Py<PyBytes>, Py<PyBytes>, Vec<usize>, Vec<(u8, usize)>, usize)> {
+        let cached = ctx.and_then(|c| c.0.lock().ok().and_then(|mut x| x.take()));
+        let (res, kept) = py.detach(|| {
+            let call = fra::Call { dep: &dep, arr: &arr, dep_pos, arr_pos, fl, hour, minute, via: &via, steps, wide, lvls: &lvls, resolved: &resolved, texts: false };
+            fra::graph(&self.recs, corridor, &call, cached)
+        });
+        if let Some(c) = ctx { if let Ok(mut x) = c.0.lock() { *x = Some(kept); } }
+        let n = res.seq.len();
+        let (mut kind, mut a, mut b, mut d) = (Vec::with_capacity(n), Vec::with_capacity(4 * n), Vec::with_capacity(4 * n), Vec::with_capacity(8 * n));
+        for &(k, x, y, z) in &res.seq {
+            kind.push(k);
+            a.extend_from_slice(&u32::try_from(x).map_err(|_| pyo3::exceptions::PyOverflowError::new_err("ligne"))?.to_ne_bytes());
+            b.extend_from_slice(&u32::try_from(y).map_err(|_| pyo3::exceptions::PyOverflowError::new_err("ligne"))?.to_ne_bytes());
+            d.extend_from_slice(&z.to_ne_bytes());
+        }
+        Ok((PyBytes::new(py, &kind).unbind(), PyBytes::new(py, &a).unbind(), PyBytes::new(py, &b).unbind(), PyBytes::new(py, &d).unbind(), res.admitted, res.disc, res.near_pairs))
+    }
+}
+
+/// Le contexte des voisins de route libre d'un clic (le `_neigh` de fra.Fra), gardé entre les niveaux du clic.
+#[pyclass(frozen)]
+struct FraCtx(std::sync::Mutex<Option<fra::NeighCtx>>);
+
+#[pymethods]
+impl FraCtx {
+    #[new]
+    fn new() -> Self { FraCtx(std::sync::Mutex::new(None)) }
+}
+
 #[pymodule]
 fn route_core_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<RGraph>()?;
+    m.add_class::<FraRecs>()?;
+    m.add_class::<FraCtx>()?;
     m.add("VERSION", env!("CARGO_PKG_VERSION"))?;
     m.add("SOURCES", env!("ROUTE_CORE_SOURCES"))?;      // l'empreinte des sources (build.rs) : rust_core.py la compare à celle du dépôt
     Ok(())

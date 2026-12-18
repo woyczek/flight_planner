@@ -72,9 +72,15 @@ pub struct NeighCtx { members: Vec<Member>, areas: Vec<(String, Vec<usize>)>, ce
     cand: FxHashMap<(String, i64, i64), Vec<usize>>, near: FxHashMap<usize, (Vec<f64>, Vec<usize>, Vec<u8>)> }
 
 pub struct Call<'a> { pub dep: &'a str, pub arr: &'a str, pub dep_pos: (f64, f64), pub arr_pos: (f64, f64), pub fl: i64, pub hour: i64, pub minute: i64, pub via: &'a [String],
-    pub steps: bool, pub wide: bool, pub lvls: &'a [i64], pub resolved: &'a [(String, f64, f64)] }
+    pub steps: bool, pub wide: bool, pub lvls: &'a [i64], pub resolved: &'a [(String, f64, f64)],
+    /// le banc compare `added` et `discards` ; le module ne lit que `seq`, `admitted` et `disc` (faux : ni l'un ni l'autre n'est rempli)
+    pub texts: bool }
 
-pub struct Result { pub added: FxHashMap<String, Vec<Added>>, pub discards: Vec<(&'static str, String, String, i64, String)>, pub near_pairs: usize }
+/// `seq` : les arcs dans l'ORDRE où Python les ajoute au graphe (sorte : 0 entrée, 1 sortie, 2 chaînage, 3 direct ; ligne de départ, ligne d'arrivée, distance),
+/// `admitted` : les lignes admissibles à ce niveau, dans l'ordre (leurs états deviennent des nœuds), `disc` : les écartés (0 entrée, 1 sortie ; ligne) ; le module
+/// Python refait ses arêtes depuis ses propres lignes (types et objets de Python), le banc compare `added`.
+pub struct Result { pub added: FxHashMap<String, Vec<Added>>, pub discards: Vec<(&'static str, String, String, i64, String)>, pub near_pairs: usize,
+    pub seq: Vec<(u8, usize, usize, f64)>, pub admitted: Vec<usize>, pub disc: Vec<(u8, usize)> }
 
 /// fra.Fra.graph. `cached` : le contexte d'un appel précédent du même calcul (même clé), ou None ; rend le contexte pour le suivant.
 pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) -> (Result, NeighCtx) {
@@ -93,7 +99,7 @@ pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) ->
             let t = tr(r.lat, r.lon);
             if !in_corridor(t) { continue; }
             if !c.lvls.iter().any(|&x| lo <= x * 100 && (c.steps || x * 100 <= hi)) { continue; }
-            members.push(Member { rec: i, state: format!("{}|FRA|{}|{}", r.key, r.area, r.row), tr: t });
+            members.push(Member { rec: i, state: if c.texts { format!("{}|FRA|{}|{}", r.key, r.area, r.row) } else { String::new() }, tr: t });      // l'état n'est écrit que pour le banc
         }
         let mut areas: Vec<(String, Vec<usize>)> = Vec::new();
         for (m, mem) in members.iter().enumerate() {
@@ -104,20 +110,23 @@ pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) ->
     } };
     let floor_ft = fl * 100;
     let mut added: FxHashMap<String, Vec<Added>> = FxHashMap::default();
+    let texts = c.texts;
     let mut push = |u: &str, a: Added| added.entry(u.to_string()).or_default().push(a);
     let mut discards = Vec::new();
+    let (mut seq, mut admitted, mut disc): (Vec<(u8, usize, usize, f64)>, Vec<usize>, Vec<(u8, usize)>) = (Vec::new(), Vec::new(), Vec::new());
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for (m, mem) in ctx.members.iter().enumerate() {
         let r = &recs[mem.rec]; let (lo, hi) = (r.lower.unwrap(), r.upper.unwrap());
         if !(lo <= floor_ft && (c.steps || floor_ft <= hi)) { continue; }
+        admitted.push(mem.rec);
         match groups.iter_mut().find(|x| x.0 == r.area) { Some(x) => x.1.push(m), None => groups.push((r.area.clone(), vec![m])) }
         let enter = (r.enroute.contains('E') && parity(&r.flos, fl, 'E')) || (r.terminal.contains('D') && airport_match(&r.dep, c.dep));
         let leave = (r.enroute.contains('X') && parity(&r.flos, fl, 'X')) || (r.terminal.contains('A') && airport_match(&r.arr, c.arr));
-        if !enter && r.enroute.contains('E') { if let Some(o) = orientation(&r.flos, 'E') { discards.push(("fra_entry_orientation", r.area.clone(), r.id.clone(), fl, o)); } }
-        if !leave && r.enroute.contains('X') { if let Some(o) = orientation(&r.flos, 'X') { discards.push(("fra_exit_orientation", r.area.clone(), r.id.clone(), fl, o)); } }
+        if !enter && r.enroute.contains('E') { if let Some(o) = orientation(&r.flos, 'E') { if texts { discards.push(("fra_entry_orientation", r.area.clone(), r.id.clone(), fl, o)); } disc.push((0, mem.rec)); } }
+        if !leave && r.enroute.contains('X') { if let Some(o) = orientation(&r.flos, 'X') { if texts { discards.push(("fra_exit_orientation", r.area.clone(), r.id.clone(), fl, o)); } disc.push((1, mem.rec)); } }
         let gate = |v: &str| Added { v: v.to_string(), kind: "FRA_GATE", area: r.area.clone(), nm: 0.0, lower: lo, upper: hi, chained: false, from_role: None, to_role: None, rows: None };
-        if enter { push(&r.key, gate(&mem.state)); }
-        if leave { push(&mem.state, gate(&r.key)); }
+        if enter { if texts { push(&r.key, gate(&mem.state)); } seq.push((0, mem.rec, mem.rec, 0.0)); }
+        if leave { if texts { push(&mem.state, gate(&r.key)); } seq.push((1, mem.rec, mem.rec, 0.0)); }
     }
     // le chaînage : un point intermédiaire commun à deux aires
     let mut shared: Vec<(String, Vec<usize>)> = Vec::new();
@@ -127,7 +136,8 @@ pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) ->
         let (ra, rb) = (&recs[ctx.members[a].rec], &recs[ctx.members[b].rec]);
         let (lo, hi) = (ra.lower.unwrap().max(rb.lower.unwrap()), ra.upper.unwrap().min(rb.upper.unwrap()));
         if ra.area != rb.area && lo <= hi {
-            push(&ctx.members[a].state, Added { v: ctx.members[b].state.clone(), kind: "FRA_GATE", area: rb.area.clone(), nm: 0.0, lower: lo, upper: hi, chained: true, from_role: None, to_role: None, rows: None });
+            seq.push((2, ctx.members[a].rec, ctx.members[b].rec, 0.0));
+            if texts { push(&ctx.members[a].state, Added { v: ctx.members[b].state.clone(), kind: "FRA_GATE", area: rb.area.clone(), nm: 0.0, lower: lo, upper: hi, chained: true, from_role: None, to_role: None, rows: None }); }
         }
     } } }
     let mut near_pairs = 0usize;
@@ -147,17 +157,16 @@ pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) ->
             if !ctx.near.contains_key(&m) {
                 // near_of
                 let (la, lo) = (r.lat.floor() as i64, r.lon.floor() as i64);
-                let candidates: Vec<usize> = if c.wide { ctx.areas.iter().find(|x| &x.0 == area).unwrap().1.clone() } else {
-                    let k = (area.clone(), la, lo);
-                    if !ctx.cand.contains_key(&k) {
-                        let cells = &ctx.cells[area]; let mut v = Vec::new();
-                        for x in la - 9..la + 10 { for y in lo - 16..lo + 17 { if let Some(cs) = cells.get(&(x, y)) { v.extend_from_slice(cs); } } }
-                        ctx.cand.insert(k.clone(), v);
-                    }
-                    ctx.cand[&k].clone() };
+                let k = (area.clone(), la, lo);
+                if !c.wide && !ctx.cand.contains_key(&k) {
+                    let cells = &ctx.cells[area]; let mut v = Vec::new();
+                    for x in la - 9..la + 10 { for y in lo - 16..lo + 17 { if let Some(cs) = cells.get(&(x, y)) { v.extend_from_slice(cs); } } }
+                    ctx.cand.insert(k.clone(), v);
+                }
+                let candidates: &[usize] = if c.wide { &ctx.areas.iter().find(|x| &x.0 == area).unwrap().1 } else { &ctx.cand[&k] };      // empruntés, jamais copiés
                 near_pairs += candidates.len();
                 let mut found: Vec<(f64, usize)> = Vec::new();
-                for &o in &candidates {
+                for &o in candidates {
                     let ro = &recs[ctx.members[o].rec];
                     if ro.key == r.key { continue; }
                     if !(ro.enroute.contains('X') || ro.enroute == "I" || (ro.terminal.contains('A') && airport_match(&ro.arr, c.arr))) { continue; }
@@ -200,11 +209,12 @@ pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) ->
                 let ro = &recs[ctx.members[o].rec];
                 let (lo, hi) = (r.lower.unwrap().max(ro.lower.unwrap()), r.upper.unwrap().min(ro.upper.unwrap()));
                 if lo > hi { continue; }
+                seq.push((3, ctx.members[m].rec, ctx.members[o].rec, d));
                 let role = |x: &Rec| Some(if x.enroute.is_empty() { x.terminal.clone() } else { x.enroute.clone() });
-                push(&ctx.members[m].state, Added { v: ctx.members[o].state.clone(), kind: "FRA", area: area.clone(), nm: d, lower: lo, upper: hi, chained: false,
-                    from_role: role(r), to_role: role(ro), rows: Some((r.row, ro.row)) });
+                if texts { push(&ctx.members[m].state, Added { v: ctx.members[o].state.clone(), kind: "FRA", area: area.clone(), nm: d, lower: lo, upper: hi, chained: false,
+                    from_role: role(r), to_role: role(ro), rows: Some((r.row, ro.row)) }); }
             }
         }
     }
-    (Result { added, discards, near_pairs }, ctx)
+    (Result { added, discards, near_pairs, seq, admitted, disc }, ctx)
 }

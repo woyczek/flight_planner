@@ -1,9 +1,9 @@
 # route_core — prototype Rust du moteur de route
 
 Le cœur Rust du moteur de route. Il porte en Rust des parties de `tools/route_engine`, ligne à ligne, et un banc vérifie qu'elles
-rendent **les mêmes résultats au bit près** que Python, appel par appel. Une seule partie est branchée : la boucle d'essais des routes de
-rechange, par le module `py/` (PyO3) et `tools/route_engine/rust_core.py`, avec repli sur Python (voir « Two engines » dans
-`tools/route_engine/README.md`). Le reste est porté et vérifié, pas encore branché.
+rendent **les mêmes résultats au bit près** que Python, appel par appel. Deux parties sont branchées : la boucle d'essais des routes de
+rechange et le graphe de route libre, par le module `py/` (PyO3) et `tools/route_engine/rust_core.py`, avec repli sur Python (voir « Two
+engines » dans `tools/route_engine/README.md`). Le reste est porté et vérifié, pas encore branché.
 
 Parties portées (`src/core.rs`) :
 

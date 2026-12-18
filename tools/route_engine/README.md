@@ -26,7 +26,8 @@ Jobs: `tools/regen/route.py` (`route/compute`, `route/import-rad`). Contract: `f
 ## Two engines (Python and the Rust core)
 
 The engine is half Python, half Rust for a while; **Python is the reference**. `rust_core.py` is the only switch: the trial loop of
-`Nav.alternate_routes` (repeated A* searches on the same graph) runs in the Rust core (`tools/route_core`, module `route_core_native`) when
+`Nav.alternate_routes` (repeated A* searches on the same graph) and the free-route graph (`fra.Fra.graph`: gates, chaining, directs to the
+chosen neighbours; the core gives the edges as row numbers in Python's order, Python writes its own dictionaries) run in the Rust core (`tools/route_core`, module `route_core_native`) when
 the module is compiled on the workstation, at the fixed place `tools/route_core/py/target/release/`, from the sources of the repository
 (its fingerprint is checked). Otherwise, and on any failure of the module, Python computes, the cause goes to the launcher's journal and
 `rust_core.status()` (engine used, cause of the last fallback as a closed code: `absent`, `sources`, `error`, `timeout`; the detail of an
@@ -39,8 +40,12 @@ more than the search.
   a pilot's install (Sécurisation, 18 Dec 2026: a delivery to pilots would need a child process, like `pdf_guard`). Cargo is never started by
   the launcher nor by a case. On Windows the launcher holds the module open: stop it before rebuilding. `target/` is the build folder: keep
   the checkout out of a synchronised folder (Synology Drive, OneDrive…), or exclude `target/` from the synchronisation.
-- **Memory:** nothing is kept: a graph is converted for one loop of alternate routes and dropped with it.
-- The Rust core serves in the launcher (the module `route_engine.engine`), not in `engine.py` run on its own (`python -m`): there Python computes.
-- **Maintain both:** a rule of the search or of the alternate routes changed in `engine.py` is changed in `tools/route_core/src/core.rs`
+- **Memory:** a graph is converted for one loop of alternate routes and dropped with it; the free-route list is converted once per list and
+  kept on its `Fra` (one copy), the neighbours of a click once per click (one kept, released with the graph caches, like Python's).
+- **Bit for bit:** a free-route list the core cannot reproduce exactly (limits or row numbers not whole numbers, hours outside ASCII) is
+  left to Python, without a fallback being recorded.
+- The alternate routes use the Rust core in the launcher (the module `route_engine.engine`), not in `engine.py` run on its own (`python -m`): there Python computes them.
+- **Maintain both:** a rule of the free-route graph changed in `fra.py` is changed in `tools/route_core/src/fra.rs` in the same commit (case K1995);
+  a rule of the search or of the alternate routes changed in `engine.py` is changed in `tools/route_core/src/core.rs`
   too, **in the same commit**; the bench (`tools/route_core/bench`, the user's flights, kept out of the repository) proves the two equal
   call by call, and case K1990 on invented data.

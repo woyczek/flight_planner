@@ -4,7 +4,7 @@ The workbooks do not provide area polygons or NPZ geometry; links remain candida
 """
 import array,collections,datetime as dt,gzip,heapq,json,math,re
 from pathlib import Path
-from . import geo      # SOG-0468 (3)
+from . import geo,rust_core      # SOG-0468 (3) ; le cœur Rust : le graphe de route libre quand le module est compilé sur le poste
 CORRIDOR_EXCESS_NM=250   # SOG-0161 : détour maximal d'un point FRA par rapport à un tronçon dep → passages → arr (recherche « normale »)
 LEVEL_HINT=None   # SOG-0587 : l'ensemble des niveaux du CLIC en cours (posé par plan.levels, rendu à None à sa fin) : les voisins de route libre de chaque point sont calculés UNE fois pour tous ces niveaux, la sélection est refaite par niveau ; None : le niveau seul
 FRA_FILE=None   # SOG-0081 : chemin de fra.json.gz posé par le travail du lanceur (data/route/fra.json.gz) ; None : à côté du module, comme RouteSim 2
@@ -75,6 +75,8 @@ class Fra:
     def airport_match(value,airport):return airport in re.findall(r'[A-Z0-9]{4}',value)
 
     def graph(self,g,dep,arr,fl,when,via=(),steps=False,density="normal"):
+        native=rust_core.fra_graph(self,g,dep,arr,fl,when,via,steps,density)      # les deux moteurs : le module rend le même graphe, sinon Python le fait ici (tools/route_core/src/fra.rs suit ce corps)
+        if native is not NotImplemented:return native
         nav=self.nav
         self.discards=[]      # SOG-0610 : les entrées et sorties écartées pour leur seule orientation de niveau, à ce niveau (`causes`)
         # SOG-0161 : les distances de ce graphe (des millions d'appels de nm) se calculent sur des positions dont le sinus et le cosinus sont faits une fois (même formule que engine.nm)
@@ -107,7 +109,7 @@ class Fra:
             return any(fast(a,q)+fast(q,b)-d<=CORRIDOR_EXCESS_NM for a,b,d in legs)
         lvls=LEVEL_HINT if LEVEL_HINT and fl in LEVEL_HINT else frozenset((fl,))      # SOG-0587 : les niveaux du CLIC (plan.levels les pose) ; hors d'un clic : le niveau seul, rien n'est gardé
         ckey=(dep,arr,tuple(via),when.isoformat(timespec='minutes'),bool(steps),density,lvls)
-        ctx=self._neigh[1] if self._neigh and self._neigh[0]==ckey else None
+        ctx=self._neigh[1] if self._neigh and self._neigh[0]==ckey and type(self._neigh[1]) is dict else None      # un contexte du cœur Rust (rust_core.fra_graph) n'est pas le sien
         if ctx is None:      # SOG-0587 : les points admissibles à l'UN des niveaux (la boîte, le couloir, l'heure et les remarques ne dépendent pas du niveau), dans l'ordre de la liste ; leurs voisins sont calculés UNE fois (`near`), pour tous les niveaux
             members=[]
             for r in self.records:
