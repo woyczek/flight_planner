@@ -5727,6 +5727,13 @@ def k1832(c):
     wrong = dict(matches, DDDDD=(lon_c + 0.1, lat_c))
     got_, why_, facts_ = G.fit_points(doc, wrong)
     c.eq((why_, got_ is not None, facts_.get('dropped'), facts_['n']), (None, True, ['DDDDD'], 3), 'one point that the base puts 8 km away from where the chart draws it is LEFT OUT (SOG-0963): the other three calibrate, the facts name it', what='off scale')
+    import random
+    import time
+    rnd = random.Random(7)
+    crowd = {'size': [595.0, 842.0], 'frame': None, 'marks': [[100.0 + rnd.random() * 400, 100.0 + rnd.random() * 600, 'P%04d' % i] for i in range(600)], 'uses': {'P%04d' % i: 1 for i in range(600)}, 'near': {}}
+    began = time.monotonic()
+    got6 = G.fit_points(crowd, {'P%04d' % i: (1.0 + rnd.random(), 48.0 + rnd.random()) for i in range(600)})
+    c.ok(got6[1] == 'points-disagree' and time.monotonic() - began < 2.0, str((got6[1], time.monotonic() - began)), 'six hundred named symbols that contradict each other: `points-disagree`, with no search (more than twenty-four), in a moment: the time of the child is not lost', what='crowd')
     c.eq(G.fit_points(doc, dict(wrong, CCCCC=(lon_c - 0.1, lat_c)))[1], 'points-disagree', 'two of four contradict: no majority, no calage: `points-disagree`', what='two off')
     c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
     c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')

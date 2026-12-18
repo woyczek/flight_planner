@@ -135,7 +135,8 @@ def fit_points(doc, matches):
         return None, 'few', facts
     ok, fit = _fits(pairs, matches)
     kept, dropped = pairs, []
-    if not ok:      # the symbols do not fit together: leave out the fewest that contradict the others (a minority, POINTS_MIN left at least), the best fit of that many
+    if not ok and len(pairs) <= 2 * POINTS_SEARCH_MAX:      # (more symbols than that: a page that is not a plan to calibrate, no search: `points-disagree`, and the time is that of ONE fit)
+    # the symbols do not fit together: leave out the fewest that contradict the others (a minority, POINTS_MIN left at least), the best fit of that many
         pool = pairs[:POINTS_SEARCH_MAX]
         for n_out in range(1, min(POINTS_DROP_MAX, len(pool) - POINTS_MIN) + 1):
             if len(pool) - n_out <= n_out or len(pairs) - n_out <= n_out:
