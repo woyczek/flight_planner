@@ -10,6 +10,7 @@ file other than the PDF and its output. A page whose second drawing was found al
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -127,12 +128,16 @@ def with_tracks(text, p, left, max_chars):
     return text[:-1] + ',"tracks":' + tracks + '}', left - len(tracks)
 
 
+PLAN_SECONDS = 30.0          # the time that the plans may take, at most: the child has 120 s in all (pdf_guard.TIMEOUT) for every page of the PDF, and loses EVERYTHING when it overruns
+CHILD_SECONDS = 120.0        # pdf_guard.TIMEOUT
+STARTED = time.monotonic()   # the child starts at its import
 PLAN_CHARS = 4000            # the facts of one plan: at most MAX_AXES axes of two ends each, a few hundred characters; the page keeps its calage whatever the plan costs
 
 
-def plans_of(path, pages):
+def plans_of(path, pages, clock=time.monotonic):
     """{ page number: { frame, axes } } for the pages of `pages` (the author's pages) whose second drawing was found, read from the PDF again (pdfplumber, the author's text records): only the plans that hold at least one
-    runway axis. Never raises: a page that cannot be read has no plan, and keeps its calage."""
+    runway axis. Never raises: a page that cannot be read has no plan, and keeps its calage. It has a BUDGET: at most PLAN_SECONDS, and at most half of what is left of the 120 s of the child, tested before
+    each page; past it the pages that are left have no plan and the answer comes whole."""
     frames = {}
     for n, p in enumerate(pages[:AUTO_PAGES], 1):
         cal = p.get('calibration') if isinstance(p, dict) else None
@@ -141,6 +146,7 @@ def plans_of(path, pages):
     if not frames:
         return {}
     out = {}
+    deadline = clock() + min(PLAN_SECONDS, max(0.0, CHILD_SECONDS - (clock() - STARTED)) / 2)
     if str(HERE / 'report-vfr') not in sys.path:
         sys.path.insert(0, str(HERE / 'report-vfr'))
     try:
@@ -151,6 +157,8 @@ def plans_of(path, pages):
         reader = PdfReader(path)
         with pdfplumber.open(path) as pdf:
             for n, rects in frames.items():
+                if clock() > deadline:
+                    break
                 try:
                     _text, records = vac_auto.text_records(reader.pages[n - 1], pdf.pages[n - 1].height)
                     plan = vac_plan_facts.read_page(pdf.pages[n - 1], records, rects)

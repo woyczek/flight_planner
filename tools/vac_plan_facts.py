@@ -7,6 +7,7 @@ SIA prints only the two numbers (« 10 », « 28 »), so this reader pairs them 
 
 Pure functions on plain lists (`axes_of`), and one reader of a page (`read_page`, pdfplumber and the author's text records, called by `tools/pdf_vac_child.py` only). Coordinates are those of the author's
 reader: points from the TOP-LEFT of the page, as drawn (the MediaBox after /Rotate). Bounded: every list and every loop has its ceiling, and an object that is not of the expected form is left aside."""
+import itertools
 import math
 import re
 
@@ -174,7 +175,7 @@ def read_page(plumber_page, records, frames):
     """The plan of ONE page of a VAC, { frame: [x0, top, x1, bottom], axes: [...] } or { why }: `frames` are the rectangles under the calibrated map (`blankBoundsPdf`), the plan is the one that holds the axes; two that do
     are ambiguous (`two-plans`). `records` are the text records of the author's reader (`vac_auto.text_records`). Never raises on a page it cannot read."""
     try:
-        objects = [dict(o) for items in (plumber_page.curves, plumber_page.lines, plumber_page.rects) for o in items][:MAX_OBJECTS]
+        objects = [dict(o) for o in itertools.islice(itertools.chain(plumber_page.curves, plumber_page.lines, plumber_page.rects), MAX_OBJECTS)]      # only MAX_OBJECTS are copied
         found = [(f, read_frame(objects, records, f)) for f in frames[:4]]
     except (AttributeError, TypeError, ValueError):
         return {'why': 'unreadable'}

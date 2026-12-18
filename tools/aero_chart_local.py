@@ -349,7 +349,10 @@ def check_auto(pages):
         if 'circuits' in p:
             check_circuits(p['circuits'])
         if 'plan' in p:
-            check_plan(p['plan'], p['size'], p['cal'])
+            try:
+                check_plan(p['plan'], p['size'], p['cal'])
+            except A.Refused:
+                del p['plan']      # a plan that does not pass is dropped ALONE: the page keeps its calage, and the file of local sources keeps its other pages
         if 'epoch' in p:      # the child read this page at an epoch that this build does not understand: the calage is kept, the circuits are not (and the manifest says which epoch it was)
             if 'circuits' in p or A._int(p['epoch'], 1, MAX_EPOCH) in CIRCUIT_UNDERSTOOD:
                 raise A.Refused('bad-value')

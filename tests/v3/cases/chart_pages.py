@@ -8249,16 +8249,19 @@ def k1951(c):
     c.eq(out, [['ok', None], ['ok', {'absent': 1, 'stale': 0, 'other': 2}], ['refused', None], ['refused', None], ['refused', None], ['refused', None]], 'the frame takes `notApplied` as the three whole counts or refuses', what='frame')
 
 
-def _plan_pdf(strips, words, gray=()):
+def _plan_pdf(strips, words, gray=(), pages=1):
     """A one-page PDF of 420 x 600 points with black runway strips (x, top, length, width: filled rectangles, top-left points as the reader gives them) and words (text, x, top of the base line) in Helvetica 8: what the reader of the plan reads."""
     def esc(r):
         return r.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
     ops = ['0 g'] + [f'{x} {600 - top - w} {n} {w} re f' for x, top, n, w in strips] + ['0.7 g'] + [f'{x} {600 - top - w} {n} {w} re f' for x, top, n, w in gray] + ['0 g']
     ops += [f'BT /F1 8 Tf {x} {600 - y} Td ({esc(s)}) Tj ET' for s, x, y in words]
     body = '\n'.join(ops).encode('latin-1')
-    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    kids = [6 + i for i in range(pages)]
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [' + b' '.join(b'%d 0 R' % k for k in kids) + b'] /Count %d >>' % pages,
             b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 600] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-            b'<< /Length %d >>\nstream\n' % len(body) + body + b'\nendstream', b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+            b'<< /Length %d >>\nstream\n' % len(body) + body + b'\nendstream', b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'] + [
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 600] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>'] * pages
+    objs[1] = b'<< /Type /Pages /Kids [' + b' '.join(b'%d 0 R' % k for k in kids) + b'] /Count %d >>' % pages
     out, offs = b'%PDF-1.4\n', []
     for i, o in enumerate(objs, 1):
         offs.append(len(out))
@@ -8344,20 +8347,16 @@ def k1954(c):
     bad['end key more'] = {**plan, 'axes': [{'ends': [{'runway': '10', 'xy': [60.0, 441.2], 'x': 1}, plan['axes'][0]['ends'][1]], 'width': 4.4}]}
     bad['number'] = {**plan, 'axes': [{'ends': [{'runway': '37', 'xy': [60.0, 441.2]}, {'runway': '19', 'xy': [257.0, 441.2]}], 'width': 4.4}]}
     bad['not a dict'] = [plan]
-    refused = {}
+    kept = {}
     for name, p in bad.items():
-        try:
-            L.auto_of(page(p), 1)
-            refused[name] = 'accepted'
-        except ValueError:
-            refused[name] = 'refused'
-    c.eq(sorted(k for k, v in refused.items() if v != 'refused'), [], 'every plan that is not of the closed form refuses the page: ' + ', '.join(bad), what='refused')
+        got = L.auto_of(page(p), 1)
+        kept[name] = ('plan' in got, got['cal'] is not None)
+    c.eq({k: v for k, v in kept.items() if v != (False, True)}, {}, 'a plan that is not of the closed form is dropped ALONE: the page keeps its calage (' + ', '.join(bad) + ')', what='dropped')
     nocal = json.dumps({'size': [420, 595], 'cal': {k: v for k, v in cal.items() if k not in ('mapFrameBoundsPdf', 'blankBoundsPdf')}, 'plan': plan})
-    try:
-        L.auto_of(nocal, 1)
-        c.ok(False, '', 'a plan on a page with no second drawing is refused', what='no blank')
-    except ValueError:
-        pass
+    got = L.auto_of(nocal, 1)
+    c.eq(('plan' in got, got['cal'] is not None), (False, True), 'a plan on a page with no second drawing is dropped, the calage kept', what='no blank')
+    stored = [{'page': 1, 'size': [420, 595], 'cal': ok['cal'], 'plan': bad['not reciprocal']}, {**ok, 'page': 2}]
+    c.eq([('plan' in p) for p in L.check_auto(stored)], [False, True], 'in the file of local sources too: one bad plan loses that plan, never the file, never the other pages', what='file')
     c.eq(L.check_auto([ok]), [ok], 'the stored form of the pages (the file of local sources) takes the plan back', what='stored')
     c.ok(('vac_plan_facts.py',) in L.TOOL_FILES, '', 'the reader of the plan is part of the fingerprint of the readers: a change of it reads the charts again', what='fingerprint')
     # the child
@@ -8377,3 +8376,23 @@ def k1954(c):
         got = V.plans_of(str(path), [{'calibration': {'blankBoundsPdf': [frame]}}])
     c.eq(sorted(got), [1], 'the plan of page 1 is read from the PDF', what='read')
     c.eq(L.auto_of(V.with_plan(json.dumps({'size': [420, 600], 'cal': cal}), got[1], 100000), 1)['plan']['axes'][0]['ends'][0]['runway'], '10', 'and what the child writes is what the parent takes back, end to end', what='round trip')
+    # the time: the plans have a budget (30 s, and half of what is left of the 120 s of the child), tested before each page
+    import vac_plan_facts
+    now = [0.0]
+    asked = []
+    former = vac_plan_facts.read_page
+
+    def slow(*_a):
+        asked.append(len(asked) + 1)
+        now[0] += 40.0      # the first page eats more than the budget
+        return {'frame': frame, 'axes': plan['axes']}
+    vac_plan_facts.read_page = slow
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'three.pdf'
+            path.write_bytes(_plan_pdf([(60, 439, 197, 4.4)], [('10', 48, 444), ('28', 262, 444)], pages=3))
+            late = V.plans_of(str(path), [{'calibration': {'blankBoundsPdf': [frame]}}] * 3, clock=lambda: now[0] + V.STARTED)
+    finally:
+        vac_plan_facts.read_page = former
+    c.eq((sorted(late), asked), ([1], [1]), 'a page that passes the budget: the pages that are left have no plan, are not even read, and the answer comes whole (the child keeps its 120 s for the calages)', what='budget')
+    c.eq(V.PLAN_SECONDS < V.CHILD_SECONDS / 2, True, 'the budget of the plans is under half of the time of the child', what='half')
