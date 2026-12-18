@@ -490,6 +490,7 @@ export const TX = {
     navaids: ['Balises', 'Beacons', 'Funkfeuer', 'Radioayudas'],
     fixes: ['Points des voies', 'Airway points', 'Flugwegpunkte', 'Puntos de aerovía'],
     vrp: ['Points de report VFR', 'VFR reporting points', 'VFR-Meldepunkte', 'Puntos de notificación VFR'],
+    circ: ['Tours de piste VFR', 'VFR circuits', 'VFR-Platzrunden', 'Circuitos VFR'],
     obstacles: ['Obstacles', 'Obstacles', 'Hindernisse', 'Obstáculos'],
     mora: ['Altitudes minimales (MORA)', 'Minimum altitudes (MORA)', 'Mindesthöhen (MORA)', 'Altitudes mínimas (MORA)'],
     cities: ['Villes', 'Towns', 'Städte', 'Ciudades'],
@@ -860,6 +861,24 @@ export const TX = {
   ],
   // couche « Procédures » (V3_SPECIFICATION § 10.22) : légende (une ligne par niveau), ligne de la carte du terrain (le niveau, puis la
   // raison d'AeroCatalogue.COVERAGE quand le catalogue du cadre la donne, « périmé », et les procédures détenues)
+  // la légende des tracés VFR, sous « Tours de piste VFR » (l'ergonome, 18 déc. 2026) : une ligne par état DESSINÉ sur la Carte
+  lgVfr: {
+    reviewed: ['Tracé VFR relu', 'VFR track, reviewed', 'VFR-Strecke, geprüft', 'Trazado VFR revisado'],
+    unreviewed: ['Tracé VFR lu sur la carte VAC, à vérifier', 'VFR track read on the VAC chart, to be checked',
+      'VFR-Strecke von der VAC-Karte gelesen, zu prüfen',
+      'Trazado VFR leído en la carta VAC, por verificar'
+    ],
+    // le tour du fichier d'extraction, dessiné en schéma (l'ergonome, 18 déc. 2026)
+    schema: ['Tour de piste schématique : forme non publiée', 'Schematic circuit: shape not published',
+      'Schematische Platzrunde: Form nicht veröffentlicht',
+      'Circuito esquemático: forma no publicada'
+    ],
+    route: ['Itinéraire VFR, tracé non lu : droite entre les points de report',
+      'VFR route, track not read: straight line between the reporting points',
+      'VFR-Route, Strecke nicht gelesen: Gerade zwischen den Meldepunkten',
+      'Itinerario VFR, trazado no leído: recta entre los puntos de notificación'
+    ]
+  },
   lgCov: {
     green: ['Terrain dont les procédures sont détenues', 'Aerodrome whose procedures are held',
       'Flugplatz, dessen Verfahren vorliegen', 'Aeródromo cuyos procedimientos se tienen'

@@ -84,6 +84,8 @@ export const tt = (row, v) => S.ctx.t(row, v);
  *  la couche générale, le terrain survolé, l'épinglé, le départ et l'arrivée en vue VFR. Les tours de piste et les flèches de main suivent la vue VFR,
  *  pas cette case. Sans profil lu : cochée (le dessin d'avant). */
 export const vrpOn = () => S?.profile?.elements?.vrpPoints !== false;
+/** La case « Tours de piste VFR » (l'ergonome, 18 déc. 2026) : les traits des tours de piste et les mains ; comme « Points de report VFR », cochée d'origine. */
+export const circOn = () => S?.profile?.elements?.vfrCircuits !== false;
 /** Les vues VFR de la Carte : la famille des modes VFR (ses seuils de zoom, layers.js), et pour le contenu VFR d'un terrain (SOG-0959, l'ergonome, 18 déc. 2026 :
  *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
 export const VFR_MODES = Object.freeze(['vfr', 'topo']);

@@ -15386,14 +15386,16 @@ _D418_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits
 
 
 def _d418(c, o):
-    """The Map at 390 in its VFR view, the card of LFXA (the flight's departure, runway 32 chosen in Fuel) pinned with the invented answers of
+    """The Map at 390 in its VFR view, the card of LFXA (the flight's departure, runway 32 chosen in Fuel, or the first runway drawn when 32 is not) pinned with the invented answers of
     `o`: vac (vacCircuits ; { answer } : the answer of the launcher to base/charts { action: 'circuits' }, read by the REAL chart_pages.circuits, D425), relu (vacTraces), xml (the extraction file), chart (chartState), runways (the base), compiled (vfrRoutes: the VAC
     chart read, None = no chart). Returns the lines of the card and the strokes drawn for LFXA."""
     c.page.set_viewport_size({'width': 390, 'height': 844})
     f = flight()
     # an invented aerodrome (the relay, 14 Dec 2026: no invented hand on a real aerodrome), the flight's departure
     pts = [{'id': 'LFXA', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
-    f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': '32'}, 'arr': {}})
+    # the runway chosen is one the bench draws (the ergonomist, 18 Dec 2026: « Départ : piste 32 » under a drawing of 05/23 made the eye judge on an inconsistency)
+    rwy = '32' if not o.get('runways') or '32' in o['runways'] else o['runways'][0]
+    f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy}, 'arr': {}})
     c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False,
            aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
                        'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
@@ -19583,4 +19585,68 @@ def k2008(c):
     c.js(_STATE_JS)
     r = c.js("""async () => { try { return await window.__mp.S.ctx.aerodb.vacFound('LFXB') } catch (e) { return 'threw: ' + e } }""")
     c.eq(r, {'state': 'no-launcher'}, 'no launcher by construction: « no-launcher », never an exception (red before: threw a TypeError)', what='vacFound')
+    c.check_errors()
+
+
+# the legend of the VFR tracks under « Tours de piste VFR » (the layers of the Map): the names in order, which legend lines, and whether each swatch is painted
+_K2005_PANEL = """() => { const L = window.__mp.S.layersEl, keys = [...L.querySelectorAll('input[data-layer]')].map(i => i.dataset.layer), box = L.querySelector('input[data-layer=circ]'),
+  ul = L.querySelector('[data-circ-lg]');
+  const painted = cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true; return false };
+  return { after: keys[keys.indexOf('vrp') + 1] || null, checked: box ? box.checked : null, name: box ? box.closest('label').textContent.trim() : null,
+    shown: !!ul && !ul.hidden, lines: ul ? [...ul.querySelectorAll('li')].map(li => [li.dataset.lg, li.textContent.trim(), painted(li.querySelector('canvas'))]) : [],
+    row: (() => { if (!box || !ul || ul.hidden) return null; const lb = box.closest('label').getBoundingClientRect(), set = box.closest('label').parentElement.getBoundingClientRect(),
+      v = L.querySelector('input[data-layer=vrp]').closest('label').getBoundingClientRect(), u = ul.getBoundingClientRect();
+      return { full: lb.width > set.width * .9, below: lb.top >= v.bottom - 1, under: u.top >= lb.bottom - 1, indent: Math.round(ul.querySelector('li i').getBoundingClientRect().left - lb.left) } })() } }"""
+
+
+@case('K2005', 'The VFR tracks are said where the pilot lights them: a box « Tours de piste VFR » right under « Points de report VFR », checked by default, that rules the '
+      'circuits AND the hands; under it, one line per state DRAWN, a swatch painted by the common painter then its name (relu, à vérifier); unchecked: neither stroke nor '
+      'hand, and the tag of the Map no longer speaks of them', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0960, the fact « plein = relu, creux = à vérifier : un code muet »): (b) a box under « Points de report VFR », same behaviour; '
+           'the three lines with a swatch, only the states drawn; the words « Tracé VFR relu », « Tracé VFR lu sur la carte VAC, à vérifier », « Itinéraire VFR, tracé '
+           'non lu : droite entre les points de report »; nothing generalised to the other lines')
+def k2005(c):
+    mixed = {'state': 'ok', 'traces': [_K1968_GOOD, _K1968_TODO]}
+    kinds, warn, strokes, tags = _k1924(c, {'found': mixed, 'runways': ['05', '23'], 'vac': _vac(('05', 'md', ['MD']))})
+    c.eq(c.js("() => (document.querySelector('.mp-dbody .mp-ad-proc[data-proc=dep] > span') || {}).textContent?.replace(/\\s+/g, ' ').trim()"), 'Départ : piste 05',
+         'the bench: the runway chosen is one that is drawn', what='bench runway')
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl.querySelector('input[data-layer=circ]')", timeout=4000, what='the box « Tours de piste VFR » (red before: none)')
+    c.wait(400)
+    p = c.js(_K2005_PANEL)
+    c.eq([p['after'], p['checked'], p['name']], ['circ', True, 'Tours de piste VFR'], 'right under « Points de report VFR », checked by default', what=str(p))
+    got = {k: [t, on] for k, t, on in p['lines']}
+    c.eq(p['shown'], True, 'the legend is shown: tracks are drawn', what='legend shown')
+    c.eq(got.get('reviewed'), ['Tracé VFR relu', True], 'the solid track of the page judged good: its line, its swatch painted', what=str(p['lines']))
+    c.eq(got.get('unreviewed'), ['Tracé VFR lu sur la carte VAC, à vérifier', True], 'the hollow track of the page not judged: its line, its swatch painted',
+         what=str(p['lines']))
+    c.eq([k for k, _, _ in p['lines']], [k for k in ('reviewed', 'unreviewed', 'schema', 'route') if k in got], 'in the order relu, à vérifier, schéma, droite', what='order')
+    # the ergonomist, 18 Dec 2026: the box takes the whole row (both columns), under « Points de report VFR », its swatches indented under it (red before: right column)
+    r = p['row'] or {}
+    c.eq([r.get('full'), r.get('below'), r.get('under'), (r.get('indent') or 0) >= 20], [True, True, True, True], 'the whole row, its legend indented under it', what=str(r))
+    c.js("() => { const b = window.__mp.S.layersEl.querySelector('input[data-layer=circ]').closest('label'); b.scrollIntoView({ block: 'center' }); return true }")
+    c.wait(400)
+    c.shot(f'K2005b_legend_{c.width}_{c.lang}.png')
+    c.eq(_arrows(c)['list'], [['05', 'right', 'vac']], 'the hand of runway 05 while the box is checked', what='hand on')
+    # unchecked: no stroke, no hand, no word of them on the map
+    c.tap('input[data-layer=circ]')
+    c.wait(600)
+    st = c.js(_K1968_DRAW, 'LFXA')
+    c.eq([st['solid'], st['hollow']], [0, 0], 'unchecked: the found tracks are not drawn', what=str(st))
+    c.eq(_arrows(c)['list'], [], 'unchecked: no hand either', what='hand off')
+    c.js(_DCT_HOOK)
+    c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1200)
+    tags = c.js("() => [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))]")
+    c.ok(not any('relu' in t or 'vérifier' in t for t in tags) or got.get('route'), str(tags), 'the tag no longer speaks of the circuits (unless a sequence is drawn)', what='tag')
+    q = c.js(_K2005_PANEL)
+    c.ok(all(k == 'route' for k, _, _ in q['lines']), str(q['lines']), 'the legend says only what is still drawn', what='legend off')
+    drawn = c.js("""() => { const o = window.__mp.S.lgVfrNow; return o ? [...o] : null }""")
+    c.ok(drawn is not None and 'reviewed' not in drawn, str(drawn), 'no reviewed track drawn any more', what='drawn')
+    # the tour of the extraction file, drawn as a schema: its own line (the ergonomist, 18 Dec 2026; red before: no line)
+    _k1924(c, {'xml': _D418_XML('left'), 'runways': ['05', '23']})
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the extraction tour')
+    q = c.js(_K2005_PANEL)
+    c.eq(q['lines'], [['schema', 'Tour de piste schématique\u202f: forme non publiée', True]], 'the schematic tour: its line, its swatch painted', what=str(q['lines']))
     c.check_errors()

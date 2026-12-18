@@ -14,7 +14,8 @@ import {
   dLon,
   nmTxt,
   vrpOn,
-  vfrView
+  vfrView,
+  circOn
 } from './state.js';
 import {
   unwrapLons
@@ -58,7 +59,8 @@ import {
 } from './circuits.js';
 import {
   paint,
-  paintVertex
+  paintVertex,
+  traceSwatch
 } from './lib/trace_paint.js'; // le trait des séquences : le peintre et sa table, jamais un style écrit ici
 import {
   hideTips,
@@ -282,7 +284,7 @@ function vacTone(icao, v, map = false) {
   // map : l'étiquette de la CARTE, sur ce que la carte dessine (SOG-0946, l'ergonome, 18/12) — points et séquences selon la case « Points de report VFR »,
   // tours de piste et mains en vue VFR ; rien de dessiné, rien à dire. La fiche, elle, liste tout : sa ligne garde la règle entière
   const pts = !map || vrpOn(),
-    circ = !map || vfrView();
+    circ = !map || vfrView() && circOn(); // « Tours de piste VFR » éteinte : l'étiquette ne parle plus des tours ni des mains
   if (!pts && !circ) return '';
   // SOG-0855 (l'ergonome, 14 déc. 2026) : UNE règle sur TOUS les éléments VFR dessinés du terrain (points, séquences, tracés, mains) — au moins un élément automatique non validé :
   // « à vérifier » ; sinon tous relus par un humain : « relu » ; sinon (des mains d'une époque validée du lecteur, seules ou avec du relu) : rien. Les mains dessinées sont celles de
@@ -604,6 +606,19 @@ function vfrShown() {
 export function drawVfr(ctx, toC) {
   const ads = vfrShown();
   S.vfrHits = [];
+  S.lgVfrNow = new Set(); // les états de tracé dessinés à ce tour (la légende sous « Tours de piste VFR » : circLegendSync)
+  try {
+    drawVfrAds(ctx, toC, ads);
+  } finally {
+    const k = [...S.lgVfrNow].sort().join(',');
+    if (k !== S.lgVfrKey) {
+      S.lgVfrKey = k;
+      circLegendSync();
+    }
+  }
+}
+/** Les terrains VFR montrés, dessinés (drawVfr). */
+function drawVfrAds(ctx, toC, ads) {
   if (!ads.size) return;
   ctx.save();
   ctx.lineJoin = 'round';
@@ -642,6 +657,7 @@ export function drawVfr(ctx, toC) {
           if (q) runs[runs.length - 1].push(q);
           else if (runs[runs.length - 1].length) runs.push([]);
         }
+        S.lgVfrNow.add(read ? 'unreviewed' : 'route');
         paint(ctx, toC, {
           aircraft: 'fixed', // une séquence ne porte pas encore de famille : noir, la couleur par défaut de la table
           kind: 'route',
@@ -662,7 +678,7 @@ export function drawVfr(ctx, toC) {
       }
     }
     drawCircuits(ctx, toC, icao); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
-    if (vfrView()) drawHandArrows(ctx, toC,
+    if (vfrView() && circOn()) drawHandArrows(ctx, toC,
       icao
     ); // SOG-0958 : le test de vue ici, le peintre n'en a plus (Cartes l'appelle avec ses pistes) ; SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), à l'encre de sa famille (SOG-0957)
     ctx.font = '700 11px Arial,sans-serif';
@@ -730,6 +746,37 @@ export function vfrTags(ctx, toC, pl) {
         ctx.fillStyle = vfrCol();
         ctx.fillText(t, r.x0, r.cy);
         ctx.restore();
+      }
+    });
+  }
+}
+
+/** La légende des tracés VFR sous la case « Tours de piste VFR » (l'ergonome, 18 déc. 2026 : le pilote apprend un trait là où il l'allume ; la forme de la légende de
+ *  Maintenance › Cartes, un échantillon peint par le peintre commun puis le nom) : une ligne par état DESSINÉ sur la Carte à ce tour (« ne dit que ce qui est dessiné »),
+ *  dans l'ordre relu, à vérifier, droite entre points de report ; rien de dessiné : la liste est cachée. Écrite seulement quand elle change. */
+const LG_ORDER = ['reviewed', 'unreviewed', 'schema', 'route'];
+export function circLegendSync() {
+  const ul = S?.layersEl?.querySelector('[data-circ-lg]');
+  if (!ul) return;
+  const on = LG_ORDER.filter(k => S.lgVfrNow?.has(k)),
+    key = `${on.join(',')}|${S.ctx.lang?.() || ''}|${S.theme?.dark ? 1 : 0}`;
+  if (ul.dataset.key === key) return;
+  ul.dataset.key = key;
+  ul.hidden = !on.length;
+  ul.innerHTML = on.map(k => `<li data-lg="${k}"><i aria-hidden="true"><canvas data-swatch="${k}"></canvas></i><span>${esc(tt(TX.lgVfr[k]))}</span></li>`).join('');
+  const dpr = window.devicePixelRatio || 1,
+    w = 28,
+    h = 12;
+  for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    traceSwatch(ctx, 0, 0, w, h, null, {
+      state: cv.dataset.swatch === 'route' ? 'schema' : cv.dataset.swatch,
+      theme: {
+        bg: S.theme?.bg,
+        dark: !!S.theme?.dark
       }
     });
   }

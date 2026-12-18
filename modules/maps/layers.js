@@ -50,7 +50,8 @@ import {
 } from './sheet_view.js';
 import {
   releaseAd,
-  pinAd
+  pinAd,
+  circLegendSync
 } from './vfr.js';
 import {
   consultSet
@@ -257,7 +258,7 @@ const flightProfile = () => withRepo(builtinProfile());
  *  (les fonctions de ce fichier tournent après le chargement des bibliothèques de la Carte, comme MapsRender). */
 const asGroups = () => window.SiaAero.LAYER_GROUPS;
 /** Cases du contenu Couches, dans l'ordre de la SPEC § 6.7 (« Autour de la route seulement » en dernier). */
-const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp',
+const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp', 'circ',
   'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
 ];
 /** Le groupe « Selon le vol », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
@@ -316,6 +317,7 @@ export function layerDefaults(B) {
     navaids: E('navaids'),
     fixes: E('airwaysLow') || E('airwaysHigh'),
     vrp: E('vrpPoints'),
+    circ: true, // « Tours de piste VFR » : cochée d'origine dans tous les modes, comme les points de report (les tours ne se dessinent qu'en vue VFR)
     obstacles: E('obstacles'),
     mora: E('mora'),
     cities: !!B.cities || E('agglos'),
@@ -377,6 +379,7 @@ export function effectiveProfile() {
     navaids: L.navaids,
     fixes: L.fixes,
     vrpPoints: L.vrp,
+    vfrCircuits: L.circ !== false, // un choix gardé avant la case : cochée
     obstacles: L.obstacles,
     mora: L.mora,
     graticule: L.graticule,
@@ -473,7 +476,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span data-detail-v></span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
-${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}
+${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : ''}`).join('')}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
@@ -533,6 +536,7 @@ export function fillLayers() {
       if (lab && lab.title !== tip) lab.title = tip;
     }
   }
+  circLegendSync(); // les lignes à échantillon sous « Tours de piste VFR »
   const why = S.layersEl.querySelector('.mp-corr-why'),
     note = S.layersEl.querySelector('.mp-cx-note');
   if (why && why.hidden === !!S.corrForced) why.hidden = !S.corrForced;

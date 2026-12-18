@@ -20,7 +20,8 @@ import {
   esc,
   tt,
   vrpOn,
-  vfrView
+  vfrView,
+  circOn
 } from './state.js';
 import {
   TX
@@ -659,6 +660,7 @@ const ARROW = 22,
 export function handArrows(icao, toC, runways = null, given = null) {
   const own = Array.isArray(runways);
   if (given && !own) return []; // hors de la Carte, aucune piste à soi : aucune flèche
+  if (!given && !circOn()) return []; // sur la Carte, la case « Tours de piste VFR » éteinte : aucune main (l'ergonome, 18 déc. 2026)
   if (!own) loadRunways(icao);
   const V = given ? givenVerdict(given) : circuitVerdict(icao, true),
     hands = new Map();
@@ -834,13 +836,16 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     };
   // SOG-0946 (l'ergonome, 18/12) : un tour de piste se dessine en vue VFR seulement (§ 16) ; un itinéraire entre points de report suit la case « Points de
   // report VFR » (vrpOn)
-  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : vfrView();
+  // la case « Tours de piste VFR » (circOn, l'ergonome, 18 déc. 2026) commande les traits des tours, comme « Points de report VFR » les itinéraires
+  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : vfrView() && circOn(),
+    lg = st => S.lgVfrNow?.add(st); // la légende des tracés VFR : l'état dessiné (vfr.js circLegendSync)
   // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d’autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste dessus, même état creux (l'ergonome, 18 déc. 2026 :
   // le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
   if (under !== (V.draw === 'found')) return;
   if (V.draw === 'read') { // relu valide > XML : jamais les deux
     for (const t of V.read.filter(shown)) {
       const v = t.altitude || t.height;
+      lg('reviewed');
       paint(ctx, toC, {
         aircraft: t.aircraft,
         kind: t.kind,
@@ -859,28 +864,35 @@ export function drawCircuits(ctx, toC, icao, under = false) {
   // verdict est PAR PAGE — les tracés d'une page jugée bonne PLEINS (« relu »), ceux d'une page non jugée creux, chacun dans son état sur le même terrain (un geste de
   // validation ne retire jamais d'information) ; une page jugée fausse : rien (AeroDB ne la sert pas)
   if (V.draw === 'found') {
-    for (const t of vfrView() ? V.found : []) paint(ctx, toC, {
-      aircraft: 'fixed',
-      kind: 'circuit',
-      segments: t.segments,
-      arrows: [],
-      label: null
-    }, {
-      state: t.good ? 'reviewed' : 'unreviewed',
-      theme
-    });
+    for (const t of vfrView() && circOn() ? V.found : []) {
+      lg(t.good ? 'reviewed' : 'unreviewed');
+      paint(ctx, toC, {
+        aircraft: 'fixed',
+        kind: 'circuit',
+        segments: t.segments,
+        arrows: [],
+        label: null
+      }, {
+        state: t.good ? 'reviewed' : 'unreviewed',
+        theme
+      });
+    }
     return;
   }
-  for (const c of vfrView() ? V.xml : []) paint(ctx, toC, {
-    aircraft: c.aircraft,
-    kind: 'circuit',
-    segments: [c.closed && c.points.length ? [...c.points, c.points[0]] : c.points],
-    arrows: 'branch',
-    label: c.altitude ? `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` : null
-  }, {
-    state: 'schema', // un tour du fichier d'extraction est un schéma, pas un tracé lu (l'ergonome, 14 déc. 2026)
-    theme
-  });
+  // le tour du fichier d'extraction : un schéma, sa ligne de légende « Tour de piste schématique : forme non publiée » (l'ergonome, 18 déc. 2026)
+  for (const c of vfrView() && circOn() ? V.xml : []) {
+    lg('schema');
+    paint(ctx, toC, {
+      aircraft: c.aircraft,
+      kind: 'circuit',
+      segments: [c.closed && c.points.length ? [...c.points, c.points[0]] : c.points],
+      arrows: 'branch',
+      label: c.altitude ? `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` : null
+    }, {
+      state: 'schema', // un tour du fichier d'extraction est un schéma, pas un tracé lu (l'ergonome, 14 déc. 2026)
+      theme
+    });
+  }
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
 function readLines(items) {

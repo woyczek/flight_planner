@@ -201,6 +201,13 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-layers .mp-layer-mission[hidden],[data-module="maps"] .mp-layers [data-lm][hidden]{display:none}
 [data-module="maps"] .mp-layers .mp-lm-title{grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px solid var(--sog-border);font-weight:600}
 [data-module="maps"] .mp-layers label{display:flex;gap:8px;align-items:center;min-height:32px}
+/* la légende des tracés VFR sous « Tours de piste VFR » (la forme de Maintenance › Cartes : échantillon puis nom) : toute la largeur, sous sa case */
+[data-module="maps"] .mp-layers .mp-circ-row{grid-column:1/-1}
+[data-module="maps"] .mp-circ-lg{grid-column:1/-1;list-style:none;margin:0 0 6px;padding:0 0 0 26px;color:var(--sog-muted);font-size:var(--sog-size-s,.9em)}
+[data-module="maps"] .mp-circ-lg[hidden]{display:none}
+[data-module="maps"] .mp-circ-lg li{display:flex;align-items:center;gap:8px;min-height:22px}
+[data-module="maps"] .mp-circ-lg i{flex:none;width:28px;height:12px}
+[data-module="maps"] .mp-circ-lg canvas{display:block;width:28px;height:12px}
 /* SOG-0845 : la case garde sa taille, à la souris comme au doigt (un libellé sur deux lignes la faisait rétrécir) */
 [data-module="maps"] .mp-layers input[type="checkbox"]{flex:none}
 @media (pointer:coarse),(max-width:700px){
