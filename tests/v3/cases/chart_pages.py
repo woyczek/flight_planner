@@ -7991,3 +7991,16 @@ def k1950(c):
                   "const a=[ok,{...ok,tracks:{toExport:2,exported:1,delivered:3}},{...ok,tracks:{toExport:2,exported:1}},{...ok,tracks:{toExport:-1,exported:0,delivered:0}},{...ok,tracks:{toExport:1,exported:0,delivered:0,x:1}}].map(x=>CP.acceptDelivery(x));"
                   "return a.map(x=>[x.state,x.tracks||null]);")
     c.eq(out, [['ok', None], ['ok', {'toExport': 2, 'exported': 1, 'delivered': 3}], ['refused', None], ['refused', None], ['refused', None]], 'the plan of the frame takes the three counts of the tracks, all or none', what='frame plan')
+
+
+@case('K1912', 'A card that belongs to more procedures than the queue carries says so (SOG-0954): `links` stays at 8, and `linksMore` is the number cut — never a silent truncation; a card with 8 or fewer has no `linksMore`', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026): a SID chart often belongs to more than 8 procedures; cutting in silence would make procedures missing under the card')
+def k1912(c):
+    card = {'sha256': sha('qm'), 'page': 1, 'icao': 'LFZZ', 'kind': 'SID', 'status': 'uncalibrated', 'georef': None, 'print': 'a' * 64}
+    answer = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': [card, {**card, 'page': 2}, {**card, 'page': 3}], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+    mk = lambda n: [{'id': f'P{k}', 'by': ['chart']} for k in range(n)]  # noqa: E731
+    pages = {'state': 'ok', 'pages': [{'sha256': sha('qm'), 'page': 1, 'procedures': mk(12)}, {'sha256': sha('qm'), 'page': 2, 'procedures': mk(8)}, {'sha256': sha('qm'), 'page': 3, 'procedures': mk(9)}]}
+    got = _cp_run(c, "const answer=" + json.dumps(answer) + ",pages=" + json.dumps(pages) + ";const api={aerodromes:async q=>[{icao:q.icao}],chartPages:async k=>pages};"
+                  "const q=await CP.queue(async()=>answer,api,{links:['LFZZ']});return q.cards.map(x=>[x.links.length,x.linksMore===undefined?null:x.linksMore]);")
+    c.eq(got, [[8, 4], [8, None], [8, 1]], 'twelve procedures: eight carried, four said; eight: no mark; nine: one said', what='more')

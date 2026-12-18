@@ -1394,15 +1394,23 @@
       if (r?.state !== 'ok' || !Array.isArray(r.pages)) continue;
       for (const p of r.pages) held.set(`${icao}:${p.sha256}:${p.page}`, (Array.isArray(p.procedures) ? p.procedures : []).filter(x => plain(x) && typeof x
         .id === 'string' && x.id.length <= 200 && !BAD.test(x.id) &&
-        Array.isArray(x.by)).slice(0, 8).map(x => ({
+        Array.isArray(x.by)).map(x => ({
         id: x.id,
         by: x.by.filter(w => ['pdf', 'name', 'chart'].includes(w))
       })));
     }
-    return cards.map(c => asked.includes(c.icao) && !own(c, 'drawing') ? {
-      ...c,
-      links: held.get(`${c.icao}:${c.sha256}:${c.page}`) || []
-    } : c);
+    // 8 liens au plus par carte ; ce qui est coupé est DIT (`linksMore`), jamais tu : une carte de SID en porte souvent plus
+    return cards.map(c => {
+      if (!asked.includes(c.icao) || own(c, 'drawing')) return c;
+      const all = held.get(`${c.icao}:${c.sha256}:${c.page}`) || [];
+      return {
+        ...c,
+        links: all.slice(0, 8),
+        ...(all.length > 8 ? {
+          linksMore: all.length - 8
+        } : {})
+      };
+    });
   }
   /** La file : acceptQueue(la réponse du lanceur) puis les terrains (par `api.aerodromes`) ; `job` est le travail du lanceur de CE poste (ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read() de chart_pages.js. */
   async function queue(job, api, o = {}) {
