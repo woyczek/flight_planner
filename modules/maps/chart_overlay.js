@@ -176,8 +176,7 @@ export function layTap(id, rows, done) {
   if (!row) return;
   if (S.laid?.id === id) return unlay(done);
   unlay();
-  lay(row, done);
-  layFrame(S.laid);
+  lay(row, done); // SOG-0967 : la caméra ne bouge pas (« Voir » cadre, à la demande du pilote)
 }
 
 /** Poser une carte : la pastille tout de suite, puis l'original lu, dessiné et placé. */
@@ -478,8 +477,8 @@ export function laidSeen(L = S?.laid) {
 }
 
 /** Ce que la planche ne doit pas rencontrer (l'ergonome, 14 déc. : « le bord nord de la planche passe derrière le bandeau ») : la hauteur du BANDEAU de la carte posée en haut de la carte et celle de la
- *  FEUILLE visible en bas (au téléphone : de sa poignée au bas de la carte ; sans poignée à l'écran, rien), en pixels de la carte, plus `edge` de marge (30 px au cadrage, 0 pour savoir si la planche
- *  est entière dans ce qui se voit) ; la marge seule à gauche et à droite. Chaque marge est bornée à 40 % de la carte, pour que le cadrage reste possible. */
+ *  FEUILLE visible en bas (au téléphone : de sa poignée au bas de la carte ; sans poignée à l'écran, rien), en pixels de la carte, plus `edge` de marge (30 px au
+ *  cadrage de « Voir ») ; la marge seule à gauche et à droite. Chaque marge est bornée à 40 % de la carte, pour que le cadrage reste possible. */
 function framePad(edge = 30) {
   const m = S?.map,
     r = m?.getContainer?.().getBoundingClientRect(),
@@ -502,32 +501,10 @@ function framePad(edge = 30) {
   };
 }
 
-/** La carte posée est-elle ENTIÈRE dans ce qui se voit de la carte ? (la boîte de ses coins, projetée, dans la vue moins le bandeau en haut et la feuille en bas : une planche dont le bord nord passe
- *  derrière le bandeau n'est pas entière) */
-function laidInside(L) {
-  const m = S?.map;
-  if (!L || !m?.project || !m.getContainer) return true;
-  const [
-    [w, s],
-    [e, n]
-  ] = laidBounds(L),
-    q = [
-      [w, n],
-      [e, n],
-      [e, s],
-      [w, s]
-    ].map(c => m.project(c)), // les quatre coins : la carte peut être tournée
-    r = m.getContainer().getBoundingClientRect(),
-    p = framePad(0);
-  return Math.min(...q.map(c => c.x)) >= p.left && Math.max(...q.map(c => c.x)) <= r.width - p.right && Math.min(...q.map(c => c.y)) >= p
-    .top && Math.max(...q.map(c => c.y)) <= r.height - p.bottom;
-}
-
-/** Poser une planche CADRE la carte sur elle (l'ergonome, 14 déc. : le pilote qui touche « Superposer » veut la voir) : déjà entière dans ce qui se voit (hors du bandeau et de la feuille), la vue ne bouge pas ;
- *  sinon le même cadrage que « Voir » (layGo : 30 px, le bandeau et la feuille en plus). La note « Carte posée hors de l'écran. » reste pour le cas d'un déplacement à la main. */
-function layFrame(L) {
-  if (L && S?.laid === L && L.corners && !laidInside(L)) layGo();
-}
+/* SOG-0967 (l'utilisateur, woyczek/flight_planner#1, 18 déc. 2026 : « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » /
+ * « ne plus afficher en transparence ». Ça nuit à l'ergonomie. ») : poser ou retirer une carte garde la caméra telle quelle, centre et zoom — le cadrage à la pose
+ * (l'ergonome, 14 déc.) est retiré. Cadrer reste un geste du pilote : « Voir » de la pastille (layGo) ; posée entièrement hors de l'écran, la note « Carte posée
+ * hors de l'écran. » le propose (awayNote). */
 
 /** Amener la vue sur la carte posée : un geste du pilote (la Carte ne revient plus d'elle-même sur le vol, comme après un déplacement à la main). */
 export function layGo() {

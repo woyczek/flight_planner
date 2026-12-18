@@ -9450,11 +9450,11 @@ _D385_VIEW = r"""() => { const S = window.__mp.S, v = S.map.getBounds(), c = S.m
 _D385_TITLE = 'NANTES ATLANTIQUE — CARTE D’APPROCHE ET D’ATTERRISSAGE À VUE INVENTÉE POUR LE CAS'
 
 
-@case('D385', 'The laid chart (SOG-0843 lot 4, the relay 9 Dec): the chip starts with what tells the chart apart, « LFRS · VAC », whole, the name after it is what the ellipsis eats; its two marks on one line when they fit; laid while whole in the view, the view stays; laid otherwise, the view is framed on it and nothing is said; moved away by hand while the chart is read, the floating note « Carte posée hors de l’écran. » with « Voir », which brings the view onto the chart (a move of the pilot); touching the chip’s title brings it too; « × » withdraws the note', 'D',
+@case('D385', 'The laid chart (SOG-0843 lot 4, the relay 9 Dec): the chip starts with what tells the chart apart, « LFRS · VAC », whole, the name after it is what the ellipsis eats; its two marks on one line when they fit; laid, the view never moves (SOG-0967); laid wholly off the screen, or moved away by hand while the chart is read, the floating note « Carte posée hors de l’écran. » with « Voir », which brings the view onto the chart (a move of the pilot); touching the chip’s title brings it too; « × » withdraws the note', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0843 lot 4, the relay's three points of 9 Dec (the ergonomist's review of D384): the head of the chip (aerodrome · kind) before the name; the marks on one line when "
-           "they fit, else stacked; a note with « Voir » when the chart lies wholly off the screen, the chip's title brings the view. The ergonomist, 14 Dec: « Superposer » frames the "
-           "chart like « Voir » unless it is already whole in what is seen; the note remains for a move by hand")
+           "they fit, else stacked; a note with « Voir » when the chart lies wholly off the screen, the chip's title brings the view. The ergonomist's framing of 14 Dec is withdrawn by the "
+           "user (SOG-0967, woyczek/flight_planner#1, 18 Dec 2026): « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » »")
 def d385(c):
     import base64
     pdf = _d384_pdf()
@@ -9499,15 +9499,18 @@ def d385(c):
     c.eq([m['center'], m['told'], m['note']], [before, [], None], 'laid on the screen: the view does not move, no note', what='on screen')
     c.tap('.mp-lay-chip [data-lay-off]')
     c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
-    # 2. laid while the view is far from it: the view is framed on the chart, without a note
+    # 2. laid while the view is far from it: the view does not move (SOG-0967, the user: « Ne pas recentrer la carte (zoom surtout) »), the note offers « Voir »
     c.js(_D385_FAR)
     c.js("() => { window.__mp.S.userMoved = false; return true }")
     c.wait(300)
+    far0 = c.js(_D385_VIEW)['center']
     c.tap(vac)
     c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='laid from far away')
-    c.wait(400)
+    c.until("() => !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"] [data-act]')", timeout=15000, what='the note')
     m = c.js(_D385_VIEW)
-    c.eq([m['covers'], m['moved'], m['told'], m['note']], [True, True, [], None], 'the view is framed on the chart, as a move of the pilot; no note', what='framed')
+    c.eq([m['center'], m['covers'], m['moved'], m['note']], [far0, False, False, ['Carte posée hors de l’écran.', 'Voir']],
+         'the view stays where the pilot left it, the note offers « Voir » (the framing of 14 Dec withdrawn, SOG-0967)', what='not framed')
+    c.js("() => { window.__d385.length = 0; return true }")   # the notes told so far: step 2 bis counts its own
     c.tap('.mp-lay-chip [data-lay-off]')
     c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
     # 2 bis. moved away by hand while the chart is read: the view stays where the pilot put it, the note says so with « Voir »
@@ -16550,13 +16553,18 @@ def d417(c):
     c.wait(300)
     c.shot(f'D417_two_sheets_{c.width}.png')      # the ergonomist's screen: a terrain with two sheets, two rows, « Superposer » each
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], 'the key of a row is its sheet (the file and the page), the page never said', what='keys')
-    c.js("() => { window.__mp.S.map.jumpTo({ center: [8.0, 40.0], zoom: 6 }); return true }")      # the view is far from the sheet: laying it FRAMES the map on it (the ergonomist, 14 Dec)
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [8.0, 40.0], zoom: 6 }); return true }")      # the view is far from the sheet
     c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
     c.until("() => window.__d417.calls.length === 1", timeout=8000, what='the second sheet asked')
-    c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000, what='the map framed on the sheet laid')
+    # laying never moves the view (SOG-0967, the user, 18 Dec 2026: « Ne pas recentrer la carte (zoom surtout) »); « Voir » of the chip frames it, the pilot's gesture
+    c.until("() => !!document.querySelector('.mp-lay-chip [data-lay-go]')", timeout=8000, what='the chip of the sheet laid')
+    c.eq(c.js("() => { const m = window.__mp.S.map, k = m.getCenter(); return [+k.lng.toFixed(3), +k.lat.toFixed(3), +m.getZoom().toFixed(2)] }"), [8.0, 40.0, 6.0],
+         'laid far away: the view stays where the pilot left it (SOG-0967)', what='view kept')
+    c.tap('.mp-lay-chip [data-lay-go]')
+    c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000, what='« Voir » frames the map on the sheet laid')
     c.eq([c.js("() => window.__d417.calls"), c.js(_D417_LAYS)], [[[a, 2]], [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Retirer', 'true']]],
          'the original asked by (file, page) of the row touched; its gesture says « Retirer », the other row stays « Superposer »', what='second laid')
-    # the framing leaves the banner and the visible sheet free (the ergonomist, 14 Dec: « le bord nord de la planche passe derrière le bandeau »): the north edge of the plate is UNDER the banner,
+    # the framing of « Voir » leaves the banner and the visible sheet free (the ergonomist, 14 Dec: « le bord nord de la planche passe derrière le bandeau »): the north edge of the plate is UNDER the banner,
     # the south edge above the sheet, whatever their height (red before: padding 30 px all round, the north edge behind the banner)
     u = c.js(_D417_UNDER)
     c.ok(u['chipBottom'] is not None and u['north'] >= u['chipBottom'] - 1 and u['south'] <= u['sheetTop'] + 1, u,
@@ -16958,12 +16966,18 @@ def d431(c):
          'nothing of what the published points confirm, nor AeroDB’s precise reason, is said on the Map (facts for Maintenance › Cartes)', what='no reason')
     if c.lang == 'fr':
         c.shot(f'D431_approches_{c.width}.png')
-    # the IAC laid is SEEN and the view FRAMES it: the view taken far away, then « Superposer » on the ILS
+    # the IAC laid: the view taken far away, then « Superposer » on the ILS — the view stays (SOG-0967), « Voir » frames it
     c.js("() => { window.__mp.S.map.jumpTo({ center: [8.0, 40.0], zoom: 6 }); return true }")
     r = c.js(_D431_LAY, ['ILS RWY 27'])
     c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the IAC laid and drawn')
+    # SOG-0967 (the user, 18 Dec 2026: « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » »): laid far away, the view stays and the
+    # note offers « Voir »; the chip's title (« Voir ») frames it, the gesture that asks for it
+    c.until("() => !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-away\"] [data-act]')", timeout=15000, what='the note « Carte posée hors de l’écran. »')
+    c.eq(c.js("() => { const m = window.__mp.S.map, k = m.getCenter(); return [+k.lng.toFixed(3), +k.lat.toFixed(3), +m.getZoom().toFixed(2)] }"), [8.0, 40.0, 6.0],
+         '« Superposer » far from the chart: the view does not move (SOG-0967)', what='view kept')
+    c.tap('.mp-lay-chip [data-lay-go]')
     c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000,
-            what='the view framed on the IAC laid (red before: the view stayed where it was)')
+            what='« Voir » of the chip frames the IAC laid')
     L = c.js(_D384_LAID)
     c.eq([L['n'], L['opacity']], [1, 0.55], 'the IAC drawn on the map, at 55 %, the common start (its source and its layer)', what='laid')
     c.eq(c.js("() => document.querySelector('.mp-lay-chip .mp-lay-auto')?.textContent.replace(/[\\u00a0\\u202f]/g, ' ')"),
@@ -19056,4 +19070,56 @@ def k1962(c):
     c.js("() => { const S = window.__mp.S; S.runways = new Map(S.runways).set('LFXA', %s); return true }" % json.dumps(_K1962_RW))
     vfr, auto = c.js(_K1962_VFR, 'vfr'), c.js(_K1962_VFR, 'auto')
     c.eq(vfr - auto, 4, f'drawVfr keeps the test: the two arrows in the VFR view, none in auto ({vfr} curves against {auto})', what='drawVfr')
+    c.check_errors()
+
+
+# SOG-0967 (the user, woyczek/flight_planner#1, on essai 37846e4f4a at 1855 px: « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence »
+# / « ne plus afficher en transparence ». Ça nuit à l’ergonomie. »): « Superposer » and « Retirer » keep the camera as it is, centre and zoom
+_K1965_CAM = "() => { const m = window.__mp.S.map, c = m.getCenter(); return [Math.round(c.lng * 1e6) / 1e6, Math.round(c.lat * 1e6) / 1e6, Math.round(m.getZoom() * 1e4) / 1e4] }"
+_K1965_TAP = r"""([t]) => { const li = [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].find(l => (l.querySelector('.mp-fl-t')?.textContent || '').startsWith(t));
+  const b = li.querySelector('[data-lay]'); const was = b.getAttribute('aria-label'); b.click(); return was }"""
+
+
+@case('K1965', 'SOG-0967: « Superposer » and « Retirer » of a chart keep the camera as it is — centre and zoom — even when the chart is larger than the view; '
+      '« Voir » (the chip, the note) stays the gesture that frames it', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The user, woyczek/flight_planner#1 (essai 37846e4f4a, 1855 px): « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » / « ne plus '
+           'afficher en transparence ». Ça nuit à l’ergonomie. » The relay, 18 Dec 2026: « le geste de transparence d\'une carte posée garde la caméra telle quelle, centre et '
+           'zoom ». Invented aerodrome and charts')
+def k1965(c):
+    import base64
+    pdf = _d384_pdf()
+    c.page.set_viewport_size({'width': 1855, 'height': 1000})
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    _d431_card(c, {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()})
+    # the pilot's view: close in on the aerodrome, the chart larger than the view
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.62, 46.47], zoom: 11.3 }); return true }")
+    c.wait(500)
+    cam = c.js(_K1965_CAM)
+    c.eq(c.js(_K1965_TAP, ['ILS RWY 27']), 'Superposer', 'the row offers « Superposer »', what='offer')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the IAC laid and drawn')
+    c.wait(600)
+    c.eq(c.js(_K1965_CAM), cam, '« Superposer »: the camera as the pilot left it, centre and zoom (red before: the view framed on the whole chart, zoomed out)', what='lay')
+    c.shot(f'K1965_superposer_{c.width}.png')
+    c.js(_K1965_TAP, ['ILS RWY 27'])
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    c.wait(600)
+    c.eq(c.js(_K1965_CAM), cam, '« Retirer »: the camera does not move either', what='unlay')
+    # laid then another chart laid in its place: the camera stays too
+    c.js(_K1965_TAP, ['ILS RWY 27'])
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the ILS laid again')
+    c.js(_K1965_TAP, ['NDB RWY 09 — feuille 1'])
+    c.until(f"() => ({_D384_LAID})().on && /NDB/.test(document.querySelector('.mp-lay-chip .mp-lay-n')?.textContent || '')", timeout=20000, what='another chart laid in its place')
+    c.wait(600)
+    c.eq(c.js(_K1965_CAM), cam, 'another chart laid in place of the first: the camera stays', what='swap')
+    # « Voir » of the chip still frames the chart: the gesture that asks for it
+    c.tap('.mp-lay-chip [data-lay-go]')
+    c.wait(500)
+    c.ok(c.js(_K1965_CAM) != cam, str(c.js(_K1965_CAM)), '« Voir » of the chip frames the chart (the pilot asks for it)', what='Voir')
     c.check_errors()

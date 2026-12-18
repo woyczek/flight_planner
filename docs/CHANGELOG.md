@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: laying or taking away a chart no longer moves the view** (SOG-0967, the user, woyczek/flight_planner#1: « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » »). « Superposer », « Retirer » and another chart laid in place of the first keep the centre and the zoom; « Voir » on the chip frames the chart, and the note « Carte posée hors de l’écran. » offers it when the chart lies wholly off the screen. Case K1965; D385, D417 and D431 follow.
+
 - **Map: the hand painter is shared with Cartes** (SOG-0958, the ergonomist, 18 Dec 2026). `handArrows` and `drawHandArrows` take the runways their caller draws, so Maintenance › Cartes can draw the hands on its sheet with the Map's own painter; the view test moves to the Map's `drawVfr`. Nothing changes on the Map. Case K1962.
 
 - **Map: the card's VFR sentence only when it lists something extracted** (SOG-0957, the ergonomist, 18 Dec 2026). « Extrait des cartes VAC, à vérifier… » is written on the aerodrome card only above extracted points, sequences, or the status and notes of the analysis; hands read alone or a circuit alone no longer bring it, their circuit line says it. The tag « VFR, à vérifier » of the Map is unchanged. Case K1963.
