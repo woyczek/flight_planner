@@ -4631,7 +4631,9 @@ export const TX = {
       'die Basis des Zyklus wurde seitdem neu aufgebaut', 'la base del ciclo ha sido reconstruida desde entonces'
     ],
     'no-source': ['pas de source', 'no source', 'keine Quelle', 'sin fuente'],
-    partial: ['incomplet : {n} sur {of}', 'incomplete: {n} of {of}', 'unvollständig: {n} von {of}', 'incompleto: {n} de {of}'],
+    partial: ['incomplet : {n} sur {of} terrains', 'incomplete: {n} of {of} aerodromes', 'unvollständig: {n} von {of} Flugplätzen',
+      'incompleto: {n} de {of} aeródromos'
+    ], // SOG-0952 : l'unité s'écrit (les terrains dont les points VFR sont construits ; « {d} sur {n} cartes » est un autre compte)
     'unknown-cycle': ['cycle inconnu pour {n} (à refaire)', 'cycle unknown for {n} (redo)', 'Zyklus für {n} unbekannt (neu erstellen)',
       'ciclo desconocido para {n} (rehacer)'
     ],
