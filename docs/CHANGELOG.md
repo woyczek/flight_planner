@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **The Map can ask the tracks that the reader found on a VAC, not reviewed — `aerodb.vacFound(icao)`** (SOG-0957, K1917; `frame/aerodb/chart_candidates.js`). The current calibrated pages of the VAC of an aerodrome give their found tracks in [lon, lat], through the corners of the calage of each page; a page with no calage, a stale page, a chart that is not a VAC, or a track that leaves the earth serves nothing. No kind, no hand, no aircraft is guessed: the reader gives none. The reviewed tracks (`vacTraces`) are untouched.
+
 - **Every circuit row of a VAC says the family of the aircraft it is for** (SOG-0957, K1916; `tools/aero_chart_local.py`, `frame/aerodb/chart_pages.js`). The launcher gives `family: 'fixed'` (a VAC of the atlas; the closed table also names `rotary` for the VACH, whose circuits are never read) from the kind of the file it read, and the reader of the frame takes these two words only: the Map no longer guesses the tint of a hand.
 
 - **A slow launcher no longer gives the page a mix of old and new copies** (SOG-0957; `frame/sw.js`, bench `frame/lib/test/sw_update.html`). After a change of branch the re-reading of the copies (every date changed) outlasted the 4 s the page waits, the page received old and new files together — the Map kept the old `chart_pages.js` and had no hand until a forced reload — and the fingerprint was not kept, so the next load read everything again. The re-reading is now noted in progress and goes on by itself, keeps the fingerprint when it ends, and until then the page reads the launcher, never a copy (a mute launcher: the copy). A53, red before.

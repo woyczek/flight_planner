@@ -3132,6 +3132,7 @@
       vacTraces: (icao, o = {}) => chartsJob().then(j => window.AeroDBChartPages.traces(j, String(icao || '').trim().toUpperCase(), o)),
       chartTraces: (sha256, page) => Promise.all([chartsJob(), loadOwn('chart_candidates.js', 'AeroDBChartCandidates')]).then(([j]) =>
         window.AeroDBChartCandidates.read(j, sha256, page)), // non relus : « Planches » seule
+      vacFound: icao => chartsJob().then(j => loadOwn('chart_candidates.js', 'AeroDBChartCandidates').then(C => C.found(j, api, icao))),
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
       /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }. */

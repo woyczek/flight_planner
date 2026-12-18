@@ -7736,3 +7736,40 @@ def k1916(c):
         c.eq(out, ['ok', 'fixed', 'rotary', 'ok', False, 'refused', 'refused'], 'the frame takes `fixed` and `rotary`, serves them; a row without one stays without; any other word refuses the answer', what='reader')
     finally:
         d.close()
+
+
+@case('K1917', 'The tracks that the reader found on the VAC of an aerodrome and that nobody reviewed are served to the Map in geographic coordinates (SOG-0957, `vacFound`): only the pages that are CURRENT, of a VAC, with a calage in force, '
+      'through the corners of that calage; a page with none, a stale page, a chart that is not a VAC, or a track that leaves the earth are not served; nothing is served as reviewed, no kind and no hand is guessed; every state of the launcher is told apart', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026, LFRN): the Map draws the tracks found by the reader, hollow, like Maintenance; nothing is served when the calage is absent or judged wrong')
+def k1917(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    s1, s2, s3, s4 = ('a' * 64, 'b' * 64, 'c' * 64, 'd' * 64)
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 200], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
+    pages = [{'sha256': s1, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo}, {'sha256': s1, 'page': 2, 'state': 'current', 'genres': ['VAC'], 'georef': None},
+             {'sha256': s2, 'page': 1, 'state': 'stale', 'genres': ['VAC'], 'georef': geo}, {'sha256': s3, 'page': 1, 'state': 'current', 'genres': ['IAC'], 'georef': geo},
+             {'sha256': s4, 'page': 1, 'state': 'current', 'genres': ['VACH'], 'georef': geo}]
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";const asked=[];"
+              "const mk=(id,pts)=>({id,segments:[pts]});"
+              "const job=async b=>{asked.push(b.args.sha256.slice(0,1)+b.args.page);return b.args.sha256[0]==='d'?{ok:true,state:'none',traces:[]}:{ok:true,state:'ok',traces:[mk('t1',[[0,0],[100,200],[50,100]]),mk('far',[[0,0],[90000,0]]),mk('t3',[[10,20],[30,40]])]}};"
+              "const api=r=>({chartPages:async()=>r});(async()=>{const o={};"
+              "o.ok=await C.found(job,api({state:'ok',pages:PAGES}),'LFZZ');o.asked=asked.slice();"
+              "o.none=await C.found(async()=>({ok:true,state:'not-computed',traces:[]}),api({state:'ok',pages:PAGES}),'LFZZ');"
+              "o.busy=await C.found(async()=>({ok:false,reason:'busy'}),api({state:'ok',pages:PAGES}),'LFZZ');"
+              "o.bad=await C.found(async()=>({ok:true,state:'ok',traces:[{id:'x',segments:[[[1,'q'],[2,3]]]}]}),api({state:'ok',pages:PAGES}),'LFZZ');"
+              "o.absent=await C.found(job,api({state:'absent'}),'LFZZ');o.paired=await C.found('paired',api({state:'ok',pages:PAGES}),'LFZZ');"
+              "o.nocal=await C.found(job,api({state:'ok',pages:[PAGES[1]]}),'LFZZ');o.badicao=await C.found(job,api({state:'ok',pages:PAGES}),'../x');"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    ok = got['ok']
+    c.eq((ok['state'], [(t['id'], t['page'], t['sha256']) for t in ok['traces']]), ('ok', [('t1', 1, s1), ('t3', 1, s1)]), 'the current calibrated pages of a VAC / VACH (the VACH page had none here): their tracks, the one that leaves the earth dropped whole', what='traces')
+    c.eq(ok['traces'][0]['segments'], [[[1.0, 48.0], [2.0, 49.0], [1.5, 48.5]]], 'the corners of the calage: (0, 0) → (1, 48), (100, 200) → (2, 49), the middle → the middle', what='coordinates')
+    c.eq(sorted(ok['traces'][0]), ['id', 'page', 'segments', 'sha256'], 'a track found carries no kind, no hand, no aircraft: nothing is guessed', what='fields')
+    c.eq(got['asked'], ['a1', 'd1'], 'only the current calibrated pages of a VAC are asked of the launcher', what='asked')
+    c.eq([got[k]['state'] for k in ('none', 'busy', 'bad', 'absent', 'paired', 'nocal', 'badicao')], ['none', 'busy', 'refused', 'absent', 'paired', 'none', 'refused'], 'every state is told apart; no calage, nothing', what='states')

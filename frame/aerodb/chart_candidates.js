@@ -1,5 +1,5 @@
 // AeroDB — les tracés que le lecteur a trouvés sur UNE page de VAC et que personne n'a relus, pour la page « Planches » de CE poste seulement (base/charts { action: 'candidates' },
-// tools/aero_traces.py). Ni la Carte ni un autre module ne les demande : un tracé relu, lui, passe par vacTraces().
+// tools/aero_traces.py). `read` : « Planches » seule, en points de la page. `found` (SOG-0957) : la Carte, en [lon, lat], page par page, par le calage de la page seulement ; un tracé relu passe par vacTraces().
 (() => {
   const SHA = /^[0-9a-f]{64}$/,
     MAX_TRACES = 256,
@@ -78,7 +78,66 @@
     }
   }
 
+  const MAX_PAGES = 8,
+    MAX_FOUND = 256,
+    ICAO = /^[A-Z0-9]{4,5}$/;
+
+  /** Un point de la page (espace utilisateur PDF, cadre 'bl') en [lon, lat] par les quatre coins du calage ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) : interpolation bilinéaire ; null hors de la terre. */
+  function geo(g, [x, y]) {
+    const [x0, y0, x1, y1] = g.box,
+      u = (x - x0) / (x1 - x0),
+      v = (y - y0) / (y1 - y0),
+      [a, b, c, d] = g.corners,
+      at = i => (1 - u) * (1 - v) * a[i] + u * (1 - v) * b[i] + u * v * c[i] + (1 - u) * v * d[i],
+      p = [Math.round(at(0) * 1e6) / 1e6, Math.round(at(1) * 1e6) / 1e6];
+    return p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90 ? p : null;
+  }
+
+  /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]] }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
+   *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
+  async function found(job, api, icao) {
+    if (typeof job === 'string') return {
+      state: job
+    };
+    icao = String(icao || '').trim().toUpperCase(); // le code est normalisé ici (aerodb.js garde sa ligne)
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
+      state: 'refused',
+      reason: 'bad-icao'
+    };
+    const r = await Promise.resolve(api.chartPages?.(icao)).catch(() => null);
+    if (!r || r.state !== 'ok' || !Array.isArray(r.pages)) return {
+      state: r?.state === 'absent' ? 'absent' : r?.state === 'busy' ? 'busy' : 'unavailable'
+    };
+    const pages = r.pages.filter(p => p.state === 'current' && p.georef?.corners && p.georef.box && ['VAC', 'VACH'].some(k => p.genres
+        ?.includes(k))).slice(0, MAX_PAGES),
+      traces = [];
+    let busy = false;
+    for (const p of pages) {
+      const res = await read(job, p.sha256, p.page);
+      if (res.state === 'busy') busy = true;
+      if (res.state === 'refused') return res;
+      if (res.state !== 'ok') continue;
+      for (const t of res.traces) {
+        const segments = t.segments.map(s => s.map(pt => geo(p.georef, pt)));
+        if (segments.some(s => s.includes(null)) || traces.length >= MAX_FOUND) continue;
+        traces.push({
+          id: t.id,
+          page: p.page,
+          sha256: p.sha256,
+          segments
+        });
+      }
+    }
+    return traces.length ? {
+      state: 'ok',
+      traces
+    } : {
+      state: busy ? 'busy' : 'none'
+    };
+  }
+
   window.AeroDBChartCandidates = {
-    read
+    read,
+    found
   };
 })();
