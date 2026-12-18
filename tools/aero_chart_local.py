@@ -1157,7 +1157,7 @@ def plan_entry(e, a, ends, frames, whys=None):
         return None
     frames[(e['sha256'], e['page'], 'plan')] = f
     if cal:
-        p['georef'] = {'origin': 'automatic', 'method': PFIT.METHOD, 'datum': 'WGS84', 'residual': cal['residual'], 'unit': 'pt'}
+        p['georef'] = {'origin': 'automatic', 'method': PFIT.METHOD, 'datum': 'WGS84', 'residual': cal['residual'], 'unit': 'pt', 'control': cal['facts']['control']}
     else:
         p['why'] = PFIT.WHY_FILE[why]
         if whys is not None:

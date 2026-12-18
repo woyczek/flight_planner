@@ -158,7 +158,7 @@ def check_georef(g):
     [longitude, latitude] of (x0, y0), (x1, y0), (x1, y1), (x0, y1): finite numbers, the longitude in [-180, 180], the latitude in [-90, 90]."""
     if g is None:
         return None
-    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit', 'frame', 'box', 'corners', 'blank'))
+    _exact(g, ('origin', 'method', 'datum'), ('residual', 'unit', 'frame', 'box', 'corners', 'blank', 'control'))
     if g['origin'] not in ORIGINS or g['method'] not in METHODS[g['origin']] or g['datum'] not in DATUMS:
         raise Refused('bad-value')
     if ('residual' in g) != ('unit' in g):

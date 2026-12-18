@@ -956,7 +956,8 @@
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing'
+      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
+      'tracksNotApplied', 'control'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1041,6 +1042,10 @@
     if (own(c, 'deliveredBehind') && (c.deliveredBehind !== true || c.source !== 'local')) return null;
     if (own(c, 'withdrawal') && (!['todo', 'exported'].includes(c.withdrawal) || own(c, 'verdict') || own(c, 'verdictAt'))) return null;
     if (own(c, 'withdrawTo') && (c.source !== 'local' || !backOk(c.withdrawTo))) return null;
+    if (own(c, 'tracksNotApplied') && (c.tracksNotApplied !== 'edition' || own(c, 'tracks') || own(c, 'drawing')))
+      return null; // une autre édition de la carte : des tracés trouvés non jugés, un mot livré sous un autre fichier du même terrain et de la même page
+    if (own(c, 'control') && (!['runway', 'scale'].includes(c.control) || c.method !== 'runway' || !own(c, 'residualPt')))
+      return null; // ce qui a contrôlé le calage d'un plan : une seconde piste ou son échelle graphique
     if (own(c, 'notApplied') && (!Q_NOT_APPLIED.includes(c.notApplied) || own(c, 'verdict') || own(c, 'withdrawal') || c.notApplied ===
         'print' && c.status !== 'pending' && c
         .status !== 'uncalibrated' && c.status !== 'nogrid')) return null;
@@ -1311,7 +1316,8 @@
   /** SOG-0960 : le verdict du pilote sur les tracés trouvés d'une page, à part du calage : `chartTracks({ sha256, page, icao, verdict: 'good' | 'bad' })`, `chartTracksWithdraw({ sha256, page, icao })` : la carte relue ({ state: 'ok', card }), jamais de jeton. */
   const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
       action,
-      ...Object.fromEntries(['sha256', 'page', 'icao', 'drawing'].concat(action === 'tracks-set' ? ['verdict'] : []).filter(k => own(
+      ...Object.fromEntries(['sha256', 'page', 'icao'].concat(action.startsWith('tracks-') ? [] : ['drawing'], action ===
+        'tracks-set' ? ['verdict'] : []).filter(k => own(
         v, k)).map(k => [k, v[k]]))
     }, action === 'withdraw' ? 'may' : !action.startsWith('tracks-'),
     launcher); // jeton : seulement au retrait d'un verdict jamais enregistré ; aucun pour le verdict des tracés (SOG-0960)

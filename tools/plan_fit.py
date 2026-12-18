@@ -129,6 +129,7 @@ def fit(plan, runways, size):
     w, h = float(size[0]), float(size[1])
     east = lambda px, py: (a.real * px + a.imag * py + b.real) / (k * M_PER_DEG) + lon_c      # noqa: E731
     north = lambda px, py: (a.imag * px - a.real * py + b.imag) / M_PER_DEG + lat_c      # noqa: E731
+    control = 'runway' if controlled and worst >= max(bars, default=0.0) else 'scale'      # the control that gives the number kept (`residual`): the one that the owner reads
     cal = {'lon': [0.0, east(0, 0), w, east(w, 0)], 'lat': [0.0, north(0, 0), h, north(0, h)], 'lonV': a.imag / (k * M_PER_DEG), 'latU': a.imag / M_PER_DEG, 'residual': round(max([worst, *bars]), 3),
-           'facts': {'metres': round(abs(a), 3), 'turn': round(math.degrees(math.atan2(a.imag, a.real)), 2), 'paired': sorted(p['runway'] for p in pts), 'controlled': sorted(controlled), 'controls': [k for k, v in (('runway', controlled), ('scale', bars)) if v], 'north': round(_north_gap(a, plan['north']), 2) if plan.get('north') else None}}
+           'facts': {'metres': round(abs(a), 3), 'turn': round(math.degrees(math.atan2(a.imag, a.real)), 2), 'paired': sorted(p['runway'] for p in pts), 'controlled': sorted(controlled), 'controls': [k for k, v in (('runway', controlled), ('scale', bars)) if v], 'control': control, 'north': round(_north_gap(a, plan['north']), 2) if plan.get('north') else None}}
     return cal, None

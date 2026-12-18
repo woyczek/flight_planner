@@ -242,6 +242,14 @@ def export_plan(data, pages, root=None):
     return {'ok': True, 'final': final, 'toExport': len(new) - len(done) + len(removed), 'exported': len(done), 'delivered': len(delivered['entries']), 'removed': len(removed)}
 
 
+def elsewhere(delivered):
+    """{ (aerodrome, page): { sha256 } } of the delivered words: where a card of the same aerodrome and the same page that is none of these hashes is ANOTHER EDITION of a chart that has words (SOG-0954 / ergonomist 18 Dec 2026: the cause `edition` of the tracks)."""
+    out = {}
+    for (sha, page), x in delivered.items():
+        out.setdefault((x['icao'], page), set()).add(sha)
+    return out
+
+
 def not_applied(delivered, indexed):
     """`{ absent, stale, other }` — how many DELIVERED words do not apply on this workstation, by cause (a closed list, always the three): `absent` (no page under that key: another edition of the chart, or never downloaded here), `stale` (the page is no
     longer the one in force), `other` (a current page that is not a VAC page of the aerodrome the word names). `indexed` = { (sha256, page): entry } of the whole index of the workstation."""

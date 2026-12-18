@@ -25,6 +25,7 @@ if TOOLS not in sys.path:
 import aero_chart_local as L
 import aero_charts as AC
 import charts_delivery as D
+import charts_tracks as CT
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
@@ -100,6 +101,10 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
     out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': D.card_print(e, v)}
     if ctx is not None and (e['sha256'], e['page']) in ctx['tracks']:
         out['tracks'] = ctx['tracks'][(e['sha256'], e['page'])]      # the verdict of the tracks found on the page (SOG-0960): good | bad, apart from the calage
+    elif ctx is not None and 'drawing' not in e and e['genres'][0] in CT.VAC_GENRES:
+        others = (ctx.get('tracksElsewhere') or {}).get((e['aerodrome'], e['page']))
+        if others and e['sha256'] not in others and (L.read_tracks(ctx['data'], e['sha256']).get(e['page']) or {}).get('tracks'):
+            out['tracksNotApplied'] = 'edition'      # tracks found on this VAC, none judged, and the suite delivers a word of the same aerodrome and page under ANOTHER file: another edition of the chart (the same closed word as the calage's)
     runway, name = file_words(e)
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
     if 'drawing' in e:
@@ -118,6 +123,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
     if g is not None and 'corners' in g:
         out['status'] = 'pending'
         out['method'] = method_of(g)
+        if 'control' in g:
+            out['control'] = g['control']      # what controlled the calage of a plan: `runway` (a second runway) or `scale` (its graphic scale)
         if 'residual' in g:
             out['controlled'] = True
             if g['unit'] == 'pt':
@@ -177,6 +184,7 @@ def queue(data, cancelled=None):
         return {'ok': True, 'present': False}
     boxes = boxes_of(data)
     ctx = D.context(data)      # the owner's verdicts and the delivered ones (untrusted files: revalidated, an invalid entry is counted, never served)
+    ctx['tracksElsewhere'] = CT.elsewhere(CT.read_delivered()['entries'])      # the words of the tracks that the suite delivers, by aerodrome and page (the cause `edition`)
     cards, size, stale, cut = [], 0, 0, 0
     for e in doc['pages']:
         if e['state'] != 'current':

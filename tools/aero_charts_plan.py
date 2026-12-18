@@ -7,6 +7,7 @@ import re
 
 DRAWINGS = ('plan',)      # a drawing of a page other than the page itself. ABSENT = the page
 THRESHOLDS = 'automatic_runway_thresholds'      # the calage of a plan by the thresholds of a runway: a plan's only
+CONTROLS = ('runway', 'scale')      # what controlled the calage of a plan: a second runway, or the graphic scale of the plan
 PLAN_CAUSES = ('no-thresholds', 'contradicted')      # why a plan has no calage; `no-thresholds` is a plan's only
 
 
@@ -36,6 +37,8 @@ def check(e, refused, number, limit):
     """Raises `refused(code)` for an entry `e` (its shape already closed) whose sheet fields are not the contract's: `drawing` and `drawingBox` together, a sheet of the list on a VAC, a box of some extent, a calage with
     no `blank` and whose box is the plan's frame, the thresholds and `no-thresholds` on a plan only, and no cause but the two of a plan."""
     plan = 'drawing' in e
+    if isinstance(e['georef'], dict) and 'control' in e['georef'] and (not plan or e['georef'].get('method') != THRESHOLDS or e['georef']['control'] not in CONTROLS or e['georef'].get('residual') is None):
+        raise refused('bad-value')      # the control that gave the number kept, on the calage of a plan only
     if plan != ('drawingBox' in e):
         raise refused('bad-shape')
     g = e['georef']

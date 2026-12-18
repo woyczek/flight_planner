@@ -8695,3 +8695,85 @@ def k1958(c):
         D.deliver(d.root)
         c.eq(count(), 0, 'the withdrawal is written: nothing left to save', what='cal written')
     _withdraw_bench(c, A, calages)
+
+
+@case('K1959', 'The card of the queue says what controlled the calage of a plan (`control`: `runway` | `scale`) and, for a VAC with tracks found and no word on them, that the suite delivers a word of the same aerodrome and page under ANOTHER file (`tracksNotApplied: edition`) (SOG-0947, SOG-0954): '
+      'the chart file takes `georef.control` on a plan\'s calage only; the card carries it; the reader of the frame accepts both and refuses the shapes that the contract does not name', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (18 Dec 2026): the origin of the control, a closed key in the index; the cause `edition` of the tracks on the CARD of the queue, with the closed vocabulary of the calage; the three counts stay in the log')
+def k1959(c):
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_tracks as T
+    L = _local()
+    A = _mod()
+    # the origin of the control, from the fit to the file
+    plan, base = _plan_world(scale=8.0)
+    frames = {}
+    rows = [('a' * 64, 'LFZZ', 'VAC', 'VAC LFZZ', '/x.pdf', '2026-12-17')]
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8, 'mapFrameBoundsPdf': [14.0, 45.0, 366.0, 380.0], 'blankBoundsPdf': [[14.0, 380.0, 366.0, 560.0]]}
+    rec = lambda p: L.auto_of(json.dumps({'size': [420, 595], 'cal': cal, 'plan': p}), 1)
+    geometry = {('a' * 64, 1): {'media': [0, 0, 420, 595], 'crop': [0, 0, 420, 595], 'rotate': 0}}
+    built = A.framed(L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [rec(plan)]}}, frames, {('LFZZ', '2026-12-17'): base}), frames, geometry)
+    sheet = built[1]
+    c.eq(sheet['georef']['control'], 'runway', 'two runways: the control is the second runway', what='runway')
+    A.check_entry(sheet)
+    solo, sbase = _plan_world(scale=8.0, bar=0.1)
+    one = {**solo, 'axes': solo['axes'][:1]}
+    built = A.framed(L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [rec(one)]}}, {}, {('LFZZ', '2026-12-17'): sbase}), frames, geometry)
+    c.eq(built[1]['georef']['control'] if len(built) > 1 and built[1]['georef'] else None, 'scale', 'one runway and its graphic scale: the control is the scale', what='scale')
+    for name, bad in {'on a page': {**built[0], 'georef': {**built[0]['georef'], 'control': 'runway'}} if built[0]['georef'] else None, 'unknown': {**sheet, 'georef': {**sheet['georef'], 'control': 'north'}},
+                      'a number': {**sheet, 'georef': {**sheet['georef'], 'control': 1}}, 'other method': {**sheet, 'georef': {**sheet['georef'], 'method': 'automatic_points_fit', 'control': 'runway'}}}.items():
+        if bad is None:
+            continue
+        try:
+            A.check_entry(bad)
+            c.ok(False, name, 'the chart file refuses a control that the contract does not name: ' + name, what=name)
+        except Exception:      # noqa: BLE001 - the refusal is the point
+            pass
+    # the card of the queue
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    s_old, s_new = sha('old'), sha('new')
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda sha_, page, **kw: entry(A, **{'sha256': sha_, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000, **kw})
+        pages = sorted([mk(s_new, 1), mk(sha('lone'), 1, aerodrome='LFXB'), mk(sha('iac'), 1, genres=['IAC'])], key=lambda x: (x['aerodrome'], x['sha256'], x['page']))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s_old, 1): {'icao': 'LFXA', 'verdict': 'good'}}))
+        cards = lambda: {(x['icao'], x['sha256'], x['kind']): x for x in Q.queue(d.root)['cards']}
+        key = ('LFXA', s_new, 'VAC')
+        c.eq('tracksNotApplied' in cards()[key], False, 'no tracks found on this VAC: nothing to say', what='no tracks')
+        L.write_tracks(d.root, s_new, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['TDP 1', [[[10.0, 20.0], [30.0, 40.0]]]]]})
+        cs = cards()
+        c.eq((cs[key].get('tracksNotApplied'), 'tracksNotApplied' in cs[('LFXB', sha('lone'), 'VAC')], 'tracksNotApplied' in cs[('LFXA', sha('iac'), 'IAC')]), ('edition', False, False), 'tracks found, none judged, a word delivered for the same aerodrome and page under another file: `edition`; another aerodrome, a chart that is not a VAC: nothing', what='edition')
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s_new, 1): {'icao': 'LFXA', 'verdict': 'good'}}))
+        cs = cards()
+        c.eq(('tracksNotApplied' in cs[key], cs[key].get('tracks')), (False, 'good'), 'the word of THIS file applies: it is the card\'s own, no `edition`', what='applies')
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s_old, 2): {'icao': 'LFXA', 'verdict': 'good'}}))
+        c.eq('tracksNotApplied' in cards()[key], False, 'a word of another page of the aerodrome is no other edition of this page', what='other page')
+    finally:
+        D.ROOT = saved
+        d.close()
+    # the reader of the frame
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    sent = _cp_run(c, "const asked=[];const J=()=>async()=>async b=>{asked.push(b);return {ok:true};};const v={sha256:'a'.repeat(64),page:1,icao:'LFXA',drawing:'plan',verdict:'good'};"
+                      "await CP.gestures.chartTracks(J(),v);await CP.gestures.chartTracksWithdraw(J(),v);await CP.gestures.chartWithdraw(J(),v);return asked.map(b=>b.args||b);")
+    c.eq([sorted(a.keys()) if isinstance(a, dict) else a for a in sent[:2]], [['action', 'icao', 'page', 'sha256', 'verdict'], ['action', 'icao', 'page', 'sha256']], 'the verdict of the tracks and its withdrawal never carry `drawing` (the word of the page holds for its plan; the server closes the keys)', what='no drawing')
+    base_card = {'sha256': sha('q'), 'page': 1, 'icao': 'LFZZ', 'kind': 'VAC', 'status': 'uncalibrated', 'georef': None, 'print': 'a' * 64}
+    geo = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+    pend = {**base_card, 'status': 'pending', 'georef': geo, 'box': [0, 0, 595, 842], 'method': 'runway', 'controlled': True, 'residualPt': 1.5, 'drawing': 'plan', 'control': 'scale'}
+    cases = {'edition': {**base_card, 'tracksNotApplied': 'edition'}, 'control': pend, 'edition on a plan': {**base_card, 'drawing': 'plan', 'tracksNotApplied': 'edition'}, 'edition with a verdict': {**base_card, 'tracks': 'good', 'tracksNotApplied': 'edition'},
+             'edition other word': {**base_card, 'tracksNotApplied': 'print'}, 'control unknown': {**pend, 'control': 'north'}, 'control on a grid': {**pend, 'method': 'grid'}, 'control without a residual': {k: v for k, v in pend.items() if k != 'residualPt'}}
+    answer = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': [base_card], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+    out = _cp_run(c, "const a=" + json.dumps(answer) + ",cs=" + json.dumps(cases) + ";return Object.fromEntries(Object.entries(cs).map(([k,x])=>{const r=CP.acceptQueue({...a,cards:[x]});return [k,[r.state,r.cards&&r.cards.length]];}));")
+    c.eq(out, {'edition': ['ok', 1], 'control': ['ok', 1], 'edition on a plan': ['ok', 0], 'edition with a verdict': ['ok', 0], 'edition other word': ['ok', 0], 'control unknown': ['ok', 0], 'control on a grid': ['ok', 0], 'control without a residual': ['ok', 0]},
+         'the reader of the frame takes `edition` on a page with no word and `control` on a plan\'s calage by runway ends, and drops the card of any other shape', what='frame')
