@@ -4141,7 +4141,7 @@ def k1729(c):
         d.close()
 
 
-def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=(), split=False, chained=False):
+def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’', 200), ('48°', '30’', 350)), curves=(), chars=0, far=None, names=(), rules=(), split=False, chained=False, legs=()):
     """A plan view as pdfplumber gives it: the latitude labels at the left (the degree over its minutes) against a horizontal tick, the longitude labels under the plan against a vertical tick.
     48° 40' N at y = 200 and 48° 30' N at y = 350; 001° 20' E at x = 100 and 001° 40' E at x = 300."""
     words, lines = [], []
@@ -4180,6 +4180,7 @@ def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’',
     p = Page()
     p.lines, p.chars = lines, [None] * chars
     p.curves = [{'x0': x - w / 2, 'x1': x + w / 2, 'top': y - w / 2, 'bottom': y + w / 2, 'width': w, 'height': w} for x, y, w in curves]
+    p.curves += [{'pts': list(pts), 'stroke': True, 'fill': False, 'linewidth': lw, 'x0': min(a for a, _b in pts), 'x1': max(a for a, _b in pts), 'top': min(b for _a, b in pts), 'bottom': max(b for _a, b in pts), 'width': 1.0, 'height': 1.0} for pts, lw in legs]      # the stroked legs of a route
     return p
 
 
@@ -8820,3 +8821,71 @@ def k1959(c):
     out = _cp_run(c, "const a=" + json.dumps(answer) + ",cs=" + json.dumps(cases) + ";return Object.fromEntries(Object.entries(cs).map(([k,x])=>{const r=CP.acceptQueue({...a,cards:[x]});return [k,[r.state,r.cards&&r.cards.length]];}));")
     c.eq(out, {'edition': ['ok', 1], 'control': ['ok', 1], 'edition on a plan': ['ok', 0], 'edition with a verdict': ['ok', 0], 'edition other word': ['ok', 0], 'control unknown': ['ok', 0], 'control on a grid': ['ok', 0], 'control without a residual': ['ok', 0]},
          'the reader of the frame takes `edition` on a page with no word and `control` on a plan\'s calage by runway ends, and drops the card of any other shape', what='frame')
+
+
+@case('K1964', 'The symbol beyond a ZIGZAG of a leg (a scale break) is left out of the calage by the named points before the fit, whatever it agrees with, and named (SOG-0963, the user\'s circles on a SID of LFRZ, 19 Dec 2026): `iac_graticule.read` gives the end of the leg '
+      'beyond each zigzag (`breaks`); a symbol close to it is dropped and named in `facts.dropped` even when it lies under the tolerance; the fit is made when enough symbols remain; when too few remain the cause is `points-disagree` (the hand calage), never a fit on two points; '
+      'an arrow head, a corner, a thin line or a path that is not stroked is no zigzag', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (19 Dec 2026): a point off scale « presque cohérent » pulls the calage without refusing it: it is left out whatever its fit; three cases: under the tolerance, enough left, not enough left (invented aerodromes and names only)')
+def k1964(c):
+    import math
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    import aero_chart_local as L
+    metres, turn, lon_c, lat_c = 60.0, 20.0, 1.5, 48.6667
+    k = math.cos(math.radians(lat_c))
+    a = metres * complex(math.cos(math.radians(turn)), math.sin(math.radians(turn)))
+    truth = lambda x, y: (lon_c + (a * complex(x - 300.0, -(y - 350.0))).real / (k * G.M_PER_DEG), lat_c + (a * complex(x - 300.0, -(y - 350.0))).imag / G.M_PER_DEG)      # noqa: E731
+    at = {'AAAAA': (150, 250), 'BBBBB': (250, 450), 'CCCCC': (450, 300), 'DDDDD': (400, 480), 'EEEEE': (520, 560)}
+    matches = {n: truth(*p) for n, p in at.items()}
+
+    def zigzag(end, strokes=6, lw=1.7, fill=False, near=True):      # a leg: a long straight stretch, a zigzag, a short stretch that ends at `end`
+        ex, ey = end
+        pts = [(ex - 160.0, ey - 120.0), (ex - 26.0, ey - 4.0)]
+        for n in range(strokes):
+            pts.append((ex - 26.0 + 3.0 * (n + 1), ey - 4.0 + (-8.0 if n % 2 == 0 else 0.0)))
+        pts.append((ex, ey))
+        return (pts, lw)
+
+    def page(legs=(), only=None):
+        use = [n for n in at if only is None or n in only]
+        return G.read(_graticule_page(lats=(), lons=(), curves=[(at[n][0], at[n][1], 8.9) for n in use], names=[(n, at[n][0], at[n][1] + 14) for n in use], legs=legs))
+    leg = zigzag(at['EEEEE'])
+    plain, broken = page(), page(legs=[leg])
+    c.eq((plain['breaks'], len(broken['breaks']), broken['breaks'][0] if broken['breaks'] else None), ([], 1, [520.0, 560.0]), 'the zigzag of a leg: the end of the leg beyond it is the break; none without one', what='read')
+    cal, why, facts = G.fit_points(plain, matches)
+    c.eq((why, facts['n'], 'dropped' in facts), (None, 5, False), 'five symbols to scale and no zigzag: all five carry the fit, none is dropped', what='plain')
+    # (1) the symbol beyond the zigzag AGREES with the others (it is on its true place: under the tolerance), and is left out all the same
+    cal, why, facts = G.fit_points(broken, matches)
+    c.eq((why, facts['n'], facts.get('dropped'), cal is not None and cal['residual'] < G.POINTS_RESIDUAL_PT), (None, 4, ['EEEEE'], True), 'a symbol that agrees, beyond a zigzag: left out and named, the fit is made on the four others', what='under tolerance')
+    # (2) enough left: three are enough (two carry the fit, one controls it)
+    three = page(legs=[leg], only=('AAAAA', 'BBBBB', 'CCCCC', 'EEEEE'))
+    cal, why, facts = G.fit_points(three, matches)
+    c.eq((why, facts['n'], facts.get('dropped')), (None, 3, ['EEEEE']), 'three left after the exclusion: the calage is made', what='enough')
+    # (3) not enough left: the cause is said, never a calage on two points
+    two = page(legs=[leg], only=('AAAAA', 'BBBBB', 'EEEEE'))
+    cal, why, facts = G.fit_points(two, matches)
+    c.eq((cal, why, facts.get('dropped')), (None, 'points-disagree', ['EEEEE']), 'two left after the exclusion: no calage, the cause `points-disagree` (the page is not to scale: the hand calage), the dropped symbol named', what='too few')
+    nobreak = page(only=('AAAAA', 'BBBBB'))
+    c.eq(G.fit_points(nobreak, matches)[1], 'few', 'two symbols and no zigzag: `few` as before (the cause of the grid stays)', what='few')
+    # what is no zigzag
+    arrow = ([(300.0, 300.0), (400.0, 400.0), (395.0, 392.0), (400.0, 400.0), (392.0, 396.0), (400.0, 400.0), (460.0, 400.0)], 1.7)      # an arrow head: two sharp turns on the same leg
+    wavy = zigzag(at['EEEEE'], strokes=3)
+    thin, filled = zigzag(at['EEEEE'], lw=0.5), zigzag(at['EEEEE'], fill=True)
+    c.eq([page(legs=[x])['breaks'] for x in (arrow, wavy, thin)], [[], [], []], 'an arrow head, three strokes (a corner), a hairline: no zigzag', what='not zigzag')
+    p = _graticule_page(lats=(), lons=(), legs=[filled])
+    p.curves[-1]['fill'] = True
+    c.eq(G.read(p)['breaks'], [], 'a filled shape is no leg', what='filled')
+    crowd = _graticule_page(lats=(), lons=(), legs=[zigzag((520.0, 560.0 + 3 * n)) for n in range(40)])
+    c.eq(len(G.read(crowd)['breaks']), G.MAX_BREAKS, 'the breaks are bounded', what='bound')
+    # the child\'s answer is revalidated: the breaks are numbers in a short list
+    good = json.dumps(broken)
+    doc = L.iac_of(good)
+    bad = [json.dumps({**broken, 'breaks': v}) for v in ([[1.0]], [[1.0, 'x']], [[0.0, 0.0]] * (G.MAX_BREAKS + 1), 'x', None)] + [json.dumps({k: v for k, v in broken.items() if k != 'breaks'})]
+    refused = 0
+    for text in bad:
+        try:
+            L.iac_of(text)
+        except ValueError:
+            refused += 1
+    c.eq((doc['breaks'], refused), (broken['breaks'], len(bad)), 'the reader of the child\'s answer takes the breaks and refuses every other shape (and a record without them)', what='revalidated')

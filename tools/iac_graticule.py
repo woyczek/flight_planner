@@ -44,6 +44,13 @@ WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-positio
 WHY_POINTS = ('points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read')      # `not-to-scale`: the chart says it is not drawn to scale (a printed mention, read: NOTSCALE): no fit is tried
 GRID_OPEN = ('few-graduations', 'not-aligned', 'no-frame', 'no-position')      # the causes of the grid that leave the points a chance: a page that the published points CONTRADICT is never overruled
 POINTS_MIN = 3
+# the SCALE BREAK (19 Dec 2026, SOG-0963 / the user's circles on a SID of LFRZ): a leg whose last stretch is drawn off scale carries a ZIGZAG, and the symbol at the end of that stretch is not where the scale puts it. The zigzag is a run of short
+# strokes of ONE stroked path (pdfplumber `pts`) that turn sharply, one way then the other; the symbol at the end of the leg that is the SHORTER one after the run is beyond it. Such a symbol is left out of the fit BEFORE it, named in `dropped`.
+ZIG_TURNS = 4                         # sharp turns, alternately one way and the other, that make a zigzag (a drawn arrow head or a corner has at most two)
+ZIG_TURN_DEG, ZIG_SEG_MAX_PT, ZIG_STROKE_MIN = 60.0, 12.0, 1.0      # a sharp turn; a stroke of the zigzag (the real ones are 4 to 9 pt); a stroked leg, not a hairline
+ZIG_PTS = (7, 64)                     # the points of a path that holds a zigzag between two straight stretches
+MAX_BREAKS, MAX_CURVES = 8, 2000
+BREAK_REACH_PT = 20.0                 # a symbol this close to the end of the leg beyond a zigzag is beyond it (the symbol is 9 pt, the leg stops at its edge)
 POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn
 POINTS_RESIDUAL_PT = 2.0              # PROVISIONAL (the measure that the owner's proof gives sets it, it is not chosen from here). Its physical reason: the centre of a symbol is read to within its drawn size (a waypoint is 3 to 5 pt wide: 1 pt) and
 #                                       the same graticule of the chart is drawn to within a line (0.5 pt); the two add up to 1.5 pt, and the name of a point of the base is published to the second (31 m: under half a point at 1:100 000 and finer). 2 pt is that sum
@@ -130,9 +137,12 @@ def fit_points(doc, matches):
     w, h = doc['size']
     x0, y0, x1, y1 = doc['frame'] if doc['frame'] is not None else (SIDE_PT, TOP_PT, w - SIDE_PT, h)
     pairs = [(x, y, name) for x, y, name in doc['marks'][:MAX_MARKS] if name and name in matches and uses.get(name) == 1 and x0 < x < x1 and y0 < y < y1]
-    facts = {'n': len(pairs)}
-    if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:
-        return None, 'few', facts
+    breaks = (doc.get('breaks') or [])[:MAX_BREAKS]
+    beyond = [n for x, y, n in pairs if any(math.dist((x, y), b) <= BREAK_REACH_PT for b in breaks)]      # SOG-0963: a symbol at the end of a leg beyond a zigzag is OFF SCALE: left out whatever it agrees with, and named
+    pairs = [p for p in pairs if p[2] not in beyond]
+    facts = {'n': len(pairs), **({'dropped': beyond[:MAX_DROPPED]} if beyond else {})}
+    if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:      # (`max` of nothing is a pair of the empty list: guarded by the length first)
+        return None, 'points-disagree' if beyond else 'few', facts      # symbols were left out beyond a scale break and too few remain: the page is not to scale for the fit, the hand calage is the way (never two points without a control)
     ok, fit = _fits(pairs, matches)
     kept, dropped = pairs, []
     if not ok and len(pairs) <= 2 * POINTS_SEARCH_MAX:      # (more symbols than that: a page that is not a plan to calibrate, no search: `points-disagree`, and the time is that of ONE fit)
@@ -156,8 +166,8 @@ def fit_points(doc, matches):
     turn = math.degrees(math.atan2(a.imag, a.real))
     near_used = [near[n] for _x, _y, n in kept if n in near]
     facts.update(n=len(kept), metres=round(metres, 2), turn=round(turn, 2), miss=round(miss, 2), bias=[round(sum(v[i] for v in near_used) / max(1, len(near_used)), 1) for i in (0, 1)])
-    if dropped:
-        facts['dropped'] = dropped[:MAX_DROPPED]
+    if dropped or beyond:
+        facts['dropped'] = (beyond + dropped)[:MAX_DROPPED]
     if not ok:
         return None, 'points-disagree', facts
     m = M_PER_DEG
@@ -165,6 +175,43 @@ def fit_points(doc, matches):
     north = lambda px, py: (a.imag * px - a.real * py + b.imag) / m + lat_c      # noqa: E731
     cal = {'lon': [0.0, east(0, 0), float(w), east(w, 0)], 'lat': [0.0, north(0, 0), float(h), north(0, h)], 'residual': round(miss, 3), 'lonV': a.imag / (k * m), 'latU': a.imag / m}
     return cal, None, facts
+
+
+def _breaks(curves):
+    """[[x, y]…] (at most MAX_BREAKS): for each stroked path that holds a zigzag between two stretches, the END of the path on the side where the stretch after the zigzag is the shorter, top-left points: the place of the symbol that
+    stands beyond a scale break. A zigzag: at least ZIG_TURNS turns of more than ZIG_TURN_DEG, alternately one way and the other, between strokes of at most ZIG_SEG_MAX_PT."""
+    out = []
+    for o in curves[:MAX_CURVES]:
+        pts = o.get('pts') if isinstance(o, dict) else None
+        if not isinstance(pts, (list, tuple)) or not ZIG_PTS[0] <= len(pts) <= ZIG_PTS[1] or not o.get('stroke') or o.get('fill') or not (o.get('linewidth') or 0) >= ZIG_STROKE_MIN:
+            continue
+        try:
+            p = [(float(a), float(b)) for a, b in pts]
+        except (TypeError, ValueError):
+            continue
+        if not all(math.isfinite(v) for q in p for v in q):
+            continue
+        seg = [(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) for i in range(len(p) - 1)]
+        length = [math.hypot(*s) for s in seg]
+        sign = []      # the sharp turn between a stroke and the next, +1 / -1, or 0
+        for i in range(len(seg) - 1):
+            cross, dot = seg[i][0] * seg[i + 1][1] - seg[i][1] * seg[i + 1][0], seg[i][0] * seg[i + 1][0] + seg[i][1] * seg[i + 1][1]
+            sharp = length[i] > 0 and length[i + 1] > 0 and abs(math.degrees(math.atan2(cross, dot))) > ZIG_TURN_DEG
+            sign.append((1 if cross > 0 else -1) if sharp and length[i] <= ZIG_SEG_MAX_PT and length[i + 1] <= ZIG_SEG_MAX_PT else 0)
+        first = last = None
+        run = 0
+        for i, s in enumerate(sign):      # the longest run of alternating sharp turns
+            run = run + 1 if s and (i > 0 and sign[i - 1] == -s or run == 0) else (1 if s else 0)
+            if run >= ZIG_TURNS and (last is None or run > last - first + 1):
+                first, last = i - run + 1, i
+        if first is None:
+            continue
+        before, after = sum(length[:first + 1]), sum(length[last + 1:])      # the stretches either side of the run
+        if before != after:
+            out.append([round(p[0][0], 1), round(p[0][1], 1)] if before < after else [round(p[-1][0], 1), round(p[-1][1], 1)])
+        if len(out) >= MAX_BREAKS:
+            break
+    return out
 
 
 def _frame(page, ys):
@@ -225,7 +272,7 @@ def _distinct(found):
 def read(page):
     """{ size: [w, h], lats: [[degrees, letter, y]…], lons: [[degrees, letter, x]…], marks: [[x, y, name]…], skew, frame }, top-left points, degrees without a sign; `name`: the point name printed beside
     the symbol, or ''; `skew`: how far apart the graduations facing each other are at most, in points; `frame`: the plan [x0, y0, x1, y1] (`_frame`), or None."""
-    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False, 'scale': None}
+    out = {'size': [float(page.width), float(page.height)], 'lats': [], 'lons': [], 'marks': [], 'skew': 0.0, 'frame': None, 'uses': {}, 'near': {}, 'notScale': False, 'scale': None, 'breaks': []}
     lines = page.lines
     if len(page.chars) > MAX_CHARS or len(lines) > MAX_LINES:
         return out
@@ -257,6 +304,7 @@ def read(page):
     out['marks'], out['uses'], out['near'] = _named(out['marks'], words)
     out['skew'] = round(float(out['skew']), 2)
     out['frame'] = _frame(page, [y for _v, _l, y in out['lats']])
+    out['breaks'] = _breaks(page.curves)
     return out
 
 

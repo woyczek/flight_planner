@@ -942,7 +942,7 @@ def iac_of(text):
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale'}:
+    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks'}:
         raise ValueError('page')
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
@@ -967,6 +967,8 @@ def iac_of(text):
     for name, d in doc['near'].items():
         if type(name) is not str or not iac_graticule.NAME.fullmatch(name) or not isinstance(d, list) or len(d) != 2 or not A._finite(d, 2) or max(abs(d[0]), abs(d[1])) > 200:
             raise ValueError('page')
+    if not isinstance(doc['breaks'], list) or len(doc['breaks']) > iac_graticule.MAX_BREAKS or not all(isinstance(b, list) and len(b) == 2 and A._finite(b, 2) for b in doc['breaks']):
+        raise ValueError('page')
     if len(doc['marks']) > 600 or not all(isinstance(m, list) and len(m) == 3 and A._finite(m[:2], 2) and type(m[2]) is str and (not m[2] or iac_graticule.NAME.fullmatch(m[2])) for m in doc['marks']):
         raise ValueError('page')
     return doc
