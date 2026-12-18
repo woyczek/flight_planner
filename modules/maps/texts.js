@@ -1279,6 +1279,29 @@ export const TX = {
     'Aus der VAC-Karte entnommene Strecken, zu prüfen: maßgeblich ist die VAC-Karte.',
     'Trazados extraídos de la carta VAC, a verificar: la carta VAC es la que vale.'
   ],
+  // SOG-0957 (l'ergonome, 18/12) : des tracés trouvés par le lecteur, rien de dessiné — la première cause qui s'applique, une ligne (circuits.js foundCause) ; {link} :
+  // « Maintenance › Cartes » en lien (flNoCalWhere). 'judged' : les TRACÉS jugés faux par le pilote (seen.judgedBad, SOG-0960 ; la phrase attend l'ergonome)
+  foundCause: {
+    judged: ['Tracés trouvés sur la VAC, non dessinés : vous les avez jugés faux dans {link}.',
+      'Tracks found on the VAC, not drawn: you judged them wrong in {link}.',
+      'Auf der VAC gefundene Strecken, nicht gezeichnet: Sie haben sie unter {link} als falsch beurteilt.',
+      'Trazados encontrados en la VAC, no dibujados: los juzgó erróneos en {link}.'
+    ],
+    nocal: ['Tracés trouvés sur la VAC, non dessinés : leur feuille n\'est pas calée. Calez-la dans {link}.',
+      'Tracks found on the VAC, not drawn: their sheet is not georeferenced. Georeference it in {link}.',
+      'Auf der VAC gefundene Strecken, nicht gezeichnet: ihr Blatt ist nicht georeferenziert. Georeferenzieren Sie es unter {link}.',
+      'Trazados encontrados en la VAC, no dibujados: su hoja no está georreferenciada. Georreferénciela en {link}.'
+    ],
+    outside: ['Tracés trouvés sur la VAC, non dessinés : ils sortent du cadre calé. Voyez la carte dans {link}.',
+      'Tracks found on the VAC, not drawn: they fall outside the georeferenced frame. See the chart in {link}.',
+      'Auf der VAC gefundene Strecken, nicht gezeichnet: sie liegen außerhalb des georeferenzierten Rahmens. Sehen Sie sich die Karte unter {link} an.',
+      'Trazados encontrados en la VAC, no dibujados: salen del marco georreferenciado. Vea la carta en {link}.'
+    ],
+    launcher: ['Tracés de la VAC : pas reçus du lanceur.', 'VAC tracks: not received from the launcher.',
+      'Strecken der VAC: nicht vom Starter erhalten.',
+      'Trazados de la VAC: no recibidos del lanzador.'
+    ]
+  },
   vfrMapRead: ['VFR, relu', 'VFR, reviewed', 'VFR, geprüft', 'VFR, revisado'],
   vfrNone: ['Aucun point de report VFR importé pour ce terrain.', 'No VFR reporting point imported for this aerodrome.',
     'Für diesen Flugplatz sind keine VFR-Meldepunkte importiert.', 'Ningún punto de notificación VFR importado para este aeródromo.'

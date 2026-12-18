@@ -636,6 +636,16 @@ export function noCalHtml(s, at = null, many = false, why = 'failed') {
   return `${a}<a href="${esc(chartsHref(at))}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
 }
 
+/** Une phrase dont {link} est « Maintenance › Cartes » en lien vers Cartes (chartsHref, at : { icao, sha, page }), HTML échappé — le lien des cartes non superposables,
+ *  repris par les tracés trouvés non dessinés (SOG-0957, circuits.js foundCauseLine). */
+export function chartsLinkHtml(key, at = null, vars = {}) {
+  const [a, b] = esc(tt(key, {
+    ...vars,
+    link: '\u0001'
+  })).split('\u0001');
+  return `${a}<a href="${esc(chartsHref(at))}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
+}
+
 /** « Lire les cartes » de Données › Procédures (l'ergonome, 15/12) : l'adresse de la ligne « Cartes du poste » du panneau des procédures. */
 const READ_CHARTS = '?app=maintenance#data?source=charts';
 /** La tête de Données, où est le bouton de mise à jour de la base (le cycle passé, l'ergonome, 16/12). */

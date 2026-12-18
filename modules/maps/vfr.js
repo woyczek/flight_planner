@@ -49,6 +49,7 @@ import {
   circuitLine,
   tracesOf,
   foundOf,
+  foundWaiting,
   circuitsOf
 } from './circuits.js';
 import {
@@ -537,7 +538,8 @@ function showAdCard(icao) {
     charts = adChartsHtml(icao, late),
     cov = covCard(icao),
     left = adWaitLeft(),
-    hold = left && ((!charts && adChartsHeld()) || covWaiting(icao)) ? left : 0;
+    hold = left && ((!charts && adChartsHeld()) || covWaiting(icao) || foundWaiting(icao)) ? left :
+    0; // SOG-0957 : la cause des tracés trouvés aussi
   // SOG-0945 (l'ergonome, 18/12) : tant que la section, ou la ligne de couverture qui la suit, peut encore venir (au plus 1 s, WAIT_MS), la tête seule — le terrain et les lignes du choix du vol, la
   // réponse au geste ; la section et tout ce qui la suit paraissent ensemble, dans l'ordre, quand elle a répondu (on n'ajoute que par le bas). Pas de mot
   // d'attente, pas de place réservée, pas d'intertitre vide ; la feuille du téléphone ne monte pas encore (elle monte avec la section, un seul mouvement)

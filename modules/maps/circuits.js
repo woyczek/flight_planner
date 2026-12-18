@@ -36,7 +36,10 @@ import {
 import {
   paint,
   traceColor
-} from './lib/trace_paint.js'; // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
+} from './lib/trace_paint.js';
+import {
+  chartsLinkHtml
+} from './flight_charts.js'; // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
 
 const ICAO = /^[A-Z0-9]{3,5}$/,
   num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
@@ -188,8 +191,9 @@ export function loadTraces(icao) {
     if (S !== me) return;
     const t = tracesSanitize(r);
     S.traces.set(icao, t);
-    if (!t.items.length) return;
+    // même sans tracé relu : le dessin suivant demande les tracés trouvés (SOG-0957 ; avant, ils attendaient qu'on touche la Carte)
     schedule();
+    if (!t.items.length) return;
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
 }
@@ -314,9 +318,21 @@ export function foundSanitize(r) {
         segments
       });
     }
+  // `seen` (AeroDB 3d73ae1667) : pourquoi la réponse peut être vide, cinq entiers fermés — gardé seulement entier et cohérent, sinon aucun (la fiche ne dit alors rien)
+  const sn = r?.seen,
+    int = k => Number.isInteger(sn?.[k]) && sn[k] >= 0 && sn[k] <= 9999,
+    seen = sn && typeof sn === 'object' && ['pages', 'calibrated', 'judgedBad', 'traces', 'outside'].every(int) && sn.outside <= sn.traces ?
+    {
+      pages: sn.pages,
+      calibrated: sn.calibrated,
+      judgedBad: sn.judgedBad,
+      traces: sn.traces,
+      outside: sn.outside
+    } : null;
   return {
     state: items.length ? 'ok' : state === 'ok' ? 'none' : state,
-    items
+    items,
+    seen
   };
 }
 /** Les états de vacFound qui disent que le travail ne s'est pas fait (le lanceur occupé, absent, une erreur) : redemandés comme une lecture des circuits ratée (VAC_RETRY_MS) ;
@@ -347,10 +363,42 @@ function loadFound(icao) {
       at: performance.now()
     };
     S.found.set(icao, f);
-    if (!f.items.length) return;
+    if (!f.items.length && !foundCause(icao)) return; // une cause se dit à la fiche : elle est rafraîchie comme pour des tracés
     schedule();
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
+}
+/** SOG-0957 (l'ergonome, 18 déc. 2026 : « un tracé qui ne vient pas doit dire pourquoi ») : la cause d'un terrain dont la lecture des tracés trouvés n'a RIEN donné, la
+ *  première qui s'applique : 'judged' (toutes ses pages VAC ont leurs tracés jugés faux par le pilote ; testé avant 'nocal' : une telle page n'est plus comptée calée),
+ *  'nocal' (des pages, aucune calée), 'outside' (des tracés lus, tous hors du cadre calé), 'launcher' (refused, unavailable : la réponse n'est pas venue) ; '' sinon
+ *  (rien de lu, pas encore lu, none sans cause, absent, busy, paired, no-launcher : rien n'est dit). */
+export function foundCause(icao) {
+  const f = S.found?.get(icao);
+  if (!f || f === 'loading' || f.items.length || tracesOf(icao).length)
+    return ''; // un tracé relu : les trouvés ne sont pas en jeu (lus avant lui, ils sont gardés)
+  const s = f.seen;
+  if (s?.pages > 0 && s.judgedBad === s.pages) return 'judged';
+  if (s?.pages > 0 && s.calibrated === 0) return 'nocal';
+  if (s?.traces > 0 && s.outside === s.traces) return 'outside';
+  return ['refused', 'unavailable'].includes(f.state) ? 'launcher' : '';
+}
+/** La ligne de la fiche pour foundCause : une seule, « Maintenance › Cartes » en lien sur le terrain (la cause de la VAC entière, aucune page désignée). */
+function foundCauseLine(icao) {
+  const why = foundCause(icao);
+  if (!why) return '';
+  return `<p class="mp-vfr-circ" data-circuit="found-cause" data-found-why="${why}">${why === 'launcher' ? esc(tt(TX.foundCause.launcher)) : chartsLinkHtml(TX.foundCause[why], {
+    icao
+  })}</p>`;
+}
+/** SOG-0957 : la fiche du terrain attend encore la lecture qui peut ajouter une ligne au tour de piste (la cause des tracés trouvés, foundCauseLine) — les tracés relus pas
+ *  encore lus, ou, sans tracé relu, les tracés trouvés pas encore lus (une redemande d'un état raté n'est pas attendue). La fiche les attend comme sa section (SOG-0945 :
+ *  au plus 1 s, rien ne bouge après la première peinture). */
+export function foundWaiting(icao) {
+  const tr = S.traces?.get(icao);
+  if (tr === undefined || tr === 'loading') return true;
+  if (tracesOf(icao).length) return false;
+  const f = S.found?.get(icao);
+  return f === undefined || f === 'loading';
 }
 /** Les tracés trouvés d'un terrain ([] sans). */
 export const foundOf = icao => {
@@ -795,6 +843,11 @@ function readLines(items) {
  *  pas), le XML (sans tracé relu) — puis le désaccord VAC / XML avec « Signaler » ; sans rien de tout cela : la carte VAC du terrain (`vac`) n'est pas lue : la main gauche
  *  réglementaire si AeroDB dit qu'aucune carte n'existe, sinon rien ; lue : « non lu » et sa cause (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier). */
 export function circuitLine(icao, vac) {
+  // SOG-0957 : les tracés trouvés non dessinés disent pourquoi, sous les lignes du tour de piste (seulement sans tracé relu : la lecture n'est faite que dans ce cas)
+  return circuitLines(icao, vac) + foundCauseLine(icao);
+}
+
+function circuitLines(icao, vac) {
   loadCircuitText(icao);
   const V = circuitVerdict(icao, vac),
     read = V.read;

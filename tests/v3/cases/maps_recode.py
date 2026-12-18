@@ -18764,7 +18764,9 @@ def k1924(c):
     for none in ({'state': 'none'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'ok', 'traces': [{'id': 'x', 'page': 1, 'sha256': _K1924_SHA,
                                                                                                            'segments': [[[-0.7, 46.39]]]}]}):
         kinds, warn, strokes, tags = _k1924(c, {'found': none})
-        c.eq([kinds, strokes, tags], [['unread'], [0, 0], []], f'nothing served ({none["state"]}): nothing drawn, no tag, « non lu » as before', what=str(none))
+        # refused: the answer did not come, the card says so under « non lu » (its cause line, K1928)
+        c.eq([kinds, strokes, tags], [['unread'] + (['found-cause'] if none['state'] == 'refused' else []), [0, 0], []],
+             f'nothing served ({none["state"]}): nothing drawn, no tag, « non lu » as before', what=str(none))
     c.check_errors()
 
 
@@ -18854,4 +18856,52 @@ def k1927(c):
     c.eq(c.js(_K1927_TWICE), [3, 0], 'without the ground: its three bands; when the ground layer paints LFXA: none here (never twice)', what='twice')
     c.wait(600)
     _d418_shots(c, 'K1927')
+    c.check_errors()
+
+
+# SOG-0957: a found-tracks reading that gives NOTHING says why on the card (the ergonomist, 18 Dec 2026), from `seen` of vacFound (AeroDB 3d73ae1667)
+_K1928_LINE = """() => [...document.querySelectorAll('.mp-vfr-circ[data-circuit="found-cause"]')].map(e => [e.dataset.foundWhy, e.textContent.replace(/\\s+/g, ' ').trim(),
+  e.querySelector('a')?.getAttribute('href') || null])"""
+_K1928_ASK = """async (ms) => { const S = window.__mp.S, A = S.ctx.aerodb; window.__k1928 = 0;
+  A.vacTraces = async icao => { await new Promise(r => setTimeout(r, ms)); return { state: 'none' } };
+  A.vacFound = async icao => { if (icao === 'LFXA') window.__k1928++; return { state: 'none' } };
+  S.traces.delete('LFXA'); S.found.delete('LFXA'); (await import('/modules/maps/draw.js')).schedule(); return true }"""
+_K1928_LINK = '?app=maintenance#data?view=planches&icao=LFXA'
+
+
+def _seen(pages=0, calibrated=0, judged=0, traces=0, outside=0):
+    return {'pages': pages, 'calibrated': calibrated, 'judgedBad': judged, 'traces': traces, 'outside': outside}
+
+
+def _k1928(c, found):
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'found': found})
+    c.wait(500)
+    return c.js(_K1928_LINE)
+
+
+@case('K1928', 'SOG-0957: when the reader\'s found tracks give nothing to draw, the card says why in one line — the first cause that applies (tracks judged wrong, '
+      'sheet not georeferenced, tracks outside the georeferenced frame, nothing received from the launcher), « Maintenance › Cartes » as its link; the other states say nothing', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay: « La fiche affiche une seule ligne : la première cause qui s\'applique, avec le lien » ; the user on LFRN: '
+           '« Toujours pas le tracé des TDP eux même. » The contract `seen` of AeroDB 3d73ae1667. Invented aerodrome and answers; the sentences written by hand')
+def k1928(c):
+    pre = 'Tracés trouvés sur la VAC, non dessinés : '
+    c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2)}), [['nocal', pre + 'leur feuille n\'est pas calée. Calez-la dans Maintenance › Cartes.', _K1928_LINK]],
+         'two VAC pages, none georeferenced (red before: nothing said, nothing drawn)', what='nocal')
+    c.shot(f'K1928_nocal_{c.width}.png')
+    _d418_shots(c, 'K1928')
+    c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2, judged=2)}), [['judged', pre + 'vous les avez jugés faux dans Maintenance › Cartes.', _K1928_LINK]],
+         'every page has its tracks judged wrong: said so, never « pas calée » (such a page is not counted georeferenced either)', what='judged')
+    # with the sixth key AeroDB announces (`plan`, K1952): a key the screen does not read is no reason to refuse the counts
+    c.eq(_k1928(c, {'state': 'none', 'seen': dict(_seen(pages=1, calibrated=1, traces=3, outside=3), plan=0)}),
+         [['outside', pre + 'ils sortent du cadre calé. Voyez la carte dans Maintenance › Cartes.', _K1928_LINK]], 'every track outside the frame (LFRN, its PLAN sheet)', what='outside')
+    for st in ('refused', 'unavailable'):
+        c.eq(_k1928(c, {'state': st}), [['launcher', 'Tracés de la VAC : pas reçus du lanceur.', None]], f'{st}: not received, no link', what=st)
+    for f in ({'state': 'none', 'seen': _seen(pages=1, calibrated=1)}, {'state': 'busy', 'seen': _seen(pages=1, calibrated=1, traces=2, outside=1)}, {'state': 'absent'},
+              {'state': 'none', 'seen': {'pages': 1, 'calibrated': -1, 'judgedBad': 0, 'traces': 0, 'outside': 0}}, _K1924_FOUND):
+        c.eq(_k1928(c, f), [], f'nothing to say ({f["state"]}, {f.get("seen")}): no line', what=f'silent {f["state"]}')
+    # an empty answer of the reviewed traces, arriving after the drawing that asked it: the Map redraws, the found tracks are asked without a touch
+    c.js(_K1928_ASK, 400)
+    c.wait(1500)
+    c.eq(c.js('() => window.__k1928'), 1, 'the reviewed traces answered empty: vacFound is asked at once (red before: only at the next touch of the Map)', what='asked')
     c.check_errors()
