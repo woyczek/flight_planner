@@ -15408,7 +15408,7 @@ def _d418(c, o):
         launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
       A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
       A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
-      A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };
+      if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };   // real_found: the REAL vacFound, through the test launcher (K2009)
       window.__d425 = [];
       // D425: the real chart_pages.circuits (acceptCircuits revalidates) on the answer of the launcher; only the transport is replaced (the fake launcher of the
       // cases gives ONE job id to every base/charts read: the Map's « local » reads overwrite the « circuits » one)
@@ -19649,4 +19649,77 @@ def k2005(c):
     c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the extraction tour')
     q = c.js(_K2005_PANEL)
     c.eq(q['lines'], [['schema', 'Tour de piste schématique\u202f: forme non publiée', True]], 'the schematic tour: its line, its swatch painted', what=str(q['lines']))
+    c.check_errors()
+
+
+def _k2009_launcher(c, page_answer, traces):
+    """A TEST launcher at the door of the page (c.context.route on /__setup/, never a real one): its status, and the jobs of base/charts — `page` answers `page_answer`
+    (built by the REAL reader of the launcher), `candidates` answers `traces` (the tracks the reader found, in points of the page), anything else is refused. Returns
+    the actions asked."""
+    import urllib.parse
+    from cases import fuel as F
+    st = {'posts': [], 'asked': []}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        if u.path.endswith('/__setup/status'):
+            body = F._LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
+            st['posts'].append(json.loads(req.post_data or '{}'))
+            body = {'job': 'j' + str(len(st['posts']))}
+        elif u.path.endswith('/__setup/regen/job'):
+            i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+            n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else len(st['posts'])
+            post = st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
+            a = (post.get('args') or {}).get('action')
+            st['asked'].append(a)
+            res = page_answer if a == 'page' else {'ok': True, 'state': 'ok', 'traces': traces} if a == 'candidates' else {'ok': False, 'reason': 'unknown-action'}
+            body = {'id': i or 'j0', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
+        else:
+            return route.fulfill(status=404, content_type='application/json', body='{}')
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    return st
+
+
+@case('K2009', 'The tracks the reader found on a VAC ARRIVE on the Map by the real path: the real aerodb.vacFound (no stub), a test launcher that answers the pages of '
+      'the aerodrome (built by the real reader of the launcher) and the tracks found on them, invented tracks — the Map draws them and says no cause',
+      'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (D396, after 7bd8ea0784): « un cas par le vrai chemin : le vrai aerodb.js sans bouchon de vacFound, un lanceur d\'essai qui répond '
+           'aux tracés trouvés, des tracés inventés, la Carte les dessine » — the benches of the Map replaced vacFound, so none saw it throw on every call since f6f3225598')
+def k2009(c):
+    import tempfile
+    from cases import chart_pages as CP
+    A = CP._mod()
+    RJ = CP._verbs()
+    import charts_delivery as D
+    read, _check = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = CP.Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        pages = [CP.entry(A, **{'sha256': CP.sha('k2009'), 'page': n, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review',
+                                'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000}) for n in (1,)]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(CP.raw(A, CP.document(A, pages)))
+        page_answer = read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
+    finally:
+        D.ROOT = saved
+        d.close()
+    c.eq([(p['page'], p['georef'] is not None) for p in page_answer['pages']], [(1, True)], 'the real reader of the launcher: one VAC page of LFXA, calibrated', what='pages')
+    traces = [{'id': 'C1', 'segments': [[[200, 300], [400, 300], [400, 500], [200, 500]]], 'meta': dict(CP._MAPS16_META)}]
+    st = _k2009_launcher(c, page_answer, traces)
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
+    c.until("() => { const f = window.__mp.S.found?.get('LFXA'); return !!f && f !== 'loading' }", timeout=8000, what='the answer of the real vacFound')
+    got = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), f = window.__mp.S.found.get('LFXA');
+      return { state: f.state, n: f.items.length, ids: f.items.map(t => t.id), cause: C.foundCause('LFXA') } }""")
+    c.eq([got['state'], got['ids'], got['cause']], ['ok', ['C1'], ''], 'the found track arrives on the Map, no cause said (red before 7bd8ea0784: « unavailable », '
+         'no track, the cause « launcher »)', what=str(got))
+    c.ok('page' in st['asked'] and 'candidates' in st['asked'], str(st['asked']), 'asked of the test launcher: the pages, then the tracks found', what='asked')
+    strokes = c.js(_K1968_DRAW, 'LFXA')
+    c.ok(strokes['hollow'] > 0 and strokes['solid'] == 0, str(strokes), 'drawn, hollow (« à vérifier »: its page is not judged)', what='drawn')
+    c.eq([x for x in c.js(_D418_LINES) if x[0] == 'found-cause'], [], 'the card says no cause of the found tracks', what='card')
     c.check_errors()
