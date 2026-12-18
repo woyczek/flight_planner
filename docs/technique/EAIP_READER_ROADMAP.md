@@ -1,5 +1,30 @@
 # eAIP reader roadmap and session handoff
 
+## Current shared-reader follow-up
+
+Kazakhstan routes/points stays **1/4, author-ready / integration pending**.
+The same retained edition now yields **820 points, 125 joined routes and 1,215
+distinct segments**: +18 points and +118 segments, with all earlier 1,097 RNAV
+segment semantics and 802 point positions preserved. One declared source member
+contains both physical layouts; no duplicate ENR 3.2 intake or new download.
+Raw conventional constraints stay explicit, not operational permissions.
+
+[The source replay and per-country preservation](EAIP_KAZAKHSTAN_CONVENTIONAL_REPLAY.md)
+record 176 green invented tests, exact bounds, unknowns and the unvalidated audit
+child. Generated source index/catalogue/progress and active installation stay
+with AeroDB. Annex reading epoch is 4; default users' output is unchanged.
+
+Next: compare other retained conventional sources against the shared grammar,
+then seek genuinely matching SID/STAR/APP grids. The examined Almaty SID/STAR/APP
+samples are not a declaration-only match; their limits are documented, not
+counted as a new procedure capability. No VAC reader or reference verdict was
+changed/replayed; LFSB stays technical debt. All other country-family stages
+remain unchanged. The older member selection/counts below are delivery history,
+not additional new gains. Re-read origin/v3 SPEC and fixture rules each iteration;
+local originals first, pure deterministic readers, invented tests, no noreg,
+browser, active install or push, final-phase commits and final rebase.
+
+
 ## Current priority: shared-reader expansion — 18 December
 
 Kazakhstan ENR 3.2/4.4 is author-readable through annex_package: **802 points,

@@ -21,13 +21,13 @@
     "gen": "html/eAIP/UA-GEN-0.1-en-GB.html",
     "points": "html/eAIP/UA-ENR-4.4-en-GB.html",
     "routes": [
-      "html/eAIP/UA-ENR-3.2-en-GB.html"
+      "html/eAIP/UA-ENR-3.1-en-GB.html"
     ],
     "datum": "html/eAIP/UA-GEN-2.1-en-GB.html"
   },
   "layout": {
     "parts": [
-      "3.2"
+      "3.1"
     ],
     "bounds": [
       39,
@@ -49,7 +49,8 @@
     ],
     "blockSeparators": true,
     "datum": "WGS84",
-    "datumRef": "GEN 2.1"
+    "datumRef": "GEN 2.1",
+    "routeLayout": "mixed-enroute"
   },
   "cases": [
     "K709",

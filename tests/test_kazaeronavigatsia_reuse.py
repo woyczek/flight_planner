@@ -21,7 +21,7 @@ def source(flow='FB'):
     'gen':meta+'<h2>GEN 0.1</h2><p>Kazaeronavigatsia</p>',
     'datum':meta+'<h2>GEN 2.1</h2><p>'+DATUM+'</p>',
     'points':'<h2>ENR 4.4</h2><table class="ENR-table">','routes':[]}
- route='<h2>ENR 3.2</h2><table class="ENR-table">'+row(['Z901(RNAV 5)',''],1)
+ route='<h2>ENR '+p['layout']['parts'][0]+'</h2><table class="ENR-table">'+row(['Z901(RNAV 5)',''],1)
  for i,name in enumerate(('ZALFA','ZBRAV','ZCHAR')):
   coord='<div>45'+str(i).zfill(2)+'00N</div><div>0650000E</div>'
   m['points']+=row([name,coord,'Z901','Invented terminal'],3)
@@ -82,7 +82,7 @@ class CountryReuse(unittest.TestCase):
  def test_wrong_owner_and_section_refuse(self):
   m,p=source();p['country']='Invented Other Country'
   with self.assertRaises(Refusal):R.identify(m,p)
-  m,p=source();m['routes'][0]=m['routes'][0].replace('ENR 3.2','ENR 3.1')
+  m,p=source();m['routes'][0]=m['routes'][0].replace('ENR '+p['layout']['parts'][0],'ENR 3.3')
   with self.assertRaises(Refusal):R.identify(m,p)
  def test_duplicate_conflicting_identity_cannot_restore_position(self):
   m,p=source();m['points']=m['points'].replace('</table>',row(['ZBRAV','450200N 0650000E','Z901',''],3)+'</table>');r=R.read(m,p)

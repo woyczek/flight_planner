@@ -276,3 +276,4 @@ documentation | frame/aerodb/sources/kazaeronavigatsia.json | added | Document r
 
 documentation | tools/aip/readers/annex_package.py | changed | Explain declared conventional/RNAV column scope, preserved raw constraints, uniform extra fields, finite output bound and route-adjacency refusals. | SOG-0754
 
+documentation | frame/aerodb/sources/kazaeronavigatsia.json | changed | Explain explicit mixed-member source binding, preserved RNAV semantics, raw constraints and pending intake/security gates. | SOG-0754
