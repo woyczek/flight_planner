@@ -88,7 +88,12 @@ export const vrpOn = () => S?.profile?.elements?.vrpPoints !== false;
  *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
 export const VFR_MODES = Object.freeze(['vfr', 'topo']);
 /** La vue est-elle une vue VFR (VFR_MODES) ? LE test des tours de piste, des flèches de main, du départ et de l'arrivée montrés et de la mention de la VAC. */
-export const vfrView = () => VFR_MODES.includes(S?.preset);
+/** Un vol qui a une partie VFR (route.rules, la lettre que Carburant écrit : V, Y ou Z) ; un vol écrit sans elle : non. */
+export const vfrFlight = () => /^[VYZ]$/.test(String(S?.route?.flight?.route?.rules ?? ''));
+/** Le mode que la vue dessine : le choix du pilote ; « auto » devient « vfr » pour un vol qui a une partie VFR (l'ergonome, 18 déc. 2026, alpha 7 : un vol Y finit en VFR,
+ *  c'est à l'arrivée qu'il faut le tour de piste), sinon reste l'IFR du niveau du vol. Le choix gardé (S.preset, ui.json) ne change pas. */
+export const viewMode = () => S?.preset === 'auto' && vfrFlight() ? 'vfr' : S?.preset;
+export const vfrView = () => VFR_MODES.includes(viewMode());
 /** Chemin du vol courant du pilote. */
 export const flightPath = () => `pilot/${S.ctx.identity?.trigram || 'ANON'}/current_flight.json`;
 /** Niveau écrit selon l'altitude de transition de la compagnie (« FL060 », « 3 500 ft » dessous : SPEC § 4). */

@@ -7,7 +7,8 @@ import {
   keep,
   tt,
   flightPath,
-  flownPts
+  flownPts,
+  viewMode
 } from './state.js';
 import {
   START_VIEW
@@ -29,7 +30,8 @@ import {
 } from '../../frame/lib/current_flight.js';
 import {
   effectiveProfile,
-  groupOf
+  groupOf,
+  restyle
 } from './layers.js';
 import {
   schedule,
@@ -40,7 +42,8 @@ import {
   header,
   showBox,
   frameFlight,
-  flightSig
+  flightSig,
+  styleFor
 } from './screen.js';
 import {
   progressUpdate,
@@ -543,12 +546,15 @@ export async function applyFlight(live = false) {
   const me = S, // ce montage : un vol lu après un remontage n'est pas posé dans le suivant (D172)
     route = await readFlight();
   if (S !== me || !route) return; // quittée pendant la lecture : rien n'est posé sur un état démonté
+  const mode = viewMode(),
+    style = styleFor();
   S.route = route;
   xpSay(); // un point lu dans X-Plane dont la position reste inconnue ici : dit, une fois les recherches terminées (SOG-0420)
   if (S.procs && !isChosen(S.route.flight)) S.procs = null; // le choix est vidé : le chemin redevient la route tout de suite
   buildPath();
   loadProcs();
   S.profile = effectiveProfile();
+  if (viewMode() !== mode) restyle(style); // l'auto suit le vol (alpha 7) : un vol qui a une partie VFR s'ouvre sur le fond VFR
   const all = [...S.route.points, ...(S.route.altn ? [S.route.altn] : [])];
   S.fit = fitOf();
   invalidate();

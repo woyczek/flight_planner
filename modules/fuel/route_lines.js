@@ -115,6 +115,20 @@ export const TX = {
 /** SOG-0679 : les mots d'une liste lue du texte, chacun une fois, tels qu'écrits, douze au plus. */
 const wordsOf = list => [...new Set((Array.isArray(list) ? list : []).map(w => String(w ?? '')).filter(Boolean))].slice(0, 12);
 
+/** alpha 7 (l'ergonome, 18 déc. 2026) : la lettre de la règle de vol lue dans le texte (I, V, Y, Z ; SOG-0679) écrite dans la route du vol, route.rules, pour la Carte
+ *  (sa vue auto s'ouvre en VFR pour un vol qui a une partie VFR) ; sans « VFR » ni « IFR » écrit, aucune lettre : le vol se lit comme avant. Rend la lecture avec le
+ *  départ et l'arrivée de la route, celle que readingLines attend. */
+export function withRules(route, reading) {
+  const R = {
+      ...(reading && typeof reading === 'object' ? reading : {}),
+      dep: route.dep,
+      arr: route.arr
+    },
+    rule = flightRules(R.rules, R)?.letter;
+  if (rule) route.rules = rule;
+  else delete route.rules;
+  return R;
+}
 /** SOG-0679 (l'ergonome, 26/11) : la lecture en clair de la route sous son champ ([data-rread]), dans l'ordre de l'ergonome — la règle
  *  de vol déduite et sa lettre, les niveaux tenus en paliers, les vitesses non appliquées, le niveau de tête quand il diffère de celui
  *  du devis (flightFt), puis en avertissement « Non compris » et chaque point par relèvement et distance ; une ligne n'est écrite que

@@ -9,7 +9,8 @@ import {
   setLabel,
   setPressed,
   got,
-  VFR_MODES
+  VFR_MODES,
+  viewMode
 } from './state.js';
 import {
   ZOOM_IFR,
@@ -99,8 +100,8 @@ export function repoZoom(mode) {
 /** Profil d'un mode affiné par la compagnie (profiles[mode] au format profile_def du studio) posé sur le profil intégré :
  *  champs remplacés, éléments fusionnés, seuils propres au mode ou repris (repoZoom). */
 function withRepo(B) {
-  const own = S.repoProfiles?.[S.preset],
-    zoom = repoZoom(S.preset)?.zoom;
+  const own = S.repoProfiles?.[viewMode()],
+    zoom = repoZoom(viewMode())?.zoom;
   if ((!own || typeof own !== 'object') && !zoom) return B;
   const O = own && typeof own === 'object' ? own : {};
   return {
@@ -122,7 +123,7 @@ export const ZOOM_KEYS = Object.keys(ZOOM_IFR);
 /** Seuils de départ d'un mode (copie). */
 export const zoomDefaults = mode => structuredClone(VFR_MODES.includes(mode) ? ZOOM_VFR : ZOOM_IFR);
 /** Profil du mode courant, sans ses seuils (SPEC § 6.1). */
-function modeProfile(mode = S.preset, levelFt = S.route.levelFt) {
+function modeProfile(mode = viewMode(), levelFt = S.route.levelFt) {
   if (mode === 'vfr') {
     // VFR détaillé du studio sur fond topographique, plus les balises, la densité VFR et les FIR (vues de loin)
     const p = structuredClone(window.MAPS_PROFILES.find(x => x.id === 'vfr-detail') || MapsRender.routeProfile(0));
@@ -183,7 +184,7 @@ function modeProfile(mode = S.preset, levelFt = S.route.levelFt) {
   return MapsRender.routeProfile(mode === 'low' ? 5000 : mode === 'high' ? 30000 : levelFt);
 }
 /** Profil intégré du mode courant, seuils de départ compris. */
-export function builtinProfile(mode = S.preset, levelFt = S.route.levelFt) {
+export function builtinProfile(mode = viewMode(), levelFt = S.route.levelFt) {
   const p = modeProfile(mode, levelFt);
   return {
     ...p,
@@ -340,12 +341,12 @@ export function layerDefaults(B) {
   };
 }
 /** La clef des choix gardés : le mode du vol, ou « mission » sur une carte de mission (SOG-0183 : sa Complexité est la sienne, elle ne change pas celle du vol). */
-export const modeKey = () => S?.missionId ? 'mission' : S.preset;
+export const modeKey = () => S?.missionId ? 'mission' : viewMode();
 /** Couches de départ du mode : celles du profil, puis celles que la compagnie a enregistrées (profiles[mode].layers) ; une carte de mission part de la Complexité
  *  maximale (tout ce que son profil montre, comme avant le curseur) et le curseur l'allège. */
 export const baseLayers = () => ({
   ...layerDefaults(profileBase()),
-  ...(S.missionId ? {} : S.repoProfiles?.[S.preset]?.layers || {}),
+  ...(S.missionId ? {} : S.repoProfiles?.[viewMode()]?.layers || {}),
   ...(S.missionId ? {
     detail: 4,
     // les cases « Selon le vol » de la famille de la mission (mission_view.js, missionLayers) : les axes de ravitaillement d'une
@@ -393,8 +394,8 @@ export function effectiveProfile() {
   P.corridorNm = L.corridor ? +B.corridorNm || 10 : 0;
   E.zoom = {
     ...(E.zoom || {}),
-    ...(S.missionId ? {} : S.layers?.[S.preset]?.zoom || {}),
-    ...(S.missionId ? {} : S.tuneZoom?.[S.preset] || {})
+    ...(S.missionId ? {} : S.layers?.[viewMode()]?.zoom || {}),
+    ...(S.missionId ? {} : S.tuneZoom?.[viewMode()] || {})
   };
   if (S.missionId) P.name = S.mbaseName || P.name; // le nom de la vue, dit par la légende
   return P;
@@ -449,6 +450,10 @@ export async function setPreset(v) {
   saveUi();
   const before = styleFor();
   reprofile();
+  restyle(before);
+}
+/** Le fond suit le mode dessiné (choisi, ou l'auto résolu d'après le vol : viewMode) : style refait s'il change (relief posé à son chargement), sinon le relief seul. */
+export function restyle(before) {
   if (S.map && styleFor() !== before) S.map.setStyle(styleFor()); // relief posé au chargement du style
   else relief();
   fillModes();

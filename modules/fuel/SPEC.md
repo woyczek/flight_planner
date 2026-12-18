@@ -403,6 +403,8 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   gesture. « Contrôler » marks red, in the list of points, the point that ends a faulty segment with the segment and its reasons
   (RAD, FRA, direction, floor / ceiling, altitude), and says their count on the context line of the result bar, for the text checked
   only (F109).
+- **The flight rule written in the flight** (alpha 7, case K2001): each reading of the route text writes `route.rules`, the letter of `flightRules` (I, V, Y, Z:
+  the « VFR » / « IFR » of the text, SOG-0679), removed when the text writes neither; the Map's auto view reads it (maps SPEC § 6.1).
 - **The route text is the first input**, always visible: free text read as item 15 or as an OFP list (`frame/lib/route_model.js`
   `routeModel`). On leaving the field it is normalised in ICAO form — one line, upper case, « DCT » between two en-route points with
   nothing between them (never against the departure or the arrival), speed-level groups dropped, departure and arrival at the ends,

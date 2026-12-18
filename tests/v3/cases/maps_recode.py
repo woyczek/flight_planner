@@ -19498,3 +19498,61 @@ def k2000(c):
             want[2].split(' · ')[-1], timeout=8000, what='the card redrawn once LFML is held')
     c.eq(norm(c.js(_K2000_ROW, 'arr')), want[2], 'held and still missing: « introuvable », and the STAR not chosen said', what='LFML held')
     c.check_errors()
+
+
+# alpha 7: the auto view of a flight that has a VFR part — what the Map draws (the mode resolved, its base, its VFR view) and what stays the pilot's choice
+_K2001_VIEW = """async () => { const M = await import('/modules/maps/state.js'), S = M.S;
+  return { preset: S.preset, mode: M.viewMode(), vfr: M.vfrView(), base: S.profile && S.profile.base,
+    pressed: (document.querySelector('[data-mode][aria-pressed=true]') || {}).dataset?.mode || null, flight: !!(S.route && S.route.flight) } }"""
+
+
+def _k2001_wait(c, test, what, tries=40):
+    """Python polling (no async predicate in until): the view until `test` holds; Fail with the last one read."""
+    v = None
+    for _ in range(tries):
+        v = c.js(_K2001_VIEW)
+        if test(v):
+            return v
+        c.wait(200)
+    raise Fail(str(v), what)
+_K2001_PUT = """async (rules) => { const M = await import('/modules/maps/state.js'), S = M.S, p = M.flightPath(), f = structuredClone(await S.ctx.data.get(p));
+  if (rules) f.route.rules = rules; else delete f.route.rules; f.updated_at = new Date().toISOString(); await S.ctx.data.put(p, f); return true }"""
+
+
+@case('K2001', 'Alpha 7: in auto, a flight that has a VFR part (route.rules V, Y or Z) opens in the VFR view — its base, its VFR view (circuits, hands); the pilot\'s '
+      'choice stays « auto »; a flight without the letter, or IFR, keeps the IFR of its level; Fuel writes the letter read in the route (I, V, Y, Z), and none '
+      'without « VFR » or « IFR » written', 'K', tags=('maps', 'fuel'), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay: « tout vol qui a une partie VFR (V, Y ou Z) s\'ouvre en vue VFR en mode auto » (not the rule at '
+           'departure: a Y flight ends in VFR); Fuel writes it in a new field, flights kept before read with a fallback (nothing changes)')
+def k2001(c):
+    from cases.fuel import FUEL, to_step
+    from lib import flight_docs
+    # A. Fuel writes the letter of the route
+    c.open('fuel', docs=flight_docs())
+    to_step(c, 1)
+    for typed, want in (('LFRS LUGEN VFR NEPIX LFML', 'Y'), ('LFRS VFR LUGEN NEPIX LFML', 'V'), ('LFRS LUGEN NEPIX LFML', None)):
+        c.page.fill(f'{FUEL} [data-k="rtext"]', typed)
+        c.page.press(f'{FUEL} [data-k="rtext"]', 'Tab')
+        got = 'unread'
+        for _ in range(40):
+            got = ((c.doc(PATH) or {}).get('route') or {}).get('rules')
+            if got == want:
+                break
+            c.wait(250)
+        c.eq(got, want, f'« {typed} »: route.rules written by Fuel (red before: never written)', what=typed)
+    # B. the Map, in auto (no choice kept on the device)
+    c.open('maps', docs=fdocs(flight(route={**FLIGHT['route'], 'rules': 'Y'})), flight=False)
+    c.ready('maps', sheet=True)
+    v = _k2001_wait(c, lambda v: v['flight'] and v['base'], 'the flight read')
+    c.eq([v['preset'], v['mode'], v['vfr'], v['base']], ['auto', 'vfr', True, 'ofm-liberty'],
+         'a Y flight in auto: the VFR view, on the VFR base; the choice stays « auto » (red before: IFR of the level, positron)', what=str(v))
+    c.eq(v['pressed'], 'auto', 'the button of the choice: still Auto', what='pressed')
+    for rules, mode, base in ((None, 'auto', 'positron'), ('V', 'vfr', 'ofm-liberty'), ('I', 'auto', 'positron'), ('Z', 'vfr', 'ofm-liberty')):
+        c.js(_K2001_PUT, rules)
+        v = _k2001_wait(c, lambda v: v['mode'] == mode and v['base'] == base, f'rules {rules}: {mode} on {base}')
+        c.eq([v['preset'], v['vfr']], ['auto', mode == 'vfr'], f'rules {rules}: the choice stays auto, the VFR view follows', what=str(v))
+    # the pilot's own choice wins: IFR low stays IFR for a VFR flight
+    c.js("async () => { (await import('/modules/maps/layers.js')).setPreset('low'); return true }")
+    v = _k2001_wait(c, lambda v: v['preset'] == 'low', 'the choice of IFR low')
+    c.eq([v['mode'], v['vfr']], ['low', False], 'a mode chosen by the pilot is kept for a VFR flight', what=str(v))
+    c.check_errors()

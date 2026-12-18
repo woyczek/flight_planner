@@ -75,7 +75,9 @@ export const sameCourse = (a, b) => {
 /** Ce qui change la route dessinée : les points, le niveau, le départ, la route et les terrains (le dégagement aussi : SOG-0205, l'écriture du seul dégagement n'était pas vue), les procédures choisies et le
  *  profil prévu par Carburant (profile.path suit les procédures ; ses distances de montée et de descente et les taux de l'aéronef
  *  font la trajectoire verticale de la coupe : un changement de performances la refait, SOG-0006). */
-const sigOf = f => [f.route?.points, f.level?.ft, f.started?.at, f.route?.dep, f.route?.arr, f.route?.altn, f.route?.procedures, f.profile
+// route.rules : la règle de vol choisit la vue auto (alpha 7) — un vol qui la change est relu en entier, pas en progression seule
+const sigOf = f => [f.route?.points, f.level?.ft, f.started?.at, f.route?.dep, f.route?.arr, f.route?.altn, f.route?.procedures, f.route
+  ?.rules ?? null, f.profile
   ?.path, f.profile
   ?.tocNm,
   f.profile?.todNm, f.profile?.climbFpm, f.profile?.climbKt, f.profile?.descentFpm, f.profile?.descentKt, f.profile?.ceilingFt

@@ -812,6 +812,12 @@ and when there is no map.
   level's IFR plus refuelling and NAT tracks, R / D / P, TSA / TRA / CBA and the low-flying network at all levels, state
   aerodromes).
 - Colours: the accent for the choice, `--sog-err` for CAM; corners from `--sog-radius`.
+- **Auto for a flight that has a VFR part** (alpha 7; the ergonomist, 18 Dec 2026: « tout vol qui a une partie VFR (V, Y ou Z) s'ouvre en vue VFR en mode auto »,
+  not the rule at departure: a Y flight ends in VFR, and the circuit is needed at the arrival; case K2001). Auto draws the VFR mode when `route.rules` (the letter Fuel
+  writes, read from « VFR » / « IFR » in the route text, SOG-0679) is V, Y or Z: `state.js viewMode()` is the mode the view draws (profile, base, layers and
+  thresholds kept per mode, `vfrView()`: circuits, hands, VFR tags), `S.preset` stays the pilot's choice (ui.json, the pressed button). A flight without the
+  letter (kept before) or I keeps the IFR of its level. A change of the letter reads the flight again in full (`sigOf` carries it) and the base follows
+  (`layers.js restyle`). A mode chosen by the pilot is never overridden.
 
 ### 6.2 Obstacles
 

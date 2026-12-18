@@ -8265,11 +8265,9 @@ function resolveRoute(normalize = true, wait = 500) {
     // SOG-0354 (l'ergonome : « une notification passe, une ligne reste ») : une voie écrite que la base ne relie pas, tronçon direct, dite
     // par une ligne fixe en sourdine sous la route, comme celle des routes NAT ; elle suit chaque lecture du texte
     RLN.awyPaint(S.body, badAirways, RLH);
-    for (const [k, l] of Object.entries(RLN.readingLines({
-        ...reading,
-        dep: r.dep,
-        arr: r.arr
-      }, (routeFl() || 0) * 100, RLH))) setLine(k, l); // SOG-0679 : jamais un silence
+    // alpha 7 : la lettre de la règle de vol écrite dans le vol (route.rules, withRules) pour la vue auto de la Carte
+    for (const [k, l] of Object.entries(RLN.readingLines(RLN.withRules(r, reading), (routeFl() || 0) * 100, RLH))) setLine(k,
+      l); // SOG-0679 : jamais un silence
     if (S.aloft) aloftApply();
     const ta = S.body.querySelector('[data-k="rtext"]');
     // SOG-0517 : le texte d'un itinéraire pris reste celui du moteur, mot pour mot ; la première frappe le rend au pilote

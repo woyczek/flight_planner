@@ -181,8 +181,11 @@ export const TX = {
   modes: ['Modes de carte', 'Map modes', 'Kartenmodi', 'Modos de mapa'],
   pair: ['{a} : {b}', '{a}: {b}', '{a}: {b}', '{a}: {b}'],
   modeHelp: {
-    auto: ['Automatique selon le niveau du vol', 'Automatic, from the flight level', 'Automatisch nach der Flugfläche',
-      'Automático según el nivel del vuelo'
+    // alpha 7 : un vol qui a une partie VFR s'ouvre en VFR (viewMode)
+    auto: ['Automatique selon le vol : VFR s’il a une partie VFR, sinon selon son niveau',
+      'Automatic, from the flight: VFR if it has a VFR part, otherwise from its level',
+      'Automatisch nach dem Flug: VFR, wenn er einen VFR-Teil hat, sonst nach seiner Flugfläche',
+      'Automático según el vuelo: VFR si tiene una parte VFR, si no según su nivel'
     ],
     low: ['IFR bas : sous le plafond 195', 'Low IFR: below FL195', 'IFR unten: unter FL195', 'IFR bajo: por debajo del FL195'],
     high: ['IFR haut : au-dessus du plancher 195', 'High IFR: above FL195', 'IFR oben: über FL195',
