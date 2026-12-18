@@ -10,6 +10,7 @@ is compared with ONE point, the one whose name the chart prints beside it (NAME_
 of the list is then another one. The point is ON when its symbol is within ON_PT, OFF when it is farther than OFF_PT and within REACH_PT. The calage is refused, nothing corrected, when one point is off
 by FAR_M on the ground or more, when at least two are off and more are off than on, or when the symbols are turned around the points (TURN_DEG, established by three points at least): a plan can be drawn
 turned inside graduations that are square with the page. A chart with no named symbol of a published point is neither confirmed nor refused: the number of points on their symbol is served as a fact."""
+import itertools
 import math
 import re
 
@@ -44,7 +45,11 @@ WHY_POINTS = ('points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-re
 GRID_OPEN = ('few-graduations', 'not-aligned', 'no-frame', 'no-position')      # the causes of the grid that leave the points a chance: a page that the published points CONTRADICT is never overruled
 POINTS_MIN = 3
 POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn
-POINTS_RESIDUAL_PT = 2.0              # PROVISIONAL: the one of the graticule (MAX_RESIDUAL_PT); the measure that the owner's proof gives sets it, it is not chosen from here
+POINTS_RESIDUAL_PT = 2.0              # PROVISIONAL (the measure that the owner's proof gives sets it, it is not chosen from here). Its physical reason: the centre of a symbol is read to within its drawn size (a waypoint is 3 to 5 pt wide: 1 pt) and
+#                                       the same graticule of the chart is drawn to within a line (0.5 pt); the two add up to 1.5 pt, and the name of a point of the base is published to the second (31 m: under half a point at 1:100 000 and finer). 2 pt is that sum
+POINTS_DROP_MAX = 3                   # the symbols that may be left out of a fit (SOG-0963); the fit also keeps a MAJORITY of the symbols (more kept than left out) and at least POINTS_MIN of them: two carry the fit, one controls it
+POINTS_SEARCH_MAX = 12                # the symbols among which the ones to leave out are searched (the combinations are tried: 12 over 3 is 220 fits of a few points)
+MAX_DROPPED = 8                       # the names of the left-out symbols that a record carries
 POINTS_METRES = (3.0, 2000.0)         # metres on the ground for one point of the page, outside which no chart is drawn (1:8 000 to 1:5 600 000)
 
 
@@ -86,19 +91,9 @@ def _named(marks, words):
     return rows, uses, near
 
 
-def fit_points(doc, matches):
-    """({ lon, lat, residual, lonV, latU }, None, facts) or (None, why, facts): the calage of a page by its NAMED SYMBOLS, a similitude (one scale, one turn, a move: four unknowns) fitted by least squares on the
-    symbols whose name is one point of `matches` { id: (lon, lat) } (the procedures' points and the base's navaids and points near the aerodrome), written ONCE on the page and beside ONE symbol
-    (`uses`, `_named`) and drawn inside the plan view. It is the symbol that gives the place, never the word: the word only says which point it is (the offset of the two is a fact, `bias`). `why` is None, `few`
-    (not enough of them: the caller keeps the cause of the grid), or one of WHY_POINTS. The calage reads as the graticule one (`lon`, `lat`: the axes, left and top edge) plus the two cross terms of a turned page:
-    longitude = lon(x) + lonV · y, latitude = lat(y) + latU · x. The residual is the largest distance, in points of the page, between a symbol and the place that its point has under the calage."""
-    uses, near = doc.get('uses') or {}, doc.get('near') or {}
-    w, h = doc['size']
-    x0, y0, x1, y1 = doc['frame'] if doc['frame'] is not None else (SIDE_PT, TOP_PT, w - SIDE_PT, h)
-    pairs = [(x, y, name) for x, y, name in doc['marks'][:MAX_MARKS] if name and name in matches and uses.get(name) == 1 and x0 < x < x1 and y0 < y < y1]
-    facts = {'n': len(pairs)}
-    if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:
-        return None, 'few', facts
+def _similarity(pairs, matches):
+    """(a, b, miss, metres, k, lon_c, lat_c) of z = a * w + b (w = x - i y of the page, z = east + i north in metres around the centre of the points) fitted by least squares on `pairs` [(x, y, name)], `miss` the largest distance in points of the
+    page between a symbol and the place of its point; None when the symbols do not fix a similitude."""
     lon_c = sum(matches[n][0] for _x, _y, n in pairs) / len(pairs)
     lat_c = sum(matches[n][1] for _x, _y, n in pairs) / len(pairs)
     k = math.cos(math.radians(lat_c))
@@ -106,13 +101,63 @@ def fit_points(doc, matches):
     zs = [complex((matches[n][0] - lon_c) * k * M_PER_DEG, (matches[n][1] - lat_c) * M_PER_DEG) for _x, _y, n in pairs]
     wm, zm = sum(ws) / len(ws), sum(zs) / len(zs)
     var = sum(abs(v - wm) ** 2 for v in ws)
+    if var <= 0:
+        return None
     a = sum((v - wm).conjugate() * (z - zm) for v, z in zip(ws, zs)) / var
     b = zm - a * wm
     metres = abs(a)
-    turn = math.degrees(math.atan2(a.imag, a.real))
     miss = max(abs(a * v + b - z) for v, z in zip(ws, zs)) / metres if metres > 0 else math.inf
-    facts.update(metres=round(metres, 2), turn=round(turn, 2), miss=round(miss, 2), bias=[round(sum(near[n][i] for _x, _y, n in pairs if n in near) / max(1, sum(1 for _x, _y, n in pairs if n in near)), 1) for i in (0, 1)])
-    if not POINTS_METRES[0] <= metres <= POINTS_METRES[1] or miss > POINTS_RESIDUAL_PT:
+    return a, b, miss, metres, k, lon_c, lat_c
+
+
+def _fits(pairs, matches):
+    """True and the similitude when `pairs` calibrate (a span, a scale and a residual in the bounds), else False and the similitude (or None)."""
+    if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:
+        return False, None
+    s = _similarity(pairs, matches)
+    return s is not None and POINTS_METRES[0] <= s[3] <= POINTS_METRES[1] and s[2] <= POINTS_RESIDUAL_PT, s
+
+
+def fit_points(doc, matches):
+    """({ lon, lat, residual, lonV, latU }, None, facts) or (None, why, facts): the calage of a page by its NAMED SYMBOLS, a similitude (one scale, one turn, a move: four unknowns) fitted by least squares on the
+    symbols whose name is one point of `matches` { id: (lon, lat) } (the procedures' points and the base's navaids and points near the aerodrome), written ONCE on the page and beside ONE symbol
+    (`uses`, `_named`) and drawn inside the plan view. It is the symbol that gives the place, never the word: the word only says which point it is (the offset of the two is a fact, `bias`). `why` is None, `few`
+    (not enough of them: the caller keeps the cause of the grid), or one of WHY_POINTS. The calage reads as the graticule one (`lon`, `lat`: the axes, left and top edge) plus the two cross terms of a turned page:
+    longitude = lon(x) + lonV · y, latitude = lat(y) + latU · x. The residual is the largest distance, in points of the page, between a symbol and the place that its point has under the calage.
+    **A symbol that contradicts the others is left out** (SOG-0963: a name matched to the wrong symbol, a point at the end of a scale break): when the symbols do not fit together, the fewest are left out (at most POINTS_DROP_MAX, a minority,
+    leaving POINTS_MIN at least: two carry the fit, one controls it) for the rest to fit, and the facts name them (`dropped`); the result is the same automatic calage, to verify. Where no such subset fits: `points-disagree`."""
+    uses, near = doc.get('uses') or {}, doc.get('near') or {}
+    w, h = doc['size']
+    x0, y0, x1, y1 = doc['frame'] if doc['frame'] is not None else (SIDE_PT, TOP_PT, w - SIDE_PT, h)
+    pairs = [(x, y, name) for x, y, name in doc['marks'][:MAX_MARKS] if name and name in matches and uses.get(name) == 1 and x0 < x < x1 and y0 < y < y1]
+    facts = {'n': len(pairs)}
+    if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:
+        return None, 'few', facts
+    ok, fit = _fits(pairs, matches)
+    kept, dropped = pairs, []
+    if not ok:      # the symbols do not fit together: leave out the fewest that contradict the others (a minority, POINTS_MIN left at least), the best fit of that many
+        pool = pairs[:POINTS_SEARCH_MAX]
+        for n_out in range(1, min(POINTS_DROP_MAX, len(pool) - POINTS_MIN) + 1):
+            if len(pool) - n_out <= n_out or len(pairs) - n_out <= n_out:
+                break
+            best = None
+            for out in itertools.combinations(range(len(pool)), n_out):
+                rest = [p for i, p in enumerate(pairs) if i not in out]
+                good, s = _fits(rest, matches)
+                if good and (best is None or s[2] < best[1][2]):
+                    best = (rest, s, [pairs[i][2] for i in out])
+            if best is not None:
+                kept, fit, dropped, ok = best[0], best[1], best[2], True
+                break
+    if fit is None:
+        return None, 'points-disagree', facts
+    a, b, miss, metres, k, lon_c, lat_c = fit
+    turn = math.degrees(math.atan2(a.imag, a.real))
+    near_used = [near[n] for _x, _y, n in kept if n in near]
+    facts.update(n=len(kept), metres=round(metres, 2), turn=round(turn, 2), miss=round(miss, 2), bias=[round(sum(v[i] for v in near_used) / max(1, len(near_used)), 1) for i in (0, 1)])
+    if dropped:
+        facts['dropped'] = dropped[:MAX_DROPPED]
+    if not ok:
         return None, 'points-disagree', facts
     m = M_PER_DEG
     east = lambda px, py: (a.real * px + a.imag * py + b.real) / (k * m) + lon_c      # noqa: E731

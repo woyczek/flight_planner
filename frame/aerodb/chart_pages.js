@@ -1008,7 +1008,11 @@
     if (own(c, 'printedScale') && !int(c.printedScale, 500, 2000000))
       return null; // l'échelle imprimée sur la page (1:n) : la taille de départ d'un calage à la main, jamais un calage
     // la mesure d'un calage par les points nommés (tools/iac_graticule.py fit_points), à côté de ce calage seulement : mètres du terrain par point de la page, virage (degrés), plus grand écart et décalage moyen des mots (points)
-    if (own(c, 'facts') && (c.method !== 'points' || !plain(c.facts) || Object.keys(c.facts).sort().join() !== 'bias,metres,miss,turn' ||
+    if (own(c, 'facts') && (c.method !== 'points' || !plain(c.facts) || Object.keys(c.facts).sort().join() !== (own(c.facts, 'dropped') ?
+          'bias,dropped,metres,miss,turn' : 'bias,metres,miss,turn') ||
+        (own(c.facts, 'dropped') && !(Array.isArray(c.facts.dropped) && c.facts.dropped.length >= 1 && c.facts.dropped.length <= 8 &&
+          new Set(c.facts.dropped).size === c.facts.dropped.length && c.facts.dropped.every(n => typeof n === 'string' &&
+            /^[A-Z0-9]{2,8}$/.test(n)))) ||
         !num(c.facts.metres, 3, 2000) || !num(c.facts.turn, -180, 180) || !num(c.facts.miss, 0,
           MAX_RESIDUAL) || !Array.isArray(c.facts.bias) || c.facts.bias.length !== 2 || !c.facts.bias.every(v => num(v, -1000, 1000))))
       return null;

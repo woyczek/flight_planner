@@ -5725,7 +5725,9 @@ def k1832(c):
     twice = _graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for x, y in at.values()], names=[(n, x, y + 14) for n, (x, y) in at.items()] + [('AAAAA', 300, 700)])
     c.eq((G.read(twice)['uses']['AAAAA'], G.fit_points(G.read(twice), {n: m for n, m in matches.items() if n != 'DDDDD'})[1]), (2, 'few'), 'a name written twice proves no place: out, here two points left, `few`', what='twice')
     wrong = dict(matches, DDDDD=(lon_c + 0.1, lat_c))
-    c.eq(G.fit_points(doc, wrong)[1], 'points-disagree', 'one point that the base puts 8 km away from where the chart draws it: a residual beyond the guard, `points-disagree`', what='off scale')
+    got_, why_, facts_ = G.fit_points(doc, wrong)
+    c.eq((why_, got_ is not None, facts_.get('dropped'), facts_['n']), (None, True, ['DDDDD'], 3), 'one point that the base puts 8 km away from where the chart draws it is LEFT OUT (SOG-0963): the other three calibrate, the facts name it', what='off scale')
+    c.eq(G.fit_points(doc, dict(wrong, CCCCC=(lon_c - 0.1, lat_c)))[1], 'points-disagree', 'two of four contradict: no majority, no calage: `points-disagree`', what='two off')
     c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
     c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')
     # the stored page: the grid fails, the points calibrate; the record says how and on what
@@ -5733,7 +5735,28 @@ def k1832(c):
     c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
     c.eq(L.iac_page(1, doc, {}, None, None)['why'], 'few-graduations', 'with no match the grid says why, as before', what='no match')
     c.eq(L.iac_page(1, page(only=('AAAAA', 'BBBBB')), {}, None, matches)['why'], 'few-graduations', 'two points only: the cause of the grid stays (the one to say)', what='few keeps grid')
-    c.eq(L.iac_page(1, doc, {}, None, wrong)['why'], 'points-disagree', 'a residual beyond the guard: the page says `points-disagree`', what='page off scale')
+    c.eq(L.iac_page(1, doc, {}, None, dict(wrong, CCCCC=(lon_c - 0.1, lat_c)))['why'], 'points-disagree', 'a residual beyond the guard with no majority left: the page says `points-disagree`', what='page off scale')
+    left = L.iac_page(1, doc, {}, None, wrong)
+    c.eq((left['why'], left['by'], left['on'], left['facts']['dropped']), (None, 'points', 3, ['DDDDD']), 'one symbol that contradicts the others: the page is calibrated on the three others, `on` three, and the record names the one left out (SOG-0963)', what='page dropped')
+    L.check_iac({'sig': '0' * 16, 'pages': [left]})
+    for name, r in {'dropped twice': {**left, 'facts': {**left['facts'], 'dropped': ['DDDDD', 'DDDDD']}}, 'dropped bad name': {**left, 'facts': {**left['facts'], 'dropped': ['d d']}}, 'dropped empty': {**left, 'facts': {**left['facts'], 'dropped': []}},
+                    'dropped nine': {**left, 'facts': {**left['facts'], 'dropped': ['AA%d' % i for i in range(9)]}}, 'dropped not a list': {**left, 'facts': {**left['facts'], 'dropped': 'DDDDD'}}}.items():
+        try:
+            L.check_iac({'sig': '0' * 16, 'pages': [r]})
+            c.ok(False, name, 'a bad `dropped` is refused: ' + name, what=name)
+        except Exception:      # noqa: BLE001 - the refusal is the point
+            pass
+    cs, fr_ = {}, {}
+    ent = L.entries([(sha('SID'), 'LFZZ', 'SID', 'T SID', str(Path('x.pdf')), '2026-11-26')], {sha('SID'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [left]}}}, fr_)[0]
+    c.eq((ent['facts']['dropped'], ent['georef']['method']), (['DDDDD'], 'automatic_points_fit'), 'the entry carries the names that were left out, beside the calage', what='entry')
+    ent['georef'] = _mod().check_georef(ent['georef'])
+    _mod().check_entry(ent)      # the reader of the file accepts it
+    for bad_ in (['DDDDD', 'DDDDD'], ['d d'], [], 'DDDDD'):
+        try:
+            _mod().check_entry({**ent, 'facts': {**ent['facts'], 'dropped': bad_}})
+            c.ok(False, repr(bad_), 'the reader of the file refuses a bad `dropped`', what='file')
+        except Exception:      # noqa: BLE001
+            pass
     # the stored record is read back as untrusted: the closed keys, the cross terms only with `by`
     check = lambda r: (L.check_iac({'sig': '0' * 16, 'pages': [r]}), None)[1]      # noqa: E731
     bad = {}

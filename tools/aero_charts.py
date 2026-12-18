@@ -234,7 +234,8 @@ def check_entry(e):
         f = e['facts']
         if not isinstance(e['georef'], dict) or e['georef'].get('method') != 'automatic_points_fit':
             raise Refused('bad-value')
-        _exact(f, ('metres', 'turn', 'miss', 'bias'))
+        _exact(f, ('metres', 'turn', 'miss', 'bias'), ('dropped',))
+        PLAN.check_dropped(f, Refused)
         _number(f['metres'], 3.0, 2000.0)
         _number(f['turn'], -180.0, 180.0)
         _number(f['miss'], 0, MAX_RESIDUAL)

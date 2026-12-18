@@ -3,6 +3,8 @@
 Pure functions, standard library only, no file, no network. `tools/aero_charts.py` is the one reader of the chart file and calls `check` from `check_entry`; the verdicts, the export, the queue
 read the key from there (`AC.key_of`). Kept apart so that the reader stays under its line ceiling and the contract reads in one place."""
 
+import re
+
 DRAWINGS = ('plan',)      # a drawing of a page other than the page itself. ABSENT = the page
 THRESHOLDS = 'automatic_runway_thresholds'      # the calage of a plan by the thresholds of a runway: a plan's only
 PLAN_CAUSES = ('no-thresholds', 'contradicted')      # why a plan has no calage; `no-thresholds` is a plan's only
@@ -17,6 +19,17 @@ def key_of(e):
 def order_of(e):
     """The order of the file: the aerodrome, the PDF, the page, then the page itself before its plan."""
     return (e['aerodrome'], e['sha256'], e['page'], e.get('drawing', ''))
+
+
+NAME = re.compile(r'[A-Z0-9]{2,8}')      # the name of a point of the base: letters and figures
+
+
+def check_dropped(f, refused, maximum=8):
+    """The optional `dropped` of the facts of a calage by the named points (SOG-0963): the names of the symbols that were left out of the fit, one to `maximum` different names. For the entry and for the stored record."""
+    if 'dropped' in f:
+        d = f['dropped']
+        if not isinstance(d, list) or not 1 <= len(d) <= maximum or len(set(d)) != len(d) or not all(isinstance(n, str) and NAME.fullmatch(n) for n in d):
+            raise refused('bad-value')
 
 
 def check(e, refused, number, limit):
