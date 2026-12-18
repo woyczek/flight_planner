@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the topographic view shows an aerodrome's VFR content like the VFR view** (SOG-0959, K1923; `modules/maps/state.js` `vfrView`). Circuits, hand arrows, the departure and arrival shown and the tag of the VAC now follow one test, the VFR family (`vfr`, `topo`); the box « Points de report VFR » starts ticked in topo. Mission views on the topographic background are unchanged.
+
 - **Map: the hand arrow has a longer tail** (SOG-0957, the user on 18 Dec 2026; 22 px chosen by the ergonomist). 22 px to the side, then 22 px along the axis, instead of 14; its tip stays 28 px behind the threshold, its size fixed on screen. Case K1961.
 
 - **Map: « non lu » only when nothing was found on the VAC** (SOG-0957, the ergonomist, 18 Dec 2026). Under a cause line of found tracks, « Tour de piste non lu pour ce terrain » is no longer written; the line of the hands read stays. The cause « pas calée » takes its typographic apostrophe. Case K1960.

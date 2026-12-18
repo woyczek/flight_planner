@@ -18976,3 +18976,27 @@ def k1961(c):
     c.eq(c.js(_K1961_GEO, 'LFXA'), want, 'zoomed in: the same lengths on screen', what='zoom 13.5')
     _d418_shots(c, 'K1961')
     c.check_errors()
+
+
+@case('K1923', 'SOG-0959: the topographic view shows exactly what the VFR view shows of an aerodrome, under the same rules — the flight\'s departure shown, its circuit '
+      'drawn, its hand arrow, the box « Points de report VFR » ticked at the start as in VFR; the mission views on the topographic background keep their box unticked', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (the user: « En vue topo, on veut aussi les données vfr »): « vue VFR » = the family VFR_MODES (vfr, topo), ONE exported function '
+           'read by the three tests; no new box; the rule does not extend by itself to the mission views. Invented aerodrome and answers')
+def k1923(c):
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG'])), 'xml': _D418_XML('left'), 'runways': ['14', '32', '10', '28'],
+                               'preset': 'topo'})
+    st = c.js("""async () => { const S = window.__mp.S, St = await import('/modules/maps/state.js'), L = await import('/modules/maps/layers.js');
+      return { preset: S.preset, vfr: St.vfrView(), vrp: St.vrpOn(), mission: L.themeProfile('topo').elements.vrpPoints, flight: L.builtinProfile('topo').elements.vrpPoints } }""")
+    c.eq([st['preset'], st['vfr']], ['topo', True], 'the topographic view is a VFR view', what=str(st))
+    c.eq([st['vrp'], st['flight'], st['mission']], [True, True, False],
+         'the box « Points de report VFR » ticked at the start in topo as in VFR (red before: unticked); the mission view on the topographic background unchanged', what=str(st))
+    c.ok(strokes > 0, str(strokes), 'the circuit of the aerodrome drawn in topo (red before: nothing drawn outside the VFR view)', what='circuit')
+    c.eq(_arrows(c)['list'], [['32', 'left', 'vac']], 'its hand arrow in topo (red before: none)', what='hand')
+    _d418_shots(c, 'K1923_topo')
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.resize(); window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
+    c.wait(1500)
+    c.shot('K1923_topo_map_1280.png')
+    c.check_errors()
+

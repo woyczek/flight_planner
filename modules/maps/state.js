@@ -84,6 +84,11 @@ export const tt = (row, v) => S.ctx.t(row, v);
  *  la couche générale, le terrain survolé, l'épinglé, le départ et l'arrivée en vue VFR. Les tours de piste et les flèches de main suivent la vue VFR,
  *  pas cette case. Sans profil lu : cochée (le dessin d'avant). */
 export const vrpOn = () => S?.profile?.elements?.vrpPoints !== false;
+/** Les vues VFR de la Carte : la famille des modes VFR (ses seuils de zoom, layers.js), et pour le contenu VFR d'un terrain (SOG-0959, l'ergonome, 18 déc. 2026 :
+ *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
+export const VFR_MODES = Object.freeze(['vfr', 'topo']);
+/** La vue est-elle une vue VFR (VFR_MODES) ? LE test des tours de piste, des flèches de main, du départ et de l'arrivée montrés et de la mention de la VAC. */
+export const vfrView = () => VFR_MODES.includes(S?.preset);
 /** Chemin du vol courant du pilote. */
 export const flightPath = () => `pilot/${S.ctx.identity?.trigram || 'ANON'}/current_flight.json`;
 /** Niveau écrit selon l'altitude de transition de la compagnie (« FL060 », « 3 500 ft » dessous : SPEC § 4). */

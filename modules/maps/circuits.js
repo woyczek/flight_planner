@@ -19,7 +19,8 @@ import {
   S,
   esc,
   tt,
-  vrpOn
+  vrpOn,
+  vfrView
 } from './state.js';
 import {
   TX
@@ -716,7 +717,7 @@ export function handArrows(icao, toC) {
 /** Les flèches de main (handArrows), en vue VFR seulement : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). Leur couleur est
  *  l'encre de la famille de leur main, la MÊME table que les tracés (trace_paint.js traceColor ; l'ergonome, 18 déc. 2026, SOG-0957 (d)) : l'avion par défaut. */
 export function drawHandArrows(ctx, toC, icao) {
-  if (S.preset !== 'vfr') return;
+  if (!vfrView()) return;
   const list = handArrows(icao, toC);
   if (!list.length) return;
   ctx.save();
@@ -809,7 +810,7 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     };
   // SOG-0946 (l'ergonome, 18/12) : un tour de piste se dessine en vue VFR seulement (§ 16) ; un itinéraire entre points de report suit la case « Points de
   // report VFR » (vrpOn)
-  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : S.preset === 'vfr';
+  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : vfrView();
   // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d’autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste dessus, même état creux (l'ergonome, 18 déc. 2026 :
   // le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
   if (under !== (V.draw === 'found')) return;
@@ -832,7 +833,7 @@ export function drawCircuits(ctx, toC, icao, under = false) {
   // SOG-0957 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu : tous pareils, en CREUX (« non relu », l'état du peintre commun), à l'encre
   // générale (celle de l'avion), sans main ni flèche ni altitude (le lecteur n'en donne pas) ; ils suivent la vue VFR comme les tours de piste
   if (V.draw === 'found') {
-    for (const t of S.preset === 'vfr' ? V.found : []) paint(ctx, toC, {
+    for (const t of vfrView() ? V.found : []) paint(ctx, toC, {
       aircraft: 'fixed',
       kind: 'circuit',
       segments: t.segments,
@@ -844,7 +845,7 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     });
     return;
   }
-  for (const c of S.preset === 'vfr' ? V.xml : []) paint(ctx, toC, {
+  for (const c of vfrView() ? V.xml : []) paint(ctx, toC, {
     aircraft: c.aircraft,
     kind: 'circuit',
     segments: [c.closed && c.points.length ? [...c.points, c.points[0]] : c.points],

@@ -10,7 +10,8 @@ import {
   tt,
   dLon,
   nmTxt,
-  vrpOn
+  vrpOn,
+  vfrView
 } from './state.js';
 import {
   unwrapLons
@@ -278,7 +279,7 @@ function vacTone(icao, v, map = false) {
   // map : l'étiquette de la CARTE, sur ce que la carte dessine (SOG-0946, l'ergonome, 18/12) — points et séquences selon la case « Points de report VFR »,
   // tours de piste et mains en vue VFR ; rien de dessiné, rien à dire. La fiche, elle, liste tout : sa ligne garde la règle entière
   const pts = !map || vrpOn(),
-    circ = !map || S.preset === 'vfr';
+    circ = !map || vfrView();
   if (!pts && !circ) return '';
   // SOG-0855 (l'ergonome, 14 déc. 2026) : UNE règle sur TOUS les éléments VFR dessinés du terrain (points, séquences, tracés, mains) — au moins un élément automatique non validé :
   // « à vérifier » ; sinon tous relus par un humain : « relu » ; sinon (des mains d'une époque validée du lecteur, seules ou avec du relu) : rien. Les mains dessinées sont celles de
@@ -571,7 +572,7 @@ export function vfrVrpIds() {
  *  indiquant la main du TDP, et/ou tracé. pas la peine de rajouter une flèche si on a un sens de tdp ») ; leur numéro l'est. */
 export function vfrHandRunways(toC) {
   const out = new Set();
-  if (S.preset !== 'vfr') return out;
+  if (!vfrView()) return out;
   for (const icao of vfrShown())
     for (const h of handArrows(icao, toC)) out.add(`${icao}|${h.runway}`);
   return out;
@@ -579,7 +580,7 @@ export function vfrHandRunways(toC) {
 /** Terrains montrés : l'aperçu, l'épinglé, et en mode VFR le départ et l'arrivée. */
 function vfrShown() {
   const out = new Set([S.vfrPreview, S.vfrPin].filter(Boolean));
-  if (S.preset === 'vfr') {
+  if (vfrView()) {
     const pts = S.route?.points || [];
     for (const p of [pts[0], pts[pts.length - 1]])
       if (isCode(String(p?.id || '').toUpperCase())) out.add(p.id);
@@ -609,7 +610,7 @@ export function drawVfr(ctx, toC) {
       const reviewed = tracesOf(icao).some(t => t.kind === 'report_route'),
         // SOG-0957 (l'ergonome, 18 déc. 2026) : jamais deux dessins du même trait — la droite « schéma » d'une séquence cède devant les tracés trouvés du terrain quand
         // ils sont dessinés (vue VFR, aucun tracé relu)
-        foundDrawn = S.preset === 'vfr' && !tracesOf(icao).length && foundOf(icao).length > 0,
+        foundDrawn = vfrView() && !tracesOf(icao).length && foundOf(icao).length > 0,
         theme = {
           bg: S.theme.bg,
           dark: !!S.theme.dark

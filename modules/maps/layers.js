@@ -8,7 +8,8 @@ import {
   tt,
   setLabel,
   setPressed,
-  got
+  got,
+  VFR_MODES
 } from './state.js';
 import {
   ZOOM_IFR,
@@ -80,8 +81,7 @@ export const modeTitle = (ctx, k) => k === 'auto' ? ctx.t(TX.pair, {
   b: ctx.t(TX.modeHelp[k])
 }) : ctx.t(TX.modeHelp[k]);
 /** Familles de modes pour les seuils de la compagnie (repoZoom). */
-const IFR_MODES = ['auto', 'low', 'high', 'cam'],
-  VFR_MODES = ['vfr', 'topo'];
+const IFR_MODES = ['auto', 'low', 'high', 'cam']; // VFR_MODES : state.js (la même famille dit aussi la vue VFR, vfrView)
 
 /** Seuils de zoom que la compagnie a réglés pour un mode : { zoom, from } (from : le mode dont ils viennent) ; un mode jamais
  *  réglé reprend ceux d'un autre mode de sa famille, puis, pour un mode IFR, ceux de la famille VFR ; null : rien de réglé. */
@@ -159,7 +159,8 @@ function modeProfile(mode = S.preset, levelFt = S.route.levelFt) {
         graticule: true, // le cadre gradué (SOG-0300 T3)
         obstacles: true,
         agglos: true,
-        vfrDensity: true
+        vfrDensity: true,
+        vrpPoints: true // SOG-0959 (l'ergonome, 18 déc. 2026) : la case « Points de report VFR » part cochée en topo comme en VFR (vfr-detail)
       }
     };
   }
@@ -207,7 +208,17 @@ export function themeProfile(theme, levelFt = 0) {
       }
     };
   }
-  if (theme === 'topo') return builtinProfile('topo', levelFt); // le fond OpenTopoMap des vues de mission (SOG-0300 T2), sans zone ni RTBA
+  if (theme === 'topo') { // le fond OpenTopoMap des vues de mission (SOG-0300 T2), sans zone ni RTBA
+    // SOG-0959 : la case des points de report y part décochée comme avant (la règle de la vue topo du vol ne s'étend pas d'elle-même aux missions, l'ergonome, 18 déc. 2026)
+    const p = builtinProfile('topo', levelFt);
+    return {
+      ...p,
+      elements: {
+        ...p.elements,
+        vrpPoints: false
+      }
+    };
+  }
   if (theme === 'ifrlow') return builtinProfile('low', levelFt);
   if (theme === 'ifrhigh') return builtinProfile('high', levelFt);
   if (theme === 'transit') return builtinProfile('cam',
