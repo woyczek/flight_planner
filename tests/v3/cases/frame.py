@@ -21105,9 +21105,9 @@ def a613(c):
            'Beschreiben Sie zuerst, was passiert ist, um die Meldung zu senden oder zu kopieren.', 'Describa primero lo ocurrido para enviar o copiar el informe.')[L]
     state = """() => { const w = document.querySelector('[data-gh-why]'), o = document.querySelector('[data-gh-open]'), k = document.querySelector('[data-gh-copy]');
       const shown = !!w && !w.hidden && w.getClientRects().length > 0;
-      return { off: [o.disabled, k.disabled], shown, text: shown ? w.textContent.trim() : null, inGh: !!w && !!w.closest('[data-gh]'),
+      return { off: [o.disabled, k.disabled], shown, text: shown ? w.textContent.trim() : null, before: !!w && !!w.nextElementSibling && w.nextElementSibling.matches('[data-sendrow]'),
         described: [o, k].map(b => { const d = b.getAttribute('aria-describedby'); return !!d && !!w && d === w.id }) } }"""
-    c.eq(c.js(state), {'off': [True, True], 'shown': True, 'text': WHY, 'inGh': True, 'described': [True, True]},
+    c.eq(c.js(state), {'off': [True, True], 'shown': True, 'text': WHY, 'before': True, 'described': [True, True]},
          'the buttons are off and ONE line says why; both buttons point to it', what='off, said')
     c.js("document.querySelector('[data-gh]').scrollIntoView({block: 'center'})")
     c.wait(200)
@@ -21123,6 +21123,42 @@ def a613(c):
     c.eq([s2['off'], s2['shown']], [[False, False], False], 'the text is there: the buttons are on and the line is gone', what='on')
     c.page.fill('[data-text]', '')
     c.until("document.querySelector('[data-gh-open]').disabled", timeout=8000, what='emptied: off again')
+    s3 = c.js(state)
+    c.eq([s3['off'], s3['shown'], s3['text']], [[True, True], True, WHY], 'emptied again: off, and the line says why again', what='off again')
+    c.check_errors()
+
+
+@case('A614', 'Help › Signaler with a repository: « Send » is off while the text is empty and the SAME line (same key, same test) says why, once, just above it and above the GitHub buttons; the text comes and the line goes',
+      'A', tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='18 Dec 2026 (the ergonomist, Relay: « OUI, le bouton Envoyer du formulaire avec dépôt reçoit la même ligne, par la même clé et le même test »): the line of A613 serves « Send » too ("pour envoyer ou copier" covers it), no second sentence; it sits above « Send » and so above the two GitHub buttons')
+def a614(c):
+    repo = _sg_repo(c)
+    c.open('signaler', docs=LEVEL3 + repo + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form with a repository, the channel known')
+    L = ('fr', 'en', 'de', 'es').index(c.lang)
+    WHY = ('Décrivez d’abord ce qui s’est passé pour envoyer ou copier le signalement.', 'First describe what happened to send or copy the report.',
+           'Beschreiben Sie zuerst, was passiert ist, um die Meldung zu senden oder zu kopieren.', 'Describa primero lo ocurrido para enviar o copiar el informe.')[L]
+    state = """() => { const w = document.querySelector('[data-gh-why]'), s = document.querySelector('[data-send]'), o = document.querySelector('[data-gh-open]');
+      const shown = !!w && !w.hidden && w.getClientRects().length > 0;
+      return { off: [s.disabled, o.disabled], sendDrawn: s.getClientRects().length > 0, shown, text: shown ? w.textContent.trim() : null,
+        described: [s, o].map(b => { const d = b.getAttribute('aria-describedby'); return !!d && !!w && d === w.id }) } }"""
+    c.eq(c.js(state), {'off': [True, True], 'sendDrawn': True, 'shown': True, 'text': WHY, 'described': [True, True]},
+         '« Send » and the GitHub button are off, ONE line says why and both point to it', what='off, said')
+    c.js("document.querySelector('[data-send]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A614_{c.width}_{c.lang}_eteint.png')
+    box = c.js("""() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] };
+      return { w: r('[data-gh-why]'), s: r('[data-send]'), o: r('[data-gh-open]'), vw: innerWidth } }""")
+    w, s_, o = box['w'], box['s'], box['o']
+    c.ok(w[2] <= box['vw'] + .5 and w[0] >= -.5 and w[3] <= s_[1] + .5 and w[3] <= o[1] + .5 and s_[1] - w[3] < 24,
+         box, 'the line is in the page, just above « Send » and so above the GitHub buttons (less than 24 px between)', what='placement')
+    c.page.fill('[data-title]', 'Le devis')
+    c.page.fill('[data-text]', 'Le devis ne vient pas')
+    c.until("!document.querySelector('[data-send]').disabled", timeout=8000, what='title and text: « Send » on')
+    s2 = c.js(state)
+    c.eq([s2['off'], s2['shown']], [[False, False], False], 'the text is there: both are on and the line is gone', what='on')
+    c.page.fill('[data-text]', '')
+    c.until("document.querySelector('[data-send]').disabled", timeout=8000, what='emptied: off again')
     s3 = c.js(state)
     c.eq([s3['off'], s3['shown'], s3['text']], [[True, True], True, WHY], 'emptied again: off, and the line says why again', what='off again')
     c.check_errors()

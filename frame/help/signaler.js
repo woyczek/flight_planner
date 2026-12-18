@@ -1288,8 +1288,9 @@ ${full}`, MAX_TEXT) : full
           <label class="f-check"><input type="checkbox" data-wc checked> ${esc(t(T.notedJoin))}</label></div>
         <div class="f-sg-shots" data-shotsbox><div class="f-field"><span data-shotslabel>${esc(t(T.shots))}</span><div class="f-row"><button type="button" data-shotspick disabled>${esc(t(T.shotPick))}</button><input type="file" data-shots hidden accept="image/png,image/jpeg,image/webp" multiple></div></div><p class="f-muted" data-shotscause hidden></p><p class="f-muted" data-shotspaste hidden>${esc(t(T.shotsPaste))}</p><p class="f-muted f-sg-shotlist" data-shotslist></p><p class="f-muted" data-shotsnote>${esc(t(T.shotsNote))}</p></div>
         <p class="f-muted" data-shotsinfo hidden></p>
-        <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
-        <div data-gh><p class="f-muted" id="sgGhWhy" data-gh-why>${esc(t(T.ghOff))}</p><div class="f-row"><button type="button" data-gh-open aria-describedby="sgGhWhy" disabled>${esc(t(T.ghOpen))}</button></div>
+        <p class="f-muted" id="sgGhWhy" data-gh-why>${esc(t(T.ghOff))}</p>
+        <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send aria-describedby="sgGhWhy" disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
+        <div data-gh><div class="f-row"><button type="button" data-gh-open aria-describedby="sgGhWhy" disabled>${esc(t(T.ghOpen))}</button></div>
           <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy aria-describedby="sgGhWhy" disabled>${esc(t(T.ghCopy))}</button></div></div>
       </form>
       <div data-note role="status"></div>
@@ -1395,7 +1396,9 @@ ${full}`, MAX_TEXT) : full
       const full = !!d.text.trim(); // le titre du ticket se fait tout seul, de la première ligne du texte
       for (const b of view.querySelectorAll('[data-gh] button'))
         if (b.disabled === full) b.disabled = !full;
-      const why = $('[data-gh-why]'); // la cause des deux boutons éteints, tant que le texte est vide
+      const why = $(
+        '[data-gh-why]'
+      ); // la cause UNE fois, au-dessus de « Envoyer » (avec dépôt) et des deux boutons GitHub, éteints tant que le texte est vide
       if (why.hidden !== full) why.hidden = full;
     };
     const paint = () => {
