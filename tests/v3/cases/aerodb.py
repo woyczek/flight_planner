@@ -34093,3 +34093,50 @@ def k1948(c):
         c.ok('rad_geometry.SHARED = {}' in src and 'rad_geometry.SHARED = None' in src, '', 'plan.compute sets SHARED for one request and removes it at its end', what='scope')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1949', 'Route engine: a route request that may try several levels (its own and the retry levels of `plan`) gives them to the free route '
+      'for its whole computation (fra.LEVEL_HINT, SOG-0587: the neighbours of each point computed ONCE for all its levels, the selection made at each '
+      'level), then takes them back and releases the neighbours, also on an error; the levels set by a click (plan.levels) are kept; a request without '
+      'levels to try (allow_levels false) gives none', 'K', static=True, tags=('route', 'perf'),
+      rule='the user, 18 Dec 2026: « les calculs de trajectoire ou d’itinéraire sur 40", doivent être optimisés » — a route request built the '
+           'free-route neighbours twice, once at its level and once at its first retry level; K670 proves the graphs identical with the levels shared')
+def k1949(c):
+    from route_engine import fra, plan as PL, view
+    request = PL.check_request(view.to_request({'action': 'compute', 'adep': 'QQAA', 'adest': 'QQBB', 'fl': 350, 'date': '2026-11-10T12:00', 'enable_fra': True}))
+    c.eq(PL.level_hint(request), frozenset(range(150, 351, 20)), 'the level of the request and the retry levels that plan tries (FL330 down to FL150)', what='default')
+    c.eq(PL.level_hint(dict(request, alternative_levels='FL310, 290')), frozenset((350, 310, 290)), 'the retry levels written by the caller', what='explicit')
+    c.eq([PL.level_hint(dict(request, allow_levels=False)), PL.level_hint(dict(request, alternative_levels='FL999'))], [None, None],
+         'no level to try, or a level the plan refuses: no hint', what='none')
+    seen, released = [], []
+    keep = PL.plan, PL._release_neighbours, PL.bound_result
+
+    def fake(req, root):      # the second call fails inside plan
+        seen.append(fra.LEVEL_HINT)
+        if len(seen) == 2:
+            raise ValueError('boom')
+        return {}
+    PL.plan, PL._release_neighbours, PL.bound_result = fake, lambda: released.append(1), lambda r: r
+    try:
+        PL.compute(request, 'unused', 'rad', 'fra')
+        after = fra.LEVEL_HINT
+        try:
+            PL.compute(request, 'unused', 'rad', 'fra')
+        except ValueError:
+            pass
+        after_error = fra.LEVEL_HINT
+        click = frozenset((350, 330))
+        fra.LEVEL_HINT = click
+        try:
+            PL.compute(request, 'unused', 'rad', 'fra')
+            kept = fra.LEVEL_HINT
+        finally:
+            fra.LEVEL_HINT = None
+        PL.compute(dict(request, allow_levels=False), 'unused', 'rad', 'fra')
+    finally:
+        PL.plan, PL._release_neighbours, PL.bound_result = keep
+        fra.LEVEL_HINT = None
+    c.eq(seen, [PL.level_hint(request)] * 2 + [frozenset((350, 330)), None], 'during plan: the levels of the request, those of the click when it set them, '
+         'none without levels to try', what='during')
+    c.eq((after, after_error, kept, len(released)), (None, None, frozenset((350, 330)), 2), 'after: taken back and the neighbours released (also on an '
+         'error); the levels of a click are left to it', what='after')

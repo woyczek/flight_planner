@@ -514,13 +514,7 @@ def plan(request, root):
             options = engine.profile_options(request)
             mandatory = engine.via_points(request)
             allow_levels = request.get('allow_levels', True)
-            levels = request.get('alternative_levels', [])
-            explicit_levels = bool(levels)
-            if isinstance(levels, str):
-                levels = [int(x.strip().upper().replace('FL', '')) for x in levels.split(',') if x.strip()]
-            if any(not 10 <= int(x) <= 660 for x in levels):
-                raise ValueError('Paliers alternatifs : FL010 à FL660.')
-            levels = list(dict.fromkeys(map(int, levels))) if levels else list(range(fl - 20, max(50, fl - 200) - 1, -20))
+            levels, explicit_levels = retry_levels(request, fl)
 
             def signature(r):
                 return (r.get('route'), tuple((round(l.get('altitude_start_ft', 0) / 100), round(l.get('altitude_end_ft', 0) / 100), round(l.get('altitude_min_ft', 0) / 100), round(l.get('altitude_max_ft', 0) / 100)) for l in r.get('legs', [])))
@@ -691,6 +685,29 @@ def bound_result(res):
 SOLVER_LOCK = threading.RLock()        # un seul calcul à la fois (RouteSim 4 : SOLVER_LOCK)
 
 
+def retry_levels(request, fl):
+    """Les niveaux de repli d'une demande, dans l'ordre où `plan` les essaie, et s'ils sont écrits par l'appelant : ([niveaux], écrits) ; ValueError si l'un sort de FL010 à FL660."""
+    levels = request.get('alternative_levels', [])
+    explicit = bool(levels)
+    if isinstance(levels, str):
+        levels = [int(x.strip().upper().replace('FL', '')) for x in levels.split(',') if x.strip()]
+    if any(not 10 <= int(x) <= 660 for x in levels):
+        raise ValueError('Paliers alternatifs : FL010 à FL660.')
+    return (list(dict.fromkeys(map(int, levels))) if levels else list(range(fl - 20, max(50, fl - 200) - 1, -20))), explicit
+
+
+def level_hint(request):
+    """Les niveaux qu'une demande peut calculer (le sien et ses replis) quand elle en essaie plusieurs, sinon None : la route libre calcule alors les voisins
+    de chaque point UNE fois pour tous (SOG-0587, fra.LEVEL_HINT), au lieu d'une fois par niveau ; la sélection reste faite à chaque niveau."""
+    if not request.get('allow_levels', True):
+        return None
+    try:
+        fl = int(request['fl'])
+        return frozenset([fl, *retry_levels(request, fl)[0]])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def compute(request, data, rad_file, fra_file):
     """Le plan d'une demande fermée sur le dossier des données `data` (sia/base, proc) et les fichiers compilés RAD et FRA. ValueError : demande refusée ou calcul impossible (le message est dit)."""
     request = check_request(request)
@@ -698,10 +715,16 @@ def compute(request, data, rad_file, fra_file):
     try:
         with SOLVER_LOCK:
             rad_geometry.SHARED = {}      # les espaces RAD lus une fois pour toute la demande, retirés à sa fin, sous le verrou (une seule demande à la fois)
+            hint = level_hint(request) if fra.LEVEL_HINT is None else None      # un appel de `levels` a déjà posé les siens : ils restent
+            if hint:
+                fra.LEVEL_HINT = hint
             try:
                 return bound_result(plan(request, data))
             finally:
                 rad_geometry.SHARED = None
+                if hint:
+                    fra.LEVEL_HINT = None
+                    _release_neighbours()
     except engine.Interrupted as e:      # SOG-0524 : le garde-fou de temps a joué hors des phases que `plan` rattrape (la lecture du contexte, les sections) : la réponse est « interrompu », jamais une exception qui sort
         return bound_result(dict(budget=budgets(request, False), interrupted=True, states=0, timing={}, sections=None, level_retry=None, primary=dict(ok=False, status='CALCUL INTERROMPU', error=str(e), route=request.get('route', ''), legs=[], issues=[]), alternatives=[], recovery=None, coverage_gaps=[], rad_search_attempts=[], alternative_message='', alternative_failures=[],
                                  search=dict(algorithm='A* avec labels altitude ; variantes par pénalisation des liens', last=None, total_seconds=None), automatic_alternatives=False, alternative_attempts=[], input_route=request.get('route', ''), via=request.get('via', []), dep=request.get('dep'), arr=request.get('arr')))
