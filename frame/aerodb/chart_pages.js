@@ -61,6 +61,9 @@
       'GNSS', 'GPS', 'LPV', 'LNAV', 'VNAV', 'TACAN', 'RWY', 'CAT', 'ARR', 'DEP', 'ICAO', 'OACI', 'CHART', 'CARTE', 'AREA', 'FINAL',
       'MISSED', 'INITIAL', 'CONV', 'NONAME'
     ]),
+    only = state => ({
+      state
+    }), // la réponse sans autre champ : { state }
     own = (o, k) => Object.prototype.hasOwnProperty.call(o, k),
     plain = o => Object.prototype.toString.call(o) === '[object Object]',
     text = (v, max) => typeof v === 'string' && v.length <= max && !BAD.test(v),
@@ -169,27 +172,17 @@
 
   /** La réponse du verbe base/charts { action: 'page', icao } lue : { state: 'ok', built, pages } | { state: 'absent' } | { state: 'busy' } | { state: 'unavailable' } | { state: 'refused', reason }. `busy` n'est JAMAIS « aucune carte » : il n'a pas de pages. Une seule entrée invalide refuse toute la réponse (comme le fichier). */
   function accept(res, icao) {
-    if (!plain(res)) return {
-      state: 'unavailable'
-    };
+    if (!plain(res)) return only('unavailable');
     if (res.ok === false) {
-      if (res.reason === 'busy') return {
-        state: 'busy'
-      };
-      if (res.cancelled === true) return {
-        state: 'unavailable'
-      };
+      if (res.reason === 'busy') return only('busy');
+      if (res.cancelled === true) return only('unavailable');
       return {
         state: 'refused',
         reason: typeof res.reason === 'string' && /^[a-z-]{1,40}$/.test(res.reason) ? res.reason : 'unreadable'
       };
     }
-    if (res.ok !== true) return {
-      state: 'unavailable'
-    };
-    if (res.present === false) return {
-      state: 'absent'
-    };
+    if (res.ok !== true) return only('unavailable');
+    if (res.present === false) return only('absent');
     if (res.present !== true || typeof res.built !== 'string' || !BUILT.test(res.built) || !Array.isArray(res.pages) || res.pages
       .length > MAX_ROWS) return {
       state: 'refused',
@@ -393,17 +386,13 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       const a = accept(res, icao);
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
-    return {
-      state: 'busy'
-    };
+    return only('busy');
   }
 
   /** L'état des cartes de CE poste lu (base/charts { action: 'local' }, SOG-0843) : { state: 'ok', onDisk, read, calibrated, vac, cycle, outdated, stopped, complete, aerodromes } ou l'état d'accept (busy, unavailable, refused). Les comptes sont des
@@ -480,17 +469,13 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       const a = acceptLocal(res, inForce);
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
-    return {
-      state: 'busy'
-    };
+    return only('busy');
   }
 
   // SOG-0855 voie (B) : les lignes de circuit que le lecteur de l'auteur a lues sur la VAC (base/charts { action: 'circuits' }). Listes FERMÉES de tools/aero_chart_local.py (mêmes valeurs) : une valeur hors liste, un champ de plus ou de moins refuse TOUTE la réponse. Le lecteur ne rend que des lignes (piste, main) : jamais un verdict ; le verdict par piste est calculé ICI, et « absent » n'y est jamais calculé : l'absence se prouve (FORMAT-VAC.md, conditions a à f), un lecteur qui la rendra aura sa propre forme.
@@ -614,9 +599,7 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       const a = acceptCircuits(res, icao);
       if (a.state === 'ok') {
@@ -634,9 +617,7 @@
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
-    return {
-      state: 'busy'
-    };
+    return only('busy');
   }
 
   // SOG-0917 (lot 2) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain de Bosnie-Herzégovine (base/charts { action: 'circuit-text' }, tools/bhansa_facts.py). Le fichier vient du dépôt des données (n'importe quel pilote y pousse) : le lanceur le revalide, la page le revalide ENCORE, champ par champ, mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un côté publié n'est JAMAIS une main : le verdict dit « côté publié en texte » (`text-side`), jamais « main gauche » ou « main droite ».
@@ -664,12 +645,8 @@
       state: 'refused',
       reason
     });
-    if (!res || typeof res !== 'object' || Array.isArray(res)) return {
-      state: 'unavailable'
-    };
-    if (res.state === 'none' && Object.keys(res).length === 1) return {
-      state: 'none'
-    };
+    if (!res || typeof res !== 'object' || Array.isArray(res)) return only('unavailable');
+    if (res.state === 'none' && Object.keys(res).length === 1) return only('none');
     if (res.state !== 'ok' || Object.keys(res).length !== 2 || !sameKeys(res.circuit, TEXT_KEYS)) return refuse('shape');
     const d = res.circuit;
     if (d.schema !== 'bhansa-ad4-circuit' || d.version !== 1 || typeof d.icao !== 'string' || !TEXT_ICAO.test(d.icao) || d.icao !==
@@ -738,9 +715,7 @@
       state: job
     };
     icao = String(icao || '').trim().toUpperCase();
-    if (typeof icao !== 'string' || !TEXT_ICAO.test(icao)) return {
-      state: 'none'
-    };
+    if (typeof icao !== 'string' || !TEXT_ICAO.test(icao)) return only('none');
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {
@@ -755,9 +730,7 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       if (res && res.ok === false && res.reason === 'busy') {
         if (i < tries - 1) await wait(250 * 2 ** i);
@@ -765,9 +738,7 @@
       }
       return acceptCircuitText(res, icao);
     }
-    return {
-      state: 'busy'
-    };
+    return only('busy');
   }
 
   // SOG-0889 (a) : les tracés relus de l'auteur (base/charts { action: 'traces' }, tools/aero_traces.py). Mêmes listes fermées et mêmes bornes ; un seul champ hors de sa forme refuse TOUTE la réponse. Un tracé n'est rendu que pour une VAC encore en vigueur (`state: 'ok'` de sa carte) : une carte `stale` ne porte aucun tracé, jamais.
@@ -858,9 +829,7 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       const a = acceptTraces(res);
       if (a.state !== 'busy') return ['none', 'stale'].includes(a.state) ? a : answered(a, res?.ok === false ? res : job.answer);
@@ -921,17 +890,13 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       const a = acceptReview(res);
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
-    return {
-      state: 'busy'
-    };
+    return only('busy');
   }
 
   /** SOG-0843 (14 déc.) : la lecture des PDF du lanceur de CE poste est-elle installée ? (verbe `pdf/status`, lecture seule, rien n'est lu ni installé) : { state: 'ok', ready } | l'état d'accès
@@ -955,9 +920,7 @@
         state: 'unavailable'
       };
     } catch {
-      return {
-        state: 'unavailable'
-      };
+      return only('unavailable');
     }
   }
 
@@ -1101,27 +1064,17 @@
   }
   /** La réponse de { action: 'queue' } revalidée : { state: 'ok', built, cards, cardsDropped (les cartes mal formées écartées, comptées), stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' } | { state: 'refused', reason }. */
   function acceptQueue(res) {
-    if (!plain(res)) return {
-      state: 'unavailable'
-    };
+    if (!plain(res)) return only('unavailable');
     if (res.ok === false) {
-      if (res.reason === 'busy') return {
-        state: 'busy'
-      };
-      if (res.cancelled === true) return {
-        state: 'unavailable'
-      };
+      if (res.reason === 'busy') return only('busy');
+      if (res.cancelled === true) return only('unavailable');
       return {
         state: 'refused',
         reason: typeof res.reason === 'string' && /^[a-z-]{1,40}$/.test(res.reason) ? res.reason : 'unreadable'
       };
     }
-    if (res.ok !== true) return {
-      state: 'unavailable'
-    };
-    if (res.present === false) return {
-      state: 'absent'
-    };
+    if (res.ok !== true) return only('unavailable');
+    if (res.present === false) return only('absent');
     const bad = {
       state: 'refused',
       reason: 'bad-shape'
@@ -1164,9 +1117,7 @@
   }
   /** La réponse de base/charts-verdict revalidée : { state: 'ok', card (la carte relue, ou null si la page n'existe plus), token? (le jeton d'« Annuler » : après un verdict, ou le retrait d'un verdict jamais enregistré) } | { state: 'busy' | 'unavailable' } | { state: 'refused', reason } (reason : `changed` (la carte a changé depuis celle qu'on a jugée : relire la file), `unknown`, `no-calage`, `too-many`, `too-large`, `bad-file`, `unreadable`, `unwritable`). */
   function acceptVerdict(res, undo) {
-    if (!plain(res)) return {
-      state: 'unavailable'
-    };
+    if (!plain(res)) return only('unavailable');
     if (res.ok === false) return res.reason === 'busy' ? {
       state: 'busy'
     } : res.cancelled === true || res.reason === 'unavailable' ? {
@@ -1216,9 +1167,7 @@
         answer = said !== undefined ? said : job.answer;
       return answered(res, answer);
     } catch {
-      return {
-        state: 'unavailable'
-      };
+      return only('unavailable');
     }
   }
   const verdict = async (chartsJob, v, launcher) => !plain(v) ? {
@@ -1271,9 +1220,7 @@
   } : {};
 
   function acceptDelivery(res) {
-    if (!plain(res)) return {
-      state: 'unavailable'
-    };
+    if (!plain(res)) return only('unavailable');
     if (res.ok === false) return {
       state: res.reason === 'busy' ? 'busy' : 'unavailable',
       ...unread(res)
@@ -1328,9 +1275,7 @@
         // la réponse du lanceur (ou le plan qu'il refuse) est gardée avec tout état qui n'est pas « ok » : le cadre la classe (ctx.launcher.state) et dit la cause une fois
         return answered(acceptDelivery(res), res?.ok === false && D_REASONS.includes(res.reason) ? res : job.answer);
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
     },
     chartDeliver: async (chartsJob, _none, launcher) => {
@@ -1403,6 +1348,26 @@
     }
     return out;
   }
+  /** SOG-0954 : les cartes avec `links`, les fiches de procédures auxquelles chacune se rattache : [{ id, by }] (au plus 8 ; `by` dans pdf / name / chart), pour les terrains DEMANDÉS seulement (`icaos`, 8 au plus :
+   *  une lecture de pages par terrain), par le link() de la Carte (api.chartPages), qu'une page soit calée ou non. Une feuille de plan n'en a pas ; un terrain illisible laisse ses cartes telles quelles. */
+  async function queueLinks(cards, api, icaos) {
+    const asked = [...new Set(Array.isArray(icaos) ? icaos : [])].filter(k => typeof k === 'string' && ICAO.test(k)).slice(0, 8),
+      held = new Map();
+    for (const icao of asked) {
+      const r = await Promise.resolve(api.chartPages?.(icao)).catch(() => null);
+      if (r?.state !== 'ok' || !Array.isArray(r.pages)) continue;
+      for (const p of r.pages) held.set(`${icao}:${p.sha256}:${p.page}`, (Array.isArray(p.procedures) ? p.procedures : []).filter(x => plain(x) && typeof x
+        .id === 'string' && x.id.length <= 200 && !BAD.test(x.id) &&
+        Array.isArray(x.by)).slice(0, 8).map(x => ({
+        id: x.id,
+        by: x.by.filter(w => ['pdf', 'name', 'chart'].includes(w))
+      })));
+    }
+    return cards.map(c => asked.includes(c.icao) && !own(c, 'drawing') ? {
+      ...c,
+      links: held.get(`${c.icao}:${c.sha256}:${c.page}`) || []
+    } : c);
+  }
   /** La file : acceptQueue(la réponse du lanceur) puis les terrains (par `api.aerodromes`) ; `job` est le travail du lanceur de CE poste (ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read() de chart_pages.js. */
   async function queue(job, api, o = {}) {
     if (typeof job === 'string') return {
@@ -1421,9 +1386,7 @@
           }
         });
       } catch {
-        return {
-          state: 'unavailable'
-        };
+        return only('unavailable');
       }
       const a = acceptQueue(res);
       // la borne de chartOriginal (bound) vaut aussi pour les cartes de la file, ce que queueCard vient de valider (`bytes` : un entier de 1 à MAX_BYTES) : sans elle, aucune planche de la file n'était lisible (« unknown »)
@@ -1434,6 +1397,7 @@
       }
       if (a.state === 'ok') return {
         ...a,
+        cards: await queueLinks(a.cards, api, o.links),
         airfields: await queueAirfields(a.cards, async icao => (await api.aerodromes({
           icao
         }))[0])
@@ -1441,9 +1405,7 @@
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
     }
-    return {
-      state: 'busy'
-    };
+    return only('busy');
   }
 
   /** Les pages d'un terrain lues sur CE poste et liées à ses fiches (aerodb.js chartPages) : read() puis link() ; `procedures`, `procEntry`, `procLib` : ce que charted() lit des fiches ; `cycle` : le cycle en vigueur. */

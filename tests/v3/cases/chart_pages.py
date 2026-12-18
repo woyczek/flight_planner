@@ -7581,3 +7581,51 @@ def k1897(c):
             c.eq(V.ensure(tmp, '2027-10-30', get=lambda u: b'AD-2.LFOF.pdf'), warn, 'a disk that refuses the file (a folder where the file goes): a warning', what='disk')
     finally:
         srv.shutdown()
+
+
+@case('K1904', 'A chart read from the eAIP folder says its runway and its approach (SOG-0954): the card of an approach chart whose title is the published file name serves `runway` and a `name` made of words of a closed list '
+      'taken from that name (« ILS Y RWY 14R »), never the file name itself; a SID or a STAR serves its runway only; a name with nothing known says nothing; a title written on the page is untouched', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The user (18 Dec 2026, LFBO in Maintenance › Cartes): twenty lines that say « Approche » alone; no producer wrote `runway` and a title taken from a file name was never served')
+def k1904(c):
+    A = _mod()
+    import charts_queue as Q
+    stem = lambda kind, rest: f'AD_2_LFZZ_{kind}{rest}'  # noqa: E731
+    e = lambda title, kind='IAC', **kw: entry(A, **{'aerodrome': 'LFZZ', 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'cycle': '2026-11-26', **kw})  # noqa: E731
+    got = lambda *args, **kw: {k: v for k, v in Q.card(e(*args, **kw)).items() if k in ('runway', 'name')}  # noqa: E731
+    c.eq(got(stem('IAC', '_RWY14R_FNA_ILS_Y_CAT_123')), {'runway': '14R', 'name': 'ILS Y RWY 14R'}, 'an ILS Y: its letter stays, the category and the marker of the final do not', what='ils')
+    c.eq(got(stem('IAC', '_RWY26_FNA_ILS_LOC_CAT_123')), {'runway': '26', 'name': 'ILS LOC RWY 26'}, 'two approach words', what='ils loc')
+    c.eq(got(stem('IAC', '_RWY17L_17R_INA_RNAV')), {'runway': '17L', 'name': 'RNAV RWY 17L/17R'}, 'two runways on one chart: the first is the runway, both are in the name', what='two runways')
+    c.eq(got(stem('IAC', '_RWY_EAST_INA_RNAV_MOLBA')), {'name': 'RNAV'}, 'a name that is not a runway number and a word outside the list are not served', what='no runway')
+    c.eq(got(stem('IAC', '_ENV')), {}, 'nothing known: nothing said (the screen writes its own « Approche »)', what='nothing')
+    c.eq(got(stem('IAC', '_RWY05_VOR_DME')), {'runway': '05', 'name': 'VOR DME RWY 05'}, 'a VOR DME', what='vor')
+    c.eq(got(stem('SID', '_RWY20_RNAV_OKASI_A'), 'SID'), {'runway': '20'}, 'a SID: its runway only (its kind is the screen\'s word, « Départ »)', what='sid')
+    c.eq(got(stem('STAR', '_RWY05_CONV'), 'STAR'), {'runway': '05'}, 'a STAR: its runway only', what='star')
+    c.eq(got('ILS Z RWY 27', titleFrom='page'), {'name': 'ILS Z RWY 27'}, 'a title written on the page is served as it was and derives nothing', what='page title')
+    c.eq(got(stem('IAC', '_RWY14R_FNA_ILS_Y'), runway='14L'), {'runway': '14L', 'name': 'ILS Y RWY 14R'}, 'a runway that the index states wins over the file name\'s', what='stated runway')
+    c.eq(got('SOMETHING_ELSE'), {}, 'a title that is not a published name derives nothing', what='other title')
+
+
+@case('K1905', 'The queue says which procedures a chart belongs to (SOG-0954): for the aerodromes asked (`o.links`, at most 8), each card carries `links` — [{ id, by }], the same link() as the Map\'s, calibrated or not — '
+      'bounded (8 per card, `by` in the closed list pdf / name / chart), never for another aerodrome, never without the option, and a link that cannot be read leaves the queue as it was', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The user (18 Dec 2026, LFBO): under one approach chart the screen showed every procedure of the aerodrome; the link page → procedures existed for the Map only, not for the cards of Maintenance › Cartes')
+def k1905(c):
+    card = lambda icao, page, **kw: {'sha256': sha('q' + icao), 'page': page, 'icao': icao, 'kind': 'IAC', 'status': 'uncalibrated', 'georef': None, 'print': 'a' * 64, **kw}  # noqa: E731
+    cards = [card('LFZZ', 1), card('LFZZ', 2, status='nogrid'), card('LFZY', 1)]
+    answer = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': cards, 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+    many = [{'id': f'P{n}', 'by': ['chart']} for n in range(12)]
+    pages = {'LFZZ': {'state': 'ok', 'pages': [{'sha256': sha('qLFZZ'), 'page': 1, 'procedures': many}, {'sha256': sha('qLFZZ'), 'page': 2, 'procedures': [{'id': 'IAC-14R', 'by': ['pdf', 'name', 'x']}, {'id': 7, 'by': ['pdf']}]}]},
+             'LFZY': {'state': 'ok', 'pages': [{'sha256': sha('qLFZY'), 'page': 1, 'procedures': [{'id': 'Z', 'by': ['name']}]}]}}
+    js = ("const answer=" + json.dumps(answer) + ",pages=" + json.dumps(pages) + ";const asked=[];"
+          "const api={aerodromes:async q=>[{icao:q.icao}],chartPages:async k=>{asked.push(k);if(k==='LFZX')throw new Error('boom');return pages[k]||{state:'absent'}}};"
+          "const job=async()=>answer;const brief=q=>q.cards.map(x=>[x.icao,x.page,x.drawing||'',x.links?x.links.length:null]);"
+          "const none=await CP.queue(job,api),some=await CP.queue(job,api,{links:['LFZZ']}),odd=await CP.queue(job,api,{links:'LFZZ'}),bad=await CP.queue(job,api,{links:['lfzz','../x','LFZX']});"
+          "const all=await CP.queue(job,api,{links:['LFZZ','LFZY']});"
+          "return {none:brief(none),some:brief(some),odd:brief(odd),bad:brief(bad),all:brief(all),second:some.cards[1].links,asked:asked.slice(0,3),first:some.cards[0].links[0]};")
+    got = _cp_run(c, js)
+    c.eq(got['none'], [['LFZZ', 1, '', None], ['LFZZ', 2, '', None], ['LFZY', 1, '', None]], 'without the option the queue is as it was: no `links`', what='default')
+    c.eq(got['some'], [['LFZZ', 1, '', 8], ['LFZZ', 2, '', 1], ['LFZY', 1, '', None]], 'the aerodrome asked: its cards carry their links (at most 8); the other aerodrome carries none', what='asked')
+    c.eq(got['second'], [{'id': 'IAC-14R', 'by': ['pdf', 'name']}], 'a `by` outside the closed list and an id that is not a text are thrown away', what='closed')
+    c.eq((got['odd'], got['bad']), (got['none'], got['none']), 'an option that is not a list of codes, a lower-case code, a path, an aerodrome whose pages cannot be read: nothing added, the queue still answers', what='odd')
+    c.eq(got['all'][2], ['LFZY', 1, '', 1], 'two aerodromes asked: both are filled', what='two')

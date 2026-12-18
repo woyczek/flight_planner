@@ -15,6 +15,7 @@ reduced to the fields the page needs and to nothing else — never a path, never
 Nothing is written, nothing is read but the index file, no network, no PDF is opened. Standard library only; the file is untrusted data (aero_charts.parse revalidates every field)."""
 import json
 import os
+import re
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +34,38 @@ POINTS = 'automatic_points_fit'      # the calage by the named points: its own m
 NO_AUTO = 'no-auto'      # the fifth cause: a page with no calage of a kind for which no automatic calage is tried (aero_chart_local.NO_AUTO_KINDS); a VAC or VACH with no calage keeps NO cause
 CAUSES = tuple(sorted(set(WHY_CAUSE.values()) | {NO_AUTO}))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
+
+
+FILE_STEM = re.compile(r'AD_2_[A-Z0-9]{4}_(IAC|SID|STAR)((?:_[A-Za-z0-9]+)*)')      # the published name of a chart of the eAIP folder, without `.pdf`
+APPROACH_WORDS = ('ILS', 'LOC', 'RNP', 'RNAV', 'VOR', 'DME', 'NDB', 'TACAN', 'GNSS', 'LPV', 'LNAV', 'VNAV')      # the words of a name that a card may say: a CLOSED list (a file name is never served)
+MAX_NAME_WORDS = 6
+
+
+def file_words(e):
+    """(runway, name) that the published FILE NAME of a chart says (SOG-0954), each or None: `runway` the first `RWYnn[LRC]`; `name`, for an approach chart only, the words of APPROACH_WORDS in the order of the
+    name, a variant letter (W to Z) right after one, then « RWY » and the runway(s). The rest of the name (the marker of the final, the category, a procedure's name, anything else) is not served: nothing
+    here is the file name, and only a title taken FROM the file reaches this."""
+    m = FILE_STEM.fullmatch(e['title']) if e['titleFrom'] == 'file' and len(e['title']) <= 120 else None
+    if m is None:
+        return None, None
+    tokens, words, runways, i = m.group(2).split('_')[1:], [], [], 0
+    while i < len(tokens):
+        w = tokens[i]
+        glued = re.fullmatch(r'RWY((?:0[1-9]|[12][0-9]|3[0-6])[LRC]?)', w)      # « RWY05 », or « RWY_05 »: the number is the next token
+        if glued or w == 'RWY' and i + 1 < len(tokens) and AC.RUNWAY.fullmatch(tokens[i + 1]):
+            runways, i = [glued.group(1) if glued else tokens[i + 1]], i + (1 if glued else 2)
+            while i < len(tokens) and AC.RUNWAY.fullmatch(tokens[i]):      # « RWY17L_17R »: the other end, or the other runway
+                runways.append(tokens[i])
+                i += 1
+            continue
+        if w in APPROACH_WORDS:
+            words.append(w)
+            if i + 1 < len(tokens) and tokens[i + 1] in ('W', 'X', 'Y', 'Z'):
+                words.append(tokens[i + 1])
+                i += 1
+        i += 1
+    name = ' '.join(words[:MAX_NAME_WORDS] + (['RWY', '/'.join(runways[:2])] if runways else [])) if m.group(1) == 'IAC' and words else None
+    return (runways[0] if runways else None), name
 
 
 def cause_of(e, kind):
@@ -59,8 +92,13 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         v, extra = D.fields(e, ctx)
     g = e['georef']
     out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': D.card_print(e, v)}
+    runway, name = file_words(e)
     if e['titleFrom'] == 'page':
         out['name'] = e['title']
+    elif name:
+        out['name'] = name      # made of words of a closed list read in the published name, never the name itself
+    if runway and 'runway' not in e:
+        out['runway'] = runway
     for k in ('runway', 'bytes'):
         if k in e:
             out[k] = e[k]
