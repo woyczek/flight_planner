@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Licences: the X-Plane row of `LICENSE.md` no longer says « GNU GPL v2 or later » for the default navigation data: the headers read on 10 November 2026 (`earth_awy.dat`, `earth_fix.dat`, `earth_nav.dat`) say « Copyright (c) 2025 Navigraph, Datasource Jeppesen », i.e. proprietary data, never copied nor published; the headers of the other X-Plane files were not read and no licence is presumed for them.
 - Fix `vac_drawn_tracks` metadata-only entry bindings: recover a unique runway
   from fresh same-original/page/kind/hand native fragment proof, without drawing
   the entry curve or merging aircraft categories. Keep ambiguous candidates and
