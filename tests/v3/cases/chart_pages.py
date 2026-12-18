@@ -7511,13 +7511,13 @@ def k1897(c):
                 body = b'<html>no chart here</html>'
             elif self.path == '/slow/':
                 self.send_response(200)
-                self.send_header('Content-Length', '40')
+                self.send_header('Content-Length', '60')
                 self.end_headers()
                 try:
-                    for _ in range(8):
-                        self.wfile.write(b'AD-2')
+                    for _ in range(60):      # ONE byte every 0.2 s for 12 s: a read that waits for a block of bytes is not stopped by the deadline
+                        self.wfile.write(b'A')
                         self.wfile.flush()
-                        time.sleep(0.3)
+                        time.sleep(0.2)
                 except OSError:
                     pass
                 return
@@ -7564,11 +7564,13 @@ def k1897(c):
                 cycle = {'/error/': '2027-01-21', '/none/': '2027-02-18', '/big/': '2027-03-18', '/many/': '2027-04-15', '/redirect/': '2027-05-13', '/absent/': '2027-06-10'}[path]
                 c.eq((V.ensure(tmp, cycle, base=base + path), os.path.exists(at(cycle))), (warn, False), f'{what}: a warning, no exception, nothing written', what=what)
             was = V.DEADLINE
-            V.DEADLINE = 0.5
+            V.DEADLINE = 1.0
+            began = time.monotonic()
             try:
-                c.eq((V.ensure(tmp, '2027-11-27', base=base + '/slow/'), os.path.exists(at('2027-11-27'))), (warn, False), 'a server that sends a little, slowly: the WHOLE answer has a deadline, not only each read of the socket', what='slow')
+                c.eq((V.ensure(tmp, '2027-11-27', base=base + '/slow/'), os.path.exists(at('2027-11-27'))), (warn, False), 'a server that sends one byte at a time: the WHOLE answer has a deadline, not only each read of the socket', what='slow')
             finally:
                 V.DEADLINE = was
+            c.ok(time.monotonic() - began < 6, time.monotonic() - began, 'and it is given up at the deadline (1 s here), not when the server has finished (12 s)', what='slow deadline')
             c.eq(V.ensure(tmp, '\u0662\u0660\u0662\u0667-\u0660\u0661-\u0660\u0661', base=base + '/ok/'), warn, 'a cycle written in digits that are not ASCII is not a cycle', what='ascii')
             gone = f'http://127.0.0.1:{srv.server_address[1] + 0}/'
             srv.shutdown()

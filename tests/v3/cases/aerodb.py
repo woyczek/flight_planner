@@ -20,6 +20,7 @@ Cases: K1, K5, K8, K9, K40 (and K2 K3 K4 K6 below).  The OFP of the bench is bui
 import json
 import re
 import sys
+import urllib.parse
 
 from lib import ROOT, Fail, case
 
@@ -35,7 +36,8 @@ def _guard_vac_index():
     real = vac_index._get
 
     def local_only(url, *a, **k):
-        if not str(url).startswith('http://127.0.0.1:'):
+        at = urllib.parse.urlsplit(str(url))      # the host, not the beginning of the text: « http://127.0.0.1:1@elsewhere/ » is elsewhere
+        if at.scheme != 'http' or at.hostname != '127.0.0.1':
             raise OSError('no real request of the VAC index in the cases (SOG-0948)')
         return real(url, *a, **k)
     local_only.guarded = True

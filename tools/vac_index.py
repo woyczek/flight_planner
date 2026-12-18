@@ -76,7 +76,7 @@ def _get(url):
         while len(body) <= MAX_BYTES:
             if time.monotonic() > end:
                 raise TimeoutError('the answer is too slow')
-            piece = r.read(min(CHUNK, MAX_BYTES + 1 - len(body)))
+            piece = r.read1(min(CHUNK, MAX_BYTES + 1 - len(body)))      # read1: what has arrived, not a wait for CHUNK bytes (a server that drips would hold `read` past the deadline)
             if not piece:
                 break
             body += piece
