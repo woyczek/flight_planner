@@ -58,8 +58,15 @@ def check_fetch(a):
 
 
 def check_build(a):
-    c = _cycle(a)
-    return {'cycle': c} if c else None
+    """{ cycle } (le cache entier), ou { cycle, icaos } (SOG-0953 : les points de CES terrains seulement, triés, une fois chacun) ; None si le cycle ou un code n'en est pas un, ou une liste vide (rien de deviné)."""
+    c, icaos = _cycle(a), a.get('icaos')
+    if not c:
+        return None
+    if icaos is None:
+        return {'cycle': c}
+    if not isinstance(icaos, list) or not icaos or len(icaos) > MAX_ICAOS or not all(isinstance(x, str) and ICAO.fullmatch(x) for x in icaos):
+        return None
+    return {'cycle': c, 'icaos': sorted(set(icaos))}
 
 
 def check_purge(a):
@@ -260,7 +267,9 @@ def build(job, args, ctx):
         view.set(state='failed', error='no-pypdf')
         return {'ok': False, 'cycle': cycle, 'reason': 'no-pypdf', 'message': str(e)}
     folder = cache_dir(data, cycle)
-    if not os.path.isdir(folder) or not any(n.startswith('AD-2.') for n in os.listdir(folder)):
+    only = set(args.get('icaos') or [])      # SOG-0953 : les terrains demandés seuls (l'arrivée d'une carte) ; vide : tout le cache
+    names = {f'AD-2.{k}.pdf' for k in only} if only else None
+    if not os.path.isdir(folder) or not any(n.startswith('AD-2.') and (names is None or n in names) for n in os.listdir(folder)):
         view.set(state='failed', error='no-cache')
         return {'ok': False, 'cycle': cycle, 'reason': 'no-cache', 'message': f'no VAC of {cycle} on this workstation: download them first'}
     if REPORT_VFR not in sys.path:
@@ -287,7 +296,7 @@ def build(job, args, ctx):
             stats['fonts'] += 1 if res.get('fonts') else 0
             out[path] = [{'pdfPage': n, 'text': t} for n, t in enumerate(res['texts'], 1)]
         return out
-    compiled = vfr_core.compile_corpus(folder, text_dir(data, cycle), os.path.join(REPORT_VFR, 'interpretations'), source_airac=cycle, prefetch=prefetch)
+    compiled = vfr_core.compile_corpus(folder, text_dir(data, cycle), os.path.join(REPORT_VFR, 'interpretations'), source_airac=cycle, prefetch=prefetch, **({'only': only} if only else {}))
     job.log(fonts_line(stats['read'], stats['fonts']))
     if job.cancelled():
         view.set(state='cancelled')
@@ -301,7 +310,7 @@ def build(job, args, ctx):
     # SOG-0191 : un cache incomplet (téléchargement arrêté) ne remplace pas ce qui est déjà publié : les terrains qu'il ne porte pas sont GARDÉS avec leur cycle, jamais retirés (la construction du 10 nov. 2026
     # sur 28 cartes avait retiré 390 terrains publiés) ; sans base de la France, on ne peut pas prouver que le cache est complet : même prudence
     have, expected, missing = coverage(data, cycle)
-    complete = bool(expected) and not missing
+    complete = bool(expected) and not missing and not only      # des terrains demandés seuls : jamais « complet », et les terrains déjà publiés sont gardés
     p = vfr_import.plan(compiled, data, keep_others=not complete)
     if not p['ok']:
         view.set(state='failed', error='invalid')

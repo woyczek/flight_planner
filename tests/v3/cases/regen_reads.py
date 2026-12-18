@@ -2141,3 +2141,65 @@ def k1900(c):
     finally:
         V.GET, V.PAUSE = kept
 
+
+@case('K1906', 'SOG-0953: vfr/build accepts ICAO codes (`icaos`): only those aerodromes are compiled and published, the terrains already published are KEPT (never removed), a code with no chart in the cache is not built, and nothing is asked of the compiler for the others',
+      'K', tags=('procedure-readers',), rule='SOG-0953 (the user: « on a dit qu\'on pouvait le faire un par un. J\'ai cliqué sur une VAC, proxifiée, c\'est donc la même chose. il faut que ce soit la même chose »): the points of ONE aerodrome are built from its chart, as « Construire » builds them all')
+def k1902(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    V, RJ, core = importlib.import_module('regen.vfr'), importlib.import_module('regen_jobs'), importlib.import_module('vfr_core')
+    kept = core.compile_corpus, RJ.commit_outputs
+    cycle, older = '2026-11-26', '2026-10-29'
+    asked = []
+
+    def compiled_of(folder, *a, **k):
+        only = k.get('only')
+        asked.append(None if only is None else sorted(only))
+        ads = [{'icao': p.stem[5:], 'points': [{'code': 'N', 'coordinates': [-0.7, 44.8], 'role': 'reporting_point'}], 'routes': [], 'source': {'file': p.name, 'sha256': 'x', 'airac': k.get('source_airac')}}
+               for p in sorted(Path(folder).glob('AD-2.*.pdf')) if only is None or p.stem[5:] in only]
+        return {'schemaVersion': '2.0', 'generatedAt': '2026-12-18T10:00:00+00:00', 'sourceAirac': k.get('source_airac'), 'errors': [], 'summary': {}, 'aerodromes': ads}
+    core.compile_corpus = compiled_of
+    RJ.commit_outputs = lambda *a, **k: {'commit': 'abc1234'}
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            base = data / 'sia' / 'base' / 'fr' / cycle
+            base.mkdir(parents=True)
+            wanted = ['LFAA', 'LFAB', 'LFAC', 'LFAD']      # invented aerodromes
+            (base / 'aerodromes.json').write_text(json.dumps({'data': [{'icao': k} for k in wanted]}), encoding='utf-8')
+            vdir = data / 'sia' / 'vfr'
+            vdir.mkdir(parents=True)
+            for k in ('LFAA', 'LFAB'):      # published before, at an older cycle
+                (vdir / f'{k}.json').write_text(json.dumps({'ad': k, 'source': {'file': f'AD-2.{k}.pdf', 'cycle': older}}), encoding='utf-8')
+            (vdir / 'index.json').write_text(json.dumps({'schema': 2, 'aerodromes': [{'ad': k, 'points': 1, 'routes': 0, 'notes': 0, 'unmatched': 0, 'analysis': None, 'cycle': older} for k in ('LFAA', 'LFAB')]}), encoding='utf-8')
+            cache = Path(V.cache_dir(str(data), cycle))
+            cache.mkdir(parents=True)
+            for k in ('LFAA', 'LFAB', 'LFAC'):      # LFAD: its chart is not on this workstation
+                (cache / f'AD-2.{k}.pdf').write_bytes(b'%PDF-1.4 invented')
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            checked = V.check_build({'cycle': cycle, 'icaos': ['LFAC', 'LFAD', 'LFAC']})
+            c.eq(checked, {'cycle': cycle, 'icaos': ['LFAC', 'LFAD']}, 'the check keeps the codes, sorted, once each', what='check')
+            c.eq(V.check_build({'cycle': cycle, 'icaos': ['lfac']}), None, 'a code that is not one: refused, nothing guessed', what='check bad')
+            c.eq(V.check_build({'cycle': cycle}), {'cycle': cycle}, 'no code: the build of the whole cache, as before', what='check whole')
+            r = V.build(RJ.Job('vfr', 'build', {}), checked, ctx)
+            idx = json.loads((vdir / 'index.json').read_text(encoding='utf-8'))
+            c.eq((r['ok'], asked, r.get('complete')), (True, [['LFAC', 'LFAD']], False), 'built for the two codes asked, never « complete »', what='build')
+            c.eq(sorted(e['ad'] for e in idx['aerodromes']), ['LFAA', 'LFAB', 'LFAC'], 'the terrains published before are kept, LFAC is new, LFAD (no chart here) is not built', what='index')
+            c.ok((vdir / 'LFAC.json').is_file() and (vdir / 'LFAA.json').is_file() and not (vdir / 'LFAD.json').exists(), sorted(p.name for p in vdir.iterdir()), 'the files of the set')
+            r = V.build(RJ.Job('vfr', 'build', {}), {'cycle': cycle, 'icaos': ['LFAD']}, ctx)
+            c.eq((r['ok'], r.get('reason')), (False, 'no-cache'), 'a code whose chart is not in the cache: nothing to build', what='no chart')
+            # the compiler itself: `only` keeps the files of those aerodromes, nothing else is even read
+            read = []
+
+            def prefetch(paths):
+                read.extend(sorted(Path(p).name for p in paths))
+                return {p: [{'pdfPage': 1, 'text': ''}] for p in paths}
+            got = kept[0](cache, None, None, source_airac=cycle, prefetch=prefetch, only={'LFAC'})
+            seen = sorted({a['icao'] for a in got.get('aerodromes', [])} | {e.get('icao') for e in got.get('errors', [])})
+            c.eq((read, seen), (['AD-2.LFAC.pdf'], ['LFAC']), 'compile_corpus with `only`: one chart read, one aerodrome out', what='compiler only')
+    finally:
+        core.compile_corpus, RJ.commit_outputs = kept
+

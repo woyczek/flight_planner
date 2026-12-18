@@ -199,7 +199,7 @@ def finish_graph(ad):
                                         "conditions": r.get("conditions"), "instructionRefs": r.get("instructionRefs", [])})
     ad["relationsStatus"] = "available" if ad["relations"] else ("confirmed_none" if ad["status"] == "sans relations" else "not_extracted")
 
-def compile_corpus(source_dir, cache_dir=None, interpretations_dir=None, calculation_airac=None, source_airac=None, reader=None, prefetch=None):
+def compile_corpus(source_dir, cache_dir=None, interpretations_dir=None, calculation_airac=None, source_airac=None, reader=None, prefetch=None, only=None):
     """`reader` (SOG-0427) : une fonction `reader(chemin du PDF) → [{ pdfPage, text }]` qui lit le PDF HORS de ce processus (le lanceur : tools/pdf_guard, un sous-processus borné, où le journal de pypdf est réglé une fois) ;
     `prefetch(chemins) → { chemin: [{ pdfPage, text }] | une exception }` lit PAR PAQUETS tous les PDF dont le texte n'est pas déjà gardé (le démarrage d'un sous-processus se paie par paquet, pas par carte) : une exception
     donnée pour un chemin est celle de ce terrain (dite dans `errors`), les autres sont compilés ; sans l'un ni l'autre (la ligne de commande de tools/report-vfr) le PDF est lu ici par pypdf, comme avant."""
@@ -220,7 +220,7 @@ def compile_corpus(source_dir, cache_dir=None, interpretations_dir=None, calcula
     ads, errors = [], []
     generated = datetime.now(timezone.utc).isoformat()
     cycle = calculation_airac or current_airac()["id"]
-    files = sorted(p for p in source_dir.glob("AD-2.*.pdf") if re.fullmatch(r"AD-2\.[A-Z]{4}", p.stem))
+    files = sorted(p for p in source_dir.glob("AD-2.*.pdf") if re.fullmatch(r"AD-2\.[A-Z]{4}", p.stem) and (only is None or p.stem[5:] in only))      # `only` (SOG-0953) : les terrains de cet ensemble seuls ; None : tout le dossier
     if not files:
         raise ValueError("Aucun PDF AD-2.OACI.pdf trouvé")
     prefetched = {}
