@@ -233,7 +233,7 @@ class Job:
         self.data = {'id': self.id, 'set': set_, 'verb': verb, 'args': args, 'author': author, 'state': 'running', 'step': '',
                      'done': 0, 'total': 0, 'unit': '', 'log': [], 'result': None, 'started': int(time.time()), 'ended': None,
                      'why': why, 'screen': screen, 'cut_by': '', 'cut_why': '', 'cut_silent': 0, 'cut_author': ''}      # SOG-0916 : le motif et l'écran (listes fermées, jobs_view), et qui a coupé le travail : cut_by (pilot | yield | release | guard), cut_why (guard : silent | cancel-ignored | orphan), cut_silent (secondes de silence), cut_author (le trigramme de la page qui a coupé)
-        self._cancel = threading.Event()
+        self._cancel, self.ran = threading.Event(), False      # ran : posé par le fil du travail à son premier pas (_run, _run_read) ; un fil créé mais pas encore parti n'est jamais « parti » (vitals)
         # jeton du travail : sa page sans fenêtre le réclame une seule fois (claim, après offer du verbe) ; jamais dans
         # view(), le fichier du dernier travail, un journal, une ligne de commande ni une adresse
         self.token = token_urlsafe(32)
@@ -624,6 +624,7 @@ class Jobs:
             del self.reads[i]
 
     def _run_read(self, job, fn, a):
+        job.ran = True
         try:
             try:
                 res = fn(job, a, self.ctx)
@@ -754,6 +755,7 @@ class Jobs:
             time.sleep(0.05)
 
     def _run(self, job, fn, a):
+        job.ran = True
         try:
             try:
                 try:
@@ -1052,7 +1054,7 @@ class Jobs:
         now = now or time.time()
         age = max(0.0, now - j.seen)
         silent = int(age)
-        gone = j.thread is not None and not j.thread.is_alive() and j.data['state'] == 'running'
+        gone = j.thread is not None and j.ran and not j.thread.is_alive() and j.data['state'] == 'running'      # le fil a tourné et n'est plus là ; un fil pas encore parti (créé hors du verrou, après que le travail est visible) n'est pas « parti » : la rafale de six lectures d'une fiche en libérait une à 0 s
         alive = 'gone' if gone else 'stuck' if age >= self.stale_s else 'quiet' if age >= self.quiet_s else 'alive'
         return {'seen': int(j.seen), 'silent': silent, 'alive': alive, 'cancelling': j.cancel_at is not None and not j.released}
 

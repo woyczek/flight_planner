@@ -2949,3 +2949,36 @@ def k1931(c):
     finally:
         core.compile_corpus = kept
 
+
+
+@case('K1999', 'The guard of the launcher never releases a job whose thread has not started yet: the thread is made and started outside the lock, after the job '
+      'is visible; a sweep in between saw « gone » (a thread not alive) and released a read at 0 s of silence, its answer lost and the page asking again; '
+      'a thread that ran and is no longer there while its job still « runs » is still « gone »', 'K', static=True, tags=('launcher', 'regen'),
+      rule='Measured on 18 Dec (the sheet of LFRS on the Map, six reads posted together): base/charts circuits ended « cancelled », result '
+           '{ reason: released, why: silent, silent: 0 }, cut_by guard, and was posted again; Security SOG-0432: a read never keeps its place for ever')
+def k1999(c):
+    import threading
+    J, _ = _imports()
+    jobs = J.Jobs({}, ctx={}, auto_resume=False)
+    waiting = J.Job('base', 'charts', {'action': 'circuits'})
+    waiting.thread = threading.Thread(target=lambda: None, daemon=True)      # made, not started: the instant between the two lines of start_read
+    with jobs.lock:
+        jobs.reads[waiting.id] = waiting
+        procs = jobs._sweep()
+    c.eq((jobs.vitals(waiting)['alive'], waiting.released, waiting.data['state'], procs), ('alive', False, 'running', []),
+         'a job whose thread is not started yet is alive, and the sweep leaves it', what='not started')
+    gone = J.Job('base', 'charts', {'action': 'page'})
+    gone.thread = threading.Thread(target=lambda: setattr(gone, 'ran', True), daemon=True)      # it ran, ended, and its job was never closed
+    gone.thread.start(); gone.thread.join()
+    with jobs.lock:
+        jobs.reads[gone.id] = gone
+        jobs._sweep()
+    c.eq((jobs.vitals(gone)['alive'] if not gone.released else 'gone', gone.released, gone.data['result']), ('gone', True, {'ok': False, 'reason': 'released', 'silent': 0, 'why': 'silent'}),
+         'a thread that ran and is no longer there while its job runs: still « gone », released by the guard', what='gone')
+    done = []
+    reg = {('t', 'read'): (lambda job, a, ctx: done.append(job.ran) or {'ok': True}, lambda a: a)}
+    real = J.Jobs(reg, ctx={}, auto_resume=False)
+    t = J.Job('t', 'read', {})
+    t.thread = threading.Thread(target=real._run_read, args=(t, reg[('t', 'read')][0], {}), daemon=True)
+    t.thread.start(); t.thread.join()
+    c.eq((done, t.data['state']), ([True], 'done'), 'the thread of a read says it ran before its function', what='ran')
