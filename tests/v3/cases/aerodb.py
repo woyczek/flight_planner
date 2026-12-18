@@ -6245,6 +6245,46 @@ def k104(c):
     c.eq((r['xplane'], r['resolved']), ([['L1', 'FB'], ['L2', 'F'], ['L3', 'B']], [['L1', 'FB'], ['L2', 'F'], ['L3', 'B']]), 'X-Plane: N is two-way, F start to end, B the other way; kept when the ends are resolved on the points', what='xplane')
 
 
+@case('K1979', 'The reading of the pages of an aerodrome goes through the REAL client of the launcher: the real frame builds AeroDB with its real `launcherClient` (frame/lib/launcher.js, `forModule`, `job`), a test launcher at the door of the page answers the pages of an invented aerodrome (built by the real reader of the launcher), and `AeroDB.chartPages` gives them back — the read the Map makes at each aerodrome',
+      'K', tags=('aerodb', 'launcher'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (the three « real path » cases before alpha 7, after the week\'s failure: an envelope never called for real): every other case of this file hands AeroDB.create a FAKE launcher { info, job, request }, so the wrapper of frame/app.js (launcherClient().forModule(AeroDB.declaration().launcher).job) was never run — one case, `page`, red when the envelope breaks')
+def k1979(c):
+    import os
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases import chart_pages as CP, maps_recode as MR
+    A = CP._mod()
+    RJ = CP._verbs()
+    import charts_delivery as D
+    read, _check = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = CP.Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        pages = [CP.entry(A, **{'sha256': CP.sha('k1979'), 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review',
+                                'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000}),
+                 CP.entry(A, **{'sha256': CP.sha('k1979b'), 'page': 2, 'aerodrome': 'LFXA', 'genres': ['VACH'], 'title': 'VAC hélicoptères LFXA', 'titleFrom': 'page', 'genreFrom': 'review',
+                                'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000})]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(CP.raw(A, CP.document(A, pages)))
+        page_answer = read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
+    finally:
+        D.ROOT = saved
+        d.close()
+    c.eq([p['page'] for p in page_answer['pages']], [1, 2], 'the real reader of the launcher: two pages of LFXA', what='built')
+    st = MR._k2009_launcher(c, page_answer, [])
+    MR._d418(c, {'compiled': MR._D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
+    st['asked'].clear()
+    got = c.js("""async () => { const A = window.__mp.S.ctx.aerodb, r = await A.chartPages('LFXA');
+      return { state: r.state, pages: (r.pages || []).map(p => p.page).sort() } }""")
+    c.eq((got['state'], got['pages']), ('ok', [1, 2]), 'AeroDB.chartPages of the real frame (the real launcherClient, the real job protocol: POST, then GET ?id=) gives back the two pages of the aerodrome '
+         '(red when the envelope of frame/app.js or of frame/lib/launcher.js breaks: « unavailable »)', what=str(got))
+    c.ok('page' in st['asked'], str(st['asked']), 'the test launcher was asked the action `page` (through the real client)', what='asked')
+    c.check_errors()
+
+
 @case('K105', 'The route engine honours the direction of the airways (SOG-0078): a one-way segment is not flown against its direction, said; both ways stays when the source says so or is silent', 'K', static=True,
       rule='SOG-0078: the files of airways carry `dir` (F: start to end, B: end to start, FB: both, absent: the source does not say); the engine no longer assumes both ways for a segment that says one way: the calculation does not use it against its direction, the control of a route that does says « Sens interdit »; the leg says its direction (sens unique, double sens, inconnue)')
 def k105(c):
