@@ -41,7 +41,7 @@ FRAME_WIDE = 0.8                     # a horizontal rule of the frame of the pla
 WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position')      # `no-position`: the labels have no letter of a hemisphere and the aerodrome is not in the base of this workstation (its position tells the sign): two defects are never said by one word
 # the calage by the NAMED POINTS (`fit_points`, 16 Dec 2026), for a page whose graticule gives none: why it fails, once at least POINTS_MIN named symbols are points that the base knows (with fewer, the cause of the grid
 # stays: it is the one to say): `points-disagree` (one scale and one turn leave a residual beyond POINTS_RESIDUAL_PT, or a scale no chart has). A turn is never a cause: the hand calage writes a turned page by its four corners, so does this one
-WHY_POINTS = ('points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read')      # `not-to-scale`: the chart says it is not drawn to scale (a printed mention, read: NOTSCALE): no fit is tried
+WHY_POINTS = ('points-disagree', 'scale-break', 'not-to-scale', 'base-unreadable', 'zone-not-read')      # `not-to-scale`: the chart says it is not drawn to scale (a printed mention, read: NOTSCALE): no fit is tried
 GRID_OPEN = ('few-graduations', 'not-aligned', 'no-frame', 'no-position')      # the causes of the grid that leave the points a chance: a page that the published points CONTRADICT is never overruled
 POINTS_MIN = 3
 # the SCALE BREAK (19 Dec 2026, SOG-0963 / the user's circles on a SID of LFRZ): a leg whose last stretch is drawn off scale carries a ZIGZAG, and the symbol at the end of that stretch is not where the scale puts it. The zigzag is a run of short
@@ -50,6 +50,7 @@ ZIG_TURNS = 4                         # sharp turns, alternately one way and the
 ZIG_TURN_DEG, ZIG_SEG_MAX_PT, ZIG_STROKE_MIN = 60.0, 12.0, 1.0      # a sharp turn; a stroke of the zigzag (the real ones are 4 to 9 pt); a stroked leg, not a hairline
 ZIG_PTS = (7, 64)                     # the points of a path that holds a zigzag between two straight stretches
 MAX_BREAKS, MAX_CURVES = 8, 2000
+DROP_WHY = ('scale-break', 'contradicts')      # why a symbol is left out of the fit (`droppedWhy` of the facts); tools/aero_charts_plan.py DROP_WHY, the same words
 BREAK_REACH_PT = 20.0                 # a symbol this close to the end of the leg beyond a zigzag is beyond it (the symbol is 9 pt, the leg stops at its edge)
 POINTS_SPAN_PT = 80.0                 # the matched symbols are this far apart at least: a cluster fixes neither the scale nor the turn
 POINTS_RESIDUAL_PT = 2.0              # PROVISIONAL (the measure that the owner's proof gives sets it, it is not chosen from here). Its physical reason: the centre of a symbol is read to within its drawn size (a waypoint is 3 to 5 pt wide: 1 pt) and
@@ -140,9 +141,9 @@ def fit_points(doc, matches):
     breaks = (doc.get('breaks') or [])[:MAX_BREAKS]
     beyond = [n for x, y, n in pairs if any(math.dist((x, y), b) <= BREAK_REACH_PT for b in breaks)]      # SOG-0963: a symbol at the end of a leg beyond a zigzag is OFF SCALE: left out whatever it agrees with, and named
     pairs = [p for p in pairs if p[2] not in beyond]
-    facts = {'n': len(pairs), **({'dropped': beyond[:MAX_DROPPED]} if beyond else {})}
+    facts = {'n': len(pairs), **({'dropped': beyond[:MAX_DROPPED], 'droppedWhy': {n: 'scale-break' for n in beyond[:MAX_DROPPED]}} if beyond else {})}
     if len(pairs) < POINTS_MIN or max(math.dist(a[:2], b[:2]) for a in pairs for b in pairs) < POINTS_SPAN_PT:      # (`max` of nothing is a pair of the empty list: guarded by the length first)
-        return None, 'points-disagree' if beyond else 'few', facts      # symbols were left out beyond a scale break and too few remain: the page is not to scale for the fit, the hand calage is the way (never two points without a control)
+        return None, 'scale-break' if beyond else 'few', facts      # symbols were left out beyond a scale break and too few remain: the cause `scale-break` (the hand calage is the way; never two points without a control)
     ok, fit = _fits(pairs, matches)
     kept, dropped = pairs, []
     if not ok and len(pairs) <= 2 * POINTS_SEARCH_MAX:      # (more symbols than that: a page that is not a plan to calibrate, no search: `points-disagree`, and the time is that of ONE fit)
@@ -168,6 +169,7 @@ def fit_points(doc, matches):
     facts.update(n=len(kept), metres=round(metres, 2), turn=round(turn, 2), miss=round(miss, 2), bias=[round(sum(v[i] for v in near_used) / max(1, len(near_used)), 1) for i in (0, 1)])
     if dropped or beyond:
         facts['dropped'] = (beyond + dropped)[:MAX_DROPPED]
+        facts['droppedWhy'] = {n: ('scale-break' if n in beyond else 'contradicts') for n in facts['dropped']}      # the reason of each, for the screen to say
     if not ok:
         return None, 'points-disagree', facts
     m = M_PER_DEG

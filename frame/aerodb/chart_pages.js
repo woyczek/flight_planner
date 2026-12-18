@@ -19,7 +19,8 @@
     ], // tools/pdf_guard.py CAUSES (les valeurs de `pdf/status` cause) ; les phrases : frame/lib/pdf_cause.js
     UNITS = ['metre', 'degree', 'pt'],
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
-    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale',
+    CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break',
+      'not-to-scale',
       'base-unreadable', 'zone-not-read', 'no-thresholds'
     ],
     HOW = {
@@ -950,7 +951,7 @@
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
     Q_METHODS = ['publisher', 'grid', 'manual', 'points', 'runway'],
     Q_CAUSES = ['base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale',
-      'points-disagree',
+      'points-disagree', 'scale-break',
       'skewed-graduations', 'zone-not-read', 'no-thresholds'
     ],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
@@ -1010,10 +1011,13 @@
       return null; // l'échelle imprimée sur la page (1:n) : la taille de départ d'un calage à la main, jamais un calage
     // la mesure d'un calage par les points nommés (tools/iac_graticule.py fit_points), à côté de ce calage seulement : mètres du terrain par point de la page, virage (degrés), plus grand écart et décalage moyen des mots (points)
     if (own(c, 'facts') && (c.method !== 'points' || !plain(c.facts) || Object.keys(c.facts).sort().join() !== (own(c.facts, 'dropped') ?
-          'bias,dropped,metres,miss,turn' : 'bias,metres,miss,turn') ||
+          'bias,dropped,droppedWhy,metres,miss,turn' : 'bias,metres,miss,turn') ||
         (own(c.facts, 'dropped') && !(Array.isArray(c.facts.dropped) && c.facts.dropped.length >= 1 && c.facts.dropped.length <= 8 &&
           new Set(c.facts.dropped).size === c.facts.dropped.length && c.facts.dropped.every(n => typeof n === 'string' &&
-            /^[A-Z0-9]{2,8}$/.test(n)))) ||
+            /^[A-Z0-9]{2,8}$/.test(n)) && plain(c.facts.droppedWhy) && Object.keys(c.facts.droppedWhy).sort().join() === [...c.facts
+            .dropped
+          ].sort().join() &&
+          Object.values(c.facts.droppedWhy).every(w => w === 'scale-break' || w === 'contradicts'))) ||
         !num(c.facts.metres, 3, 2000) || !num(c.facts.turn, -180, 180) || !num(c.facts.miss, 0,
           MAX_RESIDUAL) || !Array.isArray(c.facts.bias) || c.facts.bias.length !== 2 || !c.facts.bias.every(v => num(v, -1000, 1000))))
       return null;

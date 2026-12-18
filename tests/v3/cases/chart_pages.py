@@ -4493,7 +4493,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5521,7 +5521,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -5737,7 +5737,7 @@ def k1832(c):
     c.ok(got6[1] == 'points-disagree' and time.monotonic() - began < 2.0, str((got6[1], time.monotonic() - began)), 'six hundred named symbols that contradict each other: `points-disagree`, with no search (more than twenty-four), in a moment: the time of the child is not lost', what='crowd')
     c.eq(G.fit_points(doc, dict(wrong, CCCCC=(lon_c - 0.1, lat_c)))[1], 'points-disagree', 'two of four contradict: no majority, no calage: `points-disagree`', what='two off')
     c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
-    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')
+    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree', 'scale-break', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')
     # the stored page: the grid fails, the points calibrate; the record says how and on what
     rec = L.iac_page(1, doc, {}, None, matches)
     c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
@@ -5745,10 +5745,14 @@ def k1832(c):
     c.eq(L.iac_page(1, page(only=('AAAAA', 'BBBBB')), {}, None, matches)['why'], 'few-graduations', 'two points only: the cause of the grid stays (the one to say)', what='few keeps grid')
     c.eq(L.iac_page(1, doc, {}, None, dict(wrong, CCCCC=(lon_c - 0.1, lat_c)))['why'], 'points-disagree', 'a residual beyond the guard with no majority left: the page says `points-disagree`', what='page off scale')
     left = L.iac_page(1, doc, {}, None, wrong)
+    c.eq(left['facts'].get('droppedWhy'), {'DDDDD': 'contradicts'}, 'the reason of the symbol left out by the search: it contradicts the others (closed word)', what='why')
     c.eq((left['why'], left['by'], left['on'], left['facts']['dropped']), (None, 'points', 3, ['DDDDD']), 'one symbol that contradicts the others: the page is calibrated on the three others, `on` three, and the record names the one left out (SOG-0963)', what='page dropped')
     L.check_iac({'sig': '0' * 16, 'pages': [left]})
     for name, r in {'dropped twice': {**left, 'facts': {**left['facts'], 'dropped': ['DDDDD', 'DDDDD']}}, 'dropped bad name': {**left, 'facts': {**left['facts'], 'dropped': ['d d']}}, 'dropped empty': {**left, 'facts': {**left['facts'], 'dropped': []}},
-                    'dropped nine': {**left, 'facts': {**left['facts'], 'dropped': ['AA%d' % i for i in range(9)]}}, 'dropped not a list': {**left, 'facts': {**left['facts'], 'dropped': 'DDDDD'}}}.items():
+                    'dropped nine': {**left, 'facts': {**left['facts'], 'dropped': ['AA%d' % i for i in range(9)]}}, 'dropped not a list': {**left, 'facts': {**left['facts'], 'dropped': 'DDDDD'}},
+                    'why missing': {**left, 'facts': {k: v for k, v in left['facts'].items() if k != 'droppedWhy'}}, 'why unknown word': {**left, 'facts': {**left['facts'], 'droppedWhy': {'DDDDD': 'because'}}},
+                    'why for another name': {**left, 'facts': {**left['facts'], 'droppedWhy': {'EEEEE': 'contradicts'}}}, 'why one more': {**left, 'facts': {**left['facts'], 'droppedWhy': {'DDDDD': 'contradicts', 'EEEEE': 'contradicts'}}},
+                    'why alone': {**left, 'facts': {**{k: v for k, v in left['facts'].items() if k != 'dropped'}}}, 'why a list': {**left, 'facts': {**left['facts'], 'droppedWhy': ['contradicts']}}}.items():
         try:
             L.check_iac({'sig': '0' * 16, 'pages': [r]})
             c.ok(False, name, 'a bad `dropped` is refused: ' + name, what=name)
@@ -8857,7 +8861,12 @@ def k1970(c):
     c.eq((why, facts['n'], 'dropped' in facts), (None, 5, False), 'five symbols to scale and no zigzag: all five carry the fit, none is dropped', what='plain')
     # (1) the symbol beyond the zigzag AGREES with the others (it is on its true place: under the tolerance), and is left out all the same
     cal, why, facts = G.fit_points(broken, matches)
+    c.eq((facts.get('droppedWhy'), G.DROP_WHY == _mod().PLAN.DROP_WHY), ({'EEEEE': 'scale-break'}, True), 'the reason of the symbol left out: beyond a scale break (closed word, the same in the writer and in the reader of the file)', what='why break')
     c.eq((why, facts['n'], facts.get('dropped'), cal is not None and cal['residual'] < G.POINTS_RESIDUAL_PT), (None, 4, ['EEEEE'], True), 'a symbol that agrees, beyond a zigzag: left out and named, the fit is made on the four others', what='under tolerance')
+    # a symbol beyond a break AND one that contradicts the others: each has its own reason
+    wrong = dict(matches, DDDDD=(matches['DDDDD'][0] + 0.2, matches['DDDDD'][1]))
+    cal, why, facts = G.fit_points(broken, wrong)
+    c.eq((why, facts['n'], facts.get('dropped'), facts.get('droppedWhy')), (None, 3, ['EEEEE', 'DDDDD'], {'EEEEE': 'scale-break', 'DDDDD': 'contradicts'}), 'beyond a break and contradicting: both left out, each with its reason', what='both')
     # (2) enough left: three are enough (two carry the fit, one controls it)
     three = page(legs=[leg], only=('AAAAA', 'BBBBB', 'CCCCC', 'EEEEE'))
     cal, why, facts = G.fit_points(three, matches)
@@ -8865,7 +8874,14 @@ def k1970(c):
     # (3) not enough left: the cause is said, never a calage on two points
     two = page(legs=[leg], only=('AAAAA', 'BBBBB', 'EEEEE'))
     cal, why, facts = G.fit_points(two, matches)
-    c.eq((cal, why, facts.get('dropped')), (None, 'points-disagree', ['EEEEE']), 'two left after the exclusion: no calage, the cause `points-disagree` (the page is not to scale: the hand calage), the dropped symbol named', what='too few')
+    c.eq((cal, why, facts.get('dropped')), (None, 'scale-break', ['EEEEE']), 'two left after the exclusion: no calage, the dedicated cause `scale-break` (the hand calage), the dropped symbol named', what='too few')
+    rec = L.iac_page(1, two, {}, None, matches)
+    L.check_iac({'sig': '0' * 16, 'pages': [rec]})
+    cs, fr_ = {}, {}
+    ent = L.entries([(sha('SID'), 'LFZZ', 'SID', 'T SID', str(Path('x.pdf')), '2026-11-26')], {sha('SID'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [rec]}}}, fr_)[0]
+    import charts_queue as Q
+    _mod().check_entry(ent)
+    c.eq((rec['why'], ent.get('why'), Q.cause_of(ent, 'SID')), ('scale-break', 'scale-break', 'scale-break'), 'the cause goes from the fit to the record, the entry of the file and the card of the queue: `scale-break`', what='cause')
     nobreak = page(only=('AAAAA', 'BBBBB'))
     c.eq(G.fit_points(nobreak, matches)[1], 'few', 'two symbols and no zigzag: `few` as before (the cause of the grid stays)', what='few')
     # what is no zigzag
@@ -8878,6 +8894,20 @@ def k1970(c):
     c.eq(G.read(p)['breaks'], [], 'a filled shape is no leg', what='filled')
     crowd = _graticule_page(lats=(), lons=(), legs=[zigzag((520.0, 560.0 + 3 * n)) for n in range(40)])
     c.eq(len(G.read(crowd)['breaks']), G.MAX_BREAKS, 'the breaks are bounded', what='bound')
+    if shutil.which('node'):
+        card = {'sha256': sha('q'), 'page': 1, 'icao': 'LFZZ', 'kind': 'SID', 'status': 'pending', 'method': 'points', 'print': 'a' * 64, 'box': [0, 0, 595, 842], 'titleFrom': 'file',
+                'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}}
+        base = {'metres': 60.0, 'turn': 20.0, 'miss': 0.5, 'bias': [0.0, 1.0]}
+        nocal = {k: v for k, v in card.items() if k not in ('method', 'box')}
+        nocal.update({'status': 'uncalibrated', 'georef': None, 'cause': 'scale-break'})
+        shown = _cp_run(c, "const a=" + json.dumps({'ok': True, 'present': True, 'built': '2026-12-19T08:48:40Z', 'cards': [nocal], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}) + ";return CP.acceptQueue(a).cards.length;")
+        c.eq(shown, 1, 'the reader of the frame takes the cause `scale-break`', what='frame cause')
+        cases = {'ok': {'dropped': ['EEEEE'], 'droppedWhy': {'EEEEE': 'scale-break'}}, 'two': {'dropped': ['EEEEE', 'DDDDD'], 'droppedWhy': {'EEEEE': 'scale-break', 'DDDDD': 'contradicts'}},
+                 'no why': {'dropped': ['EEEEE']}, 'unknown word': {'dropped': ['EEEEE'], 'droppedWhy': {'EEEEE': 'because'}}, 'other name': {'dropped': ['EEEEE'], 'droppedWhy': {'DDDDD': 'contradicts'}},
+                 'why alone': {'droppedWhy': {'EEEEE': 'contradicts'}}, 'a list': {'dropped': ['EEEEE'], 'droppedWhy': ['contradicts']}}
+        answer = {'ok': True, 'present': True, 'built': '2026-12-19T08:48:40Z', 'cards': [card], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+        out = _cp_run(c, "const a=" + json.dumps(answer) + ",b=" + json.dumps(base) + ",cs=" + json.dumps(cases) + ";return Object.fromEntries(Object.entries(cs).map(([k,f])=>[k,CP.acceptQueue({...a,cards:[{...a.cards[0],facts:{...b,...f}}]}).cards.length]));")
+        c.eq(out, {'ok': 1, 'two': 1, 'no why': 0, 'unknown word': 0, 'other name': 0, 'why alone': 0, 'a list': 0}, 'the reader of the frame takes the names with their reasons and drops a card whose reasons are missing, unknown or for other names', what='frame why')
     # the child\'s answer is revalidated: the breaks are numbers in a short list
     good = json.dumps(broken)
     doc = L.iac_of(good)

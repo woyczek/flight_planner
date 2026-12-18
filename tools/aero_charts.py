@@ -68,7 +68,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -234,7 +234,7 @@ def check_entry(e):
         f = e['facts']
         if not isinstance(e['georef'], dict) or e['georef'].get('method') != 'automatic_points_fit':
             raise Refused('bad-value')
-        _exact(f, ('metres', 'turn', 'miss', 'bias'), ('dropped',))
+        _exact(f, ('metres', 'turn', 'miss', 'bias'), ('dropped', 'droppedWhy'))
         PLAN.check_dropped(f, Refused)
         _number(f['metres'], 3.0, 2000.0)
         _number(f['turn'], -180.0, 180.0)

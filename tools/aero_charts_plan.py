@@ -23,14 +23,21 @@ def order_of(e):
 
 
 NAME = re.compile(r'[A-Z0-9]{2,8}')      # the name of a point of the base: letters and figures
+DROP_WHY = ('scale-break', 'contradicts')      # why a symbol was left out of the fit by the named points: beyond a zigzag (a scale break) of its leg, or it contradicts the others (tools/iac_graticule.py DROP_WHY, the same words)
 
 
 def check_dropped(f, refused, maximum=8):
-    """The optional `dropped` of the facts of a calage by the named points (SOG-0963): the names of the symbols that were left out of the fit, one to `maximum` different names. For the entry and for the stored record."""
+    """The optional `dropped` of the facts of a calage by the named points (SOG-0963): the names of the symbols that were left out of the fit, one to `maximum` different names, and `droppedWhy` (with it, never without it):
+    the reason of each, a word of DROP_WHY, for exactly those names. For the entry and for the stored record."""
     if 'dropped' in f:
         d = f['dropped']
         if not isinstance(d, list) or not 1 <= len(d) <= maximum or len(set(d)) != len(d) or not all(isinstance(n, str) and NAME.fullmatch(n) for n in d):
             raise refused('bad-value')
+        w = f.get('droppedWhy')
+        if not isinstance(w, dict) or set(w) != set(d) or not all(isinstance(v, str) and v in DROP_WHY for v in w.values()):
+            raise refused('bad-value')
+    elif 'droppedWhy' in f:
+        raise refused('bad-value')
 
 
 def check(e, refused, number, limit):

@@ -454,7 +454,7 @@ def check_iac(v):
             raise A.Refused('bad-value')
         if 'facts' in p:      # what the calage by the named points measured: metres of the ground for a point of the page, the turn (degrees), the largest miss (points), the offset of the words from their symbols (points)
             f = p['facts']
-            A._exact(f, ('metres', 'turn', 'miss', 'bias'), ('dropped',))
+            A._exact(f, ('metres', 'turn', 'miss', 'bias'), ('dropped', 'droppedWhy'))
             A.PLAN.check_dropped(f, A.Refused, iac_graticule.MAX_DROPPED)      # the symbols left out of the fit (SOG-0963)
             A._number(f['metres'], iac_graticule.POINTS_METRES[0], iac_graticule.POINTS_METRES[1])
             A._number(f['turn'], -180.0, 180.0)
@@ -1002,7 +1002,7 @@ def iac_page(number, doc, points, arp, matches=None):
         if pcal is not None and (pcal['lon'][1] == pcal['lon'][3] or pcal['lat'][1] == pcal['lat'][3]):
             pcal, pwhy = None, 'points-disagree'
         if pcal is not None:
-            rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias', 'dropped') if k in facts})
+            rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias', 'dropped', 'droppedWhy') if k in facts})
         elif pwhy != 'few':
             rec['why'] = pwhy
     return rec
