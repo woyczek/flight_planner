@@ -100,9 +100,12 @@ def status():
     premier) ; ready : le module sert (cherché une fois, par active()) ; cause : un code de CAUSES (le dernier repli, ou pourquoi le module ne sert
     pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place ; module : cette place, un chemin du
     poste, jamais affiché }."""
-    ready = active() is not None
-    with _lock:
-        return dict(engine=_state['engine'], ready=ready, cause=_state['cause'], when=_state['when'], built=CHEMIN.is_file(), module=str(CHEMIN))
+    try:      # la ligne du diagnostic ne casse jamais le reste de la réponse de /__setup/workstation (Sécurisation)
+        ready = active() is not None
+        with _lock:
+            return dict(engine=_state['engine'], ready=ready, cause=_state['cause'], when=_state['when'], built=CHEMIN.is_file(), module=str(CHEMIN))
+    except Exception:
+        return dict(engine=_state.get('engine', 'python'), ready=False, cause='error', when=None, built=False, module=str(CHEMIN))
 
 
 def _band(b, ty):
@@ -127,7 +130,10 @@ def alternates(nav, g, start, end, mandatory, count, require_fra):
     if module is None:
         _state['engine'] = 'python'
         return NotImplemented
-    from . import engine      # ses budgets et garde-fous, lus à l'appel (engine importe ce module : pas d'import circulaire au chargement)
+    engine = sys.modules.get(__package__ + '.engine')      # ses budgets et garde-fous, lus à l'appel ; absent quand engine.py est lancé seul (python -m) :
+    if engine is None:                                       # une seconde copie n'aurait pas les budgets du calcul en cours (Sécurisation) : Python calcule
+        _state['engine'] = 'python'
+        return NotImplemented
     states_before, last_before = getattr(nav, 'states_total', 0), getattr(nav, 'last_search', None)
     try:
         rg, names, index = convert(module, nav, g)

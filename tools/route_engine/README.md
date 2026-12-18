@@ -40,6 +40,7 @@ more than the search.
   the launcher nor by a case. On Windows the launcher holds the module open: stop it before rebuilding. `target/` is the build folder: keep
   the checkout out of a synchronised folder (Synology Drive, OneDrive…), or exclude `target/` from the synchronisation.
 - **Memory:** nothing is kept: a graph is converted for one loop of alternate routes and dropped with it.
+- The Rust core serves in the launcher (the module `route_engine.engine`), not in `engine.py` run on its own (`python -m`): there Python computes.
 - **Maintain both:** a rule of the search or of the alternate routes changed in `engine.py` is changed in `tools/route_core/src/core.rs`
   too, **in the same commit**; the bench (`tools/route_core/bench`, the user's flights, kept out of the repository) proves the two equal
   call by call, and case K1990 on invented data.
