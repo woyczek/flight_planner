@@ -93,6 +93,11 @@ def node_samples(space,ctx,work):
     return out,limited,unread
 
 
+SHARED = None      # les fichiers d'espaces lus pendant UNE demande du moteur (plan.compute le pose, puis le retire) : { (chemin, taille, date, borne) : (taille lue, sha256, doc, raison) }.
+# Une demande juge la route principale, ses variantes et ses reprises : chaque jugement relisait et redécodait les mêmes airspaces.json (des centaines de
+# fois). Jamais une mémoire du processus : rien ne survit à la demande ; les documents lus ne sont jamais modifiés (seulement lus par index et shape).
+
+
 class VolumeLookup:
     """One lazy index per flight evaluation; never a process-wide data cache."""
     def __init__(self, nav):
@@ -123,13 +128,20 @@ class VolumeLookup:
                 if self.source_files <= 0 or path.stat().st_size > self.source_bytes:
                     self.limited_prefixes.add(prefix);continue
                 limit=min(S.MAX_FILE_BYTES,self.source_bytes)
-                with path.open('rb') as stream:
-                    raw = stream.read(limit + 1)
-                self.source_files -= 1
-                if len(raw)>limit:
+                st = path.stat()
+                key = (str(path), st.st_size, st.st_mtime_ns, limit)
+                held = SHARED.get(key) if SHARED is not None else None
+                if held is None:
+                    with path.open('rb') as stream:
+                        raw = stream.read(limit + 1)
+                    held = (len(raw), None, None, None) if len(raw) > limit else (len(raw), hashlib.sha256(raw).hexdigest(), *safe_json.loads(raw.decode('utf-8-sig')))
+                    if SHARED is not None:
+                        SHARED[key] = held
+                size, digest, doc, why = held
+                self.source_files -= 1      # les budgets de CETTE évaluation sont comptés comme si le fichier était relu (SHARED ne change que le coût)
+                if size>limit:
                     self.source_bytes=0;self.limited_prefixes.add(prefix);continue
-                self.source_bytes -= len(raw)
-                doc, why = safe_json.loads(raw.decode('utf-8-sig'))
+                self.source_bytes -= size
             except (OSError, UnicodeError, MemoryError):
                 continue
             if why or not isinstance(doc, dict) or doc.get('kind') != 'airspaces' or doc.get('cycle') != cycle or doc.get('zone') != zone:
@@ -137,7 +149,7 @@ class VolumeLookup:
             rows = doc.get('data')
             if not isinstance(rows, list) or len(rows) > S.MAX_SPACES:
                 continue
-            source = {'zone': zone, 'cycle': cycle, 'sha256': hashlib.sha256(raw).hexdigest()}
+            source = {'zone': zone, 'cycle': cycle, 'sha256': digest}
             for row in rows:
                 if not isinstance(row, dict) or not isinstance(row.get('type'), str) or row['type'] not in TYPES:
                     continue

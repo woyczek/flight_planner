@@ -16,7 +16,7 @@ import time
 import json
 import threading
 
-from . import base_stamp, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, recovery, view
+from . import base_stamp, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, rad_geometry, recovery, view
 
 FIELDS = {
     'proposals': bool, 'sections': bool, 'fl_basis': str, 'dep': str, 'arr': str, 'route': str, 'via': (list, str), 'fl': int, 'date': str, 'mode': str, 'radius': (int, float), 'dep_runway': str, 'arr_runway': str,
@@ -697,7 +697,11 @@ def compute(request, data, rad_file, fra_file):
     engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
     try:
         with SOLVER_LOCK:
-            return bound_result(plan(request, data))
+            rad_geometry.SHARED = {}      # les espaces RAD lus une fois pour toute la demande, retirés à sa fin, sous le verrou (une seule demande à la fois)
+            try:
+                return bound_result(plan(request, data))
+            finally:
+                rad_geometry.SHARED = None
     except engine.Interrupted as e:      # SOG-0524 : le garde-fou de temps a joué hors des phases que `plan` rattrape (la lecture du contexte, les sections) : la réponse est « interrompu », jamais une exception qui sort
         return bound_result(dict(budget=budgets(request, False), interrupted=True, states=0, timing={}, sections=None, level_retry=None, primary=dict(ok=False, status='CALCUL INTERROMPU', error=str(e), route=request.get('route', ''), legs=[], issues=[]), alternatives=[], recovery=None, coverage_gaps=[], rad_search_attempts=[], alternative_message='', alternative_failures=[],
                                  search=dict(algorithm='A* avec labels altitude ; variantes par pénalisation des liens', last=None, total_seconds=None), automatic_alternatives=False, alternative_attempts=[], input_route=request.get('route', ''), via=request.get('via', []), dep=request.get('dep'), arr=request.get('arr')))

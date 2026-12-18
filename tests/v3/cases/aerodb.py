@@ -34014,3 +34014,59 @@ def k1947(c):
     other = {'QA': {'lat': 0.0, 'lon': 0.0, 'magVar': 3.0}}
     c.eq(L.variation({'lat': 0.0, 'lon': 0.1}, other), walk({'lat': 0.0, 'lon': 0.1}, other), 'another index: its own list, not the one kept', what='other index')
 
+
+@case('K1948', 'Route engine, RAD: the activity of a clock (clock_active: a pure function of the clock, the start and the end) is kept for the same three '
+      '(8192 at most) and answers as the reading itself; the published airspaces of a request are read ONCE for all its evaluations (rad_geometry.SHARED, '
+      'set by plan.compute and removed at its end), the budgets of each evaluation counted as if it read them again', 'K', static=True,
+      rule='the user, 18 Dec 2026: « les calculs de trajectoire ou d’itinéraire sur 40", doivent être optimisés » — one route request judged about a '
+           'hundred thousand clocks (a few thousand distinct) and decoded the same airspaces.json hundreds of times')
+def k1948(c):
+    import datetime as dt
+    import importlib
+    import json as js
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    RF = importlib.import_module('route_engine.rad_flight')
+    RG = importlib.import_module('route_engine.rad_geometry')
+    t0 = dt.datetime(2026, 7, 1, 8, 0)
+    clocks = ['H24', '06:00-18:00', '06:00-18:00 (05:00-17:00)', '1. H24 2. 04:00-22:00', 'AIRAC MAR - AIRAC OCT 05:00-17:00', 'NONSENSE', '25:00-26:00', 'x' * 5000]
+    spans = [(t0, t0 + dt.timedelta(minutes=30)), (t0.replace(hour=17, minute=50), t0.replace(hour=18, minute=20)), (t0.replace(month=3, day=29), t0.replace(month=3, day=29, hour=9))]
+    first = [RF.clock_active(k, a, b) for k in clocks for a, b in spans]
+    again = [RF.clock_active(k, a, b) for k in clocks for a, b in spans]
+    c.eq((first, again), ([RF._clock_active(k, a, b) for k in clocks for a, b in spans],) * 2, 'kept or read again, the answer is the reading', what='memo')
+    c.eq(RF.clock_active(['H24'], t0, t0), RF._clock_active(['H24'], t0, t0), 'a clock that cannot be hashed is read each time (no error)', what='unhashable')
+    tmp = Path(tempfile.mkdtemp(prefix='k1948-'))
+    try:
+        p = tmp / 'sia/base/qa/2026-11-26/airspaces.json'
+        p.parent.mkdir(parents=True)
+        p.write_text(js.dumps({'kind': 'airspaces', 'zone': 'qa', 'cycle': '2026-11-26', 'data': [{'type': 'FIR', 'code': 'QA123', 'name': 'INVENTEE'}]}), encoding='utf-8')
+        nav = type('Nav', (), {'data_dir': str(tmp), 'zone_prefix': {'qa': 'QA'}, 'cycles': {'qa': '2026-11-26'}})()
+        opened = []
+        real_open = Path.open
+
+        def spy(self, *a, **k):
+            if self.name == 'airspaces.json':
+                opened.append(1)
+            return real_open(self, *a, **k)
+        Path.open = spy
+        try:
+            RG.SHARED = None
+            alone = [RG.VolumeLookup(nav).index('QA') for _ in range(3)]
+            n_alone = len(opened)
+            RG.SHARED = {}
+            looks = [RG.VolumeLookup(nav) for _ in range(3)]
+            shared = [x.index('QA') for x in looks]
+            n_shared = len(opened) - n_alone
+        finally:
+            Path.open = real_open
+            RG.SHARED = None
+        c.eq((n_alone, n_shared), (3, 1), 'three evaluations: three reads alone, ONE in a request (SHARED)', what='read once')
+        c.eq((js.dumps(shared, sort_keys=True, default=str), sorted(shared[0])), (js.dumps(alone, sort_keys=True, default=str), ['QA123']), 'the same volumes, with the same source (sha256)', what='same')
+        c.eq([(x.source_files, x.source_bytes) for x in looks], [(looks[0].source_files, looks[0].source_bytes)] * 3, 'each evaluation counts its budget as if it read the file', what='budgets')
+        src = (ROOT / 'tools' / 'route_engine' / 'plan.py').read_text(encoding='utf-8')
+        c.ok('rad_geometry.SHARED = {}' in src and 'rad_geometry.SHARED = None' in src, '', 'plan.compute sets SHARED for one request and removes it at its end', what='scope')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

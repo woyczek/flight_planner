@@ -189,7 +189,7 @@ def one_active(clock,start,end):
     if window is False or state is False:return False
     return True if window is True and state is True else None
 
-def clock_active(clock,start,end):
+def _clock_active(clock,start,end):
     """Vrai / faux si la règle est active pendant [start, end] ; None si l'horaire n'est pas lisible ou pas décidé. SOG-0532 lot 3b (forme H6) : une liste NUMÉROTÉE d'horaires (un par alternative de la condition ; le classeur ne dit pas lequel va avec quelle alternative) : décidée SEULEMENT si tous les éléments disent la même chose pour ce passage (le résultat ne dépend alors d'aucun appariement) ; sinon None."""
     if len(str(clock))>MAX_CONDITION:return None
     items=numbered_items(clock)
@@ -197,6 +197,16 @@ def clock_active(clock,start,end):
     if any(not x or numbered_items(x) is not None for x in items):return None
     seen=[one_active(x,start,end) for x in items]
     return seen[0] if seen[0] is not None and all(x==seen[0] for x in seen) else None
+
+_clock_memo=functools.lru_cache(maxsize=8192)(_clock_active)      # une fonction pure (l'horaire, le début, la fin) : un jugement de route demande cent mille fois quelques milliers des mêmes triplets
+
+def clock_active(clock,start,end):
+    """Vrai / faux si la règle est active pendant [start, end] ; None si l'horaire n'est pas lisible ou pas décidé (voir _clock_active). Les réponses sont gardées
+    pour les mêmes (horaire, début, fin) : 8192 au plus, les plus anciennes oubliées ; un horaire qui ne se hache pas est jugé à chaque fois."""
+    try:
+        return _clock_memo(clock,start,end)
+    except TypeError:
+        return _clock_active(clock,start,end)
 
 def names(text):
     return set(re.findall(r'[A-Z][A-Z0-9_*]{1,30}',text.upper()))
