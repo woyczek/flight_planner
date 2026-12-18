@@ -3442,7 +3442,9 @@ def a620(c):
             # the field routeEngine of the launcher’s workstation reply (this computer only); the body None: a reply without the field (an older launcher)
             body = reply['body']
             return route.fulfill(status=reply['status'], content_type='application/json', body=json.dumps({'server': True, 'host': 'TEST', **({'routeEngine': body} if body is not None else {})} if reply['status'] == 200 else body))
-        route.fulfill(status=200, content_type='application/json', body=json.dumps(status if p.endswith('/__setup/status') else {}))
+        # a launcher always answers the changes of data/ with a head and a tree (an empty one: no file); a bare {} would make the data layer read a tree that is not there
+        body = status if p.endswith('/__setup/status') else {'head': 'h-0', 'tree': {}} if p.endswith('/__setup/changes') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), launcher)
     row = '[data-diag] dd[data-dg="routeEngine"]'
     # 18 Dec 2026, 09:05 UTC (milliseconds): the date does not depend on the time zone of the computer
