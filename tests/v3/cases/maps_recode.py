@@ -19692,6 +19692,31 @@ def k2005(c):
     c.check_errors()
 
 
+def _real_pages(corners=None):
+    """The answer of the launcher to base/charts { action: 'page', icao: 'LFXA' }, built by its REAL reader (tools) from an invented index: one VAC page of LFXA,
+    calibrated (K2009, K2007); `corners`: the place of its calage (by default that of the reader's cases, far from LFXA)."""
+    import tempfile
+    from cases import chart_pages as CP
+    A = CP._mod()
+    RJ = CP._verbs()
+    import charts_delivery as D
+    read, _check = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = CP.Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        pages = [CP.entry(A, **{'sha256': CP.sha('k2009'), 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review',
+                                'georef': dict(CP._AUTO_GEOREF, **({'corners': corners} if corners else {})), 'cycle': '2026-11-26', 'bytes': 1000})]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(CP.raw(A, CP.document(A, pages)))
+        return read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
+    finally:
+        D.ROOT = saved
+        d.close()
+
+
 def _k2009_launcher(c, page_answer, traces):
     """A TEST launcher at the door of the page (c.context.route on /__setup/, never a real one): its status, and the jobs of base/charts — `page` answers `page_answer`
     (built by the REAL reader of the launcher), `candidates` answers `traces` (the tracks the reader found, in points of the page), anything else is refused. Returns
@@ -19729,26 +19754,8 @@ def _k2009_launcher(c, page_answer, traces):
       rule='The ergonomist, 18 Dec 2026 (D396, after 7bd8ea0784): « un cas par le vrai chemin : le vrai aerodb.js sans bouchon de vacFound, un lanceur d\'essai qui répond '
            'aux tracés trouvés, des tracés inventés, la Carte les dessine » — the benches of the Map replaced vacFound, so none saw it throw on every call since f6f3225598')
 def k2009(c):
-    import tempfile
     from cases import chart_pages as CP
-    A = CP._mod()
-    RJ = CP._verbs()
-    import charts_delivery as D
-    read, _check = RJ.REGISTRY[('base', 'charts')]
-    root = tempfile.mkdtemp()
-    saved = D.ROOT
-    D.ROOT = root
-    d = CP.Data()
-    try:
-        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
-        pages = [CP.entry(A, **{'sha256': CP.sha('k2009'), 'page': n, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review',
-                                'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000}) for n in (1,)]
-        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
-            f.write(CP.raw(A, CP.document(A, pages)))
-        page_answer = read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
-    finally:
-        D.ROOT = saved
-        d.close()
+    page_answer = _real_pages()
     c.eq([(p['page'], p['georef'] is not None) for p in page_answer['pages']], [(1, True)], 'the real reader of the launcher: one VAC page of LFXA, calibrated', what='pages')
     traces = [{'id': 'C1', 'segments': [[[200, 300], [400, 300], [400, 500], [200, 500]]], 'meta': dict(CP._MAPS16_META)}]
     st = _k2009_launcher(c, page_answer, traces)
@@ -19762,4 +19769,77 @@ def k2009(c):
     strokes = c.js(_K1968_DRAW, 'LFXA')
     c.ok(strokes['hollow'] > 0 and strokes['solid'] == 0, str(strokes), 'drawn, hollow (« à vérifier »: its page is not judged)', what='drawn')
     c.eq([x for x in c.js(_D418_LINES) if x[0] == 'found-cause'], [], 'the card says no cause of the found tracks', what='card')
+    c.check_errors()
+
+
+# maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)
+# and `onTrace` on the verdict of each runway (vacCircuits). Three found tracks of LFXA, their points given COUNTER-clockwise (east, north, west: left turns):
+# C1 page 1 not judged, hand MD (right: its points must be turned over), arrival, all families; C2 page 2 judged good, hand MG (left: kept as given), phase unknown,
+# helicopters only; C3 page 1, hand MD on a straight line (no area: no direction to say)
+_K2007_CCW = [[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131], [-0.7222, 46.4131]]
+_K2007_C1 = {'id': 'LFXA:p1:C1', 'page': 1, 'sha256': _K1924_SHA, 'segments': [_K2007_CCW], 'hand': 'MD', 'runways': ['23'], 'phase': 'arrival',
+             'aircraftTypes': ['all'], 'aircraftScope': 'default-all', 'closed': False, 'altitudeFt': None, 'heightFt': None}
+_K2007_C2 = {'id': 'LFXA:p2:C2', 'page': 2, 'sha256': _K1924_SHA, 'judged': 'good', 'segments': [[[x - .06, y] for x, y in _K2007_CCW]], 'hand': 'MG',
+             'runways': ['05'], 'phase': 'unknown', 'aircraftTypes': ['helicopter'], 'aircraftScope': 'explicit', 'closed': False, 'altitudeFt': None, 'heightFt': None}
+_K2007_C3 = {'id': 'LFXA:p1:C3', 'page': 1, 'sha256': _K1924_SHA, 'segments': [[[-0.70, 46.39], [-0.66, 46.43]]], 'hand': 'MD', 'runways': ['23'],
+             'phase': 'departure', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+# what the painter does with each found track: the inks of its strokes, the words written on it, the arrow heads (closePath after the stroke of the track)
+_K2007_PAINT = """async (icao) => { const C = await import('/modules/maps/circuits.js'), out = { inks: [], words: [], heads: 0 };
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 4.4].some(w => Math.abs(o.lineWidth - w) < .01)) out.inks.push(o.strokeStyle);
+    if (k === 'fillText') out.words.push(a[0]); if (k === 'closePath') out.heads++ }, set: (o, k, v) => (o[k] = v, true) });
+  C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
+  const f = C.foundOf(icao).map(t => [t.id, t.hand, t.end, t.phase, t.family, [t.segments[0][0].lon, t.segments[0][0].lat]]);
+  return { ...out, inks: [...new Set(out.inks)].sort(), found: f } }"""
+
+
+def _k2007_vac(on23, on05):
+    v = _vac(('23', 'md', ['MD']), ('05', 'mg', ['MG']))
+    v['runways'][0]['onTrace'] = on23
+    v['runways'][1]['onTrace'] = on05
+    return v
+
+
+@case('K2007', 'maps.16: the hand the reader read ON a found track is drawn at the END of that track, in the state of its stroke (hollow « à vérifier » until its page '
+      'is judged good), its direction taken from the hand, never guessed; « arrivée » or « départ » written only when the reader gives it; « all » in the aircraft ink, '
+      'helicopters only in theirs; one hand, one place: no second arrow at the end of the runway when `onTrace` says the hand is on a track the Map draws',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 19 Dec 2026 (maps.16, the user: « vac = le tracé du tdp avec les mains sur la carte, on ne l\'a pas »): « la flèche au bout du tracé, quand '
+           'le lecteur donne exactement une main ; pas de flèche de bout de piste quand onTrace est vrai ; « all » dessiné pour toutes les familles, à l\'encre des '
+           'aéronefs, sans troisième couleur ; une phase inconnue : la main se dessine sans mot de rôle ; la main d\'un tracé non jugé a le statut de son trait, '
+           '« à vérifier » » — AeroDB serves the fields (frame/aerodb/SPEC.md, maps.16). Invented aerodrome and answers')
+def k2007(c):
+    on23 = [{'hand': 'MD', 'id': 'LFXA:p1:C1', 'page': 1}]
+    found = {'state': 'ok', 'traces': [_K2007_C1, _K2007_C2, _K2007_C3]}
+    _k1924(c, {'found': found, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, [])})
+    p = c.js(_K2007_PAINT, 'LFXA')
+    got = {f[0]: f[1:] for f in p['found']}
+    c.eq(got.get('LFXA:p1:C1'), ['right', True, 'arrival', 'fixed', [-0.7222, 46.4131]],
+         'C1, hand MD on points given counter-clockwise: turned over to run clockwise, an arrow at its end, « arrival », the aircraft ink (red before: no hand)', what='C1')
+    c.eq(got.get('LFXA:p2:C2'), ['left', True, None, 'rotary', [-0.7822, 46.3831]],
+         'C2, hand MG on points given counter-clockwise: kept as given, an arrow; phase unknown: no role; helicopters only: their ink', what='C2')
+    c.eq(got.get('LFXA:p1:C3'), ['right', False, 'departure', 'fixed', [-0.70, 46.39]], 'C3, a straight line: no direction to say, no arrow', what='C3')
+    c.eq(p['inks'], ['#111111', '#2e7d32'], 'two inks only: the aircraft one (« all ») and the helicopter one, no third colour', what='inks')
+    c.eq(sorted(p['words']), ['arrivée', 'départ'], 'the role words given by the reader only; none for the phase unknown', what='words')
+    c.eq(p['heads'], 2, 'two arrow heads: C1 and C2 (C3 has none)', what='heads')
+    c.eq(_arrows(c)['list'], [['05', 'left', 'vac']], 'one hand, one place: the hand MD of 23 is on C1, drawn: no arrow at the end of 23 (red before: both); 05 keeps '
+         'its own (no onTrace for it)', what='one place')
+    _d418_shots(c, 'K2007_hands')
+    # the track that carries the hand is not drawn (its page judged wrong: not served): the hand comes back at the end of the runway
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2007_C2, _K2007_C3]}, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, [])})
+    c.eq(_arrows(c)['list'], [['05', 'left', 'vac'], ['23', 'right', 'vac']], 'C1 not served: the hand of 23 back at the end of its runway, never lost', what='not drawn')
+    # outside the VFR view: no track drawn, the hands at the ends of the runways are those of the VAC
+    _k1924(c, {'found': found, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, []), 'preset': 'auto'})
+    c.eq(c.js(_K2007_PAINT, 'LFXA')['heads'], 0, 'IFR view: no track, no arrow on a track', what='IFR view')
+    # the REAL path (the ergonomist, 19 Dec 2026: « K2007 passe par le vrai chemin »): the real vacFound, the test launcher, a track found with ONE hand read
+    from cases import chart_pages as CP
+    meta = dict(CP._MAPS16_META, runways=['23'], hands=['MD'], phase='arrival', aircraftTypes=['all'], aircraftScope='default-all')
+    # the page calibrated round LFXA (its frame of 595 x 842 pt over about 7 x 7 km), so that the capture shows the track beside the runways
+    _k2009_launcher(c, _real_pages([[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]), [{'id': 'R1', 'segments': [[[200, 300], [400, 300], [400, 500], [200, 500]]], 'meta': meta}])
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
+    c.until("() => { const f = window.__mp.S.found?.get('LFXA'); return !!f && f !== 'loading' }", timeout=8000, what='the answer of the real vacFound')
+    p = c.js(_K2007_PAINT, 'LFXA')
+    r = {f[0]: f[1:5] for f in p['found']}.get('R1')
+    c.eq([r, p['words'], p['heads'], p['inks']], [['right', True, 'arrival', 'fixed'], ['arrivée'], 1, ['#111111']],
+         'by the real path: the hand MD read on the track, its arrow at the end, « arrivée », the aircraft ink for « all »', what=str(p))
+    _d418_shots(c, 'K2007_real')
     c.check_errors()

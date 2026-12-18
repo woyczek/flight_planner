@@ -315,9 +315,20 @@ export function foundSanitize(r) {
         }));
         if (pts.length === sg.length) segments.push(pts);
       }
-      if (segments.length) items.push({
+      if (!segments.length) continue;
+      // maps.16 (l'ergonome, 19 déc. 2026 ; AeroDB, chart_candidates.js served) : ce que le lecteur a lu du tracé, à valeurs fermées (une autre valeur vaut « pas dit ») :
+      // la main SEULEMENT quand il en donne une, la phase, la famille — « all » (toutes) à l'encre des aéronefs, l'hélicoptère seul à la sienne, jamais une troisième
+      const hand = t.hand === 'MG' ? 'left' : t.hand === 'MD' ? 'right' : null,
+        ordered = hand ? handOrder(segments, hand) : null;
+      items.push({
         id: clean(t.id, 96),
-        segments,
+        page: Number.isInteger(t.page) && t.page >= 1 && t.page <= 999 ? t.page : null,
+        segments: ordered || segments,
+        hand,
+        end: !!ordered, // la flèche au bout du tracé : la main donnée ET un sens qui se lit sur le tracé
+        phase: ['departure', 'arrival'].includes(t.phase) ? t.phase : null, // « mixed », « unknown » : aucun mot de rôle
+        family: Array.isArray(t.aircraftTypes) && t.aircraftTypes.length === 1 && t.aircraftTypes[0] === 'helicopter' ? 'rotary' :
+          'fixed',
         // SOG-0960 (l'ergonome, 18 déc. 2026) : le verdict du pilote est PAR PAGE — une page jugée bonne sert ses tracés `judged: 'good'` (AeroDB, chart_candidates.js), une
         // page jugée fausse n'en sert aucun ; une autre valeur : non jugé
         good: t.judged === 'good'
@@ -354,6 +365,26 @@ export function foundSanitize(r) {
     seen,
     uncalibrated
   };
+}
+/** maps.16 (l'ergonome, 19 déc. 2026 : « la flèche au bout du tracé, quand le lecteur donne exactement une main ») : le sens d'un tracé trouvé, tiré de la main que le lecteur
+ *  donne, jamais deviné — un tour à gauche se parcourt dans le sens inverse des aiguilles d'une montre vu d'en haut, un tour à droite dans l'autre : l'aire signée du tracé
+ *  (ses points dans l'ordre, refermé ; la longitude réduite par le cosinus de la latitude) dit dans quel sens ses points vont ; ils sont remis dans le sens de la main, la
+ *  flèche du peintre ('end') se pose au bout. null quand le tracé n'a pas d'aire (moins de 5 % de sa boîte : une droite, un trait seul) : aucun sens à dire, aucune flèche. */
+function handOrder(segments, hand) {
+  const pts = segments.flat(),
+    o = pts[0],
+    k = Math.cos(o.lat * Math.PI / 180),
+    xy = pts.map(p => [(p.lon - o.lon) * k, p.lat - o.lat]),
+    xs = xy.map(p => p[0]),
+    ys = xy.map(p => p[1]);
+  let a = 0;
+  xy.forEach((p, i) => {
+    const q = xy[(i + 1) % xy.length];
+    a += p[0] * q[1] - q[0] * p[1];
+  });
+  const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+  if (!(Math.abs(a / 2) > .05 * box)) return null;
+  return a > 0 === (hand === 'left') ? segments : segments.map(s => [...s].reverse()).reverse();
 }
 /** Les états de vacFound qui disent que le travail ne s'est pas fait (le lanceur occupé, absent, une erreur) : redemandés comme une lecture des circuits ratée (VAC_RETRY_MS) ;
  *  les autres (ok, none, absent, refused) sont gardés pour le montage. */
@@ -479,7 +510,16 @@ export function vacCircuitsSanitize(r) {
       runway: id,
       verdict: w.verdict,
       preferred: pref,
-      rotary: hands.filter(h => rotary.has(`${id}:${h}`))
+      rotary: hands.filter(h => rotary.has(`${id}:${h}`)),
+      // maps.16 (AeroDB, chart_pages.js) : les tracés dessinés de la VAC qui portent UNE main pour cette piste, { hand, id, page } ; une entrée d'une autre forme est
+      // laissée (jamais réparée) — handArrows n'en tire qu'une flèche de moins, jamais une main
+      onTrace: (Array.isArray(w.onTrace) ? w.onTrace.slice(0, 64) : []).filter(x => x && ['MG', 'MD'].includes(x.hand) && typeof x
+        .id === 'string' && x.id
+        .length >= 1 && x.id.length <= 96 && Number.isInteger(x.page) && x.page >= 1 && x.page <= 999).map(x => ({
+        hand: x.hand === 'MG' ? 'left' : 'right',
+        id: x.id,
+        page: x.page
+      }))
     });
   }
   return {
@@ -663,7 +703,10 @@ export function handArrows(icao, toC, runways = null, given = null) {
   if (!given && !circOn()) return []; // sur la Carte, la case « Tours de piste VFR » éteinte : aucune main (l'ergonome, 18 déc. 2026)
   if (!own) loadRunways(icao);
   const V = given ? givenVerdict(given) : circuitVerdict(icao, true),
-    hands = new Map();
+    hands = new Map(),
+    // maps.16 « une main, un lieu » (l'ergonome, 19 déc. 2026) : une main que la VAC porte SUR un tracé (onTrace) que la Carte dessine avec sa flèche au bout n'a pas de
+    // seconde flèche au bout de la piste ; un tracé non dessiné (une page jugée fausse, un tracé relu qui l'emporte) la laisse au bout de la piste
+    onTrace = new Set(!given && V.draw === 'found' && vfrView() ? V.found.filter(t => t.end).map(t => `${t.page}|${t.id}|${t.hand}`) : []);
   for (const t of V.read)
     for (const r of t.runways || [])
       if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r)) hands.set(r, {
@@ -673,14 +716,18 @@ export function handArrows(icao, toC, runways = null, given = null) {
           family: t.aircraft === 'rotary' ? 'rotary' : 'fixed'
         }]
       });
-  for (const w of V.allVac)
-    if (!hands.has(w.runway) && w.verdict !== 'unread') hands.set(w.runway, {
+  for (const w of V.allVac) {
+    const there = new Set((w.onTrace || []).filter(x => onTrace.has(`${x.page}|${x.id}|${x.hand}`)).map(x => x.hand)),
+      list = (w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']).filter(hand => !there.has(hand)).map(
+        hand => ({
+          hand,
+          family: (w.rotary || []).includes(hand === 'left' ? 'MG' : 'MD') ? 'rotary' : 'fixed'
+        }));
+    if (!hands.has(w.runway) && w.verdict !== 'unread' && list.length) hands.set(w.runway, {
       source: 'vac',
-      list: (w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']).map(hand => ({
-        hand,
-        family: (w.rotary || []).includes(hand === 'left' ? 'MG' : 'MD') ? 'rotary' : 'fixed'
-      }))
+      list
     });
+  }
   // les pistes que la Carte DESSINE (procs.js runwayArrows lit S.runways) : une flèche de main n'existe qu'à côté de sa piste dessinée (l'utilisateur, 14 déc. 2026 :
   // « À ce niveau de zoom, on n'est pas censé les voir ») — les deux seuils connus de la Carte, au zoom où elle trace les pistes ; sinon rien
   const drawn = new Map((own ? runways : S.runways?.get(String(icao || '').toUpperCase()) || []).filter(r => Number.isFinite(+r?.lat) &&
@@ -866,12 +913,14 @@ export function drawCircuits(ctx, toC, icao, under = false) {
   if (V.draw === 'found') {
     for (const t of vfrView() && circOn() ? V.found : []) {
       lg(t.good ? 'reviewed' : 'unreviewed');
+      // maps.16 : la main du lecteur, une flèche au bout du tracé, dans l'état de son trait (creux : « à vérifier », pleine sur une page jugée bonne) ; le mot de rôle
+      // (« arrivée », « départ ») seulement quand le lecteur le donne
       paint(ctx, toC, {
-        aircraft: 'fixed',
+        aircraft: t.family,
         kind: 'circuit',
         segments: t.segments,
-        arrows: [],
-        label: null
+        arrows: t.end ? 'end' : [],
+        label: t.phase ? tt(t.phase === 'departure' ? TX.ptDep : TX.ptArr) : null
       }, {
         state: t.good ? 'reviewed' : 'unreviewed',
         theme
