@@ -104,7 +104,7 @@
       'Recibirá entonces un correo de GitHub: ábralo y ACEPTE la invitación, o abra directamente {inv}. Mientras no esté aceptada, el token no ve el repositorio.'
     ),
     s3Done: L4('Invitation acceptée', 'Invitation accepted', 'Einladung angenommen', 'Invitación aceptada'),
-    s3Note: L4('L’accès se vérifie au pas 5, une fois le jeton créé.', 'The access is checked at step 5, once the token is created.',
+    s3Note: L4('L’accès se vérifie à l’étape 5, une fois le jeton créé.', 'The access is checked at step 5, once the token is created.',
       'Der Zugang wird in Schritt 5 geprüft, sobald das Token erstellt ist.',
       'El acceso se comprueba en el paso 5, una vez creado el token.'),
     // 4
@@ -136,7 +136,7 @@
       '«Generate token», y copie el token enseguida: no vuelve a mostrarse.'
     ]),
     classicNote: L4(
-      'Ce dépôt appartient à un utilisateur : GitHub n’y permet pas de jeton limité à ce seul dépôt. Le jeton classique ouvre tous les dépôts de votre compte ; si ce compte en a d’autres, créez plutôt un compte GitHub dédié au vol (pas 2).',
+      'Ce dépôt appartient à un utilisateur : GitHub n’y permet pas de jeton limité à ce seul dépôt. Le jeton classique ouvre tous les dépôts de votre compte ; si ce compte en a d’autres, créez plutôt un compte GitHub dédié au vol (étape 2).',
       'This repository belongs to a user: GitHub does not allow a token limited to it. The classic token opens all the repositories of your account; if that account has others, create a GitHub account dedicated to flying instead (step 2).',
       'Dieses Repository gehört einem Benutzer: GitHub erlaubt kein darauf beschränktes Token. Das klassische Token öffnet alle Repositorys Ihres Kontos; hat dieses Konto weitere, erstellen Sie besser ein eigenes GitHub-Konto nur für das Fliegen (Schritt 2).',
       'Este repositorio pertenece a un usuario: GitHub no permite un token limitado a él. El token clásico abre todos los repositorios de su cuenta; si esa cuenta tiene otros, cree mejor una cuenta de GitHub dedicada al vuelo (paso 2).'
@@ -200,17 +200,17 @@
       'Zugang geprüft: Das Repository antwortet, Zweig {b}. Auf diesem Gerät gespeichert.',
       'Acceso comprobado: el repositorio responde, rama {b}. Guardado en este dispositivo.'),
     e404: L4(
-      'Le dépôt ne répond pas à ce jeton : l’invitation n’est pas encore acceptée (pas 3), ou le jeton ne couvre pas ce dépôt (pas 4).',
+      'Le dépôt ne répond pas à ce jeton : l’invitation n’est pas encore acceptée (étape 3), ou le jeton ne couvre pas ce dépôt (étape 4).',
       'The repository does not answer this token: the invitation is not accepted yet (step 3), or the token does not cover this repository (step 4).',
       'Das Repository antwortet diesem Token nicht: Die Einladung ist noch nicht angenommen (Schritt 3), oder das Token deckt dieses Repository nicht ab (Schritt 4).',
       'El repositorio no responde a este token: la invitación aún no está aceptada (paso 3), o el token no cubre este repositorio (paso 4).'
     ),
-    e401: L4('Jeton refusé : mal copié, ou expiré. Recopiez-le, ou créez-en un autre (pas 4).',
+    e401: L4('Jeton refusé : mal copié, ou expiré. Recopiez-le, ou créez-en un autre (étape 4).',
       'Token refused: copied wrongly, or expired. Copy it again, or create another one (step 4).',
       'Token abgelehnt: falsch kopiert oder abgelaufen. Kopieren Sie es erneut oder erstellen Sie ein neues (Schritt 4).',
       'Token rechazado: mal copiado, o caducado. Cópielo de nuevo, o cree otro (paso 4).'),
     e403: L4(
-      'Jeton sans droit sur le dépôt : classique, la case « repo » doit être cochée ; à grain fin, « Contents » doit être « Read and write » (pas 4).',
+      'Jeton sans droit sur le dépôt : classique, la case « repo » doit être cochée ; à grain fin, « Contents » doit être « Read and write » (étape 4).',
       'Token without rights on the repository: classic, the “repo” box must be ticked; fine-grained, “Contents” must be “Read and write” (step 4).',
       'Token ohne Rechte am Repository: klassisch muss „repo“ angekreuzt sein; feingranular muss „Contents“ „Read and write“ sein (Schritt 4).',
       'Token sin derechos sobre el repositorio: clásico, la casilla «repo» debe estar marcada; de grano fino, «Contents» debe ser «Read and write» (paso 4).'
@@ -245,7 +245,9 @@
       'Optional: Sie dienen dazu, Ihre IVAO- oder VATSIM-Flüge und Ihren letzten SimBrief-Plan zu übernehmen.',
       'Opcionales: sirven para recuperar sus vuelos de IVAO o VATSIM y su último plan de SimBrief.'),
     // 7
-    s7: L4('Terminé', 'Done', 'Fertig', 'Terminado'),
+    s7: L4('Terminer', 'Finish', 'Abschließen', 'Finalizar'),
+    // le titre d'une assistant déjà terminé dont le résultat n'a pas été gardé (la phrase du résultat dit déjà « terminé » : sinon pas de titre) (SOG-0579, l'ergonome)
+    s7Done: L4('Terminé', 'Done', 'Fertig', 'Terminado'),
     finish: L4('Terminer et synchroniser', 'Finish and synchronise', 'Abschließen und synchronisieren', 'Terminar y sincronizar'),
     finishing: L4('Synchronisation…', 'Synchronising…', 'Synchronisation…', 'Sincronizando…'),
     synced: L4('Cet appareil est réglé et a fait sa première synchronisation.',
@@ -372,11 +374,11 @@
       4: T.s4,
       5: T.s5,
       6: T.s6,
-      7: T.s7
+      7: s.finished ? (s.result ? null : T.s7Done) : T.s7
     };
     const nav = step === 7 && s.finished ? '' : `<div class="f-row f-join-nav">${idx > 0 ? `<button type="button" data-jact="back">${esc(t(T.back))}</button>` : ''}${step < 7 ? `<button type="button" class="primary" data-jact="next">${esc(t(T.next))}</button>` : ''}</div>`;
     view.innerHTML = `${head}<div class="f-card" data-card="join" data-step="${step}"><p class="f-muted">${esc(t(T.stepOf, { n: idx + 1, m: steps.length }))}</p>
-      <h2>${fill(t(titles[step]), V)}</h2>${body}${nav}</div>
+      ${titles[step] ? `<h2>${fill(t(titles[step]), V)}</h2>` : ''}${body}${nav}</div>
       ${s.finished ? '' : `<p class="f-muted">${esc(t(kind === 'gitlab' ? T.laterHintGl : T.laterHint))}</p><div class="f-row"><button type="button" data-jact="quit">${esc(t(T.quit))}</button></div>`}`;
 
     const card = view.querySelector('[data-card="join"]'),

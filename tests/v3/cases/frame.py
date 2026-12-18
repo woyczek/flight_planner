@@ -2914,6 +2914,53 @@ def a388(c):
     c.check_errors()
 
 
+@case('A612', 'Join the airline (French): the word « pas » never names a step (« étape »), and the title of the last step says what it DOES (« Terminer »), « Terminé » only when the screen does not already say it', 'A',
+      langs4=False, designs=('standard',), screens=False, night=False,
+      rule='SOG-0579 (the ergonomist, 18 Dec, on the captures): « pas 2 » is banned in the texts of the screen, the assistant said « Terminé » above « Synchronisation… » before anything was done; the expectations are written in clear')
+def a612(c):
+    c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.SogConfig && !!SogConfig.validate", what='the configuration helper is loaded')
+    gh = c.js("() => SogConfig.validate({ schema: 'sog-config/1', identity: { trigram: 'ABC' }, data: { host: 'github.com', repo: 'acme/data', branch: 'main', provider: 'github' } }).cfg")
+    gl = c.js("() => SogConfig.validate({ schema: 'sog-config/1', identity: { trigram: 'ABC' }, data: { host: 'gitlab.com', repo: 'acme/data', branch: 'main', provider: 'gitlab' } }).cfg")
+
+    def at(cfg, step, **more):
+        c.open('settings', docs=LEVEL3 + [['device/join.json', {'cfg': cfg, 'step': step, 'done': {}, **more}, 'cache']], trigram='ZZZ')
+        c.page.evaluate("location.hash = '#settings?join=1'")
+        c.until(f"!!document.querySelector('[data-card=\"join\"][data-step=\"{step}\"]')", timeout=15000, what=f'the assistant is at step {step}')
+        return norm(c.text('[data-card="join"]'))
+    # 1. no step named « pas » on any screen of the GitHub path; the orange warning of step 4 says « étape 2 »
+    texts = {}
+    for n in range(1, 8):
+        texts[n] = at(gh, n)
+        if n == 4 and c.width == 390:   # the capture of the step with the orange warning and the line of the help, scrolled into the window
+            c.js("() => document.querySelector('[data-card=\"join\"] [data-jhelp]').scrollIntoView({block: 'center', behavior: 'instant'})")
+            c.wait(400)
+            c.shot('A612_390_fr_etape4.png')
+    named = {n: re.findall(r'\bpas \d', x) for n, x in texts.items() if re.search(r'\bpas \d', x)}
+    c.eq(named, {}, 'no screen of the GitHub path names a step « pas N »', what='« pas » on the screens')
+    c.ok('dédié au vol (étape 2).' in texts[4], texts[4][-260:], 'the warning of step 4 says « (étape 2) »')
+    c.ok('se vérifie à l’étape 5' in texts[3], texts[3][-200:], 'the note of step 3 says « à l’étape 5 »')
+    # the texts that only appear on a failure (the error lines of the test) are not on a screen here: the source says it
+    src = (ROOT / 'frame' / 'settings' / 'join.js').read_text(encoding='utf-8')
+    firsts = re.findall(r"L4\(\s*'((?:[^'\\]|\\.)*)'", src)
+    c.eq([x for x in firsts if re.search(r'\bpas \d', x)], [], 'no French text of the assistant names a step « pas N » (the error lines of the test included)', what='source')
+    # 2. the last step: « Terminer » before anything is done (GitHub and GitLab), no title once the result says it, « Terminé » only without a result
+    at(gh, 7)
+    c.eq([norm(c.text('[data-card="join"] h2')), c.count('[data-card="join"] [data-jact="finish"]')], ['Terminer', 1], 'before the finish the title says what the step does', what='title GitHub')
+    at(gl, 7)
+    c.eq(norm(c.text('[data-card="join"] h2')), 'Terminer', 'GitLab: the same', what='title GitLab')
+    if c.width == 390:
+        c.shot('A612_390_fr_etape7.png')
+    at(gl, 7, finished='2026-12-18T10:00:00.000Z', result='Cet appareil est réglé et a fait sa première synchronisation.')
+    c.eq([c.count('[data-card="join"] h2'), norm(c.text('[data-card="join"] b'))], [0, 'Cet appareil est réglé et a fait sa première synchronisation.'], 'once finished the sentence of the result says it: no title « Terminé » above it', what='finished')
+    if c.width == 390:
+        c.shot('A612_390_fr_fin.png')
+    at(gl, 7, finished='2026-12-18T10:00:00.000Z')
+    c.eq(norm(c.text('[data-card="join"] h2')), 'Terminé', 'a finished assistant with no result kept says « Terminé »', what='no result')
+    c.check_errors()
+
+
 @case('A71', 'Join the airline, a GitLab token that says what it is: a personal token is a question (No saves nothing), no expiry or too many rights is a warning', 'A', designs=('standard',),
       screens=False, night=False, rule='frame/settings SPEC 7 (§ 10.36 part 3, the token check): whoami before accepting; a personal token asks, No keeps nothing and Yes saves; an expiry missing or beyond a year, rights beyond api / read / write repository: said, not blocking')
 def a71(c):
