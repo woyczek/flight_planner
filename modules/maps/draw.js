@@ -928,6 +928,13 @@ function draw() {
     ...p,
     r: p.r && moved(p.r, mx, my)
   }))); // TOC / TOD : leurs noms là où la passe les a posés
+  // les cartouches des numéros de piste écrits à ce tour (px de la vue) : la pointe d'un tracé trouvé n'y tombe pas (circuits.js, trace_paint.js headAt)
+  S.rwClear = rwys.flatMap(w => w.numAt ? [{
+    x0: w.numAt.nx - w.numAt.bw / 2,
+    y0: w.numAt.ny - 8,
+    x1: w.numAt.nx + w.numAt.bw / 2,
+    y1: w.numAt.ny + 8
+  }] : []);
   if (!mission && !pick) drawVfr(ctx, toC);
   // l'ergonome, 18 déc. 2026 (K2007_real, K2011) : un tour de piste finit toujours près d'un seuil — les numéros de piste repeints au-dessus des tracés VFR, à la place
   // où la passe les a écrits (SOG-0388, le même peintre que pour la couche sol)

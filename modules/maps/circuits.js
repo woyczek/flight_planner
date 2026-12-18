@@ -923,7 +923,8 @@ export function drawCircuits(ctx, toC, icao, under = false) {
         label: t.phase ? tt(t.phase === 'departure' ? TX.ptDep : TX.ptArr) : null
       }, {
         state: t.good ? 'reviewed' : 'unreviewed',
-        theme
+        theme,
+        clear: S.rwClear // l'ergonome, 18 déc. 2026 : la pointe recule, entière et dégagée des numéros de piste (draw.js)
       });
     }
     return;

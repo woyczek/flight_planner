@@ -19795,6 +19795,17 @@ _K2007_PAINT = """async (icao) => { const C = await import('/modules/maps/circui
   return { ...out, inks: [...new Set(out.inks)].sort(), found: f } }"""
 
 
+# the frame drawn again with its triangles (a path of three points closed and filled: the arrow heads) and its black cartouches (fillRect 16 px high: the
+# numbers of the runways), in px of the view, with the strokes of _DCT_HOOK
+_K2007_HEAD = """async () => { const P = CanvasRenderingContext2D.prototype; window.__tri = []; window.__box = [];
+  if (!P.__hd) { P.__hd = 1; const cp = P.closePath, fl = P.fill, fr = P.fillRect;
+    P.closePath = function () { this.__cl = true; return cp.apply(this, arguments) };
+    P.fill = function () { if (this.__cl && (this.__p || []).length === 3) window.__tri.push(this.__p.slice()); this.__cl = false; return fl.apply(this, arguments) };
+    P.fillRect = function (x, y, w, h) { if (h === 16 && String(this.fillStyle).toLowerCase() === '#000000') window.__box.push([x, y, w, h]); return fr.apply(this, arguments) } }
+  window.__st = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
+  return { tri: window.__tri, boxes: window.__box, st: window.__st } }"""
+
+
 def _k2007_vac(on23, on05):
     v = _vac(('23', 'md', ['MD']), ('05', 'mg', ['MG']))
     v['runways'][0]['onTrace'] = on23
@@ -19857,6 +19868,30 @@ def k2007(c):
     last = lambda w: max([i for i, t in enumerate(tx) if t == w] or [-1])
     c.ok(last('arrivée') >= 0 and last('23') > last('arrivée'), str([last('23'), last('arrivée')]), 'the number « 23 » painted over the track (red before: under it)',
          what='numbers over')
+    # the arrow head WHOLE and clear of the cartouche of the number (the ergonomist, 18 Dec 2026: « le trait va jusqu'au seuil, sous le cartouche ; la pointe recule
+    # le long du tracé, juste assez pour être entière et dégagée — une distance d'écran ») : the triangles of the frame, the black cartouches, the stroke of the track
+    g = c.js(_K2007_HEAD)
+    trk = [s for s in g['st'] if s['c'] == '#111111' and abs(s['w'] - 4.4) < .01 and len(s['p']) >= 4]
+    c.ok(trk, str(g['st'][:6]), 'the hollow stroke of the track drawn', what='track')
+    q = trk[-1]['p']
+    box = [b for b in g['boxes'] if abs(b[0] + b[2] / 2 - q[-1][0]) < 40 and abs(b[1] + 8 - q[-1][1]) < 40]
+    c.ok(box, str(g['boxes']), 'the cartouche « 23 » at the end of the track (the place the number keeps)', what='cartouche')
+
+    def on_track(x, y):
+        for (ax, ay), (bx, by) in zip(q, q[1:]):
+            L2 = (bx - ax) ** 2 + (by - ay) ** 2 or 1
+            t = max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2))
+            if math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) < 9:
+                return True
+        return False
+    # an arrow head of the painter (trace_paint.js head: 11 px long, 10 px wide), never a smaller mark of the frame that falls on the track
+    side = lambda h: max(math.dist(h[i], h[i - 1]) for i in range(3))
+    heads = [h for h in g['tri'] if side(h) >= 9 and all(on_track(*pt) for pt in h)]
+    clear = lambda h, b: all(not (b[0] - 1 <= x <= b[0] + b[2] + 1 and b[1] - 1 <= y <= b[1] + b[3] + 1) for x, y in h)
+    c.ok(len(heads) == 1 and all(clear(heads[0], b) for b in box), str([heads, box]), 'one arrow head on the track, WHOLE and clear of the cartouche « 23 » (red '
+         'before: under it)', what='head clear')
+    c.ok(math.hypot(q[-1][0] - box[0][0] - box[0][2] / 2, q[-1][1] - box[0][1] - 8) < 30, str([q[-1], box]), 'the stroke still runs to the threshold, under the '
+         'cartouche', what='stroke to threshold')
     _d418_shots(c, 'K2007_real')
     card = c.js("() => document.querySelector('.mp-dbody')?.textContent.replace(/\\s+/g, ' ') || ''")
     c.ok('pas de lanceur ici' not in card, card[:300], 'by the real path the card never says « pas de lanceur ici » (red before: the bench put a second launcher without info())',

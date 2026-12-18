@@ -60,6 +60,42 @@ export const traceColor = (aircraft, dark) => (FAMILY_INK[aircraft] || FAMILY_IN
 const traceDash = role => ROLE_DASH[role] || [];
 
 /** Une pointe de flèche en (x, y) dans la direction `ang` (radians, repère du canevas), pleine ou en contour. */
+/** L'ergonome, 18 déc. 2026 (K2007) : la pointe 'end' recule le long du dernier sous-chemin q (px de la vue), d'une distance d'ÉCRAN, juste assez pour que
+ *  sa pointe entière (un disque de HEAD_R autour de son point) ne touche aucun des rectangles `clear` (les cartouches des numéros de piste, élargis de
+ *  CLEAR_AIR) — comme sur une VAC, la flèche sur la branche et non au bout ; le TRAIT, lui, va jusqu'au bout. Rend { x, y, ang } ; sans place libre sur
+ *  le chemin, le bout. */
+const HEAD_R = 8,
+  CLEAR_AIR = 2;
+
+function headAt(q, clear) {
+  const n = q.length,
+    end = {
+      x: q[n - 1].x,
+      y: q[n - 1].y,
+      ang: Math.atan2(q[n - 1].y - q[n - 2].y, q[n - 1].x - q[n - 2].x)
+    },
+    hit = (x, y) => clear.some(r => x + HEAD_R > r.x0 - CLEAR_AIR && x - HEAD_R < r.x1 + CLEAR_AIR && y + HEAD_R > r.y0 - CLEAR_AIR && y -
+      HEAD_R < r.y1 +
+      CLEAR_AIR);
+  if (!clear?.length || !hit(end.x, end.y)) return end;
+  for (let i = n - 1; i > 0; i--) {
+    const a = q[i - 1],
+      b = q[i],
+      len = Math.hypot(b.x - a.x, b.y - a.y),
+      ang = Math.atan2(b.y - a.y, b.x - a.x);
+    for (let d = 1; d <= len; d++) {
+      const x = b.x - (b.x - a.x) * d / len,
+        y = b.y - (b.y - a.y) * d / len;
+      if (!hit(x, y)) return {
+        x,
+        y,
+        ang
+      };
+    }
+  }
+  return end;
+}
+
 function head(ctx, x, y, ang, hollow) {
   const c = Math.cos(ang),
     s = Math.sin(ang);
@@ -116,12 +152,14 @@ export function paintVertex(ctx, x, y, look, opts = {}) {
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
  *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du
  *  dernier sous-chemin : un sens unique), label: texte ou null (posé au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' |
- *  'schema', theme: { bg, dark }, look: un nom de LOOKS (TRACE_LOOKS) ou rien — un nom inconnu vaut rien : le style de la Carte }. toC(lat, lon) → { x, y }.
+ *  'schema', theme: { bg, dark }, look: un nom de LOOKS (TRACE_LOOKS) ou rien — un nom inconnu vaut rien : le style de la Carte, clear: les rectangles (px) que la
+ *  pointe 'end' ne couvre pas, headAt }. toC(lat, lon) → { x, y }.
  *  Rend vrai si quelque chose est peint. */
 export function paint(ctx, toC, trace, {
   state = 'reviewed',
   theme = {},
-  look = null
+  look = null,
+  clear = null
 } = {}) {
   const lk = Object.prototype.hasOwnProperty.call(LOOKS, look) ? LOOKS[look] : null;
   if (!ctx || !trace || !Array.isArray(trace.segments) || !STATES.has(state)) return false;
@@ -146,7 +184,7 @@ export function paint(ctx, toC, trace, {
     ];
   let longest = null,
     drawn = false,
-    tail = null; // la dernière branche du dernier sous-chemin, quelle que soit sa longueur (la flèche 'end')
+    tail = null; // le dernier sous-chemin, en px (la flèche 'end' : headAt)
   ctx.save();
   if (schema) ctx.globalAlpha *= SCHEMA_ALPHA;
   ctx.lineJoin = 'round';
@@ -156,7 +194,7 @@ export function paint(ctx, toC, trace, {
     const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
     if (q.length < 2) continue;
     drawn = true;
-    tail = [q[q.length - 2], q[q.length - 1]];
+    tail = q;
     strokes.forEach(([lw, ink], i) => {
       ctx.strokeStyle = ink;
       ctx.lineWidth = lw;
@@ -188,7 +226,10 @@ export function paint(ctx, toC, trace, {
   if (trace.arrows === 'branch') {
     for (const b of branches) head(ctx, b.mx, b.my, b.ang, hollow);
   } else if (trace.arrows === 'end') {
-    if (tail) head(ctx, tail[1].x, tail[1].y, Math.atan2(tail[1].y - tail[0].y, tail[1].x - tail[0].x), hollow);
+    if (tail) {
+      const h = headAt(tail, clear);
+      head(ctx, h.x, h.y, h.ang, hollow);
+    }
   } else {
     for (const a of Array.isArray(trace.arrows) ? trace.arrows : []) {
       const p = toC(a.lat, a.lon),
