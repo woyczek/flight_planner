@@ -111,20 +111,24 @@
       state: r?.state === 'absent' ? 'absent' : r?.state === 'busy' ? 'busy' : 'unavailable'
     };
     // le verdict du pilote sur les tracés de la page (SOG-0960) : « faux » = rien n'est servi, « bon » = servis comme relus (`judged: 'good'`) ; le calage reste jugé à part.
-    // SOG-0947 : le plan du terrain (la ligne `drawing: 'plan'` de la même clé) pose les tracés de son cadre par SON calage, même fait à la main ; il suit le verdict de sa page
+    // SOG-0947 : le plan du terrain (la ligne `drawing: 'plan'` de la même clé) pose les tracés ENTIERS de son cadre par SON calage, même fait à la main, avant celui de la page ; son calage manque :
+    // ces tracés sortent « plan non calé » (`unplaced`, la feuille dans `uncalibrated`), jamais `outside` ; il suit le verdict de sa page
     const vac = p => p.state === 'current' && ['VAC', 'VACH'].some(k => p.genres?.includes(k)),
       placed = g => g?.corners && g.box,
-      planOf = p => r.pages.find(q => q.drawing === 'plan' && q.sha256 === p.sha256 && q.page === p.page && vac(q) && placed(q.georef)),
+      boxed = q => Array.isArray(q.drawingBox) && q.drawingBox.length === 4 && q.drawingBox.every(Number.isFinite),
+      planOf = p => r.pages.find(q => q.drawing === 'plan' && q.sha256 === p.sha256 && q.page === p.page && vac(q) && boxed(q)),
       all = r.pages.filter(p => !p.drawing && vac(p)),
       pages = all.filter(p => p.tracks !== 'bad' && (placed(p.georef) || planOf(p))).slice(0, MAX_PAGES),
       traces = [],
+      uncalibrated = [],
       seen = {
         pages: all.length,
-        calibrated: pages.length,
+        calibrated: pages.filter(p => placed(p.georef) || placed(planOf(p)?.georef)).length,
         judgedBad: all.filter(p => p.tracks === 'bad').length,
         traces: 0,
         outside: 0,
-        plan: 0
+        plan: 0,
+        unplaced: 0
       }; // pourquoi la réponse peut être vide, en entiers fermés : l'écran dit « aucun calage » ou « hors du cadre » au lieu de « rien trouvé »
     let busy = false;
     for (const p of pages) {
@@ -134,23 +138,32 @@
       if (res.state === 'refused') return res;
       if (res.state !== 'ok') continue;
       for (const t of res.traces) {
-        const put = g => placed(g) ? t.segments.map(s => s.map(pt => geo(g, pt))) : [
+        const box = plan?.drawingBox,
+          inPlan = box && t.segments.every(s => s.every(([x, y]) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3])),
+          g = inPlan ? plan.georef : p.georef;
+        seen.traces++;
+        if (inPlan && !placed(g)) {
+          seen.unplaced++;
+          if (!uncalibrated.some(u => u.sha256 === p.sha256 && u.page === p.page)) uncalibrated.push({
+            sha256: p.sha256,
+            page: p.page,
+            drawing: 'plan'
+          });
+          continue;
+        }
+        const segments = placed(g) ? t.segments.map(s => s.map(pt => geo(g, pt))) : [
             [null]
           ],
-          byPage = put(p.georef),
-          byPlan = byPage.some(s => s.includes(null)) ? put(plan?.georef) : null,
-          segments = byPlan && !byPlan.some(s => s.includes(null)) ? byPlan : byPage,
           lost = segments.some(s => s.includes(null));
-        seen.traces++;
         if (lost) seen.outside++;
         if (lost || traces.length >= MAX_FOUND) continue;
-        if (segments === byPlan) seen.plan++;
+        if (inPlan) seen.plan++;
         traces.push({
           id: t.id,
           page: p.page,
           sha256: p.sha256,
           segments,
-          ...(segments === byPlan ? {
+          ...(inPlan ? {
             drawing: 'plan'
           } : {}),
           ...(p.tracks === 'good' ? {
@@ -162,10 +175,12 @@
     return traces.length ? {
       state: 'ok',
       traces,
-      seen
+      seen,
+      uncalibrated
     } : {
       state: busy ? 'busy' : 'none',
-      seen
+      seen,
+      uncalibrated
     };
   }
 
