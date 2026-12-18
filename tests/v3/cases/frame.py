@@ -20814,25 +20814,46 @@ def a611(c):
              ['pilot/RBR/signalements/%s/1.json' % sig, {'schema': 'sog-signalement-image/1', 'id': sig, 'n': 1, 'b64': base64.b64encode(png).decode()}, 'document'],
              ['pilot/RBR/signalements/%s.json' % bare, {'schema': 'sog-signalement/1', 'id': bare, 'kind': 'bug', 'title': 'Sans photo', 'text': 'Rien de joint.', 'screen': 'fuel', 'at': '2026-12-08T10:00:00Z'}, 'document']]
     _sg_open_sheet(c, sig, docs)
-    pic = '[data-sheet] [data-imgs] [data-big] img'
+    pic = '[data-sheet] [data-photos] [data-big] img'
+    # the gap from what is above the « Commentaires » card to the card, in px: the one of a paragraph when nothing is attached, the same under the row of thumbnails
+    above = "(sel) => { const q = s => document.querySelector(s), r = e => e.getBoundingClientRect(), x = q(sel); return Math.round((r(q('[data-sheet] [data-cms]')).top - r(x).bottom) * 10) / 10 }"
     c.until(f"!!document.querySelector('{pic}') && document.querySelector('{pic}').naturalWidth === 640", timeout=15000, what='the photo of my own report on its sheet')
     c.eq(c.count(pic), 1, 'one photo, the one that left with the report', what='count')
+    c.eq(c.count('[data-sheet] [data-imgs]'), 0, 'the block of the photos is not the one of the capture names (two attributes)', what='attributes')
     big = {'fr': 'Agrandir la photo', 'en': 'Enlarge the photo', 'de': 'Foto vergrößern', 'es': 'Ampliar la foto'}[c.lang]
-    c.eq(norm(c.js("document.querySelector('[data-sheet] [data-imgs] [data-big]').getAttribute('aria-label')")), norm(big), 'the thumbnail is a button and says what it does', what='label')
+    c.eq(norm(c.js("document.querySelector('[data-sheet] [data-photos] [data-big]').getAttribute('aria-label')")), norm(big), 'the thumbnail is a button and says what it does (its name for a screen reader)', what='label')
     c.eq(c.count('[data-sheet] [data-pimg-refused]'), 0, 'a photo that reads says nothing of a refusal', what='no warning')
-    c.js("document.querySelector('[data-sheet] [data-imgs]').scrollIntoView({ block: 'center' })")
+    g_photo = c.js(above, '[data-sheet] [data-photos] [data-big]')  # the thumbnails themselves, not their block (a button on a text line leaves room under it)
+    g_text = c.js("(() => { const r = e => e.getBoundingClientRect(), q = s => document.querySelector(s); return Math.round((r(q('[data-sheet] [data-photos] small')).top - r(q('[data-sheet] [data-body]')).bottom) * 10) / 10 })()")
+    c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
     c.shot(f'A611_{c.width}_{c.lang}_sheet.png')
-    c.tap('[data-sheet] [data-imgs] [data-big]')
+    c.tap('[data-sheet] [data-photos] [data-big]')
     c.until("!!document.querySelector('.f-modal.f-picture img') && document.querySelector('.f-modal.f-picture img').naturalWidth === 640", what='the photo large, in the window of the frame')
+    c.eq(c.js("[!!document.querySelector('.f-modal [data-x]'), document.querySelector('.f-modal [data-x]').getBoundingClientRect().width >= 44]"), [True, True], 'a visible « × » of 44 px to close it', what='cross')
+    c.shot(f'A611_{c.width}_{c.lang}_grande.png')
+    # the back of the phone closes the picture and leaves the sheet where it is
+    c.js('history.back()')
+    c.until("!document.querySelector('.f-modal')", what='the back closes the picture')
+    c.wait(300)
+    c.eq(c.js("[location.hash, !!document.querySelector('[data-sheet-title]'), !!document.querySelector('[data-sheet] [data-photos] img')]"), [f'#signaler?sig={sig}', True, True], 'the back closed the picture and the sheet is still there', what='back')
+    # the cross closes it too, and leaves no entry of the picture behind
+    c.tap('[data-sheet] [data-photos] [data-big]')
+    c.until("!!document.querySelector('.f-modal.f-picture img')", what='the picture again')
     c.tap('.f-modal [data-x]')
     c.until("!document.querySelector('.f-modal')", what='the window closed, the sheet still there')
-    c.eq(c.js("[location.hash, !!document.querySelector('[data-sheet-title]')]"), [f'#signaler?sig={sig}', True], 'the sheet stays', what='stays')
+    c.wait(300)
+    c.eq(c.js("[location.hash, !!document.querySelector('[data-sheet-title]'), !!(history.state && history.state.sgBig)]"), [f'#signaler?sig={sig}', True, False], 'the sheet stays and the picture keeps no entry of the history', what='stays')
     c.go(f'signaler?sig={bare}')
     c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Sans photo')", timeout=15000, what='the sheet without photo')
-    c.eq(c.count('[data-sheet] [data-imgs]'), 0, 'a report without photo draws no photo block', what='none')
+    c.eq(c.count('[data-sheet] [data-photos]'), 0, 'a report without photo draws no photo block', what='none')
+    g_bare = c.js(above, '[data-sheet] [data-body]')
+    c.ok(abs(g_photo - g_bare) <= 1 and abs(g_text - g_bare) <= 1, [g_text, g_photo, g_bare], 'the same gap under the row of thumbnails as without a photo (between the text and the thumbnails too)')
     c.shot(f'A611_{c.width}_{c.lang}_sans_photo.png')
     c.go(f'signaler?sig={lost}')
     c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Photo perdue')", timeout=15000, what='the sheet whose photo is missing')
     c.until("!!document.querySelector('[data-sheet] [data-pimg-refused]')", timeout=8000, what='the missing photo is said')
-    c.eq(c.count('[data-sheet] [data-imgs] img'), 0, 'no photo drawn for a document that is not there', what='no photo')
+    c.eq(c.count('[data-sheet] [data-photos] img'), 0, 'no photo drawn for a document that is not there', what='no photo')
+    c.ok(abs(c.js(above, '[data-sheet] [data-pimg-refused]') - g_bare) <= 1, c.js(above, '[data-sheet] [data-pimg-refused]'), 'the sentence of a refused photo keeps the same gap above the card')
+    c.js("document.querySelector('[data-sheet] [data-pimg-refused]').scrollIntoView({ block: 'center' })")
+    c.shot(f'A611_{c.width}_{c.lang}_refusee.png')
     c.check_errors()

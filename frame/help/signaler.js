@@ -1107,7 +1107,20 @@
   const showBig = (c, t, opener, signal) => {
     const src = opener.querySelector('img')?.src;
     if (!src) return;
-    const gone = new AbortController(); // la fenêtre fermée : les deux écoutes ci-dessous partent avec elle
+    const gone = new AbortController(), // la fenêtre fermée : les écoutes ci-dessous partent avec elle
+      url = location.href;
+    // SOG-0950 : sur un téléphone, le retour ferme la photo et laisse la fiche : la photo prend une entrée d'historique à la MÊME adresse (pas de hashchange, l'écran reste monté) ;
+    // « × », Échap ou un toucher à côté la retirent d'un history.back(), jamais quand l'adresse a déjà changé
+    let held = false;
+    try {
+      history.pushState({
+        ...(history.state && typeof history.state === 'object' ? history.state : {}),
+        sgBig: true
+      }, '', url);
+      held = true;
+    } catch {
+      /* sans historique : « × » et Échap seuls */
+    }
     void c.modal?.(
       `<button type="button" class="f-sg-x" data-x aria-label="${esc(t(T.bigClose))}">×</button><img src="${esc(src)}" alt="${esc(opener.dataset.big)}">`,
       (m, close) => {
@@ -1119,12 +1132,19 @@
         window.addEventListener('hashchange', shut, {
           signal: gone.signal
         });
+        window.addEventListener('popstate', () => {
+          held = false; // le retour a déjà retiré l'entrée
+          shut();
+        }, {
+          signal: gone.signal
+        });
         signal.addEventListener('abort', shut, {
           signal: gone.signal
         });
         m.querySelector('[data-x]').focus();
       }, 'f-picture').then(() => {
       gone.abort();
+      if (held && history.state?.sgBig && location.href === url) history.back();
       if (opener.isConnected) opener.focus();
     });
   };
@@ -2407,35 +2427,35 @@ ${full}`, MAX_TEXT) : full
     // SOG-0950 : les photos envoyées avec CE signalement (le dossier de cet appareil) : le document du signalement dit combien (`shots`), puis chacune est relue aux mêmes
     // contrôles qu'à l'écriture ; lues une fois par montage de la fiche (un geste qui la redessine ne les relit pas), leurs adresses rendues quand l'écran est quitté
     if (!poste && it && sentHere) {
+      // la lecture est une promesse gardée avec l'état : un second dessin pendant qu'elle court l'attend au lieu de voir un état vide
       let ph = view._sgPhotos?.mount === mount && view._sgPhotos.sig === sig ? view._sgPhotos : null;
       if (!ph) {
+        const urls = new Set();
+        mount.signal.addEventListener('abort', () => urls.forEach(u => URL.revokeObjectURL(u)), {
+          once: true
+        });
         ph = view._sgPhotos = {
           mount,
           sig,
-          urls: new Set(),
-          images: [],
-          refused: 0
+          read: (async () => {
+            const doc = await readDoc(c, `pilot/${tri}/signalements/${sig}.json`, PILOT_FILE_MAX),
+              want = Number.isInteger(doc?.shots) && doc.shots >= 1 && doc.shots <= MAX_SHOTS ? doc.shots : 0;
+            const got = want ? await readPhotos(c, tri, sig, want, b => {
+              const u = URL.createObjectURL(b);
+              urls.add(u);
+              return u;
+            }) : {
+              images: [],
+              refused: 0
+            };
+            if (mount.signal.aborted) urls.forEach(u => URL.revokeObjectURL(u)); // l'écran a été quitté pendant la lecture
+            return got;
+          })()
         };
-        mount.signal.addEventListener('abort', () => ph.urls.forEach(u => URL.revokeObjectURL(u)), {
-          once: true
-        });
-        const doc = await readDoc(c, `pilot/${tri}/signalements/${sig}.json`, PILOT_FILE_MAX),
-          want = Number.isInteger(doc?.shots) && doc.shots >= 1 && doc.shots <= MAX_SHOTS ? doc.shots : 0;
-        if (want) {
-          const got = await readPhotos(c, tri, sig, want, b => {
-            const u = URL.createObjectURL(b);
-            ph.urls.add(u);
-            return u;
-          });
-          ph.images = got.images;
-          ph.refused = got.refused;
-        }
-        if (mount.signal.aborted) {
-          ph.urls.forEach(u => URL.revokeObjectURL(u));
-          return;
-        }
       }
-      it.photos = ph;
+      const got = await ph.read;
+      if (mount.signal.aborted) return;
+      it.photos = got;
     }
     const box = $('[data-sheet]');
     box.removeAttribute('aria-busy');
@@ -2472,7 +2492,7 @@ ${full}`, MAX_TEXT) : full
       cardOpen = it.pill.k !== 'ok' && it.pill.k !== 'err', // une fiche faite ou refusée : plus d'annulation (Sécurisation, point 6)
       restoreRow = mayEvt && off ? `<div class="f-row" data-restorerow><button type="button" data-restore>${esc(t(T.restoreBtn))}</button></div>` : '',
       cancelRow = mayEvt && !off && cardOpen ? `<div class="f-row f-sg-cancel" data-cancelrow><button type="button" data-cancel>${esc(t(T.cancelBtn))}</button></div>` : '';
-    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}${restoreRow}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${it.photos ? thumbsHtml(t, it.photos.images, it.photos.refused, 'data-imgs') : ''}${fiche}${cms}</div>${side}${cancelRow}</div>`;
+    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}${restoreRow}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${it.photos ? thumbsHtml(t, it.photos.images, it.photos.refused, 'data-photos') : ''}${fiche}${cms}</div>${side}${cancelRow}</div>`;
     $('[data-sheet-title]').focus();
     if (!poste && !mayEvt) return;
     // ---- SOG-0871 : écrire l'événement — relire, ajouter UN événement, revalider le document ENTIER, le remplacer ; jamais sur un fichier illisible, jamais au-delà de 64 événements ; un geste perdu se dit

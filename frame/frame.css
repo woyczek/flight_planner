@@ -2692,6 +2692,16 @@ button.f-sg-big {
   min-width: 0;
   overflow-wrap: anywhere
 }
+/* SOG-0950 : sous le texte, la rangée de vignettes (et la phrase d'une photo refusée) garde l'écart d'un paragraphe — celui qui sépare le texte du cadre « Commentaires » sans photo */
+.f-sg-sheet .f-sg-imgs,
+.f-sg-sheet [data-pimg-refused] {
+  margin-block: 1em
+}
+.f-sg-sheet .f-sg-imgs>div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sog-gap)
+}
 .f-sg-sheet h1 {
   margin: 6px 0 4px
 }
