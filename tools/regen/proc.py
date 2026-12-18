@@ -546,13 +546,16 @@ def _with_vac_index(fn):
     """SOG-0948 : la lecture à la demande d'un terrain français commence par l'index des cartes VAC du cycle qu'elle lira (`_vac_index`, une demande par cycle, jamais par terrain : un échec n'est pas redemandé avant VAC_RETRY s) ;
     l'échec est dit dans `notices` ([{ code }], jamais dans `warnings` : les textes de ce champ sont montrés tels quels) et ne fait jamais échouer la lecture."""
     def run(job, args, ctx):
-        import proc_ead
-        import proc_sia
-        icao, data = args['icao'], ctx['data']
         notice = None
-        if proc_sia.region_of(icao) in (None, 'FRANCE') and not regen_jobs.merge_pending(ctx):      # l'atlas VAC est celui du disque de la France métropolitaine
-            calendar = proc_ead.lib_cycle(data)
-            notice = _vac_index(job, data, proc_sia.local_cycle(os.path.join(data, 'local', 'eaip'), calendar, icao) or calendar, icao, quiet=True)
+        try:      # la préparation ne fait jamais échouer la lecture : un dossier de cycle illisible, un code étrange → pas d'index demandé, la lecture dit elle-même ce qu'elle trouve
+            import proc_ead
+            import proc_sia
+            icao, data = str(args['icao']).strip().upper(), ctx['data']      # le code propre, comme check_icao
+            if proc_sia.region_of(icao) in (None, 'FRANCE') and not regen_jobs.merge_pending(ctx):      # l'atlas VAC est celui du disque de la France métropolitaine
+                calendar = proc_ead.lib_cycle(data)
+                notice = _vac_index(job, data, proc_sia.local_cycle(os.path.join(data, 'local', 'eaip'), calendar, icao) or calendar, icao, quiet=True)
+        except Exception:  # noqa: BLE001
+            notice = None
         res = fn(job, args, ctx)
         return {**res, 'notices': [notice]} if notice and isinstance(res, dict) else res
     run.__name__ = fn.__name__
