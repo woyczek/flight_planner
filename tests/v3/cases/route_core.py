@@ -17,7 +17,8 @@ Rules covered
     next stay bounded.
   * K1996 a RAD condition is analysed once from its text alone (rad_flight.compiled, a tree of tuples kept for the next routes), then judged
     for each route: the verdicts are the written ones for two invented flights, a second judgement reads no text again, a text over the
-    bound is neither decided nor kept.
+    bound is neither decided nor kept, a dense text over MAX_KEPT_TEXT is judged without being kept, and the kept forms are bounded in
+    signs of text (the least recently read forgotten first).
 """
 import sys
 
@@ -414,3 +415,15 @@ def k1996(c):
     size = R.compiled.cache_info().currsize
     c.eq((R.condition('DEP ZZAA & ' + 'X' * R.MAX_CONDITION, one, rd), R.compiled.cache_info().currsize), (None, size),
          'a text over MAX_CONDITION signs is not decided, and not kept', what='bound')
+    # Security (C1): a dense text over MAX_KEPT_TEXT (but readable) is judged as before, its form not kept
+    dense = ' & '.join(['VIA PTONE', 'VIA PTTWO', 'DEP ZZAA'] * (R.MAX_KEPT_TEXT // 30 + 1))
+    info = R.compiled.cache_info()
+    got = (R.condition(dense, one, rd), R.condition(dense, two, rd), R.compiled.cache_info())
+    c.eq(got, (True, False, info), f'a dense text of {len(dense)} signs (over MAX_KEPT_TEXT, under MAX_CONDITION) is judged as a short one (flight one: true; '
+         'flight two, another departure: false) and nothing is kept', what='long text')
+    # the kept forms are counted in signs of text: the least recently read goes first
+    kept = R._Kept(30)
+    for t in ('DEP ZZAA', 'DEP ZZBB', 'DEP ZZCC', 'DEP ZZAA', 'ARR ZZDD'):
+        kept(t)
+    c.eq((list(kept.kept), kept.cache_info().signs), (['DEP ZZCC', 'DEP ZZAA', 'ARR ZZDD'], 24),
+         'over 30 signs kept, the least recently read text (DEP ZZBB) is forgotten, a text read again stays', what='bounded in signs')

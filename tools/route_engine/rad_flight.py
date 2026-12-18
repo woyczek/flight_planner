@@ -2,7 +2,7 @@
 All coded SID/STAR points participate in VIA conditions. Unparsed conditions are
 reported as reviews; they never become permissions or silently pass as valid.
 """
-import collections,functools,math,re
+import collections,functools,math,re,threading
 import datetime as _dt
 from . import fra   # SOG-0081 : import relatif
 from . import geo
@@ -397,16 +397,20 @@ def split_parts(util,clock):
     if len(clocks)==1:return [(t,clocks[0]) for t in texts]
     return None
 
-MAX_COMPILED=8192      # les textes de condition gardés ANALYSÉS : un jugement de route en lit quelques centaines de distincts (la base entière plus de dix mille) ; environ 1 Ko par texte analysé, 8 à 9 Mo plein ; au-delà, les moins récemment lus sont oubliés
+KEPT_SIGNS=1_000_000      # Sécurisation (C1) : la mémoire des formes analysées se compte en SIGNES de texte gardés (la forme d'un texte pèse en mémoire comme son texte, plus de vingt fois : une condition dense de 1 000 signes, environ 27 Ko) ; un jugement de route en garde quelques milliers de courts (la base RAD entière, plus de douze mille textes, environ 1,3 million de signes) ; au pire, des textes denses, de l'ordre de 30 Mo ; au-delà, les moins récemment lus sont oubliés
+MAX_KEPT_TEXT=2000      # le plus long texte de condition RAD réel est sous 1 900 signes : il est gardé ; un texte plus long (jusqu'à MAX_CONDITION) est analysé à chaque fois, comme avant
 
 def condition(text,ctx,rad):
     """SOG-0401 / SOG-0501 (e) : le texte d'une condition RAD : des alternatives numérotées (OU), des exceptions « EXC » (avec des sous-listes « A. … B. … » ou « I) … II) … », elles-mêmes avec leurs exceptions), des suites « … AND-THEN … » lues dans l'ordre du vol, des conjonctions « & » d'atomes DEP / ARR / ARR/DEP / VIA / RFL / ABV / BLW / BTN. Vrai, faux, ou None (non décidé : jamais une règle devinée).
     L'ANALYSE d'un texte ne dépend que de lui : faite une fois (`compiled`, gardée), puis évaluée pour chaque route (`evaluated`) ; un jugement de route relisait chaque texte pour chaque route (7 981 lectures de 788 textes sur une retouche)."""
     if len(text)>MAX_CONDITION:return None      # SOG-0401 (Sécurisation) : un texte de cellule plus long est illisible, il n'est pas décidé (le coût de la lecture reste borné ; borné AVANT le cache)
-    return evaluated(compiled(text),ctx,rad)
+    return evaluated(form(text),ctx,rad)
 
-@functools.lru_cache(maxsize=MAX_COMPILED)
-def compiled(text):
+def form(text):
+    """La forme analysée d'un texte : gardée (`compiled`) quand le texte a au plus MAX_KEPT_TEXT signes, refaite à chaque fois au-delà (comme avant l'analyse gardée)."""
+    return compiled(text) if len(text)<=MAX_KEPT_TEXT else _analysis(text)
+
+def _analysis(text):
     """La forme analysée d'un texte de condition (au plus MAX_CONDITION signes) : un arbre de tuples jamais modifié. Les nœuds :
     ('const', v) : vrai ou non décidé, sans rien lire de la route ; ('or', nœuds) : un OU (alternatives numérotées, sous-liste d'exceptions) ;
     ('airport', tête, enfants) : un terrain partagé ET une sous-liste ; ('exc', principal ou None si vide, exceptions ou None si illisibles) ;
@@ -415,10 +419,38 @@ def compiled(text):
     if not text:return ('const',True)
     text=IN_GLUE.sub(r'\1 & ',text)      # SOG-0915
     numbered=alternatives(text)      # SOG-0401 (forme A) : « 1. ARR (LSGC, LSZH) 2. DEP (LSZA, LSZL) » : des alternatives (OU) numérotées      # SOG-0561 lot 2 : AVANT le garde-fou de niveau (chaque alternative repasse par `condition`)
-    if numbered:return ('or',tuple(compiled(a) for a in numbered))
+    if numbered:return ('or',tuple(form(a) for a in numbered))
     if text.startswith('ALL '):text=text[4:]
     grouped=_airport(text)
     return _exception(text) if grouped is NotImplemented else grouped
+
+class _Kept:
+    """Les formes analysées GARDÉES (`compiled`) : un texte → sa forme, les moins récemment lus oubliés dès que la somme des signes des textes gardés passe
+    `signs`. Sous un verrou à lui (le lanceur a plusieurs fils) ; l'analyse se fait hors du verrou (elle s'appelle elle-même pour les sous-textes), et une
+    exception pendant l'analyse ne garde rien."""
+    Info=collections.namedtuple('Info','hits misses currsize signs')
+    def __init__(self,signs):
+        self.signs=signs;self.kept=collections.OrderedDict();self.size=0;self.hits=self.misses=0;self.lock=threading.Lock()
+    def __call__(self,text):
+        with self.lock:
+            found=self.kept.get(text)
+            if found is not None:
+                self.kept.move_to_end(text);self.hits+=1
+                return found
+        found=_analysis(text)
+        with self.lock:
+            self.misses+=1
+            if text not in self.kept and len(text)<=self.signs:
+                self.kept[text]=found;self.size+=len(text)
+                while self.size>self.signs:
+                    old,_=self.kept.popitem(last=False);self.size-=len(old)
+        return found
+    def cache_info(self):
+        with self.lock:return self.Info(self.hits,self.misses,len(self.kept),self.size)
+    def cache_clear(self):
+        with self.lock:self.kept.clear();self.size=self.hits=self.misses=0
+
+compiled=_Kept(KEPT_SIGNS)      # la forme GARDÉE d'un texte d'au plus MAX_KEPT_TEXT signes (form)
 
 def evaluated(node,ctx,rad):
     """Vrai, faux ou None : la forme analysée `node` pour la route du contexte `ctx`. Chaque partie est évaluée dans l'ordre et autant de fois qu'avant l'analyse gardée (aucun raccourci de plus : une évaluation peut noter dans `ctx`)."""
