@@ -509,6 +509,12 @@
     "sia_root"
    ]
   },
+  "tools/aero_index.py": {
+    "when": "screen",
+    "why": "the published base indexed in memory for the page (where is an identifier, the light index of the aerodromes): it reads, writes nothing",
+    "reads": ["sia_base"],
+    "writes": []
+  },
   "tools/zone_publish.py": {
    "kind": "transport",
    "when": "build",
