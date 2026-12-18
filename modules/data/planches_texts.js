@@ -82,7 +82,9 @@ export const TXP = {
     'no-thresholds': ['seuils de piste introuvables', 'runway thresholds not found', 'Pistenschwellen nicht gefunden',
       'umbrales de pista no encontrados'
     ],
-    'contradicted-plan': ['contrôles en désaccord', 'checks disagree', 'Kontrollen widersprechen sich', 'controles en desacuerdo'],
+    'contradicted-plan': ['calage non confirmé', 'calibration not confirmed', 'Kalibrierung nicht bestätigt',
+      'calibración no confirmada'
+    ],
     // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
     unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
     unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
@@ -212,11 +214,11 @@ export const TXP = {
       'die beiden Pistenschwellen wurden im Plan oder in der Datenbasis nicht gefunden',
       'no se han encontrado los dos umbrales de pista, ni en el plano ni en la base'
     ],
-    // le plan du terrain : les contrôles (barre d'échelle, seconde piste) refusent le calage ; mots proposés, à valider par l'ergonome
-    'contradicted-plan': ['les contrôles refusent le calage du plan : la barre d’échelle ou la seconde piste ne concordent pas',
-      'the checks refuse the calibration of the plan: the scale bar or the second runway do not agree',
-      'die Kontrollen lehnen die Kalibrierung des Plans ab: Maßstabsleiste oder zweite Piste stimmen nicht überein',
-      'los controles rechazan la calibración del plano: la barra de escala o la segunda pista no concuerdan'
+    // le plan du terrain : le calage sur les seuils de piste n'est pas confirmé par la barre d'échelle ou la seconde piste (l'ergonome, 18 déc. 2026 : sa phrase en français)
+    'contradicted-plan': ['le calage sur les seuils de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan',
+      'the calibration on the runway thresholds does not agree with the scale bar or the second runway of the plan',
+      'die Kalibrierung an den Pistenschwellen stimmt mit der Maßstabsleiste oder der zweiten Piste des Plans nicht überein',
+      'la calibración con los umbrales de pista no concuerda con la barra de escala o la segunda pista del plano'
     ],
     unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
       'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'

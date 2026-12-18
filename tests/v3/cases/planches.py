@@ -2996,6 +2996,7 @@ PLAN_WORD = {'fr': 'plan du terrain', 'en': 'aerodrome plan', 'de': 'Flugplatzpl
 PAGE_WORD = {'fr': 'page', 'en': 'page', 'de': 'Seite', 'es': 'página'}
 # the thresholds of the runway in the base, round the airfield (1.2 km, slightly turned), and what the printed plan must draw to match them
 RWY_DLON, RWY_DLAT = .00806, .0006
+PAGE_RWY = ((130, 400), (290, 430))  # the ends of the runway that the map draws on the page of `plan_pdf`
 
 
 def plan_runway(icao):
@@ -3020,12 +3021,28 @@ def plan_ends(icao):
     return [(cx + sign * RWY_DLON * 111320 * math.cos(math.radians(a['lat'])) / mpp, cy + sign * RWY_DLAT * 111320 / mpp) for sign in (-1, 1)]
 
 
+def page_corners(icao):
+    """The four corners of the whole page (BOX) such that the runway the map draws on the page of `plan_pdf` is the runway of the base: the similarity (scale, turn, shift)
+    that takes the two drawn ends to the two thresholds, applied to the corners of the frame."""
+    a = next(x for x in AIRFIELDS if x['icao'] == icao)
+    kx, ky = 111320 * math.cos(math.radians(a['lat'])), 111320
+    metres = lambda r: complex((r['lon'] - a['lon']) * kx, (r['lat'] - a['lat']) * ky)
+    wa, wb = (metres(r) for r in plan_runway(icao))
+    za, zb = complex(*PAGE_RWY[0]), complex(*PAGE_RWY[1])
+    s = (wb - wa) / (zb - za)
+    out = []
+    for x, y in ((BOX[0], BOX[1]), (BOX[2], BOX[1]), (BOX[2], BOX[3]), (BOX[0], BOX[3])):
+        w = wa + s * (complex(x, y) - za)
+        out.append([a['lon'] + w.real / kx, a['lat'] + w.imag / ky])
+    return out
+
+
 def plan_pdf():
     """A page with a map above and, under it, a real plan of the aerodrome: its own frame, the whole runway, a taxiway and an apron, a north arrow and a scale bar."""
     (x1, y1), (x2, y2) = plan_ends('LFXA')
     mpp = PLAN_SCALE * .0254 / 72
     bar = 200 / mpp
-    return _wrap(f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w 20 320 380 240 re S 6 w 130 400 m 290 430 l S 1 w [6 4] 0 d 130 400 m 90 360 110 340 160 350 c 300 375 l S [] 0 d '
+    return _wrap(f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w 20 320 380 240 re S 6 w {PAGE_RWY[0][0]} {PAGE_RWY[0][1]} m {PAGE_RWY[1][0]} {PAGE_RWY[1][1]} l S 1 w [6 4] 0 d 130 400 m 90 360 110 340 160 350 c 300 375 l S [] 0 d '
                  f'0 0 0 rg BT /F1 16 Tf 34 534 Td (LFXA APPROCHE A VUE) Tj /F1 10 Tf 0 -16 Td (CARTE INVENTEE) Tj ET '
                  f'1.5 w 20 40 380 260 re S 7 w {x1:.1f} {y1:.1f} m {x2:.1f} {y2:.1f} l S 2.5 w 210 170 m 210 100 l S 150 100 m 270 100 l S 1.5 w 372 250 m 372 280 l S '
                  f'372 288 m 366 276 l 378 276 l f 3 w 40 62 m {40 + bar:.1f} 62 l S 1 w 40 58 m 40 66 l S {40 + bar:.1f} 58 m {40 + bar:.1f} 66 l S '
@@ -3035,11 +3052,12 @@ def plan_pdf():
 def plan_cards():
     """Two VAC pages with an aerodrome plan under the map. LFXA: the plan is calibrated by the thresholds of its runway (its chart has two pages: `part` 2). LFXB: no
     threshold, no calibration. LFXC: the controls refused the fit."""
-    page = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3, part=2)
+    page = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3, part=2,
+                georef={'frame': 'bl', 'box': BOX, 'corners': page_corners('LFXA')})
     plan = card('vac', 'LFXA', 'VAC', 'pending', 'runway', name='Approche à vue inventée', controlled=True, residualPt=2.4, part=2, drawing='plan', box=PLAN_BOX,
                 georef={'frame': 'bl', 'box': PLAN_BOX, 'corners': plan_corners('LFXA')})
     return [page, plan,
-            card('vacb', 'LFXB', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8),
+            card('vacb', 'LFXB', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8, georef={'frame': 'bl', 'box': BOX, 'corners': page_corners('LFXB')}),
             card('vacb', 'LFXB', 'VAC', 'uncalibrated', name='Vue du terrain', cause='no-thresholds', drawing='plan', box=PLAN_BOX),
             card('park', 'LFXC', 'VAC', 'uncalibrated', name='Vue refusée', cause='contradicted', drawing='plan', box=PLAN_BOX)]
 
@@ -3132,7 +3150,7 @@ def l1452(c):
     c.tap('[data-planches] [data-key="' + SHA['park'] + ':1:LFXC:plan"]')
     c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === '{SHA['park']}:1:LFXC:plan'", what='the plan refused by the checks is chosen')
     if fr:
-        c.ok('les contrôles refusent le calage du plan' in c.text('[data-planches] .pl-fact') and 'graduations' not in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'no grid in the sentence of a plan')
+        c.ok('le calage sur les seuils de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan' in c.text('[data-planches] .pl-fact') and 'graduations' not in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'no grid in the sentence of a plan')
     c.tap(f'[data-planches] [data-key="{vacb}:1:LFXB:plan"]')
     c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === '{vacb}:1:LFXB:plan'", what='the plan with no threshold is chosen again')
     _plate_shown(c)
