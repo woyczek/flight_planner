@@ -121,11 +121,15 @@ def main(argv):
         return code
     sys.path.insert(0, str(HERE.parent))
     from route_engine import rust_core
+    try:      # compiler, c'est choisir le cœur Rust (l'ergonome, 19/12) : un « python » choisi avant est retiré
+        rust_core.CHOICE.unlink()
+    except FileNotFoundError:
+        pass
     if rust_core.active() is None:
         say('Le module est compilé mais ne sert pas : ' + str(rust_core.status()['cause']))
         return 1
     say('Le cœur Rust est prêt : le moteur s’en servira pour les routes de rechange au prochain démarrage du lanceur.')
-    say('Pour revenir au moteur Python seul : supprimer le dossier tools/route_core/py/target (lanceur arrêté).')
+    say('Pour revenir au moteur Python seul : tools/route_core/choisir_moteur python (puis « rust » pour y revenir, sans recompiler).')
     return 0
 
 

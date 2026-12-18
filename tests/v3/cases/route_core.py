@@ -98,7 +98,7 @@ def k1951(c):
         rust_core._journal = real
     c.eq((broken[:3], broken[3]['engine'], broken[3]['cause'], len(lines), 'panne simulée' in ''.join(lines)), (python[:3], 'python', 'error', 1, True),
          'a failing module: the same answer as Python (the Nav as before the call), the diagnostic says Python served with the closed code « error », the detail goes to the journal only', what='fallback')
-    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout'), 'the causes of a fallback are four closed codes (the ergonomist\'s words are the screen\'s)', what='codes')
+    c.eq(rust_core.CAUSES, ('absent', 'sources', 'error', 'timeout', 'chosen'), 'the causes are five closed codes, four of a fallback and « chosen » (Python chosen on this workstation, K2020; the ergonomist\'s words are the screen\'s)', what='codes')
 
     module = rust_core.active()
     if module is None:
@@ -521,3 +521,54 @@ def k1997(c):
             plan.compute = real
         kept = [n for _, _, files in os.walk(d) for n in files if n != 'rad.json.gz']
     c.eq((res.get('ok'), res.get('reason'), kept), (False, 'cancelled', []), 'route/compute stopped answers « cancelled » and writes no kept result', what='job')
+
+
+@case('K2020', 'Route engine, the choice of this workstation (tools/route_core/choisir_moteur): « python » keeps the Python engine even with a compiled '
+      'module — the module is never loaded, the cause is « chosen » (not a fallback) — and only when a module is compiled (without one the cause stays '
+      '« absent »); without a choice, or a file that holds anything else, the path of before (the module is tried); « rust » removes the choice; the file '
+      'is read at most 64 bytes, never an error', 'K', static=True, tags=('route-core',),
+      rule='The user (19 Dec 2026): « un branchement rustique vs full python conditionnel, par un choix de l’utilisateur, via un script ? Par défaut '
+           'python, si on veut, rust ? »; the ergonomist: one switch (rust_core.active), one file ignored by git, read nowhere else')
+def k2020(c):
+    import contextlib
+    import io
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    sys.path.insert(0, str(ROOT / 'tools' / 'route_core'))
+    import choose_engine
+    saved = (dict(rust_core._state), rust_core.CHEMIN, rust_core.CHOICE)
+    def fresh():
+        rust_core._state.update(module=False, engine='python', cause=None, when=None)
+        return rust_core.active(), rust_core._state['cause']
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            rust_core.CHEMIN, rust_core.CHOICE = Path(td) / 'release' / 'not_a_module.bin', Path(td) / 'engine-choice'
+            rust_core.CHOICE.write_text('python\n', encoding='utf-8')
+            no_module = fresh()
+            rust_core.CHEMIN.parent.mkdir()
+            rust_core.CHEMIN.write_bytes(b'not a library')      # a « module » that cannot load: trying it gives « error »
+            chosen = fresh()
+            reads = {}
+            for name, body in (('none', None), ('rust', b'rust\n'), ('upper', b'PYTHON\n'), ('long', b'python' + b' ' * 100), ('python', b' python \r\n')):
+                with contextlib.suppress(FileNotFoundError):
+                    rust_core.CHOICE.unlink()
+                if body is not None:
+                    rust_core.CHOICE.write_bytes(body)
+                reads[name] = (rust_core.python_chosen(), fresh()[1])
+            rust_core.CHOICE.unlink()
+            rust_core.CHOICE.mkdir()      # a folder where the file should be: read as no choice
+            reads['folder'] = (rust_core.python_chosen(), fresh()[1])
+            rust_core.CHOICE.rmdir()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                said = [choose_engine.main(['python']), rust_core.CHOICE.read_text(encoding='utf-8'), choose_engine.main([]),
+                        choose_engine.main(['rust']), rust_core.CHOICE.exists(), choose_engine.main(['autre'])]
+    finally:
+        rust_core._state.clear(); rust_core._state.update(saved[0])
+        rust_core.CHEMIN, rust_core.CHOICE = saved[1], saved[2]
+    c.eq((no_module, chosen), ((None, 'absent'), (None, 'chosen')), 'python chosen: « absent » without a compiled module, « chosen » with one (the module is not tried)', what='chosen')
+    c.eq(reads, {'none': (False, 'error'), 'rust': (False, 'error'), 'upper': (False, 'error'), 'long': (False, 'error'), 'python': (True, 'chosen'),
+                 'folder': (False, 'error')}, 'only the word « python » chooses it; anything else is the path of before (the module is tried)', what='file')
+    c.eq(said, [0, 'python\n', 0, 1, False, 2], 'the script writes the choice, says the state, removes it for « rust » (no module here: it sends to '
+         'compiler_coeur, exit 1), refuses another word', what='script')

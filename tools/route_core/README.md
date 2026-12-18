@@ -5,6 +5,23 @@ rendent **les mêmes résultats au bit près** que Python, appel par appel. Deux
 rechange et le graphe de route libre, par le module `py/` (PyO3) et `tools/route_engine/rust_core.py`, avec repli sur Python (voir « Two
 engines » dans `tools/route_engine/README.md`). Le reste est porté et vérifié, pas encore branché.
 
+## Python ou Rust : le moteur de ce poste
+
+Par défaut, le moteur de route est en **Python** : rien n'est à installer. Le cœur Rust est plus rapide pour les routes de rechange et la
+route libre ; il sert dès qu'il est compilé sur le poste. Les scripts se lancent à la main, lanceur arrêté ou non ; le choix vaut **au
+prochain démarrage du lanceur**.
+
+- **Passer au cœur Rust :** installer Rust (https://rustup.rs, la chaîne « stable » ; sous Windows, les outils de compilation C++ de
+  Microsoft), puis `tools/route_core/compiler_coeur.cmd` (Windows, double-clic) ou `sh tools/route_core/compiler_coeur.sh` (macOS, Linux),
+  lanceur arrêté. Compiler, c'est choisir Rust.
+- **Voir le moteur de ce poste :** `tools/route_core/choisir_moteur.cmd` ou `sh tools/route_core/choisir_moteur.sh`, sans argument : le
+  moteur choisi, si un module est compilé pour ces sources, et le moteur du prochain démarrage.
+- **Revenir à Python sans rien supprimer :** `choisir_moteur python`. Le module compilé reste en place, il n'est plus chargé ; le diagnostic
+  (Réglages › À propos) dit « Python, choisi sur ce poste ».
+- **Reprendre le cœur Rust :** `choisir_moteur rust` (sans module compilé à jour, le script renvoie à `compiler_coeur` et ne compile rien).
+
+Le choix est le fichier `py/target/engine-choice` (le mot `python`), ignoré par git ; seul `tools/route_engine/rust_core.py` le lit.
+
 Parties portées (`src/core.rs`) :
 
 - la recherche A* à étiquettes d'altitude (`Nav._search`) ;

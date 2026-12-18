@@ -30,7 +30,9 @@ SOURCES = (ROOT / 'src' / 'core.rs', ROOT / 'src' / 'fra.rs', ROOT / 'py' / 'src
 FILE = {'win32': 'route_core_native.dll', 'darwin': 'libroute_core_native.dylib'}.get(sys.platform, 'libroute_core_native.so')
 CHEMIN = ROOT / 'py' / 'target' / 'release' / FILE      # là où `cargo build --release` (dans tools/route_core/py) pose le module
 ALGORITHM = 'A* / labels altitude non dominés'
-CAUSES = ('absent', 'sources', 'error', 'timeout')      # l'ergonome (18/12) : module absent de ce poste ; compilé sur d'autres sources (recompiler) ; erreur du module ; délai dépassé
+CHOICE = ROOT / 'py' / 'target' / 'engine-choice'      # le choix du moteur sur ce poste (tools/route_core/choisir_moteur) : « python », ou absent ; ignoré par git comme tout target/
+CAUSES = ('absent', 'sources', 'error', 'timeout', 'chosen')      # l'ergonome (18/12) : module absent de ce poste ; compilé sur d'autres sources (recompiler) ; erreur du module ; délai dépassé ;
+# (19/12) Python choisi sur ce poste alors qu'un module est compilé (le module n'est pas chargé)
 
 _lock = threading.Lock()
 _state = {'module': False, 'engine': 'python', 'cause': None, 'when': None}      # module : False pas encore cherché, None écarté, sinon le module
@@ -72,6 +74,17 @@ def _drop(cause, detail):
     _note(cause, 'cœur Rust écarté, calcul en Python (' + detail + ')')
 
 
+def python_chosen():
+    """Vrai si ce poste a choisi le moteur Python (CHOICE ne contient que le mot « python ») ; absent, illisible, trop long ou autre chose : faux,
+    le chemin d'avant (le module s'il est compilé). Lu au plus 64 octets, jamais une erreur."""
+    try:
+        with CHOICE.open('rb') as f:
+            head = f.read(65)      # un octet de plus que la borne : au-delà de 64 octets, ce n'est pas un choix
+        return len(head) <= 64 and head.strip() == b'python'
+    except OSError:
+        return False
+
+
 def active():
     """LA bascule : le module si les deux moteurs peuvent servir, sinon None (le moteur Python fait tout). Cherché une fois par processus."""
     with _lock:
@@ -79,6 +92,8 @@ def active():
             _state['module'] = None
             if not CHEMIN.is_file():
                 _state['cause'] = 'absent'      # le cas ordinaire, sans heure ni ligne au journal
+            elif python_chosen():
+                _state['cause'] = 'chosen'      # un module compilé que ce poste n'utilise pas : jamais chargé, pas de ligne au journal (ce n'est pas un repli)
             else:
                 try:
                     loader = importlib.machinery.ExtensionFileLoader('route_core_native', str(CHEMIN))

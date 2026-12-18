@@ -30,8 +30,10 @@ The engine is half Python, half Rust for a while; **Python is the reference**. `
 chosen neighbours; the core gives the edges as row numbers in Python's order, Python writes its own dictionaries) run in the Rust core (`tools/route_core`, module `route_core_native`) when
 the module is compiled on the workstation, at the fixed place `tools/route_core/py/target/release/`, from the sources of the repository
 (its fingerprint is checked). Otherwise, and on any failure of the module, Python computes, the cause goes to the launcher's journal and
-`rust_core.status()` (engine used, cause of the last fallback as a closed code: `absent`, `sources`, `error`, `timeout`; the detail of an
-error goes to the journal only) feeds the diagnostic. To go back to Python alone, remove `tools/route_core/py/target`. No compiled file
+`rust_core.status()` (engine used, cause of the last fallback as a closed code: `absent`, `sources`, `error`, `timeout`, `chosen`; the detail of an
+error goes to the journal only) feeds the diagnostic. To go back to Python alone: `tools/route_core/choisir_moteur python` (the file
+`tools/route_core/py/target/engine-choice`, read by `rust_core.active()` only; cause `chosen` when a module is compiled, never loaded, not a
+fallback); `choisir_moteur rust` comes back, and a build removes the choice (case K2020). No compiled file
 enters the repository: without a local build nothing changes. A single search (`Nav._search`) stays in Python: converting the graph costs
 more than the search.
 

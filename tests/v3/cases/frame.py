@@ -3420,6 +3420,8 @@ _A620_FALL = {'fr': 'Dernier repli sur Python : 2026-12-18 09:05 UTC', 'en': 'La
               'de': 'Letzter Rückfall auf Python: 2026-12-18 09:05 UTC', 'es': 'Último retorno a Python: 2026-12-18 09:05 UTC'}
 _A620_NONE = {'fr': 'Python (pas de module compilé sur ce poste).', 'en': 'Python (no compiled module on this computer).', 'de': 'Python (kein kompiliertes Modul auf diesem Rechner).',
               'es': 'Python (sin módulo compilado en este equipo).'}
+_A620_CHOSEN = {'fr': 'Python, choisi sur ce poste (le module compilé n’est pas utilisé).', 'en': 'Python, chosen on this workstation (the compiled module is not used).',
+                'de': 'Python, auf diesem Arbeitsplatz gewählt (das kompilierte Modul wird nicht verwendet).', 'es': 'Python, elegido en este puesto (el módulo compilado no se usa).'}
 _A620_CAUSE = {
     'sources': {'fr': 'module compilé sur d’autres sources : recompilez-le', 'en': 'module built from other sources: rebuild it',
               'de': 'Modul aus anderen Quellen kompiliert: neu kompilieren', 'es': 'módulo compilado con otras fuentes: vuelva a compilarlo'},
@@ -3484,6 +3486,9 @@ def a620(c):
     if lang == 'fr':
         _a620_scroll(c)
         c.shot(f'A620_{c.width}_fr_absent.png')
+    # Python chosen on this computer with a compiled module (code « chosen », tools/route_core/choisir_moteur): one sentence, it is not a fallback
+    show(200, {'engine': 'python', 'ready': False, 'cause': 'chosen', 'when': None, 'built': True})
+    c.eq(line(), norm(_A620_CHOSEN[lang]), 'Python chosen on this computer: the engine and why, no fallback sentence', what='chosen')
     # an unknown code (or the launcher’s own words): no cause, and what it said is never on the screen
     show(200, {'engine': 'python', 'cause': '<b id="evil">boom</b>', 'when': when, 'built': False})
     c.eq(line(), norm(f'Python. {_A620_FALL[lang]}.'), 'an unknown code writes no cause', what='unknown')

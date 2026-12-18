@@ -2,6 +2,10 @@
 rem Lanceur de la suite DEFA (Windows) : double-cliquer.
 rem Trouve Python (l'installe au besoin), recupere les donnees (data/), demarre le serveur local et ouvre la page
 rem des parametres. Tout le reste est dans tools\launch.py.
+rem Moteur de route : Python par defaut. Pour le coeur Rust, plus rapide, le compiler une fois :
+rem tools\route_core\compiler_coeur.cmd, Rust installe sur le poste. Pour choisir ou revoir le moteur :
+rem tools\route_core\choisir_moteur.cmd python ou rust, sans argument : l'etat.
+rem Le choix vaut au prochain demarrage du lanceur.
 setlocal
 rem programmes (py, python, git) cherches dans le PATH seulement, jamais dans ce dossier : un py.cmd ou un git.exe
 rem depose ici ne serait pas lance

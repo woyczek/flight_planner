@@ -115,7 +115,7 @@
       writeFailures: ['Écritures refusées', 'Refused writes', 'Abgelehnte Schreibvorgänge', 'Escrituras rechazadas'],
       // SOG-0828 : les lectures en échec — peintes ici et prises par « Copier » ; hors de diagnostic()
       readFailures: ['Lectures en échec', 'Failed reads', 'Fehlgeschlagene Lesevorgänge', 'Lecturas fallidas'],
-      // le moteur de route servi (le lanceur : GET /__setup/workstation, champ routeEngine, ce poste seulement ; cause : absent, sources, error, timeout) ; la ligne n'existe pas sans réponse
+      // le moteur de route servi (le lanceur : GET /__setup/workstation, champ routeEngine, ce poste seulement ; cause : absent, sources, error, timeout, chosen) ; la ligne n'existe pas sans réponse
       routeEngine: ['Moteur de route', 'Route engine', 'Routenmotor', 'Motor de rutas']
     },
     // le moteur de route : la phrase de celui qui sert, puis, si un repli est enregistré, la date (UTC, l'unité dite) et la cause — un fragment par code FERMÉ du lanceur ; un code inconnu : aucune cause
@@ -128,6 +128,11 @@
     engNone: ['Python (pas de module compilé sur ce poste).', 'Python (no compiled module on this computer).',
       'Python (kein kompiliertes Modul auf diesem Rechner).',
       'Python (sin módulo compilado en este equipo).'
+    ],
+    // Python choisi sur ce poste (tools/route_core/choisir_moteur) avec un module compilé (cause « chosen ») : une seule phrase, ce n'est pas un repli (l'ergonome, 19/12)
+    engChosen: ['Python, choisi sur ce poste (le module compilé n’est pas utilisé).', 'Python, chosen on this workstation (the compiled module is not used).',
+      'Python, auf diesem Arbeitsplatz gewählt (das kompilierte Modul wird nicht verwendet).',
+      'Python, elegido en este puesto (el módulo compilado no se usa).'
     ],
     engFall: ['Dernier repli sur Python : {at} UTC, {cause}.', 'Last fallback to Python: {at} UTC, {cause}.',
       'Letzter Rückfall auf Python: {at} UTC, {cause}.',
@@ -191,6 +196,7 @@
     // celui qui sert MAINTENANT : le dernier calcul en Rust, ou, avant tout calcul (le lanceur dit 'python'), le module prêt pour le prochain et aucun repli enregistré
     const rust = e.engine === 'rust' || e.ready === true && !fell;
     if (!rust && e.cause === 'absent') return t(T.engNone);
+    if (!rust && e.cause === 'chosen') return t(T.engChosen);
     return [t(rust ? T.engRust : T.engPython), fell ? t(cause ? T.engFall : T.engFallNone, {
       at,
       cause
