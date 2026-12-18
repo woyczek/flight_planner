@@ -107,6 +107,19 @@ export function covFlush() {
 export function covEvents() {
   const el = S.dbodyEl,
     click = e => {
+      // « non lues » de la ligne des procédures (procs.js) : le geste « Lire » de la même fiche est amené à la vue, et le focus sur son bouton
+      if (S?.dpanel === 'ad' && e.target.closest?.('[data-ad-goread]')) {
+        e.preventDefault();
+        const to = el.querySelector('[data-ad-read]');
+        to?.scrollIntoView({
+          block: 'nearest',
+          behavior: 'smooth'
+        });
+        to?.querySelector('button')?.focus({
+          preventScroll: true
+        });
+        return;
+      }
       const b = S?.dpanel === 'ad' && e.target.closest?.('[data-ad-read] [data-do="procfetch"]');
       if (!b || b.disabled) return;
       e.preventDefault();

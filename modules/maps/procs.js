@@ -812,31 +812,48 @@ function sideText(side, kinds, icao) {
     // sa raison si une fiche manque parce que les procédures du terrain ne sont pas lues (lisibles à la demande : le geste « Lire » est sur la même fiche)
     cov = covOf(icao),
     unread = cov?.level === 'orange' && (cov.reason === 'sia' || cov.reason === 'ead'),
-    held = k => (cov?.level === 'green' || cov?.reason === 'partial') && +cov.counts?.[k] > 0;
-  if (side?.rwy) out.push(tt(TX.adProcRwy, {
-    r: String(side.rwy).replace(/^RW/i, '')
-  }));
+    held = k => (cov?.level === 'green' || cov?.reason === 'partial') && +cov.counts?.[k] > 0,
+    // une sorte que le terrain détient et qui n'est pas choisie ; plusieurs de suite (STAR et approche) : une seule mention
+    none = kinds.filter(([key, kind]) => !side?.[key] && held(kind)).map(([, kind]) => kind);
+  let said = 0, // ce qui est choisi (piste, procédure) : sans rien, « pas encore choisi » (plus bas), comme avant
+    noneSaid = false;
+  if (side?.rwy) {
+    said++;
+    out.push(tt(TX.adProcRwy, {
+      r: String(side.rwy).replace(/^RW/i, '')
+    }));
+  }
+  // dans l'ordre du vol (l'ergonome, 18 déc. 2026 : « la STAR avant l'approche ») : chaque sorte à sa place, choisie ou dite non choisie
   for (const [key, kind, rec, tkey, trec] of kinds) {
     const id = side?.[key];
-    if (!id) continue;
+    if (!id) {
+      if (none.includes(kind) && !noneSaid) {
+        noneSaid = true;
+        out.push(tt(none.length > 1 ? TX.adProcNoPick.both : TX.adProcNoPick[kind]));
+      }
+      continue;
+    }
+    said++;
     const r = P[rec];
     // SOG-0821 : l'approche choisie dit ce que sa carte publiée imprime, comme sa ligne dans Carburant (l'écrivain commun)
     const note = kind === 'APP' && r ? CN.chartNote(r, tt) : '';
-    out.push(r ? [procLabel(kind, r, id), note].filter(Boolean).join(' · ') : tt(unread ? TX.adProcUnread : TX.adProcLost, {
+    // non lues : les mots « non lues » mènent au geste « Lire » de la même fiche (\u0001…\u0002, posé en lien par cardHtml)
+    out.push(r ? [procLabel(kind, r, id), note].filter(Boolean).join(SEP) : tt(unread ? TX.adProcUnread : TX.adProcLost, {
       id: `${kind} ${nameOf(null, id) || id}`,
-      icao: up(icao)
+      icao: up(icao),
+      n: `\u0001${tt(TX.adProcUnreadLink)}\u0002`
     }));
     const tid = side?.[tkey];
     if (tid) out.push(tt(TX.adProcTrans, {
       t: P[trec]?.transition || String(tid).split('.')[4] || nameOf(P[trec], tid)
     }));
   }
-  // maps.20, alpha 7 : une piste choisie sans procédure le dit, seulement quand le terrain en DÉTIENT de cette sorte (un terrain sans SID n'a rien à choisir ; lisible à la
-  // demande, la ligne de couverture le dit déjà) ; rien de choisi du tout : « pas encore choisi » (plus bas), comme avant
-  const none = kinds.filter(([key, kind]) => !side?.[key] && held(kind)).map(([, kind]) => kind);
-  if (out.length && none.length) out.push(tt(none.length > 1 ? TX.adProcNoPick.both : TX.adProcNoPick[none[0]]));
-  return out.length ? out.join(' · ') : null;
+  return said ? out.join(SEP) : null;
 }
+/** Les mots « non lues » de la ligne : un lien vers le geste « Lire les procédures » de la même fiche (coverage.js covEvents ; pas un second bouton). */
+const linkRead = h => h.replace(/\u0001([^\u0002]*)\u0002/g, (_, w) => `<button type="button" class="mp-ad-golink" data-ad-goread>${w}</button>`);
+/** Le séparateur de la ligne : collé à ce qui le précède (espace insécable), jamais en tête de ligne (l'ergonome, 18 déc. 2026). */
+const SEP = '\u00a0· ';
 /** Fiches choisies d'un côté qui ont une page (S.procs : celles que loadProcedures a lues) : [[sorte, fiche]]. */
 const sideRecs = side => {
   const P = S.procs || {};
@@ -924,7 +941,7 @@ export function cardHtml(icao) {
   // « Arrivée : … » : le mot et son deux-points restent ensemble (SOG-0760) — en français une espace fine insécable avant « : », ailleurs rien entre les deux ; le tout est UN élément de la ligne (flex : sinon le mot et le texte se coupent en deux lignes)
   const colon = (S.ctx.lang?.() || 'fr') === 'fr' ? '\u202f:' : ':';
   return rows.map(([side, label, text]) =>
-    `<p class="mp-ad-proc" data-proc="${side}"${docTitle(side)}><span><b>${esc(tt(label))}</b>${colon} ${esc(text ?? tt(TX.adProcUnset))}</span>${sourceLinks(side)} <button type="button" class="f-btn" data-go="fuel?focus=${side}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(change)}</button><button type="button" class="f-btn primary mp-ad-choose" data-choose="${side}" data-icao="${esc(k)}" title="${esc(pickTip)}">${esc(pick)}</button>${ground}</p>`
+    `<p class="mp-ad-proc" data-proc="${side}"${docTitle(side)}><span><b>${esc(tt(label))}</b>${colon} ${linkRead(esc(text ?? tt(TX.adProcUnset)))}</span>${sourceLinks(side)} <button type="button" class="f-btn" data-go="fuel?focus=${side}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(change)}</button><button type="button" class="f-btn primary mp-ad-choose" data-choose="${side}" data-icao="${esc(k)}" title="${esc(pickTip)}">${esc(pick)}</button>${ground}</p>`
   ).join('');
 }
 

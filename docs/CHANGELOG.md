@@ -66,6 +66,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - **The launcher says the same thing about browsers as the documents: « Testé avec Chrome et Edge. »** (the ergonomist, 18 Dec 2026; `tools/launch.py`, step 3 of the console) — it said « Chrome ou Edge conseillés (Brave : voir docs/INSTALL.md) », a recommendation and a pointer the tutorial no longer makes; the other browsers are not forbidden, they are not tested.
 
+- Carte, fiche du terrain du vol, retouches de l'ergonome : la ligne des procédures suit l'ordre du vol (« aucune STAR choisie » avant l'approche), chaque « · » reste collé à ce qui le précède (jamais en tête de ligne), et les mots « non lues » mènent au geste « Lire les procédures » de la même fiche. Cas K2000.
 - Carte, vue auto : un vol qui a une partie VFR (règle V, Y ou Z) s'ouvre en vue VFR — fond, points de report, tours de piste et mains ; le choix du pilote reste « Auto », un mode choisi n'est jamais remplacé. Carburant écrit la lettre de la règle lue dans la route (`route.rules`) ; un vol gardé sans elle se lit comme avant. Cas K2001.
 - **Frame: the rule « a page does not jump » is written once for every module** (P1; `frame/SPEC.md` § 3.14). Nothing already shown moves without a gesture of the pilot: the structure is known at the first drawing, the values fill in place. How the floating notes behave today, and what it would cost to stop them moving the notes already shown, is in `frame/DECISIONS.md`.
 

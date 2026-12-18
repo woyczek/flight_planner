@@ -343,6 +343,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-cov-dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;flex:none;background:var(--sog-muted)}
 [data-module="maps"] .mp-lg-pin::after{content:'';position:absolute;left:8px;top:1px;width:10px;height:10px;border-radius:50%;background:var(--c)}
 [data-module="maps"] .mp-ad-proc{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
+/* maps.20 : « non lues » mène au geste « Lire » de la même fiche — un lien dans la phrase, pas un bouton de plus (aucun habillage de bouton du design) */
+[data-module="maps"] .mp-ad-proc button.mp-ad-golink{all:unset;display:inline;font:inherit;color:var(--sog-accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+[data-module="maps"] .mp-ad-proc button.mp-ad-golink:focus-visible{outline:2px solid var(--sog-accent);outline-offset:2px}
 @media (max-width:767px){[data-module="maps"] .mp-ad-choose{flex:1 1 100%;min-height:var(--sog-touch)}}
 [data-module="maps"] .mp-lg-tri::after{content:'';position:absolute;left:8px;top:1px;border:5px solid transparent;border-bottom:9px solid var(--c);border-top:0}
 [data-module="maps"] .mp-chips .mp-chip[aria-pressed=true],[data-module="maps"] .mp-chips-l .mp-lchip[aria-pressed=true]{color:var(--sog-accent);border-color:var(--sog-accent);background:color-mix(in srgb,var(--sog-accent) 16%,var(--sog-surface))}

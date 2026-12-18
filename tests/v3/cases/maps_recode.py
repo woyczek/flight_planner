@@ -19458,13 +19458,13 @@ def k1968(c):
 _K2000_PROCS = {'dep': {'rwy': '03'}, 'arr': {'rwy': '31', 'app': 'LFML.APP.I31.RW31.NONE'}, 'by': 'fuel', 'at': '2026-12-18T10:00:00Z'}
 _K2000_WANT = {
     'fr': ['piste 03 · aucune SID choisie', 'piste 31 · APP I31 (procédures de LFML non lues)',
-           'piste 31 · APP I31 (introuvable dans les données) · aucune STAR choisie'],
+           'piste 31 · aucune STAR choisie · APP I31 (introuvable dans les données)'],
     'en': ['runway 03 · no SID chosen', 'runway 31 · APP I31 (procedures of LFML not read)',
-           'runway 31 · APP I31 (not found in the data) · no STAR chosen'],
+           'runway 31 · no STAR chosen · APP I31 (not found in the data)'],
     'de': ['Piste 03 · keine SID gewählt', 'Piste 31 · APP I31 (Verfahren von LFML nicht gelesen)',
-           'Piste 31 · APP I31 (in den Daten nicht gefunden) · keine STAR gewählt'],
+           'Piste 31 · keine STAR gewählt · APP I31 (in den Daten nicht gefunden)'],
     'es': ['pista 03 · ninguna SID elegida', 'pista 31 · APP I31 (procedimientos de LFML no leídos)',
-           'pista 31 · APP I31 (no encontrado en los datos) · ninguna STAR elegida']}
+           'pista 31 · ninguna STAR elegida · APP I31 (no encontrado en los datos)']}
 _K2000_ROW = """(side) => { const p = document.querySelector('.mp-dbody .mp-ad-proc[data-proc=' + side + '] > span'); if (!p) return null;
   const t = p.textContent, i = t.indexOf(':'); return i < 0 ? t : t.slice(i + 1) }"""
 
@@ -19492,11 +19492,24 @@ def k2000(c):
     c.wait(300)
     c.eq(norm(c.js(_K2000_ROW, 'arr')), want[1], 'the approach of an aerodrome readable on demand: not read, not « not found » (red before)', what='LFML unread')
     c.ok(c.count('.mp-dbody [data-ad-read]') == 1, [], 'the gesture that reads them is on the same card', what='read offer')
+    # the words « non lues » lead to it (the ergonomist, 18 Dec: the cause is said at the top, its way out is at the bottom): a link in the sentence, not a second button
+    link = '.mp-dbody .mp-ad-proc[data-proc=arr] [data-ad-goread]'
+    c.eq(norm(c.text(link)), {'fr': 'non lues', 'en': 'not read', 'de': 'nicht gelesen', 'es': 'no leídos'}[c.lang], 'the words of the cause are the link (red before: plain text)',
+         what='link')
+    c.js("() => { const b = document.querySelector('.mp-dbody'); b.scrollTop = 0; return true }")
+    c.tap(link)
+    c.until("""() => { const r = document.querySelector('.mp-dbody [data-ad-read]').getBoundingClientRect(), b = document.querySelector('.mp-dbody').getBoundingClientRect();
+      return r.top >= b.top - 1 && r.bottom <= b.bottom + 1 }""", timeout=3000, what='the gesture « Lire » brought into view')
+    if c.count('.mp-dbody [data-ad-read] button'):
+        c.until("() => !!document.activeElement && !!document.activeElement.closest('[data-ad-read]')", timeout=2000, what='the focus on the gesture')
     # LFML read: the same approach, not among its records, is not found; the STAR it holds and that is not chosen is said
     c.js("() => { window.__cov.levels.LFML = 'green'; for (const fn of window.__cov.fns) fn({ procedures: 'LFML', coverage: true }); return true }")
     c.until(f"(w) => {{ const p = document.querySelector('.mp-dbody .mp-ad-proc[data-proc=arr] > span'); return !!p && p.textContent.replace(/\\s+/g, ' ').includes(w) }}",
             want[2].split(' · ')[-1], timeout=8000, what='the card redrawn once LFML is held')
-    c.eq(norm(c.js(_K2000_ROW, 'arr')), want[2], 'held and still missing: « introuvable », and the STAR not chosen said', what='LFML held')
+    c.eq(norm(c.js(_K2000_ROW, 'arr')), want[2], 'held and still missing: « introuvable », the STAR not chosen said in the order of the flight, before the approach (red '
+         'before: after it)', what='LFML held')
+    raw = c.js("() => document.querySelector('.mp-dbody .mp-ad-proc[data-proc=arr] > span').textContent")
+    c.ok(' ·' not in raw and '\u00a0·' in raw, repr(raw), 'every « · » held to what precedes it (no-break space): never at the head of a line', what='separator')
     c.check_errors()
 
 
