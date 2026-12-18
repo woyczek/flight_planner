@@ -131,6 +131,10 @@ const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/scope', 'base/
 export const READ_ONLY_EXCLUDED = ['stats/output'];
 export const READ_ONLY_JOBS = new Set(LAUNCHER_READ_ONLY.filter(j => !READ_ONLY_EXCLUDED.includes(j)));
 export const BEFORE_MAX_MS = 4000;
+/** Les premiers relevés d'un travail suivi (ms), avant le pas régulier `poll` : un travail court ou servi par le cache du lanceur (un retour
+ *  à un essai déjà calculé, en quelques dizaines de ms) est vu presque aussitôt, au lieu d'une seconde au moins ; un travail long ne coûte
+ *  que ces quelques relevés de plus. */
+export const FIRST_POLLS_MS = [60, 120, 250, 500];
 /** Le travail de cette route et de ce corps ne fait que lire ce que le lanceur a construit ? */
 export const readOnlyJob = (route, body) => route === 'regen/job' && !!body && typeof body === 'object' && READ_ONLY_JOBS.has(`${body.set}/${body.verb}`);
 
@@ -312,8 +316,10 @@ export function launcherClient({
         });
       let ceded =
         0; // SOG-0841 : l'heure à laquelle le travail suivi a été cédé (0 : pas cédé) ; le suivi passe au travail qui le reprend (`resumedAs`)
+      let polls = 0; // les relevés faits : les premiers sont rapprochés (FIRST_POLLS_MS), puis le pas régulier
       for (;;) {
-        await sleep(poll, AbortSignal.any ? AbortSignal.any([signal, life].filter(Boolean)) : signal || life);
+        await sleep(Math.min(poll, FIRST_POLLS_MS[polls++] ?? poll), AbortSignal.any ? AbortSignal.any([signal, life].filter(Boolean)) :
+          signal || life);
         if (signal?.aborted) {
           const c = await call(`${r}/cancel`, {
             id
