@@ -7,7 +7,22 @@ from pathlib import Path
 from . import geo,rust_core      # SOG-0468 (3) ; le cœur Rust : le graphe de route libre quand le module est compilé sur le poste
 CORRIDOR_EXCESS_NM=250   # SOG-0161 : détour maximal d'un point FRA par rapport à un tronçon dep → passages → arr (recherche « normale »)
 LEVEL_HINT=None   # SOG-0587 : l'ensemble des niveaux du CLIC en cours (posé par plan.levels, rendu à None à sa fin) : les voisins de route libre de chaque point sont calculés UNE fois pour tous ces niveaux, la sélection est refaite par niveau ; None : le niveau seul
+KEEP_LEVELS=frozenset(range(10,661))   # les voisins d'un calcul qui essaie plusieurs niveaux sont faits pour TOUS les niveaux FL010 à FL660 (un sur-ensemble : la sélection reste faite à
+# chaque niveau, les graphes sont les mêmes, K670, K2029) : la clé du contexte ne dépend plus du niveau, et la retouche suivante du pilote (un autre niveau) le reprend
+KEEP_PAIRS=1_000_000   # un contexte de voisins reste d'une demande à la suivante (Fra.trim, plan._trim_neighbours) si les paires EXAMINÉES depuis qu'il est fait (le
+# travail `near_pairs`, le même pour les deux moteurs, au moins ce qu'il garde : distance, indice, secteur, environ 13 octets la paire) tiennent dans cette borne :
+# au plus environ 13 Mo de voisins, 18 Mo le contexte entier ; au-delà, rendu à la fin du calcul comme avant ; deux contextes au plus (plan.MAX_CONTEXTS), vidés avec
+# les caches du graphe (release_graph_caches), à l'éviction ou à l'inactivité du contexte
 FRA_FILE=None   # SOG-0081 : chemin de fra.json.gz posé par le travail du lanceur (data/route/fra.json.gz) ; None : à côté du module, comme RouteSim 2
+
+def admissible_any(lower,upper,lvls,steps):
+    """Un point est admissible à l'un des niveaux `lvls` (en centaines de pieds) : son plancher est sous le niveau et, sans paliers, son plafond au-dessus.
+    Pour KEEP_LEVELS (tous les niveaux entiers de FL010 à FL660), le même résultat par les bornes, sans parcourir les 651 niveaux."""
+    if lvls is KEEP_LEVELS:
+        low=max(10,-(-lower//100))
+        return low<=660 if steps else low<=min(660,upper//100)
+    return any(lower<=x*100 and (steps or x*100<=upper) for x in lvls)
+
 
 def coord(text):
     if not re.fullmatch('[NSEW]\\d{6,7}',text): return None
@@ -48,6 +63,7 @@ def parity(value,fl,role):
 class Fra:
     _neigh=None      # SOG-0587 : par défaut dans la CLASSE (un Fra fait sans __init__, comme celui du cas K373, n'a ni cache ni compteur)
     near_pairs=0
+    neigh_from=0      # `near_pairs` quand le contexte gardé a été fait : le travail fait depuis borne ce qu'il garde (Fra.trim), pour les deux moteurs
     def __init__(self,nav,date,nm):
         self.nav=nav;self.nm=nm;self.records=[];self.by_key=collections.defaultdict(list);self.book=None
         self.near_pairs=0
@@ -107,7 +123,7 @@ class Fra:
             if density=='wide' or not legs:return True
             q=tr(p)
             return any(fast(a,q)+fast(q,b)-d<=CORRIDOR_EXCESS_NM for a,b,d in legs)
-        lvls=LEVEL_HINT if LEVEL_HINT and fl in LEVEL_HINT else frozenset((fl,))      # SOG-0587 : les niveaux du CLIC (plan.levels les pose) ; hors d'un clic : le niveau seul, rien n'est gardé
+        lvls=KEEP_LEVELS if LEVEL_HINT and fl in LEVEL_HINT and fl in KEEP_LEVELS else frozenset((fl,))      # plusieurs niveaux essayés : tous, pour que la retouche suivante reprenne ce contexte      # SOG-0587 : les niveaux du CLIC (plan.levels les pose) ; hors d'un clic : le niveau seul, rien n'est gardé
         ckey=(dep,arr,tuple(via),when.isoformat(timespec='minutes'),bool(steps),density,lvls)
         ctx=self._neigh[1] if self._neigh and self._neigh[0]==ckey and type(self._neigh[1]) is dict else None      # un contexte du cœur Rust (rust_core.fra_graph) n'est pas le sien
         if ctx is None:      # SOG-0587 : les points admissibles à l'UN des niveaux (la boîte, le couloir, l'heure et les remarques ne dépendent pas du niveau), dans l'ordre de la liste ; leurs voisins sont calculés UNE fois (`near`), pour tous les niveaux
@@ -115,12 +131,12 @@ class Fra:
             for r in self.records:
                 p=nav.nodes[r['key']]
                 if r['lower'] is None or r['upper'] is None or not self.time_ok_row(r,when) or not (latlo<=p['lat']<=lathi and lonlo<=p['lon']<=lonhi) or not in_corridor(p):continue
-                if not any(r['lower']<=x*100 and (steps or x*100<=r['upper']) for x in lvls):continue
+                if not admissible_any(r['lower'],r['upper'],lvls,steps):continue
                 members.append(dict(r,state=r['key']+'|FRA|'+r['area']+'|'+str(r['row']),_tr=tr(p),_i=len(members)))      # SOG-0468 (2) : `_tr` = les positions en radians du point, faites une fois (le dictionnaire reste local à ce graphe : les arêtes n'en reprennent que des valeurs)
             areas=collections.defaultdict(list)
             for r in members:areas[r['area']].append(r)
             ctx=dict(members=members,areas=areas,cells={},cand={},near={})
-            if len(lvls)>1:self._neigh=(ckey,ctx)
+            if len(lvls)>1:self._neigh=(ckey,ctx);self.neigh_from=self.near_pairs
         floor_ft=fl*100
         for r in ctx['members']:
             if not (r['lower']<=floor_ft and (steps or floor_ft<=r['upper'])):continue      # admissible à CE niveau (la condition de `eligible`)
@@ -276,6 +292,11 @@ class Fra:
         return out
 
     def release(self):self._neigh=None
+
+    def trim(self):
+        """La fin d'une demande : son contexte de voisins (de l'un ou l'autre moteur) reste pour la retouche suivante si le travail fait depuis qu'il
+        existe tient dans KEEP_PAIRS ; sinon il est rendu."""
+        if self._neigh and self.near_pairs-self.neigh_from>KEEP_PAIRS:self._neigh=None
 
     def time_ok_row(self,r,when):return time_ok(r['time'],when) and not r['remarks']
 

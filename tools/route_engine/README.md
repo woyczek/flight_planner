@@ -5,7 +5,7 @@ Copied from `E:/DEFA/rad` (RouteSim 2, not versioned) so that the launcher can c
 **What differs from RouteSim 2** (every changed line carries `SOG-0081`; `diff <RouteSim file> <this file>` shows nothing else):
 
 - `engine.py`: relative imports (`from . import flight_profile` …); three module variables, `DATA_DIR` (the data folder: `sia/base`, `proc`; None: `<root>/data`), `RAD_FILE` (None: next to the module); `Nav.data_dir`; **`SOG-0078` (the only change of substance)**: `Nav.graph` honours the `dir` of the airways (`F`, `B`, `FB`; absent: both ways as before), `Nav` keeps `dir` on its edges, the control says « Sens interdit » for a one-way segment flown against its direction, the legs say `direction` (`sens unique`, `double sens`, `inconnue`).
-- `fra.py`: `FRA_FILE` (None: next to the module).
+- `fra.py`: `FRA_FILE` (None: next to the module); the neighbours of a request that tries several levels are made for every level FL010 to FL660 (`KEEP_LEVELS`, a superset: the selection stays made at each level) and stay for the next tweak while the work since they were made holds in `KEEP_PAIRS` (`Fra.trim` at the end of a request; released with the graph caches; K2029).
 - `procedures.py`: `nav.data_dir` instead of `nav.root/'data'`; relative import.
 - `flight_profile.py`: identical.
 
@@ -43,7 +43,7 @@ more than the search.
   the launcher nor by a case. On Windows the launcher holds the module open: stop it before rebuilding. `target/` is the build folder: keep
   the checkout out of a synchronised folder (Synology Drive, OneDrive…), or exclude `target/` from the synchronisation.
 - **Memory:** a graph is converted for one loop of alternate routes and dropped with it; the free-route list is converted once per list and
-  kept on its `Fra` (one copy), the neighbours of a click once per click (one kept, released with the graph caches, like Python's).
+  kept on its `Fra` (one copy), the neighbours once for all the levels (one kept from one request to the next within `fra.KEEP_PAIRS`, released with the graph caches, like Python's).
 - **Bit for bit:** a free-route list the core cannot reproduce exactly (limits or row numbers not whole numbers, hours outside ASCII) is
   left to Python, without a fallback being recorded.
 - The alternate routes use the Rust core in the launcher (the module `route_engine.engine`), not in `engine.py` run on its own (`python -m`): there Python computes them.

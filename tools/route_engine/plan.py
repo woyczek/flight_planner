@@ -733,7 +733,7 @@ def compute(request, data, rad_file, fra_file, stop=None):
                 rad_geometry.SHARED = None
                 if hint:
                     fra.LEVEL_HINT = None
-                    _release_neighbours()
+                    _trim_neighbours()      # les voisins de tous les niveaux restent pour la retouche suivante, dans la borne fra.KEEP_PAIRS
     except engine.Interrupted as e:      # SOG-0524 : le garde-fou de temps a joué hors des phases que `plan` rattrape (la lecture du contexte, les sections) : la réponse est « interrompu », jamais une exception qui sort
         return bound_result(dict(budget=budgets(request, False), interrupted=True, states=0, timing={}, sections=None, level_retry=None, primary=dict(ok=False, status='CALCUL INTERROMPU', error=str(e), route=request.get('route', ''), legs=[], issues=[]), alternatives=[], recovery=None, coverage_gaps=[], rad_search_attempts=[], alternative_message='', alternative_failures=[],
                                  search=dict(algorithm='A* avec labels altitude ; variantes par pénalisation des liens', last=None, total_seconds=None), automatic_alternatives=False, alternative_attempts=[], input_route=request.get('route', ''), via=request.get('via', []), dep=request.get('dep'), arr=request.get('arr')))
@@ -879,6 +879,16 @@ def _release_neighbours():
                 route_free.release()
 
 
+def _trim_neighbours():
+    """La fin d'une demande ou d'un clic : les voisins de route libre restent pour la retouche suivante quand ils tiennent dans fra.KEEP_PAIRS, sinon ils
+    sont rendus (Fra.trim) ; même marche que `_release_neighbours` : sous le verrou du solveur, sur une COPIE des contextes."""
+    with SOLVER_LOCK:
+        for hit in list(_CONTEXTS.values()):
+            route_free = getattr(hit['nav'], 'fra', None)
+            if route_free is not None:
+                route_free.trim()
+
+
 def levels(template, levels, data, rad_file, fra_file, first_valid=False, stop=None, budget_s=LEVELS_BUDGET_S, clock=time.monotonic, on_level=None, known=None, judged=None):
     """SOG-0529 : le calcul d'UNE demande à chaque niveau de `levels` (dans l'ordre de l'appelant), en un appel : { levels: [level_summary], first_valid: le premier niveau VALIDE ou None, stopped: 'first-valid' | 'end' | 'cancelled' | 'time', asked }.
     Chaque niveau est la route de TÊTE seule (ni alternatives ni propositions) avec le budget d'états de la tête (HEAD_STATES : `compute` le pose à chaque appel) ; `first_valid` : on s'arrête au premier niveau valide.
@@ -891,7 +901,7 @@ def levels(template, levels, data, rad_file, fra_file, first_valid=False, stop=N
         return _levels_loop(template, wanted, out, first, why, begin, data, rad_file, fra_file, first_valid, stop, budget_s, clock, on_level, known, judged)
     finally:
         fra.LEVEL_HINT = None
-        _release_neighbours()
+        _trim_neighbours()
 
 
 def _levels_loop(template, wanted, out, first, why, begin, data, rad_file, fra_file, first_valid, stop, budget_s, clock, on_level, known, judged):

@@ -234,7 +234,7 @@ def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
     via = tuple(via)
     if type(fl) is not int or not all(isinstance(v, str) for v in via) or not (isinstance(dep, str) and isinstance(arr, str)):
         return NotImplemented
-    lvls = F.LEVEL_HINT if F.LEVEL_HINT and fl in F.LEVEL_HINT else frozenset((fl,))
+    lvls = F.KEEP_LEVELS if F.LEVEL_HINT and fl in F.LEVEL_HINT and fl in F.KEEP_LEVELS else frozenset((fl,))      # comme Python (fra.graph) : tous les niveaux
     if not all(type(x) is int for x in lvls):
         return NotImplemented
     try:
@@ -259,6 +259,7 @@ def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
     if ctx is None and len(lvls) > 1:
         ctx = module.FraCtx()
         fra._neigh = (ckey, ctx)
+        fra.neigh_from = fra.near_pairs      # le travail depuis ce contexte borne ce qu'il garde (Fra.trim)
     try:
         kinds, rows_a, rows_b, dists, admitted, disc, pairs = recs.graph(float(F.CORRIDOR_EXCESS_NM), dep, arr, (float(dp['lat']), float(dp['lon'])), (float(ap['lat']), float(ap['lon'])), fl,
                                                 when.hour, when.minute, list(via), bool(steps), density == 'wide', sorted(lvls),

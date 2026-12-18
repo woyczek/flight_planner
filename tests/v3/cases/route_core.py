@@ -572,3 +572,84 @@ def k2020(c):
                  'folder': (False, 'error')}, 'only the word « python » chooses it; anything else is the path of before (the module is tried)', what='file')
     c.eq(said, [0, 'python\n', 0, 1, False, 2], 'the script writes the choice, says the state, removes it for « rust » (no module here: it sends to '
          'compiler_coeur, exit 1), refuses another word', what='script')
+
+
+@case('K2029', 'Route engine, the loop of the pilot: the free-route neighbours of a request that tries several levels are made for ALL the levels FL010 to '
+      'FL660 (fra.KEEP_LEVELS, a superset: the selection stays made at each level) and stay for the next tweak (another level reads the same context) '
+      'when the work since they were made holds in fra.KEEP_PAIRS (both engines); the graph of every level is the one made alone; a context over the '
+      'bound is given back at the end of the request as before', 'K', static=True, tags=('route-core',),
+      rule='Measured on 18 Dec (LFPG → LIRF, EGLL → LEMD, LFRS → EDDM, five levels each, the head then the alternatives: the same 30 answers, about 15 % less CPU): '
+           'each request rebuilt the neighbours of every point; the ergonomist: optimise what runs 25 times a session; invented data')
+def k2029(c):
+    import datetime
+    engine, rust_core = _engine()
+    from route_engine import fra, plan
+    bounds = [0, 500, 999, 1000, 1001, 2500.5, 9500, 34500, 35099, 35100, 65999, 66000, 66001, 70000]
+    wrong = [(lo, hi, steps) for lo in bounds for hi in bounds for steps in (False, True)
+             if fra.admissible_any(lo, hi, fra.KEEP_LEVELS, steps) != any(lo <= x * 100 and (steps or x * 100 <= hi) for x in sorted(fra.KEEP_LEVELS))]
+    c.eq(wrong, [], 'admissible at one of all the levels, by the bounds: the same answer as the walk of the 651 levels', what='admissible')
+    module = rust_core.active()      # the Rust core when it is compiled on this workstation (None: Python alone), read before the engine is set to Python
+    saved_state, saved_hint, saved_pairs = dict(rust_core._state), fra.LEVEL_HINT, fra.KEEP_PAIRS
+    rust_core._state.update(module=None, cause=None)
+    when = datetime.datetime(2026, 12, 18, 10, 0)
+    canon = lambda g: {u: [(v, sorted((k, repr(x)) for k, x in e.items())) for v, e in es] for u, es in g.items()}
+    def graph(f, fl, hint, steps=False, density='normal'):
+        fra.LEVEL_HINT = hint
+        try:
+            g = {'XDEP': [('Q00', {'route': 'DCT', 'nm': 1.0})]}
+            f.graph(g, 'XDEP', 'XARR', fl, when, (), steps, density)
+            return canon(g), list(f.discards)
+        finally:
+            fra.LEVEL_HINT = None
+    try:
+        levels = (290, 330, 360, 250, 410)
+        alone = {fl: graph(_fra_world(fra), fl, None) for fl in levels}
+        f = _fra_world(fra)
+        kept, work = {}, []
+        for fl in levels:      # one tweak after the other, each its own request with its own retry levels (plan.level_hint)
+            before = f.near_pairs
+            kept[fl] = graph(f, fl, frozenset(range(fl - 200, fl + 1, 20)))
+            work.append(f.near_pairs - before)
+            f.trim()
+        c.ok(all(len(alone[fl][0]) > 20 for fl in levels) and len({len(alone[fl][0]) for fl in levels}) > 1, {fl: len(alone[fl][0]) for fl in levels},
+             'the world is not trivial: every level has a graph, the levels see different graphs')
+        c.eq([kept[fl] == alone[fl] for fl in levels], [True] * len(levels), 'the graph and the discarded gates of every level are those made alone', what='graphs')
+        c.eq((work[0] > 0, sum(work[1:]) < work[0]), (True, True), 'the next tweaks read the neighbours the first one made: their own work is smaller than the first', what='kept')
+        c.eq((f._neigh is not None, f._neigh[0][-1] is fra.KEEP_LEVELS), (True, True), 'after the requests the context stays, keyed by all the levels', what='stays')
+        fra.KEEP_PAIRS = 0
+        f.trim()
+        over = f._neigh
+        fra.KEEP_PAIRS = saved_pairs
+        graph(f, 330, frozenset((330, 310)))
+        f.near_pairs = f.neigh_from + fra.KEEP_PAIRS
+        f.trim()
+        at_bound = f._neigh is not None
+        f.near_pairs += 1
+        f.trim()
+        c.eq((over, at_bound, f._neigh), (None, True, None), 'a context whose work since it was made goes over the bound is given back at the end of the request; at the bound it stays', what='bound')
+        graph(f, 330, None)
+        c.eq(f._neigh, None, 'a level computed alone keeps no neighbours, as before', what='alone')
+        graph(f, 330, frozenset((330, 310)))
+        hit = {'nav': type('N', (), {'fra': f})(), 'sig': None, 'rad': None, 'at': 0}
+        old = dict(plan._CONTEXTS)
+        plan._CONTEXTS.clear(); plan._CONTEXTS['k1998'] = hit
+        try:
+            plan._trim_neighbours()
+            stays = f._neigh is not None
+            engine.Nav.release_graph_caches(hit['nav'])      # the data epoch, a context dropped: the caches of the graph, the neighbours with them
+        finally:
+            plan._CONTEXTS.clear(); plan._CONTEXTS.update(old)
+        c.eq((stays, f._neigh), (True, None), 'the end of a request keeps the context within the bound; the release of the graph caches still gives it back', what='plan')
+        if module is not None:      # the Rust core, when it is compiled on this workstation: its context stays the same way, and its graphs are Python's
+            rust_core._state.update(module=module, cause=None)
+            f, work, same = _fra_world(fra), [], []
+            for fl in levels:
+                before = f.near_pairs
+                same.append(graph(f, fl, frozenset(range(fl - 200, fl + 1, 20))) == alone[fl])
+                work.append(f.near_pairs - before)
+                f.trim()
+            c.eq((same, type(f._neigh[1]).__name__, sum(work[1:]) < work[0]), ([True] * len(levels), 'FraCtx', True),
+                 'with the Rust core: the same graphs, its context stays for the next tweak', what='rust')
+    finally:
+        fra.LEVEL_HINT, fra.KEEP_PAIRS = saved_hint, saved_pairs
+        rust_core._state.clear(); rust_core._state.update(saved_state)

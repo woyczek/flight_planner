@@ -34222,7 +34222,7 @@ def k1948(c):
 
 @case('K1949', 'Route engine: a route request that may try several levels (its own and the retry levels of `plan`) gives them to the free route '
       'for its whole computation (fra.LEVEL_HINT, SOG-0587: the neighbours of each point computed ONCE for all its levels, the selection made at each '
-      'level), then takes them back and releases the neighbours, also on an error; the levels set by a click (plan.levels) are kept; a request without '
+      'level), then takes them back and trims the neighbours (kept for the next tweak within fra.KEEP_PAIRS, K2029), also on an error; the levels set by a click (plan.levels) are kept; a request without '
       'levels to try (allow_levels false) gives none', 'K', static=True, tags=('route', 'perf'),
       rule='the user, 18 Dec 2026: « les calculs de trajectoire ou d’itinéraire sur 40", doivent être optimisés » — a route request built the '
            'free-route neighbours twice, once at its level and once at its first retry level; K670 proves the graphs identical with the levels shared')
@@ -34234,14 +34234,14 @@ def k1949(c):
     c.eq([PL.level_hint(dict(request, allow_levels=False)), PL.level_hint(dict(request, alternative_levels='FL999'))], [None, None],
          'no level to try, or a level the plan refuses: no hint', what='none')
     seen, released = [], []
-    keep = PL.plan, PL._release_neighbours, PL.bound_result
+    keep = PL.plan, PL._trim_neighbours, PL.bound_result
 
     def fake(req, root):      # the second call fails inside plan
         seen.append(fra.LEVEL_HINT)
         if len(seen) == 2:
             raise ValueError('boom')
         return {}
-    PL.plan, PL._release_neighbours, PL.bound_result = fake, lambda: released.append(1), lambda r: r
+    PL.plan, PL._trim_neighbours, PL.bound_result = fake, lambda: released.append(1), lambda r: r
     try:
         PL.compute(request, 'unused', 'rad', 'fra')
         after = fra.LEVEL_HINT
@@ -34259,11 +34259,11 @@ def k1949(c):
             fra.LEVEL_HINT = None
         PL.compute(dict(request, allow_levels=False), 'unused', 'rad', 'fra')
     finally:
-        PL.plan, PL._release_neighbours, PL.bound_result = keep
+        PL.plan, PL._trim_neighbours, PL.bound_result = keep
         fra.LEVEL_HINT = None
     c.eq(seen, [PL.level_hint(request)] * 2 + [frozenset((350, 330)), None], 'during plan: the levels of the request, those of the click when it set them, '
          'none without levels to try', what='during')
-    c.eq((after, after_error, kept, len(released)), (None, None, frozenset((350, 330)), 2), 'after: taken back and the neighbours released (also on an '
+    c.eq((after, after_error, kept, len(released)), (None, None, frozenset((350, 330)), 2), 'after: taken back and the neighbours trimmed (also on an '
          'error); the levels of a click are left to it', what='after')
 
 
