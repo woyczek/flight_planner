@@ -40,6 +40,7 @@ TOKEN = re.compile(r'[0-9a-f]{16}')
 AT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
 SET_KEYS = {'action', 'sha256', 'page', 'icao', 'print', 'verdict'}
 PAGE_KEYS = {'action', 'sha256', 'page', 'icao'}      # `withdraw` and `withdraw-undo`
+# SOG-0947: each of the two may carry `drawing` (AC.DRAWINGS): the sheet judged is (sha256, page, drawing); ABSENT = the page itself
 MAX_SPAN = 5.0      # degrees: a chart that covers more than this, in longitude or latitude, is not a chart of an aerodrome
 FRAME_KEYS = {'frame', 'box', 'corners'}
 
@@ -52,6 +53,8 @@ def print_of(e):
     """The print of an index entry: the SHA-256 of what defines its card (key, aerodrome, the calage's origin, method, box and corners, the cause): equal on every workstation that reads the same chart."""
     g = e['georef']
     body = [e['sha256'], e['page'], e['aerodrome'], None if g is None else [g['origin'], g['method'], g.get('box'), g.get('corners')], e.get('why')]
+    if 'drawing' in e:      # a page keeps the print it had; the plan sheet of the page has its own
+        body += [e['drawing'], e['drawingBox']]
     return hashlib.sha256(json.dumps(body, ensure_ascii=True, separators=(',', ':')).encode('ascii')).hexdigest()
 
 
@@ -78,6 +81,11 @@ def _manual(g):
     return rec if quad_ok(rec['corners']) else None
 
 
+def _drawing_ok(a):
+    """No `drawing`, or one of the closed list (SOG-0947): a word outside it refuses the whole gesture, it is never read as the page."""
+    return 'drawing' not in a or (isinstance(a['drawing'], str) and a['drawing'] in AC.DRAWINGS)
+
+
 def check(a):
     """Argument check (→ 400 if None): { action: 'undo', token } or { action: 'set', sha256, page, icao, print, verdict, georef? } (georef only and always with 'manual'), at most 4 KiB once serialised."""
     if not isinstance(a, dict):
@@ -93,19 +101,19 @@ def check(a):
         import charts_tracks
         return charts_tracks.check(a)
     if a.get('action') in ('withdraw', 'withdraw-undo'):
-        if set(a) != PAGE_KEYS:
+        if set(a) - {'drawing'} != PAGE_KEYS or not _drawing_ok(a):
             return None
         sha, page, icao = a['sha256'], a['page'], a['icao']
-        return {k: a[k] for k in PAGE_KEYS} if (isinstance(sha, str) and AC.SHA.fullmatch(sha) and isinstance(icao, str) and AC.ICAO.fullmatch(icao) and type(page) is int and 1 <= page <= AC.MAX_PAGE) else None
+        return {k: a[k] for k in PAGE_KEYS | {'drawing'} if k in a} if (isinstance(sha, str) and AC.SHA.fullmatch(sha) and isinstance(icao, str) and AC.ICAO.fullmatch(icao) and type(page) is int and 1 <= page <= AC.MAX_PAGE) else None
     if a.get('action') == 'undo':
         return {'action': 'undo', 'token': a['token']} if set(a) == {'action', 'token'} and isinstance(a['token'], str) and TOKEN.fullmatch(a['token']) else None
-    if a.get('action') != 'set' or not SET_KEYS <= set(a) <= SET_KEYS | {'georef'}:
+    if a.get('action') != 'set' or not SET_KEYS <= set(a) <= SET_KEYS | {'georef', 'drawing'} or not _drawing_ok(a):
         return None
     sha, page, icao, pr, verdict = (a[k] for k in ('sha256', 'page', 'icao', 'print', 'verdict'))
     if not (isinstance(sha, str) and AC.SHA.fullmatch(sha) and isinstance(pr, str) and AC.SHA.fullmatch(pr) and isinstance(icao, str) and AC.ICAO.fullmatch(icao)
             and type(page) is int and 1 <= page <= AC.MAX_PAGE and verdict in VERDICTS and ('georef' in a) == (verdict == 'manual')):
         return None
-    out = {k: a[k] for k in SET_KEYS}
+    out = {k: a[k] for k in SET_KEYS | {'drawing'} if k in a}
     if verdict == 'manual':
         rec = _manual(a['georef'])
         if rec is None:
@@ -116,7 +124,9 @@ def check(a):
 
 def _entry_ok(x):
     """A verdict of the file, revalidated (AC.Refused when it is not)."""
-    AC._exact(x, ('sha256', 'page', 'icao', 'print', 'verdict', 'at'), ('georef', 'was'))
+    AC._exact(x, ('sha256', 'page', 'icao', 'print', 'verdict', 'at'), ('georef', 'was', 'drawing'))
+    if 'drawing' in x and (not isinstance(x['drawing'], str) or x['drawing'] not in AC.DRAWINGS):
+        raise AC.Refused('bad-value')
     AC._text(x['sha256'], AC.SHA, 64)
     AC._text(x['print'], AC.SHA, 64)
     AC._text(x['icao'], AC.ICAO, 5)
@@ -144,6 +154,8 @@ def lose(out, x):
                 k[name] = x[name]
         if type(x.get('page')) is int and 1 <= x['page'] <= AC.MAX_PAGE:
             k['page'] = x['page']
+        if x.get('drawing') in AC.DRAWINGS:
+            k['drawing'] = x['drawing']
     if ('icao' in k or ('sha256' in k and 'page' in k)) and len(out.get('lost', ())) < NAMED:
         out.setdefault('lost', []).append(k)
 
@@ -207,7 +219,7 @@ def load(data):
         except AC.Refused:
             lose(out, x)
             continue
-        key = (x['sha256'], x['page'])
+        key = AC.key_of(x)
         if key in out['entries']:
             lose(out, x)
         else:
@@ -233,7 +245,7 @@ def keep_judged(data, previous, derived, listed):
     known, blind = got['entries'], got['refused'] is not None
     kept = 0
     for e in previous['pages']:
-        key = (e['sha256'], e['page'])
+        key = AC.key_of(e)
         v = known.get(key)
         if e['state'] != 'current' or not (blind or applies(e, v)):
             continue
@@ -312,7 +324,9 @@ def calages(data):
     out = {}
     for x in doc['calages'][:MAX_ENTRIES]:
         try:
-            AC._exact(x, ('sha256', 'page', 'print', 'georef'))
+            AC._exact(x, ('sha256', 'page', 'print', 'georef'), ('drawing',))
+            if 'drawing' in x and x['drawing'] not in AC.DRAWINGS:
+                continue
             AC._text(x['sha256'], AC.SHA, 64)
             AC._text(x['print'], AC.SHA, 64)
             AC._int(x['page'], 1, AC.MAX_PAGE)
@@ -321,12 +335,12 @@ def calages(data):
                 continue
         except AC.Refused:
             continue
-        out[(x['sha256'], x['page'], x['print'])] = x['georef']
+        out[(*AC.key_of(x), x['print'])] = x['georef']
     return out
 
 
 def _calage_body(held):
-    rows = [{'sha256': s, 'page': n, 'print': p, 'georef': held[(s, n, p)]} for s, n, p in sorted(held)]
+    rows = [{'sha256': k[0], 'page': k[1], 'print': k[-1], 'georef': held[k], **({'drawing': k[2]} if len(k) == 4 else {})} for k in sorted(held)]
     return json.dumps({'schema': SCHEMA, 'calages': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
@@ -339,7 +353,7 @@ def _keep_calage(data, entries, key, pr, georef):
         held[(*key, pr)] = georef
         body = _calage_body(held)
         if len(held) > MAX_ENTRIES or len(body) > MAX_CALAGES:      # only then: the calages of verdicts that are no longer the page's go
-            body = _calage_body({k: g for k, g in held.items() if k[:2] == key or (entries.get(k[:2]) or {}).get('print') == k[2]})
+            body = _calage_body({k: g for k, g in held.items() if k[:-1] == key or (entries.get(k[:-1]) or {}).get('print') == k[-1]})
         why = _replace(data, CALAGES, body, MAX_CALAGES)
     if why:
         say_unread('Calage jugé non gardé', data, [(CALAGES, why, os.path.join(AC._under(data, AC.FOLDER), CALAGES))])
@@ -380,7 +394,7 @@ def _card(data, doc, key):
     """The card of the page `key` as the queue now says it (the verdicts and the delivered ones read again), or None when the page is not a current one."""
     import charts_delivery as D
     import charts_queue
-    e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
+    e = next((x for x in doc['pages'] if AC.key_of(x) == key and x['state'] == 'current'), None)
     return charts_queue.card(e, ctx=D.context(data)) if e else None
 
 
@@ -390,7 +404,7 @@ def _now():
 
 def _taken_back(e, key, icao, kind, pr):
     """The entry `withdrawn` of the verdict `kind` on the page `key`: the next export writes it, so that the verdict leaves whatever already holds it."""
-    return {'sha256': key[0], 'page': key[1], 'icao': icao, 'print': pr or print_of(e), 'verdict': 'withdrawn', 'was': kind, 'at': _now()}
+    return {'sha256': key[0], 'page': key[1], 'icao': icao, 'print': pr or print_of(e), 'verdict': 'withdrawn', 'was': kind, 'at': _now(), **({'drawing': key[2]} if len(key) == 3 else {})}
 
 
 def _mark(e, v):
@@ -402,6 +416,8 @@ def _mark(e, v):
 def _given_back(e, x):
     """The verdict of the entry `x` of the export, as the owner's own again."""
     out = {'sha256': x['sha256'], 'page': x['page'], 'icao': x['icao'], 'print': x.get('print') or print_of(e), 'verdict': x['kind'], 'at': _now()}
+    if x.get('drawing'):
+        out['drawing'] = x['drawing']
     if x['kind'] == 'withdrawn':
         out['was'] = x['was']
     if x['kind'] == 'manual':
@@ -422,8 +438,8 @@ def _withdraw(data, doc, entries, args):
     `no-delivered` (nothing to take away), `local-verdict` (saved over another delivered verdict), `export-unread` (nobody can say what is under it), `exported` (the withdrawal is in the export).
     → { ok: True, card, token?, withdrawTo? } | { ok: False, reason }."""
     import charts_delivery as D
-    key = (args['sha256'], args['page'])
-    e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
+    key = AC.key_of(args)
+    e = next((x for x in doc['pages'] if AC.key_of(x) == key and x['state'] == 'current'), None)
     if e is None or e['aerodrome'] != args['icao']:
         return {'ok': False, 'reason': 'unknown'}
     ctx, cur, token, back = D.context(data), entries.get(key), None, None
@@ -526,7 +542,7 @@ def run(job, args, ctx):
             else:
                 import charts_delivery as D
                 ctx = D.context(data)
-                e = next((p for p in doc['pages'] if (p['sha256'], p['page']) == key and p['state'] == 'current'), None)
+                e = next((p for p in doc['pages'] if AC.key_of(p) == key and p['state'] == 'current'), None)
                 pr = _mark(e, after) or after['print']
                 x = ctx['export'].get(key)
                 saved = x is not None and x['kind'] != 'withdrawn' and D.takes_back(e, after['verdict'], pr, x)
@@ -537,8 +553,8 @@ def run(job, args, ctx):
                     del entries[key]
             token = None
         else:
-            key = (args['sha256'], args['page'])
-            e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
+            key = AC.key_of(args)
+            e = next((x for x in doc['pages'] if AC.key_of(x) == key and x['state'] == 'current'), None)
             if e is None or e['aerodrome'] != args['icao']:
                 return {'ok': False, 'reason': 'unknown'}
             import charts_delivery as D
@@ -548,7 +564,7 @@ def run(job, args, ctx):
                 return {'ok': False, 'reason': 'changed'}
             if args['verdict'] in ('good', 'bad') and e['georef'] is None and args['print'] == print_of(e):      # no calage read here and none shown: nothing to judge
                 return {'ok': False, 'reason': 'no-calage'}
-            after = {k: args[k] for k in ('sha256', 'page', 'icao', 'print', 'verdict', 'georef') if k in args} | {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+            after = {k: args[k] for k in ('sha256', 'page', 'icao', 'print', 'verdict', 'georef', 'drawing') if k in args} | {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
             before = entries.get(key)
             entries[key] = after
             token = secrets.token_hex(8)

@@ -36,6 +36,7 @@ SCHEMA = 1
 MAX_ENTRIES = 50000      # the ceiling of Sécurisation; the author's index holds 4 015 current pages, the largest entry (a manual calage) ~520 bytes: the bytes bind first, with a margin of four
 MAX_FILE = 8 * 1024 * 1024
 MAX_LIST = 2000
+RUNWAY = 'automatic_runway_thresholds'      # the calage of the plan under a VAC by the thresholds of a runway (SOG-0947): a « good » on it is delivered like the points', with its method said
 POINTS = 'automatic_points_fit'      # the calage by the named points (tools/iac_graticule.py fit_points): a « good » on it is delivered like the grid's, with its method said
 NEED = {'good': ('print', 'georef'), 'bad': ('print',), 'manual': ('georef',), 'not-a-map': (), 'withdrawn': ('was',)}
 SHOWN = re.compile(r'(?:[A-Za-z]:|https?|\\\\|//)', re.I)
@@ -71,8 +72,10 @@ def _entry_ok(x):
     need = NEED.get(kind) if isinstance(kind, str) else None
     if need is None:
         raise AC.Refused('bad-value')
-    AC._exact(x, ('sha256', 'page', 'icao', 'kind') + need, ('title', 'method'))
-    if 'method' in x and (kind != 'good' or x['method'] != 'points'):      # the method of a « good » that is not the grid's: the named points (16 Dec 2026); absent, the grid
+    AC._exact(x, ('sha256', 'page', 'icao', 'kind') + need, ('title', 'method', 'drawing'))
+    if 'drawing' in x and (not isinstance(x['drawing'], str) or x['drawing'] not in AC.DRAWINGS):
+        raise AC.Refused('bad-value')      # a word outside the closed list refuses the entry: never read as the page
+    if 'method' in x and (kind != 'good' or x['method'] not in ('points', 'runway') or (x['method'] == 'runway') != (x.get('drawing') == 'plan')):      # the method of a « good » that is not the grid's: the named points (16 Dec 2026); absent, the grid
         raise AC.Refused('bad-value')
     AC._text(x['sha256'], AC.SHA, 64)
     AC._text(x['icao'], AC.ICAO, 5)
@@ -106,7 +109,7 @@ def parse(raw):
         except AC.Refused:
             CV.lose(out, x)
             continue
-        key = (x['sha256'], x['page'])
+        key = AC.key_of(x)
         if key in out['entries']:
             CV.lose(out, x)
         else:
@@ -183,7 +186,7 @@ def context(data, root=None, known=None):
     """Everything that decides a card, read ONCE: the owner's verdicts (`local`), the delivered ones, the export, the titles of the delivered ones (for `edition`)."""
     known, deliv, exp = known or CV.load(data), read_delivered(root), read_export(data)
     titles = {}
-    for (sha, page), d in deliv['entries'].items():
+    for (sha, page, *_drawing), d in deliv['entries'].items():
         if 'title' in d:
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
     lost = {'verdicts': known.get('lost', []), 'export': exp.get('lost', []), 'delivered': deliv.get('lost', [])}
@@ -200,15 +203,19 @@ def export_of(le, title=None, e=None):
     """The entry of the file for a verdict of the owner (the file `verdicts.json`): no instant, no print for what does not judge a calage."""
     k = le['verdict']
     out = {'sha256': le['sha256'], 'page': le['page'], 'icao': le['icao'], 'kind': k}
+    if le.get('drawing'):
+        out['drawing'] = le['drawing']      # the plan sheet of the page: its own entry, never the page's
     if k in ('good', 'bad'):
         out['print'] = le['print']
     if k == 'good':      # the calage that was judged: the page's own, when it is a calage of the grid or of the named points with its frame (else a « good » is not exported: nothing to carry)
         g = e['georef'] if e is not None else None
-        if g is None or g['origin'] != 'automatic' or g['method'] not in ('automatic_graticule_fit', POINTS) or 'corners' not in g:
+        if g is None or g['origin'] != 'automatic' or g['method'] not in ('automatic_graticule_fit', POINTS, RUNWAY) or 'corners' not in g:
             return None
         out['georef'] = {x: g[x] for x in ('frame', 'box', 'corners')}
         if g['method'] == POINTS:      # the owner's verdict on his calage by the named points is delivered as it is; the method is said so that the other workstation does not call it the grid's
             out['method'] = 'points'
+        if g['method'] == RUNWAY:      # the same for the plan calibrated by the thresholds of a runway
+            out['method'] = 'runway'
     elif k == 'manual':
         out['georef'] = {x: le['georef'][x] for x in ('frame', 'box', 'corners')}
     elif k == 'withdrawn':
@@ -237,7 +244,7 @@ def takes_back(e, was, pr, x):
 def beneath(e, mine, ctx):
     """What is under the verdict `mine` of the owner on the page `e`, when `mine` is NEWER than it: `('export', x)` (the saved one), `('delivered', d)`, `(None, None)` (nothing: never saved); None when `mine` is
     itself what is delivered or saved, so that taking it away is a withdrawal. The one rule of the card (`withdrawTo`) and of the gesture (SOG-0938: the verdict SHOWN is taken away, what was under it comes back)."""
-    key = (e['sha256'], e['page'])
+    key = AC.key_of(e)
     d, x = (h if h is not None and h['icao'] == e['aerodrome'] else None for h in (ctx['delivered'].get(key), ctx['export'].get(key)))
     pr = mark_of(e, {'kind': mine['verdict'], 'georef': mine.get('georef'), 'print': mine['print']})
     if any(h is not None and h['kind'] != 'withdrawn' and takes_back(e, mine['verdict'], pr, h) for h in (d, x)):
@@ -268,7 +275,7 @@ def shown_georef(d):
     g = d['georef']
     if d['kind'] == 'manual':
         return CV._manual(g)
-    return {'origin': 'automatic', 'method': POINTS if d.get('method') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
+    return {'origin': 'automatic', 'method': {'points': POINTS, 'runway': RUNWAY}.get(d.get('method'), 'automatic_graticule_fit'), 'datum': 'WGS84', **{k: g[k] for k in ('frame', 'box', 'corners')}}
 
 
 def with_georef(e, g):
@@ -296,11 +303,11 @@ def judged(e, lv, ctx):
         return e
     if lv['verdict'] not in ('good', 'bad') or lv['icao'] != e['aerodrome']:
         return None
-    kept = ctx['calages'].get((e['sha256'], e['page'], lv['print']))      # the calage that was judged, kept beside the verdicts (SOG-0938)
+    kept = ctx['calages'].get((*AC.key_of(e), lv['print']))      # the calage that was judged, kept beside the verdicts (SOG-0938)
     if kept is not None and lv['print'] == CV.print_of(with_georef(e, kept)):
         return with_georef(e, kept)
     for held in (ctx['delivered'], ctx['export']):
-        d = held.get((e['sha256'], e['page']))
+        d = held.get(AC.key_of(e))
         if d is not None and d['icao'] == e['aerodrome'] and d['kind'] in ('good', 'manual'):
             seen = with_georef(e, shown_georef(d))
             if lv['print'] == CV.print_of(seen):
@@ -310,7 +317,7 @@ def judged(e, lv, ctx):
 
 def resolve(e, ctx):
     """`(verdict, notApplied)` of the index entry `e`: the verdict in the form of the owner's own (with `source`: `local` | `delivered`), or None; `notApplied`: `print` | `edition` | `no-airport` | `too-far` | None."""
-    key = (e['sha256'], e['page'])
+    key = AC.key_of(e)
     lv = ctx['local'].get(key)
     seen = judged(e, lv, ctx) if lv is not None else None
     if seen is not None:      # a verdict on the delivered calage of a page with none here carries that calage: its card and the Map know what was judged
@@ -356,7 +363,7 @@ def leaving(le, e, ctx):
 
 def fields(e, ctx):
     """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `localOnly`, `deliveredBehind`, `withdrawal`, `notApplied`)."""
-    key = (e['sha256'], e['page'])
+    key = AC.key_of(e)
     v, na = resolve(e, ctx)
     x = {}
     if v is not None:
@@ -407,7 +414,7 @@ def plan(data, ctx=None):
         paths = {'index': os.path.join(folder, AC.NAME), 'verdicts': os.path.join(folder, CV.NAME), 'export': os.path.join(folder, NAME), 'delivered': suite_path()}
         CV.say_unread('Calages à livrer non lus', data, [(x['file'], x['why'], paths[x['file']]) for x in cause])
         return {'ok': False, 'reason': 'busy' if [x['why'] for x in cause] == ['busy'] else 'unavailable', 'cause': cause}
-    pages = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
+    pages = {AC.key_of(x): x for x in doc['pages'] if x['state'] == 'current'}
     final, items, local_only, same = dict(ctx['delivered']), [], 0, set()
     for key, le in sorted(ctx['local'].items()):
         e = pages.get(key)
@@ -479,6 +486,8 @@ def delivery(data, root=None):
     for key, ex, _st in p['items']:
         e = p['pages'][key]
         row = {'sha256': ex['sha256'], 'page': ex['page'], 'icao': ex['icao'], 'verdict': ex['kind'], 'kind': e['genres'][0]}
+        if ex.get('drawing'):
+            row['drawing'] = ex['drawing']
         if ex['kind'] == 'withdrawn':
             row['was'] = ex['was']
         if e['titleFrom'] == 'page':
@@ -498,7 +507,7 @@ def causes(ctx, pages):
             continue
         cards = []
         for k in ctx['lost'][file]:
-            e = pages.get((k.get('sha256'), k.get('page')))
+            e = pages.get((k.get('sha256'), k.get('page'), *([k['drawing']] if 'drawing' in k else [])))
             icao = k.get('icao') or (e['aerodrome'] if e else None)
             if not icao or not AC.ICAO.fullmatch(icao):
                 continue

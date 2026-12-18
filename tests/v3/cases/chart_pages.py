@@ -4218,7 +4218,7 @@ def k1730(c):
     ccal, cwhy = G.fit(cdoc, west)
     c.ok(cwhy is None and ccal is not None and ccal['lon'][1] < 0 and ccal['lon'][3] < 0 and abs(ccal['lon'][1] + 0.5) < 1e-6, str((ccal, cwhy)), 'no letter: the aerodrome west of Greenwich gives the sign (000° 30\' is 0.5° WEST), a reading and not a deduction', what='split fit')
     c.eq((G.fit(cdoc, None)[1], G.fit(G.read(_graticule_page(lons=('000° 30’',), split=True)), west)[1]), ('no-position', 'few-graduations'), 'the aerodrome unknown: `no-position`; one longitude only: `few-graduations` — two defects, two words', what='split why')
-    c.eq(sorted(G.WHY + G.WHY_POINTS), sorted(_mod().CALAGE_WHY), 'the causes of the reader (the graticule\'s and the named points\') are the closed list of the chart file', what='closed list')
+    c.eq(sorted([*G.WHY, *G.WHY_POINTS, 'no-thresholds']), sorted(_mod().CALAGE_WHY), 'the causes of the reader (the graticule\'s and the named points\') and the plan\'s own, `no-thresholds` (SOG-0947), are the closed list of the chart file', what='closed list')
 
     at = {'AAAAA': (150, 250), 'BBBBB': (250, 300), 'CCCCC': (180, 400)}
     here = G.laid(cal, {n: _graticule_point(*p) for n, p in at.items()}, doc['size'])
@@ -4489,7 +4489,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5517,7 +5517,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'skewed-graduations', 'zone-not-read')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -8006,3 +8006,158 @@ def k1912(c):
     got = _cp_run(c, "const answer=" + json.dumps(answer) + ",pages=" + json.dumps(pages) + ";const api={aerodromes:async q=>[{icao:q.icao}],chartPages:async k=>pages};"
                   "const q=await CP.queue(async()=>answer,api,{links:['LFZZ']});return q.cards.map(x=>[x.links.length,x.linksMore===undefined?null:x.linksMore]);")
     c.eq(got, [[8, 4], [8, None], [8, 1]], 'twelve procedures: eight carried, four said; eight: no mark; nine: one said', what='more')
+
+
+
+
+_PLAN_BOX = [10, 20, 300, 260]
+_PLAN_GEO = {'origin': 'automatic', 'method': 'automatic_runway_thresholds', 'datum': 'WGS84', 'residual': 3.0, 'unit': 'pt', 'frame': 'bl', 'box': _PLAN_BOX,
+             'corners': [[1.0, 45.0], [1.01, 45.0], [1.01, 44.99], [1.0, 44.99]]}
+
+
+def _plan_pair(A, **plan):
+    """A VAC page of an invented aerodrome and its plan sheet (SOG-0947): same PDF, same page, `drawing: 'plan'`."""
+    s = sha('plan')
+    base = dict(sha256=s, page=1, aerodrome='LFZZ', genres=['VAC'], title='AD-2.LFZZ', titleFrom='file', genreFrom='published', cycle='2026-11-26')
+    return entry(A, **base, georef=None), entry(A, **base, **{'drawing': 'plan', 'drawingBox': list(_PLAN_BOX), 'georef': dict(_PLAN_GEO), **plan})
+
+
+@case('K1913', 'The plan under the map of a VAC is a second sheet of the page (SOG-0947, SPEC § 5 octies): the chart file takes `drawing: plan` with its `drawingBox` and a calage by the thresholds of a runway; '
+      'the key of an entry is (sha256, page) for the page and (sha256, page, drawing) for the plan, so the two live side by side; every shape that the contract does not name is refused', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026): the plan is a second sheet, never a patch of the page; AeroDB SPEC § 5 octies (closed list `plan`, ABSENT = the page)')
+def k1913(c):
+    A = _mod()
+    page, plan = _plan_pair(A)
+    doc = lambda *pages: raw(A, document(A, list(pages)))  # noqa: E731
+    got = A.parse(doc(page, plan))
+    c.eq([(x['page'], x.get('drawing')) for x in got['pages']], [(1, None), (1, 'plan')], 'a page and its plan live side by side, the page first', what='both')
+    c.eq(([A.key_of(x) for x in got['pages']], A.key_of(plan)[2]), ([(page['sha256'], 1), (page['sha256'], 1, 'plan')], 'plan'), 'the key of the page is the one of before; the plan adds its sheet', what='keys')
+    c.eq(A.serialise(A.parse(doc(page, plan))), A.serialise(A.parse(A.serialise(A.parse(doc(page, plan))))), 'the file reads back as it was written', what='round trip')
+    merged = A.merge([dict(page), dict(plan)], [], {}, [])
+    c.eq(sorted(len(k) for k in merged), [2, 3], 'two sources of the same page and its plan do not merge into one entry', what='merge')
+    no = lambda *pages: refuses(A, doc(*pages)) is not None  # noqa: E731
+    bad = lambda **kw: no(page, _plan_pair(A, **kw)[1])  # noqa: E731
+    c.eq(no(page, plan, plan), True, 'a second plan of the same page is a duplicate', what='duplicate')
+    for box in ('abcd', 5, None, ['a', 'b', 'c', 'd'], [[1], [2], [3], [4]], [0, 0, 1], {'x': 1}):      # a deposited file: a calage that is not a calage is refused with a closed code, never another exception
+        c.eq(bad(georef={**_PLAN_GEO, 'box': box}), True, f'a plan whose calage box is {box!r}: the file is refused', what='georef box')
+    c.eq(bad(drawing='chart'), True, 'a sheet outside the closed list is refused, never read as the page', what='word')
+    c.eq(no(page, {k: v for k, v in plan.items() if k != 'drawingBox'}), True, '`drawing` without its box', what='no box')
+    c.eq(no(page, {k: v for k, v in plan.items() if k != 'drawing'}), True, 'a box without `drawing`', what='no drawing')
+    c.eq(bad(drawingBox=[10, 20, 10.5, 260]), True, 'a box with no extent', what='flat box')
+    c.eq(bad(georef={**_PLAN_GEO, 'blank': [[20, 30, 100, 100]]}), True, 'a plan has no `blank`: nothing is left to patch, the plan IS the sheet', what='blank')
+    c.eq(bad(georef={**_PLAN_GEO, 'box': [0, 0, 595, 842]}), True, 'the box of the calage of a plan is the frame of the plan', what='box')
+    c.eq(no({**page, 'georef': dict(_PLAN_GEO)}), True, 'the thresholds fit a plan, never a page', what='method on a page')
+    c.eq(no({**plan, 'genres': ['IAC']}), True, 'a plan belongs to a VAC', what='genre')
+    ok = lambda **kw: not no(page, _plan_pair(A, **kw)[1])  # noqa: E731
+    c.eq((ok(georef=None, why='no-thresholds'), ok(georef=None, why='contradicted'), ok(georef=None, why='few-graduations')), (True, True, False), 'a plan with no calage says `no-thresholds` or `contradicted`, and no other cause', what='plan causes')
+    c.eq(no({**page, 'why': 'no-thresholds'}), True, '`no-thresholds` is the cause of a plan, not of a page', what='page cause')
+
+
+@case('K1914', 'A verdict on the plan of a VAC (SOG-0947): the queue serves the plan as its own card (`drawing: plan`, method `runway`, the frame of the plan as box), « Calage bon » on it leaves the page '
+      'as it was, the calage judged is kept under the plan\'s key, the export carries the plan as its own entry with its method and another workstation reads it from the delivered file; a gesture with a word '
+      'outside the closed list is refused', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026): the plan is a second sheet, judged by itself; the user eyeballs it before anything is delivered')
+def k1914(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    d = Data()
+    try:
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        s = sha('plan')
+
+        def reading(**plan):
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(raw(A, document(A, list(_plan_pair(A, **plan)))))
+
+        def cards():
+            return {x.get('drawing', ''): x for x in Q.queue(d.root)['cards']}
+
+        def mark(what, **kw):
+            args = {'action': 'set', 'sha256': s, 'page': 1, 'icao': 'LFZZ', 'print': cards()['plan']['print'], 'verdict': what, **kw}
+            ask = CV.check(args)
+            return None if ask is None else CV.run(_Job(), ask, {'data': d.root})
+        reading()
+        got = cards()
+        c.eq(sorted(got), ['', 'plan'], 'the queue serves the page and its plan as two cards', what='two cards')
+        shown = got['plan']
+        c.eq((shown['status'], shown['method'], shown['box'], shown['controlled'], shown['residualPt'], 'drawing' in got['']), ('pending', 'runway', _PLAN_BOX, True, 3.0, False),
+             'the plan: a calage by the thresholds of a runway, in the frame of the plan; the page has no `drawing`', what='plan card')
+        c.eq(mark('good', drawing='chart'), None, 'a sheet outside the closed list is refused by the check, never read as the page', what='bad word')
+        r = mark('good', drawing='plan')
+        c.eq((r['ok'], r['card']['status'], r['card']['drawing']), (True, 'verified', 'plan'), '« Calage bon » on the plan', what='good')
+        c.eq((cards()['']['status'], 'verdict' in cards()['']), ('uncalibrated', False), 'the page is as it was', what='page apart')
+        rows = json.load(open(d.path(*A.FOLDER, CV.NAME), encoding='utf-8'))['verdicts']
+        c.eq([(x['page'], x.get('drawing')) for x in rows], [(1, 'plan')], 'the verdict is kept with its sheet', what='verdict file')
+        keys = [(k[0] == s, len(k)) for k in CV.calages(d.root)]
+        c.eq(keys, [(True, 4)], 'the calage judged is kept under the key of the plan', what='kept')
+        reading(georef={**_PLAN_GEO, 'corners': [[x + 0.5, y] for x, y in _PLAN_GEO['corners']]})
+        c.eq((cards()['plan']['status'], cards()['plan']['georef']['corners']), ('verified', _PLAN_GEO['corners']), 'another reading: the card keeps the calage that was judged', what='kept card')
+        back = mark('bad', drawing='plan')
+        c.eq(back['card']['status'], 'refused', 'the owner changes their mind on the plan', what='bad')
+        CV.run(_Job(), {'action': 'undo', 'token': back['token']}, {'data': d.root})
+        c.eq(cards()['plan']['status'], 'verified', '« Annuler » gives the first back', what='undo')
+        os.makedirs(os.path.join(root, '.git'))
+        c.eq(D.deliver(d.root).get('written'), 1, 'the next export carries the plan', what='export')
+        held = D.parse(open(d.path(*A.FOLDER, D.NAME), 'rb').read())['entries']
+        c.eq(sorted(held), [(s, 1, 'plan')], 'as its own entry, never the page\'s', what='export key')
+        x = held[(s, 1, 'plan')]
+        c.eq((x['drawing'], x['kind'], x.get('method'), x['georef']['corners']), ('plan', 'good', 'runway', _PLAN_GEO['corners']), 'with its sheet, the method of its calage and the calage judged', what='export entry')
+        # another workstation: the delivered file is all it has
+        with open(D.suite_path(), 'wb') as f:
+            f.write(open(d.path(*A.FOLDER, D.NAME), 'rb').read())
+        for name in (CV.NAME, CV.CALAGES, D.NAME):
+            if os.path.exists(d.path(*A.FOLDER, name)):
+                os.remove(d.path(*A.FOLDER, name))
+        reading()
+        there = cards()
+        c.eq((there['plan'].get('verdict'), there['plan'].get('source'), there['plan']['status'], 'verdict' in there['']), ('good', 'delivered', 'verified', False), 'the delivered verdict applies to the plan and to nothing else', what='delivered')
+        tight = D.parse(D.body_of({(s, 1, 'plan'): {**x, 'drawing': 'chart'}}))
+        c.eq((tight['entries'], tight['dropped']), ({}, 1), 'a delivered row with a word outside the closed list is dropped, never read as the page', what='delivered word')
+    finally:
+        D.position = real_position
+        D.ROOT = saved
+        d.close()
+
+
+@case('K1915', 'The reader of AeroDB takes the plan (SOG-0947): the page verb\'s entry and the queue card carry `drawing: plan` (closed), the plan is never « the page calibrated » of a procedure sheet, the thresholds '
+      'method and the `no-thresholds` cause are in the closed lists, a plan card keeps its own key, and a word outside the list refuses what carries it', 'K', tags=('chart-pages',), static=True,
+      rule="The ergonomist (18 Dec 2026) and the lesson of SOG-0948: a key that the reader's closed list does not know refuses the aerodrome's whole answer; every new field is in the list at the same time")
+def k1915(c):
+    A = _mod()
+    page, plan = _plan_pair(A)
+    sheet = {**page, 'bytes': 1000, 'georef': {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 1.0, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1, 44], [2, 44], [2, 45], [1, 45]]}}
+    plan = {**plan, 'bytes': 1000}
+    res = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'pages': [sheet, plan]}
+    got = _cp_run(c, "const a=CP.accept(" + json.dumps(res) + ",'LFZZ');const r=CP.accept({...JSON.parse(" + json.dumps(json.dumps(res)) + "),pages:[" + json.dumps(page) + "," + json.dumps({**plan, 'drawing': 'chart'}) + "]},'LFZZ');"
+                   "const l=CP.link(a,[],'2026-11-26');return [a.state,a.pages.map(p=>p.drawing||''),a.pages[1].drawingBox,a.pages[1].georef.method,l.pages.map(p=>p.drawing||''),CP.overlay(l.pages),r.state,r.reason||'',CP.calageState(a.pages[1].georef)];")
+    c.eq(got[:4], ['ok', ['', 'plan'], _PLAN_BOX, 'automatic_runway_thresholds'], 'the entry of the plan is read whole, with its box and its method', what='entry')
+    c.eq(got[5], {'sha256': page['sha256'], 'page': 1, 'origin': 'automatic'}, 'the page calibrated of a sheet is the page\'s: the plan never makes a second or a replacement', what='overlay')
+    c.eq(got[6:8], ['refused', 'bad-entry'], 'a sheet outside the closed list refuses the aerodrome\'s answer', what='word')
+    c.eq(got[8], {'state': 'automatic', 'how': 'runway'}, 'a calage by the thresholds is automatic and says how', what='state')
+    card = {'sha256': page['sha256'], 'page': 1, 'icao': 'LFZZ', 'kind': 'VAC', 'status': 'pending', 'method': 'runway', 'controlled': True, 'residualPt': 3.0, 'drawing': 'plan', 'bytes': 1000,
+            'georef': {'frame': 'bl', 'box': _PLAN_BOX, 'corners': _PLAN_GEO['corners']}, 'box': _PLAN_BOX, 'print': 'a' * 64}
+    nothing = {**card, 'status': 'uncalibrated', 'georef': None, 'cause': 'no-thresholds', 'method': None}
+    del nothing['method'], nothing['controlled'], nothing['residualPt']
+    answer = lambda *cards: {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': list(cards), 'stale': 0, 'truncated': 0, 'verdictsDropped': 0,  # noqa: E731
+                             'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+    page_card = {k: v for k, v in card.items() if k not in ('drawing', 'method', 'controlled', 'residualPt')} | {'status': 'uncalibrated', 'georef': None}
+    page_card.pop('box')
+    cases = {'both': answer(page_card, card), 'cause': answer(page_card, nothing), 'word': answer({**card, 'drawing': 'chart'}),
+             'method on a page': answer({k: v for k, v in card.items() if k != 'drawing'}), 'cause on a page': answer({**page_card, 'cause': 'no-thresholds'})}
+    out = _cp_run(c, "const o={};const R=" + json.dumps(cases) + ";for(const k of Object.keys(R)){const q=CP.acceptQueue(R[k]);o[k]=[q.state,q.cards?q.cards.length:0,q.cardsDropped||0];}return o;")
+    c.eq(out, {'both': ['ok', 2, 0], 'cause': ['ok', 2, 0], 'word': ['ok', 0, 1], 'method on a page': ['ok', 0, 1], 'cause on a page': ['ok', 0, 1]},
+         'the queue keeps a plan card beside its page card; a sheet outside the list, the thresholds on a page and `no-thresholds` on a page are dropped and counted', what='queue')
+    row = {'sha256': page['sha256'], 'page': 1, 'icao': 'LFZZ', 'verdict': 'good', 'kind': 'VAC', 'drawing': 'plan'}
+    plan_rows = lambda *rows: {'ok': True, 'repo': True, 'dropped': {'local': 0, 'delivered': 0, 'export': 0}, 'toExport': len(rows), 'exported': 0, 'delivered': 0, 'localOnly': 0, 'entries': list(rows), 'truncated': 0}  # noqa: E731
+    seen = _cp_run(c, "const a=CP.acceptDelivery(" + json.dumps(plan_rows(row)) + "),b=CP.acceptDelivery(" + json.dumps(plan_rows({**row, 'drawing': 'chart'})) + ");return [a.state,(a.entries||[]).map(e=>e.drawing),b.state];")
+    c.eq(seen, ['ok', ['plan'], 'refused'], 'a row of the delivery plan names its sheet; a word outside the list refuses the answer', what='delivery')

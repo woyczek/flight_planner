@@ -1,0 +1,43 @@
+"""The second sheet of a VAC page, the plan of the aerodrome (SOG-0947, SPEC § 5 octies): the closed list of the sheets, the key of an entry and the checks of the plan's fields.
+
+Pure functions, standard library only, no file, no network. `tools/aero_charts.py` is the one reader of the chart file and calls `check` from `check_entry`; the verdicts, the export, the queue
+read the key from there (`AC.key_of`). Kept apart so that the reader stays under its line ceiling and the contract reads in one place."""
+
+DRAWINGS = ('plan',)      # a drawing of a page other than the page itself. ABSENT = the page
+THRESHOLDS = 'automatic_runway_thresholds'      # the calage of a plan by the thresholds of a runway: a plan's only
+PLAN_CAUSES = ('no-thresholds', 'contradicted')      # why a plan has no calage; `no-thresholds` is a plan's only
+
+
+def key_of(e):
+    """The identity of an entry, of a verdict, of a row of an export: (sha256, page) for the page itself, (sha256, page, drawing) for another sheet of it. A key of two is the one that every reader had
+    before, so nothing that held a page changes."""
+    return (e['sha256'], e['page'], e['drawing']) if 'drawing' in e else (e['sha256'], e['page'])
+
+
+def order_of(e):
+    """The order of the file: the aerodrome, the PDF, the page, then the page itself before its plan."""
+    return (e['aerodrome'], e['sha256'], e['page'], e.get('drawing', ''))
+
+
+def check(e, refused, number, limit):
+    """Raises `refused(code)` for an entry `e` (its shape already closed) whose sheet fields are not the contract's: `drawing` and `drawingBox` together, a sheet of the list on a VAC, a box of some extent, a calage with
+    no `blank` and whose box is the plan's frame, the thresholds and `no-thresholds` on a plan only, and no cause but the two of a plan."""
+    plan = 'drawing' in e
+    if plan != ('drawingBox' in e):
+        raise refused('bad-shape')
+    g = e['georef']
+    if not plan:
+        if isinstance(g, dict) and g.get('method') == THRESHOLDS or e.get('why') == 'no-thresholds':
+            raise refused('bad-value')      # the thresholds fit a plan, never a page
+        return
+    b = e['drawingBox']
+    if e['drawing'] not in DRAWINGS or e['genres'] != ['VAC'] or not isinstance(b, list) or len(b) != 4:
+        raise refused('bad-value')
+    for v in b:
+        number(v, -limit, limit)
+    if not (b[2] - b[0] >= 1 and b[3] - b[1] >= 1):
+        raise refused('bad-value')
+    if isinstance(g, dict) and ('blank' in g or ('box' in g and any(abs(x - y) > 1e-3 for x, y in zip(g['box'], b)))):
+        raise refused('bad-value')      # the calage of the plan is the plan's own: its box is the frame of the plan, nothing is left to patch
+    if 'why' in e and e['why'] not in PLAN_CAUSES:
+        raise refused('bad-value')

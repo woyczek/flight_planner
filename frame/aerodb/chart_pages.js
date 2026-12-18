@@ -11,7 +11,7 @@
     METHODS = {
       native: ['four-corner-projected-affine', 'four-corner-geographic-affine'],
       manual: ['manual-references'],
-      automatic: ['automatic_graticule_fit', 'automatic_points_fit']
+      automatic: ['automatic_graticule_fit', 'automatic_points_fit', 'automatic_runway_thresholds']
     },
     DATUMS = ['WGS84', 'SWEREF99'],
     CAUSE_CODES = ['absent', 'old',
@@ -20,11 +20,12 @@
     UNITS = ['metre', 'degree', 'pt'],
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
     CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale',
-      'base-unreadable', 'zone-not-read'
+      'base-unreadable', 'zone-not-read', 'no-thresholds'
     ],
     HOW = {
       automatic_graticule_fit: 'graticule',
-      automatic_points_fit: 'points'
+      automatic_points_fit: 'points',
+      automatic_runway_thresholds: 'runway'
     },
     // published: the kind that a published file name says (the local charts of the eAIP, SOG-0843)
     GENRE_FROM = ['catalogue', 'review', 'published', 'none'],
@@ -132,7 +133,7 @@
     if (!plain(e)) return null;
     const keys = Object.keys(e);
     if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed', 'cause',
-          'tracks'
+          'tracks', 'drawing', 'drawingBox'
         ]
         .includes(k)))
       return null;
@@ -153,6 +154,8 @@
     if (own(e, 'why') && (!CALAGE_WHY.includes(e.why) || cal !== null)) return null;
     if (own(e, 'confirmed') && (!int(e.confirmed, 0, 5000) || cal?.origin !== 'automatic')) return null;
     if (own(e, 'cause') && (![...Q_CAUSES, 'not-a-map', 'bad'].includes(e.cause) || e.georef?.corners)) return null;
+    if (own(e, 'drawing') !== own(e, 'drawingBox') || own(e, 'drawing') && (e.drawing !== 'plan' || !boxOk(e.drawingBox) || !g.includes(
+        'VAC'))) return null; // feuille : `plan` seul (liste fermée), sa boîte avec elle
     const out = {
       sha256: e.sha256,
       page: e.page,
@@ -171,6 +174,10 @@
     if (own(e, 'cause')) out.cause = e.cause;
     if (own(e, 'confirmed')) out.confirmed = e.confirmed;
     if (own(e, 'tracks')) out.tracks = e.tracks; // le verdict du pilote sur les tracés trouvés de la page (SOG-0960), à part du calage
+    if (own(e, 'drawing')) Object.assign(out, {
+      drawing: e.drawing,
+      drawingBox: [...e.drawingBox]
+    }); // la seconde feuille d'une VAC : le plan du terrain (SPEC § 5 octies)
     return out;
   }
 
@@ -196,7 +203,7 @@
       seen = new Set();
     for (const e of res.pages) {
       const p = entry(e, icao),
-        key = p && `${p.sha256}:${p.page}`;
+        key = p && `${p.sha256}:${p.page}:${p.drawing || ''}`;
       if (!p || seen.has(key)) return {
         state: 'refused',
         reason: 'bad-entry'
@@ -226,7 +233,8 @@
 
   /** La page à superposer pour une fiche : la SEULE page courante calée (l'une des trois origines) parmi celles qui lui sont liées, quand elle porte le cadre de son calage (`corners`) et la taille de son original (`bytes`) ; null s'il n'y en a aucune ou plusieurs (jamais choisie), ou si la seule ne peut pas être dessinée. */
   function overlay(attached) {
-    const cal = attached.filter(p => p.state === 'current' && p.georef !== null);
+    const cal = attached.filter(p => p.state === 'current' && p.georef !== null && !own(p,
+      'drawing')); // le plan est une feuille à part : jamais « la page calée » de la fiche
     // lot 3 : la seule page calée doit aussi porter le cadre de son calage et la taille de son original, sinon elle n'est pas dessinée (jamais une autre à sa place)
     return cal.length === 1 && cal[0].georef.corners && cal[0].bytes ? {
       sha256: cal[0].sha256,
@@ -978,15 +986,15 @@
      réponse), puis les terrains joints à leur nom et à leur position par la base. Aucune valeur lue ne devient un chemin, une commande ou du HTML (l'écran écrit par esc() ou textContent). */
   const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
-    Q_METHODS = ['publisher', 'grid', 'manual', 'points'],
+    Q_METHODS = ['publisher', 'grid', 'manual', 'points', 'runway'],
     Q_CAUSES = ['base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale',
       'points-disagree',
-      'skewed-graduations', 'zone-not-read'
+      'skewed-graduations', 'zone-not-read', 'no-thresholds'
     ],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks'
+      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1029,7 +1037,9 @@
     if (own(c, 'bytes') && !int(c.bytes, 1, MAX_BYTES)) return null;
     if (own(c, 'titleFrom') && !['page', 'file'].includes(c.titleFrom) || own(c, 'tracks') && !['good', 'bad'].includes(c.tracks))
       return null;
-    if (own(c, 'method') && !Q_METHODS.includes(c.method)) return null;
+    if (own(c, 'method') && !Q_METHODS.includes(c.method) || own(c, 'drawing') && c.drawing !== 'plan' || (c.method === 'runway' || c
+        .cause === 'no-thresholds') && c.drawing !== 'plan')
+      return null; // la feuille, liste fermée ; « seuils de piste » est celle du plan
     if (own(c, 'controlled') && c.controlled !== true) return null;
     if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;
     if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
@@ -1109,7 +1119,7 @@
     let cardsDropped = 0;
     for (const c of res.cards) {
       const k = queueCard(c),
-        key = k && `${k.sha256}:${k.page}`;
+        key = k && `${k.sha256}:${k.page}:${k.drawing || ''}`;
       if (!k || seen.has(key)) {
         cardsDropped++;
         continue;
@@ -1190,7 +1200,8 @@
       reason: 'bad-args'
     } : send(chartsJob, {
       action: 'set',
-      ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef'].filter(k => own(v, k)).map(k => [k, v[k]]))
+      ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef', 'drawing'].filter(k => own(v, k)).map(k => [k, v[
+        k]]))
     }, false, launcher),
     verdictUndo = async (chartsJob, token, launcher) => typeof token !== 'string' ? {
       state: 'refused',
@@ -1208,8 +1219,10 @@
     D_REASONS = ['busy', 'no-repo', 'nothing', 'too-many', 'too-large', 'invalid', 'bad-file', 'unavailable', 'unwritable'];
 
   function deliveryRow(r) {
-    if (!plain(r) || !D_ROW.every(k => own(r, k)) || !Object.keys(r).every(k => D_ROW.includes(k) || ['was', 'name', 'runway'].includes(
-        k))) return null;
+    if (!plain(r) || !D_ROW.every(k => own(r, k)) || !Object.keys(r).every(k => D_ROW.includes(k) || ['was', 'name', 'runway', 'drawing']
+        .includes(
+          k))) return null;
+    if (own(r, 'drawing') && r.drawing !== 'plan') return null;
     if (typeof r.sha256 !== 'string' || !SHA.test(r.sha256) || !int(r.page, 1, MAX_PAGE) || typeof r.icao !== 'string' || !ICAO.test(r
         .icao) || !D_KINDS.includes(r.verdict) ||
       !GENRES.includes(r.kind) || own(r, 'was') !== (r.verdict === 'withdrawn') || own(r, 'was') && !Q_KINDS.includes(r.was)) return null;
@@ -1357,7 +1370,7 @@
     reason: 'bad-args'
   } : send(chartsJob, {
     action,
-    ...Object.fromEntries(['sha256', 'page', 'icao'].filter(k => own(v, k)).map(k => [k, v[k]]))
+    ...Object.fromEntries(['sha256', 'page', 'icao', 'drawing'].filter(k => own(v, k)).map(k => [k, v[k]]))
   }, action === 'withdraw' ? 'may' : true, launcher); // jeton : seulement au retrait d'un verdict jamais enregistré
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {

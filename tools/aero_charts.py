@@ -27,6 +27,8 @@ import threading
 import time
 
 import safe_json      # the common strict reader of the untrusted JSON files (K469: no guard of its own around a json.load in tools/)
+import aero_charts_plan as PLAN      # the second sheet of a VAC, the plan (SOG-0947)
+from aero_charts_plan import DRAWINGS, key_of, order_of      # noqa: F401  (read from here by the verdicts, the export and the queue)
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 
@@ -42,7 +44,7 @@ REVIEW = ('local', 'chart-review')                                         # the
 GENRES = ('SID', 'STAR', 'IAC', 'VAC', 'VACH', 'ADC', 'APDC', 'GMC', 'OTHER')      # the closed list, in the order that a page keeps its genres; OTHER only alone
 MAX_GENRES = 4
 ORIGINS = ('native', 'manual', 'automatic')
-METHODS = {'native': ('four-corner-projected-affine', 'four-corner-geographic-affine'), 'manual': ('manual-references',), 'automatic': ('automatic_graticule_fit', 'automatic_points_fit')}
+METHODS = {'native': ('four-corner-projected-affine', 'four-corner-geographic-affine'), 'manual': ('manual-references',), 'automatic': ('automatic_graticule_fit', 'automatic_points_fit', 'automatic_runway_thresholds')}
 DATUMS = ('WGS84', 'SWEREF99')
 FRAMES = ('bl',)                       # the frame of a calage in the file: PDF user space (SOG-0843 lot 3; the author's top-left frames are converted at the build)
 MAX_COORD = 1e6                        # points: the bound of a coordinate of a box (PDF pages are at most 14 400 user units a side)
@@ -66,7 +68,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -219,7 +221,7 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'drawing', 'drawingBox'))
     if 'scale' in e:                     # the scale printed on the page: a fact, the starting size of a hand calage (500 to 2 000 000)
         _int(e['scale'], 500, 2_000_000)
     if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
@@ -252,6 +254,7 @@ def check_entry(e):
     if 'runway' in e:
         _text(e['runway'], RUNWAY, 3)
     check_georef(e['georef'])
+    PLAN.check(e, Refused, _number, MAX_COORD)   # the second sheet of a VAC (SOG-0947): AFTER the shapes it compares (a calage that is not a dict of the form, a genre list) are validated
     if len(json.dumps(e, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8', 'strict')) > MAX_ENTRY:
         raise Refused('entry-too-large')
 
@@ -340,11 +343,11 @@ def parse(raw, cancelled=None):
         if cancelled is not None and i % CHECK_EVERY == 0 and cancelled():
             raise Cancelled()
         check_entry(e)
-        key = (e['aerodrome'], e['sha256'], e['page'])
-        if last is not None and key <= last:      # sorted and unique: a duplicate (sha256, page) is a wrong order too
+        key = order_of(e)
+        if last is not None and key <= last:      # sorted and unique: a duplicate (sha256, page, drawing) is a wrong order too
             raise Refused('bad-order')
         last = key
-    keys = {(e['sha256'], e['page']) for e in pages}
+    keys = {key_of(e) for e in pages}
     if len(keys) != len(pages):
         raise Refused('duplicate-page')
     return doc
@@ -846,9 +849,9 @@ def merge(catalogue, review, native, counts, local=()):
     A local chart of the eAIP (`local`) adds its page, or its genre and its calage to the same page of another source (which keeps its title)."""
     pages = {}
     for e in catalogue:
-        pages[(e['sha256'], e['page'])] = dict(e)
+        pages[key_of(e)] = dict(e)
     for e in review:
-        key = (e['sha256'], e['page'])
+        key = key_of(e)
         if key not in pages:
             pages[key] = dict(e)
             continue
@@ -859,7 +862,7 @@ def merge(catalogue, review, native, counts, local=()):
         a['title'], a['titleFrom'] = e['title'], e['titleFrom']
         a['georef'] = e['georef'] if a['georef'] is None else a['georef']
     for e in local:
-        key = (e['sha256'], e['page'])
+        key = key_of(e)
         if key not in pages:
             pages[key] = dict(e)
             continue
@@ -909,7 +912,7 @@ def retain(previous, derived, original_on_disk, counts_info):
     The previous file is NEVER the source of a current page. `counts_info` = the `previous` block of the inputs, filled here."""
     kept = {}
     for e in previous['pages']:
-        key = (e['sha256'], e['page'])
+        key = key_of(e)
         if key in derived:
             continue
         if not original_on_disk(e['sha256']):
@@ -924,11 +927,11 @@ def retain(previous, derived, original_on_disk, counts_info):
 
 def cut(current, stale, counts):
     """At most MAX_ENTRIES: the current pages first, then the stale ones sorted by (aerodrome, sha256, page) up to the bound; the rest is dropped (`retired-bound`)."""
-    cur = sorted(current.values(), key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    cur = sorted(current.values(), key=order_of)
     if len(cur) > MAX_ENTRIES:
         counts.add('catalogue', 'retired-bound', len(cur) - MAX_ENTRIES)
         cur = cur[:MAX_ENTRIES]
-    old = sorted(stale.values(), key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    old = sorted(stale.values(), key=order_of)
     room = MAX_ENTRIES - len(cur)
     if len(old) > room:
         counts.add('previous', 'retired-bound', len(old) - room)
@@ -1174,7 +1177,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     current, old = cut(derived, stale, counts)
     pinfo['kept_stale'] = len(old)
     pages = current + old
-    pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+    pages.sort(key=order_of)
     sized(data, pages, manifest, lpaths)
     if not pages:
         try:
@@ -1201,7 +1204,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         drop = max(1, len(old) // 4)
         counts.add('previous', 'retired-bound', drop)
         old = old[:-drop]
-        pages = sorted(current + old, key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+        pages = sorted(current + old, key=order_of)
         pinfo['kept_stale'] = len(old)
         doc['pages'], doc['refused'] = pages, counts.listing()
         raw = serialise(doc)

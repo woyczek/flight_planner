@@ -28,9 +28,10 @@ import charts_delivery as D
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'zone-not-read': 'zone-not-read'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'zone-not-read': 'zone-not-read', 'no-thresholds': 'no-thresholds'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 POINTS = 'automatic_points_fit'      # the calage by the named points: its own method, `points`, beside `grid` and `manual`
+RUNWAY = 'automatic_runway_thresholds'      # the calage of the plan under a VAC by the thresholds of a runway (SOG-0947): its own method, `runway`
 NO_AUTO = 'no-auto'      # the fifth cause: a page with no calage of a kind for which no automatic calage is tried (aero_chart_local.NO_AUTO_KINDS); a VAC or VACH with no calage keeps NO cause
 CAUSES = tuple(sorted(set(WHY_CAUSE.values()) | {NO_AUTO}))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
@@ -68,6 +69,11 @@ def file_words(e):
     return (runways[0] if runways else None), name
 
 
+def method_of(g):
+    """The word of the card for the calage record `g`: `publisher` | `grid` | `points` | `runway` | `manual`."""
+    return {POINTS: 'points', RUNWAY: 'runway'}.get(g.get('method')) or METHOD[g.get('origin', 'automatic')]
+
+
 def cause_of(e, kind):
     """The closed cause of a page of the index that no calage draws, or None: ONE table, for the queue of Maintenance › Cartes and for the pages that the Map reads."""
     why = e.get('why')
@@ -96,6 +102,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         out['tracks'] = ctx['tracks'][(e['sha256'], e['page'])]      # the verdict of the tracks found on the page (SOG-0960): good | bad, apart from the calage
     runway, name = file_words(e)
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
+    if 'drawing' in e:
+        out['drawing'] = e['drawing']      # the plan sheet of a VAC page (SOG-0947): absent = the page
     if e['titleFrom'] == 'page':
         out['name'] = e['title']
     elif name:
@@ -109,7 +117,7 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         out['printedScale'] = e['scale']      # the scale printed on the page (an integer, 1:n): only the starting size of a hand calage, never a calage
     if g is not None and 'corners' in g:
         out['status'] = 'pending'
-        out['method'] = 'points' if g['method'] == POINTS else METHOD[g['origin']]
+        out['method'] = method_of(g)
         if 'residual' in g:
             out['controlled'] = True
             if g['unit'] == 'pt':
@@ -145,8 +153,10 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
                 for k in ('residualPt', 'controlled', 'points', 'cause', 'facts'):
                     out.pop(k, None)
                 g = v['georef']
-                out.update({'method': 'points' if g.get('method') == POINTS else METHOD[g.get('origin', 'automatic')], 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
-    if boxes and out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and (e['sha256'], e['page']) in boxes:
+                out.update({'method': method_of(g), 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
+    if out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and 'drawingBox' in e:
+        out['box'] = e['drawingBox']      # the plan not calibrated: ITS frame, so that the owner can lay it by hand
+    elif boxes and out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and (e['sha256'], e['page']) in boxes:
         out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
     out.update(extra or {})
     return out
