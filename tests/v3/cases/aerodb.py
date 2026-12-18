@@ -33611,3 +33611,68 @@ def k1910(c):
         SJ.__dict__.pop('open', None)      # the module reads the builtin open again
         shutil.rmtree(tmp, ignore_errors=True)
 
+
+@case('K1911', 'tools/aero_index.py and aerodb: the launcher indexes the published base in memory (where is an identifier, the light index of the aerodromes '
+      'of every zone at the cycle the page reads) and aerodb asks it instead of opening the zones one by one (measured on 18 Dec 2026 on the user\'s base: '
+      'typing LFRS made 692 requests, 28.8 MB, 84 zones; 46 requests, 5 zones with the index); without a launcher, on a paired device or while the index '
+      'builds (ready: false), the page searches as before', 'K', static=True,
+      rule='the user, 18 Dec 2026: « les données arrivent au compte-gouttes … fuel / carte avec un AD ouvert, par ex. LFRS » and « s’ils sont gérés par '
+           '« quelque chose » qui a un cache mémoire »')
+def k1911(c):
+    import importlib
+    import shutil
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AI = importlib.import_module('aero_index')
+    tmp = Path(tempfile.mkdtemp(prefix='k1911-'))
+
+    def put(rel, doc):
+        p = tmp / 'sia' / 'base' / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding='utf-8')
+    lite = lambda rows: {'data': {'fields': ['icao', 'name', 'lat', 'lon', 'hardLen', 'type'], 'rows': rows}}
+    try:
+        put('fr/2026-11-26/aeroindex.json', lite([['LFRS', 'NANTES ATLANTIQUE', 47.15, -1.61, 2900, 'AD']]))
+        put('fr/2026-11-26/aerodromes.json', {'data': [{'icao': 'XXXX'}]})      # the light index is enough: aerodromes.json is not read for a code
+        put('fr/2026-11-26/navaids.json', {'data': [{'id': 'NTS'}, {'id': None}, 'junk', {'id': 'x' * 40}]})
+        put('fr/2026-11-26/points.json', '{"data": [NaN]}')                    # unreadable: skipped, the rest stands
+        put('fr/2027-01-22/aeroindex.json', lite([['LFZZ', 'FUTURE', 47, -1, 0, 'AD']]))   # a cycle not yet in force
+        put('nl/2026-10-29/points.json', {'data': [{'id': 'PAM'}]})            # an older cycle (SOG-0735: an empty kind is read there)
+        put('nl/2026-11-26/points.json', {'data': []})
+        put('us/2026-10-01.json', {'aero': {'points': [{'id': 'PAM'}], 'aerodromes': [{'icao': 'KJFK'}]}})   # the whole format of V2
+        put('de/2026-11-26/vrp.json', {'data': [{'id': 'ÉCHO'}]})
+        ix = AI.AeroIndex(str(tmp))
+        c.eq(ix.where('LFRS'), {'ready': False}, 'the first question starts the build in the background and does not wait: ready false', what='not ready')
+        for _ in range(200):
+            if ix.building is None:
+                break
+            time.sleep(0.02)
+        c.eq([ix.where(k)['zones'] for k in ('LFRS', 'lfrs', ' nts ', 'PAM', 'KJFK', 'ECHO', 'XXXX', 'LFZZ', 'ZZZZ', 'x' * 40)],
+             [['fr'], ['fr'], ['fr'], ['nl', 'us'], ['us'], ['de'], [], ['fr'], [], []],
+             'where: every zone and every published cycle (an older one, the whole format), folded like the page (case, accents, blanks); '
+             'aerodromes.json is not read where a light index exists; an identifier longer than a code is not one', what='where')
+        got = ix.lite('2026-12-18')
+        c.eq((got['ready'], sorted(got['zones']), got['zones']['fr']['cycle'], got['zones']['fr']['rows'][0][0]), (True, ['fr'], '2026-11-26', 'LFRS'),
+             'lite: the light index of each zone at the cycle the page reads (the latest in force, never the future one)', what='lite')
+        c.eq(AI.pick_cycle(['2026-10-01', '2026-11-26', '2027-01-22'], '2026-12-18'), '2026-11-26', 'the cycle rule of aerodb.js pickCycle', what='pick')
+        c.eq(AI.pick_cycle(['2027-01-22'], '2026-12-18'), '2027-01-22', 'no cycle in force yet: the first one, as the page', what='pick future')
+        put('de/2026-11-26/vrp.json', {'data': [{'id': 'ECHO2'}]})
+        ix.checked = 0
+        c.eq(ix.where('ECHO2'), {'ready': False}, 'a file of the base changed: the index is built again, the page searches as before meanwhile', what='rebuild')
+        for _ in range(200):
+            if ix.building is None:
+                break
+            time.sleep(0.02)
+        c.eq(ix.where('ECHO2')['zones'], ['de'], 'and the new index answers', what='rebuilt')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok("@route('GET', '/__setup/aero/where', '/__setup/aero/lite', public='poste')" in src, '', 'the two routes are the workstation\'s only', what='routes')
+    js = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.eq(len(re.findall(r'order = (?:\(\s*)?await narrowed\(', js)), 2, 'coordsAll and nearestOf open only the zones the launcher names (and the zones already open)',
+         what='page narrows')
+    c.ok("launcher.request('aero/lite')" in js and 'await liteBundle()' in js and "!launcher.info().lan" in js, '',
+         'the suggestion reads the light index of all the zones in one request, never from a paired device', what='page bundle')

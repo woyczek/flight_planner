@@ -1522,6 +1522,53 @@
     async function zonesOf(b) {
       return (await Promise.all((await zonesFor(b)).map(loadZone))).filter(Boolean);
     }
+    // ---- la base indexée par le lanceur du poste (tools/aero_index.py, routes /__setup/aero/…) : chercher un identifiant ouvrait les zones une à une, jusqu'à
+    // toutes, et la suggestion lisait l'index léger et la méta de chaque zone (mesuré le 18/12/2026 sur la base de l'utilisateur : ~700 requêtes, 29 Mo, pour un
+    // terrain). Le lanceur répond en une requête ; sans lanceur, sur un appareil appairé, ou tant que son index se construit (ready: false), le chemin d'avant.
+    const aeroHere = () => typeof launcher?.request === 'function' && !!launcher.info?.() && !launcher.info().lan,
+      whereMem =
+      new Map(), // identifiant plié → { at, zones } : les réponses du lanceur, gardées WHERE_MS (une route en redemande les mêmes)
+      WHERE_MS = 30e3;
+    /** Les zones de la base qui portent l'identifiant plié `k` (aérodrome, balise, point, VRP), d'après le lanceur : tableau d'identifiants de zones, ou
+     *  null quand il ne peut pas répondre (la recherche d'avant). La réponse est une entrée non fiable : seuls des noms de zone y sont gardés. */
+    async function zonesWith(k) {
+      if (!k || k.length > 12 || !aeroHere()) return null;
+      const hit = whereMem.get(k);
+      if (hit && now() - hit.at < WHERE_MS) return hit.zones;
+      const res = await launcher.request(`aero/where?ident=${encodeURIComponent(k)}`).catch(() => null),
+        b = res?.status === 200 ? res.body : null;
+      if (b?.ready !== true || !Array.isArray(b.zones)) return null;
+      const zs = b.zones.filter(z => typeof z === 'string' && /^[a-z0-9_-]{1,40}$/.test(z)).slice(0, 200);
+      if (whereMem.size > 500) whereMem.clear();
+      whereMem.set(k, {
+        at: now(),
+        zones: zs
+      });
+      return zs;
+    }
+    /** L'ordre de recherche `order` (identifiants de zones) réduit aux zones déjà ouvertes et à celles où le lanceur dit l'identifiant `k` ;
+     *  `order` tel quel quand il ne peut pas répondre. Une zone ouverte reste (une zone sans fichier de la base, comme les tracks NAT, n'est pas dans son index). */
+    async function narrowed(order, k) {
+      const w = await zonesWith(k);
+      return w ? order.filter(id => loaded.has(id) || w.includes(id)) : order;
+    }
+    let liteP = null,
+      liteAt = 0;
+    /** L'index léger des terrains de toutes les zones, tenu par le lanceur (/__setup/aero/lite) : { zone: { cycle, fields, rows } }, ou null. Gardé une minute ;
+     *  une réponse « pas prêt » ou manquée n'est pas gardée. */
+    function liteBundle() {
+      if (!aeroHere()) return Promise.resolve(null);
+      if (liteP && now() - liteAt < 60e3) return liteP;
+      liteAt = now();
+      const forget = () => {
+        liteAt = 0;
+        return null;
+      };
+      return liteP = launcher.request('aero/lite').then(res => {
+        const zs = res?.status === 200 && res.body?.ready === true ? res.body.zones : null;
+        return zs && typeof zs === 'object' && !Array.isArray(zs) ? zs : forget();
+      }, forget);
+    }
     /** Tous les lieux de ce nom, du plus proche de near [lat, lon] au plus éloigné : [{ kind, item, zone, distanceNm }] (coordsAll avec near). Les zones sont ouvertes de la plus proche (cadre) à la plus lointaine ; la recherche s'arrête quand le cadre de la suivante est
      *  plus loin que le meilleur lieu trouvé : aucune zone restante ne peut en avoir un plus proche. */
     async function nearestOf(ident, near, all = false) {
@@ -1534,7 +1581,7 @@
           ['points', 'point'],
           ['vrp', 'vrp']
         ],
-        order = [...new Set([...Object.keys(pub), ...loaded.keys()])].map(id => ({
+        order = (await narrowed([...new Set([...Object.keys(pub), ...loaded.keys()])], k)).map(id => ({
           id,
           d: boxDistNm(near, outlines[id]?.box)
         })).sort((a, b) => a.d - b.d),
@@ -1766,21 +1813,26 @@
         return pointIndex(await part(z, kind));
       })();
     }
+    /** Les lignes d'un index léger ({ fields, rows }) en objets terrains { icao, id, name, lat, lon, …, lite: true } ; [] s'il est illisible. */
+    function liteRows(d) {
+      const f = Array.isArray(d?.fields) ? d.fields : [];
+      return (Array.isArray(d?.rows) ? d.rows : []).map(r => {
+        const o = Object.fromEntries(f.map((k, i) => [k, Array.isArray(r) ? r[i] : undefined]));
+        return {
+          ...o,
+          id: o.icao,
+          lite: true
+        };
+      });
+    }
     /** Terrains légers d'une zone (aeroindex.json : { fields, rows }) en objets { icao, id, name, lat, lon, elev, bearing,
      *  magVar, lite: true } ; lus une fois. */
     function liteAerodromes(z) {
       if (z.parts.has('aeroindex:list')) return z.parts.get('aeroindex:list');
       const p = part(z, 'aeroindex').then(d => {
-        const f = Array.isArray(d?.fields) ? d.fields : [];
-        if (!f.length || !Array.isArray(d?.rows)) z.parts.delete('aeroindex:list'); // illisible : redemandé ensuite
-        return (d?.rows || []).map(r => {
-          const o = Object.fromEntries(f.map((k, i) => [k, r[i]]));
-          return {
-            ...o,
-            id: o.icao,
-            lite: true
-          };
-        });
+        if (!Array.isArray(d?.fields) || !d.fields.length || !Array.isArray(d?.rows)) z.parts.delete(
+          'aeroindex:list'); // illisible : redemandé ensuite
+        return liteRows(d);
       });
       z.parts.set('aeroindex:list', p);
       return p;
@@ -3472,7 +3524,7 @@
         };
         const pub = (await published()).zones || {},
           pre = /^[A-Z]{4}$/.test(k) ? Object.keys(pub).filter(id => pub[id].prefixes.includes(k.slice(0, 2))) : [],
-          order = [...new Set([...pre, ...loaded.keys(), ...Object.keys(pub)])];
+          order = await narrowed([...new Set([...pre, ...loaded.keys(), ...Object.keys(pub)])], k);
         for (const id of order) {
           const z = await loadZone(id),
             out = z ? await look(z) : [];
@@ -3707,6 +3759,10 @@
     let suggestIdx = null; // l'index des noms de terrains de toutes les zones publiées (suggest.js), une liste par zone
     /** Les terrains d'une zone pour suggest : [] si elle n'en a légitimement pas, 'late' si sa lecture est en retard (elle continue), null si elle a échoué (redemandée). */
     const zoneRows = async id => {
+      // l'index léger tenu par le lanceur, s'il est au cycle que la zone lirait : la suggestion n'ouvre aucune zone (ni sa méta ni son index)
+      const b = (await liteBundle())?.[id],
+        e = b && (await published().catch(() => null))?.zones?.[id];
+      if (e && b.cycle === pickCycle(e.cycles || []) && Array.isArray(b.fields) && Array.isArray(b.rows)) return liteRows(b);
       const z = await loadZone(id).catch(() => null),
         late = () => [...slow.values()].some(e => e.zone === id) ? 'late' : null;
       if (!z) return missing.has(id) ? [] : late();
