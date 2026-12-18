@@ -8674,6 +8674,25 @@ def k1958(c):
         r = D.deliver(d.root)
         c.eq((r.get('ok'), r.get('tracks'), count(), held()), (True, 1, 0, [(1, 'good')]), 'saved after the withdrawal: the file loses the word, the count is zero', what='written')
         c.eq(D.deliver(d.root), {'ok': False, 'reason': 'nothing'}, 'and nothing is left to write', what='nothing')
+        # the same rule for both files (ergonomist, 18 Dec 2026): a word leaves the export ONLY by a gesture whose trace the workstation keeps; what the export holds and the workstation says nothing of stays, uncounted
+        ghosts = {(sha('ghost'), 1): {'icao': 'LFXA', 'verdict': 'bad'}, (s, 7): {'icao': 'LFXA', 'verdict': 'good'}}      # a word of another workstation's page, a word of a page that is not in the index here
+        body = T.body_of({**T.read_export(d.root)['entries'], **ghosts})
+        with open(export, 'wb') as f:
+            f.write(body)
+        rows = lambda: sorted((k[1], v['verdict'], v.get('was')) for k, v in (T.rows_of(d.root) or {}).items())  # noqa: E731
+        c.eq(count(), 0, 'words that the export holds and this workstation does not know: not counted', what='unknown')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'})
+        c.eq((D.deliver(d.root).get('tracks'), count(), sorted(held())), (1, 0, [(1, 'bad'), (1, 'bad'), (7, 'good')]), 'another word saved: the words that the workstation does not know are still in the file', what='kept')
+        ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA'})
+        c.eq((count(), rows()), (1, [(1, 'withdrawn', 'bad')]), 'taken back by a gesture, the word of the export leaves a trace, and is counted', what='trace')
+        c.eq((ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA'}).get('reason'), rows()), ('unknown', [(1, 'withdrawn', 'bad')]), 'a trace is no word: it is not taken back twice', what='twice')
+        r = D.deliver(d.root)
+        c.eq((r.get('tracks'), count(), sorted(held())), (1, 0, [(1, 'bad'), (7, 'good')]), 'written: the word with a trace leaves, the ones the workstation does not know stay', what='traced out')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'good'})
+        ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 2, 'icao': 'LFXA'})
+        c.eq(rows(), [], 'a word that the export never held leaves no trace, and the trace of the one that has left the export goes at the next gesture', what='no trace')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
+        c.eq((rows(), count()), ([(1, 'good', None)], 1), 'given again: the trace is replaced by the word', what='again')
     finally:
         D.ROOT = saved
         d.close()
@@ -8730,6 +8749,15 @@ def k1959(c):
             c.ok(False, name, 'the chart file refuses a control that the contract does not name: ' + name, what=name)
         except Exception:      # noqa: BLE001 - the refusal is the point
             pass
+    import charts_verdict as CV0
+    verdict = {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'print': 'b' * 64, 'verdict': 'manual', 'at': '2026-12-18T10:00:00Z',
+               'georef': {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}}
+    CV0._entry_ok(verdict)
+    try:
+        CV0._entry_ok({**verdict, 'georef': {**verdict['georef'], 'control': 'runway'}})
+        c.ok(False, 'manual', 'the file of the owner refuses a calage by hand that carries the control of a plan', what='manual')
+    except A.Refused:
+        pass
     # the card of the queue
     root = tempfile.mkdtemp()
     saved, D.ROOT = D.ROOT, root

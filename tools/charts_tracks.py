@@ -11,6 +11,9 @@ The word of the owner on ONE page of ONE chart (the key: the SHA-256 of the whol
     MAX_X rows and MAX_FILE_X bytes; read as untrusted data on every workstation (bounded before the parse, strict, every row revalidated, a row that is not taken left out and counted, nothing copied as it is). The export is
     COMPLETE: what is delivered plus the owner's words on CURRENT VAC pages (the owner's wins). A delivered word applies to the SAME sha256 and page only (the key), whatever the aerodrome it says; the owner's own always wins. A delivered
     word is not taken back here (`delivered`): the owner changes it, or a later delivery does. Older copies and exports without the file read as today.
+  · a word taken back by a GESTE that the export already holds leaves a TRACE in the owner's file (SOG-0964, ergonomist 18 Dec 2026, the same structure as the calages' `withdrawn`): a row `{ sha256, page, icao,
+    verdict: 'withdrawn', was: good | bad, at }`. The next export drops a word of the previous export ONLY for such a trace; a word that the export holds and the workstation says nothing of (no trace, or a page that
+    is no longer a current VAC page here) stays in it as it is, neither counted nor removed (K1863: no verdict is lost without a word). The trace judges no page: `of` never reads it.
   · writing: the one writer of tools/charts_verdict.py (the same lock, the same atomic replacement), on the atomic channel (tools/atomic_gestures.py): never refused for a reading in the background.
 Standard library only; the arguments are strict."""
 import json
@@ -54,8 +57,14 @@ def check(a):
 
 
 def load(data):
-    """`{ (sha256, page): { icao, verdict, at } }` of the file, `{}` when there is none, None when the file is not taken (the verdicts of the tracks then read as none, and it is never written over).
-    A row that is not taken is left out. Never an exception, never a path."""
+    """`{ (sha256, page): { icao, verdict, at } }`: the WORDS of the owner (`good` | `bad`); None when the file is not taken. The traces of the withdrawals are `rows_of`'s."""
+    rows = rows_of(data)
+    return None if rows is None else {k: v for k, v in rows.items() if v['verdict'] in VERDICTS}
+
+
+def rows_of(data):
+    """`{ (sha256, page): { icao, verdict, at, was? } }` of the file: the words (`good` | `bad`) and the traces of withdrawals (`withdrawn`, with `was`); `{}` when there is none, None when the file is not taken (the
+    verdicts of the tracks then read as none, and it is never written over). A row that is not taken is left out. Never an exception, never a path."""
     path = os.path.join(AC._under(data, AC.FOLDER), NAME)
     try:
         os.lstat(path)
@@ -75,16 +84,16 @@ def load(data):
     out = {}
     for x in doc['tracks'][:MAX_ENTRIES]:
         try:
-            AC._exact(x, ('sha256', 'page', 'icao', 'verdict', 'at'))
+            AC._exact(x, ('sha256', 'page', 'icao', 'verdict', 'at'), ('was',))
             AC._text(x['sha256'], AC.SHA, 64)
             AC._text(x['icao'], AC.ICAO, 5)
             AC._text(x['at'], CV.AT, 20)
             AC._int(x['page'], 1, AC.MAX_PAGE)
-            if x['verdict'] not in VERDICTS:
+            if x['verdict'] not in VERDICTS + ('withdrawn',) or ('was' in x) != (x['verdict'] == 'withdrawn') or ('was' in x and x['was'] not in VERDICTS):
                 continue
         except AC.Refused:
             continue
-        out[(x['sha256'], x['page'])] = {'icao': x['icao'], 'verdict': x['verdict'], 'at': x['at']}
+        out[(x['sha256'], x['page'])] = {'icao': x['icao'], 'verdict': x['verdict'], 'at': x['at'], **({'was': x['was']} if 'was' in x else {})}
     return out
 
 
@@ -96,7 +105,7 @@ def of(data, root=None):
 
 
 def _body(held):
-    rows = [{'sha256': s, 'page': n, 'icao': held[(s, n)]['icao'], 'verdict': held[(s, n)]['verdict'], 'at': held[(s, n)]['at']} for s, n in sorted(held)]
+    rows = [{'sha256': s, 'page': n, 'icao': held[(s, n)]['icao'], 'verdict': held[(s, n)]['verdict'], 'at': held[(s, n)]['at'], **({'was': held[(s, n)]['was']} if 'was' in held[(s, n)] else {})} for s, n in sorted(held)]
     return json.dumps({'schema': CV.SCHEMA, 'tracks': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
@@ -119,18 +128,24 @@ def run(job, args, ctx):
         e = next((x for x in doc['pages'] if (x['sha256'], x['page']) == key and x['state'] == 'current'), None)
         if e is None or e['aerodrome'] != args['icao'] or not set(e['genres']) & set(VAC_GENRES):
             return {'ok': False, 'reason': 'unknown'}
-        held = load(data)
+        held = rows_of(data)
         if held is None:      # a file that cannot be read is never replaced behind the owner's back
             return {'ok': False, 'reason': 'unreadable'}
+        delivered, export = read_delivered(ctx.get('root'))['entries'], read_export(data)
         if args['action'] == 'tracks-withdraw':
-            if key not in held:      # a word that comes from the suite is not the owner's to take back: said, nothing written
-                return {'ok': False, 'reason': 'delivered' if key in read_delivered(ctx.get('root'))['entries'] else 'unknown'}
-            del held[key]
+            word = held.get(key)
+            if word is None or word['verdict'] not in VERDICTS:      # a word that comes from the suite is not the owner's to take back: said, nothing written
+                return {'ok': False, 'reason': 'delivered' if key in delivered else 'unknown'}
+            if key not in delivered and (export['refused'] or key in export['entries']):      # the export holds it (or cannot be read): the withdrawal leaves its TRACE, the only thing that takes a word out of the next export
+                held[key] = {'icao': word['icao'], 'verdict': 'withdrawn', 'was': word['verdict'], 'at': CV._now()}
+            else:
+                del held[key]
         else:
             held[key] = {'icao': args['icao'], 'verdict': args['verdict'], 'at': CV._now()}
         current = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
-        for k in [k for k, v in held.items() if k not in current or current[k]['aerodrome'] != v['icao'] or not set(current[k]['genres']) & set(VAC_GENRES)]:
-            del held[k]      # a word of a page that is no longer a current VAC page (a build changes the hash) goes at the next write
+        for k in [k for k, v in held.items() if (v['verdict'] in VERDICTS and (k not in current or current[k]['aerodrome'] != v['icao'] or not set(current[k]['genres']) & set(VAC_GENRES)))
+                  or (v['verdict'] == 'withdrawn' and (k in delivered or (not export['refused'] and k not in export['entries'])))]:
+            del held[k]      # a word of a page that is no longer a current VAC page (a build changes the hash) goes at the next write; a trace goes once the export no longer holds the word, or the suite delivers it
         if len(held) > MAX_ENTRIES:
             return {'ok': False, 'reason': 'too-many'}
         why = CV._replace(data, NAME, _body(held), MAX_FILE)
@@ -221,9 +236,11 @@ def read_export(data):
 
 def export_plan(data, pages, root=None):
     """What the next export of the tracks holds: `{ ok: True, final, toExport, exported, delivered }` — `final` = what is delivered, then the owner's words on the CURRENT VAC pages of `pages` ({ (sha256, page): entry })
-    over it; `toExport` the words that are new (not delivered as they are, not yet in the export), `exported` those already in the export, `delivered` the rows of the delivered file. `{ ok: False, reason, cause }` when the
+    over it, then the words of the PREVIOUS EXPORT that nothing above says anything of (kept as they are, unless the owner took them back by a gesture: the trace); `toExport` the words that are new (not delivered as they are, not yet in the export), `exported` those already in the export, `delivered` the rows of the delivered file. `{ ok: False, reason, cause }` when the
     owner's file or the delivered one cannot be taken (an export made without them would take words away): `cause` = [{ file, why }] in the closed words of the plan of the calages."""
-    mine, delivered, export = load(data), read_delivered(root), read_export(data)
+    rows, delivered, export = rows_of(data), read_delivered(root), read_export(data)
+    mine = None if rows is None else {k: v for k, v in rows.items() if v['verdict'] in VERDICTS}
+    traces = set() if rows is None else {k for k, v in rows.items() if v['verdict'] == 'withdrawn'}
     cause = []
     if mine is None:
         cause.append({'file': 'verdicts', 'why': 'unreadable'})
@@ -236,9 +253,12 @@ def export_plan(data, pages, root=None):
         e = pages.get(key)
         if e is not None and e['aerodrome'] == x['icao'] and set(e['genres']) & set(VAC_GENRES):
             final[key] = {'icao': x['icao'], 'verdict': x['verdict']}
+    for key, x in export['entries'].items():      # what the last export holds stays in it as it is, unless the workstation says something of it: delivered or given over it above, or taken back by a gesture (its trace). A word that this workstation does not know (another workstation, a file lost, a page no longer current here) is neither counted nor removed
+        if key not in final and key not in traces:
+            final[key] = x
     new = [k for k, x in final.items() if delivered['entries'].get(k) != x]
     done = [k for k in new if export['entries'].get(k) == final[k]]
-    removed = [k for k, x in export['entries'].items() if k not in new and final.get(k) != x]      # SOG-0964: a word that the export file holds and the next one would not hold (taken back on this workstation): to save like any other difference
+    removed = [k for k in sorted(traces) if k in export['entries'] and k not in final]      # SOG-0964: a word that the export holds and that the owner took back: to save like any other difference
     return {'ok': True, 'final': final, 'toExport': len(new) - len(done) + len(removed), 'exported': len(done), 'delivered': len(delivered['entries']), 'removed': len(removed)}
 
 

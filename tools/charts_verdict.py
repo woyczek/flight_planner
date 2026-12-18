@@ -137,7 +137,7 @@ def _entry_ok(x):
     if 'georef' in x:
         g = x['georef']
         AC.check_georef(g)
-        if not isinstance(g, dict) or g['origin'] != 'manual' or 'corners' not in g or 'blank' in g or 'residual' in g or not quad_ok(g['corners']):
+        if not isinstance(g, dict) or g['origin'] != 'manual' or 'corners' not in g or 'blank' in g or 'residual' in g or 'control' in g or not quad_ok(g['corners']):
             raise AC.Refused('bad-value')
 
 
