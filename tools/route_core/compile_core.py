@@ -125,7 +125,7 @@ def main(argv):
         say('Le module est compilé mais ne sert pas : ' + str(rust_core.status()['cause']))
         return 1
     say('Le cœur Rust est prêt : le moteur s’en servira pour les routes de rechange au prochain démarrage du lanceur.')
-    say('Pour revenir au moteur Python seul : la variable d’environnement ROUTE_CORE=python, ou supprimer le dossier tools/route_core/py/target.')
+    say('Pour revenir au moteur Python seul : supprimer le dossier tools/route_core/py/target (lanceur arrêté).')
     return 0
 
 
