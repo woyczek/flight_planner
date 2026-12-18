@@ -83,6 +83,18 @@
       } : {})
     };
   };
+  const no = (reason, more = {}) => ({ // l'échec d'une lecture : { ok: false, reason, ... }
+    ok: false,
+    reason,
+    ...more
+  });
+  // SOG-0948 : ce que le lanceur dit d'une lecture sans la faire échouer, `notices` : [{ code }] (jamais un texte : les `warnings` sont montrés tels quels, une notice est une
+  // CLÉ que l'écran traduit). Une entrée non fiable : au plus 4, le code dans la liste fermée ; le reste est jeté.
+  const NOTICE_CODES = ['vac-index-unread'],
+    noticesOf = res => (Array.isArray(res?.notices) ? res.notices : []).filter(x => x && NOTICE_CODES.includes(x.code)).slice(0, 4).map(
+      x => Object.fromEntries([
+        ['code', x.code]
+      ]));
   /** Le plus petit arc de longitudes qui couvre des intervalles [w, w + len] pris sur le cercle : { w, span }. */
   function arcOf(iv) {
     let best = null;
@@ -571,11 +583,6 @@
      *  la réponse du travail suivi `r` lue, les fichiers du terrain revalidés, sa couverture et sa liste oubliées, le changement annoncé ;
      *  la même que celle d'une lecture lancée par la page. */
     async function procJobEnd(k, r, source) {
-      const no = (reason, more = {}) => ({
-        ok: false,
-        reason,
-        ...more
-      });
       if (!r) return no('no-launcher');
       const res = r.result;
       if (r.cancelled) return no('cancelled');
@@ -603,6 +610,7 @@
             ...(Array.isArray(res?.warnings) ? {
               warnings: res.warnings
             } : {}),
+            notices: noticesOf(res),
             ...(res?.stats && typeof res.stats === 'object' ? {
               stats: res.stats
             } : {}),
@@ -631,6 +639,7 @@
         icao: k,
         procedures: await api.procedures(k),
         warnings: Array.isArray(res.warnings) ? res.warnings : [],
+        notices: noticesOf(res),
         commit: res.commit ?? null,
         source,
         stats: res.stats && typeof res.stats === 'object' ? res.stats : null
@@ -2529,12 +2538,7 @@
         ground,
         source: want
       } = {}) {
-        const k = String(icao || '').trim().toUpperCase(),
-          no = (reason, more = {}) => ({
-            ok: false,
-            reason,
-            ...more
-          });
+        const k = String(icao || '').trim().toUpperCase();
         if (!/^[A-Z0-9]{4}$/.test(k)) return no('bad-icao');
         if (signal?.aborted) return no('cancelled');
         if (await unknownAd(k)) return no('unknown-aerodrome'); // SOG-0688 : « EGGL » pour EGLL : aucune lecture, la cause d'emblée
@@ -2676,12 +2680,7 @@
         onProgress,
         maxMs
       } = {}) {
-        const k = String(icao || '').trim().toUpperCase(),
-          no = (reason, more = {}) => ({
-            ok: false,
-            reason,
-            ...more
-          });
+        const k = String(icao || '').trim().toUpperCase();
         if (!/^[A-Z0-9]{4}$/.test(k)) return no('bad-icao');
         if (signal?.aborted) return no('cancelled');
         if (personal !== true) return no('not-personal');

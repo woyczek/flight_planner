@@ -17119,6 +17119,27 @@ def k336(c):
          'bounded at the reader: counts of 99999, -1 or text are dropped as a whole (one bad integer, no `counts`); the pairs with n = 0, 10000, 2.5 or a code outside the list (<script>) are thrown away, a non-pair too, and at most three are kept', what='bounds')
     c.eq(r['many']['reasons'], [['layout', 1], ['low-read', 2], ['title', 3]], 'five valid reasons: the first three', what='three')
     c.eq((r['noStats']['code'], r['noStats']['counts'], r['noStats']['stats']), ('none-read', {'docs': 1, 'read': 0, 'pages': 1}, None), 'a failure without `stats` (an older reading) still carries the code and the counts', what='no stats')
+@case('K1903', 'aerodb.fetchProcedures: what the launcher says of a reading without failing it, `notices` ([{ code }], SOG-0948), reaches the page in success AND in failure, bounded at the reader — at most 4, the code in the closed list '
+      '(`vac-index-unread`), nothing else passed, a missing field gives an empty list (red before: never `notices`)', 'K',
+      rule='SOG-0948 (Features SOG, 18 Dec 2026): procJobEnd gave `warnings`, `stats` and `commit` and never `notices`, so the page could never say that the index of the VAC charts was not read; the launcher is an untrusted input')
+def k1903(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const mk = answer => AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false, launcher: { info: () => ({ data: true, lan: false }), request: async () => null, job: async () => ({ status: 200, result: answer }) }, now: () => Date.parse('2026-11-19T12:00:00Z') });
+      const ask = async answer => { const res = await mk(answer).fetchProcedures('EGGW', { ground: false }); return res; };
+      const out = {};
+      out.fail = await ask({ ok: false, reason: 'failed', message: 'x', notices: [{ code: 'vac-index-unread' }] });
+      out.failNone = await ask({ ok: false, reason: 'failed', message: 'x' });
+      out.ok = await ask({ ok: true, notices: [{ code: 'vac-index-unread' }] });
+      out.okNone = await ask({ ok: true });
+      out.odd = await ask({ ok: true, notices: [{ code: 'vac-index-unread', text: '<b>' }, { code: 'other' }, { code: 7 }, null, 'x', { code: 'vac-index-unread' }, { code: 'vac-index-unread' }, { code: 'vac-index-unread' }, { code: 'vac-index-unread' }] });
+      out.notAList = await ask({ ok: false, reason: 'failed', message: 'x', notices: 'vac-index-unread' });
+      return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ok: v.ok, notices: v.notices }]));
+    }""")
+    one = [{'code': 'vac-index-unread'}]
+    c.eq((r['fail']['ok'], r['fail']['notices'], r['ok']['ok'], r['ok']['notices']), (False, one, True, one), 'failure and success both carry the notice, as { code } only', what='both')
+    c.eq((r['failNone']['notices'], r['okNone']['notices'], r['notAList']['notices']), ([], [], []), 'no field, or a field that is not a list: an empty list', what='none')
+    c.eq(r['odd']['notices'], [{'code': 'vac-index-unread'}] * 4, 'a code outside the list, a number, a null, a text are thrown away; the extra field of a notice is not passed; at most four', what='bounded')
 @case('K338', 'UK coding tables, SOG-0433: the SID pages (text layer) and the STAR pages are ONE layout « uk-coding »; the SID kind, the leg without a point, the fly-over cell, the date « 22 Jan 2026 » and the two page codes « no-table » / « layout »', 'K', static=True,
       rule='SOG-0433: the UK AIP prints « Standard Instrument Departure Coding Tables » (AD 2.<ICAO>-6-x, a text layer) in the table of the arrival ones; the designator carries a space (« TESTA 3Y »), the first leg of a SID may have no point (CA), the fly-over cell is read (N / Y) where the OCR gives None; a page without a table is « no-table » (a chart), a page with a table header nobody knows is « layout »')
 def k338(c):
