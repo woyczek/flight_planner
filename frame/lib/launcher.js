@@ -135,6 +135,9 @@ export const BEFORE_MAX_MS = 4000;
  *  à un essai déjà calculé, en quelques dizaines de ms) est vu presque aussitôt, au lieu d'une seconde au moins ; un travail long ne coûte
  *  que ces quelques relevés de plus. */
 export const FIRST_POLLS_MS = [60, 120, 250, 500];
+/** Après l'annulation d'un travail par la page : le temps le plus long qu'elle attend sa vraie fin (le moteur ne lit pas toujours l'annulation tout de suite). Au-delà, elle rend la main : le refus 409
+ *  qui le cite redevient celui d'un autre travail. */
+export const CANCEL_END_MAX_MS = 10 * 1000;
 /** Le travail de cette route et de ce corps ne fait que lire ce que le lanceur a construit ? */
 export const readOnlyJob = (route, body) => route === 'regen/job' && !!body && typeof body === 'object' && READ_ONLY_JOBS.has(`${body.set}/${body.verb}`);
 
@@ -324,6 +327,21 @@ export function launcherClient({
           const c = await call(`${r}/cancel`, {
             id
           });
+          // le travail annulé tourne encore un moment (le moteur ne lit pas l'annulation sur l'instant) : tant qu'il tourne, le lanceur répond 409 à la demande suivante en le citant. On le suit donc jusqu'à sa
+          // vraie fin, sans rien dire à l'écran (ni progression ni note) : son identifiant reste dans `ownEnds`, ce 409 reste « ma propre opération » et la demande suivante part seule à cette fin (SOG-0659),
+          // au lieu de passer en « poste occupé » avec son attente de plusieurs secondes (la retouche de Carburant pendant les variantes de la précédente : 7 s à l'écran au lieu de 2, mesure d'Optimisation).
+          if (c.ok !== false) {
+            const until = Date.now() + CANCEL_END_MAX_MS;
+            for (let n = 0; Date.now() < until && !life?.aborted; n++) {
+              await sleep(Math.min(poll, FIRST_POLLS_MS[n] ?? poll), life);
+              const st = await call(`${r}?id=${encodeURIComponent(id)}`);
+              if (st.ok === false && !st.state) {
+                if (st.offline) continue;
+                break; // le lanceur ne connaît plus ce travail (410) ou refuse : il n'y a plus rien à attendre
+              }
+              if (st.state !== 'running') break;
+            }
+          }
           return {
             ok: false,
             cancelled: true,

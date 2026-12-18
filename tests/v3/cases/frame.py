@@ -19676,6 +19676,97 @@ def a602(c):
     c.check_errors()
 
 
+@case('A622', 'A job the page cancels is followed to its real end, silently, so the next request starts alone at that end: a request sent right after the cancel of the previous one is never « busy » for the screen (the retouch of Carburant during the variants of the previous one: 7 s on the screen instead of 2); the wait is bounded', 'A',
+      designs=('standard',), screens=True, night=False, langs4=False,
+      rule="18 Dec 2026 (the ergonomist, milestone alpha 7, from Optimisation's measure LFPG → LIRF, 1280 px: a retouch made during the variants of the previous one showed an empty list for about 5 s marked « occupé », for a job that is its own; 6.7 s and 7.3 s to the new head instead of 2.0 s and 3.0 s): after the cancel the page keeps following the job it cancelled, with the close polls, until it is no longer running (bounded), says nothing, and the 409 that cites it stays « my own operation » (SOG-0659)")
+def a622(c):
+    c.open('hello')
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js');
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const t0 = performance.now(), at = () => Math.round(performance.now() - t0);
+      // the launcher's engine: the cancelled job j1 stops 400 ms AFTER the cancel (the engine does not read the cancellation on the instant)
+      const st = { n: 0, posts: [], endA: null, cancelAt: null };
+      const started = Math.floor(Date.now() / 1000) - 5;
+      const runningA = () => st.n >= 1 && (st.endA === null || performance.now() < st.endA);
+      const fake = async (url, init) => {
+        const u = new URL(url), post = (init?.method || 'GET') === 'POST';
+        if (u.pathname.endsWith('/__setup/regen/job/cancel')) {
+          st.cancelAt = at();
+          st.endA = performance.now() + 400;
+          return json({ ok: true });
+        }
+        if (!u.pathname.endsWith('/__setup/regen/job')) return json({}, 404);
+        if (post) {
+          const body = JSON.parse(init.body);
+          st.posts.push(body.args.level);
+          if (st.n >= 1 && runningA()) return json({ ok: false, reason: 'busy', running: { id: 'j1', set: 'route', verb: 'compute', started } }, 409);
+          st.n++;
+          return json({ job: 'j' + st.n });
+        }
+        const id = u.searchParams.get('id');
+        if (id === 'j1') return json(runningA() ? { id, state: 'running' } : { id, state: 'cancelled', result: { ok: false, reason: 'cancelled' } });
+        return json({ id, state: 'done', result: { ok: true, job: id } });
+      };
+      const notes = [];
+      const lc = L.launcherClient({ root: location.origin + '/', fetch: fake, poll: 10, busyEvery: 5000,
+        ui: [(text, kind, o) => notes.push([text, kind, o && o.key]), () => {}, (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m)] })
+        .forModule({ routes: ['regen/job'] });
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const ask = (level, o) => lc.job('regen/job', { set: 'route', verb: 'compute', args: { level }, why: 'flight-plan' }, o);
+      const out = { max: L.CANCEL_END_MAX_MS };
+      // the previous request (the variants) runs; the pilot retouches: the page cancels it, the head is sent 40 ms later
+      const ac = new AbortController();
+      const a = ask(380, { signal: ac.signal });
+      await wait(60);
+      ac.abort();
+      await wait(40);
+      const tHead = at();
+      const bRes = await Promise.race([ask(390), wait(3000).then(() => ({ timeout: true }))]);
+      const tB = at();
+      const aRes = await Promise.race([a, wait(3000).then(() => ({ timeout: true }))]);
+      out.a = [aRes.ok, aRes.cancelled === true, aRes.job];
+      out.b = [bRes.ok === true, bRes.status || null, bRes.reason || null, bRes.job || null];
+      out.posts = st.posts.length;
+      out.engineMs = Math.round(st.endA - t0) - st.cancelAt;          // what the engine takes after the cancel: 400 ms
+      out.afterEndMs = tB - Math.round(st.endA - t0);                 // how long after the real end of the cancelled job the head ended (its own run included)
+      out.headMs = tB - tHead;
+      out.said = notes.length;                                         // a retouch says nothing to the pilot: no note at all, neither « busy » nor « cancelled »
+      // 2. the cancelled job never ends (a stuck engine): the page gives up the wait at the bound, says nothing of its own, and the next request is refused as before
+      const st2 = { posts: 0 };
+      const fake2 = async (url, init) => {
+        const u = new URL(url), post = (init?.method || 'GET') === 'POST';
+        if (u.pathname.endsWith('/__setup/regen/job/cancel')) return json({ ok: true });
+        if (!u.pathname.endsWith('/__setup/regen/job')) return json({}, 404);
+        if (post) return st2.posts++ === 0 ? json({ job: 'k1' }) : json({ ok: false, reason: 'busy', running: { id: 'k1', set: 'route', verb: 'compute', started } }, 409);
+        return json({ id: 'k1', state: 'running' });
+      };
+      const notes2 = [];
+      const lc2 = L.launcherClient({ root: location.origin + '/', fetch: fake2, poll: 10, busyEvery: 5000,
+        ui: [(text, kind, o) => notes2.push(text), () => {}, (row, v) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m)] })
+        .forModule({ routes: ['regen/job'] });
+      const ac2 = new AbortController();
+      const k = lc2.job('regen/job', { set: 'route', verb: 'compute', args: { level: 380 }, why: 'flight-plan' }, { signal: ac2.signal });
+      await wait(60);
+      const tCut = at();
+      ac2.abort();
+      const kRes = await k;
+      out.stuck = [kRes.cancelled === true, at() - tCut, notes2.length];
+      const nextRes = await lc2.job('regen/job', { set: 'route', verb: 'compute', args: { level: 390 }, why: 'flight-plan' });
+      out.next = [nextRes.ok, nextRes.status || null, nextRes.reason || null, nextRes.running && nextRes.running.id];
+      return out; }""")
+    c.eq(r['a'], [False, True, 'j1'], 'the request cancelled by the page ends « cancelled », as before', what='cancelled result')
+    c.eq(r['b'], [True, None, None, 'j2'], 'the request sent right after the cancel is NOT « busy »: it starts alone, at the real end of the cancelled job', what='next request starts alone')
+    c.eq(r['said'], 0, 'a retouch says nothing to the pilot: no note at all (neither « busy » nor « cancelled »)', what='no sentence')
+    c.ok(0 <= r['afterEndMs'] < 1200, f"the head ends {r['afterEndMs']} ms after the real end of the cancelled job (the engine took {r['engineMs']} ms after the cancel; the head waited {r['headMs']} ms in all): the wait is the job's own end, not a poll of seconds", f"afterEnd {r['afterEndMs']}", what='measured wait')
+    c.eq((r['stuck'][0], r['stuck'][2]), (True, 0), 'a cancelled job that never ends: the page returns « cancelled » at the bound and says nothing of its own', what='stuck: nothing said')
+    c.ok(r['max'] - 600 <= r['stuck'][1] <= r['max'] + 2000, f"the wait stopped after {r['stuck'][1]} ms for a bound of {r['max']} ms", f"stuck {r['stuck'][1]}", what='stuck: bound')
+    c.eq(r['next'], [False, 409, 'busy', 'k1'], 'after the bound the next request is refused as before (409 busy, with `running`): the words are the ones that already exist, none is new', what='stuck: refused as before')
+    c.ok(0 < r['max'] <= 15000, f"the wait for the end of a cancelled job is bounded ({r['max']} ms)", f"bound {r['max']}", what='bounded')
+    c.check_errors()
+
+
 @case('A603', 'Recette, tab « À trancher »: a question that has an answer is never « to decide » — its card says « Répondu le <date>, pas encore pris en compte » (the date in the form of the language, never ISO), the sentence under the title says how many answers wait (« 1 réponse pas encore prise en compte. », nothing when none) in place of « L\'ergonome lit vos réponses à chaque tour », the unanswered stay first, the tab keeps its own count, in the four languages; an answer given on this screen says it at once', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule="the ergonomist's rule of 14 Dec 2026, the user's word « pris en compte » (67 answers of the user had never been taken into account by the sessions, the oldest since 1 Dec; the page showed them as « Votre réponse : … » and the generator said « 54 points à trancher, 0 sans réponse »): nothing said that they waited for US; the question stays listed until the relay closes it, so an answer on a listed question is an answer not yet taken into account")
