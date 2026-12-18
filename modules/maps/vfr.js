@@ -9,7 +9,8 @@ import {
   esc,
   tt,
   dLon,
-  nmTxt
+  nmTxt,
+  vrpOn
 } from './state.js';
 import {
   unwrapLons
@@ -265,17 +266,23 @@ const reportOf = v => (v?.points || []).filter(p => !p.role || p.role === 'repor
 /** SOG-0889 (a), l'ergonome (10/12) : l'avertissement et l'étiquette parlent de CE QUI EST DESSINÉ. 'extracted' : un élément extrait est montré (séquence, point ou sommet de la compilation VAC, son état, ses notes,
  *  ou le tour du fichier d'extraction) : la phrase entière et « VAC, à vérifier », même à côté d'un tracé relu (le plus prudent l'emporte) ; 'read' : seuls des tracés relus sont montrés : « La carte VAC fait foi. »
  *  et « VAC, relu » ; '' : rien d'extrait ni de relu (ou la compilation pas encore lue) : ni l'une ni l'autre. */
-function vacTone(icao, v) {
+function vacTone(icao, v, map = false) {
   if (v === undefined) return ''; // la compilation n'est pas encore lue : on ne dit rien plutôt qu'« relu » un instant, puis « à vérifier »
+  // map : l'étiquette de la CARTE, sur ce que la carte dessine (SOG-0946, l'ergonome, 18/12) — points et séquences selon la case « Points de report VFR »,
+  // tours de piste et mains en vue VFR ; rien de dessiné, rien à dire. La fiche, elle, liste tout : sa ligne garde la règle entière
+  const pts = !map || vrpOn(),
+    circ = !map || S.preset === 'vfr';
+  if (!pts && !circ) return '';
   // SOG-0855 (l'ergonome, 14 déc. 2026) : UNE règle sur TOUS les éléments VFR dessinés du terrain (points, séquences, tracés, mains) — au moins un élément automatique non validé :
   // « à vérifier » ; sinon tous relus par un humain : « relu » ; sinon (des mains d'une époque validée du lecteur, seules ou avec du relu) : rien. Les mains dessinées sont celles de
   // la VAC lue qu'aucun tracé relu ne couvre (V.vac, comme les flèches) ; une époque validée dit que le lecteur est fiable, pas qu'un humain a relu ce terrain.
   const A = v?.analysis || {},
-    read = tracesOf(icao).length > 0,
+    read = tracesOf(icao).filter(t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? pts : circ).length > 0,
     V = circuitVerdict(icao, true),
-    hands = V.vac.some(w => w.verdict !== 'unread');
-  if (v && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint') || TX.vfrStatus[A
-      .status] || A.notes?.length || v.notes?.length) || !read &&
+    hands = circ && V.vac.some(w => w.verdict !== 'unread');
+  if (v && (pts && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint')) || TX
+      .vfrStatus[A
+        .status] || A.notes?.length || v.notes?.length) || circ && !read &&
     circuitsOf(icao).length || hands && !V.validated)
     return 'extracted'; // un élément à vérifier : la VAC lue non validée en est un
   return read && !hands ? 'read' : '';
@@ -397,7 +404,8 @@ export function pinAd(a, focus = null) {
 function pinView(icao) {
   const c = S.vfrCard;
   if (!c) return;
-  if (S.vfrZoomed === icao || baseVrpOf(icao) === undefined || vfrOf(icao) === undefined || !S.map) return showAdCard(icao);
+  if (S.vfrZoomed === icao || !vrpOn() || baseVrpOf(icao) === undefined || vfrOf(icao) === undefined || !S.map) return showAdCard(
+    icao); // la case décochée : pas de cadrage sur des points que la carte ne dessine pas (SOG-0946)
   S.vfrZoomed = icao; // une seule fois par épinglage
   // un terrain près de la ligne de changement de date : points d'un seul tenant, sur la copie du monde de la vue
   const un = unwrapLons([...reportPoints(icao), ...(vfrOf(icao)?.points || []).filter(p => p.role === 'intermediate_waypoint'), c].filter(
@@ -512,7 +520,8 @@ function showAdCard(icao) {
   // SOG-0850 : la section « Cartes » après les procédures choisies, avant la couverture et le contenu VFR, sous son intertitre
   const charts = adChartsHtml(icao, refreshAdCard);
   // SOG-0917 (l'ergonome, 11 déc.) : la ligne du tour de piste vit dans le bloc du terrain (elle se nomme elle-même en gras), pas sous « Points de report VFR » : un tour de piste n'en est pas un
-  body = cardHtml(icao) + circuitLine(icao, v) + charts + covCard(icao) + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + body;
+  body = cardHtml(icao) + circuitLine(icao, v) + charts + covCard(icao) + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
+    `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);
   // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)
   if (charts && S.adChartsUp !== icao && innerWidth < 1000 && innerHeight > innerWidth && S.sh?.pos === 'default') {
@@ -571,7 +580,7 @@ export function drawVfr(ctx, toC) {
           bg: S.theme.bg,
           dark: !!S.theme.dark
         };
-      for (const r of reviewed ? [] : v.routes) {
+      for (const r of reviewed || !vrpOn() ? [] : v.routes) {
         const read = r.geometry?.length > 1,
           runs = [
             []
@@ -599,7 +608,7 @@ export function drawVfr(ctx, toC) {
         });
       }
       // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences, par le peintre des tracés (son style de sommet)
-      for (const p of v.points.filter(p => p.role === 'intermediate_waypoint')) {
+      for (const p of vrpOn() ? v.points.filter(p => p.role === 'intermediate_waypoint') : []) {
         const q = toC(+p.lat, +p.lon);
         paintVertex(ctx, q.x, q.y, null, {
           theme
@@ -611,7 +620,7 @@ export function drawVfr(ctx, toC) {
       vfrCol()); // SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), le tracé gardé quand il existe
     ctx.font = '700 11px Arial,sans-serif';
     ctx.textBaseline = 'middle';
-    for (const p of pts) {
+    for (const p of vrpOn() ? pts : []) {
       const q = toC(p.lat, p.lon),
         col = MapsRender.vrpColor(p.id),
         name = p.code; // sur la carte, le code court seul (lisibilité) ; le nom long est dans l'infobulle et dans le bloc de données
@@ -647,7 +656,7 @@ export function drawVfr(ctx, toC) {
 export function vfrTags(ctx, toC, pl) {
   for (const icao of vfrShown()) {
     const v = vfrOf(icao),
-      tone = vacTone(icao, v),
+      tone = vacTone(icao, v, true),
       ad = tone && adPos(icao);
     if (!ad) continue;
     const q = toC(ad.lat, ad.lon),

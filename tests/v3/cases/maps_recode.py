@@ -18348,6 +18348,73 @@ def k1893(c):
     c.check_errors()
 
 
+
+# SOG-0946 (1): the box « Points de report VFR » commands the reporting points and the sequences between them everywhere; the circuits follow the VFR view
+_K1895_SET = r"""async ([tr]) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
+  S.ctx = { ...S.ctx, launcher: { job: async () => ({ ok: false }) } };
+  S.ctx.aerodb.vfrRoutes = async icao => icao === 'LFXA' ? { routes: [{ key: 'N', codes: ['N', 'S'], geometry: [] }],
+    points: [{ code: 'N', name: 'NOVEMBER', lat: 47.05, lon: -1.0, role: 'reporting_point' }, { code: 'S', name: 'SIERRA', lat: 46.95, lon: -1.0, role: 'reporting_point' }], analysis: {} } : null;
+  S.ctx.aerodb.vacTraces = async icao => icao === 'LFXA' ? tr : { state: 'none' };
+  S.vfr = new Map(); S.vrpBase = new Map(); S.circuitsState = null; S.circuits = null; S.traces = null; C.loadCircuits();
+  for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }"""
+# one state: the box and the view set, LFXA pinned; what drawVfr draws (points taken, strokes of the circuits and routes), and the line of the card
+_K1895_STATE = r"""async ([preset, on]) => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), V = await import('/modules/maps/vfr.js'),
+    C = await import('/modules/maps/circuits.js');
+  V.unpinAd(); S.preset = preset; L.setLayer('vrp', on); V.pinAd({ icao: 'LFXA', name: '', lat: 47, lon: -1 });
+  await new Promise(r => setTimeout(r, 900));
+  const calls = [], ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 10 }) : (...a) => calls.push(String(k)), set: (o, k, v) => (o[k] = v, true) }),
+    toC = (la, lo) => ({ x: (lo + 1.1) * 1000, y: (47.2 - la) * 1000 });
+  V.drawVfr(ctx, toC);
+  const pts = S.vfrHits.length, all = calls.filter(k => k === 'stroke').length;
+  calls.length = 0; C.drawCircuits(ctx, toC, 'LFXA');
+  const circ = calls.filter(k => k === 'stroke').length, off = document.querySelector('[data-vrp-off]');
+  off?.scrollIntoView({ block: 'center' });
+  if (!window.__k1895tx) { window.__k1895tx = true; const f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t) { (window.__tx ||= []).push(String(t)); return f.apply(this, arguments) } }
+  window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
+  const tags = [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))];
+  return { points: pts, circuits: circ, tags, line: off ? off.textContent.replace(/[  ]/g, ' ').trim() : null, box: S.profile?.elements?.vrpPoints } }"""
+
+
+@case('K1895', 'SOG-0946 (1): the box « Points de report VFR » of Couches commands the reporting points AND the sequences between them everywhere — the pinned aerodrome '
+      'as the layer: unticked, neither is drawn (and none is taken), the card lists the points with the grey line « Non dessinés sur la carte : cochez « Points de report '
+      'VFR » dans Couches. »; the circuits follow the VFR view, never the box', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='RBR, 17 Dec 2026 (SIG-6b25eee908): « les points de report vfr sont affichés … clic sur couches, la case n’est pas cochée »; the ergonomist, 18 Dec 2026: A with a '
+           'bound — one state, one place; circuits and hand arrows follow the view (§ 16); never a silent cut')
+def k1895(c):
+    c.open('maps?view=-1.4,46.7,-0.6,47.3', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'ifr', 'layers': {}}, 'cache']], flight=False, airfields=True,
+           wait=False, aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 47.0, 'lon': -1.0, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                                   'cells': {'46': [[-2, 1]], '47': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    seg = lambda *p: [[list(x) for x in p]]
+    tr = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [
+        {'id': 'LFXA:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['05'], 'hand': 'MG', 'altitudeFt': None, 'heightFt': None, 'page': 1,
+         'segments': seg((-1.02, 46.98), (-0.98, 46.98), (-0.98, 47.02)), 'arrows': []},
+        {'id': 'LFXA:route:p1:L2', 'kind': 'report_route', 'aircraft': 'fixed', 'runways': [], 'hand': None, 'altitudeFt': None, 'heightFt': None, 'page': 1,
+         'segments': seg((-1.0, 47.05), (-1.0, 46.95)), 'arrows': []}]}
+    c.js(_K1895_SET, [tr])
+    line = 'Non dessinés sur la carte : cochez « Points de report VFR » dans Couches.'
+    # the IFR view, the box unticked (its default there), LFXA pinned: no point, no sequence, no circuit; the card says why
+    a = c.js(_K1895_STATE, ['ifr', False])
+    c.eq(a, {'points': 0, 'circuits': 0, 'tags': [], 'line': line, 'box': False},
+         'IFR, unticked: nothing of the VFR drawn, no tag on the map, the card says it (red before: the points and the circuit drawn)',
+         what=str(a))
+    c.shot(f'K1895_standard_{c.width}_fr_ifr_decochee.png')
+    # ticked: the points and the route; the circuit stays the VFR view's
+    b = c.js(_K1895_STATE, ['ifr', True])
+    c.eq(b, {'points': 2, 'circuits': 2, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'IFR, ticked: the points and the route (one sub-path, edge and ink); no circuit outside the VFR view',
+         what=str(b))
+    # the VFR view, unticked: the circuit alone
+    d = c.js(_K1895_STATE, ['vfr', False])
+    c.eq(d, {'points': 0, 'circuits': 2, 'tags': ['VFR, relu'], 'line': line, 'box': False},
+         'VFR, unticked: the circuit alone, the points and the route not drawn; the tag says what is drawn (the reviewed circuit)', what=str(d))
+    # the VFR view, ticked: today's drawing
+    e = c.js(_K1895_STATE, ['vfr', True])
+    c.eq(e, {'points': 2, 'circuits': 4, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'VFR, ticked: the drawing of today (points, route, circuit)', what=str(e))
+    c.check_errors()
+
+
 @case('K1891', 'The aerodrome of the panel: « Cartes pas encore lues. » is said only when NO chart of the aerodrome is read; as soon as one is, the line is silent and the chart '
       'still to read says it on its own row (« gardée sur ce poste : elle sera lue par « Lire les cartes »… »), named by AeroDB (chartsLocal unreadAt); a chart that no '
       'reading took (unreadable) opens by its title, without « Superposer » nor a line of cause; « Lecture des cartes de ce poste en cours. » stays at the aerodrome', 'K',

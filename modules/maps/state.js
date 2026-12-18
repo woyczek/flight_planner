@@ -80,6 +80,10 @@ export function setHtml(el, html) {
 }
 /** Texte traduit d'une ligne [fr, en, de, es] (ctx.t), avec ses valeurs. */
 export const tt = (row, v) => S.ctx.t(row, v);
+/** La case « Points de report VFR » de Couches (SOG-0946, l'ergonome, 18/12) : elle commande les points de report ET les séquences entre eux, partout —
+ *  la couche générale, le terrain survolé, l'épinglé, le départ et l'arrivée en vue VFR. Les tours de piste et les flèches de main suivent la vue VFR,
+ *  pas cette case. Sans profil lu : cochée (le dessin d'avant). */
+export const vrpOn = () => S?.profile?.elements?.vrpPoints !== false;
 /** Chemin du vol courant du pilote. */
 export const flightPath = () => `pilot/${S.ctx.identity?.trigram || 'ANON'}/current_flight.json`;
 /** Niveau écrit selon l'altitude de transition de la compagnie (« FL060 », « 3 500 ft » dessous : SPEC § 4). */

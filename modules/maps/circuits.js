@@ -18,7 +18,8 @@ import {
 import {
   S,
   esc,
-  tt
+  tt,
+  vrpOn
 } from './state.js';
 import {
   TX
@@ -623,8 +624,11 @@ export function drawCircuits(ctx, toC, icao) {
       bg: S.theme?.bg,
       dark: !!S.theme?.dark
     };
+  // SOG-0946 (l'ergonome, 18/12) : un tour de piste se dessine en vue VFR seulement (§ 16) ; un itinéraire entre points de report suit la case « Points de
+  // report VFR » (vrpOn)
+  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : S.preset === 'vfr';
   if (V.draw === 'read') { // relu valide > XML : jamais les deux
-    for (const t of V.read) {
+    for (const t of V.read.filter(shown)) {
       const v = t.altitude || t.height;
       paint(ctx, toC, {
         aircraft: t.aircraft,
@@ -639,7 +643,7 @@ export function drawCircuits(ctx, toC, icao) {
     }
     return;
   }
-  for (const c of V.xml) paint(ctx, toC, {
+  for (const c of S.preset === 'vfr' ? V.xml : []) paint(ctx, toC, {
     aircraft: c.aircraft,
     kind: 'circuit',
     segments: [c.closed && c.points.length ? [...c.points, c.points[0]] : c.points],

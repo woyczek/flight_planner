@@ -1111,6 +1111,11 @@ export const TX = {
   // SOG-0850 (l'ergonome, 09/12) : le titre de la fiche d'un terrain, son code et son nom (le code seul sans nom) ; « Points de report VFR » en intertitre
   adCardTitle: ['{ad} · {n}', '{ad} · {n}', '{ad} · {n}', '{ad} · {n}'],
   vfrSub: ['Points de report VFR', 'VFR reporting points', 'VFR-Meldepunkte', 'Puntos de notificación VFR'],
+  // SOG-0946 (l'ergonome, 18/12) : la case « Points de report VFR » décochée, la fiche liste toujours les points et dit pourquoi la carte ne les dessine pas ;
+  // la forme de lgCorr, le nom de la case lu dans sa clé (layerNames.vrp), jamais recopié
+  vfrOffMap: ['Non dessinés sur la carte : cochez « {l} » dans {c}.', 'Not drawn on the map: tick "{l}" in {c}.',
+    'Nicht auf der Karte gezeichnet: Setzen Sie den Haken bei „{l}“ unter {c}.', 'No dibujados en el mapa: marque «{l}» en {c}.'
+  ],
   // SOG-0850 (la maquette validée, ebdc7a472) : la section « Cartes » de la fiche ; les plis portent les mots des groupes du choix (chGrp)
   adCharts: ['Cartes', 'Charts', 'Karten', 'Cartas'],
   // SOG-0850 (l'ergonome, 09/12) : ni lanceur sur l'appareil, ni lecteur des originaux : le silence devient cette phrase ; français seul, dette SOG-0680
