@@ -44,9 +44,15 @@ impl Interner {
     }
 }
 
+unsafe extern "C" { fn pow(x: f64, y: f64) -> f64; }
+/// `x ** 2` de Python : le pow de la bibliothèque C, pas x * x (LLVM remplace pow(x, 2.0) par un produit, qui peut différer du dernier bit) ;
+/// l'exposant passe par black_box pour que le compilateur ne le voie pas.
+#[inline]
+pub fn py_sq(x: f64) -> f64 { unsafe { pow(x, std::hint::black_box(2.0)) } }
+
 pub fn nm_ll(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let (x, y) = (lat1.to_radians(), lat2.to_radians());
-    let d = ((y - x) / 2.0).sin().powf(2.0) + x.cos() * y.cos() * ((lon2 - lon1).to_radians() / 2.0).sin().powf(2.0);
+    let d = py_sq(((y - x) / 2.0).sin()) + x.cos() * y.cos() * py_sq(((lon2 - lon1).to_radians() / 2.0).sin());
     R_NM * 2.0 * d.sqrt().min(1.0).asin()
 }
 fn py_mod(a: f64, b: f64) -> f64 { let m = a % b; if m != 0.0 && ((m < 0.0) != (b < 0.0)) { m + b } else { m } }

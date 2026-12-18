@@ -1,6 +1,7 @@
 //! Banc du prototype : rejoue les appels enregistrés par rs_capture.py (mode `search`) et rs_capture2.py (mode `lot2`)
 //! et compare chaque résultat à celui de Python.
 mod core;
+mod fra;
 use crate::core::*;
 use serde_json::Value;
 use std::time::Instant;
@@ -179,5 +180,49 @@ fn mode_lot2(path: &str) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    match args[1].as_str() { "search" => mode_search(&args[2]), "lot2" => mode_lot2(&args[2]), m => panic!("mode inconnu {m}") }
+    match args[1].as_str() { "search" => mode_search(&args[2]), "lot2" => mode_lot2(&args[2]), "fra" => mode_fra(&args[2]), m => panic!("mode inconnu {m}") }
+}
+
+fn mode_fra(path: &str) {
+    use crate::fra::*;
+    let d = load(path);
+    let st = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let recs: Vec<Rec> = d["records"].as_array().unwrap().iter().map(|r| Rec { key: st(&r[0]), id: st(&r[1]), area: st(&r[2]), enroute: st(&r[3]), terminal: st(&r[4]), arr: st(&r[5]),
+        dep: st(&r[6]), flos: st(&r[7]), lower: r[8].as_i64(), upper: r[9].as_i64(), time: st(&r[10]), remarks: r[11].as_bool().unwrap(), row: r[12].as_i64().unwrap(), cycle: st(&r[13]),
+        lat: f64v(&r[14]), lon: f64v(&r[15]) }).collect();
+    let corridor = f64v(&d["corridor"]);
+    let (mut py, mut rs, mut bad) = (0f64, 0f64, 0usize);
+    let mut kept: Option<(String, NeighCtx)> = None;
+    let calls = d["calls"].as_array().unwrap();
+    for c in calls {
+        let p = |v: &Value| (f64v(&v[0]), f64v(&v[1]));
+        let via: Vec<String> = c["via"].as_array().unwrap().iter().map(st).collect();
+        let lvls: Vec<i64> = c["lvls"].as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect();
+        let resolved: Vec<(String, f64, f64)> = c["resolved"].as_array().unwrap().iter().map(|x| (st(&x[0]), f64v(&x[1]), f64v(&x[2]))).collect();
+        let ckey = st(&c["ckey"]);
+        let call = Call { dep: c["dep"].as_str().unwrap(), arr: c["arr"].as_str().unwrap(), dep_pos: p(&c["dep_pos"]), arr_pos: p(&c["arr_pos"]), fl: c["fl"].as_i64().unwrap(),
+            hour: c["hour"].as_i64().unwrap(), minute: c["minute"].as_i64().unwrap(), via: &via, steps: c["steps"].as_bool().unwrap(), wide: c["density"].as_str() == Some("wide"), lvls: &lvls, resolved: &resolved };
+        let cached = if c["hit"].as_bool().unwrap() { match kept.take() { Some((k, x)) if k == ckey => Some(x), _ => { eprintln!("contexte de voisins attendu absent"); None } } } else { None };
+        let t = Instant::now();
+        let (res, ctx) = graph(&recs, corridor, &call, cached);
+        rs += t.elapsed().as_secs_f64(); py += f64v(&c["py_s"]);
+        if lvls.len() > 1 { kept = Some((ckey, ctx)); }
+        // comparaison : arcs ajoutés par nœud, écartés, travail des voisins
+        let mut ok = true;
+        let want = c["added"].as_array().unwrap();
+        if want.len() != res.added.len() { ok = false; eprintln!("fra : {} nœuds touchés en Python, {} en Rust", want.len(), res.added.len()); }
+        for row in want {
+            let u = st(&row[0]);
+            let w: Vec<Added> = row[1].as_array().unwrap().iter().map(|a| Added { v: st(&a[0]), kind: if a[1].as_str() == Some("FRA") { "FRA" } else { "FRA_GATE" }, area: st(&a[2]), nm: f64v(&a[3]),
+                lower: a[4].as_i64().unwrap(), upper: a[5].as_i64().unwrap(), chained: a[6].as_bool().unwrap(), from_role: a[7].as_str().map(String::from), to_role: a[8].as_str().map(String::from),
+                rows: a[9].as_array().map(|r| (r[0].as_i64().unwrap(), r[1].as_i64().unwrap())) }).collect();
+            match res.added.get(&u) { Some(g) if *g == w => {}, g => { ok = false; if bad < 1 { if let Some(g) = g { if let Some(j) = (0..w.len().min(g.len())).find(|&j| w[j] != g[j]) { eprintln!("fra : nœud {u} rang {j}\n  py {:?}\n  rs {:?}", w[j], g[j]); } } } } }
+        }
+        let wd: Vec<(String, String, String, i64, String)> = c["discards"].as_array().unwrap().iter().map(|x| (st(&x["code"]), st(&x["area"]), st(&x["point"]), x["fl"].as_i64().unwrap(), st(&x["parity"]))).collect();
+        let gd: Vec<(String, String, String, i64, String)> = res.discards.iter().map(|x| (x.0.to_string(), x.1.clone(), x.2.clone(), x.3, x.4.clone())).collect();
+        if wd != gd { ok = false; eprintln!("fra : écartés différents ({} py, {} rs)", wd.len(), gd.len()); }
+        if c["near_pairs"].as_u64() != Some(res.near_pairs as u64) { ok = false; eprintln!("fra : paires py {} rs {}", c["near_pairs"], res.near_pairs); }
+        if !ok { bad += 1; }
+    }
+    println!("{} : route libre, {} appels, écarts {} ; Python {:.3} s, Rust {:.3} s", d["flight"].as_str().unwrap(), calls.len(), bad, py, rs);
 }
