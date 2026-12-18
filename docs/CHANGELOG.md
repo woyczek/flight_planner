@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the chart laid comes back** (SOG-0966). Laid with « Superposer », a chart is kept in the view of the Map (`cache/maps/state.json`, its key only) and laid again when you come back — from Maintenance › Cartes by the back button, or on a reload — with the calage in force; taking it away erases it. A chart no longer in the index of this workstation is not laid, without a word. Case K1967.
+
 - **Map and Maintenance › Cartes: the chart link loads offline** (SOG-0961). `charts_link.js`, and the `adnames.js` it imports, enter the `meta.files` of the Map and of Données, so the offline cache holds them. Case I26.
 
 - **Map: the hand painter works where the Map is not mounted** (SOG-0958 bis, asked by Cartes). `handArrows` and `drawHandArrows` take, besides the caller's runways, the answers it already read (`{ vac, read, theme }`), so Maintenance › Cartes can draw « Main du tour de piste » without the Map's state. Case K1966.

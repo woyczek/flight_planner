@@ -19219,3 +19219,107 @@ def k1966(c):
     r = c.js(_K1966_PAINT, ['LFXA', _K1962_RW, {'vac': {'state': 'ok', 'runways': 'x'}, 'theme': {'bg': '#fff', 'dark': False}}])
     c.eq([r['error'], r['arrows']], [None, []], 'an answer of another shape: nothing drawn, no throw', what='bad answer')
     c.check_errors()
+
+
+# SOG-0966 (the ergonomist, 18 Dec 2026): the laid chart comes back with the view. A new document after the link to Cartes and the back button: the invented answers
+# of AeroDB are installed again at the creation of the service (kept in sessionStorage by the case, the same tab), as the real index of the workstation would answer
+_K1967_HOOK = r"""(() => { let ab; const patch = A => { const k = JSON.parse(sessionStorage.getItem('k1967') || 'null'); if (!k) return A;
+  A.chartPages = async icao => icao === 'LFXA' ? k.pages : { state: 'paired' };
+  A.chartOriginal = async () => { const bin = atob(k.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { ok: true, bytes: u.buffer } };
+  return A };
+  Object.defineProperty(window, 'AeroDB', { configurable: true, get() { return ab },
+    set(v) { ab = v; if (v && v.create && !v.__k1967) { const o = v.create; v.__k1967 = 1; v.create = function (...a) { return patch(o.apply(this, a)) } } } }) })()"""
+_K1967_STATE = "async () => { const S = window.__mp.S; return await S.ctx.data.get('cache/maps/state.json').catch(() => null) }"
+def _k1967_view(c, want, what):
+    """The view written (cache/maps/state.json): polled until want(doc) holds, 5 s at most; the last document read."""
+    d = None
+    for _ in range(25):
+        d = c.js(_K1967_STATE) or {}
+        if want(d):
+            break
+        c.wait(200)
+    return d
+
+
+_K1967_LAID = r"""() => { const S = window.__mp?.S, L = S?.laid; return { laid: L ? [L.icao, L.sha256.slice(0, 4), L.page, L.state] : null,
+  chip: !!document.querySelector('.mp-lay-chip'), card: !!document.querySelector('[data-ad-charts]'), notes: (window.__k1967notes || []).slice() } }"""
+
+
+@case('K1967', 'SOG-0966: the chart laid comes back with the view (cache/maps/state.json, its key only: aerodrome, sha256, page, sheet) — lay it, follow the link of its mark to '
+      'Cartes, come back: the chart is laid again with the calage in force; taking it away erases it from the view; a key no longer in the index of the workstation lays '
+      'nothing, without a word; the open card does not come back', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0966): « la carte posée rejoint state.json par sa clé (sha256, page, feuille), sous les limites de la caméra (ce vol, 12 h) ; lue '
+           'comme non fiable, la clé cherchée dans l\'index ; absente de l\'index, rien n\'est posé, sans un mot ; reposée avec le calage en vigueur ; retirer l\'efface ; la '
+           'fiche ouverte ne revient PAS ; pas de second mécanisme » — a red case first, end to end. Invented aerodrome and charts (the bench of D431)')
+def k1967(c):
+    import base64
+    pdf = _d384_pdf()
+    c.page.add_init_script(_K1967_HOOK)
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    o = {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()}
+    _d431_card(c, o)
+    # the answers of this workstation kept for the next document of the tab (the hook installs them at the creation of the service)
+    c.js("async ([b64]) => { const S = window.__mp.S; sessionStorage.setItem('k1967', JSON.stringify({ pages: await S.ctx.aerodb.chartPages('LFXA'), b64 })); return true }",
+         [o['b64']])
+    c.js(_D431_LAY, ['ILS RWY 27'])
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the ILS laid')
+    d = _k1967_view(c, lambda d: (d.get('laid') or {}).get('page') == 1, 'written')
+    c.eq(d.get('laid'), {'icao': 'LFXA', 'sha256': 'c' * 64, 'page': 1, 'drawing': ''}, 'the view keeps the KEY of the chart laid, nothing else (no title, no calage, no image)',
+         what='written')
+    # the link of its mark (« calage automatique, à vérifier », SOG-0961) to Cartes, in the same tab; then the back button
+    c.page.click('.mp-lay-chip a.mp-lay-auto')
+    c.until("() => /app=maintenance/.test(location.search) && /view=planches/.test(location.hash)", timeout=15000, what='Maintenance › Cartes')
+    c.page.go_back(wait_until='load')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("() => { const n = window.__k1967notes = []; const S = window.__mp.S, f = S.ctx.notify; S.ctx = { ...S.ctx, notify: (...a) => { n.push(a[0]); return f?.(...a) } }; return true }")
+    try:
+        c.until("() => window.__mp.S?.laid?.state === 'on'", timeout=20000, what='the chart laid again')
+    except Exception:
+        pass
+    r = c.js(_K1967_LAID)
+    c.eq([r['laid'], r['chip']], [['LFXA', 'cccc', 1, 'on'], True], 'back from Cartes: the chart is laid again, its chip with it (red before: nothing laid)', what='back')
+    c.eq(r['card'], False, 'the open card does not come back (the ergonomist)', what='no card')
+    c.eq(c.js("() => (document.querySelector('.mp-lay-chip .mp-lay-auto')?.textContent || '').replace(/\\s+/g, ' ').trim()"), 'calage automatique, à vérifier',
+         'laid again, the chip says the reserve of an automatic calage, as at the tap', what='reserve')
+    c.ok(c.js(f"() => ({_D384_LAID})().on"), '', 'drawn on the map, by the calage of the index read now', what='drawn')
+    # taken away: erased from the view
+    c.js(_D431_OFF)
+    d = _k1967_view(c, lambda d: 'laid' in d and d['laid'] is None, 'erased')
+    c.eq(d.get('laid', 'absent'), None, 'taken away: the chart is erased from the view', what='erased')
+    # a key no longer in the index of the workstation (an invented sha256): nothing laid, no word
+    c.js("async () => { const S = window.__mp.S, d = await S.ctx.data.get('cache/maps/state.json'); "
+         "await S.ctx.data.put('cache/maps/state.json', { ...d, laid: { icao: 'LFXA', sha256: '7'.repeat(64), page: 1, drawing: '' }, at: new Date().toISOString() }); return true }")
+    c.page.reload(wait_until='load')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("() => { const n = window.__k1967notes = []; const S = window.__mp.S, f = S.ctx.notify; S.ctx = { ...S.ctx, notify: (...a) => { n.push(a[0]); return f?.(...a) } }; return true }")
+    c.wait(2500)
+    r = c.js(_K1967_LAID)
+    c.eq([r['laid'], r['chip']], [None, False], 'a key absent from the index: nothing laid', what='absent')
+    c.ok(not [x for x in r['notes'] if 'superpos' in str(x).lower() or 'illisible' in str(x).lower()], str(r['notes']), 'and without a word', what='silent')
+    # the full key (Sécurisation, R1): a page with two sheets — the whole page, then its plan (same sha256, same page); the plan laid comes back as the plan, never as
+    # its neighbour, and the view keeps it so
+    c.js("async () => { const k = JSON.parse(sessionStorage.getItem('k1967')), i = k.pages.pages.findIndex(p => p.sha256 === 'c'.repeat(64) && p.page === 1);"
+         " k.pages.pages.splice(i + 1, 0, { ...k.pages.pages[i], drawing: 'plan', title: 'ILS RWY 27 — plan' }); sessionStorage.setItem('k1967', JSON.stringify(k));"
+         " const S = window.__mp.S, d = await S.ctx.data.get('cache/maps/state.json');"
+         " await S.ctx.data.put('cache/maps/state.json', { ...d, laid: { icao: 'LFXA', sha256: 'c'.repeat(64), page: 1, drawing: 'plan' }, at: new Date().toISOString() }); return true }")
+    c.page.reload(wait_until='load')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    try:
+        c.until("() => window.__mp.S?.laid?.state === 'on'", timeout=20000, what='the plan laid again')
+    except Exception:
+        pass
+    c.eq(c.js("() => { const L = window.__mp.S?.laid; return L ? [L.sha256.slice(0, 4), L.page, L.drawing] : null }"), ['cccc', 1, 'plan'],
+         'the plan comes back as the plan (red before: the whole page, the first sheet of the page)', what='plan')
+    c.wait(600)
+    d = _k1967_view(c, lambda d: (d.get('laid') or {}).get('drawing') == 'plan', 'plan kept')
+    c.eq((d.get('laid') or {}).get('drawing'), 'plan', 'and the view still keeps the plan', what='plan kept')
+    c.check_errors()

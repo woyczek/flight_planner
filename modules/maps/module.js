@@ -102,8 +102,12 @@ import {
 import {
   viewRead,
   viewAdopt,
-  viewStop
+  viewStop,
+  viewSave
 } from './view_state.js';
+import {
+  layAgain
+} from './chart_overlay.js';
 import {
   weatherEvents
 } from './weather.js';
@@ -370,6 +374,9 @@ export async function mount(el, ctx) {
   }
   if (S !== me) return;
   viewAdopt(vst);
+  // SOG-0966 : la carte posée revient avec la vue (sa clé cherchée dans l'index de CE poste, le calage en vigueur) ; poser ou retirer réécrit la vue
+  S.laidChanged = () => viewSave();
+  if (vst?.laid) layAgain(vst.laid);
   paintUnsaved(); // SOG-0707 : un travail tenu en mémoire seulement avant le démontage de la Carte : son signe est là dès le montage
   // SOG-0608 : ce que le stockage avait refusé avant que la Carte soit quittée (l'édition de la route, la sortie d'une mission) est réécrit au retour : au montage, et — Réglages étant un écran du
   // cadre posé PAR-DESSUS la Carte, qui reste montée (le pilote y va libérer de la place) — quand l'adresse redevient celle de la Carte

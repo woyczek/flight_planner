@@ -2,7 +2,7 @@
 // Carburant et la Carte entière ne vivent jamais ensemble ; ce qui fait la VUE, pas le geste, est UN document de l'appareil,
 // cache/maps/state.json, écrit au changement (jamais à chaque image), lu au montage, jamais envoyé au dépôt (cache/ : politique « cache »).
 // Tranche a : (1) la carte fournie montrée à la place du fond (quelle carte de quelle mission : le sélecteur est rempli) ; (2) le cadrage
-// (centre, zoom) quand le pilote a bougé la carte. Le cap n'existe pas ici : la rotation est désactivée (lib/map_base.js), il vaut toujours 0.
+// (centre, zoom) quand le pilote a bougé la carte ; (3) SOG-0966 : la carte posée (« Superposer »), par sa clé (terrain, sha256, page, feuille). Le cap n'existe pas ici : la rotation est désactivée (lib/map_base.js), il vaut toujours 0.
 // Validité : le document porte le vol (départ > arrivée) et la mission ; un autre vol, une autre mission, ou plus de 12 heures : jeté EN ENTIER ;
 // l'adresse (?view=, ?mission=) passe avant lui. Lu comme une entrée non sûre : un document illisible est « pas d'état », sans message.
 
@@ -20,6 +20,9 @@ import {
 import {
   flightSig
 } from './screen.js';
+import {
+  isCode
+} from '../../frame/lib/adnames.js';
 
 const PATH = 'cache/maps/state.json',
   /** Âge au-delà duquel l'état est jeté (comme les propositions de Carburant). */
@@ -29,6 +32,7 @@ const PATH = 'cache/maps/state.json',
 
 const own = has, // une clé PROPRE d'un objet simple (le socle : frame/lib/untrusted.js)
   str = (v, n) => typeof v === 'string' && v.length <= n,
+  SHA = /^[0-9a-f]{64}$/,
   num = inRange;
 
 /** Le vol, pour l'état : départ > arrivée (un vol re-planifié sur le même trajet reste le même vol). */
@@ -53,9 +57,23 @@ export function parseState(d, key, mission, now = Date.now()) {
     center: [c.center[0], c.center[1]],
     zoom: c.zoom
   };
+  // SOG-0966 (l'ergonome, 18 déc. 2026) : la carte posée, par sa CLÉ seulement — jamais un chemin, un nom ni un calage ; la clé est cherchée dans l'index au
+  // remontage (chart_overlay.js layAgain), une clé qui n'y est plus ne pose rien
+  const l = own(d, 'laid') ? d.laid : null;
+  const laid = l && typeof l === 'object' && !Array.isArray(l) && own(l, 'icao') && str(l.icao, 5) && isCode(l.icao) && own(l, 'sha256') &&
+    typeof l.sha256 ===
+    'string' && SHA.test(l.sha256) && own(l, 'page') && Number.isInteger(l.page) && l.page >= 1 && l.page <= 2000 && (!own(l, 'drawing') ||
+      l.drawing === '' || l
+      .drawing === 'plan') ? {
+      icao: l.icao,
+      sha256: l.sha256,
+      page: l.page,
+      drawing: l.drawing === 'plan' ? 'plan' : ''
+    } : null;
   return {
     file,
-    cam
+    cam,
+    laid
   };
 }
 
@@ -90,15 +108,24 @@ function doc() {
   const c = keep.cam,
     f = S.missionAside && S.missionId ? S.mapDef?.file || '' : '';
   // le nom d'une carte vient du YAML de la mission (écrit par n'importe quel pilote) : au-delà des bornes de la lecture il n'est pas écrit (il serait refusé)
+  const L = S.laid;
   return stateDoc({
     file: f.length <= 200 ? f : '',
-    cam: c && !S.choose && c.sig === flightSig() && c.sig.length <= 600 ? c : null
+    cam: c && !S.choose && c.sig === flightSig() && c.sig.length <= 600 ? c : null,
+    // SOG-0966 : la carte posée, par sa clé seule (jamais son titre, son calage ni son image) ; une clé hors des bornes de la lecture n'est pas écrite
+    laid: L && isCode(L.icao) && SHA.test(L.sha256) && Number.isInteger(L.page) && L.page >= 1 && L.page <= 2000 ? {
+      icao: L.icao,
+      sha256: L.sha256,
+      page: L.page,
+      drawing: L.drawing === 'plan' ? 'plan' : ''
+    } : null
   });
 }
 const r = (v, k) => Math.round(v * k) / k,
   stateDoc = ({
     file,
-    cam
+    cam,
+    laid = null
   }) => ({
     v: 1,
     flight: S.vs.key,
@@ -108,7 +135,8 @@ const r = (v, k) => Math.round(v * k) / k,
       sig: cam.sig,
       center: [r(cam.center[0], 1e6), r(cam.center[1], 1e6)],
       zoom: r(cam.zoom, 1e3)
-    } : null
+    } : null,
+    laid
   });
 /** L'état en attente de la mission (S.vs.pend, posé par viewRead), rendu une seule fois. */
 export const viewPending = () => {

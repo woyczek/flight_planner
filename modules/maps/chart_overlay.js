@@ -199,7 +199,44 @@ function lay(row, done) {
   missionLine(true);
   chipDraw();
   done();
+  S.laidChanged?.(); // SOG-0966 : la Carte garde la clé dans sa vue (view_state.js) ; Maintenance › Cartes ne pose pas de crochet
   load(S, L, done);
+}
+
+/** SOG-0966 (l'ergonome, 18 déc. 2026) : la carte posée d'un montage précédent, reposée au montage par sa clé { icao, sha256, page } (view_state.js, lue comme
+ *  une entrée non fiable). La clé est cherchée dans l'index des pages lu sur CE poste (chartPages) : une page courante, calée, au cadre complet — le calage en
+ *  vigueur aujourd'hui, jamais un calage gardé. Absente de l'index (fichier remplacé, page plus calée), sans index, appairé : rien n'est posé, sans un mot. La
+ *  caméra ne bouge pas (SOG-0967) ; la fiche ouverte ne revient pas. */
+export async function layAgain(key) {
+  const me = S,
+    A = me?.ctx?.aerodb;
+  if (!key || me.laid || !canLay() || typeof A?.chartPages !== 'function') return;
+  const read = await Promise.resolve().then(() => A.chartPages(key.icao)).catch(() => null);
+  if (S !== me || me.laid) return; // démontée, ou une carte posée par le pilote entre-temps : la sienne reste
+  // la clé COMPLÈTE : une page a parfois deux feuilles (la page entière, puis son plan : même sha256, même page) — la feuille posée, jamais sa voisine
+  const sheets = read?.state === 'ok' && Array.isArray(read.pages) ? read.pages.filter(p => p?.sha256 === key.sha256 && p.page === key
+      .page && (p
+        .drawing === 'plan' ? 'plan' : '') === key.drawing) : [],
+    one = overlaysOf({
+      ...read,
+      pages: sheets
+    }, '', {
+      overlay: {
+        sha256: key.sha256,
+        page: key.page
+      }
+    })[0];
+  if (!one) return;
+  const page = sheets[0],
+    kind = ['VAC', 'VACH', 'ADC', 'GMC', 'APDC', 'IAC', 'SID', 'STAR'].find(g => Array.isArray(page?.genres) && page.genres.includes(
+      g)) ||
+    '';
+  lay({
+    lay: one,
+    icao: key.icao,
+    kind,
+    title: one.name || (TX.flChartKind[kind] ? tt(TX.flChartKind[kind]) : kind || key.icao)
+  }, () => {});
 }
 
 /** À l'écran étroit seulement (le seuil du cadre, 760 px et moins), poser une carte replie la fenêtre de la mission à sa ligne de titre ; retirer la
@@ -221,6 +258,7 @@ export function unlay(done) {
   if (!L) return;
   S.laid = null;
   missionLine(false);
+  S.laidChanged?.(); // SOG-0966 : retirer la carte l'efface de la vue gardée
   L.ctrl.abort();
   L.handle?.remove();
   S.ctx?.dismissNote?.(AWAY); // « Carte posée hors de l'écran » ne tient plus
