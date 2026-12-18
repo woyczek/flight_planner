@@ -7,7 +7,7 @@ Source interpretation is delegated to the pure vac_auto and vac_reviewed readers
 No previous product is imported into a source reading or copied into same-family history.
 """
 from __future__ import annotations
-import argparse, copy, hashlib, json, logging, math, re
+import argparse, copy, hashlib, json, logging, math, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp,reader_cache_key
@@ -186,6 +186,10 @@ def render_previews(entry,reading,assets):
     """Assembler-only source rendering, after the reader has returned JSON."""
     pages=[(kind,page) for kind,chart in reading['vac']['charts'].items() for page in chart.get('pages',[])]
     if not pages:return
+    tools=str(Path(__file__).resolve().parent.parent)      # Q-0388 (SOG-0754): the security floor of pypdfium2 holds when this runs by hand too; tools/ holds the gate
+    if tools not in sys.path:sys.path.append(tools)
+    from pdf_guard import check_library
+    check_library('pypdfium2',plain=True)      # a version out of its bounds leaves by SystemExit with the fixed sentence, before any import
     import pypdfium2 as pdfium
     for kind,page in pages:
         target=Path(assets)/page['image'];target.parent.mkdir(parents=True,exist_ok=True)

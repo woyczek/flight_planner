@@ -12,6 +12,8 @@ def revision(path): return sha(path) if path.exists() else None
 def _render_preview(path,number):
     """Optional PDF libraries run only inside proc_pdf's timed child."""
     import io
+    from pdf_guard import check_library
+    check_library('pypdfium2',plain=True)      # Q-0388 (SOG-0754): the security floor of pypdfium2 holds here too; the fixed sentence leaves by SystemExit, relayed by proc_pdf.limited
     try:import pypdfium2 as pdfium
     except ImportError:raise SystemExit('PDF preview requires the optional PDF libraries: run installer_bibliotheques.cmd (Windows) or installer_bibliotheques.sh.') from None
     doc=pdfium.PdfDocument(path)
