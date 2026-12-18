@@ -1875,7 +1875,7 @@ def l1462(c):
     cs[4].update(method='points', controlled=True, residualPt=0.7, points=4, facts=facts())
     _open(c, cards=cs)
     lines = lambda: [x for x in c.js("[...document.querySelectorAll('[data-planches] .pl-fact span')].map(s => s.textContent)") if any(x.startswith(w) for w in word)]
-    pick = lambda key: (c.tap('[data-planches] [data-back]') if c.count('[data-planches] [data-back]:not([hidden])') and c.width <= 760 else None, _pick_key(c, key, 'pending'))
+    pick = lambda key: (c.tap('[data-planches] [data-back]') if c.width <= 760 and c.shown('[data-planches] [data-back]') else None, _pick_key(c, key, 'pending'))
     pick(f'{SHA["vac"]}:1:LFXA')
     c.eq(lines(), [word[0] + 'ANG, LUGEN'], 'two points left out: both said, in the order of the contract')
     _shot(c, 'L1462_points_ecartes')
