@@ -1,5 +1,18 @@
 # eAIP reader roadmap and session handoff
 
+## Active follow-up — 18 December: page-local refusals and multiple maps
+
+Author-ready, integration pending: automatic epoch 40 / reviewed 0.3.1.
+514 invented VAC tests + eight delivery-contract tests pass. The 25-original
+panel preserves all 345 calibrated features and 38 calibrated pages; per-AD
+status remains in VAC_VACH_REPLAY_2026-12-18.md. Each supported printed map has
+its own calibration; no neighbour's scale is reused. Two-grid proof is invented
+only: no retained real original yet exposes two supported graduated frames.
+Next: retain a real two-grid reference, then extend unsupported frame families.
+Unread insets and LFSB remain technical debt; France remains stage 2/4.
+AeroDB must review epoch 40 and reviewed 0.3.1 fingerprints/readability. No new
+production helper, ZIP/acceptance-table edit, noreg, browser or installation.
+
 ## Active VAC/VACH coverage lot — 18 December
 
 LFSB remains technical debt: no new source replay or qualification is claimed.

@@ -100,3 +100,19 @@ is isolated, with source identity and a closed reason in pageFailures and
 quality.unreadPages. Later pages keep their physical PDF numbers. Source page
 coverage remains incomplete, so no circuit absence can follow from the skipped
 page. Automatic epoch 39 requires consumer-owned acceptance review.
+
+### Independent maps within one source page
+
+A supported multi-map page has no page-wide calibration: each disjoint original
+frame gets its own fitted axes, map model and mapId/calibrationId on features.
+Missing, overlapping or ambiguous frames stay unread. Native objects are never
+projected with a neighbour's scale. Known secondary drawings without a readable
+independent grid remain in mapPanelEvidence.unreadDrawings. Reviewed feature
+selections likewise require their own explicit calibration and map bounds.
+Source identity remains sha256 and physical page. See SPEC for exact limits.
+
+Automatic epoch 40 and reviewed 0.3.1 require integration review/fingerprints;
+no launcher acceptance table, ZIP manifest or active dataset is changed here.
+The two-grid source family is proved on invented complete PDFs. No retained
+reference original currently has two recognised graduated frames; broader
+multi-map drawing families remain debt. LFSB remains outside the replay.

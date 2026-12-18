@@ -8,6 +8,16 @@ import copy,math,re
 from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp
 from vac_parser import VERSION,normalise,extract_points,sample_path,calibration_xy,make_vertex,make_direction_arrows,sync_routes
 
+def checked_calibration(cal,require_bounds=False):
+    if not isinstance(cal,dict):raise ValueError('reviewed VAC calibration')
+    for axis,limit in (('longitude',180),('latitude',90)):
+        v=cal.get(axis)
+        if not isinstance(v,list) or len(v)!=4 or any(type(n) not in (int,float) or not -10000<=n<=10000 or not math.isfinite(n) for n in v) or v[0]==v[2] or any(not -limit<=v[i]<=limit for i in (1,3)):raise ValueError('reviewed VAC calibration axis')
+    b=cal.get('mapBoundsPdf')
+    if b is None and not require_bounds:return
+    if not isinstance(b,list) or len(b)!=4 or any(type(n) not in (int,float) or not -10000<=n<=10000 or not math.isfinite(n) for n in b) or b[0]>=b[2] or b[1]>=b[3]:raise ValueError('reviewed VAC map bounds required')
+
+
 def bounded_selection(seeds,code):
     if not isinstance(seeds,dict) or not isinstance(seeds.get('aerodromes'),dict):raise ValueError('reviewed VAC selection structure')
     selection=seeds['aerodromes'].get(code,{})
@@ -35,11 +45,10 @@ def bounded_selection(seeds,code):
         if not isinstance(seed,dict) or not isinstance(seed.get('features'),list) or len(seed['features'])>250 or not isinstance(seed.get('calibrations'),dict) or len(seed['calibrations'])>2000:raise ValueError('reviewed VAC feature/page bound')
         for page,cal in seed['calibrations'].items():
             if not isinstance(page,str) or not re.fullmatch(r'[1-9][0-9]{0,3}',page) or int(page)>2000 or not isinstance(cal,dict):raise ValueError('reviewed VAC calibration page')
-            for axis,limit in (('longitude',180),('latitude',90)):
-                values=cal.get(axis)
-                if not isinstance(values,list) or len(values)!=4 or any(type(v) not in (int,float) or not -10000<=v<=10000 or not math.isfinite(v) for v in values) or values[0]==values[2] or any(not -limit<=values[i]<=limit for i in (1,3)):raise ValueError('reviewed VAC calibration axis')
+            checked_calibration(cal)
         for f in seed['features']:
             if not isinstance(f,dict) or not isinstance(f.get('vectorRefs'),list) or len(f['vectorRefs'])>512 or any(not isinstance(ref,str) or not re.fullmatch(r'[CL][0-9]{1,6}',ref) for ref in f['vectorRefs']):raise ValueError('reviewed VAC vector selection bound')
+            if 'calibration' in f:checked_calibration(f['calibration'],True)
             paths=f.get('reviewedPaths',[])
             if not isinstance(paths,list) or len(paths)>128:raise ValueError('reviewed VAC continuation count bound')
             count=0
@@ -136,6 +145,7 @@ def read(entry, seeds):
                 from vac_aircraft_glyphs import read as read_aircraft
                 raw=pdf.pages[int(page_no)-1];source_text,records=text_records(raw,p.height);number=int(page_no)
                 model={'schema':1,'sha256':source['sha256'],'page':number,'chartKind':kind,'cycle':source['cycle'],'reader':{'name':'vac_parser.reviewed','version':VERSION,'schema':1},'traces':[],'entryIndications':[],'unread':['drawn-model-unread']}
+                native=None;words=None
                 try:
                     words=read_words(p,raw.get('/Resources',{}),sha256=source['sha256'],number=number)
                     font_detail=None
@@ -154,7 +164,34 @@ def read(entry, seeds):
                     if model_chars>16000000:raise ValueError('reviewed drawn model output bound')
                 except ValueError as error:model={'schema':1,'sha256':source['sha256'],'page':number,'chartKind':kind,'cycle':source['cycle'],'reader':{'name':'vac_parser.reviewed','version':VERSION,'schema':1},'traces':[],'entryIndications':[],'unread':['drawn-model-unread'],'detail':str(error)}
                 page['traceModel']=model;out['vac']['traceModels'].setdefault(kind,[]).append(model);out['vac']['entryIndications'].extend(copy.deepcopy(model['entryIndications']))
-                for spec in [s for s in seed['features'] if s['pdfPage']==int(page_no)]:
+                import json
+                specs=[s for s in seed['features'] if s['pdfPage']==number];cal_choices={}
+                for spec in specs:
+                    own=spec.get('calibration',cal);key=json.dumps(own,sort_keys=True,separators=(',',':'));cal_choices.setdefault(key,own)
+                if len(cal_choices)>8:raise ValueError('reviewed VAC map count bound')
+                models_by_key={};ids_by_key={}
+                local_calibrations=len(cal_choices)>1 or any(spec.get('calibration',cal)!=cal for spec in specs)
+                if local_calibrations:
+                    if native is None or words is None:raise ValueError('reviewed VAC map source unread')
+                    declared=[]
+                    for key,own in cal_choices.items():
+                        checked_calibration(own,True);ident='review-p'+str(number)+'-map'+str(len(declared));ids_by_key[key]=ident
+                        declared.append({'id':ident,'sha256':source['sha256'],'page':number,'boundsPdf':own['mapBoundsPdf'],'calibration':own,'status':'reviewed_parameter','reason':None})
+                    from vac_auto import map_panel_models
+                    aggregate,local_models,_unused=map_panel_models({'maps':declared},native,records,words,source_text,sha256=source['sha256'],page=number,kind=kind,size=[p.width,p.height],code=code)
+                    model_chars+=len(json.dumps([aggregate,local_models],ensure_ascii=False,allow_nan=False,separators=(',',':')))
+                    if model_chars>16000000:raise ValueError('reviewed multi-map source bound')
+                    if model['entryIndications']:del out['vac']['entryIndications'][-len(model['entryIndications']):]
+                    out['vac']['traceModels'][kind].pop();out['vac']['traceModels'][kind].append(aggregate)
+                    for m in [aggregate,*local_models]:
+                        m['reader']={'name':'vac_parser.reviewed','version':VERSION,'schema':1};m['cycle']=source['cycle']
+                        for row in [*m['traces'],*m['entryIndications']]:row['source']['cycle']=source['cycle']
+                    out['vac']['entryIndications'].extend(copy.deepcopy(aggregate['entryIndications']))
+                    for key,m in zip(cal_choices,local_models):models_by_key[key]=m
+                    page.update(calibration=None,calibrations=declared,mapModels=local_models,traceModel=aggregate)
+                for spec in specs:
+                    feature_cal=spec.get('calibration',cal);cal_key=json.dumps(feature_cal,sort_keys=True,separators=(',',':'));feature_model=models_by_key.get(cal_key,model)
+                    if ids_by_key and feature_model.get('detail'):raise ValueError('reviewed map source unread')
                     feature={k:copy.deepcopy(v) for k,v in spec.items() if k not in ('vectorRefs','reviewedPaths','directionArrows')}
                     feature.update({'chartKind':kind,'id':f'{code}:{kind}:{spec["key"]}', 'sourceSha256':source['sha256'],
                                     'extractionMethod':'reviewed_pdf_vector_selection','accuracyM':None,'geometryPartial':True,'segments':[]})
@@ -164,10 +201,11 @@ def read(entry, seeds):
                         obj=objects[int(ref[1:])]
                         subpaths=sample_path(obj.get('path') or [('m',obj['pts'][0]),('l',obj['pts'][1])])
                         for si,path in enumerate(subpaths):
+                            if ids_by_key and any(not feature_cal['mapBoundsPdf'][0]<=xy[0]<=feature_cal['mapBoundsPdf'][2] or not feature_cal['mapBoundsPdf'][1]<=xy[1]<=feature_cal['mapBoundsPdf'][3] for xy in path):raise ValueError('reviewed trace outside its own map')
                             if ref in spec.get('reverseVectorRefs',[]):path=list(reversed(path))
                             vertices=[]
                             for vi,xy in enumerate(path):
-                                coord=calibration_xy(cal,xy)
+                                coord=calibration_xy(feature_cal,xy)
                                 vertices.append({'id':f'{code}:{kind}:p{page_no}:{ref}:s{si}:v{vi}',
                                     'coordinates':coord,'sourceCoordinates':coord[:],'pdfXY':xy,
                                     'sourceVector':ref,'origin':'pdf_vector'})
@@ -177,12 +215,13 @@ def read(entry, seeds):
                         known=[v for segment in feature['segments']for v in segment['vertices']]
                         new_vertices=[]
                         for vi,xy in enumerate(path['pdfXY']):
+                            if ids_by_key and not (feature_cal['mapBoundsPdf'][0]<=xy[0]<=feature_cal['mapBoundsPdf'][2] and feature_cal['mapBoundsPdf'][1]<=xy[1]<=feature_cal['mapBoundsPdf'][3]):raise ValueError('reviewed continuation outside its own map')
                             match=next((v for v in known if math.dist(v['pdfXY'],xy)<1e-6),None)
-                            new_vertices.append(match or make_vertex(f'{code}:{kind}:p{page_no}:{path["key"]}:v{vi}',xy,cal,'cartographic_continuation'))
+                            new_vertices.append(match or make_vertex(f'{code}:{kind}:p{page_no}:{path["key"]}:v{vi}',xy,feature_cal,'cartographic_continuation'))
                         feature['segments'].append({'id':path['key'],'origin':'cartographic_continuation','reason':path['reason'],
                             'vertices':new_vertices})
-                    make_direction_arrows(feature,spec,p,cal,code,kind,page_no)
-                    refined=refine_feature(feature,spec,model,cal,code,kind,page_no)
+                    make_direction_arrows(feature,spec,p,feature_cal,code,kind,page_no)
+                    refined=refine_feature(feature,spec,feature_model,feature_cal,code,kind,page_no)
                     if refined is None:
                         if spec.get('kind') in ('entry','inclusion','circuit_entry','circuit_join','entry-indication'):
                             out['vac']['entryIndications'].append({'kind':'entry-indication','drawable':False,'chartKind':kind,'hand':spec.get('hand'),'runways':spec.get('runways'),'source':{'sha256':source['sha256'],'page':number,'cycle':source['cycle'],'vectorRefs':spec['vectorRefs']},'metadata':{'reviewSelection':spec['key']}})
@@ -190,6 +229,8 @@ def read(entry, seeds):
                         import json
                         size=len(json.dumps(refined,ensure_ascii=False,allow_nan=False,separators=(',',':')));feature_chars+=size
                         if size>8000000 or feature_chars>16000000:raise ValueError('reviewed VAC feature output bound')
+                        if ids_by_key:refined['mapId']=ids_by_key[cal_key];refined['calibrationId']=ids_by_key[cal_key]
+                        if ids_by_key and any(not feature_cal['mapBoundsPdf'][0]<=v['pdfXY'][0]<=feature_cal['mapBoundsPdf'][2] or not feature_cal['mapBoundsPdf'][1]<=v['pdfXY'][1]<=feature_cal['mapBoundsPdf'][3] for seg in refined['segments'] for v in seg['vertices']):raise ValueError('reviewed trace outside its own map')
                         page['features'].append(refined)
         out['vac']['circuits'].extend([{**c,'chartKind':kind,'sourceSha256':source['sha256']} for c in seed.get('circuits',[])])
         out['vac'].setdefault('procedureSequences',[]).extend(copy.deepcopy(seed.get('procedureSequences',[])))

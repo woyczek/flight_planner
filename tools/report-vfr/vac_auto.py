@@ -404,12 +404,12 @@ def automatic_features(page,cal,code,kind,page_no):
     return features
 
 
-def drawn_features(model,cal,code,kind,page_no):
+def drawn_features(model,cal,code,kind,page_no,map_id=None):
     """Only drawn tracks become geometry; entry indications have no vertices."""
     if cal is None:return []
     features=[]
     for trace in model.get('traces',[]):
-        key=trace['id']+'-'+model['sha256'][:12];meta=trace['metadata'];ink=trace['source']['ink']
+        key=trace['id']+('-'+map_id if map_id and trace.get('mapId')!=map_id else '')+'-'+model['sha256'][:12];meta=trace['metadata'];ink=trace['source']['ink']
         features.append({'key':key,'id':f'{code}:{kind}:{key}','label':code+' '+kind+' '+trace['id'],
             'chartKind':kind,'kind':'automatic_track_candidate','pdfPage':page_no,'page':page_no,'sha256':model['sha256'],'sourceSha256':model['sha256'],
             'extractionMethod':'source_drawn_track_model','status':'candidate','direction':'unknown','runways':meta['runways'] or None,'mandatory':None,
@@ -419,6 +419,8 @@ def drawn_features(model,cal,code,kind,page_no):
             'simplification':copy.deepcopy(trace['simplification']),'reconstructions':copy.deepcopy(trace['reconstructions']),
             'segments':[{'id':key,'vertices':[make_vertex(f'{code}:{kind}:{key}:v{i}',xy,cal,'source_drawn_track',sha256=model['sha256'],page=page_no) for i,xy in enumerate(trace['pointsPdf'])]}],
             'directionArrows':[],'displayColor':'#972e9d' if ink=='purple' else '#009c48' if ink=='green' else '#181818'})
+    if map_id:
+        for f in features:f['mapId']=map_id;f['calibrationId']=map_id;f['source']['mapId']=map_id
     return features
 
 
@@ -436,13 +438,53 @@ def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,
     return model
 
 
+def map_panel_models(plan,native,records,words,text,*,sha256,page,kind,size,code):
+    """One independent source model and affine grid per disjoint map."""
+    from vac_source_frames import scope_native
+    from vac_trace_geometry import LANDING
+    from vac_glider_glyphs import read as gliders_read
+    from vac_aircraft_glyphs import read as aircraft_read
+    maps=plan['maps'];scoped,scope=scope_native(native,maps);models=[];features=[]
+    heading=re.compile(r'VISUAL\s+(?:LANDING|APPROACH)|(?:ATTERRISSAGE|APPROCHE)\s+[AÀ]\s+VUE',re.I)
+    headings=list(heading.finditer(text));types={bool(LANDING.search(m[0])) for m in headings}
+    common=headings[0][0] if len(types)==1 and headings else None
+    for panel in maps:
+        b=panel['boundsPdf'];inside=lambda x,y:b[0]<=x<=b[2] and b[1]<=y<=b[3]
+        local_records=[r for r in records if inside(r['x'],r['y'])]
+        local_words={**words,'words':[w for w in words['words'] if inside((w['box'][0]+w['box'][2])/2,(w['box'][1]+w['box'][3])/2)]}
+        local_text=' '.join(w['text'] for w in local_words['words']);layout_scope='local'
+        if not heading.search(local_text) and common:local_text=common+'\n'+local_text;layout_scope='shared-page-heading'
+        model={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'cycle':None,'reader':{'name':'vac_auto','version':CIRCUIT_READING,'schema':1},'traces':[],'entryIndications':[],'unresolved':[],'unread':['panel-layout-unread'],'requiresReview':True,'stats':{}}
+        try:
+            if heading.search(local_text):
+                glyphs=[]
+                for detector in (gliders_read,aircraft_read):
+                    try:glyphs.append(detector(scoped[panel['id']],sha256=sha256,page=page,**({'bounds':b} if detector is aircraft_read else {})))
+                    except ValueError as error:glyphs.append({'sha256':sha256,'page':page,'symbols':[],'detail':str(error)})
+                model=drawn_model(scoped[panel['id']],local_records,local_text,local_words,glyphs,sha256=sha256,page=page,kind=kind,size=size,bounds=b)
+        except ValueError as error:model['detail']=str(error)
+        if not heading.search(local_text):model['detail']='panel-layout-unread'
+        model.update(mapId=panel['id'],mapBoundsPdf=b,layoutScope=layout_scope)
+        if panel['reason']:model['unread'].append(panel['reason'])
+        for row in [*model['traces'],*model['entryIndications']]:
+            row['mapId']=panel['id'];row['source']['mapId']=panel['id']
+            if row.get('id'):row['id']=panel['id']+'-'+row['id']
+        models.append(model);features.extend(drawn_features(model,panel['calibration'],code,kind,page,panel['id']))
+    traces=[t for m in models for t in m['traces']];entries=[t for m in models for t in m['entryIndications']]
+    if len(traces)>250 or len(entries)>128 or sum(m['stats'].get('sourcePoints',0) for m in models)>60000:raise ValueError('multi-map page fact bound')
+    aggregate={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'cycle':None,'reader':{'name':'vac_auto','version':CIRCUIT_READING,'schema':1},'scope':'multi-map','traces':traces,'entryIndications':entries,'unresolved':scope['unread'],'unread':sorted({u for m in models for u in m['unread']}),'requiresReview':True,'stats':{'traces':len(traces),'entryIndications':len(entries),'maps':len(maps),'outsideOrAmbiguousObjects':scope['outsideOrAmbiguousObjects']}}
+    if all(m.get('detail') for m in models):aggregate['detail']='all-map-models-unread'
+    if len(json.dumps([aggregate,models,features],ensure_ascii=False,allow_nan=False,separators=(',',':')))>8000000:raise ValueError('multi-map page output bound')
+    return aggregate,models,features
+
+
 MAX_CIRCUIT_OBJECTS=6000
 MAX_CIRCUIT_LABELS=4096
 MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=39
+CIRCUIT_READING=40
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -859,7 +901,7 @@ def automatic_seed(entry):
         if source.get('drawingConvention') not in (None,'circuit-strokes-v1'):raise ValueError('unsupported VAC drawing convention')
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
-        reader=PdfReader(source['file']);pages=[];texts=[];page_failures=[];arp=None;reference_pair=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0;drawn_model_chars=0
+        reader=PdfReader(source['file']);pages=[];texts=[];page_failures=[];arp=None;reference_pair=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0;drawn_model_chars=0;panel_chars=0
         with pdfplumber.open(source['file'])as pdf:
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -912,6 +954,23 @@ def automatic_seed(entry):
                         cal=automatic_calibration(p,records+graticule_evidence['records'],arp,said)
                         if cal is not None:cal={**cal,'sourceCaptionEvidence':graticule_evidence['evidence']}
                     except ValueError as error:graticule_evidence['detail']=str(error)
+                panel_plan={'schema':1,'sha256':digest,'page':n,'maps':[],'unread':[],'stats':{}}
+                try:
+                    from vac_source_frames import calibrate_panels
+                    panel_plan=calibrate_panels(p,records+graticule_evidence['records'],arp,sha256=digest,number=n)
+                    if len(panel_plan['maps'])>1 and not graticule_evidence['records'] and not graticule_words.get('detail'):
+                        from vac_graticule_labels import read as read_graticule_labels
+                        graticule_evidence=read_graticule_labels(graticule_words,sha256=digest,page=n)
+                        panel_plan=calibrate_panels(p,records+graticule_evidence['records'],arp,sha256=digest,number=n)
+                    if cal and cal.get('blankBoundsPdf'):
+                        panel_plan['unreadDrawings']=[{'sha256':digest,'page':n,'boundsPdf':box,'reason':'independent-calibration-unread'} for box in cal['blankBoundsPdf']]
+                    panel_size=len(json.dumps(panel_plan,ensure_ascii=False,allow_nan=False,separators=(',',':')))
+                    if panel_chars+panel_size>2000000:raise ValueError('map panel source output bound')
+                    panel_chars+=panel_size
+                except ValueError as error:panel_plan={'schema':1,'sha256':digest,'page':n,'maps':[],'unread':['map-panel-inventory-unread'],'stats':{},'detail':str(error)}
+                multi_map=len(panel_plan['maps'])>1
+                if panel_plan.get('detail'):cal=None
+                if multi_map:cal=next((m['calibration'] for m in panel_plan['maps'] if m['calibration']),None)
                 candidates=candidate_vectors(p,cal['mapBoundsPdf']if cal else None)
                 circuit_records=records
                 try:circuit_records=merge_font_labels(records,font_labels)
@@ -1199,8 +1258,19 @@ def automatic_seed(entry):
                         if drawn_model_chars+encoded_size>16000000:raise ValueError('drawn model source output bound')
                         drawn_model_chars+=encoded_size
                 except ValueError as error:trace_model={**empty_model,'detail':str(error)}
-                pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
-                    'features':drawn_features(trace_model,cal,entry['icao'],kind,n),'traceModel':trace_model,'graticuleCaptionEvidence':graticule_evidence,
+                if panel_plan.get('detail'):trace_model['unread'].append('map-panel-inventory-unread')
+                map_models=[];features=drawn_features(trace_model,cal,entry['icao'],kind,n)
+                if multi_map:
+                    try:
+                        trace_model,map_models,features=map_panel_models(panel_plan,native,circuit_records,track_words,text,sha256=digest,page=n,kind=kind,size=[p.width,p.height],code=entry['icao'])
+                        extra_size=len(json.dumps([trace_model,map_models,features],ensure_ascii=False,allow_nan=False,separators=(',',':')))
+                        if drawn_model_chars+extra_size>16000000:raise ValueError('multi-map source output bound')
+                        drawn_model_chars+=extra_size
+                    except ValueError as error:trace_model={**empty_model,'detail':str(error)};features=[];map_models=[]
+                    circuit_read['unread'].append('multiple-map-source-review')
+                    for family in families.values():family['state']='echec'
+                pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':None if multi_map else cal,'calibrations':panel_plan['maps'] if multi_map else [],'mapModels':map_models,'mapPanelEvidence':panel_plan,'vectors':[(r,ink)for r,ink,obj in candidates],
+                    'features':features,'traceModel':trace_model,'graticuleCaptionEvidence':graticule_evidence,
                     'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativeTrackGeometry':trace_geometry,'fontLabelEvidence':font_labels,'runwayTableEvidence':runway_table,'gliderGlyphEvidence':glider_glyphs,'traceRoleEvidence':style_roles,'forwardCategoryEvidence':forward_categories,'routeLegendEvidence':route_legends,'drawingConventionEvidence':drawing_convention,'sourceFrameEvidence':source_frame,'runwayAxisEvidence':runway_axes,'headingOverprintEvidence':heading_overprints,'nativeCircuitEvidence':native_indications,'endpointTurnEvidence':endpoint_turns,'mapObservationEvidence':map_observations,'captionInterruptionEvidence':caption_turns,'shortDashTrackEvidence':short_tracks,'shortDashTurnEvidence':short_turns,'returnLoopEvidence':return_loops,'strokeHandEvidence':stroke_hands,'arrowPathEvidence':arrow_paths,'publishedTrackEvidence':published_tracks,'publishedTurnEvidence':published_turns,'aircraftGlyphEvidence':glyphs,'greenTrackEvidence':green,'pictogramDirectionEvidence':pictograms,'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
         audit['sources'][kind]={'pages':pages,'pageFailures':page_failures,'arp':arp,'referencePairEvidence':reference_pair,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[circuit_source_indication(row) for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
@@ -1211,6 +1281,7 @@ def automatic_seed(entry):
         audit['sources'][kind]['source']=metadata
         for page_row in pages:
             model=page_row['traceModel'];model['cycle']=metadata['cycle']
+            for local_model in page_row['mapModels']:local_model['cycle']=metadata['cycle']
             for row in [*model['traces'],*model['entryIndications']]:row['source']['cycle']=metadata['cycle']
             for f in page_row['features']:f['source']['cycle']=metadata['cycle']
         audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,metadata['cycle'])
@@ -1223,6 +1294,7 @@ def automatic_seed(entry):
         except ValueError as error:audit['sources'][kind]['familyDirections']={'schema':1,'sha256':digest,'chartKind':kind,'runways':[],'stats':{},'requiresReview':True,'unread':['family-directions-unread'],'detail':str(error)}
         audit['candidateCount']+=sum(len(p['features'])for p in pages)
     audit['vac']={'drawingConventionCandidates':{kind:[p['drawingConventionEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'routeLegendCandidates':{kind:[p['routeLegendEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'endpointTurnCandidates':{kind:[p['endpointTurnEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'headingOverprintCandidates':{kind:[p['headingOverprintEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'circuitTextCandidates':{kind:chart['circuitText'] for kind,chart in audit['sources'].items()},'forwardCategoryCandidates':{kind:[p['forwardCategoryEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'circuitsScope':'source-indications-not-runway-verdicts','familyDirectionCandidates':{kind:chart['familyDirections'] for kind,chart in audit['sources'].items()},'gliderGlyphCandidates':{kind:[p['gliderGlyphEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'traceRoleCandidates':{kind:[p['traceRoleEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'sourceFrameCandidates':{kind:[p['sourceFrameEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'mapObservationCandidates':{kind:[p['mapObservationEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'captionInterruptionCandidates':{kind:[p['captionInterruptionEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'shortDashTrackCandidates':{kind:[p['shortDashTrackEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'shortDashTurnCandidates':{kind:[p['shortDashTurnEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'returnLoopCandidates':{kind:[p['returnLoopEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'strokeHandCandidates':{kind:[p['strokeHandEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'arrowPathCircuitCandidates':{kind:[p['arrowPathEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'publishedTrackCandidates':{kind:[p['publishedTrackEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'publishedTurnCandidates':{kind:[p['publishedTurnEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'aircraftGlyphCandidates':{kind:[p['aircraftGlyphEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'greenTrackCandidates':{kind:[p['greenTrackEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'pictogramCircuitObservations':{kind:[p['pictogramDirectionEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayAxisCandidates':{kind:[p['runwayAxisEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'nativeCircuitCandidates':{kind:[p['nativeCircuitEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayTableCandidates':{kind:[p['runwayTableEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'fontLabelCandidates':{kind:[p['fontLabelEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'nativeTrackCandidates':{kind:[p['nativeTrackGeometry'] for p in chart['pages']] for kind,chart in audit['sources'].items()},'runwayVerdicts':{kind:chart['runwayVerdicts'] for kind,chart in audit['sources'].items()},'circuitAssessments':{kind:chart['circuitAssessment'] for kind,chart in audit['sources'].items()},'circuitReading':CIRCUIT_READING,'circuits':[row for chart in audit['sources'].values() for row in chart['circuits']]}
+    audit['vac']['mapPanelEvidence']={kind:[p['mapPanelEvidence'] for p in chart['pages']] for kind,chart in audit['sources'].items()}
     audit['vac']['pageFailures']=[failure for chart in audit['sources'].values() for failure in chart['pageFailures']]
     audit['vac']['traceModels']={kind:[p['traceModel'] for p in chart['pages']] for kind,chart in audit['sources'].items()}
     audit['vac']['entryIndications']=[row for models in audit['vac']['traceModels'].values() for model in models for row in model['entryIndications']]
@@ -1272,13 +1344,14 @@ def extract_automatic(entry):
                 if 100<=alt<=20000 and 50<=hgt<=10000:
                     feet=bool(re.search(r'ALT\s*/\s*HGT\s*[:=]\s*(?:FT|FEET)\b',p['text'],re.I))
                     a['vac']['circuitCandidates'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'page':p['pdfPage'],'sha256':source['sha256'],'altitudeFt':alt if feet else None,'heightFt':hgt if feet else None,'runways':None,'hand':None,'sourceText':m[0],'status':'unassigned_candidate','unread':['numeric-label-role-unqualified']+([] if feet else ['altitude-unit-unread'])})
-            if p['calibration']:
+            if (p['calibration'] or any(m.get('calibration') for m in p.get('calibrations',[]))) and not p['traceModel'].get('detail'):
                 for f in p['features']:f['sourceSha256']=source['sha256']
                 pages.append({'pdfPage':p['pdfPage'],'widthPt':p['widthPt'],'heightPt':p['heightPt'],'calibration':p['calibration'],
-                    'image':f'{kind}-{code}-{p["pdfPage"]}.png','features':p['features'],'traceModel':p['traceModel']})
+                    'image':f'{kind}-{code}-{p["pdfPage"]}.png','features':p['features'],'traceModel':p['traceModel'],'calibrations':p.get('calibrations',[]),'mapModels':p.get('mapModels',[])})
             elif p['vectors']:a['vac']['quality']['unresolvedMapPages'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'rawVectorCount':len(p['vectors']),'reason':'Graticule non résolu ; géométrie non positionnée.'})
         a['vac']['quality'].setdefault('circuitUnread',[]).extend({'chartKind':kind,'page':p['pdfPage'],'reasons':p['circuitUnread']} for p in chart['pages'] if p['circuitUnread'])
         a['vac']['charts'][kind]={'status':'automatic_candidate','source':source,'pages':pages,'notes':['Tracés détectés par couleur et épaisseur ; identité et restrictions à contrôler.'],'displayColor':'#181818'if kind=='VAC'else'#009c48'}
+    a['vac']['mapPanelEvidence']=copy.deepcopy(audit['vac']['mapPanelEvidence'])
     a['vac']['pageFailures']=copy.deepcopy(audit['vac']['pageFailures'])
     a['vac']['quality']['unreadPages']=copy.deepcopy(audit['vac']['pageFailures'])
     a['vac']['traceModels']=copy.deepcopy(audit['vac']['traceModels'])

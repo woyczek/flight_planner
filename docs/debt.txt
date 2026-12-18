@@ -267,3 +267,5 @@ documentation | tools/report-vfr/vac_auto.py | changed | Explain spaced publishe
 documentation | tools/report-vfr/vac_drawn_tracks.py | changed | Explain source-only entry indications per runway and aircraft, exact fresh native-turn binding, unresolved runway candidates, and separate ZIP/helper/epoch-38 integration gates. | SOG-0754
 
 documentation | tools/report-vfr/vac_auto.py | changed | Explain page-local reference refusal evidence, preserved physical PDF numbering and incomplete-page absence safeguards. | SOG-0754
+
+documentation | tools/report-vfr/vac_source_frames.py | changed | Explain independent per-map source/reviewed calibration, scope and budget refusals, unread inset debt and consumer-owned epoch-40/version-0.3.1 acceptance. | SOG-0754

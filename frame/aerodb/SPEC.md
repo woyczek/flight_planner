@@ -4012,3 +4012,54 @@ reporting points after a skipped page never acquire the preceding page number.
 Incomplete page coverage cannot prove absence. No truncated text is supplied
 to another detector. The automatic owner advances to epoch 39; consumer
 acceptance and ZIP registration remain separate integration responsibilities.
+
+#### Independent maps on one physical VAC/VACH page
+
+Each supported disjoint printed map owns its calibration. Automatic detection
+requires a closed stroked rectangular frame at least 80 by 80 PDF points and
+at least two distinct original ticks on each axis at that frame's edges
+(within 3 PDF points). Original coordinate captions inside that same frame
+supply its controls; the existing axis residual and aspect checks still apply.
+No frame borrows a neighbouring map's controls or scale. Fitted frame edges
+outside geographic longitude/latitude ranges are unread. Near-identical border
+rings within 3 points identify one frame, not two maps. Overlapping/nested
+maps remain unread rather than selecting a nearest frame.
+
+For multiple maps, page.calibration is null. calibrations lists each source map
+with id, sha256, page, boundsPdf, calibration, status and reason. mapModels
+contains independently scoped source traces/entry metadata. Each drawable
+feature carries mapId and calibrationId; these are attributes within the source
+page, never replacement document identities. An original native object must be
+fully inside exactly one map; crossing/outside/ambiguous objects are not joined
+or split silently. Unknown calibration retains PDF source evidence without
+geographic geometry. unreadDrawings records known secondary drawings whose own
+calibration is unread. A common original landing/approach heading may supply
+layout only when unambiguous; it supplies no coordinate. Multi-map legacy
+absence detectors remain in failure/review state, never prove absence.
+
+Automatic panel limits are 8 maps, 64 frame candidates, 4,608 positioned text
+records, 6,000 native objects, 250,000 native commands, 400,000 charged checks
+and 2,000,000 output characters (also cumulative per original for panel plans).
+Each text record is at most 200,000 characters; their sum is at most 2,000,000.
+Combined page facts retain at most 250 traces, 128 entry indications and 60,000
+source samples; combined page model output is at most 8,000,000 characters and
+original drawn-model output remains bounded at 16,000,000. Exceeding a budget
+is explicit unread/refusal, never a retained prefix. Tracks keep the shared
+15-position bound; entry curves remain metadata-only.
+
+Reviewed selection can supply a calibration per selected feature. Distinct
+calibrations require explicit mapBoundsPdf, at most eight choices, and finite
+nondegenerate axes whose mapped bounds stay in geographic range. Source vectors
+and selected continuation points must remain inside their own declared map,
+before and after simplification. Each map is re-read from the original native
+objects; no previous reader product is used. A single selected map may be read
+without selecting its neighbour. Wrong-map selection refuses.
+
+The automatic owner is epoch 40 and the reviewed owner is VERSION=0.3.1,
+defined only in vac_parser.py. Both changed because calibration changes can
+change results. Existing version/source/parameter cache guards apply.
+No new production helper file is introduced: vac_source_frames.py is extended.
+ZIP lists, helper fingerprints and readable-version acceptance remain owned by
+the integrator. Acceptance of an earlier epoch never implies acceptance of 40.
+Geometry remains candidate, accuracyM=null and requiresReview=true; this does
+not certify datum, operational runway hand, completeness or circuit absence.

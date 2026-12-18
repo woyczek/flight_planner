@@ -107,3 +107,119 @@ def read(objects,text,*,sha256,page):
  if len(out['frames'])>1:out['unread'].append('multiple-graduated-panels')
  if len(json.dumps(out,ensure_ascii=False,allow_nan=False,separators=(',',':')))>MAX_OUTPUT:raise ValueError('source frame output bound')
  return out
+
+
+MAX_MAP_PANELS=8
+MAX_PANEL_RECTS=64
+MAX_PANEL_RECORDS=4608
+MAX_PANEL_WORK=400000
+MAX_PANEL_OUTPUT=2000000
+
+
+def calibrate_panels(source,records,arp,*,sha256,number):
+ """Independent original grids of disjoint drawn panels, not page-wide calage."""
+ from vac_auto import ticks,graticule_controls,fit_axis
+ if not isinstance(sha256,str) or not re.fullmatch('[a-f0-9]{64}',sha256) or type(number)is not int or not 1<=number<=2000:raise ValueError('panel source identity')
+ if not isinstance(records,list) or len(records)>MAX_PANEL_RECORDS:raise ValueError('panel source record bound')
+ text_chars=0
+ for rec in records:
+  if not isinstance(rec,dict) or not isinstance(rec.get('text'),str) or not point([rec.get('x'),rec.get('y')]):raise ValueError('panel source text record')
+  text_chars+=len(rec['text'])
+  if len(rec['text'])>200000 or text_chars>2000000:raise ValueError('panel source text bound')
+ raw=[*source.rects,*source.curves,*source.lines]
+ if len(raw)>MAX_OBJECTS:raise ValueError('panel original object bound')
+ work=commands=0;rects=[]
+ def check(n=1):
+  nonlocal work
+  work+=n
+  if work>MAX_PANEL_WORK:raise ValueError('panel work bound')
+ def add(box,ref):
+  check()
+  if len(box)!=4 or any(type(v) not in (int,float) or not -10000<=v<=10000 or not math.isfinite(v) for v in box):raise ValueError('panel rectangle position')
+  if box[2]-box[0]<80 or box[3]-box[1]<80:return
+  if any(all(abs(a-b)<=1e-6 for a,b in zip(box,r['boundsPdf'])) for r in rects):return
+  if len(rects)>=MAX_PANEL_RECTS:raise ValueError('panel rectangle bound')
+  rects.append({'boundsPdf':list(box),'sourceRef':ref})
+ for prefix,items in [('R',source.rects),('C',source.curves),('L',source.lines)]:
+  for i,obj in enumerate(items):
+   check();path=obj.get('path') or []
+   if not isinstance(path,(tuple,list)):raise ValueError('panel original commands')
+   commands+=len(path)
+   if commands>MAX_COMMANDS:raise ValueError('panel original command bound')
+   if not obj.get('stroke'):continue
+   if prefix=='R':add([obj['x0'],obj['top'],obj['x1'],obj['bottom']],prefix+str(i));continue
+   current=[];bad=False;part=0
+   for c in path:
+    check()
+    if not isinstance(c,(list,tuple)) or not c:raise ValueError('panel source command')
+    if c[0]=='m':current=[c[1]] if len(c)==2 and point(c[1]) else [];bad=not bool(current)
+    elif c[0]=='l' and len(c)==2 and point(c[1]):current.append(c[1])
+    elif c[0]=='h':
+     if current and not bad:
+      pts=current[:-1] if len(current)>1 and current[-1]==current[0] else current
+      if len(pts)==4 and len({p[0] for p in pts})==2 and len({p[1] for p in pts})==2 and len({tuple(p) for p in pts})==4 and all((a[0]==b[0])!=(a[1]==b[1]) for a,b in zip(pts,pts[1:]+pts[:1])):
+       add([min(p[0] for p in pts),min(p[1] for p in pts),max(p[0] for p in pts),max(p[1] for p in pts)],prefix+str(i)+':'+str(part))
+     current=[];bad=False;part+=1
+    else:bad=True
+ v,h=ticks(source);maps=[]
+ for r in rects:
+  b=r['boundsPdf'];vv=[];hh=[]
+  for tick in v:
+   check()
+   if b[0]<=tick['axis']<=b[2] and min(abs(e-y) for e in (tick['lo'],tick['hi']) for y in (b[1],b[3]))<=3:vv.append(tick)
+  for tick in h:
+   check()
+   if b[1]<=tick['axis']<=b[3] and min(abs(e-x) for e in (tick['lo'],tick['hi']) for x in (b[0],b[2]))<=3:hh.append(tick)
+  if len({round(t['axis'],1) for t in vv})<2 or len({round(t['axis'],1) for t in hh})<2:continue
+  # Near-identical printed border rings are not two maps.
+  near=[m for m in maps if all(abs(a-z)<=3 for a,z in zip(b,m['boundsPdf']))]
+  if near:near[0]['borderRefs'].append(r['sourceRef']);continue
+  if len(maps)>=MAX_MAP_PANELS:raise ValueError('map panel count bound')
+  local=[]
+  for rec in records:
+   check()
+   if not isinstance(rec,dict) or not isinstance(rec.get('text'),str) or len(rec['text'])>200000 or not point([rec.get('x'),rec.get('y')]):raise ValueError('panel source text record')
+   if b[0]<=rec['x']<=b[2] and b[1]<=rec['y']<=b[3]:local.append(rec)
+  cal=None;reason='panel-reference-unread'
+  if arp is not None:
+   if not point(arp) or not -180<=arp[0]<=180 or not -90<=arp[1]<=90:raise ValueError('panel source reference')
+   lon,lat=graticule_controls(local,vv,hh,arp);x=fit_axis(lon,True);y=fit_axis(lat,False);reason='panel-grid-unread'
+   if x and y:
+    sx=(x['axis'][3]-x['axis'][1])/(x['axis'][2]-x['axis'][0]);sy=(y['axis'][3]-y['axis'][1])/(y['axis'][2]-y['axis'][0]);ratio=abs(sx*math.cos(math.radians(arp[1]))/sy)
+    lon_edges=[x['axis'][1]+(pixel-x['axis'][0])*(x['axis'][3]-x['axis'][1])/(x['axis'][2]-x['axis'][0]) for pixel in (b[0],b[2])]
+    lat_edges=[y['axis'][1]+(pixel-y['axis'][0])*(y['axis'][3]-y['axis'][1])/(y['axis'][2]-y['axis'][0]) for pixel in (b[1],b[3])]
+    in_range=all(-180<=v<=180 for v in lon_edges) and all(-90<=v<=90 for v in lat_edges)
+    if not in_range:reason='panel-geographic-range'
+    if .5<ratio<2 and in_range:cal={'method':'source_panel_graticule_fit','longitude':x['axis'],'latitude':y['axis'],'mapBoundsPdf':b,'coordinateUnits':'PDF points, origin top-left','accuracyM':None,'reviewRequired':True,'residualPdfPt':max(x['residualPdfPt'],y['residualPdfPt']),'controls':{'longitude':x['controls'],'latitude':y['controls']}};reason=None
+  maps.append({'id':'p'+str(number)+'-map'+str(len(maps)),'sha256':sha256,'page':number,'boundsPdf':b,'borderRefs':[r['sourceRef']],'calibration':cal,'status':'candidate' if cal else 'unread','reason':reason})
+ unread=[]
+ for i,a in enumerate(maps):
+  for b in maps[i+1:]:
+   check();aa,bb=a['boundsPdf'],b['boundsPdf']
+   if min(aa[2],bb[2])>max(aa[0],bb[0]) and min(aa[3],bb[3])>max(aa[1],bb[1]):
+    a.update(calibration=None,status='unread',reason='overlapping-map-panels');b.update(calibration=None,status='unread',reason='overlapping-map-panels');unread.append('overlapping-map-panels')
+ result={'schema':1,'sha256':sha256,'page':number,'maps':maps,'unread':sorted(set(unread)),'stats':{'objects':len(raw),'commands':commands,'rectangles':len(rects),'panels':len(maps),'checks':work}}
+ if len(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))>MAX_PANEL_OUTPUT:raise ValueError('panel output bound')
+ return result
+
+
+def scope_native(objects,maps):
+ """An original native object has one map only, or an explicit scope refusal."""
+ if not isinstance(objects,list) or len(objects)>MAX_OBJECTS or not isinstance(maps,list) or len(maps)>MAX_MAP_PANELS:raise ValueError('panel scope bound')
+ ids=set()
+ for m in maps:
+  if not isinstance(m,dict) or not isinstance(m.get('id'),str) or len(m['id'])>32 or m['id'] in ids or not isinstance(m.get('boundsPdf'),list) or len(m['boundsPdf'])!=4 or not point(m['boundsPdf'][:2]) or not point(m['boundsPdf'][2:]) or m['boundsPdf'][0]>=m['boundsPdf'][2] or m['boundsPdf'][1]>=m['boundsPdf'][3]:raise ValueError('panel scope identity')
+  ids.add(m['id'])
+ scoped={m['id']:[] for m in maps};rejected=[];outside=0
+ for obj in objects:
+  b=[obj.get(k) for k in ('x0','top','x1','bottom')]
+  if any(type(v) not in (int,float) or not -10000<=v<=10000 or not math.isfinite(v) for v in b):raise ValueError('panel object bounds')
+  owners=[m['id'] for m in maps if m['boundsPdf'][0]<=b[0]<=b[2]<=m['boundsPdf'][2] and m['boundsPdf'][1]<=b[1]<=b[3]<=m['boundsPdf'][3]]
+  if len(owners)==1:scoped[owners[0]].append(obj)
+  else:
+   outside+=1
+   width=obj.get('linewidth')
+   if obj.get('stroke') and type(width) in (int,float) and .45<=width<=2.4:
+    if len(rejected)>=512:raise ValueError('panel scope unread bound')
+    rejected.append({'objectRef':obj['ref'],'reason':'ambiguous-panel-object' if owners else 'outside-or-crossing-map-panels'})
+ return scoped,{'outsideOrAmbiguousObjects':outside,'unread':rejected}

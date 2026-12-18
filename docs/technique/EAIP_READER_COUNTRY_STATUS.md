@@ -1203,3 +1203,14 @@ counts. This does not close complex-hand/category debts or certify circuit
 absence. LFAO/LFAI symbol interruption, LFAT numeric-mask continuity and LFAW
 ULM-alternative association remain explicitly open; no active install or
 AeroDB map-display result is claimed.
+
+### France VAC/VACH — independent-map follow-up, 18 December
+
+Stage remains 2/4, author-ready / integration pending. The 25-original replay
+preserves 345 calibrated features and all 38 previously calibrated pages.
+Oversized/refused pages are isolated with physical numbering retained.
+Two independent scales on one page pass complete invented-source automatic and
+reviewed tests; no retained real original yet proves that supported multi-frame
+family. Next: retain a real two-grid reference, extend unsupported frame families,
+and continue existing source-axis/category debts. LFSB remains technical debt.
+The per-AD evidence is in VAC_VACH_REPLAY_2026-12-18.md; no Map completion claim.

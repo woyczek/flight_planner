@@ -84,3 +84,27 @@ Integration is still gated on the AeroDB-owned ZIP list and launcher acceptance:
 the five epoch-36 helpers plus vac_reference_pair.py and vac_graticule_labels.py
 must be distributed/fingerprinted, and epoch 38 must be reviewed/classified.
 No manifest, acceptance table or active data was changed in this author lot.
+
+### Page refusal and independent-map follow-up
+
+Automatic epoch 40 / reviewed 0.3.1: 514 invented VAC tests and eight delivery
+contract tests pass. The same 25 originals (187 physical pages, excluding LFSB)
+were replayed: 420 source candidates, 345 calibrated features, 95 metadata-only
+entries; all 38 previously calibrated pages and their complete features and
+calibrations are unchanged against epoch 38. The per-AD rows above therefore
+remain valid. No page-level refusal or model error occurred on these originals.
+
+A fabricated complete PDF holds two disjoint maps with distinct scales. The
+full automatic and reviewed APIs preserve the expected 2:1 geographical length
+ratio, independent IDs and the 15-position ceiling. Missing axes, overlapping
+frames, wrong-map selection and geographic-range failures do not borrow a
+calibration. A fabricated two-page original proves that a text/ref-pair refusal
+skips only its physical page; subsequent reporting points retain page 2.
+
+None of the retained real originals has two supported graduated frames, so
+there is no real-reference qualification for this new multi-map family yet.
+Unsupported insets, drawings without their own readable grid and LFSB remain
+technical debt. No operational hand or absence is qualified by these tests.
+Private proof: data/local/reader-session/vac-page-panels-2026-12-18/
+(panel.json, preservation.json and delivery-summary.json). No noreg, browser,
+installation or push. Consumer-owned epoch/fingerprint acceptance is pending.
