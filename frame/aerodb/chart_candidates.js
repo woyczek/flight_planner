@@ -115,7 +115,15 @@
         'VACH'
       ].some(k => p.genres
         ?.includes(k))).slice(0, MAX_PAGES),
-      traces = [];
+      traces = [],
+      seen = {
+        pages: r.pages.filter(p => p.state === 'current' && ['VAC', 'VACH'].some(k => p.genres?.includes(k))).length,
+        calibrated: pages.length,
+        judgedBad: r.pages.filter(p => p.state === 'current' && p.tracks === 'bad' && ['VAC', 'VACH'].some(k => p.genres?.includes(k)))
+          .length,
+        traces: 0,
+        outside: 0
+      }; // pourquoi la réponse peut être vide, en entiers fermés : l'écran dit « aucun calage » ou « hors du cadre » au lieu de « rien trouvé »
     let busy = false;
     for (const p of pages) {
       const res = await read(job, p.sha256, p.page);
@@ -124,6 +132,8 @@
       if (res.state !== 'ok') continue;
       for (const t of res.traces) {
         const segments = t.segments.map(s => s.map(pt => geo(p.georef, pt)));
+        seen.traces++;
+        if (segments.some(s => s.includes(null))) seen.outside++;
         if (segments.some(s => s.includes(null)) || traces.length >= MAX_FOUND) continue;
         traces.push({
           id: t.id,
@@ -138,9 +148,11 @@
     }
     return traces.length ? {
       state: 'ok',
-      traces
+      traces,
+      seen
     } : {
-      state: busy ? 'busy' : 'none'
+      state: busy ? 'busy' : 'none',
+      seen
     };
   }
 

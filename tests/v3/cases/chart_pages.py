@@ -7774,6 +7774,8 @@ def k1917(c):
     c.eq(sorted(ok['traces'][0]), ['id', 'page', 'segments', 'sha256'], 'a track found carries no kind, no hand, no aircraft: nothing is guessed', what='fields')
     c.eq(got['asked'], ['a1', 'd1', 'f1'], 'only the current calibrated pages of a VAC are asked of the launcher; a page whose tracks the pilot judged wrong is not (SOG-0960)', what='asked')
     c.eq([(t['sha256'][0], t.get('judged')) for t in ok['traces']], [('a', None), ('a', None), ('f', 'good'), ('f', 'good')], 'the tracks of a page judged right come marked `judged: good`, the others carry no mark', what='judged')
+    c.eq(ok['seen'], {'pages': 5, 'calibrated': 3, 'judgedBad': 1, 'traces': 8, 'outside': 4}, 'the answer says WHY it can be empty, in closed whole numbers: the current VAC pages (5), those with a calage and not judged wrong (3), those judged wrong (1), the tracks read (8), the tracks thrown for a point outside the frame of the calage (4)', what='seen')
+    c.eq((got['nocal']['seen'], got['none']['seen']['traces']), ({'pages': 1, 'calibrated': 0, 'judgedBad': 0, 'traces': 0, 'outside': 0}, 0), 'a page without calage: nothing asked, nothing read, and the answer says it (the Map says "no calage", not "no track")', what='seen none')
     c.eq([got[k]['state'] for k in ('none', 'busy', 'bad', 'absent', 'paired', 'nocal', 'badicao')], ['none', 'busy', 'refused', 'absent', 'paired', 'none', 'refused'], 'every state is told apart; no calage, nothing', what='states')
 
 
