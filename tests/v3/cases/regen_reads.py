@@ -2048,7 +2048,7 @@ def k1898(c):
 
 @case('K1900', 'SOG-0951: the `_state.json` of a cache of VAC says how far a download went — `done` (the charts put in the cache: taken now or already there) and `cancelled` (the download was stopped on the way) — so that a stopped download no longer has the shape of a finished one',
       'K', tags=('procedure-readers',), rule='SOG-0951 (AeroDB, on the export of the data/local of the user\'s Mac: the download of the VAC stopped at 30 of 40, `_state.json` looked finished): write_state is written after the loop, a stop included; the state carries `done` and `cancelled`, the screen says the stop and the gesture to resume')
-def k1899(c):
+def k1900(c):
     import importlib
     import tempfile
     from pathlib import Path
@@ -2088,6 +2088,12 @@ def k1899(c):
             r = V.fetch(Stopping('vfr', 'fetch', {}), {'cycle': cycle, 'icaos': []}, ctx)
             c.eq((r['reason'], r['fetched'], said()), ('cancelled', 2, {'expected': 5, 'absent': [], 'done': 2, 'cancelled': True, 'ended': True}), 'a download stopped after two charts: the state says two of five, and the stop', what='stopped')
             c.eq(how(), ('stopped', 2, 5), 'vfr/status says the pass was stopped, with the charts in the cache and the charts expected', what='status stopped')
+            cache = Path(V.cache_dir(str(data), cycle))
+            for k in ('LFAC', 'LFAD', 'LFAE'):      # the three charts missing come one by one (a click on a chart each): the cache is complete, the state is no more « stopped »
+                (cache / f'AD-2.{k}.pdf').write_bytes(b'%PDF-1.4 clicked')
+            c.eq(how(), (None, 5, 5), 'every chart came by single clicks after the stop: 5 of 5, said nothing (not « stopped: 5 of 5 »)', what='complete by clicks')
+            for k in ('LFAC', 'LFAD', 'LFAE'):
+                (cache / f'AD-2.{k}.pdf').unlink()
             taken[0], stop_after[0] = 0, 99
             r = V.fetch(RJ.Job('vfr', 'fetch', {}), {'cycle': cycle, 'icaos': []}, ctx)
             c.eq((r['ok'], r['unchanged'], r['fetched'], said()), (True, 2, 3, {'expected': 5, 'absent': [], 'done': 5, 'cancelled': False, 'ended': True}), 'resumed to the end: five of five, no stop', what='finished')
@@ -2103,7 +2109,7 @@ def k1899(c):
 
             def dying(url):
                 taken[0] += 1
-                if taken[0] > V.STATE_EVERY + 1:
+                if taken[0] > 3:
                     raise KeyboardInterrupt('the launcher dies')
                 return 200, b'%PDF-1.4 invented'
             V.GET = dying
@@ -2111,8 +2117,27 @@ def k1899(c):
                 V.fetch(RJ.Job('vfr', 'fetch', {}), {'cycle': cycle2, 'icaos': []}, ctx)
             except KeyboardInterrupt:
                 pass
-            c.eq((said(), how()), ({'expected': 30, 'absent': [], 'done': V.STATE_EVERY, 'cancelled': False, 'ended': False}, ('interrupted', V.STATE_EVERY + 1, 30)),
-                 'a pass cut short with no stop: the state written on the way is not closed, vfr/status says « interrupted »', what='interrupted')
+            c.eq((said(), how()), ({'expected': 30, 'absent': [], 'done': 0, 'cancelled': False, 'ended': False}, ('interrupted', 3, 30)),
+                 'a pass cut short with no stop: the state written at the start is never closed, vfr/status says « interrupted » with the charts in the cache', what='interrupted')
+            # a state that cannot be written at the start (disk full, file locked) never stops the download: the charts are taken all the same
+            cycle3 = '2027-01-21'
+            base3 = data / 'sia' / 'base' / 'fr' / cycle3
+            base3.mkdir(parents=True)
+            (base3 / 'aerodromes.json').write_text(json.dumps({'data': [{'icao': k} for k in wanted]}), encoding='utf-8')
+            real = V.write_state
+
+            def refusing(*a, **k):
+                if len(a) > 6 and a[6] is False:      # the write of the start (ended=False)
+                    raise PermissionError('disk refuses the state')
+                return real(*a, **k)
+            V.write_state = refusing
+            V.GET = get
+            taken[0], stop_after[0] = 0, 99
+            try:
+                r = V.fetch(RJ.Job('vfr', 'fetch', {}), {'cycle': cycle3, 'icaos': []}, ctx)
+            finally:
+                V.write_state = real
+            c.eq((r['ok'], r['fetched'], r['remaining']), (True, 5, 0), 'the state refused at the start: the five charts are taken all the same', what='state refused')
     finally:
         V.GET, V.PAUSE = kept
 

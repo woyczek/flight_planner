@@ -95,7 +95,6 @@ def base_icaos(data, cycle):
     return sorted({r.get('icao') for r in rows or [] if isinstance(r, dict) and isinstance(r.get('icao'), str) and ICAO.fullmatch(r['icao'])})
 
 
-STATE_EVERY = 25      # cartes entre deux écritures de l'état pendant une passe
 STATE = '_state.json'  # dans le cache du cycle : { cycle, expected, absent: [OACI non publiés], done, cancelled, at } (SOG-0191 ; done et cancelled : SOG-0951)
 
 
@@ -130,8 +129,8 @@ def read_pass(data, cycle):
 
 def write_state(data, cycle, expected, absent, done=0, cancelled=False, ended=True):
     """L'état d'une passe de téléchargement. `done` : les cartes rangées dans le cache parmi les `expected` de la passe (prises maintenant ou déjà là) ; `cancelled` : la passe s'est arrêtée en route (SOG-0951 : une passe arrêtée à 30 sur 40
-    avait la forme d'une passe finie, et le pilote croyait avoir les terrains d'après). `ended` : la passe est close ; écrit False toutes les STATE_EVERY cartes pendant la passe, un lanceur arrêté en route laisse donc un état
-    « non clos » (read_pass : 'interrupted')."""
+    avait la forme d'une passe finie, et le pilote croyait avoir les terrains d'après). `ended` : la passe est close ; écrit False AU DÉPART de la passe et True à sa fin : un lanceur arrêté en route laisse donc un état « non clos »
+    (read_pass : 'interrupted'), sans écriture en route ni seuil."""
     path = os.path.join(cache_dir(data, cycle), STATE)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
@@ -187,6 +186,10 @@ def fetch(job, args, ctx):
     failed = []
     not_published = set(read_state(data, cycle)) & set(icaos)  # SOG-0191 : ce que le SIA ne publie pas, retenu d'une passe à l'autre (« reprendre où il s'est arrêté » sait ce qui manque vraiment)
     view.set(state='fetching', total=len(icaos))
+    try:
+        write_state(data, cycle, len(icaos), not_published, 0, False, False)      # SOG-0951 : la passe commence, pas terminée ; un lanceur tué en route laisse CET état (« interrompu »), jamais celui d'une passe finie
+    except OSError:
+        pass      # un état non écrit (disque plein, fichier verrouillé) n'arrête pas le téléchargement : les cartes sont prises, l'état de la fin dira le reste
     import chart_keep      # these VACs are wanted by this reading: click copies no more, never removed to make room
     chart_keep.claim(data, [f'vac/{os.path.basename(folder)}/AD-2.{icao}.pdf' for icao in icaos])
     for n, icao in enumerate(icaos):
@@ -215,8 +218,6 @@ def fetch(job, args, ctx):
                 failed.append({'item': icao, 'error': e.__class__.__name__})
             time.sleep(PAUSE)
         view.set(done=n + 1)
-        if (n + 1) % STATE_EVERY == 0:      # SOG-0951 : l'état en route, non clos : un lanceur tué ici ne laisse pas un état de passe finie
-            write_state(data, cycle, len(icaos), not_published, fetched + unchanged, False, False)
     job.step('', len(icaos), len(icaos), 'aerodromes')
     write_state(data, cycle, len(icaos), not_published, fetched + unchanged, job.cancelled())
     have, _, remaining = coverage(data, cycle, icaos)
