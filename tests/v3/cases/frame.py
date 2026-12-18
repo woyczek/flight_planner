@@ -20800,23 +20800,39 @@ def k1759(c):
     c.check_errors()
 
 
-@case('A611', 'Help › Signaler, « Mes signalements »: the sheet of a report that THIS pilot sent with a photo shows the photo (a thumbnail read from pilot/<trigram>/signalements/<id>/<n>.json, the one that left with the report), as the pilots\' list of the workstation does; a report without photo draws nothing', 'A',
-      designs=('standard',), screens=False, night=False, langs4=False, tags=('signaler',),
-      rule='18 Dec 2026 (the user, via the relay: « les screenshots ne sont pas dans le git ? … je ne les vois pas dans « my reports » »; SIG-54ea3c527d and SIG-c4c2981f7e carry shots: 1 and their picture is in the data repository): the sheet read nothing of the pictures of an own report (images: []), only the workstation\'s list of the pilots\' reports did')
+@case('A611', 'Help › Signaler, « Mes signalements »: the sheet of a report that THIS pilot sent with a photo shows the photo (a thumbnail read from pilot/<trigram>/signalements/<id>/<n>.json, the one that left with the report), as the pilots\' list of the workstation does; a report without photo draws nothing; a click on the thumbnail opens it large, a photo that cannot be read is said', 'A',
+      designs=('standard', 'metro'), screens=True, night=False, langs4=True, tags=('signaler',),
+      rule='SOG-0950, 18 Dec 2026 (the user, via the relay: « les screenshots ne sont pas dans le git ? … je ne les vois pas dans « my reports » »; SIG-54ea3c527d and SIG-c4c2981f7e carry shots: 1 and their picture is in the data repository): the sheet read nothing of the pictures of an own report (images: []), only the workstation\'s list of the pilots\' reports did')
 def a611(c):
-    sig, bare = 'SIG-a0000000b1', 'SIG-a0000000b2'
+    sig, bare, lost = 'SIG-a0000000b1', 'SIG-a0000000b2', 'SIG-a0000000b3'
     png = _sg_picture(640, 360)
     docs = _sg_pilot_one(sig)
     docs[1][1]['mine'].append({'id': bare, 'kind': 'bug', 'title': 'Sans photo', 'text': 'Rien de joint.', 'screen': 'fuel', 'at': '2026-12-08T10:00:00Z', 'via': 'pilote'})
-    docs += [['pilot/RBR/signalements/%s.json' % sig, {'schema': 'sog-signalement/1', 'id': sig, 'kind': 'bug', 'title': 'Carburant : le total ne suit pas la réserve', 'text': 'La réserve change, le total non.', 'screen': 'fuel', 'at': '2026-12-08T09:00:00Z', 'shots': 1}, 'document'],
+    docs[1][1]['mine'].append({'id': lost, 'kind': 'bug', 'title': 'Photo perdue', 'text': 'Le document de la photo manque.', 'screen': 'fuel', 'at': '2026-12-08T11:00:00Z', 'via': 'pilote'})
+    docs += [['pilot/RBR/signalements/%s.json' % lost, {'schema': 'sog-signalement/1', 'id': lost, 'kind': 'bug', 'title': 'Photo perdue', 'text': 'Le document de la photo manque.', 'screen': 'fuel', 'at': '2026-12-08T11:00:00Z', 'shots': 1}, 'document'],
+             ['pilot/RBR/signalements/%s.json' % sig, {'schema': 'sog-signalement/1', 'id': sig, 'kind': 'bug', 'title': 'Carburant : le total ne suit pas la réserve', 'text': 'La réserve change, le total non.', 'screen': 'fuel', 'at': '2026-12-08T09:00:00Z', 'shots': 1}, 'document'],
              ['pilot/RBR/signalements/%s/1.json' % sig, {'schema': 'sog-signalement-image/1', 'id': sig, 'n': 1, 'b64': base64.b64encode(png).decode()}, 'document'],
              ['pilot/RBR/signalements/%s.json' % bare, {'schema': 'sog-signalement/1', 'id': bare, 'kind': 'bug', 'title': 'Sans photo', 'text': 'Rien de joint.', 'screen': 'fuel', 'at': '2026-12-08T10:00:00Z'}, 'document']]
     _sg_open_sheet(c, sig, docs)
     pic = '[data-sheet] [data-imgs] [data-big] img'
     c.until(f"!!document.querySelector('{pic}') && document.querySelector('{pic}').naturalWidth === 640", timeout=15000, what='the photo of my own report on its sheet')
     c.eq(c.count(pic), 1, 'one photo, the one that left with the report', what='count')
+    big = {'fr': 'Agrandir la photo', 'en': 'Enlarge the photo', 'de': 'Foto vergrößern', 'es': 'Ampliar la foto'}[c.lang]
+    c.eq(norm(c.js("document.querySelector('[data-sheet] [data-imgs] [data-big]').getAttribute('aria-label')")), norm(big), 'the thumbnail is a button and says what it does', what='label')
+    c.eq(c.count('[data-sheet] [data-pimg-refused]'), 0, 'a photo that reads says nothing of a refusal', what='no warning')
+    c.js("document.querySelector('[data-sheet] [data-imgs]').scrollIntoView({ block: 'center' })")
     c.shot(f'A611_{c.width}_{c.lang}_sheet.png')
+    c.tap('[data-sheet] [data-imgs] [data-big]')
+    c.until("!!document.querySelector('.f-modal.f-picture img') && document.querySelector('.f-modal.f-picture img').naturalWidth === 640", what='the photo large, in the window of the frame')
+    c.tap('.f-modal [data-x]')
+    c.until("!document.querySelector('.f-modal')", what='the window closed, the sheet still there')
+    c.eq(c.js("[location.hash, !!document.querySelector('[data-sheet-title]')]"), [f'#signaler?sig={sig}', True], 'the sheet stays', what='stays')
     c.go(f'signaler?sig={bare}')
     c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Sans photo')", timeout=15000, what='the sheet without photo')
     c.eq(c.count('[data-sheet] [data-imgs]'), 0, 'a report without photo draws no photo block', what='none')
+    c.shot(f'A611_{c.width}_{c.lang}_sans_photo.png')
+    c.go(f'signaler?sig={lost}')
+    c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Photo perdue')", timeout=15000, what='the sheet whose photo is missing')
+    c.until("!!document.querySelector('[data-sheet] [data-pimg-refused]')", timeout=8000, what='the missing photo is said')
+    c.eq(c.count('[data-sheet] [data-imgs] img'), 0, 'no photo drawn for a document that is not there', what='no photo')
     c.check_errors()

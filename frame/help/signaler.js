@@ -1057,6 +1057,78 @@
     };
   };
 
+  /** Un document du dépôt des données, lu au plus tard après 4 s et borné AVANT d'être analysé ; null quand il manque, est trop gros ou n'est pas du JSON. */
+  const readDoc = async (c, path, max) => {
+    try {
+      const r = await Promise.race([Promise.resolve(c.data.read(path, {
+        wait: true
+      })), new Promise(res => setTimeout(() => res(null), 4000))]);
+      const raw = r?.value ?? r?.text ?? null;
+      if (typeof raw === 'string' && raw.length <= max) return JSON.parse(raw);
+      if (raw && typeof raw === 'object' && JSON.stringify(raw).length <= max) return raw;
+    } catch {
+      /* illisible : comme absent */
+    }
+    return null;
+  };
+  /** Les photos jointes à un signalement (pilot/<dossier>/signalements/<id>/<n>.json, SOG-0335, SOG-0950) : les MÊMES contrôles qu'à l'écriture (signature des octets, base64 vérifié avant
+   *  décodage, dimensions, pas d'EXIF) ; une photo qui échoue est comptée et n'est ni affichée ni reprise ; l'image est un blob du type RECONNU, montré par <img>, jamais du HTML ;
+   *  `blobUrl` fait l'adresse du blob (l'appelant la rend quand l'écran est quitté). */
+  const readPhotos = async (c, folder, id, want, blobUrl) => {
+    const SI = await import(new URL('frame/lib/signal_image.js', c.root).href),
+      images = [];
+    let refused = 0;
+    for (let n = 1; n <= want; n++) {
+      const doc = await readDoc(c, `pilot/${folder}/signalements/${id}/${n}.json`, SI.LIMITS.doc);
+      const k = SI.checkDoc(doc, {
+        id,
+        n
+      });
+      if (k.ok) images.push({
+        n,
+        b64: doc.b64,
+        w: k.w,
+        h: k.h,
+        url: blobUrl(new Blob([k.bytes], {
+          type: `image/${k.type}`
+        }))
+      });
+      else refused++;
+    }
+    return {
+      images,
+      refused
+    };
+  };
+  /** Le bloc des vignettes d'un signalement (la liste des pilotes du poste, la fiche d'un signalement envoyé par ce pilote) ; chaque vignette est un bouton qui l'ouvre en grand. */
+  const thumbsHtml = (t, images, refused, attr) => (images.length ? `<div class="f-sg-imgs" ${attr}><small class="f-muted">${esc(t(T.photosOf))}</small><div>${images.map(m => `<button type="button" class="f-sg-big" data-big="${esc(t(T.photoName, { n: m.n }))}" aria-label="${esc(t(T.bigOpen))}"><img src="${esc(m.url)}" alt="" width="${m.w > m.h ? 120 : Math.round(120 * m.w / m.h)}" height="${m.w > m.h ? Math.round(120 * m.h / m.w) : 120}"></button>`).join('')}</div></div>` : '') + (refused ? `<div class="f-warn" data-pimg-refused>${esc(t(T.photoRefused))}</div>` : '');
+  /** SOG-0689 : l'image d'une vignette, en grand dans la fenêtre du cadre ; « × », Échap ou un toucher à côté la ferment, jamais un nouvel onglet.
+   *  L'écran quitté la ferme : un autre écran du cadre ne démonte pas celui-ci, c'est l'adresse qui le dit ; un nouveau montage aussi. */
+  const showBig = (c, t, opener, signal) => {
+    const src = opener.querySelector('img')?.src;
+    if (!src) return;
+    const gone = new AbortController(); // la fenêtre fermée : les deux écoutes ci-dessous partent avec elle
+    void c.modal?.(
+      `<button type="button" class="f-sg-x" data-x aria-label="${esc(t(T.bigClose))}">×</button><img src="${esc(src)}" alt="${esc(opener.dataset.big)}">`,
+      (m, close) => {
+        const shut = () => close(null);
+        m.querySelector('[data-x]').onclick = shut;
+        m.addEventListener('click', e => {
+          if (e.target === m) shut();
+        });
+        window.addEventListener('hashchange', shut, {
+          signal: gone.signal
+        });
+        signal.addEventListener('abort', shut, {
+          signal: gone.signal
+        });
+        m.querySelector('[data-x]').focus();
+      }, 'f-picture').then(() => {
+      gone.abort();
+      if (opener.isConnected) opener.focus();
+    });
+  };
+
   /** Dessine l'écran dans view ; `query.sig` (#signaler?sig=SIG-…) : la fiche de ce signalement à la place du formulaire et de la liste. */
   async function screen(view, c, query) {
     const {
@@ -1521,7 +1593,7 @@ ${full}`, MAX_TEXT) : full
       const p = ui.pilots;
       box.hidden = false;
       const left = p.items.filter(i => i.report && !i.taken).length + p.more;
-      box.innerHTML = `<h2>${esc(t(T.pilots))}${left ? ` <small class="f-muted" data-left>${esc(t(T.pilotsLeft, { n: left }))}</small>` : ''}</h2><p class="f-muted">${esc(t(T.pilotsIntro))}</p>${p.items.length ? `<ul class="f-sg-list" data-plist>${p.items.map(i => `<li data-p="${esc(i.folder)}/${esc(i.id)}">${i.report ? `<span class="f-sg-tag">${esc(kindLabel(i.report.kind))}</span> <span class="f-sg-t">${esc(i.report.title)}</span> ${K.badge(i.taken ? { k: '', w: t(T.taken) } : { k: 'warn', w: t(T.toCheck) })}<div class="f-muted">${esc(t(T.pilotsFrom, { tri: i.folder }))}</div><div class="f-sg-body">${esc(i.report.text)}</div>${i.images?.length ? `<div class="f-sg-imgs" data-pimgs><small class="f-muted">${esc(t(T.photosOf))}</small><div>${i.images.map(m => `<button type="button" class="f-sg-big" data-big="${esc(t(T.photoName, { n: m.n }))}" aria-label="${esc(t(T.bigOpen))}"><img src="${esc(m.url)}" alt="" width="${m.w > m.h ? 120 : Math.round(120 * m.w / m.h)}" height="${m.w > m.h ? Math.round(120 * m.h / m.w) : 120}"></button>`).join('')}</div></div>` : ''}${i.refused ? `<div class="f-warn" data-pimg-refused>${esc(t(T.photoRefused))}</div>` : ''}${i.taken ? '' : `<button type="button" data-take="${esc(i.folder)}/${esc(i.id)}">${esc(t(T.take))}</button>`}` : `<span class="f-muted">${esc(t(T.invalid))}</span>`}</li>`).join('')}</ul>` : `<p class="f-muted" data-pnone>${esc(t(T.pilotsNone))}</p>`}${p.more ? `<p class="f-muted">${esc(t(T.pilotsMore, { n: p.more }))}</p>` : ''}`;
+      box.innerHTML = `<h2>${esc(t(T.pilots))}${left ? ` <small class="f-muted" data-left>${esc(t(T.pilotsLeft, { n: left }))}</small>` : ''}</h2><p class="f-muted">${esc(t(T.pilotsIntro))}</p>${p.items.length ? `<ul class="f-sg-list" data-plist>${p.items.map(i => `<li data-p="${esc(i.folder)}/${esc(i.id)}">${i.report ? `<span class="f-sg-tag">${esc(kindLabel(i.report.kind))}</span> <span class="f-sg-t">${esc(i.report.title)}</span> ${K.badge(i.taken ? { k: '', w: t(T.taken) } : { k: 'warn', w: t(T.toCheck) })}<div class="f-muted">${esc(t(T.pilotsFrom, { tri: i.folder }))}</div><div class="f-sg-body">${esc(i.report.text)}</div>${thumbsHtml(t, i.images || [], i.refused, 'data-pimgs')}${i.taken ? '' : `<button type="button" data-take="${esc(i.folder)}/${esc(i.id)}">${esc(t(T.take))}</button>`}` : `<span class="f-muted">${esc(t(T.invalid))}</span>`}</li>`).join('')}</ul>` : `<p class="f-muted" data-pnone>${esc(t(T.pilotsNone))}</p>`}${p.more ? `<p class="f-muted">${esc(t(T.pilotsMore, { n: p.more }))}</p>` : ''}`;
     }
     /** Les signalements de pilotes du dépôt de données (poste de l'ergonome) : chemins sous pilot/<tri>/signalements/, bornés, relus par les règles du verbe ; la liste des déjà repris vient du fichier. */
     const blobs = new Set(); // les adresses d'images des signalements de pilotes : rendues quand l'écran est quitté
@@ -1547,63 +1619,15 @@ ${full}`, MAX_TEXT) : full
       }));
       const taken = new Set(refs);
       found.sort((a, b) => Number(taken.has(`${a.folder}/${a.id}`)) - Number(taken.has(`${b.folder}/${b.id}`)) || a.id.localeCompare(b.id));
-      // les photos jointes : le texte est borné avant d'être analysé, puis les MÊMES contrôles qu'à l'écriture (signature des octets, base64 vérifié avant décodage, dimensions, pas d'EXIF) ;
-      // une photo qui échoue est dite et n'est ni affichée ni reprise ; l'image est un blob du type RECONNU, montré par <img>, jamais du HTML
-      const readPhotos = async (f, want) => {
-        const SI = await import(new URL('frame/lib/signal_image.js', c.root).href),
-          images = [];
-        let refused = 0;
-        for (let n = 1; n <= want; n++) {
-          let doc = null;
-          try {
-            const r = await Promise.race([Promise.resolve(c.data.read(`pilot/${f.folder}/signalements/${f.id}/${n}.json`, {
-              wait: true
-            })), new Promise(res => setTimeout(() => res(null), 4000))]);
-            const raw = r?.value ?? r?.text ?? null;
-            if (typeof raw === 'string' && raw.length <= SI.LIMITS.doc) doc = JSON.parse(raw);
-            else if (raw && typeof raw === 'object' && JSON.stringify(raw).length <= SI.LIMITS.doc) doc = raw;
-          } catch {
-            doc = null;
-          }
-          const k = SI.checkDoc(doc, {
-            id: f.id,
-            n
-          });
-          if (k.ok) images.push({
-            n,
-            b64: doc.b64,
-            w: k.w,
-            h: k.h,
-            url: blobUrl(new Blob([k.bytes], {
-              type: `image/${k.type}`
-            }))
-          });
-          else refused++;
-        }
-        return {
-          images,
-          refused
-        };
-      };
       const readOne = async f => {
-        let doc = null;
-        try {
-          const r = await Promise.race([Promise.resolve(c.data.read(`pilot/${f.folder}/signalements/${f.id}.json`, {
-            wait: true
-          })), new Promise(res => setTimeout(() => res(null), 4000))]);
-          const raw = r?.value ?? r?.text ?? null;
-          if (typeof raw === 'string' && raw.length <= PILOT_FILE_MAX) doc = JSON.parse(raw);
-          else if (raw && typeof raw === 'object' && JSON.stringify(raw).length <= PILOT_FILE_MAX) doc = raw;
-        } catch {
-          doc = null;
-        }
+        const doc = await readDoc(c, `pilot/${f.folder}/signalements/${f.id}.json`, PILOT_FILE_MAX);
         const report = reportOf(doc),
           want = report && Number.isInteger(doc?.shots) && doc.shots >= 1 && doc.shots <= MAX_SHOTS ? doc.shots : 0;
         return {
           ...f,
           report,
           taken: taken.has(`${f.folder}/${f.id}`),
-          ...(want ? await readPhotos(f, want) : {})
+          ...(want ? await readPhotos(c, f.folder, f.id, want, blobUrl) : {})
         };
       };
       const items = [],
@@ -2232,35 +2256,9 @@ ${full}`, MAX_TEXT) : full
       e.preventDefault();
       submit();
     });
-    /** SOG-0689 : l'image d'une vignette, en grand dans la fenêtre du cadre ; « × », Échap ou un toucher à côté la ferment, jamais un nouvel onglet.
-     *  L'écran quitté la ferme : un autre écran du cadre ne démonte pas celui-ci, c'est l'adresse qui le dit ; un nouveau montage aussi. */
-    const showBig = opener => {
-      const src = opener.querySelector('img')?.src;
-      if (!src) return;
-      const gone = new AbortController(); // la fenêtre fermée : les deux écoutes ci-dessous partent avec elle
-      void c.modal?.(
-        `<button type="button" class="f-sg-x" data-x aria-label="${esc(t(T.bigClose))}">×</button><img src="${esc(src)}" alt="${esc(opener.dataset.big)}">`,
-        (m, close) => {
-          const shut = () => close(null);
-          m.querySelector('[data-x]').onclick = shut;
-          m.addEventListener('click', e => {
-            if (e.target === m) shut();
-          });
-          window.addEventListener('hashchange', shut, {
-            signal: gone.signal
-          });
-          mount.signal.addEventListener('abort', shut, {
-            signal: gone.signal
-          });
-          m.querySelector('[data-x]').focus();
-        }, 'f-picture').then(() => {
-        gone.abort();
-        if (opener.isConnected) opener.focus();
-      });
-    };
     on('click', e => {
       const big = e.target.closest('[data-big]');
-      if (big) return showBig(big);
+      if (big) return showBig(c, t, big, mount.signal);
       if (e.target.closest('[data-shotspick]')) $('[data-shots]').click();
       const rmShot = e.target.closest('[data-shot-rm]');
       if (rmShot && (ui.ch === 'poste' || ui.ch ===
@@ -2332,6 +2330,9 @@ ${full}`, MAX_TEXT) : full
       signal: gate.signal
     });
     on('click', e => {
+      const big = e.target.closest(
+        '[data-big]'); // SOG-0950 : une photo de la fiche s'ouvre en grand comme celles de la liste des pilotes
+      if (big) return showBig(c, t, big, mount.signal);
       // ouverte depuis la liste : le retour est celui du navigateur (la liste revient telle qu'elle était, sa ligne au focus) ; sinon l'adresse de la liste
       if (e.target.closest('[data-back]') && FROM_LIST && history.length > 1) {
         e.preventDefault();
@@ -2350,6 +2351,7 @@ ${full}`, MAX_TEXT) : full
       tri = c.trigram?.() || '';
     let ev = null, // l'événement du signalement (SOG-0871), quand cet appareil peut en écrire un
       own = false; // un signalement de CET appareil envoyé au dépôt par le pilote (pas celui d'un autre, pas un « non envoyé »)
+    let sentHere = false; // SOG-0950 : le même, pour lire ses photos : envoyé par ce pilote, dont le dossier est celui de cet appareil
     if (poste) {
       // un signalement né ici (ou repris du dossier de CE trigramme) : son événement dit « annulé » et porte les commentaires que l'appareil de l'auteur y a écrits
       if (tri === EVT_TRI && (!it.folder || it.folder === tri)) ev = await evtRead(c, tri, sig);
@@ -2368,6 +2370,7 @@ ${full}`, MAX_TEXT) : full
         } : st.mine.find(x => x.id === sig),
         rep = rm.reports[sig];
       own = tri === EVT_TRI && !!m && !m.unsent && m.via === 'pilote';
+      sentHere = !!m && !m.unsent && m.via === 'pilote' && TRI.test(tri);
       if (own) {
         ev = await evtRead(c, tri, sig);
         if (mount.signal.aborted) return;
@@ -2400,6 +2403,39 @@ ${full}`, MAX_TEXT) : full
           w: K.stateLine(m)
         }
       };
+    }
+    // SOG-0950 : les photos envoyées avec CE signalement (le dossier de cet appareil) : le document du signalement dit combien (`shots`), puis chacune est relue aux mêmes
+    // contrôles qu'à l'écriture ; lues une fois par montage de la fiche (un geste qui la redessine ne les relit pas), leurs adresses rendues quand l'écran est quitté
+    if (!poste && it && sentHere) {
+      let ph = view._sgPhotos?.mount === mount && view._sgPhotos.sig === sig ? view._sgPhotos : null;
+      if (!ph) {
+        ph = view._sgPhotos = {
+          mount,
+          sig,
+          urls: new Set(),
+          images: [],
+          refused: 0
+        };
+        mount.signal.addEventListener('abort', () => ph.urls.forEach(u => URL.revokeObjectURL(u)), {
+          once: true
+        });
+        const doc = await readDoc(c, `pilot/${tri}/signalements/${sig}.json`, PILOT_FILE_MAX),
+          want = Number.isInteger(doc?.shots) && doc.shots >= 1 && doc.shots <= MAX_SHOTS ? doc.shots : 0;
+        if (want) {
+          const got = await readPhotos(c, tri, sig, want, b => {
+            const u = URL.createObjectURL(b);
+            ph.urls.add(u);
+            return u;
+          });
+          ph.images = got.images;
+          ph.refused = got.refused;
+        }
+        if (mount.signal.aborted) {
+          ph.urls.forEach(u => URL.revokeObjectURL(u));
+          return;
+        }
+      }
+      it.photos = ph;
     }
     const box = $('[data-sheet]');
     box.removeAttribute('aria-busy');
@@ -2436,7 +2472,7 @@ ${full}`, MAX_TEXT) : full
       cardOpen = it.pill.k !== 'ok' && it.pill.k !== 'err', // une fiche faite ou refusée : plus d'annulation (Sécurisation, point 6)
       restoreRow = mayEvt && off ? `<div class="f-row" data-restorerow><button type="button" data-restore>${esc(t(T.restoreBtn))}</button></div>` : '',
       cancelRow = mayEvt && !off && cardOpen ? `<div class="f-row f-sg-cancel" data-cancelrow><button type="button" data-cancel>${esc(t(T.cancelBtn))}</button></div>` : '';
-    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}${restoreRow}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${fiche}${cms}</div>${side}${cancelRow}</div>`;
+    box.innerHTML = `<div class="f-sg-sheet"${poste ? ' data-poste' : ''}${off ? ' data-off' : ''}><div class="f-sg-main"><p class="f-sg-l1">${it.kind ? `<span class="f-sg-tag">${esc(K.kindLabel(it.kind))}</span> ` : ''}${K.badge(it.pill)}</p>${off && it.fiche ? `<p class="f-muted" data-cancelnote>${esc(t(T.cancelNote, { f: it.fiche }))}</p>` : ''}${restoreRow}<h1 tabindex="-1" data-sheet-title><bdi>${esc(it.title)}</bdi></h1>${line ? `<p class="f-muted f-sg-ctx" data-ctx>${esc(line)}</p>` : ''}${it.folder ? `<p class="f-muted" data-folder>${esc(t(T.pilotsFrom, { tri: it.folder }))}</p>` : ''}${it.text ? `<p class="f-sg-body" data-body><bdi>${esc(it.text)}</bdi></p>` : ''}${it.images.length ? `<p class="f-muted" data-imgs>${esc(t(T.images, { names: it.images.join(', ') }))}</p>` : ''}${it.photos ? thumbsHtml(t, it.photos.images, it.photos.refused, 'data-imgs') : ''}${fiche}${cms}</div>${side}${cancelRow}</div>`;
     $('[data-sheet-title]').focus();
     if (!poste && !mayEvt) return;
     // ---- SOG-0871 : écrire l'événement — relire, ajouter UN événement, revalider le document ENTIER, le remplacer ; jamais sur un fichier illisible, jamais au-delà de 64 événements ; un geste perdu se dit
