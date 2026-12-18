@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the hand painter works where the Map is not mounted** (SOG-0958 bis, asked by Cartes). `handArrows` and `drawHandArrows` take, besides the caller's runways, the answers it already read (`{ vac, read, theme }`), so Maintenance › Cartes can draw « Main du tour de piste » without the Map's state. Case K1966.
+
 - **Map: « calage automatique, à vérifier » opens that chart in Maintenance › Cartes** (SOG-0961, the ergonomist, 18 Dec 2026). The mark on the chip of a chart laid is now the link to that chart (its sha256 and page, `&drawing=plan` for the plan sheet), a 44 px target, nothing added; the bare text where Cartes cannot be reached (no launcher, a paired device). One function, `modules/maps/charts_link.js`, builds every link of the Map to Cartes, the lines of cause too: the found-tracks line now opens the plan sheet it names. Case K1964.
 
 - **Map: laying or taking away a chart no longer moves the view** (SOG-0967, the user, woyczek/flight_planner#1: « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » »). « Superposer », « Retirer » and another chart laid in place of the first keep the centre and the zoom; « Voir » on the chip frames the chart, and the note « Carte posée hors de l’écran. » offers it when the chart lies wholly off the screen. Case K1965; D385, D417 and D431 follow.

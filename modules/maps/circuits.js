@@ -626,6 +626,19 @@ export function circuitVerdict(icao, vac) {
     newer: !!(lv && lv !== 'loading' && lv.newer)
   };
 }
+/** SOG-0958 bis (Cartes, 18 déc. 2026) : le verdict des mains pour un écran où la Carte n'est PAS montée (Maintenance › Cartes) — ses réponses déjà lues, relues par les
+ *  mêmes gardes que dans la Carte, sans rien lire de l'état de la Carte (S) : given = { vac : la réponse d'aerodb.vacCircuits(icao), read : celle d'aerodb.vacTraces(icao)
+ *  (facultative), theme : { bg, dark } }. Rend ce que les flèches lisent de circuitVerdict : { read, allVac }. */
+function givenVerdict(given) {
+  const lv = vacCircuitsSanitize(given?.vac),
+    tr = tracesSanitize(given?.read ?? {
+      state: 'none'
+    });
+  return {
+    read: tr.items,
+    allVac: lv?.runways || []
+  };
+}
 /** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
  *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches pleines (la préférence, `preferred`, se lit sur la fiche : le creux ne dit
  *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
@@ -634,15 +647,17 @@ export function circuitVerdict(icao, vac) {
  *  contrôle et la pointe de la courbe (ARROW : 22 px de côté et 22 px d'approche), et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)).
  *  SOG-0958 (l'ergonome, 18 déc. 2026) : `runways` — les pistes que l'APPELANT dessine ([{ id, lat, lon }], les deux seuils de chaque piste), pour un autre écran que la Carte
  *  (Maintenance › Cartes) : ses seuils, sans le seuil de zoom de la Carte (l'appelant ne passe que des pistes qu'il dessine) ; absent : celles de la Carte (S.runways), au zoom où
- *  elle les trace. Aucun test de vue ici : l'appelant décide (drawVfr, la vue VFR). */
+ *  elle les trace. Aucun test de vue ici : l'appelant décide (drawVfr, la vue VFR). `given` (SOG-0958 bis) : un écran où la Carte n'est pas montée passe ses réponses
+ *  déjà lues (givenVerdict : { vac, read, theme }) avec ses `runways` ; le peintre ne lit alors rien de l'état de la Carte. */
 // ARROW : la queue, de côté puis sur l'axe (22 px : l'utilisateur, 18 déc. 2026, « la flèche TDP doit avoir une queue plus longue », l'ergonome a choisi 22 entre 14, 22 et 30) ;
 // BACK : la place de la pointe derrière le seuil, inchangée
 const ARROW = 22,
   BACK = 28;
-export function handArrows(icao, toC, runways = null) {
+export function handArrows(icao, toC, runways = null, given = null) {
   const own = Array.isArray(runways);
+  if (given && !own) return []; // hors de la Carte, aucune piste à soi : aucune flèche
   if (!own) loadRunways(icao);
-  const V = circuitVerdict(icao, true),
+  const V = given ? givenVerdict(given) : circuitVerdict(icao, true),
     hands = new Map();
   for (const t of V.read)
     for (const r of t.runways || [])
@@ -722,15 +737,16 @@ export function handArrows(icao, toC, runways = null) {
 }
 /** Les flèches de main (handArrows ; `runways` : les pistes de l'appelant, SOG-0958), sans test de vue (drawVfr ne l'appelle qu'en vue VFR) : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). Leur couleur est
  *  l'encre de la famille de leur main, la MÊME table que les tracés (trace_paint.js traceColor ; l'ergonome, 18 déc. 2026, SOG-0957 (d)) : l'avion par défaut. */
-export function drawHandArrows(ctx, toC, icao, runways = null) {
-  const list = handArrows(icao, toC, runways);
+export function drawHandArrows(ctx, toC, icao, runways = null, given = null) {
+  const list = handArrows(icao, toC, runways, given),
+    theme = given ? given.theme || {} : S.theme || {}; // le fond et le mode sombre : ceux de l'appelant hors de la Carte (SOG-0958 bis)
   if (!list.length) return;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.setLineDash([]);
   for (const a of list) {
-    const col = traceColor(a.family, !!S.theme?.dark),
+    const col = traceColor(a.family, !!theme.dark),
       ang = Math.atan2(a.e.y - a.c.y, a.e.x - a.c.x),
       tip = [
         [a.e.x + 5 * Math.cos(ang), a.e.y + 5 * Math.sin(ang)],
@@ -748,7 +764,7 @@ export function drawHandArrows(ctx, toC, icao, runways = null) {
         ctx.closePath();
       };
     // le liseré du fond, puis la flèche pleine (trait et pointe de la couleur)
-    ctx.strokeStyle = S.theme.bg;
+    ctx.strokeStyle = theme.bg;
     ctx.lineWidth = 5.6;
     curve();
     ctx.stroke();

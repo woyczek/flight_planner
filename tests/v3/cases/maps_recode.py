@@ -19178,3 +19178,44 @@ def k1964(c):
          'the sheet of a plan and its page; any other drawing is not written; the aerodrome alone; a malformed sha is not written', what='address')
     c.js(_D431_OFF)
     c.check_errors()
+
+
+# SOG-0958 bis (Cartes, 18 Dec 2026): the hand painter on a screen where the Map is NOT mounted (Maintenance › Cartes): S is null; the caller passes its runways and its
+# answers already read ({ vac, read, theme }); the painter reads nothing of the Map's state
+_K1966_PAINT = r"""async ([icao, rw, given]) => { const St = await import('/modules/maps/state.js'), C = await import('/modules/maps/circuits.js');
+  const toC = (la, lo) => ({ x: (lo + 0.7) * 40000 + 200, y: (46.4 - la) * 40000 + 200 }), out = { curves: 0, inks: [] };
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'quadraticCurveTo') out.curves++ },
+    set: (o, k, v) => { if (k === 'strokeStyle' || k === 'fillStyle') out.inks.push(v); o[k] = v; return true } });
+  let error = null;
+  try { C.drawHandArrows(ctx, toC, icao, rw, given) } catch (e) { error = String(e && e.message || e) }
+  return { S: St.S === null ? 'null' : 'set', error, curves: out.curves, inks: [...new Set(out.inks)].sort(),
+    arrows: error ? null : C.handArrows(icao, toC, rw, given).map(a => [a.runway, a.hand, a.family]).sort() } }"""
+
+
+@case('K1966', 'SOG-0958 bis: the hand painter where the Map is not mounted (Maintenance › Cartes) — the caller passes its runways and the answers it read '
+      '(vacCircuits, vacTraces, its theme); the painter reads nothing of the Map\'s state (S is null) and draws the same arrows, in the ink of their family', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='Cartes, 18 Dec 2026 (before laying « Main du tour de piste » in Maintenance › Cartes): « drawHandArrows lit l\'état du module de la Carte, S ; dans Maintenance, la '
+           'Carte n\'est pas montée : S est null, l\'appel jette » — option (a): « le peintre n\'a plus besoin de S quand ce paramètre est donné ». Invented aerodrome and answers')
+def k1966(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.page.goto(c.base + '/frame/manifest.webmanifest')      # a page of the origin where no module is mounted
+    vac = _vac(('32', 'mg', ['MG']), ('05', 'md', ['MD']))
+    vac['rows'] = [{'runway': '32', 'hand': 'MG', 'family': 'rotary'}]     # the hand of 32 read on a line of helicopters
+    r = c.js(_K1966_PAINT, ['LFXA', _K1962_RW, {'vac': vac, 'theme': {'bg': '#ffffff', 'dark': False}}])
+    c.eq([r['S'], r['error']], ['null', None], 'the Map not mounted (S null): the painter does not throw (red before: it read S)', what='no S')
+    c.eq(r['arrows'], [['05', 'right', 'fixed'], ['32', 'left', 'rotary']], 'the arrows of the hands read, with their family', what='arrows')
+    c.eq([r['curves'], r['inks']], [4, ['#111111', '#2e7d32', '#ffffff']], 'two arrows drawn (two passes each), on the caller\'s background, in the ink of their family',
+         what='drawn')
+    # a reviewed trace that names the hand of a runway wins over the VAC read, as on the Map
+    read = {'state': 'ok', 'traces': [{'id': 'T1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['32'], 'hand': 'MD',
+                                       'segments': [[[-0.69, 46.39], [-0.685, 46.395]]]}]}     # the answer of aerodb.vacTraces, as the Map reads it
+    r = c.js(_K1966_PAINT, ['LFXA', _K1962_RW, {'vac': vac, 'read': read, 'theme': {'bg': '#000000', 'dark': True}}])
+    c.eq([r['error'], r['arrows']], [None, [['05', 'right', 'fixed'], ['32', 'right', 'fixed']]], 'the reviewed trace gives the hand of 32', what='read')
+    c.ok('#f2f2f2' in r['inks'] and '#000000' in r['inks'], str(r['inks']), 'the dark theme of the caller: the light ink of the fixed wing, on its background', what='dark')
+    # nothing passed as runways: no arrow, never a throw; an answer of another shape: nothing
+    r = c.js(_K1966_PAINT, ['LFXA', None, {'vac': vac, 'theme': {'bg': '#fff', 'dark': False}}])
+    c.eq([r['error'], r['curves'], r['arrows']], [None, 0, []], 'no runway from the caller: no arrow', what='no runways')
+    r = c.js(_K1966_PAINT, ['LFXA', _K1962_RW, {'vac': {'state': 'ok', 'runways': 'x'}, 'theme': {'bg': '#fff', 'dark': False}}])
+    c.eq([r['error'], r['arrows']], [None, []], 'an answer of another shape: nothing drawn, no throw', what='bad answer')
+    c.check_errors()
