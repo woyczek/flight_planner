@@ -19358,14 +19358,22 @@ def k372(c):
         RF.write_xlsx(rad_file, RF.rad_sheets())
         rad_gz = os.path.join(data, 'route', 'rad.json.gz')
         I.write(rad_gz, I.merge([], [I.read_book(rad_file)[1]]))
-        saved = (engine.DATA_DIR, engine.RAD_FILE, planning.edge_cost)
+        saved = (engine.DATA_DIR, engine.RAD_FILE, planning.edge_cost, planning.edge_coster)
         engine.DATA_DIR, engine.RAD_FILE = data, rad_gz
         calls = [0]
 
         def counted(edge, request):
             calls[0] += 1
             return saved[2](edge, request)
-        planning.edge_cost = counted
+
+        def counted_coster(request):      # the costs of a whole graph are read once per request (planning.edge_coster, K1993): each edge it prices is counted the same way
+            price = saved[3](request)
+
+            def one(edge):
+                calls[0] += 1
+                return price(edge)
+            return one
+        planning.edge_cost, planning.edge_coster = counted, counted_coster
         try:
             request = V.to_request({'action': 'compute', 'adep': 'LFPO', 'adest': 'EIDW', 'fl': 350, 'date': '2026-11-09T12:00', 'enable_fra': False, 'speed_kt': 200, 'alternatives': False})
             date = datetime.date(2026, 11, 9)
@@ -19395,7 +19403,7 @@ def k372(c):
             nav.release_graph_caches()
             c.ok(not getattr(nav, '_routing_base', None) and not getattr(nav, '_routing_cache', None), str(getattr(nav, '_routing_base', None)), 'release_graph_caches releases it with the others')
         finally:
-            engine.DATA_DIR, engine.RAD_FILE, planning.edge_cost = saved
+            engine.DATA_DIR, engine.RAD_FILE, planning.edge_cost, planning.edge_coster = saved
 
 
 @case('K373', 'Route engine, SOG-0468 (2): the FRA graph (`Fra.graph`) is the same graph as before the optimisation — the sort key « distance to a goal » is computed once per (candidate, goal) from positions made once per point; a bench of 400 points of two areas (a grid, every point a neighbour of every other) gives the same edges, in the same order, in both densities',
