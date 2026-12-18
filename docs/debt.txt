@@ -288,3 +288,8 @@ documentation | frame/aerodb/SPEC.md | changed | Flèches VAC et désignateurs r
 documentation | docs/technique/VAC_LFRD_ENTRY_REPLAY.md | new | MG 35 retrouvée, état des douze AD et dette de qualification ULM 17R/35L | lecteurs eAIP
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Corriger le rattachement ULM source puis reprendre la mutualisation AWY, LFSB reste en dette | lecteurs eAIP
 documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | France VAC reste à 2 sur 4 malgré le gain LFRD, réserve ULM explicite | lecteurs eAIP
+
+documentation | frame/aerodb/SPEC.md | changed | Cohérence des identités de flèche entre captures VAC, bornes indépendantes et refus explicites | lecteurs eAIP
+documentation | docs/technique/VAC_ENTRY_BOUNDARIES.md | new | Onze cas limites, trois contre-épreuves et bilan des treize VAC rejouées | lecteurs eAIP
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Consolidation des bornes VAC et dette ULM maintenue avant reprise de la mutualisation AWY | lecteurs eAIP
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Lectures des treize VAC conservées sans complétude nouvelle, France reste à 2 sur 4 | lecteurs eAIP

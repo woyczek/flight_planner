@@ -1,5 +1,21 @@
 # eAIP reader roadmap and session handoff
 
+## VAC entry boundary checkpoint
+
+France VAC/VACH remains **2/4**. Three invented counter-examples proved an
+arrow-identity inconsistency: one arrow could silently keep the first capture's
+runway. The shared model now refuses contradictory/duplicate or multiple names;
+consistent repeats remain read. Eleven new edge cases and **539 tests pass**.
+LFRD plus the twelve mandatory reference AD preserve their source hands, entry
+metadata, categories, native geometry and calages. LFRD 35 MG remains read.
+[Per-AD replay and bounds](VAC_ENTRY_BOUNDARIES.md) record exact 250-point,
+128-indication and page-2000 pairs, with independent native-work limits.
+ULM 17R/35L source binding stays open; LFSB remains technical debt. Epoch 42 /
+reviewed 0.3.3 needs owner gate/fingerprint review. No active install, noreg,
+browser or push. Next: finish qualified ULM source binding, then AWY-first reuse.
+Read origin/v3 SPEC and fixture rules each iteration; local-first pure readers,
+invented tests and final-only commits/rebase. Other country stages unchanged.
+
 ## LFRD source correction
 
 France VAC/VACH stays **2/4**. LFRD 35 MG is recovered as metadata-only entry;

@@ -80,12 +80,13 @@ def _collect(tracks,additional,sha,page,kind,budget):
         for a in report['arrows']:
             budget.charge()
             if not isinstance(a,dict) or not isinstance(a.get('objectRef'),str) or not re.fullmatch(r'[CL][0-9]{1,6}',a['objectRef']) or not point(a.get('tipPdfXY')) or not point(a.get('axisPdf')) or not isinstance(a.get('fragments'),list) or len(a['fragments'])>512:raise ValueError('VAC track arrow source')
-            if any(not isinstance(ref,str) or not _REF.fullmatch(ref) for ref in a['fragments']) or not isinstance(a.get('runways'),list) or len(a['runways'])>64 or any(not isinstance(r,str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',r) for r in a['runways']):raise ValueError('VAC track arrow labels')
+            if any(not isinstance(ref,str) or not _REF.fullmatch(ref) for ref in a['fragments']) or not isinstance(a.get('runways'),list) or len(a['runways'])>1 or any(not isinstance(r,str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',r) for r in a['runways']):raise ValueError('VAC track arrow labels')
             if not .99<=math.hypot(*a['axisPdf'])<=1.01:raise ValueError('VAC track arrow axis')
             key=(ink,a['objectRef'])
             if key in arrows:
                 prior=arrows[key]
                 if prior['tipPdfXY']!=a['tipPdfXY'] or prior['axisPdf']!=a['axisPdf']:raise ValueError('VAC track arrow disagreement')
+                if prior['runways']!=a['runways']:raise ValueError('VAC track arrow runway disagreement')
                 prior['fragments']=sorted(set(prior['fragments'])|set(a['fragments']))
             else:arrows[key]=copy.deepcopy(a)
     return [fragments[k] for k in sorted(fragments)],arrows

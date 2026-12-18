@@ -4223,3 +4223,39 @@ consumer, active data or distributed file list is modified by this reader fix.
 Invented exact-limit/next-value, missing/duplicate/damaged identity, metadata-only
 geometry and pure repeat cases accompany original-source comparisons. General
 five-verdict/absence requirements and their closed doubt reasons are unchanged.
+
+
+### Consistent arrow identities across VAC source captures
+
+The drawn-track model consumes zero or one unambiguous runway designator per
+native arrow. A single arrow never names two parallel strips; multiple names,
+including a repeated name, refuse the model through ValueError. An unresolved
+native association is an empty list, not a guessed runway. When several current
+same-original capture families report the same ink/objectRef arrow, its tip,
+axis and exact runway list must agree. Disagreement, including unknown versus
+known identity, refuses rather than allowing capture order to choose a runway.
+Consistent repetitions only union native support-fragment references and create
+no duplicate indication. The owner isolates a model refusal to that page and
+retains its explicit unread diagnostic; no successful prefix is returned.
+
+The metadata-only entry classifier retains its 250-PDF-point inclusive source
+path-length bound. A longer unqualified partial track is not silently discarded
+or converted to a hand. Its model admits 128 entry indications inclusive, with
+ValueError on the next entry; upstream native-capture work/arrow bounds remain
+independent and may refuse before that structural ceiling. Invented model cases
+at 128 use independently captured source primitives, without increasing the
+native comparison budget. Physical source page 2000 is valid, 2001 is not.
+
+Aircraft/category constraints are independent of arrow identity. A green native
+entry remains a helicopter indication; a conflicting ULM caption remains an
+explicit aircraft-category-conflict. A known hand on another source fragment,
+an opposite hand or another parallel runway is no substitute for the missing
+binding. Thin dashed ULM tracks retain their source geometry/category and
+unqualified runway instead of being promoted to qualified entry metadata.
+All existing no-default-hand and five-verdict/absence contracts remain in force.
+
+Automatic owner epoch is 42, reviewed owner version 0.3.3; each version has one
+owning code constant. Caller gates, import fingerprints, active installation
+and ZIP assembly remain integration work. The return envelope and public entry
+fields are unchanged. Invented boundary and contradictory-repeat cases hold
+both successful capture and refusal, alongside source-only original replays.
