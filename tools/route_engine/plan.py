@@ -709,8 +709,10 @@ def level_hint(request):
         return None
 
 
-def compute(request, data, rad_file, fra_file):
-    """Le plan d'une demande fermée sur le dossier des données `data` (sia/base, proc) et les fichiers compilés RAD et FRA. ValueError : demande refusée ou calcul impossible (le message est dit)."""
+def compute(request, data, rad_file, fra_file, stop=None):
+    """Le plan d'une demande fermée sur le dossier des données `data` (sia/base, proc) et les fichiers compilés RAD et FRA. ValueError : demande refusée ou calcul impossible (le message est dit).
+    `stop` (le `job.cancelled` du lanceur) : regardé aux points sûrs du moteur (engine.halt) ; demandé, le calcul lève engine.Cancelled, qui n'est jamais
+    une réponse : les `finally` rendent tout, et l'appelant ne garde rien."""
     request = check_request(request)
     engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
     try:
@@ -721,9 +723,11 @@ def compute(request, data, rad_file, fra_file):
                 fra.LEVEL_HINT = hint
             collecting = gc.isenabled()      # le ramasse-miettes des cycles en pause le temps d'UN calcul : il parcourait sans cesse les graphes vivants (des
             gc.disable()                     # millions d'arêtes) sans rien y trouver ; le calcul ne fait pas de cycles, sa mémoire est rendue à la fin comme avant
+            outer_stop, engine.STOP = engine.STOP, stop if stop is not None else engine.STOP      # sous le verrou : l'arrêt de CETTE demande (un appel imbriqué sans `stop` garde celui de son appelant)
             try:
                 return bound_result(plan(request, data))
             finally:
+                engine.STOP = outer_stop
                 if collecting:
                     gc.enable()
                 rad_geometry.SHARED = None

@@ -27,6 +27,7 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
     base=self._routing_base.get(base_key)
     if base is not None:self._routing_base.move_to_end(base_key)      # le plus récemment servi part en dernier
     if base is None:
+        E.halt()      # l'arrêt demandé : avant de construire un graphe
         if DEADLINE is not None and time.perf_counter()>DEADLINE:raise interrupted(round(SEARCH_CAP_S))      # SOG-0524 : plus de graphe écarté « faute de temps » (la réponse dépendait de la charge du poste) : seul le garde-fou de temps interrompt
 
     built=time.perf_counter()

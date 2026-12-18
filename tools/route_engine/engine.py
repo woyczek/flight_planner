@@ -38,10 +38,25 @@ class Interrupted(Exception):
 
 def interrupted(seconds):
     return Interrupted(f'Calcul interrompu : le poste est trop lent (plus de {seconds:g} s sans conclure). Ce n’est pas une absence de route : relancer le calcul, ou alléger ce qui charge le poste.')
+
+
+class Cancelled(Exception):
+    """L'appelant a ARRÊTÉ le calcul (le pilote a lancé une autre demande : `job.cancelled` du lanceur, que plan.compute pose dans STOP) : ni une absence
+    de route, ni un poste trop lent. Ce n'est PAS un `Interrupted` : aucune phase qui rattrape le garde-fou de temps ne le prend, il remonte jusqu'à l'appelant
+    de plan.compute, dont les `finally` rendent tout (le verrou, SHARED, LEVEL_HINT, le ramasse-miettes) ; aucune réponse partielle n'est rendue ni gardée."""
+
+
+def halt():
+    """Lève `Cancelled` quand l'arrêt du calcul en cours est demandé (STOP) ; regardée aux points sûrs où le garde-fou de temps l'est déjà : une génération,
+    un graphe ou le jugement d'une route qui commence, et toutes les 128 expansions de la recherche A*. Sans STOP (tout appel hors d'un travail du lanceur) : rien."""
+    stop = STOP
+    if stop is not None and stop():
+        raise Cancelled('Calcul arrêté : une nouvelle demande le remplace.')
 TURN_CACHE_MAX = 200000      # revue de Sécurisation : au plus ce nombre de triplets (précédent, point, suivant) dans la mémoire des virages d'un Nav ; au-delà elle est vidée
 BRIDGE_VISITS = 0      # SOG-0524 : les visites de la DERNIÈRE recherche de direct (`bridge_gap`), pour les cas
 MAX_BRIDGE_VISITS = 2_000_000      # SOG-0476 (Sécurisation) : les cellules et points visités par une recherche de direct
 NO_NETWORK_MAX_NM = 900      # SOG-0474 : au-delà, aucun direct de repli (le terrain est trop loin de tout réseau lu)
+STOP = None   # l'arrêt demandé du calcul en cours : une fonction sans argument (le `job.cancelled` du lanceur), posée et retirée par plan.compute SOUS son verrou ; None hors d'un travail
 DEADLINE = None   # SOG-0371 / SOG-0524 : l'instant (time.perf_counter) du GARDE-FOU de TEMPS du calcul entier, posé par plan.plan() (large : plan.GUARD_S) ; passé, une recherche ou un graphe qui commence lève `Interrupted`. Il ne borne plus aucune phase : les phases se bornent en états ; None : seul le garde-fou propre de la recherche
 
 
@@ -536,6 +551,7 @@ class Nav:
                 self.last_search=dict(algorithm='A* / labels altitude non dominés',expanded=expanded,work=work,seconds=round(time.perf_counter()-begun,4),found=bool(reached),truncated='work',fra_reachable=fra_reachable)
                 if goal_set:return reached
                 raise ValueError(f'Budget de travail atteint ({work_cap:,} arêtes parcourues). Ce résultat ne prouve pas l’absence de route.'.replace(',',' '))
+            if expanded%128==0 and STOP is not None:halt()      # l'arrêt demandé (une nouvelle demande du pilote) : au même rythme que le garde-fou de temps
             if expanded%128==0 and time.perf_counter()>stop_at:      # SOG-0524 : le GARDE-FOU de temps : le poste est trop lent, le calcul est INTERROMPU (jamais dit « impossible » ni « budget atteint »)
                 self.last_search=dict(algorithm='A* / labels altitude non dominés',expanded=expanded,work=work,seconds=round(time.perf_counter()-begun,4),found=bool(reached),truncated='time',fra_reachable=fra_reachable)
                 raise interrupted(round(stop_at-begun))
@@ -749,6 +765,7 @@ class Nav:
     def generate(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=False,via=(),when=None,enable_fra=True,terminal=None):
         import time
         if DEADLINE is not None and time.perf_counter()>DEADLINE:raise interrupted(round(SEARCH_CAP_S))      # SOG-0524 : le garde-fou de temps (plus de limite de phase en secondes)
+        halt()
         g,a,b=self.routing_graph(dep,arr,fl,radius,blocks,profile_options,allow_steps,via,when,enable_fra,terminal)
         self.last_fra_discards=getattr(g,'fra_discards',[])      # SOG-0610 : lues par `assess` pour rendre la cause d'une aire non prise
         mandatory=self.resolve_vias(g,a,b,via)
@@ -927,6 +944,7 @@ def block_hit(block,a,b,via):
 MAX_BAND_ISSUES=40      # SOG-0401 (4) : les suites de tronçons hors de la bande du niveau détaillées une à une ; le reste en une phrase
 
 def assess(request,_nav=None,_rad=None,_path=None):
+    halt()      # l'arrêt demandé : avant de juger une route (RAD, profil, contrôle)
     dep=str(request.get('dep','')).strip().upper(); arr=str(request.get('arr','')).strip().upper()
     for ad in [dep,arr]:
         if not re.fullmatch(r'[A-Z0-9]{3,4}|[A-Z]{2}\d{3}',ad,re.A): raise ValueError('Code aérodrome invalide : '+ad)      # SOG-0466 lot 2 : ou le code de liste d'une hélistation (« LF418 »)

@@ -140,7 +140,9 @@ def _compute_fresh(job, args, ctx):
     screen = 'action' in args                                          # la forme de l'écran de Carburant (view.py), sinon celle du moteur (plan.py)
     try:
         request = view.to_request(args) if screen else args
-        res = plan.compute(request, data, rad_file, fra_file if os.path.isfile(fra_file) else None)
+        res = plan.compute(request, data, rad_file, fra_file if os.path.isfile(fra_file) else None, stop=job.cancelled)
+    except engine.Cancelled:      # la page a arrêté ce calcul (une nouvelle demande du pilote) : le moteur s'est arrêté à un point sûr ; rien n'est rendu ni gardé
+        return {'ok': False, 'reason': 'cancelled', 'message': 'stopped: a new request replaced it'}
     except ValueError as e:
         return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
     except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:       # le moteur est une approximation de simulation : une donnée imprévue est dite, jamais une exception muette

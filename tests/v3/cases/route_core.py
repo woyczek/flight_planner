@@ -20,6 +20,7 @@ Rules covered
     bound is neither decided nor kept, a dense text over MAX_KEPT_TEXT is judged without being kept, and the kept forms are bounded in
     signs of text (the least recently read forgotten first).
 """
+import os
 import sys
 
 from lib import ROOT, case
@@ -427,3 +428,96 @@ def k1996(c):
         kept(t)
     c.eq((list(kept.kept), kept.cache_info().signs), (['DEP ZZCC', 'DEP ZZAA', 'ARR ZZDD'], 24),
          'over 30 signs kept, the least recently read text (DEP ZZBB) is forgotten, a text read again stays', what='bounded in signs')
+
+
+@case('K1997', 'Route engine, a computation the pilot replaced stops: the cancel of the launcher (job.cancelled, given to plan.compute as `stop`) is read at the safe '
+      'points of the engine (a generation or a graph that begins, every 128 states of the search); it raises engine.Cancelled, never taken for the time guard '
+      '(Interrupted) nor for an absence of route; the lock, the collector and the stop are given back; route/compute answers « cancelled » and keeps nothing',
+      'K', static=True, tags=('route-core',),
+      rule='Measured on 18 Dec (a tweak during the alternatives of the previous one: the new head waited behind alternatives nobody read any more); '
+      'Security (18 Dec): stop at safe points only, the `finally` blocks give everything back, no partial answer kept, GUARD_S unchanged; invented data')
+def k1997(c):
+    import gc
+    import tempfile
+    import threading
+    engine, rust_core = _engine()
+    from route_engine import plan
+    from regen import route as job_route
+    nav = _nav(engine)
+    g, start, end = nav.routing_graph()
+    calls = []
+    def stop_after(n):
+        def stop():
+            calls.append(1)
+            return len(calls) > n
+        return stop
+    found = nav.search(g, start, end)
+    outcomes = []
+    for where, run in (('generation', lambda: nav.generate('P00', 'P45', 350, 30)), ('search', lambda: nav.search(g, start, end))):
+        calls.clear()
+        engine.STOP = stop_after(0)
+        try:
+            run()
+            outcomes.append((where, 'ran to its end'))
+        except engine.Cancelled as e:
+            outcomes.append((where, 'Cancelled', isinstance(e, engine.Interrupted), isinstance(e, ValueError)))
+        finally:
+            engine.STOP = None
+    c.ok(bool(found), found, 'without a stop, the search of the invented flight finds its route')
+    c.eq(outcomes, [('generation', 'Cancelled', False, False), ('search', 'Cancelled', False, False)],
+         'a stop asked before a generation or during a search raises Cancelled — neither the time guard nor « no route »', what='safe points')
+    calls.clear()
+    engine.STOP = stop_after(10 ** 6)
+    try:
+        again = nav.search(g, start, end)
+    finally:
+        engine.STOP = None
+    c.ok(again == found and len(calls) >= 1, (len(calls), again == found), 'a stop that is never asked is read during the search and changes nothing')
+    # plan.compute: the stop of THIS request during the computation, everything given back after a Cancelled
+    seen, saved = [], (plan.check_request, plan.plan, plan.bound_result)
+    def fake(request, data):
+        seen.append((engine.STOP is request['stop'], gc.isenabled()))
+        engine.halt()
+        return {'ok': True}
+    plan.check_request, plan.plan, plan.bound_result = (lambda r: r), fake, (lambda r: r)
+    was = gc.isenabled()
+    try:
+        gc.enable()
+        quiet = lambda: False
+        first = plan.compute({'stop': quiet}, None, None, None, stop=quiet)
+        asked = lambda: True
+        try:
+            plan.compute({'stop': asked}, None, None, None, stop=asked)
+            raised = None
+        except engine.Cancelled as e:
+            raised = type(e).__name__
+        free = []
+        t = threading.Thread(target=lambda: free.append(plan.SOLVER_LOCK.acquire(blocking=False) and (plan.SOLVER_LOCK.release() or True)))
+        t.start(); t.join()
+        after = (engine.STOP, gc.isenabled(), plan.rad_geometry.SHARED, free)
+    finally:
+        plan.check_request, plan.plan, plan.bound_result = saved
+        (gc.enable if was else gc.disable)()
+    c.eq((first, raised, seen, after), ({'ok': True}, 'Cancelled', [(True, False), (True, False)], (None, True, None, [True])),
+         'the stop is the request\'s own during the computation; a Cancelled leaves through plan.compute with the lock free, the collector on, '
+         'SHARED and the stop removed', what='given back')
+    # route/compute: « cancelled », nothing kept
+    real = plan.compute
+    class Job:
+        def step(self, *a): pass
+        def cancelled(self): return True
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, *job_route.DATA_REL))
+        with open(job_route._paths(d)[0], 'wb') as f:
+            f.write(b'{}')
+        def stopped(*a, stop=None, **k):
+            if stop is not None and stop():
+                raise engine.Cancelled('stopped')
+            return real(*a, **k)
+        plan.compute = stopped
+        try:
+            res = job_route.compute(Job(), {'dep': 'ZZAA', 'arr': 'ZZBB', 'fl': 350}, {'data': d})
+        finally:
+            plan.compute = real
+        kept = [n for _, _, files in os.walk(d) for n in files if n != 'rad.json.gz']
+    c.eq((res.get('ok'), res.get('reason'), kept), (False, 'cancelled', []), 'route/compute stopped answers « cancelled » and writes no kept result', what='job')
