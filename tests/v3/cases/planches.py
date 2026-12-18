@@ -35,11 +35,8 @@ AIRFIELDS = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 48.00, 'lon': 
 FLIGHT = {'schema': 1, 'by': 'fuel', 'route': {'dep': 'LFXB', 'arr': 'LFXA', 'points': []}}
 
 
-def pdf(title, extra=''):
-    """A one-page PDF (420 x 595 points) drawn like a chart: a frame, a runway, a circuit and a title."""
-    stream = (f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w {BOX[0]} {BOX[1]} {BOX[2] - BOX[0]} {BOX[3] - BOX[1]} re S '
-              f'6 w 130 290 m 290 320 l S 1 w [6 4] 0 d 130 290 m 90 250 110 210 160 220 c 300 245 l 340 260 340 310 290 320 c S [] 0 d '
-              f'0 0 0 rg BT /F1 16 Tf 34 534 Td ({title}) Tj /F1 10 Tf 0 -16 Td (CARTE INVENTEE {extra}) Tj ET')
+def _wrap(stream):
+    """A one-page PDF (420 x 595 points) around a drawing stream, in base 64."""
     objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
             '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 595] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
             f'<< /Length {len(stream)} >>\nstream\n{stream}\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
@@ -51,6 +48,13 @@ def pdf(title, extra=''):
     out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n' + ''.join(f'{o:010d} 00000 n \n' for o in offsets)
     out += f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'
     return base64.b64encode(out.encode('latin-1')).decode()
+
+
+def pdf(title, extra=''):
+    """A one-page PDF (420 x 595 points) drawn like a chart: a frame, a runway, a circuit and a title."""
+    return _wrap(f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w {BOX[0]} {BOX[1]} {BOX[2] - BOX[0]} {BOX[3] - BOX[1]} re S '
+                 f'6 w 130 290 m 290 320 l S 1 w [6 4] 0 d 130 290 m 90 250 110 210 160 220 c 300 245 l 340 260 340 310 290 320 c S [] 0 d '
+                 f'0 0 0 rg BT /F1 16 Tf 34 534 Td ({title}) Tj /F1 10 Tf 0 -16 Td (CARTE INVENTEE {extra}) Tj ET')
 
 
 def corners(icao, turn=0.0, scale=250000):
@@ -2987,18 +2991,57 @@ def l1451(c):
 
 
 PLAN_BOX = [20, 40, 400, 300]  # the frame of the plan under the map, in the frame of the page (bottom left)
+PLAN_SCALE = 12000
 PLAN_WORD = {'fr': 'plan du terrain', 'en': 'aerodrome plan', 'de': 'Flugplatzplan', 'es': 'plano del aeródromo'}
 PAGE_WORD = {'fr': 'page', 'en': 'page', 'de': 'Seite', 'es': 'página'}
+# the thresholds of the runway in the base, round the airfield (1.2 km, slightly turned), and what the printed plan must draw to match them
+RWY_DLON, RWY_DLAT = .00806, .0006
+
+
+def plan_runway(icao):
+    """The two thresholds of the base for an airfield of the plan cases, as the stub of the aids gives them."""
+    a = next(x for x in AIRFIELDS if x['icao'] == icao)
+    return [{'id': '09', 'lat': a['lat'] - RWY_DLAT, 'lon': a['lon'] - RWY_DLON}, {'id': '27', 'lat': a['lat'] + RWY_DLAT, 'lon': a['lon'] + RWY_DLON}]
+
+
+def plan_corners(icao):
+    """The four corners of the frame of the plan laid at the airfield, north up, at the scale of the plan (the order of `corners`)."""
+    a = next(x for x in AIRFIELDS if x['icao'] == icao)
+    mpp = PLAN_SCALE * .0254 / 72
+    w, h = (PLAN_BOX[2] - PLAN_BOX[0]) * mpp / 2, (PLAN_BOX[3] - PLAN_BOX[1]) * mpp / 2
+    return [[a['lon'] + x / (111320 * math.cos(math.radians(a['lat']))), a['lat'] + y / 111320] for x, y in ((-w, -h), (w, -h), (w, h), (-w, h))]
+
+
+def plan_ends(icao):
+    """Where the plan draws the runway, in points of the page: the thresholds of the base, seen through the calibration the plan must have."""
+    a = next(x for x in AIRFIELDS if x['icao'] == icao)
+    mpp = PLAN_SCALE * .0254 / 72
+    cx, cy = (PLAN_BOX[0] + PLAN_BOX[2]) / 2, (PLAN_BOX[1] + PLAN_BOX[3]) / 2
+    return [(cx + sign * RWY_DLON * 111320 * math.cos(math.radians(a['lat'])) / mpp, cy + sign * RWY_DLAT * 111320 / mpp) for sign in (-1, 1)]
+
+
+def plan_pdf():
+    """A page with a map above and, under it, a real plan of the aerodrome: its own frame, the whole runway, a taxiway and an apron, a north arrow and a scale bar."""
+    (x1, y1), (x2, y2) = plan_ends('LFXA')
+    mpp = PLAN_SCALE * .0254 / 72
+    bar = 200 / mpp
+    return _wrap(f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w 20 320 380 240 re S 6 w 130 400 m 290 430 l S 1 w [6 4] 0 d 130 400 m 90 360 110 340 160 350 c 300 375 l S [] 0 d '
+                 f'0 0 0 rg BT /F1 16 Tf 34 534 Td (LFXA APPROCHE A VUE) Tj /F1 10 Tf 0 -16 Td (CARTE INVENTEE) Tj ET '
+                 f'1.5 w 20 40 380 260 re S 7 w {x1:.1f} {y1:.1f} m {x2:.1f} {y2:.1f} l S 2.5 w 210 170 m 210 100 l S 150 100 m 270 100 l S 1.5 w 372 250 m 372 280 l S '
+                 f'372 288 m 366 276 l 378 276 l f 3 w 40 62 m {40 + bar:.1f} 62 l S 1 w 40 58 m 40 66 l S {40 + bar:.1f} 58 m {40 + bar:.1f} 66 l S '
+                 f'BT /F1 9 Tf 34 282 Td (PLAN DU TERRAIN INVENTE) Tj ET BT /F1 9 Tf 368 291 Td (N) Tj ET BT /F1 7 Tf 40 70 Td (0 200 m) Tj ET')
 
 
 def plan_cards():
-    """Two VAC pages with an aerodrome plan under the map: the one at LFXA has its plan calibrated (its chart has two pages: `part` 2), the one at LFXB has none (no threshold)."""
+    """Two VAC pages with an aerodrome plan under the map. LFXA: the plan is calibrated by the thresholds of its runway (its chart has two pages: `part` 2). LFXB: no
+    threshold, no calibration. LFXC: the controls refused the fit."""
     page = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3, part=2)
     plan = card('vac', 'LFXA', 'VAC', 'pending', 'runway', name='Approche à vue inventée', controlled=True, residualPt=2.4, part=2, drawing='plan', box=PLAN_BOX,
-                georef={'frame': 'bl', 'box': PLAN_BOX, 'corners': corners('LFXA', scale=10000)})
+                georef={'frame': 'bl', 'box': PLAN_BOX, 'corners': plan_corners('LFXA')})
     return [page, plan,
             card('vacb', 'LFXB', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8),
-            card('vacb', 'LFXB', 'VAC', 'uncalibrated', name='Vue du terrain', cause='no-thresholds', drawing='plan', box=PLAN_BOX)]
+            card('vacb', 'LFXB', 'VAC', 'uncalibrated', name='Vue du terrain', cause='no-thresholds', drawing='plan', box=PLAN_BOX),
+            card('park', 'LFXC', 'VAC', 'uncalibrated', name='Vue refusée', cause='contradicted', drawing='plan', box=PLAN_BOX)]
 
 
 def _pick_key(c, key, chip):
@@ -3007,7 +3050,7 @@ def _pick_key(c, key, chip):
     c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the chart')
 
 
-@case('L1452', 'Cartes: the aerodrome plan under a VAC is a sheet of its own — its card, its title, the same gestures, a verdict on it never judges the page (nor the reverse), the export and the withdrawal name it, a hand calibration of a plan with no threshold starts at the scale of an aerodrome', 'L',
+@case('L1452', 'Cartes: the aerodrome plan under a VAC is a sheet of its own — its card, its title, the same gestures, the legend of a ground chart, a verdict on it never judges the page (nor the reverse), the export and the withdrawal name it, a hand calibration of a plan with no threshold starts at the scale of an aerodrome', 'L',
       tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the ergonomist, 18 December 2026 (SOG-0947): one card per sheet, one contract; AeroDB SPEC § 5 octies: `drawing: plan`, identity (sha256, page, drawing)')
 def l1452(c):
@@ -3015,37 +3058,60 @@ def l1452(c):
         return
     fr, word, pg = c.lang == 'fr', PLAN_WORD[c.lang], PAGE_WORD[c.lang]
     vac, vacb = SHA['vac'], SHA['vacb']
-    _open(c, cards=plan_cards(), ship=True)
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXA')
+    ground = {'source': 'osm', 'attribution': 'OSM', 'items': [
+        {'id': 'w1', 'kind': 'twy', 'name': 'A', 'line': [[a['lon'], a['lat']], [a['lon'], a['lat'] - .0009]]}, {'id': 'w2', 'kind': 'apron', 'name': 'P1', 'point': [a['lon'], a['lat'] - .0009]}]}
+    aids = {'ground': {'LFXA': ground}, 'runwaysBy': {'LFXA': plan_runway('LFXA'), 'LFXB': plan_runway('LFXB'), 'LFXC': plan_runway('LFXC')}}
+    # the bench is consistent: the runway the plan draws, put through the calibration of the plan, is the runway of the base
+    (x1, y1), (x2, y2) = plan_ends('LFXA')
+    cs = plan_corners('LFXA')
+    lon = lambda x: cs[0][0] + (x - PLAN_BOX[0]) / (PLAN_BOX[2] - PLAN_BOX[0]) * (cs[1][0] - cs[0][0])
+    lat = lambda y: cs[0][1] + (y - PLAN_BOX[1]) / (PLAN_BOX[3] - PLAN_BOX[1]) * (cs[3][1] - cs[0][1])
+    c.ok(all(abs(lon(x) - r['lon']) < 1e-6 and abs(lat(y) - r['lat']) < 1e-6 for (x, y), r in zip(((x1, y1), (x2, y2)), plan_runway('LFXA'))), str((x1, y1, x2, y2)), 'the drawn runway is on the thresholds of the base')
+    _open(c, cards=plan_cards(), ship=True, aids=aids, pdf=plan_pdf())
     c.tap('[data-planches] [data-chip=pending]')
     c.eq(sorted(c.js(_LIST)['rows']), sorted([f'Approche à vue inventée, {pg} 2', f'Approche à vue inventée, {word}, {pg} 2', 'Vue du terrain']),
          'one line for the page, one for its plan, the sheet named between the title and the page; no letter')
-    # the plan: its title, its method, the gestures of any calibrated chart
+    # the dot stays on the first line of the title, long or short
+    c.eq(c.js("""() => [...document.querySelectorAll('[data-planches] .pl-row[data-key]')].map(r => { const d = r.querySelector('.pl-dot').getBoundingClientRect(), t = r.querySelector('.pl-t'),
+      l = (() => { const g = document.createRange(); g.selectNodeContents(t); return g.getClientRects()[0] })(), m = (d.top + d.bottom) / 2; return d.right <= t.getBoundingClientRect().left + 1 && m >= l.top && m <= l.bottom })"""),
+         [True, True, True], 'the dot of a row is on the first line of its title')
+    # the plan: its title, its method, the gestures of any calibrated chart, the legend of a ground chart
     _pick_key(c, f'{vac}:1:LFXA:plan', 'pending')
     _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] [data-layer=ground]:checked')", timeout=25000, what='the layer of the ground, lit')
     c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {word}, {pg} 2', 'the title of the plan')
     if fr:
         c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les seuils de piste, écart maximal 2,4 pt', 'the method says the thresholds of the runway')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['good', 'bad', 'byHand', 'pass'], 'the same gestures as a page')
+    c.eq((c.count('[data-planches] .pl-legend [data-layer=vfr]'), c.count('[data-planches] .pl-legend [data-layer=ground]')), (0, 1), 'the legend of a ground chart: « Sol », no VFR point')
+    c.page.wait_for_timeout(1500)      # the map paints after its layers are added
     _shot(c, 'L1452_plan_cale')
+    from PIL import Image
+    shot = Image.open(SHOTS / f'L1452_plan_cale_{c.width}_{c.lang}.png').convert('RGB')
+    purple = [(x, y) for y in range(105, 760, 2) for x in range(545, 985, 2) if (lambda p: abs(p[0] - 0x7b) < 30 and abs(p[1] - 0x1f) < 40 and abs(p[2] - 0xa2) < 30)(shot.getpixel((x, y)))]
+    c.ok(len(purple) > 60, f'{len(purple)} points of the colour of the runway', 'the runway of the base is on the map')
     c.tap('[data-planches] [data-gesture=good]')
     c.until("window.__pl.writes.length === 1", what='the verdict on the plan is written')
     c.eq(c.js('window.__pl.writes[0]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'drawing': 'plan', 'verdict': 'good'}, 'the verdict names the sheet')
-    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['pending', 'verified/plan', 'pending', 'uncalibrated/plan'], 'the page is not judged by the verdict of its plan')
-    # the page: a verdict with no `drawing`, and the plan keeps its own
+    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['pending', 'verified/plan', 'pending', 'uncalibrated/plan', 'uncalibrated/plan'], 'the page is not judged by the verdict of its plan')
+    # the page: a verdict with no `drawing`, the legend of a VFR chart, and the plan keeps its own verdict
     _pick_key(c, f'{vac}:1:LFXA', 'pending')
     _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] [data-layer=vfr]')", timeout=25000, what='the VFR points of the page')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=ground]'), 0, 'the legend of a page keeps its VFR points and has no ground')
     c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {pg} 2', 'the title of the page, no sheet in it')
     c.tap('[data-planches] [data-gesture=bad]')
     c.until("window.__pl.writes.length === 2", what='the verdict on the page is written')
     c.eq(c.js('window.__pl.writes[1]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'}, 'the page has no `drawing`: the plan is not touched')
-    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'verified/plan', 'pending', 'uncalibrated/plan'], 'each sheet has its verdict')
-    # the export names both sheets, and the withdrawal of the verdict on the plan names it
+    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'verified/plan', 'pending', 'uncalibrated/plan', 'uncalibrated/plan'], 'each sheet has its verdict')
+    # the export names both sheets, with ONE number called « page » on an entry: the title says it, the line under it says the action
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line of the verdicts that wait')
     c.tap('[data-planches] [data-ship-open]')
     got = c.js(_SHIP)
     if fr:
-        c.eq(got['rows'], [['LFXA · Approche à vue inventée, page 2', 'page 1 · calage faux'], ['LFXA · Approche à vue inventée, plan du terrain, page 2', 'page 1 · calage bon']],
-             'the list of the export tells the plan from its page')
+        c.eq(got['rows'], [['LFXA · Approche à vue inventée, page 2', 'calage faux'], ['LFXA · Approche à vue inventée, plan du terrain, page 2', 'calage bon']],
+             'the list of the export tells the plan from its page, one « page » on each entry')
     c.eq(len(got['rows']), 2, 'two entries, one per sheet')
     _shot(c, 'L1452_export')
     c.tap('[data-planches] [data-ship-cancel]')
@@ -3054,18 +3120,26 @@ def l1452(c):
     c.tap('[data-planches] [data-gesture=withdraw]')
     c.until("(window.__pl.withdraws || []).length === 1", what='the withdrawal is asked')
     c.eq(c.js('window.__pl.withdraws[0]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'drawing': 'plan'}, 'the withdrawal names the sheet')
-    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'pending/plan', 'pending', 'uncalibrated/plan'], 'the verdict of the page stays')
-    # a plan with no threshold: the cause, the gestures of a page without calibration, and a hand calibration that starts at the scale of an aerodrome
+    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'pending/plan', 'pending', 'uncalibrated/plan', 'uncalibrated/plan'], 'the verdict of the page stays')
+    # a plan with no threshold: the sentence of the ergonomist, the gestures of a page without calibration, and a hand calibration that starts at the scale of an aerodrome
     _pick_key(c, f'{vacb}:1:LFXB:plan', 'uncalibrated')
     _plate_shown(c)
     if fr:
-        c.ok('deux seuils de piste' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the cause is said in a sentence')
+        c.ok('Non calée\u202f: les deux seuils de piste n’ont pas été trouvés, sur le plan ou dans la base.' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the cause is said in the words of the ergonomist')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['byHand', 'notAMap', 'pass'], 'where an uncalibrated page is today: by hand, set aside, pass')
     _shot(c, 'L1452_plan_non_cale')
+    # the checks refused the fit: the sentence is the plan\'s, not the grid\'s
+    c.tap('[data-planches] [data-key="' + SHA['park'] + ':1:LFXC:plan"]')
+    c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === '{SHA['park']}:1:LFXC:plan'", what='the plan refused by the checks is chosen')
+    if fr:
+        c.ok('les contrôles refusent le calage du plan' in c.text('[data-planches] .pl-fact') and 'graduations' not in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'no grid in the sentence of a plan')
+    c.tap(f'[data-planches] [data-key="{vacb}:1:LFXB:plan"]')
+    c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === '{vacb}:1:LFXB:plan'", what='the plan with no threshold is chosen again')
+    _plate_shown(c)
     c.tap('[data-planches] [data-gesture=byHand]')
     c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
     scale = c.js("document.querySelector('[data-planches] [data-scale]').textContent")
-    c.ok(re.search(r'10[\u202f\u00a0 .,]?000', scale) is not None, scale, 'the chart starts at the scale of an aerodrome (1:10 000), not at 1:250 000')
+    c.ok(re.search(r'10[\u202f\u00a0 .,]?000', scale) is not None, scale, 'the chart starts at the scale of a ground chart (1:10 000), not at 1:250 000')
     c.tap('[data-planches] [data-save]')
     c.until("window.__pl.writes.length === 3", what='the hand calibration is written')
     w = c.js('window.__pl.writes[2]')

@@ -82,6 +82,7 @@ export const TXP = {
     'no-thresholds': ['seuils de piste introuvables', 'runway thresholds not found', 'Pistenschwellen nicht gefunden',
       'umbrales de pista no encontrados'
     ],
+    'contradicted-plan': ['contrôles en désaccord', 'checks disagree', 'Kontrollen widersprechen sich', 'controles en desacuerdo'],
     // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
     unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
     unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
@@ -205,11 +206,17 @@ export const TXP = {
     'no-frame': ['le cadre de la carte n’a pas été trouvé', 'the chart frame was not found', 'der Kartenrahmen wurde nicht gefunden',
       'no se ha encontrado el marco de la carta'
     ],
-    // le plan du terrain : moins de deux points à ajuster ; mots à valider par l'ergonome
-    'no-thresholds': ['le plan n’a pas deux seuils de piste à apparier avec la base (aucune piste dessinée, ou aucun seuil publié)',
-      'the plan has no two runway thresholds to pair with the base (no runway drawn, or no published threshold)',
-      'der Plan hat keine zwei Pistenschwellen, die sich mit der Datenbasis abgleichen lassen (keine Piste eingezeichnet oder keine veröffentlichte Schwelle)',
-      'el plano no tiene dos umbrales de pista que emparejar con la base (ninguna pista dibujada o ningún umbral publicado)'
+    // le plan du terrain (l'ergonome, 18 déc. 2026 : ses mots)
+    'no-thresholds': ['les deux seuils de piste n’ont pas été trouvés, sur le plan ou dans la base',
+      'the two runway thresholds were not found, on the plan or in the base',
+      'die beiden Pistenschwellen wurden im Plan oder in der Datenbasis nicht gefunden',
+      'no se han encontrado los dos umbrales de pista, ni en el plano ni en la base'
+    ],
+    // le plan du terrain : les contrôles (barre d'échelle, seconde piste) refusent le calage ; mots proposés, à valider par l'ergonome
+    'contradicted-plan': ['les contrôles refusent le calage du plan : la barre d’échelle ou la seconde piste ne concordent pas',
+      'the checks refuse the calibration of the plan: the scale bar or the second runway do not agree',
+      'die Kontrollen lehnen die Kalibrierung des Plans ab: Maßstabsleiste oder zweite Piste stimmen nicht überein',
+      'los controles rechazan la calibración del plano: la barra de escala o la segunda pista no concuerdan'
     ],
     unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
       'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'

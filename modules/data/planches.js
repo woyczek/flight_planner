@@ -88,7 +88,9 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-dot[data-s=verified]{background:var(--sog-ok)}
 [data-planches] .pl-dot[data-s=refused]{background:var(--sog-err)}
 [data-planches] .pl-dot[data-s=reissued]{background:var(--sog-accent)}
-[data-planches] .pl-row .pl-t{flex:1 1 auto}
+[data-planches] .pl-row .pl-t{flex:1 1 calc(100% - 18px)}
+[data-planches] .pl-row.pl-nogrid .pl-t{flex-basis:100%}
+[data-planches] .pl-row .pl-dot{align-self:flex-start;margin-top:calc((1lh - 10px) / 2)}
 [data-planches] .pl-row .pl-w{margin-left:auto;color:var(--sog-muted);font-size:var(--sog-size-s)}
 [data-planches] .pl-fold{border-style:dashed;background:none;color:var(--sog-muted)}
 [data-planches] .pl-row.pl-nogrid{padding-left:24px}

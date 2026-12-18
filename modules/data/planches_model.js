@@ -42,6 +42,10 @@ export const fill = (template, vars = {}) => String(template).replace(/\{(\w+)\}
  *  est la page, ce qui couvre tout l'existant. */
 export const isPlan = c => c?.drawing === 'plan';
 
+/** Le genre sous lequel une carte cherche ce que les tables par genre donnent (calques de l'aide, échelle de départ du calage à la main) : le plan du terrain d'une VAC
+ *  montre la plate-forme, il suit la table d'une carte de sol (ADC), non celle d'une VAC (repères VFR, circuit). */
+export const tableKind = c => isPlan(c) ? 'ADC' : c.kind;
+
 /** La clé d'une carte à l'écran : son PDF, sa page, son terrain et sa feuille (la page n'ajoute rien à la clé, le plan y met « :plan »). */
 export const keyOf = c => `${c.sha256}:${c.page}:${c.icao}${isPlan(c) ? ':plan' : ''}`;
 
@@ -163,12 +167,16 @@ export function titleOf(c, t, T) {
   }) : ''].filter(Boolean).join(', ');
 }
 
+/** La clé de la cause d'une carte non calée dans les tables de mots : « contradicted » dit des graduations de grille, le plan du terrain n'en a pas (ses contrôles sont la
+ *  barre d'échelle et la seconde piste), il a ses mots (`contradicted-plan`). */
+const causeOf = c => c.cause === 'contradicted' && isPlan(c) ? 'contradicted-plan' : c.cause || 'unread';
+
 /** Le mot court à droite d'une ligne : l'état de livraison du verdict (« à exporter », « dans l'export », « livré ») quand la carte en a
  *  un, sinon la méthode du calage, la cause d'une carte non calée, « rééditée », « pas un plan ». */
 export function wordOf(c, t, T) {
   if (WITHDRAWALS.includes(c.withdrawal)) return t(T.withdrawWord[c.withdrawal]);
   if (shipped(c)) return t(T.delivery[c.delivery]);
-  if (c.status === 'uncalibrated') return T.causesShort[c.cause || 'unread'] ? t(T.causesShort[c.cause || 'unread']) : '';
+  if (c.status === 'uncalibrated') return T.causesShort[causeOf(c)] ? t(T.causesShort[causeOf(c)]) : '';
   if (c.status === 'reissued') return t(T.wordReissued);
   if (c.status === 'not-a-map') return t(T.wordNotMap);
   if (c.status === 'nogrid') return '';
@@ -248,7 +256,7 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
     // lue sur ce poste) ; une lecture qui a échoué sur une page qui devait se caler (graduations, cadre) reste une erreur, en rouge
     tone = !c.cause || c.cause === 'no-auto' ? 'mute' : 'err';
     text = fill(t(T.uncalibrated), {
-      why: t(T.causes[c.cause || 'unread'] || T.causes.unreadable)
+      why: t(T.causes[causeOf(c)] || T.causes.unreadable)
     });
     sub.push(t(T.notOverlaid));
     if (!c.cause) sub.push(t(T
@@ -359,10 +367,8 @@ const ATT_SCALE = 7500;
 export function startScale(c) {
   const p = c.printedScale;
   if (Number.isInteger(p) && p >= 500 && p <= 2000000) return p;
-  // le plan du terrain montre la plate-forme, comme une carte de sol : pas le circuit d'une VAC
-  if (isPlan(c)) return TYPE_SCALE.ADC;
   if ((c.kind === 'VAC' || c.kind === 'VACH') && /\bATT\b/i.test(c.name || '')) return ATT_SCALE;
-  return TYPE_SCALE[c.kind] ?? 250000;
+  return TYPE_SCALE[tableKind(c)] ?? 250000;
 }
 
 /** Les quatre coins de départ d'une page sans calage : la planche au centre du terrain, le nord en haut, à l'échelle 1/250 000, dans

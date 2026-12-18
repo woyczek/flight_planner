@@ -245,7 +245,7 @@ export function createShip(host, {
       return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
         esc(M.fill(t(T.write), { n: n(plan.entries.length + q.toExport + q.exported) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${zone(`<p><strong>${
         esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
-        `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
+        `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(e.card.part ? actionOf(e) : `${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
       ).join('')}${q.toExport + q.exported ? `<li data-ship-tracks><b>${esc(M.fill(t(T.listTracks), { n: n(q.toExport + q.exported) }))}</b></li>` : ''}</ul><small>${esc(t(T.listNote))}</small>`)}${absent}`);
     }
     const lines = [];

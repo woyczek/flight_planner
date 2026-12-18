@@ -8,6 +8,10 @@
 // départ, les routes éteintes. Les PISTES du terrain sont dessinées d'office, sans case. Un calque que la base ne garnit pas n'existe pas (ni trait,
 // ni case).
 
+import {
+  tableKind
+} from './planches_model.js';
+
 let painter =
   null; // le module de la Carte : { paintAids(ctx, toC, opts) → { navs, points, … }, procTraces(rec, legs) → { parts }, AID_LAYERS }
 
@@ -165,7 +169,7 @@ async function readGround(A, card, out) {
  *  `note` ('' | 'noAirfield' | 'noPainter' | 'none' | 'unread') est la phrase vraie quand il n'y a rien à montrer ; `noPosition` : une carte à vue dont le terrain
  *  n'a pas de position dans la base (ni piste ni FATO, les autres calques restent). Un genre sans calque (cartes de sol, autres) rend null. */
 export async function readAids(A, card, corners) {
-  const layers = LAYERS_BY_KIND[card.kind];
+  const layers = LAYERS_BY_KIND[tableKind(card)];
   if (!layers?.length) return null;
   const kind = procKindOf(card),
     visual = !kind;

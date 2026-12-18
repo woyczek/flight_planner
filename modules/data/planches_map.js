@@ -24,7 +24,8 @@ import {
 import {
   fill,
   num,
-  runwayLines
+  runwayLines,
+  tableKind
 } from './planches_model.js';
 import {
   esc
@@ -272,7 +273,7 @@ export function createPane(host, {
 
   /** La piste (les seuils de la base joints) et, sur une carte à vue, les repères VFR avec leur code ; rend ce qui est dessiné. */
   async function baseLayers(card, me) {
-    const vfrKind = card.kind === 'VAC' || card.kind === 'VACH',
+    const vfrKind = tableKind(card) === 'VAC' || tableKind(card) === 'VACH',
       [rwys, vfr] = await Promise.all([
         Promise.resolve().then(() => aerodb?.runways?.(card.icao)).catch(() => null),
         vfrKind ? Promise.resolve().then(() => aerodb?.vfrRoutes?.(card.icao)).catch(() => null) : null
