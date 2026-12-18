@@ -304,7 +304,9 @@ function vacTone(icao, v, map = false) {
       TX
       .vfrStatus[A.status] || A.notes?.length || v.notes?.length
     ), // l'état et les notes de l'analyse sont listés aussi, sous « Points de report VFR »
-    other = circ && !read && !fo.length && circuitsOf(icao).length || hands && !V.validated;
+    // l'ergonome, 18 déc. 2026 (K2005c, K2010) : le tour du fichier d'extraction est un SCHÉMA (« Tour de piste schématique : forme non publiée », sa ligne de
+    // Couches) — aucun verdict à donner dans Maintenance, donc rien « à vérifier » : seul dessiné, il ne pose aucune étiquette
+    other = hands && !V.validated;
   if (listed || map && other) return 'extracted'; // un élément à vérifier : la VAC lue non validée en est un (sur la Carte)
   if (found) return 'found'; // seuls des tracés trouvés sont à vérifier : leur phrase à eux (SOG-0957)
   return (read || foundGood) && !hands ? 'read' : '';

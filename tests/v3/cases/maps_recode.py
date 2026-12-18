@@ -15406,7 +15406,9 @@ def _d418(c, o):
     c.js("""async (o) => { const S = window.__mp.S, A = S.ctx.aerodb, C = await import('/modules/maps/circuits.js');
       window.__d418 = { seeds: [] };
       S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true), launcherState: () => 'up',   // a workstation with its launcher (SOG-0961: the links to Cartes)
-        launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
+        // real_found (K2007, K2009): the launcher of the FRAME, the one of the workstation (the test launcher answers at its door) — never a second, fake one
+        // without info(), which made the card say « pas de lanceur ici » while the tracks came through the launcher (the ergonomist, 18 Dec 2026)
+        launcher: o.real_found ? S.ctx.launcher : { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
       A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
       A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
       if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };   // real_found: the REAL vacFound, through the test launcher (K2009)
@@ -19070,7 +19072,8 @@ def k1963(c):
     c.eq([warn, tags], [[], ['VFR, à vérifier']], 'hands read alone (an epoch not validated): no sentence on the card (red before: the whole vfrLabel, about nothing listed); '
          'the Map keeps « VFR, à vérifier »', what='hands only')
     _, warn, _, tags = _k1924(c, {'xml': _D418_XML('left')})
-    c.eq([warn, tags], [[], ['VFR, à vérifier']], 'a circuit of the extraction file alone: no sentence on the card', what='circuit only')
+    c.eq([warn, tags], [[], []], 'a circuit of the extraction file alone: no sentence on the card, and no tag on the Map (K2010: a schema has no verdict to give)',
+         what='circuit only')
     _, warn, _, _ = _k1924(c, {'vac': _vac(('05', 'md', ['MD'])), 'compiled': {'routes': [], 'points': [_D397_VAC_POINT], 'analysis': {}}})
     c.ok(len(warn) == 1 and warn[0].startswith('Extrait des cartes VAC'), str(warn), 'a point of the compiled VAC listed: the whole sentence', what='point listed')
     _, warn, _, _ = _k1924(c, {'vac': _vac(('05', 'md', ['MD'])), 'compiled': {'routes': [], 'points': [], 'analysis': {'notes': ['Séquence nord à confirmer']}}})
@@ -19834,12 +19837,50 @@ def k2007(c):
     from cases import chart_pages as CP
     meta = dict(CP._MAPS16_META, runways=['23'], hands=['MD'], phase='arrival', aircraftTypes=['all'], aircraftScope='default-all')
     # the page calibrated round LFXA (its frame of 595 x 842 pt over about 7 x 7 km), so that the capture shows the track beside the runways
-    _k2009_launcher(c, _real_pages([[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]), [{'id': 'R1', 'segments': [[[200, 300], [400, 300], [400, 500], [200, 500]]], 'meta': meta}])
+    # a TRUE right-hand circuit of runway 23 (the ergonomist, 18 Dec 2026: « vent arrière, base, puis finale dans l'axe jusqu'au seuil 23 ») — downwind 049° 1 km NW of
+    # the runway, base 139°, final 229° on the axis to the threshold 23 (46.4081, -0.6872), in points of the page (x: lon -0.75..-0.65 over 595 pt, y: lat 46.43..46.37 over 842 pt)
+    _k2009_launcher(c, _real_pages([[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]),
+                    [{'id': 'R1', 'segments': [[[144.8, 464.1], [381.3, 129.5], [432.1, 224.6], [373.7, 307.3]]], 'meta': meta}])
     _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
     c.until("() => { const f = window.__mp.S.found?.get('LFXA'); return !!f && f !== 'loading' }", timeout=8000, what='the answer of the real vacFound')
     p = c.js(_K2007_PAINT, 'LFXA')
     r = {f[0]: f[1:5] for f in p['found']}.get('R1')
     c.eq([r, p['words'], p['heads'], p['inks']], [['right', True, 'arrival', 'fixed'], ['arrivée'], 1, ['#111111']],
          'by the real path: the hand MD read on the track, its arrow at the end, « arrivée », the aircraft ink for « all »', what=str(p))
+    end = c.js("() => (t => t && [t.segments.at(-1).at(-1).lat, t.segments.at(-1).at(-1).lon])(window.__mp.S.found.get('LFXA').items[0])")
+    c.ok(end and abs(end[0] - 46.4081) < .0015 and abs(end[1] + 0.6872) < .0015, str(end), 'the track ends at the threshold of 23, where its arrow falls', what='end')
+    # the runway numbers over the VFR tracks (the ergonomist, 18 Dec 2026: « le 23 est à moitié caché ») — the last « 23 » written after the word of the track
+    c.js(_DCT_HOOK)
+    c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1200)
+    tx = c.js("() => window.__tx")
+    last = lambda w: max([i for i, t in enumerate(tx) if t == w] or [-1])
+    c.ok(last('arrivée') >= 0 and last('23') > last('arrivée'), str([last('23'), last('arrivée')]), 'the number « 23 » painted over the track (red before: under it)',
+         what='numbers over')
     _d418_shots(c, 'K2007_real')
+    card = c.js("() => document.querySelector('.mp-dbody')?.textContent.replace(/\\s+/g, ' ') || ''")
+    c.ok('pas de lanceur ici' not in card, card[:300], 'by the real path the card never says « pas de lanceur ici » (red before: the bench put a second launcher without info())',
+         what='launcher said')
+    c.check_errors()
+
+
+@case('K2010', 'The tour of the extraction file drawn ALONE (a schema: « Tour de piste schématique : forme non publiée ») puts no « VFR, à vérifier » beside the aerodrome — '
+      'a schema has no verdict to give in Maintenance; the hands read, a found track not judged, an extracted point keep the tag', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, on K2005c_schema_390_fr (through the relay): « Seul le schéma est dessiné, et la Carte écrit pourtant « VFR, à vérifier » au '
+           'terrain. Vérifier quoi ? Un schéma n\'a pas de verdict à donner dans Maintenance. » Invented aerodrome and answers')
+def k2010(c):
+    _, warn, strokes, tags = _k1924(c, {'xml': _D418_XML('left'), 'runways': ['05', '23']})
+    c.ok(strokes[0] + strokes[1] > 0 if isinstance(strokes, (list, tuple)) else bool(strokes), str(strokes), 'the schema is drawn', what='drawn')
+    c.eq([warn, tags], [[], []], 'the schema alone: no sentence on the card, no tag on the Map (red before: « VFR, à vérifier »)', what='schema alone')
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the schema')
+    q = c.js(_K2005_PANEL)
+    c.eq(q['lines'], [['schema', 'Tour de piste schématique\u202f: forme non publiée', True]], 'its own line says what it is', what=str(q['lines']))
+    c.js("() => { window.__mp.S.layersEl.querySelector('input[data-layer=circ]').closest('label').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(400)
+    c.shot(f'K2010_schema_{c.width}_{c.lang}.png')
+    # the other elements keep the tag: the hands read (an epoch not validated) with the schema
+    _, _, _, tags = _k1924(c, {'xml': _D418_XML('left'), 'vac': _vac(('05', 'md', ['MD']))})
+    c.eq(tags, ['VFR, à vérifier'], 'the hands read beside the schema: « VFR, à vérifier » (the reading has its verdict to give)', what='hands')
     c.check_errors()

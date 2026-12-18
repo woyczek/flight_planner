@@ -929,6 +929,9 @@ function draw() {
     r: p.r && moved(p.r, mx, my)
   }))); // TOC / TOD : leurs noms là où la passe les a posés
   if (!mission && !pick) drawVfr(ctx, toC);
+  // l'ergonome, 18 déc. 2026 (K2007_real, K2011) : un tour de piste finit toujours près d'un seuil — les numéros de piste repeints au-dessus des tracés VFR, à la place
+  // où la passe les a écrits (SOG-0388, le même peintre que pour la couche sol)
+  if (!mission && !pick && rwys.length) screen(c => repaintRunwayNumbers(c, rwys))(ctx);
   // une vue de plus de WORLD_NM : pas de barbules (SOG-0156), et le dit dans les notes (écrit seulement quand cela change)
   const world = !mission && widthNm(shown) > WORLD_NM;
   if (world !== !!S.worldView) {
