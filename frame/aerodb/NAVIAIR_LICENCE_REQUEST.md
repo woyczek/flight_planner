@@ -1,6 +1,6 @@
 # Naviair (Denmark, Greenland, the Faroe Islands): licence request for reading the AIP data, ready to send (10 November 2026)
 
-*For the owner to send. The session sends nothing and writes no personal data. Draft only; nothing from Naviair is stored in the repository.*
+*Update of 19 December 2026: the exclusion below was replaced, without a permission from the Danish CAA, by a reading under the personal-use box (the source `naviair` is read from the EAD or from PDFs the user drops, and published to the private repository); the text of GEN 0.1 § 6 is unchanged, so the licence class of this source is « on written permission », not « personal use » (catalogue and `LICENSE.md` say so). The request below was never sent.* *For the owner to send. The session sends nothing and writes no personal data. Draft only; nothing from Naviair is stored in the repository.*
 
 ## 1. What was read, and why the reader is not written
 

@@ -970,8 +970,10 @@
       'Quelle: Naviair AIP Denmark', 'Fuente: Naviair AIP Denmark'
     ],
     localOnly: false,
-    lic: ['Usage personnel ; conditions Naviair (GEN 0.1 § 6).', 'Personal use; Naviair terms apply (GEN 0.1 § 6).',
-      'Persönliche Nutzung; Naviair-Bedingungen (GEN 0.1 § 6).', 'Uso personal; condiciones Naviair (GEN 0.1 § 6).'
+    lic: ['Sur accord écrit de la CAA danoise (GEN 0.1 § 6) ; lu ici sous la coche d\'usage personnel.',
+      'On written permission of the Danish CAA (GEN 0.1 § 6); read here under the personal-use box.',
+      'Nur mit schriftlicher Genehmigung der dänischen CAA (GEN 0.1 § 6); hier unter dem Kästchen für persönliche Nutzung gelesen.',
+      'Con permiso escrito de la CAA danesa (GEN 0.1 § 6); leído aquí bajo la casilla de uso personal.'
     ]
   }, {
     id: 'aimbe',
