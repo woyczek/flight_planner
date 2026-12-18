@@ -119,6 +119,9 @@
       routeEngine: ['Moteur de route', 'Route engine', 'Routenmotor', 'Motor de rutas']
     },
     // le moteur de route : la phrase de celui qui sert, puis, si un repli est enregistré, la date (UTC, l'unité dite) et la cause — un fragment par code FERMÉ du lanceur ; un code inconnu : aucune cause
+    // la dernière lecture en échec : « {date et heure} UTC, {chemin} : {message} » ; sans chemin de dépôt (absent, ou un chemin du poste : refusé) : « {date et heure} UTC, {message} »
+    readErr: ['{at} UTC, {path} : {msg}', '{at} UTC, {path}: {msg}', '{at} UTC, {path}: {msg}', '{at} UTC, {path}: {msg}'],
+    readErrNoPath: ['{at} UTC, {msg}', '{at} UTC, {msg}', '{at} UTC, {msg}', '{at} UTC, {msg}'],
     engRust: ['module compilé (Rust).', 'compiled module (Rust).', 'kompiliertes Modul (Rust).', 'módulo compilado (Rust).'],
     engPython: ['Python.', 'Python.', 'Python.', 'Python.'],
     // l'état normal sans compilation (cause « absent ») : une seule phrase, pas de « dernier repli »
@@ -155,14 +158,35 @@
     copied: ['Diagnostic copié.', 'Diagnostics copied.', 'Diagnose kopiert.', 'Diagnóstico copiado.'],
   });
 
+  /** Un instant (millisecondes, ISO ou Date) à la minute, en UTC, « 2026-12-18 09:05 » ; '' s'il n'en est pas un (l'appelant ajoute « UTC »). */
+  const utcStamp = v => {
+    const w = v == null || v === '' ? NaN : new Date(v).getTime();
+    return Number.isNaN(w) ? '' : new Date(w).toISOString().slice(0, 16).replace('T', ' ');
+  };
+  /** Un chemin du dépôt de données : relatif, sans « .. », sans barre inverse ni lettre de lecteur ni adresse (un chemin du poste n'est jamais dit). */
+  const repoPath = p => typeof p === 'string' && p !== '' && p.length <= 200 && !/^([a-z][a-z0-9+.-]*:|[\\/~])/i.test(p) && !p.includes(
+    '\\') && !/(^|\/)\.\.(\/|$)/.test(p);
+  /** La ligne « Dernière erreur de lecture » (d.lastReadError = { path, message, at } du cadre) : « {date et heure} UTC, {chemin} : {message} » ; '' sans erreur (la ligne dit « — »). Le message est celui d'un tiers : à poser par textContent,
+   *  jamais comme du HTML ; « Copier » met cette phrase telle quelle. */
+  function readErrorText(e, t) {
+    if (!e || typeof e !== 'object') return '';
+    const at = utcStamp(e.at) || '—',
+      msg = String(e.message ?? '').slice(0, 300),
+      path = repoPath(e.path) ? e.path : '';
+    return t(path ? T.readErr : T.readErrNoPath, {
+      at,
+      path,
+      msg
+    });
+  }
+
   /** La ligne « Moteur de route » (le lanceur, GET /__setup/workstation, champ routeEngine : { engine, ready, cause, when, built }) : la phrase de celui qui sert, puis, si un repli est enregistré, sa date (UTC) et sa cause
    *  — la cause n'est jamais le texte du lanceur : un fragment par code connu, rien pour un autre ; le chemin du module n'est jamais dit ; sans réponse ou d'un autre moteur que rust/python : '' (pas de ligne). */
   function engineText(e, t) {
     if (!e || typeof e !== 'object' || (e.engine !== 'rust' && e.engine !== 'python')) return '';
     const code = typeof e.cause === 'string' ? e.cause : '',
       cause = Object.hasOwn(T.engCause, code) ? t(T.engCause[code]) : '',
-      w = e.when == null ? NaN : new Date(e.when).getTime(),
-      at = Number.isNaN(w) ? '—' : new Date(w).toISOString().slice(0, 16).replace('T', ' '),
+      at = utcStamp(e.when) || '—',
       fell = e.cause != null && e.cause !== '' || e.when != null && e.when !== '';
     // celui qui sert MAINTENANT : le dernier calcul en Rust, ou, avant tout calcul (le lanceur dit 'python'), le module prêt pour le prochain et aucun repli enregistré
     const rust = e.engine === 'rust' || e.ready === true && !fell;
@@ -183,6 +207,8 @@
       pg = d.page || {},
       rf = d.references || {},
       ae = d.aerodb || {};
+    // la dernière lecture en échec : une phrase (le message d'un tiers n'y passe que par textContent, posé plus bas) ; sans erreur, « — »
+    const readErr = readErrorText(d.lastReadError, t);
     const rows = [
       ['transport', d.transport],
       ['online', d.online],
@@ -203,7 +229,7 @@
       ['refSia', rf.sia],
       ['refAircraft', rf.aircraft],
       ['refCached', rf.cached],
-      ['lastReadError', d.lastReadError],
+      ['lastReadError', readErr ? '' : null, !!readErr],
       ['aeroSource', ae.source],
       ['aeroZones', ae.zones],
       ['aeroLoaded', ae.loaded],
@@ -225,6 +251,7 @@
     if (unread.length) rows.push(['readFailures', '', true]);
     if (fails.length) rows.push(['writeFailures', fails.map(f => `<span class="f-entry" data-wf>${[hhmmss(f?.at), String(f?.head ?? '').slice(0, 80), String(f?.raw ?? '').slice(0, 200), String(f?.file ?? '').slice(0, 120)].filter(Boolean).map(x => esc(x)).join(' · ')}</span>`).join(''), true]);
     dl.innerHTML = rows.map(([k, v, html]) => `<dt data-dg="${k}">${esc(t(T.dg[k]))}</dt><dd data-dg="${k}">${html ? v : esc(raw(v))}</dd>`).join('');
+    if (readErr) dl.querySelector('dd[data-dg="lastReadError"]').textContent = readErr;
     const box = dl.querySelector('dd[data-dg="readFailures"]');
     unread.forEach(f => {
       const line = document.createElement('span');
@@ -307,6 +334,7 @@
       at: now(),
       app: 'pilot',
       ...dg,
+      lastReadError: readErrorText(dg.lastReadError, t) || null, // « Copier » met ce que la ligne montre
       readFailures: c.readFailures?.() || [], // SOG-0828 : « Copier » les emporte ; diagnostic() ne les porte pas
       usages: c.usages(),
       launcher: c.launcher(),

@@ -3501,6 +3501,75 @@ def a620(c):
     c.check_errors()
 
 
+def _a621_scroll(c):
+    """The line « Last read error » in the window (above the tab bar), whatever re-draws the screen meanwhile."""
+    sel = '[data-diag] dd[data-dg=\\"lastReadError\\"]'
+    c.js("() => { const e = document.querySelector('" + sel + "'); for (let x = e; x; x = x.parentElement) if (x.tagName === 'DETAILS') x.open = true; e.scrollIntoView({block: 'center', behavior: 'instant'}) }")
+    c.wait(500)
+    c.until("(() => { const r = document.querySelector('" + sel + "')?.getBoundingClientRect(); return !!r && r.top > 60 && r.bottom < innerHeight - 90 })()", timeout=8000, what='the line is in the window')
+
+
+@case('A621', 'Settings › About › Diagnostic: « Last read error » is one sentence « {date and time} UTC, {path} : {message} » (the path of the data repository, relative; a path of the computer is refused; the message of a third party as TEXT), « — » without an error; « Copy » puts what the line shows', 'A',
+      langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 18 Dec: the line showed the raw JSON of the frame ({ path, message, at }); it says a sentence, the time first with its unit (UTC, like the route engine line), then the path and the message; the path is the one of the data repository, relative, never a path of the user’s computer (absolute, drive letter, « .. », backslash, an address: not said, the sentence goes on without it); the message belongs to a third party: written as text, never as HTML; no error: « — »; « Copy » puts in the clipboard what the line shows, not the raw object')
+def a621(c):
+    lang = c.lang
+    c.context.add_init_script("""window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async s => { window.__copied.push(String(s)) } } }) } catch (e) {}""")
+    status = {'server': True, 'data': True, 'dataGit': True, 'host': 'TEST', 'lan': False, 'lnm': []}
+
+    def launcher(route):
+        p = urllib.parse.urlparse(route.request.url).path
+        body = status if p.endswith('/__setup/status') else {'head': 'h-0', 'tree': {}} if p.endswith('/__setup/changes') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    row = '[data-diag] dd[data-dg="lastReadError"]'
+    at = '2026-12-18T09:05:33.201Z'
+    colon = ' : ' if lang == 'fr' else ': '
+
+    def show(err):
+        # the frame’s diagnostic answers this last read error (what the data layer keeps in memory), then the diagnostic is painted again
+        c.js("(e) => { window.__lre = e; if (!window.__lreOrig) { window.__lreOrig = FrameData.diagnostic; FrameData.diagnostic = async () => ({ ...(await window.__lreOrig()), lastReadError: window.__lre }) } }", err)
+        c.page.evaluate("location.hash = '#help'")
+        c.wait(300)
+        c.page.evaluate("location.hash = '#settings'")
+        c.js("() => { const d = document.querySelector('[data-diagbox]'); if (d) { d.open = true; d.closest('details.f-group')?.setAttribute('open', '') } }")
+        c.until(f"!!document.querySelector('{row}')", timeout=15000, what='the diagnostic is painted')
+        c.wait(600)
+
+    def line():
+        return norm(c.text(row))
+    c.open('settings', docs=LEVEL3)
+    c.until("!!window.FrameData && !!document.querySelector('[data-diagbox]')", timeout=20000, what='the About card')
+    # no error: a dash
+    show(None)
+    c.eq(line(), '—', 'no read error: a dash', what='none')
+    # an error: the time in UTC with its unit first (not the zone of the computer), the path of the repository, the message as TEXT
+    msg = 'Cannot read <b id="evil">x</b> <img src=x onerror=window.__pwned=1>'
+    show({'path': 'airline/settings.json', 'message': msg, 'at': at})
+    c.eq(line(), norm(f'2026-12-18 09:05 UTC, airline/settings.json{colon}{msg}'), 'the time in UTC, the path, the message', what='error')
+    c.eq([c.count('[data-diag] #evil'), c.count('[data-diag] img'), c.js('window.__pwned || 0')], [0, 0, 0], 'the message of a third party is text: no element, nothing run', what='escaped')
+    c.eq(c.js("document.querySelector('[data-diag] dd[data-dg=\"lastReadError\"]').textContent.includes('{')"), False, 'not the raw object', what='no json')
+    if lang == 'fr':
+        show({'path': 'airline/settings.json', 'message': "Cannot read properties of undefined (reading 'airline/settings.json')", 'at': at})
+        _a621_scroll(c)
+        c.shot(f'A621_{c.width}_fr_erreur.png')
+    # « Copy » puts what the line shows (not the raw object)
+    c.js("() => document.querySelector('[data-diagbox] [data-act=\"copy\"]').click()")
+    c.until("(window.__copied || []).length > 0", timeout=10000, what='the diagnostic copied')
+    got = json.loads(c.js("window.__copied.at(-1)"))
+    c.eq(norm(got['lastReadError']), line(), 'the copied diagnostic carries the sentence the line shows', what='copied')
+    # a path of the computer is refused: the sentence goes on without it
+    for bad in ('C:\\Users\\jane\\data\\airline\\settings.json', 'c:/Users/jane/data/x.json', '/home/jane/data/x.json', '\\\\server\\share\\x.json', '../secret.json', 'airline/../../x.json',
+                'airline\\settings.json', 'file:///home/jane/x.json', '~/data/x.json'):
+        show({'path': bad, 'message': 'boom', 'at': at})
+        got = line()
+        c.eq(got, norm('2026-12-18 09:05 UTC, boom'), f'the path {bad!r} is not said', what='absolute')
+    # an unusable time: a dash in its place; no message: the sentence stays
+    show({'path': 'airline/fleet.json', 'message': '', 'at': 'not a date'})
+    c.eq(line(), norm(f'— UTC, airline/fleet.json{colon}').strip(), 'no usable time: a dash; no message: the path alone', what='partial')
+    c.check_errors()
+
+
 def location_has(c):
     return 'mission=X-1' in c.js('location.hash')
 
