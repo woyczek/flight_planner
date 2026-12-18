@@ -1037,12 +1037,9 @@
       await Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), api.sources().catch(() => null)]);
       return window.AeroDBChartPages.inForce(url, c, icao, airacCycles(1, now())[0], window.AeroCatalogue) || [url, c];
     };
-    /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou 'no-launcher', 'paired' ; `run.answer` : la réponse du lanceur à la dernière demande de CETTE fonction (ctx.launcher.state). */
+    /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou 'no-launcher', 'paired' ; `run.answer` : la réponse du lanceur à la dernière demande de CETTE fonction (ctx.launcher.state). Il est fait dans chart_flight.js (`jobOf`) : un travail qui n'est pas une lecture y fait oublier les lectures en vol. */
     const chartsJob = () => Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), loadOwn('chart_open.js', 'AeroDBChartOpen').catch(
-      () => {})]).then(() => typeof launcher?.job !== 'function' || !launcher.info?.() ? 'no-launcher' : launcher.info().lan ?
-      'paired' : function run(body) {
-        return Promise.resolve(launcher.job('regen/job', body)).then(x => (run.answer = x)?.result);
-      });
+      () => {}), loadOwn('chart_flight.js', 'AeroDBChartFlight')]).then(() => AeroDBChartFlight.jobOf(launcher));
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
     const vacOnDisk = (icao, kind) => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao, kind), () => null);
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */

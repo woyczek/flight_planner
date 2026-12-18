@@ -1455,6 +1455,7 @@
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
   const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || QUEUED.get(`${sha256}:${page}`) || 0;
 
+  const once = (k, f) => window.AeroDBChartFlight ? window.AeroDBChartFlight.flight.once(k, f) : f();
   window.AeroDBChartPages = {
     GENRES,
     bound,
@@ -1464,10 +1465,10 @@
     overlay,
     link,
     read,
-    pages,
+    pages: (job, icao, ...a) => once('page:' + String(icao || '').trim().toUpperCase(), () => pages(job, icao, ...a)),
     acceptLocal,
     readCause,
-    local,
+    local: (job, inForce, o) => once('local', () => local(job, inForce, o)),
     pdfReady,
     acceptCircuits,
     circuitVerdicts,

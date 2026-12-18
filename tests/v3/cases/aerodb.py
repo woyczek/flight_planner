@@ -34140,3 +34140,21 @@ def k1949(c):
          'none without levels to try', what='during')
     c.eq((after, after_error, kept, len(released)), (None, None, frozenset((350, 330)), 2), 'after: taken back and the neighbours released (also on an '
          'error); the levels of a click are left to it', what='after')
+
+
+@case('K1976', "AeroDB asks the launcher ONCE for the same read of the charts at the same time (Optimisation du lanceur, 19 Dec 2026): five `chartPages('LFZZ')` and two `chartsLocal()` together make one `page` job and one `local` job; another aerodrome asks its own (the forgetting after an answer or a write is K1975, under node)",
+      'K', tags=('aerodb',), phone=False,
+      rule="Optimisation du lanceur (19 Dec 2026): one question in flight per (action, icao), the same promise to the callers until it answers, then forgotten; no cache of result")
+def k1976(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} }, asked = [], gates = [];
+      const mk = () => AeroDB.create({ reader, lnmperf: false, launcher: { info: () => ({}), request: async () => null,
+        job: (route, body) => { asked.push(body.args.action + ':' + (body.args.icao || '')); return new Promise(res => gates.push(() => res({ state: 'done', result: { ok: false, reason: 'busy' } }))); } } });
+      const db = mk(), tick = () => new Promise(r => setTimeout(r, 30)), out = {};
+      const five = [1, 2, 3, 4, 5].map(() => db.chartPages('LFZZ')), two = [db.chartsLocal(), db.chartsLocal()], other = db.chartPages('LFXA');
+      await tick();
+      out.together = [...asked].sort();
+      return out;
+    }""")
+    c.eq(r['together'], ['local:', 'page:LFXA', 'page:LFZZ'], 'five reads of one aerodrome and two of the state of the charts: one job each; another aerodrome has its own', what='together')

@@ -1390,7 +1390,7 @@ def k1503(c):
     # since K1561 (chartsLocal) the guards of the launcher live in ONE helper, chartsJob, that chartPages and chartsLocal both call (aerodb.js is at its ceiling, SOG-0678):
     # the same guards are required there, and read() of chart_pages.js turns the reason into its state before asking anything; the reading and the link are in chart_pages.js pages() (SOG-0903 lot A, aerodb.js gave the room)
     j = adb.find('const chartsJob = ')
-    helper = adb[j:adb.find(';\n', j)] if j >= 0 else ''
+    helper = (adb[j:adb.find(';\n', j)] if j >= 0 else '') + (ROOT / 'frame' / 'aerodb' / 'chart_flight.js').read_text(encoding='utf-8')      # the guards of the job are made in chart_flight.js jobOf (the launcher job, the reads in flight)
     k = src.find('async function pages(job, icao, procedures, procEntry, procLib, cycle)')
     body_pages = src[k:src.find('\n  }', k)] if k >= 0 else ''
     c.ok(i >= 0 and j >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in helper and "launcher.job('regen/job', body)" in helper and 'launcher.info().lan' in helper
@@ -9096,3 +9096,39 @@ def k1974(c):
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs 2')
     c.eq(json.loads(run.stdout), [['ok', 0], ['ok', 1], ['refused', 0], ['refused', 0], ['refused', 0], ['refused', 0], ['refused', 0]], 'the frame takes `onTrace` of the answer (required, closed shape, page within the pages) and refuses any other', what='accept')
+
+
+@case('K1975', 'One question in flight per key for the reads of the charts (Optimisation du lanceur, 19 Dec 2026: opening a card of the Map sent `page` five times and `local` twice, ~120 ms each under the launcher\'s lock): `singleFlight` gives the SAME promise to the callers until it answers, then forgets it '
+      '(no cache of a result); each caller gets its own copy; a job that is not a read forgets the questions in flight, so a read asked after a gesture never joins one asked before; a failure is passed on and forgotten', 'K',
+      tags=('chart-pages',), static=True,
+      rule='Optimisation du lanceur (19 Dec 2026): the same promise to the callers while it has not answered, then forgotten, no cache of result; a read asked after a write must not be an old one')
+def k1975(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const F=window.AeroDBChartFlight.singleFlight;const out={};(async()=>{"
+              "let made=0;const gates=[];const make=v=>()=>{made++;return new Promise(r=>gates.push(()=>r(v)))};const tick=()=>new Promise(r=>setTimeout(r,0));"
+              # 1. five callers, one question; each has its own copy
+              "let f=F();const a=[1,2,3,4,5].map(()=>f.once('page:LFZZ',make({pages:[{n:1}]})));await tick();out.made1=made;gates[0]();const r=await Promise.all(a);"
+              "r[0].pages[0].n=99;out.copies=[r[1].pages[0].n,r[0]!==r[1],r.length];out.size=f.size;"
+              # 2. after the answer: forgotten, a new question starts
+              "const b=f.once('page:LFZZ',make({pages:[]}));await tick();out.made2=made;gates[1]();await b;"
+              # 3. two keys: two questions
+              "const c1=f.once('page:LFZZ',make(1)),c2=f.once('page:LFXA',make(2)),c3=f.once('local',make(3));await tick();out.made3=made;gates.slice(2).forEach(g=>g());await Promise.all([c1,c2,c3]);"
+              # 4. a write forgets the questions in flight; a read does not
+              "const m0=made;const d1=f.once('page:LFZZ',make('old'));await tick();f.note({set:'base',verb:'charts',args:{action:'page',icao:'LFZZ'}});const d2=f.once('page:LFZZ',make('shared'));await tick();out.read=made-m0;"
+              "f.note({set:'base',verb:'charts',args:{action:'set',sha256:'a'}});const d3=f.once('page:LFZZ',make('new'));await tick();out.write=made-m0;gates.slice(-3).forEach(g=>g());out.vals=await Promise.all([d1,d2,d3]);"
+              # 5. a failure reaches every caller and is forgotten
+              "const bad=()=>Promise.reject(new Error('x'));const e=[f.once('k',bad),f.once('k',bad)].map(p=>p.then(()=>'ok',()=>'err'));out.fail=await Promise.all(e);let n=0;await f.once('k',()=>{n++;return 1});out.afterFail=n;out.sizeEnd=f.size;"
+              "process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_flight.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    c.eq((o['made1'], o['copies'], o['size']), (1, [1, True, 5], 0), 'five callers, ONE question; each has its own copy (one changed its answer, the others did not see it); nothing kept once answered', what='one')
+    c.eq(o['made2'], 2, 'after the answer the question is forgotten: a new one starts (no cache of a result)', what='forgotten')
+    c.eq(o['made3'], 5, 'another key, another question (page of another aerodrome, local)', what='keys')
+    c.eq((o['read'], o['write']), (1, 2), 'a read job does not forget the question in flight (the second caller joins: still one question); a job that is not a read does (the caller after it asks anew: two)', what='write')
+    c.eq(o['vals'], ['old', 'old', 'new'], 'the caller before the gesture keeps its answer, the one after gets a fresh one', what='vals')
+    c.eq((o['fail'], o['afterFail'], o['sizeEnd']), (['err', 'err'], 1, 0), 'a failure reaches every caller and is forgotten', what='fail')
