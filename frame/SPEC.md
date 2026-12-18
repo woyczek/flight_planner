@@ -1213,6 +1213,23 @@ host: it is shown in a **document of its own**, never in the page of the suite, 
   suite, no parameter). The host is listed for that address in `tools/csp_policy.py` `PAGES`, so Settings shows it; the other documents keep the policy of the suite.
 - **To come**: « Ajuster la planche » (the screen « Planches » writes it; `view.js` moves one corner alone until then).
 
+### 3.14 A page does not jump (the ergonomist, 18 Dec 2026, relayed as « P1, le saut de mise en page »)
+
+**Rule, for every module:** nothing already shown moves without a gesture of the pilot.
+
+- At the first drawing a page knows its **structure**: which blocks exist, read from the kept flight or the kept state of the
+  module. Only the **values** arrive late, and they fill **in place**: a block is drawn with its place held (its final size, or
+  the size of its placeholder), never created above or between blocks the pilot already sees.
+- A block that is not known to exist at the first drawing is added **below** what is shown, or in a place that was held for it;
+  never above what the pilot is reading or touching.
+- A late arrival that changes the height of a block (a line that appears, a text that wraps) does not push the controls the
+  pilot has under the finger: the module holds the height (`min-height`) or writes the late text where a line was already
+  reserved.
+- What the pilot does (opens a fold, taps a step, adds a line) may move the page: that is the gesture.
+
+How a module follows it is written in its own SPEC. The floating notes of the frame (`AppFramework.notify`) are the frame's own
+case: how a new note enters today and what it moves is in `frame/DECISIONS.md` (18 Dec 2026).
+
 ## 4. To come in the frame
 
 Usage levels, a language choice, designs taken from V2, the backend transports.
