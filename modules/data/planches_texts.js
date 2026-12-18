@@ -50,8 +50,8 @@ export const TXP = {
     publisher: ['éditeur', 'publisher', 'Herausgeber', 'editor'],
     points: ['points nommés', 'named points', 'benannte Punkte', 'puntos nombrados'],
     manual: ['à la main', 'by hand', 'von Hand', 'a mano'],
-    // le calage du plan du terrain (AeroDB, SPEC § 5 octies) : deux seuils de piste de la base appariés à ceux du plan
-    runway: ['seuils de piste', 'runway thresholds', 'Pistenschwellen', 'umbrales de pista']
+    // le calage du plan du terrain (AeroDB, SPEC § 5 octies) : deux extrémités de piste de la base appariées à celles du trait de piste du plan
+    runway: ['extrémités de piste', 'runway ends', 'Pistenenden', 'extremos de pista']
   },
   causesShort: {
     // la même cause que la phrase longue (causes) : la ligne de la file suit le bloc de la fiche
@@ -79,8 +79,8 @@ export const TXP = {
     ],
     'no-frame': ['cadre non trouvé', 'frame not found', 'Rahmen nicht gefunden', 'marco no encontrado'],
     // le plan du terrain (AeroDB, 18 déc. 2026) : pas de piste dessinée, ou pas de seuil publié à apparier ; mots à valider par l'ergonome
-    'no-thresholds': ['seuils de piste introuvables', 'runway thresholds not found', 'Pistenschwellen nicht gefunden',
-      'umbrales de pista no encontrados'
+    'no-thresholds': ['extrémités de piste introuvables', 'runway ends not found', 'Pistenenden nicht gefunden',
+      'extremos de pista no encontrados'
     ],
     'contradicted-plan': ['calage non confirmé', 'calibration not confirmed', 'Kalibrierung nicht bestätigt',
       'calibración no confirmada'
@@ -124,15 +124,15 @@ export const TXP = {
     'Automatische Kalibrierung an {n} benannten Punkten, nicht kontrolliert',
     'Calibración automática con {n} puntos nombrados, sin control'
   ],
-  runwayGap: ['Calage automatique sur les seuils de piste, écart maximal {x} pt',
-    'Automatic calibration on the runway thresholds, maximum gap {x} pt',
-    'Automatische Kalibrierung an den Pistenschwellen, größte Abweichung {x} pt',
-    'Calibración automática con los umbrales de pista, desviación máxima {x} pt'
+  runwayGap: ['Calage automatique sur les extrémités de piste, écart maximal {x} pt',
+    'Automatic calibration on the runway ends, maximum gap {x} pt',
+    'Automatische Kalibrierung an den Pistenenden, größte Abweichung {x} pt',
+    'Calibración automática con los extremos de pista, desviación máxima {x} pt'
   ],
-  runwayOpen: ['Calage automatique sur les seuils de piste, non contrôlé',
-    'Automatic calibration on the runway thresholds, not controlled',
-    'Automatische Kalibrierung an den Pistenschwellen, nicht kontrolliert',
-    'Calibración automática con los umbrales de pista, sin control'
+  runwayOpen: ['Calage automatique sur les extrémités de piste, non contrôlé',
+    'Automatic calibration on the runway ends, not controlled',
+    'Automatische Kalibrierung an den Pistenenden, nicht kontrolliert',
+    'Calibración automática con los extremos de pista, sin control'
   ],
   // l'écart restant au sol d'un calage par points nommés
   remaining: ['Écart restant : {n} m', 'Remaining gap: {n} m', 'Verbleibende Abweichung: {n} m', 'Desviación restante: {n} m'],
@@ -209,16 +209,16 @@ export const TXP = {
       'no se ha encontrado el marco de la carta'
     ],
     // le plan du terrain (l'ergonome, 18 déc. 2026 : ses mots)
-    'no-thresholds': ['les deux seuils de piste n’ont pas été trouvés, sur le plan ou dans la base',
-      'the two runway thresholds were not found, on the plan or in the base',
-      'die beiden Pistenschwellen wurden im Plan oder in der Datenbasis nicht gefunden',
-      'no se han encontrado los dos umbrales de pista, ni en el plano ni en la base'
+    'no-thresholds': ['les deux extrémités de piste n’ont pas été trouvées, sur le plan ou dans la base',
+      'the two runway ends were not found, on the plan or in the base',
+      'die beiden Pistenenden wurden im Plan oder in der Datenbasis nicht gefunden',
+      'no se han encontrado los dos extremos de pista, ni en el plano ni en la base'
     ],
-    // le plan du terrain : le calage sur les seuils de piste n'est pas confirmé par la barre d'échelle ou la seconde piste (l'ergonome, 18 déc. 2026 : sa phrase en français)
-    'contradicted-plan': ['le calage sur les seuils de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan',
-      'the calibration on the runway thresholds does not agree with the scale bar or the second runway of the plan',
-      'die Kalibrierung an den Pistenschwellen stimmt mit der Maßstabsleiste oder der zweiten Piste des Plans nicht überein',
-      'la calibración con los umbrales de pista no concuerda con la barra de escala o la segunda pista del plano'
+    // le plan du terrain : le calage sur les extrémités de piste n'est pas confirmé par la barre d'échelle ou la seconde piste (l'ergonome, 18 déc. 2026 : sa phrase en français)
+    'contradicted-plan': ['le calage sur les extrémités de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan',
+      'the calibration on the runway ends does not agree with the scale bar or the second runway of the plan',
+      'die Kalibrierung an den Pistenenden stimmt mit der Maßstabsleiste oder der zweiten Piste des Plans nicht überein',
+      'la calibración con los extremos de pista no concuerda con la barra de escala o la segunda pista del plano'
     ],
     unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
       'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'

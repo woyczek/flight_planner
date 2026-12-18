@@ -3122,7 +3122,7 @@ def l1452(c):
     c.until("!!document.querySelector('[data-planches] [data-layer=ground]:checked')", timeout=25000, what='the layer of the ground, lit')
     c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {word}, {pg} 2', 'the title of the plan')
     if fr:
-        c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les seuils de piste, écart maximal 2,4 pt', 'the method says the thresholds of the runway')
+        c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les extrémités de piste, écart maximal 2,4 pt', 'the method says the ends of the runway')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['good', 'bad', 'byHand', 'pass'], 'the same gestures as a page')
     c.eq((c.count('[data-planches] .pl-legend [data-layer=vfr]'), c.count('[data-planches] .pl-legend [data-layer=ground]')), (0, 1), 'the legend of a ground chart: « Sol », no VFR point')
     c.page.wait_for_timeout(1500)      # the map paints after its layers are added
@@ -3165,14 +3165,14 @@ def l1452(c):
     _pick_key(c, f'{vacb}:1:LFXB:plan', 'uncalibrated')
     _plate_shown(c)
     if fr:
-        c.ok('Non calée\u202f: les deux seuils de piste n’ont pas été trouvés, sur le plan ou dans la base.' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the cause is said in the words of the ergonomist')
+        c.ok('Non calée\u202f: les deux extrémités de piste n’ont pas été trouvées, sur le plan ou dans la base.' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the cause is said in the words of the ergonomist')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['byHand', 'notAMap', 'pass'], 'where an uncalibrated page is today: by hand, set aside, pass')
     _shot(c, 'L1452_plan_non_cale')
     # the checks refused the fit: the sentence is the plan\'s, not the grid\'s
     c.tap('[data-planches] [data-key="' + SHA['park'] + ':1:LFXC:plan"]')
     c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === '{SHA['park']}:1:LFXC:plan'", what='the plan refused by the checks is chosen')
     if fr:
-        c.ok('le calage sur les seuils de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan' in c.text('[data-planches] .pl-fact') and 'graduations' not in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'no grid in the sentence of a plan')
+        c.ok('le calage sur les extrémités de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan' in c.text('[data-planches] .pl-fact') and 'graduations' not in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'no grid in the sentence of a plan')
     c.tap(f'[data-planches] [data-key="{vacb}:1:LFXB:plan"]')
     c.until(f"document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key === '{vacb}:1:LFXB:plan'", what='the plan with no threshold is chosen again')
     _plate_shown(c)
