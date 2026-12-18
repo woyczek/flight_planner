@@ -7509,6 +7509,18 @@ def k1897(c):
                 body = ' '.join(f'AD-2.{a}{b}{c_}{d}.pdf' for a in 'AB' for b in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' for c_ in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' for d in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[:6]).encode()
             elif self.path == '/none/':
                 body = b'<html>no chart here</html>'
+            elif self.path == '/slow/':
+                self.send_response(200)
+                self.send_header('Content-Length', '40')
+                self.end_headers()
+                try:
+                    for _ in range(8):
+                        self.wfile.write(b'AD-2')
+                        self.wfile.flush()
+                        time.sleep(0.3)
+                except OSError:
+                    pass
+                return
             elif self.path == '/redirect/':
                 self.send_response(302)
                 self.send_header('Location', 'http://localhost:1/ok/')
@@ -7551,6 +7563,13 @@ def k1897(c):
             for path, what in (('/error/', 'server error'), ('/none/', 'no index'), ('/big/', 'over the bound'), ('/many/', 'too many codes'), ('/redirect/', 'redirect to another host'), ('/absent/', 'absent')):
                 cycle = {'/error/': '2027-01-21', '/none/': '2027-02-18', '/big/': '2027-03-18', '/many/': '2027-04-15', '/redirect/': '2027-05-13', '/absent/': '2027-06-10'}[path]
                 c.eq((V.ensure(tmp, cycle, base=base + path), os.path.exists(at(cycle))), (warn, False), f'{what}: a warning, no exception, nothing written', what=what)
+            was = V.DEADLINE
+            V.DEADLINE = 0.5
+            try:
+                c.eq((V.ensure(tmp, '2027-11-27', base=base + '/slow/'), os.path.exists(at('2027-11-27'))), (warn, False), 'a server that sends a little, slowly: the WHOLE answer has a deadline, not only each read of the socket', what='slow')
+            finally:
+                V.DEADLINE = was
+            c.eq(V.ensure(tmp, '\u0662\u0660\u0662\u0667-\u0660\u0661-\u0660\u0661', base=base + '/ok/'), warn, 'a cycle written in digits that are not ASCII is not a cycle', what='ascii')
             gone = f'http://127.0.0.1:{srv.server_address[1] + 0}/'
             srv.shutdown()
             srv.server_close()

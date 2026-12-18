@@ -19,8 +19,30 @@ Cases: K1, K5, K8, K9, K40 (and K2 K3 K4 K6 below).  The OFP of the bench is bui
 """
 import json
 import re
+import sys
 
 from lib import ROOT, Fail, case
+
+
+def _guard_vac_index():
+    """SOG-0948 (18 Dec 2026): « Construire », « Télécharger » and the reading of a French aerodrome now ask the SIA for the VAC index (`vac_index.ensure`). No case may do it for real: whatever the
+    case fakes (`GET`, `fetch`), this file, loaded by every run of the cases, lets `vac_index._get` reach only a server of this machine (the cases that start one, K1897), and refuses any other address."""
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    import vac_index
+    if getattr(vac_index._get, 'guarded', False):
+        return
+    real = vac_index._get
+
+    def local_only(url, *a, **k):
+        if not str(url).startswith('http://127.0.0.1:'):
+            raise OSError('no real request of the VAC index in the cases (SOG-0948)')
+        return real(url, *a, **k)
+    local_only.guarded = True
+    vac_index._get = local_only
+
+
+_guard_vac_index()
 
 
 @case('K1', 'Procedures API bench', 'K', tags=('aerodb',), phone=False, rule='frame/aerodb/SPEC 5 quinquies; DECISIONS 25 Oct 2026')
@@ -2052,7 +2074,8 @@ def k23(c):
         return [_eaip_rows(fx, Path(path).stem)]                 # one page per PDF (the seam is proc_pdf.all_pages_rows: one list of rows per page)
 
     def run(ctx, icao='LFBD', job=None):
-        return RJ.REGISTRY[('proc', 'eaip-fetch')][0](job or RJ.Job('proc', 'eaip-fetch', {'icao': icao}, author='TST'), {'icao': icao}, ctx)
+        got = RJ.REGISTRY[('proc', 'eaip-fetch')][0](job or RJ.Job('proc', 'eaip-fetch', {'icao': icao}, author='TST'), {'icao': icao}, ctx)
+        return {k: v for k, v in got.items() if k != 'notices'} if isinstance(got, dict) else got      # SOG-0948: the reading of a French aerodrome says in `notices` that the SIA index of the VAC was not read (no server here): this case is about the coding PDFs
 
     saved = (P.fetch, P.all_pages_rows, P.url_exists)
     P.fetch, P.all_pages_rows, P.url_exists = fake_fetch, fake_rows, lambda url, timeout=30: False
@@ -2182,7 +2205,7 @@ def k23(c):
                     break
                 time.sleep(0.05)
             v = jobs.cur.view()
-            c.ok(v['state'] == 'cancelled' and v['result'] == {'ok': False, 'reason': 'cancelled'} and not (data / 'proc' / 'manual' / 'LFBD.json').exists(),
+            c.ok(v['state'] == 'cancelled' and {k: x for k, x in v['result'].items() if k != 'notices'} == {'ok': False, 'reason': 'cancelled'} and not (data / 'proc' / 'manual' / 'LFBD.json').exists(),
                  str(v['state']) + str(v['result'])[:200], 'Jobs marks the cancelled job cancelled, with the reason cancelled in its result')
             P.fetch = fake_fetch
 

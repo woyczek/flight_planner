@@ -82,7 +82,7 @@ TOOLS = (
     'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_rowspan_html.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
     'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py refusals.py regen_jobs.py registry_fr.py registry_models.py report_bridge.py '
     'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py suite_update.py '
-    'tree_memo.py uk_package.py ukmil_aip.py upload_cleanup.py vatspy.py version_stamps.py vfr_circuit_vectors.py vfr_circuits.py vfr_glyph_holds.py '
+    'tree_memo.py uk_package.py ukmil_aip.py upload_cleanup.py vac_index.py vatspy.py version_stamps.py vfr_circuit_vectors.py vfr_circuits.py vfr_glyph_holds.py '
     'vfr_import.py weather_keep.py xplane_net.py zip_guard.py zone_publish.py '
 ).split()
 TOOLS_IN = {

@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -28,7 +29,9 @@ import proc_sia  # noqa: E402
 INDEX_PATH = 'Atlas-VAC/PDF_AIPparSSection/VAC/AD/'      # under the disc of the eAIP: the folder of the VAC of the atlas, the same one `proc_sia.vac_url` names the PDFs of
 MAX_BYTES = 2 * 1024 * 1024      # what one answer may weigh: a listing of some thousand names is far under; over it, the answer is not an index and nothing is kept
 MAX_ICAOS = 3000      # the codes kept: with the 8 bytes of a code in vac-index.json, far under VAC_INDEX_MAX (64 KiB) that the reader of the file allows
-TIMEOUT = 30      # seconds for the one request (`proc_sia.url_exists` asks as long)
+TIMEOUT = 30      # seconds for one operation of the socket: a server that sends a byte every 29 s is not stopped by it
+DEADLINE = 60      # seconds for the WHOLE answer, read in pieces (a slow server is not waited for beyond it)
+CHUNK = 64 * 1024
 WARNING = 'vac-index-unread'
 CODE = re.compile(rb'AD-2\.([A-Z0-9]{4})\.pdf')      # a fixed prefix and suffix around four characters: linear on any input
 
@@ -67,8 +70,17 @@ def have(data, cycle):
 
 
 def _get(url):
+    end = time.monotonic() + DEADLINE
+    body = b''
     with outbound.urlopen(urllib.request.Request(url), timeout=TIMEOUT, absent_ok=True) as r:
-        return r.read(MAX_BYTES + 1)
+        while len(body) <= MAX_BYTES:
+            if time.monotonic() > end:
+                raise TimeoutError('the answer is too slow')
+            piece = r.read(min(CHUNK, MAX_BYTES + 1 - len(body)))
+            if not piece:
+                break
+            body += piece
+    return body
 
 
 def ensure(data, cycle, get=None, base=None):
@@ -77,7 +89,7 @@ def ensure(data, cycle, get=None, base=None):
     folder (the cases only)."""
     failed = {'ok': False, 'fetched': False, 'icaos': 0, 'warning': {'code': WARNING}}
     try:
-        if not isinstance(data, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(cycle)):
+        if not isinstance(data, str) or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', str(cycle)):
             return failed
         held = have(data, cycle)
         if held:
