@@ -49,8 +49,6 @@ import {
 } from '../../frame/lib/fold.js'; // SOG-0718 : le pli commun de la suite (renommé : createProcedures a SA fonction fold(side), le pli de la carte, qui masquerait l'import)
 import * as PR from '../../frame/lib/procedures.js';
 import * as CN from '../../frame/lib/chart_notes.js'; // SOG-0821 : ce que la carte publiée d'une approche imprime (avec la Carte)
-// SOG-0825 : le motif d'un refus de la porte EAD et la fin d'une suspension (avec Données)
-import * as EAD from '../../frame/lib/ead_reasons.js';
 import * as AT from './app_trans.js'; // SOG-0751 : la transition d'approche qui commence au dernier point connu de l'arrivée
 import * as RT from '../../frame/lib/route_text.js';
 import {
@@ -71,6 +69,7 @@ import {
 import {
   TX
 } from './procedures_texts.js';
+import * as PRD from './proc_read.js'; // SOG-0948 : la lecture à la demande, partagée avec la Carte
 import {
   keptPersonal
 } from '../data/model_sets.js'; // la coche « usage personnel » mémorisée (cache/data/personal.json), règle du module Données
@@ -95,9 +94,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 /** Côté d'une valeur de route.procedures laissée telle quelle : un « aucune » posé sur tout le côté (null) n'est pas changé. */
 const keep = x => x === null ? null : cleanSide(x);
 
-/** Lecture de procédures à la demande en cours, hors de l'instance : elle survit au démontage (le travail du poste continue, sa
- *  fin est dite quand même) ; { icao, text (texte du bouton, avancement compris) }. */
-let reading = null;
 /** Lecture de Little Navmap en cours (SOG-0210), hors de l'instance comme `reading` : { icao, at (début, ms) }, null sinon. SOG-0432 :
  *  la marque a un âge, dit quand un second geste la rencontre, et une borne (LNM_PAGE_MAX_MS) au-delà de laquelle elle est rendue d'office
  *  (aerodb.fetchLnm est borné à 120 s : sa réponse est alors venue ou ne viendra plus). */
@@ -800,10 +796,7 @@ export function createProcedures(host) {
   const titleHtml = (side, m) => `${m.nodata ? '' : `<button type="button" class="fu-procfold" data-do="procfold" data-side="${side}" aria-expanded="${cardState.open === side}" aria-label="${esc(tt(TX[side]))}">${cardState.open === side ? '▾' : '▸'}</button>`}<span class="fu-procad"><b class="fu-prochead">${esc(tt(TX[side]))}</b> <span class="fu-procicao">${esc(m.icao)}</span>${m.name ? ` <span class="fu-procname">${esc(m.name)}</span>` : ''}</span><span class="fu-procsum" data-r="sum" data-procsum></span>${m.nodata ? '' : `<button type="button" class="fu-onmap" data-do="onmap" data-side="${side}" data-icao="${esc(m.icao)}" aria-label="${esc(tt(TX.procOnMap))}">${svg('map', { size: 20 })}<span class="fu-onmaptxt">${esc(tt(TX.procOnMap))}</span></button>`}`;
   /** Un bouton de lecture (même geste « Lire » et « Relire » : data-do procfetch, un seul chemin dans read) ; occupé tant que la lecture
    *  de ce terrain est en cours. */
-  const readButton = (icao, text, again) => {
-    const busy = reading?.icao === icao;
-    return `<button type="button" class="fu-linkbtn" data-do="procfetch"${again ? ' data-again="1"' : ''} data-icao="${esc(icao)}"${busy ? ' disabled aria-busy="true"' : ''}>${esc(busy ? reading.text : text)}</button>`;
-  };
+  const readButton = (icao, text, again) => PRD.readButtonHtml(icao, text, again); // SOG-0948 : le bouton du bloc partagé
   /** SOG-0527 (1) : le bouton de lecture d'un terrain HORS de la carte (la ligne du dégagement) — le même geste et les mêmes mots que la
    *  ligne du terrain : « Relire » pour une lecture qui existe (again), sinon « Lire les procédures de … » (« Lire à la demande » quand
    *  l'État se lit ainsi) ; rien quand les procédures de son État ne se lisent pas (le bouton échouerait). */
@@ -844,7 +837,7 @@ export function createProcedures(host) {
       }) : '' : d.k === 'ok' ? tt(TX.procUkOk, {
         n: d.n
       }) : d.k === 'not-personal' ? tt(TX.procUkPersonal) : d.k === 'no-package' ? tt(TX.procUkNoPkg) : d.k === 'released' ? tt(TX
-        .procUkReleased) : d.k === 'none' ? d.p ? tt(noneRow(d.p), {
+        .procUkReleased) : d.k === 'none' ? d.p ? tt(PRD.noneRow(d.p), {
         icao: k,
         ...d.p,
         wn: ''
@@ -1686,7 +1679,7 @@ export function createProcedures(host) {
     adoptKey = k;
     (async () => {
       for (const icao of ids) {
-        if (reading || ukReading || host.gone()) return;
+        if (PRD.procReading() || ukReading || host.gone()) return;
         const sink = {
             fn: null
           },
@@ -1845,119 +1838,18 @@ export function createProcedures(host) {
    *  lanceur : la lecture se fait sur le poste, l'OFP SimBrief reste la source du vol). Un échec qui a vu des pages dit ses comptes
    *  (stats) après la raison. */
   async function read(icao, adopted = null) {
-    const say = (row, v, level) => ctx.notify(ctx.t(row, v), level); // ctx du montage de départ : dit même après le démontage
-    if (reading) return say(TX.procReasons.busy, {
-      icao: reading.icao
-    }, 'warn'); // jamais un appui sans réponse
-    reading = {
-      icao,
-      text: tt(TX.procReading, {
-        icao
-      })
-    };
-    // texte du bouton : la source dès qu'aerodb la dit (eAIP du SIA, EAD Basic), sinon le terrain ; « 3/12 » : l'avancement ; le bouton
-    // est retrouvé à chaque fois (la carte se redessine pendant la lecture)
-    let src = null;
-    const label = (n = '') => {
-      if (!reading) return;
-      reading.text = (TX.procReadingSrc[src] ? ctx.t(TX.procReadingSrc[src]) : ctx.t(TX.procReading, {
-        icao
-      })) + n;
-      const b = !host.gone() && host.body()?.querySelector(`[data-do="procfetch"][data-icao="${CSS.escape(String(icao))}"]`); // code venu du groupe : échappé
-      if (b) b.textContent = reading.text;
-    };
-    say(adopted ? TX.procResumed : TX.procStarted, {
-      icao
-    }, 'info');
-    if (adopted) { // SOG-0438 : la lecture retrouvée — sa source, son avancement, puis ceux que le suivi dira
-      src = adopted.a.source;
-      label(adopted.a.total ? ` ${adopted.a.done || 0}/${adopted.a.total}` : '');
-      adopted.sink.fn = p => {
-        if (p?.source) src = p.source;
-        label(p && p.total ? ` ${p.done || 0}/${p.total}` : '');
-      };
-    }
-    if (!host.gone()) {
-      key = null;
-      render();
-    }
-    let res;
-    try {
-      res = adopted ? await adopted.a.result : ctx.aerodb?.fetchProcedures ? await ctx.aerodb.fetchProcedures(icao, {
-        onProgress: p => {
-          if (p?.source) src = p.source;
-          label(p && p.total ? ` ${p.done || 0}/${p.total}` : '');
+    // SOG-0948 : la lecture, ses mots et ses refus vivent dans le bloc partagé avec la Carte (proc_read.js)
+    const res = await PRD.readProcedures(ctx, icao, {
+      adopted,
+      adState: host.adState,
+      started: () => {
+        if (!host.gone()) {
+          key = null;
+          render();
         }
-      }) : {
-        ok: false,
-        reason: 'unavailable'
-      };
-    } catch (e) {
-      res = {
-        ok: false,
-        reason: 'failed',
-        message: e?.message || String(e || '')
-      };
-    }
-    reading = null;
-    // libellés des motifs de lecture (codes d'aerodb) ; un code inconnu tel quel
-    const why = await readWhy(),
-      none = noneReadParams(res, why);
-    const wn = Array.isArray(res?.warnings) && res.warnings.length ? ctx.t(TX.procWarnings, {
-      n: res.warnings.length
-    }) : '';
-    if (res?.ok) {
-      const n = Array.isArray(res.procedures) ? res.procedures.length : +res.procedures || 0,
-        st = res.stats;
-      say(st && +st.pages > 0 ? TX.procFetchedPages : TX.procFetched, {
-        icao,
-        n,
-        p: +st?.pages || 0,
-        rej: +st?.rejected > 0 ? ctx.t(TX.procRejected, {
-          r: +st.rejected,
-          why: why(st.reasons?.[0]?.[0])
-        }) : '',
-        drop: +st?.dropped > 0 ? ctx.t(TX.procDropped, {
-          d: +st.dropped
-        }) : ''
-      }, 'ok');
-    } else if (none) {
-      // SOG-0433 : la phrase écrite ici, dans la langue de l'écran ; la phrase anglaise du lanceur (`message`) n'est qu'un repli
-      say(noneRow(none), {
-        icao,
-        ...none,
-        wn
-      }, 'warn');
-    } else {
-      // SOG-0688 (l'ergonome) : « unknown-aerodrome », la phrase choisie par ce que la page sait du code (la base a répondu, ou pas encore)
-      // SOG-0825 : un refus de la porte EAD dit son motif dans la forme de procReasons.other (« Lecture de {icao} refusée ({r}). »), les
-      // mots de frame/lib/ead_reasons.js (un seul écrivain, avec Données) ; pendant une suspension, la phrase datée suit (`until` borné
-      // par aerodb.js, relu par untilParts). Un code inconnu de ce fichier : '' — la page dit ce qu'elle disait. La phrase datée écrite,
-      // c'est elle le motif (l'ergonome) : procReasons.refusedUntil, sans la parenthèse
-      const ua = res?.reason === 'unknown-aerodrome' ? host.adState?.(icao) : null,
-        ead = EAD.reasonText(res?.reason, ctx.t),
-        until = ead ? EAD.suspendedText(res.until, ctx.t, ctx.lang?.() || 'fr') : '',
-        row = ua === 'unknown' ? TX.procAdNotInBase : ua === 'pending' ? TX.procAdPending : noneReadOld(res) ? TX.procReasons[
-          'none-read'] : until ? TX.procReasons.refusedUntil : ead ? TX.procReasons.other :
-        TX.procReasons[res?.reason] || TX.procReasons.other,
-        st = res?.stats;
-      say(row, {
-        icao,
-        r: ead || res?.reason || '?',
-        m: res?.message && !(st && +st.pages > 0) ? ` (${res.message})` : '', // la cause du poste, seulement sans comptes traduits
-        c: (st && +st.pages > 0 ? ctx.t(+st.read > 1 ? TX.procCountRead : TX
-          .procCountRead1, { // les comptes de la lecture, après la raison
-            read: +st.read || 0,
-            pages: +st.pages
-          }) : '') + (until ? ` ${until}` : ''),
-        wn,
-        w: Math.max(1, Math.ceil(+res?.wait || 30)), // too-soon : secondes avant la lecture suivante (EAD Basic, 30 s entre deux)
-        s: res?.reason === 'no-tables' && Array.isArray(res.state) && res.state.length === 4 ? ctx.t(TX.procState, {
-          s: ctx.t(res.state)
-        }) : '',
-        l: res?.reason === 'no-tables' && res.lnm ? ctx.t(TX.procLnm) : '' // indice : les bases de Little Navmap du poste (§ 10.21)
-      }, 'warn');
-    }
+      }
+    });
+    if (res === null) return; // une autre lecture court : le refus est dit
     live?.afterRead(icao, res);
   }
   /** Fin d'une lecture, rendue au montage vivant (peut être un autre que celui qui l'a lancée) : sur un succès, les comptes sont gardés
@@ -2223,36 +2115,6 @@ export function createProcedures(host) {
       render();
     }
   }
-  /** Le libellé d'un code de motif de lecture (codes d'aerodb, AeroCatalogue.READ_REASONS[code] = [fr, en, de, es]) ; un code inconnu tel
-   *  quel. Lu à chaque appel (le catalogue peut changer). */
-  async function readWhy() {
-    const cat = await Promise.resolve().then(() => ctx.aerodb?.sources?.()).catch(() => null);
-    return code => cat?.READ_REASONS?.[code] ? ctx.t(cat.READ_REASONS[code]) : String(code || '?');
-  }
-  /** SOG-0433 : l'échec « rien de lu » dit par le lanceur en code et en entiers (tools/regen/proc.py) → les paramètres de procNoneRead (sans
-   *  icao ni wn), la phrase écrite ici dans la langue de l'écran ; null pour une autre réponse. Entrée non fiable : bornée. SOG-0374 (c) :
-   *  l'échec « tout refusé » (code 'all-refused', counts.refused en plus) rend aussi `refused` : la phrase est alors procAllRefused
-   *  (noneRow). */
-  function noneReadParams(res, why) {
-    if (!['none-read', 'all-refused'].includes(res?.code) || !res.counts || typeof res.counts !== 'object') return null;
-    const n = v => Math.max(0, Math.min(9999, Math.round(+v || 0))),
-      rs = (Array.isArray(res.reasons) ? res.reasons : []).slice(0, 3).filter(x => Array.isArray(x) && /^[a-z-]{1,20}$/.test(String(x[
-          0])) &&
-        +x[1] > 0).map(([c, k]) => `${why(c)} ×${n(k)}`).join(' ; ');
-    return {
-      d: n(res.counts.docs),
-      read: n(res.counts.read),
-      pages: n(res.counts.pages),
-      ...(res.code === 'all-refused' ? {
-        refused: n(res.counts.refused)
-      } : {}),
-      why: rs ? ` (${rs})` : ''
-    };
-  }
-  /** SOG-0374 (c) : la phrase d'un échec lu en codes (noneReadParams) — « tout refusé » quand il porte `refused`, sinon « rien de lu ». */
-  const noneRow = p => p && p.refused !== undefined ? TX.procAllRefused : TX.procNoneRead;
-  /** La phrase anglaise « no procedure could be read » d'un lanceur plus ancien, sans codes : le repli procReasons['none-read']. */
-  const noneReadOld = res => res?.reason === 'failed' && /no procedure could be read/i.test(res.message || '');
   /** SOG-0374 : « Lire les départs dans le paquet du Royaume-Uni » — aerodb.fetchProcedures(icao, { source: 'ukpkg' }) (le lanceur lit le
    *  paquet eAIP de NATS décompressé dans ses Téléchargements) ; la réponse est gardée pour la ligne du terrain : le nombre de SID lues en
    *  partie, l'usage personnel à cocher, l'absence du paquet, ou la phrase du lanceur (texte borné, échappé au dessin). Un geste à la fois. */
@@ -2284,7 +2146,7 @@ export function createProcedures(host) {
     const list = Array.isArray(res?.procedures) ? res.procedures : [],
       msg = String(res?.message ?? '').replace(/[\u0000-\u001f\u007f\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 200),
       // « rien de lu » : la phrase de Carburant (procNoneRead, ses comptes), jamais la phrase anglaise du lanceur (le relais, 18/11, EGGW)
-      none = !res?.ok ? noneReadParams(res, await readWhy()) : null;
+      none = !res?.ok ? PRD.noneReadParams(res, await PRD.readWhy(ctx)) : null;
     ukDone.set(k, res?.ok ? {
       k: 'ok',
       n: Math.min(999, list.filter(p => p?.kind === 'SID' && isPartial(p)).length)
@@ -2293,7 +2155,7 @@ export function createProcedures(host) {
     } : none ? {
       k: 'none',
       p: none
-    } : noneReadOld(res) ? {
+    } : PRD.noneReadOld(res) ? {
       k: 'none'
     } : {
       k: 'fail',

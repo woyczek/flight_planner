@@ -28,6 +28,7 @@ import {
 import {
   refreshAdCard
 } from './vfr.js';
+import * as PRD from '../fuel/proc_read.js'; // SOG-0948 : la lecture à la demande, le bloc de Carburant
 
 /** Niveaux, du meilleur au pire, et le jeton du design qui porte leur couleur (vert, orange, rouge de la charte). */
 const LEVELS = ['green', 'orange', 'red'],
@@ -97,6 +98,22 @@ export function covFlush() {
     schedule();
     refreshAdCard();
   });
+}
+/** SOG-0948 : le geste « Lire les procédures de {icao} » de la fiche d'un terrain (délégué : la fiche est refaite) ; rend la fonction d'arrêt. La lecture
+ *  est celle de Carburant (une seule à la fois sur l'appareil) ; la fiche redessine son bouton occupé au départ, et se redessine à la fin. */
+export function covEvents() {
+  const el = S.dbodyEl,
+    click = e => {
+      const b = S?.dpanel === 'ad' && e.target.closest?.('[data-ad-read] [data-do="procfetch"]');
+      if (!b || b.disabled) return;
+      e.preventDefault();
+      const ctx = S.ctx;
+      void PRD.readProcedures(ctx, b.dataset.icao, {
+        started: refreshAdCard
+      }).then(() => refreshAdCard());
+    };
+  el.addEventListener('click', click);
+  return () => el.removeEventListener('click', click);
 }
 /** Base d'aerodb changée (what.coverage ou what.refreshed) : tout ce qui était connu est redemandé au prochain dessin, en un lot ;
  *  les anciennes réponses restent en place jusqu'à l'arrivée des nouvelles (la couche ne clignote pas), celles d'un lot parti
@@ -179,5 +196,9 @@ export function covCard(icao) {
     a: +e.counts.APP || 0
   }));
   const lv = tt(part ? TX.covLevel.partial : ask || TX.covLevel[e.level]);
-  return `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => ` · ${esc(p)}`).join('')}</p>`;
+  const html = `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => ` · ${esc(p)}`).join('')}</p>`;
+  // SOG-0948 (l'ergonome, 18 déc., SIG-54ea3c527d : « si on n'a aucun chemin pour les lire, on ne risque pas de le faire ») : un terrain lisible à la demande
+  // offre la lecture sous sa ligne — le geste, les mots et les refus de Carburant (un seul bloc, modules/fuel/proc_read.js) ; à la fin, AeroDB annonce le
+  // changement (on('change')) et la fiche se redessine : procédures, cartes, ligne VAC
+  return html + (ask ? `<div class="mp-ad-read" data-ad-read>${PRD.readOfferHtml(S.ctx, up(icao), 'f-btn mp-ad-readbtn')}</div>` : '');
 }

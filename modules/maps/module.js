@@ -112,8 +112,12 @@ import {
   weatherEvents
 } from './weather.js';
 import {
-  covClear
+  covClear,
+  covEvents
 } from './coverage.js';
+import {
+  refreshAdCard
+} from './vfr.js'; // SOG-0948 : la fiche du terrain lu se redessine
 import {
   followAsked
 } from './flight_time.js';
@@ -273,7 +277,7 @@ export async function mount(el, ctx) {
     toggleModes(false);
     if (m !== S.preset) setPreset(m);
   });
-  S.stops.push(missionEvents(), ...profileEvents(), ...weatherEvents(), chooseEvents(), groundEvents(), adChartsEvents(),
+  S.stops.push(missionEvents(), ...profileEvents(), ...weatherEvents(), chooseEvents(), groundEvents(), adChartsEvents(), covEvents(),
     circuitEvents());
   layersEvents();
   sheetEvents();
@@ -441,6 +445,12 @@ export async function mount(el, ctx) {
     if (k && r && [r.dep, r.arr].some(x => String(x || '').toUpperCase() === k)) {
       S.procsKey = null;
       loadProcs();
+    }
+    // SOG-0948 : le terrain épinglé vient d'être lu (le bouton de sa fiche, ou Carburant) : sa fiche se redessine seule — sa section « Cartes » redemandée (la
+    // ligne VAC vient de l'index que la lecture a pu construire), sa ligne de couverture avec covClear
+    if (k && k === String(S.vfrPin || '').toUpperCase()) {
+      S.adCharts = null;
+      refreshAdCard();
     }
     if (e?.coverage && !e.refreshed && !e.zone && !e.changed) return schedule(); // ni zone ni fichier d'espaces : rien à relire
     S.dataEpoch = (S.dataEpoch || 0) + 1; // la base a changé : ce que l'appareil a gardé de ses lectures ne vaut plus

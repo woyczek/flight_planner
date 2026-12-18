@@ -19356,3 +19356,63 @@ def k1920(c):
     c.eq(r['fixes'], 7, 'the seven points drawn', what='dots')
     c.eq(r['aid'], 7, 'under the plate (names: always): the seven named points keep their name (red before: names dropped where the four corners were taken)', what=str(r))
     c.ok(r['map'] < 7, [], 'without the option, the Map\'s rule is unchanged: a name with no free corner is not written (the flight Map does not move)', what=str(r))
+
+
+# SOG-0948: the launcher of the case (one on this workstation, or none, or a paired device) and a reading of procedures that answers in 400 ms, AeroDB then
+# announcing the change as it does (on('change') { procedures, coverage }); `notices`: what the reading carries (the VAC index of the SIA unread)
+_K1921_SET = r"""([mode, notices]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  const say = S.ctx.notify;   // every notification said, in order (the frame shows one at a time on a phone)
+  S.ctx = { ...S.ctx, launcher: mode === 'none' ? null : { job: async () => ({ ok: false }), info: () => (mode === 'paired' ? { lan: true } : {}) },
+    notify: (...a) => { window.__k1921.said.push(String(a[0])); return say?.(...a) } };
+  window.__k1921 = { reads: [], charts: 0, said: [] };
+  const cp = A.chartPages; if (typeof cp === 'function' && !cp.__k) { A.chartPages = (...a) => { window.__k1921.charts++; return cp.apply(A, a) }; A.chartPages.__k = 1 }
+  A.fetchProcedures = async (icao) => { window.__k1921.reads.push(icao); await new Promise(r => setTimeout(r, 400)); window.__cov.levels[icao] = 'green';
+    for (const fn of window.__cov.fns) fn({ procedures: icao, coverage: true });
+    return { ok: true, icao, procedures: [{}, {}, {}], warnings: [], commit: null, source: 'eaip', stats: null, notices } };
+  return true }"""
+_FU_TX = 'modules/fuel/procedures_texts.js'
+
+
+@case('K1921', 'SOG-0948: the card of an aerodrome readable on demand offers « Lire les procédures de {icao} » under its coverage line — the gesture of Fuel (one '
+      'shared block): busy while it reads, its start said, the notice of an unread VAC index said in the sentence of Données, the card redrawn by itself; no '
+      'launcher or a paired device: no button, the sentence of Fuel', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026, on SIG-54ea3c527d (the user: « si on n’a aucun chemin pour les lire, on ne risque pas de le faire »)')
+def k1921(c):
+    _cov_open(c)
+    c.js(_K1921_SET, ['here', [{'code': 'vac-index-unread'}]])
+    c.js(_COV_PIN, ['LFAB', 47.30, -1.75])
+    c.until("() => !!document.querySelector('.mp-ad-cov')", timeout=8000, what='the coverage line of LFAB')
+    btn = '.mp-dbody [data-ad-read] [data-do="procfetch"]'
+    c.until(f"() => !!document.querySelector('{btn}')", timeout=4000, what='the button (red before: none, « lisibles à la demande » and no way to read)')
+    c.eq(norm(c.text(btn)), norm(tx(_FU_TX, 'procRead', c.lang).replace('{icao}', 'LFAB')), 'the words of Fuel, naming the aerodrome', what='button')
+    c.ge(round(c.box(btn)['h']), 44, 'a 44 px target', what='button height')
+    order = c.js("() => { const p = document.querySelector('.mp-ad-cov'), b = document.querySelector('[data-ad-read]'); return !!(p && b && (p.compareDocumentPosition(b) & 4)) }")
+    c.eq(order, True, 'under the coverage line', what='order')
+    before = c.js("() => window.__k1921.charts")
+    c.tap(btn)
+    c.until(f"() => {{ const b = document.querySelector('{btn}'); return !!b && b.disabled && b.getAttribute('aria-busy') === 'true' }}", timeout=2000, what='busy while it reads')
+    c.until("() => window.__k1921.reads.length === 1", what='one reading, of LFAB')
+    c.until("() => !document.querySelector('[data-ad-read]') && /SID 3/.test((document.querySelector('.mp-ad-cov') || {}).textContent || '')", timeout=6000,
+            what='the card redrawn by itself: LFAB held, no more button')
+    c.ok(c.js("() => window.__k1921.charts") > before, [], 'the « Cartes » section asked again (the VAC line comes from the index the reading built)', what='chartPages calls')
+    started = norm(tx(_FU_TX, 'procStarted', c.lang).replace('{icao}', 'LFAB'))
+    vac = norm(tx('modules/data/texts.js', 'procVacIndex', c.lang))
+    for _ in range(30):   # the sentence of Données comes with its table, loaded only then (heavy): after the end of the reading
+        notes = [norm(n) for n in c.js("() => window.__k1921.said")]
+        if any(vac in n for n in notes):
+            break
+        c.wait(200)
+    c.ok(any(started in n for n in notes), notes, 'the start said (the sentence of Fuel)')
+    c.eq(sum(vac in n for n in notes), 1, 'the unread VAC index said once, in the sentence of Données (red before: nothing)', what=str(notes))
+    # no launcher: no button, the sentence of Fuel for this case; a paired device: its own sentence
+    for mode, key in (('none', "no-launcher'"), ('paired', 'paired')):  # the quoted key of the table
+        c.js("() => { window.__cov.levels.LFAC = 'orange'; return true }")
+        c.js(_K1921_SET, [mode, []])
+        c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+        c.js(_COV_PIN, ['LFAC', 46.98, -1.70])
+        c.until("() => !!document.querySelector('.mp-dbody [data-ad-read]')", timeout=6000, what=f'the read offer of LFAC ({mode})')
+        c.eq(c.js("() => !!document.querySelector('.mp-dbody [data-ad-read] button')"), False, f'{mode}: no button', what=mode)
+        want = norm(tx(_FU_TX, key, c.lang, after='procReasons: {').replace('{icao}', 'LFAC'))
+        c.eq(norm(c.text(f'.mp-dbody [data-proc-read="{mode}"]')), want, f'{mode}: the sentence of Fuel', what=mode)
+        c.js("async () => { window.__cov.levels.LFAC = 'red'; (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.check_errors()

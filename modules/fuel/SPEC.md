@@ -8,7 +8,7 @@ its date and its history: [DECISIONS.md](DECISIONS.md).
 decision and the climb instructions), `performance_model.js` (`FlightPerfModel`, the calibrated flight mechanics of V2, unchanged),
 `winds.js` (winds aloft at a level), `weather.js` (METAR and TAF read), `progress.js` (a started flight's timeline and the vertical
 path). The screen: `module.js` (`meta`, `mount`, `unmount`), with `procedures.js` (the procedure card) and its texts
-`procedures_texts.js`, `adnames.js` (aerodrome names and their completion), `routecomplete.js` (the route field's completion) and
+`procedures_texts.js`, `proc_read.js` (the reading of an aerodrome's procedures on demand: its button, its words, its refusals, one reading at a time on the device — shared with the Map's aerodrome card, SOG-0948), `adnames.js` (aerodrome names and their completion), `routecomplete.js` (the route field's completion) and
 `suggest.js` (the one completion list of both). Shared with other modules, in `frame/lib/`: `procedures.js` (procedure rules),
 `route_text.js` and `route_model.js` (the route text and the route read from it), `routing.js` (airways), `wind.js`, `adnames.js`,
 `fms.js`, `current_flight.js` and `flight_path.js`. The sheets' pure code is aerodb's (`aircraft().lib`).
