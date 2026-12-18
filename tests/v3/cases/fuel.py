@@ -6856,7 +6856,9 @@ def f231(c):
         c.tap(f'{D} [data-do=procukpkg]')
         c.until("window.__uk.go !== null", timeout=8000, what=f'asked ({what})')
         c.js(f"window.__uk.go({ans})")
-        c.until(f"!!document.querySelector('{L} [data-ukres]')", timeout=8000, what=f'the answer in the line ({what})')
+        # the line says what the device HOLDS (data-ukres="held") while the package is read: the answer is the line that is no longer that one
+        # (since 58e3a25f7a the screen asks the launcher where the aerodromes are before it draws again: the answer comes a moment later)
+        c.until(f"!!document.querySelector('{L} [data-ukres]:not([data-ukres=held])')", timeout=8000, what=f'the answer in the line ({what})')
         return norm(c.text(f'{L} [data-ukres]'))
     got = answer("{ ok: false, reason: 'not-personal' }", 'personal use')
     c.eq(got, norm(tx(T, 'procUkPersonal', c.lang)), '« Cochez l’usage personnel dans Données… »', what='not-personal')
@@ -9177,7 +9179,9 @@ def f276(c):
         c.tap(f'{D} [data-do=procukpkg]')
         c.until("window.__uk.go !== null", timeout=8000, what=f'asked ({what})')
         c.js(f"window.__uk.go({ans})")
-        c.until(f"!!document.querySelector('{L} [data-ukres]')", timeout=8000, what=f'the answer in the line ({what})')
+        # the line says what the device HOLDS (data-ukres="held") while the package is read: the answer is the line that is no longer that one
+        # (since 58e3a25f7a the screen asks the launcher where the aerodromes are before it draws again: the answer comes a moment later)
+        c.until(f"!!document.querySelector('{L} [data-ukres]:not([data-ukres=held])')", timeout=8000, what=f'the answer in the line ({what})')
         return norm(c.text(f'{L} [data-ukres]'))
     english = "no procedure could be read for this aerodrome: 9 document(s), 0 of 12 page(s) read"
     got = answer("{ ok: false, reason: 'failed', code: 'none-read', counts: { docs: 9, read: 0, pages: 12 }, reasons: [], message: '"
