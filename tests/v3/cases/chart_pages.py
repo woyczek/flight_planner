@@ -7690,3 +7690,20 @@ def k1910(c):
         c.eq(got, ['ok', True, 1, 'ok', False, 'refused', 'refused'], 'the reader of the frame takes `stale: true` (and only true), serves it, and a fresh answer has none', what='reader')
     finally:
         d.close()
+
+
+@case('K1911', 'A published name that is not in the strictest form still gives its runway and its approach (SOG-0954): a trailing underscore, a space, a point or a hyphen in the file name no longer drop the card back to « Approche » alone; '
+      'only the words of the closed list and a validated runway come out, whatever the rest says', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026): a real name that falls back to « Approche » alone is exactly the complaint on LFBO')
+def k1911(c):
+    A = _mod()
+    import charts_queue as Q
+    e = lambda title, kind='IAC': entry(A, aerodrome='LFZZ', genres=[kind], title=title, titleFrom='file', genreFrom='published', cycle='2026-11-26')  # noqa: E731
+    got = lambda title, kind='IAC': {k: v for k, v in Q.card(e(title, kind)).items() if k in ('runway', 'name')}  # noqa: E731
+    c.eq(got('AD_2_LFZZ_IAC_RWY14R_FNA_ILS_Y_CAT_'), {'runway': '14R', 'name': 'ILS Y'}, 'a trailing underscore', what='trailing')
+    c.eq(got('AD_2_LFZZ_IAC_ RWY14R_FNA_ILS Y_CAT_123'), {'runway': '14R', 'name': 'ILS Y'}, 'a space between words', what='space')
+    c.eq(got('AD_2_LFZZ_IAC_RWY14R_FNA_ILS_Y_CAT.123-A'), {'runway': '14R', 'name': 'ILS Y'}, 'a point and a hyphen inside a word: the word is not in the list, nothing else changes', what='point')
+    c.eq(got('AD_2_LFZZ_IAC__RWY05__VOR'), {'runway': '05', 'name': 'VOR'}, 'empty segments are nothing', what='empty')
+    c.eq(got('AD_2_LFZZ_SID_RWY20_RNAV_OKASI_A', 'SID'), {'runway': '20'}, 'a SID: its runway', what='sid')
+    c.eq(got('AD_2_LFZZ_IAC_RWY14R_<b>_ILS'), {}, 'a character outside letters, digits, space, point, hyphen and underscore: not a published name, nothing is derived', what='markup')
+    c.eq(got('AD_2_LFZZ_IAC_' + 'A' * 200), {}, 'a name over 120 characters', what='long')

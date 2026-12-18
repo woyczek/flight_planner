@@ -36,7 +36,7 @@ CAUSES = tuple(sorted(set(WHY_CAUSE.values()) | {NO_AUTO}))
 STATUSES = ('pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated')
 
 
-FILE_STEM = re.compile(r'AD_2_[A-Z0-9]{4}_(IAC|SID|STAR)((?:_[A-Za-z0-9]+)*)')      # the published name of a chart of the eAIP folder, without `.pdf`
+FILE_STEM = re.compile(r'AD_2_[A-Z0-9]{4}_(IAC|SID|STAR)([_ A-Za-z0-9.-]*)')      # the published name of a chart of the eAIP folder, without `.pdf`
 APPROACH_WORDS = ('ILS', 'LOC', 'RNP', 'RNAV', 'VOR', 'DME', 'NDB', 'TACAN', 'GNSS', 'LPV', 'LNAV', 'VNAV')      # the words of a name that a card may say: a CLOSED list (a file name is never served)
 MAX_NAME_WORDS = 6
 
@@ -48,7 +48,7 @@ def file_words(e):
     m = FILE_STEM.fullmatch(e['title']) if e['titleFrom'] == 'file' and len(e['title']) <= 120 else None
     if m is None:
         return None, None
-    tokens, words, runways, i = m.group(2).split('_')[1:], [], [], 0
+    tokens, words, runways, i = [x for x in re.split(r'[_ ]+', m.group(2)) if x], [], [], 0
     while i < len(tokens):
         w = tokens[i]
         glued = re.fullmatch(r'RWY((?:0[1-9]|[12][0-9]|3[0-6])[LRC]?)', w)      # « RWY05 », or « RWY_05 »: the number is the next token
