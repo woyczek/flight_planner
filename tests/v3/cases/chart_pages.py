@@ -7774,9 +7774,45 @@ def k1917(c):
     c.eq(sorted(ok['traces'][0]), ['id', 'page', 'segments', 'sha256'], 'a track found carries no kind, no hand, no aircraft: nothing is guessed', what='fields')
     c.eq(got['asked'], ['a1', 'd1', 'f1'], 'only the current calibrated pages of a VAC are asked of the launcher; a page whose tracks the pilot judged wrong is not (SOG-0960)', what='asked')
     c.eq([(t['sha256'][0], t.get('judged')) for t in ok['traces']], [('a', None), ('a', None), ('f', 'good'), ('f', 'good')], 'the tracks of a page judged right come marked `judged: good`, the others carry no mark', what='judged')
-    c.eq(ok['seen'], {'pages': 5, 'calibrated': 3, 'judgedBad': 1, 'traces': 8, 'outside': 4}, 'the answer says WHY it can be empty, in closed whole numbers: the current VAC pages (5), those with a calage and not judged wrong (3), those judged wrong (1), the tracks read (8), the tracks thrown for a point outside the frame of the calage (4)', what='seen')
-    c.eq((got['nocal']['seen'], got['none']['seen']['traces']), ({'pages': 1, 'calibrated': 0, 'judgedBad': 0, 'traces': 0, 'outside': 0}, 0), 'a page without calage: nothing asked, nothing read, and the answer says it (the Map says "no calage", not "no track")', what='seen none')
+    c.eq(ok['seen'], {'pages': 5, 'calibrated': 3, 'judgedBad': 1, 'traces': 8, 'outside': 4, 'plan': 0}, 'the answer says WHY it can be empty, in closed whole numbers: the current VAC pages (5), those with a calage and not judged wrong (3), those judged wrong (1), the tracks read (8), the tracks thrown for a point outside the frame of the calage (4)', what='seen')
+    c.eq((got['nocal']['seen'], got['none']['seen']['traces']), ({'pages': 1, 'calibrated': 0, 'judgedBad': 0, 'traces': 0, 'outside': 0, 'plan': 0}, 0), 'a page without calage: nothing asked, nothing read, and the answer says it (the Map says "no calage", not "no track")', what='seen none')
     c.eq([got[k]['state'] for k in ('none', 'busy', 'bad', 'absent', 'paired', 'nocal', 'badicao')], ['none', 'busy', 'refused', 'absent', 'paired', 'none', 'refused'], 'every state is told apart; no calage, nothing', what='states')
+
+
+@case('K1952', 'The tracks found on a VAC are placed by the calage of the PLAN SHEET when they stand inside the frame of the plan (SOG-0947 / SOG-0957): a page is served if its own calage OR the calage of its plan (the row `drawing: plan` of the same sha256 and page, '
+      'current, with corners and box) exists; a track goes through the calage of the page when ALL its points stand in it, else through the one of the plan when all its points stand in the plan frame, else it is `outside`; a track placed by a plan '
+      'carries `drawing: plan`, the others no such key; `seen` has six closed whole numbers, `plan` counting the tracks placed by a plan (they are in `traces`, never in `outside`); a plan with no calage places nothing; the verdict « tracks wrong » of the page holds for its plan', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The user: « on doit voir le tracé TDP sans avoir besoin d\'afficher la carte VAC, c\'est un tracé obligatoire sur la carte principale » (18 Dec 2026); the ergonomist: even a plan calibrated by hand')
+def k1952(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    s1, s2, s3, s4 = ('a' * 64, 'b' * 64, 'c' * 64, 'd' * 64)
+    page_geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 100, 100, 300], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
+    plan_geo = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 90], 'corners': [[1.1, 48.5], [1.2, 48.5], [1.2, 48.6], [1.1, 48.6]]}
+    row = lambda s, g, **k: {'sha256': s, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': g, **k}
+    plan = lambda s, g, **k: row(s, g, drawing='plan', drawingBox=[0, 0, 100, 90], **k)
+    pages = [row(s1, page_geo), plan(s1, plan_geo), row(s2, None), plan(s2, plan_geo), row(s3, page_geo), plan(s3, None), row(s4, page_geo, tracks='bad'), plan(s4, plan_geo)]
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";const asked=[];"
+              "const mk=(id,pts)=>({id,segments:[pts]});"
+              "const job=async b=>{asked.push(b.args.sha256[0]+b.args.page);return{ok:true,state:'ok',traces:[mk('map',[[10,150],[50,200]]),mk('tdp',[[10,10],[50,80]]),mk('both',[[10,10],[10,150]])]}};"
+              "const api=r=>({chartPages:async()=>r});(async()=>{const o={};o.ok=await C.found(job,api({state:'ok',pages:PAGES}),'LFZZ');o.asked=asked.slice();"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    ok = got['ok']
+    c.eq([(t['sha256'][0], t['id'], t.get('drawing')) for t in ok['traces']], [('a', 'map', None), ('a', 'tdp', 'plan'), ('b', 'tdp', 'plan'), ('c', 'map', None)],
+         'page a (a calage of the page AND of its plan): the track of the map frame by the page, the track of the plan frame by the plan; page b (the page has NO calage, its plan has one): only the plan\'s track; page c (a plan with no calage): the page\'s track only; '
+         'a track with a point in each frame is placed by nobody', what='placed')
+    c.eq(sorted(ok['traces'][1]), ['drawing', 'id', 'page', 'segments', 'sha256'], 'a track placed by the plan says so (`drawing: plan`); one placed by the page carries no such key', what='fields')
+    c.eq(ok['traces'][1]['segments'], [[[1.11, 48.511111], [1.15, 48.588889]]], 'the corners of the PLAN calage: (10, 10) in a box 100 x 90 at the bottom of the page', what='coordinates')
+    c.eq(ok['seen'], {'pages': 4, 'calibrated': 3, 'judgedBad': 1, 'traces': 9, 'outside': 5, 'plan': 2}, 'six closed whole numbers: the pages (4), those with a calage of the page or of the plan and not judged wrong (3), judged wrong (1), the tracks read (9), thrown (5: the track in both frames three times, '
+         'the track of the map of the page with no calage, the track of a plan with no calage), the tracks placed by a plan (2, counted in `traces`, never in `outside`)', what='seen')
+    c.eq(got['asked'], ['a1', 'b1', 'c1'], 'each page is asked ONCE for its tracks, whatever its sheets; the page judged wrong (and so its plan) is not asked', what='asked')
 
 
 @case('K1918', 'The tracks found are never served on a page whose calage the pilot judged wrong, the same instant (SOG-0957): the page verb of the launcher already applies the owner\'s verdicts (a « faux » leaves the page without calage), '
