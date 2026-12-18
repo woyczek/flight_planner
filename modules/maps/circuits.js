@@ -630,13 +630,17 @@ export function circuitVerdict(icao, vac) {
  *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
  *  elle finit sur l'axe prolongé côté approche, pointée vers le seuil du QFU, derrière son numéro ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
  *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand la Carte ne dessine pas la piste (ses deux seuils dans S.runways : jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
- *  contrôle et la pointe de la courbe (ARROW : 22 px de côté et 22 px d'approche), et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)). */
+ *  contrôle et la pointe de la courbe (ARROW : 22 px de côté et 22 px d'approche), et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)).
+ *  SOG-0958 (l'ergonome, 18 déc. 2026) : `runways` — les pistes que l'APPELANT dessine ([{ id, lat, lon }], les deux seuils de chaque piste), pour un autre écran que la Carte
+ *  (Maintenance › Cartes) : ses seuils, sans le seuil de zoom de la Carte (l'appelant ne passe que des pistes qu'il dessine) ; absent : celles de la Carte (S.runways), au zoom où
+ *  elle les trace. Aucun test de vue ici : l'appelant décide (drawVfr, la vue VFR). */
 // ARROW : la queue, de côté puis sur l'axe (22 px : l'utilisateur, 18 déc. 2026, « la flèche TDP doit avoir une queue plus longue », l'ergonome a choisi 22 entre 14, 22 et 30) ;
 // BACK : la place de la pointe derrière le seuil, inchangée
 const ARROW = 22,
   BACK = 28;
-export function handArrows(icao, toC) {
-  loadRunways(icao);
+export function handArrows(icao, toC, runways = null) {
+  const own = Array.isArray(runways);
+  if (!own) loadRunways(icao);
   const V = circuitVerdict(icao, true),
     hands = new Map();
   for (const t of V.read)
@@ -658,8 +662,9 @@ export function handArrows(icao, toC) {
     });
   // les pistes que la Carte DESSINE (procs.js runwayArrows lit S.runways) : une flèche de main n'existe qu'à côté de sa piste dessinée (l'utilisateur, 14 déc. 2026 :
   // « À ce niveau de zoom, on n'est pas censé les voir ») — les deux seuils connus de la Carte, au zoom où elle trace les pistes ; sinon rien
-  const drawn = new Map((S.runways?.get(String(icao || '').toUpperCase()) || []).filter(r => Number.isFinite(+r?.lat) && Number.isFinite(+r
-      ?.lon)).map(r => [
+  const drawn = new Map((own ? runways : S.runways?.get(String(icao || '').toUpperCase()) || []).filter(r => Number.isFinite(+r?.lat) &&
+      Number.isFinite(+r
+        ?.lon)).map(r => [
       String(r.id ?? '').trim().toUpperCase().replace(/^RW/, ''), r
     ])),
     out = [];
@@ -672,7 +677,7 @@ export function handArrows(icao, toC) {
       len = Math.hypot(q.x - p.x, q.y - p.y);
     // la flèche paraît aux mêmes zooms que les pistes (l'ergonome, 14 déc. 2026) : le zoom de la vue, ses pixels par degré de longitude au seuil
     const zoom = window.MapsRender?.zoomOf?.(Math.abs(toC(+a.lat, +a.lon + .01).x - p.x) * 100);
-    if (!(zoom >= S.runwayZoom) || !(len > 0)) continue;
+    if (!own && !(zoom >= S.runwayZoom) || !(len > 0)) continue;
     // u : le sens de l'atterrissage sur ce QFU (du seuil de la piste vers celui de la piste opposée) ; la flèche dessine le DERNIER VIRAGE (l'utilisateur, 14 déc. 2026 :
     // « elles sont toujours « vers » la piste ») : partie du côté de la main (la base), elle tourne sur l'axe prolongé, côté approche, et finit pointée vers le seuil,
     // derrière la place du numéro (BACK px : 11 px derrière le seuil, le cartouche et de l'air)
@@ -714,11 +719,10 @@ export function handArrows(icao, toC) {
   }
   return out;
 }
-/** Les flèches de main (handArrows), en vue VFR seulement : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). Leur couleur est
+/** Les flèches de main (handArrows ; `runways` : les pistes de l'appelant, SOG-0958), sans test de vue (drawVfr ne l'appelle qu'en vue VFR) : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). Leur couleur est
  *  l'encre de la famille de leur main, la MÊME table que les tracés (trace_paint.js traceColor ; l'ergonome, 18 déc. 2026, SOG-0957 (d)) : l'avion par défaut. */
-export function drawHandArrows(ctx, toC, icao) {
-  if (!vfrView()) return;
-  const list = handArrows(icao, toC);
+export function drawHandArrows(ctx, toC, icao, runways = null) {
+  const list = handArrows(icao, toC, runways);
   if (!list.length) return;
   ctx.save();
   ctx.lineCap = 'round';

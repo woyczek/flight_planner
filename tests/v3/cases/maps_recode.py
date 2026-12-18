@@ -19019,3 +19019,41 @@ def k1963(c):
     c.ok(len(warn) == 1 and warn[0].startswith('Extrait des cartes VAC'), str(warn), 'a note of the analysis shown under « Points de report VFR »: the sentence stays for it '
          '(the ergonomist\'s nuance, 18 Dec 2026)', what='note listed')
     c.check_errors()
+
+
+# SOG-0958: the hand painter for another screen (Maintenance › Cartes): its runways as a parameter, no view test in the painter (drawVfr keeps it)
+_K1962_RW = [{'id': '05', 'lat': 46.3931, 'lon': -0.7122}, {'id': '23', 'lat': 46.4081, 'lon': -0.6872}, {'id': '14', 'lat': 46.4131, 'lon': -0.7122},
+             {'id': '32', 'lat': 46.3881, 'lon': -0.6872}]
+_K1962_ARROWS = """async ([icao, rw]) => { const C = await import('/modules/maps/circuits.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const l = rw ? C.handArrows(icao, toC, rw) : C.handArrows(icao, toC); return l.map(a => [a.runway, a.hand]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])) }"""
+_K1962_PAINT = """async ([icao, rw, preset]) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S, m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const was = S.preset; S.preset = preset; let n = 0;
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'quadraticCurveTo') n++ }, set: (o, k, v) => (o[k] = v, true) });
+  try { C.drawHandArrows(ctx, toC, icao, rw) } finally { S.preset = was } return n }"""
+_K1962_VFR = """async (preset) => { const S = window.__mp.S, V = await import('/modules/maps/vfr.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const was = S.preset; S.preset = preset; let n = 0;
+  const ctx = new Proxy({}, { get: (o, k) => k === 'measureText' ? () => ({ width: 10 }) : k in o ? o[k] : (...a) => { if (k === 'quadraticCurveTo') n++ }, set: (o, k, v) => (o[k] = v, true) });
+  try { V.drawVfr(ctx, toC) } finally { S.preset = was } return n }"""
+
+
+@case('K1962', 'SOG-0958: the hand painter takes the runways its caller draws — another screen than the Map (Maintenance › Cartes) passes its own thresholds, without the '
+      'Map\'s runway zoom — and has no view test of its own: the Map\'s drawVfr keeps it, no hand outside the VFR views', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0958): « le test de vue passe dans drawVfr ; handArrows reçoit ses pistes en paramètre » — so that Cartes draws the hands on its '
+           'sheet with the one painter of the Map. Invented aerodrome and thresholds')
+def k1962(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG']), ('05', 'md', ['MD'])), 'drawn': False})
+    c.eq(c.js(_K1962_ARROWS, ['LFXA', None]), [], 'the Map holds no runway for LFXA: no hand by default', what='map runways')
+    want = [['05', 'right'], ['32', 'left']]
+    c.eq(c.js(_K1962_ARROWS, ['LFXA', _K1962_RW]), want, 'the caller\'s runways: their hands (red before: the parameter ignored, nothing)', what='own runways')
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 9 }); return true }")
+    c.wait(800)
+    c.eq(c.js(_K1962_ARROWS, ['LFXA', _K1962_RW]), want, 'below the Map\'s runway zoom: the caller draws its runways, the hands stay', what='own zoom')
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
+    c.wait(800)
+    c.eq(c.js(_K1962_PAINT, ['LFXA', _K1962_RW, 'auto']), 4, 'the painter in another view than VFR: it paints (two arrows, two passes each); the view is the caller\'s',
+         what='no view test')
+    c.js("() => { const S = window.__mp.S; S.runways = new Map(S.runways).set('LFXA', %s); return true }" % json.dumps(_K1962_RW))
+    vfr, auto = c.js(_K1962_VFR, 'vfr'), c.js(_K1962_VFR, 'auto')
+    c.eq(vfr - auto, 4, f'drawVfr keeps the test: the two arrows in the VFR view, none in auto ({vfr} curves against {auto})', what='drawVfr')
+    c.check_errors()

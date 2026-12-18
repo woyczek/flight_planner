@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the hand painter is shared with Cartes** (SOG-0958, the ergonomist, 18 Dec 2026). `handArrows` and `drawHandArrows` take the runways their caller draws, so Maintenance › Cartes can draw the hands on its sheet with the Map's own painter; the view test moves to the Map's `drawVfr`. Nothing changes on the Map. Case K1962.
+
 - **Map: the card's VFR sentence only when it lists something extracted** (SOG-0957, the ergonomist, 18 Dec 2026). « Extrait des cartes VAC, à vérifier… » is written on the aerodrome card only above extracted points, sequences, or the status and notes of the analysis; hands read alone or a circuit alone no longer bring it, their circuit line says it. The tag « VFR, à vérifier » of the Map is unchanged. Case K1963.
 
 - **Map: the topographic view shows an aerodrome's VFR content like the VFR view** (SOG-0959, K1923; `modules/maps/state.js` `vfrView`). Circuits, hand arrows, the departure and arrival shown and the tag of the VAC now follow one test, the VFR family (`vfr`, `topo`); the box « Points de report VFR » starts ticked in topo. Mission views on the topographic background are unchanged.
