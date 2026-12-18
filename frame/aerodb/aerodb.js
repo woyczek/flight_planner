@@ -531,8 +531,7 @@
     const natRefresh = {
         p: null,
         failedAt: -Infinity,
-        // SOG-0470 (Sécurisation) : la fin du dernier travail, réussi ou non — un travail « inchangé » ne réécrit pas l'heure de lecture,
-        // et sans elle chaque montage relançait la source passé une heure
+        // SOG-0470 (Sécurisation) : la fin du dernier travail, réussi ou non — un travail « inchangé » ne réécrit pas l'heure de lecture, et sans elle chaque montage relançait la source passé une heure
         lastAt: -Infinity
       }, // routes NAT reprises à la demande (SOG-0263) : un travail à la fois, pas deux essais à moins de 5 minutes
       loaded = new Map(), // zone → { id, cycle, split, base | data, parts, reads, idx } ; chargée une fois
@@ -571,8 +570,7 @@
         }
       });
     };
-    // chemin lu → révision lue : un fichier changé se reconnaît à sa révision, et l'écho d'une lecture d'aerodb elle-même dans les
-    // observateurs (zones, types d'aéronefs, proc/) ne compte pas
+    // chemin lu → révision lue : un fichier changé se reconnaît à sa révision, et l'écho d'une lecture d'aerodb elle-même dans les observateurs (zones, types d'aéronefs, proc/) ne compte pas
     const revs = new Map();
     const lnmBusy = new Map(); // OACI → lecture Little Navmap en cours (fetchLnm)
     // SOG-0432 (Features SOG, exception accordée pour cette borne) : une lecture de Little Navmap qui ne finit pas au lanceur ne garde
@@ -586,8 +584,7 @@
       if (!r) return no('no-launcher');
       const res = r.result;
       if (r.cancelled) return no('cancelled');
-      // SOG-0438 (contrat de V3 Frame, SOG-0432 c) : un travail libéré par le lanceur revient annulé, raison « released » : ces
-      // verbes écrivent, rien n'est relancé — « à relire »
+      // SOG-0438 (contrat de V3 Frame, SOG-0432 c) : un travail libéré par le lanceur revient annulé, raison « released » : ces verbes écrivent, rien n'est relancé — « à relire »
       if (r.state === 'cancelled' && r.result?.reason === 'released') return no('released');
       if (res?.ok !== true) { // un travail annulé trop tard pour l'être (fichiers déjà installés) vaut sa réussite
         if (r.status === 409) return no('busy');
@@ -602,8 +599,7 @@
           ].includes(why) ? why :
           'failed', {
             message: String(res?.message || r.message || (r.offline ? 'launcher unreachable' : '')),
-            // SOG-0825 : la fin de la suspension de l'EAD (secondes depuis 1970, UTC), avec ce seul motif ; une entrée non fiable : un
-            // entier borné, sinon rien
+            // SOG-0825 : la fin de la suspension de l'EAD (secondes depuis 1970, UTC), avec ce seul motif ; une entrée non fiable : un entier borné, sinon rien
             ...(why === 'connection-refused-recently' && Number.isInteger(res.until) && res.until > 0 && res.until < 1e11 ? {
               until: res.until
             } : {}),
@@ -789,8 +785,7 @@
     }
     // ---- zones publiées : liste du lecteur (arbre du dépôt), sinon manifeste sia/base/index.json, sinon inconnues
     function published() {
-      // une liste vide n'est pas une réponse sûre (réseau pas encore prêt au lancement, accès réglé depuis) : redemandée
-      // à la question suivante passé EMPTY_RETRY, jamais en boucle ni par minuteur
+      // une liste vide n'est pas une réponse sûre (réseau pas encore prêt au lancement, accès réglé depuis) : redemandée à la question suivante passé EMPTY_RETRY, jamais en boucle ni par minuteur
       if (listedP && emptyAt && now() - emptyAt > EMPTY_RETRY) listedP = null;
       if (listedP) return listedP;
       asked = true;
@@ -1453,8 +1448,7 @@
               parts: new Map(),
               reads: [],
               idx: {},
-              // index léger des terrains publié pour ce cycle (liste de l'arbre ou tailles du manifeste) : lu pour
-              // trouver un terrain par son code ou le long d'une route, au lieu de aerodromes.json (dix fois plus lourd)
+              // index léger des terrains publié pour ce cycle (liste de l'arbre ou tailles du manifeste) : lu pour trouver un terrain par son code ou le long d'une route, au lieu de aerodromes.json (dix fois plus lourd)
               lite: !!e && ((e.kinds?.[cycle] || []).includes('aeroindex') || e.kb?.[cycle]?.aeroindex != null),
               // sortes que la liste du dépôt connaît pour ce cycle (null : inconnues, chaque part est lue)
               kinds: e?.kinds?.[cycle]?.length ? e.kinds[cycle] : null
@@ -2102,8 +2096,7 @@
     // ---- carte de couverture des procédures (§ 10.22) : coverage(icao), coverageByState()
     let idxP = null; // promesse des index fusionnés (indexParts) ; null : à lire
     let covP = null; // promesse de la table { held: Map OACI → { source, outdated, counts }, ead: EAD_STATES } ; null : à bâtir
-    // issues d'EAD_STATES qui disent POURQUOI rien n'est lisible (toute autre valeur, 'sia' d'un État autre que LF comprise, est
-    // inattendue : 'unknown', jamais une raison inventée)
+    // issues d'EAD_STATES qui disent POURQUOI rien n'est lisible (toute autre valeur, 'sia' d'un État autre que LF comprise, est inattendue : 'unknown', jamais une raison inventée)
     const COV_WHY = new Set(['images', 'labels', 'points', 'prose', 'vfr', 'none']);
     /** Les index dont la table est tirée ont peut-être changé : la table est jetée, rebâtie à la prochaine question. */
     const dropCoverage = () => {
@@ -3687,8 +3680,7 @@
           if (p === `${PUB}cities.json`) worldP = null;
           if (p === `${PUB}index.json`) listedP = null;
         } else if (m && (!pub || !pub[m[1]]?.cycles.includes(m[2]))) {
-          // cycle ou zone publiés depuis la liste lue, ou liste vide jusqu'ici (rien de publié à son premier passage :
-          // téléphone en mode GitHub avant la première poussée)
+          // cycle ou zone publiés depuis la liste lue, ou liste vide jusqu'ici (rien de publié à son premier passage : téléphone en mode GitHub avant la première poussée)
           out.push(p);
           listedP = null;
           pubC = null;
