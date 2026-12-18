@@ -124,10 +124,10 @@ export const TXP = {
     'Automatische Kalibrierung an {n} benannten Punkten, nicht kontrolliert',
     'Calibración automática con {n} puntos nombrados, sin control'
   ],
-  runwayGap: ['Calage automatique sur les extrémités de piste, écart maximal {x} pt',
-    'Automatic calibration on the runway ends, maximum gap {x} pt',
-    'Automatische Kalibrierung an den Pistenenden, größte Abweichung {x} pt',
-    'Calibración automática con los extremos de pista, desviación máxima {x} pt'
+  runwayGap: ['Calage automatique sur les extrémités de piste, écart de {x} pt au contrôle (seconde piste ou échelle graphique)',
+    'Automatic calibration on the runway ends, gap of {x} pt at the check (second runway or scale bar)',
+    'Automatische Kalibrierung an den Pistenenden, Abweichung von {x} pt bei der Kontrolle (zweite Piste oder Maßstabsleiste)',
+    'Calibración automática con los extremos de pista, desviación de {x} pt en el control (segunda pista o barra de escala)'
   ],
   runwayOpen: ['Calage automatique sur les extrémités de piste, non contrôlé',
     'Automatic calibration on the runway ends, not controlled',

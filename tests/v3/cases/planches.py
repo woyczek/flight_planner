@@ -1839,6 +1839,27 @@ def l1460(c):
     c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 0, 'and no row of found tracks')
 
 
+@case('L1461', 'Cartes: on a phone the long title of the calibration of the plan (« écart au contrôle (seconde piste ou échelle graphique) ») wraps inside the panel and leaves the gestures of the verdict in the screen',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, phone=True, night=False,
+      rule='the ergonomist, 18 December 2026 (SOG-0947): the title says where the gap is measured; at 390 it must not push the gestures out of the screen')
+def l1461(c):
+    if c.width > 500:
+        return
+    _open(c, cards=plan_cards(), ship=True, aids={'ground': {}, 'runwayBy': {}, 'runwaysBy': {'LFXA': plan_runway('LFXA')}}, pdf=plan_pdf())
+    c.tap('[data-planches] [data-chip=pending]')
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA:plan', 'pending')
+    _plate_shown(c)
+    c.settle()
+    # the page scrolls on a phone: every gesture can be brought into the screen and is then the element under its own centre (nothing covers it, the bottom bar included)
+    got = c.js("""() => { const f = document.querySelector('[data-planches] .pl-fact strong'), r = f.getBoundingClientRect(),
+      g = [...document.querySelectorAll('[data-planches] [data-gesture]')].map(x => { x.scrollIntoView({ block: 'center' }); const b = x.getBoundingClientRect(), t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+        return { name: x.dataset.gesture, reachable: b.top >= 0 && b.bottom <= innerHeight && (t === x || x.contains(t)) } });
+      return { fact: f.textContent, lines: Math.round(r.height / parseFloat(getComputedStyle(f).lineHeight)), left: Math.round(r.left), right: Math.round(r.right), w: innerWidth, gestures: g } }""")
+    c.ok(got['left'] >= 0 and got['right'] <= got['w'], str(got), 'the title stays inside the width of the screen')
+    c.ok(len(got['gestures']) >= 3 and all(x['reachable'] for x in got['gestures']), str(got), 'every gesture can be brought into the screen and nothing covers it')
+    _shot(c, 'L1461_plan_titre')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
@@ -3122,7 +3143,7 @@ def l1452(c):
     c.until("!!document.querySelector('[data-planches] [data-layer=ground]:checked')", timeout=25000, what='the layer of the ground, lit')
     c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {word}, {pg} 2', 'the title of the plan')
     if fr:
-        c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les extrémités de piste, écart maximal 2,4 pt', 'the method says the ends of the runway')
+        c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les extrémités de piste, écart de 2,4 pt au contrôle (seconde piste ou échelle graphique)', 'the method says the ends of the runway and where the gap is measured')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['good', 'bad', 'byHand', 'pass'], 'the same gestures as a page')
     c.eq((c.count('[data-planches] .pl-legend [data-layer=vfr]'), c.count('[data-planches] .pl-legend [data-layer=ground]')), (0, 1), 'the legend of a ground chart: « Sol », no VFR point')
     c.page.wait_for_timeout(1500)      # the map paints after its layers are added
