@@ -259,8 +259,8 @@ const safeList = v => Array.isArray(v) ? v : [];
 
 /** Les lignes d'une sorte de procédures (SOG-0850) : une par adresse, dans l'ordre des fiches ; le titre de l'index pour la première fiche de la carte, sinon
  *  les mots de la sorte avec les noms de toutes ses fiches ; la clé à superposer de la première fiche calée. Une adresse déjà montrée (seen) n'est pas reprise. */
-async function procRows(A, icao, kind, recs, pages, seen) {
-  const got = await Promise.all(recs.map(rec => ask(A, rec))),
+async function procRows(A, icao, kind, recs, pages, seen, asked = ask) {
+  const got = await Promise.all(recs.map(rec => asked(A, rec))),
     by = new Map();
   recs.forEach((rec, i) => {
     const d = got[i];
@@ -297,9 +297,10 @@ async function procRows(A, icao, kind, recs, pages, seen) {
 }
 
 /** Les approches que l'AIP ne donne qu'en carte (aerodb.chartOnly : [{ name, runway, url }]) et qu'aucune ligne ne porte déjà. */
-async function chartOnlyRows(A, icao, seen, pages) {
+async function chartOnlyRows(A, icao, seen, pages, listP = null) {
   if (typeof A?.chartOnly !== 'function') return [];
-  const list = safeList(await quiet(() => A.chartOnly(icao))).filter(x => x && typeof x.url === 'string' && SAFE.test(x.url)).slice(0,
+  const list = safeList(await (listP || quiet(() => A.chartOnly(icao)))).filter(x => x && typeof x.url === 'string' && SAFE.test(x.url))
+    .slice(0,
       40),
     rows = [];
   for (const x of list) {
@@ -350,38 +351,58 @@ const SUBS = {
  *  les procédures choisies du vol) ; subs : les autres procédures du terrain, par sorte (other : une procédure de cette sorte est choisie, « Autres … ») ; à
  *  l'arrivée, celles de la piste choisie d'abord. unread : les cartes du terrain sont sur le disque, pas encore lues (chartsLocal) ; known : le calage est
  *  connu (l'index lu, « Superposer » offert, les cartes lues), les phrases « non calées » peuvent se dire. local : la réponse de chartsLocal, demandée une fois. */
-export async function foldData(A, side, icao, p, local) {
-  const pages = typeof A?.chartPages === 'function' ? await quiet(() => A.chartPages(icao)) : null,
-    rwy = side === 'dep' || side === 'arr' ? p.rwy[side] : '',
-    ad = await aerodromeChart(A, icao, rwy),
+export async function foldData(A, side, icao, p, localP) {
+  // SOG-0945 (RBR, 17/12, tablette : « 4" d'affichage des cartes après clic sur un AD ») : chaque question à AeroDB traverse le réseau jusqu'au lanceur
+  // (un appareil appairé) ; les questions indépendantes partent ENSEMBLE — l'index, les cartes du terrain, ses procédures et la carte de chacune,
+  // les cartes seules, la cause de la lecture — jamais l'une après l'autre (12 allers-retours mesurés, 3 à 4 ensuite : K1894). L'ordre des lignes
+  // et le tri (seen) restent ceux de la suite : seules les réponses sont attendues plus tôt. localP : l'état des cartes du poste, ou sa promesse.
+  const rwy = side === 'dep' || side === 'arr' ? p.rwy[side] : '',
+    pre = new Map(), // la carte de chaque fiche du terrain, demandée dès que les fiches sont lues
+    asked = (A, rec) => pre.get(rec) || ask(A, rec),
+    pagesP = typeof A?.chartPages === 'function' ? quiet(() => A.chartPages(icao)) : Promise.resolve(null),
+    adP = aerodromeChart(A, icao, rwy),
+    kindP = kind => ask(A, {
+      icao,
+      kind
+    }),
+    vacP = kindP('VAC'),
+    // la carte d'hélistation : son adresse vient d'AeroDB (chartUrl, genre VACH) ; sans elle, pas de ligne (une ligne promet une carte à ouvrir)
+    vachP = kindP('VACH'),
+    gmcP = kindP('GMC'),
+    apdcP = kindP('APDC'),
+    chosen = {
+      SID: side === 'dep' && p.recs.SID ? ask(A, p.recs.SID) : null,
+      STAR: side === 'arr' && p.recs.STAR ? ask(A, p.recs.STAR) : null,
+      APP: side === 'arr' && p.recs.APP ? ask(A, p.recs.APP) : null
+    },
+    onlyP = typeof A?.chartOnly === 'function' ? quiet(() => A.chartOnly(icao)) : Promise.resolve(null),
+    recsP = (typeof A?.procedures === 'function' ? quiet(() => A.procedures(icao)) : Promise.resolve([])).then(v => {
+      const list = safeList(v).filter(r => r && !isDoubt(r));
+      for (const r of list) pre.set(r, ask(A, r));
+      return list;
+    }),
+    readP = Promise.resolve(localP).then(l => l?.state === 'ok' && l.aerodromes?.[icao] === 'unread' && typeof A?.chartReadCause ===
+      'function' ? quiet(() => A.chartReadCause(icao)) : null);
+  // une question partie tôt et qui échoue reste dite par l'attente qui la lit (la console de la section, D436) ; jamais une promesse rejetée sans lecteur
+  // quand le fil principal s'arrête avant elle
+  for (const q of [recsP, readP]) q.catch(() => {});
+  const pages = await pagesP,
+    ad = await adP,
     found = {
-      VAC: await ask(A, {
-        icao,
-        kind: 'VAC'
-      }) || ad.vac || null,
-      // la carte d'hélistation : son adresse vient d'AeroDB (chartUrl, genre VACH) ; sans elle, pas de ligne (une ligne promet une carte à ouvrir)
-      VACH: await ask(A, {
-        icao,
-        kind: 'VACH'
-      }),
+      VAC: await vacP || ad.vac || null,
+      VACH: await vachP,
       ADC: ad.adc || null,
-      GMC: await ask(A, {
-        icao,
-        kind: 'GMC'
-      }),
-      APDC: await ask(A, {
-        icao,
-        kind: 'APDC'
-      })
+      GMC: await gmcP,
+      APDC: await apdcP
     };
-  if (side === 'dep' && p.recs.SID) found.SID = await ask(A, p.recs.SID);
+  if (chosen.SID) found.SID = await chosen.SID;
   let appKey = null; // la clé de l'approche choisie par sa carte (chartOnly), quand AeroDB la donne
   if (side === 'arr') {
-    if (p.recs.STAR) found.STAR = await ask(A, p.recs.STAR);
-    if (p.recs.APP) found.APP = await ask(A, p.recs.APP);
+    if (chosen.STAR) found.STAR = await chosen.STAR;
+    if (chosen.APP) found.APP = await chosen.APP;
     else if (p.appChart && typeof A?.chartOnly === 'function') {
       // l'approche choisie par sa carte (SOG-0298) : la carte de la base de même nom et de même piste, comme Carburant
-      const list = await quiet(() => A.chartOnly(icao)),
+      const list = await onlyP,
         hit = safeList(list).find(x => String(x?.name || '').trim() === p.appChart.name && up(x?.runway).replace(/^RW/, '') === p.appChart
           .runway);
       found.APP = detailOf(hit?.url); // la liste des cartes ne donne pas de cycle : rien n'est marqué
@@ -415,15 +436,15 @@ export async function foldData(A, side, icao, p, local) {
   }
   // SOG-0850 : les autres procédures du terrain, sans les fiches douteuses (règle partagée) ; les approches listées une fois (sans les transitions), puis
   // celles que l'AIP ne donne qu'en carte ; à l'arrivée, celles de la piste choisie d'abord
-  const recs = safeList(typeof A?.procedures === 'function' ? await quiet(() => A.procedures(icao)) : []).filter(r => r && !isDoubt(r)),
+  const recs = await recsP,
     of = kind => recs.filter(r => r.kind === kind),
     subs = [];
   for (const [key, kind] of SUBS[side]) {
     let list = kind === 'APP' ? appChoices(of('APP')).list : of(kind);
     if (rwy && side === 'arr') list = [...list.filter(r => !servesAll(r) && servesRwy(r, rwy)), ...list.filter(r => servesAll(r) || !
       servesRwy(r, rwy))];
-    const got = await procRows(A, icao, kind, list, pages, seen);
-    if (kind === 'APP') got.push(...await chartOnlyRows(A, icao, seen, pages));
+    const got = await procRows(A, icao, kind, list, pages, seen, asked);
+    if (kind === 'APP') got.push(...await chartOnlyRows(A, icao, seen, pages, onlyP));
     if (got.length) subs.push({
       key,
       other: !!found[kind],
@@ -437,7 +458,8 @@ export async function foldData(A, side, icao, p, local) {
   // carte encore à lire dit alors SA marque (« gardée sur ce poste : elle sera lue par « Lire les cartes »… », keptOf), par son nom (AeroDB chartsLocal
   // unreadAt, ef36bf2188) ; une carte qu'aucune lecture n'a prise (unreadable) s'ouvre par son titre, sans geste ni ligne de cause. Les titres sont un texte
   // de tiers : comparés au nom du fichier, jamais écrits.
-  const all = [...rows, ...subs.flatMap(s => s.rows)],
+  const local = await localP,
+    all = [...rows, ...subs.flatMap(s => s.rows)],
     some = pages?.state === 'ok' && Array.isArray(pages.pages) && pages.pages.length > 0,
     raw = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread',
     named = k => new Set(Array.isArray(local?.[k]?.[icao]) ? local[k][icao] : []),
@@ -454,7 +476,7 @@ export async function foldData(A, side, icao, p, local) {
   }
   // « Lecture des cartes de ce poste en cours. » reste au niveau du terrain (l'ergonome, 17/12) : sur l'état brut, même quand une carte est déjà lue ; tant
   // qu'elle tourne, les lignes ne disent pas de cause (elle peut encore changer)
-  const reading = raw && typeof A?.chartReadCause === 'function' && (await quiet(() => A.chartReadCause(icao))) === 'reading',
+  const reading = raw && (await readP) === 'reading',
     unread = raw && !some,
     known = pages?.state === 'ok' && canLay() && !unread && !reading;
   // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
@@ -537,10 +559,9 @@ function chartsOf(done) {
       ['altn', p.altn !== p.arr ? p.altn : '']
     ].filter(([, k]) => icaoOk(k));
     // l'état des cartes du poste, demandé une fois : l'atlas VAC absent (SOG-0851), les cartes pas encore lues d'un terrain (SOG-0850)
-    localOf(A).then(local => Promise.all(sides.map(([side, k]) => foldData(A, side, k, p, local).then(d => [side, d]))).then(list => [list,
-        local
-      ]))
-      .then(([list, local]) => {
+    const localP = localOf(A); // demandé avec le reste (SOG-0945), une fois pour les trois plis
+    Promise.all(sides.map(([side, k]) => foldData(A, side, k, p, localP).then(d => [side, d])))
+      .then(list => {
         if (S !== me || S.flCharts?.key !== key) return;
         S.flCharts = {
           key,

@@ -18349,6 +18349,49 @@ def k1893(c):
 
 
 
+# SOG-0945: every answer of AeroDB delayed (a paired tablet: each question crosses the network to the launcher); the card watched frame by frame from the pin
+_K1894_SLOW = r"""([ms]) => { const A = window.__mp.S.ctx.aerodb; window.__k1894 = { calls: [] };
+  for (const k of Object.keys(A)) { const f = A[k]; if (typeof f !== 'function' || f.__slow) continue;
+    const g = (...a) => { const t0 = performance.now(), rec = [k, t0]; window.__k1894.calls.push(rec);
+      return new Promise(r => setTimeout(r, ms)).then(() => f.apply(A, a)).finally(() => rec.push(performance.now())) };
+    g.__slow = true; A[k] = g }
+  return true }"""
+_K1894_WATCH = r"""async () => { const S = window.__mp.S, out = []; window.__k1894.t0 = performance.now();
+  (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 });
+  const end = performance.now() + 6000;
+  while (performance.now() < end) {
+    await new Promise(r => requestAnimationFrame(r));
+    const b = S.dbodyEl, sec = b?.querySelector('[data-ad-charts]'), v = b?.querySelector('.mp-vfr-h'), top = e => e ? Math.round(e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop) : null;
+    out.push({ t: Math.round(performance.now() - window.__k1894.t0), card: !!v, sec: !!sec, rows: sec ? sec.querySelectorAll('li[data-chart-kind]').length : 0,
+      pos: S.sh?.pos || null, vfr: top(v) });
+    if (sec && sec.querySelectorAll('li[data-chart-kind]').length && out.length > 3 && performance.now() - window.__k1894.t0 > 2500) break }
+  const c = window.__k1894.calls.map(([k, a, z]) => [k, Math.round(a - window.__k1894.t0), z ? Math.round(z - window.__k1894.t0) : null]).filter(x => x[1] >= 0);
+  return { frames: out, calls: c } }"""
+
+
+@case('K1894', 'SOG-0945: the « Cartes » section of a pinned aerodrome, AeroDB answering each question in 300 ms (a paired tablet): its rows are there within 1.5 s — the '
+      'questions asked together, never one after another (measured before: 3.7 s, twelve rounds)', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='RBR, 17 Dec 2026 (SIG-e589fb78df, tablet): « 4" d’affichage des cartes après clic sur un AD … un resize du volet ; un déplacement du contenu vers le bas. c’est '
+           'donc 4" franches perdues »; BACKLOG SOG-0945')
+def k1894(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D388_SET, [{'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False}])
+    c.js(_K1894_SLOW, [300])
+    w = c.js(_K1894_WATCH)
+    frames, calls = w['frames'], w['calls']
+    full = next((x['t'] for x in frames if x['rows'] > 0), None)
+    c.eq(full is not None and full <= 1500, True, f'the rows of the section within 1.5 s (red before: at {full} ms, the questions one after another)',
+         what=f'rows at {full} ms; calls (name, asked, answered ms): {calls}')
+    c.check_errors()
+
+
+
 # SOG-0946 (1): the box « Points de report VFR » commands the reporting points and the sequences between them everywhere; the circuits follow the VFR view
 _K1895_SET = r"""async ([tr]) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
   S.ctx = { ...S.ctx, launcher: { job: async () => ({ ok: false }) } };

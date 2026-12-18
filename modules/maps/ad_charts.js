@@ -54,7 +54,7 @@ export function adChartsHtml(icao, done) {
       data: null,
       done
     };
-    localOf(A).then(local => foldData(A, 'ad', k, NONE, local).then(data => {
+    foldData(A, 'ad', k, NONE, localOf(A)).then(data => { // l'état du poste demandé avec le reste (SOG-0945)
       if (S !== me || S.adCharts?.key !== key) return;
       S.adCharts = {
         key,
@@ -62,7 +62,7 @@ export function adChartsHtml(icao, done) {
         done
       };
       done();
-    })).catch(e => {
+    }).catch(e => {
       // une fiche qui perd sa section ne se tait pas (le relais, 14 déc. : un catch vide a caché une table de textes amputée) : l'exception va à la console
       console.error('Maps: the « Cartes » section of the aerodrome card could not be read', e);
     });
