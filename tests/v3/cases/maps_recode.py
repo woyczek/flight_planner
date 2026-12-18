@@ -19323,3 +19323,36 @@ def k1967(c):
     d = _k1967_view(c, lambda d: (d.get('laid') or {}).get('drawing') == 'plan', 'plan kept')
     c.eq((d.get('laid') or {}).get('drawing'), 'plan', 'and the view still keeps the plan', what='plan kept')
     c.check_errors()
+
+
+# SOG-0954: two procedures of an invented aerodrome whose named points crowd at the width of a phone (390 px): the names, placed with and without the option of the aid
+_K1920_JS = r"""async () => {
+  const A = await import('/modules/maps/paint_aids.js');
+  const cv = document.createElement('canvas'); cv.width = 390; cv.height = 300;
+  const ctx = cv.getContext('2d'), box = { w: -1.30, s: 46.95, e: -1.10, n: 47.05 },
+    toC = (lat, lon) => ({ x: (lon - box.w) / (box.e - box.w) * 390, y: (box.n - lat) / (box.n - box.s) * 300 });
+  const sid = { id: 'XS14', name: 'XELE 2B', points: [{ id: 'RN703', lat: 47.000, lon: -1.200 }, { id: 'RN705', lat: 47.002, lon: -1.196 },
+      { id: 'RN709', lat: 47.010, lon: -1.188 }, { id: 'RN711', lat: 47.004, lon: -1.192 }] },
+    other = { id: 'XS32', name: 'XELE 2C', points: [{ id: 'RN801', lat: 47.003, lon: -1.204 }, { id: 'RN802', lat: 46.999, lon: -1.197 },
+      { id: 'RN803', lat: 47.001, lon: -1.202 }] };
+  const procs = [{ ...A.procTraces(sid), n: 1 }, { ...A.procTraces(other), n: 2 }],
+    run = names => A.paintAids(ctx, toC, { W: 390, H: 300, bbox: box, dark: false, layers: { aids: false, airspaces: false }, procedures: procs, ...(names ? { names } : {}) });
+  const aid = run('always'), map = run(null);
+  return { fixes: aid.fixes, aid: aid.fixNames, map: map.fixNames };
+}"""
+
+
+@case('K1920', 'SOG-0954: under the plate of Cartes, at 390 px, every named point of the aerodrome\'s procedures keeps its name — a name that the four corners '
+      'cannot hold takes the places of the Map\'s common mechanism of collision (tagBoxes, the places of vfrTags), and is painted anyway when none is free '
+      '(force paint); the flight Map keeps its own rule', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0954, the capture L1453 at 390: RN705 and RN802 drawn without their name): « un point dessiné a son nom ; on déplace '
+           'le nom, on ne le retire pas »; the common mechanism of collision (vfrTags, force paint), passed by the calage aid alone')
+def k1920(c):
+    c.open('maps', docs=fdocs(flight()), flight=False)
+    c.ready('maps', sheet=True)
+    c.until("() => !!(window.MapsRender?.draw && window.MapsRender.parts?.route && window.SiaAero)", timeout=8000, what='the renderer loaded')
+    r = c.js(_K1920_JS)
+    c.eq(r['fixes'], 7, 'the seven points drawn', what='dots')
+    c.eq(r['aid'], 7, 'under the plate (names: always): the seven named points keep their name (red before: names dropped where the four corners were taken)', what=str(r))
+    c.ok(r['map'] < 7, [], 'without the option, the Map\'s rule is unchanged: a name with no free corner is not written (the flight Map does not move)', what=str(r))

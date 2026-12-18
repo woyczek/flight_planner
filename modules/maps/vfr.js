@@ -5,6 +5,9 @@
 // « à vérifier » ; leur trait est celui du peintre de tracés, lib/trace_paint.js).
 
 import {
+  tagBoxes
+} from './paint_aids.js';
+import {
   S,
   esc,
   tt,
@@ -704,25 +707,14 @@ export function vfrTags(ctx, toC, pl) {
       t = tt(tone === 'read' ? TX.vfrMapRead : TX.vfrMap);
     ctx.font = 'italic 600 10px Arial,sans-serif';
     const w = Math.ceil(ctx.measureText(t).width),
-      h = 12,
-      box = (x0, y0) => ({
-        x0,
-        y0,
-        x1: x0 + w,
-        y1: y0 + h,
-        cx: x0 + w / 2,
-        cy: y0 + h / 2
-      });
+      h = 12;
     MapsRender.kit.ask(pl, {
       layer: 'points',
       rank: 'aerodrome',
       key: `vfrtag:${icao}`,
       anchor: q,
-      boxes: [box(q.x + 10, q.y + 8), box(q.x - 10 - w, q.y + 8), box(q.x + 10, q.y - 8 - h), box(q.x - 10 - w, q.y - 8 - h), box(q.x +
-          12, q.y - h / 2),
-        box(q.x - 12 - w, q.y - h / 2), ...[1, 2, 3, 4].flatMap(k => [box(q.x - w / 2, q.y + 8 + 14 * k), box(q.x - w / 2, q.y - 8 -
-          h - 14 * k)])
-      ],
+      boxes: tagBoxes(q, w,
+        h), // le mécanisme commun de collision (paint_aids.js), aussi celui des noms sous une planche à caler (SOG-0954)
       force: 'paint',
       paint: r => {
         ctx.save();

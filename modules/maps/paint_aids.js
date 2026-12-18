@@ -280,6 +280,30 @@ export function place(pl, q, w, h, force, key = '', within = null, rank = 'proce
   });
 }
 export const LINE_H = 16;
+/** Les places d'une étiquette de w × h autour du point q, dans l'ordre où elles sont essayées — le mécanisme commun de collision de la Carte (les étiquettes
+ *  « VAC, à vérifier » de vfr.js vfrTags, qui les demandent avec force 'paint' : « un avertissement n'est jamais tu ») : les quatre coins (10 px de côté, 8 px
+ *  au-dessus ou au-dessous), à droite puis à gauche au niveau du point (12 px), puis de plus en plus loin au-dessus et au-dessous (pas de 14 px, quatre fois).
+ *  SOG-0954 (l'ergonome, 18 déc. 2026) : les noms des points d'une procédure sous une planche à caler les prennent aussi — un seul placeur, pas un second. */
+export function tagBoxes(q, w, h) {
+  const box = (x0, y0) => ({
+    x0,
+    y0,
+    x1: x0 + w,
+    y1: y0 + h,
+    cx: x0 + w / 2,
+    cy: y0 + h / 2
+  });
+  return [box(q.x + 10, q.y + 8), box(q.x - 10 - w, q.y + 8), box(q.x + 10, q.y - 8 - h), box(q.x - 10 - w, q.y - 8 - h), box(q.x + 12, q
+      .y - h / 2),
+    box(q.x - 12 - w, q.y - h / 2), ...[1, 2, 3, 4].flatMap(k => [box(q.x - w / 2, q.y + 8 + 14 * k), box(q.x - w / 2, q.y - 8 - h - 14 *
+      k)])
+  ];
+}
+/** Les places de tagBoxes qui tiennent dans le cadre `within` ; aucune dedans (un point au bord de la planche) : toutes — un nom déplacé, jamais retiré (SOG-0954). */
+const tagsWithin = (boxes, within) => {
+  const inside = within ? boxes.filter(b => b.x0 >= within.x0 && b.y0 >= within.y0 && b.x1 <= within.x1 && b.y1 <= within.y1) : boxes;
+  return inside.length ? inside : boxes;
+};
 /** Écart visible (px écran) laissé autour du nom d'une procédure ou de son point : jamais collé à un autre nom (SOG-0760). */
 export const NAME_GAP_PX = 4;
 /** La boîte du texte dans la boîte de place() rendue : l'écart en moins de chaque côté. */
@@ -518,7 +542,8 @@ function boxOf(o) {
 /** Peindre l'aide de calage avec les peintres de la Carte. opts : { W, H, bbox ({ w, s, e, n } ou [o, s, e, n] : la vue ; sans elle, celle des fiches),
  *  navaids, points (fiches d'aerodb : aides radio, points nommés), airspaces, airways, runways (les fiches de pistes du terrain : [{ id, lat, lon, … }]),
  *  magVar (la déclinaison du terrain, pour l'axe d'une piste sans relèvement vrai), procedures: [{ parts, points, n, dash }] (procTraces ; n : le numéro de sa teinte ; points : ses points, le rond et le nom),
- *  layers: { aids, procedures, airspaces, airways } (absent : l'état de départ, AID_LAYERS), dark, scale, magVarAt }. Rend { navs, points, airspaces, airways,
+ *  layers: { aids, procedures, airspaces, airways } (absent : l'état de départ, AID_LAYERS), dark, scale, magVarAt, names ('always' : sous la planche, le nom
+ *  d'un point se déplace et ne se retire jamais, SOG-0954 ; absent : la règle de la Carte) }. Rend { navs, points, airspaces, airways,
  *  procedures, runways, fixes (ronds des points de procédure : tous, un point sans nom compris), fixNames (noms posés : un nom sans place libre n'est pas écrit) } (ce qui a été posé), ou null quand un script de PAINT_SCRIPTS manque (aidsReady). */
 export function paintAids(ctx, toC, opts = {}) {
   if (!aidsReady().ok) return null; // une partie des peintres manque : aidsReady() dit laquelle
@@ -596,7 +621,18 @@ export function paintAids(ctx, toC, opts = {}) {
         const lines = [{
             parts: fixParts(q.f)
           }],
-          r = place(pl, q, linesWidth(ctx, lines[0]) + 2, LINE_H, false, '', within, 'procTag', NAME_GAP_PX);
+          w = linesWidth(ctx, lines[0]) + 2,
+          // SOG-0954 (l'ergonome, 18 déc. 2026) : sous la planche (opts.names 'always', l'aide de calage seule), un point dessiné a son nom — il prend les places du
+          // mécanisme commun (tagBoxes, celles de vfr.js vfrTags) et, aucune libre, il est peint quand même à la première (force 'paint') : on déplace le nom, on ne
+          // le retire pas. Ailleurs (la Carte en vol), la règle de la Carte : les quatre coins, sinon le nom se tait
+          r = opts.names === 'always' ? MapsRender.kit.ask(pl, {
+            layer: 'screenLabels',
+            rank: 'procTag',
+            key: '',
+            anchor: q,
+            force: 'paint',
+            boxes: tagsWithin(tagBoxes(q, w + 2 * NAME_GAP_PX, LINE_H + 2 * NAME_GAP_PX), within)
+          }) : place(pl, q, w, LINE_H, false, '', within, 'procTag', NAME_GAP_PX);
         if (r) names.push({
           r: innerOf(r, NAME_GAP_PX),
           lines,
