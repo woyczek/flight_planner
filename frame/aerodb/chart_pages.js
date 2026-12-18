@@ -510,7 +510,8 @@
     const seen = new Set();
     for (const r of res.rows) {
       // `preferred: true` : la main que la carte marque comme préférée (deux mains, comme LFMI ou LFLE) ; absente quand le lecteur ne la donne pas
-      if (!plain(r) || Object.keys(r).length !== 5 + (own(r, 'preferred') ? 1 : 0) || own(r, 'preferred') && r.preferred !== true || ![
+      if (!plain(r) || Object.keys(r).length !== 5 + (own(r, 'preferred') ? 1 : 0) + (own(r, 'family') ? 1 : 0) || own(r, 'preferred') &&
+        r.preferred !== true || own(r, 'family') && !['fixed', 'rotary'].includes(r.family) || ![
           'runway', 'hand', 'page', 'handMethod', 'status'
         ].every(k => own(r, k)) ||
         typeof r.runway !== 'string' || !RUNWAY.test(r.runway) || !CIRCUIT_HANDS.includes(r.hand) ||
@@ -532,6 +533,9 @@
         runway: r.runway,
         hand: r.hand,
         page: r.page,
+        ...(own(r, 'family') ? {
+          family: r.family
+        } : {}),
         ...(r.preferred === true ? {
           preferred: true
         } : {})

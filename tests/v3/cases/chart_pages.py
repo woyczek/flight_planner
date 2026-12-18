@@ -2903,7 +2903,7 @@ def k1576(c):
         c.eq((got['ok'], got['icao'], got['cycle'], got['outdated'], got['sha256'], got['reading'], got['pages'], got['read'], got['unread']), (True, 'LFZZ', d.cycle, False, hv, 1, 2, 2, ['circuit-unread']),
              'a VAC read with the circuit reading: its cycle, its hash, the pages read, the unread reasons', what='read')
         c.eq([(r['runway'], r['hand'], r['page']) for r in got['rows']], [('05', 'MG', 2), ('05', 'MD', 2), ('23', 'MG', 2)], 'the rows of the reader, as attributes (both hands of a runway: two rows)', what='rows')
-        c.eq(sorted(got['rows'][0]), ['hand', 'handMethod', 'page', 'runway', 'status'], 'a row has no id, no hash and no source', what='fields')
+        c.eq(sorted(got['rows'][0]), ['family', 'hand', 'handMethod', 'page', 'runway', 'status'], 'a row has no id, no hash and no source; it has the family of the aircraft (fixed: a VAC)', what='fields')
         c.ok(tree(d.root) == before, '', 'nothing written, nothing created')
         c.eq([x['runway'] for x in got['rows'] if x['runway'] == '09'], [], 'a runway the reader gave no row for is not in the answer: the answer says nothing about its absence', what='no row')
         c.eq(L.circuits(d.root, 'LFYY', today), {'ok': False, 'reason': 'not-read'}, 'an aerodrome with no VAC on the disk: not-read', what='other')
@@ -7707,3 +7707,32 @@ def k1911(c):
     c.eq(got('AD_2_LFZZ_SID_RWY20_RNAV_OKASI_A', 'SID'), {'runway': '20'}, 'a SID: its runway', what='sid')
     c.eq(got('AD_2_LFZZ_IAC_RWY14R_<b>_ILS'), {}, 'a character outside letters, digits, space, point, hyphen and underscore: not a published name, nothing is derived', what='markup')
     c.eq(got('AD_2_LFZZ_IAC_' + 'A' * 200), {}, 'a name over 120 characters', what='long')
+
+
+@case('K1916', 'Every circuit row of the VAC of an aerodrome says the family of the aircraft it was read for (SOG-0957): `family: \'fixed\'` (a VAC of the atlas; `rotary` is the VACH, never read for circuits), '
+      'a closed word the launcher gives itself from the kind of the file, never from a name or a text; the reader of the frame takes it (and only these two words) and serves it; a row with none stays as it was', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The user (18 Dec 2026, LFRN): the hands of the Map have the « héli » tint; the rows of the VAC carried no family, the Map had to guess')
+def k1916(c):
+    A, L = _mod(), _local()
+    d = Data()
+    try:
+        today = _today()
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        read = lambda o, cancelled: {'native': {}, 'pages': {x: (2 if x == hv else 1) for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []}
+        row = lambda runway, hand, page: {'id': f'LFZZ:{runway}:{hand}:auto-p{page}', 'runway': runway, 'hand': hand, 'page': page, 'sha256': hv, 'handMethod': 'published_final_turn_glyph', 'status': 'check'}
+        auto = lambda o, cancelled: ({hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': None, 'circuits': {'reading': 1, 'rows': [row('05', 'MG', 1)], 'unread': []}},
+                                           {'page': 2, 'size': [420.0, 595.0], 'cal': None, 'circuits': {'reading': 1, 'rows': [row('23', 'MD', 2)], 'unread': []}}]}, [])
+        A.build(d.root, reader=read, auto=auto)
+        got = L.circuits(d.root, 'LFZZ', today)
+        c.eq([(r['runway'], r['hand'], r.get('family')) for r in got['rows']], [('05', 'MG', 'fixed'), ('23', 'MD', 'fixed')], 'each row of a VAC says `fixed`', what='launcher')
+        c.eq(set(L.CIRCUIT_FAMILY.values()), {'fixed', 'rotary'}, 'the closed table of the launcher: VAC fixed, VACH rotary', what='table')
+        res = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': hv, 'reading': 1, 'epoch': 38, 'validated': False, 'pages': 2, 'read': 2, 'unread': []}
+        rows = lambda *fam: [{'runway': '05', 'hand': 'MG', 'page': 1, 'handMethod': 'published_final_turn_glyph', 'status': 'check', **({'family': f} if f else {})} for f in fam]  # noqa: E731
+        out = _cp_run(c, "const mk=rows=>({..." + json.dumps(res) + ",rows});const ok=(...f)=>CP.acceptCircuits(mk(f.map(x=>x===null?{}:{family:x}).map((x,i)=>({runway:i?'23':'05',hand:'MG',page:1,handMethod:'published_final_turn_glyph',status:'check',...x}))),'LFZZ');"
+                      "const a=ok('fixed'),b=ok('rotary'),n=ok(null),x=ok('heli'),y=ok(7);return [a.state,a.rows[0].family,b.rows[0].family,n.state,'family' in n.rows[0],x.state,y.state];")
+        c.eq(out, ['ok', 'fixed', 'rotary', 'ok', False, 'refused', 'refused'], 'the frame takes `fixed` and `rotary`, serves them; a row without one stays without; any other word refuses the answer', what='reader')
+    finally:
+        d.close()

@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Every circuit row of a VAC says the family of the aircraft it is for** (SOG-0957, K1916; `tools/aero_chart_local.py`, `frame/aerodb/chart_pages.js`). The launcher gives `family: 'fixed'` (a VAC of the atlas; the closed table also names `rotary` for the VACH, whose circuits are never read) from the kind of the file it read, and the reader of the frame takes these two words only: the Map no longer guesses the tint of a hand.
+
 - **Map: a panel opened while the aerodrome card waits stays open** (SOG-0945; `modules/maps/vfr.js`). The end of the 1 s wait reopened the aerodrome card over the « Sol » list opened meanwhile (D113, D115, D374 red). A late answer now refreshes the card only while it is still shown.
 
 - **A published chart name that is not in the strictest form still gives its runway and its approach** (SOG-0954, K1911; `tools/charts_queue.py`). A trailing underscore, a space, a point or a hyphen in the file name dropped the card back to « Approche » alone; the name is now cut on `_` and spaces and only the words of the closed list and a validated runway come out.

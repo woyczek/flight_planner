@@ -561,6 +561,7 @@ def published(data, today):
 
 ICAO = re.compile(r'[A-Z0-9]{4,5}')
 CIRCUIT_STATES = ('not-read', 'newer-reader', 'obsolete', 'unreadable')
+CIRCUIT_FAMILY = {'VAC': 'fixed', 'VACH': 'rotary'}      # the family of the aircraft a chart of the atlas is for (SOG-0957): the launcher gives it from the KIND of the file it read, never from a name or a text
 
 
 def circuits(data, icao, today):
@@ -573,6 +574,7 @@ def circuits(data, icao, today):
         return {'ok': False, 'reason': 'unreadable'}
     man = read_manifest(data)
     rel = next((r for r, i, kind, _t in listing(data, today, A.Counts()) if i == icao and kind == 'VAC' and r.startswith('vac/')), None)
+    family = CIRCUIT_FAMILY['VAC']      # the circuits are read of a VAC alone: a heliport chart (VACH) is never read for them
     f = man['files'].get(rel) if rel else None
     if f is None:
         return {'ok': False, 'reason': 'not-read'}
@@ -593,7 +595,7 @@ def circuits(data, icao, today):
         if c is None:      # a page whose circuits were not understood (another epoch of the tool): said, never an absence
             unread.add('failed')
             continue
-        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
+        rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], 'family': family, **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
     return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED and not stale, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
