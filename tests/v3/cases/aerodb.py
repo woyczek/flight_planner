@@ -33718,10 +33718,12 @@ def k1941(c):
     src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.ok("@route('GET', '/__setup/aero/where', '/__setup/aero/lite', public='poste')" in src, '', 'the two routes are the workstation\'s only', what='routes')
     js = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
-    c.eq(len(re.findall(r'order = (?:\(\s*)?await narrowed\(', js)), 2, 'coordsAll and nearestOf open only the zones the launcher names (and the zones already open)',
+    lx = (ROOT / 'frame' / 'aerodb' / 'launcher_index.js').read_text(encoding='utf-8')
+    c.eq(len(re.findall(r'order = (?:\(\s*)?await aeroNarrow\(', js)), 2, 'coordsAll and nearestOf open only the zones the launcher names (and the zones already open)',
          what='page narrows')
-    c.ok("launcher.request('aero/lite')" in js and 'await liteBundle()' in js and "!launcher.info().lan" in js, '',
-         'the suggestion reads the light index of all the zones in one request, never from a paired device', what='page bundle')
+    c.ok("loadOwn('launcher_index.js', 'AeroDBLauncherIndex')" in js and 'launcher.info().lan ? Promise.resolve(null)' in js and '?.rowsFor(id, published, pickCycle)' in js
+         and "launcher.request('aero/lite')" in lx, '', 'the helpers of the page are in frame/aerodb/launcher_index.js (aerodb.js under its ceiling); the suggestion '
+         'reads the light index of all the zones in one request, never from a paired device', what='page bundle')
 
 
 @case('K1942', 'aerodb: the answers of the launcher that the page keeps (the zones of an identifier, the light index of the aerodromes of every zone) are '
