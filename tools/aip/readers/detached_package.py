@@ -21,7 +21,7 @@ from aip.common import MAX_NM, Refusal, lines_of
 from aip.html_tables import Tables, PointRegistry, cells, point_of, is_id, nm, cover_edition, text_of
 
 FAMILY = 'detached_package'
-READING = 4
+READING = 5
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _ROUTE = re.compile(r'^([A-Z]{1,2}[0-9]{1,4}[A-Z]?)$')

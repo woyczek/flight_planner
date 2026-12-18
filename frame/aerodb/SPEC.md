@@ -4093,7 +4093,7 @@ fields and raw direction evidence/remarks remain. No magnetic track is invented.
 Input/output/markup limits and refusals of the family remain unchanged (64 route
 members, 8,000,000 characters/member, 64 MiB retained route/point text, bounded
 common tables/JSON). Tests include exact member and GEN-byte limits plus one.
-The owning epochs are annex_package READING=3 and detached_package READING=4,
+The owning epochs are annex_package READING=5 and detached_package READING=5,
 each defined in its own module; the latter advances because datum qualification
 is shared. Replaying all declared users is required when these helpers change.
 Country declarations and their own invented cases carry the reuse evidence;
@@ -4103,7 +4103,8 @@ remain common intake/integrator responsibilities, never reader output writers.
 #### Conventional and explicitly headed RNAV tables in one source member
 
 annex_package has a closed routeLayout choice: rnav (default, existing behavior)
-or mixed-enroute. The latter requires the existing original GEN datum/edition
+or mixed-enroute, with metric-nine defined below. The non-default layouts require
+the existing original GEN datum/edition
 qualification. It recognizes bare route designators in addition to the existing
 RNAV/RNP heading. No country or filename chooses this grammar.
 
@@ -4140,6 +4141,58 @@ ordinary 64-member, 8,000,000-character/member and markup bounds still apply.
 Exact full-output and one-less refusal cases are tested alongside malformed
 cells, both flow senses, positions, units and no-base/no-prior-product replay.
 The result remains exactly points, segments, extra and integer stats. The
-Annex owner advances to READING=4; default users' output stays unchanged.
+Annex owner is READING=5; default users' output stays unchanged.
 This is source reading only, not clearance, operational eligibility, consumer
 registration or an additional base writer.
+
+
+#### Explicit metric nine-cell Annex routes and independently titled parts
+
+The closed `routeLayout: metric-nine` reuses the Annex route/point grammar and
+conventional typed band/series decoder. A leg has exactly nine physical cells,
+without rowspans, first cell colspan=2 and all others colspan=1: navigation
+symbol, magnetic tracks, own printed distance, reserved, upper/lower band,
+minimum flight altitude, forward series, backward series, control/remarks.
+A declared series-by-direction layout must use labels F/B and columns 6/7;
+other settings refuse instead of relabelling the physical source cells.
+
+Only an explicit positive decimal distance followed by KM is converted to NM
+(divisor 1.852), within the existing finite MAX_NM bound and endpoint-distance
+agreement. A bare number or other unit is unread; no unit comes from the
+profile. `metricSource` contains exactly distance, magneticTrack, verticalBand,
+minimumFlightAltitude, control and reserved, copied from the original cells.
+Every emitted metric segment carries that field. Missing lateral data is not
+invented; the internal reuse view is not source evidence. Nonempty reserved
+cells and untyped minimum-altitude/control restrictions remain incomplete.
+Magnetic tracks do not become true tracks; series do not prove availability.
+The 16,000,000-character finite full-result bound and incremental segment
+charging also apply to this variant. Unknown rows/headings are counted and
+break adjacency; malformed legs never bridge a point gap.
+
+`coverStyle: full-year-parts` requires one fully printed cover edition and
+GEN effective metadata agreeing exactly. The closed declaration contains one
+to three unique parts from 3.1/3.2/3.3. Each route member has exactly one
+canonical ENR part title in its first eight visible lines; every declared part
+must be supplied. Cover ownership and edition are checked for every part.
+No amendment is guessed from absent metadata. Cover/GEN/point text is limited
+to 2,000,000 characters each, route members to 8,000,000 each, 64 members and
+64 MiB total route text; existing guarded markup limits remain independent.
+
+The shared datum helper accepts one additional literal whole global statement:
+"In the <country> all published geographical coordinates indicating latitude
+and longitude are expressed in terms of the World Geodetic System — 1984
+(WGS-84) geodetic reference datum." The literal scope must match the declared
+printed country (1..80 ASCII letters, spaces or hyphens). It is not a pattern
+built from a profile. Existing dash canonicalization applies, never a repair of
+source digits or other prose. Conditional statements, mere ellipsoid mentions,
+other scopes and contradictory datums do not qualify. Original GEN authority,
+reference/edition checks remain required. Annex and detached owner epochs are
+5, defined once in their respective modules. Direct procedure users that pass
+no country acquire no scoped declaration. All shared users must be replayed.
+
+Invented tests hold both flow senses, positions, units, malformed physical
+cells, contradictory source identity/datum, exact member/count/output bounds
+and one beyond, deterministic replay, no base and no previous output. A country
+proposal remains outside the live registry until ordinary acquisition and the
+generic guard are proved. A locally constructed replay of original members is
+not a publisher package and is never represented as a successful download path.

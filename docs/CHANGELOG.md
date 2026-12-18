@@ -12,6 +12,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - History: the history from 2026-11-13 on was rewritten on 2026-12-18 to remove figures specific to one workstation from texts (docs, help, test cases, comments); code is unchanged. `docs/technique/history_rewrite_2026-12-18.txt` maps every old commit id to its new one.
 - Licences: DFS (Germany) is now in `LICENSE.md` (CC BY 4.0, credit DFS) and its procedures exclusion is recorded as lifted; Naviair (Denmark) is recorded as « on written permission of the Danish CAA » (new row, catalogue text in four languages), read here only under the personal-use box.
 - Licences: the X-Plane row of `LICENSE.md` no longer says « GNU GPL v2 or later » for the default navigation data: the headers read on 10 November 2026 (`earth_awy.dat`, `earth_fix.dat`, `earth_nav.dat`) say « Copyright (c) 2025 Navigraph, Datasource Jeppesen », i.e. proprietary data, never copied nor published; the headers of the other X-Plane files were not read and no licence is presumed for them.
+- Extend the shared Annex reader with explicitly metric nine-cell route tables, independent declared section titles and a literal scoped GEN datum statement; preserve old users and unknown operational constraints.
+
 - Extend the Kazakhstan source declaration to its mixed conventional/RNAV member: +18 points and +118 distinct segments, preserving previous RNAV semantics through the common converter.
 
 - Extend `annex_package` with a closed mixed en-route layout: read conventional bands/series, preserve raw constraints, and require a positive physical header for a bare RNAV route.

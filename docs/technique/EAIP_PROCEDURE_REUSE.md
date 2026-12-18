@@ -147,7 +147,7 @@ No dedicated publisher reader is copied or renamed for this family.
 
 | Reader | Recognized form | Declaration settings | Not read or not established |
 | --- | --- | --- | --- |
-| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year or gen-amendment; bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
+| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year, gen-amendment or full-year-parts; routeLayout rnav, mixed-enroute or metric-nine; bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
 
 Users are derived from declarations by reader_reuse_usage.py. The Armenian
 proposal is deliberately outside that live list until normal intake is proved;
@@ -178,7 +178,7 @@ separate because its physical columns and coordinate appendix differ.
 Users and case scope still derive from declarations, never this table. The
 shared global-datum wording is a closed whole assertion, not a match on WGS84
 anywhere; ellipsoid-only text and contradictory datum fail. Shared owner epochs
-advance together (Annex 3, detached 4). Existing users keep their native defaults.
+are both 5 (Annex and detached). Existing users keep their native defaults.
 Source author tests are independent of intake/consumer registration. No new
 procedure capability is inferred from this ENR extension.
 
@@ -188,10 +188,20 @@ procedure capability is inferred from this ENR extension.
 | --- | --- | --- | --- |
 | annex_package | Ten-cell conventional legs under bare route headings, or existing RNAV legs under a suffixed title/positive six-cell RNAV header. | routeLayout: mixed-enroute, with supplied GEN datum originals; default rnav remains unchanged. One source member may contain both physical families. | Magnetic tracks and raw COP/minimum-altitude/lateral-limit conditions remain uninterpreted; malformed rows cannot shift columns or bridge a gap. |
 
-Author epoch is 4. Users/test scopes still derive from declarations. No procedure
+Author epoch is 5. Users/test scopes still derive from declarations. No procedure
 reader is copied or registered by this ENR extension. The retained Almaty SID
 sample has an extra VPA column and a different waypoint appendix; it is not an
 established eleven-column serial-family match. The sampled STAR is drawing-only
 and the sampled approach appendix is a fix-coordinate list, not a read coded
 approach. Their source read dates remain the printed chart dates, not the ZIP
 edition. Do not count orphan/unlinked second-page members as current chart proof.
+
+
+Metric-nine is a closed setting of the same Annex family: nine physical cells,
+explicit KM distance, ordered band and F/B series in columns 6/7. Exact raw
+metricSource metadata and incomplete operational constraints survive conversion.
+Full-year-parts binds independently titled declared sections to a common cover
+and GEN effective date. The scoped global datum statement requires an exact
+printed scope, never a country-specific parser branch. Country proposals and
+[original replay gates](EAIP_OTHER_COUNTRY_REUSE.md) stay separate from the
+users derived from live declarations. No SID/STAR/APP claim follows from ENR reuse.

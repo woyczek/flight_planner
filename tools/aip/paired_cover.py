@@ -107,6 +107,9 @@ def datum(members, profile, issue):
     if not any(re.search(r'\bGEN 2[.]1\b', h['text']) for h in raw['headings']):
         raise Refusal('not-enr', 'the datum original is not GEN 2.1')
     supported = ('Published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System — 1984 (WGS-84).', 'Datum: WGS84', 'All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System–1984 (WGS-84) geodetic reference datum.', '3.1 The World Geodetic System – 1984 (WGS-84) is used as the horizontal reference system. Geographical coordinates, indicating latitude and longitude, are expressed in terms of WGS-84 geodetic reference datum.')
+    scope = profile.get('country')
+    if isinstance(scope, str) and 1 <= len(scope) <= 80 and re.fullmatch(r'[A-Za-z][A-Za-z -]{0,79}', scope):
+        supported += ('In the ' + scope + ' all published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System — 1984 (WGS-84) geodetic reference datum.',)
     found = False
     blocks = list(raw['paragraphs']) + [cell for table in raw['tables'] for row in table['rows'] for cell in row]
     for p in blocks:
@@ -163,3 +166,35 @@ def metadata_edition(members, profile):
     if seen != set(parts):
         raise Refusal('not-enr', 'a declared route section is missing')
     return {'latest': {'date': issue, 'amdt': nums[0] + '/' + year}, 'pages': 1 + len(pages)}
+
+
+def full_year_parts(members, profile):
+    """Independent declared part titles with one fully printed cover edition."""
+    if not isinstance(members, dict) or not isinstance(profile, dict):
+        raise Refusal('not-enr', 'bounded package parts required')
+    parts = (profile.get('layout') or {}).get('parts')
+    routes = members.get('routes');routes = [routes] if isinstance(routes, str) else routes
+    if (not isinstance(parts,list) or not 1 <= len(parts) <= 3
+            or any(p not in ('3.1','3.2','3.3') for p in parts) or len(set(parts)) != len(parts)
+            or not isinstance(routes,list) or not 1 <= len(routes) <= 64
+            or any(not isinstance(p,str) or len(p) > 8000000 for p in routes)
+            or any(not isinstance(members.get(k),str) or len(members[k]) > 2000000 for k in ('cover','gen','points'))
+            or sum(map(len,routes)) > 64*1024*1024):
+        raise Refusal('bad-values', 'declared source parts bound')
+    from aip.html_tables import cover_edition
+    seen=set();latest=None
+    for page in routes:
+        heads=[s[4:] for s in lines_of(text_of(page))[:8] if re.fullmatch(r'ENR 3[.][123]',s)]
+        if len(heads)!=1 or heads[0] not in parts:
+            raise Refusal('not-enr', 'unambiguous declared source part required')
+        part=heads[0];seen.add(part)
+        local={**profile,'layout':{**profile['layout'],'parts':[part]}}
+        result=cover_edition({**members,'routes':[page]},local)
+        if latest is not None and latest!=result['latest']:
+            raise Refusal('no-amendment','source part editions disagree')
+        latest=result['latest']
+    if seen!=set(parts):
+        raise Refusal('not-enr','declared source part missing')
+    if Metadata(members['gen']).values != [latest['date']]:
+        raise Refusal('no-amendment','cover and GEN effective dates disagree')
+    return {'latest':latest,'pages':1+len(routes)}

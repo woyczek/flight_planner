@@ -23,7 +23,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 4
+READING = 5
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
@@ -43,8 +43,11 @@ def _layout(profile):
     box = profile.get('layout') or {}
     if not isinstance(box.get('bounds'), list) or len(box['bounds']) != 4 or not isinstance(box.get('headingRow'), int):
         raise Refusal('not-enr', 'the profile does not say the layout of the tables')
-    if box.get('routeLayout', 'rnav') not in ('rnav', 'mixed-enroute'):
+    if box.get('routeLayout', 'rnav') not in ('rnav', 'mixed-enroute', 'metric-nine'):
         raise Refusal('bad-values', 'unknown Annex route layout')
+    if box.get('routeLayout') == 'metric-nine' and (box.get('directionMode') != 'series-by-direction'
+            or box.get('directionLabels') != ['F','B'] or box.get('directionColumns') != [6,7]):
+        raise Refusal('bad-values', 'metric direction declaration differs from physical cells')
     if type(box.get('blockSeparators', False)) is not bool:
         raise Refusal('bad-values', 'unknown block separator grammar')
     if box.get('bandSeparator', 'space') not in ('space', 'slash'):
@@ -65,6 +68,9 @@ def _direction(box):
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR of the profile, no-amendment when the date or the amendment is unreadable or of another year."""
     style = (profile.get('layout') or {}).get('coverStyle', 'full-year')
+    if style == 'full-year-parts':
+        from aip.paired_cover import full_year_parts
+        return full_year_parts(members, profile)
     if style == 'gen-amendment':
         from aip.paired_cover import metadata_edition
         return metadata_edition(members, profile)
@@ -87,7 +93,7 @@ def _read(members, profile):
     """{ points, segments, extra, stats } of the package: the points of the ENR 4.4, then the legs of the routes, each leg joined to its two points and kept only if its printed distance agrees with them."""
     box = _layout(profile)
     bounds, direction = box['bounds'], _direction(box)
-    if box.get('coverStyle') == 'gen-amendment' or box.get('bandSeparator') == 'slash' or box.get('datumRef') is not None or box.get('blockSeparators', False) or box.get('routeLayout') == 'mixed-enroute':
+    if box.get('coverStyle') == 'gen-amendment' or box.get('bandSeparator') == 'slash' or box.get('datumRef') is not None or box.get('blockSeparators', False) or box.get('routeLayout') in ('mixed-enroute', 'metric-nine'):
         from aip.paired_cover import datum
         datum(members, profile, identify(members, profile)['latest']['date'])
     routes = members['routes'] if isinstance(members['routes'], list) else [members['routes']]
@@ -112,12 +118,13 @@ def _read(members, profile):
                 registry.remember(pt)
             else:
                 unread.append({'point': v[0], 'reason': 'invalid-enr44-point'})
-    budget = {'used': 0} if box.get('routeLayout') == 'mixed-enroute' else None
+    metric = box.get('routeLayout') == 'metric-nine'
+    budget = {'used': 0} if box.get('routeLayout') in ('mixed-enroute','metric-nine') else None
     for page in routes:
         for table in tables(page, classes=('ENR-table',)).tables:
             _route(table, box, direction, registry, segments, unread, names, budget)
     points, kept = registry.settle(segments)
-    result = {'points': points, 'segments': kept, 'extra': EXTRA + (('verticalNotes',) if box.get('bandSeparator') == 'slash' else ()) + (('conventionalSource',) if budget is not None else ()),
+    result = {'points': points, 'segments': kept, 'extra': EXTRA + (('verticalNotes',) if box.get('bandSeparator') == 'slash' else ()) + (('metricSource',) if metric else ('conventionalSource',) if budget is not None else ()),
             'stats': {'routes': len(names), 'unread': len(unread), 'conflicting_points': len(registry.conflicts), 'precision_reconciled': len(registry.reconciled), 'unjoined': len(unread) + len(segments) - len(kept)}}
     if budget is not None and len(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))) > MAX_MIXED_JSON:
         raise Refusal('too-many-objects', 'mixed Annex JSON bound')
@@ -169,7 +176,7 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
                 if prev['id'] != pt['id'] and abs(nm(prev, pt) - pending['nm']) <= max(.25, pending['nm'] * .02):
                     segment = dict(pending, route=route, a=prev, b=pt)
                     if budget is not None:
-                        segment.setdefault('conventionalSource', None)
+                        segment.setdefault('metricSource' if box.get('routeLayout') == 'metric-nine' else 'conventionalSource', None)
                         budget['used'] += len(json.dumps(segment, ensure_ascii=False, allow_nan=False, separators=(',', ':'))) + 1
                         if budget['used'] > MAX_MIXED_JSON:
                             raise Refusal('too-many-objects', 'mixed Annex retained segment bound')
@@ -183,7 +190,7 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
             if budget is not None and pending is not None:
                 unread.append({'route': route, 'reason': 'unpaired-leg-row'})
                 prev = None
-            pending = _conventional_leg(row, v) if conventional else _leg(v, box, direction)
+            pending = _metric_leg(row, v) if box.get('routeLayout') == 'metric-nine' else _conventional_leg(row, v) if conventional else _leg(v, box, direction)
         elif budget is not None and route:
             unread.append({'route': route, 'reason': 'unread-route-row'})
             prev = pending = None
@@ -220,14 +227,15 @@ def _rnav_header(row):
             and v[3] == 'UPPERLIMITLOWERLIMIT' and v[4] == 'FLSERIES')
 
 
-def _conventional_leg(row, values):
+def _conventional_leg(row, values, distance_nm=None):
     """The ten physical cells are source facts; untyped constraints stay raw."""
     if (len(values) != 10 or len(row['cells']) != 10
             or any(c['attrs'].get('rowspan', '1') != '1' for c in row['cells'])
             or any(c['attrs'].get('colspan', '1') != ('2' if i == 0 else '1') for i,c in enumerate(row['cells']))):
         return {'unread': 'conventional-cell-shape'}
-    distance = _DISTANCE.fullmatch(values[2])
-    if not distance or not 0 < float(distance[1]) <= MAX_NM:
+    distance = _DISTANCE.fullmatch(values[2]) if distance_nm is None else None
+    miles = float(distance[1]) if distance else distance_nm
+    if type(miles) not in (int,float) or not 0 < miles <= MAX_NM:
         return {'unread': 'unread-distance'}
     band = _ALT_BAND.fullmatch(values[4]);lower = upper = None
     if band:
@@ -237,10 +245,33 @@ def _conventional_leg(row, values):
     raw = {'magneticTrack': values[1], 'changeoverPoint': values[3],
            'verticalBand': values[4], 'minimumFlightAltitude': values[5],
            'lateralLimits': values[6], 'control': values[9]}
-    leg = {'nm': float(distance[1]), 'lower': lower, 'upper': upper,
+    leg = {'nm': miles, 'lower': lower, 'upper': upper,
            'trueTracks': [], 'conventionalSource': raw, 'remarks': values[9],
            'incomplete': ['direction','track','availability','aircraft-eligibility']
                + ([] if lower is not None else ['vertical-limits'])
                + [k for k,i in (('changeover-point',3),('minimum-flight-altitude',5),('lateral-limits',6)) if values[i]]}
     directions.apply(leg, directions.columns(values, {'mode':'series-by-direction','columns':{'F':7,'B':8}}))
+    return leg
+
+
+def _metric_leg(row, values):
+    """Nine physical cells, explicit KM and no inferred missing lateral cell."""
+    if (len(values)!=9 or len(row['cells'])!=9
+            or any(c['attrs'].get('rowspan','1')!='1' for c in row['cells'])
+            or any(c['attrs'].get('colspan','1')!=('2' if i==0 else '1') for i,c in enumerate(row['cells']))):
+        return {'unread':'metric-cell-shape'}
+    distance=re.fullmatch(r'([0-9]{1,5}(?:[.][0-9]{1,2})?) KM',values[2])
+    if not distance or not 0<float(distance[1])/1.852<=MAX_NM:
+        return {'unread':'metric-distance-unread'}
+    # Reuse the ten-cell decoder with an explicitly absent lateral field.
+    raw={**row,'cells':row['cells'][:6]+[{'attrs':{}}]+row['cells'][6:]}
+    mapped=values[:6]+['']+values[6:]
+    leg=_conventional_leg(raw,mapped,float(distance[1])/1.852)
+    if leg.get('unread'):return leg
+    text=leg.pop('conventionalSource')
+    leg['metricSource']={'distance':values[2],'magneticTrack':text['magneticTrack'],
+        'verticalBand':text['verticalBand'],'minimumFlightAltitude':text['minimumFlightAltitude'],
+        'control':text['control'],'reserved':values[3]}
+    leg['incomplete']=[k for k in leg['incomplete'] if k!='changeover-point']
+    if values[3]:leg['incomplete'].append('reserved-cell')
     return leg
