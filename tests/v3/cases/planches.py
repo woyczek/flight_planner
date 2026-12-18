@@ -1817,6 +1817,28 @@ def l1459(c):
     c.eq(c.count(waiting), 1, 'one verdict, counted once')
 
 
+@case('L1460', 'Cartes: the tracks found on a VAC page are the PAGE\'s — the sheet of the plan of the aerodrome shows none of them and offers no verdict on them, the page shows them with its block',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0947 and SOG-0960: the tracks are in points of the page, the plan is another sheet of the same page (identity (sha256, page, drawing))')
+def l1460(c):
+    if c.width < 1000:
+        return
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), candidates=found)
+    c.tap('[data-planches] [data-chip=pending]')
+    block = '[data-planches] [data-tracks-block] [data-gesture]'
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA', 'pending')
+    _plate_shown(c)
+    c.until(f"!!document.querySelector('{block}')", timeout=25000, what='the page has its block of the tracks')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'and its row of found tracks')
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA:plan', 'pending')
+    _plate_shown(c)
+    c.settle()
+    c.eq(c.count(block), 0, 'the plan has no verdict on the tracks')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 0, 'and no row of found tracks')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
