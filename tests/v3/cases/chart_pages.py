@@ -3831,7 +3831,7 @@ def k1613(c):
 def k1705(c):
     H, K = 'published_final_turn_glyph', 'a' * 64
     row = lambda runway, hand, **kw: {'runway': runway, 'hand': hand, 'page': 1, 'handMethod': H, 'status': 'check', **kw}
-    good = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': K, 'reading': 1, 'epoch': 9, 'validated': True, 'pages': 2, 'read': 2, 'rows': [], 'unread': []}
+    good = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': K, 'reading': 1, 'epoch': 9, 'validated': True, 'pages': 2, 'read': 2, 'rows': [], 'unread': [], 'onTrace': []}
     cases = {
         'none given': [row('14', 'MG'), row('14', 'MD'), row('32', 'MG'), row('32', 'MD')],
         'two runways': [row('14', 'MG', preferred=True), row('14', 'MD'), row('32', 'MG'), row('32', 'MD', preferred=True)],
@@ -6949,7 +6949,7 @@ def k1855(c):
     feature = lambda key, pts: {'id': 'LFZZ:VAC:' + key, 'kind': 'automatic_track_candidate', 'segments': [{'id': 's0', 'vertices': [vertex(*p) for p in pts]}]}  # noqa: E731
     page = {'widthPt': 400, 'heightPt': 600, 'calibration': cal, 'vectors': [['C1', 'black']], 'features': [feature('auto-p1-C1', [(10, 20), (30, 40)])]}
     # 1. the child: kept after the calage; « none » when it read none; nothing when it gave up or a bound is passed
-    c.eq(json.loads(C.tracks_of(page)), [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]]]], 'the id and the points of each candidate', what='kept')
+    c.eq(json.loads(C.tracks_of(page)), [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], dict(_MAPS16_NONE)]], 'the id and the points of each candidate, and what the reader read about it (nothing here: maps.16, K1971)', what='kept')
     c.eq((C.tracks_of({**page, 'features': []}), C.tracks_of({**page, 'calibration': None}), C.tracks_of({**page, 'vectors': [0] * (C.MAX_DRAWN + 1), 'features': []}),
           C.tracks_of({**page, 'features': [feature('a', [(1, 2), (3, 4)])] * (C.MAX_TRACKS + 1)}), C.tracks_of({**page, 'features': [feature('a', [(1, 2)] * (C.MAX_TRACK_POINTS + 1))]})),
          ('[]', None, None, None, None), 'read and none; no calage; the reader gave up over its rows; too many tracks; too many points', what='bounds')
@@ -6977,7 +6977,7 @@ def k1855(c):
          'every calage kept; the tracks of the first pages only, within the budget of the PDF', what='pdf budget')
     # 2. the launcher: the calage without the tracks, the tracks in their own file; a bad shape loses the tracks only
     c.eq((L.auto_of(kept, 1), L.tracks_in(kept)), (L.auto_of(text, 1), json.loads(kept)['tracks']), 'the record of the reads holds no track', what='split')
-    wrong = json.dumps({**json.loads(text), 'tracks': [['x', [[[1, 'a']]]]]})
+    wrong = json.dumps({**json.loads(text), 'tracks': [['x', [[[1, 'a']]], dict(_MAPS16_NONE)]]})
     c.eq((L.auto_of(wrong, 1), L.tracks_in(wrong)), (L.auto_of(text, 1), None), 'a track of the wrong shape: not kept, the calage kept', what='wrong')
     d = Data()
     try:
@@ -6999,12 +6999,12 @@ def k1855(c):
         g = {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 0}
         d.write_json(L.MANIFEST, {'schema': 1, 'tool': '', 'files': {}, 'read': {s: {'pages': 2, 'boxes': {'1': g, '2': g}, 'native': {}}}})
         ask = lambda n: read(_Job(), {'action': 'candidates', 'sha256': s, 'page': n}, {'data': d.root})  # noqa: E731
-        c.eq(ask(1), {'ok': True, 'state': 'ok', 'traces': [{'id': 'LFZZ:VAC:auto-p1-C1', 'segments': [[[10, 580], [30, 560]]]}]}, 'what the reader of this workstation kept', what='served')
+        c.eq(ask(1), {'ok': True, 'state': 'ok', 'traces': [{'id': 'LFZZ:VAC:auto-p1-C1', 'segments': [[[10, 580], [30, 560]]], 'meta': _MAPS16_NONE}]}, 'what the reader of this workstation kept', what='served')
         c.eq(ask(2)['state'], 'not-computed', 'a page whose tracks are not kept: never « none »', what='not kept')
         d.write_json(A.REVIEW + ('base', 'LFZZ.json'), {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': s}, 'pages': []}}}})
         c.eq(ask(1)['state'], 'none', 'a reviewed chart has no unreviewed track', what='reviewed')
         os.remove(d.path(*A.REVIEW, 'base', 'LFZZ.json'))
-        d.write_bytes(A.FOLDER + L.TRACKS + (s + '.json',), b'{"schema": 1, "sha256": "' + s.encode() + b'", "pages": {"1": {"size": [400, 600], "tracks": [["a", [[[1, "x"]]]]]}}}')
+        d.write_bytes(A.FOLDER + L.TRACKS + (s + '.json',), b'{"schema": 2, "sha256": "' + s.encode() + b'", "pages": {"1": {"size": [400, 600], "tracks": [["a", [[[1, "x"]]], {}]]}}}')
         c.eq((L.read_tracks(d.root, s), ask(1)['state']), ({}, 'not-computed'), 'a file that is not ours is refused whole', what='untrusted')
         # 4. the file goes with its PDF; nothing else in the folder is touched
         d.write_bytes(A.FOLDER + L.TRACKS + ('notes.txt',), b'x')
@@ -7729,7 +7729,7 @@ def k1910(c):
             c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'not-read'}, 'a read with no circuit epoch: not-read (stale or not)', what='no epoch')
         finally:
             L.tool_print = real
-        got = _cp_run(c, "const mk=extra=>({ok:true,icao:'LFZZ',cycle:'2026-11-26',outdated:false,sha256:'" + hv + "',reading:1,epoch:38,validated:false,pages:2,read:2,rows:[{runway:'05',hand:'MG',page:2,handMethod:'published_final_turn_glyph',status:'check'}],unread:[],...extra});"
+        got = _cp_run(c, "const mk=extra=>({ok:true,icao:'LFZZ',cycle:'2026-11-26',outdated:false,sha256:'" + hv + "',reading:1,epoch:38,validated:false,pages:2,read:2,rows:[{runway:'05',hand:'MG',page:2,handMethod:'published_final_turn_glyph',status:'check'}],unread:[],onTrace:[],...extra});"
                        "const a=CP.acceptCircuits(mk({stale:true}),'LFZZ'),b=CP.acceptCircuits(mk({}),'LFZZ'),x=CP.acceptCircuits(mk({stale:false}),'LFZZ'),y=CP.acceptCircuits(mk({stale:'yes'}),'LFZZ');"
                        "return [a.state,a.stale===true,a.rows.length,b.state,'stale' in b,x.state,y.state];")
         c.eq(got, ['ok', True, 1, 'ok', False, 'refused', 'refused'], 'the reader of the frame takes `stale: true` (and only true), serves it, and a fresh answer has none', what='reader')
@@ -7774,7 +7774,7 @@ def k1916(c):
         got = L.circuits(d.root, 'LFZZ', today)
         c.eq([(r['runway'], r['hand'], r.get('family')) for r in got['rows']], [('05', 'MG', 'fixed'), ('23', 'MD', 'fixed')], 'each row of a VAC says `fixed`', what='launcher')
         c.eq(set(L.CIRCUIT_FAMILY.values()), {'fixed', 'rotary'}, 'the closed table of the launcher: VAC fixed, VACH rotary', what='table')
-        res = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': hv, 'reading': 1, 'epoch': 38, 'validated': False, 'pages': 2, 'read': 2, 'unread': []}
+        res = {'ok': True, 'icao': 'LFZZ', 'cycle': '2026-11-26', 'outdated': False, 'sha256': hv, 'reading': 1, 'epoch': 38, 'validated': False, 'pages': 2, 'read': 2, 'unread': [], 'onTrace': []}
         rows = lambda *fam: [{'runway': '05', 'hand': 'MG', 'page': 1, 'handMethod': 'published_final_turn_glyph', 'status': 'check', **({'family': f} if f else {})} for f in fam]  # noqa: E731
         out = _cp_run(c, "const mk=rows=>({..." + json.dumps(res) + ",rows});const ok=(...f)=>CP.acceptCircuits(mk(f.map(x=>x===null?{}:{family:x}).map((x,i)=>({runway:i?'23':'05',hand:'MG',page:1,handMethod:'published_final_turn_glyph',status:'check',...x}))),'LFZZ');"
                       "const a=ok('fixed'),b=ok('rotary'),n=ok(null),x=ok('heli'),y=ok(7);return [a.state,a.rows[0].family,b.rows[0].family,n.state,'family' in n.rows[0],x.state,y.state];")
@@ -8802,7 +8802,7 @@ def k1959(c):
         cards = lambda: {(x['icao'], x['sha256'], x['kind']): x for x in Q.queue(d.root)['cards']}
         key = ('LFXA', s_new, 'VAC')
         c.eq('tracksNotApplied' in cards()[key], False, 'no tracks found on this VAC: nothing to say', what='no tracks')
-        L.write_tracks(d.root, s_new, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['TDP 1', [[[10.0, 20.0], [30.0, 40.0]]]]]})
+        L.write_tracks(d.root, s_new, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['TDP 1', [[[10.0, 20.0], [30.0, 40.0]]], dict(_MAPS16_NONE)]]})
         cs = cards()
         c.eq((cs[key].get('tracksNotApplied'), 'tracksNotApplied' in cs[('LFXB', sha('lone'), 'VAC')], 'tracksNotApplied' in cs[('LFXA', sha('iac'), 'IAC')]), ('edition', False, False), 'tracks found, none judged, a word delivered for the same aerodrome and page under another file: `edition`; another aerodrome, a chart that is not a VAC: nothing', what='edition')
         with open(T.suite_path(), 'wb') as f:
@@ -8944,3 +8944,155 @@ def k1970(c):
         except ValueError:
             refused += 1
     c.eq((doc['breaks'], refused), (broken['breaks'], len(bad)), 'the reader of the child\'s answer takes the breaks and refuses every other shape (and a record without them)', what='revalidated')
+
+
+_MAPS16_META = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000}
+_MAPS16_NONE = {'runways': [], 'hands': [], 'phase': 'unknown', 'aircraftTypes': [], 'aircraftScope': 'default-all', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+
+
+@case('K1971', 'The tracks the reader found carry what it READ about each of them (maps.16, 19 Dec 2026): the runways, the hands, the phase, the aircraft types and their scope, closed or not, the altitude and the height; the child keeps them in the third place of '
+      'each track, bounded and closed; nothing is guessed (no phase: `unknown`, two different altitudes: none, a feature with no metadata: nothing read); the launcher revalidates every value and refuses a track without them (no earlier form is kept: an alpha)', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The ergonomist (19 Dec 2026): the runway, the hand, the phase, the family, the scope, « closed » and the altitude, per track, schema 2; an unknown phase stays `unknown`, never « arrival »; nothing from a geometry guessed')
+def k1971(c):
+    L = _local()
+    import pdf_vac_child as C
+    vertex = lambda u, v: {'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [u, v]}  # noqa: E731
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+
+    def page(metadata, partial=False, **top):
+        f = {'id': 'LFZZ:VAC:auto-p1-C1', 'kind': 'automatic_track_candidate', **({} if partial is None else {'geometryPartial': partial}), 'segments': [{'id': 's0', 'vertices': [vertex(10, 20), vertex(30, 40)]}], **top}
+        if metadata is not None:
+            f['metadata'] = metadata
+        return {'widthPt': 400, 'heightPt': 600, 'calibration': cal, 'vectors': [['C1', 'black']], 'features': [f]}
+    read = lambda p: json.loads(C.tracks_of(p))[0][2]  # noqa: E731
+    reader = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'altitudes': [{'altitudeFt': 1500, 'heightFt': 1000}]}
+    c.eq(read(page(reader)), _MAPS16_META, 'what the reader gave, in the third place of the track, `closed` from the geometry being complete', what='kept')
+    c.eq(json.loads(C.tracks_of(page(reader)))[0][:2], ['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]]], 'the id and the points are where they were', what='first two')
+    c.eq(read(page(None, partial=None)), _MAPS16_NONE, 'a feature with no metadata: nothing read, nothing guessed (`unknown`, empty, null)', what='none read')
+    c.eq(read(page({**reader, 'phase': None, 'hands': ['MG', 'MD'], 'runways': ['25L', '07', '07', 'ZZ', '2']}))['phase'], 'unknown', 'no phase read: `unknown`, never « arrival »', what='phase')
+    two = read(page({**reader, 'phase': None, 'hands': ['MG', 'MD'], 'runways': ['25L', '07', '07', 'ZZ', '2']}))
+    c.eq((two['hands'], two['runways']), (['MD', 'MG'], ['07', '25L']), 'both hands kept as the reader gave them (the single hand is chosen when serving); the runways sorted, once, only the ones that are runway names', what='lists')
+    alt = lambda rows: read(page({**reader, 'altitudes': rows}))  # noqa: E731
+    c.eq((alt([{'altitudeFt': 1500, 'heightFt': None}, {'altitudeFt': 2500, 'heightFt': None}])['altitudeFt'], alt([{'altitudeFt': 1500, 'heightFt': 900}, {'altitudeFt': 1500, 'heightFt': 900}])['altitudeFt'],
+          alt([{'altitudeFt': 90000, 'heightFt': -3}])['heightFt'], alt([])['altitudeFt']), (None, 1500, None, None), 'one altitude only when the reader gives ONE value, else null (never a choice between two); out of bounds: null', what='altitude')
+    c.eq((read(page(reader, partial=True))['closed'], read(page(reader, partial=False))['closed']), (False, True), '`closed` is the reader\'s `geometryPartial` turned over', what='closed')
+    c.eq(read(page({**reader, 'aircraftTypes': ['all'], 'aircraftScope': 'default-all'}))['aircraftTypes'], ['all'], 'the family `all` is served as the reader gave it (the Map decides what it means)', what='family')
+    # the launcher: schema of the file, every value revalidated
+    row = lambda meta: [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], meta]]  # noqa: E731
+    bad = [{**_MAPS16_META, 'phase': 'arrival-ish'}, {**_MAPS16_META, 'hands': ['MX']}, {**_MAPS16_META, 'runways': ['07'] * 9}, {**_MAPS16_META, 'runways': ['ZZ']}, {**_MAPS16_META, 'aircraftTypes': ['jet']},
+           {**_MAPS16_META, 'aircraftScope': 'x'}, {**_MAPS16_META, 'closed': 1}, {**_MAPS16_META, 'altitudeFt': 70000}, {**_MAPS16_META, 'altitudeFt': True}, {**_MAPS16_META, 'extra': 1},
+           {k: v for k, v in _MAPS16_META.items() if k != 'phase'}, 'x', None, {**_MAPS16_META, 'hands': ['MG', 'MG']}]
+    c.eq((L.check_tracks(row(_MAPS16_META)), L.check_tracks(row(_MAPS16_NONE)), [L.check_tracks(row(m)) for m in bad], L.check_tracks([['a', [[[1, 2]]]]])), (True, True, [False] * len(bad), False),
+         'the launcher accepts the closed shapes and refuses every other value, and a track of two places (the form of before: nothing is kept for it)', what='check')
+    text = json.dumps({**json.loads(C.page_text(page(reader))), 'tracks': row(_MAPS16_META)})
+    c.eq(L.tracks_in(text), row(_MAPS16_META), 'the answer of the child: the tracks come back whole', what='tracks_in')
+
+
+@case('K1972', 'The tracks file of a PDF is schema 2 and « Planches » / the Map are served from it with what was read (maps.16): written and read back whole; a file of the form of before is refused whole (not kept, said `not-computed`); the answer of the verb `candidates` carries `meta` for '
+      'a track of the reader of this workstation and nothing for a track of the author\'s batch', 'K', tags=('chart-pages',), static=True,
+      rule='The user (18 Dec 2026): « pas de compatibilité ascendante. on peut tout reconstruire, c\'est une alpha »; the ergonomist (19 Dec 2026): schema 2')
+def k1972(c):
+    A = _mod()
+    RJ = _verbs()
+    L = _local()
+    read = RJ.REGISTRY[('base', 'charts')][0]
+    s = sha('maps16-file')
+    d = Data()
+    try:
+        L.write_tracks(d.root, s, [{'page': 1, 'size': [400.0, 600.0]}], {1: [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], _MAPS16_META], ['LFZZ:VAC:auto-p1-C2', [[[50.0, 60.0], [70.0, 80.0]]], _MAPS16_NONE]]})
+        path = d.path(*A.FOLDER, *L.TRACKS, s + '.json')
+        doc = json.load(open(path, encoding='utf-8'))
+        c.eq((doc['schema'], L.read_tracks(d.root, s)[1]['tracks'][0][2], len(L.read_tracks(d.root, s)[1]['tracks'])), (2, _MAPS16_META, 2), 'schema 2, the meta back whole', what='roundtrip')
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, [entry(A, sha256=s, page=1, aerodrome='LFZZ', genres=['VAC'], title='VAC', titleFrom='page', genreFrom='review')])))
+        g = {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 0}
+        d.write_json(L.MANIFEST, {'schema': 1, 'tool': '', 'files': {}, 'read': {s: {'pages': 1, 'boxes': {'1': g}, 'native': {}}}})
+        ask = lambda: read(_Job(), {'action': 'candidates', 'sha256': s, 'page': 1}, {'data': d.root})  # noqa: E731
+        got = ask()
+        c.eq([(t['id'], t.get('meta')) for t in got['traces']], [('LFZZ:VAC:auto-p1-C1', _MAPS16_META), ('LFZZ:VAC:auto-p1-C2', _MAPS16_NONE)], 'each track of the reader of this workstation carries its meta', what='served')
+        c.eq(got['traces'][0]['segments'], [[[10, 580], [30, 560]]], 'the points are served as before', what='points')
+        old = {**doc, 'schema': 1, 'pages': {'1': {'size': [400.0, 600.0], 'tracks': [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]]]]}}}
+        d.write_json(A.FOLDER + L.TRACKS + (s + '.json',), old)
+        c.eq((L.read_tracks(d.root, s), ask()['state']), ({}, 'not-computed'), 'a file of the form of before is refused whole', what='schema 1')
+        os.remove(path)
+        feature = {'id': 'LFZZ:VAC:auto-p1-C1', 'kind': 'automatic_track_candidate', 'pdfPage': 1, 'sourceSha256': s,
+                   'segments': [{'id': 's0', 'vertices': [{'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [10, 20]}, {'id': 'j', 'coordinates': [1.0, 45.0], 'pdfXY': [30, 40]}]}], 'directionArrows': [], 'metadata': {'hands': ['MG']}}
+        d.write_json(A.REVIEW + ('base', 'LFZZ.json'), {'vac': {'charts': {'VAC': {'status': 'automatic_candidate', 'source': {'sha256': s}, 'pages': [{'pdfPage': 1, 'widthPt': 400, 'heightPt': 600, 'features': [feature]}]}}}})
+        c.eq(ask()['traces'], [{'id': 'LFZZ:VAC:auto-p1-C1', 'segments': [[[10, 580], [30, 560]]]}], 'a track of the author\'s batch: no meta (nothing is said that was not read here)', what='batch')
+    finally:
+        d.close()
+
+
+@case('K1973', 'The Map is served what was read about each track found (maps.16): `hand` only when the reader gives exactly ONE; `phase` `unknown` stays `unknown`; `runways`, `aircraftTypes` and `aircraftScope` as read (the family `all` is the Map\'s to decide); `closed`; `altitudeFt` and '
+      '`heightFt`; `page`, `sha256` and `judged` are the ones that say whether the hand is « à vérifier »; a track with no meta keeps its old fields; a bad meta refuses the whole answer; « Planches » never sees them', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The ergonomist (19 Dec 2026): a hand only if the reader gives exactly one; an unknown phase stays `unknown`; the hand of a track not judged has the status of its stroke: to check; keep the page and its verdict for the Map')
+def k1973(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    s1, s2 = 'a' * 64, 'b' * 64
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
+    pages = [{'sha256': s1, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo, 'tracks': 'good'}, {'sha256': s2, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo}]
+    metas = {'one': _MAPS16_META, 'two': {**_MAPS16_META, 'hands': ['MD', 'MG']}, 'zero': _MAPS16_NONE, 'plain': None}
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";const METAS=" + json.dumps(metas) + ";"
+              "const mk=(id,m)=>Object.assign({id,segments:[[[10,10],[50,50]]]},m===null?{}:{meta:m});"
+              "const job=bad=>async b=>({ok:true,state:'ok',traces:Object.keys(METAS).map(k=>mk(k,METAS[k])).concat(bad?[mk('bad',Object.assign({},METAS.one,{phase:'arrival-ish'}))]:[])});"
+              "const api={chartPages:async()=>({state:'ok',pages:PAGES})};(async()=>{const o={};o.ok=await C.found(job(false),api,'LFZZ');o.bad=await C.found(job(true),api,'LFZZ');"
+              "o.planches=await C.read(job(false),'" + s1 + "',1);process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    by = {(t['sha256'][0], t['id']): t for t in got['ok']['traces']}
+    one = by[('a', 'one')]
+    c.eq({k: one[k] for k in ('hand', 'runways', 'phase', 'aircraftTypes', 'aircraftScope', 'closed', 'altitudeFt', 'heightFt', 'judged', 'page')},
+         {'hand': 'MG', 'runways': ['07'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000, 'judged': 'good', 'page': 1}, 'a track with one hand: the hand, and what was read', what='one')
+    c.eq((by[('a', 'two')]['hand'], by[('a', 'zero')]['hand'], by[('a', 'zero')]['phase'], by[('a', 'zero')]['closed'], by[('a', 'zero')]['altitudeFt'], by[('a', 'zero')]['aircraftTypes']), (None, None, 'unknown', None, None, []),
+         'two hands: no hand (never a choice); none read: `unknown`, null, empty', what='two zero')
+    c.eq((sorted(by[('a', 'plain')]), 'judged' in by[('b', 'one')], by[('b', 'one')]['sha256'][0]), (['id', 'judged', 'page', 'segments', 'sha256'], False, 'b'), 'a track with no meta keeps its old fields; a page not judged has no `judged` (the hand is « to check »), and the page and the file are there for the Map to know', what='plain')
+    c.eq(got['bad'], {'state': 'refused', 'reason': 'bad-shape'}, 'one value out of its list refuses the whole answer', what='bad')
+    c.eq(sorted(got['planches']['traces'][0]), ['arrows', 'id', 'kind', 'segments', 'state'], '« Planches » never gets the meta', what='planches')
+
+
+@case('K1974', 'The circuits of a VAC say which hand is carried by a DRAWN track of the page (maps.16, `onTrace`): the launcher gives, per runway, the tracks of its kept file that have exactly ONE hand and that runway, in the answer of `circuits`; the frame revalidates them and '
+      'puts them on the verdict of each runway; a track with two hands, or none, is not there; no tracks file: an empty list, never an absence said', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist (19 Dec 2026): `onTrace` in vacCircuits: one hand, one place')
+def k1974(c):
+    import shutil
+    import subprocess
+    A = _mod()
+    L = _local()
+    node = shutil.which('node')
+    s = sha('maps16-circuits')
+    rows = [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], {**_MAPS16_META, 'hands': ['MG'], 'runways': ['07', '25']}],
+            ['LFZZ:VAC:auto-p1-C2', [[[50.0, 60.0], [70.0, 80.0]]], {**_MAPS16_META, 'hands': ['MD', 'MG'], 'runways': ['07']}],
+            ['LFZZ:VAC:auto-p1-C3', [[[50.0, 60.0], [70.0, 80.0]]], _MAPS16_NONE],
+            ['LFZZ:VAC:auto-p1-C4', [[[50.0, 60.0], [70.0, 80.0]]], {**_MAPS16_META, 'hands': ['MD'], 'runways': ['07']}]]
+    d = Data()
+    try:
+        c.eq(L.on_track(d.root, s), [], 'no tracks file: an empty list', what='none')
+        L.write_tracks(d.root, s, [{'page': 2, 'size': [400.0, 600.0]}], {2: rows})
+        got = L.on_track(d.root, s)
+        c.eq(got, [{'runway': '07', 'hand': 'MD', 'id': 'LFZZ:VAC:auto-p1-C4', 'page': 2}, {'runway': '07', 'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}, {'runway': '25', 'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}],
+             'the tracks with ONE hand, per runway; the track with two hands and the one with none are not there; sorted', what='on_track')
+    finally:
+        d.close()
+    if not node:
+        c.skip('node is not here')
+    read = {'state': 'ok', 'rows': [{'runway': '07', 'hand': 'MG', 'page': 2}, {'runway': '25', 'hand': 'MG', 'page': 2}], 'unread': [], 'pages': 2, 'read': 2, 'onTrace': got}
+    script = ("global.window={};require(process.argv[1]);const P=window.AeroDBChartPages;const r=" + json.dumps(read) + ";"
+              "const v=P.circuitVerdicts(r,['07','25','13'],{ids:['07','25','13'],official:true});process.stdout.write(JSON.stringify(v.map(x=>[x.runway,x.verdict,x.onTrace])));")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    c.eq(json.loads(run.stdout), [['07', 'mg', [{'hand': 'MD', 'id': 'LFZZ:VAC:auto-p1-C4', 'page': 2}, {'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}]], ['25', 'mg', [{'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}]], ['13', 'unread', []]],
+         'each runway verdict carries the tracks that carry a hand for it (here a runway read MG with a track MD too: both are said, the verdict is not changed)', what='verdicts')
+    script = ("global.window={};require(process.argv[1]);const P=window.AeroDBChartPages;const base={ok:true,icao:'LFZZ',cycle:'2026-12-03',outdated:false,sha256:'" + s + "',reading:1,epoch:2,validated:true,pages:2,read:2,rows:[{runway:'07',hand:'MG',page:1,handMethod:'published_final_turn_glyph',status:'check'}],unread:[]};"
+              "const J=o=>async()=>Object.assign({},base,o);const out=[];(async()=>{for(const o of [{onTrace:[]},{onTrace:[{runway:'07',hand:'MG',id:'LFZZ:VAC:x',page:1}]},{},{onTrace:[{runway:'07',hand:'MX',id:'a',page:1}]},{onTrace:[{runway:'07',hand:'MG',id:'a',page:9}]},{onTrace:'x'},{onTrace:[{runway:'07',hand:'MG',id:'a',page:1,extra:1}]}]){"
+              "const g=await P.circuits(J(o),'LFZZ',{});out.push([g.state,(g.onTrace||[]).length]);}process.stdout.write(JSON.stringify(out));})();")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs 2')
+    c.eq(json.loads(run.stdout), [['ok', 0], ['ok', 1], ['refused', 0], ['refused', 0], ['refused', 0], ['refused', 0], ['refused', 0]], 'the frame takes `onTrace` of the answer (required, closed shape, page within the pages) and refuses any other', what='accept')

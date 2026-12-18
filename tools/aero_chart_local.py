@@ -654,7 +654,7 @@ def circuits(data, icao, today):
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
     return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED and not stale, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
-            'unread': sorted(unread), **({'stale': True} if stale else {})}
+            'unread': sorted(unread), 'onTrace': on_track(data, f['sha256']), **({'stale': True} if stale else {})}
 
 
 def write_manifest(data, doc):
@@ -758,17 +758,44 @@ def auto_of(text, number, sha=None):
 
 # ------------------------------------------------------------------------------------------------ the tracks that the reader found and nobody reviewed, kept beside the reads (one file a PDF)
 TRACKS = ('tracks',)                   # under the folder of the chart file: <sha256>.json. NOT in the file of local sources: one bad record there loses every read
+TRACKS_SCHEMA = 2                      # 2: a third place in each track, what the reader read about it (maps.16); no earlier form is read (an alpha: the next read writes this one)
 MAX_TRACK_TEXT = 160_000               # pdf_vac_child.TRACK_CHARS and its wrapping
 MAX_TRACK_FILE = 2 * 1024 * 1024       # pdf_vac_child.PDF_TRACK_CHARS and the sizes of twenty pages
 
 
+META_PHASES = ('departure', 'arrival', 'mixed', 'unknown')
+META_HANDS = ('MD', 'MG')
+META_TYPES = ('all', 'glider', 'helicopter', 'powered-aircraft')
+META_SCOPES = ('default-all', 'explicit')
+META_KEYS = ('runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'closed', 'altitudeFt', 'heightFt')      # what the child keeps of what the reader read about a track (pdf_vac_child.meta_of)
+META_RUNWAY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
+MAX_META_RUNWAYS = 8
+META_FEET = 60000
+
+
+def _closed_list(v, allowed, most):
+    """True for a list of at most `most` values of `allowed`, sorted, each once."""
+    return isinstance(v, list) and len(v) <= most and all(isinstance(x, str) and x in allowed for x in v) and v == sorted(set(v))
+
+
+def check_meta(m):
+    """What the reader read about ONE track (maps.16), exactly `META_KEYS`, every value in its closed list or bound: True, or False for anything else."""
+    if not isinstance(m, dict) or tuple(sorted(m)) != tuple(sorted(META_KEYS)):
+        return False
+    rows = m['runways']
+    return (isinstance(rows, list) and len(rows) <= MAX_META_RUNWAYS and all(isinstance(r, str) and META_RUNWAY.fullmatch(r) for r in rows) and rows == sorted(set(rows))
+            and _closed_list(m['hands'], META_HANDS, 2) and m['phase'] in META_PHASES and _closed_list(m['aircraftTypes'], META_TYPES, 4) and m['aircraftScope'] in META_SCOPES
+            and (m['closed'] is None or type(m['closed']) is bool)
+            and all(m[k] is None or (type(m[k]) is int and 0 <= m[k] <= META_FEET) for k in ('altitudeFt', 'heightFt')))
+
+
 def check_tracks(tracks):
-    """[[id, [[[u, v], …], …]], …] within the bounds of the child: True, or False for anything else."""
+    """[[id, [[[u, v], …], …], meta], …] within the bounds of the child: True, or False for anything else (a track of two places, the form of before, is not kept)."""
     if not isinstance(tracks, list) or len(tracks) > 256:
         return False
     points = 0
     for t in tracks:
-        if not (isinstance(t, list) and len(t) == 2 and isinstance(t[0], str) and 0 < len(t[0]) <= 96 and isinstance(t[1], list) and len(t[1]) <= 512):
+        if not (isinstance(t, list) and len(t) == 3 and isinstance(t[0], str) and 0 < len(t[0]) <= 96 and isinstance(t[1], list) and len(t[1]) <= 512 and check_meta(t[2])):
             return False
         for s in t[1]:
             if not isinstance(s, list):
@@ -792,7 +819,7 @@ def write_tracks(data, sha, pages, tracks):
     if not A.SHA.fullmatch(sha) or not A._chain_ok(data, A.FOLDER + TRACKS):
         return False
     sizes = {p['page']: p['size'] for p in pages}
-    doc = {'schema': 1, 'sha256': sha, 'pages': {str(n): {'size': sizes[n], 'tracks': t} for n, t in sorted(tracks.items()) if sizes.get(n) is not None}}
+    doc = {'schema': TRACKS_SCHEMA, 'sha256': sha, 'pages': {str(n): {'size': sizes[n], 'tracks': t} for n, t in sorted(tracks.items()) if sizes.get(n) is not None}}
     if not doc['pages']:      # nothing kept: no file (an older one says something else)
         try:
             os.remove(os.path.join(folder, sha + '.json'))
@@ -846,7 +873,7 @@ def read_tracks(data, sha):
     try:
         doc = A._strict(A._read_file(path, MAX_TRACK_FILE), MAX_TRACK_FILE, depth=8)
         A._exact(doc, ('schema', 'sha256', 'pages'))
-        if doc['schema'] != 1 or doc['sha256'] != sha or not isinstance(doc['pages'], dict) or len(doc['pages']) > AUTO_PAGES:
+        if doc['schema'] != TRACKS_SCHEMA or doc['sha256'] != sha or not isinstance(doc['pages'], dict) or len(doc['pages']) > AUTO_PAGES:
             return {}
         out = {}
         for n, p in doc['pages'].items():
@@ -857,6 +884,20 @@ def read_tracks(data, sha):
         return out
     except (A.Refused, OSError, KeyError, TypeError, ValueError):
         return {}
+
+
+MAX_ON_TRACK = 64
+
+
+def on_track(data, sha):
+    """The drawn tracks of this PDF that carry a hand (maps.16, `onTrace` of the circuits): [{ runway, hand, id, page }] for every track of the kept file (this workstation's reader) that has exactly ONE hand, once for each runway the reader
+    gave it, sorted by runway, hand and id, at most MAX_ON_TRACK. A track with two hands, or none, is not there (never a choice between two); no file, or a file that is refused: []. Nothing is read from a PDF."""
+    out = []
+    for page, kept in sorted(read_tracks(data, sha).items()):
+        for tid, _segments, meta in kept['tracks']:
+            if len(meta['hands']) == 1:
+                out += [{'runway': r, 'hand': meta['hands'][0], 'id': tid, 'page': page} for r in meta['runways']]
+    return sorted(out, key=lambda x: (x['runway'], x['hand'], x['id'], x['page']))[:MAX_ON_TRACK]
 
 
 def auto_read(data, originals, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None, checkpoint=None):

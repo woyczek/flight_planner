@@ -9,11 +9,35 @@
     plain = v => !!v && typeof v === 'object' && !Array.isArray(v),
     keys = (v, names) => plain(v) && Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v,
       k)),
-    point = p => Array.isArray(p) && p.length === 2 && p.every(n => Number.isFinite(n) && Math.abs(n) <= FAR);
+    point = p => Array.isArray(p) && p.length === 2 && p.every(n => Number.isFinite(n) && Math.abs(n) <= FAR),
+    // maps.16 : ce que le lecteur de ce poste a LU d'un tracé (tools/aero_chart_local.py check_meta : mêmes listes fermées) ; une valeur hors liste refuse TOUTE la réponse
+    META_KEYS = ['runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'closed', 'altitudeFt', 'heightFt'],
+    META_RUNWAY = /^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
+    META_FEET = 60000,
+    sorted = (v, allowed, most) => Array.isArray(v) && v.length <= most && v.every(x => allowed.includes(x)) && v.every((x, i) => i ===
+      0 || v[i - 1] < x),
+    feet = n => n === null || Number.isInteger(n) && n >= 0 && n <= META_FEET,
+    metaOk = m => keys(m, META_KEYS) && Array.isArray(m.runways) && m.runways.length <= 8 && m.runways.every((r, i) => typeof r ===
+      'string' && META_RUNWAY.test(r) && (i === 0 || m.runways[i - 1] < r)) &&
+    sorted(m.hands, ['MD', 'MG'], 2) && ['departure', 'arrival', 'mixed', 'unknown'].includes(m.phase) && sorted(m.aircraftTypes, ['all',
+      'glider', 'helicopter', 'powered-aircraft'
+    ], 4) && ['default-all', 'explicit'].includes(m.aircraftScope) && (m.closed === null || typeof m.closed === 'boolean') && feet(m
+      .altitudeFt) && feet(m.heightFt),
+    /** Ce que la Carte reçoit d'un tracé trouvé : la main SEULEMENT quand le lecteur en donne exactement UNE (jamais un choix entre deux), la phase `unknown` telle quelle, la famille `all` telle que lue (la Carte en décide). */
+    served = m => ({
+      hand: m.hands.length === 1 ? m.hands[0] : null,
+      runways: [...m.runways],
+      phase: m.phase,
+      aircraftTypes: [...m.aircraftTypes],
+      aircraftScope: m.aircraftScope,
+      closed: m.closed,
+      altitudeFt: m.altitudeFt,
+      heightFt: m.heightFt
+    });
 
   /** La réponse du lanceur revalidée : { state: 'ok', traces: [{ id, state: 'unreviewed', kind: 'other', segments, arrows: [] }] } (points de la page, en points PDF) | { state: 'none' }
    *  (gardés, aucun) | { state: 'not-computed' } (pas gardés pour cette carte) | { state: 'busy' | 'unavailable' | 'refused' }. */
-  function accept(res) {
+  function accept(res, withMeta = false) {
     const bad = {
       state: 'refused',
       reason: 'bad-shape'
@@ -29,7 +53,8 @@
         .state === 'ok') !== res.traces.length > 0) return bad;
     let n = 0;
     for (const t of res.traces) {
-      if (!keys(t, ['id', 'segments']) || typeof t.id !== 'string' || !t.id || t.id.length > 96 || !Array.isArray(t.segments) || !t
+      if (!(keys(t, ['id', 'segments']) || keys(t, ['id', 'segments', 'meta']) && metaOk(t.meta)) || typeof t.id !== 'string' || !t.id ||
+        t.id.length > 96 || !Array.isArray(t.segments) || !t
         .segments.length || t.segments.length > MAX_SEGMENTS) return bad;
       for (const s of t.segments)
         if (!Array.isArray(s) || s.length < 2 || (n += s.length) > MAX_VERTICES || !s.every(point)) return bad;
@@ -41,7 +66,10 @@
         state: 'unreviewed',
         kind: 'other',
         segments: t.segments,
-        arrows: []
+        arrows: [],
+        ...(withMeta && t.meta ? {
+          meta: t.meta
+        } : {})
       }))
     } : {
       state: res.state
@@ -49,7 +77,7 @@
   }
 
   /** `job` : le travail base/charts de ce poste (ou 'no-launcher', 'paired'). Rien n'est gardé. Tout état NON LU porte la réponse du lanceur (`answer`, job.answer) : le cadre en dit la cause (ctx.launcher.state). */
-  async function read(job, sha256, page) {
+  async function read(job, sha256, page, withMeta = false) {
     if (typeof job === 'string') return {
       state: job
     };
@@ -66,7 +94,7 @@
           sha256,
           page
         }
-      }));
+      }), withMeta);
       return ['ok', 'none', 'not-computed'].includes(res.state) || job.answer === undefined ? res : {
         ...res,
         answer: job.answer
@@ -95,7 +123,7 @@
       90 ? p : null;
   }
 
-  /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]] }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
+  /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]], + ce que le lecteur a lu (maps.16) : hand (UNE seule, sinon null), runways, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
    *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre, ou de plus de 5 % de la boîte du calage, est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
   async function found(job, api, icao) {
     if (typeof job === 'string') return {
@@ -132,7 +160,7 @@
       }; // pourquoi la réponse peut être vide, en entiers fermés : l'écran dit « aucun calage » ou « hors du cadre » au lieu de « rien trouvé »
     let busy = false;
     for (const p of pages) {
-      const res = await read(job, p.sha256, p.page),
+      const res = await read(job, p.sha256, p.page, true),
         plan = planOf(p);
       if (res.state === 'busy') busy = true;
       if (res.state === 'refused') return res;
@@ -168,7 +196,8 @@
           } : {}),
           ...(p.tracks === 'good' ? {
             judged: 'good'
-          } : {})
+          } : {}),
+          ...(t.meta ? served(t.meta) : {})
         });
       }
     }

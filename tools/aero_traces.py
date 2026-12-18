@@ -479,16 +479,17 @@ def _batch_points(f):
 
 
 def _served(found, size, geometry):
-    """The answer for the candidates [(id, segments)] of one page read at `size`: 'not-computed' when that page is not this page, 'none' when there are none."""
+    """The answer for the candidates [(id, segments, meta)] of one page read at `size`: 'not-computed' when that page is not this page, 'none' when there are none. `meta` is what the reader of this workstation read about the track
+    (maps.16, revalidated when the file was read) and is served as `meta`; None (a track of the author's batch, which keeps nothing of it here): no `meta` key, nothing is said that was not read."""
     w, h = geometry['media'][2] - geometry['media'][0], geometry['media'][3] - geometry['media'][1]
     drawn = (h, w) if geometry['rotate'] in (90, 270) else (w, h)      # the reader's frame: the MediaBox after /Rotate, from its top left
     if not A._finite(list(size), 2) or abs(size[0] - drawn[0]) > 1 or abs(size[1] - drawn[1]) > 1:
         return {'ok': True, 'state': 'not-computed', 'traces': []}
     traces, left = [], MAX_PAGE_VERTICES
-    for fid, segs in found[:MAX_CANDIDATES]:
+    for fid, segs, meta in found[:MAX_CANDIDATES]:
         t, n = _candidate(fid, segs, geometry, left)
         if t:
-            traces.append(t)
+            traces.append({**t, 'meta': dict(meta)} if meta is not None else t)
             left -= n
     if found and not traces:
         return {'ok': False, 'reason': 'unreadable'}
@@ -536,7 +537,7 @@ def candidates(data, sha256, page, cancelled=None):
     found = [f for p in rows for f in p['features'] if isinstance(f, dict) and f.get('kind') == CANDIDATE and f.get('sourceSha256') == sha256]
     if not rows or (not found and ch.get('status') != UNREVIEWED):
         return answer('not-computed')
-    return _served([(f.get('id'), _batch_points(f)) for f in found], (rows[0].get('widthPt'), rows[0].get('heightPt')), geometry)
+    return _served([(f.get('id'), _batch_points(f), None) for f in found], (rows[0].get('widthPt'), rows[0].get('heightPt')), geometry)
 
 
 # ------------------------------------------------------------------------------------------------ the read (read only)

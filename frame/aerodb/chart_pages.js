@@ -488,7 +488,8 @@
     CIRCUIT_HANDS = ['MG', 'MD'],
     VERDICTS = ['mg', 'md', 'two-hands', 'absent', 'unread'],
     MAX_VAC_PAGES = 12,
-    MAX_CIRCUIT_ROWS = 32 * MAX_VAC_PAGES;
+    MAX_CIRCUIT_ROWS = 32 * MAX_VAC_PAGES,
+    MAX_ON_TRACK = 64;
 
   /** La réponse de { action: 'circuits' } revalidée : { state: 'ok', icao, cycle, outdated, sha256, pages, read, rows, unread } | { state: 'not-read' | 'newer-reader' | 'obsolete' | 'unreadable' } | l'état d'accept (busy, unavailable, refused). Un seul champ hors de sa forme refuse la réponse ({ state: 'refused', reason: 'bad-shape' }). */
   function acceptCircuits(res, icao) {
@@ -497,8 +498,10 @@
       state: res.reason
     } : accept(res, '');
     const bad = refuse('bad-shape'),
-      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'validated', 'pages', 'read', 'rows', 'unread', ...(own(
-        res, 'stale') ? ['stale'] : [])];
+      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'validated', 'pages', 'read', 'rows', 'unread', 'onTrace',
+        ...(own(
+          res, 'stale') ? ['stale'] : [])
+      ];
     if (res.ok !== true || own(res, 'stale') && res.stale !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res,
         k)) || res.icao !== icao || typeof res
       .cycle !== 'string' || !CYCLE.test(res.cycle) || typeof res.outdated !== 'boolean' ||
@@ -508,6 +511,11 @@
         0, res.pages) || !Array.isArray(res.rows) || res.rows.length > MAX_CIRCUIT_ROWS ||
       !Array.isArray(res.unread) || res.unread.length > CIRCUIT_UNREAD.length || new Set(res.unread).size !== res.unread.length || res
       .unread.some(x => !CIRCUIT_UNREAD.includes(x))) return bad;
+    // maps.16 `onTrace` : les tracés dessinés de la page qui portent UNE main pour une piste ({ runway, hand, id, page }, au plus 64, triés par le lanceur) : forme fermée, la page dans les pages de la VAC
+    if (!Array.isArray(res.onTrace) || res.onTrace.length > MAX_ON_TRACK || !res.onTrace.every(x => plain(x) && Object.keys(x).length ===
+        4 && ['runway', 'hand', 'id', 'page'].every(k => own(x, k)) &&
+        typeof x.runway === 'string' && RUNWAY.test(x.runway) && CIRCUIT_HANDS.includes(x.hand) && typeof x.id === 'string' && x.id
+        .length >= 1 && x.id.length <= 96 && int(x.page, 1, res.pages))) return bad;
     const seen = new Set();
     for (const r of res.rows) {
       // `preferred: true` : la main que la carte marque comme préférée (deux mains, comme LFMI ou LFLE) ; absente quand le lecteur ne la donne pas
@@ -542,6 +550,12 @@
         } : {})
       })),
       unread: [...res.unread].sort(),
+      onTrace: res.onTrace.map(x => ({
+        runway: x.runway,
+        hand: x.hand,
+        id: x.id,
+        page: x.page
+      })),
       ...(res.stale === true ? {
         stale: true
       } : {})
@@ -578,6 +592,12 @@
         verdict: reasons.length ? 'unread' : hands.length === 2 ? 'two-hands' : hands[0] === 'MG' ? 'mg' : 'md',
         hands: reasons.length ? [] : hands,
         preferred: !reasons.length && pref.length === 1 ? pref[0] : null,
+        // maps.16 : les tracés dessinés qui portent une main pour cette piste (une main, un lieu : la Carte lit ici, pas dans les tracés trouvés) ; rien n'est changé au verdict
+        onTrace: (Array.isArray(read.onTrace) ? read.onTrace : []).filter(x => x.runway === runway).map(x => ({
+          hand: x.hand,
+          id: x.id,
+          page: x.page
+        })),
         proof: null,
         why: reasons,
         check: crossed || known.official === true ? 'recoupee' : 'non-recoupee'

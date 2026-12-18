@@ -101,8 +101,39 @@ TRACK_CHARS = 150_000        # text of one page: under the guard's 200 000 chara
 PDF_TRACK_CHARS = 1_000_000  # text of one PDF: twenty pages stay far under the guard's 4 000 000 bytes of an answer, which would lose the whole PDF
 
 
+# What the reader READ about a drawn track, kept with it (maps.16, 19 Dec 2026): the closed vocabulary of tools/aero_chart_local.py `check_meta`, which revalidates every value. Nothing is guessed: what the reader did not give is `unknown`,
+# empty or null, and a feature without metadata (an older reader, a legacy stroke) says nothing.
+META_RUNWAY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
+META_HANDS = ('MD', 'MG')
+META_PHASES = ('departure', 'arrival', 'mixed')
+META_TYPES = ('all', 'glider', 'helicopter', 'powered-aircraft')
+META_SCOPES = ('default-all', 'explicit')
+META_FEET = 60000
+MAX_META_RUNWAYS = 8
+
+
+def _listed(values, allowed):
+    return sorted({v for v in values if isinstance(v, str) and v in allowed}) if isinstance(values, list) else []
+
+
+def _one_height(rows, key):
+    """The one value of `key` among the altitude readings of a track (integers from 0 to 60 000 feet), or None when the reader gives none or several: never a choice between two."""
+    found = {r[key] for r in rows if isinstance(r, dict) and type(r.get(key)) is int and 0 <= r[key] <= META_FEET} if isinstance(rows, list) else set()
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def meta_of(f):
+    """What the reader read about the drawn track `f`, as the closed record of the kept file: { runways, hands, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }."""
+    m = f.get('metadata') if isinstance(f.get('metadata'), dict) else {}
+    runways = sorted({r for r in m['runways'] if isinstance(r, str) and META_RUNWAY.fullmatch(r)}) if isinstance(m.get('runways'), list) else []
+    rows = m.get('altitudes')
+    return {'runways': runways[:MAX_META_RUNWAYS], 'hands': _listed(m.get('hands'), META_HANDS), 'phase': m['phase'] if m.get('phase') in META_PHASES else 'unknown',
+            'aircraftTypes': _listed(m.get('aircraftTypes'), META_TYPES), 'aircraftScope': m['aircraftScope'] if m.get('aircraftScope') in META_SCOPES else 'default-all',
+            'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': _one_height(rows, 'altitudeFt'), 'heightFt': _one_height(rows, 'heightFt')}
+
+
 def tracks_of(p):
-    """The candidates of one page as compact JSON, [[id, [[[u, v], …], …]], …] in the reader's frame; None when they are not kept (no calage, the reader gave up, a bound passed): never cut, never « none »."""
+    """The candidates of one page as compact JSON, [[id, [[[u, v], …], …], meta], …] in the reader's frame (`meta`: what the reader read about the track, `meta_of`); None when they are not kept (no calage, the reader gave up, a bound passed): never cut, never « none »."""
     if not isinstance(p, dict) or not isinstance(p.get('calibration'), dict) or not isinstance(p.get('features'), list):
         return None
     if len(p.get('vectors') or []) > MAX_DRAWN or len(p['features']) > MAX_TRACKS:
@@ -114,7 +145,7 @@ def tracks_of(p):
             points += sum(len(s) for s in segments)
             if points > MAX_TRACK_POINTS:
                 return None
-            out.append([str(f['id'])[:96], segments])
+            out.append([str(f['id'])[:96], segments, meta_of(f)])
         return json.dumps(out, allow_nan=False, separators=(',', ':'))
     except (KeyError, TypeError, ValueError, IndexError):
         return None
