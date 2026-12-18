@@ -265,3 +265,5 @@ documentation | tools/report-vfr/vac_reviewed.py | changed | Explain entry-subpa
 documentation | tools/report-vfr/vac_auto.py | changed | Explain spaced published reference labels, native upright graticule fallback, original source proof and finite refusal rules; preserve positive calages and keep LFSB as technical debt. | SOG-0754
 
 documentation | tools/report-vfr/vac_drawn_tracks.py | changed | Explain source-only entry indications per runway and aircraft, exact fresh native-turn binding, unresolved runway candidates, and separate ZIP/helper/epoch-38 integration gates. | SOG-0754
+
+documentation | tools/report-vfr/vac_auto.py | changed | Explain page-local reference refusal evidence, preserved physical PDF numbering and incomplete-page absence safeguards. | SOG-0754

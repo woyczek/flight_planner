@@ -4000,3 +4000,15 @@ vac_graticule_labels.py under tools/report-vfr/. They must all be included in
 the ZIP and reviewed fingerprints. The integrator's acceptance of epoch 36
 alone does not classify epoch 38 as readable. This author change modifies no
 ZIP manifest or launcher acceptance table.
+
+#### Page-local automatic reference refusals
+
+Automatic VAC text is bounded at 200,000 characters per physical PDF page.
+A longer page, or a reference-pair refusal, is skipped individually and reported
+in pageFailures (sha256, page, chartKind, closed reason page-text-bound or
+reference-pair-unread). quality.unreadPages retains the same evidence.
+The original expected page count and physical numbering remain unchanged:
+reporting points after a skipped page never acquire the preceding page number.
+Incomplete page coverage cannot prove absence. No truncated text is supplied
+to another detector. The automatic owner advances to epoch 39; consumer
+acceptance and ZIP registration remain separate integration responsibilities.

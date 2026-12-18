@@ -92,3 +92,11 @@ model/capture/geometry/metadata/word helpers AND vac_reference_pair.py plus
 vac_graticule_labels.py. AeroDB owns that integration and launcher acceptance;
 epoch 36 acceptance alone does not accept epoch 38. This source lot changes
 neither table and installs no output. See SPEC for exact paths and wire rules.
+
+### Page-local reference refusal
+
+A page above 200,000 text characters or with an unread reference-pair result
+is isolated, with source identity and a closed reason in pageFailures and
+quality.unreadPages. Later pages keep their physical PDF numbers. Source page
+coverage remains incomplete, so no circuit absence can follow from the skipped
+page. Automatic epoch 39 requires consumer-owned acceptance review.
