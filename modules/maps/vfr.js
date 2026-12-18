@@ -269,7 +269,9 @@ const pagesOf = r => Array.isArray(r.pages) ? r.pages : r.page ? [r.page] : [];
 const reportOf = v => (v?.points || []).filter(p => !p.role || p.role === 'reporting_point');
 /** SOG-0889 (a), l'ergonome (10/12) : l'avertissement et l'étiquette parlent de CE QUI EST DESSINÉ. 'extracted' : un élément extrait est montré (séquence, point ou sommet de la compilation VAC, son état, ses notes,
  *  ou le tour du fichier d'extraction) : la phrase entière et « VAC, à vérifier », même à côté d'un tracé relu (le plus prudent l'emporte) ; 'read' : seuls des tracés relus sont montrés : « La carte VAC fait foi. »
- *  et « VAC, relu » ; '' : rien d'extrait ni de relu (ou la compilation pas encore lue) : ni l'une ni l'autre. */
+ *  et « VAC, relu » ; 'found' (SOG-0957, l'ergonome, 18 déc. 2026) : le seul élément à vérifier, ce sont des tracés TROUVÉS par le lecteur (vacFound) : la fiche dit
+ *  « Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi. » (vfrLabelFound) et la carte « VFR, à vérifier » ; '' : rien d'extrait ni de relu (ou la
+ *  compilation pas encore lue) : ni l'une ni l'autre. */
 function vacTone(icao, v, map = false) {
   if (v === undefined) return ''; // la compilation n'est pas encore lue : on ne dit rien plutôt qu'« relu » un instant, puis « à vérifier »
   // map : l'étiquette de la CARTE, sur ce que la carte dessine (SOG-0946, l'ergonome, 18/12) — points et séquences selon la case « Points de report VFR »,
@@ -284,12 +286,18 @@ function vacTone(icao, v, map = false) {
     read = tracesOf(icao).filter(t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? pts : circ).length > 0,
     V = circuitVerdict(icao, true),
     hands = circ && V.vac.some(w => w.verdict !== 'unread');
+  // les tracés trouvés passent avant le fichier d'extraction (circuitVerdict : un seul dessin par terrain) : le XML n'est à vérifier que s'il est dessiné
+  const found = circ && !read && foundOf(icao).length > 0;
   if (v && (pts && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint')) || TX
       .vfrStatus[A
-        .status] || A.notes?.length || v.notes?.length) || circ && !read &&
-    (circuitsOf(icao).length || foundOf(icao).length) || hands && !V.validated)
+        .status] || A.notes?.length || v.notes?.length) || circ && !read && !found && circuitsOf(icao).length || hands && !V.validated)
     return 'extracted'; // un élément à vérifier : la VAC lue non validée en est un
+  if (found) return 'found'; // seuls des tracés trouvés sont à vérifier : leur phrase à eux (SOG-0957)
   return read && !hands ? 'read' : '';
+}
+/** La phrase de la fiche pour un ton de vacTone (SOG-0889 (a), SOG-0957). */
+function toneLabel(t) {
+  return t === 'read' ? TX.vfrLabelRead : t === 'found' ? TX.vfrLabelFound : TX.vfrLabel;
 }
 /** Points de report d'un terrain à montrer, une ligne par code (sans casse ni espaces) : ceux de la base, puis ceux des
  *  VAC qui n'y sont pas ; chacun avec ses restrictions lues dans les VAC. [{ id, code, name, lat, lon, restrictions,
@@ -490,7 +498,7 @@ function showAdCard(icao) {
   else {
     body = pts.length ? `<div><b>${esc(tt(TX.vfrPoints, { n: pts.length }))}</b>${heli ? ` <span class="f-muted">${esc(tt(TX.vfrLegend))}</span>` : ''}</div><ul class="mp-vfr-pts">${pts.map(p => `<li${p.id === c.focus ? ' class="mp-vfr-focus"' : ''}>${dot(p)}<b style="color:${MapsRender.vrpColor(p.id)}">${esc(p.code)}</b> ${esc(p.name)}${p.vacNm ? ` <span class="f-muted">(${esc(tt(TX.vfrVacOff, { n: nmTxt(p.vacNm) }))})</span>` : ''}${p.restrictions.length ? ` <span class="mp-vfr-warn">(${esc(p.restrictions.join(' ; '))})</span>` : ''}</li>`).join('')}</ul>` : `<p class="f-muted">${esc(tt(TX.vfrNone))}</p>`;
     // SOG-0957 (l'ergonome, 18 déc. 2026) : sans compilation, la phrase de la VAC suit aussi ce qui est extrait (tracés trouvés, mains lues, XML) : « à vérifier », pas seulement « relu »
-    if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>${(t => t ? `<p class="mp-vfr-warn">${esc(tt(t === 'read' ? TX.vfrLabelRead : TX.vfrLabel))}</p>` : '')(vacTone(icao, v))}`;
+    if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>${(t => t ? `<p class="mp-vfr-warn">${esc(tt(toneLabel(t)))}</p>` : '')(vacTone(icao, v))}`;
     else {
       const pages = ps => ps.length > 1 ? ` <span class="f-muted">(${esc(tt(TX.vfrPages, { p: ps.join(', ') }))})</span>` : page(ps[0]),
         seqs = seqsOf(v),
@@ -518,7 +526,7 @@ function showAdCard(icao) {
         accs = manual.map(p => p.accuracyM).filter(Number.isFinite),
         man = manual.length ? `<p class="f-muted">${esc(accs.length === manual.length ? tt(TX.vfrAccuracy, { n: manual.length, m: Math.max(...accs) }) : tt(TX.vfrManual, { n: manual.length }))}</p>` : '';
       const tone = vacTone(icao, v);
-      body += `${tone ? `<p class="mp-vfr-warn">${esc(tt(tone === 'read' ? TX.vfrLabelRead : TX.vfrLabel))}</p>` : ''}${st ? `<p><b>${esc(tt(st, { s: tt(TX.vfrScope[A.scope] || TX.vfrScope.partial) }))}</b></p>` : ''}${A.notes?.length ? `<ul class="mp-vfr-seq">${A.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${seqs.length ? `<div><b>${esc(tt(TX.vfrSeqCount, { r: seqs.length }))}</b>${part ? ` <span class="f-muted">${esc(tt(TX.vfrPart))}</span>` : ''}</div><ul class="mp-vfr-seq">${seqs.map(item).join('')}</ul>` : ''}${man}${v.notes?.length ? `<div><b>${esc(tt(TX.vfrNotes))}</b></div>${v.notes.map(n => `<details class="mp-vfr-note"><summary>${esc(n.title || tt(TX.vfrPage, { p: n.page }))}${page(n.page)}</summary><div>${esc(n.text)}</div></details>`).join('')}` : ''}`;
+      body += `${tone ? `<p class="mp-vfr-warn">${esc(tt(toneLabel(tone)))}</p>` : ''}${st ? `<p><b>${esc(tt(st, { s: tt(TX.vfrScope[A.scope] || TX.vfrScope.partial) }))}</b></p>` : ''}${A.notes?.length ? `<ul class="mp-vfr-seq">${A.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${seqs.length ? `<div><b>${esc(tt(TX.vfrSeqCount, { r: seqs.length }))}</b>${part ? ` <span class="f-muted">${esc(tt(TX.vfrPart))}</span>` : ''}</div><ul class="mp-vfr-seq">${seqs.map(item).join('')}</ul>` : ''}${man}${v.notes?.length ? `<div><b>${esc(tt(TX.vfrNotes))}</b></div>${v.notes.map(n => `<details class="mp-vfr-note"><summary>${esc(n.title || tt(TX.vfrPage, { p: n.page }))}${page(n.page)}</summary><div>${esc(n.text)}</div></details>`).join('')}` : ''}`;
     }
   }
   // piste et procédures choisies dans Carburant pour ce terrain (départ ou arrivée du vol), avec « Changer » ; la Carte ne les écrit jamais

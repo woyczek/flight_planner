@@ -1273,6 +1273,12 @@ export const TX = {
   vfrMap: ['VFR, à vérifier', 'VFR, to be checked', 'VFR, zu prüfen', 'VFR, a verificar'],
   // SOG-0889 (a), l'ergonome 10/12 : l'avertissement parle de ce qui est dessiné ; seuls des tracés relus montrés : la phrase courte et l'étiquette « relu » (« relu » et « à vérifier » côte à côte se contredisent)
   vfrLabelRead: ['La carte VAC fait foi.', 'The VAC chart prevails.', 'Maßgeblich ist die VAC-Karte.', 'La carta VAC es la que vale.'],
+  // SOG-0957 (l'ergonome, 18/12) : seuls des tracés TROUVÉS par le lecteur sont à vérifier (vacTone 'found') : la phrase dit ce qui est dessiné
+  vfrLabelFound: ['Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi.',
+    'Tracks extracted from the VAC chart, to be checked: the VAC chart prevails.',
+    'Aus der VAC-Karte entnommene Strecken, zu prüfen: maßgeblich ist die VAC-Karte.',
+    'Trazados extraídos de la carta VAC, a verificar: la carta VAC es la que vale.'
+  ],
   vfrMapRead: ['VFR, relu', 'VFR, reviewed', 'VFR, geprüft', 'VFR, revisado'],
   vfrNone: ['Aucun point de report VFR importé pour ce terrain.', 'No VFR reporting point imported for this aerodrome.',
     'Für diesen Flugplatz sind keine VFR-Meldepunkte importiert.', 'Ningún punto de notificación VFR importado para este aeródromo.'

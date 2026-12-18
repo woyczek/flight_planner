@@ -18743,7 +18743,8 @@ def k1924(c):
     kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND})
     c.eq([kinds, tags], [[], ['VFR, à vérifier']], 'the found tracks alone: no « non lu » line (red before: « Tour de piste non lu »), the tag « VFR, à vérifier » (red before: none)',
          what='found')
-    c.ok(len(warn) == 1 and warn[0].startswith('Extrait des cartes VAC'), str(warn), 'the card says why with the existing sentence of the VAC (vfrLabel), no new line', what='sentence')
+    c.ok(len(warn) == 1 and warn[0].startswith('Tracés extraits de la carte VAC'), str(warn), 'the card says why with the sentence of the found tracks (vfrLabelFound, '
+         'the ergonomist, 18 Dec 2026; K1926), no new line', what='sentence')
     c.ok(strokes[0] > 0 and strokes[1] == 0, str(strokes), 'drawn UNDER the sequences (red before: nothing drawn), nothing on top', what='drawn under')
     alone = strokes
     _d418_shots(c, 'K1924_found')
@@ -18796,4 +18797,29 @@ def k1925(c):
     c.js("() => { const S = window.__mp.S; S.theme = S.__k1925; return true }")
     c.eq([r[3] for r in dark], ['#81c784', '#f2f2f2', '#81c784', '#f2f2f2'], 'on a dark ground, the dark inks of the same table', what='dark')
     _d418_shots(c, 'K1925')
+    c.check_errors()
+
+
+# SOG-0957: the sentence of the card when only tracks FOUND by the reader are to be checked (the ergonomist, 18 Dec 2026), its four languages written here by hand
+_K1926_WARN = "() => [...document.querySelectorAll('.mp-vfr-warn')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())"
+_K1926_TX = "async () => (await import('/modules/maps/texts.js')).TX.vfrLabelFound"
+
+
+@case('K1926', 'SOG-0957: when the only things to check on an aerodrome are tracks found by the reader on its VAC, the card says « Tracés extraits de la carte VAC, à vérifier : '
+      'la carte VAC fait foi. » (four languages); beside an extracted element of the compiled VAC, the whole sentence stays; the tag of the Map stays « VFR, à vérifier »', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay: « Quand le terrain ne montre que des tracés trouvés, vfrLabel devient « Tracés extraits de la carte VAC, à vérifier : '
+           'la carte VAC fait foi. » Écris-la en quatre langues, avec un cas rouge. » Invented aerodrome and answers')
+def k1926(c):
+    kinds, _, strokes, tags = _k1924(c, {'found': _K1924_FOUND})
+    c.eq(c.js(_K1926_WARN), ['Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi.'], 'only found tracks to check: their own sentence '
+         '(red before: « Extrait des cartes VAC, à vérifier : ce n\'est pas l\'itinéraire publié, la carte VAC fait foi. », about sequences that are not drawn)', what='found only')
+    c.eq(tags, ['VFR, à vérifier'], 'the tag of the Map is unchanged', what='tag')
+    _d418_shots(c, 'K1926')
+    c.eq(c.js(_K1926_TX), ['Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi.', 'Tracks extracted from the VAC chart, to be checked: the VAC chart prevails.',
+                           'Aus der VAC-Karte entnommene Strecken, zu prüfen: maßgeblich ist die VAC-Karte.',
+                           'Trazados extraídos de la carta VAC, a verificar: la carta VAC es la que vale.'], 'the sentence in the four languages of the suite', what='languages')
+    _k1924(c, {'found': _K1924_FOUND, 'compiled': {'routes': [], 'points': [_D397_VAC_POINT], 'analysis': {}}})
+    c.eq(c.js(_K1926_WARN), ['Extrait des cartes VAC, à vérifier : ce n\'est pas l\'itinéraire publié, la carte VAC fait foi.'],
+         'a point of the compiled VAC is shown too: the whole sentence stays (the more cautious wins, D398)', what='mixed')
     c.check_errors()
