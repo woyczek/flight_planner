@@ -6,6 +6,9 @@ import collections
 import json
 import sys
 
+KEEP=2      # les graphes gardés d'une demande à la suivante (la base et la route libre) : celui de la route de tête et celui du niveau des alternatives
+COST_ONLY=('objective','fra_preference','_fuel_model')      # les champs que seul le coût des arêtes lit (planning.edge_cost) : les changer garde la structure du graphe
+
 
 def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=False,via=(),when=None,enable_fra=True,terminal=None):
     E=sys.modules[type(self).__module__]      # le module du moteur de CE Nav, lu à l'appel
@@ -20,8 +23,9 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
         return self._routing_cache[cache_key]
     import time
     if not hasattr(self,'_routing_base'):self._routing_base=collections.OrderedDict()
-    base_key=json.dumps([dep,arr,fl,radius,profile_options,allow_steps,strict,via,str(when),enable_fra,{k:v for k,v in cost_fields.items() if k not in ('_rad_avoid',)},sorted((getattr(self,'fra_floors',None) or {}).items())],sort_keys=True)      # SOG-0468 (1) : le graphe SANS les règles RAD (la construction, 1 à 3 s) ne dépend ni des interdictions ni des évitements : une reprise RAD ne le refait pas, elle n'applique que ses règles
+    base_key=json.dumps([dep,arr,fl,radius,profile_options,allow_steps,strict,via,str(when),enable_fra,{k:v for k,v in cost_fields.items() if k not in ('_rad_avoid',)+COST_ONLY},sorted((getattr(self,'fra_floors',None) or {}).items())],sort_keys=True)      # SOG-0468 (1) : le graphe SANS les règles RAD (la construction, 1 à 3 s) ne dépend ni des interdictions ni des évitements : une reprise RAD ne le refait pas, elle n'applique que ses règles
     base=self._routing_base.get(base_key)
+    if base is not None:self._routing_base.move_to_end(base_key)      # le plus récemment servi part en dernier
     if base is None:
         if DEADLINE is not None and time.perf_counter()>DEADLINE:raise interrupted(round(SEARCH_CAP_S))      # SOG-0524 : plus de graphe écarté « faute de temps » (la réponse dépendait de la charge du poste) : seul le garde-fou de temps interrompt
 
@@ -48,6 +52,7 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
     def relevant_rules(a,b,e):
         return point_rules.get(a,[])+point_rules.get(b,[])+segment_rules.get((e['route'],a,b),[])+procedure_rules.get(e.get('procedure_id'),[])
     if base is None:
+        self.__dict__.get('_routing_costed',{}).clear()      # le coût d'un ancien graphe ne reste pas pendant qu'on construit le nouveau
         if dep==arr: raise ValueError('Choisir deux aérodromes différents.')
         if dep not in self.ads or arr not in self.ads: raise ValueError('Aérodrome absent d’AeroDB : '+(dep if dep not in self.ads else arr))
         a,b=self.resolve(dep),self.resolve(arr); g=self.graph(None if (allow_steps or strict) else fl)
@@ -60,8 +65,9 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
                 self._fra_graph_cache[key]=self.fra.graph(g,dep,arr,fl,when,via,allow_steps,terminal.get('search_density','normal'))
                 if not hasattr(self,'_fra_discards'):self._fra_discards={}
                 self._fra_discards[key]=list(self.fra.discards)
-                if len(self._fra_graph_cache)>1:
+                while len(self._fra_graph_cache)>KEEP:
                     old=next(iter(self._fra_graph_cache));self._fra_graph_cache.pop(old);self._fra_discards.pop(old,None)
+            else:self._fra_graph_cache[key]=self._fra_graph_cache.pop(key)      # le plus récemment servi part en dernier
             fra_disc=list(getattr(self,'_fra_discards',{}).get(key,[]))
             g=dict(self._fra_graph_cache[key])      # chaque liste est refaite plus bas (filtre de niveau) avant tout ajout : le dictionnaire seul est copié
         if terminal.get('unable_rnav'):
@@ -141,11 +147,16 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
                 edge=dict(route='DCT',kind='VIA_AD',nm=distance,connector=True,overflight=ident,lower=0,upper=fl*100)
                 g.setdefault(waypoint,[]).append((key,edge))
                 g.setdefault(key,[]).append((waypoint,edge))
-        cost=planning.edge_coster(terminal);g={u:[(v,{**e,'_cost':cost(e)}) for v,e in es] for u,es in g.items()}
         base=(g,used_procs,a,b,restricted,capped_any,fra_disc)
         self._routing_base[base_key]=base
-        if len(self._routing_base)>1:self._routing_base.popitem(last=False)
+        while len(self._routing_base)>KEEP:self._routing_base.popitem(last=False)
     g,used_procs,a,b,restricted,capped_any,fra_disc=base
+    costed=self.__dict__.setdefault('_routing_costed',{})      # le coût des arêtes, pour CE graphe et ces champs de coût : une retouche de coût seul garde la structure
+    cost_key=json.dumps([cost_fields.get(k) for k in COST_ONLY],sort_keys=True)
+    if costed.get('base') is not g or costed.get('key')!=cost_key:
+        costed.clear();cost=planning.edge_coster(terminal)
+        costed.update(base=g,key=cost_key,graph={u:[(v,{**e,'_cost':cost(e)}) for v,e in es] for u,es in g.items()})
+    g=costed['graph']
     # Apply RAD after SID/STAR and all connectors have been inserted. A rule
     # on a procedure point must affect path finding, not only final checking.
     out={};nodes=self.nodes;pk,sk,rk=set(point_rules),set(segment_rules),set(procedure_rules);ruled=bool(pk or sk or rk)      # une arête qu'aucune règle ne touche passe telle quelle

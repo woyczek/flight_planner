@@ -314,7 +314,7 @@ RULES = [
     ('tools/route_core/', ['K1990', 'K1991'], 'The Rust core of the route engine: its answers equal the Python engine on invented data'),
     ('tools/regen/route.py', ['I', 'K1642'], 'SOG-0908 b: route/compute accepts the closed parity form and answers it without a search'),
     ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326', 'K1993'], 'The route engine: the position of a point is judged by its bounds'),
-    ('tools/route_engine/graph_build.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326', 'K1993'], 'The graph of a request (Nav.routing_graph): the network at the level, free route, procedures, connectors, costs, RAD bands'),
+    ('tools/route_engine/graph_build.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326', 'K1993', 'K1994'], 'The graph of a request (Nav.routing_graph): the network at the level, free route, procedures, connectors, costs, RAD bands'),
     ('tools/route_engine/flight_profile.py', ['K1213', 'K1214', 'K1218', 'K1326'], 'The reason for a level outside the bounds of a leg (SOG-0779), the aerodrome elevation (SOG-0805)'),
     ('tools/route_engine/recovery.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1326'], 'The recovery proposals and the connection gaps of a refused route'),
     ('tools/route_engine/findings.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1213', 'K1214', 'K1313', 'K1314'], 'The codes and values of the findings of the route check (SOG-0788)'),

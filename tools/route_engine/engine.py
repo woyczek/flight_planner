@@ -296,7 +296,7 @@ class Nav:
         return key in incident
 
     def release_graph_caches(self):
-        for name in ['_fra_graph_cache','_fra_discards','_routing_cache','_routing_base','_fra_recovery_graph_cache','_turn_cache']:
+        for name in ['_fra_graph_cache','_fra_discards','_routing_cache','_routing_base','_routing_costed','_fra_recovery_graph_cache','_turn_cache']:
             cache=getattr(self,name,None)
             if cache is not None:cache.clear()
         if getattr(self,'fra',None):self.fra.release()      # SOG-0587 : les voisins de route libre du clic

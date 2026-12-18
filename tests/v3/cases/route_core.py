@@ -8,6 +8,9 @@ Rules covered
   * K1993 the speed of the Python engine changes no answer: the costs of a whole graph read once per request are the costs of
     planning.edge_cost (same numbers, same types, same errors), and the cycle collector paused during one computation is always
     given back (after an answer, after an error, and left off when it was off).
+  * K1994 a tweak of the pilot that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the
+    graph: those fields are read by the cost of an edge only, never by what builds the graph; the graphs kept from one request to the
+    next stay bounded.
 """
 import sys
 
@@ -212,3 +215,25 @@ def k1993(c):
         (gc.enable if was else gc.disable)()
     c.eq((first, seen, after, after_error, still_off), ({'ok': True}, [False, False, False], True, True, True),
          'paused during the computation, given back after an answer and after an error, left off when it was off', what='collector')
+
+
+@case('K1994', 'Route engine, the loop of the pilot: a tweak that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the graph built for the request before — those fields are read by planning.edge_cost only, never by what builds the graph (graph_build, terminal_gates, procedures, free route); the graphs kept from one request to the next stay bounded (two)',
+      'K', static=True, tags=('route-core',),
+      rule='The user (18 Dec 2026): the unit is the loop of the pilot, a dozen tweaks compared, not one computation; a speed-up never changes an answer')
+def k1994(c):
+    import inspect
+    import re
+    engine, rust_core = _engine()
+    from route_engine import graph_build, planning, procedures, fra
+    read = set(re.findall(r"request\.get\('(\w+)'", inspect.getsource(planning.edge_cost)))
+    c.eq(sorted(read - {'speed_kt'}), sorted(graph_build.COST_ONLY), 'the fields only the cost reads are exactly COST_ONLY (speed_kt also shapes the terminal connectors: it stays in the key of the structure)', what='cost fields')
+    build = inspect.getsource(graph_build.build)
+    build = build.replace(build[build.index('cost_fields={'):build.index('\n', build.index('cost_fields={'))], '')
+    builders = {'graph_build.build': build, 'Nav.terminal_gates': inspect.getsource(engine.Nav.terminal_gates), 'Nav.bridge_gap': inspect.getsource(engine.Nav.bridge_gap),
+                'Nav.no_network_anchor': inspect.getsource(engine.Nav.no_network_anchor), 'procedures.add_graph': inspect.getsource(procedures.Catalog.add_graph),
+                'fra.graph': ''.join(inspect.getsource(k.graph) for k in vars(fra).values() if isinstance(k, type) and 'graph' in vars(k))}
+    c.eq(sorted(k for k, v in builders.items() if 'def ' not in v), [], 'every builder is read', what='read')
+    found = sorted((name, f) for name, src in builders.items() for f in graph_build.COST_ONLY if "'" + f + "'" in src)
+    c.eq(found, [], 'nothing that builds the graph reads a field of the cost only', what='structure')
+    c.eq((graph_build.KEEP, 'move_to_end' in build, 'while len(self._routing_base)>KEEP' in build, 'while len(self._fra_graph_cache)>KEEP' in build), (2, True, True, True),
+         'two graphs kept (the head route and the level of the alternatives), the least recently served goes first', what='bounded')
