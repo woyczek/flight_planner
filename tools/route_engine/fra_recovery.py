@@ -3,7 +3,7 @@ Only physical nodes receive proposed bridges. FRA I states cannot be entered or
 left via these bridges: source E/X/A/D gateways remain mandatory.
 """
 import collections,datetime as dt,math
-from . import engine,planning,geo   # SOG-0081 : imports relatifs ; SOG-0468 (3) : geo.R_NM
+from . import engine,planning,geo,graph_build   # SOG-0081 : imports relatifs ; SOG-0468 (3) : geo.R_NM
 
 def project(p,a,b):
     # A planar longitude/latitude projection wrongly displaced the corridor by
@@ -26,11 +26,12 @@ def build(request,nav,rad,anchors,samples,required_area=None,prepare_only=False)
     cache_key=engine.json.dumps([dep,arr,fl,via,when.isoformat(),samples,{k:request.get(k) for k in ['objective','fra_preference','speed_kt','climb_fpm','descent_fpm','_fuel_model']}],sort_keys=True)
     if not hasattr(nav,'_fra_recovery_graph_cache'):nav._fra_recovery_graph_cache={}
     if cache_key not in nav._fra_recovery_graph_cache:
-        cached=next((graph for key,graph in nav._fra_graph_cache.items() if key[:5]==(dep,arr,fl,True,tuple(via)) and key[5]==when.isoformat(timespec='minutes')),None)
+        last=next(reversed(nav._fra_graph_cache),None)      # le graphe de route libre le plus récemment servi, LUI seul : celui que le moteur gardait quand il n'en gardait qu'un (graph_build.KEEP)
+        cached=nav._fra_graph_cache[last] if last is not None and last[:5]==(dep,arr,fl,True,tuple(via)) and last[5]==when.isoformat(timespec='minutes') else None
         if cached is None:
             cached=nav.fra.graph(nav.graph(None),dep,arr,fl,when,via,True)
             nav._fra_graph_cache[(dep,arr,fl,True,tuple(via),when.isoformat(timespec='minutes'),'normal')]=cached
-            if len(nav._fra_graph_cache)>1:nav._fra_graph_cache.pop(next(iter(nav._fra_graph_cache)))
+            while len(nav._fra_graph_cache)>graph_build.KEEP:nav._fra_graph_cache.pop(next(iter(nav._fra_graph_cache)))
         source=cached
         # Limit the regional graph to a corridor around every imposed portion.
         near_cache={};projection_cache={}
