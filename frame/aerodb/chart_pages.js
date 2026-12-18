@@ -1246,7 +1246,10 @@
       },
       held = D_SURE.some(k => own(res, k)),
       keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated'].concat(held ? D_SURE :
-      []);
+      [], own(res, 'tracks') ? ['tracks'] : []); // les mots sur les tracés (SOG-0960), absents quand il n'y en a pas
+    const tr = res.tracks; // { toExport, exported, delivered } : les trois comptes ou rien
+    if (own(res, 'tracks') && !(plain(tr) && Object.keys(tr).length === 3 && ['toExport', 'exported', 'delivered'].every(k => int(tr[k],
+        0, 1e6)))) return bad;
     if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res
       .repo !== 'boolean' || !
       plain(res.dropped) || Object.keys(res
@@ -1266,6 +1269,11 @@
       entries: rows,
       truncated: res.truncated,
       ...Object.fromEntries((held ? D_SURE : []).map(k => [k, res[k]])),
+      ...(own(res, 'tracks') ? {
+        tracks: {
+          ...tr
+        }
+      } : {}),
       dropped: {
         ...res.dropped
       }
@@ -1310,9 +1318,12 @@
             verb: 'charts-verdict',
             args
           }); // 400 « invalid » : un lanceur d'avant ce canal pour l'export (rien n'est écrit) : le travail
-        return plain(r) && r.ok === true && int(r.written, 1, 1e6) ? {
+        return plain(r) && r.ok === true && (int(r.written, 1, 1e6) || r.written === 0 && int(r.tracks, 1, 1e6)) ? {
           ok: true,
-          written: r.written
+          written: r.written,
+          ...(own(r, 'tracks') && int(r.tracks, 1, 1e6) ? {
+            tracks: r.tracks
+          } : {})
         } : {
           ok: false,
           reason: plain(r) && r.ok === false && D_REASONS.includes(r.reason) ? r.reason : 'unavailable',

@@ -7907,3 +7907,87 @@ def k1919(c):
     out = _cp_run(c, "const e=x=>CP.accept({ok:true,present:true,built:'2026-12-18T08:48:40Z',pages:[{sha256:'" + s + "',page:1,aerodrome:'LFXA',genres:['VAC'],title:'t',titleFrom:'page',genreFrom:'review',state:'current',georef:null,...x}]},'LFXA');"
                     "const r=[undefined,'good','bad','odd',true].map(v=>{const o=e(v===undefined?{}:{tracks:v});return [o.state,o.pages?.[0]?.tracks??null];});return r;")
     c.eq(out, [['ok', None], ['ok', 'good'], ['ok', 'bad'], ['refused', None], ['refused', None]], 'the page of the frame takes `tracks` good | bad and nothing else', what='frame page')
+
+
+@case('K1950', 'The verdict of the tracks goes in the export too (SOG-0960, slice B), in a file of its own: `chart_tracks.json` in the folder of the charts (the export) and in frame/aerodb/ (what is delivered), `{ schema, tracks: [{ sha256, page, icao, verdict }] }`, '
+      'sorted, canonical, bounded and strictly revalidated on every read, nothing copied as it is; the owner\'s own word wins over a delivered one, a delivered word applies to the SAME sha256 only, a file that cannot be read is never written over, '
+      'the gesture « livrer » writes it with the calages (and alone when only it is new), the list counts it, an older export without it reads as today, and a file written by the pilot holds no page that is not a current VAC page',
+      'K', tags=('chart-pages',), static=True, rule='The user (18 Dec 2026, relayed by the ergonomist): « oui, dans l\'export aussi »; Sécurisation: same rules as the verdict file, a received « bad » applies with the same sha256 only')
+def k1950(c):
+    import charts_delivery as D
+    import charts_tracks as T
+    import charts_verdict as CV
+    A = _mod()
+    RJ = _verbs()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, _check_read = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    s, s2, s3 = sha('trk'), sha('other'), sha('reissued')
+    row = lambda sha_, page, verdict, icao='LFXA': {'sha256': sha_, 'page': page, 'icao': icao, 'verdict': verdict}  # noqa: E731
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda sha_, page, **kw: entry(A, **{'sha256': sha_, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000, **kw})  # noqa: E731
+        pages = sorted([mk(s, 1), mk(s, 2), mk(s2, 1), mk(sha('iac'), 1, genres=['IAC'])], key=lambda x: (x['aerodrome'], x['sha256'], x['page']))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        tracks = lambda: {(p['sha256'], p['page']): p.get('tracks') for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}  # noqa: E731
+        c.eq((T.EXPORT, T.suite_path()), ('chart_tracks.json', D.suite_path().replace('chart_verdicts.json', 'chart_tracks.json')), 'the name, the same under the folder of the charts and in the suite', what='names')
+        # the form: canonical bytes, read back whole
+        body = T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'good'}, (s2, 1): {'icao': 'LFXA', 'verdict': 'bad'}})
+        c.eq(json.loads(body), {'schema': 1, 'tracks': [row(*sorted([(s, 1, 'good'), (s2, 1, 'bad')], key=lambda x: x[0])[0]), row(*sorted([(s, 1, 'good'), (s2, 1, 'bad')], key=lambda x: x[0])[1])]}, 'sorted by (sha256, page), only the four fields', what='form')
+        back = T.parse(body)
+        c.eq((back['refused'], back['dropped'], sorted(back['entries'])), (None, 0, sorted([(s, 1), (s2, 1)])), 'read back whole', what='parse')
+        bad = [row(s, 1, 'good'), {**row(s, 2, 'good'), 'at': 'x'}, row(s, 3, 'manual'), row(s, 0, 'good'), row('x', 1, 'good'), row(s, 4, 'good', 'lfxa'), row(s, 1, 'bad'), 'text', row(s2, 2, 'bad')]
+        got = T.parse(json.dumps({'schema': 1, 'tracks': bad}).encode())
+        c.eq((sorted(got['entries']), got['dropped']), ([(s, 1), (s2, 2)] if (s, 1) < (s2, 2) else [(s2, 2), (s, 1)], 7), 'a row that is not of the form, a key twice, a word of the calage: left out and counted; the first of a key stays', what='rows')
+        c.eq([T.parse(x)['refused'] for x in (b'not json', json.dumps({'schema': 2, 'tracks': []}).encode(), json.dumps({'schema': 1, 'tracks': [], 'x': 1}).encode(), json.dumps({'schema': 1}).encode(), b'')], ['unreadable'] * 5, 'not strict JSON of the schema: refused whole', what='refused')
+        with open(D.suite_path().replace('chart_verdicts.json', 'chart_tracks.json'), 'wb') as f:
+            f.write(b'x' * (T.MAX_FILE_X + 1))
+        c.eq((T.read_delivered()['refused'], T.of(d.root)), ('too-large', {}), 'too big: refused BEFORE the parse, and read as nothing delivered', what='too large')
+        os.remove(T.suite_path())
+        c.eq(T.read_delivered(), {'entries': {}, 'dropped': 0, 'refused': None}, 'absent: nothing delivered', what='absent')
+        # a delivered word applies to the same sha256; the owner's own wins
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'bad'}, (s2, 1): {'icao': 'LFXA', 'verdict': 'good'}, (s3, 1): {'icao': 'LFXA', 'verdict': 'bad'}}))
+        c.eq(tracks(), {(s, 1): 'bad', (s, 2): None, (s2, 1): 'good', (sha('iac'), 1): None}, 'delivered: the pages of the same hash say it; a hash that is not in the index (a reissued VAC) changes nothing', what='delivered')
+        r = ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
+        c.eq((r['ok'], r['card']['tracks'], tracks()[(s, 1)]), (True, 'good', 'good'), 'the owner\'s own word wins over the delivered one', what='own wins')
+        c.eq(ask({'action': 'tracks-withdraw', 'sha256': s2, 'page': 1, 'icao': 'LFXA'}), {'ok': False, 'reason': 'delivered'}, 'a delivered word is not the owner\'s to take back here: said, nothing written', what='withdraw delivered')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'bad'})
+        # the plan and the gesture
+        seen = D.delivery(d.root)
+        c.eq(seen['tracks'], {'toExport': 2, 'exported': 0, 'delivered': 3}, 'the list counts: 2 new words (page 1 changed, page 2 new), 3 delivered', what='plan')
+        c.eq(seen['toExport'], 0, 'the count of the calages is not touched', what='calage counts')
+        export = d.path(*A.FOLDER, T.EXPORT)
+        r = D.deliver(d.root)
+        c.eq({k: r.get(k) for k in ('ok', 'written', 'tracks')}, {'ok': True, 'written': 0, 'tracks': 2}, 'only the tracks are new: they alone are written', what='deliver')
+        c.eq(os.path.exists(d.path(*A.FOLDER, D.NAME)), False, 'and the export of the calages is not made', what='no calage export')
+        with open(export, 'rb') as f:
+            out = T.parse(f.read())
+        c.eq({k: v['verdict'] for k, v in out['entries'].items()}, {(s, 1): 'good', (s, 2): 'bad', (s2, 1): 'good', (s3, 1): 'bad'}, 'the export holds what is delivered and the owner\'s words, the owner\'s over the delivered one', what='export')
+        c.eq((D.deliver(d.root), D.delivery(d.root)['tracks']), ({'ok': False, 'reason': 'nothing'}, {'toExport': 0, 'exported': 2, 'delivered': 3}), 'again: nothing new, the two are counted as exported', what='again')
+        # a word on a page that is no longer a current VAC page is pruned at the next write, never exported
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, sorted([mk(s, 1), mk(sha('new'), 1)], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+        ask({'action': 'tracks-set', 'sha256': sha('new'), 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
+        c.eq(sorted(T.load(d.root)), sorted([(s, 1), (sha('new'), 1)]), 'the next write drops the words of pages that are no longer current', what='pruned')
+        # a file that cannot be read is never exported over
+        with open(d.path(*A.FOLDER, T.NAME), 'wb') as f:
+            f.write(b'not json')
+        before = open(export, 'rb').read()
+        c.eq((D.deliver(d.root).get('ok'), open(export, 'rb').read() == before), (False, True), 'the verdict file cannot be read: nothing is exported, the export stays', what='unreadable')
+    finally:
+        D.ROOT = saved
+        d.close()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    out = _cp_run(c, "const ok={ok:true,repo:true,dropped:{local:0,delivered:0,export:0},toExport:0,exported:0,delivered:0,localOnly:0,entries:[],truncated:0};"
+                  "const a=[ok,{...ok,tracks:{toExport:2,exported:1,delivered:3}},{...ok,tracks:{toExport:2,exported:1}},{...ok,tracks:{toExport:-1,exported:0,delivered:0}},{...ok,tracks:{toExport:1,exported:0,delivered:0,x:1}}].map(x=>CP.acceptDelivery(x));"
+                  "return a.map(x=>[x.state,x.tracks||null]);")
+    c.eq(out, [['ok', None], ['ok', {'toExport': 2, 'exported': 1, 'delivered': 3}], ['refused', None], ['refused', None], ['refused', None]], 'the plan of the frame takes the three counts of the tracks, all or none', what='frame plan')

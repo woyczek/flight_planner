@@ -6,10 +6,16 @@ The word of the owner on ONE page of ONE chart (the key: the SHA-256 of the whol
   · the file (`verdict_tracks.json`, in the folder of the chart file, never in the repository) is a file of its own, as `verdict_calages.json` is: an older copy of the launcher ignores it, where it would
     drop a verdict that had one key more. At most 1 MiB and 20 000 rows, sorted, canonical JSON; untrusted data on every read (bounded before the parse, strict, every row revalidated, an invalid one
     left out); a file that cannot be read is never written over.
+  · the EXPORT (slice B): `chart_tracks.json`, one name for two files as `chart_verdicts.json` has — the export in the folder of the charts, written by the gesture « livrer » (tools/charts_delivery.py `deliver`) and
+    copied by the author's session to frame/aerodb/, where it is the DELIVERED file. Form `{ schema: 1, tracks: [{ sha256, page, icao, verdict }] }`: no date, no path, no author; sorted by (sha256, page), canonical JSON, at most
+    MAX_X rows and MAX_FILE_X bytes; read as untrusted data on every workstation (bounded before the parse, strict, every row revalidated, a row that is not taken left out and counted, nothing copied as it is). The export is
+    COMPLETE: what is delivered plus the owner's words on CURRENT VAC pages (the owner's wins). A delivered word applies to the SAME sha256 and page only (the key), whatever the aerodrome it says; the owner's own always wins. A delivered
+    word is not taken back here (`delivered`): the owner changes it, or a later delivery does. Older copies and exports without the file read as today.
   · writing: the one writer of tools/charts_verdict.py (the same lock, the same atomic replacement), on the atomic channel (tools/atomic_gestures.py): never refused for a reading in the background.
 Standard library only; the arguments are strict."""
 import json
 import os
+import stat
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +26,10 @@ import aero_charts as AC
 import charts_verdict as CV
 
 NAME = 'verdict_tracks.json'
+EXPORT = 'chart_tracks.json'      # the export (folder of the charts) and the delivered file (frame/aerodb/)
+SCHEMA = 1
+MAX_X = 20000
+MAX_FILE_X = 4 * 1024 * 1024
 VERDICTS = ('good', 'bad')
 MAX_FILE = 1024 * 1024
 MAX_ENTRIES = 20000
@@ -78,9 +88,11 @@ def load(data):
     return out
 
 
-def of(data):
-    """`{ (sha256, page): 'good' | 'bad' }`: what the cards and the pages say; `{}` when the file cannot be taken."""
-    return {k: v['verdict'] for k, v in (load(data) or {}).items()}
+def of(data, root=None):
+    """`{ (sha256, page): 'good' | 'bad' }`: what the cards and the pages say: the words delivered with the suite, then the owner's own over them; `{}` for a file that cannot be taken."""
+    out = {k: v['verdict'] for k, v in read_delivered(root)['entries'].items()}
+    out.update({k: v['verdict'] for k, v in (load(data) or {}).items()})
+    return out
 
 
 def _body(held):
@@ -111,11 +123,14 @@ def run(job, args, ctx):
         if held is None:      # a file that cannot be read is never replaced behind the owner's back
             return {'ok': False, 'reason': 'unreadable'}
         if args['action'] == 'tracks-withdraw':
-            if key not in held:
-                return {'ok': False, 'reason': 'unknown'}
+            if key not in held:      # a word that comes from the suite is not the owner's to take back: said, nothing written
+                return {'ok': False, 'reason': 'delivered' if key in read_delivered(ctx.get('root'))['entries'] else 'unknown'}
             del held[key]
         else:
             held[key] = {'icao': args['icao'], 'verdict': args['verdict'], 'at': CV._now()}
+        current = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
+        for k in [k for k, v in held.items() if k not in current or current[k]['aerodrome'] != v['icao'] or not set(current[k]['genres']) & set(VAC_GENRES)]:
+            del held[k]      # a word of a page that is no longer a current VAC page (a build changes the hash) goes at the next write
         if len(held) > MAX_ENTRIES:
             return {'ok': False, 'reason': 'too-many'}
         why = CV._replace(data, NAME, _body(held), MAX_FILE)
@@ -124,3 +139,123 @@ def run(job, args, ctx):
         return {'ok': True, 'card': CV._card(data, doc, key)}
     finally:
         CV._WRITE.release()
+
+
+# ---- the export and the delivered file (slice B) -------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def suite_path(root=None):
+    """The delivered file: a fixed place under the suite (the same folder as the delivered calages)."""
+    import charts_delivery as D
+    return os.path.join(root or D.ROOT, 'frame', 'aerodb', EXPORT)
+
+
+def body_of(entries):
+    """The canonical bytes of the file: `entries` = { (sha256, page): { icao, verdict } }."""
+    rows = [{'sha256': s, 'page': n, 'icao': entries[(s, n)]['icao'], 'verdict': entries[(s, n)]['verdict']} for s, n in sorted(entries)]
+    return json.dumps({'schema': SCHEMA, 'tracks': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+
+
+def parse(raw):
+    """`{ entries: { (sha256, page): { icao, verdict } }, dropped, refused }` of the bytes of a file: never an exception. `refused`: `unreadable` (not strict JSON of our schema). A row that is not
+    taken, or a key already there, is left out and counted in `dropped`."""
+    out = {'entries': {}, 'dropped': 0, 'refused': None}
+    try:
+        doc = AC._strict(raw, MAX_FILE_X)
+        AC._exact(doc, ('schema', 'tracks'))
+        if type(doc['schema']) is not int or doc['schema'] != SCHEMA or not isinstance(doc['tracks'], list):
+            raise AC.Refused('bad-schema')
+    except AC.Refused:
+        out['refused'] = 'unreadable'
+        return out
+    for x in doc['tracks'][:MAX_X]:
+        try:
+            AC._exact(x, ('sha256', 'page', 'icao', 'verdict'))
+            AC._text(x['sha256'], AC.SHA, 64)
+            AC._text(x['icao'], AC.ICAO, 5)
+            AC._int(x['page'], 1, AC.MAX_PAGE)
+            if x['verdict'] not in VERDICTS:
+                raise AC.Refused('bad-value')
+        except AC.Refused:
+            out['dropped'] += 1
+            continue
+        key = (x['sha256'], x['page'])
+        if key in out['entries']:
+            out['dropped'] += 1
+        else:
+            out['entries'][key] = {'icao': x['icao'], 'verdict': x['verdict']}
+    out['dropped'] += max(0, len(doc['tracks']) - MAX_X)
+    return out
+
+
+def _read(path):
+    """The file at `path` as untrusted data: absent is empty; a link, a file that is not a regular one, a file too big (refused BEFORE the parse): `refused`."""
+    empty = lambda why=None: {'entries': {}, 'dropped': 0, 'refused': why}      # noqa: E731
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return empty()
+    except OSError:      # there, but not to be looked at now: never taken for « nothing delivered »
+        return empty('unreadable')
+    if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & AC.REPARSE:
+        return empty('bad-file')
+    if st.st_size > MAX_FILE_X:
+        return empty('too-large')
+    try:
+        return parse(AC._read_file(path, MAX_FILE_X))
+    except (AC.Refused, OSError):
+        return empty('unreadable')
+
+
+def read_delivered(root=None):
+    return _read(suite_path(root))
+
+
+def read_export(data):
+    try:
+        if not AC._chain_ok(data, AC.FOLDER):
+            return {'entries': {}, 'dropped': 0, 'refused': 'bad-file'}
+    except OSError:
+        return {'entries': {}, 'dropped': 0, 'refused': 'bad-file'}
+    return _read(os.path.join(AC._under(data, AC.FOLDER), EXPORT))
+
+
+def export_plan(data, pages, root=None):
+    """What the next export of the tracks holds: `{ ok: True, final, toExport, exported, delivered }` — `final` = what is delivered, then the owner's words on the CURRENT VAC pages of `pages` ({ (sha256, page): entry })
+    over it; `toExport` the words that are new (not delivered as they are, not yet in the export), `exported` those already in the export, `delivered` the rows of the delivered file. `{ ok: False, reason, cause }` when the
+    owner's file or the delivered one cannot be taken (an export made without them would take words away): `cause` = [{ file, why }] in the closed words of the plan of the calages."""
+    mine, delivered, export = load(data), read_delivered(root), read_export(data)
+    cause = []
+    if mine is None:
+        cause.append({'file': 'verdicts', 'why': 'unreadable'})
+    if delivered['refused'] or delivered['dropped']:
+        cause.append({'file': 'delivered', 'why': delivered['refused'] or 'unreadable'})
+    if cause:
+        return {'ok': False, 'reason': 'unavailable', 'cause': cause}
+    final = dict(delivered['entries'])
+    for key, x in mine.items():
+        e = pages.get(key)
+        if e is not None and e['aerodrome'] == x['icao'] and set(e['genres']) & set(VAC_GENRES):
+            final[key] = {'icao': x['icao'], 'verdict': x['verdict']}
+    new = [k for k, x in final.items() if delivered['entries'].get(k) != x]
+    done = [k for k in new if export['entries'].get(k) == final[k]]
+    return {'ok': True, 'final': final, 'toExport': len(new) - len(done), 'exported': len(done), 'delivered': len(delivered['entries'])}
+
+
+def write_export(data, plan):
+    """The export file of the plan, atomically in the folder of the charts: `{ ok: True, bytes, sha256 }` or `{ ok: False, reason }` (`too-many`, `too-large`, `invalid`, `bad-file`, `unavailable`, `unwritable`, `busy`)."""
+    import hashlib
+    if len(plan['final']) > MAX_X:
+        return {'ok': False, 'reason': 'too-many'}
+    body = body_of(plan['final'])
+    back = parse(body)
+    if len(body) > MAX_FILE_X:
+        return {'ok': False, 'reason': 'too-large'}
+    if back['refused'] or back['dropped'] or body_of(back['entries']) != body:
+        return {'ok': False, 'reason': 'invalid'}
+    if not CV._WRITE.acquire(timeout=CV.WAIT_S):
+        return {'ok': False, 'reason': 'busy'}
+    try:
+        why = CV._replace(data, EXPORT, body, MAX_FILE_X)
+    finally:
+        CV._WRITE.release()
+    return {'ok': False, 'reason': why} if why else {'ok': True, 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}

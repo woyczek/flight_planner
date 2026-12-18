@@ -188,7 +188,7 @@ def context(data, root=None, known=None):
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
     lost = {'verdicts': known.get('lost', []), 'export': exp.get('lost', []), 'delivered': deliv.get('lost', [])}
     return {'lost': lost, 'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
-            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'tracks': CT.of(data), 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
+            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'tracks': CT.of(data, root), 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
 
 
 def canon(x):
@@ -468,6 +468,13 @@ def delivery(data, root=None):
         if out['repo']:
             return {'ok': False, 'reason': p['reason'], 'busy': p['reason'] == 'busy', 'cause': p['cause']}
         return {**out, 'toExport': 0, 'exported': 0, 'delivered': len(ctx['delivered']), 'localOnly': 0, 'entries': [], 'truncated': 0}
+    tk = CT.export_plan(data, p['pages'], root)      # the verdicts of the tracks go with them (SOG-0960): their own counts, apart from the calages'
+    if not tk['ok']:
+        for x in tk['cause']:
+            CV.say_unread('Tracés à livrer non lus', data, [(x['file'], x['why'], None)])
+        return {'ok': False, 'reason': 'unavailable', 'busy': False, 'cause': tk['cause']}
+    if tk['toExport'] or tk['exported'] or tk['delivered']:
+        out['tracks'] = {'toExport': tk['toExport'], 'exported': tk['exported'], 'delivered': tk['delivered']}
     rows = []
     for key, ex, _st in p['items']:
         e = p['pages'][key]
@@ -513,6 +520,40 @@ def body_of(entries):
     return json.dumps({'schema': SCHEMA, 'printVersion': CV.PRINT_VERSION, 'reader': AC.BUILDER, 'entries': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
+def _write_calages(data, root, ctx, p):
+    """The export of the calages (the complete file: delivered + the owner's verdicts) of a plan that has something new: `{ ok: True, written, entries, bytes, sha256 }` or `{ ok: False, reason }`."""
+    if len(p['final']) > MAX_ENTRIES:
+        return {'ok': False, 'reason': 'too-many'}
+    if ctx['localDropped'] or ctx['deliveredDropped'] or ctx['exportDropped']:      # an entry that is not read would be left out of the new file: nothing is written
+        return {'ok': False, 'reason': 'invalid', 'causes': causes(ctx, p['pages'])}
+    body = body_of(p['final'])
+    if len(body) > MAX_FILE:
+        return {'ok': False, 'reason': 'too-large'}
+    back = parse(body)
+    if back['refused'] or back['dropped'] or len(back['entries']) != len(p['final']) or body_of(back['entries']) != body:
+        return {'ok': False, 'reason': 'invalid'}
+    folder = AC._under(data, AC.FOLDER)
+    if not AC._chain_ok(data, AC.FOLDER) or not AC._real_dir(folder):
+        return {'ok': False, 'reason': 'unavailable'}
+    path, tmp = os.path.join(folder, NAME), os.path.join(folder, NAME + '.tmp')
+    for q in (path, tmp):
+        if os.path.lexists(q) and AC._lstat_file(q, 1 << 40) is None:
+            return {'ok': False, 'reason': 'bad-file'}
+    try:
+        with open(tmp, 'wb') as f:
+            f.write(body)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return {'ok': False, 'reason': 'unwritable'}
+    return {'ok': True, 'written': p['toExport'], 'entries': len(p['final']), 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+
+
 def deliver(data, root=None):
     """`base/charts-deliver`: write the EXPORT (the complete file: delivered + the owner's verdicts) under the folder of the chart file. → `{ ok: True, written, entries, bytes }` or `{ ok: False, reason }`:
     `no-repo` (no git folder at the root: a pilot's archive), `busy`, `unavailable`, `nothing` (nothing new), `too-many`, `too-large`, `invalid` (an entry of one of the three files is not taken, then with `causes`; or the file would not be read back whole: refused entire),
@@ -533,37 +574,17 @@ def deliver(data, root=None):
         if not p['ok']:      # a file refused for its size or its kind says so to the gesture; the list stays with the closed codes of a plan
             why = ctx['localRefused'] or ctx['deliveredRefused'] or ctx['exportRefused']
             return {'ok': False, 'reason': why if why in ('too-large', 'bad-file') else p['reason'], 'cause': p['cause']}
-        if not p['toExport']:
+        tk = CT.export_plan(data, p['pages'], root)      # the verdicts of the tracks (SOG-0960): their own file, written beside the export of the calages
+        if not tk['ok']:
+            return {'ok': False, 'reason': 'unavailable', 'cause': tk['cause']}
+        if not p['toExport'] and not tk['toExport']:
             return {'ok': False, 'reason': 'nothing'}
-        if len(p['final']) > MAX_ENTRIES:
-            return {'ok': False, 'reason': 'too-many'}
-        if ctx['localDropped'] or ctx['deliveredDropped'] or ctx['exportDropped']:      # an entry that is not read would be left out of the new file: nothing is written
-            return {'ok': False, 'reason': 'invalid', 'causes': causes(ctx, p['pages'])}
-        body = body_of(p['final'])
-        if len(body) > MAX_FILE:
-            return {'ok': False, 'reason': 'too-large'}
-        back = parse(body)
-        if back['refused'] or back['dropped'] or len(back['entries']) != len(p['final']) or body_of(back['entries']) != body:
-            return {'ok': False, 'reason': 'invalid'}
-        folder = AC._under(data, AC.FOLDER)
-        if not AC._chain_ok(data, AC.FOLDER) or not AC._real_dir(folder):
-            return {'ok': False, 'reason': 'unavailable'}
-        path, tmp = os.path.join(folder, NAME), os.path.join(folder, NAME + '.tmp')
-        for q in (path, tmp):
-            if os.path.lexists(q) and AC._lstat_file(q, 1 << 40) is None:
-                return {'ok': False, 'reason': 'bad-file'}
-        try:
-            with open(tmp, 'wb') as f:
-                f.write(body)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, path)
-        except OSError:
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
-            return {'ok': False, 'reason': 'unwritable'}
-        return {'ok': True, 'written': p['toExport'], 'entries': len(p['final']), 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+        res = _write_calages(data, root, ctx, p) if p['toExport'] else {'ok': True, 'written': 0, 'entries': 0, 'bytes': 0}
+        if not res['ok'] or not tk['toExport']:
+            return res
+        w = CT.write_export(data, tk)
+        if not w['ok']:
+            return w
+        return {**res, 'tracks': tk['toExport']}
     finally:
         _WRITE.release()
