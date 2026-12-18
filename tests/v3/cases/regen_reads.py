@@ -2203,3 +2203,180 @@ def k1902(c):
     finally:
         core.compile_corpus, RJ.commit_outputs = kept
 
+
+def _vfr_world(td, build=None, author_ok=True, **kw):
+    """The jobs of the launcher with a fake chart reading (ends at once), the REAL check of vfr/build, and a fake build (`build(job, a, ctx)`): the cache of the current cycle in an invented tree; a simulated clock, the resume not started by itself."""
+    import importlib
+    J, _ = _imports()
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    V = importlib.import_module('regen.vfr')
+    J._HELPERS.clear()
+    clk, runs = [0.0], []
+    data = Path(td) / 'data'
+    cycle = V.cycle_in_force()
+    (data / 'sia' / 'vfr').mkdir(parents=True)
+    Path(V.cache_dir(str(data), cycle)).mkdir(parents=True)
+
+    def charts(job, a, ctx):
+        return {'ok': True}
+
+    def vbuild(job, a, ctx):
+        runs.append(list(a['icaos']))
+        return build(job, a, ctx) if build else {'ok': True}
+    ck = lambda a: {} if a == {} else {'kept': True} if a == {'kept': True} else None
+    registry = {('base', 'charts-build'): (charts, ck), ('vfr', 'build'): (vbuild, V.check_build), **_gesture_verbs()}
+    jobs = J.Jobs(registry, ctx={'data': str(data), 'secrets': str(data)}, clock=lambda: clk[0], auto_resume=False, yield_wait_s=3, shield_wait_s=6, **kw)
+    return J, V, jobs, clk, runs, data, cycle
+
+
+def _put_cards(V, data, cycle, names):
+    for n in names:
+        (Path(V.cache_dir(str(data), cycle)) / n).write_bytes(b'%PDF-1.4 invented')
+
+
+def _read_ended(jobs, author='TST'):
+    """A chart reading (the click of a VAC starts it) that ends: the launcher then looks for the aerodromes whose VFR points are to build."""
+    r = jobs.start('base', 'charts-build', {'kept': True}, author=author)
+    jobs.cur.thread.join(5)
+    return r
+
+
+@case('K1907', 'SOG-0953: the arrival of a VAC (the end of the chart reading a click starts, or of a download) queues ONE background vfr/build { cycle, icaos } (10 codes at most, the module\'s own ICAO only) for the aerodromes whose points are not built at the cycle; it starts alone, chains the next batch, and a terrain that fails to compile is skipped until its PDF changes (nothing loops, the others are built); no known trigram: nothing',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0953 (the user: « il faut que ce soit la même chose » for a VAC opened by a click and one downloaded in bulk; Sécurisation (A) starvation, (D) the module\'s ICAO): red before: nothing built the points of a terrain whose VAC arrived')
+def k1907(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def build(job, a, ctx):
+            if 'LFAA' in a['icaos']:      # one unreadable chart
+                return {'ok': False, 'reason': 'failed', 'failed': [{'item': 'LFAA', 'error': 'unreadable'}]}
+            for k in a['icaos']:
+                (data / 'sia' / 'vfr' / f'{k}.json').write_text(json.dumps({'ad': k, 'source': {'cycle': cycle}}), encoding='utf-8')
+            return {'ok': True}
+        J, V, jobs, clk, runs, data, cycle = _vfr_world(td, build)
+        codes = ['LFAA'] + [f'LFB{x}' for x in 'ABCDEFGHIJKLMNOPQRSTUVWXY']      # 26 charts, the first one broken
+        _put_cards(V, data, cycle, [f'AD-2.{k}.pdf' for k in codes] + ['AD-2.EGLL.pdf', 'AD-2.LFA.pdf', 'AD-2.LFXY.txt', 'notes.pdf'])      # a foreign code, short names, wrong suffix
+        _read_ended(jobs, author='')
+        c.eq(jobs.queue, [], 'no trigram known (nobody has made a gesture): nothing is queued', what='no author')
+        _read_ended(jobs)
+        c.eq([(e['key'], e['args']['cycle'], e['args']['icaos'], e['author'], e['why']) for e in jobs.queue], [(('vfr', 'build'), cycle, codes[:10], 'TST', 'other')],
+             'one entry: the ten first aerodromes (the foreign code and the odd names are not in it), for the author of the gesture', what='queued')
+        _read_ended(jobs)
+        c.eq(len(jobs.queue), 1, 'another arrival while the entry waits: still ONE entry', what='merged')
+        for i in range(8):      # it starts alone, one batch after the other
+            clk[0] += 10
+            new = jobs.resume_tick()
+            if not new:
+                break
+            jobs.cur.thread.join(5)
+        c.eq((runs[0], [len(r) for r in runs], jobs.queue), (codes[:10], [10, 10, 10, 5], []),
+             'the first batch carries the broken chart and fails; the chain goes on with the others and ends with an empty queue', what='chain')
+        c.eq(sorted(k for r in runs[1:] for k in r), sorted(codes[1:]), 'the 25 others were built, each once; the broken one is not asked again', what='built')
+        c.eq(sum('LFAA' in r for r in runs), 1, 'the broken chart is asked once', what='skip')
+        (Path(V.cache_dir(str(data), cycle)) / 'AD-2.LFAA.pdf').write_bytes(b'%PDF-1.4 a new copy of the chart')
+        _read_ended(jobs)
+        c.eq([(e['args']['icaos']) for e in jobs.queue], [['LFAA']], 'its PDF has changed: it arrives again', what='changed')
+        jobs.queue.clear()
+        for k in ('LFAA',):
+            (data / 'sia' / 'vfr' / f'{k}.json').write_text(json.dumps({'ad': k, 'source': {'cycle': cycle}}), encoding='utf-8')
+        _read_ended(jobs)
+        c.eq(jobs.queue, [], 'everything is built at the cycle: nothing is queued', what='done')
+
+
+@case('K1908', 'SOG-0953: vfr/build runs `auto` only with `icaos` (10 at most) — never the whole cache without a gesture, even if the page asks — and it GIVES WAY: a gesture, or a route computation, started during it is accepted (never « busy »), the build ends ceded and is queued again; it never runs next to a route computation',
+      'K', static=True, tags=('launcher',),
+      rule='SOG-0953 (Sécurisation (B) and (C); the user of 16 Dec: « il ne peut JAMAIS refuser une action individuelle »): vfr/build writes sia/vfr/, so it is not in BACKGROUND')
+def k1908(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def build(job, a, ctx):
+            while not job.cancelled():
+                time.sleep(0.005)
+            return {'ok': False, 'reason': 'cancelled'}
+        J, V, jobs, clk, runs, data, cycle = _vfr_world(td, build)
+        k = ('vfr', 'build')
+        c.eq((J.auto_allowed(k, {'cycle': cycle}), J.auto_allowed(k, {'cycle': cycle, 'icaos': ['LFAA']}), J.auto_allowed(k, {'cycle': cycle, 'icaos': []}),
+              J.auto_allowed(k, {'cycle': cycle, 'icaos': [f'LFA{x}' for x in 'ABCDEFGHIJK']}), k in J.AUTO_OK, k in J.BACKGROUND), (False, True, False, False, True, False),
+             'auto_allowed: with icaos (1 to 10) only; in AUTO_OK, NOT in BACKGROUND', what='lists')
+        c.eq(V.check_build({'cycle': cycle, 'icaos': ['LFAA', 'LFAA']}), {'cycle': cycle, 'icaos': ['LFAA']}, 'the check', what='check')
+        jobs.start('vfr', 'build', {'cycle': cycle}, author='TST', page_auto=True)
+        whole = jobs.cur
+        c.eq((whole.auto, whole.resumable), (False, False), 'the page asks `auto` for the whole cache: an ordinary job, not ceded', what='whole')
+        g = jobs.start('gesture', 'run', {}, author='TST')
+        c.eq((g.get('ok'), g.get('status'), g.get('reason')), (False, 409, 'busy'), 'a gesture during it is refused as before (it is no automatic job)', what='whole busy')
+        jobs.cancel(whole.id)
+        whole.thread.join(5)
+        r = jobs.start('vfr', 'build', {'cycle': cycle, 'icaos': ['LFAA']}, author='TST', page_auto=True)
+        job = jobs.cur
+        c.eq((r.get('ok'), job.auto, job.resumable), (True, True, True), 'with icaos the page may mark it automatic', what='auto')
+        r = jobs.start('route', 'compute', {}, author='TST')
+        c.eq((r.get('ok'), job.data['state'], job.data.get('yielded')), (True, 'cancelled', True), 'a route computation started during it is accepted: the build gave way (it never runs next to one)', what='side')
+        c.eq([(e['key'], e['args']['icaos']) for e in jobs.queue], [(('vfr', 'build'), ['LFAA'])], 'and it is queued again, with the same codes', what='requeued')
+        jobs.cur.thread.join(5)
+        clk[0] += 10
+        jobs.start('vfr', 'build', {'cycle': cycle, 'icaos': ['LFAA']}, author='TST', page_auto=True)
+        job = jobs.cur
+        g = jobs.start('gesture', 'run', {}, author='TST')
+        c.eq((g.get('ok'), job.data.get('yielded')), (True, True), 'a gesture started during it is accepted too', what='gesture')
+        jobs.cur.thread.join(5)
+
+
+@case('K1909', 'SOG-0953: the automatic vfr/build commits LOCALLY like « Construire », in the name of the author, with a message that says where it comes from (« VAC arrivée »); without a trigram it builds NOTHING (the compiler is not even asked); if the commit fails the folder sia/vfr/ is put back as it was — nothing modified is left behind',
+      'K', tags=('launcher',),
+      rule='SOG-0953 (the relay, 18 Dec: the same local commit, never a push, no folder left modified: a pull or a merge of the data repository would refuse modified files)')
+def k1909(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    V, RJ, core = importlib.import_module('regen.vfr'), importlib.import_module('regen_jobs'), importlib.import_module('vfr_core')
+    kept = core.compile_corpus, RJ.commit_outputs
+    cycle, older = '2026-11-26', '2026-10-29'
+    asked, commits = [], []
+    result = [{'commit': 'a' * 40, 'warning': None}]
+
+    def compiled_of(folder, *a, **k):
+        asked.append(sorted(k.get('only') or []))
+        ads = [{'icao': p.stem[5:], 'points': [{'code': 'N', 'coordinates': [-0.7, 44.8], 'role': 'reporting_point'}], 'routes': [], 'source': {'file': p.name, 'sha256': 'x', 'airac': k.get('source_airac')}}
+               for p in sorted(Path(folder).glob('AD-2.*.pdf')) if p.stem[5:] in k['only']]
+        return {'schemaVersion': '2.0', 'generatedAt': '2026-12-18T10:00:00+00:00', 'sourceAirac': k.get('source_airac'), 'errors': [], 'summary': {}, 'aerodromes': ads}
+    core.compile_corpus = compiled_of
+    RJ.commit_outputs = lambda ctx, author, paths, message: (commits.append((author, paths, message)), result[0])[1]
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            base = data / 'sia' / 'base' / 'fr' / cycle
+            base.mkdir(parents=True)
+            (base / 'aerodromes.json').write_text(json.dumps({'data': [{'icao': k} for k in ('LFAA', 'LFAC')]}), encoding='utf-8')
+            vdir = data / 'sia' / 'vfr'
+            vdir.mkdir(parents=True)
+            (vdir / 'LFAA.json').write_text(json.dumps({'ad': 'LFAA', 'source': {'file': 'AD-2.LFAA.pdf', 'cycle': older}}), encoding='utf-8')
+            (vdir / 'index.json').write_text(json.dumps({'schema': 2, 'aerodromes': [{'ad': 'LFAA', 'points': 1, 'routes': 0, 'notes': 0, 'unmatched': 0, 'analysis': None, 'cycle': older}]}), encoding='utf-8')
+            cache = Path(V.cache_dir(str(data), cycle))
+            cache.mkdir(parents=True)
+            (cache / 'AD-2.LFAC.pdf').write_bytes(b'%PDF-1.4 invented')
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict}
+            args = V.check_build({'cycle': cycle, 'icaos': ['LFAC']})
+
+            def snapshot():
+                return {p.name: p.read_bytes() for p in sorted(vdir.iterdir())}
+            before = snapshot()
+
+            def run(author, auto=True):
+                j = RJ.Job('vfr', 'build', {}, author=author)
+                j.auto = auto
+                return V.build(j, args, ctx)
+            r = run('')
+            c.eq((r.get('ok'), r.get('reason'), asked, commits, snapshot() == before), (False, 'no-author', [], [], True), 'no trigram: nothing is built, the compiler is not asked, nothing is committed, nothing is written', what='no author')
+            result[0] = {'commit': None, 'warning': 'git commit: boom'}
+            r = run('TST')
+            c.eq((r.get('ok'), r.get('reason'), snapshot() == before), (False, 'commit-failed', True), 'the commit fails: sia/vfr/ is exactly as it was (the new file is gone, the index is back)', what='restored')
+            result[0] = {'commit': 'b' * 40, 'warning': None}
+            commits.clear()
+            r = run('TST')
+            c.eq((r.get('ok'), r.get('commit'), (vdir / 'LFAC.json').is_file(), len(commits)), (True, 'b' * 40, True, 1), 'the commit works: the file stays, one commit', what='committed')
+            c.eq((commits[0][0], commits[0][1], commits[0][2]), ('TST', ['sia/vfr/'], f'Points VFR de LFAC (VAC arrivée), cycle {cycle} (TST)'), 'in the name of the author, only sia/vfr/, the message says where it comes from', what='message')
+            snap = snapshot()
+            commits.clear()
+            r = run('TST', auto=False)
+            c.eq((r.get('ok'), commits[0][2].startswith('Points VFR des VAC, cycle')), (True, True), 'a build asked by a gesture keeps its own message', what='gesture')
+    finally:
+        core.compile_corpus, RJ.commit_outputs = kept
+

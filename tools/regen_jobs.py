@@ -399,7 +399,8 @@ BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : u
 # était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
 # La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
 # la vue d'un autre travail, ni dans le journal) ; sur tout autre verbe, un dry, une autre zone ou un non-booléen il est ignoré en silence : un travail ordinaire, jamais cédé.
-AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build')}
+AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build'), ('vfr', 'build')}
+ARRIVALS_MAX = 10      # SOG-0953 : les terrains d'un vfr/build lancé après l'arrivée de cartes (regen/vfr.py ARRIVALS_MAX)
 AUTO_NAT = {'zones': ['nat'], 'personal': [], 'fetch': True}
 
 
@@ -411,6 +412,9 @@ def auto_allowed(key, a):
         return a.get('dry') is False
     if key == ('base', 'update'):
         return a == AUTO_NAT
+    if key == ('vfr', 'build'):      # SOG-0953 : jamais la construction du cache ENTIER sans geste : seulement la forme { cycle, icaos } (des codes, 10 au plus), même si la page pose `auto: true`
+        icaos = a.get('icaos')
+        return isinstance(icaos, list) and 0 < len(icaos) <= ARRIVALS_MAX
     if key == ('base', 'charts-build'):
         return a == {}      # SOG-0929 : sans argument (pas la forme { kept: true } d'une carte gardée, qui ne lit aucune carte d'un paquet)
     return False
@@ -494,6 +498,8 @@ class Jobs:
         self.ceded = collections.OrderedDict()      # identifiant du travail cédé → { queued, resumedAs?, gaveUp? } : ce que la page qui le suivait lit (view) pour aller au travail repris
         self.activity = self.clock()      # le dernier départ ou la dernière fin d'un travail (la fenêtre de silence de la reprise)
         self.net_last = {}      # verbe → heure (horloge monotone) du dernier départ d'un travail qui demande au réseau d'Overpass (OVERPASS_GAP_S)
+        self.last_author = ''      # SOG-0953 : le dernier trigramme d'un travail lancé par un geste : l'auteur du commit des points VFR construits après l'arrivée d'une carte (aucun trigramme : rien n'est construit)
+        self.vfr_skip = {}      # SOG-0953 : { (cycle, OACI) : (taille, date) du PDF } les terrains déjà essayés par ce lanceur : sautés tant que leur carte n'a pas changé
         self._resumer = None
         self._load()
         self._queue_stale_charts()      # SOG-0929 : la lecture des cartes que la mise à jour a invalidée est mise en file, en fond
@@ -645,6 +651,7 @@ class Jobs:
         (SOG-0841, lot 2). _resume : une entrée de la file (jamais un champ du POST) : la même demande relancée par resume_tick, par CE chemin (contrôle, garde, voies) ; seul le plancher MIN_GAP n'est pas opposé."""
         key = (str(set_ or ''), str(verb or ''))
         author = author if isinstance(author, str) and TRIGRAM.fullmatch(author) else ''
+        self.last_author = author or self.last_author
         screen = jobs_view.code(screen, jobs_view.SCREEN)      # SOG-0916 : une liste fermée ; hors liste : ignoré, jamais refusé
         why = jobs_view.code(why, jobs_view.WHY) or ('keep-fresh' if auto is True and not page_auto else '')      # un travail lancé par le lanceur lui-même garde à jour
         if key not in self.registry:
@@ -830,6 +837,10 @@ class Jobs:
         """SOG-0929 : un travail qui finit DONE avec `chartsNext: true` dans son résultat met en file le travail de fond de FOLLOW_UP (la lecture des cartes après les procédures) : une entrée par (verbe, arguments), sans argument,
         auteur du travail qui la met en file ; jamais sur un arrêt, un échec ni une cession, et jamais d'après autre chose que ce booléen du résultat. Elle part seule (resume_tick), cède aux gestes, est reprise."""
         key = (job.data.get('set'), job.data.get('verb'))
+        try:
+            importlib.import_module('regen.vfr').after_job(self, job)      # SOG-0953 : l'arrivée d'une VAC met en file la construction des points VFR de son terrain (tools/regen/vfr.py)
+        except Exception:  # noqa: BLE001  (une commodité de fond : « Construire » reste)
+            pass
         nxt, res = FOLLOW_UP.get(key), job.data.get('result')
         if nxt is None or job.data.get('state') != 'done' or not isinstance(res, dict) or res.get('chartsNext') is not True or nxt not in self.registry or not auto_allowed(nxt, {}):
             return

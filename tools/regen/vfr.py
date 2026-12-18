@@ -35,6 +35,7 @@ REPORT_VFR = os.path.join(TOOLS, 'report-vfr')
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 ICAO = re.compile(r'LF[A-Z0-9]{2}')
 MAX_ICAOS = 800
+ARRIVALS_MAX = 10      # SOG-0953 : les terrains d'UN travail lancé par le lanceur après l'arrivée de cartes (de quoi tenir dans un paquet de lecture : la cession à un geste reste courte)
 PAUSE = 0.3  # s entre deux demandes au SIA
 MIN_GAP = {('vfr', 'fetch'): 30}
 
@@ -256,10 +257,119 @@ def fonts_line(read, fonts):
     return f'{read} document(s) lu(s)'
 
 
+def file_stamp(data, cycle, icao):
+    """(taille, date en ns) de la carte AD-2.<OACI>.pdf du cache d'un cycle, ou None : ce qui dit qu'un PDF a changé depuis qu'on l'a essayé."""
+    try:
+        st = os.stat(os.path.join(cache_dir(data, cycle), f'AD-2.{icao}.pdf'))
+    except OSError:
+        return None
+    return (st.st_size, st.st_mtime_ns)
+
+
+def arrivals(data, cycle, skip=None, limit=ARRIVALS_MAX):
+    """SOG-0953 : les terrains dont la VAC est dans le cache du cycle (data/local/vac/<cycle>/AD-2.<OACI>.pdf, cliquée ou téléchargée) et dont les points VFR ne sont pas construits à ce cycle : leurs codes, triés, `limit` au plus.
+    Le code est celui du module (ICAO : jamais un nom qui ne le serait pas) ; `skip` : { (cycle, OACI) : file_stamp } les terrains déjà essayés par ce lanceur, sautés tant que leur PDF n'a pas changé (un PDF illisible ne
+    bloque pas les autres, et rien ne boucle). Rien n'est écrit ; ne lève jamais."""
+    skip = skip or {}
+    try:
+        names = sorted(os.listdir(cache_dir(data, cycle)))[:5000]
+        built = built_cycles(data)
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        m = re.fullmatch(r'AD-2\.([A-Z]{4})\.pdf', n)
+        if not m or not ICAO.fullmatch(m[1]) or built.get(m[1]) == cycle:
+            continue
+        stamp = file_stamp(data, cycle, m[1])
+        if stamp is None or skip.get((cycle, m[1])) == stamp:
+            continue
+        out.append(m[1])
+        if len(out) >= limit:
+            break
+    return out
+
+
+ARRIVAL_AFTER = {('base', 'charts-build'), ('vfr', 'fetch')}      # la fin d'un de ces travaux (une carte cliquée, des cartes téléchargées) fait chercher les terrains dont les points sont à construire
+
+
+def after_job(jobs, job):
+    """SOG-0953, appelée par Jobs._follow_up à la fin de chaque travail : après l'arrivée d'une VAC — la fin d'une lecture des cartes (le clic la lance) ou d'un téléchargement — les terrains dont la carte est au cache et
+    dont les points VFR ne sont pas construits à ce cycle sont mis en file : UN travail vfr/build { cycle, icaos } (10 au plus), de fond, qui cède aux gestes et commite en LOCAL au nom de l'auteur (jamais un push). Il se
+    relance seul à sa fin tant qu'il reste des arrivées ; un terrain essayé (construit, ou en erreur) est sauté tant que son PDF n'a pas changé : un PDF illisible ne bloque ni les autres ni la suite. Sans trigramme
+    connu, rien. Une entrée en file attend : les codes s'y ajoutent (10 au plus) ; un vfr/build qui court : la suite part à sa fin. Ne lève jamais : une commodité de fond, « Construire » reste."""
+    nxt, state = ('vfr', 'build'), job.data.get('state')
+    key = (job.data.get('set'), job.data.get('verb'))
+    args = job.data.get('args') if isinstance(job.data.get('args'), dict) else {}
+    chain = key == nxt and getattr(job, 'auto', False) and isinstance(args.get('icaos'), list) and state in ('done', 'error')
+    if not (chain or (key in ARRIVAL_AFTER and state == 'done')) or nxt not in jobs.registry:
+        return
+    author = job.author if isinstance(job.author, str) and regen_jobs.TRIGRAM.fullmatch(job.author) else jobs.last_author
+    data = jobs.ctx.get('data')
+    if not author or not data:
+        return
+    try:
+        cycle = args['cycle'] if chain and isinstance(args.get('cycle'), str) else cycle_in_force()
+        if chain:      # ce qui vient d'être essayé ne l'est plus : en erreur de compilation, ceux que le verbe nomme ; sinon (construit, refusé, échec) tout le paquet
+            res = job.data.get('result') if isinstance(job.data.get('result'), dict) else {}
+            named = {f.get('item') for f in res.get('failed') or [] if isinstance(f, dict)} & set(args['icaos']) if res.get('reason') == 'failed' else set()
+            for k in (named or set(args['icaos'])):
+                stamp = file_stamp(data, cycle, k)
+                if stamp is not None:
+                    jobs.vfr_skip[(cycle, k)] = stamp
+            while len(jobs.vfr_skip) > 5000:
+                jobs.vfr_skip.pop(next(iter(jobs.vfr_skip)))
+        icaos = arrivals(data, cycle, jobs.vfr_skip, ARRIVALS_MAX)
+    except Exception:  # noqa: BLE001
+        return
+    if not icaos:
+        return
+    with jobs.lock:
+        if any(j and j.data['state'] == 'running' and (j.data.get('set'), j.data.get('verb')) == nxt for j in (jobs.cur, jobs.side)):
+            return      # il court : la suite part à sa fin (si c'est lui qui a été lancé sans geste) ou à la prochaine arrivée
+        waiting = next((e for e in jobs.queue if e['key'] == nxt), None)
+        if waiting is not None:
+            same = waiting['args'].get('cycle') == cycle and isinstance(waiting['args'].get('icaos'), list)
+            waiting['args'] = {'cycle': cycle, 'icaos': sorted(set(icaos) | (set(waiting['args']['icaos']) if same else set()))[:ARRIVALS_MAX]}
+        else:
+            jobs.queue.append({'key': nxt, 'args': {'cycle': cycle, 'icaos': icaos}, 'author': author, 'tries': 0, 'born': jobs.clock(), 'origin': '', 'why': 'other', 'screen': ''})
+        jobs._save()
+
+
+def _snapshot(data, p):
+    """Les fichiers que le plan va écrire ou retirer, tels qu'ils sont : { chemin relatif : octets | None (absent) } : de quoi remettre sia/vfr/ dans l'état d'avant si le commit échoue."""
+    out = {}
+    for rel in list(p['changed']) + list(p['remove']):
+        try:
+            with open(os.path.join(data, *rel.split('/')), 'rb') as f:
+                out[rel] = f.read()
+        except OSError:
+            out[rel] = None
+    return out
+
+
+def _restore(data, snap):
+    for rel, old in snap.items():
+        path = os.path.join(data, *rel.split('/'))
+        try:
+            if old is None:
+                if os.path.lexists(path):
+                    os.remove(path)
+            else:
+                with open(path, 'wb') as f:
+                    f.write(old)
+        except OSError:
+            pass      # le reste est remis ; un fichier qui résiste est dit par l'échec
+
+
 def build(job, args, ctx):
     """Verbe vfr/build (voir l'en-tête du module)."""
     data, cycle = ctx['data'], args['cycle']
     view = _View(job, cycle)
+    auto = bool(getattr(job, 'auto', False)) and bool(args.get('icaos'))      # SOG-0953 : lancé par le lanceur après l'arrivée d'une carte, sans geste : même commit LOCAL que « Construire », au nom de l'auteur ; sans trigramme, rien du tout
+    if auto and not regen_jobs.TRIGRAM.fullmatch(job.author or ''):
+        view.set(state='failed', error='no-author')
+        return {'ok': False, 'cycle': cycle, 'reason': 'no-author', 'message': 'no author: nothing built'}
     import pdf_guard
     try:
         pdf_guard.require('text')      # pypdf absent ou trop ancien : SANS l'importer ici (SOG-0427 : le lanceur ne lit aucun PDF dans son processus) ; le texte est FIXE : le nom du script, jamais une commande pip
@@ -321,10 +431,20 @@ def build(job, args, ctx):
     if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
         view.set(state='failed', error='merge-pending')
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'failed': [], 'summary': p['summary']}
+    snap = _snapshot(data, p) if auto else None
     vfr_import.write(p, data)
     s = p['summary']
     part = f", en partie : {s.get('compiled', 0)} compilé(s) au cycle {cycle}, {s.get('kept', 0)} gardé(s) d'un cycle antérieur ou inconnu" if not complete else ''
-    c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f"Points VFR des VAC, cycle {cycle} : {s.get('aerodromes', '?')} terrain(s){part} ({job.author or '?'})")
+    if auto:
+        codes = sorted(only)
+        said = ', '.join(codes[:5]) + (f' et {len(codes) - 5} autre(s)' if len(codes) > 5 else '')
+        c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f'Points VFR de {said} (VAC arrivée), cycle {cycle} ({job.author})')
+        if c.get('commit') is None and not str(c.get('warning') or '').startswith('nothing changed'):      # le commit n'a pas eu lieu : jamais un dossier laissé modifié
+            _restore(data, snap)
+            view.set(state='failed', error='commit')
+            return {'ok': False, 'cycle': cycle, 'reason': 'commit-failed', 'failed': [], 'summary': s, 'message': str(c.get('warning') or '')[:200]}
+    else:
+        c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f"Points VFR des VAC, cycle {cycle} : {s.get('aerodromes', '?')} terrain(s){part} ({job.author or '?'})")
     view.set(done=3, state='done')
     job.step('', 3, 3, 'steps')
     # complete faux : le cache ne couvre pas toute la base (missing : combien de cartes manquent) ; summary.cycles / unknown : combien de terrains par cycle publié
