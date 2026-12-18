@@ -1,0 +1,8 @@
+[package]
+name = "route_core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rustc-hash = "2.1.5"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

@@ -1,0 +1,183 @@
+//! Banc du prototype : rejoue les appels enregistrés par rs_capture.py (mode `search`) et rs_capture2.py (mode `lot2`)
+//! et compare chaque résultat à celui de Python.
+mod core;
+use crate::core::*;
+use serde_json::Value;
+use std::time::Instant;
+
+fn f64v(v: &Value) -> f64 { v.as_f64().unwrap_or(0.0) }
+fn optf(v: &Value) -> Option<f64> { v.as_f64() }
+fn s_of(v: &Value) -> Option<String> { match v { Value::String(s) => Some(s.clone()), Value::Null => None, x => Some(x.to_string()) } }
+
+fn load(path: &str) -> Value { serde_json::from_reader(std::io::BufReader::new(std::fs::File::open(path).unwrap())).unwrap() }
+
+/// Les nœuds : toutes les clés de nœud d'abord (leur rang = l'ordre des chaînes de Python), puis le reste.
+fn build_nodes(inter: &mut Interner, keys: Vec<String>, coords: &serde_json::Map<String, Value>) -> Vec<Node> {
+    for k in &keys { inter.id(k); }
+    let n = inter.names.len();
+    let mut order: Vec<u32> = (0..n as u32).collect();
+    order.sort_by(|&a, &b| inter.names[a as usize].cmp(&inter.names[b as usize]));
+    let mut rank = vec![0u32; n];
+    for (r, &i) in order.iter().enumerate() { rank[i as usize] = r as u32; }
+    let mut nodes = Vec::with_capacity(n);
+    for i in 0..n {
+        let name = inter.names[i].clone();
+        let c = coords.get(&name);
+        let id = c.and_then(|c| s_of(&c[2])).map(|s| inter.id(&s));
+        nodes.push(Node { lat: c.map_or(0.0, |c| f64v(&c[0])), lon: c.map_or(0.0, |c| f64v(&c[1])), id, known: c.is_some(), pipe: name.contains('|'), rank: rank[i] });
+    }
+    nodes
+}
+
+fn flight_of(f: &Value) -> Option<Flight> {
+    let f = f.as_object()?;
+    let n = |k: &str| f.get(k).map(f64v).unwrap_or(0.0);
+    let t = |k: &str| f.get(k).map_or(false, |v| v.as_bool().unwrap_or(false) || v.as_f64().map_or(false, |x| x != 0.0));
+    Some(Flight { departure: n("departure"), ceiling: n("ceiling"), free_departure: t("free_departure"), arrival: n("arrival"), speed_kt: n("speed_kt"), climb_fps: n("climb_fps"),
+        descent_fps: n("descent_fps"), strict: t("strict"), free_arrival: t("free_arrival") })
+}
+
+fn mode_search(path: &str) {
+    let d = load(path);
+    let mut inter = Interner::new();
+    let mut keys: Vec<String> = d["nodes"].as_object().unwrap().keys().cloned().collect();
+    for g in d["graphs"].as_array().unwrap() { for row in g["adj"].as_array().unwrap() { keys.push(row[0].as_str().unwrap().into()); for x in row[1].as_array().unwrap() { keys.push(x[0].as_str().unwrap().into()); } } }
+    for c in d["calls"].as_array().unwrap() { for k in ["start", "end"] { if let Some(s) = c[k].as_str() { keys.push(s.into()); } }
+        for k in ["waypoints", "goals"] { for s in c[k].as_array().into_iter().flatten() { keys.push(s.as_str().unwrap().into()); } } }
+    let nodes = build_nodes(&mut inter, keys, d["nodes"].as_object().unwrap());
+    let free: Vec<String> = d["turn_free"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
+    let n = nodes.len();
+    let graphs: Vec<(Graph, Vec<EdgeAttr>)> = d["graphs"].as_array().unwrap().iter().map(|gd| {
+        let ev = gd["edges"].as_array().unwrap();
+        let edges: Vec<EdgeAttr> = ev.iter().map(|a| { let ks = a[2].as_str();
+            EdgeAttr { nm: f64v(&a[0]), kind: Kind::of(ks), turn_free: ks.map_or(false, |k| free.iter().any(|f| f == k)), connector: a[3].as_bool().unwrap(), perm_err: a[4].as_bool().unwrap(),
+                dct: a[5].as_bool().unwrap(), route: 0, procedure: None, lower: None, upper: None, nc: [None; 4], speed: f64v(&a[10]), nat_track: a[11].as_str().map(|s| inter.id(s)),
+                has_nat: a[12].as_bool().unwrap(), fra_area: a[13].as_str().map(|s| inter.id(s)), series: a[14].as_u64().unwrap() as u8 } }).collect();
+        let mut adj: Vec<Vec<Arc>> = vec![Vec::new(); n];
+        for row in gd["adj"].as_array().unwrap() {
+            adj[inter.map[row[0].as_str().unwrap()] as usize] = row[1].as_array().unwrap().iter().map(|x| { let ei = x[1].as_u64().unwrap() as usize; let a = &ev[ei];
+                Arc { v: inter.map[x[0].as_str().unwrap()], e: ei as u32, lower: None, upper: None, cost: if a[1].is_null() { f64v(&a[0]) } else { f64v(&a[1]) },
+                    sband: (f64v(&a[6]), f64v(&a[7])), eband: (f64v(&a[8]), f64v(&a[9])) } }).collect();
+        }
+        (Graph { adj, flight: flight_of(&gd["flight"]), reach: gd["reach"].as_f64(), fra_area: gd["fra_area"].as_str().map(|s| inter.id(s)) }, edges)
+    }).collect();
+    let (mut rs, mut py, mut same, mut diff) = (0f64, 0f64, 0, 0);
+    for (i, c) in d["calls"].as_array().unwrap().iter().enumerate() {
+        let (g, edges) = &graphs[c["g"].as_u64().unwrap() as usize];
+        let cx = Ctx { nodes: &nodes, edges, turn_max: f64v(&d["turn_max"]) };
+        let ids = |k: &str| -> Vec<u32> { c[k].as_array().into_iter().flatten().map(|s| inter.map[s.as_str().unwrap()]).collect() };
+        let (wp, goals) = (ids("waypoints"), ids("goals"));
+        let rejected: Vec<u32> = c["nat_rejected"].as_array().unwrap().iter().filter_map(|s| inter.map.get(s.as_str().unwrap()).copied()).collect();
+        let cap = c["cap"].as_i64().unwrap();
+        let qy = Query { start: inter.map[c["start"].as_str().unwrap()], end: c["end"].as_str().map_or(u32::MAX, |s| inter.map[s]), waypoints: &wp, require_fra: c["require_fra"].as_bool().unwrap(),
+            fra_already: c["fra_already"].as_bool().unwrap(), initial_band: c["initial_band"].as_array().map(|b| (f64v(&b[0]), f64v(&b[1]))), gate: c["gate"].as_bool().unwrap(),
+            goals: if c["goals"].is_null() { None } else { Some(&goals) }, need: c["need"].as_u64().map(|x| x as usize), cap: if cap > 0 { cap } else { 100000 }, work_cap: c["work_cap"].as_i64().unwrap(), rejected: &rejected };
+        let t = Instant::now();
+        let (out, st) = search(&cx, g, None, &qy);
+        rs += t.elapsed().as_secs_f64(); py += f64v(&c["py_s"]);
+        let o = &c["out"];
+        let pe = |v: &Value| -> Vec<Step> { v.as_array().unwrap().iter().map(|x| (inter.map[x[0].as_str().unwrap()], inter.map[x[1].as_str().unwrap()], x[2].as_u64().unwrap() as u32)).collect() };
+        // le chemin de Rust dit le rang de l'arc ; celui de Python l'arête : rang → arête
+        let by_edge = |p: Vec<Step>| -> Vec<Step> { p.into_iter().map(|(x, y, k)| (x, y, g.adj[x as usize][k as usize].e)).collect() };
+        let want = match o["kind"].as_str().unwrap() {
+            "path" => Out::Path { path: pe(&o["path"]), cost: f64v(&o["cost"]), band: (f64v(&o["band"][0]), f64v(&o["band"][1])) },
+            "none" => Out::None, "raise" => Out::Raise,
+            _ => { let mut r: Vec<_> = o["reached"].as_object().unwrap().iter().map(|(k, x)| (inter.map[k.as_str()], pe(&x["path"]), f64v(&x["cost"]), (f64v(&x["band"][0]), f64v(&x["band"][1])))).collect();
+                   r.sort_by_key(|x| x.0); Out::Goals(r) } };
+        let got = match out { Out::Goals(r) => { let mut r: Vec<_> = r.into_iter().map(|(u, p, c, b)| (u, by_edge(p), c, b)).collect(); r.sort_by_key(|x| x.0); Out::Goals(r) },
+            Out::Path { path, cost, band } => Out::Path { path: by_edge(path), cost, band }, x => x };
+        if got == want && o["expanded"].as_i64() == Some(st.expanded) && o["work"].as_i64().map_or(true, |w| w == st.work) { same += 1 } else { diff += 1; if diff <= 3 { eprintln!("écart appel {i}"); } }
+    }
+    println!("{} : recherche, {} appels, identiques {}, différents {} ; Python {:.3} s, Rust {:.3} s", d["flight"].as_str().unwrap(), same + diff, same, diff, py, rs);
+}
+
+fn mode_lot2(path: &str) {
+    let d = load(path);
+    let mut inter = Interner::new();
+    let mut keys: Vec<String> = d["nodes"].as_object().unwrap().keys().cloned().collect();
+    for b in d["bases"].as_array().unwrap() { for row in b["adj"].as_array().unwrap() { keys.push(row[0].as_str().unwrap().into()); for x in row[1].as_array().unwrap() { keys.push(x[0].as_str().unwrap().into()); } } }
+    for a in d["alts"].as_array().unwrap() { for k in ["start", "end"] { keys.push(a[k].as_str().unwrap().into()); } for s in a["mandatory"].as_array().unwrap() { keys.push(s.as_str().unwrap().into()); } }
+    let nodes = build_nodes(&mut inter, keys, d["nodes"].as_object().unwrap());
+    let n = nodes.len();
+    let free: Vec<String> = d["turn_free"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
+    let turn_max = f64v(&d["turn_max"]);
+    let (mut py_cost, mut rs_cost, mut cost_bad, mut arcs_n) = (0f64, 0f64, 0usize, 0usize);
+    // les graphes de base : arêtes, arcs (coût recalculé par Rust, comparé à celui de Python)
+    let mut bases: Vec<(Vec<EdgeAttr>, Vec<Vec<Arc>>)> = Vec::new();
+    for b in d["bases"].as_array().unwrap() {
+        let ev = b["edges"].as_array().unwrap();
+        let edges: Vec<EdgeAttr> = ev.iter().map(|a| { let ks = a[2].as_str(); let nc = a[9].as_array().unwrap();
+            EdgeAttr { nm: f64v(&a[0]), kind: Kind::of(ks), turn_free: ks.map_or(false, |k| free.iter().any(|f| f == k)), connector: a[3].as_bool().unwrap(), perm_err: a[4].as_bool().unwrap(),
+                dct: a[5].as_str() == Some("DCT"), route: { let r = s_of(&a[5]).unwrap_or_default(); inter.id(&r) }, procedure: s_of(&a[6]).map(|s| inter.id(&s)), lower: optf(&a[7]), upper: optf(&a[8]),
+                nc: [optf(&nc[0]), optf(&nc[1]), optf(&nc[2]), optf(&nc[3])], speed: f64v(&a[10]), nat_track: a[11].as_str().map(|s| inter.id(s)), has_nat: a[12].as_bool().unwrap(),
+                fra_area: a[13].as_str().map(|s| inter.id(s)), series: a[14].as_u64().unwrap() as u8 } }).collect();
+        let r = &b["req"]; let rates = &r["rates"];
+        let req = CostReq { speed_kt: r["speed_kt"].as_f64().unwrap_or(450.0), fra_preference: r["fra_preference"].as_f64().unwrap_or(0.0),
+            objective: match r["objective"].as_str() { None | Some("distance") => 0, Some("fastest") => 1, _ => 2 }, climb: rates["climb"].as_f64(), cruise: rates["cruise"].as_f64(), descent: rates["descent"].as_f64() };
+        // les arcs avant coût (la forme d'entrée de l'étape), puis l'étape de coût chronométrée
+        let mut raw: Vec<Vec<(u32, u32)>> = vec![Vec::new(); n];
+        for row in b["adj"].as_array().unwrap() { raw[inter.map[row[0].as_str().unwrap()] as usize] = row[1].as_array().unwrap().iter().map(|x| (inter.map[x[0].as_str().unwrap()], x[1].as_u64().unwrap() as u32)).collect(); }
+        let t = Instant::now();
+        let adj: Vec<Vec<Arc>> = raw.iter().map(|row| row.iter().map(|&(v, ei)| { let e = &edges[ei as usize];
+            Arc { v, e: ei, lower: e.lower, upper: e.upper, cost: edge_cost(e, &req), sband: edge_band(e, e.lower, e.upper, 0), eband: edge_band(e, e.lower, e.upper, 1) } }).collect()).collect();
+        rs_cost += t.elapsed().as_secs_f64(); py_cost += f64v(&b["py_cost_s"]);
+        for row in &adj { for a in row { arcs_n += 1; let want = ev[a.e as usize][1].as_f64(); if want != Some(a.cost) { cost_bad += 1; } } }
+        bases.push((edges, adj));
+    }
+    // les graphes de routage : bandes RAD, comparées aux nœuds que Python a changés (les autres doivent rester tels quels)
+    let (mut py_rad, mut rs_rad, mut rad_bad) = (0f64, 0f64, 0usize);
+    let mut routed: Vec<(usize, Graph)> = Vec::new();
+    for r in d["rg"].as_array().unwrap() {
+        let bi = r["base"].as_u64().unwrap() as usize; let (edges, adj) = &bases[bi];
+        let band = |x: &Value| -> Vec<Band> { x.as_array().unwrap().iter().map(|p| (p[0].as_f64(), f64v(&p[1]))).collect() };
+        let rr = &r["rules"];
+        let rules = Rules {
+            point: rr["point"].as_object().unwrap().iter().map(|(k, v)| (inter.id(k), band(v))).collect(),
+            segment: rr["segment"].as_array().unwrap().iter().map(|kv| { let k = kv[0].as_array().unwrap();
+                ((inter.id(&s_of(&k[0]).unwrap_or_default()), inter.id(&s_of(&k[1]).unwrap_or_default()), inter.id(&s_of(&k[2]).unwrap_or_default())), band(&kv[1])) }).collect(),
+            procedure: rr["procedure"].as_object().unwrap().iter().map(|(k, v)| (inter.id(k), band(v))).collect() };
+        let t = Instant::now();
+        let out = rad_bands(adj, edges, &nodes, &rules, f64v(&r["fl"]));
+        rs_rad += t.elapsed().as_secs_f64(); py_rad += f64v(&r["py_rad_s"]);
+        let changed = r["changed"].as_object().unwrap();
+        for (u, row) in out.iter().enumerate() {
+            match changed.get(&inter.names[u]) {
+                Some(want) => { let want = want.as_array().unwrap();
+                    let ok = want.len() == row.len() && want.iter().zip(row).all(|(w, a)| inter.map[w[0].as_str().unwrap()] == a.v && w[1].as_f64() == a.lower && w[2].as_f64() == a.upper);
+                    if !ok { rad_bad += 1; if rad_bad <= 3 { eprintln!("bandes : écart au nœud {} : py {} arcs, rs {}", inter.names[u], want.len(), row.len()); } } }
+                None => { let base = &adj[u]; if base.len() != row.len() || base.iter().zip(row).any(|(a, b)| a.v != b.v || a.lower != b.lower || a.upper != b.upper) {
+                    rad_bad += 1; if rad_bad <= 3 { eprintln!("bandes : nœud {} changé par Rust seul", inter.names[u]); } } }
+            }
+        }
+        routed.push((bi, Graph { adj: out, flight: flight_of(&r["flight"]), reach: None, fra_area: None }));
+    }
+    // les routes de rechange
+    let (mut py_alt, mut rs_alt, mut alt_bad) = (0f64, 0f64, 0usize);
+    for a in d["alts"].as_array().unwrap() {
+        let Some(gi) = a["rg"].as_u64() else { eprintln!("rechange sans graphe enregistré"); alt_bad += 1; continue };
+        let (bi, g) = &routed[gi as usize];
+        let cx = Ctx { nodes: &nodes, edges: &bases[*bi].0, turn_max };
+        let mandatory: Vec<u32> = a["mandatory"].as_array().unwrap().iter().map(|s| inter.map[s.as_str().unwrap()]).collect();
+        let rejected: Vec<u32> = a["nat_rejected"].as_array().unwrap().iter().filter_map(|s| inter.map.get(s.as_str().unwrap()).copied()).collect();
+        let mut states = a["states_in"].as_i64().unwrap();
+        let t = Instant::now();
+        let got = alternate_routes(&cx, g, inter.map[a["start"].as_str().unwrap()], inter.map[a["end"].as_str().unwrap()], &mandatory, a["count"].as_u64().unwrap() as usize,
+            a["require_fra"].as_bool().unwrap(), a["ceil"].as_i64(), &mut states, &rejected);
+        rs_alt += t.elapsed().as_secs_f64(); py_alt += f64v(&a["py_s"]);
+        let ok = match (a["out"].as_str(), &got) {
+            (Some("paths"), Ok(paths)) => { let want: Vec<Vec<Step>> = a["paths"].as_array().unwrap().iter().map(|p| p.as_array().unwrap().iter().map(|x|
+                    (inter.map[x[0].as_str().unwrap()], inter.map[x[1].as_str().unwrap()], x[2].as_i64().unwrap() as u32)).collect()).collect();
+                if &want != paths { eprintln!("rechange : chemins différents ({} py, {} rs)", want.len(), paths.len()); } &want == paths }
+            (Some("raise"), Err(())) => true, _ => false };
+        let st_ok = a["states_out"].as_i64() == Some(states);
+        if !st_ok { eprintln!("rechange : états py {} rs {}", a["states_out"], states); }
+        if !(ok && st_ok) { alt_bad += 1; }
+    }
+    println!("{} : coûts {} arcs, écarts {} (py {:.2} s, rs {:.3} s) ; bandes RAD {} graphes, écarts {} (py {:.2} s, rs {:.3} s) ; rechange {} appels, écarts {} (py {:.2} s, rs {:.3} s)",
+        d["flight"].as_str().unwrap(), arcs_n, cost_bad, py_cost, rs_cost, routed.len(), rad_bad, py_rad, rs_rad, d["alts"].as_array().unwrap().len(), alt_bad, py_alt, rs_alt);
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match args[1].as_str() { "search" => mode_search(&args[2]), "lot2" => mode_lot2(&args[2]), m => panic!("mode inconnu {m}") }
+}
