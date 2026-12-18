@@ -241,6 +241,21 @@ def export_plan(data, pages, root=None):
     return {'ok': True, 'final': final, 'toExport': len(new) - len(done), 'exported': len(done), 'delivered': len(delivered['entries'])}
 
 
+def not_applied(delivered, indexed):
+    """`{ absent, stale, other }` — how many DELIVERED words do not apply on this workstation, by cause (a closed list, always the three): `absent` (no page under that key: another edition of the chart, or never downloaded here), `stale` (the page is no
+    longer the one in force), `other` (a current page that is not a VAC page of the aerodrome the word names). `indexed` = { (sha256, page): entry } of the whole index of the workstation."""
+    out = {'absent': 0, 'stale': 0, 'other': 0}
+    for key, x in delivered.items():
+        e = indexed.get(key)
+        if e is None:
+            out['absent'] += 1
+        elif e['state'] != 'current':
+            out['stale'] += 1
+        elif e['aerodrome'] != x['icao'] or not set(e['genres']) & set(VAC_GENRES):
+            out['other'] += 1
+    return out
+
+
 def write_export(data, plan):
     """The export file of the plan, atomically in the folder of the charts: `{ ok: True, bytes, sha256 }` or `{ ok: False, reason }` (`too-many`, `too-large`, `invalid`, `bad-file`, `unavailable`, `unwritable`, `busy`)."""
     import hashlib

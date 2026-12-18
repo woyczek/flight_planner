@@ -449,7 +449,7 @@ def plan(data, ctx=None):
             final[key] = x
             if key in pages and pages[key]['aerodrome'] == x['icao']:      # listed like the others, where its page is still there to name it
                 items.append((key, x, st))
-    return {'ok': True, 'final': final, 'items': items, 'pages': pages, 'delivered': len(ctx['delivered']),
+    return {'ok': True, 'final': final, 'items': items, 'pages': pages, 'indexed': {(x['sha256'], x['page']): x for x in doc['pages']}, 'delivered': len(ctx['delivered']),
             'toExport': sum(1 for _k, _x, s in items if s == 'todo'), 'exported': sum(1 for _k, _x, s in items if s == 'exported'), 'localOnly': local_only}
 
 
@@ -482,6 +482,9 @@ def delivery(data, root=None):
         return {'ok': False, 'reason': 'unavailable', 'busy': False, 'cause': tk['cause']}
     if tk['toExport'] or tk['exported'] or tk['delivered']:
         out['tracks'] = {'toExport': tk['toExport'], 'exported': tk['exported'], 'delivered': tk['delivered']}
+        na = CT.not_applied(CT.read_delivered(root)['entries'], p['indexed'])      # the delivered words that do not apply here, said as the calages say theirs (closed causes, counted)
+        if any(na.values()):
+            out['tracks']['notApplied'] = na
     rows = []
     for key, ex, _st in p['items']:
         e = p['pages'][key]

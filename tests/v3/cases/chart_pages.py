@@ -7963,7 +7963,7 @@ def k1950(c):
         ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'bad'})
         # the plan and the gesture
         seen = D.delivery(d.root)
-        c.eq(seen['tracks'], {'toExport': 2, 'exported': 0, 'delivered': 3}, 'the list counts: 2 new words (page 1 changed, page 2 new), 3 delivered', what='plan')
+        c.eq(seen['tracks'], {'toExport': 2, 'exported': 0, 'delivered': 3, 'notApplied': {'absent': 1, 'stale': 0, 'other': 0}}, 'the list counts: 2 new words (page 1 changed, page 2 new), 3 delivered, one of which is of a hash that is not in this index (SOG-0960, K1951)', what='plan')
         c.eq(seen['toExport'], 0, 'the count of the calages is not touched', what='calage counts')
         export = d.path(*A.FOLDER, T.EXPORT)
         r = D.deliver(d.root)
@@ -7972,7 +7972,7 @@ def k1950(c):
         with open(export, 'rb') as f:
             out = T.parse(f.read())
         c.eq({k: v['verdict'] for k, v in out['entries'].items()}, {(s, 1): 'good', (s, 2): 'bad', (s2, 1): 'good', (s3, 1): 'bad'}, 'the export holds what is delivered and the owner\'s words, the owner\'s over the delivered one', what='export')
-        c.eq((D.deliver(d.root), D.delivery(d.root)['tracks']), ({'ok': False, 'reason': 'nothing'}, {'toExport': 0, 'exported': 2, 'delivered': 3}), 'again: nothing new, the two are counted as exported', what='again')
+        c.eq((D.deliver(d.root), D.delivery(d.root)['tracks']), ({'ok': False, 'reason': 'nothing'}, {'toExport': 0, 'exported': 2, 'delivered': 3, 'notApplied': {'absent': 1, 'stale': 0, 'other': 0}}), 'again: nothing new, the two are counted as exported', what='again')
         # a word on a page that is no longer a current VAC page is pruned at the next write, never exported
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, sorted([mk(s, 1), mk(sha('new'), 1)], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
@@ -8161,3 +8161,49 @@ def k1915(c):
     plan_rows = lambda *rows: {'ok': True, 'repo': True, 'dropped': {'local': 0, 'delivered': 0, 'export': 0}, 'toExport': len(rows), 'exported': 0, 'delivered': 0, 'localOnly': 0, 'entries': list(rows), 'truncated': 0}  # noqa: E731
     seen = _cp_run(c, "const a=CP.acceptDelivery(" + json.dumps(plan_rows(row)) + "),b=CP.acceptDelivery(" + json.dumps(plan_rows({**row, 'drawing': 'chart'})) + ");return [a.state,(a.entries||[]).map(e=>e.drawing),b.state];")
     c.eq(seen, ['ok', ['plan'], 'refused'], 'a row of the delivery plan names its sheet; a word outside the list refuses the answer', what='delivery')
+
+
+
+
+@case('K1951', 'A delivered verdict of the tracks that does not apply here says why, as the calages do (SOG-0960): the delivery plan counts, in a CLOSED list, the delivered words whose page is not on this workstation under the same hash — '
+      '`absent` (no such page: another edition of the chart, or never downloaded here), `stale` (the page is no longer the one in force), `other` (a page that is not a VAC page of that aerodrome) — and says nothing when all apply; '
+      'the frame takes the three counts all or none', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026): a phrase for a delivered verdict of the tracks that is not applied because the page has not the same hash on this workstation')
+def k1951(c):
+    import charts_delivery as D
+    import charts_tracks as T
+    A = _mod()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    s, s2, s3, s4, gone = sha('trk'), sha('stale'), sha('mapped'), sha('iac'), sha('another edition')
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda sha_, page, **kw: entry(A, **{'sha256': sha_, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000, **kw})  # noqa: E731
+        pages = sorted([mk(s, 1), mk(s2, 1, state='stale'), mk(s3, 1, aerodrome='LFXB'), mk(s4, 1, genres=['IAC'])], key=lambda x: (x['aerodrome'], x['sha256'], x['page']))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        row = lambda sha_, icao='LFXA': {'icao': icao, 'verdict': 'bad'}  # noqa: E731
+        def deliver(entries):
+            with open(T.suite_path(), 'wb') as f:
+                f.write(T.body_of(entries))
+        deliver({(s, 1): row(s)})
+        c.eq(D.delivery(d.root).get('tracks'), {'toExport': 0, 'exported': 0, 'delivered': 1}, 'all the delivered words apply: no `notApplied`, the counts as before', what='all apply')
+        deliver({(s, 1): row(s), (gone, 1): row(gone), (gone, 2): row(gone), (s2, 1): row(s2), (s3, 1): row(s3, 'LFXA'), (s4, 1): row(s4), (sha('b'), 3): row(sha('b'))})
+        got = D.delivery(d.root)['tracks']
+        c.eq(got, {'toExport': 0, 'exported': 0, 'delivered': 7, 'notApplied': {'absent': 3, 'stale': 1, 'other': 2}},
+             'the words of a hash that is not here (3), of a page no longer in force (1), of a page that is not a VAC page of that aerodrome (2: another aerodrome, a chart that is not a VAC): counted, never applied', what='counts')
+        c.eq(set(got['notApplied']), {'absent', 'stale', 'other'}, 'the list is closed: three causes, always the three', what='closed')
+        c.eq(T.of(d.root).get((gone, 1)), 'bad', 'the word itself is read as ever: it applies to the key (sha256, page), and a page of that hash on another workstation says it', what='read')
+    finally:
+        D.ROOT = saved
+        d.close()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    out = _cp_run(c, "const ok={ok:true,repo:true,dropped:{local:0,delivered:0,export:0},toExport:0,exported:0,delivered:0,localOnly:0,entries:[],truncated:0};"
+                  "const t=(x)=>CP.acceptDelivery({...ok,tracks:{toExport:0,exported:0,delivered:5,...x}});"
+                  "return [t({}),t({notApplied:{absent:1,stale:0,other:2}}),t({notApplied:{absent:1,stale:0}}),t({notApplied:{absent:1,stale:0,other:-1}}),t({notApplied:{absent:1,stale:0,other:2,x:1}}),t({notApplied:'a'})].map(x=>[x.state,x.tracks&&x.tracks.notApplied||null]);")
+    c.eq(out, [['ok', None], ['ok', {'absent': 1, 'stale': 0, 'other': 2}], ['refused', None], ['refused', None], ['refused', None], ['refused', None]], 'the frame takes `notApplied` as the three whole counts or refuses', what='frame')

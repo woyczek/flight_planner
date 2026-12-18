@@ -1205,9 +1205,15 @@
       held = D_SURE.some(k => own(res, k)),
       keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated'].concat(held ? D_SURE :
       [], own(res, 'tracks') ? ['tracks'] : []); // les mots sur les tracés (SOG-0960), absents quand il n'y en a pas
-    const tr = res.tracks; // { toExport, exported, delivered } : les trois comptes ou rien
-    if (own(res, 'tracks') && !(plain(tr) && Object.keys(tr).length === 3 && ['toExport', 'exported', 'delivered'].every(k => int(tr[k],
-        0, 1e6)))) return bad;
+    const tr = res
+      .tracks, // { toExport, exported, delivered } : les trois comptes ou rien ; `notApplied` { absent, stale, other } : pourquoi des mots livrés ne s'appliquent pas ici
+      na = plain(tr) && own(tr, 'notApplied') ? tr.notApplied : undefined;
+    if (own(res, 'tracks') && !(plain(tr) && Object.keys(tr).length === (na === undefined ? 3 : 4) && ['toExport', 'exported',
+        'delivered'
+      ].every(k =>
+        int(tr[k], 0, 1e6)) && (na === undefined || plain(na) && Object.keys(na).length === 3 && ['absent', 'stale', 'other'].every(k =>
+        int(na[k], 0,
+          1e6))))) return bad;
     if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || typeof res
       .repo !== 'boolean' || !
       plain(res.dropped) || Object.keys(res
@@ -1228,9 +1234,7 @@
       truncated: res.truncated,
       ...Object.fromEntries((held ? D_SURE : []).map(k => [k, res[k]])),
       ...(own(res, 'tracks') ? {
-        tracks: {
-          ...tr
-        }
+        tracks: JSON.parse(JSON.stringify(tr)) // des comptes seulement : copie
       } : {}),
       dropped: {
         ...res.dropped
@@ -1295,20 +1299,18 @@
         };
       }
     },
-    chartTracks: (chartsJob, v, launcher) => tracksVerdict(chartsJob, v, 'tracks-set', launcher),
-    chartTracksWithdraw: (chartsJob, v, launcher) => tracksVerdict(chartsJob, v, 'tracks-withdraw', launcher),
+    chartTracks: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'tracks-set', launcher),
+    chartTracksWithdraw: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'tracks-withdraw', launcher),
     chartWithdraw: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw', launcher),
     chartWithdrawUndo: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw-undo', launcher)
   };
   /** SOG-0960 : le verdict du pilote sur les tracés trouvés d'une page, à part du calage : `chartTracks({ sha256, page, icao, verdict: 'good' | 'bad' })`, `chartTracksWithdraw({ sha256, page, icao })` : la carte relue ({ state: 'ok', card }), jamais de jeton. */
-  const tracksVerdict = async (chartsJob, v, action, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
-    action,
-    ...Object.fromEntries(['sha256', 'page', 'icao', 'verdict'].filter(k => own(v, k)).map(k => [k, v[k]]))
-  }, false, launcher);
   const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
-    action,
-    ...Object.fromEntries(['sha256', 'page', 'icao', 'drawing'].filter(k => own(v, k)).map(k => [k, v[k]]))
-  }, action === 'withdraw' ? 'may' : true, launcher); // jeton : seulement au retrait d'un verdict jamais enregistré
+      action,
+      ...Object.fromEntries(['sha256', 'page', 'icao', 'drawing'].concat(action === 'tracks-set' ? ['verdict'] : []).filter(k => own(
+        v, k)).map(k => [k, v[k]]))
+    }, action === 'withdraw' ? 'may' : !action.startsWith('tracks-'),
+    launcher); // jeton : seulement au retrait d'un verdict jamais enregistré ; aucun pour le verdict des tracés (SOG-0960)
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {
     const codes = [...new Set(cards.map(c => c.icao))].sort(),
