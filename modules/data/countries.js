@@ -32,6 +32,7 @@ import {
   ROUTE,
   runText,
   S,
+  handFileCount,
   launcherState,
   serial,
   tt
@@ -1082,7 +1083,7 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
     .length
   ) { // « Rien à déposer » ne s'écrit que si aucune source à la main n'attend de fichier : la ligne nomme l'étape qui BLOQUE (SOG-0368)
     const w = needs[0];
-    return `<p class="d-now" data-sheet-now data-now="hand"><b>${esc(tt(w.n > 1 ? TX.now.handFiles : TX.now.handFile, { s: srcName(w.sid, cy), n: w.n }))}</b></p>`;
+    return `<p class="d-now" data-sheet-now data-now="hand"><b>${esc(tt(neverBuilt(id) ? w.n > 1 ? TX.now.handFilesOptional : TX.now.handFileOptional : w.n > 1 ? TX.now.handFiles : TX.now.handFile, { s: srcName(w.sid, cy), n: w.n }))}</b></p>`;
   }
   // SOG-0812 : sans accès EAD configuré, « fait le reste » promettrait aussi la source que seul l'EAD donne : la phrase nomme ce qui ne sera pas lu (le bouton reste : il a autre chose à lire)
   const left = n?.k === 'update' && eadConfigured() === false ? avail.filter(s => M.isEadSource(s) && !M.isEadDeposit(s)) : [];
@@ -1091,7 +1092,7 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
     return ''; // SOG-0568 : « Rien à faire » n'est pas dessiné quand un gain attend la coche (la phrase est fausse : le pays a été lu avant) ; la ligne de la coche et ses fragments sont à la place de l'en-tête (gainsBlockHtml)
   if (n?.k === 'update' && (eadHeldRow(id) || eadZoneUnread(id)))
     return ''; // SOG-0820, SOG-0824 : pendant une suspension, sans la coche, ou après une tentative ratée, « fait le reste » serait faux ; rien à la place : la ligne sous le bouton dit ce qui n'est pas lu
-  return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : n.k === 'fresh' && builtBefore(id) ? TX.now.freshOlder : n.k === 'update' && neverBuilt(id) ? TX.now.build : TX.now[n.k], { n: rename }))}</b></p>` : '';
+  return n ? `<p class="d-now" data-sheet-now data-now="${n.k}"><b>${esc(tt(n.k === 'rename' ? TX.now.rename : n.k === 'pick' && byEdition(id) ? TX.now.pickEdition : n.k === 'fresh' && builtBefore(id) ? TX.now.freshOlder : n.k === 'update' && neverBuilt(id) ? TX.now.build : n.k === 'file' && !neverBuilt(id) && S.status?.zones?.[id]?.reasons?.[0]?.code === 'source-missing' ? handCountOf(id, S.status.zones[id].reasons[0].source) > 1 ? TX.now.filesBuilt : TX.now.fileBuilt : TX.now[n.k], { n: rename, s: srcName(S.status?.zones?.[id]?.reasons?.[0]?.source, cy || {}) }))}</b></p>` : '';
 }
 /** SOG-0824 : la part « lire {n} documents avec votre accès EAD » de la ligne du bouton ; '' quand rien ne se lira. */
 const eadReadPart = id => {
@@ -1100,6 +1101,11 @@ const eadReadPart = id => {
     n
   }) : '';
 };
+/** Le nombre de fichiers à prendre à la main de la source `s` pour ce pays : celui de la liste de la fiche (UN seul compte, handFileCount). */
+function handCountOf(id, s) {
+  const cy = cycleOf(id);
+  return handFileCount(s, cy.state === 'ready' ? cy.zv?.sources[s] || cy.data.items[s] || null : null);
+}
 /** Le geste « Mettre à jour ce pays » : TOUJOURS le bouton principal de la fiche quand il est actif (SOG-0509), posé sous la phrase d'état. Le même chemin que le bouton du haut et celui d'un paquet, pour CE pays seul : il prend le fichier vu dans Téléchargements, télécharge ce qui manque, puis construit le pays, sans question ; la ligne dessous dit ce qu'il va faire ;
  *  gris (sans la classe `primary`), il écrit pourquoi (pas de lanceur, ce pays attend un fichier à la main ou la coche d'usage personnel, il est à jour ; l'opération en cours, la carte la dit déjà) ; en cours, il devient son avancement. `seenAny` : un fichier vu dans Téléchargements : la ligne dit alors « prendre le fichier, construire ». */
 function updateBlockHtml(id, seenAny = false, step = null) {
@@ -1129,7 +1135,10 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       .doLine, { // un fichier est vu dans Téléchargements : le geste le prend, lit avec l'EAD ce qu'il y a à lire (SOG-0824), puis construit
         l: [tt(TX.zx.doPick), eadReadPart(id), tt(T.doBuild)].filter(Boolean).join(', ')
       });
-    else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', tt(T.waitsFile)]];
+    else if (plan.waiting.includes(id))[off, why] = [true, ['waits-file', S.status.zones?.[id]?.reasons?.[0]?.code === 'source-missing' && !
+      neverBuilt(id) ? tt(handCountOf(id, S.status.zones[id].reasons[0].source) > 1 ? T.waitsFilesBuilt : T.waitsFileBuilt) : tt(T
+        .waitsFile)
+    ]]; // un pays construit sans le fichier à la main de sa source n'a pas de porte fermée : la base est faite
     else if (plan.ead.includes(
         id
       )) { // SOG-0772 (Q-0173 : « Mettre à jour la lance, la fiche aussi ») : « Mettre à jour ce pays » lit les documents avec l'accès EAD quand il est configuré ; sinon il dit que rien n'est lu
@@ -1349,7 +1358,7 @@ function sheetHtml() {
         st = it?.download?.state;
       return (st === 'late' || st === 'missing') && !handSeen(s, z, it, cy) ? {
         sid: s,
-        n: it?.hand?.expected?.length || filesOf(s, it).files.length || 1
+        n: handFileCount(s, it) // le MÊME nombre que la liste de la fiche (« fichiers à prendre ») et que la tête
       } : null;
     }).filter(Boolean) : [], // les sources à la main qui attendent un fichier et dont rien n'est vu
     rename = inCov ? hands.map(s => renameOf(s, z, split.find(x => x.id === s)?.item, cy)).find(Boolean) || '' :

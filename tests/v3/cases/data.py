@@ -318,6 +318,7 @@ def _stub(cfg):
     if (cfg.packs) A.packs = async () => cfg.packs;   // the country packs of aerodb (packs(), SOG-0065): absent unless the case gives them
     // SOG-0914: the notice of the VATSIM zones published beside the base (NOTICE.json): window.__stub.vatsim = { notice } (a case changes it between steps); absent unless the case gives `vatsim`
     if (cfg.vatsim) A.vatsimFirs = async which => which === 'notice' ? window.__stub.vatsim.notice : null;
+    if ('absent' in cfg) A.baseAbsent = async () => window.__stub.absent;   // AeroDB.baseAbsent(): null = a base is there, { text, action } = none (the head of Données)
     A.zones = ok('zones', 'zones'); A.coverageByState = ok('coverageByState', 'states'); if (!cfg.realOutlines) A.zoneOutlines = ok('zoneOutlines', 'outlines');
     // Portugal's catalogue entry (SOG-0244): 'pick' = the source the user takes by hand from the start (fetch.pick + its step-by-step), 'nopick' = an ordinary downloaded source (the cases of the plain line)
     const navpt = r => { const e = r?.byId?.('navpt'); if (!e || !cfg.navpt) return;
@@ -19591,14 +19592,14 @@ def k1735(c):
     c.ok("baseAbsent: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent')" in src('frame', 'aerodb', 'aerodb.js') and "'aerodb/base_absent.js'" in src('frame', 'sw.js')
          and 'me.ctx.aerodb?.baseAbsent?.()' in screen, '', 'aerodb offers it, offline too, and Données asks it', what='wiring')
     flat = lambda s: ' '.join(s.split())
-    c.ok('tt(built ? TX.baseBuilt : a.text)' in flat(panels) and 'data-act="build-base"' in panels and 'data-base-plan href="?app=pilot#fuel"' in panels and 'noBaseHere' not in texts
+    c.ok('built ? lacking.length ? tt(lackingN > 1 ? TX.baseBuiltNoFiles : TX.baseBuiltNoFile' in flat(panels) and 'tt(TX.baseBuilt) : tt(a.text)' in flat(panels) and 'data-act="build-base"' in panels and 'data-base-plan href="?app=pilot#fuel"' in panels and 'noBaseHere' not in texts
          and 'base-reload' not in module + panels and "ctx.query?.base === 'build'" in flat(module), '', 'the head shows its words; after the first build the gesture leads to Fuel', what='data')
     c.ok('data-no-base="building"' in panels and 'TX.baseBuilding' in panels and 'S.settling || S.zop' in flat(panels) and 'S.settling = true' in flat(src('modules', 'data', 'follow.js'))
          and 'S.settling = false' in src('modules', 'data', 'status.js') and "baseBuilding: ['Construction en cours…'," in texts, '',
          'from the gesture to « Base construite. » the head says the build is running, the state read after it included', what='building')
     sheet = flat(src('modules', 'data', 'countries.js'))
     c.ok("const neverBuilt = id => id !== 'nat' && !S.d.pub?.base?.[id] && !['up-to-date', 'stale'].includes(S.status?.zones?.[id]?.state);" in sheet
-         and 'neverBuilt(id) ? byZone(id, T.build, T.buildZone) : byZone(id, T.update, T.updateZone)' in sheet and 'neverBuilt(id) ? TX.now.build : TX.now[n.k]' in sheet
+         and 'neverBuilt(id) ? byZone(id, T.build, T.buildZone) : byZone(id, T.update, T.updateZone)' in sheet and "n.k === 'update' && neverBuilt(id) ? TX.now.build :" in sheet
          and "build: ['Construire ce pays'," in texts, '', 'a country never built: « Construire ce pays », and the sentence above it names the same button', what='sheet')
     node = shutil.which('node')
     if not node:
@@ -20548,3 +20549,71 @@ def l1873(c):
                 proc.wait(10)
             except Exception:
                 proc.kill()
+
+
+@case('L1309', 'Données: after the first build of a country whose hand file is not taken, the head tells the WHOLE state (« Base construite, sans points ni voies : le fichier SIA n\u2019est pas pris. »), « Préparer un vol » stays, the country line keeps its gesture, and the grey button of the sheet is no closed door (« prenez-le d\u2019abord » is gone); a country never built does not read as if the file were required',
+      'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist (18 Dec 2026, from AeroDB reading the code): « Base construite. » over « Construite sans points ni voies : le fichier sia manque » over « Ce pays attend un fichier : prenez-le d\u2019abord » is three truths; ONE: the head says the whole state, the line keeps the gesture, « Préparer un vol » stays offered, the file is no prerequisite')
+def l1309(c):
+    lang = c.lang
+    T = lambda key, after: _trow(key, lang, after)
+    cfg, _ = _fixture()
+    zones, listed = cfg['publication']['base'], cfg['zones']
+    cfg['zones'] = [{**z, 'published': False} for z in listed]      # nothing is published: the countries are listed, none is built
+    cfg['absent'] = {'text': ['Aucune base aéronautique sur ce poste.'] * 4, 'action': {'label': ['Construire une base'] * 4, 'href': '?app=maintenance#data?base=build'}}
+    cfg['publication'] = {'base': {}}
+    cfg['states'] = {}
+    _t, cur, _prev, _n = _cycles()
+    built = _view('done', step='Terminé', jid='j2', zones={'fr': _zs('built', 4, 4, commit='abc1234')}, result={'built': ['fr'], 'failed': [], 'commits': [{'zone': 'fr', 'commit': 'abc1234'}], 'cycle': cur.isoformat(), 'current': cur.isoformat()})
+    st = _launcher(c, [built], verbs=_VERBS + ['base/cycle'], cycle=_l89_cycle({'sia_seen': False}))
+    flag = {'built': False}
+    st['status'] = lambda _a: _status({'fr': _zst('stale', {'code': 'source-missing', 'source': 'sia'}, buildable=False)}) if flag['built'] else _status({})
+    _open(c, _sized(cfg))
+    c.until("!!document.querySelector('[data-no-base=absent]')", timeout=15000, what='the head says there is no base')
+    # the gesture of the head: « Construire une base », France chosen; its sheet is blank: the file is NOT required (the button builds)
+    c.tap('[data-act=build-base]')
+    c.until("!!document.querySelector('[data-pick-base]')", timeout=8000, what='the choice of the country')
+    c.js("() => { const s = document.querySelector('[data-pick-base]'); s.value = 'fr'; s.dispatchEvent(new Event('change', { bubbles: true })) }")
+    c.until("!!document.querySelector('[data-sheet-update] button, [data-sheet-now]')", timeout=15000, what='the sheet of France is open')
+    c.until("!!document.querySelector('[data-sheet-now][data-now=hand]')", timeout=15000, what='the sheet says what it needs (the cycle of the country is read)')
+    blank = norm(c.text('[data-sheet-now]'))
+    required = [norm(T(k, '  now: {').split('{s}')[1]) for k in ('handFile', 'handFiles')]
+    optional = [norm(T(k, '  now: {').split('{s}')[1].split('{n}')[-1]) for k in ('handFileOptional', 'handFilesOptional')]
+    c.ok(bool(blank) and not any(r in blank for r in required) and any(o in blank for o in optional), blank, 'the blank sheet says the country is built without points or airways and that the file adds them, never as if it were required (the build button is active)', what='blank sheet')
+    n_blank = c.count('[data-inventory=sia] [data-file]')
+    c.ok(n_blank >= 1 and (any(o in blank for o in optional[1:]) if n_blank > 1 else any(o in blank for o in optional[:1])), f'{n_blank} listed: {blank}', 'ONE number: the blank sheet says « son fichier » for one file listed under it and « ses fichiers » for several, never the count of another source of the screen', what='blank count')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet-now], [data-sheet-update]')?.scrollIntoView({ block: 'center' })")
+        c.shot(f'L1309_{c.width}_{lang}_blank_sheet.png')
+    # the build: the first one of the page ends, France is there without its hand file
+    flag['built'] = True
+    c.js("([z, l]) => { const s = window.__stub; s.absent = null; s.publication = { base: { fr: z } }; s.zones = l; s.memoPub = null }", [zones['fr'], listed])
+    c.tap('[data-sheet-update] button')
+    c.until("!!document.querySelector('[data-no-base=built]')", timeout=20000, what='the head says the base is built')
+    head = norm(c.text('[data-no-base=built] [data-state-sentence]'))
+    one, many = T('baseBuiltNoFile', '  baseBuilt:'), T('baseBuiltNoFiles', '  baseBuilt:')
+    want = norm(one.split('{s}')[0]), norm(one.split('{s}')[1])
+    middle = head[len(want[0]):len(head) - len(want[1])] if head.startswith(want[0]) and head.endswith(want[1]) else None
+    c.ok(bool(middle) and not re.search(r'\bsia\b', middle), head, 'the head says the whole state, with the NAME of the source (never the internal « sia »)', what='head')
+    n_list = c.count('[data-inventory=sia] [data-file]')
+    plural_head = head.endswith(want[1]) is False and head.endswith(norm(many.split('{s}')[1]))
+    c.ok(n_list >= 1 and plural_head == (n_list > 1), f'{n_list} listed: {head}', 'ONE number: the head says « le fichier » for one file listed on the sheet and « les fichiers » for several (the same count as the box, the block and the grey note)', what='head count')
+    c.eq(c.count('[data-no-base=built] [data-base-plan]'), 1, 'and « Préparer un vol » stays offered', what='plan')
+    c.ok('Base construite.' != head and norm(T('baseBuilt', '  baseBuilt:')) not in [head], head, 'the head is no longer the bare « Base construite. » over a line that says the opposite', what='not bare')
+    # the sheet of the country (still open): the grey button gives no closed door
+    c.until("!!document.querySelector('[data-sheet-update]')", timeout=15000, what='the sheet of France')
+    sheet_off = norm(c.text('[data-sheet-update]'))
+    c.ok(norm(T('waitsFile', '    waitsFile:')) not in sheet_off and norm(T('waitsFileBuilt', '    waitsFileBuilt:')) in sheet_off, sheet_off, 'the grey reason of a country already built does not close the door (« prenez-le d\u2019abord » is gone)', what='no closed door')
+    now = norm(c.text('[data-sheet-now]'))
+    top_one = [norm(T(k, '  now: {').split('{s}')[1]) for k in ('fileBuilt', 'handFile')]
+    top_many = [norm(T('filesBuilt', '  now: {').split('{s}')[1]), norm(T('handFiles', '  now: {').split('{s}')[1].split('{n}')[-1])]
+    note_one, note_many = norm(T('waitsFileBuilt', '    waitsFileBuilt:')), norm(T('waitsFilesBuilt', '    waitsFilesBuilt:'))
+    c.ok(any(x in now for x in top_many) == (n_list > 1) and any(x in now for x in top_one) == (n_list <= 1) and (note_many in sheet_off) == (n_list > 1) and (note_one in sheet_off) == (n_list <= 1), f'{n_list} listed: {now} | {sheet_off}', 'ONE number: the sentence at the top and the grey note follow the number of files the sheet lists (singular for one, plural for several)', what='sheet count')
+    c.ok(norm(T('file', '  now: {')) not in now, now, 'the sentence at the top of the sheet is no closed door either (« déposez-le d\u2019abord » is gone)', what='no closed banner')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-sheet-now]')?.scrollIntoView({ block: 'start' })")
+        c.shot(f'L1309_{c.width}_{lang}_built_sheet.png')
+        c.js("() => document.querySelector('[data-sheet] [data-act=sheet-close]')?.click()")
+        c.until("!document.querySelector('[data-sheet]') || document.querySelector('[data-sheet]').offsetParent === null", timeout=8000, what='the sheet is closed')
+        c.js("() => { document.querySelector('[data-state-head]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140) }")
+        c.shot(f'L1309_{c.width}_{lang}_head.png')

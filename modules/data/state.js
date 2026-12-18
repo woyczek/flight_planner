@@ -141,3 +141,11 @@ export function serial(fn) {
 export function setState(v) {
   S = v;
 }
+
+/** Le NOMBRE de fichiers à prendre à la main d'une source : celui que la fiche liste (le catalogue d'aerodb, `stepsOf(...).files`), à défaut ce que le lanceur attend (`item.hand.expected`) ; huit au plus, un au moins. UN seul compte, pour la tête, l'encadré
+ *  de la fiche, le bloc « fichiers à prendre » et la note du bouton : le singulier et le pluriel de chacun le suivent (l'ergonome, 18/12/2026). */
+export function handFileCount(source, item = null) {
+  const steps = typeof S?.d?.cat?.stepsOf === 'function' ? S.d.cat.stepsOf(source === 'faa' ? 'adds' : source, S.cycleId) : null;
+  return Math.min(8, steps && Array.isArray(steps.files) && steps.files.length ? steps.files.length : (item?.hand?.expected || [])
+    .length) || 1;
+}

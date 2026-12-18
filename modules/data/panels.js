@@ -45,6 +45,7 @@ import {
   lang,
   li,
   S,
+  handFileCount,
   tt
 } from './state.js';
 import {
@@ -945,8 +946,15 @@ function absentHeadHtml() {
   const how = a?.action?.newTab && `<a class="f-btn primary" data-how-install href="${esc(tt(a.action.href))}" target="_blank" rel="noopener">${esc(tt(a.action.label))}</a>`; // en ligne : la notice, pas la construction
   const pick = how || S.baseAsk ? how || `<label>${esc(tt(TX.addZone))} <select data-pick-base><option value="">${esc(tt(TX.addZonePick))}</option>${list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>` :
     a?.action ? `<button type="button" class="primary" data-act="build-base">${esc(tt(a.action.label))}</button>` : '';
+  // UNE vérité : sans le fichier à la main d'une source, la tête le dit (jamais « Base construite. » au-dessus d'une ligne « sans points ni voies »)
+  const lackingIds = built ? [...new Set(Object.entries(S.status?.zones || {}).filter(([z, v]) => z !== 'nat' && v?.state === 'stale' && v
+      .reasons?.[0]?.code === 'source-missing' && !M.isEadSource(v.reasons[0].source) && !M.isPackageSource(v.reasons[0].source)).map((
+      [, v]) => v.reasons[0].source))] : [],
+    lacking = lackingIds.map(srcShort),
+    lackingN = lackingIds.reduce((n, s) => n + handFileCount(s),
+      0); // le MÊME nombre que la fiche (encadré, bloc « fichiers à prendre »), le singulier suit
   const gesture = built ? `<a class="f-btn primary" data-base-plan href="?app=pilot#fuel">${esc(tt(TX.basePlan))}</a>` : a.action ? pick : '';
-  return `<div class="d-statehead" data-state-head data-no-base="${built ? 'built' : 'absent'}"><p class="d-cap" data-state-sentence>${esc(tt(built ? TX.baseBuilt : a.text))}</p>
+  return `<div class="d-statehead" data-state-head data-no-base="${built ? 'built' : 'absent'}"><p class="d-cap" data-state-sentence>${esc(built ? lacking.length ? tt(lackingN > 1 ? TX.baseBuiltNoFiles : TX.baseBuiltNoFile, { s: lacking.join(', ') }) : tt(TX.baseBuilt) : tt(a.text))}</p>
     ${gesture ? `<p class="d-verbs">${gesture}</p>` : ''}${opAreaHtml('base', 'head')}</div>`;
 }
 

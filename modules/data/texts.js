@@ -1311,6 +1311,17 @@ export const TX = {
   ],
   // « base absente » : la phrase et « Construire une base » sont ceux d'AeroDB (baseAbsent) ; ici ce que Données dit après la première construction
   baseBuilt: ['Base construite.', 'Base built.', 'Basis erstellt.', 'Base construida.'],
+  // UNE vérité en tête (l'ergonome, 18/12/2026) : une base construite sans le fichier à la main d'une source le dit, au lieu de « Base construite. » sous une ligne « sans points ni voies »
+  baseBuiltNoFile: ['Base construite, sans points ni voies : le fichier {s} n’est pas pris.',
+    'Base built, without points or airways: the {s} file is not taken.',
+    'Basis erstellt, ohne Punkte und Strecken: die {s}-Datei ist nicht übernommen.',
+    'Base construida, sin puntos ni aerovías: el archivo {s} no está tomado.'
+  ],
+  baseBuiltNoFiles: ['Base construite, sans points ni voies : les fichiers {s} ne sont pas pris.',
+    'Base built, without points or airways: the {s} files are not taken.',
+    'Basis erstellt, ohne Punkte und Strecken: die {s}-Dateien sind nicht übernommen.',
+    'Base construida, sin puntos ni aerovías: los archivos {s} no están tomados.'
+  ],
   basePlan: ['Préparer un vol', 'Plan a flight', 'Einen Flug vorbereiten', 'Preparar un vuelo'],
   baseBuilding: ['Construction en cours…', 'Building…', 'Aufbau läuft …', 'Construyendo…'],
   // SOG-0929 d : quand l'écran sait nommer l'opération qui tourne, la tête la nomme (un « … » seul ne dit pas ce qui se passe)
@@ -3789,6 +3800,19 @@ export const TX = {
       'Dieses Land ist aktuell: nichts zu tun.',
       'Este país está al día: nada que hacer.'
     ],
+    // un pays DÉJÀ construit sans le fichier à la main de sa source : ce n'est pas une porte fermée, la base est faite ; le fichier ajoute les points et les voies, quand l'utilisateur veut
+    waitsFileBuilt: [
+      'Ce bouton s’active quand le fichier est pris.',
+      'This button turns on once the file is taken.',
+      'Diese Schaltfläche wird aktiv, sobald die Datei übernommen ist.',
+      'Este botón se activa cuando el archivo está tomado.'
+    ],
+    waitsFilesBuilt: [
+      'Ce bouton s’active quand les fichiers sont pris.',
+      'This button turns on once the files are taken.',
+      'Diese Schaltfläche wird aktiv, sobald die Dateien übernommen sind.',
+      'Este botón se activa cuando los archivos están tomados.'
+    ],
     waitsFile: ['Ce pays attend un fichier : prenez-le d’abord.', 'This country waits for a file: take it first.',
       'Dieses Land wartet auf eine Datei: holen Sie sie zuerst.', 'Este país espera un archivo: tómelo primero.'
     ],
@@ -4645,6 +4669,32 @@ export const TX = {
   },
   // SOG-0318 : la phrase de tête de la fiche d'un pays : ce qu'il faut faire MAINTENANT (une seule), que rien dessous ne contredit
   now: {
+    // la phrase de tête d'un pays DÉJÀ construit sans le fichier à la main de sa source : la base est faite, le fichier ajoute les points et les voies
+    fileBuilt: [
+      'Pays construit sans points ni voies : le fichier {s} les ajoutera (où le prendre, juste dessous).',
+      'Country built without points or airways: the {s} file will add them (where to get it, just below).',
+      'Land ohne Punkte und Strecken erstellt: die {s}-Datei fügt sie hinzu (wo man sie bekommt, direkt darunter).',
+      'País construido sin puntos ni aerovías: el archivo {s} los añadirá (dónde conseguirlo, justo debajo).'
+    ],
+    filesBuilt: [
+      'Pays construit sans points ni voies : les fichiers {s} les ajouteront (où les prendre, juste dessous).',
+      'Country built without points or airways: the {s} files will add them (where to get them, just below).',
+      'Land ohne Punkte und Strecken erstellt: die {s}-Dateien fügen sie hinzu (wo man sie bekommt, direkt darunter).',
+      'País construido sin puntos ni aerovías: los archivos {s} los añadirán (dónde conseguirlos, justo debajo).'
+    ],
+    // un pays jamais construit dont le bouton est actif : le fichier n'est pas requis, il ajoute les points et les voies
+    handFileOptional: [
+      '{s} : sans son fichier, ce pays se construit sans points ni voies ; à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: without its file, this country is built without points or airways; to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: ohne die Datei wird dieses Land ohne Punkte und Strecken erstellt; auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: sin su archivo, este país se construye sin puntos ni aerovías; por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
+    ],
+    handFilesOptional: [
+      '{s} : sans ses {n} fichiers, ce pays se construit sans points ni voies ; à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
+      '{s}: without its {n} files, this country is built without points or airways; to take by hand on the site of the source, then “Choose the file…”, below.',
+      '{s}: ohne die {n} Dateien wird dieses Land ohne Punkte und Strecken erstellt; auf der Seite der Quelle von Hand zu holen, dann „Datei wählen…“, weiter unten.',
+      '{s}: sin sus {n} archivos, este país se construye sin puntos ni aerovías; por tomar a mano en el sitio de la fuente, luego «Elegir el archivo…», más abajo.'
+    ],
     handFiles: [
       '{s} : {n} fichiers du cycle en vigueur à prendre à la main sur le site de la source, puis « Choisir le fichier… », plus bas.',
       '{s}: {n} files of the cycle in force to take by hand on the site of the source, then “Choose the file…”, below.',
