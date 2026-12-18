@@ -1577,8 +1577,8 @@ def l1455(c):
 def l1456(c):
     x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
     found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
-    words = {'fr': ('Tracés bons', 'Tracés faux', 'Tracés trouvés par le lecteur, non relus'), 'en': ('Tracks good', 'Tracks wrong', 'Tracks found by the reader, not reviewed'),
-             'de': ('Verläufe gut', 'Verläufe falsch', None), 'es': ('Trazados correctos', 'Trazados erróneos', None)}[c.lang]
+    words = {'fr': ('Tracés bons', 'Tracés faux', 'Tracés trouvés par le lecteur'), 'en': ('Tracks good', 'Tracks wrong', 'Tracks found by the reader'),
+             'de': ('Verläufe gut', 'Verläufe falsch', 'Vom Leser gefundene Verläufe'), 'es': ('Trazados correctos', 'Trazados erróneos', 'Trazados encontrados por el lector')}[c.lang]
     good, bad, found_label = words
     _open(c, candidates=found)
     key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
@@ -1597,8 +1597,8 @@ def l1456(c):
     seen = lambda: c.js("(() => { const b = document.querySelector('[data-planches] [data-tracks-block]'); b.scrollIntoView({ block: 'center' }); return 1 })()")
     c.eq(gestures(), [['tracksGood', False], ['tracksBad', False]], 'two gestures, on: the layer of the found tracks is ticked')
     c.eq([b for b in c.js(f"[...document.querySelectorAll('{block} [data-gesture]')].map(b => b.textContent.trim())")], [good, bad], 'the words of the two gestures')
-    if found_label:
-        c.eq(c.text(f'{block} [data-tracks] strong'), found_label, 'the title is the existing label of the found tracks')
+    title = lambda: c.text(f'{block} [data-tracks] strong')
+    c.eq(title(), found_label, 'the title of the block, stable: it does not say « non relus »')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].filter(b => ['good', 'bad'].includes(b.dataset.gesture)).map(b => b.disabled)"), [False, False], 'the calibration gestures stay as they are')
     seen()
     _shot(c, 'L1456_avant_le_verdict')
@@ -1620,6 +1620,7 @@ def l1456(c):
     c.eq(writes(), [{'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'}], 'chartTracks gets the page and the verdict, nothing of the calibration')
     c.eq(gestures(), [['tracksWithdraw', False]], 'judged: the existing « Retirer ce verdict » only')
     c.eq(c.text(f'{block} [data-tracks-state]'), bad, 'the state is the verdict')
+    c.eq(title(), found_label, 'the title is the same once judged')
     c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'wrong tracks keep their row, found and not reviewed')
     c.settle()
     last = c.js('window.__pl.painted.at(-1)')
@@ -1644,6 +1645,7 @@ def l1456(c):
     c.until(f"!!document.querySelector('{block} [data-tracks-state=good]')", what='the state of the verdict')
     c.eq(writes()[-1], {'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'verdict': 'good'}, 'good, for the page')
     c.eq(c.text(f'{block} [data-tracks-state]'), good, 'the state is the verdict')
+    c.eq(title(), found_label, 'and once judged good: it never contradicts « Tracés bons »')
     c.until("window.__pl.painted.at(-1).state === 'reviewed'", what='drawn as the reviewed ones')
     last = c.js('window.__pl.painted.at(-1)')
     c.eq((last['state'], last['look']), ('reviewed', 'check'), 'the style of the reviewed tracks')
@@ -1652,6 +1654,12 @@ def l1456(c):
     c.eq(c.count('[data-planches] .pl-legend [data-traces-note], [data-planches] .pl-legend .pl-sub'), 0, 'with no « placés avec le calage d’origine » sentence: they follow this calibration')
     seen()
     _shot(c, 'L1456_apres_tracés_bons')
+    # the note offers « Annuler », as the one of the calibration: AeroDB gives no token for the tracks, the undo writes the state of before (none: the withdrawal)
+    undo_word = {'fr': 'Annuler', 'en': 'Undo', 'de': 'Rückgängig', 'es': 'Deshacer'}[c.lang]
+    c.page.get_by_role('button', name=undo_word).first.click()
+    c.until(f"!!document.querySelector('{block} [data-gesture=tracksGood]')", what='the undo takes the verdict back')
+    c.eq(writes()[-1], {'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'withdraw': True}, 'the undo writes the state of before: no verdict')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'the found tracks are back under their own row')
     # a page with no found tracks has no block
     pick('ils', 'LFXB')
     c.settle()

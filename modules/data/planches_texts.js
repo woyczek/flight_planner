@@ -639,6 +639,10 @@ export const TXP = {
     ]
   },
   // le verdict sur les tracés trouvés par le lecteur (SOG-0960) : deux gestes, la phrase quand leur calque est décoché, la note de ce qui est écrit
+  // le titre du bloc, le même dans tous les états ; le calque de la légende garde son libellé à lui (legendFound)
+  tracksTitle: ['Tracés trouvés par le lecteur', 'Tracks found by the reader', 'Vom Leser gefundene Verläufe',
+    'Trazados encontrados por el lector'
+  ],
   tracksGood: ['Tracés bons', 'Tracks good', 'Verläufe gut', 'Trazados correctos'],
   tracksBad: ['Tracés faux', 'Tracks wrong', 'Verläufe falsch', 'Trazados erróneos'],
   tracksNeedLayer: ['Cochez « {l} » pour juger les tracés.', 'Tick “{l}” to judge the tracks.',

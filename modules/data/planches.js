@@ -410,8 +410,8 @@ function tracksBlock(c, tr) {
       off,
       why
     }));
-  return `<div class="pl-fact" data-tone="info" data-tracks><strong>${esc(t(TXP.legendFound))}</strong>${judged ? `<span data-tracks-state="${judged}">${esc(t(judged === 'good' ? TXP.tracksGood : TXP.tracksBad))}</span>` : ''}</div>${verdictBlock({
-    aria: TXP.legendFound,
+  return `<div class="pl-fact" data-tone="info" data-tracks><strong>${esc(t(TXP.tracksTitle))}</strong>${judged ? `<span data-tracks-state="${judged}">${esc(t(judged === 'good' ? TXP.tracksGood : TXP.tracksBad))}</span>` : ''}</div>${verdictBlock({
+    aria: TXP.tracksTitle,
     buttons,
     notes: [!judged ? greyLine('tracks-why', why) : '']
   })}`;
@@ -815,12 +815,18 @@ async function replayHeld(me) {
   }
 }
 
-/** Écrire le verdict sur les tracés de la page choisie ('good' | 'bad'), ou le retirer (`kind` nul) : la carte relue remplace l'ancienne, les tracés sont repeints au style que
- *  dit le verdict, la note le dit. Le calage de la carte n'est ni lu ni changé : les deux verdicts sont indépendants. */
-async function tracksVerdict(kind) {
+/** Écrire le verdict sur les tracés d'une page ('good' | 'bad'), ou le retirer (`kind` nul) : la carte relue remplace l'ancienne, les tracés sont repeints au style que
+ *  dit le verdict, la note le dit, avec « Annuler » (AeroDB ne donne pas de jeton pour les tracés : l'annulation est l'écriture inverse, celle de l'état d'avant). `key` est la
+ *  page du verdict (la page choisie par défaut), `undo` dit que c'est l'annulation elle-même (sa note n'en offre pas). Le calage de la carte n'est ni lu ni changé : les deux
+ *  verdicts sont indépendants. */
+async function tracksVerdict(kind, {
+  key = V?.key,
+  undo = false
+} = {}) {
   const me = V,
-    c = cardOf(me.key);
+    c = cardOf(key);
   if (!c || me.writing) return;
+  const was = c.tracks || null; // l'état d'avant : ce que l'annulation écrit
   me.writing = true;
   drawSide();
   const A = me.ctx.aerodb,
@@ -844,16 +850,28 @@ async function tracksVerdict(kind) {
     return gone ? load() : undefined;
   }
   replace(r.card);
-  if (me.traces) me.traces.judged = r.card.tracks || '';
+  if (me.traces && key === me.key) me.traces.judged = r.card.tracks || '';
   me.ship.refresh();
   draw();
-  me.pane?.traces(me.traces);
+  if (key === me.key) me.pane?.traces(me.traces);
+  if (undo) return note(M.fill(t(TXP.undone), {
+    t: nameOf(r.card)
+  }), 'info', {
+    key: NOTE
+  });
   note(M.fill(t(kind ? kind === 'good' ? TXP.noteTracksGood : TXP.noteTracksBad : TXP.noteWithdrawn), {
     t: nameOf(r.card),
     v: ''
   }), 'ok', {
     key: NOTE,
-    at: 'gesture'
+    at: 'gesture',
+    action: {
+      label: t(TXP.undo),
+      run: () => V === me && tracksVerdict(was, {
+        key,
+        undo: true
+      })
+    }
   });
 }
 
