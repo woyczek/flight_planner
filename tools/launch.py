@@ -4800,7 +4800,7 @@ def main():
     say('')
     say('3. Navigateur')
     say(f'  {url}')
-    say('  Chrome ou Edge conseillés (Brave : voir docs/INSTALL.md).')
+    say('  Testé avec Chrome et Edge.')
     # tutoriel d'installation : dans l'Aide (version de la langue de la suite), ou hors ligne en HTML
     say(f'  Tutoriel d’installation, pas à pas : http://127.0.0.1:{port}/apps/aide/aide.html?doc=tutorial/installation.fr.md')
     say('  (hors ligne : docs/tutorial/installation.fr.html ; English: docs/tutorial/installation.en.html)')
