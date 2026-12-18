@@ -8046,11 +8046,11 @@ def k1950(c):
             out = T.parse(f.read())
         c.eq({k: v['verdict'] for k, v in out['entries'].items()}, {(s, 1): 'good', (s, 2): 'bad', (s2, 1): 'good', (s3, 1): 'bad'}, 'the export holds what is delivered and the owner\'s words, the owner\'s over the delivered one', what='export')
         c.eq((D.deliver(d.root), D.delivery(d.root)['tracks']), ({'ok': False, 'reason': 'nothing'}, {'toExport': 0, 'exported': 2, 'delivered': 3, 'notApplied': {'absent': 1, 'stale': 0, 'other': 0}}), 'again: nothing new, the two are counted as exported', what='again')
-        # a word on a page that is no longer a current VAC page is pruned at the next write, never exported
+        # a word on a page that is no longer a current VAC page stays in the owner's file at the next write (rule B, 18 Dec 2026), and is not exported again
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, sorted([mk(s, 1), mk(sha('new'), 1)], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
         ask({'action': 'tracks-set', 'sha256': sha('new'), 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
-        c.eq(sorted(T.load(d.root)), sorted([(s, 1), (sha('new'), 1)]), 'the next write drops the words of pages that are no longer current', what='pruned')
+        c.eq(sorted(T.load(d.root)), sorted([(s, 1), (s, 2), (sha('new'), 1)]), 'the next write keeps the words of pages that are no longer current: no word of hand is lost', what='pruned')
         # a file that cannot be read is never exported over
         with open(d.path(*A.FOLDER, T.NAME), 'wb') as f:
             f.write(b'not json')
@@ -8693,6 +8693,21 @@ def k1958(c):
         c.eq(rows(), [], 'a word that the export never held leaves no trace, and the trace of the one that has left the export goes at the next gesture', what='no trace')
         ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
         c.eq((rows(), count()), ([(1, 'good', None)], 1), 'given again: the trace is replaced by the word', what='again')
+        # the owner's own file keeps the words of pages that are no longer current VAC pages here (rule B): a gesture does not drop them
+        mine_now = T.rows_of(d.root)
+        old = {(sha('old edition'), 3): {'icao': 'LFXA', 'verdict': 'good', 'at': '2026-12-01T10:00:00Z'}}
+        r0 = T.CV._replace(d.root, T.NAME, T._body({**mine_now, **old}), T.MAX_FILE)
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'bad'})
+        c.eq((r0, sorted(k[1] for k in (T.rows_of(d.root) or {}))), (None, [1, 2, 3]), 'a word of a page that is no longer current here stays in the owner\'s file after a gesture', what='stale kept')
+        # a previous export that cannot be read is never written over: its words would go without a word
+        whole = open(export, 'rb').read()
+        with open(export, 'wb') as f:
+            f.write(whole[:len(whole) // 2])
+        plan = T.export_plan(d.root, {(s, 1): mk(1)})
+        w = D.deliver(d.root)
+        c.eq((plan['ok'], plan.get('cause'), w.get('ok'), w.get('reason'), open(export, 'rb').read() == whole[:len(whole) // 2]), (False, [{'file': 'export', 'why': 'unreadable'}], False, 'unavailable', True), 'a truncated export: the plan is refused and the file is left as it is', what='refused')
+        with open(export, 'wb') as f:
+            f.write(whole)
     finally:
         D.ROOT = saved
         d.close()

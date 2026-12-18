@@ -142,10 +142,8 @@ def run(job, args, ctx):
                 del held[key]
         else:
             held[key] = {'icao': args['icao'], 'verdict': args['verdict'], 'at': CV._now()}
-        current = {(x['sha256'], x['page']): x for x in doc['pages'] if x['state'] == 'current'}
-        for k in [k for k, v in held.items() if (v['verdict'] in VERDICTS and (k not in current or current[k]['aerodrome'] != v['icao'] or not set(current[k]['genres']) & set(VAC_GENRES)))
-                  or (v['verdict'] == 'withdrawn' and (k in delivered or (not export['refused'] and k not in export['entries'])))]:
-            del held[k]      # a word of a page that is no longer a current VAC page (a build changes the hash) goes at the next write; a trace goes once the export no longer holds the word, or the suite delivers it
+        for k in [k for k, v in held.items() if v['verdict'] == 'withdrawn' and (k in delivered or (not export['refused'] and k not in export['entries']))]:
+            del held[k]      # a trace goes once the export no longer holds the word, or the suite delivers it. A WORD of a page that is no longer a current VAC page here (a build changes the hash) stays in the file as it is (ergonomist, 18 Dec 2026, the same rule B as for the export): cleaning the old editions will be a gesture of its own
         if len(held) > MAX_ENTRIES:
             return {'ok': False, 'reason': 'too-many'}
         why = CV._replace(data, NAME, _body(held), MAX_FILE)
@@ -237,7 +235,7 @@ def read_export(data):
 def export_plan(data, pages, root=None):
     """What the next export of the tracks holds: `{ ok: True, final, toExport, exported, delivered }` — `final` = what is delivered, then the owner's words on the CURRENT VAC pages of `pages` ({ (sha256, page): entry })
     over it, then the words of the PREVIOUS EXPORT that nothing above says anything of (kept as they are, unless the owner took them back by a gesture: the trace); `toExport` the words that are new (not delivered as they are, not yet in the export), `exported` those already in the export, `delivered` the rows of the delivered file. `{ ok: False, reason, cause }` when the
-    owner's file or the delivered one cannot be taken (an export made without them would take words away): `cause` = [{ file, why }] in the closed words of the plan of the calages."""
+    owner's file, the delivered one or the previous export cannot be taken (an export made without them would take words away): `cause` = [{ file, why }] in the closed words of the plan of the calages."""
     rows, delivered, export = rows_of(data), read_delivered(root), read_export(data)
     mine = None if rows is None else {k: v for k, v in rows.items() if v['verdict'] in VERDICTS}
     traces = set() if rows is None else {k for k, v in rows.items() if v['verdict'] == 'withdrawn'}
@@ -246,6 +244,8 @@ def export_plan(data, pages, root=None):
         cause.append({'file': 'verdicts', 'why': 'unreadable'})
     if delivered['refused'] or delivered['dropped']:
         cause.append({'file': 'delivered', 'why': delivered['refused'] or 'unreadable'})
+    if export['refused']:      # the previous export is present and not taken: a new one built without it would take every word it holds away, in silence (K1863); nothing is written over it
+        cause.append({'file': 'export', 'why': export['refused']})
     if cause:
         return {'ok': False, 'reason': 'unavailable', 'cause': cause}
     final = dict(delivered['entries'])
