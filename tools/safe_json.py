@@ -123,7 +123,11 @@ def read(path, max_bytes, *, encoding='utf-8-sig'):
         if st.st_size > limit:
             return None, 'size'
         with open(path, 'rb') as f:
-            raw = f.read(limit + 1)
+            # la taille relevée + 1 octet, jamais la borne entière : f.read(n) réserve n octets d'emblée (mesuré le 18/12/2026 : 12 ms pour
+            # lire 2 Ko sous une borne de 96 Mo, 0,1 ms ainsi) ; un fichier qui a grossi depuis stat est lu en plus, toujours jusqu'à la borne + 1
+            raw = f.read(min(limit, st.st_size) + 1)
+            if st.st_size < len(raw) <= limit:
+                raw += f.read(limit + 1 - len(raw))
         if len(raw) > limit:
             return None, 'size'
         return loads(raw.decode(encoding))
