@@ -78,6 +78,8 @@ def python_chosen():
     """Vrai si ce poste a choisi le moteur Python (CHOICE ne contient que le mot « python ») ; absent, illisible, trop long ou autre chose : faux,
     le chemin d'avant (le module s'il est compilé). Lu au plus 64 octets, jamais une erreur."""
     try:
+        if not CHOICE.is_file():      # un fichier ordinaire seulement : un tube nommé posé là bloquerait l'ouverture (Sécurisation)
+            return False
         with CHOICE.open('rb') as f:
             head = f.read(65)      # un octet de plus que la borne : au-delà de 64 octets, ce n'est pas un choix
         return len(head) <= 64 and head.strip() == b'python'

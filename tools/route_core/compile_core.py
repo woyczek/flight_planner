@@ -123,7 +123,7 @@ def main(argv):
     from route_engine import rust_core
     try:      # compiler, c'est choisir le cœur Rust (l'ergonome, 19/12) : un « python » choisi avant est retiré
         rust_core.CHOICE.unlink()
-    except FileNotFoundError:
+    except OSError:      # absent, ou autre chose qu'un fichier : le module compilé sert quand même tant que ce n'est pas le mot « python »
         pass
     if rust_core.active() is None:
         say('Le module est compilé mais ne sert pas : ' + str(rust_core.status()['cause']))
