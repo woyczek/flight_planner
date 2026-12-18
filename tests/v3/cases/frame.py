@@ -21184,7 +21184,8 @@ def a615(c):
     LABEL = ('Une photo ou capture d’écran (facultative, une seule)', 'One photo or screenshot (optional, one only)', 'Ein Foto oder Screenshot (optional, nur eines)', 'Una foto o captura de pantalla (opcional, solo una)')[L]
     PUB = ('Le ticket est public : relisez-le avant de valider.', 'The ticket is public: read it again before you submit it.', 'Das Ticket ist öffentlich: Lesen Sie es vor dem Absenden noch einmal.', 'La incidencia es pública: reléala antes de enviarla.')[L]
     PUBP = ('Le ticket et sa photo sont publics : relisez-les avant de valider.', 'The ticket and its photo are public: read them again before you submit.', 'Das Ticket und sein Foto sind öffentlich: Lesen Sie beides vor dem Absenden noch einmal.', 'La incidencia y su foto son públicas: relea ambas antes de enviar.')[L]
-    COPIED = ('Photo copiée : collez-la dans le ticket (Ctrl+V).', 'Photo copied: paste it into the ticket (Ctrl+V).', 'Foto kopiert: Fügen Sie es in das Ticket ein (Strg+V).', 'Foto copiada: péguela en la incidencia (Ctrl+V).')[L]
+    COPIED = ('Photo copiée : collez-la dans le ticket.', 'Photo copied: paste it into the ticket.', 'Foto kopiert: Fügen Sie es in das Ticket ein.', 'Foto copiada: péguela en la incidencia.')[L]
+    PICK = ('Choisir un fichier…', 'Choose a file…', 'Datei auswählen…', 'Elegir un archivo…')[L]
     NOT = ('La photo ne part pas avec le ticket : ajoutez-la à la main sur GitHub.', 'The photo does not go with the ticket: add it by hand on GitHub.', 'Das Foto geht nicht mit dem Ticket mit: Fügen Sie es auf GitHub von Hand hinzu.', 'La foto no sale con la incidencia: añádala a mano en GitHub.')[L]
     MAX = ('Une seule photo : retirez la première pour en joindre une autre.', 'One photo only: remove the first to attach another.', 'Nur ein Foto: Entfernen Sie das erste, um ein anderes anzuhängen.', 'Solo una foto: quite la primera para adjuntar otra.')[L]
     c.js("""window.__opened = []; window.__clip = []; window.__copied = []; window.__mode = 'ok'; window.open = (u, n, f) => { __opened.push(u); return null };
@@ -21196,6 +21197,7 @@ def a615(c):
         list: document.querySelector('[data-shotslist]').textContent } }"""
     notes = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent.replace('✕', '').trim().replace(/[\\u202f\\u00a0]/g, ' '))"
     s0 = c.js(state)
+    c.eq(c.js("document.querySelector('[data-shotspick]').textContent.trim()"), PICK, 'the button of the block bound to ONE photo is in the singular', what='pick')
     c.eq([s0['box'], s0['multiple'], s0['photos'], s0['line'], s0['pub'], s0['label']], [True, False, 0, None, PUB, LABEL],
          'the block of the photo is there without a repository: one file at a time, no line, the usual warning, its own label', what='start')
     c.page.fill('[data-text]', 'Le devis ne vient pas')

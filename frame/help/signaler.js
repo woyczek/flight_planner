@@ -103,9 +103,12 @@
       'Das Ticket und sein Foto sind öffentlich: Lesen Sie beides vor dem Absenden noch einmal.',
       'La incidencia y su foto son públicas: relea ambas antes de enviar.'
     ],
-    ghPhotoCopied: ['Photo copiée : collez-la dans le ticket (Ctrl+V).', 'Photo copied: paste it into the ticket (Ctrl+V).',
-      'Foto kopiert: Fügen Sie es in das Ticket ein (Strg+V).', 'Foto copiada: péguela en la incidencia (Ctrl+V).'
+    // sans le raccourci : faux sur un Mac, sur un téléphone servi en https (l'ergonome, 18 déc. 2026)
+    ghPhotoCopied: ['Photo copiée : collez-la dans le ticket.', 'Photo copied: paste it into the ticket.',
+      'Foto kopiert: Fügen Sie es in das Ticket ein.', 'Foto copiada: péguela en la incidencia.'
     ],
+    // le bloc borné à UNE photo : le bouton au singulier (la clé « Choisir le fichier… » est celle d'un autre écran, Réglages › Rejoindre la compagnie : pas lue d'ici)
+    ghPhotoPick: ['Choisir un fichier…', 'Choose a file…', 'Datei auswählen…', 'Elegir un archivo…'],
     ghPhotoNot: ['La photo ne part pas avec le ticket : ajoutez-la à la main sur GitHub.',
       'The photo does not go with the ticket: add it by hand on GitHub.',
       'Das Foto geht nicht mit dem Ticket mit: Fügen Sie es auf GitHub von Hand hinzu.',
@@ -1477,6 +1480,8 @@ ${full}`, MAX_TEXT) : full
       const sb = $('[data-shotslabel]'),
         sbText = t(solo ? T.ghPhotoLabel : ui.ch === 'pilote' ? T.photoLabel : T.shots);
       if (sb.textContent !== sbText) sb.textContent = sbText;
+      const pickTxt = t(solo ? T.ghPhotoPick : T.shotPick);
+      if (pick.textContent !== pickTxt) pick.textContent = pickTxt;
       const pickIn = $('[data-shots]');
       if (pickIn.multiple === solo) pickIn.multiple = !solo; // sans dépôt, une seule photo : le sélecteur n'en offre qu'une
       // la photo du ticket : la ligne fixe au-dessus des boutons, DEUX textes ; la copie n'a lieu qu'au geste, la ligne ne dit « copiée » qu'après
