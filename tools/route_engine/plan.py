@@ -8,6 +8,7 @@ primary et chaque alternative sont les résultats de engine.assess : { ok, statu
 """
 import collections
 import datetime as dt
+import gc
 import hashlib
 import os
 import re
@@ -718,9 +719,13 @@ def compute(request, data, rad_file, fra_file):
             rad_geometry.SHARED = {}      # les espaces RAD lus une fois pour toute la demande, retirés à sa fin, sous le verrou (une seule demande à la fois)
             if hint:
                 fra.LEVEL_HINT = hint
+            collecting = gc.isenabled()      # le ramasse-miettes des cycles en pause le temps d'UN calcul : il parcourait sans cesse les graphes vivants (des
+            gc.disable()                     # millions d'arêtes) sans rien y trouver ; le calcul ne fait pas de cycles, sa mémoire est rendue à la fin comme avant
             try:
                 return bound_result(plan(request, data))
             finally:
+                if collecting:
+                    gc.enable()
                 rad_geometry.SHARED = None
                 if hint:
                     fra.LEVEL_HINT = None

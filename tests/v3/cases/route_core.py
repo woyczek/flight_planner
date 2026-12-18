@@ -5,6 +5,9 @@ Rules covered
   * K1990 on invented data the Rust core and the Python engine give the same alternate routes (the same edges, the same `last_search`
     with its int/float types, the same state count); without a compiled module, or when the module fails, the answer is Python's, the
     cause is kept for the diagnostic and the pilot sees no error.
+  * K1993 the speed of the Python engine changes no answer: the costs of a whole graph read once per request are the costs of
+    planning.edge_cost (same numbers, same types, same errors), and the cycle collector paused during one computation is always
+    given back (after an answer, after an error, and left off when it was off).
 """
 import sys
 
@@ -160,3 +163,52 @@ def k1992(c):
 def json_dump(x):
     import json
     return json.dumps(x)
+
+
+@case('K1993', 'Route engine, speed of the Python engine: the cost of every edge of a graph, read once per request (planning.edge_coster), is planning.edge_cost to the bit — same numbers, same int/float types, same errors — and the cycle collector paused for one computation (plan.compute) is always given back, after an answer as after an error',
+      'K', static=True, tags=('route-core',),
+      rule='The user (18 Dec 2026): « le gain le plus fort d\'abord » ; the ergonomist: the alpha is judged on the Python engine, a speed-up never changes an answer')
+def k1993(c):
+    import gc
+    engine, rust_core = _engine()
+    from route_engine import plan, planning
+    requests = [{}, {'fra_preference': .3}, {'objective': 'fastest', 'speed_kt': 420}, {'objective': 'fastest'}, {'objective': None},
+                {'objective': 'fuel', '_fuel_model': {'rates': {'climb': 3000, 'cruise': 2500, 'descent': None}}, 'fra_preference': 0.25}]
+    edges = [dict(nm=nm, **more) for nm in (12, 37.5) for more in ({}, {'kind': 'FRA'}, {'kind': 'SID'}, {'kind': 'STAR'}, {'kind': 'APPROACH_LINK'}, {'kind': 'FRA', 'planned_speed_kt': 380}, {'planned_speed_kt': 250.0})]
+    def both(request, edge):
+        out = []
+        for f in (lambda: planning.edge_cost(edge, request), lambda: planning.edge_coster(request)(edge)):
+            try:
+                out.append(repr(f()))
+            except Exception as x:
+                out.append(type(x).__name__)
+        return out
+    pairs = [both(r, e) for r in requests for e in edges]
+    c.eq([p for p in pairs if p[0] != p[1]], [], 'the same cost, to the bit and the type, for every request and edge', what='costs')
+    bad = [both({'objective': 'fastest', 'speed_kt': 'vite'}, e) for e in edges] + [both({'objective': 'fuel', '_fuel_model': None}, e) for e in edges]
+    c.eq([p for p in bad if p[0] != p[1]], [], 'a request edge_cost refuses is refused the same way, edge by edge (a planned speed still answers)', what='errors')
+    seen, saved = [], (plan.check_request, plan.plan, plan.bound_result)
+    def fake(request, data):
+        seen.append(gc.isenabled())
+        if request.get('fail'):
+            raise ValueError('refusée')
+        return {'ok': True}
+    plan.check_request, plan.plan, plan.bound_result = (lambda r: r), fake, (lambda r: r)
+    was = gc.isenabled()
+    try:
+        gc.enable()
+        first = plan.compute({}, None, None, None)
+        after = gc.isenabled()
+        try:
+            plan.compute({'fail': True}, None, None, None)
+        except ValueError:
+            pass
+        after_error = gc.isenabled()
+        gc.disable()
+        plan.compute({}, None, None, None)
+        still_off = not gc.isenabled()
+    finally:
+        plan.check_request, plan.plan, plan.bound_result = saved
+        (gc.enable if was else gc.disable)()
+    c.eq((first, seen, after, after_error, still_off), ({'ok': True}, [False, False, False], True, True, True),
+         'paused during the computation, given back after an answer and after an error, left off when it was off', what='collector')

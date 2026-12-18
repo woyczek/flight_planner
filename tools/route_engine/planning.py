@@ -60,6 +60,21 @@ def edge_cost(edge,request):
     phase='climb' if edge.get('kind')=='SID' else 'descent' if edge.get('kind') in ['STAR','APPROACH_LINK'] else 'cruise'
     return hours*(rates.get(phase) or 1)*factor
 
+def edge_coster(request):
+    """edge_cost(·, request) pour UNE demande, ses lectures faites une fois : les mêmes opérations dans le même ordre, donc les mêmes nombres (la
+    pondération de tout un graphe, engine.routing_graph) ; une demande que ces lectures font échouer garde edge_cost tel quel (la même erreur, au même moment)."""
+    try:
+        objective=request.get('objective','distance');default=float(request.get('speed_kt',450));fra=1-float(request.get('fra_preference',0))
+        rates=None if objective in ('distance','fastest') else request.get('_fuel_model',{}).get('rates',{})
+        climb,descent,cruise=(None,None,None) if rates is None else (rates.get('climb') or 1,rates.get('descent') or 1,rates.get('cruise') or 1)
+    except Exception:return lambda edge:edge_cost(edge,request)
+    if objective=='distance':return lambda edge:edge['nm']*(fra if edge.get('kind')=='FRA' else 1)
+    if objective=='fastest':return lambda edge:edge['nm']/(edge.get('planned_speed_kt') or default)*(fra if edge.get('kind')=='FRA' else 1)
+    def fuel(edge):
+        kind=edge.get('kind')
+        return edge['nm']/(edge.get('planned_speed_kt') or default)*(climb if kind=='SID' else descent if kind in ['STAR','APPROACH_LINK'] else cruise)*(fra if kind=='FRA' else 1)
+    return fuel
+
 def metrics(result,request):
     if not result.get('ok'):return result
     p=result['profile'];rates=request.get('_fuel_model',{}).get('rates',{})

@@ -789,7 +789,7 @@ class Nav:
                     if len(self._fra_graph_cache)>1:
                         old=next(iter(self._fra_graph_cache));self._fra_graph_cache.pop(old);self._fra_discards.pop(old,None)
                 fra_disc=list(getattr(self,'_fra_discards',{}).get(key,[]))
-                g={u:list(es) for u,es in self._fra_graph_cache[key].items()}
+                g=dict(self._fra_graph_cache[key])      # chaque liste est refaite plus bas (filtre de niveau) avant tout ajout : le dictionnaire seul est copié
             if terminal.get('unable_rnav'):
                 rejected=0;unknown=0
                 for u in list(g):
@@ -813,12 +813,11 @@ class Nav:
                             if capped is None:capped=list(g[u])
                             capped[k]=(other,dict(e,upper=f*100,fra_floor_cap=f));capped_any=True
                     if capped is not None:g[u]=capped
+            incoming=collections.defaultdict(list);top=fl*100      # le filtre de niveau et les arêtes entrantes en un passage (le même ordre)
             for key in list(g):
-                g[key]=[(other,e) for other,e in g[key] if isinstance(e.get('lower'),(int,float)) and isinstance(e.get('upper'),(int,float)) and e['lower']<=fl*100 and e['upper']>=e['lower']]
-                if not g[key]: del g[key]
-            incoming=collections.defaultdict(list)
-            for u,edges in g.items():
-                for v,e in edges: incoming[v].append((u,e))
+                kept=g[key]=[(other,e) for other,e in g[key] if isinstance(e.get('lower'),(int,float)) and isinstance(e.get('upper'),(int,float)) and e['lower']<=top and e['upper']>=e['lower']]
+                if not kept: del g[key]
+                for v,e in kept: incoming[v].append((key,e))
             terminal=terminal or {}; used_procs={}
             if terminal.get('use_procedures',False) and getattr(self,'procedures',None):
                 for ad,kind,rwy in [(dep,'SID',terminal.get('dep_runway','')),(arr,'STAR',terminal.get('arr_runway',''))]:
@@ -868,18 +867,21 @@ class Nav:
                     edge=dict(route='DCT',kind='VIA_AD',nm=distance,connector=True,overflight=ident,lower=0,upper=fl*100)
                     g.setdefault(waypoint,[]).append((key,edge))
                     g.setdefault(key,[]).append((waypoint,edge))
-            g={u:[(v,dict(e,_cost=planning.edge_cost(e,terminal))) for v,e in es] for u,es in g.items()}
+            cost=planning.edge_coster(terminal);g={u:[(v,{**e,'_cost':cost(e)}) for v,e in es] for u,es in g.items()}
             base=(g,used_procs,a,b,restricted,capped_any,fra_disc)
             self._routing_base[base_key]=base
             if len(self._routing_base)>1:self._routing_base.popitem(last=False)
         g,used_procs,a,b,restricted,capped_any,fra_disc=base
         # Apply RAD after SID/STAR and all connectors have been inserted. A rule
         # on a procedure point must affect path finding, not only final checking.
-        out={}
+        out={};nodes=self.nodes;pk,sk,rk=set(point_rules),set(segment_rules),set(procedure_rules);ruled=bool(pk or sk or rk)      # une arête qu'aucune règle ne touche passe telle quelle
         for u,edges in g.items():
-            allowed=[]
+            if not ruled:out[u]=list(edges);continue
+            iu=nodes[u]['id'];allowed=[]
             for v,e in edges:
-                relevant=relevant_rules(self.nodes[u]['id'],self.nodes[v]['id'],e)
+                iv=nodes[v]['id']
+                if iu not in pk and iv not in pk and (e['route'],iu,iv) not in sk and e.get('procedure_id') not in rk:allowed.append((v,e));continue
+                relevant=relevant_rules(iu,iv,e)
                 if any(rule.get('lower_ft') is None for rule in relevant):continue
                 bands=[(e.get('lower') if isinstance(e.get('lower'),(int,float)) else 0,e.get('upper') if isinstance(e.get('upper'),(int,float)) else fl*100)]
                 for rule in relevant:
