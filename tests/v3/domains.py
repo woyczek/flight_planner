@@ -310,7 +310,7 @@ RULES = [
     ('tools/regen/stats.py', ['I', 'K87', 'K1643'], 'SOG-0894: the verbs stats/output and stats/landings'),
     ('tools/route_engine/view.py', ['I', 'K1644', 'K499', 'K504'], 'SOG-0915: the faulty state of the screen (violated_ids, violated_n, budget_out)'),
     ('tools/route_engine/rust_core.py', ['K1990'], 'The two route engines: the Rust core runs the alternate routes when compiled, Python the reference and the fallback'),
-    ('tools/route_core/', ['K1990'], 'The Rust core of the route engine: its answers equal the Python engine on invented data'),
+    ('tools/route_core/', ['K1990', 'K1991'], 'The Rust core of the route engine: its answers equal the Python engine on invented data'),
     ('tools/regen/route.py', ['I', 'K1642'], 'SOG-0908 b: route/compute accepts the closed parity form and answers it without a search'),
     ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326'], 'The route engine: the position of a point is judged by its bounds'),
     ('tools/route_engine/flight_profile.py', ['K1213', 'K1214', 'K1218', 'K1326'], 'The reason for a level outside the bounds of a leg (SOG-0779), the aerodrome elevation (SOG-0805)'),

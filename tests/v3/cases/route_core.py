@@ -92,3 +92,34 @@ def k1951(c):
     c.eq(rust[3]['engine'], 'rust', 'the compiled module served the trial loop', what='rust used')
     c.eq(rust[:3], python[:3], 'the Rust core and the Python engine: the same alternate routes (edges, distances, costs), the same last search (band with its types, cost, states, work) and the same state count', what='equality')
     c.eq([type(x).__name__ for x in rust[1]['band']], [type(x).__name__ for x in python[1]['band']], 'the band keeps the types Python gives it (5000 or 5000.0 in the JSON answer)', what='types')
+
+
+@case('K1991', 'Route engine, two engines: the developers\' build script of the Rust core (tools/route_core/compile_core.py) is never started by the launcher, does not install Rust, refuses while a launcher runs (it never stops one), and lists the libraries cargo will download before asking',
+      'K', static=True, tags=('route-core',),
+      rule='The ergonomist (18 Dec 2026): `compiler_coeur` lives with tools/route_core; never started by the launcher; it does not install Rust, it says how; it never stops a launcher; the libraries cargo downloads are listed to the user before the first build')
+def k1991(c):
+    import contextlib
+    import io
+    sys.path.insert(0, str(ROOT / 'tools' / 'route_core'))
+    import compile_core as cc
+    users = sorted(str(p.relative_to(ROOT)).replace('\\', '/') for p in (ROOT / 'tools').rglob('*.py') if 'compile_core' in p.read_text(encoding='utf-8', errors='replace') and p.name != 'compile_core.py')
+    c.eq(users, [], 'no module of the launcher (tools/) names the build script: it is run by hand only', what='never started')
+    names = [n for n, _v in cc.packages()]
+    c.eq(('pyo3' in names, 'rustc-hash' in names, 'route_core_py' in names), (True, True, False), 'the list shown before the build: the libraries of py/Cargo.lock that come from a registry, not the module itself', what='listed')
+
+    def run(**patch):
+        saved = {k: getattr(cc, k) for k in patch}
+        for k, v in patch.items():
+            setattr(cc, k, v)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                code = cc.main([])
+        finally:
+            for k, v in saved.items():
+                setattr(cc, k, v)
+        return code, out.getvalue()
+    code, text = run(cargo=lambda: None)
+    c.eq((code, 'rustup' in text, 'ne l’installe pas' in text), (1, True, True), 'no Rust: the script says how to install it (rustup) and stops; it installs nothing', what='no rust')
+    code, text = run(cargo=lambda: 'cargo', launcher_running=lambda: True)
+    c.eq((code, 'arrêtez le lanceur, puis relancez ce script' in text), (1, True), 'a launcher running: refused with the sentence, nothing is stopped', what='launcher')
