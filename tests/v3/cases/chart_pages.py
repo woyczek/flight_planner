@@ -8823,11 +8823,11 @@ def k1959(c):
          'the reader of the frame takes `edition` on a page with no word and `control` on a plan\'s calage by runway ends, and drops the card of any other shape', what='frame')
 
 
-@case('K1964', 'The symbol beyond a ZIGZAG of a leg (a scale break) is left out of the calage by the named points before the fit, whatever it agrees with, and named (SOG-0963, the user\'s circles on a SID of LFRZ, 19 Dec 2026): `iac_graticule.read` gives the end of the leg '
+@case('K1970', 'The symbol beyond a ZIGZAG of a leg (a scale break) is left out of the calage by the named points before the fit, whatever it agrees with, and named (SOG-0963, the user\'s circles on a SID of LFRZ, 19 Dec 2026): `iac_graticule.read` gives the end of the leg '
       'beyond each zigzag (`breaks`); a symbol close to it is dropped and named in `facts.dropped` even when it lies under the tolerance; the fit is made when enough symbols remain; when too few remain the cause is `points-disagree` (the hand calage), never a fit on two points; '
       'an arrow head, a corner, a thin line or a path that is not stroked is no zigzag', 'K', tags=('chart-pages',), static=True,
       rule='the ergonomist (19 Dec 2026): a point off scale « presque cohérent » pulls the calage without refusing it: it is left out whatever its fit; three cases: under the tolerance, enough left, not enough left (invented aerodromes and names only)')
-def k1964(c):
+def k1970(c):
     import math
     sys.path.insert(0, str(ROOT / 'tools'))
     import iac_graticule as G
