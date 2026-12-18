@@ -402,6 +402,8 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   (`copy_said.js` keptState state 4: the route keeps `noRad` until it is computed again; no « Contrôler », nothing validates it after the
   fact) and under the level « Auto » (route/levels `noRad`); the routes of a `noRad` answer are never stamped checked (`route_engine.js`
   normalize: incomplete, no verdict « conforme », never « 0 écart contrôlé »); « Copier pour Eurocontrol » stays offered (K2015, K2012);
+  under « Calculé à », « Seul Eurocontrol valide un plan. » ALONE — « Les règles du RAD qui visent un espace aérien entier ne sont pas
+  examinées. » would let the pilot believe the other rules of the RAD examined; it comes back with a RAD (the ergonomist, 19 Dec 2026; K2016);
   what the check does not cover (`limitation`, `gaps`) is a fold under the result. The routes are a list
   under the route field — name, length, FL kept, deviations (count) — each with « Prendre », the taken one marked: « Prendre » writes
   the route text through the field's own input (the one path of a typing, SOG-0013) and proposes its SID and STAR to the procedures

@@ -6205,7 +6205,8 @@ function routeAltsDraw() {
     cols = routes.some(([, i]) => fig.get(i)) ? `<div class="fu-rfigs fu-rcols f-muted" data-figcols aria-hidden="true"><span>${esc(tt(TX.unitDist))}</span><span>${esc(tt(TX.time))}</span><span>${esc(tt(TX.tripS))}</span></div>` : '',
     // SOG-0552 (l'ergonome, 23/11) : une fois, au-dessus de la liste, dès qu'elle montre des routes, quel que soit le verdict : « Seul
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
-    conformLine = routes.length ? `<p class="f-muted fu-rconform" data-conformline>${esc(`${tt(RR.ROWS.onlyEurocontrol)} ${tt(RR.ROWS.spacesOnly)}`)}</p>` : '';
+    // SOG-0954 (l'ergonome, 19/12) : sans classeur RAD (noRad), « Seul Eurocontrol valide un plan. » seul — la seconde phrase laisserait croire les AUTRES règles examinées
+    conformLine = routes.length ? `<p class="f-muted fu-rconform" data-conformline>${esc(`${tt(RR.ROWS.onlyEurocontrol)}${A.n?.noRad ? '' : ` ${tt(RR.ROWS.spacesOnly)}`}`)}</p>` : '';
   box.innerHTML = head + RF.noRadHtml(A.n, tt) + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ? `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
     `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + moreHtml(A) + (props.length ?
     `<h4 class="fu-rprophead" data-proposals-head>${esc(tt(TX.rProposals))}</h4><div class="f-list fu-ralts" data-altlist data-proposals>${props.map(([a, i]) => row(a, i)).join('')}</div>` :

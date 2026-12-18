@@ -17198,3 +17198,30 @@ def k2012(c):
     c.js(f"document.querySelector('{FUEL} [data-lvlwarn]').scrollIntoView({{block: 'center'}})")
     c.shot(f'K2012_auto_{c.width}_{c.lang}.png')
     c.check_errors()
+
+
+@case('K2016', 'Routes computed WITHOUT a RAD book (`noRad`, SOG-0954): the line under « Calculé à » says « Seul Eurocontrol valide un plan. » ALONE — « Les règles du RAD qui '
+      'visent un espace aérien entier ne sont pas examinées. » would let the pilot believe the OTHER rules of the RAD examined; with a RAD, both sentences, in four languages',
+      'K', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
+      rule='The ergonomist, 19 Dec 2026 (the relay, on ca9fab56ad): « En noRad, garde seulement « Seul Eurocontrol valide un plan. » ; la seconde phrase revient dès qu\'un RAD '
+           'est là ; dans les quatre langues, avec un cas qui le prouve » — a fake launcher')
+def k2016(c):
+    only = {'fr': 'Seul Eurocontrol valide un plan.', 'en': 'Only Eurocontrol validates a plan.', 'de': 'Nur Eurocontrol validiert einen Plan.',
+            'es': 'Solo Eurocontrol valida un plan.'}[c.lang]
+    spaces = {'fr': 'Les règles du RAD qui visent un espace aérien entier ne sont pas examinées.', 'en': 'The RAD rules that target a whole airspace are not examined.',
+              'de': 'Die RAD-Regeln, die einen ganzen Luftraum betreffen, werden nicht geprüft.',
+              'es': 'Las reglas del RAD que se aplican a un espacio aéreo entero no se examinan.'}[c.lang]
+    st = _route_launcher(c, ['route/compute'])
+
+    def line(no_rad):
+        st['norad'] = no_rad
+        open_proc(c)
+        c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the button « Calculer »')
+        c.tap(f'{FUEL} [data-do="rcompute"]')
+        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-conformline]')", timeout=10000, what='the line under « Calculé à »')
+        return norm(c.text(f'{FUEL} [data-routealts] [data-conformline]') or '')
+    c.eq(line(True), norm(only), 'without a RAD book: « Seul Eurocontrol valide un plan. » alone (red before: the two sentences)', what='noRad')
+    c.js(f"document.querySelector('{FUEL} [data-conformline]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K2016_norad_{c.width}_{c.lang}.png')
+    c.eq(line(False), norm(f'{only} {spaces}'), 'with a RAD: the two sentences, as before', what='RAD')
+    c.check_errors()
