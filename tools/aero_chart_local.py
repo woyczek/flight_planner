@@ -1119,7 +1119,10 @@ def entries(rows, read, frames, runways=None, whys=None):
                 e['why'] = a['why']
             out.append(e)
             if a and a.get('cal') and kind in GRATICULE_KINDS:
-                p = plan_entry(e, a, (runways or {}).get((icao, cycle)) or {}, frames, whys)
+                try:
+                    p = plan_entry(e, a, (runways or {}).get((icao, cycle)) or {}, frames, whys)
+                except (ArithmeticError, ValueError, TypeError, KeyError):
+                    p = None      # a plan that cannot be made never loses the charts of the build
                 if p is not None:
                     out.append(p)
     return out

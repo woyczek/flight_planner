@@ -8319,6 +8319,12 @@ def k1953(c):
     c.eq(F.north_of([shaft], [n_], frame), {'tail': [353.0, 535.0], 'head': [344.0, 488.0]}, 'the end of the shaft that is near the « N » is the head', what='north')
     c.eq([F.north_of(o, r, frame) for o, r in (([shaft, stroke((330.0, 500.0), (338.0, 482.0))], [n_]), ([shaft], []), ([], [n_]), ([stroke((353.0, 535.0), (344.0, 520.0))], [n_]), ([shaft], [word('N', 100.0, 100.0)]))], [None] * 5,
          'two shafts, no word, no shaft, a shaft far from the word, a word far from the shaft: nothing is read', what='no north')
+    import time
+    many = [word('N', 340.0 + i * 0.001, 476.0) for i in range(10000)]
+    began = time.monotonic()
+    c.eq((F.north_of([shaft] * 6000, many, frame), F.bar_of([bar] * 6000, [word('0 500 m', 290.2, 551.0)] * 10000, frame)), (None, None), 'ten thousand words « N » (or captions « 0 500 m ») in the frame: not a plan that reads, nothing is read', what='many words')
+    c.ok(time.monotonic() - began < 2.0, str(time.monotonic() - began), 'and the time is not the product of the words and of the objects', what='fast')
+    c.eq(F.north_of([shaft], [word('N', 100.0, 400.0)] * 3 + [n_], frame) is None, False, 'four words are still read (the bound is more than four)', what='four')
     try:
         import pdfplumber
         import pypdf

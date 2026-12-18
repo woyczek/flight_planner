@@ -165,21 +165,36 @@ def axes_of(strips, labels):
     return axes
 
 
+MAX_CAPTIONS = 4      # more captions « 0 500 m » (or words « N ») than this in the frame: not a plan that reads (nothing is read, and the time is not proportional to the product of the words and the objects)
+
+
+def _strokes(objects):
+    """[(points, linewidth)] of the black stroked, unfilled objects of the page, computed ONCE (`points_of` is the costly part, never repeated per word)."""
+    out = []
+    for o in objects[:MAX_OBJECTS]:
+        pts = points_of(o) if isinstance(o, dict) and o.get('stroke') and not o.get('fill') and black(o.get('stroking_color')) else None
+        if pts and len(pts) <= 8:
+            out.append(pts)
+    return out
+
+
 def bar_of(objects, records, frame):
     """{ metres, pt, xy } of the GRAPHIC SCALE of the frame, or None: a caption « 0 500 m » (the last number is the whole length) and ONE black stroked line or open path under it, flat, that starts under the « 0 » and is 15 to 250 pt long: its
     length on the page is the length that the caption says. Two bars, or none, or a caption with no bar: None (nothing is read)."""
-    out = []
+    captions = []
     for r in records:
         m = BAR_TEXT.fullmatch(r['text'].strip()) if isinstance(r, dict) and isinstance(r.get('text'), str) and len(r['text']) <= 24 else None
         if not m or any(type(r.get(k)) not in (int, float) or not math.isfinite(r[k]) for k in ('x', 'y')) or not (frame[0] <= r['x'] <= frame[2] and frame[1] <= r['y'] <= frame[3]):
             continue
         metres = int(m[1]) * (1000 if m[2] == 'km' else 1)
-        if not BAR_METRES[0] <= metres <= BAR_METRES[1]:
-            continue
-        for o in objects[:MAX_OBJECTS]:
-            pts = points_of(o) if isinstance(o, dict) and o.get('stroke') and not o.get('fill') and black(o.get('stroking_color')) else None
-            if not pts or len(pts) > 8:
-                continue
+        if BAR_METRES[0] <= metres <= BAR_METRES[1]:
+            captions.append((r, metres))
+            if len(captions) > MAX_CAPTIONS:
+                return None
+    out = []
+    strokes = _strokes(objects) if captions else []
+    for r, metres in captions:
+        for pts in strokes:
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             if abs(min(xs) - r['x']) <= BAR_REACH_PT and abs(max(ys) - r['y']) <= BAR_REACH_PT and abs(min(ys) - r['y']) <= BAR_REACH_PT and max(ys) - min(ys) <= 6 and BAR_PT[0] <= max(xs) - min(xs) <= BAR_PT[1]:
                 out.append({'metres': metres, 'pt': round(max(xs) - min(xs), 2), 'xy': [round(min(xs), 2), round(max(ys), 2)]})
@@ -188,14 +203,13 @@ def bar_of(objects, records, frame):
 
 def north_of(objects, records, frame):
     """{ tail: [x, y], head: [x, y] } of the NORTH ARROW of the frame, or None: a word « N » alone and ONE black straight stroke of 15 to 150 pt whose end is within 20 pt of the word (that end is the head). Two, or none: None."""
+    words = [r for r in records if isinstance(r, dict) and r.get('text') == 'N' and all(type(r.get(k)) in (int, float) and math.isfinite(r[k]) for k in ('x', 'y')) and frame[0] <= r['x'] <= frame[2] and frame[1] <= r['y'] <= frame[3]]
+    if len(words) > MAX_CAPTIONS:
+        return None
     out = []
-    for r in records:
-        if not isinstance(r, dict) or r.get('text') != 'N' or any(type(r.get(k)) not in (int, float) or not math.isfinite(r[k]) for k in ('x', 'y')) or not (frame[0] <= r['x'] <= frame[2] and frame[1] <= r['y'] <= frame[3]):
-            continue
-        for o in objects[:MAX_OBJECTS]:
-            pts = points_of(o) if isinstance(o, dict) and o.get('stroke') and not o.get('fill') and black(o.get('stroking_color')) else None
-            if not pts or len(pts) != 2 or not SHAFT_PT[0] <= math.dist(*pts) <= SHAFT_PT[1]:
-                continue
+    shafts = [pts for pts in (_strokes(objects) if words else []) if len(pts) == 2 and SHAFT_PT[0] <= math.dist(*pts) <= SHAFT_PT[1]]
+    for r in words:
+        for pts in shafts:
             near, far = sorted(pts, key=lambda p: math.dist(p, (r['x'], r['y'])))
             if math.dist(near, (r['x'], r['y'])) <= SHAFT_REACH_PT:
                 out.append({'tail': [round(far[0], 2), round(far[1], 2)], 'head': [round(near[0], 2), round(near[1], 2)]})
