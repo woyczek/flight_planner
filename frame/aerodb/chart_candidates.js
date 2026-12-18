@@ -90,11 +90,13 @@
       [a, b, c, d] = g.corners,
       at = i => (1 - u) * (1 - v) * a[i] + u * (1 - v) * b[i] + u * v * c[i] + (1 - u) * v * d[i],
       p = [Math.round(at(0) * 1e6) / 1e6, Math.round(at(1) * 1e6) / 1e6];
-    return p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90 ? p : null;
+    // hors du cadre du calage de plus de 5 % de sa boîte : le calage ne dit rien de ce point (une extrapolation lointaine poserait le tracé à des degrés du terrain)
+    return p.every(Number.isFinite) && u >= -0.05 && u <= 1.05 && v >= -0.05 && v <= 1.05 && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <=
+      90 ? p : null;
   }
 
   /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]] }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
-   *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
+   *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre, ou de plus de 5 % de la boîte du calage, est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
   async function found(job, api, icao) {
     if (typeof job === 'string') return {
       state: job

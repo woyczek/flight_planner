@@ -7755,7 +7755,7 @@ def k1917(c):
              {'sha256': s4, 'page': 1, 'state': 'current', 'genres': ['VACH'], 'georef': geo}]
     script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";const asked=[];"
               "const mk=(id,pts)=>({id,segments:[pts]});"
-              "const job=async b=>{asked.push(b.args.sha256.slice(0,1)+b.args.page);return b.args.sha256[0]==='d'?{ok:true,state:'none',traces:[]}:{ok:true,state:'ok',traces:[mk('t1',[[0,0],[100,200],[50,100]]),mk('far',[[0,0],[90000,0]]),mk('t3',[[10,20],[30,40]])]}};"
+              "const job=async b=>{asked.push(b.args.sha256.slice(0,1)+b.args.page);return b.args.sha256[0]==='d'?{ok:true,state:'none',traces:[]}:{ok:true,state:'ok',traces:[mk('t1',[[0,0],[100,200],[50,100]]),mk('far',[[0,0],[90000,0]]),mk('out',[[-10,100],[50,100]]),mk('t3',[[10,20],[30,40]])]}};"
               "const api=r=>({chartPages:async()=>r});(async()=>{const o={};"
               "o.ok=await C.found(job,api({state:'ok',pages:PAGES}),'LFZZ');o.asked=asked.slice();"
               "o.none=await C.found(async()=>({ok:true,state:'not-computed',traces:[]}),api({state:'ok',pages:PAGES}),'LFZZ');"
@@ -7768,8 +7768,56 @@ def k1917(c):
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     got = json.loads(run.stdout)
     ok = got['ok']
-    c.eq((ok['state'], [(t['id'], t['page'], t['sha256']) for t in ok['traces']]), ('ok', [('t1', 1, s1), ('t3', 1, s1)]), 'the current calibrated pages of a VAC / VACH (the VACH page had none here): their tracks, the one that leaves the earth dropped whole', what='traces')
+    c.eq((ok['state'], [(t['id'], t['page'], t['sha256']) for t in ok['traces']]), ('ok', [('t1', 1, s1), ('t3', 1, s1)]), 'the current calibrated pages of a VAC / VACH (the VACH page had none here): their tracks, the ones that leave the earth or the frame of the calage (a point beyond 5 % of the box) dropped whole', what='traces')
     c.eq(ok['traces'][0]['segments'], [[[1.0, 48.0], [2.0, 49.0], [1.5, 48.5]]], 'the corners of the calage: (0, 0) → (1, 48), (100, 200) → (2, 49), the middle → the middle', what='coordinates')
     c.eq(sorted(ok['traces'][0]), ['id', 'page', 'segments', 'sha256'], 'a track found carries no kind, no hand, no aircraft: nothing is guessed', what='fields')
     c.eq(got['asked'], ['a1', 'd1'], 'only the current calibrated pages of a VAC are asked of the launcher', what='asked')
     c.eq([got[k]['state'] for k in ('none', 'busy', 'bad', 'absent', 'paired', 'nocal', 'badicao')], ['none', 'busy', 'refused', 'absent', 'paired', 'none', 'refused'], 'every state is told apart; no calage, nothing', what='states')
+
+
+@case('K1918', 'The tracks found are never served on a page whose calage the pilot judged wrong, the same instant (SOG-0957): the page verb of the launcher already applies the owner\'s verdicts (a « faux » leaves the page without calage), '
+      'and `vacFound` asks only the pages that have one: end to end on an invented aerodrome, with the real verdict gesture', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist (18 Dec 2026): never when the calage is absent or judged wrong; the pilot would see on the Map a track laid by a calage he has just refused')
+def k1918(c):
+    import shutil
+    import subprocess
+    A = _mod()
+    RJ = _verbs()
+    import charts_delivery as D
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, _check_read = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        pages = [entry(A, **{'sha256': sha('found'), 'page': n, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000}) for n in (1, 2)]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        got = lambda: read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})  # noqa: E731
+        before = got()
+        c.eq([(p['page'], p['georef'] is not None) for p in before['pages']], [(1, True), (2, True)], 'both pages are calibrated in the index', what='before')
+        card = next(k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards'] if k['page'] == 1)
+        r = run(_Job(), check({'action': 'set', 'sha256': sha('found'), 'page': 1, 'icao': 'LFXA', 'print': card['print'], 'verdict': 'bad'}), {'data': d.root})
+        c.eq(r.get('ok'), True, 'the pilot judges the calage of page 1 wrong', what='verdict')
+        after = got()
+        c.eq([(p['page'], p['georef'] is not None) for p in after['pages']], [(1, False), (2, True)], 'the page verb leaves page 1 without calage at once, no new build', what='after')
+        script = ("global.window={};require(process.argv[1]);require(process.argv[2]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;const asked=[];"
+                  "const answers={before:" + json.dumps(before) + ",after:" + json.dumps(after) + "};let now='before';"
+                  "const job=async b=>{if(b.args.action==='page')return answers[now];asked.push(now+b.args.page);return {ok:true,state:'ok',traces:[{id:'t'+b.args.page,segments:[[[0,0],[10,10]]]}]};};"
+                  "const api={chartPages:icao=>CP.read(job,icao)};(async()=>{const o={};o.before=await C.found(job,api,'LFXA');now='after';o.after=await C.found(job,api,'LFXA');o.asked=asked;"
+                  "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+        run_ = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+        c.eq(run_.returncode, 0, run_.stderr[-600:], what='runs')
+        out = json.loads(run_.stdout)
+        c.eq(([t['page'] for t in out['before']['traces']], [t['page'] for t in out['after']['traces']], out['asked']), ([1, 2], [2], ['before1', 'before2', 'after2']),
+             'before the verdict: the tracks of both pages; after it: page 1 is not even asked, only page 2 is served', what='found')
+    finally:
+        D.ROOT = saved
+        d.close()
