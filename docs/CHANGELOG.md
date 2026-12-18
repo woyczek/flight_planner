@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the hand arrow takes the ink of its aircraft family** (SOG-0957 (d), the ergonomist, 18 Dec 2026). The same table as the traces: dark for the aeroplane, green for the helicopter. The family comes from the reviewed trace, else from the VAC row of that runway and hand; the aeroplane by default. Case K1925.
+
 - **Map: the tracks the reader found on a VAC, not reviewed, are drawn hollow** (SOG-0957, K1924; `modules/maps/circuits.js`, `vfr.js`). From `aerodb.vacFound`, in the VFR view, under the sequences, one source per aerodrome: a reviewed track, else the found tracks, else the extraction file. The tag « VFR, à vérifier » and the card's existing VAC sentence count them.
 
 - **Map: a failed reading of the VAC circuits is asked again; its arrival draws the hand arrows at once** (SOG-0957, K1922; `modules/maps/circuits.js`). A refused or `obsolete` answer was kept for the whole visit, and an answer that arrived refreshed the card but not the Map: no hand at LFRN until a reload. A failed answer is now asked again at the first drawing after 15 s, and a usable one redraws the Map.

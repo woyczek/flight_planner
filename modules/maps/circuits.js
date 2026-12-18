@@ -34,7 +34,8 @@ import {
   proceduresOf
 } from '../../frame/lib/flight_path.js'; // SOG-0855 : la piste choisie du vol passe en tête
 import {
-  paint
+  paint,
+  traceColor
 } from './lib/trace_paint.js'; // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
 
 const ICAO = /^[A-Z0-9]{3,5}$/,
@@ -359,7 +360,7 @@ export const foundOf = icao => {
 /** Les tours extraits d'un terrain ([] sans). */
 export const circuitsOf = icao => S.circuits?.get(icao) || [];
 /** SOG-0855 : la lecture des circuits sur la VAC de CE poste (aerodb.vacCircuits), nettoyée — une entrée non fiable : { runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread',
- *  hands: ['MG' | 'MD'], preferred: 'MG' | 'MD' | null }], validated, newer } ; null pour tout le reste (pas lue, refusée, une forme inconnue : la réponse ENTIÈRE est refusée, jamais une
+ *  hands: ['MG' | 'MD'], preferred: 'MG' | 'MD' | null, rotary: les mains lues sur une ligne d'hélicoptères }], validated, newer } ; null pour tout le reste (pas lue, refusée, une forme inconnue : la réponse ENTIÈRE est refusée, jamais une
  *  piste à demi lue). Les trois états d'une époque du lecteur (l'ergonome, 14 déc. 2026 ; AeroDB 2a5fbbcc0) : `validated: true` = une époque validée, la main dite sans réserve ;
  *  `validated` absent ou faux = lisible, non validée, la main dite « lecture en cours, à vérifier sur la VAC » ; `{ state: 'newer-reader' }` = la VAC lue par un lecteur plus récent que la
  *  suite : aucune main, `newer` (la fiche le dit, jamais « non lu »). */
@@ -371,7 +372,12 @@ export function vacCircuitsSanitize(r) {
   };
   if (r?.state !== 'ok' || !Array.isArray(r.runways) || r.runways.length > 24) return null;
   const out = [],
-    seen = new Set();
+    seen = new Set(),
+    // (d) SOG-0957 : les mains d'une piste lues sur une ligne d'hélicoptères (`rows[].family`, AeroDB 55d60d59db) ; une ligne sans famille, ou une famille inconnue : l'avion
+    rotary = new Set((Array.isArray(r.rows) && r.rows.length <= 96 ? r.rows : []).filter(x => x?.family === 'rotary' && typeof x.runway ===
+      'string' && [
+        'MG', 'MD'
+      ].includes(x.hand)).map(x => `${x.runway.trim().toUpperCase().replace(/^RW/, '')}:${x.hand}`));
   for (const w of r.runways) {
     const id = typeof w?.runway === 'string' ? w.runway.trim().toUpperCase().replace(/^RW/, '') : '',
       hands = Array.isArray(w?.hands) ? w.hands : null,
@@ -391,7 +397,8 @@ export function vacCircuitsSanitize(r) {
     out.push({
       runway: id,
       verdict: w.verdict,
-      preferred: pref
+      preferred: pref,
+      rotary: hands.filter(h => rotary.has(`${id}:${h}`))
     });
   }
   return {
@@ -547,7 +554,7 @@ export function circuitVerdict(icao, vac) {
  *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
  *  elle finit sur l'axe prolongé côté approche, pointée vers le seuil du QFU, derrière son numéro ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
  *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand la Carte ne dessine pas la piste (ses deux seuils dans S.runways : jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
- *  contrôle et la pointe de la courbe. */
+ *  contrôle et la pointe de la courbe, et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)). */
 const ARROW = 14,
   BACK = 28;
 export function handArrows(icao, toC) {
@@ -558,12 +565,18 @@ export function handArrows(icao, toC) {
     for (const r of t.runways || [])
       if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r)) hands.set(r, {
         source: 'read',
-        list: [t.hand]
+        list: [{
+          hand: t.hand,
+          family: t.aircraft === 'rotary' ? 'rotary' : 'fixed'
+        }]
       });
   for (const w of V.allVac)
     if (!hands.has(w.runway) && w.verdict !== 'unread') hands.set(w.runway, {
       source: 'vac',
-      list: w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']
+      list: (w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']).map(hand => ({
+        hand,
+        family: (w.rotary || []).includes(hand === 'left' ? 'MG' : 'MD') ? 'rotary' : 'fixed'
+      }))
     });
   // les pistes que la Carte DESSINE (procs.js runwayArrows lit S.runways) : une flèche de main n'existe qu'à côté de sa piste dessinée (l'utilisateur, 14 déc. 2026 :
   // « À ce niveau de zoom, on n'est pas censé les voir ») — les deux seuils connus de la Carte, au zoom où elle trace les pistes ; sinon rien
@@ -597,7 +610,11 @@ export function handArrows(icao, toC) {
         x: e.x - u.x * ARROW,
         y: e.y - u.y * ARROW
       };
-    for (const hand of h.list) {
+    for (const {
+        hand,
+        family
+      }
+      of h.list) {
       const k = hand === 'left' ? 1 : -1, // la gauche du pilote en finale, à l'écran (y vers le bas) : (u.y, -u.x)
         n = {
           x: u.y * k,
@@ -606,6 +623,7 @@ export function handArrows(icao, toC) {
       out.push({
         runway,
         hand,
+        family,
         source: h.source,
         s: {
           x: c.x + n.x * ARROW,
@@ -618,8 +636,9 @@ export function handArrows(icao, toC) {
   }
   return out;
 }
-/** Les flèches de main (handArrows), dans la couleur des éléments VFR, en vue VFR seulement : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). */
-export function drawHandArrows(ctx, toC, icao, col) {
+/** Les flèches de main (handArrows), en vue VFR seulement : la courbe et sa pointe sur un liseré du fond, toujours pleines (le creux ne dit que « non relu »). Leur couleur est
+ *  l'encre de la famille de leur main, la MÊME table que les tracés (trace_paint.js traceColor ; l'ergonome, 18 déc. 2026, SOG-0957 (d)) : l'avion par défaut. */
+export function drawHandArrows(ctx, toC, icao) {
   if (S.preset !== 'vfr') return;
   const list = handArrows(icao, toC);
   if (!list.length) return;
@@ -628,7 +647,8 @@ export function drawHandArrows(ctx, toC, icao, col) {
   ctx.lineJoin = 'round';
   ctx.setLineDash([]);
   for (const a of list) {
-    const ang = Math.atan2(a.e.y - a.c.y, a.e.x - a.c.x),
+    const col = traceColor(a.family, !!S.theme?.dark),
+      ang = Math.atan2(a.e.y - a.c.y, a.e.x - a.c.x),
       tip = [
         [a.e.x + 5 * Math.cos(ang), a.e.y + 5 * Math.sin(ang)],
         [a.e.x - 4 * Math.cos(ang) + 5 * Math.sin(ang), a.e.y - 4 * Math.sin(ang) - 5 * Math.cos(ang)],

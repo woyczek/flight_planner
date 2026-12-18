@@ -641,8 +641,7 @@ export function drawVfr(ctx, toC) {
       }
     }
     drawCircuits(ctx, toC, icao); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
-    drawHandArrows(ctx, toC, icao,
-      vfrCol()); // SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), le tracé gardé quand il existe
+    drawHandArrows(ctx, toC, icao); // SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), à l'encre de sa famille (SOG-0957)
     ctx.font = '700 11px Arial,sans-serif';
     ctx.textBaseline = 'middle';
     for (const p of vrpOn() ? pts : []) {

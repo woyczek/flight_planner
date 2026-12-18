@@ -18766,3 +18766,34 @@ def k1924(c):
         c.eq([kinds, strokes, tags], [['unread'], [0, 0], []], f'nothing served ({none["state"]}): nothing drawn, no tag, « non lu » as before', what=str(none))
     c.check_errors()
 
+
+
+# SOG-0957 (d): the ink of a hand arrow, by the family of its hand (the SAME table as the traces, lib/trace_paint.js FAMILY_INK, written here by hand)
+_K1925_INK = """async (icao) => { const C = await import('/modules/maps/circuits.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const inks = [], ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && o.lineWidth === 2.6) inks.push(o.strokeStyle) },
+    set: (o, k, v) => (o[k] = v, true) });
+  C.drawHandArrows(ctx, toC, icao, '#00897b');   // the 4th argument: the colour the caller gave before (vfrCol), ignored now
+  return C.handArrows(icao, toC).map((a, i) => [a.runway, a.hand, a.source, inks[i] || null]).sort((x, y) => (x[0] + x[1]).localeCompare(y[0] + y[1])) }"""
+_K1925_VAC = dict(_vac(('32', 'mg', ['MG']), ('05', 'md', ['MD']), ('14', 'mg', ['MG'])), rows=[
+    {'runway': '32', 'hand': 'MG', 'page': 1, 'family': 'fixed'}, {'runway': '05', 'hand': 'MD', 'page': 1, 'family': 'rotary'},
+    {'runway': '14', 'hand': 'MG', 'page': 2, 'family': 'zeppelin'}])
+_K1925_RELU = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:circuit:p1:H1', 'kind': 'circuit', 'aircraft': 'rotary', 'runways': ['23'],
+               'hand': 'MD', 'altitudeFt': 700, 'heightFt': None, 'page': 1, 'segments': [[[-0.6950, 46.4050], [-0.6800, 46.4000], [-0.6850, 46.3950]]], 'arrows': []}]}
+
+
+@case('K1925', 'SOG-0957 (d): in the VFR view, a hand arrow takes the ink of its aircraft family, by the same table as the traces — the reviewed trace\'s aircraft, else '
+      'the family of the VAC row of that runway and hand; a row without a known family is the aeroplane', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0957): « la couleur de la main vient de la famille, par la même table que les tracés ; l\'avion par défaut ». '
+           'Invented aerodrome and answers; the inks written by hand from the painter\'s table')
+def k1925(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': _K1925_VAC, 'relu': _K1925_RELU})
+    want = [['05', 'right', 'vac', '#2e7d32'], ['14', 'left', 'vac', '#111111'], ['23', 'right', 'read', '#2e7d32'], ['32', 'left', 'vac', '#111111']]
+    c.eq(c.js(_K1925_INK, 'LFXA'), want, 'helicopter rows and the helicopter trace in green, the aeroplane and the unknown family in the dark ink '
+         '(red before: every arrow in the VFR teal #00897b)', what='light')
+    c.js("() => { const S = window.__mp.S; S.__k1925 = S.theme; S.theme = { ...S.theme, dark: true }; return true }")
+    dark = c.js(_K1925_INK, 'LFXA')
+    c.js("() => { const S = window.__mp.S; S.theme = S.__k1925; return true }")
+    c.eq([r[3] for r in dark], ['#81c784', '#f2f2f2', '#81c784', '#f2f2f2'], 'on a dark ground, the dark inks of the same table', what='dark')
+    _d418_shots(c, 'K1925')
+    c.check_errors()
