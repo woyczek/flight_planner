@@ -96,9 +96,13 @@ def active():
 
 
 def status():
-    """Le diagnostic : { engine : 'rust' ou 'python' (le moteur du dernier calcul de routes de rechange), cause : du dernier repli ou None, when, module, built }."""
+    """Le diagnostic (GET /__setup/route-engine) : { engine : 'rust' ou 'python', le moteur du dernier calcul de routes de rechange ('python' avant le
+    premier) ; ready : le module sert (cherché une fois, par active()) ; cause : un code de CAUSES (le dernier repli, ou pourquoi le module ne sert
+    pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place ; module : cette place, un chemin du
+    poste, jamais affiché }."""
+    ready = active() is not None
     with _lock:
-        return dict(engine=_state['engine'], cause=_state['cause'], when=_state['when'], module=str(CHEMIN), built=CHEMIN.is_file())
+        return dict(engine=_state['engine'], ready=ready, cause=_state['cause'], when=_state['when'], built=CHEMIN.is_file(), module=str(CHEMIN))
 
 
 def _band(b, ty):

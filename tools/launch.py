@@ -1040,6 +1040,17 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                            'dataGit': os.path.isdir(os.path.join(DATA, '.git')), 'dataRepo': data_repo_url(), 'lfs': LFS,
                            'csp': True, 'relaxNav': RELAX['nav'], 'host': socket.gethostname()})
 
+    @route('GET', '/__setup/route-engine', public='poste')
+    def _get_route_engine(self, path):
+        # la ligne « moteur de route » du diagnostic de Maintenance (Réglages) : quel moteur a servi aux routes de rechange, Python ou le
+        # cœur Rust, et la cause du dernier repli — route_engine.rust_core.status() tel quel : { engine: 'rust' | 'python', ready: bool,
+        # cause: 'absent' | 'sources' | 'error' | 'timeout' | None, when: époque en ms | None, built: bool, module: chemin du poste, jamais
+        # affiché } ; ce poste seulement (un chemin du poste ; ni le réseau local ni le relais)
+        if not self._allowed() or self._lan():
+            return self._json({'error': 'refusé'}, 403)
+        from route_engine import rust_core
+        return self._json(rust_core.status())
+
     @route('GET', '/__setup/routes', public='poste')
     def _get_routes(self, path):
         # la table des routes du lanceur (R-C4 : une seule liste) : le cadre y vérifie celles qu'un écran déclare, la noreg
