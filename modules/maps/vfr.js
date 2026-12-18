@@ -48,6 +48,7 @@ import {
   circuitVerdict,
   circuitLine,
   tracesOf,
+  foundOf,
   circuitsOf
 } from './circuits.js';
 import {
@@ -286,7 +287,7 @@ function vacTone(icao, v, map = false) {
   if (v && (pts && (seqsOf(v).length || reportOf(v).length || (v.points || []).some(p => p.role === 'intermediate_waypoint')) || TX
       .vfrStatus[A
         .status] || A.notes?.length || v.notes?.length) || circ && !read &&
-    circuitsOf(icao).length || hands && !V.validated)
+    (circuitsOf(icao).length || foundOf(icao).length) || hands && !V.validated)
     return 'extracted'; // un élément à vérifier : la VAC lue non validée en est un
   return read && !hands ? 'read' : '';
 }
@@ -488,7 +489,8 @@ function showAdCard(icao) {
   if (base === undefined || v === undefined) body = '<p class="f-muted">…</p>';
   else {
     body = pts.length ? `<div><b>${esc(tt(TX.vfrPoints, { n: pts.length }))}</b>${heli ? ` <span class="f-muted">${esc(tt(TX.vfrLegend))}</span>` : ''}</div><ul class="mp-vfr-pts">${pts.map(p => `<li${p.id === c.focus ? ' class="mp-vfr-focus"' : ''}>${dot(p)}<b style="color:${MapsRender.vrpColor(p.id)}">${esc(p.code)}</b> ${esc(p.name)}${p.vacNm ? ` <span class="f-muted">(${esc(tt(TX.vfrVacOff, { n: nmTxt(p.vacNm) }))})</span>` : ''}${p.restrictions.length ? ` <span class="mp-vfr-warn">(${esc(p.restrictions.join(' ; '))})</span>` : ''}</li>`).join('')}</ul>` : `<p class="f-muted">${esc(tt(TX.vfrNone))}</p>`;
-    if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>${vacTone(icao, v) === 'read' ? `<p class="mp-vfr-warn">${esc(tt(TX.vfrLabelRead))}</p>` : ''}`;
+    // SOG-0957 (l'ergonome, 18 déc. 2026) : sans compilation, la phrase de la VAC suit aussi ce qui est extrait (tracés trouvés, mains lues, XML) : « à vérifier », pas seulement « relu »
+    if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>${(t => t ? `<p class="mp-vfr-warn">${esc(tt(t === 'read' ? TX.vfrLabelRead : TX.vfrLabel))}</p>` : '')(vacTone(icao, v))}`;
     else {
       const pages = ps => ps.length > 1 ? ` <span class="f-muted">(${esc(tt(TX.vfrPages, { p: ps.join(', ') }))})</span>` : page(ps[0]),
         seqs = seqsOf(v),
@@ -587,6 +589,7 @@ export function drawVfr(ctx, toC) {
   for (const icao of ads) {
     const v = vfrOf(icao),
       pts = reportPoints(icao);
+    drawCircuits(ctx, toC, icao, true); // SOG-0957 : les tracés trouvés par le lecteur, DESSOUS (les séquences lues sont peintes dessus)
     if (v) {
       // points de la compilation ; le terrain lui-même (son code, « AD ») n'est jamais relié : une intégration non
       // numérisée n'est pas remplacée par une droite vers son centre
@@ -594,15 +597,19 @@ export function drawVfr(ctx, toC) {
       // les itinéraires relus par l'auteur (tracés relus « report_route », dessinés par drawCircuits) l'emportent sur les séquences lues : jamais les deux
       // (l'ergonome, 14 déc. 2026, la règle des tours de piste : relu, sinon lu, sinon schéma)
       const reviewed = tracesOf(icao).some(t => t.kind === 'report_route'),
+        // SOG-0957 (l'ergonome, 18 déc. 2026) : jamais deux dessins du même trait — la droite « schéma » d'une séquence cède devant les tracés trouvés du terrain quand
+        // ils sont dessinés (vue VFR, aucun tracé relu)
+        foundDrawn = S.preset === 'vfr' && !tracesOf(icao).length && foundOf(icao).length > 0,
         theme = {
           bg: S.theme.bg,
           dark: !!S.theme.dark
         };
       for (const r of reviewed || !vrpOn() ? [] : v.routes) {
-        const read = r.geometry?.length > 1,
-          runs = [
-            []
-          ];
+        const read = r.geometry?.length > 1;
+        if (!read && foundDrawn) continue;
+        const runs = [
+          []
+        ];
         // le tracé lu par l'analyse ; sinon la droite entre les points de report connus, coupée là où un point manque
         for (const q of read ? r.geometry.map(([lat, lon]) => ({
             lat,

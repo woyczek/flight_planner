@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the tracks the reader found on a VAC, not reviewed, are drawn hollow** (SOG-0957, K1924; `modules/maps/circuits.js`, `vfr.js`). From `aerodb.vacFound`, in the VFR view, under the sequences, one source per aerodrome: a reviewed track, else the found tracks, else the extraction file. The tag « VFR, à vérifier » and the card's existing VAC sentence count them.
+
 - **Map: a failed reading of the VAC circuits is asked again; its arrival draws the hand arrows at once** (SOG-0957, K1922; `modules/maps/circuits.js`). A refused or `obsolete` answer was kept for the whole visit, and an answer that arrived refreshed the card but not the Map: no hand at LFRN until a reload. A failed answer is now asked again at the first drawing after 15 s, and a usable one redraws the Map.
 
 - **The pilot can judge the tracks found on a page — good or wrong — apart from its calage** (SOG-0960, slice A, K1919; `tools/charts_tracks.py`, `base/charts-verdict`). `tracks-set` / `tracks-withdraw` write one word per page (the hash of the VAC and the page) in a file of its own, beside the verdicts of the calage and independent of them; a VAC edited again inherits nothing. The word is on the card of the queue and on the page of the Map: `vacFound` serves nothing for a page judged wrong and draws as reviewed (`judged: 'good'`) the tracks of a page judged right. The verdict leaves with the calages: `chart_tracks.json` (export, then delivered file; K1950), its own file so that an older copy ignores it; a delivered word applies to the same hash only and the owner's own wins.

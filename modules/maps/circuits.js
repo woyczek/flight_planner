@@ -288,6 +288,74 @@ export const tracesOf = icao => {
   const t = S.traces?.get(icao);
   return t && t !== 'loading' ? t.items : [];
 };
+/** SOG-0957 (l'ergonome, 18 déc. 2026) : les tracés que le lecteur a TROUVÉS sur la VAC d'un terrain, non relus (aerodb.vacFound, AeroDB f6f3225598 : les pages courantes
+ *  calées seulement, en [lon, lat] par le calage de la page), nettoyés — une entrée non fiable : { state, items: [{ id, segments: [[{ lat, lon }, …], …] }] }. Ni genre,
+ *  ni piste, ni main, ni avion : le lecteur n'en donne pas, ils sont tous dessinés pareils. Les bornes sont celles du contrat (256 tracés, 512 sous-chemins par tracé,
+ *  20 000 points par tracé) ; un sous-chemin abîmé est laissé de côté, jamais « réparé ». */
+export function foundSanitize(r) {
+  const state = typeof r?.state === 'string' ? clean(r.state, 16) : 'unavailable',
+    items = [];
+  if (r && typeof r === 'object' && r.state === 'ok' && Array.isArray(r.traces))
+    for (const t of r.traces.slice(0, 256)) {
+      if (!Array.isArray(t?.segments)) continue;
+      let n = 0;
+      const segments = [];
+      for (const sg of t.segments.slice(0, 512)) {
+        if (!Array.isArray(sg) || sg.length < 2 || (n += sg.length) > 20000) break;
+        const pts = sg.filter(q => Array.isArray(q) && numT(q[1], -90, 90) && numT(q[0], -180, 180)).map(q => ({
+          lat: +q[1],
+          lon: +q[0]
+        }));
+        if (pts.length === sg.length) segments.push(pts);
+      }
+      if (segments.length) items.push({
+        id: clean(t.id, 96),
+        segments
+      });
+    }
+  return {
+    state: items.length ? 'ok' : state === 'ok' ? 'none' : state,
+    items
+  };
+}
+/** Les états de vacFound qui disent que le travail ne s'est pas fait (le lanceur occupé, absent, une erreur) : redemandés comme une lecture des circuits ratée (VAC_RETRY_MS) ;
+ *  les autres (ok, none, absent, refused) sont gardés pour le montage. */
+const FOUND_RETRY = new Set(['busy', 'unavailable', 'paired', 'no-launcher']);
+/** Lit les tracés trouvés d'UN terrain, pour les terrains montrés seulement et seulement quand il n'a aucun tracé relu (la règle de loadTraces ; circuitVerdict l'appelle) ;
+ *  la Carte redessinée et la fiche rafraîchie à l'arrivée. */
+function loadFound(icao) {
+  if (!isCode(icao)) return;
+  S.found ||= new Map();
+  S.foundAsk ||= new Set();
+  const had = S.found.get(icao);
+  if (S.foundAsk.has(icao) || had && (had === 'loading' || !FOUND_RETRY.has(had.state) || performance.now() - had.at < VAC_RETRY_MS))
+    return;
+  if (!had) S.found.set(icao, 'loading');
+  S.foundAsk.add(icao);
+  const me = S,
+    A = S.ctx?.aerodb;
+  Promise.resolve().then(() => typeof A?.vacFound === 'function' ? A.vacFound(icao) : {
+    state: 'unavailable'
+  }).catch(() => ({
+    state: 'unavailable'
+  })).then(r => {
+    if (S !== me) return;
+    S.foundAsk.delete(icao);
+    const f = {
+      ...foundSanitize(r),
+      at: performance.now()
+    };
+    S.found.set(icao, f);
+    if (!f.items.length) return;
+    schedule();
+    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+  });
+}
+/** Les tracés trouvés d'un terrain ([] sans). */
+export const foundOf = icao => {
+  const f = S.found?.get(icao);
+  return f && f !== 'loading' ? f.items : [];
+};
 /** Les tours extraits d'un terrain ([] sans). */
 export const circuitsOf = icao => S.circuits?.get(icao) || [];
 /** SOG-0855 : la lecture des circuits sur la VAC de CE poste (aerodb.vacCircuits), nettoyée — une entrée non fiable : { runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread',
@@ -443,7 +511,11 @@ export function circuitVerdict(icao, vac) {
     first = flightRunway(icao),
     vacRows = rows.some(w => w.verdict !== 'unread') ? [...rows.filter(w => w.runway === first), ...rows.filter(w => w.runway !== first)] :
     [],
-    xml = read.length ? [] : circuitsOf(icao),
+    // SOG-0957 (l'ergonome, 18 déc. 2026) : on cède PAR TERRAIN, jamais deux — le tracé relu, sinon les tracés trouvés par le lecteur (lus seulement quand aucun relu n'est
+    // venu), sinon le tour du fichier d'extraction
+    tr = S.traces?.get(icao),
+    found = read.length || !tr || tr === 'loading' ? [] : (loadFound(icao), foundOf(icao)),
+    xml = read.length || found.length ? [] : circuitsOf(icao),
     side = w => w.verdict === 'two-hands' ? ['left', 'right'] : w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : [],
     vacHands = new Set(vacRows.flatMap(side)),
     xmlHands = new Set(xml.map(c => c.hand === 'right' ? 'right' : 'left'));
@@ -461,9 +533,10 @@ export function circuitVerdict(icao, vac) {
     allVac: lv && lv !== 'loading' ? lv.runways :
   [], // toutes les pistes de la VAC lue (les flèches : un tracé relu garde la flèche de sa piste)
     xml,
+    found,
     disagree: vacHands.size > 0 && xmlHands.size > 0 && ![...vacHands].some(h => xmlHands.has(h)),
     regulatory,
-    draw: read.length ? 'read' : xml.length ? 'xml' : null,
+    draw: read.length ? 'read' : found.length ? 'found' : xml.length ? 'xml' : null,
     // les trois états de l'époque du lecteur (vacCircuitsSanitize) : la VAC lue validée (sa main sans réserve), lue par un lecteur plus récent que la suite (aucune main)
     validated: !!(lv && lv !== 'loading' && lv.validated),
     newer: !!(lv && lv !== 'loading' && lv.newer)
@@ -631,7 +704,7 @@ export function circuitEvents() {
 }
 /** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon le XML (même en désaccord avec la VAC
  *  lue : la lecture est « en cours »), jamais la VAC lue (elle ne donne pas de tracé) ni la main réglementaire (aucun rectangle inventé). */
-export function drawCircuits(ctx, toC, icao) {
+export function drawCircuits(ctx, toC, icao, under = false) {
   const V = circuitVerdict(icao, true),
     theme = {
       bg: S.theme?.bg,
@@ -640,6 +713,9 @@ export function drawCircuits(ctx, toC, icao) {
   // SOG-0946 (l'ergonome, 18/12) : un tour de piste se dessine en vue VFR seulement (§ 16) ; un itinéraire entre points de report suit la case « Points de
   // report VFR » (vrpOn)
   const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : S.preset === 'vfr';
+  // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d’autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste dessus, même état creux (l'ergonome, 18 déc. 2026 :
+  // le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
+  if (under !== (V.draw === 'found')) return;
   if (V.draw === 'read') { // relu valide > XML : jamais les deux
     for (const t of V.read.filter(shown)) {
       const v = t.altitude || t.height;
@@ -654,6 +730,21 @@ export function drawCircuits(ctx, toC, icao) {
         theme
       });
     }
+    return;
+  }
+  // SOG-0957 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu : tous pareils, en CREUX (« non relu », l'état du peintre commun), à l'encre
+  // générale (celle de l'avion), sans main ni flèche ni altitude (le lecteur n'en donne pas) ; ils suivent la vue VFR comme les tours de piste
+  if (V.draw === 'found') {
+    for (const t of S.preset === 'vfr' ? V.found : []) paint(ctx, toC, {
+      aircraft: 'fixed',
+      kind: 'circuit',
+      segments: t.segments,
+      arrows: [],
+      label: null
+    }, {
+      state: 'unreviewed',
+      theme
+    });
     return;
   }
   for (const c of S.preset === 'vfr' ? V.xml : []) paint(ctx, toC, {
@@ -691,6 +782,9 @@ export function circuitLine(icao, vac) {
     ''); // relu valide > XML : jamais les deux ; la VAC lue pour les autres pistes
   const written = circuitTextOf(icao);
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
+  // SOG-0957 (l'ergonome, 18 déc. 2026) : des tracés trouvés par le lecteur (sans tracé relu) : la main lue de la VAC s'il y en a une, jamais « non lu » ; d'où viennent les
+  // tracés, la phrase de la VAC le dit déjà (vfrLabel, « à vérifier ») : pas de seconde phrase
+  if (V.found.length) return V.vac.length ? vacLine(V.vac, V.validated) : '';
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
   if (!vac && !V.vac.length && !V.newer) return ''; // la VAC lue par un lecteur plus récent se dit, même sans la compilation de la carte
   const list = V.xml;

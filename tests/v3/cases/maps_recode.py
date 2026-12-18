@@ -15391,7 +15391,7 @@ def _d418(c, o):
     # an invented aerodrome (the relay, 14 Dec 2026: no invented hand on a real aerodrome), the flight's departure
     pts = [{'id': 'LFXA', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
     f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': '32'}, 'arr': {}})
-    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False,
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False,
            aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
                        'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
     c.ready('maps', sheet=True)
@@ -15403,6 +15403,7 @@ def _d418(c, o):
         launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
       A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
       A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
+      A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };
       window.__d425 = [];
       // D425: the real chart_pages.circuits (acceptCircuits revalidates) on the answer of the launcher; only the transport is replaced (the fake launcher of the
       // cases gives ONE job id to every base/charts read: the Map's « local » reads overwrite the « circuits » one)
@@ -15416,7 +15417,7 @@ def _d418(c, o):
       // the runways the Map DRAWS (procs.js runwayArrows reads S.runways, read with the flight): those of the answer; `drawn: false` = the Map holds NO runway
       // for LFXA (the capture the user judged: arrows beside no runway), an empty list it does not ask again
       S.runways = new Map(S.runways || []).set('LFXA', o.drawn === false ? [] : await A.runways('LFXA'));
-      S.vfr = new Map(); S.traces = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
+      S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
       for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }""", o)
     c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
       window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }""")
@@ -18700,5 +18701,68 @@ def k1922(c):
     c.eq(c.js('() => window.__k1922'), 1, 'the first drawing after 15 s asks once again (red before: never asked again for the visit)', what='asked again')
     c.eq(_arrows(c)['list'], [['32', 'left', 'vac']], 'the reading that arrives gives its hand', what='hand')
     c.ok(c.js('() => window.__k1922c') > 0, str(c.js('() => window.__k1922c')), 'its arrival redraws the Map: the arrow is painted without a touch', what='redrawn')
+    c.check_errors()
+
+
+# SOG-0957: the tracks the reader FOUND on the VAC of an invented aerodrome (aerodb.vacFound, the contract of AeroDB f6f3225598), not reviewed
+_K1924_SHA = 'a' * 64
+_K1924_FOUND = {'state': 'ok', 'traces': [
+    {'id': 'LFXA:p1:1', 'page': 1, 'sha256': _K1924_SHA, 'segments': [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131], [-0.7222, 46.4131]]]},
+    {'id': 'LFXA:p1:2', 'page': 1, 'sha256': _K1924_SHA, 'segments': [[[-0.70, 46.39], [-0.69, 46.40]], [[-0.69, 46.40], [-0.68, 46.41]]]}]}
+_K1924_RELU = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['23'],
+               'hand': 'MD', 'altitudeFt': 1000, 'heightFt': None, 'page': 1, 'segments': [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]], 'arrows': []}]}
+
+
+_K1924_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), n = [0, 0];
+  for (const under of [true, false]) { const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') n[under ? 0 : 1]++ }, set: (o, k, v) => (o[k] = v, true) });
+    C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, under) }
+  return n }"""
+_K1924_WARN = "() => [...document.querySelectorAll('.mp-vfr-warn')].map(e => e.textContent.trim().slice(0, 40))"
+
+
+def _k1924(c, o):
+    """The Map of _d418 with the found tracks `o`; returns the kinds of the card's circuit lines, its VAC sentences, the strokes drawn for LFXA [under the sequences,
+    over them] and the tags on the map."""
+    lines, _ = _d418(c, dict({'compiled': _D418_COMPILED, 'runways': ['05', '23']}, **o))
+    strokes = c.js(_K1924_DRAW, 'LFXA')
+    warn = c.js(_K1924_WARN)
+    c.js(_DCT_HOOK)
+    c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1500)
+    tags = c.js("() => [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))]")
+    return [x[0] for x in lines], warn, strokes, tags
+
+
+@case('K1924', 'SOG-0957: the tracks the reader found on a VAC, not reviewed, are drawn on the Map in the VFR view — hollow (« non relu »), in the general ink, no hand — '
+      'under the sequences, with « VFR, à vérifier » and the existing sentence of the card; ONE source per aerodrome: a reviewed track wins (the found ones absent), the found ones win over the '
+      'extraction file; nothing served: nothing drawn, nothing said of them', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (LFRN: « on n\'a pas les tracés »; the tracks of Maintenance were the reader\'s, not reviewed): « la Carte le dessine en trait creux, '
+           'comme les itinéraires »; per aerodrome, never two: reviewed > found > extraction file; they follow the view; the existing tag and the existing sentence '
+           'of the card (vfrLabel), no new line; found tracks UNDER the sequences (no common id served, AeroDB); no epoch bound. Invented aerodrome and answers')
+def k1924(c):
+    kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND})
+    c.eq([kinds, tags], [[], ['VFR, à vérifier']], 'the found tracks alone: no « non lu » line (red before: « Tour de piste non lu »), the tag « VFR, à vérifier » (red before: none)',
+         what='found')
+    c.ok(len(warn) == 1 and warn[0].startswith('Extrait des cartes VAC'), str(warn), 'the card says why with the existing sentence of the VAC (vfrLabel), no new line', what='sentence')
+    c.ok(strokes[0] > 0 and strokes[1] == 0, str(strokes), 'drawn UNDER the sequences (red before: nothing drawn), nothing on top', what='drawn under')
+    alone = strokes
+    _d418_shots(c, 'K1924_found')
+    c.page.set_viewport_size({'width': 1280, 'height': 900})
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.resize(); window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }")
+    c.wait(1500)
+    c.shot('K1924_found_map_1280.png')
+    kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND, 'xml': _D418_XML('left')})
+    c.eq([kinds, strokes], [[], alone], 'the found tracks win over the extraction file: its tour is neither drawn nor written', what='over xml')
+    kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND, 'relu': _K1924_RELU})
+    asked = c.js("() => window.__mp.S.found?.has('LFXA') || false")
+    c.eq([kinds, strokes[0], asked, tags], [['read'], 0, False, ['VFR, relu']],
+         'a reviewed track wins: drawn solid, the found tracks not even asked, not drawn; the tag « VFR, relu »', what='reviewed wins')
+    _d418_shots(c, 'K1924_reviewed')
+    kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND, 'preset': 'auto'})
+    c.eq([kinds, strokes], [[], [0, 0]], 'outside the VFR view: not drawn (they follow the view, as the circuits)', what='IFR view')
+    for none in ({'state': 'none'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'ok', 'traces': [{'id': 'x', 'page': 1, 'sha256': _K1924_SHA,
+                                                                                                           'segments': [[[-0.7, 46.39]]]}]}):
+        kinds, warn, strokes, tags = _k1924(c, {'found': none})
+        c.eq([kinds, strokes, tags], [['unread'], [0, 0], []], f'nothing served ({none["state"]}): nothing drawn, no tag, « non lu » as before', what=str(none))
     c.check_errors()
 
