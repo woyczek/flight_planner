@@ -22,6 +22,9 @@
 // Ne touche pas la vue de transit des cartes de mission (RTBA + ravitaillement).
 
 import {
+  chartsAnchor
+} from './charts_link.js'; // SOG-0961 : le lien vers Maintenance › Cartes, une seule fonction pour la Carte
+import {
   S,
   esc,
   tt,
@@ -154,6 +157,7 @@ export function overlaysOf(read, kind, rec) {
       id: `${page.sha256}:${page.page}`,
       sha256: page.sha256,
       page: page.page,
+      drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
       name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` && t !== `AD-3.${page.aerodrome}` ? t : '', // jamais un nom de fichier (VAC, VACH)
       origin: ORIGINS.includes(g.origin) ? g.origin : '',
       cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
@@ -184,6 +188,7 @@ function lay(row, done) {
   const L = {
     ...row.lay,
     title: row.title,
+    icao: row.icao, // la carte dans Cartes (le lien de la marque, SOG-0961)
     head: [row.icao, SHORT[row.kind] || row.kind].filter(Boolean).join(' · '),
     state: 'loading',
     ctrl: new AbortController(),
@@ -424,7 +429,8 @@ export function chipDraw() {
       });
     box.append(el);
   }
-  const marks = `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${reserveOf(L) ? `<span class="mp-lay-auto">${esc(tt(reserveOf(L)))}</span>` : ''}`,
+  const marks =
+    `${L.outdated ? `<span class="mp-lay-old">${esc(tt(TX.procStale))}</span>` : ''}${reserveOf(L) ? chartsAnchor(tt(reserveOf(L)), { icao: L.icao, sha: L.sha256, page: L.page, drawing: L.drawing }, { cls: 'mp-lay-auto', data: 'data-lay-cal' }) : ''}`, // SOG-0961 : la marque EST le lien vers cette carte dans Maintenance › Cartes, pas un mot de plus ; le texte nu là où Cartes n'est pas atteignable
     html = `<span class="mp-lay-c"><button type="button" class="mp-lay-t" data-lay-go title="${esc(tt(TX.flLaySeeTip))}">${L.head ? `<span class="mp-lay-k">${esc(L.head)}</span> ` : ''}<span class="mp-lay-n">${esc(L.title)}</span></button>${marks ? `<span class="mp-lay-m">${marks}</span>` : ''}</span><button type="button" data-lay-off aria-label="${esc(tt(TX.flLayOff))}">×</button>`;
   el.dataset.state = L.state;
   const row = el.querySelector(':scope > .mp-lay-r');

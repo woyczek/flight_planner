@@ -15402,7 +15402,7 @@ def _d418(c, o):
     hook_map(c)
     c.js("""async (o) => { const S = window.__mp.S, A = S.ctx.aerodb, C = await import('/modules/maps/circuits.js');
       window.__d418 = { seeds: [] };
-      S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true),
+      S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true), launcherState: () => 'up',   // a workstation with its launcher (SOG-0961: the links to Cartes)
         launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
       A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
       A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
@@ -16789,6 +16789,7 @@ def _d434_pages():
 
 
 _D434_SET = """([urls, recs, pages]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  S.ctx = { ...S.ctx, launcherState: () => 'up' };   // a workstation with its launcher: the links to Cartes (SOG-0961)
   A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: null, outdated: false } : u };
   A.chartPages = async icao => pages[icao] || { state: 'paired' };
   A.chartOnly = async () => [];
@@ -16853,6 +16854,7 @@ def d434(c):
 _D431_GEO = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300],
              'corners': [[-1.2, 46.1], [-0.2, 46.1], [-0.2, 46.7], [-1.2, 46.7]]}
 _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXA/';
+  if (!window.__k1964) S.ctx = { ...S.ctx, launcherState: () => 'up' };   // a workstation with its launcher: the links to Cartes (SOG-0961)
   if (!window.AeroDBChartPages) await import('/frame/aerodb/chart_pages.js');
   const rec = (name, rwy) => ({ id: `LFXA.APP.${name.replace(/\W+/g, '')}.${rwy}`, kind: 'APP', name, runways: [`RW${rwy}`] });
   const keep = n => !o.only || o.only.includes(n);
@@ -18935,7 +18937,7 @@ def k1929(c):
     nocal = 'Tracés trouvés sur la VAC, non dessinés : leur feuille n’est pas calée. Calez-la dans Maintenance › Cartes.'
     plan = {'sha256': _K1929_SHA, 'page': 2, 'drawing': 'plan'}
     seen = dict(_seen(pages=1, calibrated=1, traces=4), plan=0, unplaced=4)
-    c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [plan]}), [['nocal', nocal, _K1928_LINK + '&sha=' + _K1929_SHA + '&page=2']],
+    c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [plan]}), [['nocal', nocal, _K1928_LINK + '&sha=' + _K1929_SHA + '&page=2&drawing=plan']],
          'four tracks in a plan without calibration: « pas calée », the link on that sheet (red before: nothing said, the page being calibrated)', what='unplaced')
     c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [dict(plan, extra=1)]}), [['nocal', nocal, _K1928_LINK]],
          'a sheet entry of another shape is left: the cause stays, the link on the aerodrome', what='closed keys')
@@ -19122,4 +19124,57 @@ def k1965(c):
     c.tap('.mp-lay-chip [data-lay-go]')
     c.wait(500)
     c.ok(c.js(_K1965_CAM) != cam, str(c.js(_K1965_CAM)), '« Voir » of the chip frames the chart (the pilot asks for it)', what='Voir')
+    c.check_errors()
+
+
+# SOG-0961: the mark « calage automatique, à vérifier » of the chart laid IS the link to THIS chart in Maintenance › Cartes (the address agreed with Cartes on
+# 18 Dec 2026: &icao=…&sha=…&page=…&drawing=plan); the bare text where Cartes cannot be reached (the frame's rule for a link to Maintenance)
+_K1964_REACH = """([state, level]) => { const S = window.__mp.S; window.__k1964 = true; S.ctx = { ...S.ctx, launcherState: () => state, level }; return true }"""
+_K1964_MARK = r"""async () => { (await import('/modules/maps/chart_overlay.js')).chipDraw(); const m = document.querySelector('.mp-lay-chip .mp-lay-auto');
+  if (!m) return null; const r = m.tagName === 'A' ? (() => { const b = m.getBoundingClientRect(), a = getComputedStyle(m, '::after'); return [parseFloat(a.width), parseFloat(a.height)] })() : null;
+  return { tag: m.tagName, text: m.textContent.replace(/[\u00a0\u202f]/g, ' '), href: m.getAttribute('href'), hit: r, chip: document.querySelector('.mp-lay-chip').textContent.replace(/\s+/g, ' ').trim() } }"""
+_K1964_HREF = (lambda sha, page=0, plan=False: '?app=maintenance#data?view=planches&icao=LFXA&sha=' + sha + (f'&page={page}' if page else '') + ('&drawing=plan' if plan else ''))
+
+
+@case('K1964', 'SOG-0961: the mark « calage automatique, à vérifier » of the chart laid is the link to that chart in Maintenance › Cartes (its sha256 and page), '
+      'not a word more, a 44 px target; the bare text where Cartes cannot be reached (no launcher, a paired device), at any level; ONE function builds '
+      'the link, the lines of cause too (the sheet of a plan: &drawing=plan)', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026 (the user: « pas de lien direct, contrairement à la demande de l’ergo, vers la calibration (calage) de carte »): « la marque DEVIENT '
+           'le lien vers Maintenance › Cartes, ouvert sur CETTE carte ; pas un mot de plus ; cible tactile de 44 px ; texte nu là où Maintenance › Cartes n’est pas '
+           'atteignable. UNE fonction bâtit le lien. » The address agreed with Cartes (planches.js wantOf). Invented aerodrome and charts')
+def k1964(c):
+    import base64
+    pdf = _d384_pdf()
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    c.js(_K1964_REACH, ['up', 3])
+    _d431_card(c, {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()})
+    c.js(_D431_LAY, ['ILS RWY 27'])
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='the IAC laid')
+    m = c.js(_K1964_MARK)
+    c.eq([m['tag'], m['text'], m['href']], ['A', 'calage automatique, à vérifier', _K1964_HREF('c' * 64)],
+         'the workstation at the Complet level: the mark is the link to the ILS in Cartes, by its sha256 (page 1 not written) (red before: a bare <span>)', what='link')
+    c.ok(m['hit'] and m['hit'][0] >= 44 and m['hit'][1] >= 44, str(m['hit']), 'a 44 px touch target', what='target')
+    c.ok('Maintenance' not in m['chip'] and 'Cartes' not in m['chip'], m['chip'], 'not a word more on the chip', what='no word')
+    c.js("() => document.querySelector('.mp-lay-chip').scrollIntoView({ block: 'center' })")
+    c.shot(f'K1964_chip_{c.width}.png')
+    for who, reach in (('paired', ['lan', 3]), ('no launcher', ['none', 3])):
+        c.js(_K1964_REACH, reach)
+        m = c.js(_K1964_MARK)
+        c.eq([m['tag'], m['text'], m['href']], ['SPAN', 'calage automatique, à vérifier', None], f'{who}: Cartes cannot be reached, the bare text', what=who)
+    c.js(_K1964_REACH, ['up', 2])
+    c.eq(c.js(_K1964_MARK)['tag'], 'A', 'the default level (2) on the workstation: the link — Cartes is useful by the launcher, not by the level', what='level 2')
+    # the one function: the address of a line of cause, the sheet of a plan and a later page
+    h = c.js("""async () => { const L = await import('/modules/maps/charts_link.js'); return [L.chartsHref({ icao: 'LFXA', sha: 'c'.repeat(64), page: 3, drawing: 'plan' }),
+      L.chartsHref({ icao: 'LFXA', sha: 'c'.repeat(64), page: 1, drawing: 'main' }), L.chartsHref({ icao: 'LFXA' }), L.chartsHref({ icao: 'LFXA', sha: '../x', page: 2 })] }""")
+    c.eq(h, [_K1964_HREF('c' * 64, 3, True), _K1964_HREF('c' * 64), '?app=maintenance#data?view=planches&icao=LFXA', '?app=maintenance#data?view=planches&icao=LFXA'],
+         'the sheet of a plan and its page; any other drawing is not written; the aerodrome alone; a malformed sha is not written', what='address')
+    c.js(_D431_OFF)
     c.check_errors()

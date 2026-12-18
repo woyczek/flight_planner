@@ -108,6 +108,9 @@ export const STYLE = `
 [data-module="maps"] .mp-lay-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
 [data-module="maps"] .mp-lay-t>span{align-self:center}
 [data-module="maps"] .mp-lay-m{display:flex;flex-wrap:wrap;gap:4px 8px;min-width:0}
+[data-module="maps"] a.mp-lay-auto{position:relative;text-decoration:underline;text-underline-offset:2px}
+/* SOG-0961 : la marque en lien, une cible de 44 px (--sog-touch) sans changer son dessin */
+[data-module="maps"] a.mp-lay-auto::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,var(--sog-touch,44px));height:var(--sog-touch,44px);transform:translate(-50%,-50%)}
 [data-module="maps"] .mp-lay-old,[data-module="maps"] .mp-lay-auto{flex:none;padding:1px 6px;border:1px solid currentColor;color:var(--sog-warn,#7d4e00);font-size:13px;font-weight:600;white-space:nowrap}
 [data-module="maps"] .mp-lay-chip [data-lay-off],[data-module="maps"] .mp-cs-chip [data-cs-off]{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);border:0;border-left:1px solid var(--sog-border);background:none;color:inherit;font:inherit;font-size:20px;cursor:pointer}
 /* la bannière de la procédure consultée (consult.js) : celle de la carte posée, hors de la colonne des boutons de droite ; son texte passe à la ligne plutôt que d'être coupé */

@@ -400,7 +400,7 @@ export function foundCause(icao) {
   return ['refused', 'unavailable'].includes(f.state) ? 'launcher' : '';
 }
 /** La feuille que désigne la cause « pas calée » : la première d'`uncalibrated` (le plan d'une page) quand des tracés sont dans un plan sans calage ; null sinon (la VAC
- *  entière, aucune feuille désignée). L'arrivée sur la feuille vient avec SOG-0961 : la donnée est déjà portée par le lien (chartsHref : &sha=…&page=…). */
+ *  entière, aucune feuille désignée). Le lien l'ouvre dans Cartes (SOG-0961, charts_link.js chartsHref : &sha=…&page=…&drawing=plan). */
 export function foundCauseSheet(icao) {
   const f = S.found?.get(icao);
   return foundCause(icao) === 'nocal' && f.seen?.unplaced > 0 && f.uncalibrated?.length ? f.uncalibrated[0] : null;
@@ -414,7 +414,8 @@ function foundCauseLine(icao) {
     icao,
     ...(sheet ? {
       sha: sheet.sha256,
-      page: sheet.page
+      page: sheet.page,
+      drawing: sheet.drawing // la feuille plan : Cartes l'ouvre (SOG-0961, &drawing=plan)
     } : {})
   })}</p>`;
 }

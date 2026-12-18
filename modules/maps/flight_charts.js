@@ -57,6 +57,9 @@ import {
   dayText
 } from './lv.js'; // la date d'un cycle dans la langue de l'écran (« 26/11/2026 »), celle des textes d'espaces
 import {
+  chartsAnchor
+} from './charts_link.js'; // SOG-0961 : le lien vers Maintenance › Cartes, une seule fonction pour la Carte
+import {
   isCode
 } from '../../frame/lib/adnames.js'; // le code d'un terrain, celui du champ commun : quatre signes, ou cinq pour une hélistation (LF418)
 
@@ -610,20 +613,8 @@ function oldCycle(rows) {
   return c.size === 1 ? [...c][0] : null;
 }
 
-/** L'entrée Maintenance › Cartes (la vue Planches de Données), où une carte se cale à la main. */
-const MAINT_CHARTS = '?app=maintenance#data?view=planches';
-
-/** L'adresse de Maintenance › Cartes sur une carte (la phrase a, l'adresse de Frame : &icao=…&sha=…&page=…) : at = { icao, sha, page } ; le terrain seul sans
- *  sha ; l'entrée nue sans terrain. Le sha est celui de l'index d'AeroDB (64 signes hexadécimaux), jamais recalculé ; une valeur mal formée n'est pas écrite. */
-function chartsHref(at) {
-  const icao = icaoOk(at?.icao || '') ? at.icao : '', // le code du champ commun : une hélistation a cinq signes (LF418)
-    sha = icao && /^[0-9a-f]{64}$/.test(at?.sha || '') ? at.sha : '',
-    page = sha && Number.isInteger(at?.page) && at.page > 1 ? at.page : 0;
-  return MAINT_CHARTS + (icao ? `&icao=${icao}` : '') + (sha ? `&sha=${sha}` : '') + (page ? `&page=${page}` : '');
-}
-
 /** « {s} non superposable : son calage automatique a échoué. Calez-la à la main dans Maintenance › Cartes. », le lien compris (HTML échappé) ; la seule
- *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). at : la carte que le lien ouvre dans Cartes (chartsHref) ; many : la phrase
+ *  écriture de la phrase (la ligne d'une approche, la ligne d'une VAC ou d'une VACH). at : la carte que le lien ouvre dans Cartes (charts_link.js chartsHref) ; many : la phrase
  *  au pluriel du pied d'un groupe (flCauseMany.failed, le lien sur le terrain seul). */
 export function noCalHtml(s, at = null, many = false, why = 'failed') {
   // why : 'failed' (le calage automatique a échoué) ou 'noauto' (pas de calage automatique pour ce genre de carte : SID, STAR) — la même phrase, sa cause seule change
@@ -633,17 +624,17 @@ export function noCalHtml(s, at = null, many = false, why = 'failed') {
       s,
       link: '\u0001'
     })).split('\u0001');
-  return `${a}<a href="${esc(chartsHref(at))}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
+  return `${a}${chartsAnchor(tt(TX.flNoCalWhere), at)}${b ?? ''}`; // le lien, ou le texte nu là où Cartes n'est pas atteignable (SOG-0961)
 }
 
-/** Une phrase dont {link} est « Maintenance › Cartes » en lien vers Cartes (chartsHref, at : { icao, sha, page }), HTML échappé — le lien des cartes non superposables,
+/** Une phrase dont {link} est « Maintenance › Cartes » en lien vers Cartes (charts_link.js chartsAnchor, at : { icao, sha, page, drawing }), HTML échappé — le lien des cartes non superposables,
  *  repris par les tracés trouvés non dessinés (SOG-0957, circuits.js foundCauseLine). */
 export function chartsLinkHtml(key, at = null, vars = {}) {
   const [a, b] = esc(tt(key, {
     ...vars,
     link: '\u0001'
   })).split('\u0001');
-  return `${a}<a href="${esc(chartsHref(at))}" data-nocal-go>${esc(tt(TX.flNoCalWhere))}</a>${b ?? ''}`;
+  return `${a}${chartsAnchor(tt(TX.flNoCalWhere), at)}${b ?? ''}`; // le lien, ou le texte nu là où Cartes n'est pas atteignable (SOG-0961)
 }
 
 /** « Lire les cartes » de Données › Procédures (l'ergonome, 15/12) : l'adresse de la ligne « Cartes du poste » du panneau des procédures. */

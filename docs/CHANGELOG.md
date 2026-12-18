@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: « calage automatique, à vérifier » opens that chart in Maintenance › Cartes** (SOG-0961, the ergonomist, 18 Dec 2026). The mark on the chip of a chart laid is now the link to that chart (its sha256 and page, `&drawing=plan` for the plan sheet), a 44 px target, nothing added; the bare text where Cartes cannot be reached (no launcher, a paired device). One function, `modules/maps/charts_link.js`, builds every link of the Map to Cartes, the lines of cause too: the found-tracks line now opens the plan sheet it names. Case K1964.
+
 - **Map: laying or taking away a chart no longer moves the view** (SOG-0967, the user, woyczek/flight_planner#1: « Ne pas recentrer la carte (zoom surtout) si on clique sur « afficher en transparence » »). « Superposer », « Retirer » and another chart laid in place of the first keep the centre and the zoom; « Voir » on the chip frames the chart, and the note « Carte posée hors de l’écran. » offers it when the chart lies wholly off the screen. Case K1965; D385, D417 and D431 follow.
 - **Charts: the symbol beyond a zigzag (scale break) is left out of the calage by the named points** (SOG-0963, K1970): a leg drawn off scale carries a zigzag; the symbol at its end is left out BEFORE the fit, even when it agrees with the others, and named in the facts; too few symbols left says `points-disagree` (the hand calage), never a calage on two points. Found on the two SIDs of a real aerodrome, on none of its approach charts. The approach charts are read once more (the reading gains the ends of the legs beyond a zigzag).
 
