@@ -65,6 +65,10 @@
     only = state => ({
       state
     }), // la réponse sans autre champ : { state }
+    refuse = reason => ({
+      state: 'refused',
+      reason
+    }), // un refus fermé : { state: 'refused', reason }
     own = (o, k) => Object.prototype.hasOwnProperty.call(o, k),
     plain = o => Object.prototype.toString.call(o) === '[object Object]',
     text = (v, max) => typeof v === 'string' && v.length <= max && !BAD.test(v),
@@ -195,19 +199,13 @@
     if (res.ok !== true) return only('unavailable');
     if (res.present === false) return only('absent');
     if (res.present !== true || typeof res.built !== 'string' || !BUILT.test(res.built) || !Array.isArray(res.pages) || res.pages
-      .length > MAX_ROWS) return {
-      state: 'refused',
-      reason: 'bad-shape'
-    };
+      .length > MAX_ROWS) return refuse('bad-shape');
     const pages = [],
       seen = new Set();
     for (const e of res.pages) {
       const p = entry(e, icao),
         key = p && `${p.sha256}:${p.page}:${p.drawing || ''}`;
-      if (!p || seen.has(key)) return {
-        state: 'refused',
-        reason: 'bad-entry'
-      };
+      if (!p || seen.has(key)) return refuse('bad-entry');
       seen.add(key);
       pages.push(p);
     }
@@ -377,13 +375,8 @@
 
   /** Lit les pages d'un terrain par le travail du lanceur `job(corps)` → résultat du verbe. Un lanceur occupé (`busy`) est redemandé (250, 500, 1000 ms) puis dit `busy`, jamais lu comme « aucune carte ». Rien n'est gardé entre deux appels. */
   async function read(job, icao, o = {}) {
-    if (typeof job === 'string') return {
-      state: job
-    };
-    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
-      state: 'refused',
-      reason: 'bad-icao'
-    };
+    if (typeof job === 'string') return only(job);
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return refuse('bad-icao');
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {
@@ -465,9 +458,7 @@
 
   /** Lit l'état des cartes de CE poste par le travail du lanceur (`job`, ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read(). */
   async function local(job, inForce, o = {}) {
-    if (typeof job === 'string') return {
-      state: job
-    };
+    if (typeof job === 'string') return only(job);
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {
@@ -504,10 +495,7 @@
     if (res.ok === false) return plain(res) && Object.keys(res).length === 2 && CIRCUIT_REASONS.includes(res.reason) ? {
       state: res.reason
     } : accept(res, '');
-    const bad = {
-        state: 'refused',
-        reason: 'bad-shape'
-      },
+    const bad = refuse('bad-shape'),
       keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'validated', 'pages', 'read', 'rows', 'unread', ...(own(
         res, 'stale') ? ['stale'] : [])];
     if (res.ok !== true || own(res, 'stale') && res.stale !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res,
@@ -599,13 +587,8 @@
   /** Les circuits lus sur la VAC d'un terrain (SOG-0855) par le travail du lanceur : { state: 'ok', ..., runways: [{ runway, verdict, hands, proof }] } | { state: 'not-read' | 'obsolete' | 'unreadable' | 'busy' |
    *  'unavailable' | 'no-launcher' | 'paired' | 'refused' }. Un lanceur occupé est redemandé comme pour read(). Rien n'est gardé. */
   async function circuits(job, icao, o = {}, base = null) {
-    if (typeof job === 'string') return {
-      state: job
-    };
-    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
-      state: 'refused',
-      reason: 'bad-icao'
-    };
+    if (typeof job === 'string') return only(job);
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return refuse('bad-icao');
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {
@@ -662,10 +645,6 @@
     .toISOString().slice(0, 10) === s;
   /** La réponse du lanceur à { action: 'circuit-text', icao } : { state: 'ok', circuit, verdict } | { state: 'none' } | { state: 'refused', reason }. Rend une COPIE reconstruite champ par champ. */
   function acceptCircuitText(res, icao) {
-    const refuse = reason => ({
-      state: 'refused',
-      reason
-    });
     if (!res || typeof res !== 'object' || Array.isArray(res)) return only('unavailable');
     if (res.state === 'none' && Object.keys(res).length === 1) return only('none');
     if (res.state !== 'ok' || Object.keys(res).length !== 2 || !sameKeys(res.circuit, TEXT_KEYS)) return refuse('shape');
@@ -732,9 +711,7 @@
   /** Le tour de piste écrit dans la fiche AD 4 d'un terrain bosnien, lu par le travail du lanceur : { state: 'ok', circuit: { icao, source, amdt, date, state, facts: { side?, no_turn_below?, height? }, others, quotes: [{ text, page, amdt }] },
    *  verdict: 'text-side' | 'text-only' | 'none' } | { state: 'none' | 'refused' | 'unavailable' | 'no-launcher' | 'paired' }. `none` : rien de lu pour ce terrain, jamais une absence de tour de piste. Un lanceur occupé est redemandé. */
   async function circuitText(job, icao, o = {}) {
-    if (typeof job === 'string') return {
-      state: job
-    };
+    if (typeof job === 'string') return only(job);
     icao = String(icao || '').trim().toUpperCase();
     if (typeof icao !== 'string' || !TEXT_ICAO.test(icao)) return only('none');
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
@@ -794,10 +771,7 @@
 
   /** La réponse de { action: 'traces' } revalidée : { state: 'ok', built, traces: [{ ...trace, chart: 'VAC' | 'VACH' }] } (seulement les cartes `ok`) | { state: 'none' | 'stale' } | l'état d'acceptation (busy, unavailable, refused). Le moindre champ hors de sa forme : { state: 'refused', reason: 'bad-shape' }. */
   function acceptTraces(res) {
-    const bad = {
-      state: 'refused',
-      reason: 'bad-shape'
-    };
+    const bad = refuse('bad-shape');
     if (!plain(res)) return accept(res, '');
     if (res.ok === false) return accept(res, '');
     if (res.ok !== true || Object.keys(res).some(k => !['ok', 'state', 'built', 'charts'].includes(k)) || !TRACE_STATES.includes(res
@@ -829,13 +803,8 @@
 
   /** Les tracés relus d'un terrain, pour la Carte : acceptTraces(la réponse du lanceur). Un lanceur occupé est redemandé comme pour circuits(). Rien n'est gardé. */
   async function traces(job, icao, o = {}) {
-    if (typeof job === 'string') return {
-      state: job
-    };
-    if (typeof icao !== 'string' || !ICAO.test(icao)) return {
-      state: 'refused',
-      reason: 'bad-icao'
-    };
+    if (typeof job === 'string') return only(job);
+    if (typeof icao !== 'string' || !ICAO.test(icao)) return refuse('bad-icao');
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {
@@ -865,10 +834,7 @@
    *  { state: 'ok', present, built, reviewed (terrains relus), stale (« à relire » : leur VAC a changé), notYet (pas encore relus), since (relus depuis la dernière lecture des cartes ; null = trop pour les compter),
    *  outdated (la relecture de l'auteur est plus récente que la dernière lecture des cartes), first (le terrain où ouvrir l'atelier : le premier à relire, sinon le premier pas encore relu ; null si rien à faire) }. */
   function acceptReview(res) {
-    const bad = {
-      state: 'refused',
-      reason: 'bad-shape'
-    };
+    const bad = refuse('bad-shape');
     if (!plain(res)) return accept(res, '');
     if (res.ok === false) return accept(res, '');
     const KEYS_R = ['ok', 'present', 'built', 'reviewed', 'stale', 'notYet', 'since', 'outdated', 'first'],
@@ -895,9 +861,7 @@
 
   /** Les comptes de la relecture, pour Données : acceptReview(la réponse du lanceur). Un lanceur occupé est redemandé comme pour traces(). Rien n'est gardé. */
   async function review(job, o = {}) {
-    if (typeof job === 'string') return {
-      state: job
-    };
+    if (typeof job === 'string') return only(job);
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {
@@ -923,9 +887,7 @@
   /** SOG-0843 (14 déc.) : la lecture des PDF du lanceur de CE poste est-elle installée ? (verbe `pdf/status`, lecture seule, rien n'est lu ni installé) : { state: 'ok', ready } | l'état d'accès
    *  ('no-launcher', 'paired') | { state: 'unavailable' } ; `ready` : le groupe « vectors » (pdfplumber), ce que le calage automatique d'une VAC exige ; l'écran ne parle de la lecture des PDF que quand ce verbe le dit. */
   async function pdfReady(job) {
-    if (typeof job === 'string') return {
-      state: job
-    };
+    if (typeof job === 'string') return only(job);
     try {
       const r = await job({
         set: 'pdf',
@@ -1100,10 +1062,7 @@
     }
     if (res.ok !== true) return only('unavailable');
     if (res.present === false) return only('absent');
-    const bad = {
-      state: 'refused',
-      reason: 'bad-shape'
-    };
+    const bad = refuse('bad-shape');
     if (res.present !== true || Object.keys(res).length !== 8 || !['built', 'cards', 'stale', 'truncated', 'verdictsDropped', 'delivered']
       .every(k =>
         own(res, k)) || !int(res.verdictsDropped, 0, 1e9) || !plain(res.delivered) || Object.keys(res.delivered).length !== 4 || !int(res
@@ -1151,10 +1110,7 @@
       state: 'refused',
       reason: typeof res.reason === 'string' && /^[a-z-]{1,40}$/.test(res.reason) ? res.reason : 'unreadable'
     };
-    const bad = {
-        state: 'refused',
-        reason: 'bad-shape'
-      },
+    const bad = refuse('bad-shape'),
       card = !own(res, 'card') ? undefined : res.card === null ? null : queueCard(res.card);
     const extra = undo === 'may' ? ['ok', 'card', 'token', 'withdrawTo'] : ['ok', 'card', 'token'],
       odd = own(res, 'withdrawTo') && !backOk(res.withdrawTo) || undo !== 'may' && own(res, 'token') === !!undo;
@@ -1177,9 +1133,7 @@
   }) : undefined;
   async function send(chartsJob, args, undo, launcher) {
     const job = await chartsJob();
-    if (typeof job === 'string') return {
-      state: job
-    };
+    if (typeof job === 'string') return only(job);
     try {
       // le canal des gestes atomiques (tools/atomic_gestures.py) : jamais derrière un travail ; `request` du cadre : { status, body } | null (sans réponse : rien n'est rejoué) ; sans la route (404) : le travail. La réponse est gardée avec tout état non « ok » : le cadre en dit la cause
       const r = await asked(launcher, args),
@@ -1195,18 +1149,12 @@
       return only('unavailable');
     }
   }
-  const verdict = async (chartsJob, v, launcher) => !plain(v) ? {
-      state: 'refused',
-      reason: 'bad-args'
-    } : send(chartsJob, {
+  const verdict = async (chartsJob, v, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
       action: 'set',
       ...Object.fromEntries(['sha256', 'page', 'icao', 'print', 'verdict', 'georef', 'drawing'].filter(k => own(v, k)).map(k => [k, v[
         k]]))
     }, false, launcher),
-    verdictUndo = async (chartsJob, token, launcher) => typeof token !== 'string' ? {
-      state: 'refused',
-      reason: 'bad-args'
-    } : send(chartsJob, {
+    verdictUndo = async (chartsJob, token, launcher) => typeof token !== 'string' ? refuse('bad-args') : send(chartsJob, {
       action: 'undo',
       token
     }, true, launcher);
@@ -1253,10 +1201,7 @@
       state: res.reason === 'busy' ? 'busy' : 'unavailable',
       ...unread(res)
     };
-    const bad = {
-        state: 'refused',
-        reason: 'bad-shape'
-      },
+    const bad = refuse('bad-shape'),
       held = D_SURE.some(k => own(res, k)),
       keys = ['ok', 'repo', 'dropped', 'toExport', 'exported', 'delivered', 'localOnly', 'entries', 'truncated'].concat(held ? D_SURE :
       [], own(res, 'tracks') ? ['tracks'] : []); // les mots sur les tracés (SOG-0960), absents quand il n'y en a pas
@@ -1297,9 +1242,7 @@
     chartVerdictUndo: verdictUndo,
     chartDeliveryPlan: async chartsJob => {
       const job = await chartsJob();
-      if (typeof job === 'string') return {
-        state: job
-      };
+      if (typeof job === 'string') return only(job);
       try {
         const res = await job({
           set: 'base',
@@ -1358,17 +1301,11 @@
     chartWithdrawUndo: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw-undo', launcher)
   };
   /** SOG-0960 : le verdict du pilote sur les tracés trouvés d'une page, à part du calage : `chartTracks({ sha256, page, icao, verdict: 'good' | 'bad' })`, `chartTracksWithdraw({ sha256, page, icao })` : la carte relue ({ state: 'ok', card }), jamais de jeton. */
-  const tracksVerdict = async (chartsJob, v, action, launcher) => !plain(v) ? {
-    state: 'refused',
-    reason: 'bad-args'
-  } : send(chartsJob, {
+  const tracksVerdict = async (chartsJob, v, action, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
     action,
     ...Object.fromEntries(['sha256', 'page', 'icao', 'verdict'].filter(k => own(v, k)).map(k => [k, v[k]]))
   }, false, launcher);
-  const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? {
-    state: 'refused',
-    reason: 'bad-args'
-  } : send(chartsJob, {
+  const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
     action,
     ...Object.fromEntries(['sha256', 'page', 'icao', 'drawing'].filter(k => own(v, k)).map(k => [k, v[k]]))
   }, action === 'withdraw' ? 'may' : true, launcher); // jeton : seulement au retrait d'un verdict jamais enregistré
@@ -1427,9 +1364,7 @@
   }
   /** La file : acceptQueue(la réponse du lanceur) puis les terrains (par `api.aerodromes`) ; `job` est le travail du lanceur de CE poste (ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read() de chart_pages.js. */
   async function queue(job, api, o = {}) {
-    if (typeof job === 'string') return {
-      state: job
-    };
+    if (typeof job === 'string') return only(job);
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < tries; i++) {

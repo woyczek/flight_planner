@@ -1396,7 +1396,7 @@ def k1503(c):
     c.ok(i >= 0 and j >= 0 and "loadOwn('chart_pages.js', 'AeroDBChartPages')" in helper and "launcher.job('regen/job', body)" in helper and 'launcher.info().lan' in helper
          and "'paired'" in helper and "'no-launcher'" in helper and 'chartsJob().then(job => window.AeroDBChartPages.pages(job, icao, api.procedures, procEntry, procLib' in block and 'await read(job, k)' in body_pages
          and 'link(r, await charted(k, procedures, procEntry, procLib), cycle)' in body_pages
-         and re.search(r"async function read\(job, icao, o = \{\}\) \{\s*if \(typeof job === 'string'\) return \{\s*state: job\s*\};", src), block[:300] + ' | ' + helper[:300],
+         and re.search(r"async function read\(job, icao, o = \{\}\) \{\s*if \(typeof job === 'string'\) return only\(job\);", src), block[:300] + ' | ' + helper[:300],
          'AeroDB.chartPages reads through the launcher of THIS workstation (refused when paired), links with its own procedures', what='wiring')
 
 
