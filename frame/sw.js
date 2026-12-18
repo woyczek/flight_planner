@@ -180,7 +180,18 @@ async function serve(req, e) {
     hit = await c.match(key),
     old = hit?.clone(); // copie lue plus tard pour la comparaison (le corps de hit part à la page)
   // poste avec lanceur : la copie est celle du lanceur (empreinte vérifiée à la navigation), aucun fichier n'est revérifié un à un
-  if (LOCAL && hit) return hit;
+  if (LOCAL && hit) {
+    if (!await resyncing(c)) return hit;
+    // SOG-0957 : la relecture des copies n'est pas finie (lanceur lent ou occupé, elle a dépassé les 4 s d'attente de la page) : une copie peut être
+    // l'ancienne, une autre la nouvelle ; la page n'en reçoit aucune, elle lit le lanceur (la copie est gardée au passage, à jour) ; lanceur muet : la copie
+    const r = await fetch(req.mode === 'navigate' ? key : req, {
+      cache: 'no-cache'
+    }).catch(() => null);
+    if (!r?.ok) return hit;
+    await c.put(key, r.clone()).catch(
+      () => {}); // une copie qui ne se garde pas (quota, réponse partielle) : la page garde sa réponse, la relecture la reprendra
+    return r;
+  }
   // la page est revérifiée à l'adresse de sa copie (…/frame/index.html) : un serveur peut répondre autrement pour le
   // dossier (le lanceur ne pose ses empreintes ?v= que sur index.html) et chaque chargement verrait sinon une nouvelle
   // version — l'avis « Nouvelle version » revenait en boucle
@@ -209,9 +220,10 @@ async function serve(req, e) {
 /** Clé, dans le cache des copies, de l'empreinte du lanceur au moment où elles ont été relues. */
 const STAMP = `${self.location.origin}${SCOPE}__sog-frame-stamp`;
 /** Poste avec lanceur, à chaque navigation : UNE demande, l'empreinte de tout ce que le lanceur sert au cadre (GET /__setup/frame-stamp). Égale
- *  à celle de la copie : rien d'autre n'est demandé. Différente : toutes les copies relues d'abord (syncLocal, 4 s au plus), puis la nouvelle
- *  empreinte gardée. Lanceur muet ou lent (2 s) : la copie. La page chargée est celle que le lanceur sert maintenant, au premier chargement qui
- *  suit un correctif, sans « nouvelle version » à accepter (SOG-0168). */
+ *  à celle de la copie : rien d'autre n'est demandé. Différente : toutes les copies relues d'abord (syncLocal ; la page attend 4 s au plus), puis la
+ *  nouvelle empreinte gardée. Lanceur muet ou lent (2 s) : la copie. La page chargée est celle que le lanceur sert maintenant, au premier chargement
+ *  qui suit un correctif, sans « nouvelle version » à accepter (SOG-0168). Au-delà des 4 s la relecture continue seule et la page lit le lanceur
+ *  (serve) : elle ne reçoit jamais un mélange d'anciennes et de nouvelles copies (SOG-0957, changement de branche, lanceur occupé). */
 async function localCheck(c) {
   let stamp = null;
   try {
@@ -229,9 +241,20 @@ async function localCheck(c) {
   if (!stamp) return;
   const mine = await (await c.match(STAMP))?.text();
   if (mine === stamp) return;
-  const done = await Promise.race([syncLocal(c), new Promise(r => setTimeout(() => r(false), 4000))]);
-  if (done) await c.put(STAMP, new Response(stamp));
+  // SOG-0957 : la relecture est notée EN COURS (l'empreinte gardée est vide) tant qu'elle n'est pas finie, même si la page ne l'attend plus : les
+  // demandes qui suivent vont au lanceur (serve), et la relecture finie garde l'empreinte, ce que la course des 4 s ne faisait pas. Une seule à la fois.
+  syncing ||= (async () => {
+    await c.put(STAMP, new Response(''));
+    const ok = await syncLocal(c);
+    if (ok) await c.put(STAMP, new Response(stamp));
+    return ok;
+  })().catch(() => false).finally(() => syncing = null);
+  await Promise.race([syncing, new Promise(r => setTimeout(() => r(false), 4000))]);
 }
+/** La relecture des copies en cours (une seule à la fois), ou null. */
+let syncing = null;
+/** Les copies sont-elles à moitié relues (empreinte gardée vide : relecture commencée, pas finie) ? Notée dans le cache : elle survit à l'arrêt du service worker. */
+const resyncing = async c => await (await c.match(STAMP))?.text() === '';
 /** Les copies relues auprès du lanceur (conditionnel : ETag, 304 sans corps) ; celle qui a changé est remplacée sur place, celle que le lanceur
  *  ne sert plus est retirée ; un échec (lanceur occupé) laisse la copie et rend false (l'empreinte n'est pas gardée : nouvel essai à la navigation
  *  suivante). */

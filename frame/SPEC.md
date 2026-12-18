@@ -850,7 +850,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
   (`GET /__setup/frame-stamp`: path, date and size of every file of `frame/` and `modules/` without `test/` and of the icon, hashed, kept 1 s in
   memory). Equal to the one of its copies: it serves the copy and asks for **nothing else**, not even the file-by-file revalidation of the copy-first mode.
   Different: it asks again for every copy (conditional: `If-None-Match`, a 304 carries no body), replaces the ones that changed in place, drops the
-  ones the launcher no longer serves, then keeps the new fingerprint (4 s at most; a read cut short keeps the old one: another try at the next load). A
+  ones the launcher no longer serves, then keeps the new fingerprint (the page waits 4 s at most; **a re-reading that goes past that keeps going on its own and keeps the fingerprint when it ends, and until then the page reads the launcher, never a copy** — SOG-0957: a slow or busy launcher, a changed branch where every date changes; a read that failed keeps no fingerprint: another try at the next load, the page still reading the launcher meanwhile). A
   launcher that does not answer in 2 s leaves the copy. The page loaded is the one the launcher serves now, at the first load after a fix. The note « Reload »
   stays on every other device (phone, GitHub Pages), where it protects a flight in progress. The page says when it is older than the launcher:
   the launcher's status gives the stamp it puts on `frame/app.js` today (`app`), the page its own (the `?v=` of its script); different, a line
