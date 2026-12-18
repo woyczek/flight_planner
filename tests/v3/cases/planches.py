@@ -1398,7 +1398,7 @@ _REAL_PAINTER = """async () => { const url = performance.getEntriesByType('resou
   const m = await import(url); window.__pl.real = [];
   if (!await m.ensurePainter()) throw new Error('the painter of the Carte did not load');
   const P = await import(new URL('../maps/paint_aids.js?v=0', url).href);
-  m.usePainter({ ...P, paintAids(ctx, toC, o) { const r = P.paintAids(ctx, toC, o); window.__pl.real.push({ r, layers: o.layers, runways: (o.runways || []).length }); return r } }) }"""
+  m.usePainter({ ...P, paintAids(ctx, toC, o) { const r = P.paintAids(ctx, toC, o); window.__pl.real.push({ r, layers: o.layers, runways: (o.runways || []).length, procs: (o.procedures || []).map(q => ({ n: q.n, fixes: (q.points || []).map(f => f.id) })) }); return r } }) }"""
 
 
 @case('L1424', 'Cartes: the calibration aid against the REAL painters of the Carte on an invented approach — four layers with a box each (aids and points, procedures, airspaces, airways off at the start), the runways drawn at once without a box; the choice of the boxes stays from one chart to another',
@@ -1443,6 +1443,31 @@ def l1424(c):
     pick()
     c.settle()
     c.eq(rows(), [['aids', False], ['procedures', True], ['airspaces', False], ['airways', True]], 'the choice of the layers stays')
+
+
+@case('L1453', 'Cartes: the named points of a procedure (RN703…) are drawn and named on the plate with the aid of the Carte, from the whole screen (not only from paintAids), and each procedure has its own hue',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0954: « les points nommés des procédures, invisibles sauf dans le tracé des procédures. Or, on en a besoin, a minima sur le calage des dites procédures. »')
+def l1453(c):
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXC')
+    near = lambda dx, dy, **k: {'lat': a['lat'] + dy, 'lon': a['lon'] + dx, **k}
+    aids = {'navaids': [], 'points': [],
+            'procs': {'SID': [{'id': 'LFXC.SID.PELE2B.14', 'kind': 'SID', 'name': 'PELE 2B', 'points': [near(0, 0, id='RN703'), near(.02, .02, id='RN705'), {'id': 'GONE'}, near(.05, .05, id='RN709')]},
+                              {'id': 'LFXC.SID.PELE3B.14', 'kind': 'SID', 'name': 'PELE 3B', 'points': [near(-.03, .02, id='RN801'), near(-.05, .04, id='RN802')]}]}}
+    _open(c, aids=aids)
+    c.js(_REAL_PAINTER)
+    c.tap('[data-planches] [data-chip=pending]')
+    c.tap(f'[data-planches] [data-key="{SHA["sid"]}:1:LFXC"]')
+    _plate_shown(c)
+    c.until("window.__pl.real.length > 0 && window.__pl.real.at(-1).r && window.__pl.real.at(-1).r.procedures === 2", timeout=25000, what='the real painter paints the two procedures')
+    c.settle()
+    got = c.js('window.__pl.real.at(-1)')
+    c.eq([q['fixes'] for q in got['procs']], [['RN703', 'RN705', 'RN709'], ['RN801', 'RN802']],
+         'the named points reach the painter of the Carte, a point without position left out')
+    c.eq([q['n'] for q in got['procs']], [1, 2], 'each procedure has the number of its hue, not its name')
+    c.eq(got['r']['fixes'], 5, 'five rings are laid')
+    c.ok(got['r']['fixNames'] >= 3, str(got['r']), 'and their names are written where there is room')
+    _shot(c, 'L1453_points_nommes_des_procedures')
 
 
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',

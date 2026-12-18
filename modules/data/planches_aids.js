@@ -139,7 +139,7 @@ async function readGround(A, card, out) {
   };
 }
 
-/** Ce que la base donne pour aider à caler une carte posée sur `corners` : { layers, navaids, points, procedures: [{ parts, n, dash }], vfr, note, noPosition }.
+/** Ce que la base donne pour aider à caler une carte posée sur `corners` : { layers, navaids, points, procedures: [{ parts, points, n, dash }], vfr, note, noPosition }.
  *  `note` ('' | 'noAirfield' | 'noPainter' | 'none' | 'unread') est la phrase vraie quand il n'y a rien à montrer ; `noPosition` : une carte à vue dont le terrain
  *  n'a pas de position dans la base (ni piste ni FATO, les autres calques restent). Un genre sans calque (cartes de sol, autres) rend null. */
 export async function readAids(A, card, corners) {
@@ -215,13 +215,19 @@ export async function readAids(A, card, corners) {
     'published'); // les autres sont avec les tracés lus
   out.navaids = navaids.filter(finite);
   out.points = points.filter(finite);
-  // le découpage en morceaux est celui de la Carte (procTraces) : aucun trait ne relie deux morceaux, le trou d'un point sans position reste visible
+  // le découpage en morceaux est celui de la Carte (procTraces) : aucun trait ne relie deux morceaux, le trou d'un point sans position reste visible ;
+  // ses points placés (le rond et le nom, de quoi caler) sont gardés avec le tracé, et `n` est le NUMÉRO de la teinte de la procédure (rang dans la liste lue :
+  // le peintre le lit comme un nombre, un nom les peindrait toutes de la première teinte)
   try {
-    out.procedures = procs.map(rec => ({
-      parts: (painter.procTraces(rec, rec.points)?.parts ?? []).map(part => part.filter(finite)).filter(part => part.length),
-      n: rec.name,
-      dash: false
-    })).filter(p => p.parts.length);
+    out.procedures = procs.map((rec, i) => {
+      const traced = painter.procTraces(rec, rec.points);
+      return {
+        parts: (traced?.parts ?? []).map(part => part.filter(finite)).filter(part => part.length),
+        points: (traced?.points ?? []).filter(finite),
+        n: i + 1,
+        dash: false
+      };
+    }).filter(p => p.parts.length);
   } catch {
     return {
       ...out,
