@@ -1,6 +1,7 @@
 # Fins de ligne : dépôt en LF, conversion à l'extraction selon le poste (core.autocrlf)
 * text=auto
 *.sh text eol=lf
+*.command text eol=lf
 # Bibliothèques tierces posées telles qu'elles ont été publiées : jamais de conversion de fins de ligne (leur empreinte est contrôlée, I68)
 shared/vendor/pdfjs/* -text
 shared/mission_core/vendor/js-yaml.min.js -text

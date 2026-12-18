@@ -39,9 +39,12 @@ every step is detailed, one at a time, with screenshots. In short:
 
 2. **Launch it**:
    - **Windows**: double-click **`lancer.cmd`**;
-   - **macOS / Linux**: open a terminal in the folder and run **`sh lancer.sh`**.
+   - **macOS**: double-click **`lancer.command`** (Terminal opens);
+   - **Linux**: open a terminal in the folder and run **`sh lancer.sh`** (macOS too, if you prefer a terminal).
 
    The launcher installs Python if required, starts the suite, and opens the **First Run** page.
+
+   On a Mac, the first double-click may be refused (« cannot be opened because Apple cannot check it for malicious software »): a file that came from the Internet is held back by macOS. Open **System Settings › Privacy & Security**, scroll down to the message about `lancer.command`, click **Open Anyway**, and confirm; on an older macOS, right-click the file, choose **Open**, then **Open** again. Do this only if you took the archive from the company's official link, and only for this file. This is asked once. If the file does not open at all (the archive lost its « executable » mark), use `sh lancer.command` in a terminal.
 
 3. **On this page**, follow the six steps; the summary at the top ticks each one as it is done:
    1. **Application folder**: select **this folder** (the one containing `lancer.cmd`) — everything else is greyed out

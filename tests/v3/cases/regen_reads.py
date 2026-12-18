@@ -2142,6 +2142,43 @@ def k1900(c):
         V.GET, V.PAUSE = kept
 
 
+@case('K1938', 'A Mac user starts the suite by a double-click: lancer.command is in the delivery list, executable in git (the archive keeps the bit), LF, and does what `sh lancer.sh` does — from any folder, with the same arguments',
+      'K', tags=('launcher', 'delivery'),
+      rule='the ergonomist (18 Dec 2026, installation tutorial of alpha 7): no more Terminal, cd and `sh lancer.sh` on the Mac path; a .command file opens in Terminal by a double-click')
+def k1938(c):
+    import importlib
+    import os
+    import shutil
+    import subprocess
+    sys.path.insert(0, str(ROOT / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    named = pd.named_tools()
+    raw = (ROOT / 'lancer.command').read_bytes()
+    c.eq([pd.listed('lancer.command', named), pd.forbidden('lancer.command')], [True, False], 'the archive carries it (white list), nothing forbids it', what='listed')
+    c.eq([b'\r' in raw, raw.startswith(b'#!/bin/sh\n')], [False, True], 'LF only and a shebang: a CRLF would break it on the Mac', what='bytes')
+    ls = subprocess.run(['git', 'ls-files', '-s', 'lancer.command'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60).stdout.split()
+    c.eq(ls[:1], ['100755'], 'executable in git: publish_dist writes the mode into the zip, a double-click needs it', what='exec bit')
+    c.ok(b'exec sh ./lancer.sh "$@"' in raw and b'cd "$(dirname "$0")"' in raw, raw[:400], 'it moves to its own folder, then hands every argument to lancer.sh (the launcher is not written twice)', what='delegates')
+    bash = None
+    if os.name == 'nt':
+        git = shutil.which('git')
+        cands = [up / d / 'bash.exe' for up in Path(git).resolve().parents for d in ('usr/bin', 'bin')] if git else []
+        bash = next((str(q) for q in cands if q.exists()), None)
+    else:
+        bash = shutil.which('sh')
+    if not bash:
+        return
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / 'suite folder'                                       # a space in the path, as « Mon dossier » on a Mac
+        root.mkdir()
+        (root / 'lancer.command').write_bytes(raw)
+        (root / 'lancer.sh').write_text('#!/bin/sh\necho "ran in $(basename "$PWD") with: $*"\n', encoding='utf-8', newline='\n')
+        other = Path(td) / 'elsewhere'
+        other.mkdir()
+        p = subprocess.run([bash, str(root / 'lancer.command'), '--no-browser', '--lan'], cwd=str(other), capture_output=True, text=True, encoding='utf-8', timeout=60)
+        c.eq([p.returncode, p.stdout.strip()], [0, 'ran in suite folder with: --no-browser --lan'], 'started from another folder: it runs lancer.sh in its own folder, with its arguments', what='run')
+
+
 @case('K1937', 'The root of the suite is no more a place where a package is looked for: a root of more than 400 entries gives no « dossier trop plein » alert, and a package left at the root is not taken (data/local/upload and Downloads still are)',
       'K', tags=('launcher', 'procedure-readers'),
       rule='the ergonomist (18 Dec 2026, from the user: an alert about a folder of the suite, « ce sont des dossiers auto »): an alert about a folder the user does not fill, with no gesture possible, is refused; `launch.downloads_dirs` no more lists ROOT')

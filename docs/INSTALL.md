@@ -19,7 +19,9 @@ des échanges et des identifiants, prérequis ; [version HTML](tutorial/installa
    `git clone https://framagit.org/asr/flight_planner.git`.
 2. Lancer, depuis ce dossier :
    - **Windows** : double-clic sur `lancer.cmd` ;
-   - **macOS / Linux** : `sh lancer.sh` dans un terminal (ou `./lancer.sh`).
+   - **macOS** : double-clic sur `lancer.command` (le Terminal s'ouvre) ;
+   - **Linux** : `sh lancer.sh` dans un terminal (ou `./lancer.sh`) ; sous macOS aussi, si vous préférez un terminal.
+   - Sur Mac, le premier double-clic peut être refusé (« ne peut pas être ouvert, car Apple ne peut pas vérifier qu'il ne contient pas de logiciel malveillant ») : macOS retient tout fichier venu d'Internet. Ouvrez **Réglages Système › Confidentialité et sécurité**, descendez jusqu'au message sur `lancer.command`, cliquez **Ouvrir quand même**, puis confirmez ; sous un macOS plus ancien, clic droit sur le fichier › **Ouvrir**, puis **Ouvrir** encore. À faire seulement si vous avez pris l'archive au lien officiel de la compagnie, et pour ce fichier seulement. Demandé une seule fois. Si le fichier ne s'ouvre pas du tout (l'archive a perdu la marque « exécutable »), `sh lancer.command` dans un terminal. Non essayé sur un Mac à ce jour.
 3. Dans la page **Premier lancement** qui s'ouvre (`apps/settings/premier_lancement.html`), six étapes, tout le reste
    grisé tant que la première n'est pas faite :
    1. **Dossiers** : dossier de l'application (données, registre, missions, SIA, performances et sauvegarde locale en
