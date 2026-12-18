@@ -1889,6 +1889,33 @@ def l1462(c):
     c.eq(lines(), [], 'another method says nothing of the points')
 
 
+@case('L1463', 'Cartes: the address names the sheet of the plan (&drawing=plan, the link of the Map): the plan of the page is chosen, not the page; without it the page; a value other than « plan » is the page; a plan that is not in the queue says so and leaves the airfield',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='SOG-0961 with Features, 18 December 2026: `&icao=&sha=&page=&drawing=plan`; one address form for the page and for its plan')
+def l1463(c):
+    vac, vacb = SHA['vac'], SHA['vacb']
+    cur = lambda: c.js("""() => ({ key: document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key, q: document.querySelector('[data-planches] [data-q]').value,
+      chip: document.querySelector('[data-planches] [data-chip][aria-pressed=true]')?.dataset.chip })""")
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), path=f'data?view=planches&icao=LFXA&sha={vac}&page=1&drawing=plan')
+    got = cur()
+    c.eq((got['q'], got['key']), ('LFXA', f'{vac}:1:LFXA:plan'), 'the plan of the page is chosen, with its airfield')
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), path=f'data?view=planches&icao=LFXA&sha={vac}&page=1')
+    c.eq(cur()['key'], f'{vac}:1:LFXA', 'without `drawing`: the page')
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), path=f'data?view=planches&icao=LFXA&sha={vac}&page=1&drawing=map')
+    c.eq(cur()['key'], f'{vac}:1:LFXA', 'a value other than « plan » is the page, not an error')
+    # a plan with no calibration is under its own chip, chosen as it is
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), path=f'data?view=planches&icao=LFXB&sha={vacb}&page=1&drawing=plan')
+    got = cur()
+    c.eq((got['key'], got['chip']), (f'{vacb}:1:LFXB:plan', 'uncalibrated'), 'a plan not calibrated: its chip, its sheet')
+    # a plan that is not in the queue (the page has none): the airfield, and the note that says it
+    _open(c, cards=[x for x in plan_cards() if not x.get('drawing')], pdf=plan_pdf(), path=f'data?view=planches&icao=LFXA&sha={vac}&page=1&drawing=plan')
+    got = cur()
+    c.eq(got['q'], 'LFXA', 'the airfield stays')
+    c.ok(got['key'] != f'{vac}:1:LFXA:plan', str(got), 'no plan is chosen where the queue has none')
+    if c.lang == 'fr':
+        c.until("/La carte demandée n’est pas dans la file de ce poste\u202f: voici les cartes de LFXA\\./.test(document.body.textContent)", what='the note says that the chart is not in the queue')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
