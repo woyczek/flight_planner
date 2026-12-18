@@ -20798,3 +20798,25 @@ def k1759(c):
     c.eq(got['many'], list(many), 'several: the count and the plural, on the running job too', what='many')
     c.eq([got['none'], got['zero']], [got['plain'], got['plain']], 'no count: nothing is written', what='no count')
     c.check_errors()
+
+
+@case('A611', 'Help › Signaler, « Mes signalements »: the sheet of a report that THIS pilot sent with a photo shows the photo (a thumbnail read from pilot/<trigram>/signalements/<id>/<n>.json, the one that left with the report), as the pilots\' list of the workstation does; a report without photo draws nothing', 'A',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('signaler',),
+      rule='18 Dec 2026 (the user, via the relay: « les screenshots ne sont pas dans le git ? … je ne les vois pas dans « my reports » »; SIG-54ea3c527d and SIG-c4c2981f7e carry shots: 1 and their picture is in the data repository): the sheet read nothing of the pictures of an own report (images: []), only the workstation\'s list of the pilots\' reports did')
+def a611(c):
+    sig, bare = 'SIG-a0000000b1', 'SIG-a0000000b2'
+    png = _sg_picture(640, 360)
+    docs = _sg_pilot_one(sig)
+    docs[1][1]['mine'].append({'id': bare, 'kind': 'bug', 'title': 'Sans photo', 'text': 'Rien de joint.', 'screen': 'fuel', 'at': '2026-12-08T10:00:00Z', 'via': 'pilote'})
+    docs += [['pilot/RBR/signalements/%s.json' % sig, {'schema': 'sog-signalement/1', 'id': sig, 'kind': 'bug', 'title': 'Carburant : le total ne suit pas la réserve', 'text': 'La réserve change, le total non.', 'screen': 'fuel', 'at': '2026-12-08T09:00:00Z', 'shots': 1}, 'document'],
+             ['pilot/RBR/signalements/%s/1.json' % sig, {'schema': 'sog-signalement-image/1', 'id': sig, 'n': 1, 'b64': base64.b64encode(png).decode()}, 'document'],
+             ['pilot/RBR/signalements/%s.json' % bare, {'schema': 'sog-signalement/1', 'id': bare, 'kind': 'bug', 'title': 'Sans photo', 'text': 'Rien de joint.', 'screen': 'fuel', 'at': '2026-12-08T10:00:00Z'}, 'document']]
+    _sg_open_sheet(c, sig, docs)
+    pic = '[data-sheet] [data-imgs] [data-big] img'
+    c.until(f"!!document.querySelector('{pic}') && document.querySelector('{pic}').naturalWidth === 640", timeout=15000, what='the photo of my own report on its sheet')
+    c.eq(c.count(pic), 1, 'one photo, the one that left with the report', what='count')
+    c.shot(f'A611_{c.width}_{c.lang}_sheet.png')
+    c.go(f'signaler?sig={bare}')
+    c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Sans photo')", timeout=15000, what='the sheet without photo')
+    c.eq(c.count('[data-sheet] [data-imgs]'), 0, 'a report without photo draws no photo block', what='none')
+    c.check_errors()
