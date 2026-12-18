@@ -9,7 +9,8 @@
 // ni case).
 
 import {
-  tableKind
+  tableKind,
+  drawnThresholds
 } from './planches_model.js';
 
 let painter =
@@ -18,6 +19,7 @@ let painter =
 /** L'état des calques : clé → allumé (le départ vient de la Carte ; les repères VFR, à la page, sont allumés) ; le choix du pilote reste d'une carte à l'autre. */
 const ON = {
   vfr: true,
+  hands: true, // la main du tour de piste lue sur la VAC (SOG-0958), peinte par le peintre de la Carte
   traces: true, // les tracés relus de la carte (planches_traces.js)
   unreviewed: true // les tracés trouvés par le lecteur, non relus
 };
@@ -26,7 +28,7 @@ const ON = {
  *  sans case. Une VAC n'a pas de calque de procédures (elle n'a pas de genre de procédure) ni de routes ; une carte de sol a ses pistes et le sol du terrain
  *  (les voies de circulation, les aires, les points d'attente), peint par le peintre du sol de la Carte. */
 const INSTRUMENT = ['aids', 'procedures', 'airspaces', 'airways'],
-  VISUAL = ['vfr', 'aids', 'airspaces'],
+  VISUAL = ['vfr', 'hands', 'aids', 'airspaces'],
   GROUND = ['ground'];
 export const LAYERS_BY_KIND = Object.freeze({
   VAC: VISUAL,
@@ -77,9 +79,44 @@ export function ensurePainter() {
   return loading;
 }
 
+// le peintre des flèches de main de la Carte (modules/maps/circuits.js, SOG-0958 bis : sans l'état de la Carte) : { handArrows, drawHandArrows } ; absent, pas de calque
+let hands = null,
+  handsLoading = null,
+  inkOf = null; // l'encre d'une famille (trace_paint.js traceColor : la table des tracés, celle des flèches de la Carte)
+
+/** Charger le peintre des mains la première fois qu'il sert ; vrai quand il est prêt. Un échec ne casse rien : le calque n'existe pas, et se retente à la carte suivante. */
+function ensureHands() {
+  if (hands) return Promise.resolve(true);
+  handsLoading ??= import(new URL('../maps/circuits.js?v=0', import.meta.url).href).then(async m => {
+    hands = typeof m.handArrows === 'function' && typeof m.drawHandArrows === 'function' ? m : null;
+    // l'échantillon de la légende suit la famille de la flèche : sans la table des encres, il garde l'encre de l'avion
+    inkOf = await import(new URL('../maps/lib/trace_paint.js?v=0', import.meta.url).href).then(p => typeof p.traceColor ===
+      'function' ? p.traceColor : null, () => null);
+    return !!hands;
+  }, () => false).then(ok => {
+    if (!ok) handsLoading = null;
+    return ok;
+  });
+  return handsLoading;
+}
+
+/** Les flèches de main de la carte, sans les dessiner : la liste du peintre, avec une projection qui ne sert qu'à savoir qu'il y en a (le calque existe ou non). La seule
+ *  donnée du peintre est celle de la VAC lue et des seuils que CET écran dessine : sans piste dessinée, aucune flèche. */
+const handsOf = (icao, given, runways) => {
+  try {
+    return hands.handArrows(icao, (lat, lon) => ({
+      x: lon * 1e4,
+      y: -lat * 1e4
+    }), runways, given) || [];
+  } catch {
+    return [];
+  }
+};
+
 /** Les calques et ce que la base en a donné (data.<clé>) : un calque vide n'existe pas. */
 const FILLED = {
   vfr: d => d.vfr.length,
+  hands: d => d.hands?.length || 0,
   aids: d => d.navaids.length + d.points.length,
   procedures: d => d.procedures.length,
   airspaces: d => d.airspaces.length,
@@ -176,6 +213,8 @@ export async function readAids(A, card, corners) {
   const out = {
     layers,
     vfr: [],
+    hands: [],
+    icao: card.icao,
     noPosition: false,
     navaids: [],
     points: [],
@@ -211,7 +250,7 @@ export async function readAids(A, card, corners) {
   const bbox = boxAround(corners),
     // une fonction que la base n'a pas : rien à lire ; une lecture qui échoue : la phrase « unread » (jamais un calque absent sans le dire)
     read = (fn, none = []) => typeof fn === 'function' ? ask(fn) : none,
-    [navaids, points, procs, zones, ways, runways, vfr] = await Promise.all([
+    [navaids, points, procs, zones, ways, runways, vfr, vac, reviewed] = await Promise.all([
       read(A.navaids && (() => A.navaids({
         bbox
       }))),
@@ -232,7 +271,10 @@ export async function readAids(A, card, corners) {
       }))),
       read(A.runways && (() => A.runways(card.icao))),
       // les repères VFR (dessinés par le volet) : ici pour savoir si le calque existe
-      visual && typeof A.vfrRoutes === 'function' ? ask(() => A.vfrRoutes(card.icao)) : null
+      visual && typeof A.vfrRoutes === 'function' ? ask(() => A.vfrRoutes(card.icao)) : null,
+      // la VAC lue (la main du tour de piste) et les tracés relus qui nomment une main : la réponse brute, que le peintre relit par les gardes de la Carte
+      visual && typeof A.vacCircuits === 'function' ? ask(() => A.vacCircuits(card.icao)) : null,
+      visual && typeof A.vacTraces === 'function' ? ask(() => A.vacTraces(card.icao)) : null
     ]);
   if (![navaids, points, procs, zones, ways, runways].every(Array.isArray)) return {
     ...out,
@@ -266,9 +308,39 @@ export async function readAids(A, card, corners) {
   out.airspaces = zones;
   out.airways = ways;
   out.runways = runways.filter(finite);
+  // la main du tour de piste : seulement à côté d'une piste que l'écran dessine (ses deux seuils), sous une carte à vue, et quand le peintre de la Carte est là
+  if (visual && vac && await ensureHands()) {
+    out.handsGiven = {
+      vac,
+      read: reviewed
+    };
+    out.drawnRunways = drawnThresholds(out.runways);
+    out.hands = handsOf(card.icao, out.handsGiven, out.drawnRunways);
+  }
   out.magVar = Number.isFinite(known[0]?.magVar) ? known[0].magVar : null;
   if (!layersOf(out).length) out.note = 'none';
   return out;
+}
+
+/** Les encres des flèches de main d'une carte, une par famille présente (l'avion d'abord, puis l'hélicoptère), celles que le peintre de la Carte leur donne : l'échantillon
+ *  de la légende les montre (une VACH : l'encre de l'hélicoptère). Vide sans flèche. */
+export function handInks(data) {
+  const families = [...new Set((data?.hands || []).map(h => h.family === 'rotary' ? 'rotary' : 'fixed'))].sort();
+  return families.map(f => inkOf ? inkOf(f, false) : '#111111');
+}
+
+/** Les flèches de main du tour de piste (le peintre de la Carte, `drawHandArrows`) : à côté des pistes que l'écran dessine, à l'encre de leur famille, sur un liseré
+ *  du fond ; la case du calque les éteint. Une erreur du peintre ne casse jamais l'écran : les flèches ne sont pas dessinées. */
+export function paintHands(ctx, toC, data, theme) {
+  if (!hands || !data || data.note || !data.hands?.length || !shows('hands')) return;
+  try {
+    hands.drawHandArrows(ctx, toC, data.icao, data.drawnRunways, {
+      ...data.handsGiven,
+      theme
+    });
+  } catch {
+    // aucune flèche : le reste de l'aide est déjà dessiné
+  }
 }
 
 /** Peindre l'aide sous les tracés avec le peintre de la Carte (un seul appel : il dessine du fond vers le dessus les espaces, les voies, les aides radio

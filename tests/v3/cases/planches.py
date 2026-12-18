@@ -127,6 +127,8 @@ def _stub(cfg):
       A.procedures = async (icao, q) => { window.__pl.aidQueries.push({ what: 'procedures', icao, kind: q.kind, runway: q.runway || '' }); return structuredClone((cfg.aids.procs || {})[q.kind] || []) } }
     A.vfrRoutes = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? { ad: icao, points: [{ code: 'E', lat: a.lat + .03, lon: a.lon + .08, origin: 'published' }, { code: 'W', lat: a.lat - .02, lon: a.lon - .08, origin: 'published' },
       ...(cfg.placed || []).map(p => ({ code: p.code, lat: a.lat + p.dy, lon: a.lon + p.dx, origin: 'manual' }))] } : null };
+    // the circuits read on the VAC of this workstation (aerodb.vacCircuits), by airfield: the hands of the circuit (SOG-0958)
+    if (cfg.vac) A.vacCircuits = async icao => structuredClone((cfg.vac || {})[icao] ?? null);
     // what AeroDB hands back for a verdict that was not written: the ANSWER of the launcher (`answer`), the frame says the cause (ctx.launcher.state)
     const BUSY = { ok: false, status: 409, reason: 'busy', running: { id: 'job-1', set: 'base', verb: 'charts-build', started: Date.now() / 1000 } };
     A.chartVerdict = async v => { if (cfg.verdictBusy > 0) { cfg.verdictBusy--; cfg.busyAsked = (cfg.busyAsked || 0) + 1; return { state: 'unavailable', answer: BUSY } }
@@ -1952,6 +1954,129 @@ def l1466(c):
     c.tap('[data-planches] [data-key="' + SHA['vac'] + ':1:LFXA"]')
     c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact')
     c.eq(c.text('[data-planches] [data-side] .pl-fact strong'), long, 'the sentence of the cause, not the one of « points-disagree »')
+
+
+_CURVES = """(() => { window.__curves = 0; window.__arrows = []; const P = CanvasRenderingContext2D.prototype, q = P.quadraticCurveTo, m = P.moveTo, k = P.stroke;
+  let from = null, cur = null;                       // the start of the curve being drawn, and the curve waiting for its stroke
+  P.moveTo = function (...a) { from = a; return m.apply(this, a) };
+  P.quadraticCurveTo = function (...a) { window.__curves++; cur = { s: from, c: a.slice(0, 2), e: a.slice(2) }; return q.apply(this, a) };
+  // the stroke of the ink (2.6 px: the canvas keeps a width as a float, so it is compared with a margin), not the one of the edging of the background
+  P.stroke = function () { if (cur && Math.abs(this.lineWidth - 2.6) < 0.01) { window.__arrows.push({ ...cur, ink: this.strokeStyle }); cur = null } return k.apply(this, arguments) } })()"""
+
+
+def _vac_hands(*rows, rotary=()):
+    """An answer of vacCircuits: rows (runway, verdict, hands) — what the Map reads on the VAC of the workstation; `rotary`: [(runway, hand)] read on a line of helicopters."""
+    out = {'state': 'ok', 'cycle': '2026-11-26', 'outdated': False, 'pages': 2, 'read': 2, 'unread': [],
+           'runways': [{'runway': r[0], 'verdict': r[1], 'hands': r[2], 'proof': None, 'why': [], 'check': 'recoupee'} for r in rows]}
+    if rotary:
+        out['rows'] = [{'runway': r, 'hand': h, 'family': 'rotary'} for r, h in rotary]
+    return out
+
+
+@case('L1464', 'Cartes: under a VAC, the layer « Main du tour de piste » — the arrow of the hand read on the VAC, drawn by the painter of the Map beside the runway that THIS screen draws, never without that runway; a box to tick, nothing under another kind of chart or with no hand read',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 18 December 2026 (SOG-0958): the hands of the circuit in Maintenance › Cartes with the one painter of the Map (drawHandArrows, SOG-0958 bis, no state of the Map); the user, 14 December 2026: never an arrow where the runway is not drawn')
+def l1464(c):
+    if c.width < 1000:
+        return
+    words = {'fr': 'Main du tour de piste', 'en': 'Circuit hand', 'de': 'Platzrundenrichtung', 'es': 'Mano del circuito'}[c.lang]
+    vac = _vac_hands(('09', 'md', ['MD']), ('27', 'mg', ['MG']))     # the circuit of the invented plate is to the south: 09 right hand, 27 left hand
+    both = {'runwaysBy': {'LFXA': plan_runway('LFXA'), 'LFXB': plan_runway('LFXB')}}
+    c.page.add_init_script(_CURVES)
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), aids=both, vac={'LFXA': vac, 'LFXB': _vac_hands(('09', 'unread', []))})
+    box = '[data-planches] .pl-legend [data-layer=hands]'
+    curves = lambda: c.js('window.__curves')
+    # the page of the VAC: the hand read, its row in the legend, its arrow on the sheet
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA', 'pending')
+    _plate_shown(c)
+    c.until(f"!!document.querySelector('{box}')", timeout=25000, what='the row of the hands in the legend')
+    c.eq(c.js(f"document.querySelector('{box}').closest('label').textContent.trim()"), words, 'the words of the Map: the hand of the circuit')
+    c.eq(c.js(f"document.querySelector('{box}').checked"), True, 'lit at the start: it helps to see the page against the circuit')
+    c.until('window.__curves > 0', timeout=15000, what='the painter draws the arrow')
+    # the box puts it out and back
+    c.tap(box)
+    c.settle()
+    c.js('window.__curves = 0')
+    c.tap('[data-planches] [data-layer=vfr]')       # any repaint of the sheet
+    c.tap('[data-planches] [data-layer=vfr]')
+    c.settle()
+    c.eq(curves(), 0, 'the box off: no arrow is drawn')
+    c.tap(box)
+    c.until('window.__curves > 0', timeout=15000, what='the box on: the arrow is back')
+    _shot(c, 'L1464_main')
+    # a hand not read (a runway « non lue »): no layer, no empty box
+    _pick_key(c, f'{SHA["vacb"]}:1:LFXB', 'pending')
+    _plate_shown(c)
+    c.eq(c.count(box), 0, 'a VAC whose hand is not read has no layer')
+    # the plan of the aerodrome is another sheet: a ground chart, no hands
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA:plan', 'pending')
+    _plate_shown(c)
+    c.eq(c.count(box), 0, 'the plan of the aerodrome has no hands')
+
+
+@case('L1467', 'Cartes: the arrow of the hand is on the side of its hand ON THE SCREEN OF THE SHEET (not mirrored, not turned): 09 right hand and 27 left hand are both to the south of an east-north-east runway, each arrow comes in at the threshold of its runway; one runway read, one arrow; the sample of the legend has the ink of the family — black for an aeroplane, green for a helicopter line (VACH)',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 18 December 2026 (SOG-0958): the painter serves here in another frame than the Map\'s — the arrow keeps the side of the hand, one arrow per runway read, and the sample follows traceColor')
+def l1467(c):
+    if c.width < 1000:
+        return
+    both = {'runwaysBy': {'LFXA': plan_runway('LFXA')}}
+    BACK = 28                                        # the place of the tip behind the threshold (circuits.js): the threshold is found again from the arrow
+
+    def arrows():
+        """The arrows of the sheet, each once (a repaint draws them again): the threshold it comes in at, found from its tip and its direction, and where it starts."""
+        out = {}
+        for x in c.js('window.__arrows'):
+            (ex, ey), (cx, cy), (sx, sy) = x['e'], x['c'], x['s']
+            d = ((ex - cx) ** 2 + (ey - cy) ** 2) ** .5
+            p = (round(ex + (ex - cx) / d * BACK), round(ey + (ey - cy) / d * BACK))
+            out[(p, round(sx), round(sy))] = x['ink']
+        return sorted((p, (sx, sy), ink) for (p, sx, sy), ink in out.items())
+    # an aeroplane: 09 right hand, 27 left hand — both to the south of the runway, which rises to the east
+    c.page.add_init_script(_CURVES)
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), aids=both, vac={'LFXA': _vac_hands(('09', 'md', ['MD']), ('27', 'mg', ['MG']))})
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA', 'pending')
+    _plate_shown(c)
+    c.until('window.__arrows.length >= 2', timeout=25000, what='the two arrows of the sheet')
+    c.js('window.__arrows = []')
+    c.tap('[data-planches] [data-layer=vfr]')       # a repaint of the sheet gives every line again
+    c.tap('[data-planches] [data-layer=vfr]')
+    c.until('window.__arrows.length >= 2', timeout=15000, what='the arrows again')
+    got = arrows()
+    c.eq(len(got), 2, 'one arrow per runway read: the two thresholds, one arrow each')
+    (west, _, _), (east, _, _) = got
+    # the map of the sheet is north up: the 09 threshold (south-west of the base) is the lower left one, the 27 threshold the upper right one
+    c.ok(west[0] < east[0] and west[1] > east[1], str((west, east)), 'the sheet is north up: the 09 end is left and below the 27 end (the y of the screen grows downwards)')
+    for p, (sx, sy), _ in got:
+        line_y = west[1] + (east[1] - west[1]) * (sx - west[0]) / (east[0] - west[0])
+        c.ok(sy > line_y, str((p, (sx, sy), line_y)), 'the circuit is to the south: the arrow starts below the line of the runway on the screen, at 09 (right hand) as at 27 (left hand)')
+    c.eq(c.js("getComputedStyle(document.querySelector('[data-planches] .pl-legend i[data-k=hands]')).backgroundColor"), 'rgb(17, 17, 17)', 'the sample of the legend: the ink of an aeroplane')
+    # a line of helicopters (the VACH): the arrow and its sample are green
+    c.page.add_init_script(_CURVES)
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), aids=both, vac={'LFXA': _vac_hands(('09', 'md', ['MD']), rotary=[('09', 'MD')])})
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA', 'pending')
+    _plate_shown(c)
+    c.until('window.__arrows.length >= 1', timeout=25000, what='the arrow of the helicopter line')
+    c.eq({ink for _, _, ink in arrows()}, {'#2e7d32'}, 'the ink of the arrow: the green of the helicopters, the table of the tracks')
+    c.eq(c.js("getComputedStyle(document.querySelector('[data-planches] .pl-legend i[data-k=hands]')).backgroundColor"), 'rgb(46, 125, 50)', 'the sample of the legend follows the family: green')
+    c.eq(len(arrows()), 1, 'only 09 is read: one arrow, none at the 27 threshold')
+    _shot(c, 'L1467_mains_vach')
+
+
+@case('L1465', 'Cartes: never an arrow of hand where the runway is not drawn — a VAC whose runway has one threshold only in the base draws no arrow and offers no box',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule='the user, 14 December 2026: « jamais de flèche quand la piste n\'est pas dessinée »; the painter has no arrow without the two thresholds of a runway it is given')
+def l1465(c):
+    if c.width < 1000:
+        return
+    one = plan_runway('LFXA')[:1]
+    c.page.add_init_script(_CURVES)
+    _open(c, cards=plan_cards(), pdf=plan_pdf(), aids={'runwaysBy': {'LFXA': one}}, vac={'LFXA': _vac_hands(('09', 'mg', ['MG']))})
+    _pick_key(c, f'{SHA["vac"]}:1:LFXA', 'pending')
+    _plate_shown(c)
+    c.page.wait_for_timeout(1500)
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=hands]'), 0, 'a runway with one threshold: no layer')
+    c.eq(c.js('window.__curves'), 0, 'and no arrow')
 
 
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',

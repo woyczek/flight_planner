@@ -437,6 +437,32 @@ export function runwayLines(list) {
   }
   return out;
 }
+/** Les seuils des pistes que `runwayLines` dessine (les DEUX seuils de chaque piste, { id, lat, lon }) : ce que l'écran donne au peintre des flèches de main, qui ne
+ *  dessine rien à côté d'une piste que l'écran ne dessine pas (l'utilisateur, 14 déc. 2026 : jamais de flèche quand la piste n'est pas dessinée). */
+export function drawnThresholds(list) {
+  const by = new Map((list || []).filter(r => Number.isFinite(r?.lat) && Number.isFinite(r?.lon) && typeof r?.id === 'string').map(r => [r
+      .id, r
+    ])),
+    out = [];
+  for (const [id, r] of by) {
+    const m = /^(\d{2})([LRC]?)$/.exec(id);
+    if (!m) continue;
+    const n = (Number(m[1]) + 17) % 36 + 1,
+      back = String(n).padStart(2, '0') + ({
+        L: 'R',
+        R: 'L',
+        C: 'C',
+        '': ''
+      })[m[2]];
+    if (by.has(back)) out.push({
+      id,
+      lat: r.lat,
+      lon: r.lon
+    });
+  }
+  return out;
+}
+
 /** Le milieu des pistes que `runwayLines` dessine ({ lat, lon }), ou null : on ne pose rien sur une piste qui ne se verrait pas. */
 export function runwayCentre(list) {
   const ends = runwayLines(list).flat();

@@ -18,6 +18,7 @@ import {
 } from './planches_traces.js';
 import {
   paintAids,
+  paintHands,
   shows,
   groundWords
 } from './planches_aids.js';
@@ -168,6 +169,11 @@ export function createPane(host, {
     }, false, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()]);
     // la piste de la base est l'aide de référence : le sol ne la recouvre jamais
     if (!attrib.hidden) strokeRunway(ctx);
+    // la main du tour de piste (SOG-0958), sur l'aide et sous les tracés : le peintre de la Carte, à côté des pistes que cet écran dessine
+    paintHands(ctx, (lat, lon) => map.project([lon, lat]), aids, {
+      bg: '#ffffff',
+      dark: false
+    });
     // le peintre de la Carte a échoué : l'aide s'est retirée (note « noPainter »), l'écran le dit une fois
     if (aids?.note && !aids.told) {
       aids.told = true;

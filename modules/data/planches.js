@@ -30,7 +30,8 @@ import {
   getProcMode,
   setProcMode,
   shows,
-  procKindOf
+  procKindOf,
+  handInks
 } from './planches_aids.js';
 import {
   esc
@@ -156,6 +157,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend li.pl-procmode button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-planches] .pl-legend input{flex:none}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
+[data-planches] .pl-legend i[data-k=hands]{width:22px;height:4px;margin:0;background:#111;border-radius:2px}
 [data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#1d4a9e}
 [data-planches] .pl-legend i[data-k=procedures]{background:#1565c0}
 /* les espaces sont dessinés en bleu ou en rouge selon leur classe : la pastille garde un contour neutre */
@@ -539,6 +541,7 @@ const reviewsBusy = tr => tr?.lost === 'busy' || tr?.reviewCause?.kind === 'busy
 function aidsLegend() {
   const words = {
     vfr: TXP.legendVfr,
+    hands: TXP.legendHands,
     aids: TXP.legendAids,
     procedures: TXP.legendProcs,
     airspaces: TXP.legendAirspaces,
@@ -547,7 +550,9 @@ function aidsLegend() {
   };
   const a = V.aids,
     // sous la case des procédures : le choix « De cette carte » | « Toutes » quand l'index en relie à la page ; sinon UNE ligne grise qui dit pourquoi le calque les montre toutes
-    rows = layersOf(a).map(([k, on]) => [k, words[k], on, k !== 'procedures' ? undefined : hasLinked(a) ? on ? {
+    rows = layersOf(a).map(([k, on]) => [k, words[k], on, k === 'hands' ? {
+      inks: handInks(a)
+    } : k !== 'procedures' ? undefined : hasLinked(a) ? on ? {
       choice: true
     } : undefined : {
       note: TXP.legendProcsNone
@@ -563,7 +568,10 @@ function aidsLegend() {
 /** Une légende : une ligne par ligne [clé, texte, allumé] ; une ligne qui porte « allumé » (vrai ou faux) est un calque, avec sa case ; rien
  *  quand il n'y a pas de ligne. */
 const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, row, on, more]) => {
-  const mark = `<i data-k="${k}" aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
+  // l'échantillon d'une flèche de main prend l'encre de sa famille (deux familles : moitié l'une, moitié l'autre), jamais un noir posé en dur
+  const inks = more?.inks?.length ? more.inks.map(esc) : null,
+    paint = inks ? ` style="background:${inks.length > 1 ? `linear-gradient(90deg,${inks[0]} 50%,${inks[1]} 50%)` : inks[0]}"` : '',
+    mark = `<i data-k="${k}"${paint} aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
   // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
   // éteinte et sans geste (la piste : ce n'est pas un calque, rien n'est à remplir d'ici)
   if (more?.still) return `<li data-empty="${k}">${mark}<span>${esc(t(row))}</span></li>`;

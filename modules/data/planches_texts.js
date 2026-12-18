@@ -665,6 +665,8 @@ export const TXP = {
   legendRunway: ['Piste', 'Runway', 'Piste', 'Pista'],
   legendHeli: ['Hélistation', 'Heliport', 'Hubschrauberlandeplatz', 'Helipuerto'],
   legendVfr: ['Repères VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],
+  // la flèche de la main du tour de piste lue sur la VAC (SOG-0958) : les mots de la Carte (« main du tour de piste », « circuit hand »)
+  legendHands: ['Main du tour de piste', 'Circuit hand', 'Platzrundenrichtung', 'Mano del circuito'],
   legendPlate: ['La planche, en transparence', 'The chart, see-through', 'Das Blatt, durchscheinend', 'La carta, transparente'],
   // la note après un verdict
   noteGood: ['{t} : vérifiée', '{t}: checked', '{t}: geprüft', '{t}: comprobada'],
