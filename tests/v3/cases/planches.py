@@ -1873,17 +1873,21 @@ def l1462(c):
     sep = '\u202f; ' if c.lang == 'fr' else '; '
     facts = lambda **k: {'turn': 0.3, 'bias': [0.1, 0.2], 'metres': 30, 'miss': 1.2, **k}
     cs = cards()
+    # AeroDB gives the names on the card itself, for every status (`dropped` and `droppedWhy`, always together); a calibration on points copies them into `facts`
     # the order of the names is that of the contract; the reasons are grouped, the scale break first, whatever the order of the names
-    cs[0].update(method='points', controlled=True, residualPt=1.3, points=5,
-                 facts=facts(dropped=['RZ802', 'ANG', 'LUGEN'], droppedWhy={'RZ802': 'contradicts', 'ANG': 'scale-break', 'LUGEN': 'scale-break'}))
-    cs[1].update(method='points', controlled=True, residualPt=0.9, points=4, facts=facts(dropped=['ANG'], droppedWhy={'ANG': 'contradicts'}))
+    why0 = {'RZ802': 'contradicts', 'ANG': 'scale-break', 'LUGEN': 'scale-break'}
+    cs[0].update(method='points', controlled=True, residualPt=1.3, points=5, dropped=['RZ802', 'ANG', 'LUGEN'], droppedWhy=why0,
+                 facts=facts(dropped=['RZ802', 'ANG', 'LUGEN'], droppedWhy=why0))            # the copy in `facts` is not said a second time
+    cs[1].update(method='points', controlled=True, residualPt=0.9, points=4, dropped=['ANG'], droppedWhy={'ANG': 'contradicts'}, facts=facts())
     # AeroDB refuses a card whose names are not codes of 2 to 8 letters or figures; the eight names of the contract are all said
-    cs[3].update(method='points', controlled=True, residualPt=0.8, points=4, facts=facts(dropped=['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP'],
-                 droppedWhy=dict.fromkeys(['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP'], 'scale-break')))
+    cs[3].update(method='points', controlled=True, residualPt=0.8, points=4, dropped=['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP'],
+                 droppedWhy=dict.fromkeys(['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP'], 'scale-break'), facts=facts())
+    # a page that is NOT calibrated: too few points remain once those beyond a scale break are left out; the names of the ones left out are said under its cause
+    cs[5].update(status='uncalibrated', cause='scale-break', dropped=['ANG', 'LUGEN'], droppedWhy={'ANG': 'scale-break', 'LUGEN': 'scale-break'})
     cs[4].update(method='points', controlled=True, residualPt=0.7, points=4, facts=facts())
     _open(c, cards=cs)
     lines = lambda: [x for x in c.js("[...document.querySelectorAll('[data-planches] .pl-fact span')].map(s => s.textContent)") if x.startswith((one, many))]
-    pick = lambda key: (c.tap('[data-planches] [data-back]') if c.width <= 760 and c.shown('[data-planches] [data-back]') else None, _pick_key(c, key, 'pending'))
+    pick = lambda key, chip='pending': (c.tap('[data-planches] [data-back]') if c.width <= 760 and c.shown('[data-planches] [data-back]') else None, _pick_key(c, key, chip))
     pick(f'{SHA["vac"]}:1:LFXA')
     c.eq(lines(), [many + f'ANG, LUGEN ({scale}){sep}RZ802 ({odd})'], 'two reasons: the names grouped by reason, the scale break first, the reason in brackets, a semicolon between the groups')
     _shot(c, 'L1462_points_ecartes')
@@ -1895,11 +1899,13 @@ def l1462(c):
     c.eq(lines(), [], 'a calibration on named points that left none out says nothing')
     pick(f'{SHA["ils"]}:1:LFXB')
     c.eq(lines(), [], 'another method says nothing of the points')
+    pick(f'{SHA["star"]}:1:LFXD', 'uncalibrated')
+    c.eq(lines(), [many + f'ANG, LUGEN ({scale})'], 'a page not calibrated says the names left out too, with their reason')
     # a reason that the screen does not know (AeroDB refuses it today, so it is given to the model itself): the names without brackets, never a code
     said = c.js("""async lang => { const at = n => performance.getEntriesByType('resource').map(e => e.name).find(u => u.includes(n));
       const [M, X] = await Promise.all([import(at('/planches_model.js')), import(at('/planches_texts.js'))]);
       const i = ['fr', 'en', 'de', 'es'].indexOf(lang), t = row => row[i];
-      const line = facts => M.factOf({ status: 'pending', method: 'points', controlled: true, residualPt: 1, points: 4, facts: { turn: 0, bias: [0, 0], metres: 30, miss: 1, ...facts } }, t, X.TXP, lang)
+      const line = extra => M.factOf({ status: 'pending', method: 'points', controlled: true, residualPt: 1, points: 4, facts: { turn: 0, bias: [0, 0], metres: 30, miss: 1 }, ...extra }, t, X.TXP, lang)
         .sub.filter(s => /ANG/.test(s));
       return { unknown: line({ dropped: ['ANG', 'LUGEN'], droppedWhy: { ANG: 'scale-break', LUGEN: 'new-reason' } }), only: line({ dropped: ['ANG'], droppedWhy: { ANG: 'new-reason' } }),
         none: line({ dropped: ['ANG', 'LUGEN'] }) } }""", c.lang)
