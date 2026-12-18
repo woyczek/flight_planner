@@ -67,6 +67,13 @@ function entry(icao) {
   }
   return c.cache.get(k);
 }
+/** La ligne de couverture d'un terrain attend encore sa réponse (SOG-0945 : la fiche l'attend avec sa section, au plus 1 s). */
+// sans réponse encore, ou redemandée (une base changée garde l'ancienne réponse en place jusqu'à la nouvelle, covClear) : demandée ou en route
+export const covWaiting = icao => {
+  const c = S?.cov,
+    k = up(icao);
+  return !!c && covAvail() && isCode(k) && (c.cache.has(k) && c.cache.get(k) === undefined || c.want.has(k) || !!c.flying?.has(k));
+};
 /** Niveau d'un terrain ('green' | 'orange' | 'red'), ou rien tant que la réponse n'est pas là. */
 export function covLevel(icao) {
   const e = entry(icao);
@@ -81,7 +88,10 @@ export function covFlush() {
     gen = c.gen,
     A = S.ctx.aerodb;
   c.want.clear();
+  c.flying ||= new Set(); // les terrains dont la réponse est en route (covWaiting)
+  list.forEach(k => c.flying.add(k));
   Promise.all(list.map(k => Promise.resolve().then(() => A.coverage(k)).catch(() => null))).then(rows => {
+    list.forEach(k => c.flying.delete(k));
     if (!S || S.cov !== c || c.gen !== gen) return;
     list.forEach((k, i) => c.cache.set(k, rows[i] || null));
     schedule();

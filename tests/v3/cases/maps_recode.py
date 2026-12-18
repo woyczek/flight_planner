@@ -18392,6 +18392,83 @@ def k1894(c):
 
 
 
+# SOG-0945 (the ergonomist, 18 Dec: « la tête tout de suite, le corps d'un coup »): the card watched frame by frame from the pin; `noc`: no chartUrl, no section will come
+_K1902_WATCH = r"""async ([noc]) => { const S = window.__mp.S, out = []; if (noc) delete S.ctx.aerodb.chartUrl; window.__k1894.t0 = performance.now();
+  (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 });
+  const end = performance.now() + 4000;
+  while (performance.now() < end) {
+    await new Promise(r => requestAnimationFrame(r));
+    const b = S.dbodyEl, sec = b?.querySelector('[data-ad-charts]'), v = b?.querySelector('.mp-vfr-h'), top = e => e ? Math.round(e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop) : null;
+    out.push({ t: Math.round(performance.now() - window.__k1894.t0), head: S.dpanel === 'ad', vfr: top(v), sec: !!sec, rows: sec ? sec.querySelectorAll('li[data-chart-kind]').length : 0,
+      wait: !!b?.textContent.includes('…'), pos: S.sh?.pos || null }) }
+  return out }"""
+
+
+@case('K1902', 'SOG-0945: the aerodrome card, the head at once, the body in one go — the section within 1 s: the VFR content is never drawn then moved; the section '
+      'later than 1 s: the body at 1 s, the section inserted after; no section possible: the body at once', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0945, decision on the jump): the head at once, from the section down together when the section answers, at most 1 s, '
+           'no waiting word, no reserved place; the phone sheet rises once, with the section')
+def k1902(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    def run(ms, noc=False):
+        c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+               aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                           'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+        c.js(_D388_SET, [{'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False}])
+        if not ms:
+            return None  # the page ready, its answers not yet delayed (the capture pass delays them itself)
+        c.js(_K1894_SLOW, [ms])
+        return c.js(_K1902_WATCH, [noc])
+
+    if c.width < 1000:
+        # first, on a fresh page: the three moments for the ergonomist (each answer 1 s: the body waits its 1 s, then the section): the touch, the body at 1 s, the section come
+        run(0)
+        c.js(_K1894_SLOW, [1000])
+        T = "() => Math.round(performance.now() - window.__k1894.t0)"
+        c.js("() => { const S = window.__mp.S; S.adCharts = null; S.cov?.cache.delete('LFXA'); window.__k1894.t0 = performance.now(); "
+             "import('/modules/maps/vfr.js').then(V => V.pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 })); return true }")
+        c.wait(80)
+        t1 = c.js(T)
+        a = c.shot('K1902_390_1_touch.png')
+        c.until("() => !!document.querySelector('.mp-vfr-h')", timeout=3000, what='the body')
+        t2 = c.js(T)
+        b = c.shot('K1902_390_2_body.png')
+        c.until("() => !!document.querySelector('[data-ad-charts]')", timeout=5000, what='the section')
+        t3 = c.js(T)
+        z = c.shot('K1902_390_3_section.png')
+        c.ok(bool(a and b and z), [], 'the three moments of the card captured', what=f'{a} at {t1} ms, {b} at {t2} ms, {z} at {t3} ms')
+    # the section within 1 s (each answer 300 ms: the section near 0.6 s)
+    fr = run(300)
+    head = next((x['t'] for x in fr if x['head']), None)
+    sec = next((x['t'] for x in fr if x['sec']), None)
+    vt = [x['vfr'] for x in fr if x['vfr'] is not None]
+    first_v = next((x['t'] for x in fr if x['vfr'] is not None), None)
+    c.ok(head is not None and head <= 150, [], f'the head of the card answers the touch at once (at {head} ms)', what=str(fr[:3]))
+    c.ok(sec is not None and first_v is not None and first_v >= sec, [], f'the VFR content is not drawn before the section (VFR at {first_v} ms, section at {sec} ms; red before: '
+         'the VFR content first, pushed down by the section)', what=str([(x['t'], x['vfr'], x['sec']) for x in fr][:40]))
+    c.eq(len(set(vt)), 1, 'the VFR content never moves between its first paint and the end', what=str(sorted(set(vt))))
+    c.ok(not any(x['wait'] and x['head'] and not x['sec'] for x in fr), [], 'no waiting word while the head waits for its section', what='…')
+    if c.width < 1000:
+        ups = [x['t'] for i, x in enumerate(fr) if i and x['pos'] != fr[i - 1]['pos']]
+        c.ok(len(ups) <= 1 and (not ups or ups[0] >= sec), [], 'the phone: the sheet rises once, with the section (one movement, never at the pin)',
+             what=str([(x['t'], x['pos']) for x in fr][:3]) + f' moves at {ups}, section at {sec} ms')
+    # the section later than 1 s (each answer 800 ms): the body at 1 s, without the section; the section inserted after
+    fr = run(800)
+    first_v = next((x['t'] for x in fr if x['vfr'] is not None), None)
+    sec = next((x['t'] for x in fr if x['sec']), None)
+    c.ok(first_v is not None and 950 <= first_v <= 1300, [], f'a slow section: the body at 1 s (at {first_v} ms), never abandoned', what=str([(x['t'], x['vfr'], x['sec']) for x in fr][:60]))
+    c.ok(sec is not None and sec > first_v, [], f'… and the section inserted at its place when it comes (at {sec} ms)', what=str(sec))
+    # no section possible (no chartUrl): the body at once
+    fr = run(300, noc=True)
+    first_v = next((x['t'] for x in fr if x['vfr'] is not None), None)
+    c.ok(first_v is not None and first_v <= 150, [], f'no section can come: no wait, the body at once (VFR at {first_v} ms)', what=str(fr[:4]))
+    c.check_errors()
+
+
+
 # SOG-0946 (1): the box « Points de report VFR » commands the reporting points and the sequences between them everywhere; the circuits follow the VFR view
 _K1895_SET = r"""async ([tr]) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
   S.ctx = { ...S.ctx, launcher: { job: async () => ({ ok: false }) } };

@@ -29,14 +29,17 @@ import {
   cardHtml
 } from './procs.js';
 import {
-  adChartsHtml
+  adChartsHtml,
+  adChartsHeld,
+  adWaitLeft
 } from './ad_charts.js'; // SOG-0850 : la section « Cartes » de la fiche
 import {
   adLabel,
   isCode
 } from '../../frame/lib/adnames.js';
 import {
-  covCard
+  covCard,
+  covWaiting
 } from './coverage.js';
 import {
   drawCircuits,
@@ -518,9 +521,21 @@ function showAdCard(icao) {
   }
   // piste et procédures choisies dans Carburant pour ce terrain (départ ou arrivée du vol), avec « Changer » ; la Carte ne les écrit jamais
   // SOG-0850 : la section « Cartes » après les procédures choisies, avant la couverture et le contenu VFR, sous son intertitre
-  const charts = adChartsHtml(icao, refreshAdCard);
+  const charts = adChartsHtml(icao, refreshAdCard),
+    cov = covCard(icao),
+    left = adWaitLeft(),
+    hold = left && ((!charts && adChartsHeld()) || covWaiting(icao)) ? left : 0;
+  // SOG-0945 (l'ergonome, 18/12) : tant que la section, ou la ligne de couverture qui la suit, peut encore venir (au plus 1 s, WAIT_MS), la tête seule — le terrain et les lignes du choix du vol, la
+  // réponse au geste ; la section et tout ce qui la suit paraissent ensemble, dans l'ordre, quand elle a répondu (on n'ajoute que par le bas). Pas de mot
+  // d'attente, pas de place réservée, pas d'intertitre vide ; la feuille du téléphone ne monte pas encore (elle monte avec la section, un seul mouvement)
+  if (hold) {
+    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + circuitLine(icao, v), label);
+    clearTimeout(S.adHoldT);
+    S.adHoldT = setTimeout(refreshAdCard, hold + 20);
+    return;
+  }
   // SOG-0917 (l'ergonome, 11 déc.) : la ligne du tour de piste vit dans le bloc du terrain (elle se nomme elle-même en gras), pas sous « Points de report VFR » : un tour de piste n'en est pas un
-  body = cardHtml(icao) + circuitLine(icao, v) + charts + covCard(icao) + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
+  body = cardHtml(icao) + circuitLine(icao, v) + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);
   // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)
