@@ -33959,3 +33959,58 @@ def k1946(c):
     finally:
         AI.RETRY_S, AI.MAX_TOTAL = keep
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1947', 'Route engine, level rule: the magnetic variation of a point (the three nearest aerodromes of the index that carry one) is searched from '
+      'the latitude of the point outwards and stops when the latitude gap alone is farther than the third found — the SAME answer as the walk of the whole '
+      'index, to the bit (same distances, same tie-break: the order of the index), on invented aerodromes and points over the whole globe', 'K', static=True,
+      rule='the user, 18 Dec 2026: « les calculs de trajectoire ou d’itinéraire sur 40", doivent être optimisés » — the walk of the whole index for each '
+           'square of 0.5° of a route cost seconds per request')
+def k1947(c):
+    import importlib
+    import random
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    L = importlib.import_module('route_engine.level_rule')
+    geo = importlib.import_module('route_engine.geo')
+
+    def walk(mid, ads):      # the rule as it was written: every aerodrome of the index, sorted by distance (stable: the order of the index)
+        near = []
+        for ad in ads.values():
+            if not isinstance(ad, dict):
+                continue
+            v = ad.get('magVar')
+            if L._number(v, 40) and L._number(ad.get('lat'), 90) and L._number(ad.get('lon'), 180):
+                near.append((geo.nm(mid, ad), float(v)))
+        near.sort(key=lambda x: x[0])
+        near = near[:3]
+        if not near or near[0][0] > 600:
+            return None
+        w = [1 / (d + 20) for d, _v in near]
+        var = sum(a * v for a, (_d, v) in zip(w, near)) / sum(w)
+        spread = max(v for _d, v in near) - min(v for _d, v in near)
+        return var, 2.0 + spread + (1.0 if near[0][0] > 300 else 0.0)
+    rnd = random.Random(1947)
+    ads = {f'QQ{i:04d}': {'lat': rnd.uniform(-70, 75), 'lon': rnd.uniform(-180, 180), 'magVar': round(rnd.uniform(-25, 25), 1)} for i in range(3000)}
+    ads.update({'QDUP1': {'lat': 45.0, 'lon': 5.0, 'magVar': 1.0}, 'QDUP2': {'lat': 45.0, 'lon': 5.0, 'magVar': 2.0},      # the same place twice: the order decides
+                'QBAD1': {'lat': True, 'lon': 5.0, 'magVar': 1.0}, 'QBAD2': {'lat': 45.0, 'lon': 5.0, 'magVar': float('inf')}, 'QBAD3': 'junk',
+                'QNOV': {'lat': 10.0, 'lon': 10.0}})
+    pts = [{'lat': rnd.uniform(-89.9, 89.9), 'lon': rnd.uniform(-180, 180)} for _ in range(800)] + [{'lat': 45.0, 'lon': 5.0}, {'lat': 89.9, 'lon': 0.0}, {'lat': -89.9, 'lon': 0.0}]
+    got = [L.variation(p, ads) for p in pts]
+    want = [walk(p, ads) for p in pts]
+    c.eq([i for i, (a, b) in enumerate(zip(got, want)) if a != b], [], 'the bounded search answers what the walk of the whole index answers, point by point', what='same')
+    c.ok(any(x is None for x in want) and any(x is not None for x in want), '', 'the points cover both answers (a variation, and none within 600 NM)')
+    ads['QNEW'] = {'lat': 45.0, 'lon': 5.0, 'magVar': 9.0}      # the index grows: the sorted list is made again (its size changed)
+    c.eq(L.variation({'lat': 45.0, 'lon': 5.0}, ads), walk({'lat': 45.0, 'lon': 5.0}, ads), 'an aerodrome added to the index is seen', what='grown')
+    counted = []
+    real_nm = L.geo.nm
+    L.geo.nm = lambda a, b: (counted.append(1), real_nm(a, b))[1]
+    try:
+        L.variation({'lat': 46.5, 'lon': 2.5}, ads)
+    finally:
+        L.geo.nm = real_nm
+    c.ok(len(counted) < len(ads) // 10, f'{len(counted)} distances for {len(ads)} aerodromes', 'a point measures a few of the aerodromes of the index, not '
+         'all of them (red before: one distance per aerodrome)', what='bounded')
+    other = {'QA': {'lat': 0.0, 'lon': 0.0, 'magVar': 3.0}}
+    c.eq(L.variation({'lat': 0.0, 'lon': 0.1}, other), walk({'lat': 0.0, 'lon': 0.1}, other), 'another index: its own list, not the one kept', what='other index')
+

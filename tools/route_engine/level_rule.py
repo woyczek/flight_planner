@@ -12,6 +12,7 @@ Les tronçons consécutifs de même conclusion sont rendus en UNE ligne (de leur
 
   check(legs, ads, table) → (avertissements, non vérifiables, notes, stats) : trois listes de { code, values, text } et { cycle, checked } (`checked` = les tronçons de croisière de France jugés conformes ou non, hors doute) ; les NOTES (`level_rule_no_table` : un État sans tableau) ne comptent pas pour le verdict : elles le DISENT seulement
 """
+import bisect
 import math
 import os
 import re
@@ -70,17 +71,53 @@ def _zone(z):
     return z if isinstance(z, str) and re.fullmatch(r'[a-z]{2,4}', z) else None
 
 
-def variation(mid, ads):
-    """(variation magnétique en degrés, positive à l'est ; marge en degrés) estimée au point `mid` { lat, lon } par les trois aérodromes de l'index les plus proches qui portent une variation ; None quand il n'y en a aucun à moins de 600 NM."""
-    near = []
-    for ad in ads.values():
+_MAGVAR = (None, 0, None)      # (l'index des aérodromes, sa taille, ses aérodromes à variation triés par latitude) : refait quand l'index change
+
+
+def _magvar_points(ads):
+    """Les aérodromes de l'index qui portent une variation, triés par latitude : [(lat, rang dans l'index, aérodrome, variation)]. Faits une fois par
+    index (un tracé en demande des dizaines : le parcours de l'index entier, des dizaines de milliers d'aérodromes, coûtait l'essentiel de `check`)."""
+    global _MAGVAR
+    held = _MAGVAR
+    if held[0] is ads and held[1] == len(ads):
+        return held[2]
+    pts = []
+    for i, ad in enumerate(ads.values()):
         if not isinstance(ad, dict):      # une entrée forgée de l'index n'empêche pas les autres (SOG-0908 b)
             continue
         v = ad.get('magVar')
         if _number(v, 40) and _number(ad.get('lat'), 90) and _number(ad.get('lon'), 180):      # l'index vient de la base (non fiable) : des nombres FINIS (un inf ferait lever math.sin), jamais un booléen, dans leurs bornes (revue de Sécurisation)
-            near.append((geo.nm(mid, ad), float(v)))
-    near.sort(key=lambda x: x[0])
-    near = near[:3]
+            pts.append((float(ad['lat']), i, ad, float(v)))
+    pts.sort(key=lambda x: (x[0], x[1]))
+    _MAGVAR = (ads, len(ads), pts)
+    return pts
+
+
+def variation(mid, ads):
+    """(variation magnétique en degrés, positive à l'est ; marge en degrés) estimée au point `mid` { lat, lon } par les trois aérodromes de l'index les plus proches qui portent une variation ; None quand il n'y en a aucun à moins de 600 NM.
+    Les trois plus proches sont cherchés à partir de la latitude de `mid`, vers le nord et vers le sud : un aérodrome à Δlat de latitude est à au moins R·Δlat
+    (le grand cercle ne fait jamais moins que l'écart de latitude) ; la recherche s'arrête quand cette borne dépasse le troisième trouvé. Le résultat est
+    celui du parcours de l'index entier, au bit près (mêmes distances geo.nm, même départage : l'ordre de l'index)."""
+    pts = _magvar_points(ads)
+    lat0 = mid['lat']
+    floor = lambda lat: geo.R_NM * math.radians(abs(lat - lat0)) * (1 - 1e-9)      # la borne basse, un rien en dessous (arrondis)
+    best = []      # [(distance, rang, variation)], les trois plus proches vus
+    hi = bisect.bisect_left(pts, lat0, key=lambda x: x[0])
+    lo = hi - 1
+    while lo >= 0 or hi < len(pts):
+        third = best[2][0] if len(best) == 3 else math.inf
+        up = floor(pts[hi][0]) if hi < len(pts) else math.inf
+        down = floor(pts[lo][0]) if lo >= 0 else math.inf
+        if min(up, down) > third:
+            break
+        if up <= down:
+            p, hi = pts[hi], hi + 1
+        else:
+            p, lo = pts[lo], lo - 1
+        best.append((geo.nm(mid, p[2]), p[1], p[3]))
+        best.sort()
+        del best[3:]
+    near = [(d, v) for d, _i, v in best]
     if not near or near[0][0] > 600:
         return None
     weights = [1 / (d + 20) for d, _v in near]
