@@ -33593,7 +33593,7 @@ def k1883(c):
     drawn = {'origin': 'automatic', 'corners': [[0, 0]] * 4}
     got = {'ok': True, 'pages': [page(1, 'ADC'), page(2, 'VAC'), page(3, 'IAC', why='not-aligned'), page(4, 'IAC', georef=drawn), page(5, 'IAC', georef=drawn), page(6, 'IAC', georef=drawn)]}
     real = D.context, D.resolve
-    D.context = lambda data: {'local': {1: 1}, 'delivered': {}}
+    D.context = lambda data: {'local': {1: 1}, 'delivered': {}, 'tracks': {}}
     D.resolve = lambda e, ctx: ({'verdict': {'5': 'not-a-map', '6': 'bad'}[e['sha256'][0]]} if e['sha256'][0] in '56' else None, None)
     try:
         rows = {r['sha256'][0]: r for r in CV.overlay_pages(got, 'nowhere')['pages']}
