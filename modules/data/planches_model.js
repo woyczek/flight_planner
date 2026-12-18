@@ -117,14 +117,23 @@ export function after(list, key) {
   return keyOf(n) === key ? null : n;
 }
 
-/** Le titre d'une carte : le titre publié (`name`, tel que l'index le porte : un nom propre, jamais traduit) quand il y en a un ; sinon
- *  la sorte et la piste, dans la langue (« Approche à vue », « Départ · RWY 14 ») ; la page d'une carte en plusieurs pages ensuite.
- *  `t` traduit un texte [fr, en, de, es], `T` = TXP. */
+/** La piste est-elle déjà dite par ce titre (le numéro en mot entier, « RWY 14R », « 14R » ou « ILS 14R Z » : jamais le début d'un autre mot) ? */
+const saysRunway = (name, r) => new RegExp(`(^|[^0-9A-Za-z])${String(r).replace(/[^0-9A-Za-z]/g, '')}($|[^0-9A-Za-z])`, 'i').test(name);
+
+/** Le titre d'une carte, UNE échelle (SOG-0954) : le titre écrit sur la page (`titleFrom` 'page', ou absent : tel que l'index le porte, un nom propre jamais
+ *  traduit) ; un nom fait du nom de fichier publié (`titleFrom` 'file', mots d'une liste fermée, sans la piste) précédé de la sorte (« Approche ILS Z LOC ») ;
+ *  sinon la sorte seule. La piste se montre TOUJOURS quand elle est connue (« · RWY 14R »), sauf à côté d'un titre qui la dit déjà ; sans titre ni piste,
+ *  une carte de procédure dit « titre non lu » (jamais « Approche » seul : vingt lignes pareilles ne se distinguent pas). La page d'une carte en plusieurs
+ *  pages ensuite. `t` traduit un texte [fr, en, de, es], `T` = TXP. */
 export function titleOf(c, t, T) {
   const rwy = c.runway ? fill(t(T.runway), {
       r: c.runway
     }) : '',
-    title = c.name || [t(T.kinds[c.kind] || T.kinds.OTHER), rwy].filter(Boolean).join(' · ');
+    kind = t(T.kinds[c.kind] || T.kinds.OTHER),
+    base = !c.name ? kind : c.titleFrom === 'file' ? `${kind} ${c.name}` : c.name,
+    // une carte de procédure sans titre ni piste : rien ne la distingue de ses sœurs, la phrase le dit
+    unread = !c.name && !rwy && ['IAC', 'SID', 'STAR'].includes(c.kind) ? t(T.titleUnread) : '',
+    title = [base, c.name && saysRunway(c.name, c.runway) ? '' : rwy, unread].filter(Boolean).join(' · ');
   return c.part ? `${title}, ${fill(t(T.part), { n: c.part })}` : title;
 }
 

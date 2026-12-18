@@ -40,6 +40,7 @@ export const TXP = {
     OTHER: ['Carte', 'Chart', 'Karte', 'Carta']
   },
   runway: ['RWY {r}', 'RWY {r}', 'RWY {r}', 'RWY {r}'],
+  titleUnread: ['titre non lu', 'title not read', 'Titel nicht gelesen', 'título no leído'], // une carte de procédure sans titre ni piste
   part: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
   // le mot court d'une ligne
   methods: {

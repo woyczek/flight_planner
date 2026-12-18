@@ -1539,6 +1539,31 @@ def l1454(c):
     c.ok('"links":["LFXC"]' in asked[0], asked[0], 'asked for that airfield')
 
 
+@case('L1455', 'Cartes: the title of a chart is ONE ladder — the published title, or the kind and the name made from the file, then the runway always (« · RWY 14R ») unless the title says it; a procedure chart with neither says « titre non lu », never « Approche » alone',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0954: the ergonomist’s ladder of 18 Dec 2026 (titleFrom page | file, runway served apart)')
+def l1455(c):
+    mine = [card('ils', 'LFXB', 'IAC', 'pending', 'publisher', name='ILS Z LOC', runway='14R', titleFrom='file'),
+            card('rnav', 'LFXA', 'IAC', 'pending', 'grid', name='IAC RNAV Z', runway='09', titleFrom='page'),
+            card('vac', 'LFXA', 'IAC', 'pending', 'grid', name='IAC ILS RWY 27', runway='27', titleFrom='page'),
+            card('vacb', 'LFXB', 'IAC', 'pending', 'grid', runway='32L', titleFrom='file'),
+            card('sid', 'LFXC', 'SID', 'pending', 'publisher', runway='14', titleFrom='file'),
+            card('star', 'LFXD', 'STAR', 'pending', 'publisher', titleFrom='file'),
+            card('old', 'LFXD', 'IAC', 'pending', 'publisher', titleFrom='file'),
+            card('park', 'LFXC', 'VAC', 'pending', 'grid', titleFrom='file')]
+    _open(c, cards=mine)
+    c.tap('[data-planches] [data-chip=pending]')
+    rows = c.js("[...document.querySelectorAll('[data-planches] [data-key] .pl-t')].map(e => e.textContent)")
+    kind = {'fr': ('Approche', 'Départ', 'Arrivée', 'Approche à vue', 'titre non lu'), 'en': ('Approach', 'Departure', 'Arrival', 'Visual approach', 'title not read'),
+            'de': ('Anflug', 'Abflug', 'Ankunft', 'Sichtanflug', 'Titel nicht gelesen'), 'es': ('Aproximación', 'Salida', 'Llegada', 'Aproximación visual', 'título no leído')}[c.lang]
+    app, dep, arr, vis, unread = kind
+    want = sorted([f'{app} ILS Z LOC · RWY 14R', 'IAC RNAV Z · RWY 09', 'IAC ILS RWY 27', f'{app} · RWY 32L', f'{dep} · RWY 14', f'{arr} · {unread}', f'{app} · {unread}', vis])
+    c.eq(sorted(rows), want, 'one ladder: the title of the file made with its kind and the runway apart, a page title with the runway it does not say, no doubled runway, « titre non lu » for a procedure chart with neither, a VAC keeps its kind')
+    c.ok(not any(r == app for r in rows), str(rows), 'never the kind alone for a procedure chart')
+    c.eq(c.count('[data-planches] [data-key] .pl-t:is(:empty)'), 0, 'no empty title')
+    _shot(c, 'L1455_titres_de_la_liste')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
