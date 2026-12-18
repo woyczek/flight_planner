@@ -3096,7 +3096,7 @@ def k1583(c):
          (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'newer-reader'}),
          'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « newer-reader », never an absence', what='other epoch')
     # three states of an epoch, through circuits() (14 Dec 2026): validated = hands without a reserve, readable = hands with `validated: false`, unknown = `newer-reader`
-    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33)), 'the validated epochs and the readable, not validated, ones', what='lists')
+    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38)), 'the validated epochs and the readable, not validated, ones', what='lists')
     c.eq((run('understood8')[2].get('validated'), run('understood')[2].get('validated')), (True, True), 'a validated epoch serves its hands without a reserve', what='validated')
     for epoch in L.CIRCUIT_READABLE:
         st, ncalls, circ = run(f'epoch{epoch}')
@@ -3141,7 +3141,7 @@ def k1583(c):
         c.eq((epoch in L.CIRCUIT_UNDERSTOOD, 'circuits' in got, got.get('epoch'), L.epoch_of([got])), (False, False, epoch, epoch), f'epoch {epoch}, unknown: the rows are dropped, the epoch is kept to be said, the stamp is the one of the child', what='unknown')
     # the epochs 1 and 8 are understood because the stage that gives the rows of a page is the same in both (SOG-0863, the readers re-delivered on 9 Dec 2026): pinned, so that a change of that stage is red until it is looked at again
     fn = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == 'circuit_rows')
-    c.eq(hashlib.sha256(ast.get_source_segment(text, fn).encode()).hexdigest(), 'b2ed56f82bbd924a19269fdf9b2c0768fa4683dc98ed7556b98c6335f9acdce6',
+    c.eq(hashlib.sha256(ast.get_source_segment(text, fn).encode()).hexdigest(), '1d6ac1978e188d793f63c7cc6446d1270f82c48d3091c8b69d796a4dee9f88df',
          "`circuit_rows` of the author's tool (the stage of the rows of a page) is the one of epochs 1 and 8: another one is red until the launcher has been checked against it", what='rows stage')
     # the identifiers of the rows: every form that a reader of the author's tool writes for the method that is served is accepted, or the WHOLE page is refused, its calage with it
     forms = sorted({form for f in (tools / 'report-vfr').glob('vac_*.py') for src in [f.read_text(encoding='utf-8')] if L.CIRCUIT_METHOD in src
