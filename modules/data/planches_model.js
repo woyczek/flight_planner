@@ -301,6 +301,13 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
   if (gap !== null) sub.push(fill(t(T.remaining), {
     n: num(gap < 1000 ? Math.round(gap / 10) * 10 : Math.round(gap / 100) * 100, lang, 0)
   }));
+  // calage par points nommés : les symboles que le calage a écartés parce qu'ils contredisaient les autres (AeroDB `facts.dropped`, SOG-0963, 1 à 8 noms) ;
+  // un nom est lu comme un texte de fichier : seul un code de 2 à 8 lettres ou chiffres est dit (jamais un mot libre), au plus huit
+  const dropped = c.method === 'points' && Array.isArray(c.facts?.dropped) ? [...new Set(c.facts.dropped.filter(n => typeof n ===
+    'string' && /^[A-Z0-9]{2,8}$/.test(n)))].slice(0, 8) : [];
+  if (dropped.length) sub.push(fill(t(dropped.length === 1 ? T.pointsLeftOne : T.pointsLeftMany), {
+    l: dropped.join(', ')
+  }));
   return {
     tone,
     text,

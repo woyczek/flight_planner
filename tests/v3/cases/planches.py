@@ -1860,6 +1860,35 @@ def l1461(c):
     _shot(c, 'L1461_plan_titre')
 
 
+@case('L1462', 'Cartes: the symbols that the calibration on named points left out because they contradicted the others are said under the state — « Points écartés : ANG, LUGEN » (one: « Point écarté »), nothing for another method or when none was left out',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
+      rule='the ergonomist, 18 December 2026 (SOG-0963): the points left out are seen in Maintenance › Cartes; AeroDB `facts.dropped`, 1 to 8 names')
+def l1462(c):
+    word = {'fr': ('Points écartés\u202f: ', 'Point écarté\u202f: '), 'en': ('Points left out: ', 'Point left out: '), 'de': ('Ausgelassene Punkte: ', 'Ausgelassener Punkt: '),
+            'es': ('Puntos descartados: ', 'Punto descartado: ')}[c.lang]
+    facts = lambda **k: {'turn': 0.3, 'bias': [0.1, 0.2], 'metres': 30, 'miss': 1.2, **k}
+    cs = cards()
+    cs[0].update(method='points', controlled=True, residualPt=1.3, points=5, facts=facts(dropped=['ANG', 'LUGEN']))
+    cs[1].update(method='points', controlled=True, residualPt=0.9, points=4, facts=facts(dropped=['ANG']))
+    # AeroDB refuses a card whose names are not codes of 2 to 8 letters or figures; the eight names of the contract are all said
+    cs[3].update(method='points', controlled=True, residualPt=0.8, points=4, facts=facts(dropped=['AB', 'CD', 'EF', 'GH', 'IJ', 'KL', 'MN', 'OP']))
+    cs[4].update(method='points', controlled=True, residualPt=0.7, points=4, facts=facts())
+    _open(c, cards=cs)
+    lines = lambda: [x for x in c.js("[...document.querySelectorAll('[data-planches] .pl-fact span')].map(s => s.textContent)") if any(x.startswith(w) for w in word)]
+    pick = lambda key: (c.tap('[data-planches] [data-back]') if c.count('[data-planches] [data-back]:not([hidden])') and c.width <= 760 else None, _pick_key(c, key, 'pending'))
+    pick(f'{SHA["vac"]}:1:LFXA')
+    c.eq(lines(), [word[0] + 'ANG, LUGEN'], 'two points left out: both said, in the order of the contract')
+    _shot(c, 'L1462_points_ecartes')
+    pick(f'{SHA["rnav"]}:1:LFXA')
+    c.eq(lines(), [word[1] + 'ANG'], 'one point left out: the singular')
+    pick(f'{SHA["vacb"]}:1:LFXB')
+    c.eq(lines(), [word[0] + 'AB, CD, EF, GH, IJ, KL, MN, OP'], 'the eight names of the contract, all said')
+    pick(f'{SHA["sid"]}:1:LFXC')
+    c.eq(lines(), [], 'a calibration on named points that left none out says nothing')
+    pick(f'{SHA["ils"]}:1:LFXB')
+    c.eq(lines(), [], 'another method says nothing of the points')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')

@@ -134,6 +134,9 @@ export const TXP = {
     'Automatische Kalibrierung an den Pistenenden, nicht kontrolliert',
     'Calibración automática con los extremos de pista, sin control'
   ],
+  // les symboles que le calage par points a écartés parce qu'ils contredisaient les autres (SOG-0963) ; {l} : leurs noms, séparés par une virgule
+  pointsLeftOne: ['Point écarté\u202f: {l}', 'Point left out: {l}', 'Ausgelassener Punkt: {l}', 'Punto descartado: {l}'],
+  pointsLeftMany: ['Points écartés\u202f: {l}', 'Points left out: {l}', 'Ausgelassene Punkte: {l}', 'Puntos descartados: {l}'],
   // l'écart restant au sol d'un calage par points nommés
   remaining: ['Écart restant : {n} m', 'Remaining gap: {n} m', 'Verbleibende Abweichung: {n} m', 'Desviación restante: {n} m'],
   dataPage: ['Données', 'Data', 'Daten', 'Datos'],
