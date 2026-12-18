@@ -4063,3 +4063,39 @@ ZIP lists, helper fingerprints and readable-version acceptance remain owned by
 the integrator. Acceptance of an earlier epoch never implies acceptance of 40.
 Geometry remains candidate, accuracyM=null and requiresReview=true; this does
 not certify datum, operational runway hand, completeness or circuit absence.
+
+#### Block-separated fields in shared Annex packages
+
+The existing annex_package family accepts the closed boolean blockSeparators
+(default false). True uses the public detached_package.BlockTables source
+adapter: div/p boundaries supply whitespace inside the physical cell. It never
+repairs a coordinate digit, a broken identifier or a value from another cell.
+There is no country, publisher, host or filename branch. Default declarations
+keep their existing capture. An unsupported switch type refuses bad-values.
+The adapter is an explicit existing-module dependency, not copied reader code;
+both module fingerprints must accompany integration.
+
+This variant requires supplied GEN 0.1 and GEN 2.1 originals, matching explicit
+source authority, source-read edition and the existing closed global WGS84
+qualification. A profile word or geographic range is never a datum proof.
+The shared datum helper additionally recognizes the complete global assertion
+that published geographical latitude/longitude coordinates are expressed in
+terms of World Geodetic System — 1984 (WGS-84). Hyphen/en-dash/em-dash typography
+uses the existing canonicalization. An ellipsoid mention alone is insufficient;
+foreign/unknown explicit datum, missing original, mismatched source authority
+or future reference still refuses. No other prose or identifier is normalized.
+
+The reader still returns exactly points, segments, extra and integer stats.
+Only consecutive same-route points with their own printed distance agreeing
+within 2 percent or 0.25 NM yield a segment. A read level series/direction is
+not a flight permission: existing incomplete track/availability/eligibility
+fields and raw direction evidence/remarks remain. No magnetic track is invented.
+Input/output/markup limits and refusals of the family remain unchanged (64 route
+members, 8,000,000 characters/member, 64 MiB retained route/point text, bounded
+common tables/JSON). Tests include exact member and GEN-byte limits plus one.
+The owning epochs are annex_package READING=3 and detached_package READING=4,
+each defined in its own module; the latter advances because datum qualification
+is shared. Replaying all declared users is required when these helpers change.
+Country declarations and their own invented cases carry the reuse evidence;
+consumer registration, generated progress, source-hash binding and installation
+remain common intake/integrator responsibilities, never reader output writers.

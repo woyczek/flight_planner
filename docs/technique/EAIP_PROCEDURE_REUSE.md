@@ -168,3 +168,16 @@ Its own invented country test and retained original replay prove only SID.
 Prefer a second country declaration on this exact layout; do not copy this
 reader to adapt a publisher name. The eleven-column serial layout remains
 separate because its physical columns and coordinate appendix differ.
+
+## Shared Annex block-separated point cells
+
+| Reader | Recognized form | Declaration settings | Unread limits |
+| --- | --- | --- | --- |
+| annex_package | Existing type-1 RNAV headings, type-2 points and type-3 seven-cell legs; coordinates and following navaid reference separated by native div/p boundaries. | blockSeparators is a boolean, default false; existing headingRow/inline/trueTracks/direction columns and actual GEN originals remain explicit. Reuses public detached_package.BlockTables, no country parser copy. | Conventional ten-cell ENR 3.1 is outside this declaration; magnetic tracks, referenced conditions and operational availability are not interpreted. |
+
+Users and case scope still derive from declarations, never this table. The
+shared global-datum wording is a closed whole assertion, not a match on WGS84
+anywhere; ellipsoid-only text and contradictory datum fail. Shared owner epochs
+advance together (Annex 3, detached 4). Existing users keep their native defaults.
+Source author tests are independent of intake/consumer registration. No new
+procedure capability is inferred from this ENR extension.

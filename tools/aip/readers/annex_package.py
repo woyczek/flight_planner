@@ -22,7 +22,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 2
+READING = 3
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
@@ -39,6 +39,8 @@ def _layout(profile):
     box = profile.get('layout') or {}
     if not isinstance(box.get('bounds'), list) or len(box['bounds']) != 4 or not isinstance(box.get('headingRow'), int):
         raise Refusal('not-enr', 'the profile does not say the layout of the tables')
+    if type(box.get('blockSeparators', False)) is not bool:
+        raise Refusal('bad-values', 'unknown block separator grammar')
     if box.get('bandSeparator', 'space') not in ('space', 'slash'):
         raise Refusal('bad-values', 'unknown vertical separator grammar')
     return box
@@ -79,7 +81,7 @@ def _read(members, profile):
     """{ points, segments, extra, stats } of the package: the points of the ENR 4.4, then the legs of the routes, each leg joined to its two points and kept only if its printed distance agrees with them."""
     box = _layout(profile)
     bounds, direction = box['bounds'], _direction(box)
-    if box.get('coverStyle') == 'gen-amendment' or box.get('bandSeparator') == 'slash' or box.get('datumRef') is not None:
+    if box.get('coverStyle') == 'gen-amendment' or box.get('bandSeparator') == 'slash' or box.get('datumRef') is not None or box.get('blockSeparators', False):
         from aip.paired_cover import datum
         datum(members, profile, identify(members, profile)['latest']['date'])
     routes = members['routes'] if isinstance(members['routes'], list) else [members['routes']]
@@ -88,8 +90,12 @@ def _read(members, profile):
             or len(members['points']) > MAX_MEMBER_CHARS
             or sum(map(len, routes)) + len(members['points']) > 64 * 1024 * 1024):
         raise Refusal('bad-values', 'invalid or oversized table members')
+    tables = Tables
+    if box.get('blockSeparators', False):
+        from aip.readers.detached_package import BlockTables
+        tables = BlockTables
     registry, segments, unread, names = PointRegistry(), [], [], set()
-    for table in Tables(members['points'], classes=('ENR-table',)).tables:
+    for table in tables(members['points'], classes=('ENR-table',)).tables:
         for row in table['rows']:
             v = cells(row)
             if row['deleted'] or len(v) < 2 or not is_id(v[0]):
@@ -101,7 +107,7 @@ def _read(members, profile):
             else:
                 unread.append({'point': v[0], 'reason': 'invalid-enr44-point'})
     for page in routes:
-        for table in Tables(page, classes=('ENR-table',)).tables:
+        for table in tables(page, classes=('ENR-table',)).tables:
             _route(table, box, direction, registry, segments, unread, names)
     points, kept = registry.settle(segments)
     return {'points': points, 'segments': kept, 'extra': EXTRA + (('verticalNotes',) if box.get('bandSeparator') == 'slash' else ()),

@@ -106,7 +106,7 @@ def datum(members, profile, issue):
         raise Refusal('bad-values', 'GEN datum markup unread') from None
     if not any(re.search(r'\bGEN 2[.]1\b', h['text']) for h in raw['headings']):
         raise Refusal('not-enr', 'the datum original is not GEN 2.1')
-    supported = ('Datum: WGS84', 'All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System–1984 (WGS-84) geodetic reference datum.', '3.1 The World Geodetic System – 1984 (WGS-84) is used as the horizontal reference system. Geographical coordinates, indicating latitude and longitude, are expressed in terms of WGS-84 geodetic reference datum.')
+    supported = ('Published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System — 1984 (WGS-84).', 'Datum: WGS84', 'All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System–1984 (WGS-84) geodetic reference datum.', '3.1 The World Geodetic System – 1984 (WGS-84) is used as the horizontal reference system. Geographical coordinates, indicating latitude and longitude, are expressed in terms of WGS-84 geodetic reference datum.')
     found = False
     blocks = list(raw['paragraphs']) + [cell for table in raw['tables'] for row in table['rows'] for cell in row]
     for p in blocks:
