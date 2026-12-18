@@ -428,6 +428,21 @@
     }
    ]
   },
+  "tools/vac_index.py": {
+   "when": "build",
+   "reads": [
+    "local_eaip"
+   ],
+   "writes": [
+    "local_eaip"
+   ],
+   "selfReads": [
+    {
+     "family": "local_eaip",
+     "stamp": "{cycle} of the index file: an index of another cycle is not read"
+    }
+   ]
+  },
   "tools/eaip_fr_package.py": {
    "when": "build",
    "reads": [

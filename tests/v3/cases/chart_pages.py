@@ -7480,3 +7480,83 @@ def k1899(c):
                   "return [a.state,a.reason||'',b.state,(b.pages||[]).map(p=>p.title),CP.vacOf(b,'LFZZ')?1:0];")
     c.eq(got, ['refused', 'bad-entry', 'ok', ['AD-2.LFZZ', 'AD-2.LFZZ SID', 'AD-2.LFZZ IAC'], 1],
          'the reader still refuses an entry that carries a key it does not know (closed list, by design); the served answer is accepted whole, and the VAC of the aerodrome is found', what='reader')
+
+@case('K1897', "The VAC index of a cycle (SOG-0948): `vac_index.ensure` finds the index on the disk or asks the SIA for it ONCE per cycle, never per aerodrome, writes vac-index.json (codes only, the shape that "
+      "`proc_sia.vac_local` reads), takes nothing that the answer says for an address, keeps what is there, and a failure of any kind rends a warning and never raises", 'K', tags=('chart-pages',), static=True,
+      rule="The user (18 Dec 2026): « l'index est connu à partir d'un simple get vers l'AIP, donc la première chose qu'un refresh de data devrait faire, c'est construire les index » ; the ergonomist's choice (a): the rule "
+           "« never a request » of 30 Oct is lifted for this file only, one function, one GET a cycle, the address computed from the cycle, the answer untrusted and bounded, a failure never fails the work")
+def k1897(c):
+    import http.server
+    import threading
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import vac_index as V
+    import proc_sia as P
+    seen = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            seen.append(self.path)
+            if self.path == '/ok/':
+                body = b'<a href="AD-2.LFRN.pdf">x</a> <a href="AD-2.LFOF.pdf">y</a> AD-2.LFRN.pdf <a href="http://127.0.0.1:1/AD-2.ZZZZ.pdf">z</a> AD-2.lfxx.pdf AD-2.LFOFX.pdf'
+            elif self.path == '/big/':
+                body = b'A' * (V.MAX_BYTES + 10) + b' AD-2.LFRN.pdf'
+            elif self.path == '/many/':
+                body = ' '.join(f'AD-2.{a}{b}{c_}{d}.pdf' for a in 'AB' for b in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' for c_ in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' for d in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[:6]).encode()
+            elif self.path == '/none/':
+                body = b'<html>no chart here</html>'
+            elif self.path == '/redirect/':
+                self.send_response(302)
+                self.send_header('Location', 'http://localhost:1/ok/')
+                self.end_headers()
+                return
+            elif self.path == '/error/':
+                self.send_response(500)
+                self.end_headers()
+                return
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            at = lambda cycle: os.path.join(tmp, 'local', 'eaip', cycle, P.VAC_INDEX)
+            warn = {'ok': False, 'fetched': False, 'icaos': 0, 'warning': {'code': 'vac-index-unread'}}
+            c.eq(V.index_url('2026-11-26'), 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/', 'the address is computed from the cycle, on the disc of its eAIP', what='address')
+            got = V.ensure(tmp, '2026-11-26', base=base + '/ok/')
+            doc = json.load(open(at('2026-11-26'), encoding='utf-8'))
+            c.eq((got, doc, P.vac_local(Path(os.path.dirname(at('2026-11-26'))), 'LFOF'), P.vac_local(Path(os.path.dirname(at('2026-11-26'))), 'ZZZZ')),
+                 ({'ok': True, 'fetched': True, 'icaos': 3}, {'schema': 1, 'cycle': '2026-11-26', 'icaos': ['LFOF', 'LFRN', 'ZZZZ']}, True, True),
+                 'asked once, written as vac_local reads it: the codes of the names AD-2.<CODE>.pdf, sorted (a name in a foreign link gives only its code, never an address; a name that is not of the shape is left out; nothing else of the answer is kept)', what='asked')
+            n = len(seen)
+            c.eq((V.ensure(tmp, '2026-11-26', base=base + '/error/'), len(seen) - n), ({'ok': True, 'fetched': False, 'icaos': 3}, 0), 'the index of the cycle is there: no request at all, whatever the server would say', what='kept')
+            c.eq((V.ensure(tmp, '2026-12-24', base=base + '/ok/')['fetched'], len(seen) - n), (True, 1), 'another cycle: one request more, one a cycle', what='per cycle')
+            seen_before = list(seen)
+            c.eq([x for x in seen_before if x != '/ok/' and x != '/error/'], [], 'no request but the one address: nothing of the answer became an address', what='no other address')
+            os.replace(at('2026-12-24'), at('2026-12-24') + '.x')
+            json.dump({'schema': 1, 'cycle': '2026-11-26', 'icaos': ['LFOF']}, open(at('2026-12-24'), 'w'))
+            c.eq(V.ensure(tmp, '2026-12-24', base=base + '/ok/')['fetched'], True, 'an index of another cycle under this cycle is not this cycle\'s: asked again', what='other cycle')
+            for path, what in (('/error/', 'server error'), ('/none/', 'no index'), ('/big/', 'over the bound'), ('/many/', 'too many codes'), ('/redirect/', 'redirect to another host'), ('/absent/', 'absent')):
+                cycle = {'/error/': '2027-01-21', '/none/': '2027-02-18', '/big/': '2027-03-18', '/many/': '2027-04-15', '/redirect/': '2027-05-13', '/absent/': '2027-06-10'}[path]
+                c.eq((V.ensure(tmp, cycle, base=base + path), os.path.exists(at(cycle))), (warn, False), f'{what}: a warning, no exception, nothing written', what=what)
+            gone = f'http://127.0.0.1:{srv.server_address[1] + 0}/'
+            srv.shutdown()
+            srv.server_close()
+            c.eq((V.ensure(tmp, '2027-07-08', base=gone + 'ok/'), V.ensure(tmp, 'not a cycle'), V.ensure(None, '2026-11-26'), V.ensure(tmp, '2027-08-05', get=lambda u: 1 / 0), V.ensure(tmp, '2027-09-02', get=lambda u: None)),
+                 (warn,) * 5, 'no server, a cycle that is not one, no folder, a request that raises, an answer that is not bytes: a warning each, never an exception', what='failures')
+            os.makedirs(os.path.join(tmp, 'local', 'eaip', '2027-10-30', P.VAC_INDEX))
+            c.eq(V.ensure(tmp, '2027-10-30', get=lambda u: b'AD-2.LFOF.pdf'), warn, 'a disk that refuses the file (a folder where the file goes): a warning', what='disk')
+    finally:
+        srv.shutdown()
