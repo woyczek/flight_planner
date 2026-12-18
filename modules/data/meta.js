@@ -55,6 +55,8 @@ export const meta = {
     '../../frame/lib/icons.js', // les icônes au trait du cadre (les boutons de l'ajustement)
     'plate_adjust.js',
     '../maps/chart_overlay.js',
+    '../maps/charts_link.js',
+    '../../frame/lib/adnames.js', // SOG-0961 : le lien de la marque de calage (chart_overlay.js) et ce qu'il importe
     '../maps/lib/trace_paint.js', // le peintre des tracés, celui de la Carte
     '../maps/state.js', '../maps/texts.js', '../../frame/lib/geo.js',
     '../../frame/lib/route_text.js'

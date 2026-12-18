@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map and Maintenance › Cartes: the chart link loads offline** (SOG-0961). `charts_link.js`, and the `adnames.js` it imports, enter the `meta.files` of the Map and of Données, so the offline cache holds them. Case I26.
+
 - **Map: the hand painter works where the Map is not mounted** (SOG-0958 bis, asked by Cartes). `handArrows` and `drawHandArrows` take, besides the caller's runways, the answers it already read (`{ vac, read, theme }`), so Maintenance › Cartes can draw « Main du tour de piste » without the Map's state. Case K1966.
 
 - **Map: « calage automatique, à vérifier » opens that chart in Maintenance › Cartes** (SOG-0961, the ergonomist, 18 Dec 2026). The mark on the chip of a chart laid is now the link to that chart (its sha256 and page, `&drawing=plan` for the plan sheet), a 44 px target, nothing added; the bare text where Cartes cannot be reached (no launcher, a paired device). One function, `modules/maps/charts_link.js`, builds every link of the Map to Cartes, the lines of cause too: the found-tracks line now opens the plan sheet it names. Case K1964.
