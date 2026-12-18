@@ -34038,6 +34038,11 @@ def k1948(c):
     again = [RF.clock_active(k, a, b) for k in clocks for a, b in spans]
     c.eq((first, again), ([RF._clock_active(k, a, b) for k in clocks for a, b in spans],) * 2, 'kept or read again, the answer is the reading', what='memo')
     c.eq(RF.clock_active(['H24'], t0, t0), RF._clock_active(['H24'], t0, t0), 'a clock that cannot be hashed is read each time (no error)', what='unhashable')
+    RF._clock_memo.cache_clear()      # Sécurisation (R3): what is never kept — a clock that is not a text (1, True and 1.0 must not share an answer), a text over MAX_CONDITION, an instant with a zone
+    aware = t0.replace(tzinfo=dt.timezone(dt.timedelta(hours=1)))
+    odd = [RF.clock_active(k, a, b) for k, a, b in ((1, t0, t0), (True, t0, t0), (1.0, t0, t0), ('x' * 5000, t0, t0), ('H24', aware, aware))]
+    c.eq((odd, RF._clock_memo.cache_info().currsize), ([RF._clock_active(k, a, b) for k, a, b in ((1, t0, t0), (True, t0, t0), (1.0, t0, t0), ('x' * 5000, t0, t0), ('H24', aware, aware))], 0),
+         'judged each time and never kept', what='not kept')
     tmp = Path(tempfile.mkdtemp(prefix='k1948-'))
     try:
         p = tmp / 'sia/base/qa/2026-11-26/airspaces.json'
@@ -34066,6 +34071,24 @@ def k1948(c):
         c.eq((n_alone, n_shared), (3, 1), 'three evaluations: three reads alone, ONE in a request (SHARED)', what='read once')
         c.eq((js.dumps(shared, sort_keys=True, default=str), sorted(shared[0])), (js.dumps(alone, sort_keys=True, default=str), ['QA123']), 'the same volumes, with the same source (sha256)', what='same')
         c.eq([(x.source_files, x.source_bytes) for x in looks], [(looks[0].source_files, looks[0].source_bytes)] * 3, 'each evaluation counts its budget as if it read the file', what='budgets')
+        for z in ('qb', 'qc'):      # Sécurisation (R1): the bytes kept for a request are bounded — over SHARED_MAX_BYTES a file is read as before, not kept
+            q = tmp / f'sia/base/{z}/2026-11-26/airspaces.json'
+            q.parent.mkdir(parents=True)
+            q.write_text(js.dumps({'kind': 'airspaces', 'zone': z, 'cycle': '2026-11-26', 'data': [{'type': 'FIR', 'code': 'QA' + z.upper() + '1', 'name': 'INVENTEE'}]}), encoding='utf-8')
+        nav.zone_prefix.update(qb='QA', qc='QA')
+        nav.cycles.update(qb='2026-11-26', qc='2026-11-26')
+        keep = RG.SHARED_MAX_BYTES
+        RG.SHARED_MAX_BYTES = p.stat().st_size + 1      # room for one file of the request
+        try:
+            RG.SHARED = None
+            want = RG.VolumeLookup(nav).index('QA')
+            RG.SHARED = {}
+            got = [RG.VolumeLookup(nav).index('QA') for _ in range(2)]
+            kept = len(RG.SHARED)
+        finally:
+            RG.SHARED_MAX_BYTES = keep
+            RG.SHARED = None
+        c.eq((kept, js.dumps(got, sort_keys=True, default=str)), (1, js.dumps([want, want], sort_keys=True, default=str)), 'three files, room for one: one kept, the answer the same', what='bounded')
         src = (ROOT / 'tools' / 'route_engine' / 'plan.py').read_text(encoding='utf-8')
         c.ok('rad_geometry.SHARED = {}' in src and 'rad_geometry.SHARED = None' in src, '', 'plan.compute sets SHARED for one request and removes it at its end', what='scope')
     finally:

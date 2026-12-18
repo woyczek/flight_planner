@@ -3,6 +3,7 @@ All coded SID/STAR points participate in VIA conditions. Unparsed conditions are
 reported as reviews; they never become permissions or silently pass as valid.
 """
 import collections,functools,math,re
+import datetime as _dt
 from . import fra   # SOG-0081 : import relatif
 from . import geo
 from . import rad_diagnostics
@@ -198,15 +199,14 @@ def _clock_active(clock,start,end):
     seen=[one_active(x,start,end) for x in items]
     return seen[0] if seen[0] is not None and all(x==seen[0] for x in seen) else None
 
-_clock_memo=functools.lru_cache(maxsize=8192)(_clock_active)      # une fonction pure (l'horaire, le début, la fin) : un jugement de route demande cent mille fois quelques milliers des mêmes triplets
+_clock_memo=functools.lru_cache(maxsize=8192,typed=True)(_clock_active)      # une fonction pure (l'horaire, le début, la fin) : un jugement de route demande cent mille fois quelques milliers des mêmes triplets
 
 def clock_active(clock,start,end):
     """Vrai / faux si la règle est active pendant [start, end] ; None si l'horaire n'est pas lisible ou pas décidé (voir _clock_active). Les réponses sont gardées
-    pour les mêmes (horaire, début, fin) : 8192 au plus, les plus anciennes oubliées ; un horaire qui ne se hache pas est jugé à chaque fois."""
-    try:
-        return _clock_memo(clock,start,end)
-    except TypeError:
-        return _clock_active(clock,start,end)
+    pour les mêmes (horaire, début, fin) : 8192 au plus, les plus anciennes oubliées. Un horaire qui n’est pas un texte, un texte de plus de MAX_CONDITION signes, ou des instants qui ne sont pas des datetime naïfs (UTC) sont jugés à chaque fois, jamais gardés."""
+    if not isinstance(clock,str) or len(clock)>MAX_CONDITION or not all(type(t) is _dt.datetime and t.tzinfo is None for t in (start,end)):
+        return _clock_active(clock,start,end)      # revue de Sécurisation (R3) : seuls un horaire écrit (borné AVANT le cache) et deux instants naïfs (UTC) sont gardés ; le reste est jugé à chaque fois
+    return _clock_memo(clock,start,end)
 
 def names(text):
     return set(re.findall(r'[A-Z][A-Z0-9_*]{1,30}',text.upper()))

@@ -94,6 +94,7 @@ def node_samples(space,ctx,work):
 
 
 SHARED = None      # les fichiers d'espaces lus pendant UNE demande du moteur (plan.compute le pose, puis le retire) : { (chemin, taille, date, borne) : (taille lue, sha256, doc, raison) }.
+SHARED_MAX_BYTES = 64 * 1024 * 1024      # revue de Sécurisation (R1) : au plus cette somme d'octets lus gardée par demande ; au-delà, un fichier est lu comme avant, sans être gardé
 # Une demande juge la route principale, ses variantes et ses reprises : chaque jugement relisait et redécodait les mêmes airspaces.json (des centaines de
 # fois). Jamais une mémoire du processus : rien ne survit à la demande ; les documents lus ne sont jamais modifiés (seulement lus par index et shape).
 
@@ -115,6 +116,7 @@ class VolumeLookup:
             return self.prefixes[prefix]
         found = {}
         nav = self.nav
+        shared = SHARED      # revue de Sécurisation (R2) : une seule lecture de la globale (plan.compute peut la remettre à None pendant ce temps)
         zones = sorted(z for z, p in (getattr(nav, 'zone_prefix', None) or {}).items()
                        if isinstance(z, str) and re.fullmatch(r'[a-z0-9_-]{1,24}', z) and p == prefix)
         for zone in zones[:16]:
@@ -130,13 +132,13 @@ class VolumeLookup:
                 limit=min(S.MAX_FILE_BYTES,self.source_bytes)
                 st = path.stat()
                 key = (str(path), st.st_size, st.st_mtime_ns, limit)
-                held = SHARED.get(key) if SHARED is not None else None
+                held = shared.get(key) if shared is not None else None
                 if held is None:
                     with path.open('rb') as stream:
                         raw = stream.read(limit + 1)
                     held = (len(raw), None, None, None) if len(raw) > limit else (len(raw), hashlib.sha256(raw).hexdigest(), *safe_json.loads(raw.decode('utf-8-sig')))
-                    if SHARED is not None:
-                        SHARED[key] = held
+                    if shared is not None and held[0] + sum(v[0] for v in shared.values()) <= SHARED_MAX_BYTES:
+                        shared[key] = held
                 size, digest, doc, why = held
                 self.source_files -= 1      # les budgets de CETTE évaluation sont comptés comme si le fichier était relu (SHARED ne change que le coût)
                 if size>limit:
