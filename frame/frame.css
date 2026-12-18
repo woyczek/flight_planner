@@ -2493,6 +2493,8 @@ html.f-land.f-fixed.f-full .f-view:not(.f-split):not(.f-over) {
 /* SOG-0689 : la vignette est un vrai bouton de la suite (son bord, son fond, la main, l'anneau du clavier), 44 px au moins ; dans la fenêtre qu'elle ouvre,
    l'image garde sa taille réelle et ne se réduit que si elle est plus grande que la fenêtre (jamais agrandie) */
 button.f-sg-big {
+  -webkit-tap-highlight-color: transparent;
+  /* SOG-0950 : le surlignage du toucher restait peint sur la photo agrandie, à la place de la vignette */
   display: inline-grid;
   place-items: center;
   min-width: var(--sog-touch, 44px);
@@ -2692,10 +2694,12 @@ button.f-sg-big {
   min-width: 0;
   overflow-wrap: anywhere
 }
-/* SOG-0950 : sous le texte, la rangée de vignettes (et la phrase d'une photo refusée) garde l'écart d'un paragraphe — celui qui sépare le texte du cadre « Commentaires » sans photo */
-.f-sg-sheet .f-sg-imgs,
-.f-sg-sheet [data-pimg-refused] {
+/* SOG-0950 : sous le texte, le bloc des photos (vignettes, ou la phrase d'une photo absente ou illisible sous son intertitre) garde l'écart d'un paragraphe — celui qui sépare le texte du cadre « Commentaires » sans photo */
+.f-sg-sheet .f-sg-imgs {
   margin-block: 1em
+}
+.f-sg-sheet .f-sg-imgs>p {
+  margin: 0
 }
 .f-sg-sheet .f-sg-imgs>div {
   display: flex;

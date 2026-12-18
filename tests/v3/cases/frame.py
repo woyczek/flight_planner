@@ -20804,10 +20804,13 @@ def k1759(c):
       designs=('standard', 'metro'), screens=True, night=False, langs4=True, tags=('signaler',),
       rule='SOG-0950, 18 Dec 2026 (the user, via the relay: « les screenshots ne sont pas dans le git ? … je ne les vois pas dans « my reports » »; SIG-54ea3c527d and SIG-c4c2981f7e carry shots: 1 and their picture is in the data repository): the sheet read nothing of the pictures of an own report (images: []), only the workstation\'s list of the pilots\' reports did')
 def a611(c):
-    sig, bare, lost = 'SIG-a0000000b1', 'SIG-a0000000b2', 'SIG-a0000000b3'
+    sig, bare, lost, bad = 'SIG-a0000000b1', 'SIG-a0000000b2', 'SIG-a0000000b3', 'SIG-a0000000b4'
     png = _sg_picture(640, 360)
     docs = _sg_pilot_one(sig)
     docs[1][1]['mine'].append({'id': bare, 'kind': 'bug', 'title': 'Sans photo', 'text': 'Rien de joint.', 'screen': 'fuel', 'at': '2026-12-08T10:00:00Z', 'via': 'pilote'})
+    docs[1][1]['mine'].append({'id': bad, 'kind': 'bug', 'title': 'Photo abîmée', 'text': 'Le document de la photo n’est pas une image.', 'screen': 'fuel', 'at': '2026-12-08T12:00:00Z', 'via': 'pilote'})
+    docs += [['pilot/RBR/signalements/%s.json' % bad, {'schema': 'sog-signalement/1', 'id': bad, 'kind': 'bug', 'title': 'Photo abîmée', 'text': 'Le document de la photo n’est pas une image.', 'screen': 'fuel', 'at': '2026-12-08T12:00:00Z', 'shots': 1}, 'document'],
+             ['pilot/RBR/signalements/%s/1.json' % bad, {'schema': 'sog-signalement-image/1', 'id': bad, 'n': 1, 'b64': base64.b64encode(b'not an image at all').decode()}, 'document']]
     docs[1][1]['mine'].append({'id': lost, 'kind': 'bug', 'title': 'Photo perdue', 'text': 'Le document de la photo manque.', 'screen': 'fuel', 'at': '2026-12-08T11:00:00Z', 'via': 'pilote'})
     docs += [['pilot/RBR/signalements/%s.json' % lost, {'schema': 'sog-signalement/1', 'id': lost, 'kind': 'bug', 'title': 'Photo perdue', 'text': 'Le document de la photo manque.', 'screen': 'fuel', 'at': '2026-12-08T11:00:00Z', 'shots': 1}, 'document'],
              ['pilot/RBR/signalements/%s.json' % sig, {'schema': 'sog-signalement/1', 'id': sig, 'kind': 'bug', 'title': 'Carburant : le total ne suit pas la réserve', 'text': 'La réserve change, le total non.', 'screen': 'fuel', 'at': '2026-12-08T09:00:00Z', 'shots': 1}, 'document'],
@@ -20823,6 +20826,7 @@ def a611(c):
     big = {'fr': 'Agrandir la photo', 'en': 'Enlarge the photo', 'de': 'Foto vergrößern', 'es': 'Ampliar la foto'}[c.lang]
     c.eq(norm(c.js("document.querySelector('[data-sheet] [data-photos] [data-big]').getAttribute('aria-label')")), norm(big), 'the thumbnail is a button and says what it does (its name for a screen reader)', what='label')
     c.eq(c.count('[data-sheet] [data-pimg-refused]'), 0, 'a photo that reads says nothing of a refusal', what='no warning')
+    c.eq(c.js("getComputedStyle(document.querySelector('[data-sheet] [data-photos] [data-big]')).webkitTapHighlightColor"), 'rgba(0, 0, 0, 0)', 'no tap highlight on a thumbnail: it stayed painted over the picture opened large', what='tap highlight')
     g_photo = c.js(above, '[data-sheet] [data-photos] [data-big]')  # the thumbnails themselves, not their block (a button on a text line leaves room under it)
     g_text = c.js("(() => { const r = e => e.getBoundingClientRect(), q = s => document.querySelector(s); return Math.round((r(q('[data-sheet] [data-photos] small')).top - r(q('[data-sheet] [data-body]')).bottom) * 10) / 10 })()")
     c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
@@ -20851,9 +20855,21 @@ def a611(c):
     c.shot(f'A611_{c.width}_{c.lang}_sans_photo.png')
     c.go(f'signaler?sig={lost}')
     c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Photo perdue')", timeout=15000, what='the sheet whose photo is missing')
-    c.until("!!document.querySelector('[data-sheet] [data-pimg-refused]')", timeout=8000, what='the missing photo is said')
+    L = c.lang
+    c.until("!!document.querySelector('[data-sheet] [data-pimg-missing]')", timeout=8000, what='the missing photo is said')
     c.eq(c.count('[data-sheet] [data-photos] img'), 0, 'no photo drawn for a document that is not there', what='no photo')
-    c.ok(abs(c.js(above, '[data-sheet] [data-pimg-refused]') - g_bare) <= 1, c.js(above, '[data-sheet] [data-pimg-refused]'), 'the sentence of a refused photo keeps the same gap above the card')
-    c.js("document.querySelector('[data-sheet] [data-pimg-refused]').scrollIntoView({ block: 'center' })")
+    c.eq([norm(c.text('[data-sheet] [data-pimg-missing]')), c.count('[data-sheet] [data-pimg-refused]'), norm(c.text('[data-sheet] [data-photos] small'))],
+         [norm(_sgt('photoGone', L)), 0, norm(_sgt('photosOf', L))], 'a document that is not there is « no longer on this device », not refused, under the heading of the photos', what='missing')
+    gap = c.js(above, '[data-sheet] [data-photos]')
+    c.ok(abs(gap - g_bare) <= 1, gap, 'the sentence of a missing photo keeps the same gap above the card')
+    c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
+    c.shot(f'A611_{c.width}_{c.lang}_absente.png')
+    # a document that is there but is not a picture: unreadable, shown nowhere
+    c.go(f'signaler?sig={bad}')
+    c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('abîmée')", timeout=15000, what='the sheet whose photo is not a picture')
+    c.until("!!document.querySelector('[data-sheet] [data-pimg-refused]')", timeout=8000, what='the unreadable photo is said')
+    c.eq([norm(c.text('[data-sheet] [data-pimg-refused]')), c.count('[data-sheet] [data-pimg-missing]'), c.count('[data-sheet] [data-photos] img'), norm(c.text('[data-sheet] [data-photos] small'))],
+         [norm(_sgt('sheetPhotoBad', L)), 0, 0, norm(_sgt('photosOf', L))], 'a document that is not a picture is « unreadable: not shown »; nothing of « not taken over » (the report is sent)', what='bad')
+    c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
     c.shot(f'A611_{c.width}_{c.lang}_refusee.png')
     c.check_errors()
