@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: found tracks inside a plan without calibration say « pas calée », on that sheet** (SOG-0957, the ergonomist, 18 Dec 2026; AeroDB 673ea0bf1b). The link of the cause line carries the sheet AeroDB names; the German texts of the found tracks say « Verläufe », like the button of Cartes. Case K1929.
+
 - **The tracks found on a VAC are placed by the calage of its plan sheet** (SOG-0947 / SOG-0957, K1952): `vacFound` serves a page when its own calage OR the calage of its plan (even by hand) exists; a track entirely inside the plan frame is placed by the plan's calage BEFORE the page's (the track then carries `drawing: 'plan'`); one inside the frame of a plan with no calage is `unplaced` — never `outside` — and the answer names that sheet (`uncalibrated`). The verdict « tracks wrong » of the page holds for its plan. `seen` gains two closed whole numbers, `plan` (placed by a plan, counted in `traces`) and `unplaced`.
 - **Map: found tracks that are not drawn say why** (SOG-0957, the ergonomist, 18 Dec 2026). The card gives one line, the first cause that applies: tracks judged wrong, sheet not georeferenced, tracks outside the georeferenced frame, or nothing received from the launcher, with « Maintenance › Cartes » as its link. The found tracks are also asked as soon as the reviewed traces answer empty, without waiting for a touch of the Map. Case K1928.
 

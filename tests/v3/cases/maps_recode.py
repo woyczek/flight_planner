@@ -18819,7 +18819,7 @@ def k1926(c):
     c.eq(tags, ['VFR, à vérifier'], 'the tag of the Map is unchanged', what='tag')
     _d418_shots(c, 'K1926')
     c.eq(c.js(_K1926_TX), ['Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi.', 'Tracks extracted from the VAC chart, to be checked: the VAC chart prevails.',
-                           'Aus der VAC-Karte entnommene Strecken, zu prüfen: maßgeblich ist die VAC-Karte.',
+                           'Aus der VAC-Karte entnommene Verläufe, zu prüfen: maßgeblich ist die VAC-Karte.',
                            'Trazados extraídos de la carta VAC, a verificar: la carta VAC es la que vale.'], 'the sentence in the four languages of the suite', what='languages')
     _k1924(c, {'found': _K1924_FOUND, 'compiled': {'routes': [], 'points': [_D397_VAC_POINT], 'analysis': {}}})
     c.eq(c.js(_K1926_WARN), ['Extrait des cartes VAC, à vérifier : ce n\'est pas l\'itinéraire publié, la carte VAC fait foi.'],
@@ -18904,4 +18904,34 @@ def k1928(c):
     c.js(_K1928_ASK, 400)
     c.wait(1500)
     c.eq(c.js('() => window.__k1928'), 1, 'the reviewed traces answered empty: vacFound is asked at once (red before: only at the next touch of the Map)', what='asked')
+    c.check_errors()
+
+
+# SOG-0957: tracks inside the frame of a PLAN that has no calibration (AeroDB d636fafbb2 and 673ea0bf1b: `unplaced`, the sheet in `uncalibrated`)
+_K1929_SHA = 'b' * 64
+_K1929_TX = "async () => (await import('/modules/maps/texts.js')).TX.foundCause.judged"
+
+
+@case('K1929', 'SOG-0957: tracks found inside the frame of a PLAN that has no calibration say « leur feuille n\'est pas calée », the link carrying that sheet '
+      '(`uncalibrated`, read with closed keys); a VAC with one page judged wrong and another not georeferenced says « pas calée »', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay: « unplaced > 0 se dit « leur feuille n\'est pas calée. Calez-la dans {link}. », avec la feuille d\'uncalibrated » ; '
+           '« Dans un cas mêlé, une feuille jugée fausse et une autre pas calée, c\'est « pas calée » qui se dit. » The contract of AeroDB 673ea0bf1b. Invented answers')
+def k1929(c):
+    nocal = 'Tracés trouvés sur la VAC, non dessinés : leur feuille n\'est pas calée. Calez-la dans Maintenance › Cartes.'
+    plan = {'sha256': _K1929_SHA, 'page': 2, 'drawing': 'plan'}
+    seen = dict(_seen(pages=1, calibrated=1, traces=4), plan=0, unplaced=4)
+    c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [plan]}), [['nocal', nocal, _K1928_LINK + '&sha=' + _K1929_SHA + '&page=2']],
+         'four tracks in a plan without calibration: « pas calée », the link on that sheet (red before: nothing said, the page being calibrated)', what='unplaced')
+    c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [dict(plan, extra=1)]}), [['nocal', nocal, _K1928_LINK]],
+         'a sheet entry of another shape is left: the cause stays, the link on the aerodrome', what='closed keys')
+    c.eq(_k1928(c, {'state': 'none', 'seen': dict(_seen(pages=2, judged=1), plan=0, unplaced=0), 'uncalibrated': []}), [['nocal', nocal, _K1928_LINK]],
+         'one page judged wrong, the other not georeferenced: « pas calée »', what='mixed')
+    c.eq(_k1928(c, {'state': 'none', 'seen': dict(_seen(pages=1, calibrated=1, traces=2, outside=1), plan=0, unplaced=2), 'uncalibrated': [plan]}), [],
+         'counts that do not hold (outside and unplaced more than the tracks read): no line', what='incoherent')
+    c.eq(c.js(_K1929_TX), ['Tracés trouvés sur la VAC, non dessinés : vous les avez jugés faux dans {link}.',
+                           'Tracks found on the VAC, not drawn: you judged them wrong in {link}.',
+                           'Auf der VAC gefundene Verläufe, nicht gezeichnet: Sie haben sie unter {link} als falsch beurteilt.',
+                           'Trazados encontrados en la VAC, no dibujados: los juzgó erróneos en {link}.'],
+         'the sentence « jugés faux » with the words of the button « Tracés faux » of Cartes (faux, wrong, Verläufe falsch, erróneos)', what='judged words')
     c.check_errors()

@@ -1276,29 +1276,30 @@ export const TX = {
   // SOG-0957 (l'ergonome, 18/12) : seuls des tracés TROUVÉS par le lecteur sont à vérifier (vacTone 'found') : la phrase dit ce qui est dessiné
   vfrLabelFound: ['Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi.',
     'Tracks extracted from the VAC chart, to be checked: the VAC chart prevails.',
-    'Aus der VAC-Karte entnommene Strecken, zu prüfen: maßgeblich ist die VAC-Karte.',
+    'Aus der VAC-Karte entnommene Verläufe, zu prüfen: maßgeblich ist die VAC-Karte.',
     'Trazados extraídos de la carta VAC, a verificar: la carta VAC es la que vale.'
   ],
   // SOG-0957 (l'ergonome, 18/12) : des tracés trouvés par le lecteur, rien de dessiné — la première cause qui s'applique, une ligne (circuits.js foundCause) ; {link} :
-  // « Maintenance › Cartes » en lien (flNoCalWhere). 'judged' : les TRACÉS jugés faux par le pilote (seen.judgedBad, SOG-0960 ; la phrase attend l'ergonome)
+  // « Maintenance › Cartes » en lien (flNoCalWhere). 'judged' : les TRACÉS jugés faux par le pilote (seen.judgedBad, SOG-0960), les mots du bouton « Tracés faux » de Cartes
+  // (planches_texts.js tracksBad : faux, wrong, falsch, erróneos ; « Verläufe » comme lui)
   foundCause: {
     judged: ['Tracés trouvés sur la VAC, non dessinés : vous les avez jugés faux dans {link}.',
       'Tracks found on the VAC, not drawn: you judged them wrong in {link}.',
-      'Auf der VAC gefundene Strecken, nicht gezeichnet: Sie haben sie unter {link} als falsch beurteilt.',
+      'Auf der VAC gefundene Verläufe, nicht gezeichnet: Sie haben sie unter {link} als falsch beurteilt.',
       'Trazados encontrados en la VAC, no dibujados: los juzgó erróneos en {link}.'
     ],
     nocal: ['Tracés trouvés sur la VAC, non dessinés : leur feuille n\'est pas calée. Calez-la dans {link}.',
       'Tracks found on the VAC, not drawn: their sheet is not georeferenced. Georeference it in {link}.',
-      'Auf der VAC gefundene Strecken, nicht gezeichnet: ihr Blatt ist nicht georeferenziert. Georeferenzieren Sie es unter {link}.',
+      'Auf der VAC gefundene Verläufe, nicht gezeichnet: ihr Blatt ist nicht georeferenziert. Georeferenzieren Sie es unter {link}.',
       'Trazados encontrados en la VAC, no dibujados: su hoja no está georreferenciada. Georreferénciela en {link}.'
     ],
     outside: ['Tracés trouvés sur la VAC, non dessinés : ils sortent du cadre calé. Voyez la carte dans {link}.',
       'Tracks found on the VAC, not drawn: they fall outside the georeferenced frame. See the chart in {link}.',
-      'Auf der VAC gefundene Strecken, nicht gezeichnet: sie liegen außerhalb des georeferenzierten Rahmens. Sehen Sie sich die Karte unter {link} an.',
+      'Auf der VAC gefundene Verläufe, nicht gezeichnet: sie liegen außerhalb des georeferenzierten Rahmens. Sehen Sie sich die Karte unter {link} an.',
       'Trazados encontrados en la VAC, no dibujados: salen del marco georreferenciado. Vea la carta en {link}.'
     ],
     launcher: ['Tracés de la VAC : pas reçus du lanceur.', 'VAC tracks: not received from the launcher.',
-      'Strecken der VAC: nicht vom Starter erhalten.',
+      'Verläufe der VAC: nicht vom Starter erhalten.',
       'Trazados de la VAC: no recibidos del lanzador.'
     ]
   },

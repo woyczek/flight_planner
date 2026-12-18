@@ -321,18 +321,33 @@ export function foundSanitize(r) {
   // `seen` (AeroDB 3d73ae1667) : pourquoi la réponse peut être vide, cinq entiers fermés — gardé seulement entier et cohérent, sinon aucun (la fiche ne dit alors rien)
   const sn = r?.seen,
     int = k => Number.isInteger(sn?.[k]) && sn[k] >= 0 && sn[k] <= 9999,
-    seen = sn && typeof sn === 'object' && ['pages', 'calibrated', 'judgedBad', 'traces', 'outside'].every(int) && sn.outside <= sn.traces ?
-    {
+    // `plan` et `unplaced` (AeroDB d636fafbb2, 673ea0bf1b) : absents d'une réponse plus ancienne, 0
+    opt = k => sn?.[k] === undefined || int(k),
+    seen = sn && typeof sn === 'object' && ['pages', 'calibrated', 'judgedBad', 'traces', 'outside'].every(int) && ['plan', 'unplaced']
+    .every(opt) &&
+    sn.outside + (sn.unplaced || 0) <= sn.traces ? {
       pages: sn.pages,
       calibrated: sn.calibrated,
       judgedBad: sn.judgedBad,
       traces: sn.traces,
-      outside: sn.outside
-    } : null;
+      outside: sn.outside,
+      plan: sn.plan || 0,
+      unplaced: sn.unplaced || 0
+    } : null,
+    // les feuilles en cause (le plan d'une page, sans calage), lues à clés FERMÉES : une entrée d'une autre forme est laissée, jamais réparée
+    uncalibrated = (Array.isArray(r?.uncalibrated) ? r.uncalibrated.slice(0, 8) : []).filter(u => u && typeof u === 'object' && Object.keys(
+        u)
+      .length === 3 && /^[0-9a-f]{64}$/.test(u.sha256) && Number.isInteger(u.page) && u.page >= 1 && u.page <= 999 && u.drawing === 'plan')
+    .map(u => ({
+      sha256: u.sha256,
+      page: u.page,
+      drawing: 'plan'
+    }));
   return {
     state: items.length ? 'ok' : state === 'ok' ? 'none' : state,
     items,
-    seen
+    seen,
+    uncalibrated
   };
 }
 /** Les états de vacFound qui disent que le travail ne s'est pas fait (le lanceur occupé, absent, une erreur) : redemandés comme une lecture des circuits ratée (VAC_RETRY_MS) ;
@@ -378,16 +393,28 @@ export function foundCause(icao) {
     return ''; // un tracé relu : les trouvés ne sont pas en jeu (lus avant lui, ils sont gardés)
   const s = f.seen;
   if (s?.pages > 0 && s.judgedBad === s.pages) return 'judged';
-  if (s?.pages > 0 && s.calibrated === 0) return 'nocal';
+  if (s?.pages > 0 && s.calibrated === 0 || s?.unplaced > 0)
+    return 'nocal'; // pas calée : aucune page, ou le plan qui porte des tracés (AeroDB 673ea0bf1b)
   if (s?.traces > 0 && s.outside === s.traces) return 'outside';
   return ['refused', 'unavailable'].includes(f.state) ? 'launcher' : '';
 }
-/** La ligne de la fiche pour foundCause : une seule, « Maintenance › Cartes » en lien sur le terrain (la cause de la VAC entière, aucune page désignée). */
+/** La feuille que désigne la cause « pas calée » : la première d'`uncalibrated` (le plan d'une page) quand des tracés sont dans un plan sans calage ; null sinon (la VAC
+ *  entière, aucune feuille désignée). L'arrivée sur la feuille vient avec SOG-0961 : la donnée est déjà portée par le lien (chartsHref : &sha=…&page=…). */
+export function foundCauseSheet(icao) {
+  const f = S.found?.get(icao);
+  return foundCause(icao) === 'nocal' && f.seen?.unplaced > 0 && f.uncalibrated?.length ? f.uncalibrated[0] : null;
+}
+/** La ligne de la fiche pour foundCause : une seule, « Maintenance › Cartes » en lien, sur la feuille en cause quand elle est désignée, sinon sur le terrain. */
 function foundCauseLine(icao) {
-  const why = foundCause(icao);
+  const why = foundCause(icao),
+    sheet = foundCauseSheet(icao);
   if (!why) return '';
   return `<p class="mp-vfr-circ" data-circuit="found-cause" data-found-why="${why}">${why === 'launcher' ? esc(tt(TX.foundCause.launcher)) : chartsLinkHtml(TX.foundCause[why], {
-    icao
+    icao,
+    ...(sheet ? {
+      sha: sheet.sha256,
+      page: sheet.page
+    } : {})
   })}</p>`;
 }
 /** SOG-0957 : la fiche du terrain attend encore la lecture qui peut ajouter une ligne au tour de piste (la cause des tracés trouvés, foundCauseLine) — les tracés relus pas
