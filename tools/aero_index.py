@@ -11,7 +11,10 @@ Le lanceur lit la base une fois et répond en une requête :
     si ce cycle est bien le sien.
 
 Tous les cycles publiés d'une zone sont indexés (SOG-0735 : une sorte vide au cycle en vigueur est lue au cycle précédent).
-La base est une ENTRÉE NON FIABLE : chaque fichier est lu borné (tools/safe_json.py), un fichier illisible est sauté.
+La base est une ENTRÉE NON FIABLE (tout pilote l'alimente par le dépôt des données) et le lanceur la lit seul, au démarrage : chaque
+fichier est lu borné (tools/safe_json.py, MAX_BYTES), un fichier illisible est sauté, les liens et jonctions ne sont pas suivis, et
+l'index a un plafond de mémoire (MAX_IDENTS, MAX_LITE_ROWS) : au-delà, il se déclare non prêt au lieu de se remplir (revue de
+Sécurisation, 18/12/2026).
 La signature de la base (taille et date de chaque fichier utile, relevées par la liste des dossiers : pas un appel système de plus
 par fichier) est relevée à CHAQUE question : un fichier changé fait refaire l'index en fond, et pendant ce temps, comme avant le
 premier calcul, les réponses disent `ready: False` (la page cherche alors comme avant, sans attendre) ; jamais une réponse de
@@ -29,9 +32,27 @@ ZONE_RX = re.compile(r'[a-z0-9_-]{1,40}\Z')
 CYCLE_RX = re.compile(r'\d{4}-\d{2}-\d{2}\Z')
 WHOLE_RX = re.compile(r'(\d{4}-\d{2}-\d{2})\.json\Z')
 KINDS = ('aerodromes', 'navaids', 'points', 'vrp')       # les sortes de lieux que la page cherche par identifiant (aerodb.js coordsAll)
-MAX_BYTES = 96 * 1024 * 1024        # un fichier de la base au-delà : sauté (une borne large : les aérodromes d'une grande zone font quelques Mo)
+MAX_BYTES = 16 * 1024 * 1024        # un fichier de la base au-delà : sauté. Une borne de MÉMOIRE autant que de lecture : un JSON de petits nombres
+                                    # pèse en Python 5 à 10 fois sa taille ; les aérodromes d'une grande zone font quelques Mo (le double et plus)
+MAX_IDENTS = 1_000_000              # identifiants indexés au plus (une base réelle : quelques dizaines de milliers) ; au-delà : index non prêt
+MAX_LITE_ROWS = 1_000_000           # lignes d'index léger gardées au plus, tous cycles (une base réelle : quelques dizaines de milliers) ; au-delà : non prêt
+REPARSE = 0x400                     # FILE_ATTRIBUTE_REPARSE_POINT : sous Windows une jonction n'est pas un lien pour is_dir(follow_symlinks=False)
 MAX_IDENT = 12                      # un identifiant plus long n'est pas un code (balise, point, terrain : 2 à 7 signes)
 WANTED = {k + '.json' for k in KINDS + ('aeroindex',)}       # les fichiers d'un cycle découpé que l'index lit
+
+
+class _TooBig(Exception):
+    """La base dépasse le plafond de l'index (MAX_IDENTS, MAX_LITE_ROWS) : le calcul s'arrête, l'index se dit non prêt."""
+
+
+def _plain(entry, as_dir):
+    """Vrai si l'entrée est un vrai dossier (as_dir) ou un vrai fichier : ni lien ni jonction (reparse point), qui mèneraient hors de la base."""
+    try:
+        if entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), 'st_file_attributes', 0) & REPARSE:
+            return False
+        return entry.is_dir(follow_symlinks=False) if as_dir else entry.is_file(follow_symlinks=False)
+    except OSError:
+        return False
 
 
 def fold(s):
@@ -75,6 +96,7 @@ class AeroIndex:
         self.building = None        # le fil qui construit, s'il tourne
         self.took = None            # durée du dernier calcul (s), pour la console et les mesures
         self.files = 0              # fichiers lus au dernier calcul
+        self.too_big = False        # la base de signature `sig` dépasse le plafond : non prêt jusqu'à ce qu'elle change
 
     # ---- la liste des fichiers de la base
     def _files(self):
@@ -94,7 +116,7 @@ class AeroIndex:
         except OSError:
             return out, ()
         for ze in zones:
-            if not ZONE_RX.match(ze.name) or not ze.is_dir(follow_symlinks=False):
+            if not ZONE_RX.match(ze.name) or not _plain(ze, True):
                 continue
             try:
                 entries = sorted(os.scandir(ze.path), key=lambda e: e.name)
@@ -102,18 +124,18 @@ class AeroIndex:
                 continue
             for ce in entries:
                 m = WHOLE_RX.match(ce.name)
-                if m and ce.is_file(follow_symlinks=False):          # format entier (lot A de la V2) : un fichier par cycle
+                if m and _plain(ce, False):          # format entier (lot A de la V2) : un fichier par cycle
                     if note(ce):
                         out.append((ze.name, m.group(1), 'whole', ce.path))
                     continue
-                if not CYCLE_RX.match(ce.name) or not ce.is_dir(follow_symlinks=False):
+                if not CYCLE_RX.match(ce.name) or not _plain(ce, True):
                     continue
                 try:
                     files = sorted(os.scandir(ce.path), key=lambda e: e.name)
                 except OSError:
                     continue
                 for fe in files:
-                    if fe.name in WANTED and fe.is_file(follow_symlinks=False) and note(fe):
+                    if fe.name in WANTED and _plain(fe, False) and note(fe):
                         out.append((ze.name, ce.name, fe.name[:-5], fe.path))
         return out, tuple(sig)
 
@@ -121,7 +143,7 @@ class AeroIndex:
     def _build(self, files, sig):
         """Lit la base et remplace l'index (sous le verrou, d'un coup : une réponse voit l'ancien OU le nouveau, jamais un mélange)."""
         t0 = time.perf_counter()
-        where, lite, read, cycles = {}, {}, 0, {}
+        where, lite, read, cycles, rows = {}, {}, 0, {}, 0
         for zone, cycle, _k, _p in files:
             cycles.setdefault(zone, set()).add(cycle)
         has_lite = {(z, c) for z, c, k, p in files if k == 'aeroindex' and os.path.isfile(p)}
@@ -129,6 +151,8 @@ class AeroIndex:
         def add(ident, zone):
             k = fold(ident)
             if k and len(k) <= MAX_IDENT:
+                if k not in where and len(where) >= MAX_IDENTS:
+                    raise _TooBig
                 where.setdefault(k, set()).add(zone)
 
         for zone, cycle, kind, path in files:
@@ -152,6 +176,9 @@ class AeroIndex:
             elif kind == 'aeroindex':
                 got = _lite_of(doc)
                 if got:
+                    rows += len(got['rows'])
+                    if rows > MAX_LITE_ROWS:
+                        raise _TooBig
                     lite.setdefault(zone, {})[cycle] = got
                     i = got['fields'].index('icao')
                     for r in got['rows']:
@@ -162,7 +189,7 @@ class AeroIndex:
                     if isinstance(x, dict):
                         add((x.get('icao') or x.get('id')) if kind == 'aerodromes' else x.get('id'), zone)
         with self.lock:
-            self.where_map, self.lite_map, self.sig = where, lite, sig
+            self.where_map, self.lite_map, self.sig, self.too_big = where, lite, sig, False
             self.cycles = {z: sorted(c) for z, c in cycles.items()}
             self.took, self.files = round(time.perf_counter() - t0, 2), read
 
@@ -170,6 +197,10 @@ class AeroIndex:
         """Le fil du calcul : ne lève jamais (un calcul raté laisse l'index d'avant, ou aucun)."""
         try:
             self._build(files, sig)
+        except _TooBig:      # trop gros : l'index d'avant est jeté aussi (il dirait l'ancienne base) ; non prêt jusqu'au prochain changement
+            with self.lock:
+                self.where_map = self.lite_map = self.cycles = None
+                self.sig, self.too_big = sig, True
         except Exception:      # jamais un fil qui meurt en emportant le lanceur : la page garde son chemin d'avant
             pass
         finally:
@@ -183,8 +214,8 @@ class AeroIndex:
                 return False
         files, sig = self._files()
         with self.lock:
-            if self.where_map is not None and sig == self.sig:
-                return True
+            if sig == self.sig and (self.too_big or self.where_map is not None):
+                return not self.too_big       # la même base : prête, ou trop grosse (pas de nouveau calcul tant qu'elle ne change pas)
             if self.building is None:
                 self.building = threading.Thread(target=self._run, args=(files, sig), daemon=True, name='aero-index')
                 self.building.start()

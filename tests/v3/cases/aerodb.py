@@ -33767,3 +33767,58 @@ def k1942(c):
          'of the launcher', what='before')
     c.eq(r['after'], [['point', 'QNEW']], 'after the change: the new point is found at once (red before: the kept answer « no zone » hid it for 30 s)', what='where dropped')
     c.eq(r['asked'], ['aero/lite', 'aero/where'], 'the page asked the launcher (where, lite), never opened the zones one by one to search', what='launcher asked')
+
+
+@case('K1943', 'tools/aero_index.py: the index of the launcher has a ceiling of MEMORY — a file of the base is read under 16 MiB at most (a JSON of small '
+      'numbers weighs 5 to 10 times its size in Python), and a base with more identifiers than MAX_IDENTS or more light-index rows than MAX_LITE_ROWS '
+      'makes the index say « not ready » (the page searches as before) instead of filling the memory; it is not built again until the base changes', 'K',
+      static=True,
+      rule='Sécurisation, 18 Dec 2026 (review of 3348325b10): « un seul fichier piégé peut tuer le lanceur au démarrage, alors qu’avant seul le navigateur '
+           'le lisait » and « where_map n’a pas de plafond » — the base is fed by any pilot through the data repository (untrusted)')
+def k1943(c):
+    import importlib
+    import shutil
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AI = importlib.import_module('aero_index')
+    c.ok(getattr(AI, 'MAX_BYTES', 1 << 40) <= 32 * 1024 * 1024, str(getattr(AI, 'MAX_BYTES', None)), 'the reading bound of a file of the base is 32 MiB at most')
+    tmp = Path(tempfile.mkdtemp(prefix='k1943-'))
+    keep = (getattr(AI, 'MAX_IDENTS', None), getattr(AI, 'MAX_LITE_ROWS', None))
+
+    def put(rel, doc):
+        p = tmp / 'sia' / 'base' / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(doc), encoding='utf-8')
+
+    def settle(ix):
+        for _ in range(200):
+            if ix.building is None:
+                return
+            time.sleep(0.02)
+    lite = lambda rows: {'data': {'fields': ['icao', 'name', 'lat', 'lon'], 'rows': rows}}
+    try:
+        AI.MAX_IDENTS, AI.MAX_LITE_ROWS = 5, 4      # ceilings made small for the case: the rule is the same at 1 000 000
+        put('qa/2026-11-26/points.json', {'data': [{'id': f'QP{i:03d}'} for i in range(9)]})      # 9 identifiers > 5
+        ix = AI.AeroIndex(str(tmp))
+        ix.where('QP001')
+        settle(ix)
+        r = [ix.where('QP001'), ix.where('QP001')]
+        c.eq((r, ix.where_map, ix.too_big, ix.building), ([{'ready': False}] * 2, None, True, None),
+             'more identifiers than the ceiling: not ready (the page searches as before), nothing kept, and no new build at each question', what='idents')
+        (tmp / 'sia/base/qa/2026-11-26/points.json').unlink()
+        put('qa/2026-11-26/points.json', {'data': [{'id': 'QP001'}]})
+        ix.where('QP001')
+        settle(ix)
+        c.eq(ix.where('QP001'), {'ready': True, 'zones': ['qa']}, 'the base changed and fits: the index is ready again', what='back')
+        put('qa/2026-11-26/aeroindex.json', lite([['QQ%02d' % i, 'INVENTE', 47, -1] for i in range(3)]))
+        put('qb/2026-11-26/aeroindex.json', lite([['QR%02d' % i, 'INVENTE', 47, -1] for i in range(3)]))      # 6 rows in all > 4
+        ix.where('QP001')
+        settle(ix)
+        c.eq((ix.where('QP001'), ix.lite('2026-12-18'), ix.lite_map), ({'ready': False}, {'ready': False}, None),
+             'more light-index rows than the ceiling, over all zones: not ready either, the old index is dropped too (it would answer for the old base)', what='rows')
+    finally:
+        AI.MAX_IDENTS, AI.MAX_LITE_ROWS = keep
+        shutil.rmtree(tmp, ignore_errors=True)
