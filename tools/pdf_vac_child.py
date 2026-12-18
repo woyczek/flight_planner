@@ -6,7 +6,7 @@ per page, pages per PDF, characters for the pack, package folders, then the path
 A PDF of more than AUTO_PAGES pages is not read (a VAC has a few pages; the longest heliport book published has 15). For each page, the text of the page is the JSON of
 `{ 'size': [widthPt, heightPt], 'cal': { 'longitude': [x0, lon0, x1, lon1], 'latitude': [y0, lat0, y1, lat1], 'residualPdfPt': r } | null }`: only what the calage needs (the author's tool also
 finds vectors, features and texts: dropped here). `cal` also has 'mapFrameBoundsPdf' and 'blankBoundsPdf', together, only when a second drawing was found under the map. The answer of this process is an UNTRUSTED input: the parent revalidates it field by field (`tools/aero_chart_local.py`). It opens no network and no
-file other than the PDF and its output."""
+file other than the PDF and its output. A page whose second drawing was found also gets `plan`: the runway strips of that drawing with the number printed at each end (`tools/vac_plan_facts.py`, SOG-0947)."""
 import json
 import re
 import sys
@@ -127,6 +127,55 @@ def with_tracks(text, p, left, max_chars):
     return text[:-1] + ',"tracks":' + tracks + '}', left - len(tracks)
 
 
+PLAN_CHARS = 4000            # the facts of one plan: at most MAX_AXES axes of two ends each, a few hundred characters; the page keeps its calage whatever the plan costs
+
+
+def plans_of(path, pages):
+    """{ page number: { frame, axes } } for the pages of `pages` (the author's pages) whose second drawing was found, read from the PDF again (pdfplumber, the author's text records): only the plans that hold at least one
+    runway axis. Never raises: a page that cannot be read has no plan, and keeps its calage."""
+    frames = {}
+    for n, p in enumerate(pages[:AUTO_PAGES], 1):
+        cal = p.get('calibration') if isinstance(p, dict) else None
+        if isinstance(cal, dict) and isinstance(cal.get('blankBoundsPdf'), list) and cal['blankBoundsPdf']:
+            frames[n] = cal['blankBoundsPdf']
+    if not frames:
+        return {}
+    out = {}
+    if str(HERE / 'report-vfr') not in sys.path:
+        sys.path.insert(0, str(HERE / 'report-vfr'))
+    try:
+        import pdfplumber
+        import vac_auto
+        from pypdf import PdfReader
+        import vac_plan_facts
+        reader = PdfReader(path)
+        with pdfplumber.open(path) as pdf:
+            for n, rects in frames.items():
+                try:
+                    _text, records = vac_auto.text_records(reader.pages[n - 1], pdf.pages[n - 1].height)
+                    plan = vac_plan_facts.read_page(pdf.pages[n - 1], records, rects)
+                    if plan.get('axes'):
+                        out[n] = plan
+                except Exception:      # noqa: BLE001  (one page that cannot be read: no plan on it, the others are read)
+                    continue
+    except Exception:      # noqa: BLE001  (no pdfplumber, an unreadable file: no plans, the calages stand)
+        return {}
+    return out
+
+
+def with_plan(text, plan, max_chars):
+    """The page's text with its plan facts when they fit. The calage of the page never pays for them."""
+    if plan is None:
+        return text
+    try:
+        extra = json.dumps(plan, allow_nan=False, separators=(',', ':'))
+    except (TypeError, ValueError):
+        return text
+    if len(extra) > PLAN_CHARS or not text.endswith('}') or len(text) + len(extra) + 10 > max_chars:
+        return text
+    return text[:-1] + ',"plan":' + extra + '}'
+
+
 def read_one(PdfReader, path, max_chars):
     total = len(PdfReader(path).pages)
     if not 1 <= total <= AUTO_PAGES:
@@ -139,8 +188,9 @@ def read_one(PdfReader, path, max_chars):
     pages = audit['sources']['VAC']['pages']
     reading = (audit.get('vac') or {}).get('circuitReading')
     texts, left = [], PDF_TRACK_CHARS
-    for p in pages[:AUTO_PAGES]:
-        text, left = with_tracks(page_text(p, reading)[:max_chars], p, left, max_chars)
+    plans = plans_of(path, pages)
+    for n, p in enumerate(pages[:AUTO_PAGES], 1):
+        text, left = with_tracks(with_plan(page_text(p, reading)[:max_chars], plans.get(n), max_chars), p, left, max_chars)
         texts.append(text)
     return total, texts
 

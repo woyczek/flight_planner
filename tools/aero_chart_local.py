@@ -20,6 +20,7 @@ again (page count, geometry, native and automatic calage) only when its hash or 
 closed form under eaip/ or vac/ only; the route recomputes the hash of the bytes it serves. Standard library only."""
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -32,6 +33,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import aero_charts as A  # noqa: E402
+import vac_plan_facts as PF  # noqa: E402
 import safe_json  # noqa: E402
 
 ROOTS = ('eaip', 'vac')
@@ -81,7 +83,7 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
 TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('report-vfr', 'vac_caption_mask_turns.py'), ('report-vfr', 'vac_family_directions.py'), ('report-vfr', 'vac_glider_glyphs.py'), ('report-vfr', 'vac_map_observations.py'), ('report-vfr', 'vac_source_frames.py'), ('report-vfr', 'vac_trace_roles.py'), ('report-vfr', 'vac_circuit_text.py'), ('report-vfr', 'vac_drawing_conventions.py'), ('report-vfr', 'vac_endpoint_turns.py'), ('report-vfr', 'vac_forward_categories.py'), ('report-vfr', 'vac_heading_overprints.py'), ('report-vfr', 'vac_route_legends.py'), ('report-vfr', 'vac_drawn_tracks.py'), ('report-vfr', 'vac_trace_capture.py'), ('report-vfr', 'vac_track_geometry.py'), ('report-vfr', 'vac_track_metadata.py'), ('report-vfr', 'vac_track_words.py'), ('report-vfr', 'vac_reference_pair.py'), ('report-vfr', 'vac_graticule_labels.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
               ('ground_geo.py',), ('pdf_guard.py',), ('pdf_pool.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',),
-              ('iac_graticule.py',), ('pdf_iac_child.py',), ('chart_points.py',))
+              ('iac_graticule.py',), ('pdf_iac_child.py',), ('vac_plan_facts.py',), ('chart_points.py',))
 
 
 def tool_print():
@@ -341,11 +343,13 @@ def check_auto(pages):
         raise A.Refused('bad-shape')
     seen = set()
     for p in pages:
-        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch', 'scale'))
+        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch', 'scale', 'plan'))
         if 'scale' in p:
             A._int(p['scale'], iac_graticule.SCALE_RANGE[0], iac_graticule.SCALE_RANGE[1])
         if 'circuits' in p:
             check_circuits(p['circuits'])
+        if 'plan' in p:
+            check_plan(p['plan'], p['size'], p['cal'])
         if 'epoch' in p:      # the child read this page at an epoch that this build does not understand: the calage is kept, the circuits are not (and the manifest says which epoch it was)
             if 'circuits' in p or A._int(p['epoch'], 1, MAX_EPOCH) in CIRCUIT_UNDERSTOOD:
                 raise A.Refused('bad-value')
@@ -383,6 +387,35 @@ def check_blank(frame, blank, size):
     for b in blank:
         if not box(b) or b[1] < frame[3] or b[3] > h - BLANK_FOOTER or b[2] - b[0] < BLANK_SIDE or b[3] - b[1] < BLANK_SIDE:
             raise A.Refused('bad-value')
+
+
+def check_plan(plan, size, cal):
+    """The facts that the child read on the PLAN of a page, { frame, axes: [{ ends: [{ runway, xy }, { runway, xy }], width }] }: revalidated on what the child says (SOG-0947). The frame is one of the rectangles that the author's
+    reader found under the map (`cal['blank']`), every end stands in it, the two numbers of an axis are reciprocal, no number is printed at two ends, at most PF.MAX_AXES axes, a strip is longer than PF.STRIP_LENGTH_PT[0]."""
+    A._exact(plan, ('frame', 'axes'))
+    frame, axes = plan['frame'], plan['axes']
+    if cal is None or 'blank' not in cal or not A._finite(frame, 4) or not any(all(abs(a - b) <= .05 for a, b in zip(frame, r)) for r in cal['blank']):
+        raise A.Refused('bad-value')
+    if not isinstance(axes, list) or not 1 <= len(axes) <= PF.MAX_AXES:
+        raise A.Refused('bad-shape')
+    names = []
+    for axis in axes:
+        A._exact(axis, ('ends', 'width'))
+        A._number(axis['width'], PF.STRIP_WIDTH_PT[0], PF.STRIP_WIDTH_PT[1])
+        ends = axis['ends']
+        if not isinstance(ends, list) or len(ends) != 2:
+            raise A.Refused('bad-shape')
+        for end in ends:
+            A._exact(end, ('runway', 'xy'))
+            A._text(end['runway'], PF.NUMBER, 3)
+            if not A._finite(end['xy'], 2) or not (frame[0] - 1 <= end['xy'][0] <= frame[2] + 1 and frame[1] - 1 <= end['xy'][1] <= frame[3] + 1):
+                raise A.Refused('bad-value')
+            names.append(end['runway'])
+        if PF.reciprocal(ends[0]['runway']) != ends[1]['runway'] or ends[0]['runway'] > ends[1]['runway'] or math.dist(ends[0]['xy'], ends[1]['xy']) < PF.STRIP_LENGTH_PT[0] - 1:
+            raise A.Refused('bad-value')
+    if len(set(names)) != len(names):
+        raise A.Refused('bad-value')
+    return plan
 
 
 def check_iac(v):
@@ -659,7 +692,7 @@ def auto_of(text, number, sha=None):
     if not isinstance(text, str) or len(text) > MAX_TEXT + MAX_TRACK_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale', 'tracks'}:
+    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale', 'tracks', 'plan'}:
         raise ValueError('page')
     if len(text) > MAX_TEXT and len(json.dumps({k: v for k, v in doc.items() if k != 'tracks'})) > MAX_TEXT:      # the tracks alone may pass the bound of a page
         raise ValueError('page')
@@ -667,6 +700,7 @@ def auto_of(text, number, sha=None):
     rec = {'page': number, 'size': doc['size'], 'cal': None}
     if doc.get('scale') is not None:      # the scale printed on the page, read by the child (iac_graticule.printed_scale): revalidated by check_auto below
         rec['scale'] = doc['scale']
+    plan = doc.get('plan')      # the runway strips of the plan sheet, read by the child (tools/vac_plan_facts.py): revalidated by check_auto below
     circuits = doc.get('circuits')
     if circuits is not None:
         if isinstance(circuits, dict) and type(circuits.get('reading')) is int and circuits['reading'] not in CIRCUIT_UNDERSTOOD:
@@ -691,6 +725,8 @@ def auto_of(text, number, sha=None):
             rec['cal']['residual'] = r
         if second <= set(cal):
             rec['cal'].update(frame=cal['mapFrameBoundsPdf'], blank=cal['blankBoundsPdf'])
+    if plan is not None:
+        rec['plan'] = plan
     try:
         check_auto([rec])
     except A.Refused:

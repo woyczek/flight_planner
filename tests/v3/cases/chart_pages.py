@@ -5897,7 +5897,8 @@ def k1833(c):
     text = V.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'calibration': None, 'text': 'APPROCHE À VUE\nÉchelle 1/100 000\nALT AD : 390'})
     c.eq((json.loads(text)['scale'], L.auto_of(text, 1)['scale'], 'scale' in json.loads(V.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'text': '1/' + '9' * 5000}))), (100000, 100000, False), 'the VAC child says the scale of its page, the parent revalidates it; without one, no key', what='vac')
     child = (ROOT / 'tools' / 'pdf_vac_child.py').read_text(encoding='utf-8')
-    c.eq(('pdfplumber.open' in child, 'import pdfplumber' in child), (False, False), 'the VAC child takes the scale from the text the reader has extracted: it opens the PDF no second time, within the 120 s of the calage', what='one pass')
+    scale = child[child.index('def page_scale'):child.index('def page_text')]      # the scale takes the text the reader has extracted; only the plan (SOG-0947: `plans_of`, the pages that have a second drawing) opens the PDF again
+    c.eq(('pdfplumber' in scale, 'PdfReader' in scale, 'open(' in scale), (False, False, False), 'the VAC child takes the scale from the text the reader has extracted: it opens the PDF no second time, within the 120 s of the calage', what='one pass')
     vbad = []
     for v in (100, True, '100000'):
         try:
@@ -8246,3 +8247,133 @@ def k1951(c):
                   "const t=(x)=>CP.acceptDelivery({...ok,tracks:{toExport:0,exported:0,delivered:5,...x}});"
                   "return [t({}),t({notApplied:{absent:1,stale:0,other:2}}),t({notApplied:{absent:1,stale:0}}),t({notApplied:{absent:1,stale:0,other:-1}}),t({notApplied:{absent:1,stale:0,other:2,x:1}}),t({notApplied:'a'})].map(x=>[x.state,x.tracks&&x.tracks.notApplied||null]);")
     c.eq(out, [['ok', None], ['ok', {'absent': 1, 'stale': 0, 'other': 2}], ['refused', None], ['refused', None], ['refused', None], ['refused', None]], 'the frame takes `notApplied` as the three whole counts or refuses', what='frame')
+
+
+def _plan_pdf(strips, words, gray=()):
+    """A one-page PDF of 420 x 600 points with black runway strips (x, top, length, width: filled rectangles, top-left points as the reader gives them) and words (text, x, top of the base line) in Helvetica 8: what the reader of the plan reads."""
+    def esc(r):
+        return r.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+    ops = ['0 g'] + [f'{x} {600 - top - w} {n} {w} re f' for x, top, n, w in strips] + ['0.7 g'] + [f'{x} {600 - top - w} {n} {w} re f' for x, top, n, w in gray] + ['0 g']
+    ops += [f'BT /F1 8 Tf {x} {600 - y} Td ({esc(s)}) Tj ET' for s, x, y in words]
+    body = '\n'.join(ops).encode('latin-1')
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 600] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            b'<< /Length %d >>\nstream\n' % len(body) + body + b'\nendstream', b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    out, offs = b'%PDF-1.4\n', []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    xref = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    return out + b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, xref)
+
+
+@case('K1953', 'The reader of the plan (SOG-0947, `tools/vac_plan_facts.py`): from the runway strips drawn in the rectangle of the plan and the numbers printed at their ends it gives each axis with its two numbers (reciprocal, 10 and 28; 10L and 28R) and the position of each end; '
+      'a strip that is not slender, a grey area, a number at one end only, two numbers that are not reciprocal, a number claimed by two ends, the same number at two strips: no axis; a mark on one end of a strip does not tilt it; and end to end on a PDF', 'K',
+      tags=('chart-pages',), static=True,
+      rule='the ergonomist (18 Dec 2026): the plan is calibrated by two published thresholds, the numbers printed at the ends say which is which; nothing is guessed; a plan of the SIA prints « 10 » and « 28 », not a heading')
+def k1953(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import vac_plan_facts as F
+    frame = [14.0, 380.0, 366.0, 560.0]
+    rect = lambda x0, top, x1, bottom, fill=(0.0, 0.0, 0.0, 1.0): {'fill': True, 'stroke': False, 'non_stroking_color': fill, 'x0': x0, 'x1': x1, 'top': top, 'bottom': bottom}
+    word = lambda s, x, y, size=8.0: {'text': s, 'x': x, 'y': y, 'size': size}
+    main = rect(60, 439, 257, 443.4)
+    marked = {**main, 'pts': [(69.0, 443.6), (257.1, 443.4), (257.1, 439.1), (59.7, 439.3), (59.7, 443.6), (61.9, 446.1), (64.6, 445.3), (66.1, 444.3), (69.0, 443.6)]}      # a small mark under the west end, as on a plan of the SIA
+    labels = [word('10', 48, 444), word('28', 262, 444)]
+    axes = lambda objs, words: F.read_frame(objs, words, frame)
+    got = axes([main], labels)['axes']
+    c.eq([[e['runway'] for e in a['ends']] for a in got], [['10', '28']], 'a strip with its two numbers: one axis, the lower number first', what='axis')
+    c.eq(got[0]['ends'][0]['xy'], [60.0, 441.2], 'the end of the strip that carries « 10 » is the west end, at the middle of the width', what='end')
+    tilt = axes([marked], labels)['axes'][0]['ends']
+    c.eq([e['xy'] for e in tilt], [[59.7, 441.45], [257.1, 441.25]], 'a mark on one end does not tilt the axis (it follows the longest straight edge)', what='mark')
+    c.eq(axes([main], labels[:1]), {'axes': [], 'why': 'no-pair'}, 'a number at one end only: no axis, and the reason', what='one number')
+    c.eq(axes([main], [word('10', 48, 444), word('27', 262, 444)])['axes'], [], 'two numbers that are not reciprocal: no axis', what='not reciprocal')
+    c.eq(axes([rect(60, 439, 90, 449)], labels), {'axes': [], 'why': 'no-strip'}, 'a stub (not slender) is no strip', what='stub')
+    c.eq(axes([rect(60, 439, 257, 443.4, fill=(0.7, 0.7, 0.7, 0.0))], labels), {'axes': [], 'why': 'no-strip'}, 'a grey area is no strip', what='grey')
+    c.eq(axes([main], []), {'axes': [], 'why': 'no-number'}, 'no number in the frame', what='no number')
+    c.eq(axes([main, rect(60, 453, 257, 457.4)], [word('10L', 44, 444), word('28R', 262, 444), word('10R', 44, 458), word('28L', 262, 458)])['axes'].__len__(), 2, 'two parallel strips 10L / 28R and 10R / 28L: two axes', what='parallel')
+    c.eq(axes([main, rect(60, 453, 257, 457.4)], [word('10', 48, 444), word('28', 262, 444), word('10', 48, 458), word('28', 262, 458)])['axes'], [], 'the same numbers at two strips: nothing can be trusted', what='twice')
+    c.eq(axes([main], [word('10', 48, 444), word('28', 262, 444), word('10', 48, 640)])['axes'].__len__(), 1, 'a number out of the frame is not read', what='frame')
+    c.eq(F.axes_of([{'a': [60.0, 441.0], 'b': [257.0, 441.0], 'width': 4.0}, {'a': [60.0, 447.0], 'b': [257.0, 447.0], 'width': 4.0}],
+                   [{'name': '10', 'at': [52.0, 444.0]}, {'name': '28', 'at': [266.0, 441.0]}, {'name': '28', 'at': [266.0, 447.0]}]), [], 'a number midway between two ends (equally far from both): nobody claims it', what='claimed')
+    c.eq((F.reciprocal('10'), F.reciprocal('28'), F.reciprocal('09L'), F.reciprocal('36'), F.reciprocal('18C')), ('28', '10', '27R', '18', '36C'), 'the reciprocal number and side', what='reciprocal')
+    try:
+        import pdfplumber
+        import pypdf
+    except ImportError:
+        c.skip('pdfplumber is not here')
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    import vac_auto
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / 'plan.pdf'
+        path.write_bytes(_plan_pdf([(60, 439, 197, 4.4)], [('10', 48, 444), ('28', 262, 444)], gray=[(100, 500, 100, 30)]))
+        with pdfplumber.open(str(path)) as pdf:
+            _text, records = vac_auto.text_records(pypdf.PdfReader(str(path)).pages[0], pdf.pages[0].height)
+            plan = F.read_page(pdf.pages[0], records, [frame])
+    c.eq(plan['frame'], frame, 'the frame of the plan is the rectangle that holds the axis', what='pdf frame')
+    c.eq([[e['runway'] for e in a['ends']] for a in plan['axes']], [['10', '28']], 'read from a PDF: pdfplumber objects and the author\'s text records', what='pdf axes')
+    ends = plan['axes'][0]['ends']
+    c.ok(abs(ends[0]['xy'][0] - 60) < .2 and abs(ends[1]['xy'][0] - 257) < .2 and abs(ends[0]['xy'][1] - 441.2) < .3, str(ends), 'the ends are those of the strip drawn, from the top-left of the page', what='pdf ends')
+
+
+@case('K1954', 'The plan facts of the child reach the parent revalidated (SOG-0947): a page whose second drawing was found carries `plan` { frame, axes } in the answer of the child; the parent keeps it only when the frame is one of the rectangles that the author\'s reader found, '
+      'every end stands in it, the two numbers of an axis are reciprocal and in order, no number is printed twice, a key more or less, a bound passed refuse the page; the child reads the plan from the PDF again, only for a page that has a second drawing, and never raises', 'K',
+      tags=('chart-pages',), static=True,
+      rule='Sécurisation: what the child says is untrusted; the PDF is a hashed owned copy read by a bounded child (pdf_guard); the calage of the page never pays for the plan')
+def k1954(c):
+    L, V = _local(), _vac_child()
+    frame = [14.0, 380.0, 366.0, 560.0]
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8, 'mapFrameBoundsPdf': [14.0, 45.0, 366.0, 380.0], 'blankBoundsPdf': [frame]}
+    plan = {'frame': frame, 'axes': [{'ends': [{'runway': '10', 'xy': [60.0, 441.2]}, {'runway': '28', 'xy': [257.0, 441.2]}], 'width': 4.4}]}
+    page = lambda p, cl=cal: json.dumps({'size': [420, 595], 'cal': cl, **({} if p is None else {'plan': p})})
+    ok = L.auto_of(page(plan), 1)
+    c.eq((ok['plan'], ok['cal']['blank']), (plan, [frame]), 'the plan facts are kept with the rectangles of the calage', what='good')
+    c.ok('plan' not in L.auto_of(page(None), 1), '', 'a page with no plan carries no key', what='absent')
+    bad = {}
+    bad['frame not found'] = {**plan, 'frame': [14.0, 381.0, 366.0, 560.0]}
+    bad['end outside'] = {**plan, 'axes': [{'ends': [{'runway': '10', 'xy': [5.0, 441.2]}, {'runway': '28', 'xy': [257.0, 441.2]}], 'width': 4.4}]}
+    bad['not reciprocal'] = {**plan, 'axes': [{'ends': [{'runway': '10', 'xy': [60.0, 441.2]}, {'runway': '27', 'xy': [257.0, 441.2]}], 'width': 4.4}]}
+    bad['out of order'] = {**plan, 'axes': [{'ends': [{'runway': '28', 'xy': [257.0, 441.2]}, {'runway': '10', 'xy': [60.0, 441.2]}], 'width': 4.4}]}
+    bad['too short'] = {**plan, 'axes': [{'ends': [{'runway': '10', 'xy': [60.0, 441.2]}, {'runway': '28', 'xy': [70.0, 441.2]}], 'width': 4.4}]}
+    bad['width'] = {**plan, 'axes': [{'ends': plan['axes'][0]['ends'], 'width': 40}]}
+    bad['twice'] = {**plan, 'axes': plan['axes'] * 2}
+    bad['no axis'] = {**plan, 'axes': []}
+    bad['nine axes'] = {**plan, 'axes': [{'ends': [{'runway': f'{n:02d}', 'xy': [60.0, 441.2]}, {'runway': f'{(n + 17) % 36 + 1:02d}', 'xy': [257.0, 441.2]}], 'width': 4.4} for n in range(1, 10)]}
+    bad['key more'] = {**plan, 'extra': 1}
+    bad['end key more'] = {**plan, 'axes': [{'ends': [{'runway': '10', 'xy': [60.0, 441.2], 'x': 1}, plan['axes'][0]['ends'][1]], 'width': 4.4}]}
+    bad['number'] = {**plan, 'axes': [{'ends': [{'runway': '37', 'xy': [60.0, 441.2]}, {'runway': '19', 'xy': [257.0, 441.2]}], 'width': 4.4}]}
+    bad['not a dict'] = [plan]
+    refused = {}
+    for name, p in bad.items():
+        try:
+            L.auto_of(page(p), 1)
+            refused[name] = 'accepted'
+        except ValueError:
+            refused[name] = 'refused'
+    c.eq(sorted(k for k, v in refused.items() if v != 'refused'), [], 'every plan that is not of the closed form refuses the page: ' + ', '.join(bad), what='refused')
+    nocal = json.dumps({'size': [420, 595], 'cal': {k: v for k, v in cal.items() if k not in ('mapFrameBoundsPdf', 'blankBoundsPdf')}, 'plan': plan})
+    try:
+        L.auto_of(nocal, 1)
+        c.ok(False, '', 'a plan on a page with no second drawing is refused', what='no blank')
+    except ValueError:
+        pass
+    c.eq(L.check_auto([ok]), [ok], 'the stored form of the pages (the file of local sources) takes the plan back', what='stored')
+    c.ok(('vac_plan_facts.py',) in L.TOOL_FILES, '', 'the reader of the plan is part of the fingerprint of the readers: a change of it reads the charts again', what='fingerprint')
+    # the child
+    c.eq(V.with_plan('{"a":1}', {'frame': frame}, 100), '{"a":1,"plan":{"frame":[14.0,380.0,366.0,560.0]}}', 'the plan is added to the text of the page', what='with')
+    c.eq(V.with_plan('{"a":1}', {'frame': frame}, 20), '{"a":1}', 'it does not fit: the page keeps its calage and loses the plan', what='no room')
+    c.eq(V.with_plan('{"a":1}', None, 100), '{"a":1}', 'no plan: the text is unchanged', what='none')
+    c.eq(V.plans_of('nothing.pdf', [{'calibration': None}, {'calibration': {'blankBoundsPdf': []}}]), {}, 'a page with no second drawing: the PDF is not even opened', what='not opened')
+    c.eq(V.plans_of(str(Path(tempfile.gettempdir()) / 'no-such-file-k1954.pdf'), [{'calibration': {'blankBoundsPdf': [frame]}}]), {}, 'a PDF that cannot be read: no plan, no error', what='unreadable')
+    try:
+        import pdfplumber  # noqa: F401
+        import pypdf  # noqa: F401
+    except ImportError:
+        c.skip('pdfplumber is not here')
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / 'plan.pdf'
+        path.write_bytes(_plan_pdf([(60, 439, 197, 4.4)], [('10', 48, 444), ('28', 262, 444)]))
+        got = V.plans_of(str(path), [{'calibration': {'blankBoundsPdf': [frame]}}])
+    c.eq(sorted(got), [1], 'the plan of page 1 is read from the PDF', what='read')
+    c.eq(L.auto_of(V.with_plan(json.dumps({'size': [420, 600], 'cal': cal}), got[1], 100000), 1)['plan']['axes'][0]['ends'][0]['runway'], '10', 'and what the child writes is what the parent takes back, end to end', what='round trip')
