@@ -2142,6 +2142,62 @@ def k1900(c):
         V.GET, V.PAUSE = kept
 
 
+@case('K1937', 'The root of the suite is no more a place where a package is looked for: a root of more than 400 entries gives no « dossier trop plein » alert, and a package left at the root is not taken (data/local/upload and Downloads still are)',
+      'K', tags=('launcher', 'procedure-readers'),
+      rule='the ergonomist (18 Dec 2026, from the user: an alert about a folder of the suite, « ce sont des dossiers auto »): an alert about a folder the user does not fill, with no gesture possible, is refused; `launch.downloads_dirs` no more lists ROOT')
+def k1937(c):
+    import importlib
+    import os
+    sys.path.insert(0, str(ROOT / 'tools'))
+    L, F, N = importlib.import_module('launch'), importlib.import_module('eaip_fr_package'), importlib.import_module('nosim_dirs')
+    saved_env = {k: os.environ.get(k) for k in ('USERPROFILE', 'HOME')}
+    old = (L.ROOT, L.DATA, N._on, N._profile, sys.modules.get('winreg'))
+
+    class _NoRegistry:      # the real registry is never read by a case: no Downloads of the workstation
+        HKEY_CURRENT_USER = 0
+
+        @staticmethod
+        def OpenKey(*a, **k):
+            raise OSError('closed')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        suite, data, home = (os.path.join(td, x) for x in ('suite', 'data', 'home'))
+        upload = os.path.join(data, 'local', 'upload')
+        for d in (suite, upload, home):
+            os.makedirs(d)
+        for n in range(450):
+            os.makedirs(os.path.join(suite, f'work{n:03d}'))      # more than 400 entries that can be a package: the look would cut the root
+        menu = os.path.join(suite, 'AIRAC-2026-12-18', 'html', 'eAIP')      # a package LEFT at the root
+        os.makedirs(menu)
+        Path(menu, 'FR-menu-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+        try:
+            os.environ.update({'USERPROFILE': home, 'HOME': home})
+            sys.modules['winreg'] = _NoRegistry
+            L.ROOT, L.DATA, N._on, N._profile = suite, data, False, ''
+            F.forget_cut()
+            F._SEEN.clear()
+            dirs = L.downloads_dirs()
+            found = F.candidates(dirs)
+            c.eq((dirs, [x['name'] for x in found], F.crowded()), ([upload], [], []), 'the root is not a place: no package taken from it, and no « trop plein » alert for it', what='root')
+            menu2 = os.path.join(upload, 'AIRAC-2026-12-18', 'html', 'eAIP')      # counter-proof: the same package in data/local/upload IS taken
+            os.makedirs(menu2)
+            Path(menu2, 'FR-menu-fr-FR.html').write_text('<html></html>', encoding='utf-8')
+            F._SEEN.clear()
+            c.eq([x['name'] for x in F.candidates(L.downloads_dirs())], ['AIRAC-2026-12-18'], 'the same package in data/local/upload is taken', what='upload')
+        finally:
+            L.ROOT, L.DATA, N._on, N._profile = old[:4]
+            F.forget_cut()
+            F._SEEN.clear()
+            if old[4] is None:
+                sys.modules.pop('winreg', None)
+            else:
+                sys.modules['winreg'] = old[4]
+            for k, v in saved_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+
 @case('K1906', 'SOG-0953: vfr/build accepts ICAO codes (`icaos`): only those aerodromes are compiled and published, the terrains already published are KEPT (never removed), a code with no chart in the cache is not built, and nothing is asked of the compiler for the others',
       'K', tags=('procedure-readers',), rule='SOG-0953 (the user: « on a dit qu\'on pouvait le faire un par un. J\'ai cliqué sur une VAC, proxifiée, c\'est donc la même chose. il faut que ce soit la même chose »): the points of ONE aerodrome are built from its chart, as « Construire » builds them all')
 def k1902(c):

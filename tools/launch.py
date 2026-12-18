@@ -1983,7 +1983,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
 
 
 def downloads_dirs():
-    """Dossiers où chercher un téléchargement : Téléchargements (emplacement réel sous Windows, même déplacé), racine, et data/local/upload/ (les fichiers que l'utilisateur a CHOISIS à la main, SOG-0199)."""
+    """Dossiers où chercher un téléchargement : Téléchargements (emplacement réel sous Windows, même déplacé) et data/local/upload/ (les fichiers CHOISIS à la main, SOG-0199) ; JAMAIS la racine de la suite (l'ergonome, 18 déc. 2026 : l'utilisateur n'y range rien, l'alerte « trop plein » n'y laissait aucun geste)."""
     dirs = [os.path.join(DATA, 'local', 'upload')]
     if nosim_dirs.on():      # lanceur d'essai : ni registre, ni profil, ni la racine (tools/nosim_dirs.py) ; la garde est ICI, elle couvre les routes et les travaux
         return nosim_dirs.downloads(dirs[0])
@@ -1994,7 +1994,7 @@ def downloads_dirs():
                 dirs.append(os.path.expandvars(winreg.QueryValueEx(k, '{374DE290-123F-4565-9164-39C4925E467B}')[0]))
         except OSError:
             pass
-    dirs += [os.path.join(os.path.expanduser('~'), 'Downloads'), os.path.join(os.path.expanduser('~'), 'Téléchargements'), ROOT]
+    dirs += [os.path.join(os.path.expanduser('~'), 'Downloads'), os.path.join(os.path.expanduser('~'), 'Téléchargements')]
     return [d for i, d in enumerate(dirs) if os.path.isdir(d) and d not in dirs[:i]]
 
 
