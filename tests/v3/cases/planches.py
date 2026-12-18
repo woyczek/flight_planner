@@ -1916,6 +1916,27 @@ def l1463(c):
         c.until("/La carte demandée n’est pas dans la file de ce poste\u202f: voici les cartes de LFXA\\./.test(document.body.textContent)", what='the note says that the chart is not in the queue')
 
 
+@case('L1466', 'Cartes: a page not calibrated because too few named points remain once those beyond a scale break are left out says it in the words of the ergonomist — « Non calée : trop peu de points nommés restent, une fois écartés ceux qui sont au-delà d’une rupture d’échelle. » — not the sentence of « points-disagree », which would be false here: the ones that remain agree',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 18 December 2026 (SOG-0963 and the scale break): cause `scale-break`, AeroDB raises it after leaving out the points beyond a zigzag')
+def l1466(c):
+    if c.width < 1000:
+        return
+    short = {'fr': 'trop peu de points', 'en': 'too few points', 'de': 'zu wenige Punkte', 'es': 'muy pocos puntos'}[c.lang]
+    long = {'fr': 'Non calée\u202f: trop peu de points nommés restent, une fois écartés ceux qui sont au-delà d’une rupture d’échelle.',
+            'en': 'Not calibrated: too few named points remain once those beyond a scale break are left out.',
+            'de': 'Nicht kalibriert: zu wenige benannte Punkte bleiben, wenn die Punkte hinter einer Maßstabsunterbrechung ausgelassen sind.',
+            'es': 'Sin calibrar: quedan muy pocos puntos nombrados una vez descartados los que están más allá de una ruptura de escala.'}[c.lang]
+    cs = cards()
+    cs[0] = card('vac', 'LFXA', 'VAC', 'uncalibrated', cause='scale-break')
+    _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.ok(short in c.js(_LIST)['words'], str(c.js(_LIST)['words']), 'the line of the list says it in a few words')
+    c.tap('[data-planches] [data-key="' + SHA['vac'] + ':1:LFXA"]')
+    c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact')
+    c.eq(c.text('[data-planches] [data-side] .pl-fact strong'), long, 'the sentence of the cause, not the one of « points-disagree »')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')

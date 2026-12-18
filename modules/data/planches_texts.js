@@ -58,6 +58,8 @@ export const TXP = {
     // les causes du calage par points nommés (AeroDB, 16 déc. 2026)
     'points-disagree': ['points discordants', 'points disagree', 'Punkte widersprechen sich', 'puntos discordantes'],
     'not-to-scale': ['hors échelle', 'not to scale', 'nicht maßstäblich', 'fuera de escala'],
+    // après l'exclusion des points au-delà d'une rupture d'échelle (AeroDB, 18 déc. 2026) : il en reste trop peu
+    'scale-break': ['trop peu de points', 'too few points', 'zu wenige Punkte', 'muy pocos puntos'],
     'zone-not-read': ['pays non couvert', 'country not covered', 'Land nicht abgedeckt', 'país no cubierto'],
     'base-unreadable': ['base des points illisible', 'named-point base unreadable', 'Punktebasis unlesbar', 'base de puntos ilegible'],
     'no-auto': ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
@@ -177,6 +179,13 @@ export const TXP = {
     ],
     'not-to-scale': ['la planche se dit hors échelle', 'the chart says it is not to scale',
       'das Blatt bezeichnet sich als nicht maßstäblich', 'la carta dice que está fuera de escala'
+    ],
+    // les points au-delà d'une rupture d'échelle sont écartés (leurs noms sont dits sur la ligne) et ceux qui restent, d'accord entre eux, sont trop peu : la phrase de
+    // « points-disagree » serait fausse (l'ergonome, 18 déc. 2026)
+    'scale-break': ['trop peu de points nommés restent, une fois écartés ceux qui sont au-delà d’une rupture d’échelle',
+      'too few named points remain once those beyond a scale break are left out',
+      'zu wenige benannte Punkte bleiben, wenn die Punkte hinter einer Maßstabsunterbrechung ausgelassen sind',
+      'quedan muy pocos puntos nombrados una vez descartados los que están más allá de una ruptura de escala'
     ],
     'zone-not-read': ['pas de calage par les points nommés pour ce pays', 'no calibration by named points for this country',
       'keine Kalibrierung über benannte Punkte für dieses Land', 'no hay calibración por puntos nombrados para este país'
