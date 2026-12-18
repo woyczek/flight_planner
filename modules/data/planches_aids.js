@@ -366,7 +366,9 @@ export function paintAids(ctx, toC, data, size, dark = false, bbox = null) {
       layers: Object.fromEntries((painter.AID_LAYERS || []).map(([k]) => [k, data.layers.includes(k) && (k === 'procedures' ? procOn(
         data) : ON[k])])),
       dark,
-      scale: 1
+      scale: 1,
+      // SOG-0954 : sous la planche, un point de procédure dessiné a son nom — la place libre, sinon les places de la Carte (tagBoxes), sinon la première ; jamais retiré
+      names: 'always'
     });
   } catch {
     data.note = 'noPainter';

@@ -1415,7 +1415,7 @@ _REAL_PAINTER = """async () => { const url = performance.getEntriesByType('resou
   const m = await import(url); window.__pl.real = [];
   if (!await m.ensurePainter()) throw new Error('the painter of the Carte did not load');
   const P = await import(new URL('../maps/paint_aids.js?v=0', url).href);
-  m.usePainter({ ...P, paintAids(ctx, toC, o) { const r = P.paintAids(ctx, toC, o); window.__pl.real.push({ r, layers: o.layers, runways: (o.runways || []).length, procs: (o.procedures || []).map(q => ({ id: q.id, n: q.n, fixes: (q.points || []).map(f => f.id) })) }); return r } }) }"""
+  m.usePainter({ ...P, paintAids(ctx, toC, o) { const r = P.paintAids(ctx, toC, o); window.__pl.real.push({ r, names: o.names, layers: o.layers, runways: (o.runways || []).length, procs: (o.procedures || []).map(q => ({ id: q.id, n: q.n, fixes: (q.points || []).map(f => f.id) })) }); return r } }) }"""
 
 
 @case('L1424', 'Cartes: the calibration aid against the REAL painters of the Carte on an invented approach — four layers with a box each (aids and points, procedures, airspaces, airways off at the start), the runways drawn at once without a box; the choice of the boxes stays from one chart to another',
@@ -1483,7 +1483,8 @@ def l1453(c):
          'the named points reach the painter of the Carte, a point without position left out')
     c.eq([q['n'] for q in got['procs']], [1, 2], 'each procedure has the number of its hue, not its name')
     c.eq(got['r']['fixes'], 5, 'five rings are laid')
-    c.ok(got['r']['fixNames'] >= 3, str(got['r']), 'and their names are written where there is room')
+    c.eq(got['names'], 'always', 'the screen asks the painter of the Carte for every name (SOG-0954)')
+    c.eq(got['r']['fixNames'], got['r']['fixes'], 'and every ring has its name written, the ones that find no free corner too (RN705 and RN802 at 390): none is left out')
     _shot(c, 'L1453_points_nommes_des_procedures')
 
 
