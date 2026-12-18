@@ -435,11 +435,7 @@ async function withdraw(undo) {
   me.writing = true;
   drawSide();
   const A = me.ctx.aerodb,
-    k = {
-      sha256: c.sha256,
-      page: c.page,
-      icao: c.icao
-    },
+    k = M.idOf(c),
     r = await Promise.resolve().then(() => undo ? A.chartWithdrawUndo(k) : A.chartWithdraw(k)).then(norm).catch(() => null);
   if (V !== me) return;
   me.writing = false;
@@ -894,9 +890,7 @@ async function verdict(kind, georef) {
   me.writing = true;
   drawSide();
   const v = {
-      sha256: c.sha256,
-      page: c.page,
-      icao: c.icao,
+      ...M.idOf(c),
       verdict: kind,
       ...(c.print ? {
         print: c.print
@@ -1282,19 +1276,20 @@ async function flightOf(ctx) {
   } : null;
 }
 
-/** Ce que l'adresse désigne : `&icao=LFXA` (le terrain filtré) et, avec `&sha=<64 hex>` et `&page=2` (1 par défaut), la carte choisie. Une valeur qui n'a
+/** Ce que l'adresse désigne : `&icao=LFXA` (le terrain filtré) et, avec `&sha=<64 hex>` et `&page=2` (1 par défaut), la carte choisie (`&drawing=plan` : le plan du terrain de cette page). Une valeur qui n'a
  *  pas la forme attendue est ignorée sans un mot (l'adresse n'est pas une donnée fiable) ; une carte qui n'est plus dans la file laisse la page sur le terrain. */
 function wantOf(query) {
   const icao = String(query?.icao ?? '').toUpperCase(),
     sha = String(query?.sha ?? '').toLowerCase(),
-    page = query?.page === undefined ? 1 : Number(query.page);
+    page = query?.page === undefined ? 1 : Number(query.page),
+    plan = query?.drawing === 'plan' ? ':plan' : '';
   if (!/^[A-Z0-9]{2,5}$/.test(icao)) return {
     icao: '',
     key: ''
   };
   return {
     icao,
-    key: /^[0-9a-f]{64}$/.test(sha) && Number.isInteger(page) && page >= 1 && page <= 2000 ? `${sha}:${page}:${icao}` : ''
+    key: /^[0-9a-f]{64}$/.test(sha) && Number.isInteger(page) && page >= 1 && page <= 2000 ? `${sha}:${page}:${icao}${plan}` : ''
   };
 }
 

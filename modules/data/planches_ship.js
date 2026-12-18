@@ -50,7 +50,8 @@ function culprit(c) {
     card: {
       kind: Object.hasOwn(TXP.kinds, c.kind) ? c.kind : 'OTHER',
       name: typeof c.name === 'string' ? c.name.slice(0, 80) : '',
-      runway: typeof c.runway === 'string' ? c.runway.slice(0, 4) : ''
+      runway: typeof c.runway === 'string' ? c.runway.slice(0, 4) : '',
+      drawing: c.drawing === 'plan' ? 'plan' : ''
     }
   };
 }
@@ -102,18 +103,22 @@ function entryOf(e) {
     was = e.was ?? null,
     withdrawn = verdict === 'withdrawn';
   if (!Number.isInteger(page) || page < 1 || page > 2000) return null;
+  // la feuille : absente = la page, `plan` ; toute autre valeur refuse l'entrée (jamais lue comme la page)
+  if (e.drawing !== undefined && e.drawing !== 'plan') return null;
   if (!withdrawn && !VERDICTS.includes(verdict) || was !== null && !VERDICTS.includes(was) || withdrawn && was === null) return null;
   return {
     sha: String(e.sha256),
     icao: String(e.icao),
     page,
+    drawing: e.drawing === 'plan' ? 'plan' : '',
     verdict,
     was,
     card: {
       kind: String(e.kind ?? ''),
       name: typeof e.name === 'string' ? e.name.slice(0, 40) : '',
       runway: typeof e.runway === 'string' ? e.runway.slice(0, 4) : '',
-      part: Number.isInteger(e.part) ? e.part : ''
+      part: Number.isInteger(e.part) ? e.part : '',
+      drawing: e.drawing === 'plan' ? 'plan' : ''
     }
   };
 }
@@ -152,7 +157,7 @@ export function createShip(host, {
     /** Les retraits parmi ce que le plan liste, dans l'état donné (`todo` à exporter, `exported` dans l'export) : la ligne du plan dit « retrait », la carte dit où il en est. */
     /** L'état du retrait d'une ligne : la marque de sa carte ; sans marque, un verdict plus récent qui ne peut pas partir laisse le retrait dans l'export. */
     stateOf = c => c?.withdrawal ?? (!c || c.delivery === 'local-only' ? 'exported' : ''),
-    withdrawals = state => plan.entries.filter(e => e.verdict === 'withdrawn' && stateOf(cardOf(`${e.sha}:${e.page}:${e.icao}`)) === state).length,
+    withdrawals = state => plan.entries.filter(e => e.verdict === 'withdrawn' && stateOf(cardOf(M.entryKey(e))) === state).length,
     /** La phrase de `total` entrées de calage dont `m` retraits, et de `q` verdicts de tracés (SOG-0960) : un genre seul, ou plusieurs (chaque nom à son nombre, le
      *  verbe au pluriel ; trois genres : « a, b et c »). Les calages sont `total - m`. */
     sentence = (total, m, q, rows) => {
@@ -207,7 +212,7 @@ export function createShip(host, {
    *  sans carte reçue, ou sans verdict livré derrière, la ligne dit seulement le verdict. */
   function actionOf(e) {
     const word = v => t(T.act[v]),
-      behind = cardOf(`${e.sha}:${e.page}:${e.icao}`)?.deliveredBehind,
+      behind = cardOf(M.entryKey(e))?.deliveredBehind,
       named = e.was ?? (VERDICTS.includes(behind) ? behind : null);
     if (e.verdict === 'withdrawn') return M.fill(t(T.withdraw), {
       was: word(e.was)
@@ -409,7 +414,7 @@ export function createShip(host, {
   return {
     refresh,
     /** Le verdict livré que le plan dit retiré pour cette carte (le `was` de son entrée « withdrawn »), ou null. */
-    wasOf: c => plan?.entries.find(e => e.verdict === 'withdrawn' && e.sha === c.sha256 && e.page === c.page && e.icao === c.icao)?.was ??
+    wasOf: c => plan?.entries.find(e => e.verdict === 'withdrawn' && M.entryKey(e) === M.keyOf(c))?.was ??
       null,
     /** Ce poste livre-t-il (le plan a été lu) ? Le geste « Retirer le verdict livré » n'est dessiné que s'il livre. */
     delivers: () => !!plan

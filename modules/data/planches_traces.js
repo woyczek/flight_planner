@@ -102,7 +102,8 @@ export async function readTraces(A, card) {
       reader: ''
     };
   // seule une carte à vue (VAC, VACH) porte des tracés dessinés ; sans peintre, rien n'est demandé
-  if (card.kind !== 'VAC' && card.kind !== 'VACH') return out;
+  // les tracés lus sont ceux de la page (de la carte), jamais ceux du plan du terrain
+  if (card.kind !== 'VAC' && card.kind !== 'VACH' || card.drawing === 'plan') return out;
   const reviews = typeof A?.vacTraces === 'function',
     reads = typeof A?.chartTraces === 'function';
   if (!reviews && !reads) return out;

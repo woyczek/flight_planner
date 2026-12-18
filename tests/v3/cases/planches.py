@@ -98,7 +98,7 @@ def _stub(cfg):
     points of the base, before any module mounts; window.__pl keeps the writes and can be changed by a case."""
     return """(() => { const cfg = %s; window.__pl = cfg; cfg.writes = []; cfg.undos = []; cfg.hist = {}; let ab;
   const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
-  const key = c => c.sha256 + ':' + c.page + ':' + c.icao;
+  const key = c => c.sha256 + ':' + c.page + ':' + c.icao + (c.drawing ? ':' + c.drawing : '');
   const patch = A => {
     const today = sessionStorage.getItem('pl-today');
     if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
@@ -156,9 +156,9 @@ def _stub(cfg):
         refused: { ok: false, reason: 'unavailable', busy: false }, noverb: { ok: false, status: 400, reason: 'invalid' }, causes: { ok: false, reason: 'unavailable', busy: false } };
       A.chartDeliveryPlan = async () => ANSWERS[st()] ? { state: 'unavailable', answer: ANSWERS[st()], ...(st() === 'causes' ? { causes: cfg.planCauses } : {}), ...(st() === 'refused' && cfg.planCause ? { cause: cfg.planCause } : {}) } : st() === 'nodata' ? { state: 'unavailable' } : st() !== 'ok' ? { state: st() } : { state: 'ok',
         repo: true, ...('planAbsent' in cfg ? { deliveredAbsent: cfg.planAbsent } : {}), exported: cfg.cards.filter(c => c.delivery === 'exported' || c.withdrawal === 'exported').length + (cfg.shipDone || 0),
-        entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
-          .concat(cfg.cards.filter(c => c.withdrawal === 'todo' || c.withdrawal === 'exported').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
-          .concat(cfg.cards.filter(c => c.keptWithdrawn).map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, kind: c.kind, name: c.name, verdict: 'withdrawn', was: 'good' })))
+        entries: todo().map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, drawing: c.drawing, kind: c.kind, name: c.name, runway: c.runway, part: c.part, verdict: c.verdict }))
+          .concat(cfg.cards.filter(c => c.withdrawal === 'todo' || c.withdrawal === 'exported').map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, drawing: c.drawing, kind: c.kind, name: c.name, verdict: 'withdrawn', was: cfg.before[key(c)].verdict })))
+          .concat(cfg.cards.filter(c => c.keptWithdrawn).map(c => ({ sha256: c.sha256, page: c.page, icao: c.icao, drawing: c.drawing, kind: c.kind, name: c.name, verdict: 'withdrawn', was: 'good' })))
           .concat(structuredClone(cfg.shipExtra || [])) };
       // the real plan (tools/charts_delivery.py): `entries` holds what the export will hold, `toExport` counts only what is NOT in it yet
       const plain = A.chartDeliveryPlan;
@@ -2984,3 +2984,90 @@ def l1451(c):
     shot = Image.open(SHOTS / f'L1451_depart_sur_la_piste_{c.width}_{c.lang}.png').convert('RGB')
     purple = sum(1 for r, g, b in shot.crop((545, 105, 980, 750)).getdata() if abs(r - 0x7b) < 30 and abs(g - 0x1f) < 40 and abs(b - 0xa2) < 30)
     c.ok(purple > 60, f'{purple} pixels of the colour of the runway on the map', 'the runway is in the picture')
+
+
+PLAN_BOX = [20, 40, 400, 300]  # the frame of the plan under the map, in the frame of the page (bottom left)
+PLAN_WORD = {'fr': 'plan du terrain', 'en': 'aerodrome plan', 'de': 'Flugplatzplan', 'es': 'plano del aeródromo'}
+PAGE_WORD = {'fr': 'page', 'en': 'page', 'de': 'Seite', 'es': 'página'}
+
+
+def plan_cards():
+    """Two VAC pages with an aerodrome plan under the map: the one at LFXA has its plan calibrated (its chart has two pages: `part` 2), the one at LFXB has none (no threshold)."""
+    page = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3, part=2)
+    plan = card('vac', 'LFXA', 'VAC', 'pending', 'runway', name='Approche à vue inventée', controlled=True, residualPt=2.4, part=2, drawing='plan', box=PLAN_BOX,
+                georef={'frame': 'bl', 'box': PLAN_BOX, 'corners': corners('LFXA', scale=10000)})
+    return [page, plan,
+            card('vacb', 'LFXB', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8),
+            card('vacb', 'LFXB', 'VAC', 'uncalibrated', name='Vue du terrain', cause='no-thresholds', drawing='plan', box=PLAN_BOX)]
+
+
+def _pick_key(c, key, chip):
+    c.tap(f'[data-planches] [data-chip={chip}]')
+    c.tap(f'[data-planches] [data-key="{key}"]')
+    c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the chart')
+
+
+@case('L1452', 'Cartes: the aerodrome plan under a VAC is a sheet of its own — its card, its title, the same gestures, a verdict on it never judges the page (nor the reverse), the export and the withdrawal name it, a hand calibration of a plan with no threshold starts at the scale of an aerodrome', 'L',
+      tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist, 18 December 2026 (SOG-0947): one card per sheet, one contract; AeroDB SPEC § 5 octies: `drawing: plan`, identity (sha256, page, drawing)')
+def l1452(c):
+    if c.width < 1000:
+        return
+    fr, word, pg = c.lang == 'fr', PLAN_WORD[c.lang], PAGE_WORD[c.lang]
+    vac, vacb = SHA['vac'], SHA['vacb']
+    _open(c, cards=plan_cards(), ship=True)
+    c.tap('[data-planches] [data-chip=pending]')
+    c.eq(sorted(c.js(_LIST)['rows']), sorted([f'Approche à vue inventée, {pg} 2', f'Approche à vue inventée, {word}, {pg} 2', 'Vue du terrain']),
+         'one line for the page, one for its plan, the sheet named between the title and the page; no letter')
+    # the plan: its title, its method, the gestures of any calibrated chart
+    _pick_key(c, f'{vac}:1:LFXA:plan', 'pending')
+    _plate_shown(c)
+    c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {word}, {pg} 2', 'the title of the plan')
+    if fr:
+        c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les seuils de piste, écart maximal 2,4 pt', 'the method says the thresholds of the runway')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['good', 'bad', 'byHand', 'pass'], 'the same gestures as a page')
+    _shot(c, 'L1452_plan_cale')
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("window.__pl.writes.length === 1", what='the verdict on the plan is written')
+    c.eq(c.js('window.__pl.writes[0]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'drawing': 'plan', 'verdict': 'good'}, 'the verdict names the sheet')
+    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['pending', 'verified/plan', 'pending', 'uncalibrated/plan'], 'the page is not judged by the verdict of its plan')
+    # the page: a verdict with no `drawing`, and the plan keeps its own
+    _pick_key(c, f'{vac}:1:LFXA', 'pending')
+    _plate_shown(c)
+    c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {pg} 2', 'the title of the page, no sheet in it')
+    c.tap('[data-planches] [data-gesture=bad]')
+    c.until("window.__pl.writes.length === 2", what='the verdict on the page is written')
+    c.eq(c.js('window.__pl.writes[1]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'}, 'the page has no `drawing`: the plan is not touched')
+    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'verified/plan', 'pending', 'uncalibrated/plan'], 'each sheet has its verdict')
+    # the export names both sheets, and the withdrawal of the verdict on the plan names it
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line of the verdicts that wait')
+    c.tap('[data-planches] [data-ship-open]')
+    got = c.js(_SHIP)
+    if fr:
+        c.eq(got['rows'], [['LFXA · Approche à vue inventée, page 2', 'page 1 · calage faux'], ['LFXA · Approche à vue inventée, plan du terrain, page 2', 'page 1 · calage bon']],
+             'the list of the export tells the plan from its page')
+    c.eq(len(got['rows']), 2, 'two entries, one per sheet')
+    _shot(c, 'L1452_export')
+    c.tap('[data-planches] [data-ship-cancel]')
+    _pick_key(c, f'{vac}:1:LFXA:plan', 'verified')
+    c.until("!!document.querySelector('[data-planches] [data-gesture=withdraw]')", what='« Retirer ce verdict » on the plan')
+    c.tap('[data-planches] [data-gesture=withdraw]')
+    c.until("(window.__pl.withdraws || []).length === 1", what='the withdrawal is asked')
+    c.eq(c.js('window.__pl.withdraws[0]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'drawing': 'plan'}, 'the withdrawal names the sheet')
+    c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'pending/plan', 'pending', 'uncalibrated/plan'], 'the verdict of the page stays')
+    # a plan with no threshold: the cause, the gestures of a page without calibration, and a hand calibration that starts at the scale of an aerodrome
+    _pick_key(c, f'{vacb}:1:LFXB:plan', 'uncalibrated')
+    _plate_shown(c)
+    if fr:
+        c.ok('deux seuils de piste' in c.text('[data-planches] .pl-fact'), c.text('[data-planches] .pl-fact'), 'the cause is said in a sentence')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['byHand', 'notAMap', 'pass'], 'where an uncalibrated page is today: by hand, set aside, pass')
+    _shot(c, 'L1452_plan_non_cale')
+    c.tap('[data-planches] [data-gesture=byHand]')
+    c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment panel')
+    scale = c.js("document.querySelector('[data-planches] [data-scale]').textContent")
+    c.ok(re.search(r'10[\u202f\u00a0 .,]?000', scale) is not None, scale, 'the chart starts at the scale of an aerodrome (1:10 000), not at 1:250 000')
+    c.tap('[data-planches] [data-save]')
+    c.until("window.__pl.writes.length === 3", what='the hand calibration is written')
+    w = c.js('window.__pl.writes[2]')
+    c.eq((w['sha256'], w['page'], w['icao'], w['drawing'], w['verdict'], w['georef']['box']), (vacb, 1, 'LFXB', 'plan', 'manual', PLAN_BOX), 'the hand calibration of the plan names the sheet and keeps its frame')
+    c.check_errors()

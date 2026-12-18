@@ -14,7 +14,7 @@ export const TYPES = {
   ground: ['ADC', 'APDC', 'GMC'],
   other: ['OTHER']
 };
-const METHODS = ['grid', 'publisher', 'points', 'manual'];
+const METHODS = ['grid', 'publisher', 'points', 'runway', 'manual'];
 /** Les trois états d'un verdict de la carte vis-à-vis de la livraison (contrat : `delivery`) et les verdicts qu'une carte porte. */
 const DELIVERY = ['todo', 'exported', 'delivered', 'local-only'];
 const VERDICTS = ['good', 'bad', 'manual', 'not-a-map'];
@@ -38,8 +38,31 @@ const fromSuite = c => c.source === 'delivered';
 /** Le gabarit dont chaque {clé} est remplacée par vars[clé] (le texte brut : c'est l'appelant qui l'échappe). */
 export const fill = (template, vars = {}) => String(template).replace(/\{(\w+)\}/g, (m, k) => Object.hasOwn(vars, k) ? String(vars[k]) : m);
 
-/** La clé d'une carte à l'écran : son PDF, sa page et son terrain. */
-export const keyOf = c => `${c.sha256}:${c.page}:${c.icao}`;
+/** La carte est-elle le plan du terrain d'une page VAC, sa seconde feuille ? Le champ `drawing` (AeroDB, SPEC § 5 octies) a une liste fermée, `plan` ; un champ absent
+ *  est la page, ce qui couvre tout l'existant. */
+export const isPlan = c => c?.drawing === 'plan';
+
+/** La clé d'une carte à l'écran : son PDF, sa page, son terrain et sa feuille (la page n'ajoute rien à la clé, le plan y met « :plan »). */
+export const keyOf = c => `${c.sha256}:${c.page}:${c.icao}${isPlan(c) ? ':plan' : ''}`;
+
+/** La clé d'une entrée du plan de livraison (`sha`, `page`, `icao`, `drawing`) : celle de la carte qu'elle dit. */
+export const entryKey = e => keyOf({
+  sha256: e.sha,
+  page: e.page,
+  icao: e.icao,
+  drawing: e.drawing
+});
+
+/** Ce que les verbes d'AeroDB prennent pour désigner une carte : son PDF, sa page, son terrain et, pour le plan seulement, `drawing: 'plan'`. Un verdict sur le plan
+ *  ne juge jamais la page, ni l'inverse. */
+export const idOf = c => ({
+  sha256: c.sha256,
+  page: c.page,
+  icao: c.icao,
+  ...(isPlan(c) ? {
+    drawing: 'plan'
+  } : {})
+});
 
 /** La puce sous laquelle une carte se range : une page sans grille attend sous « À vérifier », une page écartée (« pas un plan ») est jugée. */
 export const chipOf = c => c.status === 'nogrid' ? 'pending' : c.status === 'not-a-map' ? 'verified' : c.status;
@@ -134,7 +157,10 @@ export function titleOf(c, t, T) {
     // une carte de procédure sans titre ni piste : rien ne la distingue de ses sœurs, la phrase le dit
     unread = !c.name && !rwy && ['IAC', 'SID', 'STAR'].includes(c.kind) ? t(T.titleUnread) : '',
     title = [base, c.name && saysRunway(c.name, c.runway) ? '' : rwy, unread].filter(Boolean).join(' · ');
-  return c.part ? `${title}, ${fill(t(T.part), { n: c.part })}` : title;
+  // « Approche à vue, plan du terrain, page 2 » : la feuille avant la page
+  return [title, isPlan(c) ? t(T.planWord) : '', c.part ? fill(t(T.part), {
+    n: c.part
+  }) : ''].filter(Boolean).join(', ');
 }
 
 /** Le mot court à droite d'une ligne : l'état de livraison du verdict (« à exporter », « dans l'export », « livré ») quand la carte en a
@@ -245,14 +271,16 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
   } else if (c.method === 'publisher') text = t(T.publisher);
   else {
     const points = c.method === 'points',
-      measured = c.controlled === true && Number.isFinite(c.residualPt);
-    text = fill(t(points ? measured ? T.pointsGap : T.pointsOpen : measured ? T.gridGap : T.gridOpen), {
+      runway = c.method === 'runway',
+      measured = c.controlled === true && Number.isFinite(c.residualPt),
+      [gap, open] = runway ? [T.runwayGap, T.runwayOpen] : points ? [T.pointsGap, T.pointsOpen] : [T.gridGap, T.gridOpen];
+    text = fill(t(measured ? gap : open), {
       x: measured ? num(c.residualPt, lang) : '',
       n: c.points ?? 3
     });
     if (!measured) {
       tone = 'warn';
-      sub.push(t(points ? T.pointsOpenWhy : T.gridOpenWhy));
+      sub.push(t(points || runway ? T.pointsOpenWhy : T.gridOpenWhy));
     }
   }
   if (dated && (c.status === 'pending' || c.status === 'verified') && tone === 'info' && c.method !== 'manual') sub.push(dated);
@@ -331,6 +359,8 @@ const ATT_SCALE = 7500;
 export function startScale(c) {
   const p = c.printedScale;
   if (Number.isInteger(p) && p >= 500 && p <= 2000000) return p;
+  // le plan du terrain montre la plate-forme, comme une carte de sol : pas le circuit d'une VAC
+  if (isPlan(c)) return TYPE_SCALE.ADC;
   if ((c.kind === 'VAC' || c.kind === 'VACH') && /\bATT\b/i.test(c.name || '')) return ATT_SCALE;
   return TYPE_SCALE[c.kind] ?? 250000;
 }

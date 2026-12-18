@@ -42,12 +42,16 @@ export const TXP = {
   runway: ['RWY {r}', 'RWY {r}', 'RWY {r}', 'RWY {r}'],
   titleUnread: ['titre non lu', 'title not read', 'Titel nicht gelesen', 'título no leído'], // une carte de procédure sans titre ni piste
   part: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
+  // la seconde feuille d'une page VAC (SOG-0947, l'ergonome, 18 déc. 2026) : « Approche à vue, plan du terrain, page 2 »
+  planWord: ['plan du terrain', 'aerodrome plan', 'Flugplatzplan', 'plano del aeródromo'],
   // le mot court d'une ligne
   methods: {
     grid: ['grille', 'grid', 'Gitter', 'cuadrícula'],
     publisher: ['éditeur', 'publisher', 'Herausgeber', 'editor'],
     points: ['points nommés', 'named points', 'benannte Punkte', 'puntos nombrados'],
-    manual: ['à la main', 'by hand', 'von Hand', 'a mano']
+    manual: ['à la main', 'by hand', 'von Hand', 'a mano'],
+    // le calage du plan du terrain (AeroDB, SPEC § 5 octies) : deux seuils de piste de la base appariés à ceux du plan
+    runway: ['seuils de piste', 'runway thresholds', 'Pistenschwellen', 'umbrales de pista']
   },
   causesShort: {
     // la même cause que la phrase longue (causes) : la ligne de la file suit le bloc de la fiche
@@ -74,6 +78,10 @@ export const TXP = {
       'graduaciones contradictorias'
     ],
     'no-frame': ['cadre non trouvé', 'frame not found', 'Rahmen nicht gefunden', 'marco no encontrado'],
+    // le plan du terrain (AeroDB, 18 déc. 2026) : pas de piste dessinée, ou pas de seuil publié à apparier ; mots à valider par l'ergonome
+    'no-thresholds': ['seuils de piste introuvables', 'runway thresholds not found', 'Pistenschwellen nicht gefunden',
+      'umbrales de pista no encontrados'
+    ],
     // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
     unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
     unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
@@ -112,6 +120,16 @@ export const TXP = {
   pointsOpen: ['Calage automatique sur {n} points nommés, non contrôlé', 'Automatic calibration on {n} named points, not controlled',
     'Automatische Kalibrierung an {n} benannten Punkten, nicht kontrolliert',
     'Calibración automática con {n} puntos nombrados, sin control'
+  ],
+  runwayGap: ['Calage automatique sur les seuils de piste, écart maximal {x} pt',
+    'Automatic calibration on the runway thresholds, maximum gap {x} pt',
+    'Automatische Kalibrierung an den Pistenschwellen, größte Abweichung {x} pt',
+    'Calibración automática con los umbrales de pista, desviación máxima {x} pt'
+  ],
+  runwayOpen: ['Calage automatique sur les seuils de piste, non contrôlé',
+    'Automatic calibration on the runway thresholds, not controlled',
+    'Automatische Kalibrierung an den Pistenschwellen, nicht kontrolliert',
+    'Calibración automática con los umbrales de pista, sin control'
   ],
   // l'écart restant au sol d'un calage par points nommés
   remaining: ['Écart restant : {n} m', 'Remaining gap: {n} m', 'Verbleibende Abweichung: {n} m', 'Desviación restante: {n} m'],
@@ -186,6 +204,12 @@ export const TXP = {
     ],
     'no-frame': ['le cadre de la carte n’a pas été trouvé', 'the chart frame was not found', 'der Kartenrahmen wurde nicht gefunden',
       'no se ha encontrado el marco de la carta'
+    ],
+    // le plan du terrain : moins de deux points à ajuster ; mots à valider par l'ergonome
+    'no-thresholds': ['le plan n’a pas deux seuils de piste à apparier avec la base (aucune piste dessinée, ou aucun seuil publié)',
+      'the plan has no two runway thresholds to pair with the base (no runway drawn, or no published threshold)',
+      'der Plan hat keine zwei Pistenschwellen, die sich mit der Datenbasis abgleichen lassen (keine Piste eingezeichnet oder keine veröffentlichte Schwelle)',
+      'el plano no tiene dos umbrales de pista que emparejar con la base (ninguna pista dibujada o ningún umbral publicado)'
     ],
     unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
       'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'
