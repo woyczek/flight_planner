@@ -96,7 +96,7 @@ def active():
 
 
 def status():
-    """Le diagnostic (GET /__setup/route-engine) : { engine : 'rust' ou 'python', le moteur du dernier calcul de routes de rechange ('python' avant le
+    """Le diagnostic (GET /__setup/workstation, champ routeEngine) : { engine : 'rust' ou 'python', le moteur du dernier calcul de routes de rechange ('python' avant le
     premier) ; ready : le module sert (cherché une fois, par active()) ; cause : un code de CAUSES (le dernier repli, ou pourquoi le module ne sert
     pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place ; module : cette place, un chemin du
     poste, jamais affiché }."""
@@ -119,7 +119,7 @@ def convert(module, nav, g):
                                     None, None, float(nav.TURN_MAX_DEG or 0))
 
 
-def alternates(nav, engine, g, start, end, mandatory, count, require_fra):
+def alternates(nav, g, start, end, mandatory, count, require_fra):
     """La boucle de Nav.alternate_routes par le module : les chemins retenus (avec, pour une arête dont le lien avait déjà servi, la copie au coût
     majoré que Python aurait faite), ou NotImplemented : le moteur Python fait alors le calcul (module écarté, nœud absent du graphe, panne).
     Les réponses du moteur lui-même (budget atteint, garde-fou de temps) sont levées comme Python les lève."""
@@ -127,6 +127,7 @@ def alternates(nav, engine, g, start, end, mandatory, count, require_fra):
     if module is None:
         _state['engine'] = 'python'
         return NotImplemented
+    from . import engine      # ses budgets et garde-fous, lus à l'appel (engine importe ce module : pas d'import circulaire au chargement)
     states_before, last_before = getattr(nav, 'states_total', 0), getattr(nav, 'last_search', None)
     try:
         rg, names, index = convert(module, nav, g)

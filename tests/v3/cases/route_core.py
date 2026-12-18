@@ -140,21 +140,21 @@ def _get(L, path, lan=False):
     return int(head.split(b' ')[1]), json.loads(body or b'null')
 
 
-@case('K1992', 'Route engine, two engines: GET /__setup/route-engine gives the diagnostic of Maintenance the engine used for the alternate routes, whether the Rust core serves and the closed code of the last fallback — to this workstation only, never to the local network or the relay',
+@case('K1992', 'Route engine, two engines: the answer of GET /__setup/workstation carries `routeEngine`, the diagnostic of Maintenance — the engine used for the alternate routes, whether the Rust core serves and the closed code of the last fallback — to this workstation only, never to the local network or in the detection every device reads',
       'K', static=True, tags=('route-core',),
-      rule='Réglages and the ergonomist (18 Dec 2026): a GET verb of its own, `public=\'poste\'`, rust_core.status() as it is; the cause a closed code among four; not in /__setup/status (read by every device)')
+      rule='Réglages and the ergonomist (18 Dec 2026): rust_core.status() as it is, to this workstation only, the cause a closed code among four, not in /__setup/status (read by every device); in /__setup/workstation rather than a verb of its own: launch.py is over its ceiling and only goes down (I65)')
 def k1992(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     import launch as L
     from route_engine import rust_core
-    c.eq(L.ROUTES.get(('GET', '/__setup/route-engine')), ('_get_route_engine', 'poste', False), 'the route is in the table, for this workstation only, never the relay', what='table')
-    st, body = _get(L, '/__setup/route-engine')
-    c.eq((st, sorted(body), body['engine'] in ('rust', 'python'), body['cause'] in rust_core.CAUSES + (None,), isinstance(body['ready'], bool)),
+    st, body = _get(L, '/__setup/workstation')
+    r = (body or {}).get('routeEngine') or {}
+    c.eq((st, sorted(r), r.get('engine') in ('rust', 'python'), r.get('cause') in rust_core.CAUSES + (None,), isinstance(r.get('ready'), bool)),
          (200, ['built', 'cause', 'engine', 'module', 'ready', 'when'], True, True, True), 'the workstation gets status(): the engine, whether the module serves, a closed cause', what='shape')
-    st, body = _get(L, '/__setup/route-engine', lan=True)
-    c.eq(st, 403, 'a device of the local network is refused (the answer carries a path of the workstation)', what='lan')
+    st, body = _get(L, '/__setup/workstation', lan=True)
+    c.eq(st, 403, 'a device of the local network is refused (the answer carries paths of the workstation)', what='lan')
     st, body = _get(L, '/__setup/status')
-    c.eq('module' in json_dump(body), False, 'the detection every device reads does not carry it', what='not in status')
+    c.eq('routeEngine' in json_dump(body), False, 'the detection every device reads does not carry it', what='not in status')
 
 
 def json_dump(x):
