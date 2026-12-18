@@ -53,7 +53,8 @@
         down: false, // le serveur ne répond plus (lanceur arrêté)
         stamp: 's1', // l'empreinte de ce que le lanceur sert (GET /__setup/frame-stamp)
         files: 0, // demandes de fichiers faites au serveur (hors empreinte)
-        stamps: 0 // demandes d'empreinte
+        stamps: 0, // demandes d'empreinte
+        slow: null // { url, ms } : la première lecture de cette adresse tarde (SOG-0957)
       },
       messages = [];
     for (const k of await caches.keys())
@@ -85,6 +86,11 @@
           }));
         }
         net.files++;
+        if (net.slow && u === net.slow.url) { // SOG-0957 : un lanceur lent ou occupé : cette lecture-là, la première seulement, tarde
+          const ms = net.slow.ms;
+          net.slow = null;
+          await sleep(ms);
+        }
         return new Response(`${net.version} ${u}`);
       };
     const src = await (await fetch('../../sw.js', {
@@ -207,6 +213,94 @@
     net.stamp = 's3';
     ck('lanceur de retour, empreinte changée : la version suivante est prise au chargement qui suit', (await lask(L, 'navigate'))
       .startsWith('v4'));
+
+    // 5. poste avec lanceur LENT (SOG-0957, 18 déc. 2026 : après un changement de branche, toutes les dates changent, la relecture des copies dépasse
+    // les 4 s ; la page recevait un mélange d'anciennes et de nouvelles copies — la Carte gardait l'ancien chart_pages.js). Tant que la relecture
+    // n'est pas finie et l'empreinte gardée, la page ne reçoit AUCUN fichier de l'ancienne version : réseau d'abord, la copie gardée au passage.
+    for (const k of await caches.keys())
+      if (k.startsWith('sog-frame-test-')) await caches.delete(k);
+    const S = 'http://127.0.0.1:8001/frame/',
+      sfiles = ['index.html', 'app.js', 'aerodb/aerodb.js', 'aerodb/chart_pages.js'].map(p => S + p),
+      slisteners = {};
+    const sc = await caches.open('sog-frame-test-v1');
+    for (const u of sfiles) await sc.put(u, new Response(`v1 ${u}`));
+    await sc.put(`${S}__sog-frame-stamp`, new Response('s4')); // l'empreinte de la version qu'elles ont : celle d'avant
+    new Function('self', 'fetch', src)({
+      SOG_FRAME_CACHE: 'sog-frame-test-v1',
+      location: new URL(`${S}sw.js`),
+      addEventListener: (type, fn) => slisteners[type] = fn,
+      skipWaiting: async () => {},
+      clients: {
+        claim: async () => {},
+        matchAll: async () => []
+      }
+    }, fakeFetch);
+    const sask = async (url, mode = 'cors') => {
+      const waits = [];
+      let served;
+      slisteners.fetch({
+        request: {
+          url,
+          method: 'GET',
+          mode
+        },
+        respondWith: p => served = p,
+        waitUntil: p => waits.push(p)
+      });
+      const text = await (await served).text();
+      await Promise.all(waits);
+      return text;
+    };
+    const stampOf = async () => (await (await caches.open('sog-frame-test-v1')).match(`${S}__sog-frame-stamp`))?.text();
+    const heldStamp = async want => {
+      for (let i = 0; i < 160 && await stampOf() !== want; i++) await sleep(50);
+      return stampOf();
+    };
+    net.version = 'v5';
+    net.stamp = 's5';
+    net.down = false;
+    net.fail = '';
+    net.files = net.stamps = 0;
+    net.slow = {
+      url: `${S}aerodb/chart_pages.js`,
+      ms: 5000
+    }; // la relecture de cette copie dépasse les 4 s d'attente de la page
+    const spage = await sask(S, 'navigate');
+    ck('lanceur lent : la relecture n’est pas finie quand la page se charge (le cas de la course des 4 s)', net.slow === null &&
+      (await liveText(`${S}aerodb/chart_pages.js`)).startsWith('v1') && await stampOf() !== 's5', `${await liveText(`${S}aerodb/chart_pages.js`)} ${await stampOf()}`);
+    const sother = [await sask(`${S}app.js`), await sask(`${S}aerodb/aerodb.js`), await sask(`${S}aerodb/chart_pages.js`)];
+    ck('lanceur lent : la page chargée est la nouvelle version', spage.startsWith('v5'), spage);
+    ck('lanceur lent : aucun fichier de l’ancienne version n’est servi à la page (app.js, aerodb.js, chart_pages.js)', sother.every(t => t
+      .startsWith(
+        'v5')), JSON.stringify(sother));
+    ck('lanceur lent : la relecture finie, l’empreinte est gardée et toutes les copies sont de la nouvelle version', await heldStamp(
+        's5') === 's5' &&
+      (await Promise.all(sfiles.map(liveText))).every(t => t?.startsWith('v5')), `${await stampOf()} ${JSON.stringify(await Promise.all(sfiles.map(liveText)))}`);
+    net.version = 'v6';
+    net.files = net.stamps = 0;
+    const sagain = await sask(S, 'navigate');
+    await sask(`${S}aerodb/chart_pages.js`);
+    ck('relecture finie : la copie est servie, une seule demande (l’empreinte), aucun fichier redemandé', sagain.startsWith('v5') && net
+      .stamps === 1 &&
+      net.files === 0, `${sagain} empreintes ${net.stamps}, fichiers ${net.files}`);
+    // le lanceur occupé : une relecture échoue en route ; la page est la nouvelle version, ce qui n'a pas pu être relu garde sa copie, l'empreinte
+    // n'est pas gardée ; au chargement suivant (lanceur rétabli) tout est relu
+    net.stamp = 's6';
+    net.version = 'v7';
+    net.fail = `${S}aerodb/aerodb.js`;
+    const bpage = await sask(S, 'navigate');
+    const bchart = await sask(`${S}aerodb/chart_pages.js`),
+      bkept = await sask(`${S}aerodb/aerodb.js`);
+    ck('lanceur occupé : la page est la nouvelle version, l’empreinte n’est pas gardée', bpage.startsWith('v7') && await stampOf() !== 's6',
+      `${bpage} ${await stampOf()}`);
+    ck('lanceur occupé : le fichier qui n’a pas pu être relu garde sa copie, les autres sont de la nouvelle version', bchart.startsWith(
+      'v7') && bkept.startsWith(
+      'v5'), `${bchart} ${bkept}`);
+    net.fail = '';
+    const bback = await sask(S, 'navigate');
+    ck('lanceur rétabli : tout est relu au chargement suivant, l’empreinte est gardée', bback.startsWith('v7') && await heldStamp('s6') ===
+      's6' &&
+      (await Promise.all(sfiles.map(liveText))).every(t => t?.startsWith('v7')), `${await stampOf()} ${JSON.stringify(await Promise.all(sfiles.map(liveText)))}`);
   } catch (e) {
     ck('exception', false, e.stack || String(e));
   }
