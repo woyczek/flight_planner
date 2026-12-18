@@ -21263,3 +21263,89 @@ def a615(c):
     c.until(f"document.querySelector('[data-gh-photo]').textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') === {json.dumps(NOT)} && !document.querySelector('[data-gh-photo]').hidden", timeout=8000, what='the long text takes the clipboard: the photo does not go')
     c.eq([len(c.js('__copied')), c.js('__clip.length')], [1, clips], 'the text was copied and the photo was not', what='text wins')
     c.check_errors()
+
+
+_SG_WHY = """() => { const w = document.querySelector('[data-gh-why]'), s = document.querySelector('[data-send]'), o = document.querySelector('[data-gh-open]');
+  const shown = !!w && !w.hidden && w.getClientRects().length > 0;
+  return { off: [s.disabled, o.disabled], shown, text: shown ? w.textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') : null,
+    described: [s, o].map(b => { const d = b.getAttribute('aria-describedby'); return !!d && !!w && d === w.id }) } }"""
+
+
+@case('A616', 'Help › Signaler, a launcher too old to know the reports: « Send » is off and the ONE grey line says why with the phrase the frame already has for it (`oldLauncher`), in front of the line for an empty text',
+      'A', tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='18 Dec 2026 (the ergonomist, via the Relay: « un bouton éteint sans un mot reste un défaut »; one line at a time, in this order: launcher too old, launcher being checked, empty text, empty title): no new sentence, the key `oldLauncher` with its way out (restart it, the draft is kept)')
+def a616(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation' / 'images').mkdir(parents=True)
+        _sg_launcher(c, root)
+        c.context.route(re.compile(r'/__setup/regen/job'), lambda route: route.fulfill(status=400, content_type='application/json', body=json.dumps({'ok': False, 'status': 400, 'message': 'unknown operation signalement/lire'})))
+        c.open('signaler', docs=LEVEL3 + [['device/usages.json', {}, 'cache'], ['device/keys.json', {'schema': 1}, 'cache'], ['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+        OLD = _sgt('oldLauncher', c.lang)
+        c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-shotscause]').textContent.trim() !== ''", timeout=25000, what='the launcher is known to be too old')
+        c.eq(c.js(_SG_WHY), {'off': [True, True], 'shown': True, 'text': OLD, 'described': [True, True]},
+             'text empty AND launcher too old: the line is the one of the old launcher (it comes first), both buttons point to it', what='old, empty text')
+        c.js("document.querySelector('[data-send]').scrollIntoView({block: 'center'})")
+        c.wait(200)
+        c.shot(f'A616_{c.width}_{c.lang}_lanceur_ancien.png')
+        c.page.fill('[data-title]', 'Le devis')
+        c.page.fill('[data-text]', 'Le devis ne vient pas')
+        c.wait(300)
+        s2 = c.js(_SG_WHY)
+        c.eq([s2['off'][0], s2['text']], [True, OLD], 'title and text typed: « Send » stays off and the line stays the same (the launcher is the cause)', what='old, typed')
+        c.check_errors()
+
+
+@case('A617', 'Help › Signaler, the launcher being checked: the ONE grey line says the existing words of that state (`checking`) only after a second (no blinking for a quick answer), and the line of the empty text comes when the launcher has answered',
+      'A', tags=('signaler',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='18 Dec 2026 (the ergonomist, via the Relay): the second cause, the words of the state by their key, nothing under a second; the sequence is recorded in the page (an init script samples the line every 50 ms) since the case cannot catch the first second by polling')
+def a617(c):
+    import time
+    c.context.add_init_script("""(() => { window.__why = []; let t0 = 0;
+      setInterval(() => { const f = document.querySelector('[data-form]'), w = document.querySelector('[data-gh-why]'); if (!f || !w) return;
+        if (!t0) t0 = performance.now();
+        const v = w.hidden ? '' : w.textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ');
+        if (!window.__why.length || window.__why[window.__why.length - 1][1] !== v) window.__why.push([Math.round(performance.now() - t0), v]) }, 50) })()""")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        (root / 'organisation' / 'images').mkdir(parents=True)
+        _sg_launcher(c, root)
+
+        def slow(route):  # the answer of the launcher to « read the reports » comes after 2.6 s
+            if route.request.method == 'POST' and json.loads(route.request.post_data or '{}').get('verb') == 'lire':
+                time.sleep(2.6)
+            route.fallback()
+        c.context.route(re.compile(r'/__setup/regen/job'), slow)
+        c.open('signaler', docs=LEVEL3 + [['device/usages.json', {}, 'cache'], ['device/keys.json', {'schema': 1}, 'cache'], ['device/signaler.json', {'poste': True, 'mine': [], 'unsent': [], 'draft': {'kind': 'bug', 'title': '', 'text': ''}}, 'cache']])
+        CHECKING, EMPTY = _sgt('checking', c.lang), _sgt('ghOff', c.lang)
+        c.until(f"window.__why.some(x => x[1] === {json.dumps(EMPTY)})", timeout=25000, what='the launcher has answered: the line of the empty text')
+        seq = c.js('window.__why')
+        values = [v for _, v in seq]
+        c.eq(values, ['', CHECKING, EMPTY], 'the line is empty at first, then says « checking » (the existing words), then the line of the empty text once the launcher answered', what='sequence')
+        c.ok(seq[1][0] >= 900, seq, 'the words of the state come after about a second, not at once', what='delay')
+        c.check_errors()
+
+
+@case('A618', 'Help › Signaler with a repository: a text typed and the title empty keep « Send » off and the ONE grey line says to give a title first (the label of the field by its key), then goes when the title is there',
+      'A', tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='18 Dec 2026 (the ergonomist, via the Relay): « Donnez d\'abord un titre pour envoyer le signalement. » ×4, the word « titre » being the label of the field (`fTitle`); only with a repository (without one the title of the ticket is made of the first line of the text)')
+def a618(c):
+    repo = _sg_repo(c)
+    c.open('signaler', docs=LEVEL3 + repo + [['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.until("!!document.querySelector('[data-form]') && document.querySelector('[data-why]').textContent.length > 0", timeout=20000, what='the form with a repository, the channel known')
+    L = ('fr', 'en', 'de', 'es').index(c.lang)
+    NOTITLE = ('Donnez d’abord un titre pour envoyer le signalement.', 'First give a title to send the report.', 'Geben Sie zuerst einen Titel an, um die Meldung zu senden.', 'Indique primero un título para enviar el informe.')[L]
+    c.page.fill('[data-text]', 'Le devis ne vient pas')
+    c.until("!document.querySelector('[data-gh-open]').disabled", timeout=8000, what='the text opens the GitHub buttons')
+    c.eq(c.js(_SG_WHY), {'off': [True, False], 'shown': True, 'text': NOTITLE, 'described': [True, True]},
+         'a text and no title: « Send » is off, the line says to give a title first (the GitHub button is on)', what='no title')
+    c.js("document.querySelector('[data-send]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A618_{c.width}_{c.lang}_sans_titre.png')
+    c.page.fill('[data-title]', 'Le devis')
+    c.until("!document.querySelector('[data-send]').disabled", timeout=8000, what='a title: « Send » on')
+    c.eq([c.js(_SG_WHY)['off'], c.js(_SG_WHY)['shown']], [[False, False], False], 'the title is there: « Send » is on and the line is gone', what='title given')
+    c.page.fill('[data-title]', '')
+    c.until("document.querySelector('[data-send]').disabled", timeout=8000, what='the title emptied: off again')
+    c.eq(c.js(_SG_WHY)['text'], NOTITLE, 'emptied again: the line is back', what='title emptied')
+    c.check_errors()

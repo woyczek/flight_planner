@@ -111,6 +111,10 @@
       'Das Foto geht nicht mit dem Ticket mit: Fügen Sie es auf GitHub von Hand hinzu.',
       'La foto no sale con la incidencia: añádala a mano en GitHub.'
     ],
+    // le titre vide, texte rempli (« Envoyer » reste éteint) : le mot est le libellé du champ (`fTitle`, par son jeton) ; minuscule en français, anglais, espagnol ({low}), le nom garde sa majuscule en allemand ({title})
+    ghNoTitle: ['Donnez d’abord un {low} pour envoyer le signalement.', 'First give a {low} to send the report.',
+      'Geben Sie zuerst einen {title} an, um die Meldung zu senden.', 'Indique primero un {low} para enviar el informe.'
+    ],
     ghCopy: ['Copier le signalement', 'Copy the report', 'Meldung kopieren', 'Copiar el informe'],
     ghCopied: ['Signalement copié.', 'Report copied.', 'Meldung kopiert.', 'Informe copiado.'],
     ghNoCopy: ['Copie impossible : sélectionnez le texte et copiez-le.', 'Could not copy: select the text and copy it.',
@@ -1259,6 +1263,7 @@ ${full}`, MAX_TEXT) : full
     }
     const ui = {
       ch: null, // 'poste' | 'poste-off' | 'pilote' | 'old'
+      late: false, // la vérification du lanceur dure depuis plus d'une seconde : sa ligne n'est dite qu'alors (pas de clignotement)
       shots: [], // les fichiers choisis (poste)
       pshots: [], // les photos RÉDUITES (un pilote, sans lanceur) : { name, bytes, type, w, h }
       reducing: false,
@@ -1312,7 +1317,7 @@ ${full}`, MAX_TEXT) : full
           <label class="f-check"><input type="checkbox" data-wc checked> ${esc(t(T.notedJoin))}</label></div>
         <div class="f-sg-shots" data-shotsbox><div class="f-field"><span data-shotslabel>${esc(t(T.shots))}</span><div class="f-row"><button type="button" data-shotspick disabled>${esc(t(T.shotPick))}</button><input type="file" data-shots hidden accept="image/png,image/jpeg,image/webp" multiple></div></div><p class="f-muted" data-shotscause hidden></p><p class="f-muted" data-shotspaste hidden>${esc(t(T.shotsPaste))}</p><p class="f-muted f-sg-shotlist" data-shotslist></p><p class="f-muted" data-shotsnote>${esc(t(T.shotsNote))}</p></div>
         <p class="f-muted" data-shotsinfo hidden></p>
-        <p class="f-muted" id="sgGhWhy" data-gh-why>${esc(t(T.ghOff))}</p>
+        <p class="f-muted" id="sgGhWhy" data-gh-why hidden></p>
         <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send aria-describedby="sgGhWhy" disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
         <div data-gh><p class="f-muted" data-gh-photo role="status" hidden></p><div class="f-row"><button type="button" data-gh-open aria-describedby="sgGhWhy" disabled>${esc(t(T.ghOpen))}</button></div>
           <p class="f-muted" data-gh-public>${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy aria-describedby="sgGhWhy" disabled>${esc(t(T.ghCopy))}</button></div></div>
@@ -1420,10 +1425,17 @@ ${full}`, MAX_TEXT) : full
       const full = !!d.text.trim(); // le titre du ticket se fait tout seul, de la première ligne du texte
       for (const b of view.querySelectorAll('[data-gh] button'))
         if (b.disabled === full) b.disabled = !full;
-      const why = $(
-        '[data-gh-why]'
-      ); // la cause UNE fois, au-dessus de « Envoyer » (avec dépôt) et des deux boutons GitHub, éteints tant que le texte est vide
-      if (why.hidden !== full) why.hidden = full;
+      // la cause UNE fois, au-dessus de « Envoyer » (avec dépôt) et des deux boutons GitHub : une seule ligne à la fois, dans cet ordre : lanceur trop ancien (sa phrase), lanceur en vérification
+      // depuis plus d'une seconde (son mot), texte vide, titre vide avec un texte rempli (avec un dépôt : sans, le titre se fait tout seul)
+      const label = t(T.fTitle),
+        whyText = ui.ch === 'old' ? t(T.oldLauncher) : chk ? ui.late ? t(T.checking) : '' : !full ? t(T.ghOff) : ui.repo && !d.title
+        .trim() ? t(T.ghNoTitle, {
+          title: label,
+          low: label.toLowerCase()
+        }) : '',
+        why = $('[data-gh-why]');
+      if (why.hidden !== !whyText) why.hidden = !whyText;
+      if (why.textContent !== whyText) why.textContent = whyText;
     };
     const paint = () => {
       if (mount.signal.aborted) return; // un montage plus récent a pris la place : celui-ci n'écrit plus rien
@@ -1648,6 +1660,7 @@ ${full}`, MAX_TEXT) : full
       } else ui.src = 'local';
     };
     let qTimer = 0,
+      lateTimer = 0,
       qSeq = 0;
     /** La recherche, 300 ms après la dernière frappe dans son champ : le verbe sur le poste (le texte entier, côté lanceur), les signalements de l'appareil sinon. */
     const runSearch = async () => {
@@ -2422,6 +2435,7 @@ ${full}`, MAX_TEXT) : full
     });
     mount.signal.addEventListener('abort', () => {
       clearTimeout(qTimer);
+      clearTimeout(lateTimer);
       sweepThumbs(true);
     });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushDraft(), {
@@ -2441,6 +2455,12 @@ ${full}`, MAX_TEXT) : full
       ui.rm = rm;
       paintList();
     });
+    // un minuteur d'AFFICHAGE, pas de rattrapage : la ligne de la vérification du lanceur ne vient qu'après une seconde (elle ne doit pas clignoter pour une réponse rapide) ; une réponse l'a déjà rendu inutile
+    lateTimer = setTimeout(() => {
+      if (ui.ch !== null) return;
+      ui.late = true;
+      paintTyping();
+    }, 1000);
     check();
   }
   /** La fiche d'un signalement (#signaler?sig=SIG-…, SOG-0410), dans le même écran : sorte, état, titre, contexte noté, texte, captures (leurs noms), fiche liée et réponse ;
