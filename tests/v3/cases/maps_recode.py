@@ -15397,7 +15397,7 @@ def _d418(c, o):
     # the runway chosen is one the bench draws (the ergonomist, 18 Dec 2026: « Départ : piste 32 » under a drawing of 05/23 made the eye judge on an inconsistency)
     rwy = '32' if not o.get('runways') or '32' in o['runways'] else o['runways'][0]
     f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy}, 'arr': {}})
-    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False,
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']] + list(o.get('docs', ())), flight=False, airfields=True, wait=False,
            aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
                        'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
     c.ready('maps', sheet=True)
@@ -15408,9 +15408,9 @@ def _d418(c, o):
       S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true), launcherState: () => 'up',   // a workstation with its launcher (SOG-0961: the links to Cartes)
         // real_found (K2007, K2009): the launcher of the FRAME, the one of the workstation (the test launcher answers at its door) — never a second, fake one
         // without info(), which made the card say « pas de lanceur ici » while the tracks came through the launcher (the ergonomist, 18 Dec 2026)
-        launcher: o.real_found ? S.ctx.launcher : { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
-      A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;
-      A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };
+        launcher: o.real_found || o.real_relu ? S.ctx.launcher : { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
+      if (!o.real_vfr) A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;   // real_vfr: the REAL vfrRoutes, reading sia/vfr/LFXA.json of the data (K2014)
+      if (!o.real_relu) A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };   // real_relu: the REAL vacTraces, through the test launcher (K2011)
       if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };   // real_found: the REAL vacFound, through the test launcher (K2009)
       window.__d425 = [];
       // D425: the real chart_pages.circuits (acceptCircuits revalidates) on the answer of the launcher; only the transport is replaced (the fake launcher of the
@@ -19695,9 +19695,10 @@ def k2005(c):
     c.check_errors()
 
 
-def _real_pages(corners=None):
+def _real_pages(corners=None, reviewed=None):
     """The answer of the launcher to base/charts { action: 'page', icao: 'LFXA' }, built by its REAL reader (tools) from an invented index: one VAC page of LFXA,
-    calibrated (K2009, K2007); `corners`: the place of its calage (by default that of the reader's cases, far from LFXA)."""
+    calibrated (K2009, K2007); `corners`: the place of its calage (by default that of the reader's cases, far from LFXA). `reviewed` (K2011): the traces the author
+    reviewed on that VAC (records of tools/aero_traces.py), written in traces.json beside the index — then (the page answer, the answer to { action: 'traces' })."""
     import tempfile
     from cases import chart_pages as CP
     A = CP._mod()
@@ -19714,16 +19715,25 @@ def _real_pages(corners=None):
                                 'georef': dict(CP._AUTO_GEOREF, **({'corners': corners} if corners else {})), 'cycle': '2026-11-26', 'bytes': 1000})]
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(CP.raw(A, CP.document(A, pages)))
-        return read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
+        page = read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
+        if reviewed is None:
+            return page
+        import aero_traces as AT
+        doc = {'schema': AT.SCHEMA, 'built': '2026-12-18T10:00:00Z', 'builder': AT.BUILDER, 'inputs': {}, 'refused': [],
+               'aerodromes': {'LFXA': {'charts': {'VAC': {'sha256': CP.sha('k2009'), 'aircraft': 'fixed', 'traces': reviewed}}}},
+               'census': {'LFXA': {'saved': 1, 'charts': {'VAC': {'sha256': CP.sha('k2009'), 'reviewed': True}}}}}
+        with open(d.path(*AT.FOLDER, AT.NAME), 'w', encoding='utf-8') as f:
+            json.dump(doc, f)
+        return page, read(CP._Job(), {'action': 'traces', 'icao': 'LFXA'}, {'data': d.root})
     finally:
         D.ROOT = saved
         d.close()
 
 
-def _k2009_launcher(c, page_answer, traces):
+def _k2009_launcher(c, page_answer, traces, relu=None):
     """A TEST launcher at the door of the page (c.context.route on /__setup/, never a real one): its status, and the jobs of base/charts — `page` answers `page_answer`
     (built by the REAL reader of the launcher), `candidates` answers `traces` (the tracks the reader found, in points of the page), anything else is refused. Returns
-    the actions asked."""
+    the actions asked. `relu` (K2011): the answer to { action: 'traces' } (the traces the author reviewed, built by the REAL reader of the launcher)."""
     import urllib.parse
     from cases import fuel as F
     st = {'posts': [], 'asked': []}
@@ -19742,7 +19752,8 @@ def _k2009_launcher(c, page_answer, traces):
             post = st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
             a = (post.get('args') or {}).get('action')
             st['asked'].append(a)
-            res = page_answer if a == 'page' else {'ok': True, 'state': 'ok', 'traces': traces} if a == 'candidates' else {'ok': False, 'reason': 'unknown-action'}
+            res = page_answer if a == 'page' else {'ok': True, 'state': 'ok', 'traces': traces} if a == 'candidates' else relu if a == 'traces' and relu else \
+                {'ok': False, 'reason': 'unknown-action'}
             body = {'id': i or 'j0', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
         else:
             return route.fulfill(status=404, content_type='application/json', body='{}')
@@ -19918,4 +19929,54 @@ def k2010(c):
     # the other elements keep the tag: the hands read (an epoch not validated) with the schema
     _, _, _, tags = _k1924(c, {'xml': _D418_XML('left'), 'vac': _vac(('05', 'md', ['MD']))})
     c.eq(tags, ['VFR, à vérifier'], 'the hands read beside the schema: « VFR, à vérifier » (the reading has its verdict to give)', what='hands')
+    c.check_errors()
+
+
+@case('K2011', 'The traces the author REVIEWED on a VAC arrive on the Map by the real path: the real aerodb.vacTraces (no stub), a test launcher that answers the pages '
+      'and the reviewed traces of the aerodrome (both built by the REAL reader of the launcher, tools/aero_traces.py), an invented circuit judged good — the Map '
+      'draws it SOLID (« Tracé VFR relu »), with its hand, and the card says it reviewed',
+      'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (the functions the benches always replace): « vacTraces sur la Carte : en PREMIER — le vrai vacTraces, un lanceur d\'essai, '
+           'des tracés inventés jugés bons ; la Carte les dessine en plein ; le banc reçoit le même garde que pour vacFound »')
+def k2011(c):
+    # a right-hand circuit of runway 23, reviewed by the author, in [lon, lat] (downwind 1 km NW, base, final to the threshold 23)
+    seg = [[-0.7257, 46.3969], [-0.6859, 46.4208], [-0.6774, 46.4140], [-0.6872, 46.4081]]
+    rec = {'id': 'LFXA:VAC:auto-p1-C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['23'], 'hand': 'MD', 'altitudeFt': 1200, 'heightFt': None, 'page': 1,
+           'segments': [seg], 'arrows': []}
+    page, relu = _real_pages([[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]], [rec])
+    c.eq([relu.get('ok'), relu.get('state'), [ch['state'] for ch in relu.get('charts', [])]], [True, 'ok', ['ok']],
+         'the real reader of the launcher: the reviewed traces of a CURRENT VAC of LFXA', what=str({k: relu[k] for k in relu if k != 'charts'}))
+    st = _k2009_launcher(c, page, [], relu)
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_relu': True})
+    c.until("() => { const t = window.__mp.S.traces?.get('LFXA'); return !!t && t !== 'loading' }", timeout=8000, what='the answer of the real vacTraces')
+    got = c.js("""async () => { const C = await import('/modules/maps/circuits.js'); return C.tracesOf('LFXA').map(t => [t.id, t.kind, t.hand, t.runways]) }""")
+    c.eq(got, [['LFXA:VAC:auto-p1-C1', 'circuit', 'right', ['23']]], 'the reviewed trace arrives on the Map (red before the guard: the bench\'s vacTraces, nothing)',
+         what=str(got))
+    c.ok('traces' in st['asked'], str(st['asked']), 'asked of the test launcher: the reviewed traces', what='asked')
+    strokes = c.js(_K1968_DRAW.replace("icao, true)", "icao, false)"), 'LFXA')   # a reviewed trace is drawn at the turn of the sequences (under = false)
+    c.ok(strokes['solid'] > 0 and strokes['hollow'] == 0, str(strokes), 'drawn SOLID, the stroke of a reviewed trace', what='drawn')
+    lines = c.js(_D418_LINES)
+    c.ok(any(x[0] == 'read' for x in lines), str(lines), 'the card says the circuit reviewed on the VAC', what='card')
+    _d418_shots(c, 'K2011_relu')
+    c.check_errors()
+
+
+@case('K2014', 'The compilation of the VACs reaches the Map by the real path: the real aerodb.vfrRoutes (no stub) reads sia/vfr/LFXA.json of the data folder (an '
+      'invented compilation: one reporting point of the VAC), the Map draws the point and says it extracted — « VFR, à vérifier » and the sentence of the card',
+      'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (the functions the benches always replace): « vfrRoutes : un cas par le vrai chemin, comme vacFound et vacTraces » — every bench '
+           'of the Map replaced aerodb.vfrRoutes; an invented compilation')
+def k2014(c):
+    pt = {'code': 'XA', 'vrp': None, 'lat': 46.42, 'lon': -0.72, 'role': 'reporting_point', 'origin': 'published', 'page': 1, 'text': '', 'restrictions': []}
+    comp = {'ad': 'LFXA', 'routes': [], 'points': [pt], 'analysis': {}}
+    _d418(c, {'runways': ['05', '23'], 'real_vfr': True, 'docs': [['sia/vfr/LFXA.json', comp, 'reference']]})
+    c.until("() => window.__mp.S.vfr?.get('LFXA') && window.__mp.S.vfr.get('LFXA') !== 'loading'", timeout=8000, what='the answer of the real vfrRoutes')
+    got = c.js("() => (v => v && [v.ad, (v.points || []).map(p => p.code)])(window.__mp.S.vfr.get('LFXA'))")
+    c.eq(got, ['LFXA', ['XA']], 'the compilation read by the real vfrRoutes from the data folder (red before the guard: the bench\'s answer)', what=str(got))
+    c.js(_DCT_HOOK)
+    c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1200)
+    tx = c.js("() => window.__tx")
+    c.ok('XA' in tx and 'VFR, à vérifier' in tx, str(tx[:40]), 'the point XA written on the Map and the tag « VFR, à vérifier »', what='drawn')
+    _d418_shots(c, 'K2014_vfr')
     c.check_errors()
