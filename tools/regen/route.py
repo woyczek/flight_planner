@@ -5,7 +5,7 @@ Le moteur est RouteSim 2 (tools/route_engine : engine, fra, procedures, flight_p
   · `route/compute` { dep, arr, route?, via?, fl, date?, mode?, radius?, dep_runway?, arr_runway?, speed_kt?, terminal_speed_kt?, climb_fpm?, descent_fpm?, allow_levels?, alternatives?, alternative_levels?, enable_fra?,
     level_strategy? } (demande FERMÉE : tout autre champ est refusé, voir route_engine/plan.py check_request ; le contrat de sortie est dans frame/aerodb/INTEGRATION.md « Route computation ») : le plan (route calculée ou
     contrôlée, segments avec leur état, mentions RAD, profil vertical, alternatives) sur la base AeroDB du poste (data/sia/base, data/proc) et les fichiers compilés data/route/rad.json.gz et fra.json.gz.
-    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null } ou { ok: False, reason: 'no-rad' | 'invalid' | 'failed', message }.
+    Résultat { ok: True, plan, rad: { title, start } | null, fra: { start } | null, noRad?: true } ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD sur ce poste, la route est calculée SANS contrôle RAD (jamais refusée).
   · `route/import-rad` { dry?: vrai (par défaut), books?: [{ name, size }] } : lit les classeurs RAD (RAD_<cycle>_v….xlsx) et les points FRA (eurocontrol-airac-<cycle>-fra-points-….xlsx) de Téléchargements (comme base/pickup : le plan
     montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE dans data/route/rad.json.gz et data/route/fra.json.gz (un cycle du classeur remplace le même cycle ;
     les autres restent : une donnée compilée n'est jamais purgée), UN commit. Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
@@ -24,6 +24,7 @@ if TOOLS not in sys.path:
 import regen_jobs  # noqa: E402  (le socle : commit_outputs, merge_pending, inside)
 
 MAX_BOOKS = 12
+_STAND_IN = []      # [dossier, fichier] : l'unique livre vide de ce processus (voir _book)
 BOOK_MAX = 64 * 1024 * 1024
 DATA_REL = ('route',)
 
@@ -31,6 +32,26 @@ DATA_REL = ('route',)
 def _paths(data):
     folder = os.path.join(data, *DATA_REL)
     return os.path.join(folder, 'rad.json.gz'), os.path.join(folder, 'fra.json.gz')
+
+
+def _book(rad_file):
+    """(le fichier à lire, sans_rad) : le livre RAD du poste s'il y est ; SANS livre, un livre VIDE (la liste vide : aucun classeur ne couvre la date, le moteur le sait déjà et dit « contrôle RAD indisponible »)
+    posé dans un dossier temporaire PRIVÉ hors de data/ (un seul par processus, supprimé à sa sortie : le chemin reste le même, le contexte gardé du moteur aussi). Le moteur n'est pas touché : il ouvre
+    toujours un fichier. Le calcul sans RAD n'est jamais refusé ; sa réponse porte `noRad: true` (route/compute) et sa clé de cache n'est pas celle d'un calcul contrôlé."""
+    if os.path.isfile(rad_file):
+        return rad_file, False
+    if not _STAND_IN or not os.path.isfile(_STAND_IN[1]):
+        import atexit
+        import gzip
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp(prefix='sog-norad-')
+        atexit.register(shutil.rmtree, folder, True)
+        path = os.path.join(folder, 'rad.json.gz')
+        with gzip.open(path, 'wt', encoding='utf-8') as f:
+            f.write('[]')
+        _STAND_IN[:] = [folder, path]
+    return _STAND_IN[1], True
 
 
 # ----------------------------------------------------------------------------------------------------------------------- route/compute
@@ -57,9 +78,10 @@ def compute(job, args, ctx):
         return _parity(job, args, ctx)
     info, req = _nat_before(args, data, ctx)      # SOG-0394 lot C : la source des routes NAT est relue AVANT la réponse (et avant la clé du cache : l'empreinte change à l'écriture) quand rien ne couvre le passage du vol
     k = sig = None
-    if os.path.isfile(rad_file) and not regen_jobs.merge_pending(ctx):
+    if not regen_jobs.merge_pending(ctx):
+        book, no_rad = _book(rad_file)      # sans livre RAD : un calcul NON contrôlé, gardé sous une autre clé (un livre importé ensuite ne le sert jamais)
         try:
-            k, sig = RC.key(args), RC.signature(data, rad_file, fra_file if os.path.isfile(fra_file) else None)
+            k, sig = RC.key({**args, 'noRad': True} if no_rad else args), RC.signature(data, book, fra_file if os.path.isfile(fra_file) else None)
         except (OSError, ValueError, TypeError):
             k = sig = None
     if k:
@@ -76,14 +98,13 @@ def compute(job, args, ctx):
 
 
 def _parity(job, args, ctx):
-    """route/compute { action: 'parity', adep, adest, fl, date? } : { ok: True, parity: 'odd' | 'even' | 'undecided', track_mag, margin, cut, zone, why } (route_engine/level_rule.py parity) ou { ok: False, reason: 'no-rad' | 'invalid' | 'failed', message }."""
+    """route/compute { action: 'parity', adep, adest, fl, date? } : { ok: True, parity: 'odd' | 'even' | 'undecided', track_mag, margin, cut, zone, why } (route_engine/level_rule.py parity) ou { ok: False, reason: 'invalid' | 'failed', message } (jamais refusée faute de RAD : elle n'en dépend pas)."""
     from route_engine import plan
     data = ctx['data']
     rad_file, fra_file = _paths(data)
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
-    if not os.path.isfile(rad_file):
-        return {'ok': False, 'reason': 'no-rad', 'message': 'no RAD imported on this workstation: import the EUROCONTROL RAD workbooks first (job route/import-rad)'}
+    rad_file, _no_rad = _book(rad_file)      # the level series of the direct track does not depend on the RAD: no mark, never refused
     try:
         return plan.parity(args, data, rad_file, fra_file if os.path.isfile(fra_file) else None)
     except ValueError as e:
@@ -133,8 +154,7 @@ def _compute_fresh(job, args, ctx):
     rad_file, fra_file = _paths(data)
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
-    if not os.path.isfile(rad_file):
-        return {'ok': False, 'reason': 'no-rad', 'message': 'no RAD imported on this workstation: import the EUROCONTROL RAD workbooks first (job route/import-rad)'}
+    rad_file, no_rad = _book(rad_file)
     job.step('route : lecture de la base et calcul', 0, 1, 'calcul')
     from route_engine import view
     screen = 'action' in args                                          # la forme de l'écran de Carburant (view.py), sinon celle du moteur (plan.py)
@@ -147,11 +167,12 @@ def _compute_fresh(job, args, ctx):
         return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
     except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:       # le moteur est une approximation de simulation : une donnée imprévue est dite, jamais une exception muette
         return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
+    mark = {'noRad': True} if no_rad else {}      # without a RAD book the answer SAYS so (the engine adds its own issue « contrôle RAD indisponible »): never a result that looks checked
     if screen:
-        return view.to_view(res, request, include_raw=bool(args.get('raw')))
+        return {**view.to_view(res, request, include_raw=bool(args.get('raw'))), **mark}
     p = res['primary']
     rad = p.get('rad_source') or {}
-    return {'ok': True, 'plan': res, 'rad': {'title': rad.get('title'), 'start': rad.get('start')} if rad else None, 'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None}
+    return {'ok': True, 'plan': res, 'rad': {'title': rad.get('title'), 'start': rad.get('start')} if rad else None, 'fra': {'start': (p.get('fra_source') or {}).get('start')} if p.get('fra_source') else None, **mark}
 
 
 # ----------------------------------------------------------------------------------------------------------------------- route/levels
@@ -209,19 +230,18 @@ def _keep_level(data, args, level, sig, row):
 
 def levels(job, args, ctx):
     """route/levels : le calcul de tête à chaque niveau demandé, en un appel (voir route_engine/plan.py levels) : { ok: True, levels: [{ fl, points: [{ id, lat, lon }] (celui de route/compute), ok, valid, status, distance_nm, route, connector, reason, errors, states, interrupted }], first_valid, stopped, asked }
-    ou { ok: False, reason: 'no-rad' | 'invalid' | 'failed', message } ; `levels` : de 1 à 12 entiers, dans l'ordre des préférences de l'appelant ; `first_valid` : on s'arrête au premier niveau valide (une route trouvée, un contrôle sans erreur, aucune limite de raccord dépassée)."""
+    ou { ok: False, reason: 'invalid' | 'failed', message } ; `noRad: true` : aucun livre RAD, chaque niveau est calculé SANS contrôle RAD ; `levels` : de 1 à 12 entiers, dans l'ordre des préférences de l'appelant ; `first_valid` : on s'arrête au premier niveau valide (une route trouvée, un contrôle sans erreur, aucune limite de raccord dépassée)."""
     from route_engine import plan, view
     data = ctx['data']
     rad_file, fra_file = _paths(data)
     if regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): the data may be incomplete; "Synchronise" settles it'}
-    if not os.path.isfile(rad_file):
-        return {'ok': False, 'reason': 'no-rad', 'message': 'no RAD imported on this workstation: import the EUROCONTROL RAD workbooks first (job route/import-rad)'}
+    rad_file, no_rad = _book(rad_file)
     wanted = args['levels']
     from route_engine import results_cache as RC
     k = sig = None
     try:      # SOG-0557 : une demande identique (même vol, même date, mêmes niveaux, même état des données) rend le résultat gardé ; il s'éteint à la fin du jour UTC (les routes NAT du jour), à un changement de la base ou du code du moteur (la signature de results_cache), et seuls les appels COMPLETS sont gardés
-        k, sig = RC.key({'verb': 'levels', **args}), RC.signature(data, rad_file, fra_file if os.path.isfile(fra_file) else None)
+        k, sig = RC.key({'verb': 'levels', **args, **({'noRad': True} if no_rad else {})}), RC.signature(data, rad_file, fra_file if os.path.isfile(fra_file) else None)
     except (OSError, ValueError, TypeError):
         k = sig = None
     if k:
@@ -244,7 +264,7 @@ def levels(job, args, ctx):
     except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:
         return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
     job.step('route : niveaux', len(res['levels']), len(wanted), 'niveau')
-    out = dict(res, ok=True, kept=[r['fl'] for r in res['levels'] if r['fl'] in known])
+    out = dict(res, ok=True, kept=[r['fl'] for r in res['levels'] if r['fl'] in known], **({'noRad': True} if no_rad else {}))
     if k and res.get('stopped') in ('end', 'first-valid') and not any(r.get('interrupted') for r in res['levels']):
         meta = RC.store(data, k, sig, out, until=RC.day_end())
         if meta:

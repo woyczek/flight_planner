@@ -6166,7 +6166,8 @@ def k103(c):
         ctx = {'data': data, 'secrets': td}
         run = lambda r: fn(RJ.Job('route', 'compute', {}, author='TST'), r, ctx)
         r = run(req)
-        c.eq((r['ok'], r['reason']), (False, 'no-rad'), 'no RAD imported on the workstation: said, with the way out (route/import-rad)', what='no rad')
+        c.eq((r['ok'], r['noRad'], r['plan']['primary']['status'].startswith('CONTR'), r['rad']), (True, True, True, None),
+             'no RAD imported on the workstation (SOG-0954 repli, K1977): the route is CALCULATED without the RAD control, the answer says `noRad: true` and the plan is only « partial » (never refused)', what='no rad')
         rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
         RF.write_xlsx(rad, RF.rad_sheets())
         I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(rad)[1]]))
@@ -6203,6 +6204,82 @@ def k103(c):
     c.eq((len(pb['legs']), len(pb['issues']), len(pb['rad']), pb['rad_count'], len(pb['report']), len(pb['route']), sorted(pb['truncated']), 'headers' in pb['rad'][0], len(b['alternatives'])), (800, 300, 1500, 1600, 120000, 4000, ['issues', 'legs', 'rad'], False, 3),
          'bounded: 800 segments, 300 checks, 1 500 RAD mentions (SOG-0401: the whole list up to this bound, the total said, no repeated headers), the texts, three alternatives', what='bounded')
     c.eq((len(b['alternative_failures']), len(b['alternative_failures'][0]), len(b['alternative_attempts']), len(b['alternative_attempts'][0]['errors'])), (40, 4000, 40, 10), 'and the failures and the attempts', what='failures')
+
+
+def _norad_scene(td):
+    """data/ with the small base and NO RAD book (the road K103 goes), the job and a way to put a RAD book there."""
+    import os
+    RJ = _regen()
+    import route_fixture as RF
+    from route_engine import import_books as I
+    data = os.path.join(td, 'data')
+    os.makedirs(data)
+    RF.make_base(data)
+
+    def add_rad():
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets())
+        I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(rad)[1]]))
+    return RJ, data, {'data': data, 'secrets': td}, add_rad
+
+
+@case('K1977', 'Route computation without a RAD book (SOG-0954, the ergonomist\'s green light of 18 Dec 2026): `route/compute` and `route/parity` never refuse « no-rad » — the engine is given an EMPTY book in a private temporary folder OUTSIDE data/, the answer says `noRad: true`, a result without control is kept under its own key and never served once a RAD is imported',
+      'K', static=True, tags=('route', 'rad'),
+      rule='SOG-0954 (the relay, 18 Dec 2026, the ergonomist: no word of the user requires the RAD to calculate; the rule of 14 Dec, a partial result today with a warning): engine.py and plan.py are not touched; the reason `no-rad` is no longer a refusal; the cache tells the two apart; nothing is written in data/route')
+def k1977(c):
+    import os
+    import tempfile
+    req = {'dep': 'LFPO', 'arr': 'EIDW', 'route': 'LFPO SITET KEPAD EIDW', 'fl': 90, 'date': '2026-11-09T12:00', 'enable_fra': False}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        RJ, data, ctx, add_rad = _norad_scene(td)
+        fn = RJ.REGISTRY[('route', 'compute')][0]
+        run = lambda r: fn(RJ.Job('route', 'compute', {}, author='TST'), r, ctx)
+        r = run(req)
+        p = r['plan']['primary']
+        c.eq((r['ok'], r['noRad'], r['rad'], p['route']), (True, True, None, 'LFPO DCT OLZOM A1 SITET A1 KEPAD A1 BOYNE DCT EIDW'), 'without a RAD book the route is calculated and the answer says `noRad: true`; no RAD book is quoted', what='calculated')
+        c.ok(any('contrôle RAD indisponible' in i['text'] for i in p['issues']) and p['status'].startswith('CONTR'), str(p['status']) + str([i['text'] for i in p['issues']]),
+             'the engine\'s own issue « contrôle RAD indisponible » is there and the status is « partial » (never a result that looks checked)')
+        c.eq(os.path.exists(os.path.join(data, 'route')), False, 'nothing is written in data/route: the empty book is NOT a file of the data (it lives in a private temporary folder)', what='data untouched')
+        folder, stand = fn.__globals__['_STAND_IN']      # the module the registry loaded
+        c.ok(os.path.isfile(stand) and os.path.commonpath([os.path.abspath(folder), os.path.abspath(td)]) != os.path.abspath(td), folder, 'the empty book is in a temporary folder outside the data folder')
+        r1 = run(req)
+        c.eq((r1['noRad'], r1['cache']['hit']), (True, True), 'the same request again: the kept result, still marked `noRad: true`', what='kept')
+        add_rad()
+        r2 = run(req)
+        c.eq(('noRad' in r2, r2['cache']['hit'], r2['rad'] is not None, r2['plan']['primary']['status']), (False, False, True, r2['plan']['primary']['status']),
+             'a RAD imported afterwards: the result kept without control is NOT served (another key), the plan is calculated again and checked, no `noRad`', what='after import')
+        c.ok('contrôle RAD indisponible' not in str([i['text'] for i in r2['plan']['primary']['issues']]), 'issue still there', 'the issue « contrôle RAD indisponible » is gone with a RAD that covers the date')
+        os.remove(os.path.join(data, 'route', 'rad.json.gz'))
+        r3 = run(req)
+        c.eq((r3['noRad'], r3['cache']['hit']), (True, True), 'the RAD gone again: the result without control is the kept one, never the checked one', what='gone')
+        src = (ROOT / 'tools' / 'regen' / 'route.py').read_text(encoding='utf-8')
+        c.eq(src.count("'no-rad'"), 0, 'the reason `no-rad` is gone from the jobs of route.py (no refusal for want of a RAD book)', what='no refusal')
+
+
+@case('K1978', 'Route computation without a RAD book (SOG-0954): `route/levels` calculates every level without the RAD control (`noRad: true`, a key of its own, the levels kept one by one are those of the same state), `route/compute { action: parity }` answers (it never depended on the RAD)',
+      'K', static=True, tags=('route', 'rad'),
+      rule='SOG-0954 (the relay, 18 Dec 2026): the three jobs of tools/regen/route.py accept the absence of the book; the level « Auto » of Carburant is no longer refused for want of a RAD')
+def k1978(c):
+    import os
+    import tempfile
+    base = {'action': 'levels', 'adep': 'LFPO', 'adest': 'EIDW', 'date': '2026-11-09T12:00', 'enable_fra': False}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        RJ, data, ctx, add_rad = _norad_scene(td)
+        fn = RJ.REGISTRY[('route', 'levels')][0]
+        run = lambda a: fn(RJ.Job('route', 'levels', {}, author='TST'), a, ctx)
+        args = {k: v for k, v in base.items() if k != 'action'}
+        args['levels'] = [90, 110]
+        r = run(args)
+        c.eq((r['ok'], r['noRad'], [x['fl'] for x in r['levels']], r['stopped']), (True, True, [90, 110], 'end'), 'two levels asked without a RAD book: both calculated, `noRad: true`', what='levels')
+        c.ok(all(isinstance(x.get('points'), list) for x in r['levels']), str(r['levels'])[:200], 'each level carries its points (the same rows as with a RAD)')
+        r2 = run(args)
+        c.eq((r2['noRad'], r2['cache']['hit']), (True, True), 'the same call again: kept, still marked `noRad: true`', what='kept')
+        add_rad()
+        r3 = run(args)
+        c.eq(('noRad' in r3, r3['cache']['hit'], r3['kept']), (False, False, []), 'a RAD imported: not the kept answer of the state without control, no level read from the old entries, no `noRad`', what='after import')
+        os.remove(os.path.join(data, 'route', 'rad.json.gz'))
+        pr = RJ.REGISTRY[('route', 'compute')][0](RJ.Job('route', 'compute', {}, author='TST'), {'action': 'parity', 'adep': 'LFPO', 'adest': 'EIDW', 'fl': 90, 'date': '2026-11-09T12:00:00Z'}, ctx)
+        c.eq((pr['ok'], pr.get('reason'), 'noRad' in pr), (True, None, False), 'the series of levels of the direct track is answered without a RAD book (it never depended on it), with no mark', what='parity')
 
 
 @case('K104', 'Airway direction (SOG-0078): the SIA (Rsu codeDir), AIXM 5.1 (RouteAvailability direction) and X-Plane (earth_awy sens) readers give `dir`, one-way segments are not both ways', 'K', tags=('aerodb',), phone=False,
