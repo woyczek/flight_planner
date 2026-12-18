@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: a runway number or a hand arrow is never drawn beside nothing** (SOG-0957, the ergonomist, 18 Dec 2026). Wherever one is drawn, the runway band is drawn too, from threshold to threshold, under the route; from zoom 13 with a ground file, the ground layer keeps painting it alone. Case K1927.
+
 - **Map: the card speaks of the found tracks in their own words** (SOG-0957, the ergonomist, 18 Dec 2026). When they are the only thing to check, it says « Tracés extraits de la carte VAC, à vérifier : la carte VAC fait foi. », in four languages; beside another extracted element, the whole sentence stays. Case K1926.
 
 - **Map: the hand arrow takes the ink of its aircraft family** (SOG-0957 (d), the ergonomist, 18 Dec 2026). The same table as the traces: dark for the aeroplane, green for the helicopter. The family comes from the reviewed trace, else from the VAC row of that runway and hand; the aeroplane by default. Case K1925.

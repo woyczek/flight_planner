@@ -69,6 +69,7 @@ import {
   rwyInk,
   stripsOf,
   paintStrips,
+  rawCtx,
   distSeg,
   inside,
   groundShown,
@@ -249,6 +250,21 @@ async function retry(icao) {
 
 /** Les bandes de piste des terrains `icaos` de la Carte : stripsOf (ground_paint.js) sur les pistes lues (S.runways). */
 export const runwayStrips = (icaos, toC) => stripsOf(icaos, toC, icao => S.runways?.get(icao) || []);
+/** SOG-0957 (l'ergonome, 18 déc. 2026 : « là où un numéro de seuil, un vecteur ou une flèche de main est dessiné, la piste l'est aussi ») : les bandes des terrains `icaos`
+ *  (ceux dont la Carte dessine les pistes, draw.js), sur leurs seuils connus (S.runways : jamais une position devinée) — jamais deux fois : un terrain dont la couche du sol
+ *  peint déjà la bande (`gnd.shown`, à partir du zoom 13 avec un fichier de sol) est laissé. Peintes DERRIÈRE ce qui est déjà posé (« destination-over », la route du pilote
+ *  reste dessus), sur le contexte brut, comme la bande du sol (paintGround). Les bandes peintes restent dans S.rwBands (les cas). */
+export function paintRunwayBands(c, toC, icaos, gnd) {
+  const own = new Set((gnd?.shown || []).map(s => s.it.icao)),
+    strips = runwayStrips(new Set([...icaos].filter(i => i && !own.has(i))), toC),
+    dark = !!S.theme?.dark;
+  S.rwBands = strips;
+  if (!strips.length) return;
+  c.save();
+  c.globalCompositeOperation = 'destination-over';
+  paintStrips(rawCtx(c), strips, dark, dark ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)', true);
+  c.restore();
+}
 /** Le sol d'un terrain du vol que la vue montre n'a pas de fichier (ou sa lecture a échoué) : l'écran le dit en une ligne, une fois par terrain, au lieu de ne rien montrer (SOG-0319 : « plus de
  *  taxiways »). Pas pendant une lecture en cours, ni quand le lanceur peut encore la faire (autoRead) et ne s'est pas prononcé. */
 function sayAbsent(icao) {

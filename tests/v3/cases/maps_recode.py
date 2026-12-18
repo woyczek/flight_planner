@@ -18823,3 +18823,35 @@ def k1926(c):
     c.eq(c.js(_K1926_WARN), ['Extrait des cartes VAC, à vérifier : ce n\'est pas l\'itinéraire publié, la carte VAC fait foi.'],
          'a point of the compiled VAC is shown too: the whole sentence stays (the more cautious wins, D398)', what='mixed')
     c.check_errors()
+
+
+# SOG-0957: the runway band wherever a runway number, a threshold vector or a hand arrow is drawn (the ergonomist, 18 Dec 2026), never twice with the ground's band
+_K1927_BANDS = """() => { const S = window.__mp.S, cv = S.canvas, cx = cv.getContext('2d'), k = cv.width / cv.clientWidth, list = S.rwBands || [];
+  const px = (x, y) => { const d = cx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return { r: d[0], g: d[1], b: d[2], a: d[3] } };
+  return list.map(st => { const dx = st.b.x - st.a.x, dy = st.b.y - st.a.y, l = Math.hypot(dx, dy), o = st.wpx / 4;
+    // away from the middle (the aerodrome's name and tag sit there, above the band): the median of eight samples
+    const ps = [.15, .25, .75, .85].flatMap(t => [-1, 1].map(s => px(st.a.x + dx * t - dy / l * o * s, st.a.y + dy * t + dx / l * o * s))),
+      inks = ps.map(p => (p.r + p.g + p.b) / 3).sort((x, y) => x - y), alphas = ps.map(p => p.a).sort((x, y) => x - y);
+    return { wpx: Math.round(st.wpx), ink: Math.round(inks[4]), alpha: alphas[4] } }) }"""
+_K1927_TWICE = """async () => { const G = await import('/modules/maps/ground.js'), S = window.__mp.S, m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : () => {}, set: (o, k, v) => (o[k] = v, true) }), out = [];
+  G.paintRunwayBands(ctx, toC, new Set(['LFXA']), null); out.push(S.rwBands.length);
+  G.paintRunwayBands(ctx, toC, new Set(['LFXA']), { shown: [{ it: { icao: 'LFXA' } }] }); out.push(S.rwBands.length);
+  (await import('/modules/maps/draw.js')).schedule(); return out }"""
+
+
+@case('K1927', 'SOG-0957: where the Map draws a runway number, a threshold vector or a hand arrow, it draws the runway band too, on the known thresholds — '
+      'never twice: an aerodrome whose band the ground layer paints (zoom 13 and a ground file) is left to it', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay: « Là où un numéro de seuil, un vecteur ou une flèche de main est dessiné, la piste l\'est aussi (stripsOf), '
+           'sur les seuils connus. Jamais deux fois : à partir du zoom 13, c\'est la couche du sol qui la peint. » Invented aerodrome; the ink written by hand (#111111 on light)')
+def k1927(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG']), ('05', 'md', ['MD']))})
+    bands = c.js(_K1927_BANDS)
+    c.eq(len(bands), 3, 'the three runways of LFXA (10/28, 14/32, 05/23) at zoom 12, no ground file: three bands (red before: none, the numbers and arrows '
+         'beside nothing on a basemap without runways)', what=str(bands))
+    c.ok(all(b['wpx'] >= 7 and b['ink'] < 70 and b['alpha'] > 200 for b in bands), str(bands), 'each band is painted: at least 7 px wide, the dark ink of the ground\'s band', what='ink')
+    c.eq(c.js(_K1927_TWICE), [3, 0], 'without the ground: its three bands; when the ground layer paints LFXA: none here (never twice)', what='twice')
+    c.wait(600)
+    _d418_shots(c, 'K1927')
+    c.check_errors()

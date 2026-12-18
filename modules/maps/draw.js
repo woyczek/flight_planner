@@ -88,7 +88,8 @@ import {
 import {
   groundLayout,
   groundLight,
-  groundBtnHide
+  groundBtnHide,
+  paintRunwayBands
 } from './ground.js';
 import {
   layout as procLayout,
@@ -872,7 +873,11 @@ function draw() {
       cs?.paint(c);
     } : null),
     // les pistes (vecteurs de seuil et numéros) dans la couche des terrains, priorité « terrains » de la passe de collision
-    runways: rwys.length ? screen((c, pl) => drawRunways(c, rwys, pl)) : null,
+    // SOG-0957 : la bande de chaque piste dont le numéro, le vecteur ou la flèche de main est dessiné, derrière ce qui est posé (ground.js paintRunwayBands)
+    runways: rwys.length ? screen((c, pl) => {
+      paintRunwayBands(c, toC, new Set([...rwys.map(w => w.icao), ...[...(handRw || [])].map(k => k.split('|')[0])]), gnd);
+      drawRunways(c, rwys, pl);
+    }) : null,
     // l'étiquette « VFR, à vérifier » d'un terrain, demandée à la passe de collision (jamais sur le nom du terrain)
     adTags: mission || pick ? null : screen((c, pl) => vfrTags(c, toC, pl)),
     runwayLabels: rwys.length ? screen((c, pl) => reserveRunways(c, rwys, pl)) : null,
