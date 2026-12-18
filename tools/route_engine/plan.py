@@ -714,8 +714,8 @@ def compute(request, data, rad_file, fra_file):
     engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
     try:
         with SOLVER_LOCK:
+            hint = level_hint(request) if fra.LEVEL_HINT is None else None      # un appel de `levels` a déjà posé les siens : ils restent (calculé avant SHARED : une erreur ici ne laisse rien derrière elle)
             rad_geometry.SHARED = {}      # les espaces RAD lus une fois pour toute la demande, retirés à sa fin, sous le verrou (une seule demande à la fois)
-            hint = level_hint(request) if fra.LEVEL_HINT is None else None      # un appel de `levels` a déjà posé les siens : ils restent
             if hint:
                 fra.LEVEL_HINT = hint
             try:
