@@ -239,7 +239,9 @@ export async function run(launcher, args, {
 export const LEVELS_MAX = 12;
 const CONNECTORS = ['procedure', 'direct', 'none'],
   STOPS = ['first-valid', 'end', 'cancelled', 'time'],
-  LEVEL_FAILS = ['no-rad', 'invalid', 'failed', 'busy', 'offline', 'stopped'];
+  LEVEL_FAILS = ['invalid', 'failed', 'busy', 'offline',
+    'stopped'
+  ]; // SOG-0954 : plus de refus « no-rad » (le calcul se fait sans RAD, noRad)
 /** Les arguments de route/levels : ceux de route/compute (forme de l'écran, `request`) sans `action`, `fl` ni `route`, plus `levels` (les
  *  FL dans l'ordre des préférences, LEVELS_MAX au plus) et `first_valid: false` (tous les niveaux jugés : le choix reste à Carburant). */
 export function levelsArgs(computeArgs, levels, {
@@ -377,27 +379,31 @@ export function levelsRead(res) {
       running: res.running
     } : {})
   };
-  const list = (Array.isArray(res.levels) ? res.levels : []).slice(0, LEVELS_MAX).map(x => ({
-    fl: Number.isInteger(x?.fl) && x.fl >= 10 && x.fl <= 660 ? x.fl : null,
-    ok: x?.ok === true,
-    valid: x?.valid === true,
-    connector: CONNECTORS.includes(x?.connector) ? x.connector : 'none',
-    reason: text(x?.reason, 200),
-    // SOG-0530 (lot B) : warning | undecided | ok | no_table, null sans contrôle ; jamais un blocage (valid ne le lit pas)
-    semicircular: SEMICIRCULAR.includes(x?.semicircular) ? x.semicircular : null,
-    // SOG-0540 : le verdict du niveau (violates | unverifiable | conform, le mot de route/compute) ; null d'une réponse plus ancienne
-    verdict: VERDICTS.includes(x?.verdict) ? x.verdict : null,
-    // SOG-0545 « Auto » (AeroDB K499, K504) : la route du niveau, sa distance, ses points (bornés comme ceux de route/compute) et les
-    // comptes de ses deux listes (« Non vérifiable : N points », « enfreint N règles connues »)
-    route: routeWords(text(x?.route, 800)),
-    distanceNm: num(x?.distance_nm, 0, 19999),
-    points: pointsOf(x?.points),
-    unverifiableCount: count(x?.unverifiable_count),
-    violationsCount: count(x?.violations_count)
-  })).filter(x => x.fl !== null);
+  const noRad = res.noRad === true, // SOG-0954 : chaque niveau calculé SANS contrôle RAD (aucun classeur sur le poste)
+    list = (Array.isArray(res.levels) ? res.levels : []).slice(0, LEVELS_MAX).map(x => ({
+      fl: Number.isInteger(x?.fl) && x.fl >= 10 && x.fl <= 660 ? x.fl : null,
+      ok: x?.ok === true,
+      valid: x?.valid === true,
+      connector: CONNECTORS.includes(x?.connector) ? x.connector : 'none',
+      reason: text(x?.reason, 200),
+      // SOG-0530 (lot B) : warning | undecided | ok | no_table, null sans contrôle ; jamais un blocage (valid ne le lit pas)
+      semicircular: SEMICIRCULAR.includes(x?.semicircular) ? x.semicircular : null,
+      // SOG-0540 : le verdict du niveau (violates | unverifiable | conform, le mot de route/compute) ; null d'une réponse plus ancienne ;
+      // SOG-0954 : sans RAD, jamais « conforme » (rien n'a été contrôlé), le niveau dit incomplet (noRad)
+      verdict: VERDICTS.includes(x?.verdict) && !(noRad && x.verdict === 'conform') ? x.verdict : null,
+      noRad,
+      // SOG-0545 « Auto » (AeroDB K499, K504) : la route du niveau, sa distance, ses points (bornés comme ceux de route/compute) et les
+      // comptes de ses deux listes (« Non vérifiable : N points », « enfreint N règles connues »)
+      route: routeWords(text(x?.route, 800)),
+      distanceNm: num(x?.distance_nm, 0, 19999),
+      points: pointsOf(x?.points),
+      unverifiableCount: count(x?.unverifiable_count),
+      violationsCount: count(x?.violations_count)
+    })).filter(x => x.fl !== null);
   const flIn = v => Number.isInteger(v) && v >= 10 && v <= 660;
   return {
     ok: true,
+    noRad, // SOG-0954 : la réponse SANS contrôle RAD — la ligne d'avertissement d'« Auto » (route_refused.js noRadSpan)
     levels: list,
     // SOG-0530 lot C (AeroDB e3f5f476f) : les niveaux essayés qui suivent la règle semi-circulaire, le premier valide d'entre eux, et
     // « aucun niveau conforme n'a de route valide » — dits par le moteur, jamais déduits par l'écran
@@ -422,6 +428,7 @@ export function levelPlan(x) {
     distanceNm: x?.distanceNm,
     fl: x?.fl,
     verdict: x?.verdict,
+    incomplete: x?.noRad === true, // SOG-0954 : un niveau calculé sans RAD n'est jamais présenté comme contrôlé
     points: x?.points
   }, 'level', []);
   return {
@@ -912,10 +919,24 @@ export function radOf(v) {
   };
 }
 
+/** Une variante seule de la réponse `res` (altsMore), relue comme une réponse : elle garde `noRad` (SOG-0954 : une variante calculée sans RAD
+ *  n'est jamais dite contrôlée — K2015). */
+export const altAnswer = (res, a) => ({
+  ok: true,
+  alternatives: [a],
+  noRad: res?.noRad === true
+});
+/** SOG-0401, SOG-0954 : ce qu'une réponse gardée sur l'appareil (route_alts.json) retient du RAD — le contrôle (radOf) et son absence
+ *  (noRad : vrai seulement si vrai), relus par normalize. */
+export const radKept = res => ({
+  rad: radOf(res?.rad),
+  noRad: res?.noRad === true
+});
+
 export function normalize(res, action = 'compute', asked = null) {
   if (!res || res.ok !== true) return {
     ok: false,
-    reason: ['invalid', 'no-rad', 'failed', 'busy', 'offline', 'stopped'].includes(res?.reason) ? res.reason : 'failed',
+    reason: ['invalid', 'failed', 'busy', 'offline', 'stopped'].includes(res?.reason) ? res.reason : 'failed',
     ...(res?.reason === 'busy' && res?.running && typeof res.running === 'object' ? {
       running: res.running // SOG-0658 : lu par ctx.launcher.busy.text du cadre, jamais écrit tel quel
     } : {}),
@@ -935,6 +956,13 @@ export function normalize(res, action = 'compute', asked = null) {
     .map((a, i) => altOf(a, i ? 'alternative' : 'primary', check ? errors : [], check ? reviews : []))
     .filter(p => p.route);
   // SOG-0354 (L2b 3) : le découpage est celui de l'itinéraire calculé (le premier) ; jamais pour une proposition de repli
+  // SOG-0954 (l'ergonome, 18/12) : une réponse SANS classeur RAD (noRad) n'est jamais une route contrôlée — ses itinéraires sont dits
+  // incomplets, sans verdict « conforme » ni « 0 écart contrôlé » (une route qui enfreint une règle connue le reste)
+  if (res.noRad === true) plans.filter(p => !p.faulty).forEach(p => Object.assign(p, {
+    incomplete: true,
+    accepted: false,
+    verdict: null
+  }));
   const proof = check ? null : proofOf(res.sections);
   if (proof && plans[0] && plans[0].role === 'primary' && !plans[0].proposal) plans[0].proof = proof;
   return {
@@ -952,6 +980,8 @@ export function normalize(res, action = 'compute', asked = null) {
     level: check ? null : levelOf(res, asked, plans),
     depart: check ? null : departOf(res, asked),
     rad: radOf(res.rad), // SOG-0401
+    noRad: res.noRad ===
+      true, // SOG-0954 : calculée sans contrôle RAD (aucun classeur sur le poste) : la ligne d'avertissement, la marque de la Carte
     limitation: text(res.limitation, 400),
     // SOG-0161 (AeroDB 329847a19) : ce que la réponse est — une route calculée, des propositions de repli, rien ; déduit des itinéraires
     // pour une réponse plus ancienne

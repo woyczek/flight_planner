@@ -865,6 +865,9 @@ function draw() {
     legs: mission || pick ? null : S.route?.path || null,
     dim: pick ? DIM : 0,
     natFlight: mission || pick || !S.profile?.elements?.natTracks ? null : natFlightOf(),
+    // SOG-0954 (l'ergonome, 18/12) : la route prise d'un calcul sans classeur RAD (Carburant : route.noRad, vrai seulement si vrai — une
+    // entrée de data/) porte sa marque à côté d'elle, jusqu'à ce qu'elle soit recalculée
+    routeMark: mission || pick || S.route?.flight?.route?.from !== 'engine' || S.route.flight.route.noRad !== true ? '' : tt(TX.rNoRad),
     overRoute: screen(pick ? (c, pl) => pick.paint(c, pl) : procs || gnd || cs ? (c, pl) => {
       gnd?.paint(c, pl); // la couche sol (§ 10.40) sous les procédures
       if (gnd && rwys.length) repaintRunwayNumbers(c,

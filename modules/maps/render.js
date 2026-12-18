@@ -1505,6 +1505,8 @@
     // la route (mode « choisir sur la carte », V3 § 10.23) ; 0 : aucune
     // natFlight : { dir (1 vers l'est, -1 vers l'ouest, 0), at(points) → ms } ou null (sans vol, une carte de mission) ; les routes NAT que ce vol ne peut pas prendre sont en retrait (SOG-0391 c)
     natFlight = null,
+    routeMark =
+    '', // SOG-0954 : la marque écrite à côté de la route (« sans contrôle RAD »), '' sans elle (render_route.js routeLabels)
     dim = 0,
     // plan : [{ name, q, w, along(d) }] — TOC et TOD de la coupe à leur place sur la carte ; along(d) : le point de la trace à d px
     // (signé) de q, null hors de la trace ; leur nom est une demande de la passe (rang route), l'écran peint losange et nom
@@ -1599,7 +1601,8 @@
           H
         }), // la vue (px) : un texte de rang (1) de la route y reste entièrement (SOG-0725)
         crossesRoute: crossed, // vrai si le trait de la route coupe ce rectangle (les cartouches des voies non suivies ne restent pas dessous, SOG-0515)
-        natFlight // le vol vu des routes NAT (flight_time.js natFlightOf) : { dir, at } ou null
+        natFlight, // le vol vu des routes NAT (flight_time.js natFlightOf) : { dir, at } ou null
+        routeMark
       });
       let labels = [],
         towns = [],

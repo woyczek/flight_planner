@@ -394,9 +394,15 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   the double view, hover included; `cache/fuel/route_alts.json` for a Map opened afterwards), the chosen one and the hovered row with
   them; a tap on a row or on a trace of the Map SHOWS the route (marked, its detail unfolded, `shown`; `maps-route-alt-show`), only
   « Choisir » takes it (or `#fuel?ralt=<index>` from a Map alone), and the list stays when the step is drawn again (SOG-0134); Fuel draws
-  no map of its own; without a RAD on the workstation (`no-rad`), « Aucun RAD importé » and a link to the RAD's line of Data (Maintenance,
-  `?app=maintenance#data?source=eurocontrol_rad`; SOG-0125, F110): the import is done there, never from Fuel, and the launcher's
-  message, which names a job, is not shown; what the check does not cover (`limitation`, `gaps`) is a fold under the result. The routes are a list
+  no map of its own; without a RAD book on the workstation the route is computed WITHOUT the RAD check (SOG-0954, the ergonomist's green
+  light of 18 Dec 2026; AeroDB f823beb85e: the answer says `noRad: true`, the refusal `no-rad` is gone): as long as the route shown is
+  `noRad`, a LINE above the result — « Route calculée sans contrôle RAD : le classeur RAD n'est pas importé. Le validateur d'EUROCONTROL
+  peut la refuser. Importez-le dans Données pour la contrôler. », « Importez-le dans Données » the link to the RAD's line of Data
+  (`?app=maintenance#data?source=eurocontrol_rad`, SOG-0125; `route_refused.js` `noRadHtml`) — the same line under the route taken
+  (`copy_said.js` keptState state 4: the route keeps `noRad` until it is computed again; no « Contrôler », nothing validates it after the
+  fact) and under the level « Auto » (route/levels `noRad`); the routes of a `noRad` answer are never stamped checked (`route_engine.js`
+  normalize: incomplete, no verdict « conforme », never « 0 écart contrôlé »); « Copier pour Eurocontrol » stays offered (K2015, K2012);
+  what the check does not cover (`limitation`, `gaps`) is a fold under the result. The routes are a list
   under the route field — name, length, FL kept, deviations (count) — each with « Prendre », the taken one marked: « Prendre » writes
   the route text through the field's own input (the one path of a typing, SOG-0013) and proposes its SID and STAR to the procedures
   (`propose`: checked against the aerodrome's records, nothing unknown written). The pilot's typing is never replaced without that

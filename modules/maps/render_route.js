@@ -96,6 +96,49 @@
           fit = spots.filter(fits);
         return fit.length ? fit : spots;
       };
+    // SOG-0954 (l'ergonome, 18/12) : la marque de la route (env.routeMark, « sans contrôle RAD ») — un cartouche à côté du plus long
+    // tronçon vu, demandé avant les noms des points et toujours écrit (une mise en garde ne se tait pas faute de place)
+    if (env?.routeMark) {
+      const qs = pts.map(p => toC(p.lat, p.lon)),
+        k = qs.slice(1).reduce((b, q, i) => Math.hypot(q.x - qs[i].x, q.y - qs[i].y) > Math.hypot(qs[b + 1].x - qs[b].x, qs[b + 1].y - qs[
+          b].y) ? i : b, 0),
+        a = qs[k],
+        b = qs[k + 1],
+        len = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+        nx = -(b.y - a.y) / len,
+        ny = (b.x - a.x) / len,
+        fm = 11 * scale,
+        w = env.routeMark.length * fm * .6 + 8 * scale,
+        h = fm + 6 * scale,
+        at = (d, t = .5) => ({
+          x: a.x + (b.x - a.x) * t + nx * d,
+          y: a.y + (b.y - a.y) * t + ny * d
+        });
+      R.kit.ask(pl, {
+        layer: 'routeLabels',
+        rank: 'route',
+        key: 'route:mark',
+        anchor: at(0),
+        force: 'reserve',
+        boxes: [18, -18, 32, -32].flatMap(d => [.5, .35, .65].map(t => at(d * scale + Math.sign(d) * h / 2, t))).map(c => ({
+          x0: c.x - w / 2,
+          y0: c.y - h / 2,
+          x1: c.x + w / 2,
+          y1: c.y + h / 2
+        })),
+        paint: r => out.push({
+          text: env.routeMark,
+          x: (r.x0 + r.x1) / 2,
+          y: (r.y0 + r.y1) / 2,
+          size: fm,
+          box: true,
+          align: 'center',
+          mark: true,
+          color: env.theme?.dark ? '#f59e0b' :
+            '#b45309' // l'ambre d'une mise en garde, ni la teinte de la route ni le rouge d'une erreur
+        })
+      });
+    }
     // SOG-0723 : le départ et l'arrivée sont servis en premier (et réservés), puis les noms des autres points
     const order = [...pts.keys()].sort((a, b) => ((b === 0 || b === pts.length - 1) ? 1 : 0) - ((a === 0 || a === pts.length - 1) ? 1 :
       0));
@@ -311,13 +354,14 @@
         ctx.save();
         ctx.font = `700 ${l.size}px Arial,sans-serif`;
         const w = ctx.measureText(l.text).width + 8,
-          h = l.size + 6;
+          h = l.size + 6,
+          lc = l.color || color; // SOG-0954 : la marque de la route a sa teinte
         ctx.fillStyle = env.theme.bg;
         ctx.fillRect(l.x - w / 2, l.y - h / 2, w, h);
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = color;
+        ctx.strokeStyle = lc;
         ctx.strokeRect(l.x - w / 2 + .75, l.y - h / 2 + .75, w - 1.5, h - 1.5);
-        ctx.fillStyle = color;
+        ctx.fillStyle = lc;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(l.text, l.x, l.y + .5);

@@ -1,12 +1,14 @@
 // V3 fuel — la ligne d'un calcul ou d'un contrôle de route que le lanceur n'a pas rendu (SOG-0206 : la cause, jamais « n'a pas répondu »
-// sans raison, avec « Réessayer » ; SOG-0125 : sans RAD, le lien vers sa ligne de Données). Sorti de routeAskRun de module.js (règle
-// « on extrait ce qu'on touche », SOG-0658), sans changer le comportement. Ce fichier ne lit ni n'écrit rien.
+// sans raison, avec « Réessayer »). Sorti de routeAskRun de module.js (règle « on extrait ce qu'on touche », SOG-0658), sans changer le
+// comportement. Ce fichier ne lit ni n'écrit rien. SOG-0954 (l'ergonome, 18/12) : sans classeur RAD, le calcul n'est plus refusé ; sa
+// réponse porte noRad, et la LIGNE d'avertissement est ici (noRadHtml, noRadSpan), avec le lien vers la ligne du RAD dans Données (SOG-0125).
 //
 // API : refusedHtml(n, act, h, said) → le HTML de la ligne ; n : la réponse lue, refusée (route_engine.js normalize : { ok: false, reason,
 //   message }) ; act : 'compute' | 'check' (le geste que « Réessayer » refait) ; h = { tt(rangée, valeurs), esc, TX (les textes de
 //   module.js : rFail, rRetry) }. TX : les textes de ce fichier, quatre langues. Le message du lanceur, qui nomme un travail, n'est pas
 //   montré au pilote quand la raison a sa phrase. waitFree(launcher, refus, libellé, relance) → la phrase du poste occupé (SOG-0658),
-//   la demande mise en attente.
+//   la demande mise en attente. noRadHtml(n, tt) → la ligne d'une réponse noRad (« » sinon) ; noRadSpan(tt) → la même phrase, pour une
+//   ligne typée (sous la route prise, au niveau « Auto »).
 
 export const TX = {
   // SOG-0833 : un lanceur plus ancien que ses fichiers sur le disque (409 « code-changed ») — la phrase de Données (TX.refused['code-changed'],
@@ -21,8 +23,14 @@ export const TX = {
   waitCompute: ['Calcul de la route'],
   waitCheck: ['Contrôle de la route'],
   waitNat: ['Relecture des routes NAT'],
-  rNoRad: ['Aucun RAD importé', 'No RAD imported', 'Kein RAD importiert', 'Ningún RAD importado'],
-  rNoRadGo: ['Importer dans Données', 'Import in Data', 'In Daten importieren', 'Importar en Datos'],
+  // SOG-0954 (l'ergonome, 18/12, ses mots dans les quatre langues) : une route calculée sans classeur RAD ; entre crochets, le lien vers la
+  // ligne du RAD dans Données (SOG-0125)
+  noRad: [
+    'Route calculée sans contrôle RAD : le classeur RAD n’est pas importé. Le validateur d’EUROCONTROL peut la refuser. [Importez-le dans Données] pour la contrôler.',
+    'Route calculated without RAD check: the RAD workbook is not imported. The EUROCONTROL validator may reject it. [Import it in Data] to check it.',
+    'Route ohne RAD-Prüfung berechnet: Die RAD-Arbeitsmappe ist nicht importiert. Der EUROCONTROL-Validator kann sie ablehnen. [Importieren Sie sie unter Daten], um sie zu prüfen.',
+    'Ruta calculada sin control RAD: el libro RAD no está importado. El validador de EUROCONTROL puede rechazarla. [Impórtelo en Datos] para controlarla.'
+  ],
   // SOG-0206 : la cause quand le travail n'a rien rendu (jamais « n'a pas répondu » sans raison), avec « Réessayer »
   rWhy: {
     // SOG-0688 (le fait d'AeroDB) : les arguments refusés à la porte du lanceur (400) — la phrase de l'ergonome (27/11), français seul (SOG-0680)
@@ -50,8 +58,17 @@ export const TX = {
   }
 };
 
-/** La ligne du RAD dans Données (application Maintenance, source eurocontrol_rad du catalogue d'AeroDB) : le lien du « no-rad ». */
+/** La ligne du RAD dans Données (application Maintenance, source eurocontrol_rad du catalogue d'AeroDB) : le lien de la ligne noRad. */
 export const RAD_DATA_HREF = '?app=maintenance#data?source=eurocontrol_rad';
+
+const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/** SOG-0954 : la phrase noRad, son lien posé sur les mots entre crochets (HTML sûr : chaque morceau échappé). */
+export function noRadSpan(tt) {
+  const [a = '', link = '', b = ''] = tt(TX.noRad).split(/[[\]]/);
+  return `<span data-noradtext>${escHtml(a)}<a href="${RAD_DATA_HREF}" data-radlink>${escHtml(link)}</a>${escHtml(b)}</span>`;
+}
+/** SOG-0954 : la ligne d'une réponse calculée sans RAD (n.noRad, route_engine.js normalize), au-dessus du résultat ; « » sinon. */
+export const noRadHtml = (n, tt) => n?.noRad === true ? `<p class="f-warn" data-rnorad>${noRadSpan(tt)}</p>` : '';
 
 /** SOG-0658 : un refus parce que le poste est occupé — LA demande de l'écran mise en attente par le cadre (ctx.launcher.busy.later :
  *  « En attente : {libellé} » avec « Annuler », relancée seule quand le poste est libre, encore en attente si elle est refusée de nouveau),
@@ -70,13 +87,11 @@ export const linkOf = launcher => {
   return l && l.href && l.label ? l : null;
 };
 
-/** La ligne d'un calcul refusé : sans RAD, la phrase et le lien vers sa ligne de Données (l'import se fait là, jamais depuis Carburant) ;
- *  le poste occupé (SOG-0658) : `said`, la phrase du cadre, sans « Réessayer » (la demande partira seule) ; sinon la phrase de la raison
+/** La ligne d'un calcul refusé : le poste occupé (SOG-0658) : `said`, la phrase du cadre, sans « Réessayer » (la demande partira seule) ; sinon la phrase de la raison
  *  (ou le message du lanceur sans phrase connue, ou « n'a pas répondu »), et « Réessayer » pour une raison passagère. */
 export function refusedHtml(n, act, h, said = '', link = null) {
   const tt = h.tt,
     esc = h.esc;
   if (n.reason === 'busy' && said) return `<p class="f-warn" data-rrefused="busy" data-rwait>${esc(said)}${link ? ` <a href="${esc(link.href)}" data-jobslink>${esc(link.label)}</a>` : ''}</p>`;
-  return n.reason === 'no-rad' ? `<p class="f-warn" data-rrefused="no-rad">${esc(tt(TX.rNoRad))} · <a href="${RAD_DATA_HREF}" data-radlink>${esc(tt(TX.rNoRadGo))}</a></p>` :
-    `<p class="f-warn" data-rrefused="${esc(n.reason)}">${esc(!n.message && TX.rWhy[n.reason] ? tt(TX.rWhy[n.reason]) : n.message || tt(h.TX.rFail))}${!n.message && ['busy', 'offline', 'stopped', 'failed'].includes(n.reason) ? ` <button type="button" data-do="${act === 'compute' ? 'rcompute' : 'rcheck'}" data-rretry>${esc(tt(h.TX.rRetry))}</button>` : ''}</p>`;
+  return `<p class="f-warn" data-rrefused="${esc(n.reason)}">${esc(!n.message && TX.rWhy[n.reason] ? tt(TX.rWhy[n.reason]) : n.message || tt(h.TX.rFail))}${!n.message && ['busy', 'offline', 'stopped', 'failed'].includes(n.reason) ? ` <button type="button" data-do="${act === 'compute' ? 'rcompute' : 'rcheck'}" data-rretry>${esc(tt(h.TX.rRetry))}</button>` : ''}</p>`;
 }

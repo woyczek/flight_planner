@@ -19980,3 +19980,27 @@ def k2014(c):
     c.ok('XA' in tx and 'VFR, à vérifier' in tx, str(tx[:40]), 'the point XA written on the Map and the tag « VFR, à vérifier »', what='drawn')
     _d418_shots(c, 'K2014_vfr')
     c.check_errors()
+
+
+@case('K2013', 'The route of the flight taken from a computation WITHOUT a RAD book (Fuel: route.from « engine », route.noRad, SOG-0954) carries its mark « sans contrôle '
+      'RAD » beside it on the Map, in four languages; without the mark (a route computed with the RAD, or typed), none', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=False, langs4=True,
+      rule='The ergonomist, 18 Dec 2026 (the relay, SOG-0954 repli): « La Carte : la marque « sans contrôle RAD » à côté de la route, tant qu\'elle est affichée — « without '
+           'RAD check », « ohne RAD-Prüfung », « sin control RAD » » ; the mark stays until the route is computed again (Fuel writes noRad false then)')
+def k2013(c):
+    want = {'fr': 'sans contrôle RAD', 'en': 'without RAD check', 'de': 'ohne RAD-Prüfung', 'es': 'sin control RAD'}[c.lang]
+
+    def marks(no_rad, frm='engine'):
+        f = flight()
+        f['route'] = dict(f['route'], **{'from': frm, 'noRad': no_rad})
+        c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_DCT_HOOK)
+        c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+        c.wait(1500)
+        return [t for t in c.js("() => window.__tx") if t == want]
+    c.ok(len(marks(True)) >= 1, 'no mark', 'the route taken without RAD: its mark written on the Map (red before: none)', what='mark')
+    c.shot(f'K2013_mark_{c.width}_{c.lang}.png')
+    c.eq(marks(False), [], 'computed with the RAD: no mark', what='with RAD')
+    c.eq(marks(True, 'route'), [], 'a route typed after (from « route »): no mark — the mark is that of the route computed', what='typed')
+    c.check_errors()

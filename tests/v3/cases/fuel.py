@@ -3158,6 +3158,7 @@ def _route_launcher(c, verbs):
             asked = (polled().get('args') or {}).get('levels') or []
             rule = st.get('levels_rule')
             res = rule(asked) if rule else {'ok': False, 'reason': 'failed', 'message': 'no rule'}
+            res = dict(res, noRad=True) if st['norad'] and res and res.get('ok') else res   # SOG-0954: route/levels without a RAD book
             jid = urllib.parse.parse_qs(u.query).get('id', ['j' + str(len(st['posts']))])[0]
             # SOG-0563: a route/levels still running says where it is (st['levels_prog'] = (done, total), the job.step of the launcher)
             prog = st.get('levels_prog') or (0, 1)
@@ -3173,12 +3174,13 @@ def _route_launcher(c, verbs):
         elif u.path.endswith('/__setup/regen/job'):
             last = (st['posts'][-1].get('args') or {}) if st['posts'] else {}
             a = (polled().get('args') or {}) if 'levels' in last else last  # SOG-0529: a route/levels job posted after it never answers for it
-            res = {'ok': False, 'reason': 'no-rad', 'message': 'no RAD imported on this workstation: import the EUROCONTROL RAD workbooks first (job route/import-rad)'} \
-                if st['norad'] else {'ok': False, 'reason': 'failed', 'message': 'search stopped'} if a.get('action') == 'compute' and a.get('alternatives') and st.get('fail_alt') else \
+            res = {'ok': False, 'reason': 'failed', 'message': 'search stopped'} if a.get('action') == 'compute' and a.get('alternatives') and st.get('fail_alt') else \
                 dict(dict(common, ok=True, alternatives=phase(st.get('alts') or alts, a), segments=alts[0]['segments'], issues=[], message='2 alternative(s).',
                      **({'cache': st['cache']} if st.get('cache') else {})), **(st.get('extra') or {})) if a.get('action') == 'compute' else \
                 dict(dict(common, ok=True, alternatives=[st.get('check') or checked], segments=(st.get('check') or checked)['segments'],
                      issues=st['issues'] if 'issues' in st else [{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], message=''), **(st.get('extra_check') or {}))   # absent: the default error; `issues = []`: NO issue (an empty list is not « absent »)
+            # SOG-0954: no RAD book on the workstation (st['norad']): the job calculates without the RAD check, and its answer says `noRad: true`
+            res = dict(res, noRad=True, rad=None) if st['norad'] and res.get('ok') else res
             body = {'id': 'j' + str(len(st['posts'])), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
@@ -3239,24 +3241,6 @@ def f109(c):
     # SOG-0322 (the user, from the published site: « pas de compute A-B ? que faut-il pour ça ? ») : the screen says why
     c.until(f"!!document.querySelector('{FUEL} [data-rengnone]:not([hidden])')", timeout=8000, what='« Le calcul d’itinéraire demande le lanceur »')
     c.ok(norm(tx('modules/fuel/module.js', 'rNeedLauncher', c.lang)) in norm(c.text(f'{FUEL} [data-rengnone]')), c.text(f'{FUEL} [data-rengnone]'), 'said in words')
-
-
-@case('F110', 'Route step without a RAD on the workstation: « Aucun RAD importé » and a link to its line in Data, never an import from Fuel',
-      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
-      rule='SOG-0125 (user: « je ne trouve pas où importer les classeurs RAD »): the RAD is a data source like the others; route/compute\'s no-rad '
-      'leads to its line of Data (Maintenance, source eurocontrol_rad); the launcher\'s message, which names a job, is not shown; a fake launcher')
-def f110(c):
-    st = _route_launcher(c, ['route/compute'])
-    st['norad'] = True
-    open_proc(c)
-    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons (the launcher has the job)')
-    c.tap(f'{FUEL} [data-do="rcompute"]')
-    c.until(f"!!document.querySelector('{FUEL} [data-rrefused=\"no-rad\"]')", what='the no-rad sentence')
-    href = c.js(f"document.querySelector('{FUEL} [data-rrefused=\"no-rad\"] a[data-radlink]')?.getAttribute('href') || ''")
-    c.eq(href, '?app=maintenance#data?source=eurocontrol_rad', 'a link to the RAD line of Data', what='link')
-    said = c.js(f"document.querySelector('{FUEL} [data-routealts]').textContent")
-    c.ok('route/import-rad' not in said and 'EUROCONTROL RAD workbooks' not in said, said, 'the launcher\'s message (a job name) not shown')
-    c.eq(c.count(f'{FUEL} [data-routealts] button'), 0, 'no import button in Fuel', what='no import from Fuel')
 
 
 @case('F111', 'Step Flight: « ⇄ » between departure and arrival swaps them, the names follow, the old route, procedures and OFP are cleared',
@@ -17143,4 +17127,74 @@ def f443(c):
       return b ? r.top >= 0 && r.bottom <= innerHeight : null }""")
     c.eq(seen, True, '« Nouvelle fiche » is on screen without scrolling', what='new sheet seen')
     c.shot(f'F443_aeronefs_sheets_{c.width}.png')
+    c.check_errors()
+
+
+_NORAD_FR = ('Route calculée sans contrôle RAD : le classeur RAD n’est pas importé. Le validateur d’EUROCONTROL peut la refuser. Importez-le dans Données pour '
+             'la contrôler.')
+_NORAD_SAY = "(s => { const e = document.querySelector(s); return e ? [e.textContent.replace(/[\\s\\u202f]+/g, ' ').trim(), e.querySelector('a[data-radlink]')?.getAttribute('href') || ''] : null })"
+
+
+@case('K2015', 'Route computed WITHOUT a RAD book (`noRad`, SOG-0954): Fuel says it in a LINE above the result, its words and the link to the RAD line of Data; the routes '
+      'are never stamped checked (no « Aucune infraction trouvée », no « 0 écart contrôlé »); the route taken keeps the line under it; « Copier pour Eurocontrol » stays offered',
+      'K', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      rule='The ergonomist, 18 Dec 2026 (the relay, SOG-0954 repli): « tant que la route affichée est noRad, une LIGNE d\'avertissement (pas une note qui passe) … « Importez-le '
+           'dans Données » porte le lien existant (SOG-0125) ; « Copier pour Eurocontrol » reste offert ; JAMAIS d\'estampille « contrôlé » ; la route affichée garde sa '
+           'marque jusqu\'à ce qu\'elle soit recalculée » — F110 (the refusal « Aucun RAD importé ») is gone with the reason `no-rad`; a fake launcher')
+def k2015(c):
+    st = _route_launcher(c, ['route/compute'])
+    st['norad'] = True
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the button « Calculer »')
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", timeout=10000, what='the routes computed without RAD (red before: none)')
+    said = c.js(_NORAD_SAY + f"('{FUEL} [data-routealts] [data-rnorad]')")
+    c.eq(said, [_NORAD_FR.replace('\u202f', ' '), '?app=maintenance#data?source=eurocontrol_rad'], 'the line above the result, its words, the link on « Importez-le dans Données »',
+         what='line')
+    words = c.js(f"document.querySelector('{FUEL} [data-altlist]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ')")   # « 0 écart » written with a no-break space
+    c.ok('Aucune infraction trouvée' not in words and '0 écart contrôlé' not in words, words[:300], 'no route stamped checked', what='no stamp')
+    # every route of an answer without RAD is marked incomplete — the alternatives of the second request too (red before RE.altAnswer: « FL250 · Direct », « 0 écart
+    # contrôlé »); none is left « conforme »
+    rows = c.js(f"[...document.querySelectorAll('{FUEL} [data-altlist] [data-alt]')].map(e => [e.className, e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 90)])")
+    c.eq([c.count(f'{FUEL} [data-altlist] [data-alt].fu-raltinc'), c.count(f'{FUEL} [data-altlist] [data-alt]:not(.fu-raltinc):not(.fu-raltbad)')], [3, 0],
+         'each route marked incomplete (its row), the alternatives of the second request too; no route left « conforme »', what=str(rows))
+    c.js(f"document.querySelector('{FUEL} [data-rnorad]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K2015_list_{c.width}_{c.lang}.png')
+    # the route at the level of the flight (FL270): a route of another level is « à recalculer » (its stale line takes the place, and the copy waits)
+    c.tap(f'{FUEL} [data-alt="0"] [data-do="rtake"]')
+    d = cf_doc(c, lambda d: (d.get('route') or {}).get('noRad') is True, 'the route taken written with its mark `noRad`', timeout=10000)
+    c.eq([d['route'].get('from'), d['route'].get('noRad')], ['engine', True], 'the mark kept with the route (until it is computed again)', what='flight')
+    c.until(f"!!document.querySelector('{FUEL} [data-rkepttext][data-rnorad]')", timeout=5000, what='the line under the route taken')
+    said = c.js(_NORAD_SAY + f"('{FUEL} [data-rkepttext][data-rnorad]')")
+    c.eq(said, [_NORAD_FR.replace('\u202f', ' '), '?app=maintenance#data?source=eurocontrol_rad'], 'the same line under the route taken', what='taken line')
+    c.ok(c.js(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')"), 'no button', '« Copier pour Eurocontrol » still offered', what='copy')
+    c.eq(c.count(f'{FUEL} [data-rkeptgo]'), 0, 'no « Contrôler » that would validate it after the fact', what='no check')
+    c.js(f"document.querySelector('{FUEL} [data-rkepttext]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K2015_taken_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('K2012', 'The level « Auto » computed WITHOUT a RAD book (route/levels `noRad`, SOG-0954): the line of the level never says « avec une route valide », and the '
+      'warning line under it is the noRad line, with the link to the RAD line of Data', 'K', tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      rule='The ergonomist, 18 Dec 2026 (the relay, SOG-0954 repli): « La même ligne au niveau « Auto » » ; never a checked stamp for a noRad answer; a fake launcher')
+def k2012(c):
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    st['norad'] = True
+    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [_lv(x, True) for x in lv], 'first_valid': lv[0], 'stopped': 'end', 'asked': len(lv)}
+    hi = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000, 'ceilingFt': 25000}}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'   # « Auto » needs a performance sheet (the button is off without one), as F292
+    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document']], airfields=True)
+    wait_quote(c)
+    to_step(c, 0)
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-lvlwarn] [data-noradtext]')", timeout=10000, what='the noRad line under the level (red before: none)')
+    main = norm(c.text(f'{FUEL} [data-lvlwhy]') or '')
+    c.ok('route valide' not in main and 'non vérifiée' in main, main, 'the level never said « avec une route valide »: « route non vérifiée en entier »', what='main')
+    said = c.js(_NORAD_SAY + f"('{FUEL} [data-lvlwarn]')")
+    c.eq(said, [_NORAD_FR.replace('\u202f', ' '), '?app=maintenance#data?source=eurocontrol_rad'], 'the noRad line, its link', what='warn')
+    c.js(f"document.querySelector('{FUEL} [data-lvlwarn]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K2012_auto_{c.width}_{c.lang}.png')
     c.check_errors()

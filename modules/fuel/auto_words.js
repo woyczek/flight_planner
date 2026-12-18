@@ -95,7 +95,6 @@ export const TX = {
     offline: ['lanceur injoignable', 'launcher unreachable', 'Launcher nicht erreichbar', 'lanzador inaccesible'],
     stopped: ['calcul arrêté', 'computation stopped', 'Berechnung abgebrochen', 'cálculo detenido'],
     failed: ['calcul en échec', 'computation failed', 'Berechnung fehlgeschlagen', 'cálculo fallido'],
-    'no-rad': ['RAD non importé', 'RAD not imported', 'RAD nicht importiert', 'RAD no importado'],
     invalid: ['demande refusée', 'request refused', 'Anfrage abgelehnt', 'solicitud rechazada']
   },
   levelAutoSaid: ['auto · {t}', 'auto · {t}', 'auto · {t}', 'auto · {t}'], // une ligne sous le champ (le niveau est dans le champ)

@@ -4620,7 +4620,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
     now: !Number.isFinite(Date.parse(S.flight.planned_at || ''))
   });
   if (!n.ok) {
-    // la ligne d'un calcul refusé (SOG-0206, SOG-0125 : sans RAD, le lien vers sa ligne de Données) : modules/fuel/route_refused.js
+    // la ligne d'un calcul refusé (SOG-0206 ; SOG-0954 : jamais faute de RAD, calculé sans lui) : modules/fuel/route_refused.js
     if (box) box.innerHTML = RF.refusedHtml(n, act, RLH, n.reason === 'busy' ? RF.waitFree(S.ctx.launcher, n, tt(act === 'compute' ?
         RF.TX.waitCompute : RF.TX.waitCheck), () => routeAsk(act)) : '', n.reason === 'busy' ? RF.linkOf(S.ctx.launcher) :
       null); // SOG-0658 : le poste occupé, la demande attend et part seule
@@ -4638,7 +4638,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
     };
     const lines = faultsOf(a),
       ok = !a?.verdict || a.verdict === 'conform' ? `<p class="f-muted" data-rcheck>${esc(tt(TX.rCheckOk))}</p>` : '';
-    if (box) box.innerHTML = `${lines.length || a?.incomplete ? faultsHtml(lines, a) : ok}${a ? verdictsHtml(a, true) : ''}${limitsHtml(n)}`;
+    if (box) box.innerHTML = `${RF.noRadHtml(n, tt)}${lines.length || a?.incomplete ? faultsHtml(lines, a) : ok}${a ? verdictsHtml(a, true) : ''}${limitsHtml(n)}`;
     S.ralts = null;
     if (a) altsPublish('check', [a], [r.points || []]); // la route tapée est déjà lue : ses points (INTEGRATION § 3 bis)
     Object.assign(S.rcheck, { // SOG-0736 (3) : les écarts dits sous la route et le contrôle incomplet, redits par une copie
@@ -4826,10 +4826,7 @@ async function altsMore(s, args) {
     seen = new Set(R.list.map(key)),
     add = [];
   for (const a of (Array.isArray(res.alternatives) ? res.alternatives : []).slice(0, 3)) {
-    const p = RE.normalize({
-      ok: true,
-      alternatives: [a]
-    }, 'compute').plans[0];
+    const p = RE.normalize(RE.altAnswer(res, a), 'compute').plans[0]; // SOG-0954 : une variante d'une réponse sans RAD le reste
     if (!p?.route || p.proposal || seen.has(key(p)) || R.list.length + add.length >= 3) continue;
     seen.add(key(p));
     add.push([{
@@ -6209,7 +6206,7 @@ function routeAltsDraw() {
     // SOG-0552 (l'ergonome, 23/11) : une fois, au-dessus de la liste, dès qu'elle montre des routes, quel que soit le verdict : « Seul
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
     conformLine = routes.length ? `<p class="f-muted fu-rconform" data-conformline>${esc(`${tt(RR.ROWS.onlyEurocontrol)} ${tt(RR.ROWS.spacesOnly)}`)}</p>` : '';
-  box.innerHTML = head + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ? `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
+  box.innerHTML = head + RF.noRadHtml(A.n, tt) + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ? `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
     `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + moreHtml(A) + (props.length ?
     `<h4 class="fu-rprophead" data-proposals-head>${esc(tt(TX.rProposals))}</h4><div class="f-list fu-ralts" data-altlist data-proposals>${props.map(([a, i]) => row(a, i)).join('')}</div>` :
     '') + (A.list.length ? `${fold({ cls: 'fu-rlegend', attrs: { 'data-rlegend': true }, title: tt(TX.rLegend), sumCls: 'f-muted', body: RL.legendHtml(S.ctx.lang()) })}` : '') + limitsHtml(A.n || {
@@ -6377,7 +6374,7 @@ function answerOf(res, n = null) {
     level: n?.level || null, // SOG-0389 (b) : le niveau du calcul et sa base, relus par RE.normalize
     depart: n?.depart || null, // SOG-0391 (b) : l'heure de départ de la DEMANDE (et « maintenant »), jamais l'horloge au dessin
     sections: RE.sectionsKept(res?.sections), // SOG-0391 (b) : la preuve, la route libre et sa cause se relisent après un rechargement
-    rad: RE.radOf(res?.rad), // SOG-0401 : le contrôle RAD, relu par RE.normalize (déjà borné)
+    ...RE.radKept(res), // SOG-0401 : le contrôle RAD ; SOG-0954 : son absence (noRad) — relus par RE.normalize (déjà bornés)
     alternatives: (Array.isArray(res?.alternatives) ? res.alternatives : []).slice(0, 3),
     issues: (Array.isArray(res?.issues) ? res.issues : []).slice(0, 300),
     message: String(res?.message ?? '').slice(0, 300),
@@ -6637,7 +6634,7 @@ function routeTake(i) {
     violations: a.faulty ? a.violations : 0, // SOG-0532 (4) : dit avant « Copier pour Eurocontrol »
     checkN: faultsOf(a).length, // SOG-0736 (3) : redits par la copie, comptés comme « Contrôler » les compte
     incomplete: a.incomplete === true,
-    checked: CS.stampOf(R0?.n?.rad, R0?.computed_at) // SOG-0771 : le jour, l'édition des règles et leur lecture
+    ...CS.takeStamp(R0) // SOG-0771 : le jour, l'édition des règles et leur lecture ; SOG-0954 : noRad, la marque d'un calcul sans RAD
   });
   S.rtaken = R0?.n && R0.n === S.radNow?.n ? a.route : ''; // SOG-0771 : pris d'une réponse de la séance = contrôle de la séance
   ta.dispatchEvent(new Event('change', {
@@ -7097,7 +7094,7 @@ function lvlLines(line, short, why) {
       body: `<p class="f-muted" data-lvlreason>${esc(reason)}</p>`
     }) : '';
   setLine('lvlwhy', saidHtml('fact', main && `<span data-lvlmain>${esc(main)}${link}</span>${more}`)); // le pli de la raison après la phrase
-  setLine('lvlwarn', said('reserve', main && why?.warn));
+  setLine('lvlwarn', main && S.autoLv?.res?.noRad ? saidHtml('reserve', RF.noRadSpan(tt)) : said('reserve', main && why?.warn)); // SOG-0954
 }
 /** SOG-0529 : arrête la recherche de « Auto » (un niveau saisi, un autre vol, le démontage) — le travail du lanceur est annulé. */
 function autoStop() {
@@ -7306,7 +7303,7 @@ function autoJudge(cands, blind, trackDeg) {
   // SOG-0908 : la correction de `blind`, sa cause dans une liste fermée ; la raison du moteur, telle quelle, dans le pli ; une route
   // que le moteur n'a pas contrôlée en entier le dit sur sa ligne d'état (jamais « avec une route valide »)
   const x = by.get(hit),
-    unsure = x.verdict === 'unverifiable' || x.unverifiableCount > 0,
+    unsure = res.noRad || x.verdict === 'unverifiable' || x.unverifiableCount > 0, // SOG-0954 : sans RAD, jamais « une route valide »
     b = by.get(flOf(L.blind)),
     cause = pick.h === L.blind.h ? null : !b || good(b) && b.semicircular === 'warning' ? 'parity' : b.verdict === 'violates' ?
     'violates' : 'noroute',

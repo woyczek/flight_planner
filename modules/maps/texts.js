@@ -646,6 +646,8 @@ export const TX = {
   procOutdated: ['Lue sous un cycle antérieur', 'Read under an earlier cycle', 'Unter einem früheren Zyklus gelesen',
     'Leída bajo un ciclo anterior'
   ],
+  // SOG-0954 (l'ergonome, 18/12) : la marque à côté de la route du vol calculée sans classeur RAD, tant qu'elle est affichée
+  rNoRad: ['sans contrôle RAD', 'without RAD check', 'ohne RAD-Prüfung', 'sin control RAD'],
   adProcDep: ['Départ', 'Departure', 'Abflug', 'Salida'],
   adProcArr: ['Arrivée', 'Arrival', 'Ankunft', 'Llegada'],
   adProcRwy: ['piste {r}', 'runway {r}', 'Piste {r}', 'pista {r}'],

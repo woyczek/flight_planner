@@ -27,8 +27,13 @@
 //         sans classeurs) — out avec `d` (le jour dit) et `r` (le jour des règles dit), la phrase datée qui nomme ses règles ;
 //     3 : verdict NON redit (out absent) — key 'redo' (un calcul ou un contrôle de la séance a appris d'autres règles ou une autre
 //         lecture, d), 'redoOld' (la route n'a pas ces valeurs : prise avant SOG-0771).
-//   keptLine(k, tt) → la phrase de l'écran (états 2 et 3), '' sinon.
-//   canCheck(engine, now) → « Contrôler » est-il possible : un lanceur qui sait calculer, et pas une réponse de la séance sans classeur RAD.
+//     4 : SOG-0954 (l'ergonome, 18/12) — la route prise d'un calcul SANS classeur RAD (route.noRad) : jamais un verdict « contrôlé » ;
+//         sa ligne est celle de noRad (route_refused.js noRadSpan), jusqu'à ce qu'elle soit recalculée (aucun contrôle ne la valide après
+//         coup) ; out : celui de la prise (incomplet), redit par la copie.
+//   keptLine(k, tt) → la phrase de l'écran (états 2, 3 et 4), '' sinon.
+//   takeStamp(R) → ce que la prise d'un itinéraire de la liste R (S.ralts) écrit sur la route : checked (stampOf) et noRad.
+//   canCheck(engine, now) → « Contrôler » est-il possible : un lanceur qui sait calculer, et pas une réponse de la séance sans classeur RAD
+//     (ni sans édition des règles, ni marquée noRad).
 //   copyOut(k) → ce que la copie redit : l'out des états 1 et 2 ; en état 3 (l'ergonome : la copie copie TOUT DE SUITE, ne lance aucun
 //     contrôle — un bouton fait ce que dit son nom, le presse-papiers peut être refusé après une attente, un même texte partout ; le
 //     texte copié reste le message OACI seul, jamais un verdict) { redo: true, d } : « Route copiée. Le contrôle de la suite est à refaire
@@ -40,6 +45,11 @@
 //     [data-rkepttext], « Contrôler » [data-rkeptgo] à côté dans l'état 3 seulement, quand le contrôle est possible (sinon la cause en
 //     place le dit) ; null dans l'état 1 ou sans route ; SOG-0787 (l'ergonome, A) : bloquante (au rouge de l'erreur) quand elle dit des
 //     écarts (une règle connue enfreinte), un contrôle discret sinon.
+
+import {
+  noRadSpan,
+  TX as RFX
+} from './route_refused.js'; // SOG-0954 : la phrase noRad et son lien
 
 export const TX = {
   // l'ergonome (30/11, à la lecture du diff) : l'écran dit « écart », pas « erreur » ; un contrôle incomplet ne dit jamais « aucun écart »
@@ -145,6 +155,12 @@ export const nowOf = n => ({
 /** SOG-0771 : l'état du verdict gardé (voir l'en-tête) ; route vient de data/ : une entrée non fiable, bornée. */
 export function keptState(route, rcheck, now, taken, lang) {
   const r = route && typeof route === 'object' ? route : {};
+  // SOG-0954 : une route prise d'un calcul sans RAD garde sa marque (vrai seulement si vrai : une entrée de data/), avant tout verdict
+  if (r.from === 'engine' && r.noRad === true) return {
+    state: 4,
+    key: 'noRad',
+    out: keptOf(r, null)
+  };
   if (rcheck && rcheck.text === String(r.text || '') && Number.isFinite(rcheck.n)) return {
     state: 1,
     out: {
@@ -186,7 +202,7 @@ export function keptState(route, rcheck, now, taken, lang) {
 }
 
 /** SOG-0771 : « Contrôler » est-il possible (voir l'en-tête). */
-export const canCheck = (engine, now) => !!engine && !(now && !now.rad);
+export const canCheck = (engine, now) => !!engine && !(now && (!now.rad || now.n?.noRad === true));
 
 /** SOG-0771 : ce que la copie redit d'un verdict gardé (voir l'en-tête). */
 export const copyOut = k => k?.state === 3 ? {
@@ -196,6 +212,7 @@ export const copyOut = k => k?.state === 3 ? {
 
 /** SOG-0771 : la phrase de l'écran d'un verdict gardé (états 2 et 3), '' sinon. */
 export function keptLine(k, tt) {
+  if (k?.state === 4) return tt(RFX.noRad).replace(/[[\]]/g, ''); // SOG-0954 : la phrase, sans les crochets du lien
   if (k?.state === 3) return tt(KEPT[k.key] || KEPT.redoOld, {
     d: k.d
   });
@@ -223,7 +240,16 @@ export const restamp = (rcheck, n) => ({
   checkN: rcheck.n,
   incomplete: rcheck.incomplete === true,
   violations: rcheck.violations || 0,
-  checked: stampOf(n?.rad, n?.cache?.at || new Date().toISOString())
+  checked: stampOf(n?.rad, n?.cache?.at || new Date().toISOString()),
+  ...(n?.noRad === true ? {
+    noRad: true // SOG-0954 : un contrôle sans RAD marque la route ; aucun ne retire la marque (seul un nouveau calcul pris le fait)
+  } : {})
+});
+
+/** SOG-0771, SOG-0954 : ce que la prise d'un itinéraire de la liste R (S.ralts : n, computed_at) écrit sur la route (voir l'en-tête). */
+export const takeStamp = R => ({
+  checked: stampOf(R?.n?.rad, R?.computed_at),
+  noRad: R?.n?.noRad === true
 });
 
 /** SOG-0771 : la ligne du verdict gardé sous la route (voir l'en-tête). */
@@ -233,8 +259,8 @@ export function keptItem(k, tt, canCheck, checkRow) {
   const vio = k?.state === 2 && k.out?.n > 0 && !k.out.incomplete, // SOG-0787 : des règles connues enfreintes, dites datées
     esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   return {
-    kind: vio ? 'block' : 'check',
-    html: `<span data-rkepttext>${esc(line)}</span>`,
+    kind: vio ? 'block' : k.state === 4 ? 'reserve' : 'check',
+    html: k.state === 4 ? `<span data-rkepttext data-rnorad>${noRadSpan(tt)}</span>` : `<span data-rkepttext>${esc(line)}</span>`,
     gesture: k.state === 3 && canCheck ? {
       label: tt(checkRow),
       act: 'rcheck',
