@@ -31,10 +31,10 @@
   // dossier de ce script : registry.js et sheets.js y sont chargés au premier appel d'aircraft()
   const HERE = document.currentScript?.src || location.href;
   /** Script du dossier d'aerodb chargé une fois (global : nom qu'il définit) ; rien s'il l'est déjà. */
-  const loadOwn = (file, global) => window[global] ? Promise.resolve() : new Promise((ok, ko) => {
+  const loadOwn = (file, global) => window[global] ? Promise.resolve(window[global]) : new Promise((ok, ko) => {
     const sc = document.createElement('script');
     sc.src = new URL(`${file}?v=0`, HERE).href;
-    sc.onload = () => ok();
+    sc.onload = () => ok(window[global]); // le module chargé (vacFound le lit : K2008)
     sc.onerror = () => ko(new Error(`aerodb: ${file} not loaded`));
     document.head.append(sc);
   });

@@ -19569,3 +19569,18 @@ def k2001(c):
     v = _k2001_wait(c, lambda v: v['preset'] == 'low', 'the choice of IFR low')
     c.eq([v['mode'], v['vfr']], ['low', False], 'a mode chosen by the pilot is kept for a VFR flight', what=str(v))
     c.check_errors()
+
+
+@case('K2008', 'The REAL aerodb.vacFound answers instead of throwing: without a launcher it says « no-launcher » (the Map then says nothing of the found tracks, D396); '
+      'it threw a TypeError on every call since f6f3225598 (loadOwn resolves with nothing, the module was read from its result), so the Map took every answer as a '
+      'failure: no found track ever drawn on a workstation, « Tracés de la VAC : pas reçus du lanceur. » everywhere', 'K', tags=('maps', 'aerodb'), screens=False,
+      designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (D396): « aucun lanceur par construction : la ligne « pas reçus du lanceur » ne s\'écrit PAS ; un lanceur là dont la demande a '
+           'échoué : elle s\'écrit » — the benches of the Map replace vacFound, so none saw that the real one always threw. No launcher on the bench')
+def k2008(c):
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    r = c.js("""async () => { try { return await window.__mp.S.ctx.aerodb.vacFound('LFXB') } catch (e) { return 'threw: ' + e } }""")
+    c.eq(r, {'state': 'no-launcher'}, 'no launcher by construction: « no-launcher », never an exception (red before: threw a TypeError)', what='vacFound')
+    c.check_errors()
