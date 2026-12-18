@@ -566,8 +566,8 @@ CIRCUIT_STATES = ('not-read', 'newer-reader', 'obsolete', 'unreadable')
 def circuits(data, icao, today):
     """What the author's tool read of the circuits of ONE aerodrome's VAC of the atlas (data/local/vac/), WITHOUT reading any PDF and without network (SOG-0855 route (B) (b)):
     { ok: True, icao, cycle, outdated, sha256, reading, epoch, validated, pages, read, rows: [{ runway, hand, page, handMethod, status }], unread: [reason] } or { ok: False, reason } with a closed reason —
-    `not-read` (no VAC of this aerodrome on the disk, or not read), `newer-reader` (read by a reader whose epoch this build does not know), `obsolete` (the file or the readers changed since the read: its hash is not the one
-    that was read, so nothing is said), `unreadable` (the file of local sources or the file on the disk cannot be trusted). The rows are the reader's attributes, never a verdict: no row
+    `not-read` (no VAC of this aerodrome on the disk, or not read), `newer-reader` (read by a reader whose epoch this build does not know), `obsolete` (the file changed since the read: its hash is not the one
+    that was read, so nothing is said; when only the READERS changed the reading is served with `stale: True`), `unreadable` (the file of local sources or the file on the disk cannot be trusted). The rows are the reader's attributes, never a verdict: no row
     for a runway says nothing about its absence."""
     if not isinstance(icao, str) or not ICAO.fullmatch(icao):
         return {'ok': False, 'reason': 'unreadable'}
@@ -579,8 +579,9 @@ def circuits(data, icao, today):
     st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if A._chain_ok(data, ('local',) + tuple(rel.split('/')[:2])) else None
     if st is None:
         return {'ok': False, 'reason': 'unreadable'}
-    if f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns or man['tool'] != tool_print():
+    if f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns:      # the FILE changed: the rows may be of another file, nothing is said
         return {'ok': False, 'reason': 'obsolete'}
+    stale = man['tool'] != tool_print()      # the READERS changed (an update): the earlier reading of the same file is still served, marked, until it is read again (SOG-0955)
     r = man['read'].get(f['sha256'])
     if r is None or 'auto' not in r or not r.get('circuitReading'):      # never read, or a read with no epoch (an older file: the next build reads it again) or whose child gave none
         return {'ok': False, 'reason': 'not-read'}
@@ -595,8 +596,8 @@ def circuits(data, icao, today):
         rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
-    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
-            'unread': sorted(unread)}
+    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED and not stale, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
+            'unread': sorted(unread), **({'stale': True} if stale else {})}
 
 
 def write_manifest(data, doc):

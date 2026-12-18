@@ -2920,7 +2920,8 @@ def k1576(c):
         real = L.tool_print
         L.tool_print = lambda: 'f' * 64
         try:
-            c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'obsolete'}, 'other readers: obsolete', what='tool')
+            other = L.circuits(d.root, 'LFZZ', today)
+            c.eq((other['ok'], other.get('stale'), [(r['runway'], r['hand']) for r in other['rows']]), (True, True, [('05', 'MG'), ('05', 'MD'), ('23', 'MG')]), 'other readers, the same file: the earlier reading is served, marked `stale` (SOG-0955)', what='tool')
         finally:
             L.tool_print = real
         # a read made before the circuit reading: not-read
@@ -7637,3 +7638,55 @@ def k1905(c):
     c.eq(got['second'], [{'id': 'IAC-14R', 'by': ['pdf', 'name']}], 'a `by` outside the closed list and an id that is not a text are thrown away', what='closed')
     c.eq((got['odd'], got['bad']), (got['none'], got['none']), 'an option that is not a list of codes, a lower-case code, a path, an aerodrome whose pages cannot be read: nothing added, the queue still answers', what='odd')
     c.eq(got['all'][2], ['LFZY', 1, '', 1], 'two aerodromes asked: both are filled', what='two')
+
+
+@case('K1910', 'After an update that changes the readers (TOOL_FILES), the circuits of an aerodrome already read are still served — the earlier reading, marked `stale: true` — until the next reading (SOG-0955): '
+      'the hands (MD / MG) no longer vanish from the Map; the file changed, or no reading at all, still say what they said; a fresh reading carries no mark', 'K',
+      tags=('chart-pages',), static=True,
+      rule='The user (18 Dec 2026, `essai`): no hand arrow on the Map after the update to epoch 38; circuits() answered `obsolete` as soon as the fingerprint of the readers changed, while chartsLocal keeps a stale chart and its calage')
+def k1910(c):
+    A = _mod()
+    import aero_chart_local as L
+    RJ = _verbs()
+    d = Data()
+    try:
+        today = _today()
+        bodies = _local_tree(d)
+        hv = hashlib.sha256(bodies['AD-2.LFZZ.pdf']).hexdigest()
+        geometry = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        read = lambda o, cancelled: {'native': {}, 'pages': {x: (2 if x == hv else 1) for x in o}, 'geometry': {(hv, 1): geometry}, 'counts': []}
+        row = lambda runway, hand, page: {'id': f'LFZZ:{runway}:{hand}:auto-p{page}', 'runway': runway, 'hand': hand, 'page': page, 'sha256': hv, 'handMethod': 'published_final_turn_glyph', 'status': 'check'}
+        cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0]}
+        auto = lambda o, cancelled: ({hv: [{'page': 1, 'size': [420.0, 595.0], 'cal': cal, 'circuits': {'reading': 1, 'rows': [], 'unread': []}},
+                                           {'page': 2, 'size': [420.0, 595.0], 'cal': None, 'circuits': {'reading': 1, 'rows': [row('05', 'MG', 2), row('23', 'MD', 2)], 'unread': []}}]}, [])
+        A.build(d.root, reader=read, auto=auto)
+        fresh = L.circuits(d.root, 'LFZZ', today)
+        c.eq(('stale' in fresh, [(r['runway'], r['hand']) for r in fresh['rows']]), (False, [('05', 'MG'), ('23', 'MD')]), 'a fresh reading: its rows, no mark', what='fresh')
+        real = L.tool_print
+        L.tool_print = lambda: 'f' * 64
+        try:
+            old = L.circuits(d.root, 'LFZZ', today)
+            c.eq({k: v for k, v in old.items() if k not in ('stale', 'validated')}, {k: v for k, v in fresh.items() if k != 'validated'}, 'the readers changed: the same rows as before, nothing invented', what='same')
+            c.eq(old.get('stale'), True, 'and marked `stale`', what='mark')
+            c.eq((fresh['epoch'] in L.CIRCUIT_VALIDATED, fresh['validated'], old['validated']), (True, True, False), 'an epoch that was validated, served stale: `validated` is false, an old reading always carries the reserve (the ergonomist, 18 Dec 2026)', what='reserve')
+            verb = RJ.REGISTRY[('base', 'charts')][0](_Job(), {'action': 'circuits', 'icao': 'LFZZ'}, {'data': d.root})
+            c.eq((verb['ok'], verb.get('stale'), len(verb['rows'])), (True, True, 2), 'the verb serves it as well', what='verb')
+            path = os.path.join(d.root, 'local', 'vac', d.cycle, 'AD-2.LFZZ.pdf')
+            stat = os.stat(path)
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 60_000_000_000))
+            c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'obsolete'}, 'a file changed since its reading is still obsolete: the rows may be of another file', what='changed')
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+            man = os.path.join(d.root, *L.MANIFEST)
+            doc = json.loads(open(man, encoding='utf-8').read())
+            old2 = json.loads(json.dumps(doc))
+            del old2['read'][hv]['circuitReading']
+            open(man, 'w', encoding='utf-8').write(json.dumps(old2))
+            c.eq(L.circuits(d.root, 'LFZZ', today), {'ok': False, 'reason': 'not-read'}, 'a read with no circuit epoch: not-read (stale or not)', what='no epoch')
+        finally:
+            L.tool_print = real
+        got = _cp_run(c, "const mk=extra=>({ok:true,icao:'LFZZ',cycle:'2026-11-26',outdated:false,sha256:'" + hv + "',reading:1,epoch:38,validated:false,pages:2,read:2,rows:[{runway:'05',hand:'MG',page:2,handMethod:'published_final_turn_glyph',status:'check'}],unread:[],...extra});"
+                       "const a=CP.acceptCircuits(mk({stale:true}),'LFZZ'),b=CP.acceptCircuits(mk({}),'LFZZ'),x=CP.acceptCircuits(mk({stale:false}),'LFZZ'),y=CP.acceptCircuits(mk({stale:'yes'}),'LFZZ');"
+                       "return [a.state,a.stale===true,a.rows.length,b.state,'stale' in b,x.state,y.state];")
+        c.eq(got, ['ok', True, 1, 'ok', False, 'refused', 'refused'], 'the reader of the frame takes `stale: true` (and only true), serves it, and a fresh answer has none', what='reader')
+    finally:
+        d.close()

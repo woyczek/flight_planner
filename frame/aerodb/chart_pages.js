@@ -496,8 +496,10 @@
         state: 'refused',
         reason: 'bad-shape'
       },
-      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'validated', 'pages', 'read', 'rows', 'unread'];
-    if (res.ok !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res, k)) || res.icao !== icao || typeof res
+      keys = ['ok', 'icao', 'cycle', 'outdated', 'sha256', 'reading', 'epoch', 'validated', 'pages', 'read', 'rows', 'unread', ...(own(
+        res, 'stale') ? ['stale'] : [])];
+    if (res.ok !== true || own(res, 'stale') && res.stale !== true || Object.keys(res).length !== keys.length || !keys.every(k => own(res,
+        k)) || res.icao !== icao || typeof res
       .cycle !== 'string' || !CYCLE.test(res.cycle) || typeof res.outdated !== 'boolean' ||
       typeof res.sha256 !== 'string' || !SHA.test(res.sha256) || res.reading !== 1 || !int(res.epoch, 1, 99) || typeof res.validated !==
       'boolean' || !int(res.pages, 1,
@@ -534,7 +536,10 @@
           preferred: true
         } : {})
       })),
-      unread: [...res.unread].sort()
+      unread: [...res.unread].sort(),
+      ...(res.stale === true ? {
+        stale: true
+      } : {})
     };
   }
 
