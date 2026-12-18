@@ -2142,6 +2142,90 @@ def k1900(c):
         V.GET, V.PAUSE = kept
 
 
+@case('K1939', 'installer_bibliotheques ends without an alert when only the OPTIONAL group is missing (the OCR refused at its question or not offered on this Python: one neutral line, no « !! ATTENTION !! », code 0), keeps the alert when the PDF group fails, says before the first question what is downloaded and from where, tells the OCR question it is not needed to see the charts, and has a double-clickable twin for the Mac that keeps the questions',
+      'K', tags=('launcher', 'delivery'),
+      rule='the ergonomist (18 Dec 2026, installation tutorial of alpha 7): a reader who answers o to the PDF reading and Enter to the OCR read « ATTENTION » under « prêt » and the exit code was 1; the o/N question stays (Sécurisation, 16 Nov 2026: it is the consent)')
+def k1939(c):
+    import importlib
+    import os
+    import shutil
+    import subprocess
+    sys.path.insert(0, str(ROOT / 'tools'))
+    IL = importlib.import_module('install_libs')
+    ok = {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': None}
+    pdf_missing = dict(ok, pypdf=None, pdfplumber=None, Pillow=None, **{'pdfminer.six': None, 'pypdfium2': None})
+
+    def play(lang, answers, version, versions, rc_pip=0):
+        """answers: what is typed at each question, in order; versions: what is read before, then after. Returns (code, lines, the lines already said at each question)."""
+        out, seq, asked, typed = [], iter(versions), [], iter(answers)
+
+        def ask(q):
+            asked.append((q, list(out)))
+            return next(typed, '')
+        code = IL.main(['--lang', lang], run=lambda cmd, **kw: subprocess.CompletedProcess(cmd, rc_pip), ask=ask, out=out.append, have_of=lambda names: next(seq), admin=False, version=version, managed=False)
+        return code, out, asked
+    word = {'fr': 'non installé, à votre demande', 'en': 'not installed, at your request', 'de': 'auf Ihren Wunsch nicht installiert', 'es': 'no instalado, a petición suya'}
+    skip = {'fr': 'appuyez simplement sur Entrée', 'en': 'just press Enter', 'de': 'drücken Sie einfach die Eingabetaste', 'es': 'pulse simplemente Intro'}
+    for lang in IL.LANGS:
+        yes = IL.YES[lang][0]
+        # PDF ready, OCR refused with Enter: one neutral line, nothing in a banner, code 0
+        code, out, asked = play(lang, [yes, ''], (3, 12, 8), [pdf_missing, ok])
+        c.eq([code, IL.BAR in out, any('!! ' in l for l in out), sum(word[lang] in l and 'OCR' in l for l in out)], [0, False, False, 1], f'{lang}: the PDF installed, the OCR left: code 0, no banner, one neutral line', what=f'declined {lang}')
+        # the first question is asked after the packages and the source are said; the OCR question after its note
+        first, second = asked[0][1], asked[1][1]
+        c.ok(any('pypi.org/simple' in l for l in first) and any('pypdf' in l for l in first), first[-6:], f'{lang}: before the first question the packages and where they come from are said', what=f'source {lang}')
+        c.ok(any(skip[lang] in l for l in second) and not any(skip[lang] in l for l in first), second[-4:], f'{lang}: the OCR question is preceded by « not needed to see the charts: Enter »', what=f'note {lang}')
+    # an OCR that is ALREADY installed and up to date is « prêt », never « not installed, at your request » (Sécurisation, 18 Dec 2026: the text must not contradict the state)
+    both = dict(ok, **{'rapidocr-onnxruntime': '1.2.3'})
+    for lang in IL.LANGS:
+        code, out, asked = play(lang, [IL.YES[lang][0]], (3, 12, 8), [both, both])
+        ready = {'fr': 'Groupe « OCR des constructeurs de poste (lourd) » : prêt.', 'en': 'Group “OCR for the workstation builders (heavy)”: ready.', 'de': 'Gruppe „OCR für die Rechner-Builder (schwer)“: bereit.', 'es': 'Grupo «OCR de los constructores del equipo (pesado)»: listo.'}[lang]
+        c.eq([code, IL.BAR in out, ready in out, any(word[lang] in l and 'OCR' in l for l in out), len(asked)], [0, False, True, False, 0], f'{lang}: PDF and OCR already there: both « ready », code 0, no question, never « not installed, at your request »', what=f'already ready {lang}')
+    # Python 3.14: the OCR is not offered: no banner, code 0, and never « ready » for it
+    code, out, _ = play('fr', ['o'], (3, 14, 7), [pdf_missing, ok])
+    c.eq([code, IL.BAR in out, any('OCR' in l and 'prêt.' in l and 'pas prêt' not in l for l in out), any('non offert avec ce Python' in l for l in out)], [0, False, False, True], 'not offered on this Python: a line, no banner, code 0, never « prêt »', what='not offered')
+    # the PDF group refused at its question: the alert stays and the code is 1
+    code, out, _ = play('fr', ['n', ''], (3, 12, 8), [pdf_missing, pdf_missing])
+    c.eq([code, IL.BAR in out, any('PAS PRÊT' in l and 'lecture des PDF' in l for l in out)], [1, True, True], 'the PDF group refused: the alert stays, code 1', what='pdf refused')
+    # pip fails on the PDF group: the alert stays, code 1
+    code, out, _ = play('fr', ['o', ''], (3, 12, 8), [pdf_missing, pdf_missing], rc_pip=1)
+    c.eq([code, IL.BAR in out], [1, True], 'pip failing on the PDF group: the alert stays, code 1', what='pip failed')
+    # the OCR asked for and failed: the alert stays, code 1
+    code, out, _ = play('fr', ['o', 'o'], (3, 12, 8), [dict(pdf_missing, **{'rapidocr-onnxruntime': None}), dict(ok)], rc_pip=1)
+    c.eq([code, IL.BAR in out], [1, True], 'the OCR asked for and pip failing: the alert stays, code 1', what='ocr failed')
+    # a library under the security floor stays in the banner, even when the OCR is simply left
+    code, out, _ = play('fr', ['n', ''], (3, 12, 8), [dict(ok, pypdfium2='5.14.0'), dict(ok, pypdfium2='5.14.0')])
+    c.eq([code, any('SOUS le minimum' in l for l in out), out[-1] == IL.BAR], [1, True, True], 'under the floor: the banner stays at the foot', what='floor')
+    # the end says how to restart on the Mac
+    c.ok(any('lancer.command' in l for l in play('fr', ['o', ''], (3, 12, 8), [pdf_missing, ok])[1]), '', 'the last sentence names lancer.command for the Mac', what='restart')
+    # the Mac twin
+    raw = (ROOT / 'installer_bibliotheques.command').read_bytes()
+    pd = importlib.import_module('publish_dist')
+    mode = subprocess.run(['git', 'ls-files', '-s', 'installer_bibliotheques.command'], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=60).stdout.split()[:1]
+    c.eq([pd.listed('installer_bibliotheques.command', pd.named_tools()), mode, b'\r' in raw, raw.startswith(b'#!/bin/sh\n')], [True, ['100755'], False, True], 'listed for the archive, executable in git, LF, shebang', what='twin file')
+    body = raw.decode('utf-8')
+    code_lines = [l for l in body.splitlines() if l.strip() and not l.lstrip().startswith('#')]
+    c.ok('sh ./installer_bibliotheques.sh "$@"' in code_lines and not any(w in body.replace('« o/N »', '') for w in ('--yes', 'yes |', '< /dev/null', 'echo o', 'printf o')), code_lines, 'it hands over to installer_bibliotheques.sh and answers nothing: the questions stay', what='keeps the question')
+    bash = None
+    if os.name == 'nt':
+        git = shutil.which('git')
+        cands = [up / d / 'bash.exe' for up in Path(git).resolve().parents for d in ('usr/bin', 'bin')] if git else []
+        bash = next((str(q) for q in cands if q.exists()), None)
+    else:
+        bash = shutil.which('sh')
+    if not bash:
+        return
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / 'suite folder'
+        root.mkdir()
+        (root / 'installer_bibliotheques.command').write_bytes(raw)
+        (root / 'installer_bibliotheques.sh').write_text('#!/bin/sh\necho "ran in $(basename "$PWD") with: $*"\nexit 3\n', encoding='utf-8', newline='\n')
+        other = Path(td) / 'elsewhere'
+        other.mkdir()
+        p = subprocess.run([bash, str(root / 'installer_bibliotheques.command'), '--dry-run'], cwd=str(other), input='\n', capture_output=True, text=True, encoding='utf-8', timeout=60)
+        c.eq([p.returncode, p.stdout.splitlines()[0], 'Press Enter' in p.stdout], [3, 'ran in suite folder with: --dry-run', True], 'from another folder it runs the script in its own folder, waits for Enter, and gives back its exit code', what='run')
+
+
 @case('K1938', 'A Mac user starts the suite by a double-click: lancer.command is in the delivery list, executable in git (the archive keeps the bit), LF, and does what `sh lancer.sh` does — from any folder, with the same arguments',
       'K', tags=('launcher', 'delivery'),
       rule='the ergonomist (18 Dec 2026, installation tutorial of alpha 7): no more Terminal, cd and `sh lancer.sh` on the Mac path; a .command file opens in Terminal by a double-click')

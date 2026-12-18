@@ -29,6 +29,7 @@ import pdf_guard  # noqa: E402
 import python_floor  # noqa: E402  (les versions de Python du groupe OCR, I79)
 
 INDEX = 'https://pypi.org/simple'
+OPTIONAL = ('ocr',)      # les groupes dont l'absence n'est pas un échec : l'OCR (lourd, rarement utile, jamais pour voir les cartes) ; le groupe « pdf » ne l'est jamais
 BAR = '!' * 72      # le bandeau d'avertissement : des lignes pleines de « ! », impossibles à prendre pour une ligne de plus
 PIP_FLAGS = ('--only-binary', ':all:', '--index-url', INDEX, '--no-input', '--disable-pip-version-check', '--no-warn-script-location')      # --no-warn-script-location : pip avertit que des PROGRAMMES (scripts) installés sont dans un dossier hors du PATH ; la suite n'en lance aucun, elle importe des bibliothèques
 TITLES = {'pdf': ('lecture des PDF', 'reading PDFs', 'Lesen von PDF', 'lectura de PDF'),
@@ -79,19 +80,18 @@ M = {      # [fr, en, de, es]
                   '{name} {have} is BELOW the security minimum {want} (published fixes are missing): it must be upgraded. Until then, the PDF reads that use it refuse to run.',
                   '{name} {have} liegt UNTER dem Sicherheitsminimum {want} (veröffentlichte Korrekturen fehlen): aktualisieren. Bis dahin verweigern die PDF-Lesungen, die sie verwenden.',
                   '{name} {have} está POR DEBAJO del mínimo de seguridad {want} (faltan correcciones publicadas): hay que actualizarla. Mientras tanto, la lectura de PDF que la usa se niega.'),
-    'alert_range': ('Groupe « {title} » : NON OFFERT avec Python {v} (il demande Python {lo} ou {hi}) : il n’est PAS prêt.',
-                    'Group “{title}”: NOT OFFERED with Python {v} (it needs Python {lo} or {hi}): it is NOT ready.',
-                    'Gruppe „{title}“: NICHT ANGEBOTEN mit Python {v} (sie verlangt Python {lo} oder {hi}): sie ist NICHT bereit.',
-                    'Grupo «{title}»: NO SE OFRECE con Python {v} (pide Python {lo} o {hi}): NO está listo.'),
     'alert_group': ('Groupe « {title} » : PAS PRÊT — {why}.', 'Group “{title}”: NOT READY — {why}.', 'Gruppe „{title}“: NICHT bereit — {why}.', 'Grupo «{title}»: NO LISTO — {why}.'),
-    'notoffered': ('Groupe « {title} » : non offert avec ce Python.', 'Group “{title}”: not offered with this Python.', 'Gruppe „{title}“: mit diesem Python nicht angeboten.', 'Grupo «{title}»: no se ofrece con este Python.'),      # jamais « prêt » pour un groupe que ce Python ne permet pas, même si ses bibliothèques s'y trouvent
+    'notoffered': ('Groupe « {title} » : non offert avec ce Python (facultatif).', 'Group “{title}”: not offered with this Python (optional).', 'Gruppe „{title}“: mit diesem Python nicht angeboten (optional).', 'Grupo «{title}»: no se ofrece con este Python (opcional).'),      # jamais « prêt » pour un groupe que ce Python ne permet pas, même si ses bibliothèques s'y trouvent
+    'declined': ('Groupe « {title} » : non installé, à votre demande.', 'Group “{title}”: not installed, at your request.', 'Gruppe „{title}“: auf Ihren Wunsch nicht installiert.', 'Grupo «{title}»: no instalado, a petición suya.'),      # un groupe FACULTATIF refusé à la question n'est pas un échec : une ligne, ni bandeau ni code 1 (le relais, 18/12/2026)
+    'ocr_note': ('Ce groupe ne sert pas à voir les cartes : appuyez simplement sur Entrée pour le passer.', 'This group is not needed to see the charts: just press Enter to skip it.',
+                 'Diese Gruppe wird nicht gebraucht, um die Karten zu sehen: drücken Sie einfach die Eingabetaste, um sie zu überspringen.', 'Este grupo no hace falta para ver las cartas: pulse simplemente Intro para saltarlo.'),
     'st_old': ('trop ancienne', 'too old', 'zu alt', 'demasiado antigua'),
     'st_new': ('trop récente', 'too new', 'zu neu', 'demasiado reciente'),
     'after': ('Versions visibles maintenant :', 'Versions visible now:', 'Jetzt sichtbare Versionen:', 'Versiones visibles ahora:'),
     'ready': ('Groupe « {title} » : prêt.', 'Group “{title}”: ready.', 'Gruppe „{title}“: bereit.', 'Grupo «{title}»: listo.'),
     'notready': ('Groupe « {title} » : pas prêt.', 'Group “{title}”: not ready.', 'Gruppe „{title}“: nicht bereit.', 'Grupo «{title}»: no listo.'),
-    'restart': ('Relancez maintenant le lanceur (lancer.cmd ou sh lancer.sh) : il lit les versions au démarrage de la page.', 'Now restart the launcher (lancer.cmd or sh lancer.sh): it reads the versions when the page starts.',
-                'Starten Sie jetzt den Starter neu (lancer.cmd oder sh lancer.sh): er liest die Versionen beim Start der Seite.', 'Vuelva a lanzar ahora el lanzador (lancer.cmd o sh lancer.sh): lee las versiones al abrir la página.'),
+    'restart': ('Relancez maintenant le lanceur (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la page.', 'Now restart the launcher (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page starts.',
+                'Starten Sie jetzt den Starter neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim Start der Seite.', 'Vuelva a lanzar ahora el lanzador (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.'),
 }
 
 
@@ -226,6 +226,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     have = (have_of or pdf_guard.versions)(names)
     isolated = not args.allow_pip_config
     code = 0
+    tried = set()      # les groupes dont pip a été lancé : un groupe facultatif refusé n'est pas un échec, un groupe lancé qui n'est pas prêt en est un
     not_offered = set()      # les groupes que ce Python ne permet pas d'installer (l'OCR sous 3.13 et plus)
     for g in groups:
         title = TITLES.get(g['id'], (g['id'],) * 4)[L]
@@ -240,7 +241,6 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
         lo, hi = python_floor.OCR_PYTHON
         if g['id'] == 'ocr' and not lo <= version[:2] <= hi:      # I79 : le groupe OCR (rapidocr-onnxruntime, requires_python <3.13) ne s'installerait pas : il n'est pas proposé
             not_offered.add(g['id'])
-            banner([M['alert_range'][L].format(title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))])
             say('python_range', title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))
             continue
         specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
@@ -253,6 +253,8 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
             say('dry')
             out('  ' + ' '.join(f'"{x}"' if any(ch in x for ch in ' <>') else x for x in cmd))      # pour l'AFFICHAGE seulement (copiable) : la commande lancée est la liste, jamais passée à un shell
             continue
+        if g['id'] in OPTIONAL:
+            say('ocr_note')      # la seconde question : elle dit que les cartes n'en dépendent pas, et qu'Entrée suffit
         answer = ''
         try:
             answer = ask(M['ask'][L].format(title=title)).strip().lower()
@@ -269,6 +271,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
         if r.returncode != 0:
             say('pip_failed', title=title, code=r.returncode)
             code = 1
+        tried.add(g['id'])
     if not args.dry_run:
         after = (have_of or pdf_guard.versions)(names)
         out('')
@@ -281,9 +284,10 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
             states = [(p[0], pdf_guard.judge(p[0], after.get(p[0]))) for p in g['packages']]
             ok = all(s == 'ok' for _n, s in states)      # comme `pdf/status` : une version plus récente que la borne n'est pas « prête » non plus
             if g['id'] in not_offered:      # un groupe non offert ne finit jamais sur « prêt », même si ses bibliothèques sont là (SOG-0754, 14/12 : l'utilisateur a lu « OCR : prêt » sous le bandeau)
-                say('notoffered', title=title)
-                lo, hi = python_floor.OCR_PYTHON
-                problems.append(M['alert_range'][L].format(title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3]))))
+                say('notoffered', title=title)      # facultatif et impossible avec ce Python : une ligne, ni bandeau ni code 1 (la phrase « il demande Python … » a été dite au groupe)
+                continue
+            if g['id'] in OPTIONAL and g['id'] not in tried and all(s in ('ok', 'missing') for _n, s in states) and any(s == 'missing' for _n, s in states):      # facultatif et ABSENT (au moins une bibliothèque manque), refusé à la question : une ligne neutre ; tout « ok » va à « prêt » (le texte ne contredit jamais l'état)
+                say('declined', title=title)
                 continue
             say('ready' if ok else 'notready', title=title)
             if ok:

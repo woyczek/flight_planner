@@ -40,7 +40,7 @@ LFS_HEAD = b'version https://git-lfs.github.com/spec/v1'
 # check_package() relit le zip fini et n'écrit rien s'il trouve un chemin hors liste, un chemin interdit, un secret ou le chemin d'un poste, ou un fichier
 # qu'un autre appelle et qui manque. Dans un motif, « * » ne passe pas « / » : un sous-dossier neuf (test/, maquette/…) n'entre donc jamais tout seul.
 ALLOW = (
-    'index.html manifest.webmanifest sw.js repository_tree lancer.cmd lancer.sh lancer.command installer_bibliotheques.cmd installer_bibliotheques.sh '
+    'index.html manifest.webmanifest sw.js repository_tree lancer.cmd lancer.sh lancer.command installer_bibliotheques.cmd installer_bibliotheques.sh installer_bibliotheques.command '
     'LICENSE.md README.md LICENSES/*.txt config/repository_tree assets/*.svg '
     'docs/INSTALL.md docs/VERSION.md docs/tutorial/installation.*.md docs/tutorial/installation.*.html docs/tutorial/img/*.png docs/tutorial/img/*.svg version.json '
     'docs/MANUEL_UTILISATEUR.md docs/MANUEL_PLANIFICATEUR.md docs/MANUEL_ADMINISTRATEUR.md docs/*/MANUEL_UTILISATEUR.md docs/*/MANUEL_PLANIFICATEUR.md '
