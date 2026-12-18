@@ -397,19 +397,64 @@ def split_parts(util,clock):
     if len(clocks)==1:return [(t,clocks[0]) for t in texts]
     return None
 
+MAX_COMPILED=8192      # les textes de condition gardés ANALYSÉS : un jugement de route en lit quelques centaines de distincts (la base entière plus de dix mille) ; environ 1 Ko par texte analysé, 8 à 9 Mo plein ; au-delà, les moins récemment lus sont oubliés
+
 def condition(text,ctx,rad):
-    """SOG-0401 / SOG-0501 (e) : le texte d'une condition RAD : des alternatives numérotées (OU), des exceptions « EXC » (avec des sous-listes « A. … B. … » ou « I) … II) … », elles-mêmes avec leurs exceptions), des suites « … AND-THEN … » lues dans l'ordre du vol, des conjonctions « & » d'atomes DEP / ARR / ARR/DEP / VIA / RFL / ABV / BLW / BTN. Vrai, faux, ou None (non décidé : jamais une règle devinée)."""
-    if len(text)>MAX_CONDITION:return None      # SOG-0401 (Sécurisation) : un texte de cellule plus long est illisible, il n'est pas décidé (le coût de la lecture reste borné)
+    """SOG-0401 / SOG-0501 (e) : le texte d'une condition RAD : des alternatives numérotées (OU), des exceptions « EXC » (avec des sous-listes « A. … B. … » ou « I) … II) … », elles-mêmes avec leurs exceptions), des suites « … AND-THEN … » lues dans l'ordre du vol, des conjonctions « & » d'atomes DEP / ARR / ARR/DEP / VIA / RFL / ABV / BLW / BTN. Vrai, faux, ou None (non décidé : jamais une règle devinée).
+    L'ANALYSE d'un texte ne dépend que de lui : faite une fois (`compiled`, gardée), puis évaluée pour chaque route (`evaluated`) ; un jugement de route relisait chaque texte pour chaque route (7 981 lectures de 788 textes sur une retouche)."""
+    if len(text)>MAX_CONDITION:return None      # SOG-0401 (Sécurisation) : un texte de cellule plus long est illisible, il n'est pas décidé (le coût de la lecture reste borné ; borné AVANT le cache)
+    return evaluated(compiled(text),ctx,rad)
+
+@functools.lru_cache(maxsize=MAX_COMPILED)
+def compiled(text):
+    """La forme analysée d'un texte de condition (au plus MAX_CONDITION signes) : un arbre de tuples jamais modifié. Les nœuds :
+    ('const', v) : vrai ou non décidé, sans rien lire de la route ; ('or', nœuds) : un OU (alternatives numérotées, sous-liste d'exceptions) ;
+    ('airport', tête, enfants) : un terrain partagé ET une sous-liste ; ('exc', principal ou None si vide, exceptions ou None si illisibles) ;
+    ('then', conjonctions, textes des termes) : une suite AND-THEN ; ('and', atomes) : une conjonction ; un atome (`_atom`)."""
     text=' '.join(text.upper().split())
-    if not text:return True
+    if not text:return ('const',True)
     text=IN_GLUE.sub(r'\1 & ',text)      # SOG-0915
-    numbered=alternatives(text)      # SOG-0401 (forme A) : « 1. ARR (LSGC, LSZH) 2. DEP (LSZA, LSZL) » : des alternatives (OU) numérotées      # SOG-0561 lot 2 : AVANT le garde-fou de niveau (chaque alternative repasse par `condition`, donc par son propre garde-fou) : un OU dont une alternative est VRAIE est vrai, même si une autre porte un niveau non lu (LF2272 : « 1. ARR (EI**, …) 2. ARR EG** EXC DEP LFBL & BLW FL265 IN LF », une erreur de la première validation réelle, était refusée en bloc)
-    if numbered:
-        results=[condition(a,ctx,rad) for a in numbered]
-        return True if any(r is True for r in results) else False if all(r is False for r in results) else None
+    numbered=alternatives(text)      # SOG-0401 (forme A) : « 1. ARR (LSGC, LSZH) 2. DEP (LSZA, LSZL) » : des alternatives (OU) numérotées      # SOG-0561 lot 2 : AVANT le garde-fou de niveau (chaque alternative repasse par `condition`)
+    if numbered:return ('or',tuple(compiled(a) for a in numbered))
     if text.startswith('ALL '):text=text[4:]
-    grouped=airport_children(text,ctx,rad)
-    return exception(text,ctx,rad) if grouped is NotImplemented else grouped
+    grouped=_airport(text)
+    return _exception(text) if grouped is NotImplemented else grouped
+
+def evaluated(node,ctx,rad):
+    """Vrai, faux ou None : la forme analysée `node` pour la route du contexte `ctx`. Chaque partie est évaluée dans l'ordre et autant de fois qu'avant l'analyse gardée (aucun raccourci de plus : une évaluation peut noter dans `ctx`)."""
+    kind=node[0]
+    if kind=='const':return node[1]
+    if kind=='or':
+        results=[evaluated(x,ctx,rad) for x in node[1]]
+        return True if any(r is True for r in results) else False if all(r is False for r in results) else None
+    if kind=='and':
+        results=[evaluated(x,ctx,rad) for x in node[1]]
+        return False if any(r is False for r in results) else None if any(r is None for r in results) else True
+    if kind=='exc':
+        main=True if node[1] is None else evaluated(node[1],ctx,rad)
+        if main is False:return False
+        if node[2] is None:return None
+        exc=evaluated(node[2],ctx,rad)
+        if exc is True:return False
+        return None if main is None or exc is None else main and not exc
+    if kind=='then':
+        results=[evaluated(x,ctx,rad) for x in node[1]]
+        if any(r is False for r in results):return False
+        if any(r is None for r in results):return None
+        found=[places(x,ctx) for x in node[2]]
+        if any(f is None for f in found):return None
+        here=-2
+        for f in found:
+            later=[p for p in f if p>=here]
+            if not later:return False
+            here=min(later)
+        return True
+    if kind=='airport':
+        parent=evaluated(node[1],ctx,rad)
+        results=[evaluated(x,ctx,rad) for x in node[2]]
+        child=True if any(x is True for x in results) else False if all(x is False for x in results) else None
+        return False if parent is False or child is False else True if parent is True and child is True else None
+    return _atom_test(node,ctx,rad)
 
 ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII']
 
@@ -423,7 +468,7 @@ def sublist(text):
         return body
     return None
 
-def airport_children(text,ctx,rad):
+def _airport(text):
     """One shared airport flow AND a flat A./B. disjunction (e.g. LP2014).
 
 Only a single ARR/DEP atom may be shared. Nested scopes, exceptions and
@@ -436,53 +481,35 @@ sequences stay with the conservative existing parser, never flattened.
     spec=token+r'|\(\s*'+token+r'(?:\s*,\s*'+token+r')*\s*\)'
     if not re.fullmatch(r'(?:ARR/DEP|DEP/ARR|ARR|DEP)\s+(?:'+spec+r')',head):return NotImplemented
     children=sublist(text[mark.start():].strip())
-    if not children:return None
+    if not children:return ('const',None)
     for child in children:
-        if re.search(r'\b(?:EXC|AND-THEN|OR)\b|;|(?:^|\s)(?:[A-Z]\.|\d{1,2}\.|[IVX]{1,4}\))\s',child):return None
+        if re.search(r'\b(?:EXC|AND-THEN|OR)\b|;|(?:^|\s)(?:[A-Z]\.|\d{1,2}\.|[IVX]{1,4}\))\s',child):return ('const',None)
         depth=0
         for char in child:
             if char=='(':depth+=1
             elif char==')':
-                if not depth:return None
+                if not depth:return ('const',None)
                 depth-=1
-        if depth:return None
-    parent=conjunction(head,ctx,rad)
-    results=[conjunction(child,ctx,rad) for child in children]
-    child=True if any(x is True for x in results) else False if all(x is False for x in results) else None
-    return False if parent is False or child is False else True if parent is True and child is True else None
+        if depth:return ('const',None)
+    return ('airport',_conjunction(head),tuple(_conjunction(child) for child in children))
 
-def exception(text,ctx,rad):
+def _exception(text):
     """« principal EXC exceptions » : vrai si le principal est vrai et qu'aucune exception ne l'est ; un principal vide (« EXC VIA LC ») est toujours vrai ; une sous-liste d'exceptions est un OU. Faux dès que le principal est faux ou qu'une exception est vraie, même si le reste n'est pas décidé."""
     m=re.search(r'(?:^|\s)EXC\s+',text)
-    if not m:return sequence(text,ctx,rad)
+    if not m:return _sequence(text)
     head,tail=text[:m.start()].strip(),text[m.end():].strip()
-    main=True if not head else sequence(head,ctx,rad)
-    if main is False:return False
+    main=None if not head else _sequence(head)
     items=sublist(tail)
-    if items:
-        results=[exception(x,ctx,rad) for x in items]
-        exc=True if any(r is True for r in results) else False if all(r is False for r in results) else None
-    elif re.search(r'(?:^|\s)EXC\s',tail):return None
-    else:exc=sequence(tail,ctx,rad)
-    if exc is True:return False
-    return None if main is None or exc is None else main and not exc
+    if items:return ('exc',main,('or',tuple(_exception(x) for x in items)))
+    if re.search(r'(?:^|\s)EXC\s',tail):return ('exc',main,None)
+    return ('exc',main,_sequence(tail))
 
-def sequence(text,ctx,rad):
+def _sequence(text):
     """« X AND-THEN Y » : X, puis Y plus loin sur la route. Vrai si tous les termes sont vrais ET dans l'ordre du vol ; faux si l'un est faux, ou si tous sont vrais mais dans un autre ordre ; None si l'ordre ne se lit pas."""
     terms=[x.strip() for x in re.split(r'\s+AND-THEN\s+',text)]
-    if len(terms)==1:return conjunction(text,ctx,rad)
-    if len(terms)>MAX_THEN or any(not x for x in terms):return None      # revue de Sécurisation : au plus MAX_THEN termes (le coût d'une règle reste borné)
-    results=[conjunction(x,ctx,rad) for x in terms]
-    if any(r is False for r in results):return False
-    if any(r is None for r in results):return None
-    found=[places(x,ctx) for x in terms]
-    if any(f is None for f in found):return None
-    here=-2
-    for f in found:
-        later=[p for p in f if p>=here]
-        if not later:return False
-        here=min(later)
-    return True
+    if len(terms)==1:return _conjunction(text)
+    if len(terms)>MAX_THEN or any(not x for x in terms):return ('const',None)      # revue de Sécurisation : au plus MAX_THEN termes (le coût d'une règle reste borné)
+    return ('then',tuple(_conjunction(x) for x in terms),tuple(terms))
 
 def places(term,ctx):
     """Où le terme est sur la route (une liste de positions : n pour le point n, n+0,5 pour le tronçon n) ; None quand le terme n'est pas un seul VIA de noms, ni DEP, ni ARR (l'ordre n'est alors pas connu)."""
@@ -520,55 +547,72 @@ def split_and(value):
     atoms.append(value[last:])
     return [a.strip() for a in atoms]
 
-def conjunction(value,ctx,rad):
+def _conjunction(value):
     """SOG-0736 (a) (B, décision de l'ergonome du 29/11) : une conjonction est FAUSSE dès qu'un de ses termes est décidé FAUX, même si un autre terme est illisible (« DEP EDDK & FLT-TYPE (M) » pour un vol d'un autre terrain : fausse sans savoir ce qu'est FLT-TYPE : de la logique, pas une supposition) ; vraie si tous les termes sont vrais ; sinon (aucun faux, un terme illisible) NON décidée. Avant : le premier terme illisible rendait toute la conjonction non décidée."""
     # Unconsumed sub-list markers or broken parentheses do not define a conjunction.
     # In particular, never turn an unread A./B. list into one flat AND expression.
-    if re.search(r'\bOR\b|(?:^|\s)(?:[A-Z]\.|\d{1,2}\.|[IVX]{1,4}\))\s',value):return None
+    if re.search(r'\bOR\b|(?:^|\s)(?:[A-Z]\.|\d{1,2}\.|[IVX]{1,4}\))\s',value):return ('const',None)
     depth=0
     for char in value:
         if char=='(':depth+=1
         elif char==')':
-            if not depth:return None
+            if not depth:return ('const',None)
             depth-=1
-    if depth:return None
-    results=[conjunction_term(atom,ctx,rad) for atom in split_and(value)]
-    return False if any(r is False for r in results) else None if any(r is None for r in results) else True
+    if depth:return ('const',None)
+    return ('and',tuple(_atom(atom) for atom in split_and(value)))
 
-def conjunction_term(atom,ctx,rad):
-    """Un terme d'une conjonction (un mot-clé et ses noms) : vrai, faux, ou None (illisible ou non décidé)."""
+AD_KINDS=('DEP','ARR','ARR/DEP','DEP/ARR')
+STOP_WORDS=frozenset({'AND','OR','EXC','DEP','ARR','VIA','ABV','BLW','FL','RFL','TYP','PBN','NOT','DCT','SID','STAR','BELOW','ABOVE','EXCEPT'})
+
+def _atom(atom):
+    """Un terme d'une conjonction (un mot-clé et ses noms), analysé : ('in', m) un niveau dans un État ; ('btn', bas, haut, point) ; ('at', ABV|BLW, niveau, point) ;
+    ('atlist', ABV|BLW, niveau, points) ; ('run', ABV|BLW, niveau, suite) ; ('rfl', texte) ; ('via', suite) ; ('ad', mot-clé, texte, noms à vérifier, bouts) ; ('names', noms) ;
+    ('const', None) : illisible."""
     mi=IN_ATOM.fullmatch(atom.strip())      # SOG-0915 : un niveau dans un État, lu avant le garde-fou des niveaux non lus
-    if mi:return in_state_test(mi,ctx)
+    if mi:return ('in',mi)
     # Unknown syntax belongs to this atom: FALSE & UNKNOWN is FALSE, including inside EXC.
-    if re.search(r'\b(?:BELOW|ABOVE|BLW|ABV|RFL|ACFT|PBN|EXCEPT|FL\d+)\b',BTN_ATOM.sub(' ',AT_RUN_SEARCH.sub(' ',AT_LIST.sub(' ',AT_ATOM.sub(' ',RFL_ATOM.sub(' ',atom)))))):return None
+    if re.search(r'\b(?:BELOW|ABOVE|BLW|ABV|RFL|ACFT|PBN|EXCEPT|FL\d+)\b',BTN_ATOM.sub(' ',AT_RUN_SEARCH.sub(' ',AT_LIST.sub(' ',AT_ATOM.sub(' ',RFL_ATOM.sub(' ',atom)))))):return ('const',None)
     m=TERM.fullmatch(atom)
-    if not m:return None
+    if not m:return ('const',None)
     kind,spec=m[1],m[2]
     if kind=='BTN':      # SOG-0501 (e) : « BTN FL245-FL660 AT point » : le niveau du PROFIL au point, entre deux niveaux
         a=BTN_ATOM.fullmatch('BTN '+spec.strip())
-        return between_test(a[1],a[2],a[3],ctx) if a else None
+        return ('btn',a[1],a[2],a[3]) if a else ('const',None)
     if kind in ('ABV','BLW') or (kind=='RFL' and re.search(r'\bAT\b',spec)):      # SOG-0401 : « ABV FLnnn AT point » : le niveau du PROFIL au point
-        a=AT_ATOM.fullmatch(((kind+' ') if kind!='RFL' else 'RFL ')+spec.strip()) if kind!='RFL' else AT_ATOM.fullmatch('RFL '+spec.strip())
-        if a:return at_test(a[1],a[2],a[3],ctx)
-        text=((kind+' ') if kind!='RFL' else 'RFL ')+spec.strip()
+        text=kind+' '+spec.strip()
+        a=AT_ATOM.fullmatch(text)
+        if a:return ('at',a[1],a[2],a[3])
         lst=AT_LIST.fullmatch(text)      # SOG-0501 (e) : une LISTE de points : vrai à l'un d'eux, faux à aucun, sinon non décidé
-        if lst:
-            each=[at_test(lst[1],lst[2],x.strip(),ctx) for x in lst[3].split(',')]
-            return True if any(r is True for r in each) else False if all(r is False for r in each) else None
+        if lst:return ('atlist',lst[1],lst[2],tuple(x.strip() for x in lst[3].split(',')))
         run=AT_RUN.fullmatch(text)      # SOG-0532 lot 3a (forme L1) : le niveau LE LONG d'une suite « (A UL607 B) »
-        return run_test(run[1],run[2],run[3],ctx) if run else None
-    if kind=='RFL':return rfl_test(spec,ctx.get('fl'))      # SOG-0401 : le niveau demandé (ctx['fl'], le niveau déposé) ; inconnu ou sur la limite : non décidé
-    if kind=='VIA' and rad_via.read(spec.strip()) is not None:      # SOG-0401 (forme B) : « VIA (A DCT B) », « VIA (A L607 B) », « VIA (* DCT B) » : une SUITE, lue dans l'ordre du vol (vrai, faux, ou non décidé)
-        return rad_via.match(spec.strip(),ctx.get('legs'),aliases,ctx.get('known'))
-    if names(spec)&{'AND','OR','EXC','DEP','ARR','VIA','ABV','BLW','FL','RFL','TYP','PBN','NOT','DCT','SID','STAR','BELOW','ABOVE','EXCEPT'}:return None
-    if kind in ['DEP','ARR','ARR/DEP','DEP/ARR']:
-        if any(not (re.fullmatch('[A-Z0-9_*]{4}',t) or t in rad.groups) for t in names(spec)):return None
-        return any(rad.match(spec,ctx[end]) for end in (['dep','arr'] if '/' in kind else [kind.lower()]))      # SOG-0501 (e) : « ARR/DEP X » : X est le départ OU l'arrivée
+        return ('run',run[1],run[2],run[3]) if run else ('const',None)
+    if kind=='RFL':return ('rfl',spec)      # SOG-0401 : le niveau demandé (ctx['fl'], le niveau déposé)
+    if kind=='VIA' and rad_via.read(spec.strip()) is not None:return ('via',spec.strip())      # SOG-0401 (forme B) : « VIA (A DCT B) » : une SUITE, lue dans l'ordre du vol
     tokens=names(spec)
-    if any('_' in t or '*' in t for t in tokens):return None
-    if len(tokens)>1 and ',' not in spec:return None
-    if ctx.get('known') is not None and not tokens<=ctx['known']:return None
-    return bool(tokens & ctx['all'])
+    if tokens&STOP_WORDS:return ('const',None)
+    if kind in AD_KINDS:      # SOG-0501 (e) : « ARR/DEP X » : X est le départ OU l'arrivée ; un nom qui n'est pas un code de terrain doit être un groupe du RAD
+        return ('ad',spec,tuple(sorted(t for t in tokens if not re.fullmatch('[A-Z0-9_*]{4}',t))),('dep','arr') if '/' in kind else (kind.lower(),))
+    if any('_' in t or '*' in t for t in tokens):return ('const',None)
+    if len(tokens)>1 and ',' not in spec:return ('const',None)
+    return ('names',frozenset(tokens))
+
+def _atom_test(node,ctx,rad):
+    """Un terme analysé (`_atom`) pour la route du contexte : vrai, faux, ou None (non décidé)."""
+    kind=node[0]
+    if kind=='in':return in_state_test(node[1],ctx)
+    if kind=='btn':return between_test(node[1],node[2],node[3],ctx)
+    if kind=='at':return at_test(node[1],node[2],node[3],ctx)
+    if kind=='atlist':
+        each=[at_test(node[1],node[2],x,ctx) for x in node[3]]
+        return True if any(r is True for r in each) else False if all(r is False for r in each) else None
+    if kind=='run':return run_test(node[1],node[2],node[3],ctx)
+    if kind=='rfl':return rfl_test(node[1],ctx.get('fl'))      # inconnu ou sur la limite : non décidé
+    if kind=='via':return rad_via.match(node[1],ctx.get('legs'),aliases,ctx.get('known'))
+    if kind=='ad':
+        if any(t not in rad.groups for t in node[2]):return None
+        return any(rad.match(node[1],ctx[end]) for end in node[3])
+    if ctx.get('known') is not None and not node[1]<=ctx['known']:return None
+    return bool(node[1] & ctx['all'])
 
 UNSURE='?'      # SOG-0401 : « le vol est sur la voie du segment, mais on ne sait pas s'il vole une portion DU segment » : ni applicable ni sans objet
 

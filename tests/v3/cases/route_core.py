@@ -15,6 +15,9 @@ Rules covered
   * K1994 a tweak of the pilot that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the
     graph: those fields are read by the cost of an edge only, never by what builds the graph; the graphs kept from one request to the
     next stay bounded.
+  * K1996 a RAD condition is analysed once from its text alone (rad_flight.compiled, a tree of tuples kept for the next routes), then judged
+    for each route: the verdicts are the written ones for two invented flights, a second judgement reads no text again, a text over the
+    bound is neither decided nor kept.
 """
 import sys
 
@@ -354,3 +357,60 @@ def k1995(c):
             rust_core.fra_graph = real
         c.eq((repr(mixed) == repr(pure), bool(seen) and all(x is NotImplemented for x in seen), state['cause'], state['module'] is module), (True, True, None, True),
              f'a list the core cannot reproduce to the bit or sort ({what}): Python builds the graph, no fallback is recorded, the module stays', what='guard ' + what)
+
+
+def _rad_scene():
+    """A RAD book of invented names (ZZ…) and two flights over it: the same compiled texts judged for both."""
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import engine as E, rad_flight as R
+    rd = E.Rad.__new__(E.Rad)
+    rd.groups = {'ZZ_GROUP': '(ZZCC, ZZDD)'}
+    rd._match = {}
+    rd.book = {'sheets': {'Annex 2B': []}}
+    rd.active = lambda row: True
+    leg = lambda a, b, via, kind='AIRWAY', ft=35000: {'start': {'id': a}, 'end': {'id': b}, 'via': via, 'kind': kind, 'altitude_start_ft': ft, 'altitude_end_ft': ft}
+    one = R.context([leg('ZZAA', 'PTONE', 'DCT', 'SID', 9000), leg('PTONE', 'PTTWO', 'ZZ1'), leg('PTTWO', 'ZZBB', 'DCT', 'STAR', 9000)], 'ZZAA', 'ZZBB')
+    two = R.context([leg('ZZCC', 'PTTWO', 'DCT', 'SID', 9000), leg('PTTWO', 'PTONE', 'ZZ1', ft=21000), leg('PTONE', 'ZZDD', 'DCT', 'STAR', 9000)], 'ZZCC', 'ZZDD')
+    for ctx, fl in ((one, 350), (two, 210)):
+        ctx['fl'] = fl
+        ctx['known'] = None
+    return R, rd, one, two
+
+
+@case('K1996', 'RAD conditions read once: each text is analysed ONE time into a form that never changes, then judged for every route; '
+      'the verdicts are the written ones for both flights, a text over the bound is neither read nor kept',
+      'K', static=True, tags=('fra-tools',),
+      rule='The ergonomist (18 Dec): the analysis of a RAD text depends on the text alone, so it is done once and kept, in Python (no library, every tester gains); '
+      'invented names, verdicts written by hand')
+def k1996(c):
+    R, rd, one, two = _rad_scene()
+    # text → (verdict for flight one: ZZAA → ZZBB via PTONE then PTTWO at FL350 ; flight two: ZZCC → ZZDD via PTTWO then PTONE at FL210)
+    written = {
+        'DEP ZZAA': (True, False),
+        'ARR/DEP ZZ_GROUP': (False, True),
+        'VIA PTONE & RFL ABV FL300': (True, False),
+        'VIA PTONE AND-THEN VIA PTTWO': (True, False),
+        '1. DEP ZZCC 2. ARR ZZBB': (True, True),
+        'VIA ZZ1 EXC DEP ZZCC': (True, False),
+        'EXC A. DEP ZZAA B. ARR ZZDD': (False, False),
+        'DEP ZZAA A. VIA PTONE B. VIA ZZQQQ': (True, False),
+        'ABV FL300 AT PTTWO': (True, False),
+        'BLW FL250 AT (PTTWO, ZZQQQ)': (False, True),
+        'DEP ZZAA & ACFT UNKNOWN': (None, False),
+        'VIA (PTONE ZZ1 PTTWO)': (True, None),      # flight two flies all its pieces, the other way round: not decided (rad_via)
+    }
+    R.compiled.cache_clear()
+    got = {t: (R.condition(t, one, rd), R.condition(t, two, rd)) for t in written}
+    c.eq(got, written, 'each condition judged for both flights gives the verdict written for it', what='verdicts')
+    info = R.compiled.cache_info()
+    again = {t: (R.condition(t, one, rd), R.condition(t, two, rd)) for t in written}
+    after = R.compiled.cache_info()
+    c.eq((after.misses - info.misses, after.hits - info.hits, again), (0, 2 * len(written), written),
+         'a second judgement of the same texts reads none of them again (all from the kept form) and gives the same verdicts', what='kept analysis')
+    form = R.compiled('VIA PTONE AND-THEN VIA PTTWO')
+    c.ok(isinstance(form, tuple) and form[0] == 'then' and all(isinstance(x, tuple) for x in form[1]), form, 'the kept form is a tree of tuples (nothing a judgement could change)')
+    size = R.compiled.cache_info().currsize
+    c.eq((R.condition('DEP ZZAA & ' + 'X' * R.MAX_CONDITION, one, rd), R.compiled.cache_info().currsize), (None, size),
+         'a text over MAX_CONDITION signs is not decided, and not kept', what='bound')

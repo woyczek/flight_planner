@@ -311,6 +311,7 @@ RULES = [
     ('tools/route_engine/view.py', ['I', 'K1644', 'K499', 'K504'], 'SOG-0915: the faulty state of the screen (violated_ids, violated_n, budget_out)'),
     ('tools/route_engine/fra.py', ['I', 'K360', 'K373', 'K670', 'K1949', 'K1994', 'K1995'], 'The free-route graph: Python, and the Rust core that gives the same graph (two engines)'),
     ('tools/route_engine/rust_core.py', ['K1990', 'K1992', 'K1995'], 'The two route engines: the Rust core runs the alternate routes when compiled, Python the reference and the fallback'),
+    ('tools/route_engine/rad_flight.py', ['K303', 'K305', 'K317', 'K332', 'K334', 'K335', 'K347', 'K366', 'K371', 'K374', 'K377', 'K379', 'K391', 'K488', 'K489', 'K490', 'K491', 'K492', 'K493', 'K498', 'K530', 'K676', 'K1018', 'K1019', 'K1020', 'K1021', 'K1022', 'K1023', 'K1025', 'K1948', 'K1996'], 'The RAD conditions of a flight: analysed once per text, judged for each route (the same verdicts)'),
     ('tools/route_engine/planning.py', ['I', 'K1993'], 'The cost of an edge: read once per request for a whole graph, the same numbers'),
     ('tools/route_core/', ['K1990', 'K1991', 'K1995'], 'The Rust core of the route engine: its answers equal the Python engine on invented data'),
     ('tools/regen/route.py', ['I', 'K1642'], 'SOG-0908 b: route/compute accepts the closed parity form and answers it without a search'),
