@@ -521,7 +521,10 @@ function showAdCard(icao) {
   }
   // piste et procédures choisies dans Carburant pour ce terrain (départ ou arrivée du vol), avec « Changer » ; la Carte ne les écrit jamais
   // SOG-0850 : la section « Cartes » après les procédures choisies, avant la couverture et le contenu VFR, sous son intertitre
-  const charts = adChartsHtml(icao, refreshAdCard),
+  // une réponse tardive de CETTE fiche (la section, la fin de l'attente) ne la rouvre que si elle est encore montrée : un autre contenu ouvert entre-temps (« Sol », un autre
+  // terrain) reste (la règle de ground.js ; D113, D115, D374)
+  const late = () => S.dkey === `ad:${icao}` && refreshAdCard(),
+    charts = adChartsHtml(icao, late),
     cov = covCard(icao),
     left = adWaitLeft(),
     hold = left && ((!charts && adChartsHeld()) || covWaiting(icao)) ? left : 0;
@@ -531,7 +534,7 @@ function showAdCard(icao) {
   if (hold) {
     openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + circuitLine(icao, v), label);
     clearTimeout(S.adHoldT);
-    S.adHoldT = setTimeout(refreshAdCard, hold + 20);
+    S.adHoldT = setTimeout(late, hold + 20);
     return;
   }
   // SOG-0917 (l'ergonome, 11 déc.) : la ligne du tour de piste vit dans le bloc du terrain (elle se nomme elle-même en gras), pas sous « Points de report VFR » : un tour de piste n'en est pas un
