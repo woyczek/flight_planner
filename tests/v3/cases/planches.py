@@ -1759,6 +1759,60 @@ def l1458(c):
     _shot(c, 'L1458_les_deux_dans_l_export')
 
 
+@case('L1459', 'Cartes: after « Annuler » on the note of a verdict on the tracks, the count « reste à enregistrer » is back to its value before the verdict — a return to the start leaves no verdict more to deliver; the same after a withdrawal undone (the previous verdict is back, counted again)',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='SOG-0960: the ergonomist’s bound of 18 Dec 2026 (the undo of a verdict on the tracks gives back the count of before)')
+def l1459(c):
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    _open(c, candidates=found, ship=True)
+    c.js(_PAINTER)
+    key = f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]'
+    block, waiting = '[data-planches] [data-tracks-block]', '[data-planches] [data-ship-waiting]'
+    undo_word = {'fr': 'Annuler', 'en': 'Undo', 'de': 'Rückgängig', 'es': 'Deshacer'}[c.lang]
+
+    def back():      # on a phone the queue, with its line of the count, is behind « back »
+        if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+
+    def undo(writes):
+        c.page.get_by_role('button', name=undo_word).first.click()
+        c.until(f'(window.__pl.trackWrites || []).length === {writes}', what='the undo is written')
+        c.settle()
+    c.tap(key)
+    _plate_shown(c)
+    c.until(f"!!document.querySelector('{block} [data-gesture=tracksGood]')", timeout=25000, what='the block of the tracks')
+    back()
+    c.eq(c.count(waiting), 0, 'nothing waits at the start')
+    c.tap(key)
+    _plate_shown(c)
+    c.tap(f'{block} [data-gesture=tracksGood]')
+    c.until('(window.__pl.trackWrites || []).length === 1', what='the verdict is written')
+    back()
+    c.until(f"!!document.querySelector('{waiting}')", what='one verdict waits to be delivered')
+    c.tap(key)
+    _plate_shown(c)
+    undo(2)
+    back()
+    c.eq(c.count(waiting), 0, 'after « Annuler »: back to the start, no verdict more to deliver')
+    c.eq(c.count('[data-planches] [data-ship-open]'), 0, 'and no button to deliver')
+    # a verdict, withdrawn by its gesture, then the withdrawal undone: the verdict is back, counted again
+    c.tap(key)
+    _plate_shown(c)
+    c.tap(f'{block} [data-gesture=tracksBad]')
+    c.until('(window.__pl.trackWrites || []).length === 3', what='the second verdict is written')
+    c.tap(f'{block} [data-gesture=tracksWithdraw]')
+    c.until('(window.__pl.trackWrites || []).length === 4', what='the withdrawal is written')
+    back()
+    c.eq(c.count(waiting), 0, 'withdrawn: nothing waits')
+    c.tap(key)
+    _plate_shown(c)
+    undo(5)
+    back()
+    c.until(f"!!document.querySelector('{waiting}')", what='the withdrawal undone: the verdict waits again')
+    c.eq(c.count(waiting), 1, 'one verdict, counted once')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
