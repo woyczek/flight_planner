@@ -3,7 +3,7 @@
 ## Active VAC/VACH coverage lot — 18 December
 
 LFSB remains technical debt: no new source replay or qualification is claimed.
-Automatic epoch 37 extends only source calibration: spaced adjacent LAT/LONG
+The epoch-37 extension improves source calibration: spaced adjacent LAT/LONG
 labels and native upright graticule captions, with explicit provenance and
 finite refusals. Positive previous calages are unchanged. The reviewed source
 owner stays 0.3.0 and keeps its explicit calibration parameters.
@@ -11,7 +11,7 @@ owner stays 0.3.0 and keeps its explicit calibration parameters.
 [The per-AD replay table](VAC_VACH_REPLAY_2026-12-18.md) covers 25 originals and
 187 physical pages: 420 source candidates, 265 → 345 calibrated (+80), 75 still
 PDF-only. All 32 previous calibrated pages, old geographical segment coordinates,
-source shapes and hand observations are preserved. 487 invented VAC tests and
+source shapes and hand observations are preserved. 497 invented VAC tests and
 eight delivery-contract tests pass. No national completion or active Map gain
 is inferred from these local source readings.
 
@@ -28,6 +28,12 @@ product/base input, noreg, browser, installation or push. Rebase before delivery
 commit in the final phase, and keep each delivered-reader rewrite in a named fix
 with its durable spec and the source helper fingerprints for owner review.
 
+
+The combined epoch 38 also retains unique same-source native runway proof in
+entry metadata: 67/95 entries are now named, 28 stay unassigned; aircraft-specific
+hands remain separate and entry curves are never drawn. Integration must include
+all seven source helpers in the ZIP and fingerprints and classify epoch 38;
+AeroDB owns those gates. Acceptance of epoch 36 is not inherited automatically.
 
 ## Active VAC/VACH contract correction — 17 December
 

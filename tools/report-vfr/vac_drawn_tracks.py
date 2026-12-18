@@ -111,6 +111,32 @@ def _entry(chain,fragments,arrows,metadata,budget):
     return {'hand':('MD' if total>0 else 'MG') if abs(total)>=40 else None,'runways':copy.deepcopy(arrow.get('runways',[])),'arrowRefs':sorted({a['objectRef'] for _,_,a in found}),'signedTurnDegrees':total,'sourceOrientationReversed':reverse,'reason':None}
 
 
+def _entry_runway_binding(entry,metadata,refs,turns,sha,page,kind,objects,budget):
+    """Reuse a unique existing same-original, same-hand native turn proof."""
+    if entry.get('runways') or not turns or entry.get('hand') not in ('MG','MD'):return
+    proofs=[]
+    for row in turns:
+        budget.charge()
+        if row.get('sha256')!=sha or row.get('page')!=page or row.get('chartKind')!=kind or row.get('hand')!=entry['hand']:continue
+        source=row.get('source') or {};reported=set()
+        for ref in [source.get('turnRef'),*source.get('turnRefs',[])]:
+            budget.charge()
+            if isinstance(ref,str):reported.add(ref)
+        matched=[]
+        for ref in refs:
+            budget.charge();obj=ref.split(':')[0]
+            if ref in reported or obj in reported and objects.get(obj,set())<=refs:matched.append(ref)
+        if matched:
+            ident=row.get('id');ident=ident if isinstance(ident,str) and len(ident)<=128 else None
+            proofs.append({'kind':'same-source-turn','runway':row['runway'],'hand':row['hand'],'source':{'sha256':sha,'page':page,'chartKind':kind,'rowId':ident,'fragments':sorted(matched)},'requiresReview':True})
+    runways=sorted({p['runway'] for p in proofs})
+    if not runways:return
+    metadata['runwayEvidence']=proofs
+    if len(runways)==1:entry['runways']=runways;metadata['runways']=runways
+    else:
+        entry['runwayCandidates']=runways;metadata['unread'].append('runway-binding-ambiguous')
+
+
 def _direction_signs(refs,ink,arrows,sha,page,budget):
     out=[]
     for (color,_),a in sorted(arrows.items()):
@@ -141,7 +167,9 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
     for row in turns:
         if not isinstance(row,dict) or row.get('hand') not in ('MG','MD') or row.get('sha256') not in (None,sha256) or row.get('page')!=page or row.get('chartKind')!=kind:raise ValueError('VAC drawn-track foreign hand')
         if not isinstance(row.get('runway'),str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',row['runway']) or not isinstance(row.get('source',{}),dict) or not isinstance(row.get('source',{}).get('turnRefs',[]),list):raise ValueError('VAC drawn-track hand source')
-    budget=Budget();_glyphs(glyphs,sha256,page);fragments,arrows=_collect(tracks,additional,sha256,page,kind,budget);cs,rejected=captions(words,sha256,page,budget);source_fragment_count=len(fragments);source_sample_count=sum(len(f['points']) for f in fragments);legends=[];legend_types={};sample_ids=set()
+    budget=Budget();_glyphs(glyphs,sha256,page);fragments,arrows=_collect(tracks,additional,sha256,page,kind,budget);cs,rejected=captions(words,sha256,page,budget);source_fragment_count=len(fragments);source_sample_count=sum(len(f['points']) for f in fragments);objects={}
+    for f in fragments:objects.setdefault(f['id'].split(':')[0],set()).add(f['id'])
+    legends=[];legend_types={};sample_ids=set()
     for i,f in enumerate(fragments):
         pts=f['points']
         if f['ink']!='black' or len(pts)!=2 or abs(pts[0][1]-pts[-1][1])>.25 or not 8<=math.dist(*pts)<=65:continue
@@ -173,6 +201,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         _legend_metadata(metadata,f['styleKey'],legend_types)
         metadata['directionSigns']=_direction_signs({f['id']},f['ink'],arrows,sha256,page,budget)
         metadata.update(hands=[entry['hand']] if entry['hand'] else [],runways=entry['runways'])
+        _entry_runway_binding(entry,metadata,{f['id']},turns,sha256,page,kind,objects,budget)
         source={'sha256':sha256,'page':page,'cycle':cycle,'fragments':[f['id']],'ink':f['ink'],'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']}]}
         pre_entries.append({'kind':'entry-indication','drawable':False,**entry,'metadata':metadata,'chartKind':kind,'source':source})
     fragments=remaining
@@ -205,6 +234,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         source={'sha256':sha256,'page':page,'cycle':cycle,'fragments':refs,'ink':ink,'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']} for f in parts]}
         entry=_entry(chain,fragments,arrows,metadata,budget) if re.search(r'VISUAL\s+LANDING|ATTERRISSAGE\s+[AÀ]\s+VUE',text,re.I) or kind=='VACH' else None
         if entry is not None:
+            _entry_runway_binding(entry,metadata,set(refs),turns,sha256,page,kind,objects,budget)
             if len(out['entryIndications'])>=MAX_ENTRIES:raise ValueError('VAC entry-indication bound')
             out['entryIndications'].append({'kind':'entry-indication','drawable':False,**entry,'metadata':metadata,'chartKind':kind,'source':source});continue
         if len(out['traces'])>=MAX_TRACES:raise ValueError('VAC drawn-trace count bound')

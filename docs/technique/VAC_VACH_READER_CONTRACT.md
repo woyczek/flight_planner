@@ -77,3 +77,18 @@ fit, aspect or frame checks. Successful previous calibrations are kept unchanged
 The helper source identities, both component boxes and reference text spans are
 retained. The exact bounds/refusals are normative in SPEC. The reviewed owner
 0.3.0 retains its explicitly supplied calibration parameters and is unchanged.
+
+
+The combined automatic owner is epoch 38. Metadata-only entries can now reuse a
+unique positive same-original/page/kind/hand turn proof to name their runway,
+by exact source fragment identity. An object ref covering another subpath is
+not sufficient. Conflicts stay runwayCandidates/unread; no default runway is
+chosen and a missing source hash is not a new proof. Per-aircraft indications
+on one runway remain separate; this is not a global runway hand verdict.
+The native entry remains non-drawable. Actual drawn circuits remain drawable.
+
+Integration handoff: the ZIP/fingerprint must include the five previously added
+model/capture/geometry/metadata/word helpers AND vac_reference_pair.py plus
+vac_graticule_labels.py. AeroDB owns that integration and launcher acceptance;
+epoch 36 acceptance alone does not accept epoch 38. This source lot changes
+neither table and installs no output. See SPEC for exact paths and wire rules.

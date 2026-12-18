@@ -305,3 +305,14 @@ No blind occlusion stitching remains in this reading path. The current-AD review
 parameters, source/model and feature outputs are bounded independently; invalid
 calibration or absent selected source pages/vectors refuse clearly. Changes to a
 shared source helper must advance every affected owner version and fingerprint.
+
+
+### Metadata-only entry runway identity
+
+Epoch 38 preserves entry signs as metadata and reuses a unique same-source
+native turn's exact fragment/hand proof when its runway is otherwise missing.
+Multiple runway candidates stay unassigned. Existing names, hand and aircraft
+scope survive; two categories on one runway are not collapsed to one main.
+A genuine drawn full/partial circuit stays drawn. The new helper dependencies
+and epoch-38 launcher classification are integration-owner tasks, not performed
+by this source-reader delivery. Acceptance of epoch 36 is a separate decision.

@@ -1,6 +1,6 @@
 # VAC/VACH calibration coverage replay — 18 December 2026
 
-Automatic epoch 37 was replayed on the same retained originals, using only the
+Automatic epoch 38 (including the epoch-37 calibration extension) was replayed on the same retained originals, using only the
 original PDFs under data/local. LFSB is explicitly excluded: it remains technical
 debt and receives no new validation or completion claim in this lot.
 
@@ -12,7 +12,7 @@ The 32 previously calibrated source pages keep exactly the same calibration and
 geographical segment coordinates. All previous source candidate shapes and
 runway/hand observations are preserved. Entry arrows remain metadata only.
 
-487 invented VAC tests pass (the prior 457 plus 30 new cases); eight procedure
+497 invented VAC tests pass (the prior 457 plus 40 new cases); eight procedure
 delivery-contract tests also pass. The new cases cover strict printed DMS pairs,
 source text spans, hemispheres, no cross-prose coordinate borrowing, native
 upright character proof, positioned split graticule captions, ambiguity, unread
@@ -70,3 +70,17 @@ The baseline is the identical-original epoch-36 replay of 17 December. Actual
 source originals/values are not copied into invented tests or committed data.
 The normative extension is in frame/aerodb/SPEC.md; the new helper files must
 accompany epoch 37 and its consumer-owned source fingerprint review.
+
+Metadata-only entry check: the panel has 95 entry indications, of which 67 have
+a read runway and 28 remain unassigned. Eight fresh same-source turn bindings
+that were previously missing from the metadata are now retained, in addition
+to the native arrow bindings. The original source hand and aircraft category
+stay unchanged. The baseline epoch-36 panel had 58 assigned entries; one extra
+binding comes with source calibration and eight with the exact native-turn join.
+Two aircraft-specific hands on one runway remain two separate indications, not
+one global hand. Entry curves stay outside the drawn geometry collection.
+
+Integration is still gated on the AeroDB-owned ZIP list and launcher acceptance:
+the five epoch-36 helpers plus vac_reference_pair.py and vac_graticule_labels.py
+must be distributed/fingerprinted, and epoch 38 must be reviewed/classified.
+No manifest, acceptance table or active data was changed in this author lot.

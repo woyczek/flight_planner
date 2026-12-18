@@ -263,3 +263,5 @@ documentation | tools/report-vfr/vac_auto.py | changed | Explain metadata-only e
 documentation | tools/report-vfr/vac_reviewed.py | changed | Explain entry-subpath exclusion, one 15-position budget across reviewed sections, retained sourceSelection on refusal, source-mask continuation proof and the reviewed version/cache contract. | SOG-0754
 
 documentation | tools/report-vfr/vac_auto.py | changed | Explain spaced published reference labels, native upright graticule fallback, original source proof and finite refusal rules; preserve positive calages and keep LFSB as technical debt. | SOG-0754
+
+documentation | tools/report-vfr/vac_drawn_tracks.py | changed | Explain source-only entry indications per runway and aircraft, exact fresh native-turn binding, unresolved runway candidates, and separate ZIP/helper/epoch-38 integration gates. | SOG-0754

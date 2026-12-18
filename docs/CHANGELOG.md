@@ -9,6 +9,13 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix `vac_drawn_tracks` metadata-only entry bindings: recover a unique runway
+  from fresh same-original/page/kind/hand native fragment proof, without drawing
+  the entry curve or merging aircraft categories. Keep ambiguous candidates and
+  source proofs, preserve assigned runways, and reject object-wide binding across
+  unrelated subpaths. Combined automatic epoch 38; ZIP/launcher integration is
+  explicitly left to AeroDB rather than inferred from acceptance of epoch 36.
+
 - Fix `vac_auto` source calibration: read strictly bounded adjacent LAT/LONG
   pairs with spaced labels, and use additional proven-upright graticule captions
   only when the old calibration fails. Keep source positions and text spans,

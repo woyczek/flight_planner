@@ -8,7 +8,7 @@ LFSB stays technical debt, excluded from this lot's source validation. The
 originals / 187 pages, 420 candidate paths and 265 → 345 source-calibrated
 candidates (+80). Existing 32 calages and all old candidate shapes/hand
 observations are preserved; the fifteen-position and metadata-only entry rules
-continue to hold. 487 invented VAC tests and eight delivery-contract tests pass.
+continue to hold. 497 invented VAC tests and eight delivery-contract tests pass.
 
 Gains: LFST VAC +18, LFTW VAC +9, LFBD VACH +35 and LFML VACH +18. Watch:
 75 remaining uncalibrated candidates (LFMN 26, LFMI 32, LFLC 1, LFMX 3,
@@ -16,6 +16,11 @@ LFMT VACH 13), unknown source AIRAC statements, aircraft/preference/role gaps
 and separate owner integration. No country profile, active base, consumer or
 operational absence/completeness verdict is changed by this source-only lot.
 
+
+Entry indications are metadata only: 67 of 95 in the replay panel are attached
+to a read runway, 28 remain unknown. Multiple aircraft categories on one runway
+are preserved. The distributed ZIP/helper list and epoch-38 acceptance still
+belong to AeroDB integration; epoch 36 acceptance alone does not cover this lot.
 
 ## 17 December VAC/VACH source-contract refinement
 

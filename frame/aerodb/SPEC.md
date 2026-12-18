@@ -3838,7 +3838,7 @@ characters per page and 16,000,000 per original. A bound refusal is explicit,
 never a silently retained prefix. A refused native fragment is preserved in
 unresolved; an unread word detector cannot certify missing indications.
 
-The automatic owner epoch is CIRCUIT_READING=37, defined only in vac_auto.py.
+The automatic owner epoch is CIRCUIT_READING=38, defined only in vac_auto.py.
 Consumers must explicitly review the epoch and fingerprint all its source
 helpers. This contract does not register a new caller, install active data or
 claim that the Map already consumes these facts.
@@ -3924,8 +3924,48 @@ never retain a silent prefix. All plotted tracks still obey the shared
 15-position bound; entry arrows remain metadata and geometry remains a candidate
 with accuracyM=null/reviewRequired=true. No base, prior result or clock is read.
 
-The automatic owner is epoch 37. The reviewed source owner remains version
+The calibration extension entered in epoch 37; the combined automatic owner is
+epoch 38 after the entry binding correction below. The reviewed source owner remains version
 0.3.0: it consumes explicit reviewed calibration parameters and does not call
 this automatic reference/grid fallback. Consumer owners must include the new
 vac_reference_pair.py and vac_graticule_labels.py helpers in their reviewed
 fingerprints; this source-reader change installs/registers no consumer or data.
+
+
+#### Metadata-only entry indications and exact same-source runway bindings
+
+An entry indication is not plotted geometry. Its hand and aircraft scope remain
+source attributes, with zero or more runway identities when actually read.
+There is no implied one-global-hand record per AD: two aircraft categories or
+two published hands on one runway stay separate. A real complete/partial drawn
+circuit is not removed merely because it has a hand or an arrow.
+
+When a recognised entry has no runway assigned by its own native arrow proof,
+the same source invocation may reuse one existing positive native turn proof.
+The original sha256, physical page, chart kind and hand must agree. The native
+fragment must match exactly; an object-only ref is eligible only when every
+subpath of that object belongs to this entry. No object-wide identity leaks to
+another subpath, other runway, other hand or un-hashed legacy record. This is an
+internal join of fresh original-source evidence, never a compiled product/base
+lookup or a correction of hand/category from another dataset.
+
+Only one unique candidate runway is bound. More than one stays unassigned,
+with runwayCandidates, runway-binding-ambiguous and every retained proof;
+none stays unknown. Existing assigned runway identities are not overwritten.
+metadata.runwayEvidence retains the same-source row, sha256/page, matching
+fragments, runway and hand, always requiresReview=true. The classifier's source
+hand, aircraft category and non-drawable state are unchanged. No operational
+runway verdict, default main gauche or circuit absence is created by this join.
+
+The automatic owner is epoch 38. The reviewed source owner stays at 0.3.0:
+without turn inputs this join is inert, and invented source-PDF tests hold byte
+identity across automatic epochs 37/38. Existing work/output budgets apply to
+the join and every reference comparison is charged.
+
+Distribution remains a separate integration gate. The source reader needs
+vac_drawn_tracks.py, vac_trace_capture.py, vac_track_geometry.py,
+vac_track_metadata.py, vac_track_words.py, vac_reference_pair.py and
+vac_graticule_labels.py under tools/report-vfr/. They must all be included in
+the ZIP and reviewed fingerprints. The integrator's acceptance of epoch 36
+alone does not classify epoch 38 as readable. This author change modifies no
+ZIP manifest or launcher acceptance table.
