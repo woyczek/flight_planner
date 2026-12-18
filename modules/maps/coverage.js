@@ -215,6 +215,8 @@ export function covCard(icao) {
   const html = `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => ` · ${esc(p)}`).join('')}</p>`;
   // SOG-0948 (l'ergonome, 18 déc., SIG-54ea3c527d : « si on n'a aucun chemin pour les lire, on ne risque pas de le faire ») : un terrain lisible à la demande
   // offre la lecture sous sa ligne — le geste, les mots et les refus de Carburant (un seul bloc, modules/fuel/proc_read.js) ; à la fin, AeroDB annonce le
-  // changement (on('change')) et la fiche se redessine : procédures, cartes, ligne VAC
-  return html + (ask ? `<div class="mp-ad-read" data-ad-read>${PRD.readOfferHtml(S.ctx, up(icao), 'f-btn mp-ad-readbtn')}</div>` : '');
+  // changement (on('change')) et la fiche se redessine : procédures, cartes, ligne VAC. L'offre tient à la RAISON (sia, ead), jamais au catalogue du cadre
+  // (covTexts : une réponse à part, demandée après celle de la couverture) : elle vient avec la ligne, sinon elle pousserait la fiche (K1902, K2018)
+  const readable = e.level === 'orange' && Object.hasOwn(TX.covOnDemand, e.reason);
+  return html + (readable ? `<div class="mp-ad-read" data-ad-read>${PRD.readOfferHtml(S.ctx, up(icao), 'f-btn mp-ad-readbtn')}</div>` : '');
 }

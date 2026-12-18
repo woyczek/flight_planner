@@ -18487,6 +18487,45 @@ def k1902(c):
     c.check_errors()
 
 
+# SOG-0948 / K1902 (the bisection, 19 Dec): the offer « Lire les procédures » hung on the frame's catalogue (aerodb.sources), a SEPARATE answer asked
+# only once the coverage has answered: the catalogue made late (1.5 s, every other answer 100 ms), the card watched frame by frame from the pin
+_K2018_WATCH = r"""async () => { const S = window.__mp.S, A = S.ctx.aerodb, out = [], t0 = performance.now();
+  let n = 0; // the first sources() is the coverage table's (aerodb.coverage asks it): fast; the next, the card's catalogue (covTexts): late
+  for (const k of Object.keys(A)) { const f = A[k]; if (typeof f !== 'function') continue;
+    A[k] = (...a) => new Promise(r => setTimeout(r, k === 'sources' && n++ ? 1500 : 100)).then(() => f.apply(A, a)) }
+  (await import('/modules/maps/vfr.js')).pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 });
+  while (performance.now() - t0 < 3000) {
+    await new Promise(r => requestAnimationFrame(r));
+    const b = S.dbodyEl, v = b?.querySelector('.mp-vfr-h');
+    out.push({ t: Math.round(performance.now() - t0), cov: !!b?.querySelector('.mp-ad-cov'), read: !!b?.querySelector('[data-ad-read] > *'),
+      vfr: v ? Math.round(v.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop) : null }) }
+  return out }"""
+
+
+@case('K2018', 'SOG-0948, the aerodrome card readable on demand: the offer « Lire les procédures » (or the sentence of a device without a launcher) comes WITH '
+      'the line of the procedures, never after it — a late catalogue of the frame does not push the VFR content down (K1902 red at 390 in French, 2 places)',
+      'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 18 Dec 2026 (SOG-0945: the head at once, the body in one go, the VFR content never drawn then moved) and the user, 18 Dec (SOG-0948: '
+           '« si on n\'est pas capable de les lire, on ne risque pas de le faire »: the offer under the line); the bisection of K1902, 19 Dec — a fake slow catalogue')
+def k2018(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D388_SET, [{'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False}])
+    fr = c.js(_K2018_WATCH)
+    cov = [x for x in fr if x['cov']]
+    c.ok(bool(cov), [], 'the line of the procedures is drawn (the field readable on demand)', what=str(fr[-1:]))
+    c.eq(sorted({x['read'] for x in cov}), [True], 'the offer is there in every frame that shows the line, from the first (red before: drawn with the catalogue, '
+         '1.5 s later)', what=str([(x['t'], x['cov'], x['read'], x['vfr']) for i, x in enumerate(fr) if not i or (x['cov'], x['read'], x['vfr']) != (fr[i - 1]['cov'], fr[i - 1]['read'], fr[i - 1]['vfr'])]))
+    vt = sorted({x['vfr'] for x in fr if x['vfr'] is not None})
+    c.eq(len(vt), 1, 'the VFR content never moves between its first paint and the end', what=str(vt))
+    c.check_errors()
+
+
 
 # SOG-0946 (1): the box « Points de report VFR » commands the reporting points and the sequences between them everywhere; the circuits follow the VFR view
 _K1895_SET = r"""async ([tr]) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
