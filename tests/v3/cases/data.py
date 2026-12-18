@@ -18011,10 +18011,10 @@ def l267(c):
 def _crowded_want(lang, folder, n=400):
     """The sentence of a folder cut by the look for eAIP packages (the standard download folder said as the workstation shows it)."""
     name = {'Downloads': {'fr': 'Téléchargements', 'en': 'Downloads', 'de': 'Downloads', 'es': 'Descargas'}[lang]}.get(folder, folder)
-    return {'fr': f'Le dossier « {name} » est trop plein : seules les {n} premières entrées sont regardées, un paquet rangé plus loin n’est pas vu.',
-            'en': f'The “{name}” folder is too full: only the first {n} entries are looked at, a package filed further down is not seen.',
-            'de': f'Der Ordner „{name}“ ist zu voll: Es werden nur die ersten {n} Einträge angesehen, ein weiter hinten abgelegtes Paket wird nicht gesehen.',
-            'es': f'La carpeta «{name}» está demasiado llena: solo se miran las primeras {n} entradas, un paquete guardado más allá no se ve.'}[lang]
+    return {'fr': f'Le dossier « {name} » est trop plein : seules les {n} premières entrées sont regardées. Si un paquet attendu n’est pas vu, retirez des fichiers de ce dossier.',
+            'en': f'The “{name}” folder is too full: only the first {n} entries are looked at. If an expected package is not seen, remove some files from this folder.',
+            'de': f'Der Ordner „{name}“ ist zu voll: Es werden nur die ersten {n} Einträge angesehen. Wird ein erwartetes Paket nicht gefunden, entfernen Sie Dateien aus diesem Ordner.',
+            'es': f'La carpeta «{name}» está demasiado llena: solo se miran las primeras {n} entradas. Si no se ve un paquete esperado, quite archivos de esa carpeta.'}[lang]
 
 
 _CROWDED_WORDS = ('too full', 'zu voll', 'demasiado llena', 'trop plein')

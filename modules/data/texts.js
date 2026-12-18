@@ -2410,10 +2410,10 @@ export const TX = {
   ],
   // SOG-0895 (l’ergonome, 10 déc.) : la recherche des paquets eAIP dans les dossiers de téléchargement ne regarde que les premières entrées de chaque dossier ; au-delà, elle le dit ({n} : la borne, jamais le vrai nombre d’entrées)
   crowded: [
-    'Le dossier « {f} » est trop plein : seules les {n} premières entrées sont regardées, un paquet rangé plus loin n’est pas vu.',
-    'The “{f}” folder is too full: only the first {n} entries are looked at, a package filed further down is not seen.',
-    'Der Ordner „{f}“ ist zu voll: Es werden nur die ersten {n} Einträge angesehen, ein weiter hinten abgelegtes Paket wird nicht gesehen.',
-    'La carpeta «{f}» está demasiado llena: solo se miran las primeras {n} entradas, un paquete guardado más allá no se ve.'
+    'Le dossier « {f} » est trop plein : seules les {n} premières entrées sont regardées. Si un paquet attendu n’est pas vu, retirez des fichiers de ce dossier.',
+    'The “{f}” folder is too full: only the first {n} entries are looked at. If an expected package is not seen, remove some files from this folder.',
+    'Der Ordner „{f}“ ist zu voll: Es werden nur die ersten {n} Einträge angesehen. Wird ein erwartetes Paket nicht gefunden, entfernen Sie Dateien aus diesem Ordner.',
+    'La carpeta «{f}» está demasiado llena: solo se miran las primeras {n} entradas. Si no se ve un paquete esperado, quite archivos de esa carpeta.'
   ],
   // le dossier standard de téléchargement, dit comme le poste l’affiche (le lanceur le connaît sous le nom « Downloads »)
   crowdedDownloads: ['Téléchargements', 'Downloads', 'Downloads', 'Descargas'],

@@ -95,7 +95,7 @@ def _read_eaip(env):
 def crowded_sentence(f):
     """SOG-0895 : la phrase de la lecture d'UN terrain quand un dossier du lanceur est plus plein que la borne de la recherche des paquets (la même que celle que la page écrit, en français comme les autres avertissements de cette lecture) :
     { folder (le nom court, jamais un chemin), n (la borne, jamais le vrai nombre d'entrées) }."""
-    return f"Le dossier « {f['folder']} » est trop plein : seules les {f['n']} premières entrées sont regardées, un paquet rangé plus loin n'est pas vu."
+    return f"Le dossier « {f['folder']} » est trop plein : seules les {f['n']} premières entrées sont regardées. Si un paquet attendu n’est pas vu, retirez des fichiers de ce dossier."
 
 
 def _take_package(job, data, ctx, calendar, icaos=None, notes=None):
