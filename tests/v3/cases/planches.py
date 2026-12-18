@@ -103,7 +103,11 @@ def _stub(cfg):
     const today = sessionStorage.getItem('pl-today');
     if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
     A.chartsLocal = async () => cfg.local || { state: 'ok', reading: false, aerodromes: {} };
-    A.chartQueue = async () => cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cards: structuredClone(cfg.cards), cardsDropped: cfg.dropped || 0 };
+    // `links` (SOG-0954): the procedures the index ties to a page, for the airfields ASKED; without a table in the case, every procedure of the aid of its kind is tied
+    const tied = c => cfg.links ? (cfg.links[key(c)] || []) : (((cfg.aids || {}).procs || {})[({ SID: 'SID', STAR: 'STAR', IAC: 'APP' })[c.kind]] || []).map(p => ({ id: p.id, by: ['name'] }));
+    A.chartQueue = async o => { window.__pl = window.__pl || {}; (window.__pl.queueAsked = window.__pl.queueAsked || []).push(JSON.stringify(o || {}));
+      return cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cardsDropped: cfg.dropped || 0,
+        cards: structuredClone(cfg.cards).map(c => ((o || {}).links || []).includes(c.icao) ? { ...c, links: tied(c) } : c) } };
     cfg.reads = [];
     A.chartOriginal = async sha => cfg.reads.push(sha) && cfg.broken === sha ? { ok: false, error: 'not-on-disk' } : { ok: true, bytes: bytes(cfg.pdf) };
     A.runways = async icao => { const a = cfg.airfields.find(x => x.icao === icao); return a ? [{ id: '09', lat: a.lat - .004, lon: a.lon - .03 }, { id: '27', lat: a.lat + .004, lon: a.lon + .03 }] : [] };
@@ -1398,7 +1402,7 @@ _REAL_PAINTER = """async () => { const url = performance.getEntriesByType('resou
   const m = await import(url); window.__pl.real = [];
   if (!await m.ensurePainter()) throw new Error('the painter of the Carte did not load');
   const P = await import(new URL('../maps/paint_aids.js?v=0', url).href);
-  m.usePainter({ ...P, paintAids(ctx, toC, o) { const r = P.paintAids(ctx, toC, o); window.__pl.real.push({ r, layers: o.layers, runways: (o.runways || []).length, procs: (o.procedures || []).map(q => ({ n: q.n, fixes: (q.points || []).map(f => f.id) })) }); return r } }) }"""
+  m.usePainter({ ...P, paintAids(ctx, toC, o) { const r = P.paintAids(ctx, toC, o); window.__pl.real.push({ r, layers: o.layers, runways: (o.runways || []).length, procs: (o.procedures || []).map(q => ({ id: q.id, n: q.n, fixes: (q.points || []).map(f => f.id) })) }); return r } }) }"""
 
 
 @case('L1424', 'Cartes: the calibration aid against the REAL painters of the Carte on an invented approach — four layers with a box each (aids and points, procedures, airspaces, airways off at the start), the runways drawn at once without a box; the choice of the boxes stays from one chart to another',
@@ -1468,6 +1472,71 @@ def l1453(c):
     c.eq(got['r']['fixes'], 5, 'five rings are laid')
     c.ok(got['r']['fixNames'] >= 3, str(got['r']), 'and their names are written where there is room')
     _shot(c, 'L1453_points_nommes_des_procedures')
+
+
+@case('L1454', 'Cartes: under « Procédures du terrain », the choice « De cette carte » | « Toutes » — it starts on the procedures that the index ties to the page, « Toutes » draws the others with their own hue, a page with no procedure tied has no choice, its box off and one grey line; the choice stays from one chart to another',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0954: the ergonomist’s decision of 18 Dec 2026 (« deux settings : toutes / en cours »), the links from AeroDB (chartQueue({ links }))')
+def l1454(c):
+    a = next(x for x in AIRFIELDS if x['icao'] == 'LFXC')
+    near = lambda dx, dy, **k: {'lat': a['lat'] + dy, 'lon': a['lon'] + dx, **k}
+    aids = {'navaids': [], 'points': [],
+            'procs': {'SID': [{'id': 'LFXC.SID.PELE2B.14', 'kind': 'SID', 'name': 'PELE 2B', 'points': [near(0, 0, id='RN703'), near(.02, .02, id='RN705'), near(.05, .05, id='RN709')]},
+                              {'id': 'LFXC.SID.PELE3B.14', 'kind': 'SID', 'name': 'PELE 3B', 'points': [near(-.03, .02, id='RN801'), near(-.05, .04, id='RN802')]}],
+                      'APP': [{'id': 'LFXB.APP.RNP27', 'kind': 'APP', 'name': 'RNP 27', 'points': [near(.05, 0, id='XFAF'), near(0, 0, id='XTHR')]}]}}
+    links = {f'{SHA["sid"]}:1:LFXC': [{'id': 'LFXC.SID.PELE2B.14', 'by': ['name']}]}  # the approach chart has none
+    _open(c, aids=aids, links=links)
+    c.js(_REAL_PAINTER)
+    fr = c.lang == 'fr'
+    last = lambda: c.js('window.__pl.real.at(-1)')
+    modes = lambda: c.js("[...document.querySelectorAll('[data-planches] .pl-legend [data-procmode]')].map(b => [b.dataset.procmode, b.getAttribute('aria-pressed') === 'true'])")
+    boxed = lambda: c.js("document.querySelector('[data-planches] .pl-legend input[data-layer=procedures]')?.checked")
+
+    def pick(one, ad):
+        if c.width < 1000 and c.count('[data-planches] [data-back]') and c.js("!!document.querySelector('[data-planches] [data-back]').offsetParent"):
+            c.tap('[data-planches] [data-back]')  # on a phone the list and the chart are two screens
+        c.tap('[data-planches] [data-chip=pending]')
+        c.tap(f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]')
+        _plate_shown(c)
+
+    pick('sid', 'LFXC')
+    c.until("window.__pl.real.length > 0 && window.__pl.real.at(-1).r && window.__pl.real.at(-1).r.procedures === 1", timeout=25000, what='the procedure of the chart is painted alone')
+    c.eq(modes(), [['card', True], ['all', False]], 'the choice starts on « De cette carte »')
+    c.eq(boxed(), True, 'and the box is ticked')
+    g = last()
+    c.eq([q['id'] for q in g['procs']], ['LFXC.SID.PELE2B.14'], 'only the procedure that the index ties to the page is given to the painter')
+    c.eq([q['fixes'] for q in g['procs']], [['RN703', 'RN705', 'RN709']], 'with all its named points')
+    if fr:
+        c.eq(c.js("[...document.querySelectorAll('[data-planches] .pl-legend [data-procmode]')].map(b => b.textContent.trim())"), ['De cette carte', 'Toutes'], 'the words of the choice')
+    c.eq(c.count('[data-planches] .pl-legend [data-procnone]'), 0, 'no line about a missing link')
+    c.js("document.querySelector('[data-planches] .pl-legend').scrollIntoView({ block: 'center' })")  # on a phone the legend is under the chart
+    _shot(c, 'L1454_de_cette_carte')
+    c.tap('[data-planches] [data-procmode=all]')
+    c.until("window.__pl.real.at(-1).r.procedures === 2", what='every procedure of the airfield is painted')
+    g = last()
+    c.eq([q['id'] for q in g['procs']], ['LFXC.SID.PELE2B.14', 'LFXC.SID.PELE3B.14'], 'both procedures')
+    c.ok(len({q['n'] for q in g['procs']}) == 2, str([q['n'] for q in g['procs']]), 'each with its own hue')
+    c.eq(modes(), [['card', False], ['all', True]], '« Toutes » is the one pressed')
+    c.js("document.querySelector('[data-planches] .pl-legend').scrollIntoView({ block: 'center' })")  # on a phone the legend is under the chart
+    _shot(c, 'L1454_toutes')
+    pick('ils', 'LFXB')
+    c.until("!!document.querySelector('[data-planches] .pl-legend [data-procnone]') || !document.querySelector('[data-planches] .pl-legend [data-procmode]')", what='the chart without a tied procedure')
+    c.settle()
+    c.eq(modes(), [], 'no tied procedure: no choice')
+    c.eq(c.count('[data-planches] .pl-legend [data-procnone]'), 1, 'one grey line says it, once')
+    if fr:
+        c.eq(c.text('[data-planches] .pl-legend [data-procnone]'), 'Aucune procédure reliée à cette carte\u202f: le calque les montre toutes.', 'the sentence of the ergonomist')
+    c.eq(boxed(), False, 'the box starts off')
+    c.js("document.querySelector('[data-planches] .pl-legend').scrollIntoView({ block: 'center' })")  # on a phone the legend is under the chart
+    _shot(c, 'L1454_sans_procedure_reliee')
+    c.tap('[data-planches] input[data-layer=procedures]')
+    c.until("window.__pl.real.at(-1).r.procedures === 1", what='ticked by the pilot, the layer shows them all')
+    pick('sid', 'LFXC')
+    c.until("!!document.querySelector('[data-planches] .pl-legend [data-procmode]')", what='the choice is back on the chart with a tied procedure')
+    c.eq(modes(), [['card', False], ['all', True]], 'the choice of the pilot stays from one chart to another')
+    asked = [x for x in c.js('window.__pl.queueAsked') if 'LFXC' in x]
+    c.eq(len(asked), 1, 'the links of an airfield are read once for the visit')
+    c.ok('"links":["LFXC"]' in asked[0], asked[0], 'asked for that airfield')
 
 
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',

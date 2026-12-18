@@ -90,11 +90,33 @@ export const groundWords = () => painter?.GROUND_WORDS || null;
 export const shows = k => ON[k] !== false;
 export const setLayer = (k, on) => {
   if (k in ON) ON[k] = !!on;
+  if (k === 'procedures') procTouched = true;
 };
+
+/** Les procédures du terrain : ce que la page en dit. `linked` : les identifiants des fiches que l'index relie à la page (card.links, AeroDB), jamais un nom
+ *  deviné ici. Le choix « De cette carte » | « Toutes » et la case, tant que le pilote n'y a pas touché, partent de ce que l'index sait de CETTE carte. */
+let procTouched = false,
+  procMode = 'card'; // 'card' : celles de la carte ; 'all' : toutes celles du terrain (le choix du pilote reste d'une carte à l'autre)
+export const hasLinked = data => !!data?.procedures?.some(p => data.linked?.includes(p.id));
+const linkedProcs = data => data.procedures.filter(p => data.linked?.includes(p.id));
+/** La case « procédures » : le choix du pilote une fois fait ; au départ, allumée seulement quand l'index relie une procédure à la page (sinon la légende le dit). */
+export const procOn = data => procTouched ? ON.procedures : hasLinked(data);
+export const getProcMode = () => procMode;
+export const setProcMode = m => {
+  if (m === 'card' || m === 'all') procMode = m;
+};
+/** Les procédures à peindre : celles de la carte quand l'index en relie et que le choix est « De cette carte », sinon toutes celles lues pour le terrain. */
+// numérotées 1, 2… dans l'ordre montré : la première a toujours la première teinte de la palette de la Carte, celle de la pastille de la légende
+const shownProcs = data => (hasLinked(data) && procMode === 'card' ? linkedProcs(data) : data.procedures).map((p, i) => ({
+  ...p,
+  n: i + 1
+}));
 
 /** Les calques qui existent pour cette aide, dans l'ordre de la table du genre : [[clé, allumé]] ; un calque que la base ne garnit pas n'est pas listé
  *  (rien à faire = pas dessiné). */
-export const layersOf = data => !painter || !data || data.note ? [] : data.layers.filter(k => FILLED[k](data) > 0).map(k => [k, ON[k]]);
+export const layersOf = data => !painter || !data || data.note ? [] : data.layers.filter(k => FILLED[k](data) > 0).map(k => [k, k ===
+  'procedures' ? procOn(data) : ON[k]
+]);
 
 /** Le genre de procédure d'une carte, ou null (une VAC n'en a pas). */
 export const procKindOf = card => ({
@@ -139,7 +161,7 @@ async function readGround(A, card, out) {
   };
 }
 
-/** Ce que la base donne pour aider à caler une carte posée sur `corners` : { layers, navaids, points, procedures: [{ parts, points, n, dash }], vfr, note, noPosition }.
+/** Ce que la base donne pour aider à caler une carte posée sur `corners` : { layers, navaids, points, procedures: [{ id, parts, points, n, dash }], linked : les identifiants des procédures que l'index relie à la page, vfr, note, noPosition }.
  *  `note` ('' | 'noAirfield' | 'noPainter' | 'none' | 'unread') est la phrase vraie quand il n'y a rien à montrer ; `noPosition` : une carte à vue dont le terrain
  *  n'a pas de position dans la base (ni piste ni FATO, les autres calques restent). Un genre sans calque (cartes de sol, autres) rend null. */
 export async function readAids(A, card, corners) {
@@ -154,6 +176,7 @@ export async function readAids(A, card, corners) {
     navaids: [],
     points: [],
     procedures: [],
+    linked: (Array.isArray(card.links) ? card.links : []).map(x => x?.id).filter(id => typeof id === 'string'),
     airspaces: [],
     airways: [],
     runways: [],
@@ -222,6 +245,7 @@ export async function readAids(A, card, corners) {
     out.procedures = procs.map((rec, i) => {
       const traced = painter.procTraces(rec, rec.points);
       return {
+        id: rec.id,
         parts: (traced?.parts ?? []).map(part => part.filter(finite)).filter(part => part.length),
         points: (traced?.points ?? []).filter(finite),
         n: i + 1,
@@ -261,9 +285,10 @@ export function paintAids(ctx, toC, data, size, dark = false, bbox = null) {
       runways: data.runways,
       ground: data.ground,
       magVar: data.magVar,
-      procedures: data.procedures,
+      procedures: shownProcs(data),
       // un calque hors de la table du genre ne se dessine jamais (le peintre allume de lui-même ceux qu'on ne nomme pas)
-      layers: Object.fromEntries((painter.AID_LAYERS || []).map(([k]) => [k, data.layers.includes(k) && ON[k]])),
+      layers: Object.fromEntries((painter.AID_LAYERS || []).map(([k]) => [k, data.layers.includes(k) && (k === 'procedures' ? procOn(
+        data) : ON[k])])),
       dark,
       scale: 1
     });

@@ -26,6 +26,9 @@ import {
   layersOf,
   groundWords,
   setLayer,
+  hasLinked,
+  getProcMode,
+  setProcMode,
   shows,
   procKindOf
 } from './planches_aids.js';
@@ -147,10 +150,12 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-legend i[data-k=traces],[data-planches] .pl-legend i[data-k=unreviewed]{width:28px;height:12px;margin:0 -3px;background:none}
 [data-planches] .pl-legend i canvas{display:block;width:28px;height:12px}
 [data-planches] .pl-legend li.pl-sub{padding-left:50px;margin-top:-2px}
+[data-planches] .pl-legend li.pl-procmode{gap:6px}
+[data-planches] .pl-legend li.pl-procmode button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-planches] .pl-legend input{flex:none}
 [data-planches] .pl-legend i[data-k=vfr]{width:10px;height:10px;margin:0 6px;border-radius:50%;background:#e8590c}
 [data-planches] .pl-legend i[data-k=aids]{width:10px;height:10px;margin:0 6px;background:#1d4a9e}
-[data-planches] .pl-legend i[data-k=procedures]{background:#0b7285}
+[data-planches] .pl-legend i[data-k=procedures]{background:#1565c0}
 /* les espaces sont dessinés en bleu ou en rouge selon leur classe : la pastille garde un contour neutre */
 [data-planches] .pl-legend i[data-k=airspaces]{height:8px;box-sizing:border-box;background:none;border:2px solid #555}
 [data-planches] .pl-legend i[data-k=airways]{background:#5f3dc4}
@@ -460,8 +465,13 @@ function aidsLegend() {
     airways: TXP.legendRoutes,
     ground: groundWords()?.name
   };
-  const rows = layersOf(V.aids).map(([k, on]) => [k, words[k], on]),
-    a = V.aids;
+  const a = V.aids,
+    // sous la case des procédures : le choix « De cette carte » | « Toutes » quand l'index en relie à la page ; sinon UNE ligne grise qui dit pourquoi le calque les montre toutes
+    rows = layersOf(a).map(([k, on]) => [k, words[k], on, k !== 'procedures' ? undefined : hasLinked(a) ? on ? {
+      choice: true
+    } : undefined : {
+      note: TXP.legendProcsNone
+    }]);
   // le sol que ce poste n'a pas : la ligne reste écrite, éteinte, avec sa cause
   if (a && !a.note && a.layers.includes('ground') && !rows.length) rows.push(['ground', TXP.legendNoGround, false, {
     empty: true,
@@ -480,7 +490,8 @@ const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, 
   if (more?.empty) return `<li data-empty="${k}"><input type="checkbox" data-layer="${k}" disabled aria-label="${esc(t(row).replace('{map}', t(TXP.mapWord)))}">${mark}<span>${withMap(t(row), more.map)}${more.go ? ` ${withGo(t(TXP.readGo))}` : ''}${more.cause ? ` <span data-cause>${esc(more.cause)}</span>` : ''}</span></li>`;
   const line = on === undefined ? `<li>${mark}${esc(t(row))}</li>` :
     `<li><label><input type="checkbox" data-layer="${k}" ${on ? 'checked' : ''}>${mark}${esc(t(row))}</label></li>`;
-  return line + (more?.note ? `<li class="pl-sub">${esc(t(more.note))}</li>` : '');
+  const choice = more?.choice ? `<li class="pl-sub pl-procmode" role="group" aria-label="${esc(t(TXP.procMode.label))}">${['card', 'all'].map(m => `<button type="button" class="f-btn" data-procmode="${m}" aria-pressed="${getProcMode() === m}">${esc(t(TXP.procMode[m]))}</button>`).join('')}</li>` : '';
+  return line + choice + (more?.note ? `<li class="pl-sub"${k === 'procedures' ? ' data-procnone' : ''}>${esc(t(more.note))}</li>` : '');
 }).join('')}</ul>` : '';
 
 /** La phrase de l'aide de calage quand il n'y en a pas à montrer (jamais une couche vide et muette). */
@@ -496,6 +507,26 @@ function tracesBlock(tr) {
   return row ? `<p class="pl-why" data-traces-note>${esc(t(row))}</p>` : '';
 }
 
+/** La carte avec les procédures que l'index relie à sa page (`links`, [{ id, by }], servi par AeroDB : chartQueue({ links: [terrain] }), calée ou non). Une seule
+ *  lecture par terrain, gardée pour la visite ; une lecture qui échoue ne garde rien (la carte est alors sans procédure reliée, ce que la légende dit). */
+async function withLinks(me, c) {
+  const A = me.ctx.aerodb;
+  if (Array.isArray(c.links) || !procKindOf(c) || typeof A?.chartQueue !== 'function') return c;
+  me.linkRead ??= new Map();
+  if (!me.linkRead.has(c.icao)) me.linkRead.set(c.icao, Promise.resolve().then(() => A.chartQueue({
+    links: [c.icao]
+  })).then(r => new Map((r?.state === 'ok' && Array.isArray(r.cards) ? r.cards : []).filter(x => x?.icao === c.icao && Array.isArray(x
+      .links))
+    .map(x => [`${x.sha256}:${x.page}`, x.links]))).catch(() => {
+    me.linkRead.delete(c.icao);
+    return new Map();
+  }));
+  return {
+    ...c,
+    links: (await me.linkRead.get(c.icao)).get(`${c.sha256}:${c.page}`) || []
+  };
+}
+
 /** Lire les tracés de la carte affichée (sa page en cours, pas l'ancienne) et les faire peindre. */
 async function loadTraces() {
   const me = V,
@@ -506,7 +537,8 @@ async function loadTraces() {
   if (V !== me || cardOf(me.key) !== c) return;
   // l'aide de calage (les points de la base sous la planche) se lit avec les tracés : un genre qui n'en a pas rend null
   const corners = startGeoref(c)?.georef.corners,
-    [data, aids] = await Promise.all([readTraces(me.ctx.aerodb, c), corners ? readAids(me.ctx.aerodb, c, corners) : null]);
+    [data, aids] = await Promise.all([readTraces(me.ctx.aerodb, c), corners ? withLinks(me, c).then(k => readAids(me.ctx.aerodb, k,
+      corners)) : null]);
   // les tracés du lecteur ne sont pas venus : la cause est celle du CADRE, d'après la réponse du lanceur que le service a gardée
   if (data.reader === 'lost' && data.answer) data.cause = await Promise.resolve(me.ctx.launcher?.state?.(data.answer)).catch(() => null);
   if (data.lost === 'lost' && data.reviewAnswer) data.reviewCause = await Promise.resolve(me.ctx.launcher?.state?.(data.reviewAnswer))
@@ -1196,6 +1228,14 @@ export async function mountPlanches(el, ctx) {
     if (V !== me || !e.target.matches('[data-type]')) return;
     me.type = e.target.value;
     reselect();
+  }, opt);
+  // le choix « De cette carte » | « Toutes » sous la case des procédures : la planche est repeinte, la légende garde sa place
+  el.addEventListener('click', e => {
+    const b = V === me && e.target.closest?.('[data-procmode]');
+    if (!b) return;
+    setProcMode(b.dataset.procmode);
+    me.pane?.aids(me.aids);
+    drawSide();
   }, opt);
   me.flight = await flightOf(ctx);
   if (V === me) await load();

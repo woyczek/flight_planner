@@ -732,6 +732,17 @@ export const TXP = {
   // l'aide de calage : les points de la base sous la planche (SID, STAR, approches) ; les mots de la légende et les phrases vraies quand rien n'est montré
   legendAids: ['Aides radio et points', 'Radio aids and points', 'Funknavigationshilfen und Punkte', 'Ayudas radio y puntos'],
   legendProcs: ['Procédures du terrain', 'Procedures of the airfield', 'Verfahren des Flugplatzes', 'Procedimientos del aeródromo'],
+  // le choix sous la case « Procédures du terrain » (mots de l'ergonome, 18/12/2026) : celles de la page que l'index relie, ou toutes
+  procMode: {
+    label: ['Procédures à montrer', 'Procedures to show', 'Anzuzeigende Verfahren', 'Procedimientos que mostrar'],
+    card: ['De cette carte', 'Of this chart', 'Dieser Karte', 'De esta carta'],
+    all: ['Toutes', 'All', 'Alle', 'Todas']
+  },
+  legendProcsNone: ['Aucune procédure reliée à cette carte : le calque les montre toutes.',
+    'No procedure linked to this chart: the layer shows them all.',
+    'Kein Verfahren mit dieser Karte verknüpft: Die Ebene zeigt alle.',
+    'Ningún procedimiento vinculado a esta carta: la capa los muestra todos.'
+  ],
   legendAirspaces: ['Espaces aériens', 'Airspaces', 'Lufträume', 'Espacios aéreos'],
   legendRoutes: ['Routes', 'Routes', 'Flugstrecken', 'Rutas'],
   aidsNotes: {
