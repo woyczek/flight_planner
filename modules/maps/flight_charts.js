@@ -729,8 +729,10 @@ function repeated(rows) {
  *  au sigle des cartes du groupe (IAC pour les approches, SID, STAR). */
 function causeFoot(rows, icao) {
   const rep = repeated(rows),
-    sOf = k => acrOf(rows.find(r => causeOf(r) === k)?.kind);
-  return ['absent', 'later', 'old', 'gone', 'failed', 'noauto'].filter(k => rep.has(k)).map(k =>
+    // les sigles des cartes qui la partagent, chacun une fois (« Cartes ADC, APDC non superposables… ») : une ligne directe d'ADC et une d'APDC
+    // peuvent avoir la même cause depuis la table de Cartes (b4b62cc3d9)
+    sOf = k => [...new Set(rows.filter(r => causeOf(r) === k).map(r => sigOf(r.kind)))].join(', ');
+  return ['absent', 'later', 'old', 'gone', 'failed', 'noauto', 'bad'].filter(k => rep.has(k)).map(k =>
     `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' || k === 'bad' ? noCalHtml(sOf(k), {
       icao
     }, true, k) : k === 'old' ? oldHtml(TX.flCauseMany.old, sOf(k)) : k === 'later' ? readHtml(TX.flCauseMany[sOf(k) !== 'IAC' ? 'laterRead' : k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
@@ -739,6 +741,9 @@ function causeFoot(rows, icao) {
 }
 /** Le sigle d'une carte dans une phrase de cause : IAC pour une approche, sinon sa sorte (SID, STAR). */
 const acrOf = kind => kind === 'SID' || kind === 'STAR' ? kind : 'IAC';
+/** Le sigle d'une carte dans la phrase de son calage (non calée, pas de calage automatique, jugé faux) : IAC pour une approche, sinon sa sorte — l'ADC,
+ *  l'APDC, la GMC disent la leur depuis que la cause vient de l'index pour toute sorte (b4b62cc3d9 ; avant, « IAC » pour une ADC). */
+const sigOf = kind => kind === 'APP' || !kind ? 'IAC' : kind;
 
 /** La ligne d'une carte (SOG-0850, la refonte du bloc : une ligne de 38 px au téléphone) : le TITRE est le lien qui ouvre la carte (l'original, dans un nouvel
  *  onglet ; coupé à la fin s'il est trop long), puis « périmé » avec son cycle, puis le symbole « Superposer » / « Retirer » (l'icône « overlay » de la suite,
@@ -762,7 +767,7 @@ export function rowHtml(r, said = false, rep = null) {
       acr) : why === 'gone' ? esc(tt(TX.flCauseGone, {
       s: acr
     })) : why === 'failed' ?
-    noCalHtml(acr, r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(acr, r.at, false, why) : '',
+    noCalHtml(sigOf(r.kind), r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(sigOf(r.kind), r.at, false, why) : '',
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {

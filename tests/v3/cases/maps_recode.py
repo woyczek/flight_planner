@@ -18359,7 +18359,9 @@ def k1891(c):
 # the cause of each page that nothing lays (AeroDB b4b62cc3d9, the list and the rule of the queue of Maintenance › Cartes): one plan and three pages set aside
 _K1892_SEE = r"""() => { const f = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep]'), T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
   return f ? { vac: T(f.querySelector('[data-cause=vac]')), rows: [...f.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind,
-    li.querySelector('[data-chart-why]')?.dataset.chartWhy || null, T(li.querySelector('[data-chart-kept]')), !!li.querySelector('[data-lay]')]) } : null }"""
+    li.querySelector('[data-chart-why]')?.dataset.chartWhy || null, T(li.querySelector('[data-chart-kept]')), !!li.querySelector('[data-lay]')]),
+    words: Object.fromEntries([...f.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, T(li.querySelector('[data-chart-why]'))])),
+    foot: [...f.querySelectorAll('[data-cause-foot]')].map(e => [e.dataset.causeFoot, T(e)]) } : null }"""
 
 
 def _k1892_page(sha, n, title, genre, cause):
@@ -18390,6 +18392,7 @@ def k1892(c):
         c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind]').length >= 3", timeout=10000, what='the charts')
         c.wait(600)
         got = c.js(_K1892_SEE)
+        see.last = got
         return {r[0]: r[1:] for r in got['rows']}, [r[0] for r in got['rows']], got['vac']
 
     _d38x_open(c)
@@ -18399,11 +18402,20 @@ def k1892(c):
          'its plan failed: the line of the VAC says it once (the rule of 14/12), the pages set aside silent, no mark on the row', what=str([vac, rows]))
     c.eq(rows.get('ADC'), ['noauto', None, False], 'the ADC (no-auto, by the table of Cartes): its own sentence, and no mark beside it (one reason, the ergonomist, 17/12)',
          what=str(rows))
+    c.eq(see.last['words'].get('ADC'), 'ADC non superposable : pas de calage automatique pour ce genre de carte. Calez-la à la main dans Maintenance › Cartes.',
+         'the sentence names the ADC (red before: « IAC non superposable »)', what=str(see.last['words']))
     c.eq(rows.get('APDC'), [None, 'gardée sur ce poste', False], 'the APDC all set aside: « gardée sur ce poste » alone, no « non calée », no line of cause', what=str(rows))
     c.shot(f'K1892_standard_{c.width}_fr_causes.png')
     # the cause is that of the page, never that of the kind of the row: an ADC whose calage failed says it failed; a VAC without cause nor calage, the failed sentence
     rows, _, _ = see([], ['skewed-graduations'], ['no-auto'])
     c.eq([rows.get('ADC')[0], rows.get('APDC')[0]], ['failed', 'noauto'], 'the ADC failed, the APDC no-auto: the page says it, not the kind', what=str(rows))
+    # two direct rows of the same cause: the short cause on each, the sentence once at the foot, naming both
+    see([], ['no-auto'], ['no-auto'])
+    c.eq(see.last['foot'], [['noauto', 'Cartes ADC, APDC non superposables : pas de calage automatique pour ce genre de carte. Calez-les à la main dans Maintenance › Cartes.']],
+         'the ADC and the APDC without automatic calage: the foot names both (red before: « Cartes IAC »)', what=str(see.last))
+    see([], ['bad'], ['bad'])
+    c.eq(see.last['foot'], [['bad', 'Cartes ADC, APDC non superposables : leur calage a été jugé faux. Calez-les à la main dans Maintenance › Cartes.']],
+         'both judged false: the sentence once at the foot (red before: no foot, the short cause alone)', what=str(see.last))
     # the only plan judged « faux » (AeroDB f32aa1d4b4: the page stays, georef null, cause bad): the verdict, never « absente de ce poste : ouvrez-la »
     rows, _, vac = see(['bad', 'not-a-map'], ['bad'], [], sid=['bad'])
     c.eq(vac, 'VAC non superposable : son calage a été jugé faux. Calez-la à la main dans Maintenance › Cartes.', 'the VAC judged false: its sentence', what=str([vac, rows]))
