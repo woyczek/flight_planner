@@ -124,6 +124,7 @@ Liste lue dans le code, pas mesurée sur le réseau : elle n'est pas exhaustiv
 | learningzone.eurocontrol.int | Les performances des types, au bouton « Télécharger » |
 | www.wikidata.org, en.wikipedia.org | Un type dont la fiche OACI est incomplète, au bouton « Télécharger » |
 | www.aviationfanatic.com | En dernier recours pour un type, au bouton « Télécharger » |
+| www.sia.aviation-civile.gouv.fr | Les procédures des terrains français (eAIP), aux boutons « Télécharger » et « Construire » et à la lecture des procédures d'un terrain ; dans ces mêmes travaux, la liste des cartes VAC du cycle, demandée une fois par cycle (jamais par terrain) |
 | s3.openaip.net | La base aéronautique, au bouton « Construire » (openAIP, licence non commerciale) |
 | services6.arcgis.com, aip.enaire.es, aip.dfs.de | La base des États-Unis, de l'Espagne ou de l'Allemagne, au bouton « Construire » |
 | www.ead.eurocontrol.int | Les publications d'un pays lu par l'EAD, au geste « Lire avec l'EAD », seulement avec vos identifiants EAD |

@@ -256,6 +256,8 @@ async function endFetch(final, live, seconds, set = 'base') {
     entry: opEntry(set, 'fetch', out, final, seconds),
     at: endedAt(final)
   });
+  if (live && set === 'proc')
+    for (const w of procWarnings(out)) S.ctx.notify(w.text, w.tone); // SOG-0948 : l'index des cartes VAC du SIA n'a pas pu être lu
   if (live)
     for (const s of crowdedSentences(out.crowded)) S.ctx.notify(s,
       'warn'

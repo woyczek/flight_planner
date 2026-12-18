@@ -18199,6 +18199,20 @@ def l291(c):
     c.check_errors()
 
 
+@case('L1874', 'Données: the end of « Construire » for Procédures says, in ONE warning, that the index of the SIA VAC charts could not be read (`warnings: [{ code: vac-index-unread }]` of proc/build, SOG-0948): the sentence of the ergonomist, floating and written under « Dernière opération », in the four languages; a code that is not that one: nothing', 'L', tags=('data',),
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0948 (the ergonomist, 18 Dec 2026): « L’index des cartes VAC du SIA n’a pas pu être lu. Les terrains dont la VAC n’est pas sur ce poste n’ont pas de ligne VAC. Refaites l’opération plus tard. » — the launcher says a code, the page the sentence')
+def l1874(c):
+    _proc_build_end(c, lambda cy: {'warnings': [{'code': 'vac-index-unread'}, {'code': 'vac-index-unread'}, {'code': 'something-else'}]})
+    want = _trow('procVacIndex', c.lang)
+    c.eq(len(_notes_with(c, want)), 1, 'one notification, the sentence of the ergonomist', what='vac index note')
+    c.js("document.querySelectorAll('#fNotes .f-note button').forEach(b => b.click())")
+    c.wait(500)
+    got = c.js("() => [...document.querySelectorAll('[data-set-panel=proc] [data-build-result] [data-proc-warn]')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
+    c.eq([norm(x) for x in got], [norm(want)], 'and the same sentence stays written under « Dernière opération »', what='vac index written')
+    c.check_errors()
+
+
 @case('L271', 'Données: the warnings of a build of Procédures (`noBase`, `indexReset`, `kept`) stay written under « Dernière opération », under « Construction terminée », until the next operation — the same sentences as the notifications, which fade (SOG-0864, SOG-0866)', 'L', tags=('data',),
       designs=('standard',), screens=False, night=False,
       rule='The ergonomist (9 Dec 2026): a warning that says « Reconstruisez » cannot live a few seconds only: the same sentence stays written under « Dernière opération », under « Construction terminée (1 État) », until the next operation; it holds for indexReset, for « n terrains gardés d’une autre source… » and for noBase')

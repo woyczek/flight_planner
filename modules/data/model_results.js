@@ -737,6 +737,7 @@ export function setOutcome(set, verb, final) {
   if (SETS[set]?.single && out.kind === 'done' && verb === 'build' && !out.built.length) out.built = Object.keys(obj(v?.zones));
   if (set === 'proc' && verb === 'fetch') { // proc/fetch : fetched et unchanged sont des nombres de terrains (ou des listes d'États)
     const r = obj(v?.result);
+    out.vacIndex = vacIndexOf(r); // SOG-0948 : l'index des cartes VAC du SIA n'a pas pu être lu pendant le téléchargement
     out.crowded = crowdedOf(
       r); // SOG-0895 : un dossier du lanceur plus plein que la borne de la recherche des paquets : le nombre d'entrées regardées, 0 sans
     if (typeof r.fetched === 'number' || typeof r.unchanged === 'number') out.counts = {
@@ -752,6 +753,7 @@ export function setOutcome(set, verb, final) {
     out.kept = keptOf(obj(v?.result)); // SOG-0866 : des terrains gardés d'une autre source, non remplacés par l'eAIP
     out.replaced = replacedOf(obj(v?.result)); // Q-0357 : des terrains d'une autre source remplacés par l'eAIP, plus récent
     out.noVac = noVacOf(obj(v?.result)); // SOG-0909 : des États construits sans une seule VAC (atlas du cycle absent de ce poste)
+    out.vacIndex = vacIndexOf(obj(v?.result)); // SOG-0948 : l'index des cartes VAC du SIA n'a pas pu être lu
   }
   if (set === 'vfr' && verb === 'build') { // sans trigramme le lanceur ne commite pas (commit null, warning) : la page le dit
     const r = obj(v?.result);
@@ -830,6 +832,10 @@ export function replacedOf(result) {
     });
   }
   return out;
+}
+/** `warnings` du résultat de proc/build ou de proc/fetch (SOG-0948) : [{ code }] ; vrai quand l'un d'eux est 'vac-index-unread' (l'index des cartes VAC du SIA n'a pas pu être lu : la phrase est celle de la page, jamais celle du lanceur). */
+export function vacIndexOf(result) {
+  return (Array.isArray(obj(result).warnings) ? result.warnings : []).slice(0, 20).some(w => obj(w).code === 'vac-index-unread');
 }
 /** `noVac` du résultat de proc/build (SOG-0909) : { <État>: { cycle, aerodromes } } — les États construits sans une seule VAC (l'atlas du cycle n'est pas sur ce poste) ; [{ state, cycle (AAAA-MM-JJ), aerodromes }], l'État de la forme d'un préfixe,
  *  une date de cycle, un nombre entier borné, vingt au plus ; le reste est écarté ; [] sans. */

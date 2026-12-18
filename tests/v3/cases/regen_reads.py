@@ -1978,3 +1978,69 @@ def k1890(c):
                 c.eq((purge(False), seen.is_file()), ((0, [], [1]), True), f'{what}: the verdicts cannot be read: every chart stays, said as such, never « judged »', what=f'{what} fail closed')
     finally:
         charts_verdict.load = real
+
+
+@case('K1898', 'SOG-0948: « Construire », « Télécharger » and the reading of one French aerodrome ask the SIA for the VAC index of the cycle ONCE (never per aerodrome, never again once it is on the disk), say it in `warnings` (`notices` for the reading) when they cannot read it, and NEVER fail because of it', 'K',
+      tags=('procedure-readers',), rule='SOG-0948 (the ergonomist, 18 Dec 2026, on the user\'s words): the index is known from one GET to the AIP; a failure leaves a warning of the job, the work ends; Sécurisation: ensure(data, cycle) only (get and base are for the cases), and the call comes from the job, never from a page request')
+def k1898(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    P, RJ, V, E, S = (importlib.import_module(n) for n in ('regen.proc', 'regen_jobs', 'vac_index', 'proc_ead', 'proc_sia'))
+    cycle = '2026-11-26'
+    asked, mode = [], ['down']
+    kept = (V._get, P._build_eaip, P._built_current, RJ.commit_outputs, E.lib_cycle, P._cycle, S.cache_page, S.icao_list, P.time.monotonic)
+    clock = [1000.0]
+
+    def server(url):      # the invented server of the SIA: the listing of the VAC folder, or nothing
+        asked.append(url)
+        if mode[0] == 'down':
+            raise OSError('http-503')
+        return b'<a href="AD-2.LFPG.pdf">x</a> <a href="AD-2.LFZK.pdf">y</a> <a href="AD-2.LFPG.pdf">again</a>'
+    V._get = server
+    P._build_eaip, P._built_current, RJ.commit_outputs = (lambda *a, **k: 3), (lambda *a, **k: {}), (lambda *a, **k: {'commit': 'abc1234'})
+    E.lib_cycle = P._cycle = lambda d: cycle
+    S.cache_page, S.icao_list = (lambda *a, **k: (b'', True)), (lambda t: [])
+    P.time.monotonic = lambda: clock[0]
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / 'data'
+            data.mkdir()
+            ctx = {'data': str(data), 'secrets': None, 'git_cmd': None, 'git_env': dict, 'downloads': lambda: []}
+            index = data / 'local' / 'eaip' / cycle / 'vac-index.json'
+            warn = [{'code': 'vac-index-unread'}]
+            r = P.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
+            c.eq((r['ok'], r['built'], r.get('warnings'), len(asked), index.is_file()), (True, {'LF': 3}, warn, 1, False), 'build offline: it finishes, built, the warning said, one request, no file', what='build down')
+            r = P.states_fetch(RJ.Job('proc', 'fetch', {}), {'states': ['LF']}, ctx)
+            c.eq((r['ok'], r.get('warnings'), len(asked)), (True, warn, 2), 'download offline: it finishes, the warning said, the index asked again (a gesture of the user)', what='fetch down')
+            mode[0] = 'up'
+            r = P.states_build(RJ.Job('proc', 'build', {}), {'states': ['LF']}, ctx)
+            doc = json.loads(index.read_text(encoding='utf-8')) if index.is_file() else None
+            c.eq((r['ok'], r.get('warnings'), len(asked), doc), (True, None, 3, {'schema': 1, 'cycle': cycle, 'icaos': ['LFPG', 'LFZK']}), 'build online: the index written (the codes, once each), no warning', what='build up')
+            for verb, fn, args in (('build', P.states_build, {'states': ['LF']}), ('fetch', P.states_fetch, {'states': ['LF']})):
+                r = fn(RJ.Job('proc', verb, {}), args, ctx)
+                c.eq((r['ok'], r.get('warnings'), len(asked)), (True, None, 3), f'{verb} again: the index is on the disk, not a request', what=f'{verb} held')
+            # the reading of one aerodrome: one request for the cycle, a failure not asked again for VAC_RETRY seconds, only for France
+            index.unlink()
+            mode[0] = 'down'
+            seen = []
+
+            def reading(job, args, ctx):
+                seen.append(args['icao'])
+                return {'ok': True, 'icao': args['icao'], 'warnings': ['git: x']}
+            run = P._with_vac_index(reading)
+            before = len(asked)
+            r1 = run(RJ.Job('proc', 'eaip-fetch', {}), {'icao': 'LFPG'}, ctx)
+            r2 = run(RJ.Job('proc', 'eaip-fetch', {}), {'icao': 'LFZK'}, ctx)
+            c.eq((r1.get('ok'), r1.get('notices'), r1.get('warnings'), r2.get('notices'), seen, len(asked) - before), (True, warn, ['git: x'], warn, ['LFPG', 'LFZK'], 1), 'reading offline: both read, the notice said, ONE request for the two aerodromes, `warnings` untouched', what='eaip down')
+            clock[0] += P.VAC_RETRY + 1
+            mode[0] = 'up'
+            r3 = run(RJ.Job('proc', 'eaip-fetch', {}), {'icao': 'LFPG'}, ctx)
+            c.eq((r3.get('notices'), len(asked) - before, index.is_file()), (None, 2, True), 'later, online: asked again, the index written, no notice', what='eaip up')
+            index.unlink()
+            r4 = run(RJ.Job('proc', 'eaip-fetch', {}), {'icao': 'FMEE'}, ctx)
+            c.eq((r4.get('notices'), len(asked) - before), (None, 2), 'an aerodrome of Réunion (its own disc, not the atlas of the metropolitan one): no request', what='eaip outside')
+    finally:
+        V._get, P._build_eaip, P._built_current, RJ.commit_outputs, E.lib_cycle, P._cycle, S.cache_page, S.icao_list, P.time.monotonic = kept
+

@@ -136,6 +136,32 @@ def _take_vac_index(job, data, ctx, calendar, cycle, state):
     return took
 
 
+VAC_INDEX_WARNING = 'vac-index-unread'      # le code que la page et les modules traduisent (SOG-0948) ; la phrase n'est jamais écrite ici
+_VAC_FAILED = {}      # (data, cycle) → l'heure du dernier échec : proc/eaip-fetch (un terrain par geste) ne redemande pas un index qui vient de manquer, « Télécharger » et « Construire » le redemandent toujours
+VAC_RETRY = 600      # secondes
+
+
+def _vac_index(job, data, cycle, state='', quiet=False):
+    """SOG-0948 (choix (a) de l'ergonome, 18 déc. 2026) : l'index des cartes VAC du cycle est là, sinon UNE demande au SIA (`vac_index.ensure`), AVANT la lecture des terrains : le terrain dont la VAC n'est pas sur ce poste a
+    alors sa ligne VAC. Rend l'avertissement `{ code }` quand l'index n'a pas pu être lu, None sinon. Jamais une exception ni un échec du travail : hors ligne, « Construire » finit. `quiet` (proc/eaip-fetch) : un échec de moins de
+    VAC_RETRY secondes n'est pas redemandé, un terrain après l'autre."""
+    import vac_index
+    key = (os.path.realpath(data), cycle)
+    if quiet and time.monotonic() - _VAC_FAILED.get(key, -VAC_RETRY) < VAC_RETRY:
+        return {'code': VAC_INDEX_WARNING}
+    if job.cancelled():
+        return None
+    got = vac_index.ensure(data, cycle)      # (data, cycle) seulement : `get` et `base` sont réservés aux essais (Sécurisation, 18 déc. 2026), jamais pris d'une requête ; les essais remplacent vac_index._get
+    if got.get('ok'):
+        _VAC_FAILED.pop(key, None)
+        if got.get('fetched'):
+            job.log(f"{state + ': ' if state else ''}index des cartes VAC du SIA lu : {got['icaos']} terrain(s) (cycle {cycle})")
+        return None
+    _VAC_FAILED[key] = time.monotonic()
+    job.log(f"{state + ': ' if state else ''}index des cartes VAC du SIA non lu (cycle {cycle}) : les terrains dont la VAC n'est pas sur ce poste n'ont pas de ligne VAC")
+    return got.get('warning') or {'code': VAC_INDEX_WARNING}
+
+
 def _explain_eaip(env, e):
     """Les erreurs de l'eAIP du SIA dites à l'utilisateur (404 : le dossier du cycle n'est pas encore publié)."""
     if isinstance(e, urllib.error.HTTPError):
@@ -516,6 +542,26 @@ def _with_charts(fn):
 VERBS = {('proc', src['verb']): (_with_charts(fetch(name)) if src['verb'] == 'eaip-fetch' else fetch(name), check_icao(name)) for name, src in SOURCES.items()}
 
 
+def _with_vac_index(fn):
+    """SOG-0948 : la lecture à la demande d'un terrain français commence par l'index des cartes VAC du cycle qu'elle lira (`_vac_index`, une demande par cycle, jamais par terrain : un échec n'est pas redemandé avant VAC_RETRY s) ;
+    l'échec est dit dans `notices` ([{ code }], jamais dans `warnings` : les textes de ce champ sont montrés tels quels) et ne fait jamais échouer la lecture."""
+    def run(job, args, ctx):
+        import proc_ead
+        import proc_sia
+        icao, data = args['icao'], ctx['data']
+        notice = None
+        if proc_sia.region_of(icao) in (None, 'FRANCE') and not regen_jobs.merge_pending(ctx):      # l'atlas VAC est celui du disque de la France métropolitaine
+            calendar = proc_ead.lib_cycle(data)
+            notice = _vac_index(job, data, proc_sia.local_cycle(os.path.join(data, 'local', 'eaip'), calendar, icao) or calendar, icao, quiet=True)
+        res = fn(job, args, ctx)
+        return {**res, 'notices': [notice]} if notice and isinstance(res, dict) else res
+    run.__name__ = fn.__name__
+    return run
+
+
+VERBS[('proc', 'eaip-fetch')] = (_with_vac_index(VERBS[('proc', 'eaip-fetch')][0]), VERBS[('proc', 'eaip-fetch')][1])
+
+
 # ---------------------------------------------------------------------------------------------------- l'outre-mer du SIA (SOG-0054)
 def regions(job, args, ctx):
     """`proc/regions` {} : l'adresse de l'eAIP de chaque région du SIA (FRANCE, PAC-P, PAC-N, RUN, CAR-SAM-NAM) pour le cycle en vigueur : data/proc/sia-regions.json = { schema, cycle, updated_at,
@@ -650,6 +696,7 @@ def states_fetch(job, args, ctx):
     fetched = unchanged = 0
     crowded = []
     failed, current = [], _built_current(data, args['states'], cycle)
+    asked = []      # SOG-0948: the warning of the VAC index, asked once for the cycle (never for a State up to date)
     for s in args['states']:
         if job.cancelled():
             break
@@ -697,6 +744,8 @@ def states_fetch(job, args, ctx):
                         job.log(f"{s}: dossier {f['folder']} trop plein, seules les {f['n']} premières entrées sont regardées")
                 if took:
                     job.log(f"{s}: paquet eAIP {took['name']} (cycle {took['cycle']}) : {took['copied']} fichier(s) repris, {took['unchanged']} déjà là")
+                if not asked:      # SOG-0948: the index of the atlas of the cycle, once, before the aerodromes (the same one for the other States of the eAIP)
+                    asked.append(_vac_index(job, data, cycle, s))
                 menu, local = proc_sia.cache_page(cache, proc_sia.MENU_NAME, f'{eaip}/html/eAIP/{proc_sia.MENU_NAME}', GET)      # le menu gardé dans le cache : un cache complet ne fait aucune demande
                 fetched += 0 if local else 1
                 icaos = proc_sia.icao_list(menu.decode('utf-8', 'replace'))
@@ -726,6 +775,8 @@ def states_fetch(job, args, ctx):
     ok_states = [s for s in args['states'] if job.data['states'][s]['state'] == 'done']
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not ok_states else 'partial' if failed else None
     res = {'ok': reason is None, 'cycle': cycle, 'fetched': fetched, 'unchanged': unchanged, 'failed': failed, **({'upToDate': sorted(current)} if current else {}), **({'crowded': crowded} if crowded else {})}
+    if asked and asked[0]:
+        res['warnings'] = [asked[0]]      # SOG-0948: a code, the page says the sentence (four languages)
     if reason:
         res['reason'] = reason
     if reason != 'cancelled' and regen_jobs.new_charts(ctx, charts):
@@ -747,6 +798,7 @@ def states_build(job, args, ctx):
         return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'built': {}, 'commits': {}, 'failed': []}
     out = os.path.join(data, 'proc', cycle)
     built, commits, failed, cycles, noBase, indexReset, kept, repl, noVac = {}, {}, [], {}, {}, {}, {}, {}, {}
+    asked, warns = {}, []      # SOG-0948: the cycles whose VAC index was asked (cycle → warning | None), the warnings of the result
     current = _built_current(data, args['states'], cycle)
     for s in args['states']:
         if job.cancelled():
@@ -779,6 +831,10 @@ def states_build(job, args, ctx):
                     job.log(f'{s}: cycle {at} lu du disque (le cycle en vigueur est le {cycle})')
                 notes = {}
                 _take_vac_index(job, data, ctx, cycle, at, s)      # SOG-0909 (ii): the atlas of the package on this workstation, before the aerodromes are read
+                if at not in asked:      # SOG-0948: the index of the atlas of this cycle, ONE request for all the States (never one per aerodrome), and the work goes on whatever the answer
+                    asked[at] = _vac_index(job, data, at, s)
+                if asked[at] and asked[at] not in warns:
+                    warns.append(asked[at])
                 n_ok = _build_eaip(job, view, s, data, at, os.path.join(data, 'proc', at), notes)
                 built[s] = n_ok
                 cycles[s] = at
@@ -805,7 +861,7 @@ def states_build(job, args, ctx):
             failed.append({'state': s, 'error': err})
             view.set(s, state='failed', error=err)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not built else 'partial' if failed else None
-    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}), **({'replaced': repl} if repl else {}), **({'noVac': noVac} if noVac else {}),
+    res = {'ok': reason is None, 'cycle': cycle, 'built': built, 'commits': commits, 'failed': failed, **({'cycles': cycles} if cycles else {}), **({'noBase': noBase} if noBase else {}), **({'indexReset': indexReset} if indexReset else {}), **({'kept': kept} if kept else {}), **({'replaced': repl} if repl else {}), **({'noVac': noVac} if noVac else {}), **({'warnings': warns} if warns else {}),
            **({'upToDate': sorted(s for s in current if s not in built)} if any(s not in built for s in current) else {})}
     if reason:
         res['reason'] = reason

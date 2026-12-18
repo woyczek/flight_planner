@@ -123,6 +123,7 @@ List read from the code, not measured on the network: it is not exhaustive, espe
 | learningzone.eurocontrol.int | The performance of the types, on the "Download" button |
 | www.wikidata.org, en.wikipedia.org | A type whose ICAO sheet is incomplete, on the "Download" button |
 | www.aviationfanatic.com | As a last resort for a type, on the "Download" button |
+| www.sia.aviation-civile.gouv.fr | The procedures of the French aerodromes (eAIP), on the "Download" and "Build" buttons and when an aerodrome's procedures are read; in the same jobs, the list of the VAC charts of the cycle, asked once per cycle (never per aerodrome) |
 | s3.openaip.net | The aeronautical base, on the "Build" button (openAIP, non-commercial licence) |
 | services6.arcgis.com, aip.enaire.es, aip.dfs.de | The base for the United States, Spain or Germany, on the "Build" button |
 | www.ead.eurocontrol.int | The publications of a country read through the EAD, on the "Read with the EAD" button, only with your EAD credentials |

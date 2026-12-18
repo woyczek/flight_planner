@@ -2422,6 +2422,13 @@ export const TX = {
     'Durch das neuere eAIP ersetzte Flugplätze einer anderen Quelle: {n}. Siehe Protokoll.',
     '{n} aeródromo(s) de otra fuente sustituido(s) por el eAIP, más reciente: véase el Diario.'
   ],
+  // SOG-0948 (l'ergonome, 18 déc.) : « Construire » et « Télécharger » demandent au SIA l'index des cartes VAC du cycle (une fois) ; hors ligne, le travail finit et le dit
+  procVacIndex: [
+    'L’index des cartes VAC du SIA n’a pas pu être lu. Les terrains dont la VAC n’est pas sur ce poste n’ont pas de ligne VAC. Refaites l’opération plus tard.',
+    'The index of the SIA VAC charts could not be read. Aerodromes whose VAC is not on this workstation have no VAC line. Repeat the operation later.',
+    'Der Index der SIA-VAC-Karten konnte nicht gelesen werden. Flugplätze, deren VAC nicht auf diesem Arbeitsplatz liegt, haben keine VAC-Zeile. Wiederholen Sie den Vorgang später.',
+    'No se pudo leer el índice de las cartas VAC del SIA. Los aeródromos cuya VAC no está en este puesto no tienen línea VAC. Repita la operación más tarde.'
+  ],
   // SOG-0909 (l'ergonome, 10 déc.) : la construction reste sans réseau ; quand elle ne pose aucune VAC, le résultat le dit (quatre langues)
   procNoVac: ['Aucune VAC posée : atlas du cycle absent de ce poste.',
     'No VAC put: the atlas of the cycle is absent from this workstation.',

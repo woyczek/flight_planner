@@ -506,6 +506,7 @@ export function procWarnings(out) {
   });
   if ((out.noVac || []).length) warn(tt(TX
     .procNoVac)); // SOG-0909 : une phrase, quel que soit le nombre d'États (orange : il reste à poser l'atlas)
+  if (out.vacIndex) warn(tt(TX.procVacIndex)); // SOG-0948 : l'index des cartes VAC du SIA n'a pas pu être lu (Construire ou Télécharger)
   return w;
 }
 /** Une part de phrase au singulier ou au pluriel : TX[key] = [[singulier], [pluriel]]. */
@@ -669,6 +670,7 @@ function fetchResultHtml(out, set = 'base', at = null, r = null) {
   return `<div data-build-result data-op="fetch" data-result="${out.kind}">${resultHead(sm, at, out.kind)}
     ${sm.outside ? `<p class="f-warn" data-outside>${esc(sm.outside)}</p>` : ''}
     ${crowdedHtml(out.crowded)}
+    ${set === 'proc' ? procWarnings(out).map(n => `<p class="f-warn" data-line data-proc-warn data-tone="${n.tone}">${esc(n.text)}</p>`).join('') : ''}
     ${manualHtml(out.manual, set)}
     ${failedHtml(out, set)}
     ${shown.length ? `<ul class="d-zl">${shown.map(z => zoneLineHtml(z, 'fetch', set)).join('')}</ul>` : ''}</div>`;
