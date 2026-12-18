@@ -33657,3 +33657,113 @@ def k1940(c):
         SJ.__dict__.pop('open', None)      # the module reads the builtin open again
         shutil.rmtree(tmp, ignore_errors=True)
 
+
+@case('K1941', 'tools/aero_index.py and aerodb: the launcher indexes the published base in memory (where is an identifier, the light index of the aerodromes '
+      'of every zone at the cycle the page reads) and aerodb asks it instead of opening the zones one by one (one request instead of one per zone and kind); '
+      'a changed file of the base is seen at the next question, never answered from the old base; without a launcher, on a paired device or while the index '
+      'builds (ready: false), the page searches as before', 'K', static=True,
+      rule='the user, 18 Dec 2026: « les données arrivent au compte-gouttes … fuel / carte avec un AD ouvert » and « s’ils sont gérés par '
+           '« quelque chose » qui a un cache mémoire »')
+def k1941(c):
+    import importlib
+    import shutil
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AI = importlib.import_module('aero_index')
+    tmp = Path(tempfile.mkdtemp(prefix='k1941-'))
+
+    def put(rel, doc):
+        p = tmp / 'sia' / 'base' / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding='utf-8')
+    lite = lambda rows: {'data': {'fields': ['icao', 'name', 'lat', 'lon', 'hardLen', 'type'], 'rows': rows}}
+    try:
+        put('fr/2026-11-26/aeroindex.json', lite([['QQRS', 'TERRAIN INVENTE', 47.5, -1.5, 2900, 'AD']]))
+        put('fr/2026-11-26/aerodromes.json', {'data': [{'icao': 'XXXX'}]})      # the light index is enough: aerodromes.json is not read for a code
+        put('fr/2026-11-26/navaids.json', {'data': [{'id': 'QNT'}, {'id': None}, 'junk', {'id': 'x' * 40}]})
+        put('fr/2026-11-26/points.json', '{"data": [NaN]}')                    # unreadable: skipped, the rest stands
+        put('fr/2027-01-22/aeroindex.json', lite([['QQZZ', 'FUTUR INVENTE', 47, -1, 0, 'AD']]))   # a cycle not yet in force
+        put('nl/2026-10-29/points.json', {'data': [{'id': 'QPM'}]})            # an older cycle (SOG-0735: an empty kind is read there)
+        put('nl/2026-11-26/points.json', {'data': []})
+        put('us/2026-10-01.json', {'aero': {'points': [{'id': 'QPM'}], 'aerodromes': [{'icao': 'QQJK'}]}})   # the whole format of V2
+        put('de/2026-11-26/vrp.json', {'data': [{'id': 'ÉCHO'}]})
+        ix = AI.AeroIndex(str(tmp))
+        c.eq(ix.where('QQRS'), {'ready': False}, 'the first question starts the build in the background and does not wait: ready false', what='not ready')
+        for _ in range(200):
+            if ix.building is None:
+                break
+            time.sleep(0.02)
+        c.eq([ix.where(k)['zones'] for k in ('QQRS', 'qqrs', ' qnt ', 'QPM', 'QQJK', 'ECHO', 'XXXX', 'QQZZ', 'ZZZZ', 'x' * 40)],
+             [['fr'], ['fr'], ['fr'], ['nl', 'us'], ['us'], ['de'], [], ['fr'], [], []],
+             'where: every zone and every published cycle (an older one, the whole format), folded like the page (case, accents, blanks); '
+             'aerodromes.json is not read where a light index exists; an identifier longer than a code is not one', what='where')
+        got = ix.lite('2026-12-18')
+        c.eq((got['ready'], sorted(got['zones']), got['zones']['fr']['cycle'], got['zones']['fr']['rows'][0][0]), (True, ['fr'], '2026-11-26', 'QQRS'),
+             'lite: the light index of each zone at the cycle the page reads (the latest in force, never the future one)', what='lite')
+        c.eq(AI.pick_cycle(['2026-10-01', '2026-11-26', '2027-01-22'], '2026-12-18'), '2026-11-26', 'the cycle rule of aerodb.js pickCycle', what='pick')
+        c.eq(AI.pick_cycle(['2027-01-22'], '2026-12-18'), '2027-01-22', 'no cycle in force yet: the first one, as the page', what='pick future')
+        put('de/2026-11-26/vrp.json', {'data': [{'id': 'ECHO2', 'pad': 'x'}]})     # rewritten at once, its size changes: the very next question sees it
+        c.eq(ix.where('ECHO2'), {'ready': False}, 'a file of the base changed: the very next question is not answered from the old base (the index is built '
+             'again, the page searches as before meanwhile)', what='rebuild')
+        for _ in range(200):
+            if ix.building is None:
+                break
+            time.sleep(0.02)
+        c.eq(ix.where('ECHO2')['zones'], ['de'], 'and the new index answers', what='rebuilt')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok("@route('GET', '/__setup/aero/where', '/__setup/aero/lite', public='poste')" in src, '', 'the two routes are the workstation\'s only', what='routes')
+    js = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.eq(len(re.findall(r'order = (?:\(\s*)?await narrowed\(', js)), 2, 'coordsAll and nearestOf open only the zones the launcher names (and the zones already open)',
+         what='page narrows')
+    c.ok("launcher.request('aero/lite')" in js and 'await liteBundle()' in js and "!launcher.info().lan" in js, '',
+         'the suggestion reads the light index of all the zones in one request, never from a paired device', what='page bundle')
+
+
+@case('K1942', 'aerodb: the answers of the launcher that the page keeps (the zones of an identifier, the light index of the aerodromes of every zone) are '
+      'dropped as soon as a file of the published base is signalled changed, even of a zone never opened — an identifier that just arrived is found at once, '
+      'never « not found » from an answer of the old base (the list of the suggestion keeps its own five minutes, suggest.js TTL: not this case)', 'K', tags=('aerodb', 'zones'), designs=('standard',), screens=False,
+      rule='the relay, 18 Dec 2026 (review of the in-memory index): « un identifiant qui vient d’arriver passe pour introuvable » while the page keeps '
+           'the answers 30 s (where) and 60 s (light index); red before: both stayed « not found » after the change')
+def k1942(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-12-18T12:00:00Z'), cycle = '2026-11-26';
+      const kinds = ['meta', 'aerodromes', 'navaids', 'points', 'vrp', 'aeroindex'];
+      const lite = rows => ({ fields: ['icao', 'name', 'lat', 'lon', 'hardLen', 'type'], rows });
+      const files = Object.fromEntries(kinds.map(k => [`sia/base/qa/${cycle}/${k}.json`, { schema: 2, zone: 'qa', cycle, kind: k, parserVersion: 30,
+        data: k === 'meta' ? {} : k === 'aeroindex' ? lite([['QQAA', 'TERRAIN INVENTE', 47, -1, 1000, 'AD']]) : [] }]));
+      files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { qa: { cycle, prefixes: ['QQ'], kb: { aeroindex: 1 }, cells: { 47: [[-2, 0]] } } } };
+      const watchers = [];
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' + JSON.stringify(files[p]).length } : null,
+        list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: (prefix, fn) => (watchers.push([prefix, fn]), () => {}) };
+      // the launcher of the workstation, faked: its index says where an identifier is and gives the light index, from the files of the moment
+      const asked = [];
+      const launcher = { info: () => ({ server: true, lan: false }), request: async route => {
+        asked.push(route.split('?')[0]);
+        if (route.startsWith('aero/where')) {
+          const k = decodeURIComponent(route.split('ident=')[1] || '');
+          const has = files[`sia/base/qa/${cycle}/points.json`].data.some(x => x.id === k) || files[`sia/base/qa/${cycle}/aeroindex.json`].data.rows.some(x => x[0] === k);
+          return { status: 200, body: { ok: true, ready: true, zones: has ? ['qa'] : [] } };
+        }
+        return { status: 200, body: { ok: true, ready: true, zones: { qa: { cycle, ...files[`sia/base/qa/${cycle}/aeroindex.json`].data } } } };
+      } };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+      const codes = async t => (await db.suggest(t)).map(x => x.code);
+      const out = { before: (await db.coordsAll('QNEW')).length, sugBefore: await codes('QQAA') };
+      // the base changes: a new point and a new aerodrome in a zone that was never opened; the data layer signals the paths
+      files[`sia/base/qa/${cycle}/points.json`] = { ...files[`sia/base/qa/${cycle}/points.json`], data: [{ id: 'QNEW', lat: 47.1, lon: -1.1 }] };
+      files[`sia/base/qa/${cycle}/aeroindex.json`] = { ...files[`sia/base/qa/${cycle}/aeroindex.json`], data: lite([['QQAA', 'TERRAIN INVENTE', 47, -1, 1000, 'AD'], ['QQNW', 'NOUVEAU INVENTE', 47.2, -1.2, 900, 'AD']]) };
+      for (const [prefix, fn] of watchers) if (prefix === 'sia/base/') await fn([`sia/base/qa/${cycle}/points.json`, `sia/base/qa/${cycle}/aeroindex.json`]);
+      out.after = (await db.coordsAll('QNEW')).map(x => [x.kind, x.item.id]);
+      out.asked = [...new Set(asked)].sort();
+      return out;
+    }""")
+    c.eq((r['before'], r['sugBefore']), (0, ['QQAA']), 'before the change: QNEW is in no zone (the launcher says so); the suggestion reads the light index '
+         'of the launcher', what='before')
+    c.eq(r['after'], [['point', 'QNEW']], 'after the change: the new point is found at once (red before: the kept answer « no zone » hid it for 30 s)', what='where dropped')
+    c.eq(r['asked'], ['aero/lite', 'aero/where'], 'the page asked the launcher (where, lite), never opened the zones one by one to search', what='launcher asked')
