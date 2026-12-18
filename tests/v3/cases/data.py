@@ -9976,7 +9976,7 @@ def l130(c):
     c.check_errors()
 
 
-@case('L131', 'Données: the line of each OTHER set says what the launcher says of it (SOG-0119; AeroDB 345ad3c15) — proc/status, vfr/status and aircraft/status are read once, read only, and their answer replaces what the page deduced from the publication: « Procédures · à faire — LF : téléchargé, pas construit », « Points VFR · à faire — incomplet : 12 sur 40 », « Aéronefs · à jour »; a launcher without the verbs keeps the old lines',
+@case('L131', 'Données: the line of each OTHER set says what the launcher says of it (SOG-0119; AeroDB 345ad3c15) — proc/status, vfr/status and aircraft/status are read once, read only, and their answer replaces what the page deduced from the publication: « Procédures · à faire — LF : téléchargé, pas construit », « Points VFR · à faire — incomplet : 5 sur 12 », « Aéronefs · à jour »; a launcher without the verbs keeps the old lines',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='frame/INTEGRATION.md « State verbs » (13 Nov 2026): « up to date » is what the workstation PUBLISHED for the cycle in force; the page used to deduce it from the publication it read, which could say « à jour » for a set the workstation had downloaded and never built')
 def l131(c):
@@ -17697,7 +17697,7 @@ def l259(c):
     setstate = {
         'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {'LF': {'state': 'stale', 'reasons': [{'code': 'reader-changed', 'count': 12, 'expected': 40}]},
                                                                  'K': {'state': 'stale', 'reasons': [{'code': 'base-came', 'count': 5, 'expected': 5}]}}},
-        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'up-to-date', 'reasons': [], 'cached': {'have': 454, 'expected': 454, 'remaining': 0}, 'built': {'total': 454, 'atCycle': 454, 'older': 0, 'unknown': 0}},
+        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'up-to-date', 'reasons': [], 'cached': {'have': 12, 'expected': 12, 'remaining': 0}, 'built': {'total': 12, 'atCycle': 12, 'older': 0, 'unknown': 0}},
         'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
     _l102_open(c, extra_verbs=['proc/status', 'vfr/status', 'aircraft/status', 'proc/fetch', 'proc/build', 'vfr/fetch', 'vfr/build', 'aircraft/fetch', 'aircraft/build'], setstate=setstate)
     c.until("!!document.querySelector('details.d-fold [data-fold-why=reader-changed]')", timeout=15000, what='the line of Procédures says why')
@@ -17759,7 +17759,7 @@ def l272(c):
         'proc': {'ok': True, 'cycle': cur.isoformat(), 'states': {
             'LF': {'state': 'stale', 'reasons': [{'code': 'base-changed', 'count': 3, 'expected': 12}], 'built': {'aerodromes': 12, 'cycle': cur.isoformat()}},
             'K': {'state': 'stale', 'reasons': [{'code': 'base-changed', 'count': 1, 'expected': 5}]}}},
-        'vfr': {'ok': True, 'cycle': cur.isoformat(), 'state': 'up-to-date', 'reasons': [], 'cached': {'have': 454, 'expected': 454, 'remaining': 0}, 'built': {'total': 454, 'atCycle': 454, 'older': 0, 'unknown': 0}},
+        'vfr': {'ok': True, 'cycle': cur.isoformat(), 'state': 'up-to-date', 'reasons': [], 'cached': {'have': 12, 'expected': 12, 'remaining': 0}, 'built': {'total': 12, 'atCycle': 12, 'older': 0, 'unknown': 0}},
         'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
     _l102_open(c, extra_verbs=['proc/status', 'vfr/status', 'aircraft/status', 'proc/fetch', 'proc/build', 'vfr/fetch', 'vfr/build', 'aircraft/fetch', 'aircraft/build'], setstate=setstate)
     c.until("!!document.querySelector('details.d-fold [data-fold-why=base-changed]')", timeout=15000, what='the line of Procédures says why')
@@ -19306,7 +19306,7 @@ def l1306(c):
         world['zs']['nl'] = _zst('never-built', {'code': 'source-missing', 'source': 'lvnl'}, buildable=False)
 
     # the Points VFR are of an older cycle (SOG-0952: « some built » alone is no more to do): a SECOND set has something to do, so « Tout mettre à jour » is the chain and not the update of the base
-    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'older-than-cycle', 'count': 28}], 'cached': {'have': 454, 'expected': 454, 'remaining': 0}, 'built': {'total': 28, 'atCycle': 0, 'older': 28, 'unknown': 0}}      # SOG-0952: « some terrains built » alone is no more « à faire »; points of an older cycle are
+    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'older-than-cycle', 'count': 5}], 'cached': {'have': 12, 'expected': 12, 'remaining': 0}, 'built': {'total': 5, 'atCycle': 0, 'older': 5, 'unknown': 0}}      # SOG-0952: « some terrains built » alone is no more « à faire »; points of an older cycle are
     setstate = {'vfr': vfr}
     st = _l102_open(c, extra_verbs=['base/package', 'base/package-plan', 'vfr/status', 'vfr/fetch', 'vfr/build'], setstate=setstate, world_tweak=world_tweak, today=_WORLD_DAY)
     holder['st'] = st
@@ -19418,8 +19418,8 @@ def l1308(c):
 
 def _old_viewer_status(viewer=None):
     """What the launcher says of the three other sets; `viewer`: the date of the compilation the old VFR viewer loads, when the workstation holds it."""
-    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 28, 'expected': 454}], 'cached': {'have': 28, 'expected': 454, 'remaining': 426},
-           'built': {'total': 28, 'atCycle': 28, 'older': 0, 'unknown': 0}, **({'viewer': viewer} if viewer else {})}
+    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 5, 'expected': 12}], 'cached': {'have': 5, 'expected': 12, 'remaining': 7},
+           'built': {'total': 5, 'atCycle': 5, 'older': 0, 'unknown': 0}, **({'viewer': viewer} if viewer else {})}
     return {'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {'LF': {'state': 'up-to-date', 'reasons': []}}}, 'vfr': vfr,
             'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
 
@@ -19483,7 +19483,7 @@ def k1715(c):
     c.check_errors()
 
 
-@case('K1901', "Données › Points VFR: when the last download of the VAC stopped on the way, the set says it — « téléchargement arrêté : 30 sur 40 cartes » (by the gesture of the pilot) or « interrompu » (without it) — and ONE grey line says the gesture to resume: the download button, which keeps the charts already there; nothing when the pass is finished", 'K',
+@case('K1901', "Données › Points VFR: when the last download of the VAC stopped on the way, the set says it — « téléchargement arrêté : 7 sur 12 cartes » (by the gesture of the pilot) or « interrompu » (without it) — and ONE grey line says the gesture to resume: the download button, which keeps the charts already there; nothing when the pass is finished", 'K',
       tags=('data',), designs=('standard',), screens=False, night=False, langs4=True,
       rule='SOG-0951 (the ergonomist, 18 Dec 2026): two states with the words the page already uses (« arrêté » = by the gesture, « interrompu » = without it), a grey line « Les cartes déjà téléchargées sont gardées ; « {b} » ne reprend que les autres. », {b} read from the label of the download button; neutral, grey, no orange, no word that says charts are missing')
 def k1901(c):
@@ -19491,12 +19491,12 @@ def k1901(c):
     button = _trow('download', lang, after='  build: [')
     for kind in ('stopped', 'interrupted'):
         setstate = _old_viewer_status()
-        setstate['vfr'] = {**setstate['vfr'], 'pass': kind, 'cached': {'have': 237, 'expected': 454, 'remaining': 217}}
+        setstate['vfr'] = {**setstate['vfr'], 'pass': kind, 'cached': {'have': 7, 'expected': 12, 'remaining': 5}}
         _l102_open(c, extra_verbs=_OLD_VIEWER_VERBS, setstate=setstate)
         _old_viewer_open_fold(c)
         c.until(f"!!document.querySelector('[data-group=vfr] [data-fetch-pass={kind}]')", timeout=15000, what=f'the line of the {kind} download')
         said = c.js("() => [...document.querySelectorAll('[data-group=vfr] [data-fetch-pass], [data-group=vfr] [data-fetch-pass-hint]')].map(e => [e.dataset.fetchPass || 'hint', e.textContent.replace(/\\s+/g, ' ').trim(), e.classList.contains('f-warn')])")
-        want = [norm(_trow(kind, lang, after='vfrPass: {').replace('{d}', '237').replace('{n}', '454')), norm(_trow('hint', lang, after='vfrPass: {').replace('{b}', button))]
+        want = [norm(_trow(kind, lang, after='vfrPass: {').replace('{d}', '7').replace('{n}', '12')), norm(_trow('hint', lang, after='vfrPass: {').replace('{b}', button))]
         c.eq([[x[0] for x in said], [norm(x[1]) for x in said]], [[kind, 'hint'], want], 'two lines, in this order: the state with the charts in the cache and the charts expected, then the grey line naming the download button', what=f'{kind} lines')
         c.ok(not any(x[2] for x in said), said, 'neutral and grey: no warning class')
         c.js("document.querySelector('[data-group=vfr] [data-fetch-pass]').scrollIntoView({block: 'center'})")

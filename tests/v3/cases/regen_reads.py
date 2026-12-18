@@ -178,7 +178,7 @@ def l250(c):
     R = D._running(id='o1', set='base', verb='update', args={}, step='Lecture des sources', done=3, total=40, unit='zones')   # a job of another page or of the launcher itself, as the 409 of a refused start names it
     setstate = {
         'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {'LF': {'state': 'missing', 'reasons': [{'code': 'not-built'}]}, 'K': {'state': 'up-to-date', 'reasons': []}}},
-        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 28, 'expected': 454}], 'cached': {'have': 28, 'expected': 454, 'remaining': 426}, 'built': {'total': 28, 'atCycle': 28, 'stale': 0}},
+        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 5, 'expected': 12}], 'cached': {'have': 5, 'expected': 12, 'remaining': 7}, 'built': {'total': 5, 'atCycle': 5, 'stale': 0}},
         'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
     st = D._l102_open(c, extra_verbs=['proc/status', 'vfr/status', 'aircraft/status'], setstate=setstate, launcher_kw={'busy_running': R}, st_set={'refuse': _long_job(R)})
     c.until("document.querySelectorAll('details.d-fold [data-fold-why=not-built], details.d-fold [data-fold-why=partial]').length === 2", timeout=15000, what='the lines of the sets say what the launcher says, a long job running')
@@ -187,7 +187,7 @@ def l250(c):
     line = lambda g: c.js(f"(e => e ? [e.dataset.foldState, e.dataset.foldWhy || '', e.textContent.replace(/\s+/g, ' ').trim()] : null)(document.querySelector('[data-body] > details.f-group[data-group={g}] .d-fstate'))")
     pr, vf = line('proc'), line('vfr')
     c.eq([pr[0], pr[1]], ['todo', 'not-built'], 'Procédures: the State not built is named, read beside the job', what='proc line')
-    c.eq([vf[0], vf[1], norm(vf[2])], ['todo', 'partial', norm(todo.replace('{w}', SS('partial').replace('{n}', '28').replace('{of}', '454')))], 'Points VFR: 12 of 40, read beside the job', what='vfr line')
+    c.eq([vf[0], vf[1], norm(vf[2])], ['count', 'partial', norm(SS('partial').replace('{n}', '5').replace('{of}', '12'))], 'Points VFR: a neutral count, 5 of 12 (SOG-0952: not « à faire »), read beside the job', what='vfr line')
     reads = sorted(r[0] for r in st.get('setstate_reads', []))
     c.eq(reads[:3], ['aircraft', 'proc', 'vfr'], 'one read per set reached the launcher, none refused', what='reads')
     refused = [p for p in st['posts'] if (p.get('set'), p.get('verb')) in {('proc', 'status'), ('vfr', 'status'), ('aircraft', 'status')}]
@@ -2047,7 +2047,7 @@ def k1898(c):
 
 
 @case('K1900', 'SOG-0951: the `_state.json` of a cache of VAC says how far a download went — `done` (the charts put in the cache: taken now or already there) and `cancelled` (the download was stopped on the way) — so that a stopped download no longer has the shape of a finished one',
-      'K', tags=('procedure-readers',), rule='SOG-0951 (AeroDB, on the export of the data/local of the user\'s Mac: the download of the VAC stopped at 30 of 40, `_state.json` looked finished): write_state is written after the loop, a stop included; the state carries `done` and `cancelled`, the screen says the stop and the gesture to resume')
+      'K', tags=('procedure-readers',), rule='SOG-0951 (AeroDB, on the export of the data/local of the user\'s Mac: the download of the VAC stopped at 7 of 12, `_state.json` looked finished): write_state is written after the loop, a stop included; the state carries `done` and `cancelled`, the screen says the stop and the gesture to resume')
 def k1900(c):
     import importlib
     import tempfile

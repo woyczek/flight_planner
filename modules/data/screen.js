@@ -656,7 +656,7 @@ const DS_WHY_KEY = Object.freeze({
   old: 'dsWhyOld',
   expired: 'dsWhyExpired'
 });
-/** Une raison d'un verbe d'état du lanceur (`proc/status`, `vfr/status`, `aircraft/status`) en mots : « LF : téléchargé, pas construit », « 12 sur 40 construits » ; '' pour un code que la page ne dit pas. */
+/** Une raison d'un verbe d'état du lanceur (`proc/status`, `vfr/status`, `aircraft/status`) en mots : « LF : téléchargé, pas construit », « 5 sur 12 construits » ; '' pour un code que la page ne dit pas. */
 function reasonWord(r) {
   // les points VFR disent combien, les procédures disent quel cycle ; base-changed dit le cycle de l'État (SOG-0862), la phrase sans cycle quand on ne l'a pas
   const key = r.code === 'older-than-cycle' && !r.cycle ? 'older-count' : r.code === 'base-changed' && !(r.cycle && S.airac) ?

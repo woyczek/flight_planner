@@ -1105,7 +1105,7 @@ function setInner(panel) {
     ${hintHtml(ui.hint)}
     ${panel === 'base' ? '' : opAreaHtml(panel)}${panel === 'vfr' ? oldViewerHtml() : ''}`;
 }
-/** SOG-0951 (les mots de l'ergonome, 18 déc. 2026) : la dernière passe de téléchargement des VAC s'est arrêtée en route — « téléchargement arrêté : 30 sur 40 cartes » (par le geste du pilote) ou « interrompu » (sans lui) — et la ligne
+/** SOG-0951 (les mots de l'ergonome, 18 déc. 2026) : la dernière passe de téléchargement des VAC s'est arrêtée en route — « téléchargement arrêté : 7 sur 12 cartes » (par le geste du pilote) ou « interrompu » (sans lui) — et la ligne
  *  grise qui dit le geste pour reprendre : le bouton de téléchargement, sous son nom ; il saute les cartes déjà rangées. Jamais pendant un travail ; neutre, grise, sans mot qui dise qu'il manque des cartes. */
 function fetchPassHtml() {
   const p = S.ctx.launcher && S.run?.phase !== 'running' ? launcherSetState('vfr')?.fetchPass : null;
