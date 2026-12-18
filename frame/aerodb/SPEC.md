@@ -4099,3 +4099,47 @@ is shared. Replaying all declared users is required when these helpers change.
 Country declarations and their own invented cases carry the reuse evidence;
 consumer registration, generated progress, source-hash binding and installation
 remain common intake/integrator responsibilities, never reader output writers.
+
+#### Conventional and explicitly headed RNAV tables in one source member
+
+annex_package has a closed routeLayout choice: rnav (default, existing behavior)
+or mixed-enroute. The latter requires the existing original GEN datum/edition
+qualification. It recognizes bare route designators in addition to the existing
+RNAV/RNP heading. No country or filename chooses this grammar.
+
+A conventional leg has exactly ten physical cells: navigation type, magnetic
+track, own NM distance, changeover point, upper/lower band, minimum flight
+altitude, lateral limits, forward series, backward series, control/remarks.
+Its first cell explicitly spans two grid columns and every other cell spans
+one; no rowspan is allowed. A missing/extra/spanned cell is unread, never shifted.
+The upper/lower band must be whole and explicitly FL, FT ALT, FT AMSL, SFC/GND
+or UNL. Only finite ordered 0..100,000-ft pairs are typed; unsupported, reversed
+or unbounded pairs stay unknown with their exact source band. AGL and bare
+numbers never become an altitude. F/B series are read from their own physical
+cells; no direction or availability is inferred from course or route name.
+
+A bare route may instead use the existing RNAV leg grammar only when its own
+visible type-3 six-cell header before its first route explicitly has (RNAV / RNP Type), Dist, Upper
+limit / Lower limit and FL series in the supported physical columns. A bare
+name or seven convenient-looking values alone does not establish that layout.
+A changed/unknown header cannot supply its column interpretation.
+
+The extra field conventionalSource is an object containing exactly magneticTrack,
+changeoverPoint, verticalBand, minimumFlightAltitude, lateralLimits and control
+as original cell text; it is null on RNAV segments in mixed-enroute mode. All
+segments therefore satisfy the common converter's uniform extra-field contract.
+Uninterpreted minimum-altitude, lateral-limit and changeover values retain
+incomplete markers. Raw magnetic tracks never become true tracks. Unknown
+route headings/rows, a second pending leg and unfinished final legs are counted
+and break adjacency; no route gap is bridged. A known structural heading is not
+a new route. Existing distance/endpoint agreement and point-conflict rules apply.
+
+Mixed-mode retained segment JSON is charged before append, then the full result
+is checked, against MAX_MIXED_JSON=16,000,000 characters, finite JSON only. The
+ordinary 64-member, 8,000,000-character/member and markup bounds still apply.
+Exact full-output and one-less refusal cases are tested alongside malformed
+cells, both flow senses, positions, units and no-base/no-prior-product replay.
+The result remains exactly points, segments, extra and integer stats. The
+Annex owner advances to READING=4; default users' output stays unchanged.
+This is source reading only, not clearance, operational eligibility, consumer
+registration or an additional base writer.

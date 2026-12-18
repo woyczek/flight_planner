@@ -181,3 +181,17 @@ anywhere; ellipsoid-only text and contradictory datum fail. Shared owner epochs
 advance together (Annex 3, detached 4). Existing users keep their native defaults.
 Source author tests are independent of intake/consumer registration. No new
 procedure capability is inferred from this ENR extension.
+
+## Mixed en-route physical columns
+
+| Reader | Recognized form | Declaration settings | Unread limits |
+| --- | --- | --- | --- |
+| annex_package | Ten-cell conventional legs under bare route headings, or existing RNAV legs under a suffixed title/positive six-cell RNAV header. | routeLayout: mixed-enroute, with supplied GEN datum originals; default rnav remains unchanged. One source member may contain both physical families. | Magnetic tracks and raw COP/minimum-altitude/lateral-limit conditions remain uninterpreted; malformed rows cannot shift columns or bridge a gap. |
+
+Author epoch is 4. Users/test scopes still derive from declarations. No procedure
+reader is copied or registered by this ENR extension. The retained Almaty SID
+sample has an extra VPA column and a different waypoint appendix; it is not an
+established eleven-column serial-family match. The sampled STAR is drawing-only
+and the sampled approach appendix is a fix-coordinate list, not a read coded
+approach. Their source read dates remain the printed chart dates, not the ZIP
+edition. Do not count orphan/unlinked second-page members as current chart proof.
