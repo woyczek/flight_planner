@@ -5110,7 +5110,7 @@ def k1561(c):
       out.body = asked[0];
       return out;
     }""", good)
-    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'stale': 0, 'readersOld': False, 'state': 'ok', 'outdated': True, 'reading': False}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null, no `stale`: 0', what='good')
+    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'stale': 0, 'readersOld': False, 'state': 'ok', 'outdated': True, 'reading': False, 'unreadable': {}, 'unreadAt': {}}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null, no `stale`: 0', what='good')
     c.eq((r['stale']['state'], r['stale']['read'], r['stale']['stale'], r['stale']['aerodromes']), ('ok', 6, 4, {'LFPG': 'stale', 'LFQQ': 'unread'}), 'SOG-0863 (E14): `stale`, the charts read by readers that have changed since (served, to be read again), and an aerodrome marked `stale`', what='stale')
     c.eq((r['staleAll']['state'], r['staleAll']['read'], r['staleAll']['stale'], r['staleAll']['complete']), ('ok', 0, 10, False), 'after a change of the readers: nothing read by the current ones, ten stale: not « nothing read »', what='stale all')
     c.eq((r['old']['state'], r['old']['readersOld'], r['stale']['readersOld']), ('ok', True, False), '`readersOld` is always a boolean: true only when the launcher says the readers have changed since the reads; absent (an older launcher, or nothing to say): false', what='readers old')
@@ -30237,7 +30237,7 @@ def k1618(c):
 
 
 @case('K1620', "The launcher's chart cache (SOG-0903, lot 1; tools/chart_cache.py, tools/regen/chartcache.py, the two routes of tools/launch.py): the CLOSED table of hosts and the form of their paths (https, no port, no credentials, no query, no «..», not even encoded), one fetch at a time, 12 a minute, "
-      "32 MiB, the type by signature, the redirection to another host refused, the User-Agent of the browser kept and NO X-Forwarded-For, the ceiling (64 to 4 096 MiB, 500 by default, a damaged file is the default) with eviction of the least recently used copy, the purge of that folder only, "
+      "32 MiB, the type by signature, the redirection to another host refused, the User-Agent of the browser kept and NO X-Forwarded-For, the ceiling (64 to 4 096 MiB, 2 048 by default, a damaged file is the default) with eviction of the least recently used copy, the purge of that folder only, "
       "GET that only SERVES (never a fetch; Sec-Fetch-Site and Dest present, loopback, neither the network nor the relay) and POST { url } exactly, the verbs base/chartcache and base/space (read only, parallel, cut at its budget)",
       'K', tags=('aerodb',), static=True,
       rule="SOG-0903 (the user, the ergonomist, Sécurisation, 10 Dec 2026): a closed list of hosts AND of path forms, never an address from the page; a GET that fetches could be triggered by any site (img, iframe); the proxy is transparent (the User-Agent of the browser, no X-Forwarded-For); a ceiling and a purge; the cache is in <suite>/.launcher/chartcache/, not in data/.")
@@ -30342,7 +30342,7 @@ def k1620(c):
                  'the ceiling (set to 64 above): 64 to 4 096, an integer (never a bool, never a text), else refused', what='limit')
             for hostile in (b'{"mio": 99999}', b'{"mio": -5}', b'{"mio": "500"}', b'not json', b'{"mio": 70, "x": 1}', b'\xff\xfe', b''):
                 Path(folder, 'limit.json').write_bytes(hostile)
-                if CC.limit(folder) != 500:
+                if CC.limit(folder) != 2048:
                     c.ok(False, (hostile, CC.limit(folder)), 'a damaged or hostile limit.json is the default')
             Path(folder, 'limit.json').write_text('{"mio": 4096}', encoding='ascii')
             c.eq(CC.limit(folder), 4096, 'a good limit.json is read', what='limit read')
