@@ -92,11 +92,10 @@ def coordinate_records(page,pdf_page):
     return records
 
 def arp_position(text):
-    lat=re.search(r'LAT\s*:?\s*(\d{2})\s+(\d{2})\s+(\d{2}(?:[.,]\d+)?)\s*([NS])',text,re.I)
-    lon=re.search(r'LONG\s*:?\s*(\d{3})\s+(\d{2})\s+(\d{2}(?:[.,]\d+)?)\s*([EW])',text,re.I)
-    if not(lat and lon):return None
-    def value(m):return(sum(float(m[i].replace(',','.'))/d for i,d in [(1,1),(2,60),(3,3600)]))*(-1 if m[4].upper()in['S','W']else 1)
-    return[value(lon),value(lat)]
+    """One actual printed adjacent LAT/LONG pair, including spaced labels."""
+    from vac_reference_pair import read as read_reference
+    return read_reference(text)
+
 
 def ticks(page):
     vertical=[];horizontal=[]
@@ -443,7 +442,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=36
+CIRCUIT_READING=37
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -860,7 +859,7 @@ def automatic_seed(entry):
         if source.get('drawingConvention') not in (None,'circuit-strokes-v1'):raise ValueError('unsupported VAC drawing convention')
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
-        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0;drawn_model_chars=0
+        reader=PdfReader(source['file']);pages=[];texts=[];arp=None;reference_pair=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0;drawn_model_chars=0
         with pdfplumber.open(source['file'])as pdf:
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -885,12 +884,28 @@ def automatic_seed(entry):
                     from vac_track_words import read as read_track_words
                     if re.search(r'VISUAL\s+(?:LANDING|APPROACH)|(?:ATTERRISSAGE|APPROCHE)\s+[AÀ]\s+VUE',text,re.I) and not p.images:track_words=read_track_words(p,raw.get('/Resources',{}),sha256=digest,number=n)
                 except ValueError as error:track_words['detail']=str(error)
-                if arp is None:arp=arp_position(text)
-                # Only map pages carry a usable calibrated graticule; tables and profiles are not map geometry.
                 vertical,horizontal=ticks(p)
+                from vac_graticule_labels import native_words as graticule_words_read
+                graticule_words={'sha256':digest,'page':n,'words':[],'uprightOnly':True}
+                try:
+                    if len(vertical)>=2 and len(horizontal)>=2:graticule_words=graticule_words_read(p,raw.get('/Resources',{}),sha256=digest,page=n)
+                except ValueError as error:graticule_words['detail']=str(error)
+                if arp is None:
+                    from vac_reference_pair import evidence as reference_evidence
+                    reference_pair=reference_evidence(text,sha256=digest,page=n);arp=reference_pair['position'] if reference_pair else None
+                # Only map pages carry a usable calibrated graticule; tables and profiles are not map geometry.
                 said=[]
                 if len(vertical)>=2 and len(horizontal)>=2:said=decoded_chars(p,raw);records.extend(coordinate_records(p,raw))
                 cal=automatic_calibration(p,records,arp,said)if len(vertical)>=2 and len(horizontal)>=2 else None
+                graticule_evidence={'schema':1,'sha256':digest,'page':n,'records':[],'evidence':[],'unread':[],'stats':{}}
+                if cal is None and len(vertical)>=2 and len(horizontal)>=2:
+                    try:
+                        from vac_graticule_labels import read as read_graticule_labels
+                        if graticule_words.get('detail'):raise ValueError(graticule_words['detail'])
+                        graticule_evidence=read_graticule_labels(graticule_words,sha256=digest,page=n)
+                        cal=automatic_calibration(p,records+graticule_evidence['records'],arp,said)
+                        if cal is not None:cal={**cal,'sourceCaptionEvidence':graticule_evidence['evidence']}
+                    except ValueError as error:graticule_evidence['detail']=str(error)
                 candidates=candidate_vectors(p,cal['mapBoundsPdf']if cal else None)
                 circuit_records=records
                 try:circuit_records=merge_font_labels(records,font_labels)
@@ -1179,9 +1194,9 @@ def automatic_seed(entry):
                         drawn_model_chars+=encoded_size
                 except ValueError as error:trace_model={**empty_model,'detail':str(error)}
                 pages.append({'pdfPage':n,'widthPt':p.width,'heightPt':p.height,'text':text,'calibration':cal,'vectors':[(r,ink)for r,ink,obj in candidates],
-                    'features':drawn_features(trace_model,cal,entry['icao'],kind,n),'traceModel':trace_model,
+                    'features':drawn_features(trace_model,cal,entry['icao'],kind,n),'traceModel':trace_model,'graticuleCaptionEvidence':graticule_evidence,
                     'calibrationStatus':'candidate'if cal else'not_resolved','circuits':circuit_read['circuits'],'circuitUnread':circuit_read['unread'],'circuitStats':circuit_read['stats'],'nativeTrackGeometry':trace_geometry,'fontLabelEvidence':font_labels,'runwayTableEvidence':runway_table,'gliderGlyphEvidence':glider_glyphs,'traceRoleEvidence':style_roles,'forwardCategoryEvidence':forward_categories,'routeLegendEvidence':route_legends,'drawingConventionEvidence':drawing_convention,'sourceFrameEvidence':source_frame,'runwayAxisEvidence':runway_axes,'headingOverprintEvidence':heading_overprints,'nativeCircuitEvidence':native_indications,'endpointTurnEvidence':endpoint_turns,'mapObservationEvidence':map_observations,'captionInterruptionEvidence':caption_turns,'shortDashTrackEvidence':short_tracks,'shortDashTurnEvidence':short_turns,'returnLoopEvidence':return_loops,'strokeHandEvidence':stroke_hands,'arrowPathEvidence':arrow_paths,'publishedTrackEvidence':published_tracks,'publishedTurnEvidence':published_turns,'aircraftGlyphEvidence':glyphs,'greenTrackEvidence':green,'pictogramDirectionEvidence':pictograms,'circuitDetectors':families,'runwayLabels':runway_labels,'nativePathCount':len(p.curves)+len(p.lines)+len(p.rects),'rasterImageCount':len(p.images)})
-        audit['sources'][kind]={'pages':pages,'arp':arp,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[circuit_source_indication(row) for page in pages for row in page['circuits']]}
+        audit['sources'][kind]={'pages':pages,'arp':arp,'referencePairEvidence':reference_pair,'terrainElevationFt':None,'fatoElevationFt':None,'sha256':digest,'circuits':[circuit_source_indication(row) for page in pages for row in page['circuits']]}
         first='\n'.join(texts[:2]);alt=re.search(r'ALT\s+AD\s*:\s*(\d+)',first);fato=re.search(r'ALT\s+FATO\s*:\s*(\d+)',first)
         if alt:audit['sources'][kind]['terrainElevationFt']=int(alt[1])
         if fato:audit['sources'][kind]['fatoElevationFt']=int(fato[1])
@@ -1240,6 +1255,7 @@ def extract_automatic(entry):
         if chart['terrainElevationFt']is not None:a['vac']['terrainElevationFt']=chart['terrainElevationFt']
         if chart['fatoElevationFt']is not None:a['vac']['fatoElevationFt']=chart['fatoElevationFt']
         if chart['arp']:a['vac'].setdefault('referencePoints',{})[kind]=chart['arp']
+        if chart.get('referencePairEvidence'):a['vac'].setdefault('referencePairEvidence',{})[kind]=copy.deepcopy(chart['referencePairEvidence'])
         for p in chart['pages']:
             a['notes'].append({'chartKind':kind,'page':p['pdfPage'],'title':kind+' · p.'+str(p['pdfPage']),'text':p['text']})
             for m in re.finditer(r'(?<!\d)(\d{3,5})\s*\(\s*(\d{2,5})\s*\)',p['text']):

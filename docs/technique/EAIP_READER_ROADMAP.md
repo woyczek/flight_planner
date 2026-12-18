@@ -1,5 +1,34 @@
 # eAIP reader roadmap and session handoff
 
+## Active VAC/VACH coverage lot — 18 December
+
+LFSB remains technical debt: no new source replay or qualification is claimed.
+Automatic epoch 37 extends only source calibration: spaced adjacent LAT/LONG
+labels and native upright graticule captions, with explicit provenance and
+finite refusals. Positive previous calages are unchanged. The reviewed source
+owner stays 0.3.0 and keeps its explicit calibration parameters.
+
+[The per-AD replay table](VAC_VACH_REPLAY_2026-12-18.md) covers 25 originals and
+187 physical pages: 420 source candidates, 265 → 345 calibrated (+80), 75 still
+PDF-only. All 32 previous calibrated pages, old geographical segment coordinates,
+source shapes and hand observations are preserved. 487 invented VAC tests and
+eight delivery-contract tests pass. No national completion or active Map gain
+is inferred from these local source readings.
+
+Next source work: LFMN's unread native coordinate cartouches; LFMI's unsupported
+approach-frame family; the missing source axes/calages of LFLC/LFMX/LFMT VACH.
+Then qualify remaining aircraft/preferred/parallel-runway roles and required
+absence families. Never repair a digit by appearance or borrow a calage from
+another page/base. LFSB stays parked. The country-family mutualisation queue,
+route/FRA and SID/STAR/APP priorities remain as recorded below.
+
+Before each writing iteration re-read origin/v3 SPEC and the invented-fixture
+README. Sources only, local originals first, deterministic stamps; no prior
+product/base input, noreg, browser, installation or push. Rebase before delivery,
+commit in the final phase, and keep each delivered-reader rewrite in a named fix
+with its durable spec and the source helper fingerprints for owner review.
+
+
 ## Active VAC/VACH contract correction — 17 December
 
 The latest user request reopens VAC/VACH source interpretation before national

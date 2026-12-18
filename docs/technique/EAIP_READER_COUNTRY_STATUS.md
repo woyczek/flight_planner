@@ -1,5 +1,22 @@
 # Reader completion ledger by country
 
+## 18 December source-calibration refinement
+
+France VAC/VACH remains **stage 2/4**; other country/family states are unchanged.
+LFSB stays technical debt, excluded from this lot's source validation. The
+[updated AD table](VAC_VACH_REPLAY_2026-12-18.md) records 25 identical retained
+originals / 187 pages, 420 candidate paths and 265 → 345 source-calibrated
+candidates (+80). Existing 32 calages and all old candidate shapes/hand
+observations are preserved; the fifteen-position and metadata-only entry rules
+continue to hold. 487 invented VAC tests and eight delivery-contract tests pass.
+
+Gains: LFST VAC +18, LFTW VAC +9, LFBD VACH +35 and LFML VACH +18. Watch:
+75 remaining uncalibrated candidates (LFMN 26, LFMI 32, LFLC 1, LFMX 3,
+LFMT VACH 13), unknown source AIRAC statements, aircraft/preference/role gaps
+and separate owner integration. No country profile, active base, consumer or
+operational absence/completeness verdict is changed by this source-only lot.
+
+
 ## 17 December VAC/VACH source-contract refinement
 
 France VAC/VACH remains **stage 2/4**, not complete. Routes, FRA, procedures and

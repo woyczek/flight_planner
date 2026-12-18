@@ -9,6 +9,12 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fix `vac_auto` source calibration: read strictly bounded adjacent LAT/LONG
+  pairs with spaced labels, and use additional proven-upright graticule captions
+  only when the old calibration fails. Keep source positions and text spans,
+  reject ambiguous/unread digits, and preserve existing positive calibrations.
+  Epoch 37; LFSB remains technical debt, with no active data or consumer changes.
+
 - Fix `vac_reviewed` with the same metadata-only entry and 15-position TOTAL
   contract for manual selections. Retain other subpaths, refuse excess disconnected
   geometry without truncation, require source-mask proof for automatic stitching,

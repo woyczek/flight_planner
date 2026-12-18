@@ -3838,7 +3838,7 @@ characters per page and 16,000,000 per original. A bound refusal is explicit,
 never a silently retained prefix. A refused native fragment is preserved in
 unresolved; an unread word detector cannot certify missing indications.
 
-The automatic owner epoch is CIRCUIT_READING=36, defined only in vac_auto.py.
+The automatic owner epoch is CIRCUIT_READING=37, defined only in vac_auto.py.
 Consumers must explicitly review the epoch and fingerprint all its source
 helpers. This contract does not register a new caller, install active data or
 claim that the Map already consumes these facts.
@@ -3881,3 +3881,51 @@ both affected owner versions to advance; source, versions and parameters remain
 in the cache contract. Existing feature envelopes retain their legacy aliases
 for existing extractors, alongside common sha256/page; new model/proof records
 use only the common identity fields. No consumer registry/gate is changed here.
+
+
+#### Printed reference pairs and upright graticule caption fallback
+
+The automatic source calibration may use one actually printed adjacent LAT/LONG
+pair, with optional horizontal spacing inside the labels (including LA T).
+Both DMS axes must be read with their own N/S and E/W hemispheres. Minutes and
+seconds are below 60; latitude/longitude are bounded at 90/180 degrees and
+non-zero minutes/seconds at a pole/antimeridian refuse. The separating text is
+whitespace only, at most 16 characters: a pair cannot borrow its second axis
+across prose, another field or another page. The input text ceiling is 200,000
+characters. A missing/invalid pair remains unknown, never a base fallback.
+
+referencePairEvidence retains sha256/page, the actual position, sourceText and
+textSpan. Its role is published-reference-pair, not a certified ARP, FATO or
+runway threshold. On a chart with multiple such pairs, the first complete
+printed pair is retained by this limited grammar; it supplies no operational
+identity or threshold. Neither its presence nor a fitted grid proves a datum.
+
+A positive existing calibration is kept unchanged. Only a failed calibration
+may use additional same-original graticule captions. Their adapter reads only
+native upright, positive-axis, unrotated characters BEFORE any legacy source
+character rewrite; rotated metadata words remain available in their separate
+lane. Native source character and explicit font/resource bounds still apply.
+The adapter never repairs a zero-like apostrophe, letter or missing digit.
+
+An explicit full degree/minute word or a degree word followed by one unique
+minute word can label a graduation. For split captions the baseline differs by
+at most 1.5 PDF points and the horizontal gap is 0..10 points. Competing minute
+values remain unread; equal overprints do not create another control. Words,
+word positions, their combined box, source identity and selected word IDs are
+retained in sourceCaptionEvidence. The existing actual-tick association,
+residual, aspect, hemisphere and drawn-frame checks still decide calibration.
+A caption alone supplies neither an axis nor a missing reference hemisphere.
+
+This fallback has ceilings of 4,096 words, 512 caption records, 512 unread
+associations, 100,000 charged comparisons and 400,000 output characters, with
+explicit refusal at the next value. The original source adapter retains its
+12,000-character limit even when non-upright characters are excluded. Bounds
+never retain a silent prefix. All plotted tracks still obey the shared
+15-position bound; entry arrows remain metadata and geometry remains a candidate
+with accuracyM=null/reviewRequired=true. No base, prior result or clock is read.
+
+The automatic owner is epoch 37. The reviewed source owner remains version
+0.3.0: it consumes explicit reviewed calibration parameters and does not call
+this automatic reference/grid fallback. Consumer owners must include the new
+vac_reference_pair.py and vac_graticule_labels.py helpers in their reviewed
+fingerprints; this source-reader change installs/registers no consumer or data.

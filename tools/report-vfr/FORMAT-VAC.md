@@ -1,5 +1,17 @@
 # Format VAC — extension 1.0 du JSON cible schema 2
 
+## Automatic source calibration extension
+
+Epoch 37 reads adjacent printed LAT/LONG pairs whose labels may contain spaces,
+with strict DMS bounds and sha256/page/text-span proof. Their role remains an
+unqualified published reference pair. When an existing calibration fails, native
+upright graticule captions may supply missing readable controls; competing
+minutes, unread digits or missing reference hemispheres remain unknown. Positive
+old calibrations are unchanged. Existing tick, residual, aspect and source-frame
+checks still apply. New helpers vac_reference_pair.py and vac_graticule_labels.py
+must accompany the reader and its source fingerprint. No consumer is wired here.
+
+
 ## Primary drawn geometry and metadata-only entry signs
 
 The [VAC/VACH contract](../../docs/technique/VAC_VACH_READER_CONTRACT.md) and

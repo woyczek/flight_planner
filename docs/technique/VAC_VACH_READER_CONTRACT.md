@@ -67,3 +67,13 @@ outputs have separate finite bounds, and absent source pages/vectors refuse
 clearly. A shared helper change affecting both readers must advance both owner
 versions. Existing feature aliases remain for existing extractors; new proofs
 use sha256/page. Consumer integration remains the owner's separate review.
+
+
+The automatic epoch is now 37. Its source-only calibration fallback reads spaced
+LAT/LONG reference labels and positioned upright degree/minute cartouches. A
+printed pair is not promoted to an ARP/threshold or a datum certificate. A source
+caption is not repaired from a zero-like mark and cannot bypass physical tick,
+fit, aspect or frame checks. Successful previous calibrations are kept unchanged.
+The helper source identities, both component boxes and reference text spans are
+retained. The exact bounds/refusals are normative in SPEC. The reviewed owner
+0.3.0 retains its explicitly supplied calibration parameters and is unchanged.
