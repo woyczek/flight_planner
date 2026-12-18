@@ -25,7 +25,7 @@ fn build_nodes(inter: &mut Interner, keys: Vec<String>, coords: &serde_json::Map
         let name = inter.names[i].clone();
         let c = coords.get(&name);
         let id = c.and_then(|c| s_of(&c[2])).map(|s| inter.id(&s));
-        nodes.push(Node { lat: c.map_or(0.0, |c| f64v(&c[0])), lon: c.map_or(0.0, |c| f64v(&c[1])), id, known: c.is_some(), pipe: name.contains('|'), rank: rank[i] });
+        nodes.push(Node { lat: c.map_or(0.0, |c| f64v(&c[0])), lon: c.map_or(0.0, |c| f64v(&c[1])), id, known: c.is_some(), pipe: name.contains('|'), fra: name.contains("|FRA|"), rank: rank[i] });
     }
     nodes
 }
@@ -35,7 +35,7 @@ fn flight_of(f: &Value) -> Option<Flight> {
     let n = |k: &str| f.get(k).map(f64v).unwrap_or(0.0);
     let t = |k: &str| f.get(k).map_or(false, |v| v.as_bool().unwrap_or(false) || v.as_f64().map_or(false, |x| x != 0.0));
     Some(Flight { departure: n("departure"), ceiling: n("ceiling"), free_departure: t("free_departure"), arrival: n("arrival"), speed_kt: n("speed_kt"), climb_fps: n("climb_fps"),
-        descent_fps: n("descent_fps"), strict: t("strict"), free_arrival: t("free_arrival") })
+        descent_fps: n("descent_fps"), strict: t("strict"), free_arrival: t("free_arrival"), ity: 0 })
 }
 
 fn mode_search(path: &str) {
@@ -53,12 +53,12 @@ fn mode_search(path: &str) {
         let edges: Vec<EdgeAttr> = ev.iter().map(|a| { let ks = a[2].as_str();
             EdgeAttr { nm: f64v(&a[0]), kind: Kind::of(ks), turn_free: ks.map_or(false, |k| free.iter().any(|f| f == k)), connector: a[3].as_bool().unwrap(), perm_err: a[4].as_bool().unwrap(),
                 dct: a[5].as_bool().unwrap(), route: 0, procedure: None, lower: None, upper: None, nc: [None; 4], speed: f64v(&a[10]), nat_track: a[11].as_str().map(|s| inter.id(s)),
-                has_nat: a[12].as_bool().unwrap(), fra_area: a[13].as_str().map(|s| inter.id(s)), series: a[14].as_u64().unwrap() as u8 } }).collect();
+                has_nat: a[12].as_bool().unwrap(), fra_area: a[13].as_str().map(|s| inter.id(s)), series: a[14].as_u64().unwrap() as u8, ity: 0 } }).collect();
         let mut adj: Vec<Vec<Arc>> = vec![Vec::new(); n];
         for row in gd["adj"].as_array().unwrap() {
             adj[inter.map[row[0].as_str().unwrap()] as usize] = row[1].as_array().unwrap().iter().map(|x| { let ei = x[1].as_u64().unwrap() as usize; let a = &ev[ei];
                 Arc { v: inter.map[x[0].as_str().unwrap()], e: ei as u32, lower: None, upper: None, cost: if a[1].is_null() { f64v(&a[0]) } else { f64v(&a[1]) },
-                    sband: (f64v(&a[6]), f64v(&a[7])), eband: (f64v(&a[8]), f64v(&a[9])) } }).collect();
+                    sband: (f64v(&a[6]), f64v(&a[7])), eband: (f64v(&a[8]), f64v(&a[9])), ty: 0 } }).collect();
         }
         (Graph { adj, flight: flight_of(&gd["flight"]), reach: gd["reach"].as_f64(), fra_area: gd["fra_area"].as_str().map(|s| inter.id(s)) }, edges)
     }).collect();
@@ -71,8 +71,8 @@ fn mode_search(path: &str) {
         let rejected: Vec<u32> = c["nat_rejected"].as_array().unwrap().iter().filter_map(|s| inter.map.get(s.as_str().unwrap()).copied()).collect();
         let cap = c["cap"].as_i64().unwrap();
         let qy = Query { start: inter.map[c["start"].as_str().unwrap()], end: c["end"].as_str().map_or(u32::MAX, |s| inter.map[s]), waypoints: &wp, require_fra: c["require_fra"].as_bool().unwrap(),
-            fra_already: c["fra_already"].as_bool().unwrap(), initial_band: c["initial_band"].as_array().map(|b| (f64v(&b[0]), f64v(&b[1]))), gate: c["gate"].as_bool().unwrap(),
-            goals: if c["goals"].is_null() { None } else { Some(&goals) }, need: c["need"].as_u64().map(|x| x as usize), cap: if cap > 0 { cap } else { 100000 }, work_cap: c["work_cap"].as_i64().unwrap(), rejected: &rejected };
+            fra_already: c["fra_already"].as_bool().unwrap(), initial_band: c["initial_band"].as_array().map(|b| (f64v(&b[0]), f64v(&b[1]))), band_ty: 0, gate: c["gate"].as_bool().unwrap(),
+            goals: if c["goals"].is_null() { None } else { Some(&goals) }, need: c["need"].as_u64().map(|x| x as usize), cap: if cap > 0 { cap } else { 100000 }, work_cap: c["work_cap"].as_i64().unwrap(), rejected: &rejected, deadline: None };
         let t = Instant::now();
         let (out, st) = search(&cx, g, None, &qy);
         rs += t.elapsed().as_secs_f64(); py += f64v(&c["py_s"]);
@@ -111,7 +111,7 @@ fn mode_lot2(path: &str) {
             EdgeAttr { nm: f64v(&a[0]), kind: Kind::of(ks), turn_free: ks.map_or(false, |k| free.iter().any(|f| f == k)), connector: a[3].as_bool().unwrap(), perm_err: a[4].as_bool().unwrap(),
                 dct: a[5].as_str() == Some("DCT"), route: { let r = s_of(&a[5]).unwrap_or_default(); inter.id(&r) }, procedure: s_of(&a[6]).map(|s| inter.id(&s)), lower: optf(&a[7]), upper: optf(&a[8]),
                 nc: [optf(&nc[0]), optf(&nc[1]), optf(&nc[2]), optf(&nc[3])], speed: f64v(&a[10]), nat_track: a[11].as_str().map(|s| inter.id(s)), has_nat: a[12].as_bool().unwrap(),
-                fra_area: a[13].as_str().map(|s| inter.id(s)), series: a[14].as_u64().unwrap() as u8 } }).collect();
+                fra_area: a[13].as_str().map(|s| inter.id(s)), series: a[14].as_u64().unwrap() as u8, ity: 0 } }).collect();
         let r = &b["req"]; let rates = &r["rates"];
         let req = CostReq { speed_kt: r["speed_kt"].as_f64().unwrap_or(450.0), fra_preference: r["fra_preference"].as_f64().unwrap_or(0.0),
             objective: match r["objective"].as_str() { None | Some("distance") => 0, Some("fastest") => 1, _ => 2 }, climb: rates["climb"].as_f64(), cruise: rates["cruise"].as_f64(), descent: rates["descent"].as_f64() };
@@ -120,7 +120,7 @@ fn mode_lot2(path: &str) {
         for row in b["adj"].as_array().unwrap() { raw[inter.map[row[0].as_str().unwrap()] as usize] = row[1].as_array().unwrap().iter().map(|x| (inter.map[x[0].as_str().unwrap()], x[1].as_u64().unwrap() as u32)).collect(); }
         let t = Instant::now();
         let adj: Vec<Vec<Arc>> = raw.iter().map(|row| row.iter().map(|&(v, ei)| { let e = &edges[ei as usize];
-            Arc { v, e: ei, lower: e.lower, upper: e.upper, cost: edge_cost(e, &req), sband: edge_band(e, e.lower, e.upper, 0), eband: edge_band(e, e.lower, e.upper, 1) } }).collect()).collect();
+            Arc { v, e: ei, lower: e.lower, upper: e.upper, cost: edge_cost(e, &req), sband: edge_band(e, e.lower, e.upper, 0), eband: edge_band(e, e.lower, e.upper, 1), ty: 0 } }).collect()).collect();
         rs_cost += t.elapsed().as_secs_f64(); py_cost += f64v(&b["py_cost_s"]);
         for row in &adj { for a in row { arcs_n += 1; let want = ev[a.e as usize][1].as_f64(); if want != Some(a.cost) { cost_bad += 1; } } }
         bases.push((edges, adj));
@@ -163,13 +163,13 @@ fn mode_lot2(path: &str) {
         let mut states = a["states_in"].as_i64().unwrap();
         let t = Instant::now();
         let got = alternate_routes(&cx, g, inter.map[a["start"].as_str().unwrap()], inter.map[a["end"].as_str().unwrap()], &mandatory, a["count"].as_u64().unwrap() as usize,
-            a["require_fra"].as_bool().unwrap(), a["ceil"].as_i64(), &mut states, &rejected);
+            a["require_fra"].as_bool().unwrap(), a["ceil"].as_i64(), &mut states, &rejected, None, &mut None);
         rs_alt += t.elapsed().as_secs_f64(); py_alt += f64v(&a["py_s"]);
         let ok = match (a["out"].as_str(), &got) {
-            (Some("paths"), Ok(paths)) => { let want: Vec<Vec<Step>> = a["paths"].as_array().unwrap().iter().map(|p| p.as_array().unwrap().iter().map(|x|
+            (Some("paths"), Ok(paths)) => { let paths: &Vec<Vec<Step>> = &paths.iter().map(|p| p.iter().map(|&(x, y, k, _)| (x, y, k)).collect()).collect(); let want: Vec<Vec<Step>> = a["paths"].as_array().unwrap().iter().map(|p| p.as_array().unwrap().iter().map(|x|
                     (inter.map[x[0].as_str().unwrap()], inter.map[x[1].as_str().unwrap()], x[2].as_i64().unwrap() as u32)).collect()).collect();
                 if &want != paths { eprintln!("rechange : chemins différents ({} py, {} rs)", want.len(), paths.len()); } &want == paths }
-            (Some("raise"), Err(())) => true, _ => false };
+            (Some("raise"), Err(_)) => true, _ => false };
         let st_ok = a["states_out"].as_i64() == Some(states);
         if !st_ok { eprintln!("rechange : états py {} rs {}", a["states_out"], states); }
         if !(ok && st_ok) { alt_bad += 1; }

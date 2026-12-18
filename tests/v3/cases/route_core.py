@@ -1,0 +1,94 @@
+"""Area K - the two route engines (tools/route_engine/rust_core.py): the Rust core runs the trial loop of the alternate routes when it is
+compiled on the workstation, Python stays the reference and takes over on any failure.
+
+Rules covered
+  * K1990 on invented data the Rust core and the Python engine give the same alternate routes (the same edges, the same `last_search`
+    with its int/float types, the same state count); without a compiled module, or when the module fails, the answer is Python's, the
+    cause is kept for the diagnostic and the pilot sees no error.
+"""
+import sys
+
+from lib import ROOT, case
+
+
+def _engine():
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import engine, rust_core
+    return engine, rust_core
+
+
+def _nav(engine):
+    """A Nav with no base: an invented grid of points 30 NM apart, airways of two kinds of band (whole feet and a float floor), a flight."""
+    nav = engine.Nav.__new__(engine.Nav)
+    nav.nodes = {}
+    g = engine.RoutingGraph()
+    g.flight = dict(departure=0, ceiling=35000, free_departure=True, arrival=0, speed_kt=450, climb_fps=30, descent_fps=25, strict=False, free_arrival=True)
+
+    def key(i, j):
+        name = f'P{i}{j}'
+        nav.nodes.setdefault(name, {'id': name, 'lat': 45.0 + i * 0.5, 'lon': 2.0 + j * 0.7})
+        return name
+
+    for i in range(5):
+        for j in range(6):
+            for di, dj, route in ((0, 1, f'UN{i}'), (1, 0, f'UM{j}'), (1, 1, 'UZ9')):
+                if i + di < 5 and j + dj < 6:
+                    a, b = key(i, j), key(i + di, j + dj)
+                    lower = 2500.5 if route == 'UZ9' else 0
+                    e = dict(route=route, kind='AIRWAY', nm=engine.nm(nav.nodes[a], nav.nodes[b]), lower=lower, upper=46000)
+                    g.setdefault(a, []).append((b, e))
+    g.setdefault(key(4, 5), [])
+    nav.routing_graph = lambda *a, **k: (g, 'P00', 'P45')
+    nav.resolve_vias = lambda g_, s, e, via: ()
+    nav.format_path = lambda dep, path, via=(): path
+    return nav
+
+
+def _run(engine, rust_core, module):
+    """The alternate routes of the invented flight, with the Rust core `module` (None: Python alone)."""
+    nav = _nav(engine)
+    saved = dict(rust_core._state)
+    rust_core._state.update(module=module, cause=None)
+    try:
+        paths = nav.alternate_routes('P00', 'P45', 350, 30, count=3)
+        state = rust_core.status()
+    finally:
+        rust_core._state.clear()
+        rust_core._state.update(saved)
+    edges = [[(a, b, e['route'], e['nm'], e.get('_cost')) for a, b, e in p] for p in paths]
+    return edges, dict(nav.last_search, seconds=None), nav.states_total, state
+
+
+@case('K1990', 'Route engine, two engines: on invented data the Rust core (when it is compiled on the workstation) gives the same alternate routes as the Python engine — the same edges and costs, the same `last_search` with its int/float types, the same state count; a module that fails gives Python\'s answer, its cause kept for the diagnostic, no error for the pilot',
+      'K', static=True, tags=('route-core',),
+      rule='The user (18 Dec 2026, through the ergonomist): « half python, half rust. FALLBACK sur le python. on doit maintenir les deux quelques temps » ; the relay\'s conditions: one switch in one place, Python the reference, any failure gives the Python fallback and the cause to the journal, equality proved on invented data')
+def k1951(c):
+    engine, rust_core = _engine()
+    python = _run(engine, rust_core, None)
+    c.eq((len(python[0]) >= 2, python[1]['found'], python[3]['engine']), (True, True, 'python'), 'Python alone: at least two alternate routes on the grid, the last search found its path, the diagnostic says Python served', what='python')
+
+    class Broken:      # a module that fails as a panic would: the engine falls back, the pilot sees Python's answer
+        class RGraph:
+            @staticmethod
+            def from_graph(*a, **k):
+                raise RuntimeError('panne simulée')
+    lines = []
+    real = rust_core._journal
+    rust_core._journal = lines.append
+    try:
+        broken = _run(engine, rust_core, Broken)
+    finally:
+        rust_core._journal = real
+    c.eq((broken[:3], broken[3]['engine'], 'panne simulée' in (broken[3]['cause'] or ''), len(lines)), (python[:3], 'python', True, 1),
+         'a failing module: the same answer as Python (the Nav as before the call), the diagnostic says Python served and keeps the cause, one line to the journal', what='fallback')
+
+    module = rust_core.active()
+    if module is None:
+        c.eq(rust_core.status()['cause'] is not None, True, 'no module compiled here (or another build): the cause is said, the answers are Python\'s', what='absent')
+        return
+    rust = _run(engine, rust_core, module)
+    c.eq(rust[3]['engine'], 'rust', 'the compiled module served the trial loop', what='rust used')
+    c.eq(rust[:3], python[:3], 'the Rust core and the Python engine: the same alternate routes (edges, distances, costs), the same last search (band with its types, cost, states, work) and the same state count', what='equality')
+    c.eq([type(x).__name__ for x in rust[1]['band']], [type(x).__name__ for x in python[1]['band']], 'the band keeps the types Python gives it (5000 or 5000.0 in the JSON answer)', what='types')

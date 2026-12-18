@@ -22,3 +22,19 @@ Not taken: `server.py` (the web server, port 8766), `web/` (the screen: Fuel doe
 Jobs: `tools/regen/route.py` (`route/compute`, `route/import-rad`). Contract: `frame/aerodb/INTEGRATION.md`, « Route computation ». Cases: K101, K102, K103.
 
 **NAT layer (SOG-0263, not RouteSim's)**: `nat_layer.py` (the tracks of the day as edges of the graph, even stale, read as untrusted input; hooked by one line in `Nav.__init__`, `nat=` on the legs in `assess`, a « Routes NAT du JJ/MM » remark) and `view.py` (`nat` on segments and alternatives). Every changed line carries `SOG-0263`. Case K237.
+
+## Two engines (Python and the Rust core)
+
+The engine is half Python, half Rust for a while; **Python is the reference**. `rust_core.py` is the only switch: the trial loop of
+`Nav.alternate_routes` (repeated A* searches on the same graph) runs in the Rust core (`tools/route_core`, module `route_core_native`) when
+the module is compiled on the workstation, at the fixed place `tools/route_core/py/target/release/`, from the sources of the repository
+(its fingerprint is checked). Otherwise, and on any failure of the module, Python computes, the cause goes to the launcher's journal and
+`rust_core.status()` (engine used, cause of the last fallback) feeds the diagnostic. `ROUTE_CORE=python` forces Python. No compiled file
+enters the repository: without a local build nothing changes. A single search (`Nav._search`) stays in Python: converting the graph costs
+more than the search.
+
+- **Build (developers):** `cd tools/route_core/py && cargo build --release` (Rust stable; `PYO3_PYTHON` names the Python if several are
+  installed). On Windows the launcher holds the module open: stop it before rebuilding.
+- **Maintain both:** a rule of the search or of the alternate routes changed in `engine.py` is changed in `tools/route_core/src/core.rs`
+  too, **in the same commit**; the bench (`tools/route_core/bench`, the user's flights, kept out of the repository) proves the two equal
+  call by call, and case K1990 on invented data.

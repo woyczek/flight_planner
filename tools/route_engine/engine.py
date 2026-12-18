@@ -9,6 +9,7 @@ from . import planning
 from . import rad_flight
 from . import nav_data
 from . import nat_layer     # SOG-0263
+from . import rust_core     # le cœur Rust (tools/route_core) : la boucle des routes de rechange, quand le module est compilé sur le poste ; sinon Python, la référence
 from . import geo, airway_permissions, rad_geometry     # SOG-0468 (3) : la formule du grand cercle, une fois
 from . import level_rule      # SOG-0530 lot B : le contrôle du niveau de croisière contre la règle semi-circulaire (un avertissement)
 from . import fra_floor, findings, leg_alerts      # SOG-0401 (lot 3) : les voies volées au-dessus du plancher de route libre (RAD, annexe 3B « FRA LIM »)
@@ -959,7 +960,9 @@ class Nav:
         mandatory=self.resolve_vias(g,start,end,via);selected=[];seen=set();usage=collections.Counter()
         def signature(path):return tuple((self.nodes[a]['id'],self.nodes[b]['id'],e['route'],e.get('fra_area')) for a,b,e in path if e.get('kind')!='FRA_GATE')
         def links(path):return {(self.nodes[a]['id'],self.nodes[b]['id'],e['route'],e.get('fra_area')) for a,b,e in path if e.get('kind')!='FRA_GATE' and not e.get('connector')}
-        for attempt in range(max(8,count*3)):
+        native=rust_core.alternates(self,_ENGINE,g,start,end,mandatory,count,bool((terminal or {}).get('require_fra')))      # les deux moteurs : le cœur Rust fait la boucle d'essais ci-dessous s'il est là (NotImplemented sinon : Python la fait, la référence)
+        if native is not NotImplemented:selected=native
+        for attempt in range(max(8,count*3) if native is NotImplemented else 0):
             if STATE_CEIL is not None and getattr(self,'states_total',0)>=STATE_CEIL:break      # SOG-0524 : le budget de la phase, en états (avant : un instant)
             modified=RoutingGraph({u:[(v,dict(e,_cost=e.get('_cost',e['nm'])*(1+.4*n)) if (n:=usage[(u,v,e['route'],e.get('fra_area'))]) or '_cost' not in e else e) for v,e in es] for u,es in g.items()})      # une arête jamais prise et déjà chiffrée est gardée telle quelle (la recherche ne change pas les arêtes) : plus de copie du graphe entier à chaque essai      # SOG-0524 : une arête sans `_cost` (les routes NAT GARDÉES d'un message précédent, hors fenêtre : sections._previous_system) coûte sa distance, comme la recherche le lit (`ratios`) ; `e['_cost']` levait KeyError : KJFK → EGLL avec des alternatives
             modified.flight=g.flight
@@ -1494,3 +1497,5 @@ def main():
     Path(args.output).write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8')
 
 if __name__=='__main__': main()
+
+_ENGINE=__import__('sys').modules[__name__]      # ce module, pour rust_core (ses budgets et garde-fous sont lus ici, à l'appel)

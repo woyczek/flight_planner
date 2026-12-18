@@ -1,0 +1,14 @@
+[package]
+name = "route_core_py"
+version = "0.1.0"
+edition = "2024"
+
+# Le module Python compilé (route_core_native) : le cœur Rust (../src/core.rs, ../src/fra.rs) derrière une interface PyO3.
+# Une seule bibliothèque par système, pour toutes les versions de Python à partir de 3.10 (abi3).
+[lib]
+name = "route_core_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py310"] }
+rustc-hash = "2.1.5"
