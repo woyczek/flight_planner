@@ -272,3 +272,4 @@ documentation | tools/report-vfr/vac_source_frames.py | changed | Explain indepe
 
 documentation | tools/aip/readers/annex_package.py | changed | Explain declared block-separated HTML cells, closed source datum qualification, shared-module fingerprints and unknown operational fields. | SOG-0754
 
+documentation | frame/aerodb/sources/kazaeronavigatsia.json | added | Document retained whole-package intake, author-only route/point evidence, shared-reader dependencies and pending generated-index/security integration. | SOG-0754

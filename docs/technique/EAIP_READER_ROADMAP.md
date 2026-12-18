@@ -1,5 +1,31 @@
 # eAIP reader roadmap and session handoff
 
+## Current priority: shared-reader expansion — 18 December
+
+Kazakhstan ENR 3.2/4.4 is author-readable through annex_package: **802 points,
+96 route names and 1,097 distinct segments**, all with read direction and vertical
+limits. Stage 1/4, integration pending. The publisher whole ZIP is retained once
+under data/local; common package capture/conversion and deterministic replay
+pass. One profile, no country parser copy, no fetch/provider/consumer wiring.
+Magnetic tracks, availability and aircraft eligibility remain unknown.
+
+[Per-country proof and integration gates](EAIP_REUSE_EXPANSION_2026-12-18.md):
+158 invented tests pass; existing shared-user originals preserve their results.
+The generic reader audit child remains unvalidated (same failure on baseline);
+the generated source index needs owner regeneration, not an author edit.
+No active source/base installation, noreg, Chromium or push. LFSB remains debt.
+
+Next executable action: use the already retained Kazakhstan ENR 3.1 to assess
+its conventional column variant; then try matching SID/STAR/APP families.
+Do not recount Albania SID, Armenia or previously delivered shared source facts
+as new gains. Current expansion priority supersedes the older VAC next-actions
+below; keep their unresolved evidence, including LFSB, without resuming tuning.
+Read current origin/v3 SPEC and fixture README before each writing iteration,
+keep sources local-first and readers pure, commit at final close-out, rebase
+before delivery. Generated registries/progress and active installation stay
+with AeroDB. All other country-family stages remain unchanged.
+
+
 ## Active follow-up — 18 December: page-local refusals and multiple maps
 
 Author-ready, integration pending: automatic epoch 40 / reviewed 0.3.1.

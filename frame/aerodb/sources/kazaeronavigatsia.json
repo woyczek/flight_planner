@@ -1,0 +1,59 @@
+{
+  "id": "kazaeronavigatsia",
+  "zone": "kz",
+  "kind": "enr",
+  "publisher": "Kazaeronavigatsia",
+  "country": "Kazakhstan",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "kazaeronavigatsia_kz_enr_{amendment}_{deposit}.geojson",
+  "reader": "annex_package",
+  "members": {
+    "cover": "html/UA-cover-en-GB.html",
+    "gen": "html/eAIP/UA-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/UA-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/UA-ENR-3.2-en-GB.html"
+    ],
+    "datum": "html/eAIP/UA-GEN-2.1-en-GB.html"
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      39,
+      57,
+      45,
+      88
+    ],
+    "headingRow": 1,
+    "inline": false,
+    "trueTracks": false,
+    "directionMode": "series-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      4,
+      5
+    ],
+    "blockSeparators": true,
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  },
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ]
+}
