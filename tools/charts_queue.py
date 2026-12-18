@@ -43,7 +43,7 @@ MAX_NAME_WORDS = 6
 
 def file_words(e):
     """(runway, name) that the published FILE NAME of a chart says (SOG-0954), each or None: `runway` the first `RWYnn[LRC]`; `name`, for an approach chart only, the words of APPROACH_WORDS in the order of the
-    name, a variant letter (W to Z) right after one, then « RWY » and the runway(s). The rest of the name (the marker of the final, the category, a procedure's name, anything else) is not served: nothing
+    name, a variant letter (W to Z) right after one, WITHOUT the runway (the card says it apart, the screen composes « kind + name · RWY runway »). The rest of the name (the marker of the final, the category, a procedure's name, anything else) is not served: nothing
     here is the file name, and only a title taken FROM the file reaches this."""
     m = FILE_STEM.fullmatch(e['title']) if e['titleFrom'] == 'file' and len(e['title']) <= 120 else None
     if m is None:
@@ -64,7 +64,7 @@ def file_words(e):
                 words.append(tokens[i + 1])
                 i += 1
         i += 1
-    name = ' '.join(words[:MAX_NAME_WORDS] + (['RWY', '/'.join(runways[:2])] if runways else [])) if m.group(1) == 'IAC' and words else None
+    name = ' '.join(words[:MAX_NAME_WORDS]) if m.group(1) == 'IAC' and words else None
     return (runways[0] if runways else None), name
 
 
@@ -93,6 +93,7 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
     g = e['georef']
     out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': D.card_print(e, v)}
     runway, name = file_words(e)
+    out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
     if e['titleFrom'] == 'page':
         out['name'] = e['title']
     elif name:

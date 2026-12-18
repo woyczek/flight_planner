@@ -973,7 +973,7 @@
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale'
+      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1014,6 +1014,7 @@
     if (own(c, 'name') && (typeof c.name !== 'string' || c.name.length > MAX_TITLE || BAD.test(c.name))) return null;
     if (own(c, 'runway') && (typeof c.runway !== 'string' || !RUNWAY.test(c.runway))) return null;
     if (own(c, 'bytes') && !int(c.bytes, 1, MAX_BYTES)) return null;
+    if (own(c, 'titleFrom') && !['page', 'file'].includes(c.titleFrom)) return null;
     if (own(c, 'method') && !Q_METHODS.includes(c.method)) return null;
     if (own(c, 'controlled') && c.controlled !== true) return null;
     if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;

@@ -4459,14 +4459,14 @@ def k1772(c):
         c.eq((r['ok'], r['present'], r['stale'], r['truncated'], len(r['cards'])), (True, True, 1, 0, 6), 'six current pages served, the stale one counted', what='counts')
         by = {k['page']: k for k in r['cards']}
         c.eq(re.fullmatch(r'[0-9a-f]{64}', by[1].pop('print')) is not None, True, 'every card carries its print (what the verdicts are written against)', what='print')
-        c.eq(by[1], {'sha256': sha('queue'), 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'name': 'PELE 2B', 'runway': '27R', 'bytes': 1000, 'status': 'pending', 'method': 'grid', 'controlled': True,
+        c.eq(by[1], {'sha256': sha('queue'), 'page': 1, 'icao': 'LFXA', 'kind': 'IAC', 'titleFrom': 'page', 'name': 'PELE 2B', 'runway': '27R', 'bytes': 1000, 'status': 'pending', 'method': 'grid', 'controlled': True,
                      'residualPt': 12.5, 'points': 3, 'georef': {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': _AUTO_GEOREF['corners']}, 'box': [0, 0, 595, 842]},
              'a calibrated page: pending (no verdict yet), the method, the calage frame, the box; nothing else of the entry', what='calibrated')
         c.eq([(by[p]['status'], by[p].get('cause')) for p in (2, 3, 4, 7)], [('nogrid', 'no-frame'), ('uncalibrated', 'skewed-graduations'), ('uncalibrated', 'few-graduations'), ('uncalibrated', 'contradicted')],
              'a page without a calage: « no frame » apart (no grid to read), the cause of the index in the words of the screen', what='causes')
         c.eq(('name' in by[5], by[5]['status']), (False, 'uncalibrated'), 'a title taken from a file name is left out', what='file name')
         text = json.dumps(r)
-        c.eq([w for w in ('secret_name', '.pdf', '\\\\', ':/', d.root, 'titleFrom', 'genreFrom') if w in text], [], 'no file name, path, drive letter or internal field in the answer', what='leaks')
+        c.eq([w for w in ('secret_name', '.pdf', '\\\\', ':/', d.root, 'genreFrom') if w in text], [], 'no file name, path, drive letter or internal field in the answer', what='leaks')
         c.eq(open(file, 'rb').read(), before, 'the read writes nothing', what='read-only')
         # the answer is bounded: the cards that do not fit are counted
         saved = Q.MAX_ANSWER
@@ -7583,8 +7583,8 @@ def k1897(c):
         srv.shutdown()
 
 
-@case('K1904', 'A chart read from the eAIP folder says its runway and its approach (SOG-0954): the card of an approach chart whose title is the published file name serves `runway` and a `name` made of words of a closed list '
-      'taken from that name (« ILS Y RWY 14R »), never the file name itself; a SID or a STAR serves its runway only; a name with nothing known says nothing; a title written on the page is untouched', 'K',
+@case('K1904', 'A chart read from the eAIP folder says its runway and its approach (SOG-0954): the card of an approach chart whose title is the published file name serves `runway` and a `name` made of words of a closed list, without the runway, '
+      'taken from that name (« ILS Y »), never the file name itself; a SID or a STAR serves its runway only; a name with nothing known says nothing; a title written on the page is untouched', 'K',
       tags=('chart-pages',), static=True,
       rule='The user (18 Dec 2026, LFBO in Maintenance › Cartes): twenty lines that say « Approche » alone; no producer wrote `runway` and a title taken from a file name was never served')
 def k1904(c):
@@ -7592,18 +7592,26 @@ def k1904(c):
     import charts_queue as Q
     stem = lambda kind, rest: f'AD_2_LFZZ_{kind}{rest}'  # noqa: E731
     e = lambda title, kind='IAC', **kw: entry(A, **{'aerodrome': 'LFZZ', 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'cycle': '2026-11-26', **kw})  # noqa: E731
-    got = lambda *args, **kw: {k: v for k, v in Q.card(e(*args, **kw)).items() if k in ('runway', 'name')}  # noqa: E731
-    c.eq(got(stem('IAC', '_RWY14R_FNA_ILS_Y_CAT_123')), {'runway': '14R', 'name': 'ILS Y RWY 14R'}, 'an ILS Y: its letter stays, the category and the marker of the final do not', what='ils')
-    c.eq(got(stem('IAC', '_RWY26_FNA_ILS_LOC_CAT_123')), {'runway': '26', 'name': 'ILS LOC RWY 26'}, 'two approach words', what='ils loc')
-    c.eq(got(stem('IAC', '_RWY17L_17R_INA_RNAV')), {'runway': '17L', 'name': 'RNAV RWY 17L/17R'}, 'two runways on one chart: the first is the runway, both are in the name', what='two runways')
+    got = lambda *args, **kw: {k: v for k, v in Q.card(e(*args, **kw)).items() if k in ('runway', 'name')}
+    from_ = lambda *args, **kw: Q.card(e(*args, **kw))['titleFrom']  # noqa: E731
+    c.eq(got(stem('IAC', '_RWY14R_FNA_ILS_Y_CAT_123')), {'runway': '14R', 'name': 'ILS Y'}, 'an ILS Y: its letter stays, the category and the marker of the final do not', what='ils')
+    c.eq(got(stem('IAC', '_RWY26_FNA_ILS_LOC_CAT_123')), {'runway': '26', 'name': 'ILS LOC'}, 'two approach words', what='ils loc')
+    c.eq(got(stem('IAC', '_RWY17L_17R_INA_RNAV')), {'runway': '17L', 'name': 'RNAV'}, 'two runways on one chart: the first is the runway, the name has none', what='two runways')
     c.eq(got(stem('IAC', '_RWY_EAST_INA_RNAV_MOLBA')), {'name': 'RNAV'}, 'a name that is not a runway number and a word outside the list are not served', what='no runway')
     c.eq(got(stem('IAC', '_ENV')), {}, 'nothing known: nothing said (the screen writes its own « Approche »)', what='nothing')
-    c.eq(got(stem('IAC', '_RWY05_VOR_DME')), {'runway': '05', 'name': 'VOR DME RWY 05'}, 'a VOR DME', what='vor')
+    c.eq(got(stem('IAC', '_RWY05_VOR_DME')), {'runway': '05', 'name': 'VOR DME'}, 'a VOR DME', what='vor')
     c.eq(got(stem('SID', '_RWY20_RNAV_OKASI_A'), 'SID'), {'runway': '20'}, 'a SID: its runway only (its kind is the screen\'s word, « Départ »)', what='sid')
     c.eq(got(stem('STAR', '_RWY05_CONV'), 'STAR'), {'runway': '05'}, 'a STAR: its runway only', what='star')
     c.eq(got('ILS Z RWY 27', titleFrom='page'), {'name': 'ILS Z RWY 27'}, 'a title written on the page is served as it was and derives nothing', what='page title')
-    c.eq(got(stem('IAC', '_RWY14R_FNA_ILS_Y'), runway='14L'), {'runway': '14L', 'name': 'ILS Y RWY 14R'}, 'a runway that the index states wins over the file name\'s', what='stated runway')
+    c.eq(got(stem('IAC', '_RWY14R_FNA_ILS_Y'), runway='14L'), {'runway': '14L', 'name': 'ILS Y'}, 'a runway that the index states wins over the file name\'s', what='stated runway')
     c.eq(got('SOMETHING_ELSE'), {}, 'a title that is not a published name derives nothing', what='other title')
+
+
+    c.eq((from_(stem('IAC', '_RWY14R_FNA_ILS_Y')), from_('ILS Z RWY 27', titleFrom='page'), from_('SOMETHING_ELSE')), ('file', 'page', 'file'), 'every card says where its title comes from, so that the screen composes « kind + name · RWY runway » without guessing', what='titleFrom')
+    card = {'sha256': sha('t'), 'page': 1, 'icao': 'LFZZ', 'kind': 'IAC', 'status': 'uncalibrated', 'georef': None, 'print': 'a' * 64, 'runway': '14R'}
+    answer = lambda *cards: {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': list(cards), 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}  # noqa: E731
+    seen = _cp_run(c, "const R=" + json.dumps(answer({**card, 'titleFrom': 'file', 'name': 'ILS Y'}, {**card, 'page': 2, 'titleFrom': 'page', 'name': 'ILS Y RWY 14R'}, {**card, 'page': 3, 'titleFrom': 'x'})) + ";const q=CP.acceptQueue(R);return [q.cards.map(x=>x.titleFrom),q.cardsDropped];")
+    c.eq(seen, [['file', 'page'], 1], 'the reader takes `titleFrom` in its closed list and drops a card with another word', what='reader')
 
 
 @case('K1905', 'The queue says which procedures a chart belongs to (SOG-0954): for the aerodromes asked (`o.links`, at most 8), each card carries `links` — [{ id, by }], the same link() as the Map\'s, calibrated or not — '
