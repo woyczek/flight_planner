@@ -354,10 +354,12 @@ def _compile_arrival(job, vfr_core, folder, texts, cycle, only, prefetch, data):
     """SOG-0953 : la compilation des terrains d'une arrivée, par paquets de CHUNK, sans rien écrire : entre deux paquets la cession à un geste est lue (rend None : rien n'est perdu, les terrains compilés restent en
     mémoire et la reprise ne refait que le reste ; le texte des cartes est de plus gardé sur le disque par empreinte). Rend le résultat de compile_corpus pour l'ensemble."""
     key = lambda k: (cycle, k)
-    todo = [k for k in sorted(only) if _COMPILED.get(key(k), (None,))[0] != file_stamp(data, cycle, k)]
-    errors, interp = [], os.path.join(REPORT_VFR, 'interpretations')
     if len(_COMPILED) > 2 * ARRIVALS_MAX:
-        _COMPILED.clear()
+        _COMPILED.clear()      # la borne est appliquée AVANT de lire la mémoire : ce qui est lu ensuite ne disparaît plus en cours de route
+    done = {k: _COMPILED[key(k)][1] for k in sorted(only) if key(k) in _COMPILED and _COMPILED[key(k)][0] == file_stamp(data, cycle, k)}      # copie locale : le résultat n'est assemblé que de elle, jamais relu de la mémoire partagée
+    todo = [k for k in sorted(only) if k not in done and file_stamp(data, cycle, k) is not None]      # un code sans carte dans le cache n'est jamais demandé au compilateur
+    head = dict(_COMPILED.get(key(''), (None, {}))[1])
+    errors, interp = [], os.path.join(REPORT_VFR, 'interpretations')
     for i in range(0, len(todo), CHUNK):
         if job.cancelled():
             return None
@@ -365,13 +367,14 @@ def _compile_arrival(job, vfr_core, folder, texts, cycle, only, prefetch, data):
         got = vfr_core.compile_corpus(folder, texts, interp, source_airac=cycle, prefetch=prefetch, only=set(part))
         errors += got.get('errors') or []
         for ad in got.get('aerodromes') or []:
-            _COMPILED[key(ad['icao'])] = (file_stamp(data, cycle, ad['icao']), ad)
-        _COMPILED[key('')] = (None, {k: v for k, v in got.items() if k not in ('aerodromes', 'errors')})      # l'en-tête (version, date, cycle) du dernier paquet
+            done[ad['icao']] = ad
+            _COMPILED[key(ad['icao'])] = (file_stamp(data, cycle, ad['icao']), ad)      # la mémoire sert à la reprise seulement
+        head = {k: v for k, v in got.items() if k not in ('aerodromes', 'errors')}      # l'en-tête (version, date, cycle) du dernier paquet
+        _COMPILED[key('')] = (None, head)
         job.step('compilation', min(i + CHUNK, len(todo)), len(todo), 'aerodromes')
     if job.cancelled():
         return None
-    ads = [_COMPILED[key(k)][1] for k in sorted(only) if key(k) in _COMPILED]
-    head = _COMPILED.get(key(''), (None, {}))[1]
+    ads = [done[k] for k in sorted(only) if k in done]
     return {**head, 'aerodromes': ads, 'errors': errors, 'summary': {**(head.get('summary') or {}), 'aerodromes': len(ads), 'errors': len(errors)}}
 
 

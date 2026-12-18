@@ -18168,14 +18168,14 @@ def a512(c):
     c.check_errors()
 
 
-@case('K1933', 'Settings › Travaux du lanceur: the queued vfr/build of an arrival says « Construire les points VFR de 1 terrain — sa VAC vient d’arriver » and, for a download, « … de 454 terrains — leur VAC vient d’arriver » (capture, invented data)', 'K',
+@case('K1933', 'Settings › Travaux du lanceur: the queued vfr/build of an arrival says « Construire les points VFR de 1 terrain — sa VAC vient d’arriver » and, for a download, « … de 12 terrains — leur VAC vient d’arriver » (capture, invented data)', 'K',
       langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('settings', 'launcher'),
       rule='SOG-0953 (the ergonomist, 18 Dec 2026): the screenshot of the lines of the queue, one aerodrome then several')
 def k1933(c):
     lang = c.lang
     fix = {'ok': True, 'held': '', 'place': None, 'side': None, 'reads': [], 'locks': [], 'queue': [
         {'id': 'q1', 'set': 'vfr', 'verb': 'build', 'args': {'cycle': '2026-11-26'}, 'age': 40, 'author': 'ABC', 'screen': '', 'why': 'vac-arrived', 'n': 1, 'tries': 0, 'stop': 'clean', 'effect': 'nothing-undone'},
-        {'id': 'q2', 'set': 'vfr', 'verb': 'build', 'args': {'cycle': '2026-11-26'}, 'age': 70, 'author': 'ABC', 'screen': '', 'why': 'vac-arrived', 'n': 454, 'tries': 0, 'stop': 'clean', 'effect': 'nothing-undone'}]}
+        {'id': 'q2', 'set': 'vfr', 'verb': 'build', 'args': {'cycle': '2026-11-26'}, 'age': 70, 'author': 'ABC', 'screen': '', 'why': 'vac-arrived', 'n': 12, 'tries': 0, 'stop': 'clean', 'effect': 'nothing-undone'}]}
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
 
     def handler(route):
@@ -18187,10 +18187,10 @@ def k1933(c):
     c.until("!!document.querySelector('[data-card=\"jobs\"]')", timeout=15000, what='the card of the jobs')
     c.js("() => { const k = document.querySelector('[data-card=\"jobs\"]'), g = k.closest('details'); if (g) g.open = true; k.scrollIntoView() }")
     c.until("document.querySelectorAll('[data-card=\"jobs\"] .f-job').length === 2", timeout=15000, what='the two lines of the queue')
-    want = {'fr': [('Construire les points VFR de 1 terrain', 'sa VAC vient d’arriver'), ('Construire les points VFR de 454 terrains', 'leur VAC vient d’arriver')],
-            'en': [('Build the VFR points of 1 aerodrome', 'its VAC has just arrived'), ('Build the VFR points of 454 aerodromes', 'their VAC has just arrived')],
-            'de': [('VFR-Punkte von 1 Flugplatz aufbauen', 'seine VAC ist gerade eingetroffen'), ('VFR-Punkte von 454 Flugplätzen aufbauen', 'ihre VAC ist gerade eingetroffen')],
-            'es': [('Construir los puntos VFR de 1 aeródromo', 'su VAC acaba de llegar'), ('Construir los puntos VFR de 454 aeródromos', 'su VAC acaba de llegar')]}[lang]
+    want = {'fr': [('Construire les points VFR de 1 terrain', 'sa VAC vient d’arriver'), ('Construire les points VFR de 12 terrains', 'leur VAC vient d’arriver')],
+            'en': [('Build the VFR points of 1 aerodrome', 'its VAC has just arrived'), ('Build the VFR points of 12 aerodromes', 'their VAC has just arrived')],
+            'de': [('VFR-Punkte von 1 Flugplatz aufbauen', 'seine VAC ist gerade eingetroffen'), ('VFR-Punkte von 12 Flugplätzen aufbauen', 'ihre VAC ist gerade eingetroffen')],
+            'es': [('Construir los puntos VFR de 1 aeródromo', 'su VAC acaba de llegar'), ('Construir los puntos VFR de 12 aeródromos', 'su VAC acaba de llegar')]}[lang]
     rows = c.js("[...document.querySelectorAll('[data-card=\"jobs\"] .f-job')].map(li => [...li.querySelectorAll('.f-job-txt > *')].map(x => x.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()))")
     c.eq([[r[0].split(' — ')[0], r[1].split(' · ')[-1]] for r in rows], [list(w) for w in want], 'the two lines of the queue: the verb first, the count, the cause', what='lines')
     c.js("() => document.querySelector('[data-card=\"jobs\"] .f-job').scrollIntoView({ block: 'center' })")
@@ -20962,10 +20962,10 @@ def k1758(c):
       langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'launcher'),
       rule='the ergonomist (18 Dec 2026, SOG-0953): the line of the queue on the form of `downloaded`, the verb first; his « (s) » form was refused')
 def k1932(c):
-    one, many = {'fr': (('Construire les points VFR de 1 terrain', 'sa VAC vient d’arriver'), ('Construire les points VFR de 454 terrains', 'leur VAC vient d’arriver')),
-                 'en': (('Build the VFR points of 1 aerodrome', 'its VAC has just arrived'), ('Build the VFR points of 454 aerodromes', 'their VAC has just arrived')),
-                 'de': (('VFR-Punkte von 1 Flugplatz aufbauen', 'seine VAC ist gerade eingetroffen'), ('VFR-Punkte von 454 Flugplätzen aufbauen', 'ihre VAC ist gerade eingetroffen')),
-                 'es': (('Construir los puntos VFR de 1 aeródromo', 'su VAC acaba de llegar'), ('Construir los puntos VFR de 454 aeródromos', 'su VAC acaba de llegar'))}[c.lang]
+    one, many = {'fr': (('Construire les points VFR de 1 terrain', 'sa VAC vient d’arriver'), ('Construire les points VFR de 12 terrains', 'leur VAC vient d’arriver')),
+                 'en': (('Build the VFR points of 1 aerodrome', 'its VAC has just arrived'), ('Build the VFR points of 12 aerodromes', 'their VAC has just arrived')),
+                 'de': (('VFR-Punkte von 1 Flugplatz aufbauen', 'seine VAC ist gerade eingetroffen'), ('VFR-Punkte von 12 Flugplätzen aufbauen', 'ihre VAC ist gerade eingetroffen')),
+                 'es': (('Construir los puntos VFR de 1 aeródromo', 'su VAC acaba de llegar'), ('Construir los puntos VFR de 12 aeródromos', 'su VAC acaba de llegar'))}[c.lang]
     c.open('hello')
     c.until('!!window.FrameJobsView', timeout=20000, what='the jobs view')
     got = c.js("""lang => { const t = (v, o) => { const s = Array.isArray(v) ? v[Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang))] : v
@@ -20973,11 +20973,14 @@ def k1932(c):
         const line = (key, extra) => { const j = FrameJobsView.accept({ ok: true, [key]: key === 'queue' ? [{ id: 'q1', set: 'vfr', verb: 'build', age: 5, ...extra }]
           : { id: 'r1', set: 'vfr', verb: 'build', age: 5, background: true, ...extra } })
           const l = FrameJobsView.view(j, { t, lang }).lines[0]; return [l.name, l.by] }
-        return { one: line('queue', { why: 'vac-arrived', n: 1 }), many: line('place', { why: 'vac-arrived', n: 454 }), none: line('queue', { why: 'vac-arrived' }),
-                 zero: line('queue', { why: 'vac-arrived', n: 0 }), plain: line('queue', {}) } }""", c.lang)
+        return { one: line('queue', { why: 'vac-arrived', n: 1 }), many: line('place', { why: 'vac-arrived', n: 12 }), none: line('queue', { why: 'vac-arrived' }),
+                 zero: line('queue', { why: 'vac-arrived', n: 0 }), plain: line('queue', {}),
+                 who: ['downloaded', 'vac-arrived'].map(why => { const j = FrameJobsView.accept({ ok: true, queue: [{ id: 'q1', set: 'vfr', verb: 'build', age: 5, author: 'ABC', why, n: 3 }] })
+                   return FrameJobsView.view(j, { t, lang, me: 'ABC' }).lines[0].by.split(' · ')[0] }) } }""", c.lang)
     c.eq(got['one'], list(one), 'one aerodrome: the singular', what='one')
     c.eq(got['many'], list(many), 'several: the count and the plural, on the running job too', what='many')
     c.eq([got['none'], got['zero']], [got['plain'], got['plain']], 'no count: nothing is written', what='no count')
+    c.eq(got['who'][0], got['who'][1], 'a job the launcher starts alone after a gesture names its author like the other cause that follows a gesture (`downloaded`): the same words, « Vous (ABC) » in both', what='the author')
     c.check_errors()
 
 

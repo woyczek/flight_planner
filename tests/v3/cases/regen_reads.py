@@ -2468,6 +2468,40 @@ def k1930(c):
         core.compile_corpus, RJ.commit_outputs = kept
 
 
+@case('K1934', 'SOG-0953 (Sécurisation G): the memory of the compiled terrains is bounded BEFORE the terrains to compile are counted: a request whose terrains are counted « done » never loses them in the middle (no silent partial set)',
+      'K', tags=('launcher',),
+      rule='SOG-0953 (Sécurisation, 18 Dec 2026: above 1 600 entries `_COMPILED.clear()` ran after `todo` was computed, the terrains counted done disappeared and the job published a partial set without a word): the result is assembled from the request\'s own copy, never read again from the shared memory')
+def k1934(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    RJ, core = importlib.import_module('regen_jobs'), importlib.import_module('vfr_core')
+    kept = core.compile_corpus
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            J, V, jobs, clk, runs, data, cycle = _vfr_world(td, None)
+            names = [f'AD-2.LFE{x}.pdf' for x in 'ABCDEFGHIJ']
+            _put_cards(V, data, cycle, names)
+            icaos = [n[5:-4] for n in names]
+            asked = []
+            _stub_compile(core, asked)
+            V._COMPILED.clear()
+            # the memory already holds the request's first four terrains (a ceded run), and is FULL of other ones: over the bound
+            for k in icaos[:4]:
+                V._COMPILED[(cycle, k)] = (V.file_stamp(str(data), cycle, k), {'icao': k, 'points': [], 'routes': [], 'source': {'file': f'AD-2.{k}.pdf'}})
+            for n in range(2 * V.ARRIVALS_MAX + 5):
+                V._COMPILED[('2000-01-01', f'ZZ{n}')] = (None, {'icao': f'ZZ{n}'})
+            class _Job:
+                cancelled = staticmethod(lambda: False)
+                step = staticmethod(lambda *a, **k: None)
+            job = _Job()
+            got = V._compile_arrival(job, core, V.cache_dir(str(data), cycle), {}, cycle, set(icaos), False, str(data))
+            c.eq(sorted(a['icao'] for a in got['aerodromes']), sorted(icaos), 'all ten terrains are in the result, the four that were « done » too', what='complete')
+            c.eq(sum(len(a) for a in asked), 10, 'the memory was over its bound: it was emptied first, so the ten are compiled again (nothing lost, nothing counted done and dropped)', what='asked')
+    finally:
+        core.compile_corpus = kept
+
+
 @case('K1931', 'SOG-0953: when the automatic vfr/build cannot commit, sia/vfr/ is put back as it was ON THE DISK AND IN THE INDEX (a `git add` that worked is undone): `git status` is clean, the files the build created are gone; the commit that works says where it comes from',
       'K', tags=('launcher',),
       rule='SOG-0953 (Sécurisation F: a commit that fails after a successful `git add` left the files staged: a synchronisation or a merge of the data repository could be refused)')

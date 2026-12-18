@@ -9985,7 +9985,7 @@ def l131(c):
     D5 = lambda k: _trow(k, lang, after='    dsTodo:') if False else None
     setstate = {
         'proc': {'ok': True, 'cycle': '2026-10-29', 'states': {'LF': {'state': 'missing', 'reasons': [{'code': 'not-built'}]}, 'K': {'state': 'up-to-date', 'reasons': []}, 'LO': {'state': 'n/a', 'reasons': [{'code': 'ead-per-aerodrome'}]}}},
-        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 28, 'expected': 454}], 'cached': {'have': 28, 'expected': 454, 'remaining': 426}, 'built': {'total': 28, 'atCycle': 28, 'older': 0, 'unknown': 0}},
+        'vfr': {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 5, 'expected': 12}], 'cached': {'have': 5, 'expected': 12, 'remaining': 7}, 'built': {'total': 5, 'atCycle': 5, 'older': 0, 'unknown': 0}},
         'aircraft': {'ok': True, 'state': 'up-to-date', 'reasons': [], 'files': {'db': True, 'perf': True}, 'published': 'same'}}
     st = _l102_open(c, extra_verbs=['proc/status', 'vfr/status', 'aircraft/status', 'proc/fetch', 'proc/build', 'vfr/fetch', 'vfr/build', 'aircraft/fetch', 'aircraft/build'], setstate=setstate)
     c.until("document.querySelectorAll('details.d-fold [data-fold-why=not-built], details.d-fold [data-fold-why=partial]').length === 2", timeout=15000, what='the lines of the sets say what the launcher says')
@@ -9995,7 +9995,7 @@ def l131(c):
     pr, vf, ac = line('proc'), line('vfr'), line('aircraft')
     lf = tx('modules/data/model_sets.js', 'LF', lang, after='export const BULK_NAMES')   # SOG-0428: the NAME of the State, never its code
     c.eq([pr[0], pr[1], norm(pr[2])], ['todo', 'not-built', norm(todo.replace('{w}', f'{lf} : ' + SS('not-built')))], 'Procédures: the one State the workstation has not built is named, with its reason; K (up to date) and LO (one aerodrome at a time) are not', what='proc line')
-    c.eq([vf[0], vf[1], norm(vf[2])], ['count', 'partial', norm(SS('partial').replace('{n}', '28').replace('{of}', '454'))], 'Points VFR: a neutral count, 12 of 40 built (SOG-0952: never « à faire », never « incomplet »)', what='vfr line')
+    c.eq([vf[0], vf[1], norm(vf[2])], ['count', 'partial', norm(SS('partial').replace('{n}', '5').replace('{of}', '12'))], 'Points VFR: a neutral count, 5 of 12 built (SOG-0952: never « à faire », never « incomplet »)', what='vfr line')
     c.eq(c.js("(() => { const s = document.querySelector('[data-body] > details.f-group[data-group=vfr] > summary'); const a = s.querySelector('[data-attn]'); return [!a || a.hidden, getComputedStyle(s.querySelector('.d-fstate')).color === getComputedStyle(s.querySelector(':scope > span')).color] })()"),
          [True, False], 'no dot on the fold, and the count is grey (not the colour of the title, not the amber of « à faire »)', what='vfr tone')
     if c.width in (390, 1280):
