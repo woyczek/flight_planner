@@ -314,38 +314,78 @@ function drawSide() {
     offered = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')),
     // le bloc ne parle d'un calage à la main que si son bouton est dessiné
     fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c), offered.includes('byHand')),
-    gestures = offered.map(g => {
-      const off = g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap'));
+    gestures = offered.map(g => gestureButton({
+      g,
+      label: label[g],
       // aucun calage automatique à attendre : « Caler à la main » en bouton principal
-      const main = g === 'byHand' && M.byHandFirst(c);
-      return `<button type="button" class="f-btn${main ? ' primary' : ''}" data-gesture="${g}" ${off ? `disabled title="${esc(why)}"` : ''}>${esc(t(label[g]))}</button>`;
-    }).join('') + withdrawGesture(c),
+      main: g === 'byHand' && M.byHandFirst(c),
+      off: g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap')),
+      why
+    })).concat(withdrawGesture(c)),
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = legendRows();
   put(side,
     `<div class="pl-fact" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
-<div class="pl-gestures" role="group" aria-label="${esc(t(TXP.gestures))}">${gestures}${why && !(noBox && canWrite()) ? `<p class="pl-why" data-why>${esc(why)}</p>` : ''}${noPlace && !noBox && c.cause !== 'no-position' ? `<p class="pl-why" data-noplace>${esc(t(TXP.noPosition))}</p>` : ''}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
+${verdictBlock({
+  aria: TXP.gestures,
+  buttons: gestures,
+  notes: [why && !(noBox && canWrite()) ? greyLine('why', why) : '', noPlace && !noBox && c.cause !== 'no-position' ? greyLine('noplace', t(TXP.noPosition)) : '']
+})}${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
   );
 }
 
-/** « Retirer ce verdict » (ou « Annuler le retrait ») sur toute carte qui porte un verdict, et la ligne grise qui dit la suite. Ce qui n'écrit rien pour
- *  l'export (un verdict plus ancien revient, ou le verdict est simplement ôté) se fait partout ; le reste seulement sur le poste qui livre. */
-function withdrawGesture(c) {
+/** Le bouton d'un geste : `g` son nom (data-gesture), `label` son texte [fr, en, de, es], `main` le bouton principal, `off` éteint (sa cause `why` en bulle ; sans `why`, pas de bulle). */
+const gestureButton = ({
+    g,
+    label,
+    main = false,
+    off = false,
+    why = null
+  }) =>
+  `<button type="button" class="f-btn${main ? ' primary' : ''}" data-gesture="${g}" ${off ? `disabled${why === null ? '' : ` title="${esc(why)}"`}` : ''}>${esc(t(label))}</button>`;
+
+/** Une ligne grise sous les gestes (`attr` : son data-…, pour la retrouver) ; vide sans texte. */
+const greyLine = (attr, text) => text ? `<p class="pl-why" data-${attr}>${esc(text)}</p>` : '';
+
+/** Un bloc de verdict : le groupe des gestes (`buttons`, déjà dessinés) et les lignes grises dessous (`notes`) ; `aria` le nom du groupe pour le lecteur d'écran.
+ *  Le même bloc sert chaque jugement de l'écran (le calage, et ce qui s'y ajoutera) : seuls ses gestes, son état et ses lignes changent. */
+const verdictBlock = ({
+    aria,
+    buttons,
+    notes = []
+  }) =>
+  `<div class="pl-gestures" role="group" aria-label="${esc(t(aria))}">${buttons.join('')}${notes.join('')}</div>`;
+
+/** « Retirer ce verdict » (ou « Annuler le retrait ») : ce qu'il faut offrir sur cette carte, { undo, why } (`why` : la ligne grise qui dit la suite, vide quand rien n'est à
+ *  dire), ou null quand le geste n'est pas offert. Ce qui n'écrit rien pour l'export (un verdict plus ancien revient, ou le verdict est simplement ôté) se fait partout ;
+ *  le reste seulement sur le poste qui livre. */
+function withdrawPlan(c) {
   const undo = c.withdrawal === 'todo',
     back = undo ? null : c.withdrawTo,
     never = !undo && !back && M.neverLeft(c);
-  if (!(undo || M.withdrawable(c)) || typeof V.ctx.aerodb?.chartWithdraw !== 'function') return '';
+  if (!(undo || M.withdrawable(c)) || typeof V.ctx.aerodb?.chartWithdraw !== 'function') return null;
   // un calage à la main qui ne vit que sur ce poste (« à exporter » ou refusé par l'export) serait perdu avec le verdict : pas de bouton (SOG-0940 le gardera)
-  if (!undo && c.verdict === 'manual' && (c.delivery === 'todo' || c.delivery === 'local-only')) return '';
-  if (!back && !never && !V.ship?.delivers()) return '';
+  if (!undo && c.verdict === 'manual' && (c.delivery === 'todo' || c.delivery === 'local-only')) return null;
+  if (!back && !never && !V.ship?.delivers()) return null;
   // la ligne grise : ce qui revient dessous, ou ce que l'export en fera ; rien quand le verdict est simplement ôté, ni quand le lanceur le refusera
-  const why = back ? M.fill(t(TXP.withdrawBack[back.from]), {
-    v: t(TXP.ship.act[back.v])
-  }) : never ? '' : M.unshipped(c) ? t(TXP.withdrawSavedWhy) : c.source === 'delivered' || c.delivery === 'delivered' ? t(TXP
-    .withdrawWhy) : '';
-  return `<button type="button" class="f-btn" data-gesture="${undo ? 'withdrawUndo' : 'withdraw'}" ${V.writing ? 'disabled' : ''}>${esc(t(undo ? TXP.withdrawUndo : TXP.withdraw))}</button>${undo || !why ? '' :
-    `<p class="pl-why" data-withdraw-why>${esc(why)}</p>`}`;
+  return {
+    undo,
+    why: back ? M.fill(t(TXP.withdrawBack[back.from]), {
+      v: t(TXP.ship.act[back.v])
+    }) : never ? '' : M.unshipped(c) ? t(TXP.withdrawSavedWhy) : c.source === 'delivered' || c.delivery === 'delivered' ? t(TXP
+      .withdrawWhy) : ''
+  };
 }
+
+/** Le bouton « Retirer ce verdict » / « Annuler le retrait » décidé par `plan` (withdrawPlan), et sa ligne grise sous lui (jamais sous « Annuler le retrait »). */
+const withdrawButton = plan => plan ? gestureButton({
+  g: plan.undo ? 'withdrawUndo' : 'withdraw',
+  label: plan.undo ? TXP.withdrawUndo : TXP.withdraw,
+  off: !!V.writing
+}) + (plan.undo ? '' : greyLine('withdraw-why', plan.why)) : '';
+
+/** « Retirer ce verdict » sur toute carte qui porte un verdict de calage, et la ligne grise qui dit la suite. */
+const withdrawGesture = c => withdrawButton(withdrawPlan(c));
 
 /** Poser ou défaire le retrait d'un verdict livré (chartWithdraw / chartWithdrawUndo) ; la carte relue remplace l'ancienne, le plan est relu. */
 async function withdraw(undo) {
