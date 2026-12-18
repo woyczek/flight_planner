@@ -151,6 +151,9 @@ class TextExtractor(HTMLParser):
         return [re.sub(r"\s+", " ", line).strip() for line in raw.splitlines() if re.sub(r"\s+", " ", line).strip()]
 
 
+MAX_RESPONSE_BYTES = 64 * 1024 ** 2      # un rapport OACI / EUROCONTROL fait quelques Mo ; au-delà, la réponse est refusée (jamais lue en entier en mémoire)
+
+
 class HttpClient:
     def __init__(self, cache_path="aircraft_http_cache.json", min_delay=1.25, retries=6):
         self.cache_path = Path(cache_path) if cache_path else None
@@ -197,7 +200,10 @@ class HttpClient:
             try:
                 self.last_request = time.monotonic()
                 with urllib.request.urlopen(req, timeout=45) as resp:
-                    return resp.read()
+                    body = resp.read(MAX_RESPONSE_BYTES + 1)      # bornée AVANT d'être gardée ou écrite (Sécurisation, B1) : un fichier d'internet n'a pas de taille de confiance
+                    if len(body) > MAX_RESPONSE_BYTES:
+                        raise ValueError("réponse trop grande : non gardée")
+                    return body
             except urllib.error.HTTPError as exc:
                 if exc.code != 429 or attempt >= self.retries:
                     raise
@@ -386,36 +392,76 @@ def file_is_fresh(path, max_age_days):
     return age <= max_age_days * 86400
 
 
+_GUARD = None
+class _Refused(RuntimeError):
+    """La porte des PDF refuse la lecture (bibliothèque absente, trop ancienne ou trop récente) : une phrase fixe, jamais un contenu."""
+
+
+LIB_DIRS = []      # les dossiers de paquets du lanceur (--lib-dirs) : le script est lancé `-I`, il ne voit pas les paquets « --user » sans qu'on les lui dise (comme tools/pdf_child.py)
+
+
+def _pdf_guard():
+    """La porte des PDF du lanceur (tools/pdf_guard.py : les versions minimales de Sécurisation), chargée UNE fois ; le dossier tools/ est ajouté EN DERNIER et par son chemin
+    (jamais depuis le dossier courant : sous `-I` le dossier du script n'est pas dans sys.path)."""
+    global _GUARD
+    if _GUARD is None:
+        tools = str(Path(__file__).resolve().parent.parent / "tools")
+        if tools not in sys.path:
+            sys.path.append(tools)
+        import pdf_guard
+        _GUARD = pdf_guard
+    return _GUARD
+
+
+def _gate(*names):
+    """check_library de pdf_guard AVANT le premier import d'une bibliothèque de PDF : une bibliothèque absente, trop ancienne ou trop récente, ou le fichier des bornes refusé, n'ouvre AUCUN
+    PDF (ce sont des fichiers d'internet : OACI, EUROCONTROL) ; la phrase fixe de pdf_guard est dite, rien d'autre. RuntimeError : les appelants l'écrivent au journal."""
+    dirs = [d for d in LIB_DIRS if isinstance(d, str) and os.path.isdir(d)]
+    sys.path[:] = [p for p in sys.path if p not in dirs] + dirs
+    guard = _pdf_guard()
+    for name in names:
+        try:
+            guard.check_library(name, plain=True)
+        except SystemExit as stop:
+            raise _Refused(str(stop.code)) from None
+
+
 def extract_pdf_text(path):
-    """Use pypdf first; then pdfplumber; then external pdftotext."""
+    """Le texte d'un PDF téléchargé : pypdf, puis pdfplumber, chacun DERRIÈRE la porte des PDF (_gate : version minimale vérifiée avant l'import) ; un fichier trop gros n'est pas ouvert.
+    Plus de repli sur un `pdftotext` pris dans le PATH : un programme natif non borné, non versionné, lancé sur un fichier d'internet."""
     path = str(path)
+    guard = _pdf_guard()
+    if os.path.getsize(path) > guard.MAX_PDF_BYTES:
+        raise RuntimeError("PDF trop gros : non lu")
+    refused, unreadable = None, False
     try:
+        _gate("pypdf")
         from pypdf import PdfReader
         reader = PdfReader(path)
         return "\n".join((page.extract_text() or "") for page in reader.pages)
+    except _Refused as exc:
+        refused = str(exc)
     except ImportError:
         pass
     except Exception:
-        pass
+        unreadable = True      # un PDF illisible : une phrase FIXE plus bas, rien de ce que dit la bibliothèque
 
     try:
+        _gate("pdfplumber", "pdfminer.six", "Pillow", "pypdfium2")
         import pdfplumber
         chunks = []
         with pdfplumber.open(path) as pdf:
             for page in pdf.pages:
                 chunks.append(page.extract_text() or "")
         return "\n".join(chunks)
+    except _Refused as exc:
+        refused = refused or str(exc)
     except ImportError:
         pass
     except Exception:
-        pass
+        unreadable = True
 
-    exe = shutil.which("pdftotext")
-    if exe:
-        proc = subprocess.run([exe, "-layout", path, "-"], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return proc.stdout.decode("utf-8", "replace")
-
-    raise RuntimeError("Lecture PDF impossible : pypdf manque. Lance installer_bibliotheques.cmd (Windows) ou sh installer_bibliotheques.sh (macOS / Linux), a la racine de la suite.")
+    raise RuntimeError(refused or ("Lecture PDF impossible : PDF illisible." if unreadable else "Lecture PDF impossible : pypdf manque. Lance installer_bibliotheques.cmd (Windows) ou sh installer_bibliotheques.sh (macOS / Linux), a la racine de la suite."))
 
 
 def parse_icao_part2(text):
@@ -1452,12 +1498,18 @@ def main():
     ap.add_argument("--add", nargs="*", default=[], help="extra designators/names")
     ap.add_argument("--add-file", help="fichier de désignateurs à traiter (un par ligne, # : commentaire), ex. aircraft_types.txt")
     ap.add_argument("--no-network", action="store_true", help="no web lookup; use cached ICAO docs/index only")
+    ap.add_argument("--lib-dirs", default="[]", help="JSON : les dossiers de paquets du lanceur (le script est lance -I ; jamais un chemin lu d'ailleurs)")
     ap.add_argument("--only", nargs="+", metavar="CODE", help="ne traiter que ces types (au lieu de toute la base)")
     ap.add_argument("--apd", nargs="*", metavar="CODE", help="passe EUROCONTROL APD seule : performances -> aircraft_perf.js et réparation des noms de modèle (tous les types, ou les codes donnés)")
     ap.add_argument("--perf-out", default="aircraft_perf.js", help="sortie de la passe APD")
     ap.add_argument("--airframedb", nargs="?", type=int, const=0, metavar="N", help="passe Airframe DB seule : alias (noms en usage -> code OACI) et caractéristiques (bloc airframedb) ; N : au plus N fiches téléchargées (0 ou rien : toutes celles à rafraîchir)")
     ap.add_argument("--simbrief", action="store_true", help="passe SimBrief seule : consommation de croisière et masses de tous les types de SimBrief -> bloc simbrief de aircraft_perf.js")
     args = ap.parse_args()
+    try:
+        dirs = json.loads(args.lib_dirs)
+        LIB_DIRS[:] = [d for d in dirs[:12] if isinstance(d, str) and len(d) < 400] if isinstance(dirs, list) else []
+    except ValueError:
+        LIB_DIRS[:] = []
 
     global HTTP
     HTTP = HttpClient(args.cache, args.delay, args.retries)

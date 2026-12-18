@@ -28,6 +28,7 @@ ROOT = os.path.dirname(TOOLS)
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import regen_jobs  # noqa: E402  (le socle : environnement réduit des sous-processus, règle commune des purges)
+import pdf_guard  # noqa: E402  (la porte des PDF : les dossiers de paquets que le script `-I` ne voit pas sans qu'on les lui dise)
 import low_priority  # noqa: E402  (la priorité BASSE des sous-processus lourds, décidée en un seul endroit : SOG-0437)
 ADB = os.path.join(ROOT, 'AircraftDB')
 SCRIPT = os.path.join(ADB, 'update_aircraft_db.py')
@@ -103,11 +104,12 @@ def _run(job, cmd):
 def _commands(codes, db, perf, offline, data):
     """Les trois étapes : types (OACI Doc 8643), performances (EUROCONTROL APD), consommations (SimBrief) ; les corrections
     manuelles lues du dépôt des données servi (references/aircraft_overrides.json)."""
-    py, net = sys.executable, ['--no-network'] if offline else []
+    py, net = [sys.executable, '-I'], ['--no-network'] if offline else []      # `-I` (Sécurisation, B1) : ni dossier courant ni variables PYTHON* ; les paquets du lanceur sont dits au script (--lib-dirs), comme à tout enfant de PDF
+    libs = ['--lib-dirs', json.dumps(pdf_guard._dirs())]
     overrides = os.path.join(data, 'references', 'aircraft_overrides.json')
-    return {'types': [py, SCRIPT, '--only', *codes, '--overrides', overrides, '--db', db, '--out', db, *net],
-            'apd': [py, SCRIPT, '--apd', *codes, '--db', db, '--out', db, '--perf-out', perf],
-            'simbrief': [py, SCRIPT, '--simbrief', '--perf-out', perf, *net]}
+    return {'types': [*py, SCRIPT, '--only', *codes, '--overrides', overrides, '--db', db, '--out', db, *libs, *net],
+            'apd': [*py, SCRIPT, '--apd', *codes, '--db', db, '--out', db, '--perf-out', perf, *libs],
+            'simbrief': [*py, SCRIPT, '--simbrief', '--perf-out', perf, *net]}
 
 
 def _steps(job, args, ctx, offline):

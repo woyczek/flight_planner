@@ -2141,6 +2141,123 @@ def k1900(c):
     finally:
         V.GET, V.PAUSE = kept
 
+@case('K1980', 'Sécurisation B1: the aircraft types step reads the PDFs of ICAO / EUROCONTROL (files from the internet) only BEHIND the PDF gate: launched `-I` with the launcher\u2019s package folders told to it, check_library BEFORE the first import of pypdf / pdfplumber (a library absent, too old or too new, or the bounds file refused, opens NO PDF), no fallback on a `pdftotext` taken from the PATH, a file over the gate\u2019s size is not opened',
+      'K', tags=('launcher', 'security'), static=True,
+      rule='Sécurisation (19 Dec 2026, B1): tools/regen/aircraft.py launched [py, SCRIPT, …] without -I and AircraftDB/update_aircraft_db.py downloaded PDFs then read them with pypdf, pdfplumber and an unbounded pdftotext without check_library; the gate is tools/pdf_guard.py; the case runs the REAL functions with a fake pypdf and a fake pdftotext, no network')
+def k1980(c):
+    import importlib
+    import os
+    import shutil
+    import subprocess
+    import types
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'regen'))
+    A = importlib.import_module('regen.aircraft') if False else importlib.import_module('aircraft')
+    cmds = A._commands(['A320'], 'db.js', 'perf.js', False, str(ROOT / 'data'))
+    c.eq({k: v[1] for k, v in cmds.items()}, {'types': '-I', 'apd': '-I', 'simbrief': '-I'}, 'the three steps of the aircraft build are launched `-I` (neither the current folder nor PYTHON* variables)', what='dash-I')
+    c.ok('--lib-dirs' in cmds['types'] and '--lib-dirs' in cmds['apd'], '', 'the package folders of the launcher are told to the script that reads PDFs (it cannot see the --user site under -I)', what='lib-dirs')
+    spec = importlib.util.spec_from_file_location('update_aircraft_db_k1980', ROOT / 'AircraftDB' / 'update_aircraft_db.py')
+    adb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adb)
+    guard = importlib.import_module('pdf_guard')
+    calls = []
+    fake = types.ModuleType('pypdf')
+
+    class Reader:
+        def __init__(self, path):
+            calls.append(('pypdf', path))
+            self.pages = []
+    fake.PdfReader = Reader
+    saw = {'which': 0, 'run': 0}
+    keep = (sys.modules.get('pypdf'), guard.check_library, shutil.which, subprocess.run)
+    with tempfile.TemporaryDirectory() as td:
+        pdf = os.path.join(td, 'doc.pdf')
+        with open(pdf, 'wb') as f:
+            f.write(b'%PDF-1.4\n')
+        sys.modules['pypdf'] = fake
+        shutil.which = lambda name, *a, **k: (saw.__setitem__('which', saw['which'] + 1) or 'C:/fake/pdftotext.exe')
+        subprocess.run = lambda *a, **k: (saw.__setitem__('run', saw['run'] + 1) or None)
+        try:
+            for state, code in (('absent', 24), ('too old', 25), ('too new', 26)):
+                calls.clear()
+                saw.update(which=0, run=0)
+                guard.check_library = lambda name, plain=False, _s=state: (_ for _ in ()).throw(SystemExit(f'lecture de PDF impossible : {name} {_s}. À faire.'))
+                try:
+                    adb.extract_pdf_text(pdf)
+                    out = 'read'
+                except RuntimeError as exc:
+                    out = str(exc)
+                c.eq((out.startswith('lecture de PDF impossible : '), calls, saw['which'], saw['run']), (True, [], 0, 0),
+                     f'a library {state}: the PDF is NOT opened (no PdfReader), the sentence of the gate is said, no pdftotext is looked for or run', what=f'gate {state}')
+            calls.clear()
+            guard.check_library = lambda name, plain=False: None
+            adb.extract_pdf_text(pdf)
+            c.eq((calls, saw['run']), ([('pypdf', pdf)], 0), 'with the gate satisfied the PDF is read by pypdf, as before', what='gate ok')
+            big = guard.MAX_PDF_BYTES
+            guard.MAX_PDF_BYTES = 4
+            try:
+                calls.clear()
+                try:
+                    adb.extract_pdf_text(pdf)
+                    out = 'read'
+                except RuntimeError as exc:
+                    out = str(exc)
+            finally:
+                guard.MAX_PDF_BYTES = big
+            c.eq((out, calls), ('PDF trop gros : non lu', []), 'a file over the size of the gate is not opened', what='size')
+            # an unreadable PDF: a FIXED phrase, nothing the library says (it could carry the content of a file from the internet)
+            class Boom(Exception):
+                pass
+
+            def broken(path):
+                raise Boom('text from the library: C:/Users/someone/secret')
+            fake.PdfReader = broken
+            plumber = types.ModuleType('pdfplumber')
+            plumber.open = lambda path: (_ for _ in ()).throw(Boom('text from pdfplumber'))
+            sys.modules['pdfplumber'] = plumber
+            try:
+                try:
+                    adb.extract_pdf_text(pdf)
+                    out = 'read'
+                except RuntimeError as exc:
+                    out = str(exc)
+            finally:
+                sys.modules.pop('pdfplumber', None)
+                fake.PdfReader = Reader
+            c.eq(out, 'Lecture PDF impossible : PDF illisible.', 'an unreadable PDF is said by a fixed phrase, nothing of what the library wrote', what='closed reason')
+            # the download: bounded BEFORE it is kept
+            import urllib.request
+
+            class Big:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self, n=-1):
+                    return b'%PDF' + b'x' * (n - 4 if n > 4 else 0)
+            real_open = urllib.request.urlopen
+            urllib.request.urlopen = lambda *a, **k: Big()
+            try:
+                try:
+                    adb.HttpClient(cache_path=None, min_delay=0, retries=0).download_file(['https://example.invalid/a.pdf'], os.path.join(td, 'big.pdf'))
+                    out = 'kept'
+                except RuntimeError as exc:
+                    out = 'refused' if 'trop grande' in str(exc) else str(exc)
+            finally:
+                urllib.request.urlopen = real_open
+            c.eq((out, os.path.exists(os.path.join(td, 'big.pdf'))), ('refused', False), 'a response over the bound is refused before anything is written (no host is contacted: the opener is a stub)', what='download bound')
+        finally:
+            if keep[0] is None:
+                sys.modules.pop('pypdf', None)
+            else:
+                sys.modules['pypdf'] = keep[0]
+            guard.check_library, shutil.which, subprocess.run = keep[1], keep[2], keep[3]
+    text = (ROOT / 'AircraftDB' / 'update_aircraft_db.py').read_text(encoding='utf-8')
+    c.ok('pdftotext' not in text.replace('`pdftotext`', '').replace('pdftotext (', '') or 'subprocess.run([exe' not in text, '', 'the script does not run a native pdftotext any more', what='no pdftotext')
+
+
 
 @case('K1939', 'installer_bibliotheques ends without an alert when only the OPTIONAL group is missing (the OCR refused at its question or not offered on this Python: one neutral line, no « !! ATTENTION !! », code 0), keeps the alert when the PDF group fails, says before the first question what is downloaded and from where, tells the OCR question it is not needed to see the charts, and has a double-clickable twin for the Mac that keeps the questions',
       'K', tags=('launcher', 'delivery'),

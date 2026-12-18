@@ -1283,7 +1283,7 @@ def i17(c):
         fake = tmp / 'fake_update.py'
         fake.write_text("""import json, os, sys
 a = sys.argv[1:]
-print('ARGS ' + json.dumps(a))
+print('ARGS ' + json.dumps([x for i, x in enumerate(a) if x != '--lib-dirs' and (i == 0 or a[i - 1] != '--lib-dirs')]))      # the long package folders (--lib-dirs, K1980) would be cut by the log
 open(os.path.join(os.getcwd(), 'aircraft_http_cache.json'), 'a').write('x')
 for flag in ('--out', '--perf-out'):
     if flag in a:
