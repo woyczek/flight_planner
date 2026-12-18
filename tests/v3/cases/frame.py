@@ -21082,3 +21082,47 @@ def a611(c):
     c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
     c.shot(f'A611_{c.width}_{c.lang}_refusee.png')
     c.check_errors()
+
+
+@case('A613', 'Help › Signaler on a workstation whose data/ is not a git repository: « Open a GitHub ticket » and « Copy the report » are off while the text is empty, and the page says once why, in one line just above them; the line goes when the text comes and returns when it is emptied',
+      'A', tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='18 Dec 2026 (the user, on the test launcher of port 8001: « Pas de git, pas de bug report ??? Même pas via github (grisé) ? »): the two buttons were off with no cause written; a greyed button says once why. The ergonomist\'s form (Relay, 18 Dec): one grey line just above the two buttons, as long as the text is empty, naming no button')
+def a613(c):
+    import tempfile
+    _sg_launcher(c, tempfile.mkdtemp(prefix='sog-a613-'), data=False)
+
+    def only_reports(route):
+        r = route.request
+        if r.method == 'POST' and json.loads(r.post_data or '{}').get('set') != 'signalement':
+            return route.fulfill(status=400, content_type='application/json', body=json.dumps({'ok': False, 'status': 400, 'message': 'unknown operation'}))
+        route.fallback()
+    c.context.route(re.compile(r'/__setup/regen/job'), only_reports)
+    c.open('fuel', docs=LEVEL3, trigram='ZQX')
+    c.js("location.hash = '#signaler'")
+    c.until("!!document.querySelector('.f-sg-kinds') && document.querySelector('.f-sg-kinds').hidden", timeout=20000, what='no repository: the GitHub way alone')
+    L = ('fr', 'en', 'de', 'es').index(c.lang)
+    WHY = ('Décrivez d’abord ce qui s’est passé pour envoyer ou copier le signalement.', 'First describe what happened to send or copy the report.',
+           'Beschreiben Sie zuerst, was passiert ist, um die Meldung zu senden oder zu kopieren.', 'Describa primero lo ocurrido para enviar o copiar el informe.')[L]
+    state = """() => { const w = document.querySelector('[data-gh-why]'), o = document.querySelector('[data-gh-open]'), k = document.querySelector('[data-gh-copy]');
+      const shown = !!w && !w.hidden && w.getClientRects().length > 0;
+      return { off: [o.disabled, k.disabled], shown, text: shown ? w.textContent.trim() : null, inGh: !!w && !!w.closest('[data-gh]'),
+        described: [o, k].map(b => { const d = b.getAttribute('aria-describedby'); return !!d && !!w && d === w.id }) } }"""
+    c.eq(c.js(state), {'off': [True, True], 'shown': True, 'text': WHY, 'inGh': True, 'described': [True, True]},
+         'the buttons are off and ONE line says why; both buttons point to it', what='off, said')
+    c.js("document.querySelector('[data-gh]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A613_{c.width}_{c.lang}_eteint.png')
+    box = c.js("""() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] };
+      return { w: r('[data-gh-why]'), o: r('[data-gh-open]'), k: r('[data-gh-copy]'), vw: innerWidth } }""")
+    w, o, k = box['w'], box['o'], box['k']
+    c.ok(w[2] <= box['vw'] + .5 and w[0] >= -.5 and w[3] <= o[1] + .5 and w[3] <= k[1] + .5 and o[1] - w[3] < 24,
+         box, 'the line is in the page, just above the first button and so above the copy (less than 24 px between)', what='placement')
+    c.page.fill('[data-text]', 'Le devis ne vient pas')
+    c.until("!document.querySelector('[data-gh-open]').disabled", timeout=8000, what='the text opens the buttons')
+    s2 = c.js(state)
+    c.eq([s2['off'], s2['shown']], [[False, False], False], 'the text is there: the buttons are on and the line is gone', what='on')
+    c.page.fill('[data-text]', '')
+    c.until("document.querySelector('[data-gh-open]').disabled", timeout=8000, what='emptied: off again')
+    s3 = c.js(state)
+    c.eq([s3['off'], s3['shown'], s3['text']], [[True, True], True, WHY], 'emptied again: off, and the line says why again', what='off again')
+    c.check_errors()

@@ -78,6 +78,12 @@
       'No hay repositorio de compañía en este dispositivo: el informe se presenta en GitHub (cuenta gratuita). Nada sale sin que usted lo pida; no escriba contraseñas ni datos personales.'
     ],
     ghOpen: ['Ouvrir un ticket GitHub', 'Open a GitHub ticket', 'GitHub-Ticket eröffnen', 'Abrir una incidencia en GitHub'],
+    // la cause, UNE fois, au-dessus des deux boutons éteints (texte vide ; l'utilisateur, 18 déc. 2026 : « Même pas via github (grisé) ? ») ; elle ne nomme aucun bouton
+    ghOff: ['Décrivez d’abord ce qui s’est passé pour envoyer ou copier le signalement.',
+      'First describe what happened to send or copy the report.',
+      'Beschreiben Sie zuerst, was passiert ist, um die Meldung zu senden oder zu kopieren.',
+      'Describa primero lo ocurrido para enviar o copiar el informe.'
+    ],
     ghPublic: ['Le ticket est public : relisez-le avant de valider.', 'The ticket is public: read it again before you submit it.',
       'Das Ticket ist öffentlich: Lesen Sie es vor dem Absenden noch einmal.', 'La incidencia es pública: reléala antes de enviarla.'
     ],
@@ -1283,8 +1289,8 @@ ${full}`, MAX_TEXT) : full
         <div class="f-sg-shots" data-shotsbox><div class="f-field"><span data-shotslabel>${esc(t(T.shots))}</span><div class="f-row"><button type="button" data-shotspick disabled>${esc(t(T.shotPick))}</button><input type="file" data-shots hidden accept="image/png,image/jpeg,image/webp" multiple></div></div><p class="f-muted" data-shotscause hidden></p><p class="f-muted" data-shotspaste hidden>${esc(t(T.shotsPaste))}</p><p class="f-muted f-sg-shotlist" data-shotslist></p><p class="f-muted" data-shotsnote>${esc(t(T.shotsNote))}</p></div>
         <p class="f-muted" data-shotsinfo hidden></p>
         <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
-        <div data-gh><div class="f-row"><button type="button" data-gh-open disabled>${esc(t(T.ghOpen))}</button></div>
-          <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy disabled>${esc(t(T.ghCopy))}</button></div></div>
+        <div data-gh><p class="f-muted" id="sgGhWhy" data-gh-why>${esc(t(T.ghOff))}</p><div class="f-row"><button type="button" data-gh-open aria-describedby="sgGhWhy" disabled>${esc(t(T.ghOpen))}</button></div>
+          <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy aria-describedby="sgGhWhy" disabled>${esc(t(T.ghCopy))}</button></div></div>
       </form>
       <div data-note role="status"></div>
       <h2>${esc(t(T.mine))}</h2>${SW.searchField({ attr: 'data-q', label: t(T.searchMine) })}<div data-mine></div>
@@ -1389,6 +1395,8 @@ ${full}`, MAX_TEXT) : full
       const full = !!d.text.trim(); // le titre du ticket se fait tout seul, de la première ligne du texte
       for (const b of view.querySelectorAll('[data-gh] button'))
         if (b.disabled === full) b.disabled = !full;
+      const why = $('[data-gh-why]'); // la cause des deux boutons éteints, tant que le texte est vide
+      if (why.hidden !== full) why.hidden = full;
     };
     const paint = () => {
       if (mount.signal.aborted) return; // un montage plus récent a pris la place : celui-ci n'écrit plus rien
