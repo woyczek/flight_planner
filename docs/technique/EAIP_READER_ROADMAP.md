@@ -1,5 +1,24 @@
 # eAIP reader roadmap and session handoff
 
+## Latest other-country expansion
+
+Kyrgyz AWY/points is **1/4, author-readable candidate / integration pending**:
+84 points, 18 joined routes, 83 distinct segments with direction/vertical limits
+on the retained 26 November edition. Eighteen bilingual heading rows remain
+counted unread. This reuses Annex metric-nine, with no country parser copy.
+The candidate is not registered: ordinary publisher-package/deposit acquisition
+and the inherited generic audit child remain unproved. No active coverage gain
+is advertised in AeroDB until owner integration. All other stages stay unchanged.
+
+[Delivery, preservation and country-specific next actions](EAIP_OTHER_COUNTRY_REUSE.md):
+197 invented tests pass; six previous source replays preserve complete facts and
+GeoJSON. Poland AWY/STAR, Greenland and Uzbekistan were assessed but gain no
+capability claim. Next: faithful Polish physical-cell capture and source datum
+qualification, then matching SID/STAR/APP grids. No noreg/browser, active install
+or push. VAC reference AD were not replayed; LFSB remains technical debt.
+Read current origin/v3 SPEC and fixture README before each writing iteration;
+keep local-first sources/pure readers and rebase before final delivery.
+
 ## Current shared-reader follow-up
 
 Kazakhstan routes/points stays **1/4, author-ready / integration pending**.

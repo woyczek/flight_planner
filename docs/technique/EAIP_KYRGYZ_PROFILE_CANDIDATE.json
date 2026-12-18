@@ -1,0 +1,63 @@
+{
+  "id": "kyrgyzaeronavigatsia",
+  "zone": "kg",
+  "kind": "enr",
+  "publisher": "State Civil Aviation Agency",
+  "country": "Kyrgyz Republic",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "kyrgyzaeronavigatsia_kg_enr_{amendment}_{deposit}.geojson",
+  "reader": "annex_package",
+  "members": {
+    "cover": "html/UC-cover-en-GB.html",
+    "gen": "html/eAIP/UC-GEN-0.1-en-GB.html",
+    "points": "html/eAIP/UC-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/UC-ENR-3.2-en-GB.html",
+      "html/eAIP/UC-ENR-3.3-en-GB.html"
+    ],
+    "datum": "html/eAIP/UC-GEN-2.1-en-GB.html"
+  },
+  "layout": {
+    "parts": [
+      "3.2",
+      "3.3"
+    ],
+    "bounds": [
+      38,
+      44,
+      68,
+      82
+    ],
+    "headingRow": 1,
+    "inline": false,
+    "trueTracks": false,
+    "directionMode": "series-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      6,
+      7
+    ],
+    "blockSeparators": true,
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "coverStyle": "full-year-parts",
+    "routeLayout": "metric-nine"
+  },
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ]
+}
