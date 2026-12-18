@@ -13,30 +13,28 @@ local. Rien à compiler.
 des échanges et des identifiants, prérequis ; [version HTML](tutorial/installation.fr.html),
 [English](tutorial/installation.en.md)). Ce document-ci détaille le fonctionnement et les cas avancés.
 
-## 1. Installation en un lancement
+## 1. Installation in one launch
 
-1. Récupérer le dossier de l'application : archive zip (framagit › Code › Télécharger) décompressée où vous voulez, ou
-   `git clone https://framagit.org/asr/flight_planner.git`.
-2. Lancer, depuis ce dossier :
-   - **Windows** : double-clic sur `lancer.cmd` ;
-   - **macOS** : double-clic sur `lancer.command` (le Terminal s'ouvre) ;
-   - **Linux** : `sh lancer.sh` dans un terminal (ou `./lancer.sh`) ; sous macOS aussi, si vous préférez un terminal.
-   - Sur Mac, le premier double-clic peut être refusé (« ne peut pas être ouvert, car Apple ne peut pas vérifier qu'il ne contient pas de logiciel malveillant ») : macOS retient tout fichier venu d'Internet. Ouvrez **Réglages Système › Confidentialité et sécurité**, descendez jusqu'au message sur `lancer.command`, cliquez **Ouvrir quand même**, puis confirmez ; sous un macOS plus ancien, clic droit sur le fichier › **Ouvrir**, puis **Ouvrir** encore. À faire seulement si vous avez pris l'archive au lien officiel de la compagnie, et pour ce fichier seulement. Demandé une seule fois. Si le fichier ne s'ouvre pas du tout (l'archive a perdu la marque « exécutable »), `sh lancer.command` dans un terminal. Non essayé sur un Mac à ce jour.
-3. Dans la page **Premier lancement** qui s'ouvre (`apps/settings/premier_lancement.html`), six étapes, tout le reste
-   grisé tant que la première n'est pas faite :
-   1. **Dossiers** : dossier de l'application (données, registre, missions, SIA, performances et sauvegarde locale en
-      sont déduits ; un dossier d'une autre copie de la suite est signalé) ; classeur ODV (facultatif) ;
-   2. **Données** : jeu d'essai, adresse du dépôt de données du SOG (identifiants facultatifs ; « mémoriser » les
-      confie au gestionnaire d'identifiants de Git), ou archive `.zip` reçue par mail ;
-   3. **Compagnie** : nom et site de la compagnie, clé d'API IVAO (gardée par le lanceur) ;
-   4. **Profil** : trigramme, ID IVAO, ID VATSIM, SimBrief, identifiant sur le site de la compagnie (mot de passe hors
-      service, INOP, tant qu'il n'y a pas de webservice) ;
-   5. **Données aéronautiques** : pays choisis sur la carte, « Activer » (téléchargements, base, MORA), puis ce qui
-      reste à la main (ZIP du SIA, PDF de la MILAIP, dossier X-Plane) ;
-   6. **Centre** (administrateurs) : mot de passe du Centre ; puis **Terminer**.
+1. Get the application folder: the release file `xplane-web-suite-<version>.zip`, unzipped wherever you like (**not** the
+   "Source code" archives of the release), or `git clone https://framagit.org/asr/flight_planner.git`.
+2. Start it from that folder:
+   - **Windows**: double-click `lancer.cmd`;
+   - **macOS**: double-click `lancer.command` (the Terminal opens). The first time, macOS may refuse it ("cannot be opened,
+     because Apple cannot check it for malicious software"): a file that came from the Internet is held back. Open
+     **System Settings › Privacy & Security**, scroll down to the message about `lancer.command`, click **Open Anyway** and
+     confirm (an older macOS: right-click the file, **Open**, then **Open** again). Do it only if you took the archive from
+     the official link, and only for this file; it is asked once. If the file does not open at all, type
+     `sh lancer.command` in a terminal;
+   - **Linux**: `sh lancer.sh` in a terminal (or `./lancer.sh`; also possible on macOS).
+3. The browser opens on the suite (`frame/`, Pilot › Fuel). The archive holds no data: the screen says "No aeronautical
+   base on this computer." and its button **Build a base** leads to **Data**, where a country is chosen and built from
+   public sources, without an account. Aircraft types are then downloaded and built in the same screen, and Fuel plans
+   the first flight (**Plan a flight**, then the five steps, then **Start the flight**).
 
-   Une fois réglée, la suite s'ouvre sur l'accueil aux lancements suivants (la page reste accessible :
-   `premier_lancement.html?force`).
+The first installation, one gesture per step, is the [installation tutorial](tutorial/installation.en.md) (Windows;
+[Mac and Linux](tutorial/installation.mac-linux.en.md), not yet confirmed by a tester). The assistant "Premier lancement"
+of the version 2 (`apps/settings/premier_lancement.html`, six steps) is no longer the way in: it stays reachable
+(`premier_lancement.html?force`) for the old pages.
 
 Ce que fait le lanceur (`lancer.cmd` / `lancer.sh` → `tools/launch.py`) :
 
@@ -45,7 +43,7 @@ Ce que fait le lanceur (`lancer.cmd` / `lancer.sh` → `tools/launch.py`) :
 | Python | cherché (`py`, `python`, `python3` ; sous macOS / Linux `python3.14` à `python3.11` d'abord, puis `python3` et `python` ; versions 3.11 à 3.14, une 3.15 démarre avec un avertissement, sans OCR) ; absent ou trop ancien : installé — `winget` sous Windows, Homebrew (`brew install python@3.14`) sous macOS, gestionnaire de paquets sous Linux (après accord) ; à défaut, la page de téléchargement de python.org s'ouvre |
 | Données `data/` | présentes : mises à jour depuis le dépôt si c'est un clone (fiches du poste commitées d'abord, rien d'envoyé) ; sinon une archive `.zip` déposée à côté du lanceur est extraite dans `data/` ; sinon clone du dépôt privé si Git connaît déjà les identifiants — à défaut, la page de premier lancement les demande |
 | Serveur | serveur web local de Python sur `http://127.0.0.1`, premier port libre à partir de 8000, avec l'interface de la page de premier lancement (`/__setup/…`, réservée aux pages servies par ce serveur) ; déjà lancé : le navigateur est seulement rouvert |
-| Navigateur | ouvert sur la page Premier lancement (l'accueil une fois la suite réglée) |
+| Navigateur | ouvert sur la suite (`frame/`) ; l'adresse (le port retenu) est écrite dans la fenêtre du lanceur |
 
 Laisser la fenêtre du lanceur ouverte pendant l'utilisation ; la fermer (ou Ctrl+C) arrête la suite. Options :
 `--port 8010`, `--no-browser`, `--no-data`, `--page apps/cr/mission_cr.html`.

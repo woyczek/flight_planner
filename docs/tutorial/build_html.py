@@ -1,6 +1,7 @@
-"""Pages HTML du tutoriel d'installation, produites depuis les fichiers Markdown (installation.fr.md, installation.en.md).
+"""Pages HTML du tutoriel d'installation, produites depuis les fichiers Markdown (installation.fr.md, installation.en.md et, pour
+Mac et Linux, installation.mac-linux.fr.md, installation.mac-linux.en.md).
 Sous-ensemble Markdown pris en charge : titres, paragraphes, listes à puces et numérotées, tableaux, images seules sur leur ligne, blocs
-de code, gras, italique, code, liens. Relancer après une modification du Markdown :
+de code, citations (« > », avec ce qu'elles contiennent), gras, italique, code, liens. Relancer après une modification du Markdown :
     python docs/tutorial/build_html.py"""
 import html, os, re
 
@@ -22,6 +23,7 @@ a{color:var(--accent)}
 code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
 pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
 pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
 figure{margin:16px 0 22px}
 figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
 box-shadow:0 2px 10px rgba(0,0,0,.08)}
@@ -50,7 +52,7 @@ def inline(s):
 
 def _link(m):
     text, url = m.group(1), m.group(2)
-    if re.match(r'installation\.(fr|en)\.md$', url):
+    if re.match(r'installation(\.mac-linux)?\.(fr|en)\.md$', url):
         url = url[:-3] + '.html'
     ext = url.startswith('http')
     return f'<a href="{html.escape(url, True)}"{" rel=\"noopener\"" if ext else ""}>{text}</a>'
@@ -93,6 +95,14 @@ def convert(md):
                 code.append(lines[i])
                 i += 1
             out.append('<pre><code>' + html.escape('\n'.join(code)) + '</code></pre>')
+        elif ln.startswith('>'):
+            flush()
+            quoted = []
+            while i < len(lines) and lines[i].startswith('>'):
+                quoted.append(re.sub(r'^> ?', '', lines[i]))
+                i += 1
+            i -= 1
+            out.append('<blockquote>' + '\n'.join(convert('\n'.join(quoted))[2]) + '</blockquote>')
         elif m := re.match(r'^(#{1,3}) (.*)$', ln):
             flush()
             n, txt = len(m.group(1)), m.group(2)
@@ -153,7 +163,7 @@ def convert(md):
     return title, toc, out
 
 
-def page(md_path, lang):
+def page(md_path, lang, stem='installation'):
     title, toc, body = convert(open(md_path, encoding='utf-8').read())
     nav = '<nav class="toc"><strong>{}</strong><ul>{}</ul></nav>'.format(
         'Sommaire' if lang == 'fr' else 'Contents',
@@ -162,7 +172,7 @@ def page(md_path, lang):
     k = next((j for j, b in enumerate(body) if b.startswith('<h2')), len(body))
     body = body[:k] + [nav] + body[k:]
     # menu de langue (en plus du lien de la ligne d'en-tête) : page de l'autre langue
-    opts = ''.join(f'<option value="installation.{c}.html"{" selected" if c == lang else ""}>{n}</option>'
+    opts = ''.join(f'<option value="{stem}.{c}.html"{" selected" if c == lang else ""}>{n}</option>'
                    for c, n in (('fr', 'Français'), ('en', 'English')))
     bar = (f'<div class="langbar"><label for="lang">{"Langue" if lang == "fr" else "Language"}</label>'
            f'<select id="lang" onchange="location.href=this.value">{opts}</select></div>')
@@ -173,9 +183,10 @@ def page(md_path, lang):
 
 
 if __name__ == '__main__':
-    for lang in ('fr', 'en'):
-        LANG = lang
-        src = os.path.join(HERE, f'installation.{lang}.md')
-        dst = os.path.join(HERE, f'installation.{lang}.html')
-        open(dst, 'w', encoding='utf-8', newline='\n').write(page(src, lang))
-        print(dst)
+    for stem in ('installation', 'installation.mac-linux'):
+        for lang in ('fr', 'en'):
+            LANG = lang
+            src = os.path.join(HERE, f'{stem}.{lang}.md')
+            dst = os.path.join(HERE, f'{stem}.{lang}.html')
+            open(dst, 'w', encoding='utf-8', newline='\n').write(page(src, lang, stem))
+            print(dst)

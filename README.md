@@ -4,7 +4,7 @@
 >
 > **[Installation tutorial (English)](docs/tutorial/installation.en.md)** · **[Tutoriel d'installation (français)](docs/tutorial/installation.fr.md)**
 >
-> Ten minutes, one step at a time, with screenshots: download, launch, then the six steps of the **First Run** page.
+> One gesture per step, with screenshots: from the download to your first flight drawn on the map. No account, no command (Windows).
 > For offline reading, the same tutorial in HTML is in the downloaded folder:
 > `docs/tutorial/installation.en.html` · `docs/tutorial/installation.fr.html`.
 
@@ -33,8 +33,8 @@ A shared pilot profile, four interface languages and connected tools reduce repe
 **Follow the [installation tutorial](docs/tutorial/installation.en.md)** ([français](docs/tutorial/installation.fr.md)):
 every step is detailed, one at a time, with screenshots. In short:
 
-1. **Download the folder**: click **“Code › Download ZIP”** at  
-   <https://framagit.org/asr/flight_planner>, then extract the ZIP wherever you want (Documents, etc.).  
+1. **Download the file**: take the release file `xplane-web-suite-<version>.zip` (not the "Source code" archives), then
+   extract it wherever you want (Documents, etc.).
    *(With Git: `git clone https://framagit.org/asr/flight_planner.git`.)*
 
 2. **Launch it**:
@@ -42,27 +42,22 @@ every step is detailed, one at a time, with screenshots. In short:
    - **macOS**: double-click **`lancer.command`** (Terminal opens);
    - **Linux**: open a terminal in the folder and run **`sh lancer.sh`** (macOS too, if you prefer a terminal).
 
-   The launcher installs Python if required, starts the suite, and opens the **First Run** page.
+   The launcher installs Python if required, starts the suite, and opens your browser on it.
 
    On a Mac, the first double-click may be refused (« cannot be opened because Apple cannot check it for malicious software »): a file that came from the Internet is held back by macOS. Open **System Settings › Privacy & Security**, scroll down to the message about `lancer.command`, click **Open Anyway**, and confirm; on an older macOS, right-click the file, choose **Open**, then **Open** again. Do this only if you took the archive from the company's official link, and only for this file. This is asked once. If the file does not open at all (the archive lost its « executable » mark), use `sh lancer.command` in a terminal.
 
-3. **On this page**, follow the six steps; the summary at the top ticks each one as it is done:
-   1. **Application folder**: select **this folder** (the one containing `lancer.cmd`) — everything else is greyed out
-      until it is set;
-   2. **Data**: the SOG data repository (your Framagit credentials, or the archive received by email), or the
-      fictitious sample data to try the suite;
-   3. **Airline**: website and, optionally, the IVAO API key;
-   4. **Profile**: callsign/trigram, IVAO, VATSIM, SimBrief;
-   5. **Aeronautical data**: click the countries on the map, then “Activate” (download, database, MORA);
-   6. **Centre** (administrators only).
+3. **In the browser**: the screen says "No aeronautical base on this computer." Click **Build a base**, choose a
+   country, click **Build this country** (public sources, no account), download and build your aircraft types in the
+   same screen, then **Plan a flight**. The [installation tutorial](docs/tutorial/installation.en.md) takes every one of
+   these gestures in turn.
 
 On subsequent launches, simply run `lancer.cmd` / `lancer.sh`, leave its window open while using the suite, and close it when you want to stop it.
 
 ## Data
 
-SO group data (fleet, missions, logs, etc.) is stored in a **private repository**, located in the `data/` folder. The First Run page retrieves it using your Framagit credentials (password, or an access token if your account uses two-factor authentication).
+SO group data (fleet, missions, logs, etc.) is stored in a **private repository**, located in the `data/` folder. The launcher retrieves it when its address is configured (details in [INSTALL.md](docs/INSTALL.md)).
 
-Do not have access yet? Request **a data package by email** and provide the `.zip` archive on the same page (or place it next to `lancer.cmd` and relaunch the suite).
+Do not have access yet? Request **a data package by email** and place the `.zip` archive next to `lancer.cmd` and relaunch the suite.
 
 Without the data package, the suite starts with a small set of sample data.
 

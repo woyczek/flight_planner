@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the suite on Mac or Linux</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Language</label><select id="lang" onchange="location.href=this.value"><option value="installation.mac-linux.fr.html">Français</option><option value="installation.mac-linux.en.html" selected>English</option></select></div>
+<h1>Install the suite on Mac or Linux</h1>
+<p class="lead"><em><a href="installation.mac-linux.fr.html">Version française</a> · <a href="installation.en.html">Windows</a></em></p>
+<blockquote><p><strong>Not confirmed.</strong> The launcher for Mac and Linux is provided, but no tester has played this page on a Mac or on Linux yet. If something differs from what is written here, tell us what you see: the Windows page is the one that has been written to be followed word for word.</p></blockquote>
+<p>On a Mac, you start the launcher with a double-click, as on Windows. On Linux, you start it from a <strong>terminal</strong> and type one single line, written below. From the moment the browser opens, the rest is the same as on Windows.</p>
+<nav class="toc"><strong>Contents</strong><ul><li><a href="#what-you-need">What you need</a></li><li><a href="#step-1-download-the-file">Step 1. Download the file</a></li><li><a href="#step-2-unzip-the-file">Step 2. Unzip the file</a></li><li><a href="#step-3-start-the-launcher">Step 3. Start the launcher</a></li><li><a href="#step-4-answer-what-your-system-asks-if-it-asks">Step 4. Answer what your system asks, if it asks</a></li><li><a href="#step-5-wait-and-leave-the-terminal-window-open">Step 5. Wait, and leave the Terminal window open</a></li><li><a href="#the-rest">The rest</a></li></ul></nav>
+<h2 id="what-you-need">What you need</h2>
+<ul><li>A <strong>Mac</strong>, or a <strong>Linux</strong> computer.</li><li>A <strong>browser</strong>: the program you use to visit websites. Tested with Chrome and Edge. On Linux, the suite finds Chrome, Chromium and Edge at their usual places (the package of your distribution, <code>/opt</code>, snap); a Flatpak version is not found.</li><li>An <strong>Internet connection</strong>.</li><li>No account, no password for the suite. On Linux, installing Python may ask for your administrator password (see step 4).</li></ul>
+<h2 id="step-1-download-the-file">Step 1. Download the file</h2>
+<p>The same as step 1 of the <a href="installation.en.html">Windows page</a>: take the file <code>xplane-web-suite-….zip</code>, not the two called "Source code".</p>
+<h2 id="step-2-unzip-the-file">Step 2. Unzip the file</h2>
+<ul><li><strong>Mac</strong>: double-click the zip file in <strong>Downloads</strong>. A folder <code>xplane-web-suite-6.0.0-alpha.7</code> appears next to it.</li><li><strong>Linux</strong>: in your file manager, right-click the zip file and choose the line that extracts it ("Extract Here" in most file managers).</li></ul>
+<p><strong>You should see</strong> the new folder, with files inside.</p>
+<h2 id="step-3-start-the-launcher">Step 3. Start the launcher</h2>
+<p>The <strong>launcher</strong> is the small program that starts the suite for you.</p>
+<ul><li><strong>Mac</strong>: in the folder, <strong>double-click</strong> the file <code>lancer.command</code> (two quick clicks). A <strong>Terminal</strong> window opens by itself: a terminal is a window where the computer writes what it does, and where you can type a line of text.</li><li><strong>Linux</strong>: open a terminal in that folder: in your file manager, open the folder, then use "Open in Terminal" from the right-click menu or from the menu of the window (if yours has none, open a terminal and type <code>cd </code> followed by the folder). A terminal is a window where you type a line of text and the computer does what the line says. Then type this single line and press <strong>Enter</strong>:</li></ul>
+<p>``<code> sh lancer.sh </code>``</p>
+<p>It is the only command you type in the whole suite.</p>
+<p><strong>You should see</strong> lines of text appear in the Terminal window (they are written in French). On a Mac, you may see a window from macOS first: go to step 4.</p>
+<h2 id="step-4-answer-what-your-system-asks-if-it-asks">Step 4. Answer what your system asks, if it asks</h2>
+<p><strong>Mac: the first double-click may be refused.</strong> macOS holds back any file that came from the Internet, and says that the file "cannot be opened, because Apple cannot check it for malicious software". Open <strong>System Settings › Privacy &amp; Security</strong>, scroll down to the message about <code>lancer.command</code>, click <strong>Open Anyway</strong>, and confirm. On an older macOS: right-click the file, choose <strong>Open</strong>, then <strong>Open</strong> again. Do this only if you took the file from the official link, and only for this file. It is asked once. If the file does not open at all, open a terminal in the folder, as on Linux above, and type <code>sh lancer.command</code>.</p>
+<p><strong>Python.</strong> The launcher looks for <strong>Python</strong>, the program the suite is written in (version 3.11 to 3.14). If it is missing:</p>
+<ul><li><strong>Mac with Homebrew</strong> (a tool for installing programs): the launcher runs <code>brew install python@3.14</code> by itself. Wait.</li><li><strong>Mac without Homebrew</strong>: the page python.org/downloads/macos opens. Download Python 3.14 from it, open the file and follow its installer, then double-click <code>lancer.command</code> again.</li><li><strong>Linux</strong>: the launcher asks "Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n]". Type <code>o</code> and press <strong>Enter</strong>, then type your <strong>administrator password</strong> (nothing appears while you type it: that is normal) and press <strong>Enter</strong>. It installs Python with your distribution's package manager (apt, dnf, pacman or zypper).</li><li><strong>Python is there but too old</strong>: the launcher says so, says what to install, then stops. Install Python 3.11 to 3.14, then start the launcher again.</li></ul>
+<p>If nothing is asked, go to step 5.</p>
+<h2 id="step-5-wait-and-leave-the-terminal-window-open">Step 5. Wait, and leave the Terminal window open</h2>
+<p>The lines go by. <strong>Closing the Terminal window stops the suite.</strong> You may minimise it.</p>
+<p><strong>You should see</strong>, at the end, "Suite servie sur http://127.0.0.1:8000/" and "Laissez cette fenêtre ouverte pendant l'utilisation". The suite is running, and your browser opens by itself.</p>
+<h2 id="the-rest">The rest</h2>
+<p>Go on with <strong>step 6</strong> of the <a href="installation.en.html">Windows page</a>: from the first page of the suite to your first map, it is the same. One difference, for the PDF charts: instead of double-clicking <code>installer_bibliotheques.cmd</code>, type <code>sh installer_bibliotheques.sh</code> in the terminal.</p>
+</main>
+</body>
+</html>

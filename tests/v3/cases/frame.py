@@ -21515,3 +21515,30 @@ def a618(c):
     c.until("document.querySelector('[data-send]').disabled", timeout=8000, what='the title emptied: off again')
     c.eq(c.js(_SG_WHY)['text'], NOTITLE, 'emptied again: the line is back', what='title emptied')
     c.check_errors()
+
+
+@case('A619', 'The installation tutorial: the steps are numbered 1…n with none missing, the French and English pages have the same steps and the same pictures, every picture exists, the Windows page holds no command-line block, and the HTML pages are what the builder makes of the Markdown', 'A',
+      static=True, rule='18 Dec 2026 (the ergonomist, Relay, help.9: « une étape égale un geste, numérotée » ; « aucune ligne de commande sur le chemin Windows » ; « les captures sont celles de nos écrans » ; « quatre langues avant la version »)')
+def a619(c):
+    tut = ROOT / 'docs' / 'tutorial'
+    spec = importlib.util.spec_from_file_location('build_html_t', tut / 'build_html.py')
+    bh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bh)
+    head = {'fr': r'^## Étape (\d+)\. ', 'en': r'^## Step (\d+)\. '}
+    steps, pics = {}, {}
+    for stem in ('installation', 'installation.mac-linux'):
+        for lang in ('fr', 'en'):
+            md = (tut / f'{stem}.{lang}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+            n = [int(m) for m in re.findall(head[lang], md, re.M)]
+            steps[stem, lang] = n
+            pics[stem, lang] = re.findall(r'^!\[[^\]]*\]\(img/([^)]+)\)', md, re.M)
+            c.eq(n, list(range(1, len(n) + 1)), f'{stem}.{lang}: the steps are numbered 1…{len(n)}, none missing, none twice', what=f'{stem} {lang} numbering')
+            c.eq([p for p in pics[stem, lang] if not (tut / 'img' / p).is_file()], [], f'{stem}.{lang}: every picture exists', what=f'{stem} {lang} pictures')
+            if stem == 'installation':
+                c.ok('```' not in md, '', f'{stem}.{lang}: no command-line block on the Windows path', what=f'{stem} {lang} no command')
+            bh.LANG = lang
+            html = (tut / f'{stem}.{lang}.html').read_text(encoding='utf-8').replace('\r\n', '\n')
+            c.ok(html == bh.page(str(tut / f'{stem}.{lang}.md'), lang, stem), '', f'{stem}.{lang}.html is the page the builder makes of the Markdown (python docs/tutorial/build_html.py)', what=f'{stem} {lang} html')
+    for stem in ('installation', 'installation.mac-linux'):
+        c.eq(steps[stem, 'fr'], steps[stem, 'en'], f'{stem}: the French and English pages have the same steps', what=f'{stem} parity')
+        c.eq([p.replace('.fr.', '.').replace('.en.', '.') for p in pics[stem, 'fr']], [p.replace('.fr.', '.').replace('.en.', '.') for p in pics[stem, 'en']], f'{stem}: the same pictures, in the same order', what=f'{stem} pictures parity')
