@@ -10,7 +10,8 @@ Rules covered
     given back (after an answer, after an error, and left off when it was off).
   * K1995 on invented data the free-route graph of the Rust core (fra.Fra.graph) is Python's: the same edges in the same order, the same
     dictionaries (keys in order, values and types, a gate shared by its entry and its exit), the same nodes, discards and neighbour
-    work, over the levels of one click; a list the core cannot reproduce to the bit, or a failing module, gives Python's graph.
+    work, over the levels of one click; a list the core cannot reproduce to the bit (or a position that is not finite), or a failing
+    module, gives Python's graph.
   * K1994 a tweak of the pilot that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the
     graph: those fields are read by the cost of an edge only, never by what builds the graph; the graphs kept from one request to the
     next stay bounded.
@@ -276,7 +277,7 @@ def _fra_run(fra, rust_core, module, records_edit=None):
     import datetime
     f = _fra_world(fra)
     if records_edit:
-        records_edit(f.records)
+        records_edit(f)
     nav = f.nav
     saved, hint = dict(rust_core._state), fra.LEVEL_HINT
     rust_core._state.update(module=module, cause=None)
@@ -337,14 +338,19 @@ def k1995(c):
     for k, (a, b) in enumerate(zip(rust, python)):
         c.eq(a, b, f'graph {k + 1}: the same edges in the same order (keys, values, types), the same sharing of the gates, the same new nodes, discards and neighbour work', what=f'equality {k + 1}')
 
-    def floats(records):      # a floor written 9500.0: the core keeps whole feet only, Python builds this graph
-        records[0]['lower'] = float(records[0]['lower'])
-    seen = []
-    real = rust_core.fra_graph
-    rust_core.fra_graph = lambda *a: seen.append(real(*a)) or seen[-1]
-    try:
-        mixed, state = _fra_run(fra, rust_core, module, floats)
-        pure, _ = _fra_run(fra, rust_core, None, floats)
-    finally:
-        rust_core.fra_graph = real
-    c.eq((mixed == pure, all(x is NotImplemented for x in seen), state['cause']), (True, True, None), 'a list the core cannot reproduce to the bit: Python builds the graph, no fallback is recorded', what='guard')
+    def floats(f):      # a floor written 9500.0: the core keeps whole feet only, Python builds this graph
+        f.records[0]['lower'] = float(f.records[0]['lower'])
+
+    def nan(f):      # a point without a finite position: the core would sort NaN distances, Python builds this graph (Sécurisation, R1)
+        f.nav.nodes['Q11']['lat'] = float('nan')
+    for edit, what in ((floats, 'whole feet'), (nan, 'finite positions')):
+        seen = []
+        real = rust_core.fra_graph
+        rust_core.fra_graph = lambda *a: seen.append(real(*a)) or seen[-1]
+        try:
+            mixed, state = _fra_run(fra, rust_core, module, edit)
+            pure, _ = _fra_run(fra, rust_core, None, edit)
+        finally:
+            rust_core.fra_graph = real
+        c.eq((repr(mixed) == repr(pure), bool(seen) and all(x is NotImplemented for x in seen), state['cause'], state['module'] is module), (True, True, None, True),
+             f'a list the core cannot reproduce to the bit or sort ({what}): Python builds the graph, no fallback is recorded, the module stays', what='guard ' + what)

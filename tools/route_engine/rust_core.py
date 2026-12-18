@@ -19,6 +19,7 @@ tools/route_core/src/core.rs, une règle du graphe de route libre changée dans 
 import array
 import importlib.machinery
 import importlib.util
+import math
 import sys
 import threading
 import time
@@ -186,16 +187,17 @@ def alternates(nav, g, start, end, mandatory, count, require_fra):
 def _fra_rows(module, fra):
     """Les lignes de la liste de route libre converties pour le module, gardées sur l'objet Fra tant que c'est la même liste (même objet, même
     longueur) : (FraRecs, états des lignes) ; None si une ligne sort de ce que le module reproduit au bit près (bornes ou numéro non entiers,
-    heures hors ASCII) : Python fait alors le graphe."""
+    heures hors ASCII) ou de ce qu'il trie sans panique (une position non finie : Sécurisation, R1) : Python fait alors le graphe, sans repli noté."""
     records, nav = fra.records, fra.nav
     kept = fra.__dict__.get('_rs_recs')
     if kept is not None and kept[0] is records and kept[1] == len(records):
         return kept[2]
-    out = None
+    out = pos = None
     whole = lambda x: x is None or type(x) is int
     if all(whole(r['lower']) and whole(r['upper']) and type(r['row']) is int and isinstance(r['time'], str) and r['time'].isascii()
            and all(isinstance(r[k], str) for k in ('key', 'id', 'area', 'enroute', 'terminal', 'arr', 'dep', 'flos')) for r in records):
         pos = [nav.nodes[r['key']] for r in records]
+    if pos is not None and all(math.isfinite(p['lat']) and math.isfinite(p['lon']) for p in pos):
         recs = module.FraRecs([(r['key'], r['id'], r['area'], r['enroute'], r['terminal'], r['arr'], r['dep'], r['flos'], r['time']) for r in records],
                               [r['lower'] for r in records], [r['upper'] for r in records], [bool(r['remarks']) for r in records], [r['row'] for r in records],
                               [float(p['lat']) for p in pos], [float(p['lon']) for p in pos])
@@ -232,6 +234,8 @@ def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
     fra.discards = []
     resolved = nav.resolve_sequence(via, nav.resolve(dep), nav.resolve(arr))      # comme Python, dans le même ordre (ses erreurs sont celles de Python)
     dp, ap, rp = nav.ads[dep], nav.ads[arr], [(k, nav.nodes[k]) for k in resolved]
+    if not all(math.isfinite(p['lat']) and math.isfinite(p['lon']) for p in [dp, ap] + [p for k, p in rp]):
+        return NotImplemented      # une ancre sans position finie : Python (le module trierait des distances NaN)
     ckey = (dep, arr, via, when.isoformat(timespec='minutes'), bool(steps), density, lvls)
     kept = fra._neigh      # LE contexte des voisins du clic (SOG-0587 : un seul gardé), de l'un ou l'autre moteur : chacun ne reprend que le sien
     ctx = kept[1] if kept and kept[0] == ckey and isinstance(kept[1], module.FraCtx) else None
