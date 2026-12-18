@@ -18376,6 +18376,28 @@ def _k1892_index(vac, adc, apdc, sid=()):
             + [_k1892_page('e', n + 1, 'AD_2_LFRS_APDC_01', 'APDC', w) for n, w in enumerate(apdc)]}
 
 
+
+@case('K1896', 'A chart named by AeroDB among those that no reading took (chartsLocal unreadable) but whose pages are in the index of the workstation, calibrated: it is READ — '
+      'its row keeps « Superposer »; only a chart with nothing in the index opens by its title alone', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The user, 18 Dec 2026, on essai-train-22: « je ne vois plus les cartes VAC à partir de l’index »; the rule of the ergonomist (17/12) is for a chart that no '
+           'reader takes, never one the index carries')
+def k1896(c):
+    _d38x_open(c)
+    vac = {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFRS', 'title': 'AD-2.LFRS', 'titleFrom': 'page', 'genreFrom': 'file', 'state': 'current', 'genres': ['VAC'],
+           'cycle': '2026-11-26', 'bytes': 1000, 'georef': {'origin': 'automatic', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl',
+                                                           'box': [100, 100, 500, 300], 'corners': [[-1.2, 46.1], [-0.2, 46.1], [-0.2, 46.7], [-1.2, 46.7]]}}
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-18T08:00:00Z', 'pages': [vac], 'procedures': {}}, ''])
+    # two readings of the VAC failed on this workstation since (its pages read before stay in the index)
+    c.js(_D387_LOCAL, {'state': 'ok', 'onDisk': 3, 'read': 1, 'calibrated': 1, 'vac': 1, 'vacAt': ['LFRS'], 'aerodromes': {'LFRS': 'read', 'LFML': 'read'},
+                       'unreadAt': {}, 'unreadable': {'LFRS': ['vac']}})
+    _d38x_redraw(c)
+    c.until("() => document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind]').length >= 3", timeout=10000, what='the charts of LFRS')
+    c.wait(600)
+    got = c.js("() => [...document.querySelectorAll('.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind=VAC]')].map(li => !!li.querySelector('[data-lay]'))")
+    c.eq(got, [True], 'the VAC calibrated in the index keeps « Superposer » (red before: removed, the VAC « unreadable »)', what=str(got))
+    c.check_errors()
+
+
 @case('K1892', 'Each page that nothing lays says its cause, from AeroDB (chartPages cause, b4b62cc3d9: the list and the rule of the queue of Maintenance › Cartes): a failed '
       'calage → « non superposable : son calage automatique a échoué », a kind without automatic calage (no-auto, the ADC) → its own sentence, whatever the kind of the '
       'row; a page « pas un plan » (not-a-map) is never a sheet and is silent as soon as another page of the chart is a plan; a chart whose pages are all set aside says '

@@ -448,8 +448,9 @@ export async function foldData(A, side, icao, p, local) {
     const own = rowPages(pages, r);
     r.notMap = own.length > 0 && own.every(p => p.cause === 'not-a-map');
     r.todo = some && todo.has(stemOf(r.url));
-    r.noread = none.has(stemOf(r.url));
-    if (r.noread) r.lay = null;
+    // une carte qu'aucune lecture n'a prise : seulement si l'index ne la porte pas — une page de l'index ou une feuille calée, c'est une carte LUE (l'utilisateur,
+    // 18/12, essai-train-22 : la VAC calée perdait « Superposer » sur un poste où deux lectures récentes avaient échoué, K1896)
+    r.noread = !r.here && !r.lay && none.has(stemOf(r.url));
   }
   // « Lecture des cartes de ce poste en cours. » reste au niveau du terrain (l'ergonome, 17/12) : sur l'état brut, même quand une carte est déjà lue ; tant
   // qu'elle tourne, les lignes ne disent pas de cause (elle peut encore changer)
