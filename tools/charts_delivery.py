@@ -28,6 +28,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import aero_charts as AC
+import charts_tracks as CT
 import charts_verdict as CV
 
 NAME = 'chart_verdicts.json'
@@ -187,7 +188,7 @@ def context(data, root=None, known=None):
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
     lost = {'verdicts': known.get('lost', []), 'export': exp.get('lost', []), 'delivered': deliv.get('lost', [])}
     return {'lost': lost, 'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
-            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
+            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'tracks': CT.of(data), 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
 
 
 def canon(x):

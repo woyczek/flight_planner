@@ -24,7 +24,7 @@ import safe_json
 
 ROUTE = '/__setup/charts-verdict'
 MAX_BODY = 64 * 1024      # a verdict, a manual calage (four corners) or an undo: a few hundred bytes
-ACTIONS = frozenset(('set', 'undo', 'withdraw', 'withdraw-undo', 'deliver'))      # the CLOSED list of this channel: the actions of base/charts-verdict, each writing one file of the charts folder
+ACTIONS = frozenset(('set', 'undo', 'withdraw', 'withdraw-undo', 'deliver', 'tracks-set', 'tracks-withdraw'))      # the CLOSED list of this channel: the actions of base/charts-verdict, each writing one file of the charts folder
 
 
 class _Gesture:

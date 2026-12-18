@@ -89,6 +89,9 @@ def check(a):
         return None
     if a.get('action') == 'deliver':
         return {'action': 'deliver'} if set(a) == {'action'} else None
+    if str(a.get('action')).startswith('tracks-'):      # the verdict of the tracks found on a page (SOG-0960): tools/charts_tracks.py
+        import charts_tracks
+        return charts_tracks.check(a)
     if a.get('action') in ('withdraw', 'withdraw-undo'):
         if set(a) != PAGE_KEYS:
             return None
@@ -258,20 +261,22 @@ def overlay_pages(got, data):
     import charts_queue as Q
     ctx = D.context(data)
     said = bool(ctx['local'] or ctx['delivered'])
+    judged = ctx['tracks']      # the verdict of the tracks found on a page (SOG-0960): apart from the calage, a mark on the row
     bare = lambda e: {k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')}
     served = lambda e: {k: x for k, x in e.items() if k not in ('facts', 'scale')}      # the page reads neither: its entry has a closed list of keys, and a key more refuses the aerodrome's WHOLE answer (SOG-0948)
     rows = []
     for e in got['pages']:
+        t = {'tracks': judged[(e['sha256'], e['page'])]} if (e['sha256'], e['page']) in judged else {}
         v = D.resolve(e, ctx)[0] if said else None
         if v is not None and v['verdict'] in ('not-a-map', 'bad'):
-            rows.append(served(bare(e) | {'georef': None, 'cause': v['verdict']}))
+            rows.append(served(bare(e) | {'georef': None, 'cause': v['verdict']} | t))
             continue
         if v is not None and v['verdict'] == 'manual' or v is not None and v['verdict'] == 'good' and v.get('georef'):
             e = bare(e) | {'georef': v['georef']}
         elif v is not None and v['verdict'] != 'good':
             continue
         cause = None if e['georef'] is not None else Q.cause_of(e, e['genres'][0])
-        rows.append(served(e | {'cause': cause} if cause else e))
+        rows.append(served(e | ({'cause': cause} if cause else {}) | t))
     return {**got, 'pages': rows}
 
 
@@ -489,6 +494,9 @@ def run(job, args, ctx):
     if args['action'] == 'deliver':      # the export (the complete file of the delivered verdicts and the owner's): tools/charts_delivery.py, its own lock: a verdict given meanwhile never waits for it
         import charts_delivery
         return charts_delivery.deliver(data)
+    if args['action'].startswith('tracks-'):      # its own file, the same writer: tools/charts_tracks.py
+        import charts_tracks
+        return charts_tracks.run(job, args, ctx)
     if not _WRITE.acquire(timeout=WAIT_S):
         return {'ok': False, 'reason': 'busy'}
     try:

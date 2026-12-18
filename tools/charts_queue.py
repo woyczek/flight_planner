@@ -92,6 +92,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         v, extra = D.fields(e, ctx)
     g = e['georef']
     out = {'sha256': e['sha256'], 'page': e['page'], 'icao': e['aerodrome'], 'kind': e['genres'][0], 'print': D.card_print(e, v)}
+    if ctx is not None and (e['sha256'], e['page']) in ctx['tracks']:
+        out['tracks'] = ctx['tracks'][(e['sha256'], e['page'])]      # the verdict of the tracks found on the page (SOG-0960): good | bad, apart from the calage
     runway, name = file_words(e)
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
     if e['titleFrom'] == 'page':

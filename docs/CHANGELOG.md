@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **The pilot can judge the tracks found on a page — good or wrong — apart from its calage** (SOG-0960, slice A, K1919; `tools/charts_tracks.py`, `base/charts-verdict`). `tracks-set` / `tracks-withdraw` write one word per page (the hash of the VAC and the page) in a file of its own, beside the verdicts of the calage and independent of them; a VAC edited again inherits nothing. The word is on the card of the queue and on the page of the Map: `vacFound` serves nothing for a page judged wrong and draws as reviewed (`judged: 'good'`) the tracks of a page judged right. The export of this verdict is the next slice.
+
 - **The Map can ask the tracks that the reader found on a VAC, not reviewed — `aerodb.vacFound(icao)`** (SOG-0957, K1917; `frame/aerodb/chart_candidates.js`). The current calibrated pages of the VAC of an aerodrome give their found tracks in [lon, lat], through the corners of the calage of each page; a page with no calage, a stale page, a chart that is not a VAC, or a track that leaves the earth serves nothing. No kind, no hand, no aircraft is guessed: the reader gives none. The reviewed tracks (`vacTraces`) are untouched.
 
 - **Every circuit row of a VAC says the family of the aircraft it is for** (SOG-0957, K1916; `tools/aero_chart_local.py`, `frame/aerodb/chart_pages.js`). The launcher gives `family: 'fixed'` (a VAC of the atlas; the closed table also names `rotary` for the VACH, whose circuits are never read) from the kind of the file it read, and the reader of the frame takes these two words only: the Map no longer guesses the tint of a hand.

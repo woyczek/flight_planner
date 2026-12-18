@@ -131,11 +131,14 @@
   function entry(e, icao) {
     if (!plain(e)) return null;
     const keys = Object.keys(e);
-    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed', 'cause']
+    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed', 'cause',
+          'tracks'
+        ]
         .includes(k)))
       return null;
     if (own(e, 'cycle') && (typeof e.cycle !== 'string' || !CYCLE.test(e.cycle))) return null;
     if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
+    if (own(e, 'tracks') && !['good', 'bad'].includes(e.tracks)) return null;
     if (typeof e.sha256 !== 'string' || !SHA.test(e.sha256) || !int(e.page, 1, MAX_PAGE) || typeof e.aerodrome !== 'string' ||
       !ICAO.test(e.aerodrome) || e.aerodrome !== icao) return null;
     const g = e.genres;
@@ -167,6 +170,7 @@
     if (own(e, 'why')) out.why = e.why;
     if (own(e, 'cause')) out.cause = e.cause;
     if (own(e, 'confirmed')) out.confirmed = e.confirmed;
+    if (own(e, 'tracks')) out.tracks = e.tracks; // le verdict du pilote sur les tracés trouvés de la page (SOG-0960), à part du calage
     return out;
   }
 
@@ -982,7 +986,7 @@
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
-      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom'
+      'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1023,7 +1027,8 @@
     if (own(c, 'name') && (typeof c.name !== 'string' || c.name.length > MAX_TITLE || BAD.test(c.name))) return null;
     if (own(c, 'runway') && (typeof c.runway !== 'string' || !RUNWAY.test(c.runway))) return null;
     if (own(c, 'bytes') && !int(c.bytes, 1, MAX_BYTES)) return null;
-    if (own(c, 'titleFrom') && !['page', 'file'].includes(c.titleFrom)) return null;
+    if (own(c, 'titleFrom') && !['page', 'file'].includes(c.titleFrom) || own(c, 'tracks') && !['good', 'bad'].includes(c.tracks))
+      return null;
     if (own(c, 'method') && !Q_METHODS.includes(c.method)) return null;
     if (own(c, 'controlled') && c.controlled !== true) return null;
     if (own(c, 'residualPt') && (!num(c.residualPt, 0, MAX_RESIDUAL) || !own(c, 'controlled'))) return null;
@@ -1323,9 +1328,19 @@
         };
       }
     },
+    chartTracks: (chartsJob, v, launcher) => tracksVerdict(chartsJob, v, 'tracks-set', launcher),
+    chartTracksWithdraw: (chartsJob, v, launcher) => tracksVerdict(chartsJob, v, 'tracks-withdraw', launcher),
     chartWithdraw: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw', launcher),
     chartWithdrawUndo: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw-undo', launcher)
   };
+  /** SOG-0960 : le verdict du pilote sur les tracés trouvés d'une page, à part du calage : `chartTracks({ sha256, page, icao, verdict: 'good' | 'bad' })`, `chartTracksWithdraw({ sha256, page, icao })` : la carte relue ({ state: 'ok', card }), jamais de jeton. */
+  const tracksVerdict = async (chartsJob, v, action, launcher) => !plain(v) ? {
+    state: 'refused',
+    reason: 'bad-args'
+  } : send(chartsJob, {
+    action,
+    ...Object.fromEntries(['sha256', 'page', 'icao', 'verdict'].filter(k => own(v, k)).map(k => [k, v[k]]))
+  }, false, launcher);
   const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? {
     state: 'refused',
     reason: 'bad-args'

@@ -5247,9 +5247,10 @@ def k1804(c):
             "token:await (async()=>{const K=(res)=>async()=>async()=>res,o={ok:true,card,token:'0123456789abcdef'};return [(await G.chartWithdraw(K(o),pg)).token,(await G.chartWithdrawUndo(K(o),pg)).reason,(await G.chartWithdraw(K({...o,token:'x'}),pg)).reason];})(),"
             "asked};")
     r = _cp_run(c, body)
-    c.eq(r['names'], ['chartDeliver', 'chartDeliveryPlan', 'chartVerdict', 'chartVerdictUndo', 'chartWithdraw', 'chartWithdrawUndo'], 'the six gestures of the service of the calages', what='names')
+    c.eq(r['names'], ['chartDeliver', 'chartDeliveryPlan', 'chartTracks', 'chartTracksWithdraw', 'chartVerdict', 'chartVerdictUndo', 'chartWithdraw', 'chartWithdrawUndo'], 'the six gestures of the service of the calages and the two of the verdict of the tracks', what='names')
     api = open(ROOT / 'frame' / 'aerodb' / 'aerodb.js', encoding='utf-8').read()
-    c.eq([n for n in r['names'] if f"'{n}'" not in api], [], 'aerodb.js puts each of them in the API (lazily: the page of the reader can come later)', what='api')
+    listed = re.search(r"for \(const n of '([A-Za-z ]+)'", api).group(1).split(' ')      # the names, without the prefix `chart` (one line of aerodb.js, SOG-0960)
+    c.eq([n for n in r['names'] if n[len('chart'):] not in listed], [], 'aerodb.js puts each of them in the API (lazily: the page of the reader can come later)', what='api')
     c.eq((r['ok']['state'], r['ok']['repo'], r['ok']['toExport'], r['ok']['exported'], r['ok']['delivered'], r['ok']['localOnly'], r['ok']['entries'], r['ok']['dropped']), ('ok', True, 1, 0, 5, 2, [row, wd], {'local': 0, 'delivered': 0, 'export': 0}), 'a valid plan is read field for field', what='plan')
     c.eq(r['bad'], [k + ':refused' for k in bad], 'each invalid row refuses the whole answer', what='bad rows')
     c.eq(r['old'], ['ok', 2, False, 'refused'], 'the answer of a launcher older than the page (none of the three new fields) is read; one of the three alone is not a shape', what='older launcher')
@@ -5607,7 +5608,7 @@ def k1831(c):
         G.post(h, a if isinstance(a, bytes) else json.dumps(a).encode('utf-8'), data)
         return h.sent
 
-    c.eq(sorted(G.ACTIONS), ['deliver', 'set', 'undo', 'withdraw', 'withdraw-undo'], 'the closed list of verbs: the actions of base/charts-verdict, each writing one file of the charts folder', what='verbs')
+    c.eq(sorted(G.ACTIONS), ['deliver', 'set', 'tracks-set', 'tracks-withdraw', 'undo', 'withdraw', 'withdraw-undo'], 'the closed list of verbs: the actions of base/charts-verdict, each writing one file of the charts folder', what='verbs')
     # nothing in the channel starts a process, reaches the network, opens a PDF, runs git, or builds a name to call
     tree = {n: ast.parse(src(n)) for n in ('atomic_gestures.py', 'charts_verdict.py')}
     imports = {n: {a.name.split('.')[0] for x in ast.walk(t) if isinstance(x, (ast.Import, ast.ImportFrom)) for a in (x.names if isinstance(x, ast.Import) else [ast.alias(name=(x.module or ''))])} for n, t in tree.items()}
@@ -6255,7 +6256,7 @@ def k1845(c):
     got = json.loads(run.stdout)
     c.eq((got[0][1], got[1][1], got[2]), ({'ok': False, 'reason': 'unreadable'}, {'status': 409}, ['none', None]), str(got), what='vacTraces answer')
     api = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
-    c.ok("loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => window.AeroDBChartPages.gestures[k]" in api, '', 'the chart gestures load their file before they read it: the first one asked for does not throw', what='loaded first')
+    c.ok("loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => AeroDBChartPages.gestures['chart' + n]" in api, '', 'the chart gestures load their file before they read it: the first one asked for does not throw', what='loaded first')
 
 
 def _launcher_api(port):
@@ -6411,7 +6412,6 @@ def _k1846_turn(c, trouble):
                     if last.get('verb') == 'charts-build' and last.get('state') != 'running' and L.read_manifest(d.root)['tool'] == L.tool_print():
                         break
                     time.sleep(0.25)
-                print('DBG', str(last)[:600], flush=True)
                 c.eq((L.read_manifest(d.root)['tool'], last.get('verb'), last.get('state'), last.get('why') in ('keep-fresh', 'readers-changed')), (L.tool_print(), 'charts-build', 'done', True),
                      'read again at start, by the reading that the launcher queued itself', what='boot reread')
                 after, stale = cards()
@@ -7752,7 +7752,8 @@ def k1917(c):
     geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 200], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
     pages = [{'sha256': s1, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo}, {'sha256': s1, 'page': 2, 'state': 'current', 'genres': ['VAC'], 'georef': None},
              {'sha256': s2, 'page': 1, 'state': 'stale', 'genres': ['VAC'], 'georef': geo}, {'sha256': s3, 'page': 1, 'state': 'current', 'genres': ['IAC'], 'georef': geo},
-             {'sha256': s4, 'page': 1, 'state': 'current', 'genres': ['VACH'], 'georef': geo}]
+             {'sha256': s4, 'page': 1, 'state': 'current', 'genres': ['VACH'], 'georef': geo},
+             {'sha256': 'e' * 64, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo, 'tracks': 'bad'}, {'sha256': 'f' * 64, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo, 'tracks': 'good'}]
     script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";const asked=[];"
               "const mk=(id,pts)=>({id,segments:[pts]});"
               "const job=async b=>{asked.push(b.args.sha256.slice(0,1)+b.args.page);return b.args.sha256[0]==='d'?{ok:true,state:'none',traces:[]}:{ok:true,state:'ok',traces:[mk('t1',[[0,0],[100,200],[50,100]]),mk('far',[[0,0],[90000,0]]),mk('out',[[-10,100],[50,100]]),mk('t3',[[10,20],[30,40]])]}};"
@@ -7768,10 +7769,11 @@ def k1917(c):
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     got = json.loads(run.stdout)
     ok = got['ok']
-    c.eq((ok['state'], [(t['id'], t['page'], t['sha256']) for t in ok['traces']]), ('ok', [('t1', 1, s1), ('t3', 1, s1)]), 'the current calibrated pages of a VAC / VACH (the VACH page had none here): their tracks, the ones that leave the earth or the frame of the calage (a point beyond 5 % of the box) dropped whole', what='traces')
+    c.eq((ok['state'], [(t['id'], t['page'], t['sha256']) for t in ok['traces']]), ('ok', [('t1', 1, s1), ('t3', 1, s1), ('t1', 1, 'f' * 64), ('t3', 1, 'f' * 64)]), 'the current calibrated pages of a VAC / VACH (the VACH page had none here): their tracks, the ones that leave the earth or the frame of the calage (a point beyond 5 % of the box) dropped whole', what='traces')
     c.eq(ok['traces'][0]['segments'], [[[1.0, 48.0], [2.0, 49.0], [1.5, 48.5]]], 'the corners of the calage: (0, 0) → (1, 48), (100, 200) → (2, 49), the middle → the middle', what='coordinates')
     c.eq(sorted(ok['traces'][0]), ['id', 'page', 'segments', 'sha256'], 'a track found carries no kind, no hand, no aircraft: nothing is guessed', what='fields')
-    c.eq(got['asked'], ['a1', 'd1'], 'only the current calibrated pages of a VAC are asked of the launcher', what='asked')
+    c.eq(got['asked'], ['a1', 'd1', 'f1'], 'only the current calibrated pages of a VAC are asked of the launcher; a page whose tracks the pilot judged wrong is not (SOG-0960)', what='asked')
+    c.eq([(t['sha256'][0], t.get('judged')) for t in ok['traces']], [('a', None), ('a', None), ('f', 'good'), ('f', 'good')], 'the tracks of a page judged right come marked `judged: good`, the others carry no mark', what='judged')
     c.eq([got[k]['state'] for k in ('none', 'busy', 'bad', 'absent', 'paired', 'nocal', 'badicao')], ['none', 'busy', 'refused', 'absent', 'paired', 'none', 'refused'], 'every state is told apart; no calage, nothing', what='states')
 
 
@@ -7821,3 +7823,87 @@ def k1918(c):
     finally:
         D.ROOT = saved
         d.close()
+
+
+@case('K1919', 'The pilot judges the tracks found on a page, apart from the calage (SOG-0960, slice A: the verdict, not the export): `base/charts-verdict { action: tracks-set | tracks-withdraw, sha256, page, icao, verdict: good | bad }`, '
+      'one per page in a file of its own, on the atomic channel (never refused for a reading in the background); the card, the page verb and `vacFound` say it: good → drawn as reviewed, bad → not served; '
+      'no verdict of the calage commands it and none is commanded by it, and a VAC edited again (another hash) inherits nothing', 'K', tags=('chart-pages',), static=True,
+      rule='The user (18 Dec 2026): « un jugement tracés bons / tracés faux dans maintenance »; the ergonomist: closed good | bad, independent of the calage, written beside the verdict of the page (sha256, page)')
+def k1919(c):
+    import shutil
+    import subprocess
+    A = _mod()
+    RJ = _verbs()
+    import atomic_gestures as AG
+    import charts_delivery as D
+    import charts_tracks as T
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, check_read = RJ.REGISTRY[('base', 'charts')]
+    c.eq(sorted(a for a in AG.ACTIONS if a.startswith('tracks-')), ['tracks-set', 'tracks-withdraw'], 'the two gestures are on the atomic channel: never behind a reading in the background', what='channel')
+    s = sha('trk')
+    good = {'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'}
+    c.eq([check(x) for x in (good, {**good, 'verdict': 'bad'}, {k: v for k, v in good.items() if k != 'verdict'} | {'action': 'tracks-withdraw'})], [good, {**good, 'verdict': 'bad'}, {'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA'}],
+         'the arguments: exactly { action, sha256, page, icao, verdict? }, verdict good | bad, none on a withdrawal', what='args')
+    c.eq([check(x) for x in ({**good, 'verdict': 'manual'}, {**good, 'verdict': 'not-a-map'}, {**good, 'print': 'a' * 64}, {**good, 'page': 0}, {**good, 'page': True}, {**good, 'icao': 'lfxa'}, {**good, 'sha256': 'x'},
+                             {k: v for k, v in good.items() if k != 'verdict'}, {'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})], [None] * 9,
+         'a word of the calage, a key more or less, a bad page, a bad code: refused', what='refused')
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        mk = lambda sha_, page, **kw: entry(A, **{'sha256': sha_, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000, **kw})  # noqa: E731
+        pages = [mk(s, 1), mk(s, 2), mk(sha('other'), 1), mk(sha('iac'), 1, genres=['IAC'])]
+
+        def build(rows):
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(raw(A, document(A, sorted(rows, key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+        build(pages)
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        shown = lambda icao='LFXA': {(p['sha256'], p['page']): p.get('tracks') for p in read(_Job(), {'action': 'page', 'icao': icao}, {'data': d.root})['pages']}  # noqa: E731
+        c.eq(set(shown().values()), {None}, 'no verdict of the tracks: no mark anywhere', what='none')
+        r = ask(good)
+        c.eq((r.get('ok'), r['card']['tracks'], 'token' in r), (True, 'good', False), 'good: the card of the page says it, no token', what='good')
+        c.eq(shown()[(s, 1)], 'good', 'the page verb (what the Map reads) says it', what='page verb')
+        c.eq(shown()[(s, 2)], None, 'the other page of the same chart: nothing', what='other page')
+        r = ask({**good, 'verdict': 'bad'})
+        c.eq((r.get('ok'), r['card']['tracks']), (True, 'bad'), 'bad: the owner changes their mind on the same page', what='bad')
+        # independence: a verdict of the calage does not command the tracks, nor the other way round
+        card = next(k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards'] if (k['sha256'], k['page']) == (s, 1))
+        c.eq(card['tracks'], 'bad', 'the card of the queue carries it (closed list)', what='queue card')
+        r = ask({'action': 'set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'print': card['print'], 'verdict': 'good'})
+        c.eq((r.get('ok'), r['card']['status'], r['card'].get('tracks')), (True, 'verified', 'bad'), 'a calage « bon » leaves the verdict of the tracks as it was', what='calage does not command')
+        r = ask({'action': 'set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'print': next(k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards'] if (k['sha256'], k['page']) == (s, 1))['print'], 'verdict': 'bad'})
+        c.eq((r.get('ok'), r['card']['status'], r['card'].get('tracks')), (True, 'refused', 'bad'), 'a calage « faux » neither', what='calage bad')
+        c.eq(shown()[(s, 1)], 'bad', 'and the page verb still says it beside a page without calage', what='page without calage')
+        r = ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA'})
+        c.eq((r.get('ok'), r['card'].get('tracks'), r['card']['status']), (True, None, 'refused'), 'withdrawn: the mark goes, the verdict of the calage stays', what='withdraw')
+        c.eq(ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA'}), {'ok': False, 'reason': 'unknown'}, 'nothing to withdraw: said, nothing written', what='nothing')
+        # a VAC edited again (another hash) inherits nothing; an unknown page, another aerodrome, a chart that is not a VAC: refused
+        ask(good)
+        build([mk(sha('edited'), 1), mk(sha('edited'), 2)])
+        c.eq(set(shown().values()), {None}, 'the VAC edited again: no inheritance', what='edited')
+        build(pages)
+        c.eq(shown()[(s, 1)], 'good', 'the same VAC read again: the verdict is still there', what='back')
+        c.eq([ask({**good, **kw}) for kw in ({'page': 9}, {'icao': 'LFXB'}, {'sha256': sha('iac')})], [{'ok': False, 'reason': 'unknown'}] * 3, 'a page that is not one of this aerodrome\'s current VAC pages: unknown', what='unknown')
+        # the file: its own, canonical, never written over when it cannot be read
+        path = d.path(*A.FOLDER, T.NAME)
+        body = open(path, 'rb').read()
+        c.eq([(x['sha256'], x['page'], x['verdict']) for x in json.loads(body)['tracks']], [(s, 1, 'good')], 'the file holds one row per page, nothing about the calage', what='file')
+        open(path, 'wb').write(b'not json')
+        r = ask({**good, 'verdict': 'bad'})
+        c.eq((r.get('ok'), open(path, 'rb').read()), (False, b'not json'), 'a file that cannot be read is never replaced behind the owner\'s back', what='unreadable')
+        c.eq(set(shown().values()), {None}, 'and reads as no verdict', what='unread')
+        c.eq(check_read({'action': 'page', 'icao': 'LFXA'}), {'action': 'page', 'icao': 'LFXA'}, 'the page verb is as it was', what='verb')
+    finally:
+        D.ROOT = saved
+        d.close()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    out = _cp_run(c, "const e=x=>CP.accept({ok:true,present:true,built:'2026-12-18T08:48:40Z',pages:[{sha256:'" + s + "',page:1,aerodrome:'LFXA',genres:['VAC'],title:'t',titleFrom:'page',genreFrom:'review',state:'current',georef:null,...x}]},'LFXA');"
+                    "const r=[undefined,'good','bad','odd',true].map(v=>{const o=e(v===undefined?{}:{tracks:v});return [o.state,o.pages?.[0]?.tracks??null];});return r;")
+    c.eq(out, [['ok', None], ['ok', 'good'], ['ok', 'bad'], ['refused', None], ['refused', None]], 'the page of the frame takes `tracks` good | bad and nothing else', what='frame page')

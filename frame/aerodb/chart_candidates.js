@@ -110,7 +110,10 @@
     if (!r || r.state !== 'ok' || !Array.isArray(r.pages)) return {
       state: r?.state === 'absent' ? 'absent' : r?.state === 'busy' ? 'busy' : 'unavailable'
     };
-    const pages = r.pages.filter(p => p.state === 'current' && p.georef?.corners && p.georef.box && ['VAC', 'VACH'].some(k => p.genres
+    // le verdict du pilote sur les tracés de la page (SOG-0960) : « faux » = rien n'est servi, « bon » = servis comme relus (`judged: 'good'`) ; le calage reste jugé à part
+    const pages = r.pages.filter(p => p.state === 'current' && p.tracks !== 'bad' && p.georef?.corners && p.georef.box && ['VAC',
+        'VACH'
+      ].some(k => p.genres
         ?.includes(k))).slice(0, MAX_PAGES),
       traces = [];
     let busy = false;
@@ -126,7 +129,10 @@
           id: t.id,
           page: p.page,
           sha256: p.sha256,
-          segments
+          segments,
+          ...(p.tracks === 'good' ? {
+            judged: 'good'
+          } : {})
         });
       }
     }

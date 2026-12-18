@@ -3904,8 +3904,8 @@
       const here = launcher ? launcher.info() : await Promise.resolve(window.FrameData?.launcher?.detect?.()).catch(() => null);
       if (here) lnmperf().then(c => c.start()).catch(() => {});
     }, 1500);
-    for (const k of ['chartVerdict', 'chartVerdictUndo', 'chartDeliveryPlan', 'chartDeliver', 'chartWithdraw', 'chartWithdrawUndo']) api[
-      k] = x => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => window.AeroDBChartPages.gestures[k](chartsJob, x, launcher));
+    for (const n of 'Verdict VerdictUndo DeliveryPlan Deliver Withdraw WithdrawUndo Tracks TracksWithdraw'.split(' ')) api['chart' + n] =
+      x => loadOwn('chart_pages.js', 'AeroDBChartPages').then(() => AeroDBChartPages.gestures['chart' + n](chartsJob, x, launcher));
     return api;
   }
 
