@@ -115,7 +115,7 @@ Wenn « Construire » endet oder ein Download (Verfahren, VAC, ein Flugplatz) mi
 
 <a id="data-vfr-stopped"></a>**„Herunterladen angehalten“ oder „unterbrochen“, unter VFR-Punkte.** Wenn das letzte Herunterladen der VAC-Karten unterwegs stehen geblieben ist, sagt das Panel es unter dem Zyklus: „angehalten“, wenn Sie es selbst angehalten haben, „unterbrochen“, wenn der Launcher ohne Sie stehen geblieben ist, mit der Zahl der Karten, die schon im Cache liegen, von den erwarteten. Die bereits heruntergeladenen Karten bleiben erhalten: „Herunterladen“ holt nur die übrigen. Die Zeile verschwindet, wenn alle Karten da sind oder ein Herunterladen bis zum Ende läuft.
 
-<a id="data-vfr-arrival"></a>**Eine eintreffende VAC baut ihre VFR-Punkte.** Wenn Sie eine VAC öffnen (oder ein Herunterladen welche ablegt), baut der Launcher die VFR-Punkte dieses Flugplatzes selbst im Hintergrund, wie „Erstellen“ es für alle Karten täte: höchstens zehn Flugplätze auf einmal, mit einer lokalen Speicherung unter Ihrem Kürzel (nie gesendet: das übernimmt die Synchronisierung). Er weicht jeder Ihrer Handlungen und setzt danach fort. Eine unlesbare Karte wird beiseitegelegt, ohne die anderen aufzuhalten, bis ihre Datei sich ändert. Ohne bekanntes Kürzel auf diesem Rechner wird nichts gebaut.
+<a id="data-vfr-arrival"></a>**Eine eintreffende VAC baut ihre VFR-Punkte.** Wenn Sie eine VAC öffnen (oder ein Herunterladen welche ablegt), baut der Launcher die VFR-Punkte dieses Flugplatzes selbst im Hintergrund, wie „Erstellen“ es für alle Karten täte: ein einziger Auftrag für alle eingetroffenen Karten (ein Flugplatz, wenn Sie eine Karte geöffnet haben, alle, die ein Herunterladen abgelegt hat), mit einer einzigen lokalen Speicherung am Ende unter Ihrem Kürzel (nie gesendet: das übernimmt die Synchronisierung). Während der Berechnung wird nichts geschrieben. Er weicht jeder Ihrer Handlungen und setzt danach fort. Eine unlesbare Karte wird beiseitegelegt, ohne die anderen aufzuhalten, bis ihre Datei sich ändert. Ohne bekanntes Kürzel auf diesem Rechner wird nichts gebaut.
 
 <a id="data-aircraft-sheets"></a>**Die veröffentlichten Datenblätter der Fluggesellschaft.** Unter den Luftfahrzeugen kopiert „Veröffentlichen" die Datenblätter der Fluggesellschaft in das Datenrepository. Es berechnet zuerst einen Plan, ohne etwas zu ändern, und stellt dann eine einzige Frage (zu kopierende Datenblätter, zu entfernende Datenblätter, Gesamtgröße); wenn Sie zustimmen, geschehen Kopieren, Commit und Senden in einem Zug. Es braucht Ihr Kürzel (Einstellungen › Identität); ohne es meldet der Bildschirm das und nichts wird gesendet. Gibt es nichts zu kopieren oder zu entfernen: „Nichts zu veröffentlichen".
 
@@ -149,7 +149,7 @@ Wenn « Construire » endet oder ein Download (Verfahren, VAC, ein Flugplatz) mi
 - **Ohne Starter**: Der Bildschirm wird genauso gelesen; er zeigt, was veröffentlicht ist.
 - **Ein Lesevorgang schlägt fehl**: Der Abschnitt sagt es in einer Zeile, der Rest des Bildschirms wird gezeichnet.
 
-<!-- fr: 12ebb4932899 -->
+<!-- fr: eb1db12d8c0e -->
 
 <!-- chapter: aircraft -->
 # Luftfahrzeuge

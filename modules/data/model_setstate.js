@@ -79,11 +79,14 @@ export function setStateOf(set, final) {
     };
   }
   if (!STATES.includes(r.state)) return null;
-  const reasons = reasonsOf(set, r.reasons);
+  const reasons = reasonsOf(set, r.reasons),
+    // SOG-0952 (les mots de l'ergonome) : des points VFR construits pour une partie des terrains seulement, sans autre reste, ne sont pas « à faire » : sur un poste à la demande c'est l'état normal, dit en un compte gris
+    onDemand = set === 'vfr' && r.state === 'stale' && reasons.length > 0 && reasons.every(x => x.code === 'partial'),
+    todo = (r.state === 'stale' || r.state === 'missing') && !onDemand;
   return {
     set,
-    state: r.state === 'stale' || r.state === 'missing' ? 'todo' : r.state,
-    n: r.state === 'stale' || r.state === 'missing' ? Math.max(1, reasons.length) : 0,
+    state: todo ? 'todo' : onDemand ? 'up-to-date' : r.state,
+    n: todo ? Math.max(1, reasons.length) : 0,
     reasons,
     cycle: dayIso(r.cycle),
     ...(set === 'vfr' && dayIso(r.viewer) ? {

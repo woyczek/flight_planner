@@ -18168,6 +18168,36 @@ def a512(c):
     c.check_errors()
 
 
+@case('K1933', 'Settings › Travaux du lanceur: the queued vfr/build of an arrival says « Construire les points VFR de 1 terrain — sa VAC vient d’arriver » and, for a download, « … de 454 terrains — leur VAC vient d’arriver » (capture, invented data)', 'K',
+      langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('settings', 'launcher'),
+      rule='SOG-0953 (the ergonomist, 18 Dec 2026): the screenshot of the lines of the queue, one aerodrome then several')
+def k1933(c):
+    lang = c.lang
+    fix = {'ok': True, 'held': '', 'place': None, 'side': None, 'reads': [], 'locks': [], 'queue': [
+        {'id': 'q1', 'set': 'vfr', 'verb': 'build', 'args': {'cycle': '2026-11-26'}, 'age': 40, 'author': 'ABC', 'screen': '', 'why': 'vac-arrived', 'n': 1, 'tries': 0, 'stop': 'clean', 'effect': 'nothing-undone'},
+        {'id': 'q2', 'set': 'vfr', 'verb': 'build', 'args': {'cycle': '2026-11-26'}, 'age': 70, 'author': 'ABC', 'screen': '', 'why': 'vac-arrived', 'n': 454, 'tries': 0, 'stop': 'clean', 'effect': 'nothing-undone'}]}
+    status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = status if u.path.endswith('/__setup/status') else fix if u.path.endswith('/__setup/regen/list') else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"jobs\"]')", timeout=15000, what='the card of the jobs')
+    c.js("() => { const k = document.querySelector('[data-card=\"jobs\"]'), g = k.closest('details'); if (g) g.open = true; k.scrollIntoView() }")
+    c.until("document.querySelectorAll('[data-card=\"jobs\"] .f-job').length === 2", timeout=15000, what='the two lines of the queue')
+    want = {'fr': [('Construire les points VFR de 1 terrain', 'sa VAC vient d’arriver'), ('Construire les points VFR de 454 terrains', 'leur VAC vient d’arriver')],
+            'en': [('Build the VFR points of 1 aerodrome', 'its VAC has just arrived'), ('Build the VFR points of 454 aerodromes', 'their VAC has just arrived')],
+            'de': [('VFR-Punkte von 1 Flugplatz aufbauen', 'seine VAC ist gerade eingetroffen'), ('VFR-Punkte von 454 Flugplätzen aufbauen', 'ihre VAC ist gerade eingetroffen')],
+            'es': [('Construir los puntos VFR de 1 aeródromo', 'su VAC acaba de llegar'), ('Construir los puntos VFR de 454 aeródromos', 'su VAC acaba de llegar')]}[lang]
+    rows = c.js("[...document.querySelectorAll('[data-card=\"jobs\"] .f-job')].map(li => [...li.querySelectorAll('.f-job-txt > *')].map(x => x.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()))")
+    c.eq([[r[0].split(' — ')[0], r[1].split(' · ')[-1]] for r in rows], [list(w) for w in want], 'the two lines of the queue: the verb first, the count, the cause', what='lines')
+    c.js("() => document.querySelector('[data-card=\"jobs\"] .f-job').scrollIntoView({ block: 'center' })")
+    c.shot(f'K1933_{c.width}_{lang}_travaux_du_lanceur.png')
+    c.check_errors()
+
+
 @case('A513', 'Settings › Travaux du lanceur (SOG-0916): with a launcher on this workstation a card lists what the launcher does (the place, the side, the reads, the locks, the entries set aside), its line in the « State » card says the sum; the « × » of a clean job asks a question that says the consequence, the one of a late job asks for the stop at once, a job that cannot be cut has none; « Cancel all » says the count and what stays; the author is sent in every cancel; a launcher that does not give the list, or a paired device, shows nothing',
       'A', langs4=True, designs=('standard',), screens=True, phone=True, night=True, tags=('settings',),
       rule='SOG-0916 (the ergonomist, 11 Dec 2026; BUGS contract §1 to §6): the list is read every 3 s while the card is on screen; the stop is cooperative (the screen reads the list again, « stop asked » comes from it); the fields of the list are shown escaped; the card is in the group « Device » and the line of the State card leads to it')
@@ -20926,6 +20956,29 @@ def k1758(c):
     c.eq(got['changed'], say, 'the cause of a reading queued after an update', what='readers-changed')
     c.ok(got['fresh'] and got['fresh'] != say, got['fresh'], 'the other cause keeps its own words')
     c.eq(got['unknown'], '', 'a code out of the closed list writes nothing', what='unknown')
+
+
+@case('K1932', 'A vfr/build queued because the VAC of some aerodromes just arrived says how many and why (cause vac-arrived + n): « Construire les points VFR de {n} terrains — leur VAC vient d’arriver », singular and plural, the four languages; without a count nothing', 'K',
+      langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'launcher'),
+      rule='the ergonomist (18 Dec 2026, SOG-0953): the line of the queue on the form of `downloaded`, the verb first; his « (s) » form was refused')
+def k1932(c):
+    one, many = {'fr': (('Construire les points VFR de 1 terrain', 'sa VAC vient d’arriver'), ('Construire les points VFR de 454 terrains', 'leur VAC vient d’arriver')),
+                 'en': (('Build the VFR points of 1 aerodrome', 'its VAC has just arrived'), ('Build the VFR points of 454 aerodromes', 'their VAC has just arrived')),
+                 'de': (('VFR-Punkte von 1 Flugplatz aufbauen', 'seine VAC ist gerade eingetroffen'), ('VFR-Punkte von 454 Flugplätzen aufbauen', 'ihre VAC ist gerade eingetroffen')),
+                 'es': (('Construir los puntos VFR de 1 aeródromo', 'su VAC acaba de llegar'), ('Construir los puntos VFR de 454 aeródromos', 'su VAC acaba de llegar'))}[c.lang]
+    c.open('hello')
+    c.until('!!window.FrameJobsView', timeout=20000, what='the jobs view')
+    got = c.js("""lang => { const t = (v, o) => { const s = Array.isArray(v) ? v[Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang))] : v
+          return typeof s === 'string' ? s.replace('{n}', o?.n) : s }
+        const line = (key, extra) => { const j = FrameJobsView.accept({ ok: true, [key]: key === 'queue' ? [{ id: 'q1', set: 'vfr', verb: 'build', age: 5, ...extra }]
+          : { id: 'r1', set: 'vfr', verb: 'build', age: 5, background: true, ...extra } })
+          const l = FrameJobsView.view(j, { t, lang }).lines[0]; return [l.name, l.by] }
+        return { one: line('queue', { why: 'vac-arrived', n: 1 }), many: line('place', { why: 'vac-arrived', n: 454 }), none: line('queue', { why: 'vac-arrived' }),
+                 zero: line('queue', { why: 'vac-arrived', n: 0 }), plain: line('queue', {}) } }""", c.lang)
+    c.eq(got['one'], list(one), 'one aerodrome: the singular', what='one')
+    c.eq(got['many'], list(many), 'several: the count and the plural, on the running job too', what='many')
+    c.eq([got['none'], got['zero']], [got['plain'], got['plain']], 'no count: nothing is written', what='no count')
+    c.check_errors()
 
 
 @case('K1759', 'A chart reading queued because charts were just downloaded says how many and why (cause downloaded + n): singular and plural, the four languages; without a count nothing', 'K',

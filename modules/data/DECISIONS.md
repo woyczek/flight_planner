@@ -700,10 +700,14 @@ in `docs/technique/V3_DONNEES_REGENERATION.md`; the dedicated phone application 
   each operation, a refusal retried like the other reads, a failed read never retried in a loop) and `model_setstate.js` (the pure part: closed
   lists of states and reason codes, integers bounded, the launcher's text never shown). The launcher's state REPLACES the deduction in
   `chain.js` `setStateOf` (so « Tout mettre à jour » and the line agree) and in `screen.js` `foldView`, with the reasons in words (`TX.ss`: « LF :
-  téléchargé, pas construit », « incomplet : 12 sur 40 »); `n/a` (an EAD State, one aerodrome at a time) falls back to the old line; a launcher
+  téléchargé, pas construit », « 12 sur 40 terrains construits »); `n/a` (an EAD State, one aerodrome at a time) falls back to the old line; a launcher
   without the verb is not asked and keeps the old deduction. `proc/status` is asked for the States ticked, else for all those of the list (60 at
   most). Case L131 (red before: the lines said the datasets' words). Not done: the weather and the sources lines (no verb for them), and the part
   of the SOG-0119 title that is not the launcher's (suite update, workstation backup, folders, fleet in Maintenance: the user's question).
+- **SOG-0952 / SOG-0953 (the ergonomist, 18 Dec 2026): the VFR points built for part of the aerodromes are not « to do ».** On a workstation that
+  works on demand (a VAC opened by a click builds its own points) the normal state is « some aerodromes built »: `model_setstate.js` turns a
+  `vfr/status` whose only reason is `partial` into `up-to-date` (no orange, no dot, not counted by « Tout mettre à jour »), and `foldView` says it
+  as a grey count, « 12 sur 40 terrains construits » (`k: 'count'`). `older-than-cycle` and `unknown-cycle` still make the set « à faire ».
 - **13 Nov 2026 — SOG-0318: the sheet of a country says ONE thing to do now and nothing under it contradicts it** (the user, the real shape of
   « c'est toujours le cas »: Portugal said « À reconstruire », its source « ✓ fait » and « Prise seule par le lanceur : rien à déposer », then « Ce
   pays attend un fichier : prenez-le d'abord »). Cause: the launcher lists NAV Portugal as `kind: download` (it reads the site), so `base/cycle`

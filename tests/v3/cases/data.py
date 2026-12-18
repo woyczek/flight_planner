@@ -9995,7 +9995,12 @@ def l131(c):
     pr, vf, ac = line('proc'), line('vfr'), line('aircraft')
     lf = tx('modules/data/model_sets.js', 'LF', lang, after='export const BULK_NAMES')   # SOG-0428: the NAME of the State, never its code
     c.eq([pr[0], pr[1], norm(pr[2])], ['todo', 'not-built', norm(todo.replace('{w}', f'{lf} : ' + SS('not-built')))], 'Procédures: the one State the workstation has not built is named, with its reason; K (up to date) and LO (one aerodrome at a time) are not', what='proc line')
-    c.eq([vf[0], vf[1], norm(vf[2])], ['todo', 'partial', norm(todo.replace('{w}', SS('partial').replace('{n}', '28').replace('{of}', '454')))], 'Points VFR: incomplete, 12 of 40', what='vfr line')
+    c.eq([vf[0], vf[1], norm(vf[2])], ['count', 'partial', norm(SS('partial').replace('{n}', '28').replace('{of}', '454'))], 'Points VFR: a neutral count, 12 of 40 built (SOG-0952: never « à faire », never « incomplet »)', what='vfr line')
+    c.eq(c.js("(() => { const s = document.querySelector('[data-body] > details.f-group[data-group=vfr] > summary'); const a = s.querySelector('[data-attn]'); return [!a || a.hidden, getComputedStyle(s.querySelector('.d-fstate')).color === getComputedStyle(s.querySelector(':scope > span')).color] })()"),
+         [True, False], 'no dot on the fold, and the count is grey (not the colour of the title, not the amber of « à faire »)', what='vfr tone')
+    if c.width in (390, 1280):
+        c.js("() => document.querySelector('[data-body] > details.f-group[data-group=proc]').scrollIntoView({ block: 'start' })")
+        c.shot(f'L131_vfr_count_{c.width}_{lang}.png')      # SOG-0952: the grey count, invented data
     c.eq([ac[0], norm(ac[2])], ['ok', norm(ok_w)], 'Aéronefs: up to date', what='aircraft line')
     reads = sorted(r[0] for r in st.get('setstate_reads', []))
     c.eq(reads[:3], ['aircraft', 'proc', 'vfr'], 'one read-only job per set, nothing else asked of the launcher', what='reads')
@@ -19300,8 +19305,8 @@ def l1306(c):
         held['world'] = world
         world['zs']['nl'] = _zst('never-built', {'code': 'source-missing', 'source': 'lvnl'}, buildable=False)
 
-    # the Points VFR are incomplete (as in L131): a SECOND set has something to do, so « Tout mettre à jour » is the chain and not the update of the base
-    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'partial', 'have': 28, 'expected': 454}], 'cached': {'have': 28, 'expected': 454, 'remaining': 426}}
+    # the Points VFR are of an older cycle (SOG-0952: « some built » alone is no more to do): a SECOND set has something to do, so « Tout mettre à jour » is the chain and not the update of the base
+    vfr = {'ok': True, 'cycle': '2026-10-29', 'state': 'stale', 'reasons': [{'code': 'older-than-cycle', 'count': 28}], 'cached': {'have': 454, 'expected': 454, 'remaining': 0}, 'built': {'total': 28, 'atCycle': 0, 'older': 28, 'unknown': 0}}      # SOG-0952: « some terrains built » alone is no more « à faire »; points of an older cycle are
     setstate = {'vfr': vfr}
     st = _l102_open(c, extra_verbs=['base/package', 'base/package-plan', 'vfr/status', 'vfr/fetch', 'vfr/build'], setstate=setstate, world_tweak=world_tweak, today=_WORLD_DAY)
     holder['st'] = st

@@ -35,7 +35,9 @@ REPORT_VFR = os.path.join(TOOLS, 'report-vfr')
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 ICAO = re.compile(r'LF[A-Z0-9]{2}')
 MAX_ICAOS = 800
-ARRIVALS_MAX = 10      # SOG-0953 : les terrains d'UN travail lancé par le lanceur après l'arrivée de cartes (de quoi tenir dans un paquet de lecture : la cession à un geste reste courte)
+ARRIVALS_MAX = MAX_ICAOS      # SOG-0953 : un travail et un commit par arrivée (un clic : un terrain ; un téléchargement : tous les terrains arrivés), jamais plus que le contrôle des arguments n'en accepte
+CHUNK = 25      # SOG-0953 : la compilation d'une arrivée va par paquets de 25 terrains (un paquet de lecture de pdf_guard) ; entre deux paquets le travail lit la cession ; rien n'est écrit avant la fin
+_COMPILED = {}      # SOG-0953 : { (cycle, OACI) : (file_stamp, terrain compilé) } ce qu'une compilation cédée a déjà fait : la reprise ne refait que le reste ; vidé à l'écriture (borné : ARRIVALS_MAX × 2)
 PAUSE = 0.3  # s entre deux demandes au SIA
 MIN_GAP = {('vfr', 'fetch'): 30}
 
@@ -332,7 +334,7 @@ def after_job(jobs, job):
             same = waiting['args'].get('cycle') == cycle and isinstance(waiting['args'].get('icaos'), list)
             waiting['args'] = {'cycle': cycle, 'icaos': sorted(set(icaos) | (set(waiting['args']['icaos']) if same else set()))[:ARRIVALS_MAX]}
         else:
-            jobs.queue.append({'key': nxt, 'args': {'cycle': cycle, 'icaos': icaos}, 'author': author, 'tries': 0, 'born': jobs.clock(), 'origin': '', 'why': 'other', 'screen': ''})
+            jobs.queue.append({'key': nxt, 'args': {'cycle': cycle, 'icaos': icaos}, 'author': author, 'tries': 0, 'born': jobs.clock(), 'origin': '', 'why': 'vac-arrived', 'screen': ''})
         jobs._save()
 
 
@@ -346,6 +348,42 @@ def _snapshot(data, p):
         except OSError:
             out[rel] = None
     return out
+
+
+def _compile_arrival(job, vfr_core, folder, texts, cycle, only, prefetch, data):
+    """SOG-0953 : la compilation des terrains d'une arrivée, par paquets de CHUNK, sans rien écrire : entre deux paquets la cession à un geste est lue (rend None : rien n'est perdu, les terrains compilés restent en
+    mémoire et la reprise ne refait que le reste ; le texte des cartes est de plus gardé sur le disque par empreinte). Rend le résultat de compile_corpus pour l'ensemble."""
+    key = lambda k: (cycle, k)
+    todo = [k for k in sorted(only) if _COMPILED.get(key(k), (None,))[0] != file_stamp(data, cycle, k)]
+    errors, interp = [], os.path.join(REPORT_VFR, 'interpretations')
+    if len(_COMPILED) > 2 * ARRIVALS_MAX:
+        _COMPILED.clear()
+    for i in range(0, len(todo), CHUNK):
+        if job.cancelled():
+            return None
+        part = todo[i:i + CHUNK]
+        got = vfr_core.compile_corpus(folder, texts, interp, source_airac=cycle, prefetch=prefetch, only=set(part))
+        errors += got.get('errors') or []
+        for ad in got.get('aerodromes') or []:
+            _COMPILED[key(ad['icao'])] = (file_stamp(data, cycle, ad['icao']), ad)
+        _COMPILED[key('')] = (None, {k: v for k, v in got.items() if k not in ('aerodromes', 'errors')})      # l'en-tête (version, date, cycle) du dernier paquet
+        job.step('compilation', min(i + CHUNK, len(todo)), len(todo), 'aerodromes')
+    if job.cancelled():
+        return None
+    ads = [_COMPILED[key(k)][1] for k in sorted(only) if key(k) in _COMPILED]
+    head = _COMPILED.get(key(''), (None, {}))[1]
+    return {**head, 'aerodromes': ads, 'errors': errors, 'summary': {**(head.get('summary') or {}), 'aerodromes': len(ads), 'errors': len(errors)}}
+
+
+def _unstage(ctx, data, rels):
+    """L'index remis comme avant pour ces chemins (un commit échoué après un `git add` réussi les y laisserait en attente) : mêmes garde-fous que commit_outputs (chemins littéraux, borne, pas pendant une fusion)."""
+    git = ctx.get('git_cmd')
+    if not git or not rels or not os.path.isdir(os.path.join(data, '.git')) or os.path.exists(os.path.join(data, '.git', 'MERGE_HEAD')):
+        return
+    try:
+        subprocess.run(git('-C', data, 'reset', '-q', '--', *rels), capture_output=True, timeout=60, env=dict(ctx.get('git_env', dict)(), GIT_LITERAL_PATHSPECS='1'))
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def _restore(data, snap):
@@ -406,9 +444,10 @@ def build(job, args, ctx):
             stats['fonts'] += 1 if res.get('fonts') else 0
             out[path] = [{'pdfPage': n, 'text': t} for n, t in enumerate(res['texts'], 1)]
         return out
-    compiled = vfr_core.compile_corpus(folder, text_dir(data, cycle), os.path.join(REPORT_VFR, 'interpretations'), source_airac=cycle, prefetch=prefetch, **({'only': only} if only else {}))
+    compiled = _compile_arrival(job, vfr_core, folder, text_dir(data, cycle), cycle, only, prefetch, data) if only else \
+        vfr_core.compile_corpus(folder, text_dir(data, cycle), os.path.join(REPORT_VFR, 'interpretations'), source_airac=cycle, prefetch=prefetch)
     job.log(fonts_line(stats['read'], stats['fonts']))
-    if job.cancelled():
+    if compiled is None or job.cancelled():
         view.set(state='cancelled')
         return {'ok': False, 'cycle': cycle, 'reason': 'cancelled'}
     failed = [{'item': e.get('icao', '?'), 'error': str(e.get('error', ''))[:200]} for e in compiled.get('errors') or []]
@@ -428,23 +467,31 @@ def build(job, args, ctx):
                 'summary': p['summary']}
     view.set(done=2)
     job.step('écriture', 2, 3, 'steps')
-    if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
-        view.set(state='failed', error='merge-pending')
-        return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'failed': [], 'summary': p['summary']}
-    snap = _snapshot(data, p) if auto else None
-    vfr_import.write(p, data)
     s = p['summary']
     part = f", en partie : {s.get('compiled', 0)} compilé(s) au cycle {cycle}, {s.get('kept', 0)} gardé(s) d'un cycle antérieur ou inconnu" if not complete else ''
-    if auto:
-        codes = sorted(only)
-        said = ', '.join(codes[:5]) + (f' et {len(codes) - 5} autre(s)' if len(codes) > 5 else '')
-        c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f'Points VFR de {said} (VAC arrivée), cycle {cycle} ({job.author})')
-        if c.get('commit') is None and not str(c.get('warning') or '').startswith('nothing changed'):      # le commit n'a pas eu lieu : jamais un dossier laissé modifié
-            _restore(data, snap)
-            view.set(state='failed', error='commit')
-            return {'ok': False, 'cycle': cycle, 'reason': 'commit-failed', 'failed': [], 'summary': s, 'message': str(c.get('warning') or '')[:200]}
-    else:
-        c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f"Points VFR des VAC, cycle {cycle} : {s.get('aerodromes', '?')} terrain(s){part} ({job.author or '?'})")
+    try:
+        with regen_jobs.shielded(job):      # SOG-0953 (Sécurisation E) : l'écriture, le commit et la restauration ne sont pas coupés : une cession attend leur fin (jamais un geste qui lit un dossier à moitié écrit)
+            if regen_jobs.merge_pending(ctx):  # rien n'est écrit dans data/ tant qu'une fusion y attend
+                view.set(state='failed', error='merge-pending')
+                return {'ok': False, 'cycle': cycle, 'reason': 'merge-pending', 'failed': [], 'summary': p['summary']}
+            snap = _snapshot(data, p) if auto else None
+            vfr_import.write(p, data)
+            if auto:
+                codes = sorted(only)
+                said = ', '.join(codes[:5]) + (f' et {len(codes) - 5} autre(s)' if len(codes) > 5 else '')
+                c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f'Points VFR de {said} (VAC arrivée), cycle {cycle} ({job.author})')
+                if c.get('commit') is None and not str(c.get('warning') or '').startswith('nothing changed'):      # le commit n'a pas eu lieu : jamais un dossier laissé modifié, ni dans l'index (Sécurisation F)
+                    _restore(data, snap)
+                    _unstage(ctx, data, sorted(snap))
+                    view.set(state='failed', error='commit')
+                    return {'ok': False, 'cycle': cycle, 'reason': 'commit-failed', 'failed': [], 'summary': s, 'message': str(c.get('warning') or '')[:200]}
+            else:
+                c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f"Points VFR des VAC, cycle {cycle} : {s.get('aerodromes', '?')} terrain(s){part} ({job.author or '?'})")
+    except regen_jobs.Cancelled:      # cédé avant la première écriture : rien n'est écrit, ce qui est compilé reste pour la reprise
+        view.set(state='cancelled')
+        return {'ok': False, 'cycle': cycle, 'reason': 'cancelled'}
+    for k in only:
+        _COMPILED.pop((cycle, k), None)
     view.set(done=3, state='done')
     job.step('', 3, 3, 'steps')
     # complete faux : le cache ne couvre pas toute la base (missing : combien de cartes manquent) ; summary.cycles / unknown : combien de terrains par cycle publié

@@ -400,7 +400,7 @@ BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : u
 # La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
 # la vue d'un autre travail, ni dans le journal) ; sur tout autre verbe, un dry, une autre zone ou un non-booléen il est ignoré en silence : un travail ordinaire, jamais cédé.
 AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build'), ('vfr', 'build')}
-ARRIVALS_MAX = 10      # SOG-0953 : les terrains d'un vfr/build lancé après l'arrivée de cartes (regen/vfr.py ARRIVALS_MAX)
+ARRIVALS_MAX = 800      # SOG-0953 : les terrains d'un vfr/build lancé après l'arrivée de cartes : tous ceux qui sont arrivés, un seul travail et un seul commit (regen/vfr.py ARRIVALS_MAX = MAX_ICAOS)
 AUTO_NAT = {'zones': ['nat'], 'personal': [], 'fetch': True}
 
 

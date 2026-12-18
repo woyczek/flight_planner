@@ -699,6 +699,10 @@ function foldView(id, st) {
         w
       }),
       why: ls.reasons[0]?.code || ''
+    } : ls.set === 'vfr' && ls.reasons.some(x => x.code === 'partial') ? {
+      k: 'count',
+      word: reasonWord(ls.reasons.find(x => x.code === 'partial')),
+      why: 'partial'
     } : {
       k: 'ok',
       word: held ? `${tt(TX.d4.stOk)} · ${held}` : tt(TX.d4.stOk),
