@@ -435,3 +435,22 @@ export async function reduce(file, env = globalThis, limits = {}) {
     detail: 'encode'
   };
 }
+
+/** SOG-0968 : le PNG d'une photo DÉJÀ réduite (JPEG de `reduce`) : le presse-papiers n'écrit que du PNG. Rien n'est lu d'un fichier déposé : ce sont nos octets, ré-encodés. Rend un Blob 'image/png', ou null (un navigateur qui ne sait pas l'écrire rendrait autre chose : jamais accepté). */
+export async function toPng(bytes, type = 'jpeg', env = globalThis) {
+  const d = await decode(new env.Blob([bytes], {
+    type: `image/${type}`
+  }), env);
+  if (d.why) return null;
+  try {
+    const canvas = env.document.createElement('canvas');
+    canvas.width = d.w;
+    canvas.height = d.h;
+    canvas.getContext('2d').drawImage(d.bmp, 0, 0);
+    return await new Promise(res => canvas.toBlob(b => res(b && b.type === 'image/png' ? b : null), 'image/png'));
+  } catch {
+    return null;
+  } finally {
+    d.bmp.close?.();
+  }
+}

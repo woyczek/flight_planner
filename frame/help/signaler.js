@@ -87,6 +87,30 @@
     ghPublic: ['Le ticket est public : relisez-le avant de valider.', 'The ticket is public: read it again before you submit it.',
       'Das Ticket ist öffentlich: Lesen Sie es vor dem Absenden noch einmal.', 'La incidencia es pública: reléala antes de enviarla.'
     ],
+    // SOG-0968 : sans dépôt, UNE photo (le presse-papiers ne tient qu'une image) : elle est copiée au geste « Ouvrir un ticket GitHub », à coller dans le ticket
+    ghPhotoLabel: ['Une photo ou capture d’écran (facultative, une seule)', 'One photo or screenshot (optional, one only)',
+      'Ein Foto oder Screenshot (optional, nur eines)', 'Una foto o captura de pantalla (opcional, solo una)'
+    ],
+    ghPhotoMax: ['Une seule photo : retirez la première pour en joindre une autre.',
+      'One photo only: remove the first to attach another.',
+      'Nur ein Foto: Entfernen Sie das erste, um ein anderes anzuhängen.', 'Solo una foto: quite la primera para adjuntar otra.'
+    ],
+    ghPhotoBad: ['Photo refusée : {name} (une image seulement).', 'Photo refused: {name} (an image only).',
+      'Foto abgelehnt: {name} (nur ein Bild).', 'Foto rechazada: {name} (solo una imagen).'
+    ],
+    ghPublicPhoto: ['Le ticket et sa photo sont publics : relisez-les avant de valider.',
+      'The ticket and its photo are public: read them again before you submit.',
+      'Das Ticket und sein Foto sind öffentlich: Lesen Sie beides vor dem Absenden noch einmal.',
+      'La incidencia y su foto son públicas: relea ambas antes de enviar.'
+    ],
+    ghPhotoCopied: ['Photo copiée : collez-la dans le ticket (Ctrl+V).', 'Photo copied: paste it into the ticket (Ctrl+V).',
+      'Foto kopiert: Fügen Sie es in das Ticket ein (Strg+V).', 'Foto copiada: péguela en la incidencia (Ctrl+V).'
+    ],
+    ghPhotoNot: ['La photo ne part pas avec le ticket : ajoutez-la à la main sur GitHub.',
+      'The photo does not go with the ticket: add it by hand on GitHub.',
+      'Das Foto geht nicht mit dem Ticket mit: Fügen Sie es auf GitHub von Hand hinzu.',
+      'La foto no sale con la incidencia: añádala a mano en GitHub.'
+    ],
     ghCopy: ['Copier le signalement', 'Copy the report', 'Meldung kopieren', 'Copiar el informe'],
     ghCopied: ['Signalement copié.', 'Report copied.', 'Meldung kopiert.', 'Informe copiado.'],
     ghNoCopy: ['Copie impossible : sélectionnez le texte et copiez-le.', 'Could not copy: select the text and copy it.',
@@ -1290,8 +1314,8 @@ ${full}`, MAX_TEXT) : full
         <p class="f-muted" data-shotsinfo hidden></p>
         <p class="f-muted" id="sgGhWhy" data-gh-why>${esc(t(T.ghOff))}</p>
         <div class="f-row" data-sendrow hidden><button type="submit" class="primary" data-send aria-describedby="sgGhWhy" disabled>${esc(t(T.send))}</button> <span class="f-muted" data-why></span></div>
-        <div data-gh><div class="f-row"><button type="button" data-gh-open aria-describedby="sgGhWhy" disabled>${esc(t(T.ghOpen))}</button></div>
-          <p class="f-muted">${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy aria-describedby="sgGhWhy" disabled>${esc(t(T.ghCopy))}</button></div></div>
+        <div data-gh><p class="f-muted" data-gh-photo role="status" hidden></p><div class="f-row"><button type="button" data-gh-open aria-describedby="sgGhWhy" disabled>${esc(t(T.ghOpen))}</button></div>
+          <p class="f-muted" data-gh-public>${esc(t(T.ghPublic))}</p><div class="f-row"><button type="button" data-gh-copy aria-describedby="sgGhWhy" disabled>${esc(t(T.ghCopy))}</button></div></div>
       </form>
       <div data-note role="status"></div>
       <h2>${esc(t(T.mine))}</h2>${SW.searchField({ attr: 'data-q', label: t(T.searchMine) })}<div data-mine></div>
@@ -1407,12 +1431,11 @@ ${full}`, MAX_TEXT) : full
         solo = ui.repo === false; // aucun dépôt : la page GitHub et la copie sont les seuls gestes
       $('[data-lead]').textContent = chk ? t(T.checking) : solo ? t(T.leadGithub) : ui.ch === 'pilote' ? t(T.leadPilot) : t(T
         .leadPost);
-      // sans dépôt, ni « Envoyer », ni sorte, titre et captures (une adresse n'en porte pas)
+      // sans dépôt, ni « Envoyer », ni sorte, ni titre ; la photo reste (SOG-0968 : une seule, copiée au geste « Ouvrir un ticket GitHub »)
       for (const [sel, hide] of [
           ['[data-sendrow]', !ui.repo],
           ['.f-sg-kinds', solo],
-          ['[data-titlebox]', solo],
-          ['[data-shotsbox]', solo]
+          ['[data-titlebox]', solo]
         ])
         if ($(sel).hidden !== hide) $(sel).hidden = hide;
       // le geste principal : « Envoyer » quand il est là, sinon la page GitHub
@@ -1440,8 +1463,20 @@ ${full}`, MAX_TEXT) : full
       const sn = $('[data-shotsnote]');
       if (sn.hidden !== (ui.ch !== 'poste')) sn.hidden = ui.ch !== 'poste';
       const sb = $('[data-shotslabel]'),
-        sbText = t(ui.ch === 'pilote' ? T.photoLabel : T.shots);
+        sbText = t(solo ? T.ghPhotoLabel : ui.ch === 'pilote' ? T.photoLabel : T.shots);
       if (sb.textContent !== sbText) sb.textContent = sbText;
+      const pickIn = $('[data-shots]');
+      if (pickIn.multiple === solo) pickIn.multiple = !solo; // sans dépôt, une seule photo : le sélecteur n'en offre qu'une
+      // la photo du ticket : la ligne fixe au-dessus des boutons, DEUX textes ; la copie n'a lieu qu'au geste, la ligne ne dit « copiée » qu'après
+      const photo = solo ? ui.pshots[0] : null,
+        gp = $('[data-gh-photo]'),
+        gpText = !photo ? '' : !(photo.png && canCopyImage()) || (ui.ghPhoto?.item === photo && !ui.ghPhoto.ok) ? t(T.ghPhotoNot) : ui
+        .ghPhoto?.item === photo ? t(T.ghPhotoCopied) : '',
+        gpub = $('[data-gh-public]'),
+        gpubText = t(photo ? T.ghPublicPhoto : T.ghPublic);
+      if (gp.hidden !== !gpText) gp.hidden = !gpText;
+      if (gp.textContent !== gpText) gp.textContent = gpText;
+      if (gpub.textContent !== gpubText) gpub.textContent = gpubText;
       const ns = $('[data-shotsinfo]'),
         nsText = ui.ch === 'pilote' && !solo ? t(ui.reducing ? T.photoReducing : T.photoInfo) : '';
       if (ns.hidden !== !nsText) ns.hidden = !nsText;
@@ -2062,7 +2097,7 @@ ${full}`, MAX_TEXT) : full
       n: shotList().filter(f => pastedFiles.has(f)).length + 1
     });
     /** SOG-0856 : une capture au-delà de la troisième n'est jamais avalée en silence : une notification flottante, la même au poste et chez le pilote. */
-    const fourth = () => void c.notify?.(t(T.shotsMax), 'warn');
+    const fourth = () => void c.notify?.(t(ui.repo === false ? T.ghPhotoMax : T.shotsMax), 'warn');
     const refuseShot = name => {
       ui.note = {
         kind: 'warn',
@@ -2116,7 +2151,8 @@ ${full}`, MAX_TEXT) : full
     };
     /** Un collage dans la fenêtre : seule une IMAGE SEULE au presse-papiers compte (un collage qui porte aussi du texte est un collage de texte, laissé au champ) ; au poste (la liste des captures du lanceur) ET chez le pilote (SOG-0856 : la photo réduite sur l'appareil, comme un fichier choisi) ; rien tant que le lanceur n'a pas répondu ou qu'il est muet. */
     const onPaste = e => {
-      if (ui.repo === false || (ui.ch !== 'poste' && ui.ch !== 'pilote')) return;
+      if (ui.ch !== 'poste' && ui.ch !== 'pilote')
+        return; // sans dépôt (le ticket GitHub) le canal est « pilote » : une image collée y est la photo du ticket (SOG-0968)
       const items = [...(e.clipboardData?.items || [])];
       if (!items.length || items.some(i => i.kind === 'string')) return;
       const imgs = items.filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean);
@@ -2133,7 +2169,9 @@ ${full}`, MAX_TEXT) : full
      *  une photo illisible ou trop lourde même réduite est dite, nommée, et les autres restent. */
     const addPhotos = async (blobs, pasted) => {
       ui.note = '';
-      const room = Math.max(0, MAX_SHOTS - ui.pshots.length),
+      const solo = ui.repo ===
+        false, // le ticket GitHub : UNE photo ; une image COLLÉE remplace celle qui est là, un fichier choisi à sa place est refusé (SOG-0968)
+        room = solo && pasted ? 1 : Math.max(0, (solo ? 1 : MAX_SHOTS) - ui.pshots.length),
         take = blobs.slice(0, room);
       if (blobs.length > take.length) fourth();
       if (!take.length) return void paint();
@@ -2141,11 +2179,13 @@ ${full}`, MAX_TEXT) : full
       paint();
       const SI = await import(new URL('frame/lib/signal_image.js', c.root).href);
       for (const f of take) {
-        const shown = pasted ? nextPasted() + extOf(f) : text(f.name, 60);
+        const shown = pasted ? (solo ? t(T.shotPasted, {
+          n: 1
+        }) : nextPasted()) + extOf(f) : text(f.name, 60);
         if (!/^image\//.test(f.type) || f.size > 30e6 || f.size < 1) {
           ui.note = {
             kind: 'warn',
-            text: t(T.photoBad, {
+            text: t(solo ? T.ghPhotoBad : T.photoBad, {
               name: shown
             })
           };
@@ -2180,7 +2220,10 @@ ${full}`, MAX_TEXT) : full
           h: r.h
         };
         if (pasted) pastedFiles.add(item);
-        ui.pshots.push(item);
+        if (solo) { // le presse-papiers n'écrit que du PNG : converti ICI, pas au clic (le geste ne doit attendre rien)
+          item.png = await SI.toPng(r.bytes, r.type).catch(() => null);
+          ui.pshots = [item];
+        } else ui.pshots.push(item);
         paint();
       }
       ui.reducing = false;
@@ -2290,6 +2333,27 @@ ${full}`, MAX_TEXT) : full
         c.notify?.(t(T.ghNoCopy), 'warn');
       }
     };
+    /** SOG-0968 : le presse-papiers peut-il recevoir une image ? Un contexte sûr (https, localhost : pas un téléphone appairé en http), une écriture d'image, le PNG admis. Connu AVANT le geste. */
+    const canCopyImage = () => !!(isSecureContext && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined' && ClipboardItem
+      .supports?.('image/png') !== false);
+    /** La photo du ticket au presse-papiers, dans le même geste que l'ouverture de la page ; la ligne dit « copiée » quand l'écriture a réussi, sinon le second texte (et la notification). */
+    const copyPhoto = item => {
+      const done = ok => {
+        ui.ghPhoto = {
+          item,
+          ok
+        };
+        if (!ok) c.notify?.(t(T.ghPhotoNot), 'warn');
+        paint();
+      };
+      try {
+        navigator.clipboard.write([new ClipboardItem({
+          'image/png': item.png
+        })]).then(() => done(true), () => done(false));
+      } catch {
+        done(false);
+      }
+    };
     // l’adresse est une constante : seuls le titre et le texte du pilote y entrent, encodés ; trop longue, le texte passe par le presse-papiers
     const ghOpen = () => {
       const {
@@ -2297,10 +2361,19 @@ ${full}`, MAX_TEXT) : full
         body
       } = ghText(), url = b => `${GH_NEW}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(b)}`;
       let to = url(body);
-      if (to.length > GH_MAX) {
+      const photo = ui.repo === false && canCopyImage() ? ui.pshots[0] : null;
+      if (to.length > GH_MAX) { // le texte prend le presse-papiers : la photo n'y tient pas en même temps, elle se joint à la main
         ghCopy(`${title}\n\n${body}`);
         to = url(t(T.ghPaste));
-      }
+        if (photo?.png) {
+          ui.ghPhoto = {
+            item: photo,
+            ok: false
+          };
+          c.notify?.(t(T.ghPhotoNot), 'warn');
+          paint();
+        }
+      } else if (photo?.png) copyPhoto(photo);
       window.open(to, '_blank', 'noopener,noreferrer');
     };
     on('click', e => {

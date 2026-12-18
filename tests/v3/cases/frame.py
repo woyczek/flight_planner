@@ -20053,7 +20053,7 @@ def k1738(c):
     c.js("location.hash = '#signaler'")
     c.until("!!document.querySelector('.f-sg-kinds') && document.querySelector('.f-sg-kinds').hidden", timeout=20000, what='no repository: the GitHub way alone')
     c.eq([c.shown(s) for s in ('[data-send]', '.f-sg-kinds', '[data-title]', '[data-shotspick]', '[data-gh-open]', '[data-gh-copy]')],
-         [False, False, False, False, True, True], 'neither Send, kind, title nor screenshot: the ticket and the copy', what='shown')
+         [False, False, False, True, True, True], 'neither Send, kind nor title: the photo of the ticket (SOG-0968, case A615), the ticket and the copy', what='shown')
     c.js("""window.__opened = []; window.__copied = []; window.open = (u, n, f) => { __opened.push([u, n, f]); return null };
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { __copied.push(t) } } })""")
     off = "[document.querySelector('[data-gh-open]').disabled, document.querySelector('[data-gh-copy]').disabled]"
@@ -21161,4 +21161,105 @@ def a614(c):
     c.until("document.querySelector('[data-send]').disabled", timeout=8000, what='emptied: off again')
     s3 = c.js(state)
     c.eq([s3['off'], s3['shown'], s3['text']], [[True, True], True, WHY], 'emptied again: off, and the line says why again', what='off again')
+    c.check_errors()
+
+
+@case('A615', 'Help › Signaler without a repository (the GitHub ticket): ONE photo, pasted or chosen, copied to the clipboard in the gesture « Open a GitHub ticket » (PNG); a pasted image replaces the one there, a chosen file at the bound is refused; the fixed line says « copied » only after the gesture, or that the photo does not go (known beforehand without clipboard, or after a refusal, or when the text takes the clipboard); the warning says « the ticket and its photo »',
+      'A', tags=('signaler',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='SOG-0968 (the user, GitHub flight_planner#2: « ajouter une capture d\'écran à un ticket github, directement depuis l\'appli »; the ergonomist\'s decision, via the Relay, 18 Dec 2026): no image is written to a repository and no token is held; the photo is reduced here (EXIF gone), made a PNG when it is added, and copied when the page of the ticket is opened, to paste there (Ctrl+V); the clipboard holds ONE image')
+def a615(c):
+    import tempfile
+    _sg_launcher(c, tempfile.mkdtemp(prefix='sog-a615-'), data=False)
+
+    def only_reports(route):
+        r = route.request
+        if r.method == 'POST' and json.loads(r.post_data or '{}').get('set') != 'signalement':
+            return route.fulfill(status=400, content_type='application/json', body=json.dumps({'ok': False, 'status': 400, 'message': 'unknown operation'}))
+        route.fallback()
+    c.context.route(re.compile(r'/__setup/regen/job'), only_reports)
+    c.open('fuel', docs=LEVEL3, trigram='ZQX')
+    c.js("location.hash = '#signaler'")
+    c.until("!!document.querySelector('.f-sg-kinds') && document.querySelector('.f-sg-kinds').hidden", timeout=20000, what='no repository: the GitHub way alone')
+    L = ('fr', 'en', 'de', 'es').index(c.lang)
+    LABEL = ('Une photo ou capture d’écran (facultative, une seule)', 'One photo or screenshot (optional, one only)', 'Ein Foto oder Screenshot (optional, nur eines)', 'Una foto o captura de pantalla (opcional, solo una)')[L]
+    PUB = ('Le ticket est public : relisez-le avant de valider.', 'The ticket is public: read it again before you submit it.', 'Das Ticket ist öffentlich: Lesen Sie es vor dem Absenden noch einmal.', 'La incidencia es pública: reléala antes de enviarla.')[L]
+    PUBP = ('Le ticket et sa photo sont publics : relisez-les avant de valider.', 'The ticket and its photo are public: read them again before you submit.', 'Das Ticket und sein Foto sind öffentlich: Lesen Sie beides vor dem Absenden noch einmal.', 'La incidencia y su foto son públicas: relea ambas antes de enviar.')[L]
+    COPIED = ('Photo copiée : collez-la dans le ticket (Ctrl+V).', 'Photo copied: paste it into the ticket (Ctrl+V).', 'Foto kopiert: Fügen Sie es in das Ticket ein (Strg+V).', 'Foto copiada: péguela en la incidencia (Ctrl+V).')[L]
+    NOT = ('La photo ne part pas avec le ticket : ajoutez-la à la main sur GitHub.', 'The photo does not go with the ticket: add it by hand on GitHub.', 'Das Foto geht nicht mit dem Ticket mit: Fügen Sie es auf GitHub von Hand hinzu.', 'La foto no sale con la incidencia: añádala a mano en GitHub.')[L]
+    MAX = ('Une seule photo : retirez la première pour en joindre une autre.', 'One photo only: remove the first to attach another.', 'Nur ein Foto: Entfernen Sie das erste, um ein anderes anzuhängen.', 'Solo una foto: quite la primera para adjuntar otra.')[L]
+    c.js("""window.__opened = []; window.__clip = []; window.__copied = []; window.__mode = 'ok'; window.open = (u, n, f) => { __opened.push(u); return null };
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { __copied.push(t) },
+        write: async items => { if (__mode === 'deny') throw new Error('denied'); const b = await items[0].getType('image/png'); __clip.push([items[0].types, b.type, b.size]) } } })""")
+    state = """() => { const l = document.querySelector('[data-gh-photo]'), p = document.querySelector('[data-gh-public]'), b = document.querySelector('[data-shotsbox]');
+      return { box: !b.hidden && b.getClientRects().length > 0, multiple: document.querySelector('[data-shots]').multiple, photos: document.querySelectorAll('[data-shotslist] .f-sg-shot').length,
+        line: !l.hidden && l.getClientRects().length > 0 ? l.textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') : null, pub: p.textContent.trim().replace(/[\\u202f\\u00a0]/g, ' '), label: document.querySelector('[data-shotslabel]').textContent.trim().replace(/[\\u202f\\u00a0]/g, ' '),
+        list: document.querySelector('[data-shotslist]').textContent } }"""
+    notes = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent.replace('✕', '').trim().replace(/[\\u202f\\u00a0]/g, ' '))"
+    s0 = c.js(state)
+    c.eq([s0['box'], s0['multiple'], s0['photos'], s0['line'], s0['pub'], s0['label']], [True, False, 0, None, PUB, LABEL],
+         'the block of the photo is there without a repository: one file at a time, no line, the usual warning, its own label', what='start')
+    c.page.fill('[data-text]', 'Le devis ne vient pas')
+    c.until("!document.querySelector('[data-gh-open]').disabled", timeout=8000, what='the text opens the buttons')
+    c.eq(_paste(c, [(_sg_picture(300, 200), 'image/png', 'image.png')]), True, 'a pasted image is taken over (no repository: the photo of the ticket)', what='paste')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1", timeout=10000, what='the photo is listed')
+    s1 = c.js(state)
+    c.eq([s1['photos'], s1['line'], s1['pub']], [1, None, PUBP], 'one photo: nothing said before the gesture, the warning says « the ticket and its photo »', what='joined')
+    c.js("document.querySelector('[data-gh]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A615_{c.width}_{c.lang}_photo.png')
+    c.tap('[data-gh-open]')
+    c.until('__clip.length === 1', timeout=8000, what='the photo is copied in the gesture')
+    clip = c.js('__clip[0]')
+    c.ok(clip[0] == ['image/png'] and clip[1] == 'image/png' and clip[2] > 100, clip, 'the clipboard got ONE item, a PNG that is not empty', what='png')
+    c.eq(len(c.js('__opened')), 1, 'and the page of the ticket is opened', what='opened')
+    c.until(f"document.querySelector('[data-gh-photo]').textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') === {json.dumps(COPIED)} && !document.querySelector('[data-gh-photo]').hidden", timeout=8000, what='the line says it is copied')
+    c.js("document.querySelector('[data-gh]').scrollIntoView({block: 'center'})")
+    c.wait(200)
+    c.shot(f'A615_{c.width}_{c.lang}_copiee.png')
+    # a pasted image REPLACES the one there (the clipboard holds one): the thumbnail changes, the line waits for the next gesture
+    before = c.js(state)['list']
+    c.eq(_paste(c, [(_sg_picture(200, 120), 'image/png', 'image.png')]), True, 'a second pasted image is taken over', what='paste 2')
+    c.until("document.querySelector('[data-shotslist]').textContent.includes('200×120')", timeout=10000, what='the thumbnail changed')
+    s2 = c.js(state)
+    c.eq([s2['photos'], s2['line'], '300×200' in before, '300×200' in s2['list']], [1, None, True, False], 'the pasted image replaced the first: still one photo, another one, and the line is gone', what='replaced')
+    # a chosen file when one is there is refused, said, the one there stays
+    c.page.set_input_files('[data-shots]', {'name': 'autre.png', 'mimeType': 'image/png', 'buffer': _sg_picture(120, 80)})
+    c.eq([c.js(state)['photos'], '200×120' in c.js(state)['list']], [1, True], 'the photo there stays', what='bound')
+    # removed: the usual warning is back
+    c.tap('[data-shotslist] .f-sg-shotrm')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 0", what='removed')
+    s3 = c.js(state)
+    c.eq([s3['photos'], s3['line'], s3['pub']], [0, None, PUB], 'removed: no line, the usual warning', what='removed state')
+    # the clipboard refuses at the gesture: the notification AND the second line
+    c.js("window.__mode = 'deny'")
+    _paste(c, [(_sg_picture(300, 200), 'image/png', 'image.png')])
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1", timeout=10000, what='the photo again')
+    c.eq(c.js(state)['line'], None, 'nothing said before the gesture', what='before refusal')
+    c.tap('[data-gh-open]')
+    c.until(f"!document.querySelector('[data-gh-photo]').hidden && document.querySelector('[data-gh-photo]').textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') === {json.dumps(NOT)}", timeout=8000, what='the second line after the refusal')
+    c.until(f"{notes}.includes({json.dumps(NOT)})", timeout=8000, what='and the warning notification')
+    c.eq(len(c.js('__clip')), 1, 'nothing more was copied', what='no copy')
+    # no clipboard able to write an image (a phone paired over http): known at once, no notification
+    c.tap('[data-shotslist] .f-sg-shotrm')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 0", what='removed again')
+    c.js("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { __copied.push(t) } } })")
+    n_before = c.js(f"{notes}.filter(t => t === {json.dumps(NOT)}).length")
+    _paste(c, [(_sg_picture(300, 200), 'image/png', 'image.png')])
+    c.until(f"document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1 && !document.querySelector('[data-gh-photo]').hidden && document.querySelector('[data-gh-photo]').textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') === {json.dumps(NOT)}", timeout=10000, what='the second line as soon as the photo is joined')
+    c.wait(300)
+    c.eq(c.js(f"{notes}.filter(t => t === {json.dumps(NOT)}).length"), n_before, 'known beforehand: said by the line, no notification', what='no notification')
+    c.shot(f'A615_{c.width}_{c.lang}_sans_presse_papiers.png')
+    # the text takes the clipboard (a long ticket): the photo does not go, said
+    c.js("""Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { __copied.push(t) },
+        write: async items => { const b = await items[0].getType('image/png'); __clip.push([items[0].types, b.type, b.size]) } } })""")
+    c.tap('[data-shotslist] .f-sg-shotrm')
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 0", what='removed once more')
+    _paste(c, [(_sg_picture(300, 200), 'image/png', 'image.png')])
+    c.until("document.querySelectorAll('[data-shotslist] .f-sg-shot').length === 1", timeout=10000, what='the photo once more')
+    c.page.fill('[data-text]', 'é' * 3900)
+    c.js('__opened.length = 0; __copied.length = 0')
+    clips = c.js('__clip.length')
+    c.tap('[data-gh-open]')
+    c.until(f"document.querySelector('[data-gh-photo]').textContent.trim().replace(/[\\u202f\\u00a0]/g, ' ') === {json.dumps(NOT)} && !document.querySelector('[data-gh-photo]').hidden", timeout=8000, what='the long text takes the clipboard: the photo does not go')
+    c.eq([len(c.js('__copied')), c.js('__clip.length')], [1, clips], 'the text was copied and the photo was not', what='text wins')
     c.check_errors()
