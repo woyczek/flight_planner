@@ -68,6 +68,9 @@ function entry(icao) {
   }
   return c.cache.get(k);
 }
+/** maps.20, alpha 7 : la réponse de couverture d'un terrain (niveau, raison, comptes), lue par la ligne de procédures de la fiche (procs.js sideText) ; null sans couche ou
+ *  sans réponse encore (demandée : la fiche est refaite à son arrivée, covFlush). */
+export const covOf = icao => covAvail() ? entry(icao) || null : null;
 /** La ligne de couverture d'un terrain attend encore sa réponse (SOG-0945 : la fiche l'attend avec sa section, au plus 1 s). */
 // sans réponse encore, ou redemandée (une base changée garde l'ancienne réponse en place jusqu'à la nouvelle, covClear) : demandée ou en route
 export const covWaiting = icao => {

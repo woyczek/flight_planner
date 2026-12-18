@@ -27,6 +27,9 @@ import {
 import {
   isCode
 } from '../../frame/lib/adnames.js'; // un code de terrain, celui d'une hélistation du SIA compris (SOG-0465)
+import {
+  covOf
+} from './coverage.js'; // maps.20, alpha 7 : ce que le terrain détient (comptes) et pourquoi une fiche manque (lisible à la demande)
 import * as CN from '../../frame/lib/chart_notes.js'; // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
 import {
   TX
@@ -801,10 +804,15 @@ export function drawProfileCons(ctx, g) {
 // ---------------------------------------------------------------- carte du terrain
 /** Texte d'un côté du choix pour la carte du terrain : « piste 23 · SID ROYAN6P · transition ABC » ; null si le côté n'est pas
  *  choisi, '' si le pilote a choisi « aucune ». */
-function sideText(side, kinds) {
+function sideText(side, kinds, icao) {
   if (side === null) return tt(TX.adProcNone);
   const out = [],
-    P = S.procs || {};
+    P = S.procs || {},
+    // maps.20, alpha 7 (l'ergonome, 18 déc. 2026 : « une absence muette est refusée ») : la couverture du terrain — ses comptes disent s'il y a une procédure à choisir,
+    // sa raison si une fiche manque parce que les procédures du terrain ne sont pas lues (lisibles à la demande : le geste « Lire » est sur la même fiche)
+    cov = covOf(icao),
+    unread = cov?.level === 'orange' && (cov.reason === 'sia' || cov.reason === 'ead'),
+    held = k => (cov?.level === 'green' || cov?.reason === 'partial') && +cov.counts?.[k] > 0;
   if (side?.rwy) out.push(tt(TX.adProcRwy, {
     r: String(side.rwy).replace(/^RW/i, '')
   }));
@@ -814,14 +822,19 @@ function sideText(side, kinds) {
     const r = P[rec];
     // SOG-0821 : l'approche choisie dit ce que sa carte publiée imprime, comme sa ligne dans Carburant (l'écrivain commun)
     const note = kind === 'APP' && r ? CN.chartNote(r, tt) : '';
-    out.push(r ? [procLabel(kind, r, id), note].filter(Boolean).join(' · ') : tt(TX.adProcLost, {
-      id: `${kind} ${nameOf(null, id) || id}`
+    out.push(r ? [procLabel(kind, r, id), note].filter(Boolean).join(' · ') : tt(unread ? TX.adProcUnread : TX.adProcLost, {
+      id: `${kind} ${nameOf(null, id) || id}`,
+      icao: up(icao)
     }));
     const tid = side?.[tkey];
     if (tid) out.push(tt(TX.adProcTrans, {
       t: P[trec]?.transition || String(tid).split('.')[4] || nameOf(P[trec], tid)
     }));
   }
+  // maps.20, alpha 7 : une piste choisie sans procédure le dit, seulement quand le terrain en DÉTIENT de cette sorte (un terrain sans SID n'a rien à choisir ; lisible à la
+  // demande, la ligne de couverture le dit déjà) ; rien de choisi du tout : « pas encore choisi » (plus bas), comme avant
+  const none = kinds.filter(([key, kind]) => !side?.[key] && held(kind)).map(([, kind]) => kind);
+  if (out.length && none.length) out.push(tt(none.length > 1 ? TX.adProcNoPick.both : TX.adProcNoPick[none[0]]));
   return out.length ? out.join(' · ') : null;
 }
 /** Fiches choisies d'un côté qui ont une page (S.procs : celles que loadProcedures a lues) : [[sorte, fiche]]. */
@@ -889,7 +902,7 @@ export function cardHtml(icao) {
   if (k === up(r?.dep || r?.points?.[0]?.id)) {
     rows.push(['dep', TX.adProcDep, sideText(v.dep, [
       ['sid', 'SID', 'sid', 'trans', 'sidTrans']
-    ])]);
+    ], k)]);
   }
   if (k === up(r?.arr || r?.points?.at?.(-1)?.id)) {
     rows.push(['arr', TX.adProcArr, sideText(v.arr, [
@@ -897,7 +910,7 @@ export function cardHtml(icao) {
       ['app', 'APP', 'app', 'appTrans',
         'appTrans'
       ]
-    ])]);
+    ], k)]);
   }
   if (!rows.length) return seeHtml(k, k === up(S.route?.altn?.id || r?.altn) ? 'altn' : 'off');
   const change = tt(TX.adProcChange),

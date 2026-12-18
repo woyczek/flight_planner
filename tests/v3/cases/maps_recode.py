@@ -19451,3 +19451,50 @@ def k1968(c):
     kinds, warn, strokes, tags = _k1924(c, {'found': mixed, 'relu': _K1924_RELU})
     c.eq([kinds, strokes[0], tags], [['read'], 0, ['VFR, relu']], 'a reviewed trace wins: the found ones are not drawn', what='reviewed wins')
     c.check_errors()
+
+
+# maps.20 (alpha 7): the card of the departure and of the arrival says what the Map does not draw — a runway chosen without the procedure the aerodrome holds,
+# an approach chosen whose procedures are not read (readable on demand), told apart from a record not found
+_K2000_PROCS = {'dep': {'rwy': '03'}, 'arr': {'rwy': '31', 'app': 'LFML.APP.I31.RW31.NONE'}, 'by': 'fuel', 'at': '2026-12-18T10:00:00Z'}
+_K2000_WANT = {
+    'fr': ['piste 03 · aucune SID choisie', 'piste 31 · APP I31 (procédures de LFML non lues)',
+           'piste 31 · APP I31 (introuvable dans les données) · aucune STAR choisie'],
+    'en': ['runway 03 · no SID chosen', 'runway 31 · APP I31 (procedures of LFML not read)',
+           'runway 31 · APP I31 (not found in the data) · no STAR chosen'],
+    'de': ['Piste 03 · keine SID gewählt', 'Piste 31 · APP I31 (Verfahren von LFML nicht gelesen)',
+           'Piste 31 · APP I31 (in den Daten nicht gefunden) · keine STAR gewählt'],
+    'es': ['pista 03 · ninguna SID elegida', 'pista 31 · APP I31 (procedimientos de LFML no leídos)',
+           'pista 31 · APP I31 (no encontrado en los datos) · ninguna STAR elegida']}
+_K2000_ROW = """(side) => { const p = document.querySelector('.mp-dbody .mp-ad-proc[data-proc=' + side + '] > span'); if (!p) return null;
+  const t = p.textContent, i = t.indexOf(':'); return i < 0 ? t : t.slice(i + 1) }"""
+
+
+@case('K2000', 'maps.20 (alpha 7): no silent absence on the card of the flight\'s aerodromes — a runway chosen without the SID (or STAR, approach) the '
+      'aerodrome holds says « aucune SID choisie »; an approach chosen whose procedures are readable on demand says « procédures de {icao} non lues » (the '
+      'gesture « Lire » is on the same card), no longer « introuvable »; a record really missing keeps « introuvable dans les données »', 'K',
+      tags=('maps',), designs=('standard',), night=False, langs4=True,
+      rule='The ergonomist, 18 Dec 2026, on the written state of maps.20 (20.f, 20.g, 20.h): « une absence muette est refusée » — said on the card of the '
+           'aerodrome, no new block, the existing words first')
+def k2000(c):
+    f = flight()
+    f['route']['procedures'] = _K2000_PROCS
+    _cov_open(c, f, levels={**_COV_LEVELS, 'LFML': 'orange'})
+    want = _K2000_WANT[c.lang]
+    c.js(_COV_PIN, ['LFRS', 47.1569, -1.6078])
+    c.until("() => !!document.querySelector('.mp-dbody .mp-ad-cov') && !!document.querySelector('.mp-dbody .mp-ad-proc[data-proc=dep]')", timeout=8000,
+            what='the card of LFRS, with its coverage')
+    c.wait(300)
+    c.eq(norm(c.js(_K2000_ROW, 'dep')), want[0], 'runway 03 without SID, LFRS holding three: said (red before: « piste 03 » alone)', what='LFRS departure row')
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_COV_PIN, ['LFML', 43.4367, 5.215])
+    c.until("() => !!document.querySelector('.mp-dbody .mp-ad-cov') && !!document.querySelector('.mp-dbody .mp-ad-proc[data-proc=arr]')", timeout=8000,
+            what='the card of LFML, with its coverage')
+    c.wait(300)
+    c.eq(norm(c.js(_K2000_ROW, 'arr')), want[1], 'the approach of an aerodrome readable on demand: not read, not « not found » (red before)', what='LFML unread')
+    c.ok(c.count('.mp-dbody [data-ad-read]') == 1, [], 'the gesture that reads them is on the same card', what='read offer')
+    # LFML read: the same approach, not among its records, is not found; the STAR it holds and that is not chosen is said
+    c.js("() => { window.__cov.levels.LFML = 'green'; for (const fn of window.__cov.fns) fn({ procedures: 'LFML', coverage: true }); return true }")
+    c.until(f"(w) => {{ const p = document.querySelector('.mp-dbody .mp-ad-proc[data-proc=arr] > span'); return !!p && p.textContent.replace(/\\s+/g, ' ').includes(w) }}",
+            want[2].split(' · ')[-1], timeout=8000, what='the card redrawn once LFML is held')
+    c.eq(norm(c.js(_K2000_ROW, 'arr')), want[2], 'held and still missing: « introuvable », and the STAR not chosen said', what='LFML held')
+    c.check_errors()

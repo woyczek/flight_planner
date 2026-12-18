@@ -648,6 +648,20 @@ export const TX = {
   adProcTrans: ['transition {t}', 'transition {t}', 'Übergang {t}', 'transición {t}'],
   adProcNone: ['aucune procédure', 'no procedure', 'kein Verfahren', 'sin procedimiento'],
   adProcUnset: ['pas encore choisi', 'not chosen yet', 'noch nicht gewählt', 'aún sin elegir'],
+  // maps.20, alpha 7 (l'ergonome, 18 déc. 2026) : une procédure choisie sans fiche parce que les procédures du terrain ne sont pas lues (lisibles à la demande : « Lire les
+  // procédures de {icao} » est sur la même fiche) ; une piste choisie sans la procédure que le terrain détient
+  adProcUnread: ['{id} (procédures de {icao} non lues)', '{id} (procedures of {icao} not read)',
+    '{id} (Verfahren von {icao} nicht gelesen)',
+    '{id} (procedimientos de {icao} no leídos)'
+  ],
+  adProcNoPick: {
+    SID: ['aucune SID choisie', 'no SID chosen', 'keine SID gewählt', 'ninguna SID elegida'],
+    STAR: ['aucune STAR choisie', 'no STAR chosen', 'keine STAR gewählt', 'ninguna STAR elegida'],
+    APP: ['aucune approche choisie', 'no approach chosen', 'kein Anflug gewählt', 'ninguna aproximación elegida'],
+    both: ['aucune STAR ni approche choisie', 'no STAR or approach chosen', 'weder STAR noch Anflug gewählt',
+      'ni STAR ni aproximación elegidas'
+    ]
+  },
   adProcLost: ['{id} (introuvable dans les données)', '{id} (not found in the data)', '{id} (in den Daten nicht gefunden)',
     '{id} (no encontrado en los datos)'
   ],

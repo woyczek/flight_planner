@@ -580,6 +580,14 @@ runs `chooseOpen(side, icao)`, the same code path as the address without a reloa
 view fits the procedures (`frameFlight`). Closing the pane from there with nothing chosen gives back the flight and its frame (`chooseClose`, its branch without a key:
 `applyFlight`, then `frameFlight`).
 
+**No silent absence on that card** (maps.20, alpha 7; the ergonomist, 18 Dec 2026: « une absence muette est refusée », said on the card, no new block; case K2000). The
+row of a side (`procs.js sideText`) reads the aerodrome's coverage (`coverage.js covOf`): a side with a runway (or a procedure) chosen but no SID — or no STAR, no approach —
+while the aerodrome HOLDS some of that kind (green, or read in part, with a count above 0) adds « aucune SID choisie » (`TX.adProcNoPick`: SID, STAR, APP, or « aucune STAR ni
+approche choisie »); an aerodrome with none of that kind adds nothing (nothing to choose), and nothing chosen at all keeps « pas encore choisi ». A chosen procedure
+with no record reads « (procédures de {icao} non lues) » (`TX.adProcUnread`) when the aerodrome is readable on demand (orange, reason sia or ead: « Lire les procédures de
+{icao} » is on the same card, SOG-0948), « (introuvable dans les données) » (`TX.adProcLost`) otherwise. The missing link between STAR and approach is not drawn (no one
+publishes it), and the SIDs and STARs of an aerodrome are drawn only in the mode of choice (20.i, 20.j: out of the alpha 7).
+
 The **consultation** (`consult.js`; the user, 15 Dec 2026: « on ne peut pas lire les procédures d'approche, ni le sol, si ce n'est pas un AD de la route, ou un AD
 de dégagement ? corriger. »; the ergonomist, 15 Dec: way (A); case K1790). An aerodrome where nothing can be written into the flight — the alternate (`role` 'altn')
 or any aerodrome other than the departure and the arrival ('off') — has ONE card row (`procs.js seeHtml`, `[data-proc=altn|off]`): « Voir sur la carte » alone before any consultation (no empty row: the ergonomist, 15 Dec),
