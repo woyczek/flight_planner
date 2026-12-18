@@ -115,7 +115,7 @@ Cuando termina « Construire », o cuando una descarga (procedimientos, VAC, un 
 
 <a id="data-vfr-stopped"></a>**«Descarga detenida» o «interrumpida», bajo Puntos VFR.** Cuando la última descarga de las cartas VAC se ha detenido por el camino, el panel lo dice bajo el ciclo: «detenida» si la detuvo usted, «interrumpida» si el lanzador se detuvo sin usted, con el número de cartas ya en la caché sobre las esperadas. Las cartas ya descargadas se conservan: «Descargar» solo trae las demás. La línea desaparece cuando todas las cartas están o cuando una descarga llega hasta el final.
 
-<a id="data-vfr-arrival"></a>**Una VAC que llega construye sus puntos VFR.** Cuando abre una VAC (o una descarga las deja), el lanzador construye por sí solo, en segundo plano, los puntos VFR de ese aeródromo, como «Construir» lo haría con todas las cartas: un solo trabajo para todas las cartas llegadas (un aeródromo si abrió una carta, todos los que dejó una descarga), con un único guardado local al final, a nombre de su trigrama (nunca enviado: lo hace la sincronización). No se escribe nada mientras calcula. Cede ante cualquier gesto suyo y luego continúa. Una carta ilegible se aparta sin retener a las demás, hasta que cambie su archivo. Sin trigrama conocido en este puesto, no se construye nada.
+<a id="data-vfr-arrival"></a>**Una VAC que llega construye sus puntos VFR.** Cuando abre una VAC (o una descarga las deja), el lanzador construye por sí solo, en segundo plano, los puntos VFR de ese aeródromo, como «Construir» lo haría con todas las cartas: un solo trabajo para todas las cartas llegadas (un aeródromo si abrió una carta, todos los que dejó una descarga), con un único guardado local, hecho cuando ya no espera ninguna carta (veinte cartas abiertas seguidas no hacen veinte guardados), a nombre de su trigrama (nunca enviado: lo hace la sincronización). Hasta entonces, los puntos escritos aparecen como «modificados aquí» en el estado de la sincronización, sin aviso en cada carta. No se escribe nada mientras calcula. Cede ante cualquier gesto suyo y luego continúa. Una carta ilegible se aparta sin retener a las demás, hasta que cambie su archivo. Sin trigrama conocido en este puesto, no se construye nada.
 
 <a id="data-aircraft-sheets"></a>**Las fichas publicadas de la compañía.** Bajo las Aeronaves, «Publicar» copia las fichas de la compañía al repositorio de datos. Calcula primero un plan sin cambiar nada y luego hace una sola pregunta (fichas por copiar, fichas por retirar, tamaño total); si acepta, la copia, el commit y el envío se hacen en un solo gesto. Hace falta su trigrama (Ajustes › Identidad); sin él, la pantalla lo dice y no se envía nada. Si no hay nada que copiar ni retirar: «Nada que publicar».
 
@@ -149,7 +149,7 @@ Cuando termina « Construire », o cuando una descarga (procedimientos, VAC, un 
 - **Sin lanzador**: la pantalla se lee igual; muestra lo que está publicado.
 - **Una lectura que falla**: la sección lo dice en una línea y el resto de la pantalla se dibuja.
 
-<!-- fr: eb1db12d8c0e -->
+<!-- fr: f55a14ef0a12 -->
 
 <!-- chapter: aircraft -->
 # Aeronaves

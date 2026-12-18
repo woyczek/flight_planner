@@ -38,6 +38,8 @@ MAX_ICAOS = 800
 ARRIVALS_MAX = MAX_ICAOS      # SOG-0953 : un travail et un commit par arrivée (un clic : un terrain ; un téléchargement : tous les terrains arrivés), jamais plus que le contrôle des arguments n'en accepte
 CHUNK = 25      # SOG-0953 : la compilation d'une arrivée va par paquets de 25 terrains (un paquet de lecture de pdf_guard) ; entre deux paquets le travail lit la cession ; rien n'est écrit avant la fin
 _COMPILED = {}      # SOG-0953 : { (cycle, OACI) : (file_stamp, terrain compilé) } ce qu'une compilation cédée a déjà fait : la reprise ne refait que le reste ; vidé à l'écriture (borné : ARRIVALS_MAX × 2)
+_SERIES = {'snap': {}, 'codes': set()}      # SOG-0953 : la série en cours : ce que les travaux automatiques ont ÉCRIT sans l'enregistrer { chemin relatif : octets d'AVANT (le premier vu) | None } et leurs terrains ; UN commit quand la file des arrivées se vide
+_JOBS = {}      # id(ctx) → les travaux du lanceur qui l'a posé (after_job) : le verbe sait ainsi lire la file pour savoir s'il est le dernier de la série
 PAUSE = 0.3  # s entre deux demandes au SIA
 MIN_GAP = {('vfr', 'fetch'): 30}
 
@@ -301,6 +303,7 @@ def after_job(jobs, job):
     relance seul à sa fin tant qu'il reste des arrivées ; un terrain essayé (construit, ou en erreur) est sauté tant que son PDF n'a pas changé : un PDF illisible ne bloque ni les autres ni la suite. Sans trigramme
     connu, rien. Une entrée en file attend : les codes s'y ajoutent (10 au plus) ; un vfr/build qui court : la suite part à sa fin. Ne lève jamais : une commodité de fond, « Construire » reste."""
     nxt, state = ('vfr', 'build'), job.data.get('state')
+    _JOBS[id(jobs.ctx)] = jobs
     key = (job.data.get('set'), job.data.get('verb'))
     args = job.data.get('args') if isinstance(job.data.get('args'), dict) else {}
     chain = key == nxt and getattr(job, 'auto', False) and isinstance(args.get('icaos'), list) and state in ('done', 'error')
@@ -350,13 +353,44 @@ def _snapshot(data, p):
     return out
 
 
+def _more(ctx, job, data, cycle, only):
+    """SOG-0953 : y a-t-il encore des arrivées à construire APRÈS ce travail (une entrée de la file, un autre vfr/build qui court, des terrains au cache pas encore construits ni essayés) ? Oui : la série continue, rien n'est enregistré.
+    Non, ou hors du lanceur : ce travail est le dernier, il enregistre la série en UN commit. Lu AVANT le bouclier (jamais le verrou des travaux tenu pendant une écriture)."""
+    jobs = _JOBS.get(id(ctx))
+    if jobs is None:
+        return False
+    nxt = ('vfr', 'build')
+    with jobs.lock:
+        if any(e['key'] == nxt for e in jobs.queue) or any(j and j is not job and j.data['state'] == 'running' and (j.data.get('set'), j.data.get('verb')) == nxt for j in (jobs.cur, jobs.side)):
+            return True
+        skip = dict(jobs.vfr_skip)
+    for k in only:
+        stamp = file_stamp(data, cycle, k)
+        if stamp is not None:
+            skip[(cycle, k)] = stamp
+    return bool(arrivals(data, cycle, skip, 1))
+
+
+def _series_add(snap, only):
+    for rel, old in snap.items():
+        _SERIES['snap'].setdefault(rel, old)
+    _SERIES['codes'] |= set(only)
+
+
+def _series_end():
+    snap = dict(_SERIES['snap'])
+    _SERIES['snap'].clear()
+    _SERIES['codes'].clear()
+    return snap
+
+
 def _compile_arrival(job, vfr_core, folder, texts, cycle, only, prefetch, data):
     """SOG-0953 : la compilation des terrains d'une arrivée, par paquets de CHUNK, sans rien écrire : entre deux paquets la cession à un geste est lue (rend None : rien n'est perdu, les terrains compilés restent en
     mémoire et la reprise ne refait que le reste ; le texte des cartes est de plus gardé sur le disque par empreinte). Rend le résultat de compile_corpus pour l'ensemble."""
     key = lambda k: (cycle, k)
     if len(_COMPILED) > 2 * ARRIVALS_MAX:
         _COMPILED.clear()      # la borne est appliquée AVANT de lire la mémoire : ce qui est lu ensuite ne disparaît plus en cours de route
-    done = {k: _COMPILED[key(k)][1] for k in sorted(only) if key(k) in _COMPILED and _COMPILED[key(k)][0] == file_stamp(data, cycle, k)}      # copie locale : le résultat n'est assemblé que de elle, jamais relu de la mémoire partagée
+    done = {k: _COMPILED[key(k)][1] for k in sorted(only) if key(k) in _COMPILED and file_stamp(data, cycle, k) is not None and _COMPILED[key(k)][0] == file_stamp(data, cycle, k)}      # copie locale : le résultat n'est assemblé que de elle, jamais relu de la mémoire partagée
     todo = [k for k in sorted(only) if k not in done and file_stamp(data, cycle, k) is not None]      # un code sans carte dans le cache n'est jamais demandé au compilateur
     head = dict(_COMPILED.get(key(''), (None, {}))[1])
     errors, interp = [], os.path.join(REPORT_VFR, 'interpretations')
@@ -375,6 +409,8 @@ def _compile_arrival(job, vfr_core, folder, texts, cycle, only, prefetch, data):
     if job.cancelled():
         return None
     ads = [done[k] for k in sorted(only) if k in done]
+    if ads and not head:      # tout était déjà fait et l'en-tête (version, date) manque : jamais un jeu sans version ni date
+        return {'errors': [{'icao': k, 'error': 'incomplete'} for k in sorted(only)[:1]], 'aerodromes': [], 'summary': {}}
     return {**head, 'aerodromes': ads, 'errors': errors, 'summary': {**(head.get('summary') or {}), 'aerodromes': len(ads), 'errors': len(errors)}}
 
 
@@ -471,6 +507,7 @@ def build(job, args, ctx):
     view.set(done=2)
     job.step('écriture', 2, 3, 'steps')
     s = p['summary']
+    more = _more(ctx, job, data, cycle, only) if auto else False
     part = f", en partie : {s.get('compiled', 0)} compilé(s) au cycle {cycle}, {s.get('kept', 0)} gardé(s) d'un cycle antérieur ou inconnu" if not complete else ''
     try:
         with regen_jobs.shielded(job):      # SOG-0953 (Sécurisation E) : l'écriture, le commit et la restauration ne sont pas coupés : une cession attend leur fin (jamais un geste qui lit un dossier à moitié écrit)
@@ -480,16 +517,23 @@ def build(job, args, ctx):
             snap = _snapshot(data, p) if auto else None
             vfr_import.write(p, data)
             if auto:
-                codes = sorted(only)
+                _series_add(snap, only)
+            if auto and more:      # la série continue : rien n'est enregistré tant que la file des arrivées n'est pas vide (UN commit à la fin, pas un par arrivée)
+                c = {'commit': None, 'pending': True}
+            elif auto:
+                codes = sorted(_SERIES['codes'])
                 said = ', '.join(codes[:5]) + (f' et {len(codes) - 5} autre(s)' if len(codes) > 5 else '')
                 c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f'Points VFR de {said} (VAC arrivée), cycle {cycle} ({job.author})')
-                if c.get('commit') is None and not str(c.get('warning') or '').startswith('nothing changed'):      # le commit n'a pas eu lieu : jamais un dossier laissé modifié, ni dans l'index (Sécurisation F)
-                    _restore(data, snap)
-                    _unstage(ctx, data, sorted(snap))
+                done_snap = _series_end()
+                if c.get('commit') is None and not str(c.get('warning') or '').startswith('nothing changed'):      # le commit n'a pas eu lieu : jamais un dossier laissé modifié, ni dans l'index (Sécurisation F) : toute la série est remise
+                    _restore(data, done_snap)
+                    _unstage(ctx, data, sorted(done_snap))
                     view.set(state='failed', error='commit')
                     return {'ok': False, 'cycle': cycle, 'reason': 'commit-failed', 'failed': [], 'summary': s, 'message': str(c.get('warning') or '')[:200]}
             else:
                 c = regen_jobs.commit_outputs(ctx, job.author, ['sia/vfr/'], f"Points VFR des VAC, cycle {cycle} : {s.get('aerodromes', '?')} terrain(s){part} ({job.author or '?'})")
+                if c.get('commit') is not None:
+                    _series_end()      # le dossier entier est enregistré : ce qu'une série laissait en attente l'est aussi
     except regen_jobs.Cancelled:      # cédé avant la première écriture : rien n'est écrit, ce qui est compilé reste pour la reprise
         view.set(state='cancelled')
         return {'ok': False, 'cycle': cycle, 'reason': 'cancelled'}
@@ -501,6 +545,8 @@ def build(job, args, ctx):
     res = {'ok': True, 'cycle': cycle, 'summary': s, 'commit': c['commit'], 'failed': [], 'complete': complete, 'expected': len(expected), 'missing': len(missing)}
     if c.get('warning'):
         res['warning'] = c['warning']
+    if c.get('pending'):
+        res['pending'] = True      # écrit, pas encore enregistré : le dernier travail de la série l'enregistre (jamais une note à chaque arrivée)
     return res
 
 

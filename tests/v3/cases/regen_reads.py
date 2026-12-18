@@ -2468,6 +2468,106 @@ def k1930(c):
         core.compile_corpus, RJ.commit_outputs = kept
 
 
+def _series_world(td, DS, V, core, cycle, older, letters):
+    """A real git repository with sia/vfr/ committed once, the cache of the cycle with one chart per letter, and the stand-in of the launcher's jobs the verb reads to know if it is the last of the series."""
+    import subprocess
+    _stub_compile(core)
+    V._COMPILED.clear()
+    series = getattr(V, '_SERIES', {'snap': {}, 'codes': set()})      # (the names of the state of the series: a build without them is judged on what it does)
+    series['snap'].clear()
+    series['codes'].clear()
+
+    def git(*a):
+        r = subprocess.run(DS.git_cmd('-C', str(data), *a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=DS.git_env())
+        return r.stdout
+    data = Path(td) / 'data'
+    vdir = data / 'sia' / 'vfr'
+    vdir.mkdir(parents=True)
+    (vdir / 'LFAA.json').write_text(json.dumps({'ad': 'LFAA', 'source': {'file': 'AD-2.LFAA.pdf', 'cycle': older}}), encoding='utf-8')
+    (vdir / 'index.json').write_text(json.dumps({'schema': 2, 'aerodromes': [{'ad': 'LFAA', 'points': 1, 'routes': 0, 'notes': 0, 'unmatched': 0, 'analysis': None, 'cycle': older}]}), encoding='utf-8')
+    (data / '.gitignore').write_text('local/\n')
+    git('init', '-q')
+    git('add', '-A')
+    git('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'initial')
+    cache = Path(V.cache_dir(str(data), cycle))
+    cache.mkdir(parents=True)
+    for x in letters:
+        (cache / f'AD-2.LFA{x}.pdf').write_bytes(b'%PDF-1.4 invented')
+    ctx = {'data': str(data), 'secrets': None, 'git_cmd': DS.git_cmd, 'git_env': DS.git_env}
+
+    class _Jobs:
+        lock = threading.RLock()
+        queue, cur, side, vfr_skip = [], None, None, {}
+    getattr(V, '_JOBS', {})[id(ctx)] = _Jobs()
+    return data, vdir, ctx, git
+
+
+@case('K1935', 'SOG-0953 (the user: « un seul enregistrement groupé »; the ergonomist: twenty VAC must not make twenty commits): the automatic builds of a series write sia/vfr/ and commit NOTHING while arrivals remain; the LAST one commits ONCE, all the series, in the name of its author',
+      'K', tags=('launcher',),
+      rule='SOG-0953 (the user, 18 Dec 2026: « oui » to ONE grouped local record; the ergonomist: nothing is committed while the queue of arrivals is not empty; no floating note at each arrival; what is not yet recorded is said by the state that already exists, `changed` / `ahead` of the sync status)')
+def k1935(c):
+    import importlib
+    import subprocess
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    V, RJ, core, DS = importlib.import_module('regen.vfr'), importlib.import_module('regen_jobs'), importlib.import_module('vfr_core'), importlib.import_module('data_sync')
+    kept = core.compile_corpus
+    cycle, older = '2026-11-26', '2026-10-29'
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, vdir, ctx, git = _series_world(td, DS, V, core, cycle, older, 'CDEF')
+
+            def run(codes):
+                j = RJ.Job('vfr', 'build', {}, author='TST')
+                j.auto = True
+                return V.build(j, V.check_build({'cycle': cycle, 'icaos': codes}), ctx)
+            r = run(['LFAC', 'LFAD'])      # two charts remain in the cache, not built: the series goes on
+            c.eq((r.get('ok'), r.get('commit'), r.get('pending')), (True, None, True), 'the first build is done and says it is not recorded yet', what='first')
+            c.eq((git('rev-list', '--count', 'HEAD').strip(), sorted(p.name for p in vdir.iterdir() if p.name.startswith('LFA') and p.stem[3:] in 'CD')), ('1', ['LFAC.json', 'LFAD.json']), 'nothing is committed, the files are written', what='written')
+            c.ok('sia/vfr' in git('status', '--porcelain'), git('status', '--porcelain'), 'what is not recorded yet shows in the state that already exists (git status: modified here)')
+            r = run(['LFAE', 'LFAF'])      # nothing left: the last one records the whole series
+            c.eq((r.get('ok'), bool(r.get('commit'))), (True, True), 'the last build commits', what='last')
+            c.eq((git('rev-list', '--count', 'HEAD').strip(), git('status', '--porcelain').strip(), git('log', '-1', '--format=%s').strip()),
+                 ('2', '', f'Points VFR de LFAC, LFAD, LFAE, LFAF (VAC arrivée), cycle {cycle} (TST)'), 'ONE commit for the four terrains, named by its author, the status clean', what='one commit')
+            names = git('show', '--name-only', '--format=', 'HEAD')
+            c.eq(all(f'sia/vfr/LFA{x}.json' in names for x in 'CDEF'), True, 'the commit holds the files of BOTH builds', what='content')
+            c.eq((getattr(V, '_SERIES', {'snap': {}, 'codes': set()})['snap'], getattr(V, '_SERIES', {'snap': {}, 'codes': set()})['codes']), ({}, set()), 'the series is closed', what='closed')
+    finally:
+        core.compile_corpus = kept
+
+
+@case('K1936', 'SOG-0953: when the commit of the LAST build of a series fails, the whole series is put back as it was (the files of the earlier builds too), on the disk AND in the index',
+      'K', tags=('launcher',),
+      rule='SOG-0953 (Sécurisation F, extended to the grouped record): the snapshot is the oldest one seen for each path')
+def k1936(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    V, RJ, core, DS = importlib.import_module('regen.vfr'), importlib.import_module('regen_jobs'), importlib.import_module('vfr_core'), importlib.import_module('data_sync')
+    kept = core.compile_corpus
+    cycle, older = '2026-11-26', '2026-10-29'
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, vdir, ctx, git = _series_world(td, DS, V, core, cycle, older, 'CDEF')
+            before = {p.name: p.read_bytes() for p in sorted(vdir.iterdir())}
+            hook = data / '.git' / 'hooks' / 'pre-commit'
+            hook.parent.mkdir(parents=True, exist_ok=True)
+            hook.write_text('#!/bin/sh\nexit 1\n', encoding='utf-8')
+
+            def run(codes):
+                j = RJ.Job('vfr', 'build', {}, author='TST')
+                j.auto = True
+                return V.build(j, V.check_build({'cycle': cycle, 'icaos': codes}), ctx)
+            r1 = run(['LFAC', 'LFAD'])
+            r2 = run(['LFAE', 'LFAF'])
+            c.eq((r1.get('ok'), r2.get('ok'), r2.get('reason')), (True, False, 'commit-failed'), 'the first build is done, the last one fails to commit', what='failed')
+            c.eq((git('status', '--porcelain', '--', 'sia/vfr').strip(), git('diff', '--cached', '--name-only').strip(), {p.name: p.read_bytes() for p in sorted(vdir.iterdir())} == before), ('', '', True),
+                 'the status is clean, the index too, the files of BOTH builds are gone, the others are as they were', what='restored')
+            c.eq((getattr(V, '_SERIES', {'snap': {}, 'codes': set()})['snap'], getattr(V, '_SERIES', {'snap': {}, 'codes': set()})['codes']), ({}, set()), 'the series is closed', what='closed')
+    finally:
+        core.compile_corpus = kept
+
+
 @case('K1934', 'SOG-0953 (Sécurisation G): the memory of the compiled terrains is bounded BEFORE the terrains to compile are counted: a request whose terrains are counted « done » never loses them in the middle (no silent partial set)',
       'K', tags=('launcher',),
       rule='SOG-0953 (Sécurisation, 18 Dec 2026: above 1 600 entries `_COMPILED.clear()` ran after `todo` was computed, the terrains counted done disappeared and the job published a partial set without a word): the result is assembled from the request\'s own copy, never read again from the shared memory')
