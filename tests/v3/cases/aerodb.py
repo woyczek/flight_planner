@@ -29521,7 +29521,7 @@ def k1615(c):
             B._take_package(RJ.Job('base', 'charts-build', {}), {'data': str(data)})
             c.eq(F.crowded(), [], 'with no folder to look at the notes are cleared: no old cut is said', what='no folder')
             # the read of ONE aerodrome (proc/eaip-fetch, _read_eaip) says it too, as a sentence in its `warnings` (the form that result already has)
-            want = "Le dossier « Downloads2 » est trop plein : seules les 3 premières entrées sont regardées, un paquet rangé plus loin n'est pas vu."
+            want = "Le dossier « Downloads2 » est trop plein : seules les 3 premières entrées sont regardées. Si un paquet attendu n’est pas vu, retirez des fichiers de ce dossier."
             F._SEEN.clear()
             one = _eaipl_read(P, RJ, Path(td) / 'data1', downloads=lambda: [str(dl2)])
             c.eq([want in one.get('warnings', []), td in ' '.join(one.get('warnings', []))], [True, False], 'the read of one aerodrome puts the sentence in its warnings (the short name, the bound, no path)', what='one aerodrome')
