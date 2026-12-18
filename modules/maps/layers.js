@@ -47,8 +47,12 @@ import {
   dataHead
 } from './sheet_view.js';
 import {
-  releaseAd
+  releaseAd,
+  pinAd
 } from './vfr.js';
+import {
+  consultSet
+} from './consult.js';
 import {
   styleFor
 } from './screen.js';
@@ -553,11 +557,33 @@ function corridorSwitch(on) {
   fillLayers();
 }
 /** Contenu Couches ouvert dans la feuille (ou fermé) : titre « Couches · <vol> », la croix ramène le profil ; le bouton de la
- *  colonne de gauche est pressé tant qu'il est ouvert. Un seul contenu à la fois : un terrain épinglé est relâché. */
+ *  colonne de gauche est pressé tant qu'il est ouvert. Un seul contenu à la fois : un terrain épinglé est relâché, et le second
+ *  clic sur « Couches » le rend, avec sa procédure affichée (SOG-0946 : « clic sur couches pour fermer les couches… le volet se ferme ») —
+ *  le même retour que la sortie d'une consultation (choose.js consultEnd) ; sans rien avant, le volet se ferme. */
 export function toggleLayers(open = S.dpanel !== 'layers') {
   if (open) clearSel(); // l'espace choisi sur le profil ne reste pas sous le volet des couches (SOG-0192)
-  if (!open) return endData('layers');
+  if (!open) {
+    const back = S.layersBack;
+    S.layersBack = null;
+    endData('layers');
+    if (back && !S.vfrPin && !S.dpanel) {
+      consultSet(back.consult); // d'abord : la fiche qui revient la nomme
+      S.vfrZoomed = back.pin.icao; // la fiche revient sans recadrer la vue
+      pinAd(back.pin, back.focus);
+    }
+    return;
+  }
   if (S.dpanel === 'layers') return;
+  S.layersBack = S.vfrPin && S.vfrCard && S.dpanel === 'ad' ? {
+    pin: {
+      icao: S.vfrPin,
+      name: S.vfrCard.name,
+      lat: S.vfrCard.lat,
+      lon: S.vfrCard.lon
+    },
+    focus: S.vfrCard.focus || null,
+    consult: S.consult && S.consult.icao === S.vfrPin ? S.consult : null
+  } : null;
   releaseAd();
   fillLayers();
   const name = tt(TX

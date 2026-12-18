@@ -954,7 +954,9 @@ range; the base map's own names hidden while ours are drawn (§ 5).
 ### 6.7 The Layers content
 
 Opened in the sheet by the Layers button (`openData('layers', …)`, § 7.4), not as a panel over the map; title "Layers ·
-<flight summary>"; ✕ brings the profile back. In order:
+<flight summary>"; ✕ brings the profile back. **The second click on the Layers button** (SOG-0946, RBR 17 Dec 2026; case K1893) closes the
+layers and gives back what they replaced: the card of the pinned aerodrome, with its procedure shown (the same return as the end of a consultation,
+`choose.js` `consultEnd`); with nothing before, the sheet closes. In order:
 1. **the Complexity slider**, first of all: label "Complexity", the value beside it and the slider on one 44 px line
    (block ≤ 56 px at 390 px); the help sentence (four languages: it acts as if the zoom were different, what each zoom shows
    is set by the administrator) is the label's tooltip and the slider's `aria-describedby`, out of the page;

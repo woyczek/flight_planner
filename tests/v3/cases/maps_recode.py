@@ -18312,6 +18312,42 @@ _K1891_LOCAL = {'state': 'ok', 'onDisk': 4, 'read': 2, 'calibrated': 0, 'vac': 1
                 'unreadAt': {'LFRS': ['vac']}, 'unreadable': {'LFRS': ['AD_2_LFRS_APDC_01']}}
 
 
+
+@case('K1893', 'SOG-0946 (2): with an aerodrome pinned and one of its procedures shown, a first click on « Couches » shows the layers; a second click closes the layers and gives '
+      'back the card of the aerodrome with its procedure shown — never the sheet closed', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='RBR, 17 Dec 2026 (SIG-6b25eee908): « clic sur couches pour fermer les couches… le volet se ferme (c’est aussi un bug) »; BACKLOG SOG-0946: a second click on '
+           '« Couches » closes the list of the layers, not the sheet')
+def k1893(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False})
+    # one of its departures shown (the consultation of the card)
+    c.js("async () => { (await import('/modules/maps/consult.js')).consultSet({ icao: 'LFXA', role: 'SID', name: 'ALFA 1A', n: 1, lines: [] }); return true }")
+    see = "() => { const S = window.__mp.S; return { panel: S.dpanel || null, pin: S.vfrPin || null, consult: S.consult?.name || null, card: !!S.dbodyEl.querySelector('.mp-vfr-h'), layers: !!S.dbodyEl.querySelector('input[data-layer]') } }"
+    c.eq(c.js(see), {'panel': 'ad', 'pin': 'LFXA', 'consult': 'ALFA 1A', 'card': True, 'layers': False}, 'the card of LFXA, its departure shown', what='before')
+    c.tap('[data-mp="layers"]')
+    c.until("() => window.__mp.S.dpanel === 'layers'", timeout=5000, what='the layers')
+    c.eq(c.js(see)['layers'], True, 'a first click on « Couches »: the layers', what='layers')
+    c.tap('[data-mp="layers"]')
+    c.until("() => window.__mp.S.dpanel !== 'layers'", timeout=5000, what='the layers closed')
+    c.wait(400)
+    c.eq(c.js(see), {'panel': 'ad', 'pin': 'LFXA', 'consult': 'ALFA 1A', 'card': True, 'layers': False},
+         'a second click: the layers closed, the card of LFXA back with its departure shown (red before: the sheet closed, nothing pinned)', what='after')
+    c.shot(f'K1893_standard_{c.width}_fr_couches_rend_la_fiche.png')
+    # nothing before: the second click closes the layers, nothing comes back
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.tap('[data-mp="layers"]')
+    c.until("() => window.__mp.S.dpanel === 'layers'", timeout=5000, what='the layers again')
+    c.tap('[data-mp="layers"]')
+    c.until("() => window.__mp.S.dpanel !== 'layers'", timeout=5000, what='closed')
+    c.eq([c.js(see)['panel'], c.js(see)['pin']], [None, None], 'nothing before: nothing comes back', what='nothing')
+    c.check_errors()
+
+
 @case('K1891', 'The aerodrome of the panel: « Cartes pas encore lues. » is said only when NO chart of the aerodrome is read; as soon as one is, the line is silent and the chart '
       'still to read says it on its own row (« gardée sur ce poste : elle sera lue par « Lire les cartes »… »), named by AeroDB (chartsLocal unreadAt); a chart that no '
       'reading took (unreadable) opens by its title, without « Superposer » nor a line of cause; « Lecture des cartes de ce poste en cours. » stays at the aerodrome', 'K',
