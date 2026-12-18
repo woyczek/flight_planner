@@ -332,19 +332,32 @@ export function vacCircuitsSanitize(r) {
     newer: false
   };
 }
-/** Lit la lecture des circuits de la VAC d'UN terrain une fois par montage ; la fiche du terrain épinglé est rafraîchie quand elle arrive (la VAC lue ne trace rien : rien à redessiner). */
+/** SOG-0957 : le délai avant de redemander une lecture des circuits ratée (refusée, `obsolete`, non lue, une erreur) — une réponse ratée n'est pas gardée pour tout le montage
+ *  (elle peut changer : une relecture de l'atlas, une mise à jour du lanceur), mais elle n'est pas redemandée à chaque dessin non plus (la Carte se redessine plusieurs fois par
+ *  seconde quand on la déplace) : au plus quatre demandes par minute et par terrain tant qu'elle rate. */
+const VAC_RETRY_MS = 15000;
+/** Lit la lecture des circuits de la VAC d'UN terrain : une réponse utilisable (lue, ou lue par un lecteur plus récent) est gardée pour le montage ; une réponse ratée est
+ *  redemandée au premier dessin après VAC_RETRY_MS (SOG-0957). À l'arrivée d'une réponse utilisable, la Carte est redessinée (les flèches de main en viennent) et la fiche du
+ *  terrain épinglé rafraîchie. */
 function loadVacCircuits(icao) {
   if (!isCode(icao)) return;
   S.vacCirc ||= new Map();
-  if (S.vacCirc.has(icao)) return;
-  S.vacCirc.set(icao, 'loading');
+  S.vacCircAt ||= new Map(); // l'heure de la dernière réponse ratée, par terrain
+  S.vacCircAsk ||= new Set(); // les terrains dont la demande est en vol
+  if (S.vacCircAsk.has(icao) || S.vacCirc.has(icao) && (S.vacCirc.get(icao) !== null || performance.now() - (S.vacCircAt.get(icao) ?? 0) <
+      VAC_RETRY_MS)) return;
+  if (!S.vacCirc.has(icao)) S.vacCirc.set(icao, 'loading'); // une réponse ratée reste dite telle quelle pendant qu'elle est redemandée
+  S.vacCircAsk.add(icao);
   const me = S,
     A = S.ctx?.aerodb;
   Promise.resolve().then(() => typeof A?.vacCircuits === 'function' ? A.vacCircuits(icao) : null).catch(() => null).then(r => {
     if (S !== me) return;
+    S.vacCircAsk.delete(icao);
     const v = vacCircuitsSanitize(r);
     S.vacCirc.set(icao, v);
-    if (v && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    if (!v) return void S.vacCircAt.set(icao, performance.now());
+    schedule();
+    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
 }
 /** Les pistes d'UN terrain (aerodb.runways) : [{ id (sans « RW »), lat, lon (le seuil, null sans lui) }] ; une lecture par montage, la Carte redessinée et la fiche rafraîchie à

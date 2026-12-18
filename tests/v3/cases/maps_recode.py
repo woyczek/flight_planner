@@ -18668,3 +18668,37 @@ def k1892(c):
          what=str(rows))
     c.shot(f'K1892_standard_{c.width}_fr_faux.png')
     c.check_errors()
+
+
+# SOG-0957: a failed reading of the circuits (obsolete, refused, an error) is asked again; a reading that arrives redraws the Map (its hand arrows)
+_K1922_STUB = r"""(ms) => { const A = window.__mp.S.ctx.aerodb; window.__k1922 = 0;
+  A.vacCircuits = async icao => { if (icao !== 'LFXA') return { state: 'not-read' }; window.__k1922++; await new Promise(r => setTimeout(r, ms));
+    return { state: 'ok', cycle: '2026-11-26', outdated: false, pages: 2, read: 2, unread: [], validated: false,
+             runways: [{ runway: '32', verdict: 'mg', hands: ['MG'], proof: null, why: [], check: 'recoupee' }] } }; return true }"""
+_K1922_CURVES = r"""() => { window.__k1922c = 0; const q = CanvasRenderingContext2D.prototype; if (!q.__k1922) { const f = q.quadraticCurveTo;
+  q.quadraticCurveTo = function (...a) { window.__k1922c++; return f.apply(this, a) }; q.__k1922 = true } return true }"""
+
+
+@case('K1922', 'SOG-0957: in the VFR view, a reading of the VAC circuits that failed (obsolete, refused, an error) is not kept for the whole visit — it is asked again at '
+      'the first drawing after 15 s, never at every drawing; the reading that arrives redraws the Map at once: the hand arrow appears without a touch', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The relay, 18 Dec 2026 (LFRN on essai: no hand until « un gros refresh »): « Une réponse obsolete, none ou en erreur ne doit pas rester gardée : redemande-la au '
+           'prochain dessin, ou à la fin d\'un travail du lanceur. » Invented aerodrome and answers')
+def k1922(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': {'state': 'obsolete'}, 'runways': ['14', '32', '10', '28']})
+    c.eq(_arrows(c)['list'], [], 'the reading answered obsolete: no hand arrow', what='obsolete')
+    c.js(_K1922_STUB, 400)
+    c.js("async () => { (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(900)
+    c.eq(c.js('() => window.__k1922'), 0, 'within 15 s of the failed answer, a drawing does not ask again (the Map draws several times a second)', what='no storm')
+    c.js("() => { const S = window.__mp.S; S.vacCircAt?.set('LFXA', -1e9); return true }")   # the failed answer is now more than 15 s old
+    c.js(_K1922_CURVES)
+    c.js("async () => { (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(200)
+    c.js('() => { window.__k1922c = 0; return true }')   # the drawing that asked is over: from here, only a drawing that follows the answer counts
+    c.wait(1500)
+    c.eq(c.js('() => window.__k1922'), 1, 'the first drawing after 15 s asks once again (red before: never asked again for the visit)', what='asked again')
+    c.eq(_arrows(c)['list'], [['32', 'left', 'vac']], 'the reading that arrives gives its hand', what='hand')
+    c.ok(c.js('() => window.__k1922c') > 0, str(c.js('() => window.__k1922c')), 'its arrival redraws the Map: the arrow is painted without a touch', what='redrawn')
+    c.check_errors()
+
