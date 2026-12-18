@@ -11,6 +11,9 @@
     'status'
   ];
 
+  // A READ of the launcher: a `charts` action that only reads, or `pdf/status` (read-only, sent by the Map in the same burst: measured by Optimisation on 18 Dec, it was taken for a write and forgot the `page` and `local` questions in flight).
+  const isRead = body => body?.set === 'pdf' ? body.verb === 'status' : READ_ACTIONS.includes(body?.args?.action);
+
   function singleFlight() {
     const flying = new Map(),
       copy = v => {
@@ -34,7 +37,7 @@
         return p.then(copy);
       },
       note(body) {
-        if (!READ_ACTIONS.includes(body?.args?.action)) flying.clear();
+        if (!isRead(body)) flying.clear();
       },
       get size() {
         return flying.size;

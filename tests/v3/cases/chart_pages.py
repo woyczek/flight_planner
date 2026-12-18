@@ -9124,6 +9124,9 @@ def k1975(c):
               "const bad=()=>Promise.reject(new Error('x'));const e=[f.once('k',bad),f.once('k',bad)].map(p=>p.then(()=>'ok',()=>'err'));out.fail=await Promise.all(e);let n=0;await f.once('k',()=>{n++;return 1});out.afterFail=n;out.sizeEnd=f.size;"
               # 6. the file loaded a second time (loadOwn when two callers ask before the first load ends) keeps the first object and its questions in flight
               "const first=window.AeroDBChartFlight,fl=first.flight;const g1=fl.once('page:LFZZ',make('x'));delete require.cache[require.resolve(process.argv[1])];require(process.argv[1]);await tick();out.same=[window.AeroDBChartFlight===first,window.AeroDBChartFlight.flight.size];gates.slice(-1).forEach(g=>g());await g1;"
+              # 7. `pdf/status` (read-only, sent by the Map in the same burst as `page` and `local`) does not forget the questions in flight; a pdf verb that writes does
+              "const m7=made;const h1=f.once('page:LFZZ',make('a'));await tick();f.note({set:'pdf',verb:'status',args:{}});const h2=f.once('page:LFZZ',make('b'));await tick();out.pdfRead=made-m7;"
+              "f.note({set:'pdf',verb:'install',args:{}});const h3=f.once('page:LFZZ',make('c'));await tick();out.pdfWrite=made-m7;gates.forEach(g=>g());await Promise.all([h1,h2,h3]);"
               "process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_flight.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
@@ -9135,3 +9138,4 @@ def k1975(c):
     c.eq(o['vals'], ['old', 'old', 'new'], 'the caller before the gesture keeps its answer, the one after gets a fresh one', what='vals')
     c.eq((o['fail'], o['afterFail'], o['sizeEnd']), (['err', 'err'], 1, 0), 'a failure reaches every caller and is forgotten', what='fail')
     c.eq(o['same'], [True, 1], 'the file loaded a SECOND time keeps the first object and its questions in flight (two callers asking before the first load ends do not get two queues: measured by Optimisation, two `page` LFRS 5 ms apart)', what='twice')
+    c.eq((o['pdfRead'], o['pdfWrite']), (1, 2), '`pdf/status` is a read: it does not forget the question in flight (the burst of the Map sends it between `page` and the second `page`: measured by Optimisation, two `page` and two `local` jobs at 61 and 64 ms on LFRS); a pdf verb that writes does', what='pdf-status')
