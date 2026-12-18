@@ -19000,3 +19000,22 @@ def k1923(c):
     c.shot('K1923_topo_map_1280.png')
     c.check_errors()
 
+
+
+@case('K1963', 'SOG-0957: the card says « Extrait des cartes VAC, à vérifier : ce n’est pas l’itinéraire publié… » only when it lists extracted points or sequences — '
+      'hands read alone, or a circuit of the extraction file alone, do not bring it (their line says it); a status or a note of the analysis shown on the card does; the tag of the Map keeps the whole rule', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay (the cards of K1923 and K1927): « vfrLabel s\'écrit seulement si la fiche liste des points ou des séquences '
+           'extraits. Les mains seules et un tour de piste seul ne la déclenchent pas. » Invented aerodrome and answers')
+def k1963(c):
+    _, warn, _, tags = _k1924(c, {'vac': _vac(('05', 'md', ['MD']))})
+    c.eq([warn, tags], [[], ['VFR, à vérifier']], 'hands read alone (an epoch not validated): no sentence on the card (red before: the whole vfrLabel, about nothing listed); '
+         'the Map keeps « VFR, à vérifier »', what='hands only')
+    _, warn, _, tags = _k1924(c, {'xml': _D418_XML('left')})
+    c.eq([warn, tags], [[], ['VFR, à vérifier']], 'a circuit of the extraction file alone: no sentence on the card', what='circuit only')
+    _, warn, _, _ = _k1924(c, {'vac': _vac(('05', 'md', ['MD'])), 'compiled': {'routes': [], 'points': [_D397_VAC_POINT], 'analysis': {}}})
+    c.ok(len(warn) == 1 and warn[0].startswith('Extrait des cartes VAC'), str(warn), 'a point of the compiled VAC listed: the whole sentence', what='point listed')
+    _, warn, _, _ = _k1924(c, {'vac': _vac(('05', 'md', ['MD'])), 'compiled': {'routes': [], 'points': [], 'analysis': {'notes': ['Séquence nord à confirmer']}}})
+    c.ok(len(warn) == 1 and warn[0].startswith('Extrait des cartes VAC'), str(warn), 'a note of the analysis shown under « Points de report VFR »: the sentence stays for it '
+         '(the ergonomist\'s nuance, 18 Dec 2026)', what='note listed')
+    c.check_errors()

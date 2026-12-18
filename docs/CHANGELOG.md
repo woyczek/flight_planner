@@ -62,6 +62,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- **Map: the card's VFR sentence only when it lists something extracted** (SOG-0957, the ergonomist, 18 Dec 2026). « Extrait des cartes VAC, à vérifier… » is written on the aerodrome card only above extracted points, sequences, or the status and notes of the analysis; hands read alone or a circuit alone no longer bring it, their circuit line says it. The tag « VFR, à vérifier » of the Map is unchanged. Case K1963.
+
 - **Map: the topographic view shows an aerodrome's VFR content like the VFR view** (SOG-0959, K1923; `modules/maps/state.js` `vfrView`). Circuits, hand arrows, the departure and arrival shown and the tag of the VAC now follow one test, the VFR family (`vfr`, `topo`); the box « Points de report VFR » starts ticked in topo. Mission views on the topographic background are unchanged.
 
 - **Map: the hand arrow has a longer tail** (SOG-0957, the user on 18 Dec 2026; 22 px chosen by the ergonomist). 22 px to the side, then 22 px along the axis, instead of 14; its tip stays 28 px behind the threshold, its size fixed on screen. Case K1961.
