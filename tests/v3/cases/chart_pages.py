@@ -8631,3 +8631,67 @@ def k1957(c):
         (data / 'proc' / '2026-12-17' / 'LFZZ.json').write_text(json.dumps({'schema': 1, 'procedures': [], 'runways': [{'id': k, 'lat': v['lat'], 'lon': v['lon']} for k, v in base.items()]}), encoding='utf-8')
         c.eq(sorted(L.runway_ends(str(data), rows)[('LFZZ', '2026-12-17')]), sorted(base), 'the ends are read once per aerodrome and cycle, from the aerodrome file of the base', what='runway_ends')
         c.eq(L.runway_ends(str(data), rows + [('b' * 64, 'LFXA', 'IAC', 't', '/y.pdf', '2026-12-17')]).keys(), {('LFZZ', '2026-12-17')}, 'a chart that is not a VAC does not ask for the ends', what='kinds')
+
+
+@case('K1958', 'What is still to be saved is every difference between the workstation and the export file, for the calages and for the tracks (SOG-0964), played on the real plans of the export (the real verbs, the real files): a word of the tracks already in the export and taken back on '
+      'the workstation is counted (and leaves the file at the next write); written again as it was, the count is what it was; a calage verdict already exported and taken back is counted as a withdrawal; « Annuler » before the export gives the count back', 'K',
+      tags=('chart-pages',), static=True,
+      rule='the ergonomist (18 Dec 2026): « reste à enregistrer » counts any difference between the workstation and the export file; the same rule for the two files of the export plan; a case on the real plan and the way back')
+def k1958(c):
+    import charts_delivery as D
+    import charts_tracks as T
+    A = _mod()
+    RJ = _verbs()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    s = sha('trk')
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda page, **kw: entry(A, **{'sha256': s, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000, **kw})
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, [mk(1), mk(2)])))
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        count = lambda: D.delivery(d.root)['tracks']['toExport'] if 'tracks' in D.delivery(d.root) else 0  # noqa: E731
+        export = d.path(*A.FOLDER, T.EXPORT)
+        held = lambda: sorted((k[1], v['verdict']) for k, v in T.parse(open(export, 'rb').read())['entries'].items())  # noqa: E731
+        c.eq(count(), 0, 'nothing yet', what='start')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'bad'})
+        c.eq(count(), 2, 'two words given: two to save', what='given')
+        ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 2, 'icao': 'LFXA'})
+        c.eq(count(), 1, '« Annuler » of the second before any export: the count comes back to what it was', what='way back')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'bad'})
+        c.eq((D.deliver(d.root).get('tracks'), count(), held()), (2, 0, [(1, 'good'), (2, 'bad')]), 'saved: the export holds both, nothing is left to save', what='saved')
+        ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 2, 'icao': 'LFXA'})
+        c.eq((count(), held()), (1, [(1, 'good'), (2, 'bad')]), 'a word that the export holds, taken back here: ONE thing is left to save (the file still says the old word until it is written, and the count now says so)', what='taken back')
+        ask({'action': 'tracks-set', 'sha256': s, 'page': 2, 'icao': 'LFXA', 'verdict': 'bad'})
+        c.eq(count(), 0, 'given again as it was: the workstation and the file agree, the count is what it was', what='again')
+        ask({'action': 'tracks-withdraw', 'sha256': s, 'page': 2, 'icao': 'LFXA'})
+        r = D.deliver(d.root)
+        c.eq((r.get('ok'), r.get('tracks'), count(), held()), (True, 1, 0, [(1, 'good')]), 'saved after the withdrawal: the file loses the word, the count is zero', what='written')
+        c.eq(D.deliver(d.root), {'ok': False, 'reason': 'nothing'}, 'and nothing is left to write', what='nothing')
+    finally:
+        D.ROOT = saved
+        d.close()
+
+    def calages(d, D, T, export, verdicts):
+        count = lambda: D.delivery(d.root)['toExport']  # noqa: E731
+        T.reading(_AUTO_GEOREF)
+        c.eq(count(), 0, 'calages: nothing yet', what='cal start')
+        r = T.mark(1, 'good')
+        c.eq(count(), 1, 'a verdict: one to save', what='cal given')
+        c.eq((T.ask({'action': 'undo', 'token': r['token']})['ok'], count()), (True, 0), '« Annuler » before the export: the count is what it was', what='cal way back')
+        T.mark(1, 'good')
+        D.deliver(d.root)
+        c.eq(count(), 0, 'saved', what='cal saved')
+        w = T.page(1, 'withdraw')
+        c.eq((w['ok'], count(), T.listed()), (True, 1, [(1, 'withdrawn', 'good')]), 'an exported verdict taken back: counted, and listed as a withdrawal', what='cal withdrawn')
+        c.eq((T.page(1, 'withdraw-undo')['ok'], count()), (True, 0), 'taken back and given back before the next export: the count is what it was', what='cal undo')
+        T.page(1, 'withdraw')
+        D.deliver(d.root)
+        c.eq(count(), 0, 'the withdrawal is written: nothing left to save', what='cal written')
+    _withdraw_bench(c, A, calages)

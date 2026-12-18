@@ -238,7 +238,8 @@ def export_plan(data, pages, root=None):
             final[key] = {'icao': x['icao'], 'verdict': x['verdict']}
     new = [k for k, x in final.items() if delivered['entries'].get(k) != x]
     done = [k for k in new if export['entries'].get(k) == final[k]]
-    return {'ok': True, 'final': final, 'toExport': len(new) - len(done), 'exported': len(done), 'delivered': len(delivered['entries'])}
+    removed = [k for k, x in export['entries'].items() if k not in new and final.get(k) != x]      # SOG-0964: a word that the export file holds and the next one would not hold (taken back on this workstation): to save like any other difference
+    return {'ok': True, 'final': final, 'toExport': len(new) - len(done) + len(removed), 'exported': len(done), 'delivered': len(delivered['entries']), 'removed': len(removed)}
 
 
 def not_applied(delivered, indexed):
