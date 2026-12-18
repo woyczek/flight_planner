@@ -20856,10 +20856,12 @@ def a611(c):
     c.go(f'signaler?sig={lost}')
     c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('Photo perdue')", timeout=15000, what='the sheet whose photo is missing')
     L = c.lang
+    GONE = {'fr': 'Photo introuvable sur cet appareil.', 'en': 'Photo not found on this device.', 'de': 'Foto auf diesem Gerät nicht gefunden.', 'es': 'Foto no encontrada en este dispositivo.'}
+    BAD = {'fr': 'Photo illisible : non affichée.', 'en': 'Unreadable photo: not shown.', 'de': 'Foto unlesbar: nicht angezeigt.', 'es': 'Foto ilegible: no se muestra.'}
     c.until("!!document.querySelector('[data-sheet] [data-pimg-missing]')", timeout=8000, what='the missing photo is said')
     c.eq(c.count('[data-sheet] [data-photos] img'), 0, 'no photo drawn for a document that is not there', what='no photo')
     c.eq([norm(c.text('[data-sheet] [data-pimg-missing]')), c.count('[data-sheet] [data-pimg-refused]'), norm(c.text('[data-sheet] [data-photos] small'))],
-         [norm(_sgt('photoGone', L)), 0, norm(_sgt('photosOf', L))], 'a document that is not there is « no longer on this device », not refused, under the heading of the photos', what='missing')
+         [norm(GONE[L]), 0, norm(_sgt('photosOf', L))], 'nothing came: « not found on this device » (it does not say the photo was there), not refused, under the heading of the photos', what='missing')
     gap = c.js(above, '[data-sheet] [data-photos]')
     c.ok(abs(gap - g_bare) <= 1, gap, 'the sentence of a missing photo keeps the same gap above the card')
     c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
@@ -20869,7 +20871,7 @@ def a611(c):
     c.until("!!document.querySelector('[data-sheet-title]') && document.querySelector('[data-sheet-title]').textContent.includes('abîmée')", timeout=15000, what='the sheet whose photo is not a picture')
     c.until("!!document.querySelector('[data-sheet] [data-pimg-refused]')", timeout=8000, what='the unreadable photo is said')
     c.eq([norm(c.text('[data-sheet] [data-pimg-refused]')), c.count('[data-sheet] [data-pimg-missing]'), c.count('[data-sheet] [data-photos] img'), norm(c.text('[data-sheet] [data-photos] small'))],
-         [norm(_sgt('sheetPhotoBad', L)), 0, 0, norm(_sgt('photosOf', L))], 'a document that is not a picture is « unreadable: not shown »; nothing of « not taken over » (the report is sent)', what='bad')
+         [norm(BAD[L]), 0, 0, norm(_sgt('photosOf', L))], 'a document that is not a picture is « unreadable: not shown »; nothing of « not taken over » (the report is sent)', what='bad')
     c.js("document.querySelector('[data-sheet] [data-photos]').scrollIntoView({ block: 'center' })")
     c.shot(f'A611_{c.width}_{c.lang}_refusee.png')
     c.check_errors()

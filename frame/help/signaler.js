@@ -260,12 +260,11 @@
     ],
     photosOf: ['Photos jointes', 'Attached photos', 'Angehängte Fotos', 'Fotos adjuntas'],
     // SOG-0950 : sur la fiche, la photo est dite telle qu'elle est — absente de cet appareil, ou là mais illisible — jamais « refusée à l'envoi » (le signalement est parti)
-    photoGone: ['Photo jointe : elle n’est plus sur cet appareil.', 'Attached photo: it is no longer on this device.',
-      'Angehängtes Foto: Es ist nicht mehr auf diesem Gerät.', 'Foto adjunta: ya no está en este dispositivo.'
+    photoGone: ['Photo introuvable sur cet appareil.', 'Photo not found on this device.', 'Foto auf diesem Gerät nicht gefunden.',
+      'Foto no encontrada en este dispositivo.'
     ],
-    sheetPhotoBad: ['Photo jointe illisible : non affichée.', 'Attached photo unreadable: not shown.',
-      'Angehängtes Foto unlesbar: nicht angezeigt.',
-      'Foto adjunta ilegible: no se muestra.'
+    sheetPhotoBad: ['Photo illisible : non affichée.', 'Unreadable photo: not shown.', 'Foto unlesbar: nicht angezeigt.',
+      'Foto ilegible: no se muestra.'
     ],
     photoRefused: [
       'Photo refusée au contrôle (type, taille ou métadonnées) : non affichée, non reprise.',
