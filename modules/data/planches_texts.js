@@ -200,7 +200,7 @@ export const TXP = {
   // la même page quand « Caler à la main » n'est pas dessiné
   nogridBare: ['Sans grille.', 'No grid.', 'Ohne Gitter.', 'Sin cuadrícula.'],
   dated: ['Carte du {d}', 'Chart of {d}', 'Karte vom {d}', 'Carta del {d}'],
-  // « Livrer mes calages » (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026)
+  // « Livrer mes verdicts », d'abord « Livrer mes calages » (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026)
   ship: {
     waiting1: ['{n} calage relu attend d’être livré.', '{n} proofread calibration is waiting to be delivered.',
       '{n} geprüfte Kalibrierung wartet auf die Lieferung.', '{n} calibración revisada espera ser entregada.'
@@ -253,7 +253,38 @@ export const TXP = {
       '{n} Kalibrierungen im Export: Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
       '{n} calibraciones en la exportación: saldrán con una próxima actualización, una vez controladas e integradas.'
     ],
-    deliver: ['Livrer mes calages', 'Deliver my calibrations', 'Meine Kalibrierungen liefern', 'Entregar mis calibraciones'],
+    // les verdicts de tracés (SOG-0960, tranche B) : ils partent avec l'export, dans un fichier à part ; UN seul compte « reste à enregistrer » ; UN seul mot, « verdict »
+    tracksWaiting1: ['{n} verdict de tracés attend d’être livré.', '{n} track verdict is waiting to be delivered.',
+      '{n} Urteil zu Verläufen wartet auf die Lieferung.', '{n} veredicto de trazados espera ser entregado.'
+    ],
+    tracksWaitingN: ['{n} verdicts de tracés attendent d’être livrés.', '{n} track verdicts are waiting to be delivered.',
+      '{n} Urteile zu Verläufen warten auf die Lieferung.', '{n} veredictos de trazados esperan ser entregados.'
+    ],
+    tracks1: ['{n} verdict de tracés', '{n} track verdict', '{n} Urteil zu Verläufen', '{n} veredicto de trazados'],
+    tracksN: ['{n} verdicts de tracés', '{n} track verdicts', '{n} Urteile zu Verläufen', '{n} veredictos de trazados'],
+    // avec un verdict de tracés (masculin en espagnol) : l'accord de la phrase suit, le reste est la phrase des calages
+    waitingBothTracks: ['{a} et {b} attendent d’être livrés.', '{a} and {b} are waiting to be delivered.',
+      '{a} und {b} warten auf die Lieferung.', '{a} y {b} esperan ser entregados.'
+    ],
+    inExportBothTracks: ['{a} et {b} dans l’export : ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
+      '{a} and {b} in the export: they will leave with a later update, once checked and integrated.',
+      '{a} und {b} im Export: Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
+      '{a} y {b} en la exportación: saldrán con una próxima actualización, una vez controlados e integrados.'
+    ],
+    tracksInExport1: ['{n} verdict de tracés dans l’export : il partira avec une prochaine mise à jour, une fois contrôlé et intégré.',
+      '{n} track verdict in the export: it will leave with a later update, once checked and integrated.',
+      '{n} Urteil zu Verläufen im Export: Es geht mit einem späteren Update hinaus, sobald es kontrolliert und integriert ist.',
+      '{n} veredicto de trazados en la exportación: saldrá con una próxima actualización, una vez controlado e integrado.'
+    ],
+    tracksInExportN: [
+      '{n} verdicts de tracés dans l’export : ils partiront avec une prochaine mise à jour, une fois contrôlés et intégrés.',
+      '{n} track verdicts in the export: they will leave with a later update, once checked and integrated.',
+      '{n} Urteile zu Verläufen im Export: Sie gehen mit einem späteren Update hinaus, sobald sie kontrolliert und integriert sind.',
+      '{n} veredictos de trazados en la exportación: saldrán con una próxima actualización, una vez controlados e integrados.'
+    ],
+    listTracks: ['Verdicts de tracés\u202f: {n}', 'Track verdicts: {n}', 'Urteile zu Verläufen: {n}', 'Veredictos de trazados: {n}'],
+    // UN seul libellé, stable, quel que soit le contenu : une phrase ou l'aide peuvent le citer
+    deliver: ['Livrer mes verdicts', 'Deliver my verdicts', 'Meine Urteile liefern', 'Entregar mis veredictos'],
     listTitle: ['Ce qui sera enregistré dans l’export', 'What will be saved in the export', 'Was im Export gespeichert wird',
       'Lo que se guardará en la exportación'
     ],
@@ -607,6 +638,15 @@ export const TXP = {
       '{t}: zurück zum mit der Suite gelieferten Urteil, {v}.', '{t}: de vuelta al veredicto entregado con la suite, {v}.'
     ]
   },
+  // le verdict sur les tracés trouvés par le lecteur (SOG-0960) : deux gestes, la phrase quand leur calque est décoché, la note de ce qui est écrit
+  tracksGood: ['Tracés bons', 'Tracks good', 'Verläufe gut', 'Trazados correctos'],
+  tracksBad: ['Tracés faux', 'Tracks wrong', 'Verläufe falsch', 'Trazados erróneos'],
+  tracksNeedLayer: ['Cochez « {l} » pour juger les tracés.', 'Tick “{l}” to judge the tracks.',
+    'Aktivieren Sie „{l}“, um die Verläufe zu beurteilen.',
+    'Marque «{l}» para juzgar los trazados.'
+  ],
+  noteTracksGood: ['{t} : tracés bons', '{t}: tracks good', '{t}: Verläufe gut', '{t}: trazados correctos'],
+  noteTracksBad: ['{t} : tracés faux', '{t}: tracks wrong', '{t}: Verläufe falsch', '{t}: trazados erróneos'],
   noteWithdrawn: ['{t} : verdict retiré', '{t}: verdict withdrawn', '{t}: Urteil entfernt', '{t}: veredicto retirado'],
   undone: ['{t} : verdict annulé', '{t}: verdict undone', '{t}: Urteil zurückgenommen', '{t}: veredicto anulado'],
   // refus et états : jamais muets

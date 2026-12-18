@@ -141,10 +141,12 @@ export function paintTraces(ctx, toC, data, georef, aircraft, theme) {
     look: LOOK.traces,
     theme
   });
-  const geo = pageToGeo(georef);
+  const geo = pageToGeo(georef),
+    good = data.judged ===
+    'good'; // jugés bons (SOG-0960) : ils passent au style des tracés relus ; jugés faux, ils restent tels qu'ils sont trouvés
   for (const t of data.candidates) painter(ctx, toC, fromPage(t, geo, aircraft), {
-    state: 'unreviewed',
-    look: LOOK.unreviewed,
+    state: good ? 'reviewed' : 'unreviewed',
+    look: good ? LOOK.traces : LOOK.unreviewed,
     theme
   });
 }

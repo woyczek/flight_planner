@@ -177,7 +177,8 @@ export function createPane(host, {
     paintTraces(ctx, (lat, lon) => map.project([lon, lat]), {
       ...traces,
       reviewed: shows('traces') ? traces.reviewed : [],
-      candidates: shows('unreviewed') ? traces.candidates : []
+      // jugés bons, les tracés trouvés suivent la case des tracés relus (SOG-0960)
+      candidates: shows(traces.judged === 'good' ? 'traces' : 'unreviewed') ? traces.candidates : []
     }, {
       box: seen.georef.box,
       corners: adjust ? adjust.current() : seen.georef.corners

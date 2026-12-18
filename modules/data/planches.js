@@ -330,7 +330,7 @@ ${verdictBlock({
   aria: TXP.gestures,
   buttons: gestures,
   notes: [why && !(noBox && canWrite()) ? greyLine('why', why) : '', noPlace && !noBox && c.cause !== 'no-position' ? greyLine('noplace', t(TXP.noPosition)) : '']
-})}${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
+})}<div data-tracks-block>${tracksBlock(c, tr)}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
   );
 }
 
@@ -348,7 +348,7 @@ const gestureButton = ({
 const greyLine = (attr, text) => text ? `<p class="pl-why" data-${attr}>${esc(text)}</p>` : '';
 
 /** Un bloc de verdict : le groupe des gestes (`buttons`, déjà dessinés) et les lignes grises dessous (`notes`) ; `aria` le nom du groupe pour le lecteur d'écran.
- *  Le même bloc sert chaque jugement de l'écran (le calage, et ce qui s'y ajoutera) : seuls ses gestes, son état et ses lignes changent. */
+ *  Le même bloc sert chaque verdict de l'écran (le calage, et ce qui s'y ajoutera) : seuls ses gestes, son état et ses lignes changent. */
 const verdictBlock = ({
     aria,
     buttons,
@@ -383,6 +383,46 @@ const withdrawButton = plan => plan ? gestureButton({
   label: plan.undo ? TXP.withdrawUndo : TXP.withdraw,
   off: !!V.writing
 }) + (plan.undo ? '' : greyLine('withdraw-why', plan.why)) : '';
+
+/** Le verdict sur les tracés trouvés par le lecteur (SOG-0960), par page, à part du calage : aucun des deux verdicts ne commande l'autre. Le bloc n'existe que quand la page a des
+ *  tracés trouvés ; ses gestes sont éteints quand leur calque est décoché (la cause est dite une fois) ; jugé, il dit l'état et offre « Retirer ce verdict ».
+ *  Les mots de la base, venus d'un fichier, ne passent ici que par esc. */
+function tracksBlock(c, tr) {
+  if (tr?.reader !== 'ok' || !tr.candidates.length) return '';
+  const A = V.ctx.aerodb,
+    can = typeof A?.chartTracks === 'function' && typeof A?.chartTracksWithdraw === 'function',
+    judged = c.tracks === 'good' || c.tracks === 'bad' ? c.tracks : '',
+    hidden = !shows('unreviewed'),
+    why = !can ? t(TXP.noVerdict) : hidden ? M.fill(t(TXP.tracksNeedLayer), {
+      l: t(TXP.legendFound)
+    }) : '',
+    off = !!V.writing || !can || hidden,
+    buttons = judged ? [gestureButton({
+      g: 'tracksWithdraw',
+      label: TXP.withdraw,
+      off: !!V.writing
+    })] : [
+      ['tracksGood', TXP.tracksGood],
+      ['tracksBad', TXP.tracksBad]
+    ].map(([g, label]) => gestureButton({
+      g,
+      label,
+      off,
+      why
+    }));
+  return `<div class="pl-fact" data-tone="info" data-tracks><strong>${esc(t(TXP.legendFound))}</strong>${judged ? `<span data-tracks-state="${judged}">${esc(t(judged === 'good' ? TXP.tracksGood : TXP.tracksBad))}</span>` : ''}</div>${verdictBlock({
+    aria: TXP.legendFound,
+    buttons,
+    notes: [!judged ? greyLine('tracks-why', why) : '']
+  })}`;
+}
+
+/** Redessiner le seul bloc des tracés (la case de leur calque vient de changer : le legend ne bouge pas, le foyer du clavier non plus). */
+function drawTracksBlock() {
+  const c = cardOf(V.key),
+    el = $('[data-tracks-block]');
+  if (c && el) put(el, tracksBlock(c, V.plate?.ok && V.plate.onMap ? V.traces : null));
+}
 
 /** « Retirer ce verdict » sur toute carte qui porte un verdict de calage, et la ligne grise qui dit la suite. */
 const withdrawGesture = c => withdrawButton(withdrawPlan(c));
@@ -445,10 +485,11 @@ function legendRows() {
     }]);
   // les tracés lus du DESSIN de la carte (l'origine les range, pas le genre), sommets posés à la main compris : un calque à part des aides de la base ; ceux
   // qui sont placés par le calage d'origine le disent (ils ne suivent pas un recalage fait ici)
-  const fixed = !!(tr?.reviewed.length || shown?.placed),
-    traced = fixed ? ['traces', TXP.legendTraces, shows('traces'), {
+  const goodFound = tr?.reader === 'ok' && card?.tracks === 'good' && tr.candidates.length > 0,
+    fixed = !!(tr?.reviewed.length || shown?.placed || goodFound),
+    traced = fixed ? ['traces', TXP.legendTraces, shows('traces'), tr?.reviewed.length || shown?.placed ? {
       note: TXP.tracesOrigin
-    }] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
+    } : undefined] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
       empty: true
     }] : tr?.lost && !reviewsBusy(tr) ? ['traces', TXP.legendTracesLost, false, {
       empty: true,
@@ -461,14 +502,15 @@ function legendRows() {
       still: true
     }],
     // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
-    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced, readerRow(tr),
+    shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced, readerRow(tr, card),
     ['plate', TXP.legendPlate]
   ].filter(Boolean) : [];
 }
 
 /** La ligne de légende des tracés trouvés par le lecteur, non relus : allumée avec sa case quand il y en a, éteinte avec sa cause sinon ; rien tant que la
  *  réponse n'est pas là, ni tant que la page redemande à un lanceur occupé (rien n'est dit). */
-function readerRow(tr) {
+function readerRow(tr, card) {
+  if (tr?.reader === 'ok' && card?.tracks === 'good') return null; // jugés bons : ils sont sous « Tracés relus de cette carte »
   if (tr?.reader === 'ok') return ['unreviewed', TXP.legendFound, shows('unreviewed'), {
     note: TXP.foundFollows
   }];
@@ -584,6 +626,7 @@ async function loadTraces() {
   if (data.lost === 'lost' && data.reviewAnswer) data.reviewCause = await Promise.resolve(me.ctx.launcher?.state?.(data.reviewAnswer))
     .catch(() => null);
   if (V !== me || cardOf(me.key) !== c || !me.plate?.onMap || me.which === 'old') return;
+  data.judged = c.tracks || '';
   me.traces = data;
   me.aids = aids;
   me.pane.traces(data);
@@ -770,6 +813,48 @@ async function replayHeld(me) {
     me.held.shift();
     await refusedVerdict(me, r, h.c, h.kind, h.v);
   }
+}
+
+/** Écrire le verdict sur les tracés de la page choisie ('good' | 'bad'), ou le retirer (`kind` nul) : la carte relue remplace l'ancienne, les tracés sont repeints au style que
+ *  dit le verdict, la note le dit. Le calage de la carte n'est ni lu ni changé : les deux verdicts sont indépendants. */
+async function tracksVerdict(kind) {
+  const me = V,
+    c = cardOf(me.key);
+  if (!c || me.writing) return;
+  me.writing = true;
+  drawSide();
+  const A = me.ctx.aerodb,
+    k = {
+      sha256: c.sha256,
+      page: c.page,
+      icao: c.icao
+    },
+    r = await Promise.resolve().then(() => kind ? A.chartTracks({
+      ...k,
+      verdict: kind
+    }) : A.chartTracksWithdraw(k)).then(norm).catch(() => null);
+  if (V !== me) return;
+  me.writing = false;
+  if (r?.ok !== true || !r.card) {
+    drawSide();
+    const gone = r?.reason === 'changed' || r?.reason === 'unknown';
+    note(t(gone ? TXP.changed : r?.reason === 'busy' ? TXP.writeBusy : TXP.verdictRefused[r?.reason] ?? TXP.writeBad), 'warn', {
+      key: NOTE
+    });
+    return gone ? load() : undefined;
+  }
+  replace(r.card);
+  if (me.traces) me.traces.judged = r.card.tracks || '';
+  me.ship.refresh();
+  draw();
+  me.pane?.traces(me.traces);
+  note(M.fill(t(kind ? kind === 'good' ? TXP.noteTracksGood : TXP.noteTracksBad : TXP.noteWithdrawn), {
+    t: nameOf(r.card),
+    v: ''
+  }), 'ok', {
+    key: NOTE,
+    at: 'gesture'
+  });
 }
 
 /** Ce qu'un verdict refusé dit, jamais muet. */
@@ -1035,6 +1120,8 @@ function onClick(e) {
   if ('reloadApp' in d) return window.SogFrame.reloadApp('reload: cartes');
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
   if (d.gesture === 'notAMap') return verdict('not-a-map');
+  if (d.gesture === 'tracksGood' || d.gesture === 'tracksBad') return tracksVerdict(d.gesture === 'tracksGood' ? 'good' : 'bad');
+  if (d.gesture === 'tracksWithdraw') return tracksVerdict(null);
   if (d.gesture === 'withdraw' || d.gesture === 'withdrawUndo') return withdraw(d.gesture === 'withdrawUndo');
   if (d.gesture === 'byHand') return byHand();
   if (d.gesture === 'pass') {
@@ -1263,6 +1350,7 @@ export async function mountPlanches(el, ctx) {
     if (V === me && e.target.matches('[data-layer]')) {
       setLayer(e.target.dataset.layer, e.target.checked);
       me.pane?.aids(me.aids); // repeint les tracés, et montre ou cache les repères et les sommets
+      if (e.target.dataset.layer === 'unreviewed') drawTracksBlock();
       return;
     }
     if (V !== me || !e.target.matches('[data-type]')) return;

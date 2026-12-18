@@ -1,4 +1,4 @@
-// V3 data — Maintenance › Cartes, « Livrer mes calages » (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026).
+// V3 data — Maintenance › Cartes, « Livrer mes verdicts » (d'abord « Livrer mes calages ») (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026).
 // Sous le titre de la file : le compte vivant des verdicts relus qui attendent d'être livrés et un bouton ; le bouton montre d'abord ce qui
 // sera écrit dans l'export (terrain, page, action), puis l'écrit. L'export est CUMULATIF : il reprend ce qui est déjà livré et ajoute le
 // neuf ; après lui, le compte des verdicts « dans l'export, pas encore dans la suite » reste affiché.
@@ -134,7 +134,7 @@ export function createShip(host, {
   cardOf = () => null, // la carte d'une clé (empreinte:page:terrain) dans ce que la page a reçu, ou null
   signal
 }) {
-  let plan = null, // { entries, exported, toExport } quand le poste livre
+  let plan = null, // { entries, exported, toExport, tracks: { toExport, exported } } quand le poste livre
     cause =
     null, // { kind, tone, text, link } : pourquoi le plan ne se lit pas, d'après le cadre ; null quand il se lit (ou que le poste ne livre pas)
     open = false,
@@ -153,13 +153,16 @@ export function createShip(host, {
     /** L'état du retrait d'une ligne : la marque de sa carte ; sans marque, un verdict plus récent qui ne peut pas partir laisse le retrait dans l'export. */
     stateOf = c => c?.withdrawal ?? (!c || c.delivery === 'local-only' ? 'exported' : ''),
     withdrawals = state => plan.entries.filter(e => e.verdict === 'withdrawn' && stateOf(cardOf(`${e.sha}:${e.page}:${e.icao}`)) === state).length,
-    /** La phrase de `total` entrées dont `m` retraits : les calages seuls, les retraits seuls, ou les deux (chaque nom à son nombre, le verbe au pluriel). */
-    sentence = (total, m, rows) => {
+    /** La phrase de `total` entrées de calage dont `m` retraits, et de `q` verdicts de tracés (SOG-0960) : un genre seul, ou plusieurs (chaque nom à son nombre, le
+     *  verbe au pluriel ; trois genres : « a, b et c »). Les calages sont `total - m`. */
+    sentence = (total, m, q, rows) => {
       const k = total - m,
-        noun = (v, names) => withN(one(v, ...names), v);
-      if (!m) return noun(k, rows.calibrations);
-      if (!k) return noun(m, rows.withdrawals);
-      return esc(t(rows.both)).replace('{a}', noun(k, rows.calibration)).replace('{b}', noun(m, rows.withdrawal));
+        noun = (v, names) => withN(one(v, ...names), v),
+        parts = [k && ['calibrations', 'calibration', k], m && ['withdrawals', 'withdrawal', m], q && ['tracks', 'track', q]].filter(
+          Boolean);
+      if (parts.length === 1) return noun(parts[0][2], rows[parts[0][0]]);
+      const words = parts.map(([, one1, v]) => noun(v, rows[one1]));
+      return esc(t(q ? rows.bothTracks : rows.both)).replace('{a}', words.slice(0, -1).join(', ')).replace('{b}', words.at(-1));
     },
     /** Le bloc « vos calages restent sur ce poste » : une tête dite UNE fois (avec le geste, jamais sous le défilement) ; dessous, une ligne courte par fichier en cause,
      *  ses cartes (lignes vides ici : leur texte est posé par fillBlocked), puis `tail` (la cause du cadre, quand aucune n'est servie par fichier). */
@@ -227,33 +230,40 @@ export function createShip(host, {
     }
     if (!plan) return set('');
     // `entries` = tout ce que l'export contiendra (les calages à exporter ET ceux qui y sont déjà) ; « attend d'être livré » ne compte que ceux qui n'y sont PAS
-    const w = plan.toExport,
-      x = plan.exported,
+    const q = plan.tracks,
+      w = plan.toExport + q.toExport, // UN seul compte « reste à enregistrer » : les calages et les verdicts de tracés pas encore exportés
+      x = plan.exported + q.exported,
       // les calages livrés que le lanceur ne trouve pas dans son dossier : une ligne grise, sans chiffre (tout compte alors comme non livré)
       absent = plan.absent ? `<p data-ship-absent><small>${esc(t(T.deliveredAbsent))}</small></p>` : '';
     if (open && w) {
       // les deux boutons AVANT la liste : elle peut compter des dizaines de lignes (elle défile seule)
       return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
-        esc(M.fill(t(T.write), { n: n(plan.entries.length) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${zone(`<p><strong>${
+        esc(M.fill(t(T.write), { n: n(plan.entries.length + q.toExport + q.exported) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${zone(`<p><strong>${
         esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
         `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(`${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
-      ).join('')}</ul><small>${esc(t(T.listNote))}</small>`)}${absent}`);
+      ).join('')}${q.toExport + q.exported ? `<li data-ship-tracks><b>${esc(M.fill(t(T.listTracks), { n: n(q.toExport + q.exported) }))}</b></li>` : ''}</ul><small>${esc(t(T.listNote))}</small>`)}${absent}`);
     }
     const lines = [];
-    if (w) lines.push(`<p data-ship-waiting>${sentence(w, Math.min(w, withdrawals('todo')), {
+    if (w) lines.push(`<p data-ship-waiting>${sentence(plan.toExport, Math.min(plan.toExport, withdrawals('todo')), q.toExport, {
       calibrations: [T.waiting1, T.waitingN],
       withdrawals: [T.withdrawalWaiting1, T.withdrawalWaitingN],
+      tracks: [T.tracksWaiting1, T.tracksWaitingN],
       calibration: [T.proofread1, T.proofreadN],
       withdrawal: [T.withdrawal1, T.withdrawalN],
-      both: T.waitingBoth
+      track: [T.tracks1, T.tracksN],
+      both: T.waitingBoth,
+      bothTracks: T.waitingBothTracks
     })}</p><div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-open>${
       esc(t(T.deliver))}</button></div>${blockedHtml()}`);
-    if (x) lines.push(`<p data-ship-exported><small>${sentence(x, Math.min(x, withdrawals('exported')), {
+    if (x) lines.push(`<p data-ship-exported><small>${sentence(plan.exported, Math.min(plan.exported, withdrawals('exported')), q.exported, {
       calibrations: [T.inExport1, T.inExportN],
       withdrawals: [T.withdrawalInExport1, T.withdrawalInExportN],
+      tracks: [T.tracksInExport1, T.tracksInExportN],
       calibration: [T.calibration1, T.calibrationN],
       withdrawal: [T.withdrawal1, T.withdrawalN],
-      both: T.inExportBoth
+      track: [T.tracks1, T.tracksN],
+      both: T.inExportBoth,
+      bothTracks: T.inExportBothTracks
     })}</small></p>`);
     host.dataset.tone = 'info';
     set(lines.join('') + absent);
@@ -328,9 +338,14 @@ export function createShip(host, {
         toExport: Number.isInteger(r.toExport) && r.toExport > 0 ? r.toExport : 0,
         entries: r.entries.map(entryOf).filter(Boolean),
         exported: Number.isInteger(r.exported) && r.exported > 0 ? r.exported : 0,
-        absent: r.deliveredAbsent === true // un lanceur d'avant ne rend pas ce champ : inconnu, rien à dire
+        absent: r.deliveredAbsent === true, // un lanceur d'avant ne rend pas ce champ : inconnu, rien à dire
+        // les verdicts de tracés (SOG-0960) : absents quand il n'y en a aucun, ou d'un lanceur d'avant
+        tracks: ['toExport', 'exported'].reduce((o, k) => ({
+          ...o,
+          [k]: Number.isInteger(r.tracks?.[k]) && r.tracks[k] > 0 ? r.tracks[k] : 0
+        }), {})
       };
-      if (!plan.toExport || !plan.entries.length) {
+      if (!plan.tracks.toExport && (!plan.toExport || !plan.entries.length)) {
         open = false;
         blocked = null; // plus rien à exporter : rien n'est bloqué
       }
@@ -347,13 +362,15 @@ export function createShip(host, {
   /** Écrire l'export (chartDeliver), relire la file (les cartes passent à « dans l'export ») et le plan, puis le dire en note flottante, sans nombre : `written` compte
    *  les calages écrits CETTE FOIS, le bandeau compte tout le fichier, et deux nombres côte à côte se contredisent. Un refus est dit, jamais muet. */
   async function write() {
-    if (writing || !plan?.entries.length) return;
+    if (writing || !plan || !plan.entries.length && !plan.tracks.toExport) return;
     writing = true;
     draw();
     const r = await Promise.resolve().then(() => aerodb.chartDeliver()).catch(() => null);
     if (signal?.aborted) return;
     writing = false;
-    if (r?.ok !== true || !Number.isInteger(r.written) || r.written < 1) {
+    // `written` compte les calages écrits : 0 quand seuls les verdicts de tracés sont neufs (`tracks: n`), ce qui n'est PAS « rien livré »
+    if (r?.ok !== true || !(Number.isInteger(r.written) && r.written >= 1 || r.written === 0 && Number.isInteger(r.tracks) && r.tracks >=
+        1)) {
       // un refus qui dit sa cause devient un BLOC qui reste ; sinon une note, une phrase par raison de la liste fermée (le plan est relu, il a peut-être changé)
       const causes = (r?.reason === 'invalid' ? causesOf(r.causes) : null) ?? unreadOf(r?.cause);
       if (causes) blocked = causes;

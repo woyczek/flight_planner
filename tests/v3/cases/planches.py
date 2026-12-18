@@ -140,6 +140,11 @@ def _stub(cfg):
       if (state === 'down') return { state: 'unavailable', answer: { ok: false, offline: true } };
       if ((cfg.foundBusy || {})[sha] > 0) { cfg.foundBusy[sha]--; return { state: 'unavailable', answer: BUSY } }
       return { state, traces: state === 'ok' ? structuredClone(list) : [] } };
+    // the verdict on the found tracks of a page (SOG-0960): the card then says `tracks`, apart from its calibration; `tracksRefuse` makes the write refuse with that reason
+    A.chartTracks = async v => { (cfg.trackWrites = cfg.trackWrites || []).push(structuredClone(v)); if (cfg.tracksRefuse) return { state: 'refused', reason: cfg.tracksRefuse };
+      const i = cfg.cards.findIndex(x => key(x) === key(v)); if (i < 0) return { state: 'ok', card: null }; cfg.cards[i].tracks = v.verdict; return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
+    A.chartTracksWithdraw = async v => { (cfg.trackWrites = cfg.trackWrites || []).push({ ...structuredClone(v), withdraw: true }); if (cfg.tracksRefuse) return { state: 'refused', reason: cfg.tracksRefuse };
+      const i = cfg.cards.findIndex(x => key(x) === key(v)); if (i < 0) return { state: 'ok', card: null }; delete cfg.cards[i].tracks; return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
     A.chartVerdictUndo = async token => { cfg.undos.push(token);
       const c = cfg.hist[token], i = cfg.cards.findIndex(x => key(x) === key(c)); cfg.cards[i] = c; return { state: 'ok', card: structuredClone(c) } };
     // a case without delivery is a workstation that does not deliver: the real plan was read with a stubbed queue, and said « a defect of the page »
@@ -157,7 +162,8 @@ def _stub(cfg):
           .concat(structuredClone(cfg.shipExtra || [])) };
       // the real plan (tools/charts_delivery.py): `entries` holds what the export will hold, `toExport` counts only what is NOT in it yet
       const plain = A.chartDeliveryPlan;
-      A.chartDeliveryPlan = async () => { const p = await plain(); return p.state === 'ok' ? { ...p, toExport: cfg.shipToExport ?? p.entries.length - cfg.cards.filter(c => c.withdrawal === 'exported' || c.keptWithdrawn).length } : p };
+      const tr = () => ({ toExport: cfg.cards.filter(c => c.tracks && !c.tracksOut).length, exported: cfg.cards.filter(c => c.tracks && c.tracksOut).length, delivered: 0 });
+      A.chartDeliveryPlan = async () => { const p = await plain(); const t = tr(); return p.state === 'ok' ? { ...p, ...(t.toExport || t.exported ? { tracks: t } : {}), toExport: cfg.shipToExport ?? p.entries.length - cfg.cards.filter(c => c.withdrawal === 'exported' || c.keptWithdrawn).length } : p };
       const mine = k => cfg.cards.find(c => key(c) === key(k));
       // the real forms: a card whose delivered verdict is withdrawn carries no verdict, source or delivery any more (it goes back to its automatic calage) but `withdrawal`
       cfg.before = {};
@@ -175,7 +181,8 @@ def _stub(cfg):
         const refusal = (cfg.shipCauses || []).shift(); if (refusal) { window.__pl.refused = (window.__pl.refused || 0) + 1; return { ok: false, reason: 'invalid', causes: structuredClone(refusal) } }
         const n = todo().length + cfg.cards.filter(c => c.withdrawal === 'todo').length + (cfg.shipExtra || []).length; cfg.delivered = (cfg.delivered || 0) + 1;
         cfg.cards.forEach(c => { if (c.delivery === 'todo') c.delivery = 'exported'; if (c.withdrawal === 'todo') c.withdrawal = 'exported' });
-        cfg.shipDone = (cfg.shipDone || 0) + (cfg.shipExtra || []).length; cfg.shipExtra = []; return { ok: true, written: n } };
+        cfg.shipDone = (cfg.shipDone || 0) + (cfg.shipExtra || []).length; cfg.shipExtra = []; const q = tr().toExport; cfg.cards.forEach(c => { if (c.tracks) c.tracksOut = true });
+        return { ok: true, written: n, ...(q ? { tracks: q } : {}) } };
       const v0 = A.chartVerdict;
       if (v0) A.chartVerdict = async v => { const r = await v0(v); if (r.state === 'ok') { const i = cfg.cards.findIndex(c => key(c) === key(v));
         Object.assign(cfg.cards[i], { delivery: 'todo', verdict: v.verdict, source: 'local' }); r.card = structuredClone(cfg.cards[i]) } return r };
@@ -656,7 +663,7 @@ def _pick(c, sha, icao, chip):
     c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the chart')
 
 
-@case('L1406', 'Cartes: « Livrer mes calages » — the live count of the verdicts that wait, what will be written, the cumulative export, the three states of a verdict, a withdrawal and a replacement, a delivered page set aside, another edition',
+@case('L1406', 'Cartes: « Livrer mes verdicts » — the live count of the verdicts that wait, what will be written, the cumulative export, the three states of a verdict, a withdrawal and a replacement, a delivered page set aside, another edition',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
       rule='mock-up livrer_v2_* (ergonomist’s « bon » of 15 Dec 2026) and the conditions of the Sécurisation session')
 def l1406(c):
@@ -671,7 +678,7 @@ def l1406(c):
     if fr:
         c.eq(got['waiting'], '4 calages relus attendent d’être livrés.', 'the live count: the three verdicts to export and the withdrawal')
         c.eq(got['exported'], '1 calage dans l’export\u202f: il partira avec une prochaine mise à jour, une fois contrôlé et intégré.', 'what is already in the export, not yet in the suite')
-        c.eq(c.text('[data-planches] [data-ship-open]'), 'Livrer mes calages', 'the button')
+        c.eq(c.text('[data-planches] [data-ship-open]'), 'Livrer mes verdicts', 'the button: ONE label, whatever waits')
     _shot(c, 'L1406_attente')
     c.tap('[data-planches] [data-ship-open]')
     got = c.js(_SHIP)
@@ -753,7 +760,7 @@ def l1406(c):
     _shot(c, 'L1406_cumul')
 
 
-@case('L1407', 'Cartes: « Livrer mes calages » is drawn only on the computer that delivers; a refused writing and an unreadable plan are said',
+@case('L1407', 'Cartes: « Livrer mes verdicts » is drawn only on the computer that delivers; a refused writing and an unreadable plan are said',
       'L', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
       rule='mock-up livrer_v2_* : not drawn elsewhere, not even grey; house rule: nothing is refused in silence')
 def l1407(c):
@@ -1564,6 +1571,186 @@ def l1455(c):
     _shot(c, 'L1455_titres_de_la_liste')
 
 
+@case('L1456', 'Cartes: the verdict on the found tracks — a block « Tracés bons » / « Tracés faux » only when the page has found tracks, its gestures off with their cause when their layer is unticked, apart from the calibration; good tracks pass under « Tracés relus de cette carte » in the style of the reviewed ones, wrong ones stay drawn with their state',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0960: the ergonomist’s decision of 18 Dec 2026 (« un jugement tracés bons / tracés faux dans maintenance »), AeroDB chartTracks / chartTracksWithdraw')
+def l1456(c):
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    words = {'fr': ('Tracés bons', 'Tracés faux', 'Tracés trouvés par le lecteur, non relus'), 'en': ('Tracks good', 'Tracks wrong', 'Tracks found by the reader, not reviewed'),
+             'de': ('Verläufe gut', 'Verläufe falsch', None), 'es': ('Trazados correctos', 'Trazados erróneos', None)}[c.lang]
+    good, bad, found_label = words
+    _open(c, candidates=found)
+    key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
+
+    def pick(one, ad):
+        if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+        c.tap(key(one, ad))
+        _plate_shown(c)
+    pick('vac', 'LFXA')
+    c.js(_PAINTER)
+    block = '[data-planches] [data-tracks-block]'
+    c.until(f"!!document.querySelector('{block} [data-gesture=tracksGood]')", timeout=25000, what='the block of the tracks, the page has found tracks')
+    gestures = lambda: c.js(f"[...document.querySelectorAll('{block} [data-gesture]')].map(b => [b.dataset.gesture, b.disabled])")
+    writes = lambda: c.js('window.__pl.trackWrites || []')
+    seen = lambda: c.js("(() => { const b = document.querySelector('[data-planches] [data-tracks-block]'); b.scrollIntoView({ block: 'center' }); return 1 })()")
+    c.eq(gestures(), [['tracksGood', False], ['tracksBad', False]], 'two gestures, on: the layer of the found tracks is ticked')
+    c.eq([b for b in c.js(f"[...document.querySelectorAll('{block} [data-gesture]')].map(b => b.textContent.trim())")], [good, bad], 'the words of the two gestures')
+    if found_label:
+        c.eq(c.text(f'{block} [data-tracks] strong'), found_label, 'the title is the existing label of the found tracks')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].filter(b => ['good', 'bad'].includes(b.dataset.gesture)).map(b => b.disabled)"), [False, False], 'the calibration gestures stay as they are')
+    seen()
+    _shot(c, 'L1456_avant_le_verdict')
+    # the layer of the found tracks unticked: both gestures off, the cause said once
+    c.tap('[data-planches] input[data-layer=unreviewed]')
+    c.until(f"document.querySelector('{block} [data-gesture=tracksGood]').disabled", what='the gestures go off with their layer')
+    c.eq(gestures(), [['tracksGood', True], ['tracksBad', True]], 'both off')
+    c.eq(c.count(f'{block} [data-tracks-why]'), 1, 'the cause is said once')
+    if c.lang == 'fr':
+        c.eq(c.text(f'{block} [data-tracks-why]'), 'Cochez \u00ab\u202fTracés trouvés par le lecteur, non relus\u202f\u00bb pour juger les tracés.', 'the sentence of the ergonomist, the layer by its label')
+    seen()
+    _shot(c, 'L1456_calque_decoche')
+    c.tap('[data-planches] input[data-layer=unreviewed]')
+    c.until(f"!document.querySelector('{block} [data-gesture=tracksGood]').disabled", what='ticked again, the gestures are on')
+    c.eq(c.count(f'{block} [data-tracks-why]'), 0, 'and the cause is gone')
+    # wrong: the verdict is written for the page, the tracks stay drawn as found, the state is said, the calibration is untouched
+    c.tap(f'{block} [data-gesture=tracksBad]')
+    c.until(f"!!document.querySelector('{block} [data-tracks-state=bad]')", what='the state of the verdict')
+    c.eq(writes(), [{'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'}], 'chartTracks gets the page and the verdict, nothing of the calibration')
+    c.eq(gestures(), [['tracksWithdraw', False]], 'judged: the existing « Retirer ce verdict » only')
+    c.eq(c.text(f'{block} [data-tracks-state]'), bad, 'the state is the verdict')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'wrong tracks keep their row, found and not reviewed')
+    c.settle()
+    last = c.js('window.__pl.painted.at(-1)')
+    c.eq((last['state'], last['look']), ('unreviewed', 'candidate'), 'and are still drawn as found')
+    c.eq(c.js("window.__pl.writes.length"), 0, 'no verdict of calibration was written')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].filter(b => ['good', 'bad'].includes(b.dataset.gesture)).map(b => b.disabled)"), [False, False], 'the calibration is still to judge')
+    seen()
+    _shot(c, 'L1456_apres_tracés_faux')
+    # withdrawn: the page is not judged any more
+    c.tap(f'{block} [data-gesture=tracksWithdraw]')
+    c.until(f"!!document.querySelector('{block} [data-gesture=tracksGood]')", what='the verdict is withdrawn')
+    c.eq(writes()[-1], {'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'withdraw': True}, 'chartTracksWithdraw gets the page')
+    # a refusal is said and changes nothing
+    c.js("() => { window.__pl.tracksRefuse = 'unwritable' }")
+    c.tap(f'{block} [data-gesture=tracksGood]')
+    c.until("(window.__pl.trackWrites || []).length === 3", what='the write is tried')
+    c.settle()
+    c.eq(gestures(), [['tracksGood', False], ['tracksBad', False]], 'refused: still not judged, the gestures are back')
+    c.js("() => { window.__pl.tracksRefuse = null }")
+    # good: they pass under « Tracés relus de cette carte », in the style of the reviewed ones
+    c.tap(f'{block} [data-gesture=tracksGood]')
+    c.until(f"!!document.querySelector('{block} [data-tracks-state=good]')", what='the state of the verdict')
+    c.eq(writes()[-1], {'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'verdict': 'good'}, 'good, for the page')
+    c.eq(c.text(f'{block} [data-tracks-state]'), good, 'the state is the verdict')
+    c.until("window.__pl.painted.at(-1).state === 'reviewed'", what='drawn as the reviewed ones')
+    last = c.js('window.__pl.painted.at(-1)')
+    c.eq((last['state'], last['look']), ('reviewed', 'check'), 'the style of the reviewed tracks')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 0, 'the row of the found tracks is gone')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=traces]:checked'), 1, 'they are counted under « Tracés relus de cette carte », its box ticked')
+    c.eq(c.count('[data-planches] .pl-legend [data-traces-note], [data-planches] .pl-legend .pl-sub'), 0, 'with no « placés avec le calage d’origine » sentence: they follow this calibration')
+    seen()
+    _shot(c, 'L1456_apres_tracés_bons')
+    # a page with no found tracks has no block
+    pick('ils', 'LFXB')
+    c.settle()
+    c.eq(c.count('[data-planches] [data-tracks-block] [data-gesture]'), 0, 'an approach chart has no tracks to judge: no block')
+
+
+@case('L1457', 'Cartes: the verdict on the tracks goes with the export — ONE count « reste à enregistrer » (calages and verdicts on the tracks), ONE label « Livrer mes verdicts », the button counts both and the list says the verdicts on the tracks; `written: 0` with `tracks: 1` is « Export enregistré », not « rien livré »; then the verdict is said in the export, and a calibration alone says calibration',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0960 slice B: the ergonomist’s rule of 18 Dec 2026 (one count = toExport + tracks.toExport; written may be 0 when only the tracks are new)')
+def l1457(c):
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    _open(c, candidates=found, ship=True)
+    c.js(_PAINTER)
+    key = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
+
+    def back():      # on a phone the queue, with its line of the export, is behind « back »
+        if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+    c.tap(key('vac', 'LFXA'))
+    _plate_shown(c)
+    block = '[data-planches] [data-tracks-block]'
+    waiting, exported = '[data-planches] [data-ship-waiting]', '[data-planches] [data-ship-exported]'
+    say = {'fr': ('1 verdict de tracés attend d’être livré.', 'Livrer mes verdicts', 'Enregistrer l’export (1)', 'Export enregistré.', '1 verdict de tracés dans l’export'),
+           'en': ('1 track verdict is waiting to be delivered.', 'Deliver my verdicts', 'Save the export (1)', 'Export saved.', '1 track verdict in the export'),
+           'de': ('1 Urteil zu Verläufen wartet auf die Lieferung.', 'Meine Urteile liefern', 'Export speichern (1)', 'Export gespeichert.', '1 Urteil zu Verläufen im Export'),
+           'es': ('1 veredicto de trazados espera ser entregado.', 'Entregar mis veredictos', 'Guardar la exportación (1)', 'Exportación guardada.', '1 veredicto de trazados en la exportación')}[c.lang]
+    c.until(f"!!document.querySelector('{block} [data-gesture=tracksGood]')", timeout=25000, what='the block of the tracks')
+    c.eq(c.count(waiting), 0, 'nothing to deliver before the verdict')
+    c.tap(f'{block} [data-gesture=tracksGood]')
+    c.until('(window.__pl.trackWrites || []).length === 1', what='the verdict is written')
+    back()
+    c.until(f"!!document.querySelector('{waiting}')", what='the count follows the verdict on the tracks')
+    c.eq(c.text(waiting), say[0], 'ONE count: the verdict on the tracks waits to be delivered')
+    c.eq(c.text('[data-planches] [data-ship-open]'), say[1], 'the same label as always')
+    _shot(c, 'L1457_compte_apres_un_verdict_de_traces_seul')
+    c.tap('[data-planches] [data-ship-open]')
+    c.until("!!document.querySelector('[data-planches] [data-ship-write]')", what='the list of what will be saved')
+    c.eq(c.text('[data-planches] [data-ship-write]'), say[2], 'the button counts the verdict')
+    c.eq(c.count('[data-planches] [data-ship-list] [data-ship-tracks]'), 1, 'the list says the verdict on the tracks, once')
+    c.js("() => document.querySelector('[data-planches] [data-ship-write]').scrollIntoView({ block: 'center' })")
+    _shot(c, 'L1457_verdict_a_enregistrer')
+    c.tap('[data-planches] [data-ship-write]')
+    c.until(f"!!document.querySelector('{exported}')", timeout=25000, what='the verdict is in the export')
+    c.eq(c.count(waiting), 0, 'nothing waits any more')
+    c.ok(say[4] in c.text(exported), c.text(exported), say[4], 'the verdict is said in the export')
+    c.ok(any(n.startswith(say[3]) for n in c.js('window.__notes')), str(c.js('window.__notes')), say[3], 'saved, not « nothing delivered »')
+    c.js("() => document.querySelector('[data-planches] [data-ship-exported]').scrollIntoView({ block: 'center' })")
+    _shot(c, 'L1457_verdict_dans_l_export')
+    # a calibration alone, after: the count says calibration, the verdict stays in the export
+    c.tap(key('vac', 'LFXA'))
+    _plate_shown(c)
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until('window.__pl.writes.length === 1', what='the calibration is written')
+    back()
+    c.until(f"!!document.querySelector('{waiting}')", timeout=25000, what='the calibration waits')
+    c.ok('tracés' not in c.text(waiting) and 'track' not in c.text(waiting) and 'Verläufe' not in c.text(waiting) and 'trazados' not in c.text(waiting), c.text(waiting), '', 'only the calibration waits')
+    c.ok(say[4] in c.text(exported), c.text(exported), say[4], 'the verdict stays said in the export')
+
+
+@case('L1458', 'Cartes: a calibration and a verdict on the tracks both new — ONE sentence for the two (« … et … attendent d’être livrés »), the button counts both, and the export writes both (`written: 1`, `tracks: 1`)',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='SOG-0960 slice B: one count; the gesture of the delivery writes both files')
+def l1458(c):
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    _open(c, candidates=found, ship=True)
+    c.js(_PAINTER)
+
+    def back():      # on a phone the queue, with its line of the export, is behind « back »
+        if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    _plate_shown(c)
+    block, waiting, exported = '[data-planches] [data-tracks-block]', '[data-planches] [data-ship-waiting]', '[data-planches] [data-ship-exported]'
+    both = {'fr': ('1 calage relu et 1 verdict de tracés attendent d’être livrés.', 'Enregistrer l’export (2)', '1 calage et 1 verdict de tracés dans l’export'),
+            'en': ('1 proofread calibration and 1 track verdict are waiting to be delivered.', 'Save the export (2)', '1 calibration and 1 track verdict in the export'),
+            'de': ('1 geprüfte Kalibrierung und 1 Urteil zu Verläufen warten auf die Lieferung.', 'Export speichern (2)', '1 Kalibrierung und 1 Urteil zu Verläufen im Export'),
+            'es': ('1 calibración revisada y 1 veredicto de trazados esperan ser entregados.', 'Guardar la exportación (2)', '1 calibración y 1 veredicto de trazados en la exportación')}[c.lang]
+    c.until(f"!!document.querySelector('{block} [data-gesture=tracksBad]')", timeout=25000, what='the block of the tracks')
+    c.tap(f'{block} [data-gesture=tracksBad]')
+    c.until('(window.__pl.trackWrites || []).length === 1', what='the verdict on the tracks is written')
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until('window.__pl.writes.length === 1', what='the calibration is written')
+    c.settle()
+    back()
+    c.eq(c.text(waiting), both[0], 'ONE sentence for the calibration and the verdict on the tracks')
+    c.eq(c.count(waiting), 1, 'one line')
+    c.tap('[data-planches] [data-ship-open]')
+    c.until("!!document.querySelector('[data-planches] [data-ship-write]')", what='the list')
+    c.eq(c.text('[data-planches] [data-ship-write]'), both[1], 'the button counts both')
+    c.tap('[data-planches] [data-ship-write]')
+    c.until(f"!!document.querySelector('{exported}')", timeout=25000, what='both are in the export')
+    c.eq(c.count(waiting), 0, 'nothing waits any more')
+    c.ok(both[2] in c.text(exported), c.text(exported), both[2], 'both are said in the export')
+    c.js("() => document.querySelector('[data-planches] [data-ship-exported]').scrollIntoView({ block: 'center' })")
+    _shot(c, 'L1458_les_deux_dans_l_export')
+
+
 @case('L1425', 'Cartes: the opacity slider is the COMMON component of the frame (frame/lib/opacity_slider.js): « Planche » 55 % at the start, 10 % to 100 % by 5 %, a name for the screen reader; without label when none is given; the value written in the language of the screen',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=False, night=False,
       rule='the relay of 16 Dec 2026 (the ergonomist, on a word of the user): the slider of the plate becomes a common component that the Carte calls too')
@@ -1986,7 +2173,7 @@ def l1435(c):
     c.check_errors()
 
 
-@case('L1436', 'Cartes: « Livrer mes calages » — calibrations already in the export do not « wait to be delivered »: no line, no button, only « in the export, not yet in the suite »',
+@case('L1436', 'Cartes: « Livrer mes verdicts » — calibrations already in the export do not « wait to be delivered »: no line, no button, only « in the export, not yet in the suite »',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, phone=False, night=False,
       rule='the user, 16 Dec 2026 (a capture: the banner said the same calibrations wait to be delivered and are in the export, and « Livrer » answered « rien à écrire »)')
 def l1436(c):
@@ -2623,7 +2810,7 @@ def l1448(c):
             _seen(c, "+document.querySelector('[data-planches] [data-chip=refused] small').textContent === 1", timeout=30000, what='« Annuler » gives the « wrong » back')
             c.eq((start['pending'], after['pending'], after['refused']), (1, 1, 0), 'the card goes back under « À vérifier »')
             c.ok('retrait à exporter' in word, str(word), 'with « retrait à exporter » on its line')
-            c.ok(any('Livrer mes calages' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
+            c.ok(any('Livrer mes verdicts' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
             c.eq(waiting[0], '1 retrait attend d’être livré.', 'and names what waits')
             c.eq((lit, listed), ('pending', 1), 'the chip follows the card: its count and the list say the same thing')
             c.eq(rows, ['LFXA · VAC calée inventée | page 1 · retrait du verdict (calage faux)'], 'what the export writes')
