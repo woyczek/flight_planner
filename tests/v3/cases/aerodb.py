@@ -33864,3 +33864,96 @@ def k1944(c):
     finally:
         AI.MAX_BYTES = keep
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _k194x_index(prefix):
+    """(module aero_index, dossier de données temporaire, put(rel, doc), settle(ix)) pour les cas K1945 et K1946."""
+    import importlib
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AI = importlib.import_module('aero_index')
+    tmp = Path(tempfile.mkdtemp(prefix=prefix))
+
+    def put(rel, doc):
+        p = tmp / 'sia' / 'base' / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(doc), encoding='utf-8')
+
+    def settle(ix):
+        for _ in range(200):
+            if ix.building is None:
+                return
+            time.sleep(0.02)
+    return AI, tmp, put, settle
+
+
+@case('K1945', 'tools/aero_index.py: where() and lite() read the index UNDER the lock and answer « not ready » when it was dropped between ensure() and the '
+      'reading (a build of another request ended « too big » or failed): never an AttributeError in the request of the launcher', 'K', static=True,
+      rule='Sécurisation, 18 Dec 2026 (G1): « where() et lite() appellent ensure() (vrai), puis lisent self.where_map … un autre fil … met ces trois à None : '
+           'AttributeError dans le gestionnaire HTTP »')
+def k1945(c):
+    import shutil
+    AI, tmp, put, settle = _k194x_index('k1945-')
+    try:
+        put('qa/2026-11-26/points.json', {'data': [{'id': 'QPAA'}]})
+        ix = AI.AeroIndex(str(tmp))
+        ix.where('QPAA')
+        settle(ix)
+        c.eq(ix.where('QPAA'), {'ready': True, 'zones': ['qa']}, 'the index is ready', what='ready')
+
+        def raced():      # ensure() says ready, then the build of another request ends « too big » before the reading
+            with ix.lock:
+                ix.where_map = ix.lite_map = ix.cycles = None
+            return True
+        ix.ensure = raced
+        got = []
+        for ask in (lambda: ix.where('QPAA'), lambda: ix.lite('2026-12-18')):
+            try:
+                got.append(ask())
+            except Exception as e:      # red before: AttributeError ('NoneType' object has no attribute 'get' / 'items')
+                got.append(type(e).__name__)
+        c.eq(got, [{'ready': False}] * 2, 'the index dropped between ensure() and the reading: « not ready » (red before: AttributeError)', what='race')
+        c.eq(AI.answer(str(tmp), '/__setup/aero/where?ident=QPAA')[1], 200, 'the route answers through aero_index.answer (launch.py only routes it)', what='answer')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1946', 'tools/aero_index.py: a build that FAILS for another cause than its ceilings (memory, disk, a defect) is not run again at each question of the '
+      'page: one try per base, a new one after RETRY_S or when the base changes (the page searches as before meanwhile); and the bytes read by one build '
+      'have a ceiling of their own (MAX_TOTAL: 16 MiB each, without end in a hostile data repository)', 'K', static=True,
+      rule='Sécurisation, 18 Dec 2026 (G2): « un calcul qui échoue pour une autre cause … ensure() relance le calcul à CHAQUE question » and nit (b) « aucun '
+           'plafond du nombre total d’octets lus »')
+def k1946(c):
+    import shutil
+    AI, tmp, put, settle = _k194x_index('k1946-')
+    keep = (getattr(AI, 'RETRY_S', None), getattr(AI, 'MAX_TOTAL', None))
+    try:
+        put('qa/2026-11-26/points.json', {'data': [{'id': 'QPAA'}]})
+        ix = AI.AeroIndex(str(tmp))
+        tries = []
+        real = ix._build
+
+        def broken(files, sig):
+            tries.append(1)
+            raise MemoryError('fake')
+        ix._build = broken
+        for _ in range(4):
+            c.eq(ix.where('QPAA'), {'ready': False}, 'a failed build: not ready', what='not ready')
+            settle(ix)
+        c.eq(len(tries), 1, 'four questions on the same base after a failed build: ONE try (red before: one per question)', what='one try')
+        AI.RETRY_S = 0.0
+        ix._build = real
+        ix.where('QPAA')
+        settle(ix)
+        c.eq(ix.where('QPAA'), {'ready': True, 'zones': ['qa']}, 'after RETRY_S the build is tried again, and the index is ready', what='retry')
+        AI.MAX_TOTAL = 10
+        put('qa/2026-11-26/navaids.json', {'data': [{'id': 'QNAV'}]})
+        ix.where('QNAV')
+        settle(ix)
+        c.eq((ix.where('QNAV'), ix.too_big), ({'ready': False}, True), 'more bytes than MAX_TOTAL in one build: not ready, like the other ceilings', what='total')
+    finally:
+        AI.RETRY_S, AI.MAX_TOTAL = keep
+        shutil.rmtree(tmp, ignore_errors=True)

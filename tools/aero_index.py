@@ -25,6 +25,7 @@ import re
 import threading
 import time
 import unicodedata
+import urllib.parse
 
 import safe_json
 
@@ -34,8 +35,10 @@ WHOLE_RX = re.compile(r'(\d{4}-\d{2}-\d{2})\.json\Z')
 KINDS = ('aerodromes', 'navaids', 'points', 'vrp')       # les sortes de lieux que la page cherche par identifiant (aerodb.js coordsAll)
 MAX_BYTES = 16 * 1024 * 1024        # un fichier de la base au-delà : sauté, et sa zone rendue à toute question (la page le lit). Une borne de MÉMOIRE autant que de lecture : un JSON de petits nombres
                                     # pèse en Python 5 à 10 fois sa taille ; les aérodromes d'une grande zone font quelques Mo (le double et plus)
-MAX_IDENTS = 1_000_000              # identifiants indexés au plus (une base réelle : quelques dizaines de milliers) ; au-delà : index non prêt
+MAX_IDENTS = 200_000                # identifiants indexés au plus (une base réelle : quelques dizaines de milliers ; 1 000 000 coûtait ~350 Mo) ; au-delà : non prêt
 MAX_LITE_ROWS = 1_000_000           # lignes d'index léger gardées au plus, tous cycles (une base réelle : quelques dizaines de milliers) ; au-delà : non prêt
+MAX_TOTAL = 256 * 1024 * 1024       # octets lus au plus par calcul, tous fichiers (16 Mio chacun, sans fin dans un dépôt malveillant) ; au-delà : non prêt
+RETRY_S = 300.0                     # un calcul qui a échoué (mémoire, disque, défaut) n'est refait, sur la même base, qu'après 5 min (jamais à chaque question)
 REPARSE = 0x400                     # FILE_ATTRIBUTE_REPARSE_POINT : sous Windows une jonction n'est pas un lien pour is_dir(follow_symlinks=False)
 MAX_IDENT = 12                      # un identifiant plus long n'est pas un code (balise, point, terrain : 2 à 7 signes)
 WANTED = {k + '.json' for k in KINDS + ('aeroindex',)}       # les fichiers d'un cycle découpé que l'index lit
@@ -98,6 +101,7 @@ class AeroIndex:
         self.files = 0              # fichiers lus au dernier calcul
         self.unsure = set()         # zones dont un fichier dépasse MAX_BYTES : rendues à toute question (la page les cherche elle-même)
         self.too_big = False        # la base de signature `sig` dépasse le plafond : non prêt jusqu'à ce qu'elle change
+        self.failed_at = None       # le calcul de la base `sig` a échoué (time.monotonic) : non prêt, nouvel essai après RETRY_S ou quand elle change
 
     # ---- la liste des fichiers de la base
     def _files(self):
@@ -144,7 +148,7 @@ class AeroIndex:
     def _build(self, files, sig):
         """Lit la base et remplace l'index (sous le verrou, d'un coup : une réponse voit l'ancien OU le nouveau, jamais un mélange)."""
         t0 = time.perf_counter()
-        where, lite, read, cycles, rows = {}, {}, 0, {}, 0
+        where, lite, read, cycles, rows, total = {}, {}, 0, {}, 0, 0
         unsure = set()          # zones dont un fichier dépasse la borne : l'index ne sait pas ce qu'il porte, la page, elle, le lit
         has_lite = set()        # (zone, cycle) dont l'index léger a été LU : leurs aérodromes n'ont pas à l'être (la page fait de même)
         for zone, cycle, _k, _p in files:
@@ -165,6 +169,12 @@ class AeroIndex:
             # aérodromes d'un cycle découpé qui a son index léger : l'index léger suffit (la page cherche un code par lui, aerodb.js aerodromesFor)
             if kind == 'aerodromes' and (zone, cycle) in has_lite:
                 continue
+            try:
+                total += os.path.getsize(path)
+            except OSError:
+                continue
+            if total > MAX_TOTAL:
+                raise _TooBig
             doc, why = safe_json.read(path, MAX_BYTES)
             read += 1
             if why == 'size':          # safe_json.read : la taille au-delà de la borne, relevée avant ou pendant la lecture
@@ -196,7 +206,7 @@ class AeroIndex:
                     if isinstance(x, dict):
                         add((x.get('icao') or x.get('id')) if kind == 'aerodromes' else x.get('id'), zone)
         with self.lock:
-            self.where_map, self.lite_map, self.sig, self.too_big, self.unsure = where, lite, sig, False, unsure
+            self.where_map, self.lite_map, self.sig, self.too_big, self.unsure, self.failed_at = where, lite, sig, False, unsure, None
             self.cycles = {z: sorted(c) for z, c in cycles.items()}
             self.took, self.files = round(time.perf_counter() - t0, 2), read
 
@@ -204,12 +214,11 @@ class AeroIndex:
         """Le fil du calcul : ne lève jamais (un calcul raté laisse l'index d'avant, ou aucun)."""
         try:
             self._build(files, sig)
-        except _TooBig:      # trop gros : l'index d'avant est jeté aussi (il dirait l'ancienne base) ; non prêt jusqu'au prochain changement
+        except Exception as e:      # jamais un fil qui meurt en emportant le lanceur ; l'index d'avant est jeté (il dirait l'ancienne base) : non prêt,
+            # la page cherche comme avant. Trop gros : jusqu'au prochain changement ; autre échec (mémoire, disque, défaut) : nouvel essai après RETRY_S
             with self.lock:
                 self.where_map = self.lite_map = self.cycles = None
-                self.sig, self.too_big = sig, True
-        except Exception:      # jamais un fil qui meurt en emportant le lanceur : la page garde son chemin d'avant
-            pass
+                self.sig, self.too_big, self.failed_at = sig, isinstance(e, _TooBig), None if isinstance(e, _TooBig) else time.monotonic()
         finally:
             with self.lock:
                 self.building = None
@@ -223,6 +232,8 @@ class AeroIndex:
         with self.lock:
             if sig == self.sig and (self.too_big or self.where_map is not None):
                 return not self.too_big       # la même base : prête, ou trop grosse (pas de nouveau calcul tant qu'elle ne change pas)
+            if sig == self.sig and self.failed_at is not None and time.monotonic() - self.failed_at < RETRY_S:
+                return False                  # la même base, dont le calcul vient d'échouer : pas de nouvel essai à chaque question
             if self.building is None:
                 self.building = threading.Thread(target=self._run, args=(files, sig), daemon=True, name='aero-index')
                 self.building.start()
@@ -234,7 +245,9 @@ class AeroIndex:
         if not self.ensure():
             return {'ready': False}
         k = fold(ident)
-        with self.lock:
+        with self.lock:      # relu sous le verrou : un calcul fini entre ensure() et ici a pu jeter l'index (trop gros, échec)
+            if self.where_map is None:
+                return {'ready': False}
             zones = sorted(set(self.where_map.get(k, ())) | self.unsure) if k and len(k) <= MAX_IDENT else []
         return {'ready': True, 'zones': zones}
 
@@ -245,7 +258,9 @@ class AeroIndex:
             return {'ready': False}
         today = today or time.strftime('%Y-%m-%d', time.gmtime())
         out = {}
-        with self.lock:
+        with self.lock:      # relu sous le verrou, comme where
+            if self.lite_map is None or self.cycles is None:
+                return {'ready': False}
             for zone, by in self.lite_map.items():
                 cycle = pick_cycle(self.cycles.get(zone, []), today)
                 if cycle in by:
@@ -255,6 +270,17 @@ class AeroIndex:
 
 _indexes = {}
 _indexes_lock = threading.Lock()
+
+
+def answer(data_dir, raw_path):
+    """La réponse des routes GET /__setup/aero/where?ident=… et /__setup/aero/lite du lanceur (launch.py les aiguille ici, ce poste seulement) :
+    (corps, statut). `raw_path` : le chemin demandé, avec sa requête."""
+    url = urllib.parse.urlparse(raw_path)
+    ix = for_data(data_dir)
+    if url.path.endswith('/lite'):
+        return {'ok': True, **ix.lite()}, 200
+    ident = (urllib.parse.parse_qs(url.query).get('ident') or [''])[0]
+    return {'ok': True, **ix.where(ident[:MAX_IDENT + 1])}, 200
 
 
 def for_data(data_dir):

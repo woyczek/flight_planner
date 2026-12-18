@@ -40,8 +40,7 @@ import outbound  # requêtes sortantes : un User-Agent nommé, chaque échec dit
 import tree_memo  # mémoire des empreintes de data/ gardée dans data/local/frame_tree.json : un démarrage ne recalcule que les fichiers changés (SOG-0400)
 import suite_update  # mise à jour de la suite par canal (stable, early, suivi) : plan d'abord, avance rapide seulement
 import base_upload  # envoi d'un fichier choisi à la main : reconnu par son contenu (SOG-0199)
-import safe_json  # le chargement borné d'un JSON non fiable
-import aero_index  # la base aéronautique publiée indexée en mémoire : où est un identifiant, l'index léger des terrains (aerodb, une requête au lieu d'une par zone)
+import safe_json, aero_index  # le chargement borné d'un JSON non fiable ; la base aéronautique indexée en mémoire pour aerodb (où est un identifiant, l'index léger)
 import xplane_net  # le dossier d'X-Plane de l'utilisateur et le réseau de repli local (SOG-0474 suite, Q-0108)
 import personal_use  # la coche « usage personnel » tenue par le lanceur (data/local/personal_use.json, SOG-0238)
 import regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste
@@ -1095,18 +1094,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'error': 'refusé'}, 403)
         return self._json({'folders': folders()})
 
-    @route('GET', '/__setup/aero/where', '/__setup/aero/lite', public='poste')
-    def _get_aero(self, path):
-        # aerodb (frame/aerodb/aerodb.js) : les zones qui portent un identifiant (?ident=…), ou l'index léger des terrains de toutes les
-        # zones, au cycle que la page lirait (tools/aero_index.py) ; { ready: false } tant que l'index se construit : la page cherche
-        # alors comme avant — ce poste seulement (la base se lit aussi par /data/, rien de plus n'en sort)
-        if not self._allowed() or self._lan():
-            return self._json({'error': 'refusé'}, 403)
-        ix = aero_index.for_data(DATA)
-        if path.endswith('/lite'):
-            return self._json({'ok': True, **ix.lite()})
-        ident = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('ident') or [''])[0]
-        return self._json({'ok': True, **ix.where(ident[:aero_index.MAX_IDENT + 1])})
+    @route('GET', '/__setup/aero/where', '/__setup/aero/lite', public='poste')  # aerodb : où est un identifiant, l'index léger des terrains ; ce poste seulement
+    def _get_aero(self, path): return self._json(*aero_index.answer(DATA, self.path)) if self._allowed() and not self._lan() else self._json({'error': 'refusé'}, 403)
 
     @route('POST', '/__setup/folders/open', public='poste')
     def _post_folders_open(self, path, body):
@@ -4822,7 +4811,6 @@ def main():
     except Exception:
         pass
     tree_job_start()
-    aero_index.for_data(DATA).ensure()   # l'index de la base aéronautique, en fond dès le démarrage : la première recherche d'aerodb le trouve prêt
     atexit.register(lambda: tree_save(force=True))
     if not a.data:
         # SOG-0525 (3) : le lanceur tient lui-même le synoptique monde (GFS) à jour — un départ au démarrage s'il est ancien, un par nouveau run, UNE tentative à la fin d'une attente qui grandit après un échec, un plancher de 30 min gardé dans data/local ; jamais sur une copie d'essai (--data) ; SOG_NO_WEATHER_AUTO=1 l'arrête
