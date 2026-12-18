@@ -12,7 +12,7 @@ Le lanceur lit la base une fois et répond en une requête :
 
 Tous les cycles publiés d'une zone sont indexés (SOG-0735 : une sorte vide au cycle en vigueur est lue au cycle précédent).
 La base est une ENTRÉE NON FIABLE (tout pilote l'alimente par le dépôt des données) et le lanceur la lit seul, au démarrage : chaque
-fichier est lu borné (tools/safe_json.py, MAX_BYTES), un fichier illisible est sauté, les liens et jonctions ne sont pas suivis, et
+fichier est lu borné (tools/safe_json.py, MAX_BYTES), un fichier illisible est sauté (trop gros : sa zone est rendue à toute question, la page la cherche elle-même), les liens et jonctions ne sont pas suivis, et
 l'index a un plafond de mémoire (MAX_IDENTS, MAX_LITE_ROWS) : au-delà, il se déclare non prêt au lieu de se remplir (revue de
 Sécurisation, 18/12/2026).
 La signature de la base (taille et date de chaque fichier utile, relevées par la liste des dossiers : pas un appel système de plus
@@ -32,7 +32,7 @@ ZONE_RX = re.compile(r'[a-z0-9_-]{1,40}\Z')
 CYCLE_RX = re.compile(r'\d{4}-\d{2}-\d{2}\Z')
 WHOLE_RX = re.compile(r'(\d{4}-\d{2}-\d{2})\.json\Z')
 KINDS = ('aerodromes', 'navaids', 'points', 'vrp')       # les sortes de lieux que la page cherche par identifiant (aerodb.js coordsAll)
-MAX_BYTES = 16 * 1024 * 1024        # un fichier de la base au-delà : sauté. Une borne de MÉMOIRE autant que de lecture : un JSON de petits nombres
+MAX_BYTES = 16 * 1024 * 1024        # un fichier de la base au-delà : sauté, et sa zone rendue à toute question (la page le lit). Une borne de MÉMOIRE autant que de lecture : un JSON de petits nombres
                                     # pèse en Python 5 à 10 fois sa taille ; les aérodromes d'une grande zone font quelques Mo (le double et plus)
 MAX_IDENTS = 1_000_000              # identifiants indexés au plus (une base réelle : quelques dizaines de milliers) ; au-delà : index non prêt
 MAX_LITE_ROWS = 1_000_000           # lignes d'index léger gardées au plus, tous cycles (une base réelle : quelques dizaines de milliers) ; au-delà : non prêt
@@ -96,6 +96,7 @@ class AeroIndex:
         self.building = None        # le fil qui construit, s'il tourne
         self.took = None            # durée du dernier calcul (s), pour la console et les mesures
         self.files = 0              # fichiers lus au dernier calcul
+        self.unsure = set()         # zones dont un fichier dépasse MAX_BYTES : rendues à toute question (la page les cherche elle-même)
         self.too_big = False        # la base de signature `sig` dépasse le plafond : non prêt jusqu'à ce qu'elle change
 
     # ---- la liste des fichiers de la base
@@ -144,9 +145,12 @@ class AeroIndex:
         """Lit la base et remplace l'index (sous le verrou, d'un coup : une réponse voit l'ancien OU le nouveau, jamais un mélange)."""
         t0 = time.perf_counter()
         where, lite, read, cycles, rows = {}, {}, 0, {}, 0
+        unsure = set()          # zones dont un fichier dépasse la borne : l'index ne sait pas ce qu'il porte, la page, elle, le lit
+        has_lite = set()        # (zone, cycle) dont l'index léger a été LU : leurs aérodromes n'ont pas à l'être (la page fait de même)
         for zone, cycle, _k, _p in files:
             cycles.setdefault(zone, set()).add(cycle)
-        has_lite = {(z, c) for z, c, k, p in files if k == 'aeroindex' and os.path.isfile(p)}
+        # l'index léger d'un cycle avant ses aérodromes : un index léger illisible fait lire aerodromes.json, comme la page (aerodb.js aerodromesFor)
+        files = sorted(files, key=lambda f: f[2] != 'aeroindex')
 
         def add(ident, zone):
             k = fold(ident)
@@ -163,6 +167,8 @@ class AeroIndex:
                 continue
             doc, why = safe_json.read(path, MAX_BYTES)
             read += 1
+            if why == 'size':          # safe_json.read : la taille au-delà de la borne, relevée avant ou pendant la lecture
+                unsure.add(zone)
             if why:
                 continue
             if kind == 'whole':
@@ -176,6 +182,7 @@ class AeroIndex:
             elif kind == 'aeroindex':
                 got = _lite_of(doc)
                 if got:
+                    has_lite.add((zone, cycle))
                     rows += len(got['rows'])
                     if rows > MAX_LITE_ROWS:
                         raise _TooBig
@@ -189,7 +196,7 @@ class AeroIndex:
                     if isinstance(x, dict):
                         add((x.get('icao') or x.get('id')) if kind == 'aerodromes' else x.get('id'), zone)
         with self.lock:
-            self.where_map, self.lite_map, self.sig, self.too_big = where, lite, sig, False
+            self.where_map, self.lite_map, self.sig, self.too_big, self.unsure = where, lite, sig, False, unsure
             self.cycles = {z: sorted(c) for z, c in cycles.items()}
             self.took, self.files = round(time.perf_counter() - t0, 2), read
 
@@ -228,7 +235,7 @@ class AeroIndex:
             return {'ready': False}
         k = fold(ident)
         with self.lock:
-            zones = sorted(self.where_map.get(k, ())) if k and len(k) <= MAX_IDENT else []
+            zones = sorted(set(self.where_map.get(k, ())) | self.unsure) if k and len(k) <= MAX_IDENT else []
         return {'ready': True, 'zones': zones}
 
     def lite(self, today=None):

@@ -33822,3 +33822,45 @@ def k1943(c):
     finally:
         AI.MAX_IDENTS, AI.MAX_LITE_ROWS = keep
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K1944', 'tools/aero_index.py reads the base like the page: aerodromes.json is skipped only when the light index of the same cycle WAS read (an '
+      'unreadable aeroindex.json makes it read aerodromes.json, as aerodb.js aerodromesFor), and a file over MAX_BYTES, skipped by the launcher but read '
+      'by the page, puts its zone in every answer (the narrowed order keeps it: never a place hidden by the index)', 'K', static=True,
+      rule='AeroDB, 18 Dec 2026 (review of 3348325b10): « ne sautez que si _lite_of a réussi » and « un fichier > MAX_BYTES sauté chez vous mais lu par la '
+           'page »')
+def k1944(c):
+    import importlib
+    import shutil
+    import sys
+    import tempfile
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    AI = importlib.import_module('aero_index')
+    tmp = Path(tempfile.mkdtemp(prefix='k1944-'))
+    keep = AI.MAX_BYTES
+
+    def put(rel, doc):
+        p = tmp / 'sia' / 'base' / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding='utf-8')
+    try:
+        put('qa/2026-11-26/aeroindex.json', '{"data": {"fields": ["icao"], "rows": [[NaN]]}}')      # unreadable light index
+        put('qa/2026-11-26/aerodromes.json', {'data': [{'icao': 'QQAD'}]})
+        put('qb/2026-11-26/points.json', {'data': [{'id': 'QBIG', 'pad': 'x' * 400}]})              # over the bound made small below
+        put('qc/2026-11-26/points.json', {'data': [{'id': 'QSML'}]})
+        AI.MAX_BYTES = 300
+        ix = AI.AeroIndex(str(tmp))
+        ix.where('QQAD')
+        for _ in range(200):
+            if ix.building is None:
+                break
+            time.sleep(0.02)
+        c.eq(ix.where('QQAD'), {'ready': True, 'zones': ['qa', 'qb']}, 'an unreadable light index: aerodromes.json is read, its aerodrome found '
+             '(red before: skipped, « no zone »); qb, whose file is over the bound, is in the answer too', what='lite unread')
+        c.eq([ix.where(k)['zones'] for k in ('QBIG', 'QSML', 'NONE')], [['qb'], ['qb', 'qc'], ['qb']],
+             'the zone of a file over the bound is in every answer (the page reads that file itself)', what='too large')
+    finally:
+        AI.MAX_BYTES = keep
+        shutil.rmtree(tmp, ignore_errors=True)
