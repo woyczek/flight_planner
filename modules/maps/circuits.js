@@ -895,6 +895,9 @@ function circuitLines(icao, vac) {
       ?.has(icao) ?
       'stale' :
       'unread';
+    // SOG-0957 (l'ergonome, 18 déc. 2026) : « non lu » seulement quand RIEN n'a été trouvé sur la VAC, ni main ni tracé — des tracés trouvés non dessinés ont leur propre
+    // ligne (foundCauseLine : jugés faux, pas calée, hors du cadre) ; « pas reçus du lanceur » ne dit rien de la VAC : « non lu » reste
+    if (why === 'unread' && ['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
     return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
       newer: TX.circuitNewer,
       nolauncher: TX.circuitNoLauncher,

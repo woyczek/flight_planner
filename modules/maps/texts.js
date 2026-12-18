@@ -1288,7 +1288,7 @@ export const TX = {
       'Auf der VAC gefundene Verläufe, nicht gezeichnet: Sie haben sie unter {link} als falsch beurteilt.',
       'Trazados encontrados en la VAC, no dibujados: los juzgó erróneos en {link}.'
     ],
-    nocal: ['Tracés trouvés sur la VAC, non dessinés : leur feuille n\'est pas calée. Calez-la dans {link}.',
+    nocal: ['Tracés trouvés sur la VAC, non dessinés : leur feuille n’est pas calée. Calez-la dans {link}.',
       'Tracks found on the VAC, not drawn: their sheet is not georeferenced. Georeference it in {link}.',
       'Auf der VAC gefundene Verläufe, nicht gezeichnet: ihr Blatt ist nicht georeferenziert. Georeferenzieren Sie es unter {link}.',
       'Trazados encontrados en la VAC, no dibujados: su hoja no está georreferenciada. Georreferénciela en {link}.'

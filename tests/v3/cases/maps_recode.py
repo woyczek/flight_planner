@@ -18886,7 +18886,7 @@ def _k1928(c, found):
            '« Toujours pas le tracé des TDP eux même. » The contract `seen` of AeroDB 3d73ae1667. Invented aerodrome and answers; the sentences written by hand')
 def k1928(c):
     pre = 'Tracés trouvés sur la VAC, non dessinés : '
-    c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2)}), [['nocal', pre + 'leur feuille n\'est pas calée. Calez-la dans Maintenance › Cartes.', _K1928_LINK]],
+    c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2)}), [['nocal', pre + 'leur feuille n’est pas calée. Calez-la dans Maintenance › Cartes.', _K1928_LINK]],
          'two VAC pages, none georeferenced (red before: nothing said, nothing drawn)', what='nocal')
     c.shot(f'K1928_nocal_{c.width}.png')
     _d418_shots(c, 'K1928')
@@ -18918,7 +18918,7 @@ _K1929_TX = "async () => (await import('/modules/maps/texts.js')).TX.foundCause.
       rule='The ergonomist, 18 Dec 2026, through the relay: « unplaced > 0 se dit « leur feuille n\'est pas calée. Calez-la dans {link}. », avec la feuille d\'uncalibrated » ; '
            '« Dans un cas mêlé, une feuille jugée fausse et une autre pas calée, c\'est « pas calée » qui se dit. » The contract of AeroDB 673ea0bf1b. Invented answers')
 def k1929(c):
-    nocal = 'Tracés trouvés sur la VAC, non dessinés : leur feuille n\'est pas calée. Calez-la dans Maintenance › Cartes.'
+    nocal = 'Tracés trouvés sur la VAC, non dessinés : leur feuille n’est pas calée. Calez-la dans Maintenance › Cartes.'
     plan = {'sha256': _K1929_SHA, 'page': 2, 'drawing': 'plan'}
     seen = dict(_seen(pages=1, calibrated=1, traces=4), plan=0, unplaced=4)
     c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [plan]}), [['nocal', nocal, _K1928_LINK + '&sha=' + _K1929_SHA + '&page=2']],
@@ -18934,4 +18934,24 @@ def k1929(c):
                            'Auf der VAC gefundene Verläufe, nicht gezeichnet: Sie haben sie unter {link} als falsch beurteilt.',
                            'Trazados encontrados en la VAC, no dibujados: los juzgó erróneos en {link}.'],
          'the sentence « jugés faux » with the words of the button « Tracés faux » of Cartes (faux, wrong, Verläufe falsch, erróneos)', what='judged words')
+    c.check_errors()
+
+
+@case('K1960', 'SOG-0957: « Tour de piste non lu pour ce terrain » only when nothing was found on the VAC, neither hand nor track — found tracks not drawn speak in their own '
+      'cause line; « pas reçus du lanceur » keeps « non lu »; the line of the hands read stays', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 18 Dec 2026, through the relay: « circuitUnread ne s\'écrit que si RIEN n\'a été trouvé sur la VAC, ni main ni tracé. Dès que des tracés sont '
+           'trouvés, leur propre ligne parle. La ligne des mains (circuitVacLine) reste indépendante. » Invented aerodrome and answers')
+def k1960(c):
+    def kinds(o):
+        _d418(c, dict({'compiled': _D418_COMPILED, 'runways': ['05', '23']}, **o))
+        c.wait(500)
+        return [k for k, _ in c.js(_D418_LINES)]
+    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=2)}}), ['found-cause'], 'found tracks, their sheet not georeferenced: the cause line alone '
+         '(red before: « non lu » above it, as if nothing had been found)', what='nocal')
+    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=1, calibrated=1, traces=2, outside=2)}}), ['found-cause'], 'tracks outside the frame: the cause line alone', what='outside')
+    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=2)}, 'vac': _vac(('05', 'mg', ['MG']))}), ['vac', 'found-cause'],
+         'the hands read stay, with the cause of the tracks', what='hands')
+    c.eq(kinds({'found': {'state': 'refused'}}), ['unread', 'found-cause'], 'nothing received from the launcher: nothing is known of the VAC, « non lu » stays', what='launcher')
+    c.eq(kinds({'found': {'state': 'none'}}), ['unread'], 'nothing found at all: « non lu »', what='nothing')
     c.check_errors()
