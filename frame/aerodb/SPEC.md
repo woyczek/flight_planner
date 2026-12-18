@@ -2483,7 +2483,7 @@ Native VAC labels are classified once per page before arrow association. Every s
 
 ### Source-directed VAC bend evidence
 
-The native geometry report additionally returns runwayAxes and directedTurns. Within an explicit source map frame, a reciprocal pair of printed designators establishes a candidate page axis (opposite number plus 18, L/R swapped, 20-500 pt separation). A nearby arrow (at most 35 pt) must point along that source axis within 25 degrees. Duplicate/conflicting associations remain ambiguous. This is a separate lexical production, never a repair of an unread degree glyph, base matching or georeferencing.
+The native geometry report additionally returns runwayAxes and directedTurns. Within an explicit source map frame, a reciprocal pair of printed designators establishes a candidate page axis (opposite number plus 18, L/R swapped, 20-500 pt separation). A nearby arrow (at most 45 pt, inclusive) must point along that source axis within 25 degrees. The distance is defined once by vac_trace_geometry.MAX_RECIPROCAL_LABEL_DISTANCE; the exact boundary is tested, with the next value unresolved. Duplicate/conflicting associations remain ambiguous. This is a separate lexical production, never a repair of an unread degree glyph, base matching or georeferencing.
 
 Directed-turn evidence is confined to visual-landing sheets; other approach/departure tracks stay unclassified geometry. A directed turn preserves runway, hand (MG/MD), arrowRef, fragment, viaFragments, signedTurnDegrees, sha256, page, requiresReview and unread. The arrow must support its actual path or a straight source shaft meeting the turn at an exactly equal endpoint, tangent agreement within 15 degrees. Both orientations are tried; ambiguous orientation is discarded. Every sample/angle/candidate comparison spends the page work budget. A monotone bend of 55-210 degrees supplies an indicated side, not circuit use, completeness, preferred hand, conditions or permission. No separate/gapped paths are joined. Two supported opposite branches retain two evidence records and their separate original paths. Existing vac.circuits attributes are unchanged; no caller or launcher epoch gate is modified here.
 
@@ -4196,3 +4196,30 @@ and one beyond, deterministic replay, no base and no previous output. A country
 proposal remains outside the live registry until ordinary acquisition and the
 generic guard are proved. A locally constructed replay of original members is
 not a publisher package and is never represented as a successful download path.
+
+
+### Displaced reciprocal labels on metadata-only VAC entries
+
+A complete printed reciprocal designator pair inside the source map may bind
+an entry arrow at a distance of at most 45 PDF points from its own label, with
+unchanged 20..500-point pair separation and 25-degree arrow/axis agreement.
+The measured arrow and original label positions are retained. Missing, damaged,
+outside-map, duplicate or conflicting pairs stay unresolved; no nearest-label
+selection, base threshold, inferred suffix or reciprocal hand is introduced.
+The immediate designator/explicit-heading grammar keeps its own 30-point limit.
+
+This qualification supplies only a source runway name. A separately read
+arrow-oriented native curve supplies MG/MD. The existing drawn-track model
+keeps curved entry signs in entryIndications, drawable=false, never flight-path
+vertices. It does not transfer a hand to another parallel runway or an aircraft
+category. Thin dashed paths and unrecognised aircraft pictograms retain their
+existing unresolved role; a reservation of a strip for an aircraft class alone
+proves neither its circuit hand nor its association with a nearby entry curve.
+
+Automatic owner epoch is 41 and the reviewed owner version is 0.3.2, each
+specified once at its owning constant. Both owners share this source helper;
+cache/launcher support must explicitly follow the changed version. No gate,
+consumer, active data or distributed file list is modified by this reader fix.
+Invented exact-limit/next-value, missing/duplicate/damaged identity, metadata-only
+geometry and pure repeat cases accompany original-source comparisons. General
+five-verdict/absence requirements and their closed doubt reasons are unchanged.

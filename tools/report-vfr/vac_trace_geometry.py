@@ -20,6 +20,7 @@ MAX_SAMPLES=20000
 MAX_ARROWS=64
 MAX_CHECKS=50000
 MAX_LABELS=4096
+MAX_RECIPROCAL_LABEL_DISTANCE=45
 TOLERANCE_PT=.25
 FRAME='pdfplumber-mediabox-after-rotate-top-left'
 _LAYOUT=re.compile(r'VISUAL\s+(?:LANDING|APPROACH|CIRCUIT)|ATTERRISSAGE\s+[AÀ]\s+VUE|APPROCHE\s+[AÀ]\s+VUE',re.I)
@@ -269,7 +270,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
             paired=[]
             for r,other,direction in reciprocal:
                 checked()
-                if math.dist(tip,r['pdfXY'])<=35 and _dot(axis,direction)>=math.cos(math.radians(25)):
+                if math.dist(tip,r['pdfXY'])<=MAX_RECIPROCAL_LABEL_DISTANCE and _dot(axis,direction)>=math.cos(math.radians(25)):
                     paired.append({'runway':r['text'].strip(),'labelPdfXY':r['pdfXY'],'oppositeRunway':other['text'].strip(),'oppositePdfXY':other['pdfXY'],'method':'reciprocal-published-labels'})
             # Conflicting or duplicate positioned identities remain ambiguous.
             if paired and (not associations or {p['runway'] for p in paired}!={p['runway'] for p in associations}):associations.extend(paired)

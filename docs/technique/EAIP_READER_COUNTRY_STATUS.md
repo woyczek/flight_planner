@@ -1,5 +1,18 @@
 # Reader completion ledger by country
 
+## LFRD source correction
+
+France VAC/VACH stays **2/4**. LFRD 35 MG is recovered as metadata-only entry;
+17 MD, 11 MG and 29 MD are preserved. ULM 17R/35L still lacks a qualified
+thin-dash/pictogram-to-runway/category binding: keep it unread, no copied/default
+hand. All twelve reference AD replayed with previous hands, native geometry and
+calages preserved; LFSB remains technical debt. See the [replay and AD status](VAC_LFRD_ENTRY_REPLAY.md).
+Automatic epoch 41 / reviewed 0.3.2 needs owner-side gate/fingerprint review.
+No active installation or consumer wiring. Complete the ULM source binding,
+then resume AWY-first declaration reuse; all other country stages unchanged.
+Read current origin/v3 SPEC and fixture rules each iteration; local-first pure
+readers, invented tests, no noreg/browser, final-only commits and final rebase.
+
 ## Latest other-country expansion
 
 Kyrgyz AWY/points is **1/4, author-readable candidate / integration pending**:
