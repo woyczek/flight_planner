@@ -33606,3 +33606,54 @@ def k1883(c):
     src = (c.root / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
     words = re.findall(r"'([a-z-]+)'", re.search(r'Q_CAUSES = \[([^\]]*)\]', src).group(1) + " 'not-a-map' 'bad'")
     c.eq(sorted(words), sorted({*Q.WHY_CAUSE.values(), Q.NO_AUTO, 'not-a-map', 'bad'}), 'the page knows exactly the causes that the launcher gives', what='one table')
+
+
+@case('K1940', 'tools/safe_json.py: `read` asks the file for its measured size + 1 byte, never for the whole bound (f.read(n) reserves n bytes at once: '
+      'about 12 ms to read 2 KB under a bound of 96 MB, 0.1 ms with the size); a file that grew since stat is still read up to the bound + 1, '
+      'and refused above it', 'K', static=True,
+      rule='the user, 18 Dec 2026: « limiter les latences, par exemple les relectures de fichiers json » — the launcher reads data/ through this one reader')
+def k1940(c):
+    import importlib
+    import os
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    SJ = importlib.import_module('safe_json')
+    tmp = Path(tempfile.mkdtemp(prefix='k1940-'))
+    asked = []
+    real_open = open
+
+    class Spy:
+        """The file seen by safe_json: every read(n) is noted, then served by the real file."""
+        def __init__(self, f):
+            self.f = f
+
+        def read(self, n=-1):
+            asked.append(n)
+            return self.f.read(n)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.f.close()
+    try:
+        p = tmp / 'small.json'
+        p.write_text('{"a": ' + '1' * 2000 + '}', encoding='utf-8')
+        size = os.path.getsize(p)
+        SJ.open = lambda path, mode='r', *a, **k: Spy(real_open(path, mode, *a, **k))
+        got = SJ.read(str(p), 512 * 1024 * 1024)
+        c.eq((got[1], asked), ('', [size + 1]), 'a 2 KB file under a bound of 512 MB: one read of its size + 1 byte, never of the bound', what='read size')
+        # a file that grows between stat and read (a stat that says 2 bytes): the rest is read, still bounded
+        SJ.os = type('os', (), {'stat': staticmethod(lambda q: type('st', (), {'st_size': 2})()), 'path': os.path})
+        asked.clear()
+        c.eq(SJ.read(str(p), 100_000)[1], '', 'a file that grew under the bound is read whole', what='grown, read')
+        c.eq(SJ.read(str(p), 100), (None, 'size'), 'a file that grew above the bound is refused (size), as before', what='grown, refused')
+        c.ok(all(n <= 100_001 for n in asked), str(asked), 'no read ever asks more than the bound + 1 byte', what='bounded')
+    finally:
+        SJ.os = os
+        SJ.__dict__.pop('open', None)      # the module reads the builtin open again
+        shutil.rmtree(tmp, ignore_errors=True)
+
