@@ -5760,6 +5760,12 @@ def k1832(c):
             pass
     cs, fr_ = {}, {}
     ent = L.entries([(sha('SID'), 'LFZZ', 'SID', 'T SID', str(Path('x.pdf')), '2026-11-26')], {sha('SID'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [left]}}}, fr_)[0]
+    import charts_queue as Qk
+    ent_g = {**ent, 'georef': {**ent['georef'], 'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}}
+    kc = Qk.card(ent_g)
+    c.eq((kc['dropped'], kc['droppedWhy'], kc['facts']['dropped']), (['DDDDD'], {'DDDDD': 'contradicts'}, ['DDDDD']), 'a calibrated card carries them at card level too (one place for the screen to read), `facts` keeps its own', what='card level calibrated')
+    kv = Qk.card(ent_g, v={'verdict': 'not-a-map', 'at': '2026-12-15T10:00:00Z'})
+    c.eq(('dropped' in kv, 'droppedWhy' in kv), (False, False), 'a page the owner says is not a map shows no symbols left out', what='not a map')
     c.eq((ent['facts']['dropped'], ent['georef']['method']), (['DDDDD'], 'automatic_points_fit'), 'the entry carries the names that were left out, beside the calage', what='entry')
     ent['georef'] = _mod().check_georef(ent['georef'])
     _mod().check_entry(ent)      # the reader of the file accepts it
@@ -8882,6 +8888,21 @@ def k1970(c):
     import charts_queue as Q
     _mod().check_entry(ent)
     c.eq((rec['why'], ent.get('why'), Q.cause_of(ent, 'SID')), ('scale-break', 'scale-break', 'scale-break'), 'the cause goes from the fit to the record, the entry of the file and the card of the queue: `scale-break`', what='cause')
+    want = (['EEEEE'], {'EEEEE': 'scale-break'})
+    card = Q.card(ent)
+    c.eq(((rec['dropped'], rec['droppedWhy']), (ent['dropped'], ent['droppedWhy']), (card['dropped'], card['droppedWhy']), card['status'], 'facts' in card, 'method' in card), (want, want, want, 'uncalibrated', False, False), 'the symbols left out and why go with the cause on a page with NO calage, from the record to the entry and to the card of the queue (card level, outside `facts`)', what='dropped on the card')
+    for name, bad in {'other cause': {**ent, 'why': 'few-graduations'}, 'no reason': {k: v for k, v in ent.items() if k != 'droppedWhy'}, 'unknown word': {**ent, 'droppedWhy': {'EEEEE': 'x'}}, 'other name': {**ent, 'droppedWhy': {'DDDDD': 'contradicts'}}, 'twice': {**ent, 'dropped': ['EEEEE', 'EEEEE']}, 'a calage': {**ent, 'georef': {'origin': 'automatic', 'method': 'automatic_points_fit', 'datum': 'WGS84'}}}.items():
+        try:
+            _mod().check_entry(bad)
+            c.ok(False, name, 'the file refuses `dropped` unless the page has no calage, the cause is `scale-break` or `points-disagree` and the reasons are closed: ' + name, what=name)
+        except Exception:      # noqa: BLE001 - the refusal is the point
+            pass
+    for name, bad in {'record with a calage': {**rec, 'cal': {'lon': [0.0, 1.0, 595.0, 2.0], 'lat': [0.0, 48.0, 842.0, 47.0], 'residual': 1.0}, 'why': None}, 'record other cause': {**rec, 'why': 'few-graduations'}, 'record no reason': {k: v for k, v in rec.items() if k != 'droppedWhy'}}.items():
+        try:
+            L.check_iac({'sig': '0' * 16, 'pages': [bad]})
+            c.ok(False, name, 'the stored record refuses it: ' + name, what=name)
+        except Exception:      # noqa: BLE001
+            pass
     nobreak = page(only=('AAAAA', 'BBBBB'))
     c.eq(G.fit_points(nobreak, matches)[1], 'few', 'two symbols and no zigzag: `few` as before (the cause of the grid stays)', what='few')
     # what is no zigzag
@@ -8902,6 +8923,10 @@ def k1970(c):
         nocal.update({'status': 'uncalibrated', 'georef': None, 'cause': 'scale-break'})
         shown = _cp_run(c, "const a=" + json.dumps({'ok': True, 'present': True, 'built': '2026-12-19T08:48:40Z', 'cards': [nocal], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}) + ";return CP.acceptQueue(a).cards.length;")
         c.eq(shown, 1, 'the reader of the frame takes the cause `scale-break`', what='frame cause')
+        nocal = {**nocal, 'dropped': ['EEEEE'], 'droppedWhy': {'EEEEE': 'scale-break'}}
+        facts_ok = _cp_run(c, "const a=" + json.dumps({'ok': True, 'present': True, 'built': '2026-12-19T08:48:40Z', 'cards': [nocal], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}) + ",k=(c)=>CP.acceptQueue({...a,cards:[c]}).cards.length,n=a.cards[0];"
+                                 "return {ok:k(n),two:k({...n,dropped:['EEEEE','DDDDD'],droppedWhy:{EEEEE:'scale-break',DDDDD:'contradicts'}}),why:k({...n,droppedWhy:undefined}),word:k({...n,droppedWhy:{EEEEE:'x'}}),other:k({...n,droppedWhy:{DDDDD:'contradicts'}}),twice:k({...n,dropped:['EEEEE','EEEEE']}),bad:k({...n,dropped:['e e']}),empty:k({...n,dropped:[],droppedWhy:{}}),none:k({...n,dropped:undefined})};")
+        c.eq(facts_ok, {'ok': 1, 'two': 1, 'why': 0, 'word': 0, 'other': 0, 'twice': 0, 'bad': 0, 'empty': 0, 'none': 0}, 'the reader of the frame takes `dropped` and `droppedWhy` on a card, together, with the bounds of `facts.dropped`: a card with one without the other, an unknown reason, a reason for another name, a name twice, a bad name or an empty list is dropped', what='frame dropped')
         cases = {'ok': {'dropped': ['EEEEE'], 'droppedWhy': {'EEEEE': 'scale-break'}}, 'two': {'dropped': ['EEEEE', 'DDDDD'], 'droppedWhy': {'EEEEE': 'scale-break', 'DDDDD': 'contradicts'}},
                  'no why': {'dropped': ['EEEEE']}, 'unknown word': {'dropped': ['EEEEE'], 'droppedWhy': {'EEEEE': 'because'}}, 'other name': {'dropped': ['EEEEE'], 'droppedWhy': {'DDDDD': 'contradicts'}},
                  'why alone': {'droppedWhy': {'EEEEE': 'contradicts'}}, 'a list': {'dropped': ['EEEEE'], 'droppedWhy': ['contradicts']}}

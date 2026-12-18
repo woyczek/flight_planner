@@ -446,10 +446,14 @@ def check_iac(v):
         raise A.Refused('bad-shape')
     seen = set()
     for p in v['pages']:
-        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale'))
+        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale', 'dropped', 'droppedWhy'))
         if 'scale' in p:      # the scale printed on the page (iac_graticule.printed_scale)
             A._int(p['scale'], iac_graticule.SCALE_RANGE[0], iac_graticule.SCALE_RANGE[1])
         A._int(p['on'], 0, iac_graticule.MAX_FIXES)
+        if 'dropped' in p or 'droppedWhy' in p:      # the symbols left out of the fit, on a page left without a calage by the points (SOG-0963)
+            if p['cal'] is not None or p['why'] not in ('scale-break', 'points-disagree'):
+                raise A.Refused('bad-value')
+            A.PLAN.check_dropped(p, A.Refused, iac_graticule.MAX_DROPPED)
         if ('by' in p) != ('facts' in p) or ('by' in p and (p['by'] != 'points' or p['cal'] is None or p['on'] < iac_graticule.POINTS_MIN)):
             raise A.Refused('bad-value')
         if 'facts' in p:      # what the calage by the named points measured: metres of the ground for a point of the page, the turn (degrees), the largest miss (points), the offset of the words from their symbols (points)
@@ -1005,6 +1009,8 @@ def iac_page(number, doc, points, arp, matches=None):
             rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias', 'dropped', 'droppedWhy') if k in facts})
         elif pwhy != 'few':
             rec['why'] = pwhy
+            if pwhy in ('scale-break', 'points-disagree') and 'dropped' in facts:
+                rec.update(dropped=facts['dropped'], droppedWhy=facts['droppedWhy'])      # which symbols were left out and why: the owner reads which points not to take for a hand calage
     return rec
 
 
@@ -1120,6 +1126,9 @@ def entries(rows, read, frames, runways=None, whys=None):
                         e['facts'] = a['facts']
             elif a and kind in IAC_KINDS:
                 e['why'] = a['why']
+                for k in ('dropped', 'droppedWhy'):
+                    if k in a:
+                        e[k] = a[k]
             out.append(e)
             if a and a.get('cal') and kind in GRATICULE_KINDS:
                 try:

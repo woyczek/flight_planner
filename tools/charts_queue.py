@@ -144,6 +144,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
             out['points'] = e['confirmed']
         if 'facts' in e:      # the measure of a calage by the named points, beside it (the owner reads « écart restant » from it)
             out['facts'] = e['facts']
+            if 'dropped' in e['facts']:
+                out['dropped'], out['droppedWhy'] = e['facts']['dropped'], e['facts']['droppedWhy']      # the symbols left out, where the screen reads them whatever the card
         out['georef'] = {k: g[k] for k in ('frame', 'box', 'corners', 'blank') if k in g}
         out['box'] = g['box']
     else:      # no calage, or a calage that has no frame (the geometry of its page is not known: it cannot be drawn, so there is nothing to judge)
@@ -153,22 +155,24 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
         cause = cause_of(e, out['kind'])
         if cause:
             out['cause'] = cause
+        if 'dropped' in e:
+            out['dropped'], out['droppedWhy'] = e['dropped'], e['droppedWhy']      # a page with no calage: the symbols left out and why (which points not to take for a hand calage)
     if v is not None:
         if v.get('at'):
             out['verdictAt'] = v['at']
         if v['verdict'] == 'manual':      # the owner's own calage: what the index said (a method, a residual, a cause) is no longer the card's
-            for k in ('residualPt', 'controlled', 'points', 'cause', 'facts'):
+            for k in ('residualPt', 'controlled', 'points', 'cause', 'facts', 'dropped', 'droppedWhy'):
                 out.pop(k, None)
             g = v['georef']
             out.update({'status': 'verified', 'method': 'manual', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
         elif v['verdict'] == 'not-a-map':
-            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box', 'facts'):
+            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box', 'facts', 'dropped', 'droppedWhy'):
                 out.pop(k, None)
             out.update({'status': 'not-a-map', 'georef': None})
         else:
             out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
             if v.get('georef'):      # a delivered « good », or the owner's verdict on the delivered calage, carries the calage judged where this workstation's differs or has none: that one is the card's (the reading of this workstation no longer describes it)
-                for k in ('residualPt', 'controlled', 'points', 'cause', 'facts'):
+                for k in ('residualPt', 'controlled', 'points', 'cause', 'facts', 'dropped', 'droppedWhy'):
                     out.pop(k, None)
                 g = v['georef']
                 out.update({'method': method_of(g), 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})

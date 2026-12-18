@@ -958,7 +958,7 @@
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
-      'tracksNotApplied', 'control'
+      'tracksNotApplied', 'control', 'dropped', 'droppedWhy'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1021,6 +1021,15 @@
         !num(c.facts.metres, 3, 2000) || !num(c.facts.turn, -180, 180) || !num(c.facts.miss, 0,
           MAX_RESIDUAL) || !Array.isArray(c.facts.bias) || c.facts.bias.length !== 2 || !c.facts.bias.every(v => num(v, -1000, 1000))))
       return null;
+    if (own(c, 'dropped') || own(c,
+        'droppedWhy'
+      )) { // les symboles écartés de l'ajustement par les points nommés, et pourquoi : les deux ensemble, mêmes bornes que `facts.dropped`
+      const n = c.dropped;
+      if (!(Array.isArray(n) && n.length >= 1 && n.length <= 8 && new Set(n).size === n.length && n.every(s => typeof s === 'string' &&
+            /^[A-Z0-9]{2,8}$/.test(s)) && own(c, 'droppedWhy') && plain(c.droppedWhy) &&
+          Object.keys(c.droppedWhy).sort().join() === [...n].sort().join() && Object.values(c.droppedWhy).every(w => w ===
+            'scale-break' || w === 'contradicts'))) return null;
+    }
     if (own(c, 'print') && (typeof c.print !== 'string' || !SHA.test(c.print))) return null;
     if (own(c, 'verdictAt') && (typeof c.verdictAt !== 'string' || !BUILT.test(c.verdictAt))) return null;
     if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map' || c.cause ===
