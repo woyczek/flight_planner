@@ -1,12 +1,12 @@
 {
  "schema": "sog-roadmap/1",
  "version": 2,
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "generated": {
   "tool": "tools/roadmap_build.py",
-  "organisation": "7a4439e",
-  "fiches": 936,
-  "untranslated": 388,
+  "organisation": "38c8941",
+  "fiches": 947,
+  "untranslated": 399,
   "priorities": 500,
   "capabilities_untranslated": 27,
   "plan_untranslated": 50
@@ -627,6 +627,27 @@
      "en": "Recette à 390 : onglet coupé dans un mot (allemand) ; mention « proposé par l'ergonome » qui serre la réponse (vu le 06/12)",
      "de": "Recette à 390 : onglet coupé dans un mot (allemand) ; mention « proposé par l'ergonome » qui serre la réponse (vu le 06/12)",
      "es": "Recette à 390 : onglet coupé dans un mot (allemand) ; mention « proposé par l'ergonome » qui serre la réponse (vu le 06/12)"
+    }
+   ]
+  },
+  {
+   "id": "pilote-aide-signaler",
+   "app": "pilote",
+   "label": {
+    "fr": "Aide ; Signaler",
+    "en": "Aide ; Signaler",
+    "de": "Aide ; Signaler",
+    "es": "Aide ; Signaler"
+   },
+   "items": [
+    {
+     "id": "SOG-0950",
+     "kind": "feature",
+     "state": "later",
+     "fr": "« Mes signalements » : les captures envoyées ne s'affichent nulle part",
+     "en": "« Mes signalements » : les captures envoyées ne s'affichent nulle part",
+     "de": "« Mes signalements » : les captures envoyées ne s'affichent nulle part",
+     "es": "« Mes signalements » : les captures envoyées ne s'affichent nulle part"
     }
    ]
   },
@@ -3756,6 +3777,15 @@
      "en": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
      "de": "Caler automatiquement SID, STAR et IAC par leurs points nommés",
      "es": "Caler automatiquement SID, STAR et IAC par leurs points nommés"
+    },
+    {
+     "id": "SOG-0946",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet",
+     "en": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet",
+     "de": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet",
+     "es": "Carte : points de report VFR affichés sous une procédure en transparence alors que leur couche est décochée ; « Couches » ferme le volet"
     }
    ]
   },
@@ -3786,6 +3816,24 @@
      "en": "Un verdict porte le calage qu'il juge",
      "de": "Un verdict porte le calage qu'il juge",
      "es": "Un verdict porte le calage qu'il juge"
+    },
+    {
+     "id": "SOG-0947",
+     "kind": "feature",
+     "state": "later",
+     "fr": "VAC de LFRN, feuille 2 coupée en deux : les deux demi-pages n'apparaissent pas, et le plan (moitié basse) n'est pas calé",
+     "en": "VAC de LFRN, feuille 2 coupée en deux : les deux demi-pages n'apparaissent pas, et le plan (moitié basse) n'est pas calé",
+     "de": "VAC de LFRN, feuille 2 coupée en deux : les deux demi-pages n'apparaissent pas, et le plan (moitié basse) n'est pas calé",
+     "es": "VAC de LFRN, feuille 2 coupée en deux : les deux demi-pages n'apparaissent pas, et le plan (moitié basse) n'est pas calé"
+    },
+    {
+     "id": "SOG-0949",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt",
+     "en": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt",
+     "de": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt",
+     "es": "Calages à la main : l'export reste sur le poste, rien ne l'amène au dépôt"
     }
    ]
   },
@@ -4018,6 +4066,36 @@
      "de": "BLOCKIEREND: die Windfiedern (und alles entlang der Route) folgen der Linie nicht — die Linie liegt auf dem Großkreis, die Fiedern auf der Geraden",
      "es": "BLOQUEANTE: las barbas de viento (y todo lo que sigue la ruta) no siguen el trazado — el trazado va por el círculo máximo, las barbas por la línea recta",
      "rank": 77
+    }
+   ]
+  },
+  {
+   "id": "pilote-carte-cartes",
+   "app": "pilote",
+   "label": {
+    "fr": "Carte ; Cartes",
+    "en": "Carte ; Cartes",
+    "de": "Carte ; Cartes",
+    "es": "Carte ; Cartes"
+   },
+   "items": [
+    {
+     "id": "SOG-0944",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte : mode nuit, les PDF des cartes restent en couleurs de jour, illisibles",
+     "en": "Carte : mode nuit, les PDF des cartes restent en couleurs de jour, illisibles",
+     "de": "Carte : mode nuit, les PDF des cartes restent en couleurs de jour, illisibles",
+     "es": "Carte : mode nuit, les PDF des cartes restent en couleurs de jour, illisibles"
+    },
+    {
+     "id": "SOG-0945",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend",
+     "en": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend",
+     "de": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend",
+     "es": "Carte, volet bas, onglet Cartes : 4 s d'attente après un clic sur un terrain, puis le volet grandit et le contenu descend"
     }
    ]
   },
@@ -4911,6 +4989,36 @@
      "en": "Retirer un verdict garde le calage à la main",
      "de": "Retirer un verdict garde le calage à la main",
      "es": "Retirer un verdict garde le calage à la main"
+    },
+    {
+     "id": "SOG-0941",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Cartes téléchargées jamais lues : « Lire les cartes » lit aussi le cache du lanceur",
+     "en": "Cartes téléchargées jamais lues : « Lire les cartes » lit aussi le cache du lanceur",
+     "de": "Cartes téléchargées jamais lues : « Lire les cartes » lit aussi le cache du lanceur",
+     "es": "Cartes téléchargées jamais lues : « Lire les cartes » lit aussi le cache du lanceur"
+    }
+   ]
+  },
+  {
+   "id": "pilote-cartes-carte",
+   "app": "pilote",
+   "label": {
+    "fr": "Cartes ; Carte",
+    "en": "Cartes ; Carte",
+    "de": "Cartes ; Carte",
+    "es": "Cartes ; Carte"
+   },
+   "items": [
+    {
+     "id": "SOG-0948",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire",
+     "en": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire",
+     "de": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire",
+     "es": "Fiche d'un terrain : plus aucune VAC (essai-train-22), et « Procédures : lisibles à la demande » sans aucun chemin pour les lire"
     }
    ]
   },
@@ -12353,6 +12461,27 @@
    ]
   },
   {
+   "id": "maintenance-donnees-cadre",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; Cadre",
+    "en": "Données ; Cadre",
+    "de": "Données ; Cadre",
+    "es": "Données ; Cadre"
+   },
+   "items": [
+    {
+     "id": "SOG-0942",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Données : toutes les fins de travail dites par le cadre",
+     "en": "Données : toutes les fins de travail dites par le cadre",
+     "de": "Données : toutes les fins de travail dites par le cadre",
+     "es": "Données : toutes les fins de travail dites par le cadre"
+    }
+   ]
+  },
+  {
    "id": "maintenance-donnees-carburant",
    "app": "maintenance",
    "label": {
@@ -12371,6 +12500,27 @@
      "de": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?",
      "es": "NAT tracks of the day: “Open” shows a JSON; take them alone; are they used to compute a transatlantic route?",
      "rank": 272
+    }
+   ]
+  },
+  {
+   "id": "maintenance-donnees-cartes",
+   "app": "maintenance",
+   "label": {
+    "fr": "Données ; Cartes",
+    "en": "Données ; Cartes",
+    "de": "Données ; Cartes",
+    "es": "Données ; Cartes"
+   },
+   "items": [
+    {
+     "id": "SOG-0951",
+     "kind": "bug",
+     "state": "later",
+     "fr": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt",
+     "en": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt",
+     "de": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt",
+     "es": "Téléchargement des VAC arrêté en route : l'état dit « fini », la page ne dit pas l'arrêt"
     }
    ]
   },
@@ -13167,6 +13317,27 @@
      "en": "Lanceur : des lectures brèves et des travaux lancés sans geste bloquent les gestes du pilote (utilisateur, 07/12)",
      "de": "Lanceur : des lectures brèves et des travaux lancés sans geste bloquent les gestes du pilote (utilisateur, 07/12)",
      "es": "Lanceur : des lectures brèves et des travaux lancés sans geste bloquent les gestes du pilote (utilisateur, 07/12)"
+    }
+   ]
+  },
+  {
+   "id": "maintenance-lanceur-cadre",
+   "app": "maintenance",
+   "label": {
+    "fr": "Lanceur ; Cadre",
+    "en": "Lanceur ; Cadre",
+    "de": "Lanceur ; Cadre",
+    "es": "Lanceur ; Cadre"
+   },
+   "items": [
+    {
+     "id": "SOG-0943",
+     "kind": "feature",
+     "state": "later",
+     "fr": "Lecture lancée par le lanceur seul : un échec rapide n'est vu par personne",
+     "en": "Lecture lancée par le lanceur seul : un échec rapide n'est vu par personne",
+     "de": "Lecture lancée par le lanceur seul : un échec rapide n'est vu par personne",
+     "es": "Lecture lancée par le lanceur seul : un échec rapide n'est vu par personne"
     }
    ]
   },
