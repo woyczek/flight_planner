@@ -19950,7 +19950,8 @@ def _real_pages(corners=None, reviewed=None):
 def _k2009_launcher(c, page_answer, traces, relu=None):
     """A TEST launcher at the door of the page (c.context.route on /__setup/, never a real one): its status, and the jobs of base/charts — `page` answers `page_answer`
     (built by the REAL reader of the launcher), `candidates` answers `traces` (the tracks the reader found, in points of the page), anything else is refused. Returns
-    the actions asked. `relu` (K2011): the answer to { action: 'traces' } (the traces the author reviewed, built by the REAL reader of the launcher)."""
+    the actions asked. `relu` (K2011): the answer to { action: 'traces' } (the traces the author reviewed, built by the REAL reader of the launcher). `traces`: a list, or a dict { page:
+    tracks } (K2111), the tracks found on each page."""
     import urllib.parse
     from cases import fuel as F
     st = {'posts': [], 'asked': []}
@@ -19969,7 +19970,7 @@ def _k2009_launcher(c, page_answer, traces, relu=None):
             post = st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
             a = (post.get('args') or {}).get('action')
             st['asked'].append(a)
-            res = page_answer if a == 'page' else {'ok': True, 'state': 'ok', 'traces': traces} if a == 'candidates' else relu if a == 'traces' and relu else \
+            res = page_answer if a == 'page' else {'ok': True, 'state': 'ok', 'traces': traces.get((post.get('args') or {}).get('page'), []) if isinstance(traces, dict) else traces} if a == 'candidates' else relu if a == 'traces' and relu else \
                 {'ok': False, 'reason': 'unknown-action'}
             body = {'id': i or 'j0', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
         else:
@@ -20000,6 +20001,61 @@ def k2009(c):
     strokes = c.js(_K1968_DRAW, 'LFXA')
     c.ok(strokes['hollow'] > 0 and strokes['solid'] == 0, str(strokes), 'drawn, hollow (« à vérifier »: its page is not judged)', what='drawn')
     c.eq([x for x in c.js(_D418_LINES) if x[0] == 'found-cause'], [], 'the card says no cause of the found tracks', what='card')
+    c.check_errors()
+
+
+def _k2111_pages():
+    """The answer of the launcher to base/charts { action: 'page', icao: 'LFXA' }, built by its REAL reader (tools) from an invented index of the same shape as a two-page
+    VAC whose page 2 also carries the plan of the aerodrome (SPEC § 5 octies): page 1 calibrated, page 2 calibrated, and the plan of page 2 calibrated on the runway
+    thresholds, its calage controlled by a second runway (`control: 'runway'`, written by the launcher since aero_charts_plan.py)."""
+    import tempfile
+    from cases import chart_pages as CP
+    A = CP._mod()
+    RJ = CP._verbs()
+    import charts_delivery as D
+    read, _check = RJ.REGISTRY[('base', 'charts')]
+    root = tempfile.mkdtemp()
+    saved = D.ROOT
+    D.ROOT = root
+    d = CP.Data()
+    try:
+        os.makedirs(os.path.join(root, 'frame', 'aerodb'))
+        e = lambda page, **kw: CP.entry(A, **{'sha256': CP.sha('k2111'), 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD-2.LFXA', 'titleFrom': 'file',
+                                              'genreFrom': 'review', 'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000, **kw})
+        plan = {'origin': 'automatic', 'method': 'automatic_runway_thresholds', 'datum': 'WGS84', 'residual': 2.5, 'unit': 'pt', 'frame': 'bl', 'box': [20, 40, 360, 210],
+                'corners': [[1.2, 44.6], [1.6, 44.6], [1.6, 44.8], [1.2, 44.8]], 'control': 'runway'}
+        pages = [e(1), e(2), e(2, drawing='plan', drawingBox=[20, 40, 360, 210], georef=plan)]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(CP.raw(A, CP.document(A, pages)))
+        return read(CP._Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})
+    finally:
+        D.ROOT = saved
+        d.close()
+
+
+@case('K2111', 'A VAC whose page 2 carries the circuit AND a plan calibrated on its runway thresholds (`control: \'runway\'`): its page 2 is offered as a sheet and the '
+      'tracks found on it are drawn — the plan refused by AeroDB took page 2 away with it, so only the tracks of page 1 arrived and only one sheet was offered',
+      'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
+      rule='The relay, 19 Dec 2026 (LFRN on the user\'s 8001: « la carte indiquant les TDP n\'est PAS dans la liste des cartes affichables »): diagnosis by Features, '
+           'georef() of chart_pages.js refused the key `control` and set aside the whole page; AeroDB fixes accept. Invented VAC of the same shape, never his files')
+def k2111(c):
+    from cases import chart_pages as CP
+    page_answer = _k2111_pages()
+    c.eq([(p['page'], p.get('drawing', ''), (p['georef'] or {}).get('control', '')) for p in page_answer['pages']], [(1, '', ''), (2, '', ''), (2, 'plan', 'runway')],
+         'the real reader of the launcher: pages 1 and 2 of the VAC, and the plan of page 2 controlled by a second runway', what='pages')
+    p1 = [{'id': 'C1', 'segments': [[[200, 300], [400, 300]]], 'meta': dict(CP._MAPS16_NONE)}]
+    p2 = [{'id': 'C2', 'segments': [[[200, 300], [400, 300], [400, 500], [200, 500]]], 'meta': dict(CP._MAPS16_META)}]
+    st = _k2009_launcher(c, page_answer, {1: p1, 2: p2})
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
+    c.until("() => { const f = window.__mp.S.found?.get('LFXA'); return !!f && f !== 'loading' }", timeout=8000, what='the answer of the real vacFound')
+    got = c.js("""async () => { const O = await import('/modules/maps/chart_overlay.js'), f = window.__mp.S.found.get('LFXA'),
+        read = await window.__mp.S.ctx.aerodb.chartPages('LFXA');
+      return { state: f.state, pages: [...new Set(f.items.map(t => t.page))].sort(), sheets: [...new Set(O.overlaysOf(read, 'VAC', null).map(l => l.page))] } }""")
+    c.eq([got['state'], got['pages'], got['sheets']], ['ok', [1, 2], [1, 2]], 'the tracks of BOTH pages arrive, and page 2 is offered as a sheet (red before the '
+         'fix of AeroDB: pages [1], sheets [1])', what=str(got))
+    c.ok(st['asked'].count('candidates') >= 2, str(st['asked']), 'the tracks of each page asked', what='asked')
+    strokes = c.js(_K1968_DRAW, 'LFXA')
+    c.ok(strokes['hollow'] > 0, str(strokes), 'drawn', what='drawn')
     c.check_errors()
 
 
