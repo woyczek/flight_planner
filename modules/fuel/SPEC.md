@@ -410,7 +410,9 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   a computation, each as high as its highest content at this width (the contents of the other state laid, hidden, in the same grid
   cell): A the state — « Calculé à 23:27Z (00:27) » (or « Périmé » with « Recalculer »), during « Calcul en cours… 12 s », the count
   of seconds right after the word of the screen; B the complement — the duration line (« Calculé en x s — dont … » with « Copier le
-  diagnostic », the plan line `rtime`, its own group) once known, empty under 3 s; during « Ci-dessous, le résultat calculé à 23:27Z
+  diagnostic » at 3 s and more; under 3 s the duration alone, « Calculé en 1,2 s. », no part, no gesture — the ergonomist, 19 Dec
+  2026, lifts the silence of 12 Nov: the row exists anyway and the pilot compares his tries; F157), the plan line `rtime`, its own
+  group, once known; during « Ci-dessous, le résultat calculé à 23:27Z
   (00:27). »; C « Fermer les propositions », always in its place, faded and inert during. With no previous result, « Calcul en
   cours… » alone. The new result replaces the old one in place; on a first computation the place of the variants is drawn from the
   head with « Variantes en recherche… » in it. From the tap to the end, the Route card, its head and its result box keep their height

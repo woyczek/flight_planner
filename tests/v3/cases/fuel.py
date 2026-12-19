@@ -5279,11 +5279,13 @@ def f156(c):
 
 
 @case('F157', 'Route computation: the wait is visible from the tap (both buttons busy, then the seconds), a second tap starts nothing; over 3 s '
-      'the line says where the time went (« Calculé en 4,6 s — dont 4,2 s chez le lanceur ») with « Copier le diagnostic »; under 3 s nothing',
+      'the line says where the time went (« Calculé en 4,6 s — dont 4,2 s chez le lanceur ») with « Copier le diagnostic »; under 3 s the duration alone '
+      '(« Calculé en 1,2 s. », no part, no gesture)',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0134 refused on 11 Nov (« toujours pareil. instable, lent. »), the ergonomist on 12 Nov: the user\'s workstation gives the facts '
       '(four instants, kept on the device, cache/fuel/route_timing.json, no route beyond departure → arrival); a fake launcher delayed by 4 s; '
-      'the route engine untouched; captures 390 and 1 280')
+      'the route engine untouched; captures 390 and 1 280; the ergonomist, 19 Dec 2026 (expectation changed on purpose): under 3 s, « Calculé en 1,2 s. » '
+      'alone — she lifts the silence of 12 Nov: the row B of the head exists anyway (§ 3.14, K2017) and the pilot compares his tries')
 def f157(c):
     for w in (390, 1280):
         c.page.set_viewport_size({'width': w, 'height': c.height})
@@ -5314,14 +5316,18 @@ def f157(c):
     n0 = c.js("(window.__notes || []).length")
     c.tap(f'{FUEL} [data-do="rtimecopy"]')
     c.until("(n) => (window.__notes || []).length > n", n0, timeout=4000, what='« Diagnostic du calcul copié. »')
-    # a quick launcher: nothing said
+    # a quick launcher: the duration alone, the short form (the ergonomist, 19 Dec 2026)
     st = _route_launcher(c, ['route/compute'])
     open_proc(c)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", timeout=15000, what='three routes')
     c.settle()
-    c.ok(c.js(f"!document.querySelector('{FUEL} [data-rtime]')"), '', 'under 3 s: nothing said')
+    short = {'fr': r'Calculé en \d+,\d s\.', 'en': r'Computed in \d+\.\d s\.', 'de': r'Berechnet in \d+,\d s\.', 'es': r'Calculado en \d+,\d s\.'}[c.lang]
+    line = norm(c.text(f'{FUEL} [data-rtime]') or '')
+    c.ok(re.fullmatch(short, line) and c.js(f"document.querySelector('{FUEL} [data-rtime]').dataset.part") == 'short'
+         and c.count(f'{FUEL} [data-rtime] [data-do=rtimecopy]') == 0, line, 'under 3 s: « Calculé en 1,2 s. » alone, no part, no « Copier le diagnostic »'
+         ' (red before: nothing said)')
 
 
 

@@ -1636,6 +1636,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Fuel, Route card: under 3 s the head now says the duration alone, « Calculé en 1,2 s. » (no part, no « Copier le diagnostic »); from 3 s, the long form as before (the ergonomist, 19 Dec 2026, lifts the silence of 12 Nov; F157).
 - **VAC workbench: the previews check the version of pypdfium2 before the first import** (Q-0388, SOG-0754, case L1468). `tools/report-vfr/vac_server.py` `_render_preview` (mounted by the launcher, run by `proc_pdf.limited`) and `vac_parser.render_previews` (run by hand) call `pdf_guard.check_library('pypdfium2', plain=True)` before `import pypdfium2`: a library absent, under the floor of Sécurisation or over the maximum leaves by `SystemExit` with the fixed sentence of `pdf_guard`, and nothing is imported. The floor read is the one of `tools/requirements-optional.txt`. Rendering in a `-I` child like the `tools/pdf_*_child.py` is left to decide.
 - Tests: K1979 reads the pages of an aerodrome through the REAL launcher client of the frame (the wrapper of `frame/app.js`, `forModule`, the job protocol), with a test launcher at the door of the page; red when that envelope breaks.
 - Map, aerodrome card readable on demand: the offer « Lire les procédures » comes with the procedures line, never after it — it hung on the frame's catalogue, a separate answer, and pushed the VFR content down when that answer was late (K1902 red at 390; case K2018).

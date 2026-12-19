@@ -3,10 +3,11 @@
 // aucun import, aucune page, aucun réseau.
 //
 // API :
-//   SLOW_MS : au-delà (ms), la ligne le dit en clair ; TX : les textes, quatre langues.
+//   SLOW_MS : à partir de là (ms), la ligne dit la plus grande part ; en dessous, la durée seule (rTimeShort, l'ergonome, 19 déc. 2026) ;
+//     TX : les textes, quatre langues.
 //   timingOf(T) → { reach, launcher, draw, map, total } (ms, arrondies, jamais négatives ; null pour un instant manquant), d'après les
 //     instants T.t0 (l'appui), t1 (la demande au lanceur), t2 (la réponse), t3 (la liste dessinée), t4 (le dessin de la Carte).
-//   slowPart(d) → null sous SLOW_MS ; sinon [k, rangée] : la plus grande part connue et sa phrase.
+//   slowPart(d) → null sous SLOW_MS (la forme courte) ; sinon [k, rangée] : la plus grande part connue et sa phrase.
 //   diagText(T, d) → la ligne de « Copier le diagnostic » (départ → arrivée et les durées, rien d'autre).
 
 export const SLOW_MS = 3000;
@@ -25,6 +26,8 @@ export const TX = {
   rTimeCheck: ['Calculé en {t} s — dont {p} s pour joindre le lanceur.', 'Computed in {t} s — {p} s of it to reach the launcher.',
     'Berechnet in {t} s — davon {p} s, um den Starter zu erreichen.', 'Calculado en {t} s — de ellos {p} s para alcanzar el lanzador.'
   ],
+  // sous 3 s, la durée seule (l'ergonome, 19 déc. 2026, lève le silence du 12 nov. : la rangée existe, le pilote compare ses essais)
+  rTimeShort: ['Calculé en {t} s.', 'Computed in {t} s.', 'Berechnet in {t} s.', 'Calculado en {t} s.'],
   rTimeCopy: ['Copier le diagnostic', 'Copy the diagnostic', 'Diagnose kopieren', 'Copiar el diagnóstico'],
   rTimeCopied: ['Diagnostic du calcul copié.', 'Diagnostic of the computation copied.', 'Diagnose der Berechnung kopiert.',
     'Diagnóstico del cálculo copiado.'
@@ -44,9 +47,9 @@ export function timingOf(T) {
   };
 }
 
-/** La plus grande part d'un calcul lent et sa phrase ; null sous SLOW_MS. */
+/** La plus grande part d'un calcul lent (3 s et plus) et sa phrase ; null sous SLOW_MS. */
 export function slowPart(d) {
-  if (!(d.total > SLOW_MS)) return null;
+  if (!(d.total >= SLOW_MS)) return null;
   return [
     ['launcher', TX.rTimeLauncher],
     ['draw', TX.rTimeDraw],

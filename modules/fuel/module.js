@@ -5237,8 +5237,8 @@ function routeDrawn(s) {
     routeTiming(s);
   }));
 }
-/** La ligne du calcul : rien sous 3 s ; au-delà, la durée et sa plus grande part (« Calculé en 7,4 s — dont 6,8 s chez le lanceur. »),
- *  avec « Copier le diagnostic » ; le document de l'appareil écrit. */
+/** La ligne du calcul (§ 3.14, rangée B) : sous 3 s, la durée seule (« Calculé en 1,2 s. », l'ergonome, 19 déc.) ; à 3 s et plus, sa plus
+ *  grande part (« Calculé en 7,4 s — dont 6,8 s chez le lanceur. ») et « Copier le diagnostic » ; le document de l'appareil écrit. */
 function routeTiming(s, write = true) {
   const T = s.rtime,
     d = RTM.timingOf(T);
@@ -5249,19 +5249,19 @@ function routeTiming(s, write = true) {
     route: `${T.dep} → ${T.arr}`,
     ms: d
   })?.catch?.(() => {});
-  const part = RTM.slowPart(d); // la plus grande part d'un calcul de plus de 3 s (route_timing.js)
+  const part = RTM.slowPart(d); // la plus grande part d'un calcul de 3 s et plus (route_timing.js) ; sous 3 s, la forme courte
   if (gone(s)) return;
-  if (!part) return setLine('rtime', null, s);
+  if (!(d.total > 0)) return setLine('rtime', null, s);
   const sec = v => (v / 1000).toLocaleString(s.ctx.lang(), {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1
     }),
-    [k, row] = part;
+    [k, row] = part || ['short', RTM.TX.rTimeShort];
   setLine('rtime', said('fact', tt(row, {
     t: sec(d.total),
-    p: sec(d[k])
+    p: part ? sec(d[k]) : ''
   }), {
-    gesture: gesture(tt(RTM.TX.rTimeCopy), 'rtimecopy'),
+    gesture: part ? gesture(tt(RTM.TX.rTimeCopy), 'rtimecopy') : null,
     attrs: {
       'data-part': k
     }
