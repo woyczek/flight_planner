@@ -10154,6 +10154,30 @@ def k2107(c):
     c.check_errors()
 
 
+@case('K2109', 'The gesture of a row of « Cartes » is ONLY a read: « Réessayer » (keptState retry, its chart known by its sha256) or « Lire les cartes » (retry or read '
+      'without a sha256) — never for another code of keptState: a row « non calée » (calibrate: « Caler à la main ») has no data-chart-retry button, which would read '
+      'EVERY chart of the workstation on a tap meant for a calibration', 'K', tags=('maps',), designs=('standard', ), night=False, screens=False,
+      rule='Sécurisation, 19 Dec 2026, on 2de4054362: the condition of the button went from « gesture?.code === \'retry\' » to « gesture »: any code; keep retry (with its '
+           'sha256) and read, never calibrate; esc() on data-sha256')
+def k2109(c):
+    if c.width > 1000 or c.lang != 'fr':
+        return
+    c.open('maps', wait=False)
+    c.ready('maps', sheet=True)
+    got = c.js("""async () => { const F = await import('/modules/maps/flight_charts.js'), K = await import('/frame/lib/kept_charts.js');
+      const row = (st, aside) => { const d = document.createElement('ul'); d.innerHTML = F.rowHtml({ kind: 'VAC', icao: 'LFXA', url: 'https://charts.invalid/LFXA/VAC.pdf',
+        label: 'Approche à vue (VAC)', keptSt: st, aside: aside || '' }); const b = d.querySelector('[data-chart-retry]');
+        return b ? [b.textContent.trim(), b.dataset.sha256 || null] : null };
+      return { calibrate: row(K.keptState({ uncal: 'few-graduations' })), read: row(K.keptState({ why: 'unread', icao: 'LFXA', kind: 'VAC' })),
+        retry: row(K.keptState({ why: 'failed', icao: 'LFXA', kind: 'VAC', reason: 'timeout' })),
+        aside: row(K.keptState({ why: 'failed', icao: 'LFXA', kind: 'VAC', reason: 'refused-data' }), 'a'.repeat(64)),
+        nolib: row(K.keptState({ why: 'no-library', icao: 'LFXA', kind: 'VAC' })) } }""")
+    c.eq(got, {'calibrate': None, 'read': ['Lire les cartes', None], 'retry': ['Lire les cartes', None], 'aside': ['Réessayer', 'a' * 64], 'nolib': None},
+         'calibrate (« non calée »): no read button (red before: « Lire les cartes », the read of every chart); read and retry without a chart: « Lire les cartes »; the chart '
+         'set aside: « Réessayer » with its sha256; the PDF library absent: no button (its cause says what to do)', what='gestures')
+    c.check_errors()
+
+
 @case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0850 (the user: « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking, adc, approches, vfr...) * cartes "

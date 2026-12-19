@@ -815,12 +815,14 @@ export function rowHtml(r, said = false, rep = null) {
     })) : why === 'failed' ?
     noCalHtml(sigOf(r.kind), r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(sigOf(r.kind), r.at, false, why) : '',
     // l'état d'une carte gardée non lue (keptState) : la phrase sans le nom de la carte, que la ligne porte déjà ; « calage en cours » quand le lanceur la lit
+    // son geste (Sécurisation, 19 déc. 2026) : « Réessayer » (retry, la carte connue par son sha256) ou « Lire les cartes » (retry ou read sans sha256), JAMAIS un autre code
+    // de keptState — « Caler à la main » (calibrate) n'est pas une relecture : sur une ligne « non calée », aucun bouton data-chart-retry
     st = !whyHtml && kept !== 'reading' && r.keptSt ? tt(r.keptSt.line).replace(/^\{s\}[\s\u202f]*:\s*/, '').replace(/\.$/, '') : '',
     // l'original de la page absent de ce poste quand « Superposer » l'a demandé (chart_overlay.js fail) : « rouvrez » est le lien de la carte (openTap)
     gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
-    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${r.keptSt.gesture && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${r.aside}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
+    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${['retry', 'read'].includes(r.keptSt.gesture?.code) && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${esc(r.aside)}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
