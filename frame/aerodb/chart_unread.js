@@ -137,29 +137,33 @@
       if (has(k)) out[k] = JSON.parse(JSON.stringify(e[k]));
     return out;
   }
-  /** La liste `pages` du lanceur lue page par page (Sécurisation, 19 déc. 2026) : `entry(e)` revalide une entrée (null : refusée). Une page au CONTENU refusé (champ inconnu, valeur hors bornes, forme) est écartée SEULE ; l'autre feuille de son couple
-   *  (page, plan : même sha256 et même page) l'est aussi. Une clé (sha256, page, feuille) en double refuse TOUT le terrain : la STRUCTURE de la liste n'est pas devinée. → { pages, skipped, setAside } ou null (doublon) : `skipped` les entrées
-   *  écartées (couple entier compris), `setAside` UNE ligne par carte écartée `{ sha256, page, title?, cause: 'refused-data' }` (`title` : le nom du fichier publié quand `titleFrom` vaut 'file', revalidé seul par `nameOf`) (un couple page / plan = une carte ; jamais le texte du champ fautif ; une entrée qu'on ne sait pas nommer n'est que comptée).
-   *  Une entrée ne porte pas l'époque du lecteur : « lecteur plus récent » ne se distingue pas ici d'un contenu faux (seul `refused-data`). */
+  /** La liste `pages` du lanceur lue FEUILLE par feuille (Sécurisation, 19 déc. 2026 ; l'ergonome, le même soir : « la règle se lit par feuille, avec la clé complète (sha256, page, dessin) ») : `entry(e)` revalide une entrée
+   *  (null : refusée). Une entrée au CONTENU refusé (champ inconnu, valeur hors bornes, forme) est écartée ELLE SEULE : un plan refusé n'écarte jamais la page qu'il accompagne, ni l'inverse. Une clé (sha256, page, feuille) en
+   *  double refuse TOUT le terrain : la STRUCTURE de la liste n'est pas devinée. → { pages, skipped, setAside } ou null (doublon) : `skipped` les entrées écartées, `setAside` UNE ligne par entrée écartée
+   *  `{ sha256, page, drawing?: 'plan', title?, cause: 'refused-data' }` (`drawing` : la feuille écartée est un plan ; `title` : le nom du fichier publié quand `titleFrom` vaut 'file', revalidé seul par `nameOf`). Une entrée ne
+   *  porte pas l'époque du lecteur : « lecteur plus récent » ne se distingue pas ici d'un contenu faux (seul `refused-data`). */
   function readList(list, entry, nameOf) {
     const seen = new Set(),
       lost = new Map(),
-      read = [];
+      pages = [];
     let skipped = 0;
     for (const e of list) {
       const p = entry(e);
       if (!p) {
         skipped++;
         if (plain(e) && /^[0-9a-f]{64}$/.test(e.sha256) && Number.isInteger(e.page) && e.page >= 1 && e.page <= 100000) {
-          const title = nameOf(
+          const plan = e.drawing === 'plan',
+            title = nameOf(
               e
-            ), // le nom du fichier publié, revalidé SEUL (les bornes de entry()), le seul rattachement d'une ligne de la fiche à l'index
-            old = lost.get(`${e.sha256}:${e.page}`);
-          lost.set(`${e.sha256}:${e.page}`, {
+            ); // le nom du fichier publié, revalidé SEUL (les bornes de entry()), le seul rattachement d'une ligne de la fiche à l'index
+          lost.set(`${e.sha256}:${e.page}:${plan ? 'plan' : ''}`, {
             sha256: e.sha256,
             page: e.page,
-            ...(title ?? old?.title ? {
-              title: title ?? old.title
+            ...(plan ? {
+              drawing: 'plan'
+            } : {}),
+            ...(title ? {
+              title
             } : {}),
             cause: 'refused-data'
           });
@@ -169,20 +173,18 @@
       const key = `${p.sha256}:${p.page}:${p.drawing || ''}`;
       if (seen.has(key)) return null;
       seen.add(key);
-      read.push(p);
+      pages.push(p);
     }
-    const pages = read.filter(p => {
-      const l = lost.get(`${p.sha256}:${p.page}`);
-      if (l && !l.title && p.titleFrom === 'file') l.title = p
-        .title; // le partenaire valide d'un couple dit le nom du fichier quand l'entrée refusée ne le dit pas
-      return !l;
-    });
     return {
       pages,
-      skipped: skipped + read.length - pages.length,
+      skipped,
       setAside: [...lost.values()]
     };
   }
+  /** Le contrôle d'un calage de PLAN (`georef.control`, écrit par le lanceur avec `automatic_runway_thresholds`) : la liste fermée du lanceur (tools/aero_charts_plan.py CONTROLS), sur un plan seulement, avec la méthode des
+   *  seuils et le résidu qu'il a donné. Un calage sans `control` est accepté tel quel. */
+  const controlOk = (g, plan) => !plain(g) || !Object.prototype.hasOwnProperty.call(g, 'control') || plan && ['runway', 'scale'].includes(
+    g.control) && g.method === 'automatic_runway_thresholds' && typeof g.residual === 'number';
   /** La cause d'une carte non lue : d'après l'état des cartes que l'appelant a déjà (`local`, la réponse de chartsLocal : `state: 'ok'`), sans reposer la question au lanceur (1,4 s de plus sur la fiche de la Carte) ;
    *  sans état, ou un état qui n'est pas « ok », `fetchLocal()` le demande une fois. `readCause` est une fonction pure de cet état et le revalide. */
   const causeOf = async (local, icao, fetchLocal) => window.AeroDBChartPages.readCause(plain(local) && local.state === 'ok' ? local :
@@ -192,6 +194,7 @@
     retry,
     triedOk,
     extrasOk,
+    controlOk,
     readList,
     EXTRAS,
     causeOf

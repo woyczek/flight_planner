@@ -10106,7 +10106,7 @@ def k2122(c):
 
 
 @case('K2123', 'A page whose CONTENT is refused (unknown field, value out of bounds, shape) is set aside ALONE: the other pages of the aerodrome are read, the set-aside page is named by its card (`setAside: [{ sha256, page, cause: \'refused-data\' }]`, never the text of the faulty field) and counted (`skipped`); '
-      'the partner of a (page, plan) couple goes with it and the couple is ONE card; the STRUCTURE of the list (not an array, too many entries, a key twice) still refuses the whole aerodrome', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      'a sheet set aside takes no other sheet (the key is the whole (sha256, page, sheet)); the STRUCTURE of the list (not an array, too many entries, a key twice) still refuses the whole aerodrome', 'K', tags=('chart-pages', 'aerodb'), static=True,
       rule="Sécurisation (19 Dec 2026, conditions a to d) and the ergonomist's words: one page that the reader does not know must not take the Map's chart of every other page of its aerodrome; never in silence; invented aerodromes only")
 def k2123(c):
     base = {'aerodrome': 'LFXA', 'genres': ['IAC'], 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current', 'georef': None}
@@ -10117,13 +10117,13 @@ def k2123(c):
         'one unknown + three good': three + [{**mk(4), 'zzz': 1}],
         'one out of bounds + three good': three + [{**mk(4), 'scale': 3}],
         'a couple, the plan sheet is wrong': three + [mk(4), {**mk(4), 'drawing': 'plan', 'drawingBox': box, 'zzz': 1}],
-        'a couple, the page is wrong': three + [{**mk(4), 'zzz': 1}, {**mk(4), 'drawing': 'plan', 'drawingBox': box}],
+        'a couple, the page is wrong': three + [{**mk(4, genres=['VAC']), 'zzz': 1}, {**mk(4, genres=['VAC']), 'drawing': 'plan', 'drawingBox': box}],
         'an entry that is not an object': three + ['x', 7, None],
         'a key twice': three + [mk(1)],
         'file name': three + [{**mk(4, titleFrom='file', title='AD_2_LFXA_IAC_INVENTED'), 'zzz': 1}],
         'file name too long': three + [{**mk(4, titleFrom='file', title='x' * 201), 'zzz': 1}],
         'file name with a direction mark': three + [{**mk(4, titleFrom='file', title='AD_2_LFXA\u202eIAC'), 'zzz': 1}],
-        'file name of the partner': three + [{**mk(4, titleFrom='file', title=5), 'zzz': 1}, {**mk(4, titleFrom='file', title='AD_2_LFXA_PLAN_INVENTED', drawing='plan', drawingBox=box)}],
+        'file name of the partner': three + [{**mk(4, genres=['VAC'], titleFrom='file', title=5), 'zzz': 1}, {**mk(4, genres=['VAC'], titleFrom='file', title='AD_2_LFXA_PLAN_INVENTED', drawing='plan', drawingBox=box)}],
     }
     body = 'const L = ' + json.dumps(cases) + ';const ok = pages => ({ ok: true, present: true, built: \'2026-12-19T10:00:00Z\', pages });\n' \
            "const out = {}; for (const [k, v] of Object.entries(L)) { const a = CP.accept(ok(v), 'LFXA'); out[k] = { state: a.state, reason: a.reason || '', n: (a.pages || []).map(p => p.sha256.slice(-1) + (p.drawing ? 'p' : '')).join(), skipped: a.skipped, aside: a.setAside }; }\n" \
@@ -10135,17 +10135,57 @@ def k2123(c):
     row = lambda n, skipped, a: {'state': 'ok', 'reason': '', 'n': n, 'skipped': skipped, 'aside': a}
     c.eq(got['one unknown + three good'], row('1,2,3', 1, aside(4)), 'three pages read, one ignored and said by its card', what='unknown')
     c.eq(got['one out of bounds + three good'], row('1,2,3', 1, aside(4)), 'a value out of bounds is a content fault too', what='bounds')
-    c.eq(got['a couple, the plan sheet is wrong'], row('1,2,3', 2, aside(4)), 'a plan sheet set aside takes its page with it: ONE card, two entries counted', what='plan wrong')
-    c.eq(got['a couple, the page is wrong'], row('1,2,3', 2, aside(4)), 'and the other way round', what='page wrong')
+    c.eq(got['a couple, the plan sheet is wrong'], row('1,2,3,4', 1, [{**aside(4)[0], 'drawing': 'plan'}]), 'a plan sheet set aside takes NOTHING with it (the rule is read by sheet, with the whole key): its page stays, the line says the sheet', what='plan wrong')
+    c.eq(got['a couple, the page is wrong'], row('1,2,3,4p', 1, aside(4)), 'and the other way round: the page set aside leaves its plan', what='page wrong')
     c.eq(got['an entry that is not an object'], row('1,2,3', 3, []), 'an entry that cannot be named is counted, never silent, no card', what='not named')
     named = lambda t: [{'sha256': sha(4), 'page': 1, 'title': t, 'cause': 'refused-data'}]
     c.eq(got['file name'], row('1,2,3', 1, named('AD_2_LFXA_IAC_INVENTED')), 'a card whose title is the name of the published file says it (the only way a line of the sheet finds its card), revalidated alone', what='file name')
     c.eq((got['file name too long']['aside'], got['file name with a direction mark']['aside']), (aside(4), aside(4)), 'a name that entry() would refuse (too long, a direction mark) is never carried', what='bad name')
-    c.eq(got['file name of the partner'], row('1,2,3', 2, named('AD_2_LFXA_PLAN_INVENTED')), 'the valid partner of a couple says the name when the refused entry cannot', what='partner name')
+    c.eq(got['file name of the partner'], row('1,2,3,4p', 1, aside(4)), 'the name of a sheet that stays is never lent to the line of its sister: the line says no name when its own entry cannot', what='partner name')
     c.eq(got['a key twice'], {'state': 'refused', 'reason': 'bad-entry', 'n': ''}, 'a key twice refuses the whole aerodrome (the structure of the list)', what='twice')
     loader = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     c.ok(re.search(r"file === 'chart_pages\.js' && loadOwn\(\s*'chart_unread\.js', 'AeroDBChartUnread'\)", loader) is not None, 'aerodb.js loads chart_pages.js without chart_unread.js', 'never alone: the fields of the launcher and the list are read in chart_unread.js, a page loaded alone would refuse every aerodrome', what='loader')
     c.eq((got['notArray'], got['tooMany']), ('bad-shape', 'bad-shape'), 'a list that is not an array, or too long, refuses the whole aerodrome', what='structure')
+
+
+@case('K2129', 'The calage of a PLAN that the launcher writes (`method: automatic_runway_thresholds`, `control: runway | scale`, the residual) is read by the page, and an entry set aside is set aside ALONE by its whole key (sha256, page, sheet): a plan refused never takes the page it accompanies, '
+      'a page refused never takes its plan; `control` is read on a plan only, from the closed list, with the method of the thresholds and a residual', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026, LFRN): « le refus emporte la feuille sœur est la même faute, un cran plus bas »; a field that the launcher writes goes with its reader in the same commit; invented values")
+def k2129(c):
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    plan_geo = {'origin': 'automatic', 'method': 'automatic_runway_thresholds', 'datum': 'WGS84', 'residual': 1.5, 'unit': 'pt', 'control': 'runway', 'frame': 'bl', 'box': [15, 120, 365, 245], 'corners': [[1.01, 45.05], [1.15, 45.05], [1.15, 45.1], [1.01, 45.1]]}
+    base = {'sha256': 'a' * 64, 'page': 2, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD 2 LFXA ATT 01', 'titleFrom': 'page', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000}
+    page = {**base, 'georef': geo}
+    plan = {**base, 'drawing': 'plan', 'drawingBox': [15, 120, 365, 245], 'georef': plan_geo}
+    cases = {
+        'both read': [page, plan],
+        'plan, control scale': [page, {**plan, 'georef': {**plan_geo, 'control': 'scale'}}],
+        'plan, control not in the list': [page, {**plan, 'georef': {**plan_geo, 'control': 'bogus'}}],
+        'plan, control without the thresholds': [page, {**plan, 'georef': {**plan_geo, 'method': 'automatic_graticule_fit'}}],
+        'plan, control without a residual': [page, {**plan, 'georef': {k: v for k, v in plan_geo.items() if k not in ('residual', 'unit')}}],
+        'control on a page': [{**page, 'georef': {**geo, 'method': 'automatic_runway_thresholds', 'control': 'runway'}}, plan],
+        'page refused': [{**page, 'zzz': 1}, plan],
+    }
+    body = 'const L = ' + json.dumps(cases) + ";const out = {}; for (const [k, v] of Object.entries(L)) { const a = CP.accept({ ok: true, present: true, built: '2026-12-19T10:00:00Z', pages: v }, 'LFXA'); " \
+           "out[k] = { state: a.state, n: (a.pages || []).map(p => p.page + (p.drawing ? 'p' : '') + (p.georef && p.georef.control ? ':' + p.georef.control : '')).join(), skipped: a.skipped, aside: (a.setAside || []).map(s => s.page + (s.drawing ? 'p' : '')).join() }; }\n" \
+           'return out'
+    got = _cp_run(c, body)
+    row = lambda n, skipped, aside: {'state': 'ok', 'n': n, 'skipped': skipped, 'aside': aside}
+    c.eq(got['both read'], row('2,2p:runway', 0, ''), 'the page and its plan with the control of the launcher are both read (the calage of the plan keeps `control`)', what='both')
+    c.eq(got['plan, control scale'], row('2,2p:scale', 0, ''), 'the control by the graphic scale is read', what='scale')
+    for k in ('plan, control not in the list', 'plan, control without the thresholds', 'plan, control without a residual'):
+        c.eq(got[k], row('2', 1, '2p'), k + ': the PLAN is set aside alone, its page stays', what=k)
+    c.eq(got['control on a page'], row('2p:runway', 1, '2'), 'a page that carries a control is set aside alone, its plan stays', what='page control')
+    c.eq(got['page refused'], row('2p:runway', 1, '2'), 'a page refused leaves its plan: nothing takes the sister sheet', what='page refused')
+    # the same class of fault, at its source: every closed list of the calage that the launcher WRITES is the one the page READS (a field the launcher starts to write goes with its reader)
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_charts as A
+    js = (ROOT / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
+    arr = lambda name: re.findall(r"'([^']*)'", re.search(name + r"\s*=\s*\[([^\]]*)\]", js).group(1))
+    writer = re.search(r"def check_georef.*?_exact\(g, \(([^)]*)\), \(([^)]*)\)\)", (ROOT / 'tools' / 'aero_charts.py').read_text(encoding='utf-8'), re.S)
+    keys = re.findall(r"'([^']*)'", writer.group(1) + writer.group(2))
+    page_keys = re.findall(r"'([^']*)'", re.search(r"!\['origin', 'method', 'datum'(.*?)\]\.includes\(k\)", js, re.S).group(0))
+    c.eq((sorted(set(keys)), sorted(arr('UNITS')), sorted(arr('DATUMS')), sorted(arr('CALAGE_WHY'))), (sorted(set(page_keys)), sorted(A.UNITS), sorted(A.DATUMS), sorted(A.CALAGE_WHY)), 'the keys, units, datums and causes of a calage are the same list in the writer and in the page', what='lists')
 
 
 @case('K2124', 'A track found inside the frame of a CALIBRATED map page is served PLACED even when the page has a plan sheet without calage next to it (the geometry of a landing-by-sight chart: a map frame above, a small plan below, the plan\'s box 0.3 pt under the map\'s frame, '

@@ -81,7 +81,7 @@
     if (!plain(g)) return undefined;
     const keys = Object.keys(g);
     if (!['origin', 'method', 'datum'].every(k => own(g, k)) || keys.some(k => !['origin', 'method', 'datum', 'residual', 'unit',
-        'frame', 'box', 'corners', 'blank'
+        'frame', 'box', 'corners', 'blank', 'control'
       ].includes(k)))
       return undefined;
     if (!own(METHODS, g.origin) || !METHODS[g.origin].includes(g.method) || !DATUMS.includes(g.datum)) return undefined;
@@ -121,6 +121,7 @@
         return undefined;
       out.blank = r.map(v => [...v]);
     }
+    if (own(g, 'control')) out.control = g.control; // validé par entry() : un plan seulement (U.controlOk)
     return out;
   }
 
@@ -151,7 +152,7 @@
       text(e.title, MAX_TITLE)) return null;
     if (own(e, 'runway') && (typeof e.runway !== 'string' || !RUNWAY.test(e.runway))) return null;
     const cal = georef(e.georef);
-    if (cal === undefined) return null;
+    if (cal === undefined || U && !U.controlOk(cal, own(e, 'drawing'))) return null;
     // la cause : sur une page sans calage seulement ; « confirmé par n points publiés » : un fait à part, sur un calage automatique seulement
     if (own(e, 'why') && (!CALAGE_WHY.includes(e.why) || cal !== null)) return null;
     if (own(e, 'confirmed') && (!int(e.confirmed, 0, 5000) || cal?.origin !== 'automatic')) return null;
