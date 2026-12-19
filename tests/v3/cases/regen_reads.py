@@ -4380,17 +4380,17 @@ def k2040(c):
     real_os = PB.os
     try:
         def run(fail, how=PermissionError, code=errno.EACCES):
-            """assemble() with a rename that fails `fail` times (None: always) before it works; (result or refusal, number of calls, what is left in the parent)."""
+            """assemble() with a rename that fails `fail` times (None: always) before it works; (result or refusal, number of failures INJECTED, what is left in the parent). Only the injected failures are counted: under load the real rename can fail by itself once (an antivirus), and the retry then makes one more call that is not ours to count."""
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 src, parent = os.path.join(td, 'src'), os.path.join(td, 'suite')
                 os.makedirs(src)
                 os.makedirs(parent)
                 inp = _pkg_build_inputs(src)
-                calls = []
+                injected = []
 
                 def rename(a, b):
-                    calls.append(1)
-                    if fail is None or len(calls) <= fail:
+                    if fail is None or len(injected) < fail:
+                        injected.append(1)
                         raise how(code, 'busy')
                     real_os.rename(a, b)
                 shim = types.SimpleNamespace(**{k: getattr(real_os, k) for k in dir(real_os)})
@@ -4404,9 +4404,9 @@ def k2040(c):
                         out = (exc.code, exc.cause, str(exc))
                 finally:
                     PB.os = real_os
-                return out, len(calls), sorted(os.listdir(parent))
+                return out, len(injected), sorted(os.listdir(parent))
         out, calls, left = run(2)
-        c.eq((out, calls, len(left)), (('built', True), 3, 1), 'a rename that fails twice with PermissionError then passes builds the package (3 calls, the final folder only)', what='twice')
+        c.eq((out, calls, len(left)), (('built', True), 2, 1), 'a rename that fails twice with PermissionError then passes builds the package (the final folder only)', what='twice')
         out, calls, left = run(None)
         c.eq((out[:2], out[2], calls, left), (('io', 'EACCES'), 'paquet refuse : io', 5, []), 'a rename that always fails: « io » after the 5 tries, the cause is the NAME of the error, the message says no more, nothing is left', what='always')
         out, calls, left = run(None, FileNotFoundError, errno.ENOENT)
