@@ -472,6 +472,9 @@ def k1303(c):
         def step(self, *a, **k):
             pass
 
+        def cancelled(self):      # the launcher's Job: route/compute reads the cancel at each stage of the engine (plan.compute(stop=…)); nothing is cancelled here
+            return False
+
     with published(ends=('LFRS', 'LFML'), cycle=cycle) as (root, _nav, _rad, _fra):      # the aerodromes of the seeded flight, at INVENTED places
         asked, answers = [], []
 
