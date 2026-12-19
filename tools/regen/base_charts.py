@@ -26,10 +26,16 @@ SHA = re.compile(r'^[0-9a-f]{64}$')
 
 
 def check_build(a):
-    """Argument check (→ 400 if None): none, or { kept: true } (SOG-0903 lot 2: the build queued after a chart was kept, which reads no chart of a package)."""
+    """Argument check (→ 400 if None): none, or { kept: true } (SOG-0903 lot 2: the build queued after a chart was kept, which reads no chart of a package), with `again: true` (read the charts opened again, their
+    failures forgotten) or `again: <sha256>` (read THIS chart again, wherever it was opened from): the gestures of the page « Planches » and of its « Réessayer » (the ergonomist, 19 Dec 2026)."""
     if a == {} or a is None:
         return {}
-    return {'kept': True} if isinstance(a, dict) and set(a) == {'kept'} and a['kept'] is True else None
+    if not isinstance(a, dict) or a.get('kept') is not True or set(a) - {'kept', 'again'}:
+        return None
+    if 'again' not in a:
+        return {'kept': True}
+    again = a['again']
+    return {'kept': True, 'again': again} if again is True or isinstance(again, str) and re.fullmatch(r'[0-9a-f]{64}', again) else None
 
 
 def check_read(a):
@@ -121,7 +127,7 @@ def build(job, args, ctx):
     if args.get('kept'):      # the charts opened in the Map: read and ADDED to the chart file, nothing else derived again (tools/chart_keep.py)
         import chart_keep
         try:
-            r = chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac)
+            r = chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac, again=args.get('again'))
             if r.get('ok') and r.get('added'):      # ONE reading, two doors (the ergonomist, 19 Dec 2026): what the full build derives after the chart file, the reviewed traces of the author's batch, is derived here too, for the pages just added
                 r['traces'] = _traces(job, ctx)
             if r.get('cause') == 'no-library':

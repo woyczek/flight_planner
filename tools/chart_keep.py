@@ -48,6 +48,9 @@ _LOCK = threading.Lock()          # one copy at a time, and the list of the copi
 _STATE = threading.Lock()
 _QUEUE = {'thread': None, 'again': False}
 _LAST = {}      # why the last read of the clicks did not read: { 'cause': 'no-library' }, kept in memory only (a restart forgets it: the charts then say `unread`, and opening one reads it)
+REASONS = ('unreadable', 'timeout', 'output', 'path', 'unknown')      # frame/lib/pdf_cause.js REASONS
+REASON_OF = {'native-unreadable': 'unreadable', 'auto-unreadable': 'unreadable', 'auto-invalid': 'output', 'original-mismatch': 'path', 'source-too-large': 'path'}      # the codes the readers count -> a closed reason of frame/lib/pdf_cause.js
+_REASON = {}      # { sha256: reason }: why the last read of this PDF failed, when the readers said it with one code; memory only
 _WANT = set()      # the charts opened since the launcher started, whose reads of older readers are to be read again: a click asks for ITS chart, never for the others (a chart read by older readers waits to be opened again)
 
 
@@ -394,15 +397,25 @@ def unread(data, today=None):
     return out
 
 
-def add(data, reader, auto, cancelled=None, now=None, iac=None):
+def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
     """The job `base/charts-build { kept: true }`: read the unread charts of the clicks and ADD their entries to the chart file; no other entry is erased or computed again (a read of the whole is
     « Lire les cartes »). A PDF that no reader takes is noted (its hash and the readers) and not asked again by a click. → { ok, added, failed } | { ok: False, reason } | { ok: False, cancelled }."""
     counts = A.Counts()
     stamp = A._stamp(now)
+    man, tool = L.read_manifest(data), L.tool_print()
+    force = set()
+    if again is True:      # « read the charts opened again »: the failures of the clicks are forgotten first, so that they are asked again
+        _forgive(data, set(fails(data)) | set(_doc(data)[1]))
     rels = set(unread(data, stamp[:10]))
+    if isinstance(again, str):      # « read THIS chart again » (a page of « Planches » opened, « Réessayer »): what a click does, without the address (the ergonomist, 19 Dec 2026)
+        _forgive(data, {again})
+        for rel, *_ in L.listing(data, stamp[:10], A.Counts()):
+            f = man['files'].get(rel)
+            if f and f['sha256'] == again:
+                force.add(again)
+                rels.add(rel)
     if not rels:
         return {'ok': True, 'added': 0, 'failed': 0}
-    man, tool = L.read_manifest(data), L.tool_print()
     rows, files = L.scan(data, stamp[:10], man, counts)
     mine = {r: files[r] for r in rels if r in files}
     want_sha = {v['sha256'] for v in mine.values()}
@@ -411,7 +424,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
     # The age of the readers is kept PER CHART: a chart read by older readers is read again, as if it were new (the user, 19 Dec 2026), and the others are not touched. A read made here carries the print of today when
     # the file's own is another one (`current`); the file's print stays until the next read of the whole.
     kinds = {r[0]: r[2] for r in rows}
-    again = {s for s in paths if s in man['read'] and (not L.current(man, man['read'][s]) or incomplete(kinds[s], man['read'][s]))}      # the charts to read again: their pages are replaced in the chart file
+    again = {s for s in paths if s in man['read'] and (s in force or not L.current(man, man['read'][s]) or incomplete(kinds[s], man['read'][s]))}      # the charts to read again: their pages are replaced in the chart file
     read = {s: r for s, r in man['read'].items() if s not in again and L.current(man, r)}
     older = bool(man['read']) and man['tool'] != tool      # some reads of the file are of older readers: the new ones carry their own print, the file keeps its own
     own = {'tool': tool} if older else {}
@@ -463,11 +476,35 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
     elif done:
         _LAST.clear()
     if failed and not unable:      # a missing library is not the fault of the PDF
+        reasons = {REASON_OF[code] for _source, code, _n in (got.get('counts') or ()) if code in REASON_OF}
+        for s in failed:
+            if len(reasons) == 1:
+                _REASON[s] = next(iter(reasons))      # one code for the whole pass: the reason of each failed PDF; several codes: none is said (the screen says « unknown reason »)
+            else:
+                _REASON.pop(s, None)
+        if len(_REASON) > MAX_FAILS:
+            _REASON.clear()
         with _LOCK:
             opened, said = _doc(data)
             if opened is not None:
                 _save(data, opened, {**said, **{s: tool for s in failed}})
-    return {'ok': True, 'added': len(done), 'failed': len(failed)}
+    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': _REASON[failed[0]]} if failed and failed[0] in _REASON else {})}
+
+
+def _forgive(data, shas):
+    """Forget the failures of these PDFs (the two lists that count them): a gesture of the pilot gives them their whole chance again, they do not stay off the count for ever after two failures."""
+    shas = set(shas)
+    if not shas:
+        return
+    with _LOCK:
+        known = fails(data)
+        if shas & set(known):
+            _write(data, FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {k: v for k, v in known.items() if k not in shas}}, MAX_FAILS_BYTES)
+        opened, said = _doc(data)
+        if opened is not None and shas & set(said):
+            _save(data, opened, {k: v for k, v in said.items() if k not in shas})
+    for sha in shas:
+        _REASON.pop(sha, None)
 
 
 def _append(data, rows, read, got, counts, now, new_files, replace=frozenset()):
@@ -609,7 +646,10 @@ def unread_files(data, today):
         if len(out) >= L.MAX_STATE_AERODROMES:
             cut += 1
             continue
-        out.append({'icao': icao, 'kind': kind, 'cycle': rel.split('/')[1], 'why': why})
+        line = {'icao': icao, 'kind': kind, 'cycle': rel.split('/')[1], 'why': why}
+        if why == 'failed' and _REASON.get(f['sha256']) in REASONS:
+            line['reason'] = _REASON[f['sha256']]      # a closed word of frame/lib/pdf_cause.js, never a text of a reader
+        out.append(line)
     return out, cut
 
 

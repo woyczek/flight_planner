@@ -9394,8 +9394,8 @@ def k1989(c):
               "out.of=U.of({unread:[ok,{...ok,why:'later'},{...ok,icao:'lfzz'},{...ok,extra:1},{...ok,cycle:'26-11'},{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'unread'},'x',null,{...ok,kind:'../x'}],unreadCut:3});"
               "out.none=[U.of({}),U.of(null),U.of({unread:'x',unreadCut:-1}),U.of({unread:[],unreadCut:1.5})];"
               "out.many=U.of({unread:Array.from({length:2500},()=>ok)}).unread.length;"
-              "out.retry=[await U.retry('no-launcher'),await U.retry('paired'),await U.retry(async b=>{out.body=b;return {ok:true,added:2,failed:1}}),await U.retry(async()=>({ok:false,reason:'busy'})),"
-              "await U.retry(async()=>({ok:false,reason:'merge-pending'})),await U.retry(async()=>{throw new Error('x')}),await U.retry(async()=>null)];"
+              "sl=async()=>{out.slept=(out.slept||0)+1};out.retry=[await U.retry('no-launcher'),await U.retry('paired'),await U.retry(async b=>{out.body=b;return {ok:true,added:2,failed:1}},undefined,sl),await U.retry(async()=>({ok:false,reason:'busy'}),undefined,sl),"
+              "await U.retry(async()=>({ok:false,reason:'merge-pending'}),undefined,sl),await U.retry(async()=>{throw new Error('x')},undefined,sl),await U.retry(async()=>null,undefined,sl)];"
               "process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
@@ -9405,8 +9405,8 @@ def k1989(c):
     c.eq(o['none'], [{'unread': [], 'unreadCut': 0}] * 3 + [{'unread': [], 'unreadCut': 0}], 'a launcher that says nothing, or something out of form: an empty list and 0', what='none')
     c.eq(o['many'], 2000, 'at most 2000 lines', what='bound')
     c.eq((o['retry'], o['body']), ([{'state': 'no-launcher'}, {'state': 'paired'}, {'state': 'ok', 'added': 2, 'failed': 1}, {'state': 'busy'}, {'state': 'refused', 'reason': 'merge-pending'}, {'state': 'unavailable'}, {'state': 'unavailable'}],
-                                     {'set': 'base', 'verb': 'charts-build', 'args': {'kept': True}}),
-         '`chartsRetry`: the job of the clicks `base/charts-build { kept: true }`; no launcher / paired said; a busy launcher said `busy`, a refusal its reason; an error or no answer `unavailable`', what='retry')
+                                     {'set': 'base', 'verb': 'charts-build', 'args': {'kept': True, 'again': True}}),
+         '`chartsRetry`: the job of the clicks `base/charts-build { kept: true, again: true }`; no launcher / paired said; a launcher busy waits its turn (8 tries) before `busy`, a refusal its reason; an error or no answer `unavailable`', what='retry')
 
 
 @case('K2002', 'A chart read WITHOUT the box of its pages is read again when it is opened again (the relay and the ergonomist, 19 Dec 2026: « non calée, pas mesurée » — a page without a box cannot be calibrated by hand): every read keeps the box of EACH page '
@@ -9526,15 +9526,15 @@ def k2006(c):
     real_add, real_build = chart_keep.add, aero_traces.build
     aero_traces.build = lambda data, cancelled=None: calls.append(data) or {'ok': True, 'present': True, 'aerodromes': 1, 'traces': 3}
     try:
-        chart_keep.add = lambda data, reader, auto, cancelled=None, iac=None: {'ok': True, 'added': 2, 'kept': 1}
+        chart_keep.add = lambda data, reader, auto, cancelled=None, iac=None, again=None: {'ok': True, 'added': 2, 'kept': 1}
         d = Data()
         try:
             got = B.build(_Job(), {'kept': True}, {'data': d.root, 'running': None})
             c.eq((got.get('ok'), got.get('traces'), len(calls)), (True, {'ok': True, 'present': True, 'aerodromes': 1, 'traces': 3}, 1), 'a read that added pages derives the traces again, once', what='derived')
-            chart_keep.add = lambda data, reader, auto, cancelled=None, iac=None: {'ok': True, 'added': 0}
+            chart_keep.add = lambda data, reader, auto, cancelled=None, iac=None, again=None: {'ok': True, 'added': 0}
             got = B.build(_Job(), {'kept': True}, {'data': d.root, 'running': None})
             c.eq(('traces' in got, len(calls)), (False, 1), 'a pass that added nothing derives nothing', what='nothing')
-            chart_keep.add = lambda data, reader, auto, cancelled=None, iac=None: {'ok': True, 'added': 1}
+            chart_keep.add = lambda data, reader, auto, cancelled=None, iac=None, again=None: {'ok': True, 'added': 1}
             aero_traces.build = lambda data, cancelled=None: (_ for _ in ()).throw(OSError('x'))
             got = B.build(_Job(), {'kept': True}, {'data': d.root, 'running': None})
             c.eq((got.get('ok'), got['traces']), (True, {'ok': False, 'reason': 'failed'}), 'a failure of the traces is said in the answer, the read stays ok', what='failed')
@@ -9542,3 +9542,119 @@ def k2006(c):
             d.close()
     finally:
         chart_keep.add, aero_traces.build = real_add, real_build
+
+
+@case('K2019', 'A chart is read AGAIN by a gesture of the page, without the address (the ergonomist, 19 Dec 2026: a page opened in « Planches » is reopened, and « Réessayer »): `base/charts-build { kept: true, again: <sha256> }` reads THAT chart '
+      'although it was never opened by a click, measures the page that had no box, and forgets the failures of that PDF; `again: true` forgets the failures of all the charts opened and reads them; a failure of the read says its reason, '
+      'a closed word of pdf_cause.js, on the `failed` line of `unread` and in the answer; the argument is checked (64 lower-case hexadecimal digits, nothing else); the page waits its turn behind a work of the background, with its sha', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026): a page opened in Maintenance is re-read as if new, a gesture is never refused behind a background work, the failure says why; invented data")
+def k2019(c):
+    import shutil
+    import subprocess
+    _mod()
+    import aero_charts as A
+    import chart_cache as C
+    import chart_keep as K
+    import regen.base_charts as B
+    L = _local()
+    V = _vac_child()
+    K._LAST.clear()
+    K._REASON.clear()
+    K._QUEUE['thread'] = None
+    d = Data()
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    url = f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFXB.pdf'
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    cache = Path(d.root) / 'cache'
+    cache.mkdir()
+    (cache / (C.key(*C.split(url)) + '.pdf')).write_bytes(b'%PDF-1.4 invented LFXB')
+    mode = {'boxes': False, 'fail': False}
+    asked = []
+
+    def reader(originals, cancelled):
+        asked.append(sorted(Path(p).name for p in originals.values()))
+        if mode['fail']:
+            return {'native': {}, 'pages': {}, 'geometry': {}, 'counts': [('local', 'native-unreadable', 1)]}
+        geometry = {(s, n): {'media': [0.0, 0.0, 600.0, 800.0], 'crop': [0.0, 0.0, 600.0, 800.0], 'rotate': 0} for s in originals for n in (1, 2)} if mode['boxes'] else {}
+        return {'native': {}, 'pages': {s: 2 for s in originals}, 'geometry': geometry, 'counts': []}
+
+    def auto(vacs, cancelled):
+        return {s: [{'page': n, 'size': [420.0, 595.0], 'cal': cal, 'circuits': V.circuits_of({'circuits': []}, 1)} for n in (1, 2)] for s in vacs}, []
+
+    class Jobs:
+        def start(self, set_, verb, args, **kw):
+            K.add(d.root, reader, auto)
+            return {'ok': True, 'job': 'j1'}
+
+        def view(self, id_):
+            return {'id': id_, 'state': 'done'}
+
+    class H:
+        client_address = ('127.0.0.1', 1)
+        headers = {'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'invented'}
+        _lan = _relay = staticmethod(lambda: False)
+        _local_host = _allowed = staticmethod(lambda: True)
+
+        def _json(self, obj, status=200):
+            pass
+    jobs, h = Jobs(), H()
+    idle = lambda: next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False)
+    boxes_of = lambda: sorted(next(iter(L.read_manifest(d.root)['read'].values()))['boxes'])
+    try:
+        d.write_json(('proc', '2026-11-26', 'LFXB.json'), {'charts': {}})
+        C.post(h, json.dumps({'url': url}).encode(), str(cache), local=lambda u: K.locate(d.root, u), then=K.after(d.root, lambda: jobs))
+        idle()
+        sha = next(iter(L.read_manifest(d.root)['read']))
+        c.eq(boxes_of(), [], 'the premise: a chart read without the box of its pages', what='premise')
+        # a chart that nobody opens (the full read, « Planches »): the click list is empty, the gesture by sha reads it
+        K._save(d.root, set(), {})
+        K._WANT.clear()
+        asked.clear()
+        mode['boxes'] = True
+        c.eq(K.add(d.root, reader, auto), {'ok': True, 'added': 0, 'failed': 0}, 'without the gesture nothing is read again (the chart is not in the list of the clicks)', what='none')
+        got = K.add(d.root, reader, auto, again=sha)
+        c.eq((got['ok'], got['added'], asked, boxes_of()), (True, 1, [['AD-2.LFXB.pdf']], ['1', '2']), 'the gesture by sha reads THAT chart and measures its pages (red before: no such gesture)', what='by sha')
+        # the failures are forgotten, and a failure says why
+        asked.clear()
+        mode['fail'] = True
+        K._QUEUE['thread'] = None
+        for _ in range(K.STRIKES):
+            K.add(d.root, reader, auto, again=sha)
+            K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {sha: min(K.STRIKES, len(asked))}}, K.MAX_FAILS_BYTES)
+        got = K.add(d.root, reader, auto, again=sha)
+        c.eq((got['ok'], got['failed'], got.get('reason')), (True, 1, 'unreadable'), 'a chart that fails says its reason in the answer: a closed word of pdf_cause.js', what='reason')
+        line = [x for x in K.state(d.root, '2026-12-14')['unread'] if x['kind'] == 'VAC']
+        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {sha: K.STRIKES}}, K.MAX_FAILS_BYTES)
+        K._save(d.root, {'vac/2026-11-26/AD-2.LFXB.pdf'}, {})
+        man = L.read_manifest(d.root)
+        man['read'].pop(sha)
+        L.write_manifest(d.root, man)
+        line = [x for x in K.state(d.root, '2026-12-14')['unread'] if x['kind'] == 'VAC']
+        c.eq([(x['why'], x.get('reason')) for x in line], [('failed', 'unreadable')], 'a `failed` line of `unread` carries the reason, a word of the closed list', what='line')
+        asked.clear()
+        mode['fail'] = False
+        K.add(d.root, reader, auto, again=True)
+        c.eq((asked, K.fails(d.root).get(sha)), ([['AD-2.LFXB.pdf']], None), '`again: true` forgets the failures of the charts opened and reads them (red before: two failures took the chart off the count for ever)', what='forgiven')
+        # the argument of the verb
+        ok = {'kept': True, 'again': 'ab' * 32}
+        c.eq([B.check_build(a) for a in ({'kept': True}, ok, {'kept': True, 'again': True}, {'kept': True, 'again': 'AB' * 32}, {'kept': True, 'again': 'ab' * 31}, {'again': True}, {'kept': True, 'again': True, 'x': 1}, {'kept': True, 'again': False}, {'kept': True, 'again': 5})],
+             [{'kept': True}, ok, {'kept': True, 'again': True}, None, None, None, None, None, None], 'the argument: 64 lower-case hexadecimal digits or true, nothing else', what='args')
+    finally:
+        K._QUEUE['thread'] = None
+        d.close()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;(async()=>{const out={};const sha='ab'.repeat(32);let n=0;"
+              "out.sha=await U.retry(async b=>{out.body=b;n++;return n<3?{ok:false,reason:'busy'}:{ok:true,added:1,failed:1,reason:'unreadable'}},{sha256:sha},async()=>{out.waited=(out.waited||0)+1});"
+              "out.bad=[await U.retry(async()=>({ok:true}),{sha256:'AB'.repeat(32)}),await U.retry(async()=>({ok:true}),{sha256:5})];"
+              "out.reason=await U.retry(async()=>({ok:true,added:0,failed:1,reason:'<b>x</b>'}),{},async()=>{});"
+              "out.of=U.of({unread:[{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'failed',reason:'unreadable'},{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'failed',reason:'a text'},{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'unread',reason:'unreadable'}]});"
+              "process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    c.eq((o['sha'], o['waited'], o['body']['args']), ({'state': 'ok', 'added': 1, 'failed': 1, 'reason': 'unreadable'}, 2, {'kept': True, 'again': 'ab' * 32}),
+         'the gesture of one chart waits its turn behind a work of the background (two answers `busy`, then it reads) and says the reason of a failure', what='wait')
+    c.eq((o['bad'], o['reason']), ([{'state': 'refused', 'reason': 'bad-sha'}] * 2, {'state': 'ok', 'added': 0, 'failed': 1}), 'a sha out of form is refused before it is sent; a reason out of the closed list is dropped, never written', what='bad')
+    c.eq(o['of']['unread'], [{'icao': 'LFZZ', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': 'failed', 'reason': 'unreadable'}], '`reason` only on a `failed` line, only a word of the closed list', what='of')

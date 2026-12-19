@@ -524,7 +524,7 @@ RULES = [
     ('tools/aero_chart_local.py', ['K1705'], 'SOG-0855: the optional `preferred` mark of a circuit row'),
     ('tools/aero_chart_local.py', ['K1575', 'K1576', 'K1578'], 'SOG-0855: the circuit rows of a VAC, the published list of the eAIP read from the disk'),
     ('frame/aerodb/chart_flight.js', ['K1975', 'K1976'], "Optimisation du lanceur, 19 Dec 2026: one question in flight per read of the charts (pages of an aerodrome, state of the charts), never a cache of a result; the job of the launcher forgets them at the first write"),
-    ('frame/aerodb/chart_unread.js', ['K1989'], "the ergonomist, 19 Dec 2026: the list of the charts that no current reader has read (`unread`, with its cause) and the gesture that starts the read again (`chartsRetry`)"),
+    ('frame/aerodb/chart_unread.js', ['K1989', 'K2019'], "the ergonomist, 19 Dec 2026: the list of the charts that no current reader has read (`unread`, with its cause) and the gesture that starts the read again (`chartsRetry`)"),
     ('frame/aerodb/chart_open.js', ['K1707', 'D423'], "SOG-0903: AeroDB.openChart — « prepare, then open » at the click: the tab at once with its waiting words, the local link of the launcher or the publisher's address, silently; null without a launcher, paired, not https"),
     ('modules/maps/flight_charts.js', ['D387', 'D388', 'D389', 'D393', 'D423'], 'SOG-0903: the click on the title of a chart goes through AeroDB.openChart; the line of the absent VAC charts; the kept line of a row'),
     ('frame/aerodb/chart_original.js', ['K1558', 'K1559', 'K1560'], 'SOG-0843 lot 4: the bytes of the original of a page to superpose — the key of the index, the bound, the hash, never paired'),
