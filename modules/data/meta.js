@@ -51,7 +51,7 @@ export const meta = {
     '../../frame/lib/busy.js', // SOG-0658 : les mots du cadre (SETS, VERBS) pour le nom de l'opération en cours (busy.js)
     // Maintenance › Cartes, volet « Planches » (#data?view=planches) ; la planche est dessinée par le bloc de la Carte (chart_overlay.js)
     'planches.js', 'planches_map.js', 'planches_model.js', 'planches_ship.js', 'planches_texts.js', 'planches_traces.js',
-    'planches_kept.js', '../../frame/lib/kept_charts.js',
+    'planches_kept.js', 'planches_reread.js', '../../frame/lib/kept_charts.js',
     '../../frame/lib/pdf_cause.js', // les cartes gardées sur ce poste et pas lues : l'état, la cause et le geste (une fonction du cadre, lue aussi par la Carte et par Données)
     'planches_aids.js', '../../frame/lib/opacity_slider.js', // le curseur d'opacité commun (la Carte l'appelle aussi)
     '../../frame/lib/icons.js', // les icônes au trait du cadre (les boutons de l'ajustement)

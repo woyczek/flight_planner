@@ -45,8 +45,8 @@ import {
   retryKept
 } from './planches_kept.js';
 import {
-  keptState
-} from '../../frame/lib/kept_charts.js'; // les cartes gardées sur ce poste et pas lues (chartsLocal().unread)
+  createReread
+} from './planches_reread.js'; // les cartes gardées sur ce poste et pas lues (chartsLocal().unread)
 
 const NOTE = 'planches-verdict',
   // un bouton vaut exactement sa touche ; maintenu, il répète (après REPEAT_DELAY, puis toutes les REPEAT_MS)
@@ -195,7 +195,6 @@ const NOTE = 'planches-verdict',
   [data-planches] .pl-gestures .pl-why{grid-column:1/-1}
 }`;
 
-const WAIT_SAYS_MS = 3000; // une relecture d'une carte qui dure plus que cela dit que le lanceur finit un autre travail
 let V = null; // l'écran monté : son état, ses nœuds, ses écouteurs
 
 const t = row => V.ctx.t(row);
@@ -316,7 +315,8 @@ function drawSide() {
   }
   const shown = V.plate,
     // un verdict se rend sur une planche VUE : tant qu'elle n'est pas affichée, les gestes qui jugent sont éteints, la raison dessous
-    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? shown.noBox ? againText(c) || t(TXP.reading) : t(TXP
+    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? shown.noBox ? V.reread.text(c) || t(TXP.reading) : t(
+      TXP
       .plateBad) : '',
     label = {
       good: TXP.good,
@@ -344,7 +344,7 @@ function drawSide() {
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = legendRows();
   put(side,
-    `<div class="pl-fact${V.again && !V.again.failed && V.again.key === M.keyOf(c) ? ' pl-dim' : ''}" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
+    `<div class="pl-fact${V.reread.dimmed(c) ? ' pl-dim' : ''}" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
 ${verdictBlock({
   aria: TXP.gestures,
   buttons: gestures,
@@ -708,107 +708,10 @@ async function showPlate(keepView = false) {
     });
   if (V !== me || r.stale || cardOf(me.key) !== c) return;
   me.plate = r;
-  drawAgain();
+  me.reread.draw();
   // une page dont la lecture n'a pas gardé la boîte : elle est relue à l'ouverture (AeroDB.chartsRetry({ sha256 })), une fois ; un échec attend « Réessayer »
-  if (r.noBox && !Array.isArray(c.box) && await readAgain(c)) return;
+  if (r.noBox && !Array.isArray(c.box) && await me.reread.read(c)) return;
   await loadTraces();
-}
-
-/** Redessine le volet et dit la relecture dans la zone du dessin, là où le pilote regarde (le volet des gestes peut être sous l'écran à 390 px). */
-function drawAgain() {
-  drawSide();
-  const c = cardOf(V.key),
-    msg = $('[data-msg]');
-  if (!msg || !c || !V.plate || V.plate.ok || !V.plate.noBox)
-    return; // une autre phrase de la zone (une page illisible) reste celle du dessin
-  const text = againText(c);
-  msg.textContent = text;
-  msg.hidden = !text;
-  if (text && V.again.failed) { // la cause et sa sortie ensemble, visibles dans la zone du dessin
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'f-btn';
-    b.dataset.againRetry = '';
-    b.textContent = t(TXP.retry);
-    msg.append(b);
-  }
-}
-
-/** Le texte de la relecture de la carte `c` : la lecture, l'attente d'un lanceur pris, ou l'échec avec sa cause ; '' quand elle ne concerne pas cette carte. */
-function againText(c) {
-  const a = V.again;
-  if (!a || a.key !== M.keyOf(c)) return '';
-  if (a.failed) {
-    const st = keptState({
-      why: 'failed',
-      icao: c.icao,
-      kind: c.kind,
-      reason: a.failed.reason
-    });
-    return st ? t(st.line).replace('{s}', M.titleOf(c, t, TXP)) : t(TXP.unavailable);
-  }
-  return t(a.waiting ? TXP.kept.waiting : TXP.reading);
-}
-
-/** Relire UNE carte (AeroDB.chartsRetry({ sha256, signal })) : l'appel vient de l'ouverture de la carte par le pilote ou de son « Réessayer », jamais d'un minuteur ni d'un chargement.
- *  Le signal tombe quand la page se ferme ou que la carte change (plus aucune demande) ; une carte dont la dernière lecture a échoué n'est pas relue seule à la réouverture. → true quand la carte a sa boîte (la page est redessinée). */
-async function readAgain(c, manual = false) {
-  const me = V,
-    key = M.keyOf(c);
-  if (manual) me.againFailed.delete(key);
-  if (me.againDone.has(key) && !me.againFailed.has(key)) me.againFailed.set(key, {
-    reason: 'unknown'
-  }); // lue de nouveau et toujours sans boîte : dit, jamais relue en boucle
-  if (me.againFailed.has(key) || !/^[0-9a-f]{64}$/.test(c.sha256)) {
-    me.again = {
-      key,
-      failed: me.againFailed.get(key) || {
-        reason: 'unknown'
-      }
-    };
-    drawAgain();
-    return false;
-  }
-  me.againCtl?.abort();
-  const ctl = new AbortController(),
-    timer = setTimeout(() => {
-      // la lecture dure : le lanceur finit sans doute un autre travail (rien ne le dit avant que la promesse se résolve)
-      if (V === me && !ctl.signal.aborted && me.again?.key === key && !me.again.failed) {
-        me.again.waiting = true;
-        drawAgain();
-      }
-    }, WAIT_SAYS_MS);
-  me.againCtl = ctl;
-  me.off.signal.addEventListener('abort', () => ctl.abort(), {
-    once: true
-  });
-  me.again = {
-    key,
-    waiting: false
-  };
-  drawAgain();
-  const r = await retryKept(me.ctx.aerodb, {
-    sha256: c.sha256,
-    signal: ctl.signal
-  });
-  clearTimeout(timer);
-  if (V !== me || ctl.signal.aborted || me.key !== key || r.state === 'aborted') return false;
-  if (r.state === 'ok' && !r.failed) {
-    me.againDone.add(key);
-    me.again = null;
-    await load(); // la file relue : la page a sa boîte, et load() la montre
-    return true;
-  }
-  me.againFailed.set(key, {
-    state: r.state,
-    reason: r.reason
-  });
-  me.again = {
-    key,
-    failed: me.againFailed.get(key)
-  };
-  drawAgain();
-  return false;
 }
 
 /** Choisir une carte. `open` : en fenêtre étroite, passer au volet de carte. */
@@ -818,8 +721,7 @@ async function select(key, {
   if (V.adjust && !await leaveAdjust()) return;
   const changed = V.key !== key;
   if (changed) {
-    V.againCtl?.abort(); // la carte change : l'attente de l'ancienne tombe, sans rien dire
-    V.again = null;
+    V.reread.reset(); // la carte change : l'attente de l'ancienne tombe, sans rien dire
   }
   V.key = key;
   if (open) V.detail = true;
@@ -1260,7 +1162,7 @@ function onClick(e) {
   if ('keptDo' in d) return keptDo();
   if ('againRetry' in d) {
     const c = cardOf(V.key);
-    return c && readAgain(c, true);
+    return c && V.reread.read(c, true);
   }
   if ('reloadApp' in d) return window.SogFrame.reloadApp('reload: cartes');
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
@@ -1474,10 +1376,6 @@ export async function mountPlanches(el, ctx) {
     cards: [],
     airfields: [],
     runways: new Map(), // la piste (procédures) des terrains absents de la base, lue une fois
-    again: null, // la relecture d'une carte sans boîte : { key, waiting } ou { key, failed: { state, reason } }
-    againCtl: null, // son signal : il tombe quand la carte change ou que la page se ferme
-    againDone: new Set(), // les cartes relues avec succès pendant cette visite
-    againFailed: new Map(), // les cartes dont la dernière lecture a échoué : jamais relues seules, « Réessayer » les relance
     kept: null, // les cartes gardées sur ce poste et pas lues (readKept)
     flight: null,
     chip: 'pending',
@@ -1497,6 +1395,17 @@ export async function mountPlanches(el, ctx) {
     pane: null,
     watch: null
   };
+  // la relecture d'une carte sans boîte : son état est à elle (planches_reread.js), l'écran lui prête ses mots, sa carte et son redessin
+  V.reread = createReread(V, {
+    current: () => V,
+    card: cardOf,
+    redraw: drawSide,
+    reload: load,
+    node: () => $('[data-msg]'),
+    t,
+    TXP,
+    M
+  });
   const me = V,
     opt = {
       signal: off.signal
