@@ -97,6 +97,7 @@ const {
 import * as AW from './auto_words.js'; // les phrases d'« Auto » sur la ligne du niveau (extrait, I65)
 import * as UN from './unread.js'; // les noms sans position et la base non lue
 import * as RF from './route_refused.js'; // SOG-0658 : la ligne d'un calcul de route refusé (extrait)
+import * as RW from './route_wait.js'; // § 3.14 : la carte Route pendant une retouche (le résultat précédent gardé, estompé)
 import * as BZ from '../../frame/lib/busy.js'; // SOG-0916 : l'opération d'un poste occupé, dans les mots du cadre
 import {
   copyAndTell,
@@ -4579,7 +4580,7 @@ async function routeAsk(action) {
   }
   // SOG-0354 : un vol qui traverse l'océan (le critère du moteur) peut demander jusqu'à 20 s de recherche : la ligne d'attente le dit ;
   // la réponse la remplace (rien de plus quand c'est une route)
-  if (box) box.innerHTML = `<p class="f-muted" data-rbusy>${esc(tt(TX.rBusy))}</p>${oceanCrossing(r) ? `<p class="f-muted" data-rocean>${esc(tt(TX.rBusyOcean))}</p>` : ''}`;
+  RW.waitDraw(box, `<p class="f-muted" data-rbusy>${esc(tt(TX.rBusy))}</p>${oceanCrossing(r) ? `<p class="f-muted" data-rocean>${esc(tt(TX.rBusyOcean))}</p>` : ''}`, S.ralts?.computed_at ? hhmmLocal(S.ralts.computed_at) : '', tt); // § 3.14
   routeBusy(s, true, act);
   try {
     return await routeAskRun(s, act, r, o, box, retry);
@@ -4679,6 +4680,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
     mode: 'levels',
     kept: lvl.kept
   });
+  s.rtime.t3 = performance.now(), routeTiming(s, false); // § 3.14 : « Calculé en x s » dès la tête
   routeAltsDraw();
   noProcPaint(); // SOG-0613 : la réponse dit si le départ est au-delà de la limite
   altsPublish('compute', S.ralts.list); // pour la Carte (INTEGRATION § 3 bis)
@@ -5218,7 +5220,6 @@ function routeBusy(s, on, act = '') {
     dep: codeOrQ(s.flight.route?.dep),
     arr: codeOrQ(s.flight.route?.arr)
   };
-  setLine('rtime', null, s);
   s.rbusyTimer = setInterval(() => {
     const el = s.body?.querySelector('[data-rbusy]'),
       sec = Math.floor((performance.now() - s.rtime.t0) / 1000);
@@ -5238,10 +5239,10 @@ function routeDrawn(s) {
 }
 /** La ligne du calcul : rien sous 3 s ; au-delà, la durée et sa plus grande part (« Calculé en 7,4 s — dont 6,8 s chez le lanceur. »),
  *  avec « Copier le diagnostic » ; le document de l'appareil écrit. */
-function routeTiming(s) {
+function routeTiming(s, write = true) {
   const T = s.rtime,
     d = RTM.timingOf(T);
-  s.ctx.data.put(ROUTE_TIMING, {
+  if (write) s.ctx.data.put(ROUTE_TIMING, {
     schema: 1,
     at: T.at,
     action: T.act,
@@ -6214,6 +6215,7 @@ function routeAltsDraw() {
     limitation: '',
     gaps: []
   }, A.list);
+  RW.held(box); // § 3.14 : les places tenues jusqu'au prochain geste, la place des variantes en recherche (route_wait.js)
 }
 // ---------------------------------------------------------------- les itinéraires pour la Carte (SOG-0134 a, INTEGRATION § 3 bis)
 // La Carte dessine les itinéraires (décision d'ergonomie du 9 nov. : une seule carte, la vraie) ; Carburant les lit en positions avec
