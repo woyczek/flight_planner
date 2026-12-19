@@ -309,9 +309,13 @@ export function launcherClient({
         else release();
       });
     }
+    /** La vue rendue par le POST d'une question (`view`, la forme de GET regen/job?id) : acceptée SEULEMENT si elle est celle de CE travail et terminale ; tout le reste (absente, en cours, mal formée) : la boucle des relevés part comme avant. */
+    const firstView = (v, id) => v && typeof v === 'object' && !Array.isArray(v) && ['done', 'error', 'cancelled'].includes(v.state) && (v
+      .id === undefined || v.id === id) ? v : null;
     async function followJob(r, id, {
       onProgress,
-      signal
+      signal,
+      first
     }, also, hold) {
       const busy = () =>
         ({ // SOG-0841 : « pas maintenant » (409 occupé), la réponse que les écrans lisent déjà : le sol se tait, le NAT dit { busy }, jamais un échec
@@ -326,10 +330,12 @@ export function launcherClient({
       let ceded =
         0; // SOG-0841 : l'heure à laquelle le travail suivi a été cédé (0 : pas cédé) ; le suivi passe au travail qui le reprend (`resumedAs`)
       let polls = 0; // les relevés faits : les premiers sont rapprochés (FIRST_POLLS_MS), puis le pas régulier
+      let pre = firstView(first, id); // la vue du POST d'une question : le premier relevé, déjà fait (le même code ci-dessous la lit)
       for (;;) {
-        await sleep(Math.min(poll, FIRST_POLLS_MS[polls++] ?? poll), AbortSignal.any ? AbortSignal.any([signal, life].filter(Boolean)) :
+        if (!pre) await sleep(Math.min(poll, FIRST_POLLS_MS[polls++] ?? poll), AbortSignal.any ? AbortSignal.any([signal, life].filter(
+            Boolean)) :
           signal || life);
-        if (signal?.aborted) {
+        if (signal?.aborted && !pre) {
           const c = await call(`${r}/cancel`, {
             id
           });
@@ -363,7 +369,8 @@ export function launcherClient({
           detached: true,
           job: id
         };
-        const st = await call(`${r}?id=${encodeURIComponent(id)}`);
+        const st = pre || await call(`${r}?id=${encodeURIComponent(id)}`);
+        pre = null;
         if (st.ok === false && !st.state) {
           if (st.offline) continue; // lanceur un instant injoignable : on réessaie au tour suivant
           if (ceded && st.status === 410)
@@ -503,6 +510,10 @@ export function launcherClient({
           ...(who ? {
             author: who
           } : {}),
+          ...(readOnlyJob(r, body) ? {
+            answer: true
+          } :
+          {}), // une QUESTION (la liste fermée de ce fichier) : le lanceur peut rendre sa vue finale dans la réponse du POST (`view`) ; il l'ignore pour tout autre verbe
           ...(screen && !body.screen ? {
             screen
           } :
@@ -515,7 +526,10 @@ export function launcherClient({
         route: r,
         message: String(s.message || s.error || 'no job started')
       };
-      const done = await follow(r, s.job, opts);
+      const done = await follow(r, s.job, readOnlyJob(r, body) ? {
+        ...opts,
+        first: s.view
+      } : opts);
       // SOG-0432 (c) : une lecture pure que le lanceur a libérée (elle ne donnait plus signe de vie) est redemandée UNE fois, sans rien dire : un état qu'on relit ne coûte rien
       if (done?.released && !opts.again && readOnlyJob(r, body)) return launch(route, body, {
         ...opts,

@@ -537,7 +537,7 @@ RULES = [
     ('tools/regen/base.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the install of a zone under the shield'),
     ('tools/aero_fetch.py', ['K1473', 'K1476'], 'SOG-0841 lot 2: nat() reads in a helper thread and writes under the shield when it is given a job'),
     ('tests/v3/cases/regen_reads.py', ['K1460', 'K1461', 'K1462', 'K1463', 'K1464', 'K1470', 'K1471', 'K1472', 'K1473', 'K1474', 'K1475', 'K1476', 'K1477', 'L250', 'D372', 'L1302', 'K1660', 'K1661', 'K1662', 'K1663', 'K1664', 'K1665', 'K1666', 'K1667', 'K1870', 'K1871'], 'SOG-0841: the cases of the reads of the launcher; SOG-0916: the list of the jobs of the launcher'),
-    ('frame/lib/launcher.js', FRAME_ALL + ['L', 'K1461', 'D372'], 'the client of the launcher: the table of the jobs that do not wait for the send (SOG-0841: the five reads beside a long job)'),
+    ('frame/lib/launcher.js', FRAME_ALL + ['L', 'K1461', 'D372', 'K2130', 'A623'], 'the client of the launcher: the table of the jobs that do not wait for the send (SOG-0841: the five reads beside a long job)'),
     ('modules/data/setstate.js', ['L', 'I'], 'the read of the states of the other sets (SOG-0841: served beside a long job)'),
     ('modules/maps/circuits.js', ['D', 'D372', 'I', 'K1678'], 'the traffic circuits of the Map (SOG-0841: read beside a long job)'),
     ('tools/net_guard.py', ['I13', 'I74', 'I75', 'I108'], 'the network guard of the test launcher (--no-sim)'),

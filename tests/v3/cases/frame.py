@@ -3795,6 +3795,46 @@ def k2079(c):
     c.check_errors()
 
 
+@case('K2130', 'A QUESTION to the launcher (a read-only verb) asks for its answer in the body (`answer: true`) and the final view the launcher returns in the POST answer is read as the first poll — no GET job?id; without a usable view (absent, running, another job) the polls start as before; any other verb sends no `answer`', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule='19 Dec 2026 (Optimisation, the ergonomist\'s GO): the end of a question was learned 103 ms after it on average (max 401) by a poll; the launcher says `view` in the answer of the POST for a verb of PARALLEL (frame/lib/launcher.js: readOnlyJob is the only list, the same code reads the view as the first poll, the poll stays the fallback)')
+def k2130(c):
+    c.open('hello')
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js');
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const run = async (body, answerOf) => {
+        const posts = [], gets = [];
+        const fake = async (url, init) => {
+          const u = new URL(url), post = (init?.method || 'GET') === 'POST';
+          if (!u.pathname.endsWith('/__setup/regen/job')) return json({}, 404);
+          if (post) { const b = JSON.parse(init.body); posts.push(b); return json({ ok: true, job: 'q1', ...answerOf(b) }); }
+          gets.push(u.search);
+          return json({ id: 'q1', state: 'done', result: { ok: true, from: 'poll' } });
+        };
+        const lc = L.launcherClient({ root: location.origin + '/', fetch: fake, poll: 100, busyEvery: 5000, ui: [() => {}, () => {}, (row, v) => String(row[0])] }).forModule({ routes: ['regen/job'] });
+        const res = await lc.job('regen/job', body);
+        return { ok: res.ok, from: res.result?.from || '', state: res.state, answer: posts[0]?.answer, gets: gets.length };
+      };
+      const view = { id: 'q1', state: 'done', result: { ok: true, from: 'view' } };
+      return {
+        served: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view })),
+        failed: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: { id: 'q1', state: 'error', result: { ok: false } } })),
+        absent: await run({ set: 'base', verb: 'status', args: {} }, () => ({})),
+        running: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: { id: 'q1', state: 'running' } })),
+        other: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: { ...view, id: 'x9' } })),
+        junk: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: 'done' })),
+        notQuestion: await run({ set: 'base', verb: 'update', args: {} }, () => ({ view })),
+      }; }""")
+    c.eq((r['served']['ok'], r['served']['from'], r['served']['answer'], r['served']['gets']), (True, 'view', True, 0), 'a question whose POST answer carries its final view is served from it: `answer: true` sent, no GET job?id', what='served at once')
+    c.eq((r['failed']['ok'], r['failed']['state'], r['failed']['gets']), (False, 'error', 0), 'a failed question is read the same way: the failure reaches the screen that asked, by the same code', what='failed view')
+    c.eq((r['absent']['ok'], r['absent']['from'], r['absent']['answer'], r['absent']['gets'] >= 1), (True, 'poll', True, True), 'without `view` (the launcher did not answer: long question, answers already awaited): the polls start as before', what='no view')
+    c.eq([(r[k]['from'], r[k]['gets'] >= 1) for k in ('running', 'other', 'junk')], [('poll', True)] * 3, 'a view that is still running, that is another job\'s or that is not an object is never believed: the polls start', what='unusable view')
+    c.eq((r['notQuestion']['from'], r['notQuestion']['answer'], r['notQuestion']['gets'] >= 1), ('poll', None, True), 'a verb that is not a question sends no `answer` and ignores a `view` it would be handed: the poll reads it', what='not a question')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):
