@@ -2366,6 +2366,7 @@ def k1981(c):
         ('floor not exact', 'floor', at('floor name=pypdf ', lambda s: 'floor name=pypdf min=6.x')),
         ('bad month', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2026-13-19'))),
         ('date without dashes', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '20261219'))),
+        ('date far in the future', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2999-12-19'))),
         ('date before the suite', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2025-12-19'))),
         ('python of another minor', 'meta', at('meta ', lambda s: s.replace('python=3.12.7', 'python=3.13.1'))),
         ('python line disagrees', 'python', at('python ', lambda s: s.replace('version=3.12.7', 'version=3.12.8'))),
@@ -2571,6 +2572,336 @@ def k1983(c):
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
     c.ok(re.search(r'\bpkg_plan\.py\b', pd.split('TOOLS = (', 1)[1].split(').split()', 1)[0]) is not None and 'pkg_plan' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '',
          'in the delivery list of tools/ and not wired: nothing at start-up asks this question', what='delivery')
+
+
+def _pkg_wheel(td, lock, name, *, edit=None, meta=None, wheel=None, extra=None, requires=None, expression=None, texts=2, tag_in_wheel=None):
+    """Une roue SYNTHÉTIQUE (aucun fichier réel) pour la ligne `name` du verrou : { path, entry } ; `edit(entries)` change la liste des (nom, octets) avant l'écriture."""
+    import os
+    import zipfile
+    entry = dict(lock['packages'][name])
+    stem = entry['url'].rsplit('/', 1)[1][:-4]
+    fname, ver = stem.split('-')[0], entry['version']
+    tag = '-'.join(stem.split('-')[2:])
+    dist = f'{fname}-{ver}.dist-info'
+    if requires is None:
+        requires = [f'{r}>=0.1' for r in entry['requires']] + ['pytest; extra == "test"', 'typing-extensions>=4; python_version < "3.8"', 'colorama; sys_platform == "linux"']
+    exp = expression or '+'.join(entry['licence']).replace('+', ' AND ')
+    head = {'Metadata-Version': '2.4', 'Name': name, 'Version': ver, 'License-Expression': exp}
+    head.update(meta or {})
+    lines = [f'{k}: {v}' for k, v in head.items()] + [f'Requires-Dist: {r}' for r in requires] + ['License-File: LICENSE.txt']
+    wlines = ['Wheel-Version: 1.0', 'Generator: invented', f"Root-Is-Purelib: {'true' if tag.endswith('-none-any') else 'false'}", f'Tag: {tag_in_wheel or tag}']
+    for k, v in (wheel or {}).items():
+        wlines = [x for x in wlines if not x.startswith(k + ':')] + ([f'{k}: {v}'] if v is not None else [])
+    entries = [(f'{fname}/__init__.py', b'x = 1\n'), (f'{dist}/METADATA', ('\n'.join(lines) + '\n\nbody\n').encode()), (f'{dist}/WHEEL', ('\n'.join(wlines) + '\n').encode()),
+               (f'{dist}/RECORD', b''), (f'{dist}/licenses/LICENSE.txt', b'text of the licence\n')]
+    if texts > 1:
+        entries.append((f'{dist}/licenses/NOTICE.txt', b'embedded libraries\n'))
+    entries += list(extra or [])
+    if edit:
+        edit(entries)
+    path = os.path.join(td, stem + '.whl')
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, data in entries:
+            if isinstance(n, zipfile.ZipInfo):
+                z.writestr(n, data)
+            else:
+                z.writestr(n, data)
+    entry['size'] = os.path.getsize(path)
+    return path, entry
+
+
+@case('K1984', 'data.11 lot 3, the CONTENT of a wheel judged before any installation (tools/pkg_wheel.py, local file only, nothing extracted): METADATA and WHEEL say what the lock says, the dependencies are RECOMPUTED (markers evaluated for cp312 / win_amd64, extras left out) and equal those of the lock with their bounds satisfied, the licence the wheel declares equals the lock\u2019s and its text travels in the dist-info, and a hostile archive is refused by a closed code: absolute name, `..`, backslash, drive letter, link, duplicate, encryption, .pth, sitecustomize, *.data, too many entries, a huge entry, a bomb',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Sécurisation P7, P13, P2 and the remark 3 of lot 1 (19 Dec 2026): the licence tokens of the lock are declarations to cross-check with the dist-info, the closure recomputed from the METADATA of the wheels and never believed; every wheel here is synthetic, written by the case')
+def k1984(c):
+    import importlib
+    import os
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    PW = importlib.import_module('pkg_wheel')
+    lock = PL.parse(_pkg_lock_text())
+    with tempfile.TemporaryDirectory() as td:
+        got = {}
+        for name in sorted(lock['packages']):
+            path, entry = _pkg_wheel(td, lock, name, texts=2 if lock['packages'][name]['embeds'] else 1)
+            got[name] = PW.inspect(path, name, entry)
+        c.eq({n: (r['requires'], r['licence']) for n, r in got.items()}, {n: (sorted(p['requires']), sorted(p['licence'])) for n, p in lock['packages'].items()},
+             'a valid wheel is judged: its dependencies (recomputed: the marker of typing-extensions is false, the extra and the linux one are left out) and its licence are those of the lock', what='valid')
+        c.ok(PW.check_closure(lock, got) is True, '', 'the lock is closed for real: every evaluated dependency is a line of the lock and its version satisfies the bound', what='closure ok')
+        bad = {}
+
+        def hostile(label, code, **kw):
+            name = kw.pop('name', 'pdfplumber')
+            try:
+                path, entry = _pkg_wheel(td, lock, name, **kw)
+            except Exception as exc:
+                bad[label] = f'case error {type(exc).__name__}: {exc}'
+                return
+            try:
+                PW.inspect(path, name, entry)
+                bad[label] = 'accepted'
+            except PW.WheelRefused as exc:
+                if exc.code != code or any(w in str(exc) for w in ('evil', 'etc', 'passwd', 'sitecustomize')):
+                    bad[label] = (exc.code, str(exc))
+        def info(n, mode=0o100644):
+            zi = zipfile.ZipInfo('placeholder')
+            zi.filename = n      # après le constructeur : il remplace l'antislash par « / » sous Windows, une archive faite ailleurs le garde
+            zi.external_attr = mode << 16
+            return zi
+        hostile('absolute', 'entry', extra=[('/etc/passwd', b'x')])
+        hostile('dotdot', 'entry', extra=[('pdfplumber/../../evil.py', b'x')])
+        hostile('backslash', 'entry', extra=[(info('pdfplumber\\evil.py'), b'x')])
+        hostile('drive', 'entry', extra=[('C:/evil.py', b'x')])
+        hostile('empty segment', 'entry', extra=[('pdfplumber//evil.py', b'x')])
+        hostile('control char', 'entry', extra=[('pdfplumber/ev\x01il.py', b'x')])
+        hostile('duplicate', 'entry', edit=lambda e: e.append(e[0]))
+        hostile('symlink', 'entry', extra=[(info('pdfplumber/link', 0o120777), b'/etc/passwd')])
+        hostile('.pth', 'forbidden', extra=[('pdfplumber/evil.pth', b'import os')])
+        hostile('sitecustomize', 'forbidden', extra=[('sitecustomize.py', b'x')])
+        hostile('usercustomize', 'forbidden', extra=[('pdfplumber/usercustomize.py', b'x')])
+        hostile('data scripts', 'forbidden', extra=[('pdfplumber-0.11.10.data/scripts/evil', b'x')])
+        hostile('name too long', 'entry', extra=[('pdfplumber/' + 'a' * 300, b'x')])
+        keep = (PW.MAX_ENTRIES, PW.MAX_ENTRY, PW.MAX_TOTAL)
+        try:
+            PW.MAX_ENTRIES = 3
+            hostile('too many entries', 'bounds')
+            PW.MAX_ENTRIES = keep[0]
+            PW.MAX_ENTRY = 40
+            hostile('entry too big', 'bounds', extra=[('pdfplumber/big.bin', b'x' * 200)])
+            PW.MAX_ENTRY = keep[1]
+            PW.MAX_TOTAL = 100
+            hostile('total too big', 'bounds')
+        finally:
+            PW.MAX_ENTRIES, PW.MAX_ENTRY, PW.MAX_TOTAL = keep
+        hostile('bomb', 'bounds', extra=[('pdfplumber/zeros.bin', b'\0' * (3 * 1024 ** 2))])
+        hostile('name differs', 'metadata', meta={'Name': 'pdfplumbex'})
+        hostile('version differs', 'metadata', meta={'Version': '0.11.11'})
+        hostile('wheel-version 2', 'tag', wheel={'Wheel-Version': '2.0'})
+        hostile('tag differs', 'tag', tag_in_wheel='py3-none-win32')
+        hostile('purelib wrong', 'tag', wheel={'Root-Is-Purelib': 'false'})
+        hostile('dependency added', 'requires', requires=['pdfminer.six>=0.1', 'pillow>=0.1', 'pypdfium2>=0.1', 'cffi>=1'])
+        hostile('dependency missing', 'requires', requires=['pdfminer.six>=0.1', 'pillow>=0.1'])
+        hostile('marker unreadable', 'requires', requires=['pdfminer.six>=0.1', 'pillow>=0.1', 'pypdfium2>=0.1', 'x; platform_release == "11"'])
+        hostile('bound unreadable', 'requires', requires=['pdfminer.six~=0.1', 'pillow>=0.1', 'pypdfium2>=0.1'])
+        hostile('licence differs', 'licence', expression='GPL-3.0-only')
+        hostile('licence AND added', 'licence', expression='MIT AND BSD-3-Clause')
+        hostile('licence with exception', 'licence', expression='MIT WITH LLVM-exception')
+        hostile('no licence text', 'licence', edit=lambda e: e.__setitem__(slice(None), [x for x in e if 'licenses' not in x[0]]))
+        hostile('licence file listed, absent', 'licence', meta={'License-File': 'MISSING.txt'})
+        hostile('embeds with one text', 'licence', name='pillow', texts=1)
+        hostile('no dist-info', 'metadata', edit=lambda e: e.__setitem__(slice(None), [x for x in e if 'dist-info' not in x[0]]))
+        hostile('two dist-info', 'metadata', extra=[('other-1.0.dist-info/METADATA', b'Name: other\n')])
+        c.eq(bad, {}, 'every hostile or false wheel is refused by its closed code, and the message says nothing of the entry', what='refusals')
+        path, entry = _pkg_wheel(td, lock, 'pdfplumber')
+        wrong = dict(entry, size=entry['size'] + 1)
+        notzip = os.path.join(td, 'x.whl')
+        with open(notzip, 'wb') as f:
+            f.write(b'not a zip' * 10)
+        out = {}
+        for label, args in (('size differs', (path, 'pdfplumber', wrong)), ('not a zip', (notzip, 'pdfplumber', dict(entry, size=90))), ('missing', (os.path.join(td, 'none.whl'), 'pdfplumber', entry))):
+            try:
+                PW.inspect(*args)
+                out[label] = 'accepted'
+            except PW.WheelRefused as exc:
+                out[label] = (exc.code, td in str(exc))
+        c.eq(out, {k: ('file', False) for k in out}, 'a file that is not the wheel of the lock (other size, not an archive, missing) is refused and the path is not said', what='file')
+        low = dict(got)
+        low['pdfplumber'] = dict(got['pdfplumber'], specs={'pillow': '>=99', 'pdfminer-six': '', 'pypdfium2': ''})
+        try:
+            PW.check_closure(lock, low)
+            c.ok(False, '', 'a dependency bound the lock\u2019s version does not satisfy is refused', what='bound')
+        except PW.WheelRefused as exc:
+            c.eq(exc.code, 'requires', 'a dependency bound the lock\u2019s version does not satisfy is refused', what='bound')
+        gone = dict(got)
+        gone.pop('cffi')
+        try:
+            PW.check_closure(lock, gone)
+            c.ok(False, '', 'a wheel missing from the results is refused', what='missing wheel')
+        except PW.WheelRefused as exc:
+            c.eq(exc.code, 'requires', 'a wheel missing from the results is refused', what='missing wheel')
+    ev = {m: PW.evaluate(m) for m in ('platform_python_implementation != "PyPy"', 'python_version < "3.11"', 'extra == "full"', 'sys_platform == "win32" and python_version >= "3.8"', '(os_name == "posix" or sys_platform == "win32") and python_full_version >= "3.9.2"')}
+    c.eq(ev, {'platform_python_implementation != "PyPy"': True, 'python_version < "3.11"': False, 'extra == "full"': False, 'sys_platform == "win32" and python_version >= "3.8"': True,
+              '(os_name == "posix" or sys_platform == "win32") and python_full_version >= "3.9.2"': True}, 'the markers of cp312 / win_amd64 are evaluated (and, or, parentheses, versions in numbers)', what='markers')
+    unreadable = []
+    for m in ('python_version ~= "3.8"', 'platform_release == "1"', 'sys_platform in "win32"', 'os_name == ', '(os_name == "nt"', 'os_name == "nt" extra', '"a" < "b"'):
+        try:
+            PW.evaluate(m)
+            unreadable.append(m)
+        except PW.WheelRefused as exc:
+            if exc.code != 'requires':
+                unreadable.append((m, exc.code))
+    c.eq(unreadable, [], 'a marker the evaluator cannot read is refused, never taken as true', what='markers refused')
+    src = (ROOT / 'tools' / 'pkg_wheel.py').read_text(encoding='utf-8')
+    import ast
+    mods = {n.names[0].name.split('.')[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import)}
+    c.eq(sorted(mods), ['os', 'pkg_lock', 're', 'stat', 'sys', 'zipfile'], 'the module reads an archive and nothing else: no network, no process, no extraction (no extract call)', what='imports')
+    c.ok('.extract' not in src and 'extractall' not in src, '', 'nothing is extracted here (lot 4 does it, with the same bounds)', what='no extraction')
+
+
+@case('K1985', 'data.11 lot 3, the bounded DOWNLOAD (tools/pkg_fetch.py), played with a fake opener and the network made impossible: nothing is asked before the yes KEPT for the fingerprint of this lock (read again, not passed by the caller), every address is the exact one of the lock, no redirect, a length that differs from the lock\u2019s stops the read at once, the sha256 is verified before a file is put in place, the files go through a temporary folder emptied even on error, a missing disk space or an exceeded delay refuses, and a refusal leaves nothing of the files behind',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Sécurisation P4, P5 (19 Dec 2026): https only to the exact host, no redirect, no proxy read from the environment, a total delay, the size read never over the lock\u2019s with a stop as soon as it is exceeded, the sha256 verified BEFORE the final place, a temporary folder emptied on error, the disk checked before; the ergonomist: no lot touches the network, so the opener is a parameter and the case gives it invented bytes')
+def k1985(c):
+    import importlib
+    import os
+    import shutil
+    import socket
+    import subprocess
+    import hashlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    PP = importlib.import_module('pkg_plan')
+    PF = importlib.import_module('pkg_fetch')
+    blobs = {'python': b'python bytes ' * 40}
+    for name in ('cffi', 'charset-normalizer', 'cryptography', 'pdfminer-six', 'pdfplumber', 'pillow', 'pycparser', 'pypdf', 'pypdfium2'):
+        blobs[name] = (name + ' wheel bytes ').encode() * 30
+
+    def edit(ln):
+        for i, x in enumerate(ln):
+            for name, data in blobs.items():
+                if x.startswith(('python ', f'pkg name={name} ')) and (name == 'python') == x.startswith('python '):
+                    ln[i] = re.sub(r'size=\d+ sha256=[0-9a-f]{64}', f'size={len(data)} sha256={hashlib.sha256(data).hexdigest()}', x)
+    lock = PL.parse(_pkg_lock_text(edit=edit))
+    plan = PP.plan(lock)
+    by_url = {i['url']: blobs[i['name']] for i in plan['items']}
+    log = {'opened': [], 'read': 0}
+
+    class Resp:
+        def __init__(self, data, status=200, length='auto', chunk=None):
+            self.data, self.status, self.pos = data, status, 0
+            self.headers = {} if length is None else {'Content-Length': str(len(data) if length == 'auto' else length)}
+            self.closed = False
+
+        def read(self, n=-1):
+            n = len(self.data) - self.pos if n is None or n < 0 else n
+            piece = self.data[self.pos:self.pos + n]
+            self.pos += len(piece)
+            log['read'] += len(piece)
+            return piece
+
+        def close(self):
+            self.closed = True
+
+    def opener_of(**over):
+        def opener(url, timeout):
+            log['opened'].append((url, timeout))
+            r = over.get('resp')
+            return r(url) if callable(r) else Resp(by_url[url])
+        return opener
+    nets = []
+    real = (socket.socket, socket.create_connection, subprocess.Popen)
+
+    class Boom:
+        def __init__(self, *a, **k):
+            nets.append(1)
+            raise OSError('no network or process in this case')
+    socket.socket, socket.create_connection, subprocess.Popen = Boom, Boom, Boom
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            consent, work = os.path.join(td, 'consent'), os.path.join(td, 'work')
+
+            def run(opener=None, lk=lock, **kw):
+                log.update(opened=[], read=0)
+                try:
+                    return ('ok', PF.fetch_all(lk, work, consent, opener=opener or opener_of(), **kw))
+                except PF.FetchRefused as exc:
+                    return (exc.code, str(exc))
+            r = run()
+            c.eq((r[0], log['opened'], os.path.exists(work)), ('consent', [], False), 'no yes kept: the opener is never called, nothing is created', what='no consent')
+            PP.keep('0' * 64, consent)
+            r = run()
+            c.eq((r[0], log['opened']), ('consent', []), 'the yes of ANOTHER lock does not hold: nothing is asked', what='other consent')
+            PP.keep(lock['fingerprint'], consent)
+            r = run()
+            c.eq((r[0], [u for u, _t in log['opened']], sorted(os.listdir(work))), ('ok', [i['url'] for i in plan['items']], ['files']), 'with the yes kept for THIS lock: the addresses asked are the exact ones of the lock, in the order of the plan', what='ok')
+            files = r[1]
+            c.eq({n: open(p, 'rb').read() == blobs[n] for n, p in files.items()}, {n: True for n in blobs}, 'every file is in place, byte for byte', what='bytes')
+            c.eq((sorted(os.listdir(os.path.join(work, 'files'))), sorted(os.listdir(work))), (sorted(i['file'] for i in plan['items']), ['files']), 'nothing else is left: the temporary folder is emptied', what='clean')
+            c.ok(all(t == PF.READ_TIMEOUT for _u, t in log['opened']), '', 'each read has its own delay', what='read timeout')
+            shutil.rmtree(work)
+            refused = {}
+
+            def expect(label, code, **kw):
+                r = run(**kw)
+                refused[label] = (r[0], os.path.exists(os.path.join(work, 'files')), [x for x in os.listdir(work) if x.startswith('suite-pkg-')] if os.path.isdir(work) else [])
+                if refused[label][0] == code:
+                    refused[label] = None
+                shutil.rmtree(work, ignore_errors=True)
+            urls = [i['url'] for i in plan['items']]
+            second = urls[2]
+            expect('wrong sha256', 'sha256', opener=opener_of(resp=lambda u: Resp(by_url[u][:-1] + b'!' if u == second else by_url[u])))
+            expect('shorter', 'size', opener=opener_of(resp=lambda u: Resp(by_url[u][:-3], length=None) if u == second else Resp(by_url[u])))
+            expect('longer, no length', 'size', opener=opener_of(resp=lambda u: Resp(by_url[u] + b'more', length=None) if u == second else Resp(by_url[u])))
+            expect('length says another', 'size', opener=opener_of(resp=lambda u: Resp(by_url[u], length=len(by_url[u]) + 1) if u == second else Resp(by_url[u])))
+            expect('status 404', 'status', opener=opener_of(resp=lambda u: Resp(b'', status=404) if u == second else Resp(by_url[u])))
+            expect('status 302', 'redirect', opener=opener_of(resp=lambda u: Resp(b'', status=302) if u == second else Resp(by_url[u])))
+
+            class Err(Exception):
+                code = 301
+            expect('redirect error', 'redirect', opener=lambda u, t: (_ for _ in ()).throw(Err()))
+            expect('other error', 'status', opener=lambda u, t: (_ for _ in ()).throw(OSError('x')))
+            tick = iter(range(0, 10 ** 6, 1000))
+            expect('deadline', 'timeout', clock=lambda: next(tick))
+            keep = shutil.disk_usage
+            shutil.disk_usage = lambda p: shutil._ntuple_diskusage(10, 5, 5)
+            try:
+                expect('disk', 'disk')
+            finally:
+                shutil.disk_usage = keep
+            c.eq({k: v for k, v in refused.items() if v}, {}, 'each refusal has its closed code, and leaves NO file in place and no temporary folder', what='refusals')
+            big = Resp(by_url[urls[0]] + b'x' * 10 ** 6, length=None)
+            log.update(opened=[], read=0)
+            try:
+                PF.fetch_all(lock, work, consent, opener=lambda u, t: big if u == urls[0] else Resp(by_url[u]))
+                out = 'accepted'
+            except PF.FetchRefused as exc:
+                out = exc.code
+            shutil.rmtree(work, ignore_errors=True)
+            c.eq((out, log['read'] <= len(blobs['python']) + 1), ('size', True), 'a server that sends more than the lock says is cut as soon as the size is exceeded: one byte over, never the rest', what='cut')
+            item = dict(plan['items'][0])
+            out = {}
+            for label, url in (('http', item['url'].replace('https', 'http')), ('other host', item['url'].replace('www.python.org', 'evil.example')), ('port', item['url'].replace('.org/', '.org:8443/')),
+                               ('query', item['url'] + '?x=1'), ('userinfo', item['url'].replace('https://', 'https://u@'))):
+                try:
+                    PF.fetch_one(dict(item, url=url), td, opener=lambda u, t: (_ for _ in ()).throw(AssertionError('opened')), deadline=1e9, clock=lambda: 0)
+                    out[label] = 'accepted'
+                except PF.FetchRefused as exc:
+                    out[label] = exc.code
+                except AssertionError:
+                    out[label] = 'OPENED'
+            c.eq(out, {k: 'url' for k in out}, 'an address that is not https to one of the two exact hosts is refused before the opener is called', what='url')
+    finally:
+        socket.socket, socket.create_connection, subprocess.Popen = real
+    c.eq(nets, [], 'no socket and no process was used by the case', what='no network')
+    h = PF.NoRedirect()
+    c.ok(h.redirect_request(None, None, 302, 'Found', {}, 'https://example.invalid/') is None, '', 'the production opener refuses every redirect', what='no redirect')
+    seen = []
+    import urllib.request
+    realb = urllib.request.build_opener
+
+    def spy(*handlers):
+        seen.extend(type(x).__name__ for x in handlers)
+        seen.append([getattr(x, 'proxies', None) for x in handlers if type(x).__name__ == 'ProxyHandler'][0])
+
+        class Stop:
+            def open(self, *a, **k):
+                raise OSError('stop before any network')
+        return Stop()
+    urllib.request.build_opener = spy
+    try:
+        try:
+            PF.default_opener('https://www.python.org/ftp/python/x.zip')
+        except OSError:
+            pass
+    finally:
+        urllib.request.build_opener = realb
+    c.eq(seen, ['ProxyHandler', 'HTTPSHandler', 'NoRedirect', {}], 'the production opener is built without any proxy (an empty table, never the environment), https only, no redirect', what='production opener')
+    src = (ROOT / 'tools' / 'pkg_fetch.py').read_text(encoding='utf-8')
+    c.ok('os.environ' not in src and 'getenv' not in src and 'http://' not in src, '', 'no environment variable and no http address in the module', what='no environment')
+    pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
+    lc = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok(all(re.search(rf'\b{m}\.py\b', pd) for m in ('pkg_fetch', 'pkg_wheel')) and not any(m in lc for m in ('pkg_fetch', 'pkg_wheel')), '', 'the two modules are in the delivery list of tools/ and not wired', what='delivery')
 
 
 

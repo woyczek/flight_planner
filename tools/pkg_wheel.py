@@ -1,0 +1,293 @@
+"""Le CONTENU d'une roue du paquet Windows « tout en un » (data.11, lot 3) : jugé AVANT toute installation, sur un fichier local, sans l'ouvrir en dehors de son archive.
+
+Aucun réseau, aucun sous-processus ; bibliothèque standard seulement (zipfile ne sert qu'à LIRE : rien n'est extrait ici). Il n'est appelé par rien au démarrage (lot 3 : du travail non branché). Conditions de Sécurisation
+(19/12/2026) : P7 (le contenu d'une roue), P13 (les licences), P2 (la fermeture recalculée, jamais crue) et la remarque 3 du lot 1 (« les jetons de licence du verrou sont des DÉCLARATIONS : les recouper avec les
+dist-info, refuser sur écart ; la fermeture recalculée depuis les METADATA »).
+
+`inspect(path, name, entry)` juge la roue `path` pour la ligne `name` du verrou (`entry` : la ligne analysée par pkg_lock) et rend { requires, licence, files } ou lève WheelRefused (un code FERMÉ, jamais un nom d'entrée ni un
+morceau du fichier). Refusés :
+  · le fichier : pas un vrai fichier (lien, jonction), taille différente de celle du verrou, pas une archive zip, chiffrée, méthode de compression autre que « stocké » ou « deflate » ;
+  · les entrées : trop nombreuses, nom absolu, lettre de lecteur, antislash, « .. », segment vide, caractère de contrôle, nom répété, lien symbolique, taille d'une entrée ou somme décompressée hors des bornes,
+    rapport de compression d'une bombe ;
+  · ce qu'une roue n'a pas à porter : un .pth, sitecustomize, usercustomize, un dossier *.data (scripts, données hors du paquet), un lanceur .exe fabriqué à l'installation n'a pas lieu d'être dans la roue ;
+  · METADATA : Name et Version égaux à ceux du verrou ; WHEEL : Wheel-Version 1.x, Root-Is-Purelib cohérent avec l'étiquette du verrou, l'étiquette du verrou parmi les Tag ;
+  · les dépendances : les Requires-Dist, ÉVALUÉES pour cp312 / win_amd64 (extras exclus), égales à `requires` du verrou, chacune satisfaite par la version du verrou (un marqueur ou une borne que l'évaluateur ne sait pas lire
+    refuse la roue : jamais de supposition) ;
+  · les licences : les jetons de `licence` du verrou égaux à ceux que la roue DÉCLARE (License-Expression, sinon License, sinon des classifieurs sans ambiguïté), et au moins un License-File présent dans le dist-info
+    (le texte de la licence voyage avec le paquet) ; les licences embarquées (`embeds`) exigent un License-File de plus que celui de la roue ou un dossier de licences (cf. docs/technique/WINDOWS_PACKAGE_LOCK.md)."""
+import os
+import re
+import stat
+import sys
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import pkg_lock  # noqa: E402
+
+MAX_ENTRIES = 8000
+MAX_ENTRY = 150 * 1024 ** 2            # une entrée décompressée : 150 Mo au plus
+MAX_TOTAL = 400 * 1024 ** 2            # la somme décompressée d'une roue : 400 Mo au plus
+MAX_RATIO = 200                        # une entrée de plus d'1 Mo qui se décompresse plus de 200 fois est une bombe
+MAX_NAME = 240
+MAX_META = 1024 ** 2                   # METADATA / WHEEL lus bornés
+REASONS = {
+    'file': 'fichier qui n\u2019est pas une roue lisible de la taille du verrou',
+    'entry': 'entrée refusée (nom, lien, chiffrement, méthode, doublon)',
+    'bounds': 'nombre ou taille des entrées hors des bornes (bombe)',
+    'forbidden': 'contenu qu\u2019une roue du paquet n\u2019a pas à porter (.pth, sitecustomize, *.data)',
+    'metadata': 'METADATA ou WHEEL qui ne dit pas ce que dit le verrou',
+    'tag': 'étiquette ou Root-Is-Purelib incohérents avec le verrou',
+    'requires': 'dépendances de la roue différentes de celles du verrou, ou marqueur illisible',
+    'licence': 'licence déclarée par la roue différente de celle du verrou, ou aucun texte de licence',
+}
+ENV = {'python_version': '3.12', 'python_full_version': None, 'platform_python_implementation': 'CPython', 'implementation_name': 'cpython',
+       'sys_platform': 'win32', 'platform_system': 'Windows', 'os_name': 'nt', 'platform_machine': 'AMD64', 'extra': ''}      # cp312 / win_amd64, extras exclus
+VERSIONS = ('python_version', 'python_full_version')
+_TOKEN = re.compile(r'\s*(?:(\()|(\))|(==|!=|<=|>=|~=|<|>)|("[^"]*"|\'[^\']*\')|([A-Za-z_][A-Za-z0-9_.]*))')
+_REQ = re.compile(r'\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(?:\(([^)]*)\)|([<>=!~][^;]*))?\s*(?:;(.*))?')
+_SPEC = re.compile(r'\s*(==|!=|<=|>=|~=|<|>)\s*([0-9]+(?:\.[0-9]+){0,3})\s*')
+
+
+class WheelRefused(ValueError):
+    """La roue est refusée : un code FERMÉ (REASONS), rien du contenu."""
+
+    def __init__(self, code):
+        self.code = code if code in REASONS else 'file'
+        ValueError.__init__(self, f'roue refusee : {self.code}')
+
+
+def _ver(text):
+    return tuple(int(x) for x in text.split('.'))
+
+
+def _cmp(a, op, b):
+    return {'==': a == b, '!=': a != b, '<': a < b, '<=': a <= b, '>': a > b, '>=': a >= b}[op]
+
+
+def evaluate(marker, python_full='3.12.0'):
+    """Vrai ou faux : un marqueur de dépendance (PEP 508) pour cp312 / win_amd64 sans extra ; WheelRefused('requires') si l'évaluateur ne sait pas le lire (jamais « supposé vrai »)."""
+    env = dict(ENV, python_full_version=python_full)
+    toks, pos = [], 0
+    text = marker.strip()
+    while pos < len(text):
+        m = _TOKEN.match(text, pos)
+        if not m or m.end() == pos:
+            raise WheelRefused('requires')
+        pos = m.end()
+        toks.append(next(g for g in m.groups() if g is not None))
+    state = {'i': 0}
+
+    def peek():
+        return toks[state['i']] if state['i'] < len(toks) else None
+
+    def take():
+        state['i'] += 1
+        return toks[state['i'] - 1]
+
+    def value():
+        t = take() if peek() is not None else None
+        if t is None:
+            raise WheelRefused('requires')
+        if t[0] in '"\'':
+            return ('str', t[1:-1])
+        if t in env:
+            return ('var', t)
+        raise WheelRefused('requires')
+
+    def atom():
+        if peek() == '(':
+            take()
+            v = orx()
+            if peek() != ')':
+                raise WheelRefused('requires')
+            take()
+            return v
+        a = value()
+        op = take() if peek() is not None else None
+        if op not in ('==', '!=', '<', '<=', '>', '>=', '~='):
+            raise WheelRefused('requires')
+        b = value()
+        if op == '~=':
+            raise WheelRefused('requires')
+        va, vb = (env[a[1]] if a[0] == 'var' else a[1]), (env[b[1]] if b[0] == 'var' else b[1])
+        names = {a[1] if a[0] == 'var' else None, b[1] if b[0] == 'var' else None}
+        if names & set(VERSIONS):
+            try:
+                return _cmp(_ver(va), op, _ver(vb))
+            except ValueError:
+                raise WheelRefused('requires') from None
+        if op not in ('==', '!='):
+            raise WheelRefused('requires')
+        return _cmp(va, op, vb)
+
+    def andx():
+        v = atom()
+        while peek() == 'and':
+            take()
+            w = atom()
+            v = v and w
+        return v
+
+    def orx():
+        v = andx()
+        while peek() == 'or':
+            take()
+            w = andx()
+            v = v or w
+        return v
+    result = orx()
+    if state['i'] != len(toks):
+        raise WheelRefused('requires')
+    return result
+
+
+def satisfied(version, spec):
+    """Vrai si `version` (chiffres et points) satisfait une borne « >=1.2,<2 » ; WheelRefused('requires') pour une forme qu'on ne sait pas lire."""
+    spec = spec.strip()
+    if not spec:
+        return True
+    have = _ver(version)
+    for part in spec.split(','):
+        m = _SPEC.fullmatch(part)
+        if not m or m.group(1) == '~=':
+            raise WheelRefused('requires')
+        if not _cmp(have, m.group(1), _ver(m.group(2))):
+            return False
+    return True
+
+
+def requirements(lines, python_full='3.12.0'):
+    """{ nom normalisé: borne } des Requires-Dist qui s'appliquent à cp312 / win_amd64 sans extra ; un nom répété est refusé."""
+    out = {}
+    for line in lines:
+        m = _REQ.fullmatch(line.strip())
+        if not m:
+            raise WheelRefused('requires')
+        name, spec = pkg_lock.normalize(m.group(1)), (m.group(2) or m.group(3) or '')
+        satisfied('0', spec)      # la borne est LUE ici (une forme illisible refuse la roue), jugée contre la version du verrou par check_closure
+        if m.group(4) is not None and not evaluate(m.group(4), python_full):
+            continue
+        if name in out:
+            raise WheelRefused('requires')
+        out[name] = spec
+    return out
+
+
+def _headers(raw):
+    """Les champs d'un METADATA / WHEEL (en-têtes de courrier) avant la première ligne vide : { nom: [valeurs] }."""
+    out, last = {}, None
+    for line in raw.decode('utf-8', 'replace').replace('\r\n', '\n').split('\n'):
+        if not line.strip():
+            break
+        if line[0] in ' \t' and last:
+            out[last][-1] += ' ' + line.strip()
+            continue
+        key, sep, value = line.partition(':')
+        if not sep:
+            raise WheelRefused('metadata')
+        last = key.strip().lower()
+        out.setdefault(last, []).append(value.strip())
+    return out
+
+
+def _declared(h):
+    """Les jetons de licence que la roue DÉCLARE : License-Expression (PEP 639), sinon le champ License s'il est un jeton, sinon des classifieurs sans ambiguïté ; None si elle n'en dit rien de sûr."""
+    exp = h.get('license-expression')
+    if exp:
+        words = re.split(r'\s+(?:AND|OR)\s+|[()]|\s+', exp[0].strip())
+        tokens = [w for w in words if w and w not in ('AND', 'OR')]
+        return sorted(set(tokens)) if tokens and 'WITH' not in tokens else None
+    lic = (h.get('license') or [''])[0].strip()
+    if lic in pkg_lock.LICENCES:
+        return [lic]
+    unambiguous = {'License :: OSI Approved :: MIT License': 'MIT', 'License :: OSI Approved :: Apache Software License': 'Apache-2.0',
+                   'License :: OSI Approved :: Python Software Foundation License': 'PSF-2.0', 'License :: OSI Approved :: Historical Permission Notice and Disclaimer (HPND)': 'HPND'}
+    found = [unambiguous.get(c) for c in h.get('classifier', []) if c.startswith('License ::')]
+    return sorted(set(found)) if found and all(found) else None
+
+
+def inspect(path, name, entry):
+    """Juge la roue `path` de la ligne `name` du verrou (`entry`) ; { requires: [noms], licence: [jetons], files: n } ou WheelRefused."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        raise WheelRefused('file') from None
+    if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400 or not stat.S_ISREG(st.st_mode) or st.st_size != entry['size']:
+        raise WheelRefused('file')
+    try:
+        z = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError):
+        raise WheelRefused('file') from None
+    with z:
+        infos = z.infolist()
+        if not infos or len(infos) > MAX_ENTRIES:
+            raise WheelRefused('bounds')
+        names, total = set(), 0
+        for i in infos:
+            n = i.orig_filename      # le nom TEL QUE L'ARCHIVE LE PORTE : zipfile remplace l'antislash par « / » sous Windows, et un antislash est refusé
+            parts = n.split('/')
+            if (not n or len(n) > MAX_NAME or n.startswith('/') or '\\' in n or ':' in n or any(ord(c) < 32 for c in n) or '..' in parts
+                    or any(p == '' for p in parts[:-1]) or n in names):
+                raise WheelRefused('entry')
+            if i.flag_bits & 1 or i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) or ((i.external_attr >> 16) & 0o170000) == 0o120000:
+                raise WheelRefused('entry')
+            names.add(n)
+            low = n.lower()
+            base = low.rsplit('/', 1)[-1]
+            if base.endswith('.pth') or base in ('sitecustomize.py', 'usercustomize.py') or any(p.endswith('.data') for p in low.split('/')):
+                raise WheelRefused('forbidden')
+            if i.file_size > MAX_ENTRY or (i.file_size > 1024 ** 2 and i.file_size > MAX_RATIO * max(i.compress_size, 1)):
+                raise WheelRefused('bounds')
+            total += i.file_size
+        if total > MAX_TOTAL:
+            raise WheelRefused('bounds')
+        roots = {n.split('/')[0] for n in names if '/' in n and n.split('/')[0].endswith('.dist-info')}
+        want = f"{entry['url'].rsplit('/', 1)[1].split('-')[0]}-{entry['version']}.dist-info"
+        if roots != {want}:
+            raise WheelRefused('metadata')
+
+        def read(member):
+            try:
+                with z.open(f'{want}/{member}') as f:
+                    raw = f.read(MAX_META + 1)
+            except KeyError:
+                raise WheelRefused('metadata') from None
+            if len(raw) > MAX_META:
+                raise WheelRefused('bounds')
+            return raw
+        meta, wheel = _headers(read('METADATA')), _headers(read('WHEEL'))
+        if [pkg_lock.normalize(v) for v in meta.get('name', [])] != [name] or meta.get('version') != [entry['version']]:
+            raise WheelRefused('metadata')
+        tag = '-'.join(entry['url'].rsplit('/', 1)[1][:-4].split('-')[2:])
+        tags = wheel.get('tag', [])
+        if not wheel.get('wheel-version', [''])[0].startswith('1.') or tag not in tags:
+            raise WheelRefused('tag')
+        if wheel.get('root-is-purelib', [''])[0].lower() != ('true' if tag.endswith('-none-any') else 'false'):
+            raise WheelRefused('tag')
+        need = requirements(meta.get('requires-dist', []))
+        if sorted(need) != sorted(entry['requires']):
+            raise WheelRefused('requires')
+        declared = _declared(meta)
+        if declared is None or sorted(entry['licence']) != declared:
+            raise WheelRefused('licence')
+        texts = [n for n in names if n.startswith(want + '/') and not n.endswith('/') and re.search(r'(?:^|/)(?:licen[sc]e|copying|notice)[^/]*$', n, re.I)]
+        listed = meta.get('license-file', [])
+        if not texts or any(f'{want}/{lf}' not in names and f'{want}/licenses/{lf}' not in names for lf in listed):
+            raise WheelRefused('licence')
+        if entry['embeds'] and len(texts) < 2:
+            raise WheelRefused('licence')
+    return {'requires': sorted(need), 'licence': declared, 'specs': need, 'files': len(infos)}
+
+
+def check_closure(lock, results):
+    """Le verrou est clos POUR DE VRAI : `results` { nom: rendu de inspect } de TOUTES les roues ; chaque dépendance évaluée de chaque roue est une ligne du verrou et sa version satisfait la borne de la roue
+    (jamais une borne lue « à peu près ») ; WheelRefused('requires') sinon. Les extras ne sont pas évalués (ils n'entrent pas dans le paquet)."""
+    if set(results) != set(lock['packages']):
+        raise WheelRefused('requires')
+    for name, r in results.items():
+        for dep, spec in r['specs'].items():
+            if dep not in lock['packages'] or not satisfied(lock['packages'][dep]['version'], spec):
+                raise WheelRefused('requires')
+    return True

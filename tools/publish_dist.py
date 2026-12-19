@@ -75,7 +75,7 @@ TOOLS = (
     'enav_enr.py faa_nasr.py find_python.sh fpl_text.py grib2_lite.py ground_geo.py ground_pdf.py helistations.py install_libs.py iso9660.py '
     'jobs_view.py launch.py lfv_eaip.py lock_watch.py low_priority.py navcan_dah.py naviair_enr.py net_guard.py net_relay.py nosim_dirs.py optional_libs.py outbound.py '
     'pdf_charboxes_child.py pdf_child.py pdf_geo_child.py pdf_guard.py pdf_ocr_words_child.py pdf_pool.py pdf_preview_child.py pdf_rows_child.py pdf_vac_child.py '
-    'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py pkg_lock.py pkg_plan.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
+    'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py pkg_fetch.py pkg_lock.py pkg_plan.py pkg_wheel.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
     'proc_fr_iac.py proc_geometry.py proc_html_cells.py proc_iac_levels.py proc_iac_positions.py proc_ie_iac.py proc_ie_public.py proc_ils_rnav_segments.py '
     'proc_ils_segments_annex.py proc_inline_tab.py proc_it_es.py proc_layouts.py proc_local_corpus.py proc_manual.py proc_named_rnp.py '
     'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_point_table.py proc_reader_contract.py proc_readers.py '

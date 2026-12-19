@@ -1,6 +1,6 @@
 # The lock of the all-in-one Windows package (data.11)
 
-Status: **lots 1 and 2 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
+Status: **lots 1 to 3 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
 The lock is made at a release by its maker (with his own yes, lot 3); the package is delivered only at lot 5.
 
 ## What the lock is
@@ -63,3 +63,32 @@ Standard library only, no network, no process. It reads a lock, says what the bu
 
 Case `K1983`.
 
+## Lot 3: the bounded download and the judgement of a wheel (`tools/pkg_fetch.py`, `tools/pkg_wheel.py`)
+
+Neither is called by anything at start-up, and **no case touches the network**: the opener is a parameter, the cases give it invented bytes and make `socket` impossible.
+
+**`pkg_fetch.fetch_all(lock, workdir, consent_dir)`** (the only module of the chain that opens the network):
+
+* it **re-reads the kept yes** (`pkg_plan.kept`) and refuses unless it is the fingerprint of THIS lock: the caller cannot pass a boolean;
+* https only, to the exact host of the address of the lock, **never a redirect** (not even to the same host), **no proxy read from the environment** (an empty proxy table);
+  a pilot behind a mandatory proxy cannot build the package and is told so by the refusal;
+* a total delay (30 minutes) and a delay per read; the size read never exceeds the lock's, and the read **stops as soon as it is exceeded**;
+  a `Content-Length` that says otherwise stops it before the first byte of the body; the sha256 is computed while reading and checked **before** a file is put in place;
+* files first go to a temporary folder made for the occasion (`mkdtemp`), emptied even on error, and are moved to `files/` only when ALL are verified;
+  the free disk space is checked first (twice the total of the lock, plus a margin);
+* every refusal is a closed code (`consent`, `url`, `disk`, `status`, `redirect`, `size`, `sha256`, `timeout`, `io`).
+
+**`pkg_wheel.inspect(path, name, entry)`** judges a wheel as a file, **without extracting anything**:
+
+* entries: bounded count and sizes (a bomb is refused), no absolute name, drive letter, backslash (read from the name as the archive carries it, even on Windows), `..`, empty segment,
+  control character, duplicate, link, encryption or unusual compression; no `.pth`, `sitecustomize`, `usercustomize` or `*.data` folder;
+* `METADATA` and `WHEEL` say what the lock says (name, version, tag, `Root-Is-Purelib`);
+* **the dependencies are recomputed**: every `Requires-Dist` is evaluated for cp312 / win_amd64 (extras left out; an unreadable marker or bound refuses the wheel, it is never taken as true) and must equal `requires` of the lock;
+  `check_closure` then checks that every wheel was judged and that each dependency's version in the lock satisfies the bound of the wheel that asks for it;
+* **the licences are cross-checked**: the tokens of the lock must equal what the wheel declares (`License-Expression`, else `License`, else unambiguous classifiers), the text of the licence must travel in the
+  dist-info (and a wheel that embeds libraries must carry a second text).
+
+Known limits, to settle when the first real lock is made (it needs the network and the maker's own yes): the rules above are fixed by the closed list of licences and by the format of recent wheels;
+a wheel whose metadata does not say its licence in one of these ways is refused and the maker decides what to do with it.
+
+Cases `K1984` (wheels), `K1985` (download).

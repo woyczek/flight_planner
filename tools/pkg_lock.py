@@ -37,6 +37,7 @@ MAX_WHEEL = 120 * 1024 ** 2          # une roue : 120 Mo au plus
 MAX_PYTHON = 40 * 1024 ** 2          # le Python embarquable : 40 Mo au plus
 MAX_TOTAL = 200 * 1024 ** 2          # le plafond global de P5, MESURÉ par le verrou : la somme des tailles qu'il déclare
 MIN_YEAR = 2026
+MAX_YEAR = 2100       # une date en 2999 rendrait « un paquet plus récent existe » vrai pour toujours (Sécurisation, remarque 2 du lot 1)
 HOSTS = ('www.python.org', 'files.pythonhosted.org')      # les deux seuls hôtes que le paquet contacte (P4)
 NAMES = ('cffi', 'charset-normalizer', 'cryptography', 'pdfminer-six', 'pdfplumber', 'pillow', 'pycparser', 'pypdf', 'pypdfium2')      # la liste FERMÉE : le groupe PDF et ce que sa fermeture trouve
 ROOTS = ('pdfminer-six', 'pdfplumber', 'pillow', 'pypdf', 'pypdfium2')      # les cinq que l'utilisateur lit (les quatre autres n'y sont que par fermeture) : tous doivent y être
@@ -105,7 +106,7 @@ def _date(value, code='meta', line=0):
         d = datetime.date(int(value[:4]), int(value[5:7]), int(value[8:10]))
     except ValueError:
         raise LockRefused(code, line) from None
-    if d.year < MIN_YEAR:
+    if not MIN_YEAR <= d.year <= MAX_YEAR:
         raise LockRefused(code, line)
     return d
 
@@ -276,6 +277,9 @@ def read(path=None):
         if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400 or not stat.S_ISREG(st.st_mode) or st.st_size > MAX_BYTES:
             raise LockRefused('size')
         with open(path, 'rb') as f:
+            now = os.fstat(f.fileno())      # le fichier OUVERT est celui que lstat a jugé (un lien posé entre les deux : refusé ; st_ino / st_dev quand le système les donne)
+            if not stat.S_ISREG(now.st_mode) or (st.st_ino and now.st_ino and (st.st_ino, st.st_dev) != (now.st_ino, now.st_dev)):
+                raise LockRefused('size')
             raw = f.read(MAX_BYTES + 1)
     except OSError:
         raise LockRefused('size') from None
