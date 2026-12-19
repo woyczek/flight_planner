@@ -1,6 +1,6 @@
 # The lock of the all-in-one Windows package (data.11)
 
-Status: **lots 1 to 3 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
+Status: **lots 1 to 4 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
 The lock is made at a release by its maker (with his own yes, lot 3); the package is delivered only at lot 5.
 
 ## What the lock is
@@ -92,3 +92,30 @@ Known limits, to settle when the first real lock is made (it needs the network a
 a wheel whose metadata does not say its licence in one of these ways is refused and the maker decides what to do with it.
 
 Cases `K1984` (wheels), `K1985` (download).
+
+## Lot 4: the assembly (`tools/pkg_build.py`)
+
+No network, no process: the module starts neither pip nor the Python it makes. Not called by anything at start-up.
+
+**`assemble(lock, files, parent)`** takes what `pkg_fetch.fetch_all` verified, **re-verifies** every file (size and sha256 of the lock), has every wheel judged by `pkg_wheel.inspect` and the lock closed by `check_closure`,
+then builds in a folder **next to** the final one (`<name>.building`):
+
+* the embeddable Python, extracted with the same bounds as a wheel; `python312._pth` is **exactly the original plus ONE relative line** `Lib\site-packages` (same line endings; an original that is not the
+  known form is refused; `#import site` must be there and stay commented, so no `.pth`, `sitecustomize` or `usercustomize` is ever processed);
+* `Lib\site-packages`: the wheels, extracted **by this module** (the choice of Sécurisation allowed it: no pip in the package, no pip run at build time). Every byte is hashed while written and compared to the wheel's
+  `RECORD`; every file must be in `RECORD` with the right hash and size, nothing may be outside it (but `RECORD`, `INSTALLER`, `REQUESTED`), no name may leave the folder, nothing is a link, no script or launcher is written;
+* `licenses/`: the licence of Python and the licence texts of every dist-info;
+* `python_package.lock`: the **copy** of the lock, in its canonical form (the same fingerprint as the repository lock; a Windows checkout in CRLF gives the same copy);
+* `package.complete`: the marker, **written last**: `package format=1 date=… lock=<fingerprint of the copy> python=3.12.N files=<sha256 of the list of files (relative path, size)>`; then the folder is **renamed** to its final name.
+
+A final folder that already exists is never overwritten (`exists`); any error empties the building folder. The result also gives `longest`, the **measured** length of the deepest relative path (suite folder included),
+so that lot 5 can decide, from a measure, whether a short unzip folder is worth a gesture.
+
+**`verify(folder)`** is the check of **every start**: the copy goes through the SAME analyser as the repository lock, the folder name is **built** from its date and fingerprint (never copied from a text), the marker carries
+the same fingerprint, date and Python version, and the list of files (relative path and size: a `stat`, **never a hash of 85 MB**) gives the sha256 of the marker; a link or a junction in the tree refuses.
+Bytes changed to the same size pass: the copy is not a protection (V6), it detects an incomplete or mixed extraction.
+
+Left to lot 5, said now: the version of the Python of the folder is read by calling it (`-I`); a Python that writes `__pycache__` into `Lib\site-packages` changes the list of files, so the launcher must start it
+with `-B` or the list must be taken at a stated moment; the messages of the refusals (four languages) and the `lancer.cmd` that never falls back on the Python of the PATH.
+
+Case `K1986`.

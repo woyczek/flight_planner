@@ -2574,7 +2574,7 @@ def k1983(c):
          'in the delivery list of tools/ and not wired: nothing at start-up asks this question', what='delivery')
 
 
-def _pkg_wheel(td, lock, name, *, edit=None, meta=None, wheel=None, extra=None, requires=None, expression=None, texts=2, tag_in_wheel=None):
+def _pkg_wheel(td, lock, name, *, edit=None, meta=None, wheel=None, extra=None, requires=None, expression=None, texts=2, tag_in_wheel=None, record_edit=None):
     """Une roue SYNTHÉTIQUE (aucun fichier réel) pour la ligne `name` du verrou : { path, entry } ; `edit(entries)` change la liste des (nom, octets) avant l'écriture."""
     import os
     import zipfile
@@ -2593,12 +2593,18 @@ def _pkg_wheel(td, lock, name, *, edit=None, meta=None, wheel=None, extra=None, 
     for k, v in (wheel or {}).items():
         wlines = [x for x in wlines if not x.startswith(k + ':')] + ([f'{k}: {v}'] if v is not None else [])
     entries = [(f'{fname}/__init__.py', b'x = 1\n'), (f'{dist}/METADATA', ('\n'.join(lines) + '\n\nbody\n').encode()), (f'{dist}/WHEEL', ('\n'.join(wlines) + '\n').encode()),
-               (f'{dist}/RECORD', b''), (f'{dist}/licenses/LICENSE.txt', b'text of the licence\n')]
+               (f'{dist}/RECORD', b'placeholder'), (f'{dist}/licenses/LICENSE.txt', b'text of the licence\n')]
     if texts > 1:
         entries.append((f'{dist}/licenses/NOTICE.txt', b'embedded libraries\n'))
     entries += list(extra or [])
     if edit:
         edit(entries)
+    import base64
+    import hashlib
+    rows = [f"{n},sha256={base64.urlsafe_b64encode(hashlib.sha256(d).digest()).rstrip(b'=').decode()},{len(d)}" for n, d in entries if isinstance(n, str) and not n.endswith('/RECORD') and not n.endswith('/')]
+    entries = [(n, ('\n'.join(rows) + f'\n{dist}/RECORD,,\n').encode() if isinstance(n, str) and n == f'{dist}/RECORD' else d) for n, d in entries]
+    if record_edit:
+        record_edit(entries)
     path = os.path.join(td, stem + '.whl')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         for n, data in entries:
@@ -2902,6 +2908,213 @@ def k1985(c):
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
     lc = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.ok(all(re.search(rf'\b{m}\.py\b', pd) for m in ('pkg_fetch', 'pkg_wheel')) and not any(m in lc for m in ('pkg_fetch', 'pkg_wheel')), '', 'the two modules are in the delivery list of tools/ and not wired', what='delivery')
+
+
+def _pkg_build_inputs(td, date='2026-12-19', pth=None, python_edit=None, wheel_kw=None):
+    """Un jeu COMPLET et synthétique pour tools/pkg_build : { lock, files } ; le Python embarquable (faux octets) et neuf roues dont les RECORD sont vrais, le verrou refait avec leurs tailles et empreintes."""
+    import hashlib
+    import os
+    import zipfile
+    first = _pkg_lock_text(date=date)
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import importlib
+    PL = importlib.import_module('pkg_lock')
+    lock0 = PL.parse(first)
+    pth = pth if pth is not None else b'python312.zip\r\n.\r\n\r\n# Uncomment to run site.main() automatically\r\n#import site\r\n'
+    entries = [('python.exe', b'MZ fake python'), ('pythonw.exe', b'MZ fake pythonw'), ('python312.dll', b'MZ fake dll'), ('python312.zip', b'PK stdlib'), ('python312._pth', pth),
+               ('LICENSE.txt', b'Python licence text\n'), ('vcruntime140.dll', b'MZ fake runtime')]
+    if python_edit:
+        python_edit(entries)
+    pyzip = os.path.join(td, 'python-3.12.7-embed-amd64.zip')
+    with zipfile.ZipFile(pyzip, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, d in entries:
+            z.writestr(n, d)
+    files = {'python': pyzip}
+    sizes = {'python': (os.path.getsize(pyzip), hashlib.sha256(open(pyzip, 'rb').read()).hexdigest())}
+    for name in sorted(lock0['packages']):
+        path, entry = _pkg_wheel(td, lock0, name, texts=2 if lock0['packages'][name]['embeds'] else 1, **(wheel_kw or {}).get(name, {}))
+        files[name] = path
+        sizes[name] = (entry['size'], hashlib.sha256(open(path, 'rb').read()).hexdigest())
+
+    def edit(ln):
+        for i, x in enumerate(ln):
+            for name, (size, sha) in sizes.items():
+                if (x.startswith('python ') and name == 'python') or x.startswith(f'pkg name={name} '):
+                    ln[i] = re.sub(r'size=\d+ sha256=[0-9a-f]{64}', f'size={size} sha256={sha}', x)
+    return {'lock': PL.parse(_pkg_lock_text(date=date, edit=edit)), 'files': files}
+
+
+@case('K1986', 'data.11 lot 4, the ASSEMBLY of the package (tools/pkg_build.py): the embeddable Python and the verified wheels put in ONE dated folder built NEXT to the final one, the wheels extracted by this module with RECORD verified for every byte (no file out of RECORD, none with another hash or size, no link, no script, no launcher), python312._pth EXACTLY the original plus ONE relative line `Lib\\site-packages` with `#import site` still commented, the licences gathered, the lock copied in its canonical form, the marker \u00abcomplete\u00bb written LAST, then the rename; a folder that exists is never overwritten, an error leaves nothing; and the start-up check (verify: copy parsed by the same analyser, name BUILT from date and fingerprint, marker, list of files by stat) refuses every deviation by a closed code',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Sécurisation P6, P7, P8, P9, P10, P13, V1, V2, W1, W2 (19 Dec 2026): own extraction with the same aim as pip, the ._pth byte for byte, the marker last then the switch, the copy and the marker checked at every start without hashing the 85 MB, the name never copied from a text; the ergonomist: data.11 lot 4, nothing touches the network, no archive is published, the deepest path is MEASURED (lot 5 decides whether a short folder is needed); every file here is synthetic')
+def k1986(c):
+    import ast
+    import importlib
+    import os
+    import shutil
+    import zipfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    PB = importlib.import_module('pkg_build')
+    PW = importlib.import_module('pkg_wheel')
+    orig = b'python312.zip\r\n.\r\n\r\n# Uncomment to run site.main() automatically\r\n#import site\r\n'
+    c.eq(PB.pth_text(orig), orig + b'Lib\\site-packages\r\n', 'python312._pth: EXACTLY the original (bytes, CRLF kept) plus ONE relative line; `#import site` stays commented', what='pth crlf')
+    lf = orig.replace(b'\r\n', b'\n')
+    c.eq((PB.pth_text(lf), PB.pth_text(lf[:-1])), (lf + b'Lib\\site-packages\n', lf + b'Lib\\site-packages\n'), 'with LF endings, or no final ending, the line is added in the same style', what='pth lf')
+    bad = {}
+    for label, text in (('import site active', orig.replace(b'#import site', b'import site')), ('extra path', orig + b'C:\\evil\r\n'), ('parent', orig + b'..\r\n'), ('non ASCII', orig + '\u00e9\r\n'.encode()), ('no dot', b'python312.zip\r\n#import site\r\n'),
+                        ('no zip line', b'.\r\n#import site\r\n'), ('no #import site', b'python312.zip\r\n.\r\n'), ('mixed endings', b'python312.zip\r\n.\n#import site\r\n'), ('empty', b''), ('huge', orig + b'#' + b'x' * 4000 + b'\r\n'),
+                        ('already holds the line', orig + b'Lib\\site-packages\r\n'), ('lone CR', b'python312.zip\r.\r#import site\r')):
+        try:
+            PB.pth_text(text)
+            bad[label] = 'accepted'
+        except PB.BuildRefused as exc:
+            if exc.code != 'pth':
+                bad[label] = exc.code
+    c.eq(bad, {}, 'a ._pth that is not the known form is refused (an active import site, another path, non-ASCII, no dot or zip, mixed endings, too big)', what='pth refused')
+    with tempfile.TemporaryDirectory() as td:
+        src, parent = os.path.join(td, 'src'), os.path.join(td, 'suite')
+        os.makedirs(src)
+        os.makedirs(parent)
+        inp = _pkg_build_inputs(src)
+        lock, files = inp['lock'], inp['files']
+        order = []
+        real_rename = os.rename
+
+        def spy(a, b):
+            names = sorted(os.listdir(a))
+            mt = {n: os.lstat(os.path.join(a, n)).st_mtime_ns for n in names}
+            order.append((os.path.exists(b), PB.MARKER in names, mt.get(PB.MARKER, 0) >= max(v for k, v in mt.items() if k != PB.MARKER)))
+            real_rename(a, b)
+        PB.os.rename = spy
+        try:
+            r = PB.assemble(lock, files, parent)
+        finally:
+            PB.os.rename = real_rename
+        folder = r['folder']
+        c.eq((r['name'], os.path.basename(folder), sorted(os.listdir(parent)), order), (PL.folder_name(lock), PL.folder_name(lock), [PL.folder_name(lock)], [(False, True, True)]),
+             'the package is built NEXT to the final folder, the marker is there and the last written when the folder is renamed, and nothing but the final folder is left', what='built')
+        site = os.path.join(folder, 'Lib', 'site-packages')
+        c.eq((open(os.path.join(folder, 'python312._pth'), 'rb').read(), os.path.exists(os.path.join(folder, 'python.exe')), os.path.exists(os.path.join(site, 'pypdf', '__init__.py')),
+              open(os.path.join(folder, 'licenses', 'python', 'LICENSE.txt'), 'rb').read(), os.path.exists(os.path.join(folder, 'licenses', 'pypdf', 'LICENSE.txt')), os.path.exists(os.path.join(folder, 'licenses', 'pillow', 'NOTICE.txt'))),
+             (orig + b'Lib\\site-packages\r\n', True, True, b'Python licence text\n', True, True), 'the Python, the ._pth, the libraries and the licences (Python and each dist-info) are in place', what='contents')
+        c.eq(open(os.path.join(folder, 'python_package.lock'), 'rb').read(), PL.canonical(lock).encode(), 'the copy of the lock is its canonical form (the same fingerprint as the repository lock)', what='copy')
+        c.ok(not any(n.endswith(('.pth', '.exe')) and 'site-packages' in os.path.join(base, n) for base, _d, ns in os.walk(site) for n in ns), '', 'no launcher and no .pth in the libraries', what='no launcher')
+        got = PB.verify(folder)
+        c.eq(got, {'name': PL.folder_name(lock), 'date': '2026-12-19', 'fingerprint': lock['fingerprint'], 'python': '3.12.7'}, 'the start-up check of a good package', what='verify')
+        c.ok(isinstance(r['longest'], int) and r['longest'] >= max(len(os.path.relpath(os.path.join(b2, n), parent)) for b2, _d, ns in os.walk(folder) for n in ns), '', 'the deepest relative path is MEASURED (from the suite folder) for the lot 5 to decide', what='longest')
+        before = PB.file_list(folder)
+        try:
+            PB.assemble(lock, files, parent)
+            out = 'accepted'
+        except PB.BuildRefused as exc:
+            out = exc.code
+        c.eq((out, PB.file_list(folder) == before, sorted(os.listdir(parent))), ('exists', True, [PL.folder_name(lock)]), 'a folder that exists is never overwritten', what='exists')
+        newer = _pkg_build_inputs(os.path.join(td, 'src2') if os.makedirs(os.path.join(td, 'src2')) is None else '', date='2027-01-10')
+        r2 = PB.assemble(newer['lock'], newer['files'], parent)
+        c.eq((r2['name'] != r['name'], PB.file_list(folder) == before, PB.verify(folder)['fingerprint'], sorted(os.listdir(parent)) == sorted([r['name'], r2['name']])),
+             (True, True, lock['fingerprint'], True), 'a newer lock adds a SIBLING folder and leaves the first byte for byte as it was (valid by its own copy)', what='update')
+
+        seen = {}
+
+        def check(label, fn, code, rename=None):
+            base = os.path.join(td, 'v-%d' % len(os.listdir(td)))
+            os.makedirs(base)
+            work = os.path.join(base, rename or os.path.basename(folder))
+            shutil.copytree(folder, work)
+            fn(work)
+            try:
+                PB.verify(work)
+                seen[label] = 'accepted'
+            except PB.BuildRefused as exc:
+                if exc.code != code:
+                    seen[label] = exc.code
+        mark = lambda w: os.path.join(w, PB.MARKER)
+        cp = lambda w: os.path.join(w, 'python_package.lock')
+
+        def rewrite(path, fn):
+            data = open(path, 'rb').read()
+            open(path, 'wb').write(fn(data))
+        check('copy one byte', lambda w: rewrite(cp(w), lambda d: re.sub(rb'size=(\d+)', lambda m: b'size=' + str(int(m.group(1)) + 1).encode(), d, count=1)), 'name')
+        check('copy not canonical', lambda w: rewrite(cp(w), lambda d: d + b'\n'), 'lock')
+        check('copy a note', lambda w: rewrite(cp(w), lambda d: b'# note\n' + d), 'lock')
+        check('copy absent', lambda w: os.remove(cp(w)), 'lock')
+        check('renamed folder', lambda w: None, 'name', rename='python-2026-12-19-00000000')
+        check('marker absent', lambda w: os.remove(mark(w)), 'marker')
+        check('marker other fingerprint', lambda w: rewrite(mark(w), lambda d: d.replace(lock['fingerprint'].encode(), b'0' * 64)), 'marker')
+        check('marker other date', lambda w: rewrite(mark(w), lambda d: d.replace(b'date=2026-12-19', b'date=2026-12-20')), 'marker')
+        check('marker other python', lambda w: rewrite(mark(w), lambda d: d.replace(b'python=3.12.7', b'python=3.12.8')), 'marker')
+        check('marker other list', lambda w: rewrite(mark(w), lambda d: re.sub(rb'files=([0-9a-f])', lambda m: b'files=' + (b'0' if m.group(1) != b'0' else b'1'), d)), 'list')
+        check('marker junk', lambda w: open(mark(w), 'wb').write(b'complete\n'), 'marker')
+        check('marker too big', lambda w: open(mark(w), 'wb').write(b'x' * 600), 'marker')
+        check('file added', lambda w: open(os.path.join(w, 'Lib', 'site-packages', 'pypdf', 'evil.py'), 'wb').write(b'x'), 'list')
+        check('file removed', lambda w: os.remove(os.path.join(w, 'python.exe')), 'list')
+        check('file size changed', lambda w: open(os.path.join(w, 'python.exe'), 'ab').write(b'!'), 'list')
+        check('folder added', lambda w: os.makedirs(os.path.join(w, 'Lib', 'site-packages', 'empty-dir', 'sub')), 'accepted')
+        check('same size, other bytes', lambda w: rewrite(os.path.join(w, 'python.exe'), lambda d: b'X' * len(d)), 'accepted')
+        c.eq({k: v for k, v in seen.items() if v != 'accepted' or k not in ('same size, other bytes', 'folder added')}, {k: v for k, v in seen.items() if False}, 'every deviation of the copy, the name, the marker or the list of files is refused by its closed code', what='verify refusals')
+        c.eq({k: seen.get(k) for k in ('same size, other bytes',)}, {'same size, other bytes': 'accepted'}, 'the check is a stat, never a hash of 85 MB: bytes changed to the same size pass (the copy is not a protection, V6)', what='stat only')
+        real_plain = PB._plain
+        PB._plain = lambda p: not p.endswith('evil-link')
+        try:
+            work = os.path.join(td, 'lk', os.path.basename(folder))
+            shutil.copytree(folder, work)
+            open(os.path.join(work, 'evil-link'), 'wb').write(b'x')
+            try:
+                PB.verify(work)
+                out = 'accepted'
+            except PB.BuildRefused as exc:
+                out = exc.code
+        finally:
+            PB._plain = real_plain
+        c.eq(out, 'list', 'a link or a junction in the tree refuses (judged by lstat)', what='link')
+        # failures leave NOTHING
+        fails = {}
+
+        def failing(label, code, **kw):
+            d2 = os.path.join(td, 'f-%d' % len(os.listdir(td)))      # a number, never the label (a name ending with dots is not a folder on Windows)
+            os.makedirs(os.path.join(d2, 'src'))
+            os.makedirs(os.path.join(d2, 'suite'))
+            try:
+                inp2 = _pkg_build_inputs(os.path.join(d2, 'src'), **kw.pop('inputs', {}))
+                mut = kw.pop('mutate', None)
+                if mut:
+                    mut(inp2['files'])
+            except Exception as exc:
+                fails[label] = f'case error {type(exc).__name__}: {exc}'
+                return
+            try:
+                PB.assemble(inp2['lock'], inp2['files'], os.path.join(d2, 'suite'))
+                fails[label] = 'accepted'
+            except (PB.BuildRefused, PW.WheelRefused) as exc:
+                if exc.code != code or os.listdir(os.path.join(d2, 'suite')):
+                    fails[label] = (exc.code, os.listdir(os.path.join(d2, 'suite')))
+        failing('python file missing', 'file', mutate=lambda f: f.pop('python'))
+        failing('wheel path missing', 'file', mutate=lambda f: f.update(pypdf=f['pypdf'] + '.none'))
+
+        def flip(f):
+            data = bytearray(open(f['pypdf'], 'rb').read())
+            data[-30] ^= 1
+            open(f['pypdf'], 'wb').write(bytes(data))
+        failing('one bit flipped', 'file', mutate=flip)
+        failing('no ._pth', 'pth', inputs={'python_edit': lambda e: e.__setitem__(slice(None), [x for x in e if not x[0].endswith('._pth')])})
+        failing('._pth with an active import site', 'pth', inputs={'pth': orig.replace(b'#import site', b'import site')})
+        failing('python zip with a ..', 'archive', inputs={'python_edit': lambda e: e.append(('../evil.dll', b'x'))})
+        failing('python zip with a .pth', 'archive', inputs={'python_edit': lambda e: e.append(('evil.pth', b'x'))})
+        failing('RECORD hash differs', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d.replace(b'sha256=', b'sha256=A', 1)) if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
+        failing('file out of RECORD', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.append(('pypdf/extra.py', b'x = 2\n'))}}})
+        failing('RECORD names a missing file', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d + b'pypdf/ghost.py,sha256=AAAA,3\n') if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
+        failing('RECORD size differs', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d.replace(b',6\n', b',7\n', 1)) if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
+        failing('RECORD with ..', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d + b'../evil.py,,\n') if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
+        failing('wheel that is hostile', 'forbidden', inputs={'wheel_kw': {'pypdf': {'extra': [('pypdf/evil.pth', b'import os')]}}})
+        c.eq(fails, {}, 'an error of any kind refuses with its closed code and leaves NOTHING in the suite folder (no final folder, no building folder)', what='failures')
+    src = (ROOT / 'tools' / 'pkg_build.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    mods = {n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)}
+    c.eq(sorted(mods), ['base64', 'csv', 'hashlib', 'io', 'os', 'pkg_lock', 'pkg_wheel', 're', 'shutil', 'stat', 'sys', 'zipfile'], 'no network, no process: the module launches neither pip nor the Python it makes', what='imports')
+    c.ok('subprocess' not in src and 'os.system' not in src and 'os.environ' not in src and 'getenv' not in src and '.extractall' not in src, '', 'no process, no environment variable, no extractall (every entry is written by this module, bounded)', what='no process')
+    pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
+    c.ok(re.search(r'\bpkg_build\.py\b', pd) is not None and 'pkg_build' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'in the delivery list of tools/ and not wired', what='delivery')
 
 
 

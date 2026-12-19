@@ -208,6 +208,33 @@ def _declared(h):
     return sorted(set(found)) if found and all(found) else None
 
 
+def check_entries(z):
+    """Les entrées d'une archive ouverte, jugées SANS rien lire d'elles : ([ZipInfo], {noms}) ou WheelRefused ; les mêmes règles pour une roue et pour le Python embarquable (lot 4)."""
+    infos = z.infolist()
+    if not infos or len(infos) > MAX_ENTRIES:
+        raise WheelRefused('bounds')
+    names, total = set(), 0
+    for i in infos:
+        n = i.orig_filename      # le nom TEL QUE L'ARCHIVE LE PORTE : zipfile remplace l'antislash par « / » sous Windows, et un antislash est refusé
+        parts = n.split('/')
+        if (not n or len(n) > MAX_NAME or n.startswith('/') or '\\' in n or ':' in n or any(ord(c) < 32 for c in n) or '..' in parts
+                or any(p == '' for p in parts[:-1]) or n in names):
+            raise WheelRefused('entry')
+        if i.flag_bits & 1 or i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) or ((i.external_attr >> 16) & 0o170000) == 0o120000:
+            raise WheelRefused('entry')
+        names.add(n)
+        low = n.lower()
+        base = low.rsplit('/', 1)[-1]
+        if base.endswith('.pth') or base in ('sitecustomize.py', 'usercustomize.py') or any(p.endswith('.data') for p in low.split('/')):
+            raise WheelRefused('forbidden')
+        if i.file_size > MAX_ENTRY or (i.file_size > 1024 ** 2 and i.file_size > MAX_RATIO * max(i.compress_size, 1)):
+            raise WheelRefused('bounds')
+        total += i.file_size
+    if total > MAX_TOTAL:
+        raise WheelRefused('bounds')
+    return infos, names
+
+
 def inspect(path, name, entry):
     """Juge la roue `path` de la ligne `name` du verrou (`entry`) ; { requires: [noms], licence: [jetons], files: n } ou WheelRefused."""
     try:
@@ -221,28 +248,7 @@ def inspect(path, name, entry):
     except (zipfile.BadZipFile, OSError):
         raise WheelRefused('file') from None
     with z:
-        infos = z.infolist()
-        if not infos or len(infos) > MAX_ENTRIES:
-            raise WheelRefused('bounds')
-        names, total = set(), 0
-        for i in infos:
-            n = i.orig_filename      # le nom TEL QUE L'ARCHIVE LE PORTE : zipfile remplace l'antislash par « / » sous Windows, et un antislash est refusé
-            parts = n.split('/')
-            if (not n or len(n) > MAX_NAME or n.startswith('/') or '\\' in n or ':' in n or any(ord(c) < 32 for c in n) or '..' in parts
-                    or any(p == '' for p in parts[:-1]) or n in names):
-                raise WheelRefused('entry')
-            if i.flag_bits & 1 or i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) or ((i.external_attr >> 16) & 0o170000) == 0o120000:
-                raise WheelRefused('entry')
-            names.add(n)
-            low = n.lower()
-            base = low.rsplit('/', 1)[-1]
-            if base.endswith('.pth') or base in ('sitecustomize.py', 'usercustomize.py') or any(p.endswith('.data') for p in low.split('/')):
-                raise WheelRefused('forbidden')
-            if i.file_size > MAX_ENTRY or (i.file_size > 1024 ** 2 and i.file_size > MAX_RATIO * max(i.compress_size, 1)):
-                raise WheelRefused('bounds')
-            total += i.file_size
-        if total > MAX_TOTAL:
-            raise WheelRefused('bounds')
+        infos, names = check_entries(z)
         roots = {n.split('/')[0] for n in names if '/' in n and n.split('/')[0].endswith('.dist-info')}
         want = f"{entry['url'].rsplit('/', 1)[1].split('-')[0]}-{entry['version']}.dist-info"
         if roots != {want}:
