@@ -4680,13 +4680,9 @@ async function routeAskRun(s, act, r, o, box, retry) {
     mode: 'levels',
     kept: lvl.kept
   });
-  s.rtime.t3 = performance.now(), routeTiming(s, false); // § 3.14 : « Calculé en x s » dès la tête
-  routeAltsDraw();
-  noProcPaint(); // SOG-0613 : la réponse dit si le départ est au-delà de la limite
-  altsPublish('compute', S.ralts.list); // pour la Carte (INTEGRATION § 3 bis)
-  // SOG-0517 : un vol sans niveau prend celui du calcul — écrit dans le vol (page 1), le devis, le profil et le plan de vol le portent, et
-  // dit. Refus de recette (l'utilisateur : « j'ai vidé le niveau de vol. j'ai calculé. … le niveau de vol n'est pas renseigné dans la
-  // page 1 ») : c'est le niveau ENVOYÉ (celui de la fiche, routeFl), sinon celui que le moteur a pris (« default » : FL180) ; la seconde
+  // SOG-0517 : un vol sans niveau prend celui du calcul, AVANT le dessin de la liste (F240 : jamais « Niveau non donné » pour un niveau
+  // aussitôt écrit) — écrit dans le vol (page 1), le devis, le profil et le plan de vol le portent, et dit (recette : « le niveau de vol
+  // n'est pas renseigné dans la page 1 ») : le niveau ENVOYÉ (la fiche, routeFl), sinon celui du moteur (« default » : FL180) ; la seconde
   // demande part avec lui (sinon elle se croirait d'une autre entrée et relancerait le calcul)
   const okFl = v => Number.isInteger(v) && v >= 10 && v <= 660,
     took = okFl(args.fl) ? args.fl : n.level?.basis === 'default' && okFl(n.level.fl) ? n.level.fl : null;
@@ -4700,6 +4696,10 @@ async function routeAskRun(s, act, r, o, box, retry) {
       fl: String(took).padStart(3, '0')
     }), 'info');
   }
+  s.rtime.t3 = performance.now(), routeTiming(s, false); // § 3.14 : « Calculé en x s » dès la tête
+  routeAltsDraw();
+  noProcPaint(); // SOG-0613 : la réponse dit si le départ est au-delà de la limite
+  altsPublish('compute', S.ralts.list); // pour la Carte (INTEGRATION § 3 bis)
   S.ralts.fl = okFl(args.fl) ? args.fl : null; // SOG-0533 : le niveau de CE calcul (une route prise le garde)
   if (S.ralts.more === 'busy') altsMore(s, args); // SOG-0296 : la seconde demande, sans attendre
   return routeDrawn(s);

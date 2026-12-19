@@ -7414,6 +7414,7 @@ def f240(c):
     c.page.set_viewport_size({'width': 390, 'height': 667})
     c.open('fuel', docs=docs)
     to_step(c, 1)
+    st['delay_alt'] = 3  # the variants answer late: the list is not drawn again before them (« never during a computation »)
     sent = _compute_now(c, st)
     c.eq(str(sent[0].get('fl')), 'None', 'no level in the flight nor in a sheet: the head route is asked without `fl`', what='request')
     # SOG-0517 (the user: « il faut le fixer ») : the level the engine took is written in the flight; the variants leave with it
@@ -7424,10 +7425,12 @@ def f240(c):
     L = f'{FUEL} [data-routealts] [data-rnolevel]'
     R0 = f'{FUEL} [data-altlist] [data-alt="0"]'
     c.until(f"!!document.querySelector('{R0}')", timeout=10000, what='the route line')
-    # the line leaves with the answer of the variants (the second request: the drawing waits for it, « never during a computation »): read at the
-    # end of the computation, not between the level written and that answer (read there, the case depended on the early reads of the launcher client)
-    c.until(f"!document.querySelector('{L}') && !document.querySelector('{FUEL} [data-rbusy]')", timeout=15000, what='the computation over (the variants answered)')
-    c.eq(c.count(L), 0, 'the level written: no « Niveau non donné » line', what='no line')
+    # the level is written BEFORE the list is drawn: the line is never drawn, even while the variants are searched (Frame, 19 Dec: it stayed
+    # until their answer, several seconds with the real launcher, the Level field already at 180 and « niveau fixé » said)
+    c.eq([c.count(L), c.count(f'{FUEL} [data-rmore="busy"]')], [0, 1], 'the level written: no « Niveau non donné » line, the variants still searched '
+         '(red before: the line until their answer)', what='no line')
+    c.until(f"!document.querySelector('{FUEL} [data-rmore=\"busy\"]')", timeout=15000, what='the variants answered')
+    c.eq(c.count(L), 0, 'after the variants: no line either', what='no line after')
     c.ok('FL180' in norm(c.text(R0) or '') and norm(tx(T, 'rFlDefault', c.lang).replace('{fl}', '180')) not in norm(c.text(R0) or ''),
          c.text(R0), 'the FL of the route line is the flight\'s, never « par défaut »')
     c.js(f"document.querySelector('{R0}').scrollIntoView({{block: 'center'}})")  # never under the fixed header
@@ -7632,7 +7635,7 @@ def _zt(lang, hh, mm, bare=False):
 @case('F244', 'Route step, a FREE route created because no NAT track of the flight\'s direction suits: one line at the head, without a fold, '
       'says why from the FIELDS of the answer — the time (« Route libre : aucune route NAT valable à l\'entrée de l\'océan vers 09 h 21 Z '
       '(routes vers l\'ouest : 11 h 30 – 19 h 00 Z) »), the level, or both with their number; a flight without time ends it with « Départ '
-      'pris à 07 h 57 Z (maintenant). », the hour of the REQUEST kept with the answer; under « Calculé à … », above « Niveau non donné »; '
+      'pris à 07 h 57 Z (maintenant). », the hour of the REQUEST kept with the answer; under « Calculé à … »; '
       'kept on reload; no line for a route through a track of the day', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
       screens=False, langs4=True,
       rule='SOG-0391 (b) (the user, 17 Nov: « surpris par le trajet, à cheval entre NAT echo et NAT romeo »: the free route followed the rule, '
@@ -7646,7 +7649,8 @@ def f244(c):
     win = f'{_zt(L, "11", "30", True)} – {_zt(L, "19", "00")}'
     st = _route_launcher(c, ['route/compute'])
     st['extra'] = {'alternatives': [_OCEAN_ALT], 'sections': _free_time_sections(fl=180, basis='default')}
-    # 1. a flight without time nor level: the cause is the time; the departure taken « now »; the line « Niveau non donné » stays, below
+    # 1. a flight without time nor level: the cause is the time; the departure taken « now »; no « Niveau non donné »: the engine's FL180 is
+    # written in the flight by this very computation (SOG-0517) — the line would be false (Frame, 19 Dec 2026: it stayed until the variants; F240)
     docs = _ocean_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
@@ -7669,7 +7673,8 @@ def f244(c):
     c.eq(c.count(f'{F} button'), 0, 'no button on the line (Q-0072: only for the level)', what='button')
     order = c.js(f"[...document.querySelector('{FUEL} [data-routealts]').children].map(e => e.hasAttribute('data-rage') ? 'age' : "
                  f"e.hasAttribute('data-rfree') ? 'free' : e.hasAttribute('data-rnolevel') ? 'nolevel' : '').filter(Boolean)")
-    c.eq(order[:3], ['age', 'free', 'nolevel'], 'under « Calculé à … », above « Niveau non donné »', what='place')
+    c.eq(order, ['age', 'free'], 'under « Calculé à … »; no « Niveau non donné », FL180 written in the flight by this computation (expectation '
+         'changed on purpose, 19 Dec 2026: before, the line stayed below until the answer of the variants)', what='place')
     c.js(f"document.querySelector('{F}').scrollIntoView({{block: 'center'}})")
     c.shot(f'F244_{c.design}_390_{L}_time.png')
     # kept: read again from the device, the same words — the hour of the request kept with the answer, never the clock of the drawing
