@@ -16670,7 +16670,8 @@ def f437(c):
          'sheet\'s « pente + marge »)', what='tile TOD')
     c.eq([q['block'], q['trip'], q['minutes']], [24756, 22256, 600], 'no fuel figure moves: block 24 756 kg, trip 22 256 kg, 10:00',
          what=f'quote {q}')
-    c.eq([t for t in tiles if not t.startswith('TOD')], ['Étape 20 829–23 913 kg', 'Temps 10:00'], 'the tiles Étape and Temps unchanged',
+    # the word of the tile is « Délestage » since cb87404b38 (the ergonomist, 19 Dec 2026: the word of the table of the quote, K2058); its figures unchanged
+    c.eq([t for t in tiles if not t.startswith('TOD')], ['Délestage 20 829–23 913 kg', 'Temps 10:00'], 'the tiles Délestage and Temps unchanged',
          what='tiles')
     c.check_errors()
 

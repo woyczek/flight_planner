@@ -200,7 +200,9 @@ export function loadTraces(icao) {
     m.set(icao, t);
     // même sans tracé relu : le dessin suivant demande les tracés trouvés (SOG-0957 ; avant, ils attendaient qu'on touche la Carte)
     schedule();
-    if (!t.items.length) return;
+    // la fiche épinglée se relit quand un tracé arrive, ou quand sa ligne du tour de piste attendait cette réponse (sa place réservée, circSlot) : sans tracé, rien
+    // d'autre ne la relisait et la ligne restait vide (D396, la noreg du 19/12)
+    if (!t.items.length && S.circSlot !== icao) return;
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
 }
@@ -481,8 +483,12 @@ export function foundWaiting(icao) {
  *  peinte à 40–65 ms, retirée à 520–570 ms). Après un clic (circuitsForget), jamais : la fiche déjà peinte ne se replie pas sur sa tête. */
 export function circuitWaiting(icao) {
   if (S.circForgot?.has(icao)) return false;
-  return foundWaiting(icao) || S.circuitsState === 'loading' || [S.vacCirc, S.circuitTexts, S.chartStates, S.rwGeo, S.vacDoc].some(m => m
-    ?.get?.(icao) === 'loading');
+  // une lecture DEMANDÉE et pas encore répondue ('loading'), jamais une lecture que circuitLine n'a pas demandée : un terrain aux tracés relus ne lit pas les tracés trouvés
+  // (loadFound n'est pas appelé), et « pas demandé » tenait la ligne en attente pour toujours (D396, la noreg du 19/12 : la ligne jamais peinte). Les tracés relus en
+  // attente (S.traces) tiennent la place que tenait « trouvés pas encore demandés » (K2054)
+  return S.circuitsState === 'loading' || [S.traces, S.found, S.vacCirc, S.circuitTexts, S.chartStates, S.rwGeo, S.vacDoc].some(m => m?.get
+    ?.(icao) ===
+    'loading');
 }
 /** Les tracés trouvés d'un terrain ([] sans). */
 export const foundOf = icao => {

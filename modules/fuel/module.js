@@ -2941,11 +2941,12 @@ ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instrument
    tuiles sur une rangée, libellé et valeur de chaque tuile sur une ligne (elle prenait plus du tiers de la hauteur) */
 @media (orientation: landscape) and (max-height: 500px){
   [data-module="fuel"] .fu-result{padding:4px 12px}
-  [data-module="fuel"] .fu-result [data-res]{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center}
+  [data-module="fuel"] .fu-result [data-res]{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center}
   [data-module="fuel"] .fu-result [data-res]>:not(.fu-big):not(.f-tiles){grid-column:1/-1}
   [data-module="fuel"] .fu-result .fu-big{font-size:var(--sog-h2)}
   [data-module="fuel"] .fu-result .f-tiles{margin:0}
-  [data-module="fuel"] .fu-result .f-tiles>*{display:flex;gap:6px;align-items:baseline;padding:2px 8px}
+  /* « Délestage » (cb87404b38), plus long qu'« Étape », coupait « 135 NM » de 9 px à 667×375 (F434) : écart et retrait réduits, ~22 px rendus à TOD */
+  [data-module="fuel"] .fu-result .f-tiles>*{display:flex;gap:6px;align-items:baseline;padding:2px 5px}
   /* le libellé court « TOD » (data-short) à la place du long, qui serait coupé à 667×375 ; le titre de la tuile garde le texte entier */
   [data-module="fuel"] .fu-result .f-tiles>:has(b[data-short]){font-size:0;gap:0}
   [data-module="fuel"] .fu-result .f-tiles b[data-short]::before{content:attr(data-short);font-size:.79em;font-weight:400;color:var(--sog-muted);margin-right:6px}

@@ -15585,7 +15585,10 @@ def d396(c):
       S.ctx.aerodb.vacTraces = async icao => icao === 'LFXA' ? rv : { state: 'none' };
       S.vfr = new Map(); S.circuitsState = null; S.circuits = null; S.traces = null; C.loadCircuits();
       for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return S.circuitsState }""", [reviewed, xml])
-    card = """async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 }); await new Promise(r => setTimeout(r, 900));
+    # the line of the circuit comes WITH the body of the card once its answers are in, within the bounded wait of the card (c55215361e, K2054: never painted then taken
+    # away): polled for 3 s, never a fixed 900 ms
+    card = """async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 });
+      for (let i = 0; i < 30 && !document.querySelector('.mp-vfr-circ'); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 200));
       return [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuit, e.dataset.circuitKind || '', e.textContent.replace(/\\s+/g, ' ').trim()]) }"""
     got = c.js(card, 'LFXA')
     c.eq([g[:2] for g in got], [['read', 'circuit'], ['read', 'report_route']],
