@@ -4580,7 +4580,7 @@ async function routeAsk(action) {
   }
   // SOG-0354 : un vol qui traverse l'océan (le critère du moteur) peut demander jusqu'à 20 s de recherche : la ligne d'attente le dit ;
   // la réponse la remplace (rien de plus quand c'est une route)
-  RW.waitDraw(box, `<p class="f-muted" data-rbusy>${esc(tt(TX.rBusy))}</p>${oceanCrossing(r) ? `<p class="f-muted" data-rocean>${esc(tt(TX.rBusyOcean))}</p>` : ''}`, S.ralts?.computed_at ? hhmmLocal(S.ralts.computed_at) : '', tt); // § 3.14
+  RW.waitDraw(box, `<p class="f-muted" data-rbusy>${esc(tt(TX.rBusy))}</p>${oceanCrossing(r) ? `<p class="f-muted" data-rocean>${esc(tt(TX.rBusyOcean))}</p>` : ''}`); // § 3.14
   routeBusy(s, true, act);
   try {
     return await routeAskRun(s, act, r, o, box, retry);
@@ -6190,7 +6190,7 @@ function routeAltsDraw() {
   // SOG-0224 : l'âge du calcul toujours dit, « périmé » au changement d'AIRAC, à la base changée ou, par les NAT, le lendemain (frame/lib/route_alts.js) (avec « Recalculer », jamais effacé), et
   // « Fermer les propositions »
   const at = A.computed_at ? hhmmLocal(A.computed_at) : '',
-    head = at ? `<p class="f-row fu-rage ${A.stale ? 'f-warn' : 'f-muted'}" data-rage${A.stale ? ' data-stale' : ''}${A.cache?.hit ? ' data-cache' : ''}><span>${esc(tt(A.stale ? TX.rStale : A.cache?.hit ? TX.rCache : TX.rAge, { t: at }))}</span>${A.stale ? `<button type="button" class="fu-linkbtn" data-do="rcompute">${esc(tt(TX.rRecompute))}</button>` : ''}<button type="button" class="fu-linkbtn" data-do="rclose">${esc(tt(TX.rClose))}</button></p>` :
+    head = at ? RW.headHtml(A, at, tt, TX) : // § 3.14 : trois rangées fixes, l'état, le complément, « Fermer » (route_wait.js)
     A.list.length ? `<p class="f-row fu-rage" data-rage><button type="button" class="fu-linkbtn" data-do="rclose">${esc(tt(TX.rClose))}</button></p>` : '';
   // SOG-0532 (l'ergonome, 20/11) : la ligne « Contrôle de simulation : … » est retirée — ses comptes, ceux de tout le calcul, doublaient
   // et contredisaient les groupes des verdicts ; « Seul Eurocontrol valide un plan. » se dit une fois au-dessus de la liste (SOG-0552)
@@ -6215,7 +6215,7 @@ function routeAltsDraw() {
     limitation: '',
     gaps: []
   }, A.list);
-  RW.held(box); // § 3.14 : les places tenues jusqu'au prochain geste, la place des variantes en recherche (route_wait.js)
+  setLine('rtime', S.lines?.rtime ?? null, S), RW.held(box); // § 3.14 : la durée dans la rangée B, les places tenues (route_wait.js)
 }
 // ---------------------------------------------------------------- les itinéraires pour la Carte (SOG-0134 a, INTEGRATION § 3 bis)
 // La Carte dessine les itinéraires (décision d'ergonomie du 9 nov. : une seule carte, la vraie) ; Carburant les lit en positions avec

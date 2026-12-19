@@ -12021,7 +12021,7 @@ def f319(c):
     c.until(f"document.querySelectorAll('{A} [data-alt] [data-altfl]').length === {min(5, len(lv))}", timeout=10000,
             what='the route of each level judged')
     c.until(f"!!document.querySelector('{H}')", timeout=8000, what='the time of the list said')
-    head = norm(c.text(f'{H} > span') or '')
+    head = norm(c.text(f'{H} [data-rstate] > span') or '')  # row A of the head (§ 3.14, three rows: K2017)
     c.ok(head.startswith(norm(_CACHE_WORDS[c.lang])), head,
          f'« {_CACHE_WORDS[c.lang]} »: the original time of the cached result (red before: « Calculé à » with the time of the tap)')
     c.ok(c.count(f'{H}[data-cache]') == 1, 'no data-cache', 'marked as coming from the cache')
@@ -17236,25 +17236,27 @@ _JUMP_START = """(sels) => { const y = s => { const e = document.querySelector(s
   requestAnimationFrame(step); return true }"""
 _JUMP_STOP = "() => { const J = window.__jump; J.on = false; return Object.fromEntries(J.sels.map((s, i) => [s, J.max[i]])) }"
 _K2017_ANCHORS = [f'{FUEL} [data-routealts] [data-altlist]', f'{FUEL} [data-lines-box="route"]', f'{FUEL} [data-block="route"] + *',
-                  f'{FUEL} section[data-s="1"] .fu-next']
+                  f'{FUEL} section[data-s="1"] .fu-next', f'{FUEL} [data-routealts] [data-rrow="c"] [data-do=rclose]']
 _K2017_GEO = """() => { const F = '[data-module="fuel"]', c = document.querySelector(F + ' [data-block="route"]'), p = document.querySelector(F + ' [data-rprev]');
   const w = document.querySelector(F + ' [data-routealts] [data-rwait]');
   return { prev: !!p, inert: !!p?.inert, hidden: p?.getAttribute('aria-hidden') || '', prevList: !!p?.querySelector('[data-altlist] [data-alt]'),
     live: document.querySelectorAll(F + ' [data-routealts] [data-altlist] [data-alt]').length - (p ? p.querySelectorAll('[data-altlist] [data-alt]').length : 0),
-    busy: !!document.querySelector(F + ' [data-routealts] [data-rbusy]'), wait: w ? w.querySelector(':scope > span')?.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null,
+    busy: !!document.querySelector(F + ' [data-routealts] [data-rbusy]'), wait: w ? w.querySelector('[data-rstate]')?.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null,
+    below: (b => b && getComputedStyle(b).visibility === 'visible' ? b.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null)(w?.querySelector('[data-rghost="below"]')),
+    head: (h => h ? Math.round(h.getBoundingClientRect().height) : null)(document.querySelector(F + ' [data-routealts] [data-rage]')),
     waitFaded: w ? getComputedStyle(w).opacity : null, close: (b => b ? [b.inert, getComputedStyle(b).opacity] : null)(w?.querySelector('[data-do=rclose]')),
     card: c ? Math.round(c.getBoundingClientRect().height) : null } }"""
 
 
 @case('K2017', 'Fuel, the Route card during a new computation (§ 3.14, « a page does not jump »): the previous result STAYS in place, faded and inert (never taken for the '
-      'answer of the request under way: no gesture, hidden to a screen reader); the line « Calculé à » becomes, in ITS place, the waiting line that says both (« Calcul en '
-      'cours… Ci-dessous, le résultat calculé à … »), not faded, « Fermer les propositions » faded with the rest; the new result replaces it in place, the place of the '
+      'answer of the request under way: no gesture, hidden to a screen reader); the head keeps three fixed rows — A « Calcul en cours… » in place of « Calculé à », B '
+      '« Ci-dessous, le résultat calculé à … » in place of the duration line, C « Fermer les propositions » faded and inert —; the new result replaces it in place, the place of the '
       'variants is drawn from the head; nothing shown moves from the tap to the end; a refusal removes the old result and says its cause in its place',
       'K', tags=('fuel',), designs=('standard',), screens=False,
-      rule='The ergonomist, 18 and 19 Dec 2026 (the relay, lot « la carte Route stable », alpha 7; K2017_pendant read: « la forme est BONNE : généralise ») — « UNE seule '
-           'ligne, à cette place, qui dit les deux ; {heure} reprend la forme exacte de « Calculé à » ; sans résultat précédent, « Calcul en cours… » seul ; cette ligne '
-           'n\'est PAS estompée ; « Fermer les propositions » garde sa place, estompé ; la preuve : zéro déplacement sans geste sur une retouche, à 390 et 1280 » — a fake '
-           'launcher, slowed')
+      rule='The ergonomist, 18 and 19 Dec 2026 (the relay, lot « la carte Route stable », alpha 7; K2017_pendant read: « la forme est BONNE : généralise »; then, on the '
+           'captures pendant / après at 390: « trois rangées fixes, les mêmes dans les deux états » — A the state (« Calcul en cours… 12 s » / « Calculé à … »), B the '
+           'complement (« Ci-dessous, le résultat calculé à … » / the duration line), C « Fermer les propositions », always in its place, faded and inert during; each '
+           'row as high as its highest content at this width, no empty zone; the word of the screen kept) — a fake launcher, slowed')
 def k2017(c):
     busy = {'fr': 'Calcul en cours…', 'en': 'Computing…', 'de': 'Berechnung läuft…', 'es': 'Calculando…'}[c.lang]
     below = {'fr': 'Ci-dessous, le résultat calculé à', 'en': 'Below, the result calculated at', 'de': 'Darunter das um', 'es': 'Debajo, el resultado calculado a las'}[c.lang]
@@ -17274,20 +17276,25 @@ def k2017(c):
     c.wait(800)
     moved = c.js(_JUMP_STOP)
     c.eq(moved, {a: 0 for a in _K2017_ANCHORS[1:]}, 'first computation: the arrival of the variants moves nothing under them (red before: +471 px at 390)', what='variants')
-    # 2. the retouch: the same computation again, slowed — from the tap (the waiting line drawn) to the end (head, variants, « Calculé en x s »): zero move
+    # 2. the retouch: the same computation again, slowed — from the tap (the waiting line drawn) to the end (head, variants, « Calculé en x s »): zero move,
+    # « Fermer les propositions » included (the ergonomist, 19 Dec: it jumped under the finger at the arrival of the result)
     c.wait(400)
+    h0 = c.js(_K2017_GEO)['head']
+    st['delay'], st['delay_alt'] = 4, 2  # a slow head: the count of seconds in row A, then the duration line in row B
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.js("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
     c.js(_JUMP_START, _K2017_ANCHORS)
-    c.wait(300)
+    c.until(f"/\\d/.test(document.querySelector('{FUEL} [data-rwait] [data-rbusy]')?.textContent || '')", timeout=5000, what='the count of seconds')
     g = c.js(_K2017_GEO)
     c.eq([g['busy'], g['prev'], g['inert'], g['hidden'], g['prevList'], g['live'], g['waitFaded'], (g['close'] or [None])[0]],
          [True, True, True, 'true', True, 0, '1', True],
          'during: the previous result kept, inert, hidden to a reader, no live route; the waiting line in place of « Calculé à », not faded; « Fermer » inert',
          what=str(g))
-    c.ok(g['wait'] and g['wait'].startswith(busy) and below in g['wait']
-         and re.search(r'\d\d:\d\dZ \(\d\d:\d\d\)', g['wait']), g['wait'], 'the waiting line says both: « Calcul en cours… » and the hour of the result shown, '
-         'in the form of « Calculé à »', what='wait line')
+    c.ok(g['wait'] and g['wait'].startswith(busy) and below not in g['wait'], g['wait'], 'row A says the state: « Calcul en cours… », the count of seconds after it',
+         what='row A')
+    c.ok(g['below'] and g['below'].startswith(below) and re.search(r'\d\d:\d\dZ \(\d\d:\d\d\)', g['below']), g['below'], 'row B says the hour of the result shown, '
+         'in the form of « Calculé à »', what='row B')
+    c.eq(g['head'], h0, 'the head keeps its three rows: the same height as « Calculé à » before the tap (no empty zone)', what='head during')
     c.js(f"(e => {{ e.scrollIntoView({{block: 'start'}}); window.scrollBy(0, -140) }})(document.querySelector('{FUEL} [data-routealts]'))")
     c.shot(f'K2017_pendant_{c.width}_{c.lang}.png')
     c.until(f"!document.querySelector('{FUEL} [data-rprev]') && document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", timeout=15000,
@@ -17296,6 +17303,8 @@ def k2017(c):
     moved = c.js(_JUMP_STOP)
     c.eq(moved, {a: 0 for a in _K2017_ANCHORS}, 'the retouch, from the tap to the end: nothing shown moves — the list in place of the old one, the lines, the next card, '
          '« Suivant » (red before: −715 px at the tap, +33, +24)', what='zero move')
+    c.eq(c.js(_K2017_GEO)['head'], h0, 'after: the same three rows, the same height (no empty zone under « Calculé à »)', what='head after')
+    c.ok(bool(c.text(f'{FUEL} [data-rage] [data-rrow="b"] [data-rtime]')), '', 'after a slow computation, row B says its duration', what='row B after')
     c.js(f"(e => {{ e.scrollIntoView({{block: 'start'}}); window.scrollBy(0, -140) }})(document.querySelector('{FUEL} [data-routealts]'))")
     c.shot(f'K2017_apres_{c.width}_{c.lang}.png')
     # 3. a refused computation: the previous result goes, the cause takes its place

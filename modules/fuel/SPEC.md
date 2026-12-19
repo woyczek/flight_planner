@@ -406,14 +406,17 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   examinées. » would let the pilot believe the other rules of the RAD examined; it comes back with a RAD (the ergonomist, 19 Dec 2026; K2016);
   what the check does not cover (`limitation`, `gaps`) is a fold under the result. A new computation does not jump the page (frame § 3.14;
   the ergonomist, 18 and 19 Dec 2026, K2017; `route_wait.js`): the result shown STAYS in place, faded (opacity 0.4, grey), `inert` and
-  `aria-hidden`, never taken for the answer under way; the line « Calculé à » becomes, in ITS place, ONE waiting line that says both —
-  « Calcul en cours… Ci-dessous, le résultat calculé à 23:27Z (00:27). » (the hour in the form of « Calculé à »), NOT faded, the
-  seconds counted in a place already made; « Fermer les propositions » keeps its place, faded and inert; with no previous result,
-  « Calcul en cours… » alone. The new result replaces it in place; « Calculé en x s » has its place from the head; on a first computation
-  the place of the variants is drawn from the head with « Variantes en recherche… » in it. From the tap to the end, the Route card, its
-  head line and its result box keep their height (the space left empty, under the line) until the next gesture of the pilot (a click
-  or a key, never the press: what is under the finger does not move before the gesture is taken): nothing after them moves — neither the engine lines, nor « Procédures », nor « Suivant ». A refusal removes the old result and
-  says its cause in its place. The routes are a list
+  `aria-hidden`, never taken for the answer under way. The head of the result has THREE FIXED ROWS, the same before, during and after
+  a computation, each as high as its highest content at this width (the contents of the other state laid, hidden, in the same grid
+  cell): A the state — « Calculé à 23:27Z (00:27) » (or « Périmé » with « Recalculer »), during « Calcul en cours… 12 s », the count
+  of seconds right after the word of the screen; B the complement — the duration line (« Calculé en x s — dont … » with « Copier le
+  diagnostic », the plan line `rtime`, its own group) once known, empty under 3 s; during « Ci-dessous, le résultat calculé à 23:27Z
+  (00:27). »; C « Fermer les propositions », always in its place, faded and inert during. With no previous result, « Calcul en
+  cours… » alone. The new result replaces the old one in place; on a first computation the place of the variants is drawn from the
+  head with « Variantes en recherche… » in it. From the tap to the end, the Route card, its head and its result box keep their height
+  until the next gesture of the pilot (a click or a key, never the press: what is under the finger does not move before the gesture is
+  taken): nothing moves — « Fermer », the engine lines, « Procédures », « Suivant ». A refusal removes the old result and says its
+  cause in its place. The routes are a list
   under the route field — name, length, FL kept, deviations (count) — each with « Prendre », the taken one marked: « Prendre » writes
   the route text through the field's own input (the one path of a typing, SOG-0013) and proposes its SID and STAR to the procedures
   (`propose`: checked against the aerodrome's records, nothing unknown written). The pilot's typing is never replaced without that

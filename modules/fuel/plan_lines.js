@@ -5,7 +5,7 @@
 // Ce fichier ne lit ni n'écrit rien : il dessine dans l'écran qu'on lui donne.
 //
 // API :
-//   GROUPS : { vol, route, meteo } → les clés de leurs lignes, dans l'ordre où elles s'écrivent (le bloc du cadre les trie par sorte).
+//   GROUPS : { vol, route, meteo, rtime } → les clés de leurs lignes, dans l'ordre où elles s'écrivent (le bloc du cadre les trie par sorte).
 //   setLine(lines, body, key, line, t) : écrit la ligne `key` dans `lines` ({ kind, text | html, attrs? } ; null, ou sans texte : absente)
 //     et redessine son groupe ; rien n'est réécrit quand le groupe ne change pas (un bouton de la boîte garde le focus).
 //   paintAll(lines, body, t) : redessine tous les groupes (le corps de l'écran vient d'être dessiné : leurs boîtes sont vides).
@@ -16,10 +16,12 @@ import * as TL from '../../frame/lib/typed_lines.js';
 
 export const GROUPS = {
   vol: ['src', 'lvlmix', 'lvlceil', 'lvlwhy', 'lvlwarn', 'pastdate'],
-  route: ['natline', 'rvia', 'rkept', 'rstale', 'rtime', 'rrules', 'rsteps', 'rspeeds', 'rstays', 'rhead', 'rnotund',
+  route: ['natline', 'rvia', 'rkept', 'rstale', 'rrules', 'rsteps', 'rspeeds', 'rstays', 'rhead', 'rnotund',
     'runplaced', 'unres', 'rwarn', 'natwarn', 'awywarn', 'rhumb', 'rdist'
   ],
-  meteo: ['windsrc']
+  meteo: ['windsrc'],
+  // § 3.14 (l'ergonome, 19 déc. 2026) : la ligne de durée du calcul de route, dans la rangée B de la tête du résultat (route_wait.js)
+  rtime: ['rtime']
 };
 
 /** Une ligne à dire, ou null (voir l'en-tête). */
