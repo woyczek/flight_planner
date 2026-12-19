@@ -191,19 +191,22 @@ la clé n'est jamais envoyée à la page ni écrite dans les données. Sans clé
 
 ## 7. Mise à jour
 
-Paramètres › Maintenance › **Mises à jour**, ou :
+**Installed from a zip archive** (the usual case): follow the step-by-step page, in four languages —
+[English](tutorial/update.en.md) · [Français](tutorial/update.fr.md) · [Deutsch](tutorial/update.de.md) ·
+[Español](tutorial/update.es.md). In short: close the launcher's window, unzip the new archive, copy **what is inside**
+its folder (named after the new version) over the folder you already use, replace the files when asked, start the
+launcher again **from your own folder**. Never start from a new folder: the pilot's state (keys, paired devices,
+identity, settings) is kept in that folder, not only in `data/`, and a new folder starts like a first installation. The
+copy must go to the end; if it is interrupted, do it again in the same folder. Files that a version removed are not
+removed from your folder.
 
-```bash
-python tools/update_suite.py update
-```
+**A Git folder:** Settings › Administration › **Update the suite**, or `python tools/update_suite.py update` (or
+`git pull --ff-only`). The **channel** is chosen in Settings › Administration: `master` (stable) or `develop` (early
+bird); `python tools/update_suite.py channel develop` applies it to the repository. What to do after each version:
+[VERSION.md](VERSION.md).
 
-(ou `git pull --ff-only`). Le **canal** se choisit dans Paramètres › Maintenance : `master` (stable) ou `develop`
-(early bird) ; `python tools/update_suite.py channel develop` l'applique au dépôt. Installation par archive zip :
-télécharger la nouvelle archive et la décompresser par-dessus (le dossier `data/` n'est pas touché). Ce qu'il faut faire
-après chaque version : [VERSION.md](VERSION.md).
-
-Puis recharger les pages (Ctrl+F5 si une ancienne version reste affichée). Vos données (registres, sauvegarde locale,
-navigateur) ne sont pas touchées par une mise à jour du code.
+Then reload the pages (Ctrl+F5 if an old version stays on screen). Your data (registers, local backup, browser) is not
+touched by a code update.
 
 ## 8. Désinstallation
 

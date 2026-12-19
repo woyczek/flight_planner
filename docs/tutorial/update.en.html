@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update the suite on Windows, step by step</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Language</label><select id="lang" onchange="location.href=this.value"><option value="update.fr.html">Français</option><option value="update.en.html" selected>English</option><option value="update.de.html">Deutsch</option><option value="update.es.html">Español</option></select></div>
+<h1>Update the suite on Windows, step by step</h1>
+<p class="lead"><em><a href="update.fr.html">Version française</a> · <a href="update.de.html">Deutsch</a> · <a href="update.es.html">Español</a></em></p>
+<p>This page is for you if you installed the suite from a <code>.zip</code> file (the page <a href="installation.en.html">Install the suite on Windows</a>) and a newer file has come out. You need <strong>no account</strong> and you <strong>type no command</strong>. Each step is one thing to do. After it, the page tells you what you should see.</p>
+<nav class="toc"><strong>Contents</strong><ul><li><a href="#before-you-start-one-rule">Before you start: one rule</a></li><li><a href="#step-1-close-the-black-window">Step 1. Close the black window</a></li><li><a href="#step-2-download-the-new-file">Step 2. Download the new file</a></li><li><a href="#step-3-unzip-it-in-a-place-that-is-only-for-passing-through">Step 3. Unzip it, in a place that is only for passing through</a></li><li><a href="#step-4-copy-everything-that-is-inside-it-over-your-suite-folder">Step 4. Copy everything that is inside it over your suite folder</a></li><li><a href="#step-5-start-the-launcher-from-your-own-folder">Step 5. Start the launcher, from your own folder</a></li><li><a href="#step-6-check-the-version">Step 6. Check the version</a></li><li><a href="#afterwards">Afterwards</a></li><li><a href="#on-mac-or-linux-not-written-yet">On Mac or Linux (not written yet)</a></li></ul></nav>
+<h2 id="before-you-start-one-rule">Before you start: one rule</h2>
+<p><strong>Update the folder you already use. Never start from a new folder.</strong> The suite keeps what is yours (your keys, the devices you paired, your identity, your settings) in the folder you started it from, and not only in its <code>data/</code> folder. A launcher started from another folder finds none of it: it starts like a first installation, and you would pair your devices again.</p>
+<p><strong>If you have Git</strong> and the suite is a Git folder, you do not need this page: open <strong>Settings</strong>, group <strong>Administration</strong>, card <strong>Update the suite</strong>, choose the channel, click <strong>Check</strong>, then <strong>Update</strong>.</p>
+<p><em>Not replayed by a tester yet: this page is written from the code and from the way the archive is made. If a window of Windows says something else than what is described, tell us what it says.</em></p>
+<h2 id="step-1-close-the-black-window">Step 1. Close the black window</h2>
+<p>If the black window of the launcher is open, close it (the <strong>×</strong> at its top right). <strong>Closing this black window stops the suite</strong>, and that is what you want here: files cannot be replaced while the suite uses them.</p>
+<p><strong>You should see</strong> the black window disappear. Your browser may keep the suite's page open: leave it.</p>
+<h2 id="step-2-download-the-new-file">Step 2. Download the new file</h2>
+<p>Open the download page of the project, the one you were given, and click the file whose name starts with <code>xplane-web-suite-</code> and ends with <code>.zip</code>, as in step 1 of the installation. Its name holds the new version, for example <code>xplane-web-suite-6.0.0-alpha.8.zip</code>. <strong>Take this file, not the two called "Source code".</strong></p>
+<p><strong>You should see</strong> the file in your browser's list of downloads, most often in the <strong>Downloads</strong> folder.</p>
+<h2 id="step-3-unzip-it-in-a-place-that-is-only-for-passing-through">Step 3. Unzip it, in a place that is only for passing through</h2>
+<p>In <strong>Downloads</strong>, <strong>right-click</strong> the new zip file, choose <strong>Extract All…</strong>, then click <strong>Extract</strong>, as in step 2 of the installation.</p>
+<p><strong>You should see</strong> a new folder named after the new version (for example <code>xplane-web-suite-6.0.0-alpha.8</code>) open by itself, with files and folders inside (or a single folder of the same name: that is normal, step 4 says what to do with it). <strong>This new folder is only a place to pass through.</strong> Do not start the suite from it: you would be starting from a new folder, which is exactly what the rule above forbids.</p>
+<h2 id="step-4-copy-everything-that-is-inside-it-over-your-suite-folder">Step 4. Copy everything that is inside it over your suite folder</h2>
+<p>In the new folder, **you should see the file <code>lancer</code> in this window.<strong> If you see only one folder, open it: it is inside. Then press </strong>Ctrl + A<strong> (it selects everything), then </strong>Ctrl + C** (it copies).</p>
+<p>Then open the folder of your suite, the one where you double-click <code>lancer</code> to start the suite (the folder of step 3 of the installation, named after the old version). **You should see <code>lancer</code> here too.<strong> Click an empty place in it, then press </strong>Ctrl + V** (it pastes). If you do not see <code>lancer</code> here but a single folder, open it first.</p>
+<p>Windows will probably say that some files <strong>already exist</strong>. Choose the choice that <strong>replaces</strong> the files in the destination. Do not choose the one that skips them: you would keep the old version without knowing it.</p>
+<p><strong>Let the copy go to the end.</strong> If it stops before the end (a window closed, the computer went to sleep), start step 4 again from the beginning, in the same folder: copying the same files twice does no harm.</p>
+<p><strong>You should see</strong> the copy window end and disappear, and your suite folder still hold its files and folders.</p>
+<p><em>Not replayed by a tester yet: we have not recorded the exact words of the window of Windows on every version.</em></p>
+<h2 id="step-5-start-the-launcher-from-your-own-folder">Step 5. Start the launcher, from your own folder</h2>
+<p>In <strong>your suite folder</strong> (not in the new one), <strong>double-click</strong> the file called <code>lancer</code>, as in step 3 of the installation.</p>
+<p><strong>You should see</strong> the black window with its white lines, as the first time, then your browser opening the suite.</p>
+<h2 id="step-6-check-the-version">Step 6. Check the version</h2>
+<p>In the suite, open <strong>Settings</strong>, then the group <strong>About</strong>.</p>
+<p><strong>You should see</strong> a line that says <strong>Version</strong> followed by the number of the new version and its date. It is the number in the name of the file of step 2. If you see the old number, the files were not replaced: go back to step 1, and at step 4 choose the choice that replaces.</p>
+<p>If a note says <strong>"A new version of the app is ready"</strong>, click <strong>Reload</strong>. Your flight in progress and what is waiting to be written are kept.</p>
+<h2 id="afterwards">Afterwards</h2>
+<p>You may delete the new folder and the zip file: you do not need them any more. Your data is where it was.</p>
+<h2 id="on-mac-or-linux-not-written-yet">On Mac or Linux (not written yet)</h2>
+<p>On a Mac, <strong>do NOT copy the folders over with the Finder</strong>: it does not merge folders, « Replace » erases the whole destination folder, with what is yours inside it. The page for Mac is not written yet: ask us. On Linux, nobody has replayed it yet: ask us as well.</p>
+</main>
+</body>
+</html>

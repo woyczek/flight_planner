@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Suite unter Windows aktualisieren, Schritt für Schritt</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Sprache</label><select id="lang" onchange="location.href=this.value"><option value="update.fr.html">Français</option><option value="update.en.html">English</option><option value="update.de.html" selected>Deutsch</option><option value="update.es.html">Español</option></select></div>
+<h1>Die Suite unter Windows aktualisieren, Schritt für Schritt</h1>
+<p class="lead"><em><a href="update.fr.html">Version française</a> · <a href="update.en.html">English version</a> · <a href="update.es.html">Español</a></em></p>
+<p>Diese Seite ist für Sie, wenn Sie die Suite aus einer <code>.zip</code>-Datei installiert haben (die Seite <a href="installation.de.html">Die Suite unter Windows installieren</a>) und eine neuere Datei erschienen ist. Sie brauchen <strong>kein Konto</strong> und Sie <strong>tippen keinen Befehl</strong>. Jeder Schritt ist eine einzige Sache, die Sie tun. Danach sagt die Seite, was Sie sehen sollten.</p>
+<nav class="toc"><strong>Inhalt</strong><ul><li><a href="#bevor-sie-anfangen-eine-regel">Bevor Sie anfangen: eine Regel</a></li><li><a href="#schritt-1-das-schwarze-fenster-schlie-en">Schritt 1. Das schwarze Fenster schließen</a></li><li><a href="#schritt-2-die-neue-datei-herunterladen">Schritt 2. Die neue Datei herunterladen</a></li><li><a href="#schritt-3-sie-entpacken-an-einem-ort-der-nur-zum-durchgang-dient">Schritt 3. Sie entpacken, an einem Ort, der nur zum Durchgang dient</a></li><li><a href="#schritt-4-alles-was-darin-ist-über-ihren-suite-ordner-kopieren">Schritt 4. Alles, was darin ist, über Ihren Suite-Ordner kopieren</a></li><li><a href="#schritt-5-den-starter-aus-ihrem-eigenen-ordner-starten">Schritt 5. Den Starter aus Ihrem eigenen Ordner starten</a></li><li><a href="#schritt-6-die-version-prüfen">Schritt 6. Die Version prüfen</a></li><li><a href="#danach">Danach</a></li><li><a href="#auf-mac-oder-linux-noch-nicht-geschrieben">Auf Mac oder Linux (noch nicht geschrieben)</a></li></ul></nav>
+<h2 id="bevor-sie-anfangen-eine-regel">Bevor Sie anfangen: eine Regel</h2>
+<p><strong>Aktualisieren Sie den Ordner, den Sie schon benutzen. Beginnen Sie nie in einem neuen Ordner.</strong> Die Suite bewahrt auf, was Ihnen gehört (Ihre Schlüssel, die gekoppelten Geräte, Ihre Identität, Ihre Einstellungen), in dem Ordner, aus dem Sie sie gestartet haben, und nicht nur in ihrem Ordner <code>data/</code>. Ein Starter, der aus einem anderen Ordner läuft, findet davon nichts: Er beginnt wie bei einer ersten Installation, und Sie müssten Ihre Geräte neu koppeln.</p>
+<p><strong>Wenn Sie Git haben</strong> und die Suite ein Git-Ordner ist, brauchen Sie diese Seite nicht: Öffnen Sie <strong>Einstellungen</strong>, Gruppe <strong>Verwaltung</strong>, Karte <strong>Suite aktualisieren</strong>, wählen Sie den Kanal, klicken Sie auf <strong>Prüfen</strong>, dann auf <strong>Aktualisieren</strong>.</p>
+<p><em>Von keinem Tester bisher nachgespielt: Diese Seite ist nach dem Code und nach der Art geschrieben, wie das Archiv gebaut wird. Sagt ein Fenster von Windows etwas anderes als hier beschrieben, sagen Sie uns, was es sagt.</em></p>
+<h2 id="schritt-1-das-schwarze-fenster-schlie-en">Schritt 1. Das schwarze Fenster schließen</h2>
+<p>Ist das schwarze Fenster des Starters offen, schließen Sie es (das <strong>×</strong> oben rechts). <strong>Das Schließen dieses schwarzen Fensters beendet die Suite</strong>, und das wollen Sie hier: Dateien lassen sich nicht ersetzen, solange die Suite sie benutzt.</p>
+<p><strong>Sie sollten</strong> das schwarze Fenster verschwinden sehen. Ihr Browser darf die Seite der Suite offen lassen: Lassen Sie sie.</p>
+<h2 id="schritt-2-die-neue-datei-herunterladen">Schritt 2. Die neue Datei herunterladen</h2>
+<p>Öffnen Sie die Download-Seite des Projekts, die Sie bekommen haben, und klicken Sie auf die Datei, deren Name mit <code>xplane-web-suite-</code> beginnt und auf <code>.zip</code> endet, wie in Schritt 1 der Installation. Ihr Name enthält die neue Version, zum Beispiel <code>xplane-web-suite-6.0.0-alpha.8.zip</code>. <strong>Nehmen Sie diese Datei, nicht die beiden, die „Source code“ heißen.</strong></p>
+<p><strong>Sie sollten</strong> die Datei in der Liste der Downloads Ihres Browsers sehen, meistens im Ordner <strong>Downloads</strong>.</p>
+<h2 id="schritt-3-sie-entpacken-an-einem-ort-der-nur-zum-durchgang-dient">Schritt 3. Sie entpacken, an einem Ort, der nur zum Durchgang dient</h2>
+<p>Klicken Sie in <strong>Downloads</strong> mit der <strong>rechten Maustaste</strong> auf die neue Zip-Datei, wählen Sie <strong>Alle extrahieren …</strong> und klicken Sie auf <strong>Extrahieren</strong>, wie in Schritt 2 der Installation.</p>
+<p><strong>Sie sollten</strong> sehen, dass sich ein neuer Ordner, benannt nach der neuen Version (zum Beispiel <code>xplane-web-suite-6.0.0-alpha.8</code>), von selbst öffnet, mit Dateien und Ordnern darin (oder einem einzigen Ordner gleichen Namens: das ist normal, Schritt 4 sagt, was damit zu tun ist). <strong>Dieser neue Ordner dient nur zum Durchgang.</strong> Starten Sie die Suite nicht aus ihm: Sie würden in einem neuen Ordner beginnen, was die Regel oben verbietet.</p>
+<h2 id="schritt-4-alles-was-darin-ist-über-ihren-suite-ordner-kopieren">Schritt 4. Alles, was darin ist, über Ihren Suite-Ordner kopieren</h2>
+<p><strong>Sie sollten</strong> im neuen Ordner die Datei <code>lancer</code> in diesem Fenster sehen. Sehen Sie nur einen einzigen Ordner, öffnen Sie ihn: Sie ist darin. Drücken Sie dann <strong>Strg + A</strong> (es wählt alles aus), dann <strong>Strg + C</strong> (es kopiert).</p>
+<p>Öffnen Sie danach den Ordner Ihrer Suite, den, in dem Sie <code>lancer</code> doppelklicken, um sie zu starten (der Ordner aus Schritt 3 der Installation, benannt nach der alten Version). <strong>Sie sollten</strong> <code>lancer</code> auch hier sehen. Klicken Sie auf eine leere Stelle darin und drücken Sie <strong>Strg + V</strong> (es fügt ein). Sehen Sie hier <code>lancer</code> nicht, sondern einen einzigen Ordner, öffnen Sie diesen zuerst.</p>
+<p>Windows wird wahrscheinlich sagen, dass Dateien <strong>schon vorhanden</strong> sind. Wählen Sie die Möglichkeit, die die Dateien im Ziel <strong>ersetzt</strong>. Wählen Sie nicht die, die sie überspringt: Sie behielten die alte Version, ohne es zu wissen.</p>
+<p><strong>Lassen Sie das Kopieren bis zum Ende laufen.</strong> Bricht es vorher ab (ein Fenster geschlossen, der Computer im Ruhezustand), beginnen Sie Schritt 4 von vorn, im selben Ordner: Dieselben Dateien zweimal zu kopieren schadet nicht.</p>
+<p><strong>Sie sollten</strong> das Kopierfenster enden und verschwinden sehen, und Ihr Suite-Ordner enthält weiter seine Dateien und Ordner.</p>
+<p><em>Von keinem Tester bisher nachgespielt: Die genauen Worte des Windows-Fensters haben wir nicht auf jeder Version festgehalten.</em></p>
+<h2 id="schritt-5-den-starter-aus-ihrem-eigenen-ordner-starten">Schritt 5. Den Starter aus Ihrem eigenen Ordner starten</h2>
+<p>Doppelklicken Sie in <strong>Ihrem Suite-Ordner</strong> (nicht im neuen) auf die Datei <code>lancer</code>, wie in Schritt 3 der Installation.</p>
+<p><strong>Sie sollten</strong> das schwarze Fenster mit seinen weißen Zeilen sehen, wie beim ersten Mal, dann Ihren Browser, der die Suite öffnet.</p>
+<h2 id="schritt-6-die-version-prüfen">Schritt 6. Die Version prüfen</h2>
+<p>Öffnen Sie in der Suite <strong>Einstellungen</strong>, dann die Gruppe <strong>Über</strong>.</p>
+<p><strong>Sie sollten</strong> eine Zeile sehen, die <strong>Version</strong> sagt, gefolgt von der Nummer der neuen Version und ihrem Datum. Es ist die Nummer im Namen der Datei aus Schritt 2. Sehen Sie die alte Nummer, wurden die Dateien nicht ersetzt: Beginnen Sie wieder bei Schritt 1 und wählen Sie in Schritt 4 die Möglichkeit, die ersetzt.</p>
+<p>Sagt eine Meldung <strong>„Eine neue Version der App ist bereit“</strong>, klicken Sie auf <strong>Neu laden</strong>. Ihr laufender Flug und das, was auf das Schreiben wartet, bleiben erhalten.</p>
+<h2 id="danach">Danach</h2>
+<p>Sie dürfen den neuen Ordner und die Zip-Datei löschen: Sie brauchen sie nicht mehr. Ihre Daten liegen, wo sie lagen.</p>
+<h2 id="auf-mac-oder-linux-noch-nicht-geschrieben">Auf Mac oder Linux (noch nicht geschrieben)</h2>
+<p>Kopieren Sie auf einem Mac die Ordner <strong>NICHT</strong> mit dem Finder darüber: Er führt Ordner nicht zusammen, „Ersetzen“ löscht den gesamten Zielordner samt dem, was Ihnen gehört. Die Seite für Mac ist noch nicht geschrieben: Fragen Sie uns. Unter Linux hat es noch niemand nachgespielt: Fragen Sie uns ebenso.</p>
+</main>
+</body>
+</html>

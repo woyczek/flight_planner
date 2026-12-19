@@ -1,5 +1,5 @@
 """Pages HTML du tutoriel d'installation, produites depuis les fichiers Markdown (installation.fr.md, installation.en.md et, pour
-Mac et Linux, installation.mac-linux.fr.md, installation.mac-linux.en.md).
+Mac et Linux, installation.mac-linux.fr.md, installation.mac-linux.en.md ; la page de mise à jour : update.<langue>.md).
 Sous-ensemble Markdown pris en charge : titres, paragraphes, listes à puces et numérotées, tableaux, images seules sur leur ligne, blocs
 de code, citations (« > », avec ce qu'elles contiennent), gras, italique, code, liens. Relancer après une modification du Markdown :
     python docs/tutorial/build_html.py"""
@@ -52,13 +52,14 @@ def inline(s):
 
 def _link(m):
     text, url = m.group(1), m.group(2)
-    if re.match(r'installation(\.mac-linux)?\.(fr|en)\.md$', url):
+    if re.match(r'(installation(\.mac-linux)?|update)\.(fr|en|de|es)\.md$', url):
         url = url[:-3] + '.html'
     ext = url.startswith('http')
     return f'<a href="{html.escape(url, True)}"{" rel=\"noopener\"" if ext else ""}>{text}</a>'
 
 
 LANG = 'fr'
+LANG_LABEL = {'fr': 'Langue', 'en': 'Language', 'de': 'Sprache', 'es': 'Idioma'}
 
 
 def _fmt(s):
@@ -166,15 +167,16 @@ def convert(md):
 def page(md_path, lang, stem='installation'):
     title, toc, body = convert(open(md_path, encoding='utf-8').read())
     nav = '<nav class="toc"><strong>{}</strong><ul>{}</ul></nav>'.format(
-        'Sommaire' if lang == 'fr' else 'Contents',
+        {'fr': 'Sommaire', 'en': 'Contents', 'de': 'Inhalt', 'es': 'Contenido'}[lang],
         ''.join(f'<li><a href="#{sid}">{txt}</a></li>' for n, sid, txt in toc if n == 2))
     # sommaire après l'introduction (titre et ligne d'en-tête)
     k = next((j for j, b in enumerate(body) if b.startswith('<h2')), len(body))
     body = body[:k] + [nav] + body[k:]
     # menu de langue (en plus du lien de la ligne d'en-tête) : page de l'autre langue
     opts = ''.join(f'<option value="{stem}.{c}.html"{" selected" if c == lang else ""}>{n}</option>'
-                   for c, n in (('fr', 'Français'), ('en', 'English')))
-    bar = (f'<div class="langbar"><label for="lang">{"Langue" if lang == "fr" else "Language"}</label>'
+                   for c, n in (('fr', 'Français'), ('en', 'English'), ('de', 'Deutsch'), ('es', 'Español'))
+                   if os.path.exists(os.path.join(HERE, f'{stem}.{c}.md')))  # une langue dont la page n'est pas écrite n'est pas offerte
+    bar = (f'<div class="langbar"><label for="lang">{LANG_LABEL[lang]}</label>'
            f'<select id="lang" onchange="location.href=this.value">{opts}</select></div>')
     body = [bar] + body
     return (f'<!doctype html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
@@ -183,10 +185,12 @@ def page(md_path, lang, stem='installation'):
 
 
 if __name__ == '__main__':
-    for stem in ('installation', 'installation.mac-linux'):
-        for lang in ('fr', 'en'):
+    for stem in ('installation', 'installation.mac-linux', 'update'):
+        for lang in ('fr', 'en', 'de', 'es'):
             LANG = lang
             src = os.path.join(HERE, f'{stem}.{lang}.md')
+            if not os.path.exists(src):  # une langue dont la page n'est pas encore écrite
+                continue
             dst = os.path.join(HERE, f'{stem}.{lang}.html')
             open(dst, 'w', encoding='utf-8', newline='\n').write(page(src, lang, stem))
             print(dst)

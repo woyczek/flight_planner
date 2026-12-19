@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mettre à jour la suite sous Windows, pas à pas</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Langue</label><select id="lang" onchange="location.href=this.value"><option value="update.fr.html" selected>Français</option><option value="update.en.html">English</option><option value="update.de.html">Deutsch</option><option value="update.es.html">Español</option></select></div>
+<h1>Mettre à jour la suite sous Windows, pas à pas</h1>
+<p class="lead"><em><a href="update.en.html">English version</a> · <a href="update.de.html">Deutsch</a> · <a href="update.es.html">Español</a></em></p>
+<p>Cette page est pour vous si vous avez installé la suite depuis un fichier <code>.zip</code> (la page <a href="installation.fr.html">Installer la suite sous Windows</a>) et qu'un fichier plus récent est sorti. Il ne vous faut <strong>aucun compte</strong> et vous <strong>ne tapez aucune commande</strong>. Chaque étape est une seule chose à faire. Après elle, la page dit ce que vous devez voir.</p>
+<nav class="toc"><strong>Sommaire</strong><ul><li><a href="#avant-de-commencer-une-règle">Avant de commencer  une règle</a></li><li><a href="#étape-1-fermer-la-fenêtre-noire">Étape 1. Fermer la fenêtre noire</a></li><li><a href="#étape-2-télécharger-le-nouveau-fichier">Étape 2. Télécharger le nouveau fichier</a></li><li><a href="#étape-3-le-dézipper-dans-un-endroit-qui-ne-sert-qu-au-passage">Étape 3. Le dézipper, dans un endroit qui ne sert qu'au passage</a></li><li><a href="#étape-4-copier-tout-ce-qu-il-contient-par-dessus-votre-dossier-de-la-suite">Étape 4. Copier tout ce qu'il contient par-dessus votre dossier de la suite</a></li><li><a href="#étape-5-démarrer-le-lanceur-depuis-votre-propre-dossier">Étape 5. Démarrer le lanceur, depuis votre propre dossier</a></li><li><a href="#étape-6-vérifier-la-version">Étape 6. Vérifier la version</a></li><li><a href="#ensuite">Ensuite</a></li><li><a href="#sur-mac-ou-linux-pas-encore-écrit">Sur Mac ou Linux (pas encore écrit)</a></li></ul></nav>
+<h2 id="avant-de-commencer-une-règle">Avant de commencer  une règle</h2>
+<p><strong>Mettez à jour le dossier que vous utilisez déjà. Ne repartez jamais d'un nouveau dossier.</strong> La suite garde ce qui est à vous (vos clés, les appareils que vous avez appairés, votre identité, vos réglages) dans le dossier d'où vous l'avez lancée, et pas seulement dans son dossier <code>data/</code>. Un lanceur démarré depuis un autre dossier n'en retrouve rien  il démarre comme à une première installation, et il faudrait appairer vos appareils de nouveau.</p>
+<p><strong>Si vous avez Git</strong> et que la suite est un dossier Git, cette page ne vous est pas nécessaire  ouvrez <strong>Réglages</strong>, groupe <strong>Administration</strong>, carte <strong>Mise à jour de la suite</strong>, choisissez le canal, cliquez sur <strong>Vérifier</strong>, puis sur <strong>Mettre à jour</strong>.</p>
+<p><em>Pas encore rejoué par un testeur  cette page est écrite d'après le code et la façon dont l'archive est faite. Si une fenêtre de Windows dit autre chose que ce qui est décrit, dites-nous ce qu'elle dit.</em></p>
+<h2 id="étape-1-fermer-la-fenêtre-noire">Étape 1. Fermer la fenêtre noire</h2>
+<p>Si la fenêtre noire du lanceur est ouverte, fermez-la (la <strong>×</strong> en haut à droite). <strong>Fermer cette fenêtre noire arrête la suite</strong>, et c'est ce qu'il faut ici  on ne peut pas remplacer des fichiers pendant que la suite s'en sert.</p>
+<p><strong>Vous devez voir</strong> la fenêtre noire disparaître. Votre navigateur peut garder la page de la suite ouverte  laissez-la.</p>
+<h2 id="étape-2-télécharger-le-nouveau-fichier">Étape 2. Télécharger le nouveau fichier</h2>
+<p>Ouvrez la page de téléchargement du projet, celle qu'on vous a donnée, et cliquez sur le fichier dont le nom commence par <code>xplane-web-suite-</code> et finit par <code>.zip</code>, comme à l'étape 1 de l'installation. Son nom contient la nouvelle version, par exemple <code>xplane-web-suite-6.0.0-alpha.8.zip</code>. <strong>Prenez ce fichier, pas les deux appelés « Source code .</strong></p>
+<p><strong>Vous devez voir</strong> le fichier dans la liste des téléchargements de votre navigateur, le plus souvent dans le dossier <strong>Téléchargements</strong>.</p>
+<h2 id="étape-3-le-dézipper-dans-un-endroit-qui-ne-sert-qu-au-passage">Étape 3. Le dézipper, dans un endroit qui ne sert qu'au passage</h2>
+<p>Dans <strong>Téléchargements</strong>, faites un <strong>clic droit</strong> sur le nouveau fichier zip, choisissez <strong>Extraire tout…</strong>, puis cliquez sur <strong>Extraire</strong>, comme à l'étape 2 de l'installation.</p>
+<p><strong>Vous devez voir</strong> un nouveau dossier, nommé d'après la nouvelle version (par exemple <code>xplane-web-suite-6.0.0-alpha.8</code>), s'ouvrir tout seul, avec des fichiers et des dossiers dedans (ou un seul dossier du même nom  c'est normal, l'étape 4 dit quoi en faire). <strong>Ce nouveau dossier ne sert qu'au passage.</strong> Ne lancez pas la suite depuis lui  vous repartiriez d'un nouveau dossier, ce que la règle ci-dessus interdit.</p>
+<h2 id="étape-4-copier-tout-ce-qu-il-contient-par-dessus-votre-dossier-de-la-suite">Étape 4. Copier tout ce qu'il contient par-dessus votre dossier de la suite</h2>
+<p>Dans le nouveau dossier, **vous devez voir le fichier <code>lancer</code> dans cette fenêtre.<strong> Si vous ne voyez qu'un seul dossier, ouvrez-le  c'est dedans. Puis appuyez sur </strong>Ctrl + A<strong> (cela sélectionne tout), puis sur </strong>Ctrl + C** (cela copie).</p>
+<p>Ouvrez ensuite le dossier de votre suite, celui où vous double-cliquez sur <code>lancer</code> pour la démarrer (le dossier de l'étape 3 de l'installation, nommé d'après l'ancienne version). **Vous devez voir <code>lancer</code> ici aussi.<strong> Cliquez dans un endroit vide, puis appuyez sur </strong>Ctrl + V** (cela colle). Si vous ne voyez pas <code>lancer</code> ici mais un seul dossier, ouvrez-le d'abord.</p>
+<p>Windows dira probablement que des fichiers <strong>existent déjà</strong>. Choisissez le choix qui <strong>remplace</strong> les fichiers de la destination. Ne choisissez pas celui qui les ignore  vous garderiez l'ancienne version sans le savoir.</p>
+<p><strong>Laissez la copie aller jusqu'au bout.</strong> Si elle s'arrête avant la fin (une fenêtre fermée, l'ordinateur mis en veille), recommencez l'étape 4 depuis le début, dans le même dossier  copier deux fois les mêmes fichiers ne fait aucun mal.</p>
+<p><strong>Vous devez voir</strong> la fenêtre de copie se terminer et disparaître, et votre dossier de la suite contenir toujours ses fichiers et ses dossiers.</p>
+<p><em>Pas encore rejoué par un testeur  nous n'avons pas relevé les mots exacts de la fenêtre de Windows sur chaque version.</em></p>
+<h2 id="étape-5-démarrer-le-lanceur-depuis-votre-propre-dossier">Étape 5. Démarrer le lanceur, depuis votre propre dossier</h2>
+<p>Dans <strong>votre dossier de la suite</strong> (pas dans le nouveau), <strong>double-cliquez</strong> sur le fichier appelé <code>lancer</code>, comme à l'étape 3 de l'installation.</p>
+<p><strong>Vous devez voir</strong> la fenêtre noire avec ses lignes blanches, comme la première fois, puis votre navigateur ouvrir la suite.</p>
+<h2 id="étape-6-vérifier-la-version">Étape 6. Vérifier la version</h2>
+<p>Dans la suite, ouvrez <strong>Réglages</strong>, puis le groupe <strong>À propos</strong>.</p>
+<p><strong>Vous devez voir</strong> une ligne qui dit <strong>Version</strong>, suivie du numéro de la nouvelle version et de sa date. C'est le numéro du nom du fichier de l'étape 2. Si vous voyez l'ancien numéro, les fichiers n'ont pas été remplacés  reprenez à l'étape 1, et à l'étape 4 choisissez le choix qui remplace.</p>
+<p>Si une note dit <strong>« Nouvelle version de l’appli prête </strong>, cliquez sur <strong>Recharger</strong>. Votre vol en cours et ce qui attend d'être écrit sont gardés.</p>
+<h2 id="ensuite">Ensuite</h2>
+<p>Vous pouvez supprimer le nouveau dossier et le fichier zip  vous n'en avez plus besoin. Vos données sont là où elles étaient.</p>
+<h2 id="sur-mac-ou-linux-pas-encore-écrit">Sur Mac ou Linux (pas encore écrit)</h2>
+<p>Sur Mac, <strong>ne copiez PAS les dossiers par-dessus avec le Finder</strong>  il ne fusionne pas les dossiers, « Remplacer  efface le dossier de destination entier, avec ce qui est à vous dedans. La page pour Mac n'est pas encore écrite  demandez-nous. Sur Linux, personne ne l'a encore rejoué  demandez-nous de même.</p>
+</main>
+</body>
+</html>

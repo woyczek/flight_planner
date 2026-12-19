@@ -19772,6 +19772,42 @@ def a622(c):
     c.check_errors()
 
 
+@case('A624', 'The update tutorial: the steps are numbered 1…n with none missing, the French, English, German and Spanish pages have the same steps, every step says what one should see, no command-line block, the rule « the folder you already use, never a new one » is written, and the HTML pages are what the builder makes of the Markdown', 'A',
+      static=True, rule='19 Dec 2026 (the ergonomist, Relay, help.9, alpha 7: « une page « Mettre à jour » dans le tutoriel » ; le geste : arrêter le lanceur, prendre la nouvelle archive, la décompresser dans le MÊME dossier, relancer ; « ne jamais conseiller un nouveau dossier » ; la décompression doit aller jusqu\'au bout)')
+def a624(c):
+    tut = ROOT / 'docs' / 'tutorial'
+    spec = importlib.util.spec_from_file_location('build_html_u', tut / 'build_html.py')
+    bh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bh)
+    head = {'fr': r'^## Étape (\d+)\. ', 'en': r'^## Step (\d+)\. ', 'de': r'^## Schritt (\d+)\. ', 'es': r'^## Paso (\d+)\. '}
+    see = {'fr': 'Vous devez voir', 'en': 'You should see', 'de': 'Sie sollten', 'es': 'Debe ver'}
+    steps = {}
+    for lang in ('fr', 'en', 'de', 'es'):
+        md = (tut / f'update.{lang}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+        n = [int(m) for m in re.findall(head[lang], md, re.M)]
+        steps[lang] = n
+        c.eq(n, list(range(1, len(n) + 1)), f'update.{lang}: the steps are numbered 1…{len(n)}, none missing, none twice', what=f'{lang} numbering')
+        lacking = [int(m.group(1)) for part in re.split(r'(?m)^## ', md)[1:] for m in [re.match(r'(?:Étape|Step|Schritt|Paso) (\d+)\.', part)] if m and see[lang] not in part]
+        c.eq(lacking, [], f'update.{lang}: every step says what one should see', what=f'{lang} should-see')
+        c.ok('```' not in md, '', f'update.{lang}: no command-line block', what=f'{lang} no command')
+        c.ok('`data/`' in md and md.count('`lancer`') >= 2, '', f'update.{lang}: the rule of the folder names `data/` (what is kept outside it) and says where `lancer` is started from', what=f'{lang} folder rule')
+        # the folder-in-a-folder trap (the ergonomist, 19 Dec 2026): « Extract All » makes a folder named after the zip, the archive has its own head folder: one may face ONE folder and paste it whole into the suite, nothing replaced.
+        # Step 4 therefore names the file `lancer` as the landmark, in BOTH windows (the unzipped one before Ctrl+A, the suite's before Ctrl+V), and says what to do when only one folder shows.
+        part4 = next(part for part in re.split(r'(?m)^## ', md)[1:] if re.match(r'(?:Étape|Step|Schritt|Paso) 4\.', part))
+        before_copy, after_copy = re.split(r'(?:Ctrl|Strg) \+ C', part4, maxsplit=1)
+        before_paste = re.split(r'(?:Ctrl|Strg) \+ V', after_copy, maxsplit=1)[0]
+        c.ok('`lancer`' in before_copy and '`lancer`' in before_paste, '', f'update.{lang}: step 4 names `lancer` as the landmark before Ctrl+A in the new folder AND before Ctrl+V in the suite folder', what=f'{lang} landmark')
+        c.ok(before_copy.count('`lancer`') >= 1 and ('`lancer`' in re.split(r'(?:Ctrl|Strg) \+ A', before_copy, maxsplit=1)[0]), '', f'update.{lang}: the landmark comes first, before Ctrl+A', what=f'{lang} landmark first')
+        # Mac (the Finder does not merge folders: « Replace » erases the whole destination, what is the pilot's with it): the page gives no gesture for it, says not to, and says the page is not written
+        c.ok('Finder' in md and 'lancer.sh' not in md, '', f'update.{lang}: Mac: the page says not to copy over with the Finder and gives no gesture (no `sh lancer.sh`)', what=f'{lang} mac')
+        bh.LANG = lang
+        html = (tut / f'update.{lang}.html').read_text(encoding='utf-8').replace('\r\n', '\n')
+        c.ok(html == bh.page(str(tut / f'update.{lang}.md'), lang, 'update'), '', f'update.{lang}.html is the page the builder makes of the Markdown (python docs/tutorial/build_html.py)', what=f'{lang} html')
+    for lang in ('en', 'de', 'es'):
+        c.eq(steps['fr'], steps[lang], f'update: the {lang} page has the same steps as the French one', what=f'{lang} parity')
+    c.ok('update.en.md' in (ROOT / 'docs' / 'INSTALL.md').read_text(encoding='utf-8'), '', 'docs/INSTALL.md § 7 leads to the page', what='INSTALL link')
+
+
 @case('A603', 'Recette, tab « À trancher »: a question that has an answer is never « to decide » — its card says « Répondu le <date>, pas encore pris en compte » (the date in the form of the language, never ISO), the sentence under the title says how many answers wait (« 1 réponse pas encore prise en compte. », nothing when none) in place of « L\'ergonome lit vos réponses à chaque tour », the unanswered stay first, the tab keeps its own count, in the four languages; an answer given on this screen says it at once', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule="the ergonomist's rule of 14 Dec 2026, the user's word « pris en compte » (67 answers of the user had never been taken into account by the sessions, the oldest since 1 Dec; the page showed them as « Votre réponse : … » and the generator said « 54 points à trancher, 0 sans réponse »): nothing said that they waited for US; the question stays listed until the relay closes it, so an answer on a listed question is an answer not yet taken into account")

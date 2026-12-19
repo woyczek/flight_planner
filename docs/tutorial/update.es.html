@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actualizar la suite en Windows, paso a paso</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Idioma</label><select id="lang" onchange="location.href=this.value"><option value="update.fr.html">Français</option><option value="update.en.html">English</option><option value="update.de.html">Deutsch</option><option value="update.es.html" selected>Español</option></select></div>
+<h1>Actualizar la suite en Windows, paso a paso</h1>
+<p class="lead"><em><a href="update.fr.html">Version française</a> · <a href="update.en.html">English version</a> · <a href="update.de.html">Deutsch</a></em></p>
+<p>Esta página es para usted si instaló la suite desde un archivo <code>.zip</code> (la página <a href="installation.es.html">Instalar la suite en Windows</a>) y ha salido un archivo más reciente. No necesita <strong>ninguna cuenta</strong> y <strong>no escribe ningún comando</strong>. Cada paso es una sola cosa que hacer. Después, la página dice qué debe ver.</p>
+<nav class="toc"><strong>Contenido</strong><ul><li><a href="#antes-de-empezar-una-regla">Antes de empezar: una regla</a></li><li><a href="#paso-1-cerrar-la-ventana-negra">Paso 1. Cerrar la ventana negra</a></li><li><a href="#paso-2-descargar-el-archivo-nuevo">Paso 2. Descargar el archivo nuevo</a></li><li><a href="#paso-3-descomprimirlo-en-un-lugar-que-solo-sirve-de-paso">Paso 3. Descomprimirlo, en un lugar que solo sirve de paso</a></li><li><a href="#paso-4-copiar-todo-lo-que-contiene-encima-de-la-carpeta-de-su-suite">Paso 4. Copiar todo lo que contiene encima de la carpeta de su suite</a></li><li><a href="#paso-5-iniciar-el-lanzador-desde-su-propia-carpeta">Paso 5. Iniciar el lanzador, desde su propia carpeta</a></li><li><a href="#paso-6-comprobar-la-versión">Paso 6. Comprobar la versión</a></li><li><a href="#después">Después</a></li><li><a href="#en-mac-o-linux-aún-no-escrito">En Mac o Linux (aún no escrito)</a></li></ul></nav>
+<h2 id="antes-de-empezar-una-regla">Antes de empezar: una regla</h2>
+<p><strong>Actualice la carpeta que ya usa. No vuelva a empezar nunca desde una carpeta nueva.</strong> La suite guarda lo que es suyo (sus claves, los aparatos que emparejó, su identidad, sus ajustes) en la carpeta desde la que la inició, y no solo en su carpeta <code>data/</code>. Un lanzador iniciado desde otra carpeta no encuentra nada de eso: empieza como en una primera instalación y tendría que emparejar de nuevo sus aparatos.</p>
+<p><strong>Si tiene Git</strong> y la suite es una carpeta Git, no necesita esta página: abra <strong>Ajustes</strong>, grupo <strong>Administración</strong>, tarjeta <strong>Actualizar la suite</strong>, elija el canal, haga clic en <strong>Comprobar</strong> y luego en <strong>Actualizar</strong>.</p>
+<p><em>Aún no reproducido por un probador: esta página está escrita a partir del código y de la manera en que se hace el archivo. Si una ventana de Windows dice algo distinto de lo descrito, díganos qué dice.</em></p>
+<h2 id="paso-1-cerrar-la-ventana-negra">Paso 1. Cerrar la ventana negra</h2>
+<p>Si la ventana negra del lanzador está abierta, ciérrela (la <strong>×</strong> arriba a la derecha). <strong>Cerrar esta ventana negra detiene la suite</strong>, y es lo que hace falta aquí: no se pueden reemplazar archivos mientras la suite los usa.</p>
+<p><strong>Debe ver</strong> cómo desaparece la ventana negra. Su navegador puede mantener abierta la página de la suite: déjela.</p>
+<h2 id="paso-2-descargar-el-archivo-nuevo">Paso 2. Descargar el archivo nuevo</h2>
+<p>Abra la página de descarga del proyecto, la que le dieron, y haga clic en el archivo cuyo nombre empieza por <code>xplane-web-suite-</code> y termina en <code>.zip</code>, como en el paso 1 de la instalación. Su nombre contiene la versión nueva, por ejemplo <code>xplane-web-suite-6.0.0-alpha.8.zip</code>. <strong>Tome este archivo, no los dos llamados «Source code».</strong></p>
+<p><strong>Debe ver</strong> el archivo en la lista de descargas de su navegador, casi siempre en la carpeta <strong>Descargas</strong>.</p>
+<h2 id="paso-3-descomprimirlo-en-un-lugar-que-solo-sirve-de-paso">Paso 3. Descomprimirlo, en un lugar que solo sirve de paso</h2>
+<p>En <strong>Descargas</strong>, haga <strong>clic con el botón derecho</strong> en el archivo zip nuevo, elija <strong>Extraer todo…</strong> y haga clic en <strong>Extraer</strong>, como en el paso 2 de la instalación.</p>
+<p><strong>Debe ver</strong> cómo se abre sola una carpeta nueva, con el nombre de la versión nueva (por ejemplo <code>xplane-web-suite-6.0.0-alpha.8</code>), con archivos y carpetas dentro (o una sola carpeta con el mismo nombre: es normal, el paso 4 dice qué hacer con ella). <strong>Esta carpeta nueva solo sirve de paso.</strong> No inicie la suite desde ella: empezaría desde una carpeta nueva, que es lo que prohíbe la regla de arriba.</p>
+<h2 id="paso-4-copiar-todo-lo-que-contiene-encima-de-la-carpeta-de-su-suite">Paso 4. Copiar todo lo que contiene encima de la carpeta de su suite</h2>
+<p>En la carpeta nueva, **debe ver el archivo <code>lancer</code> en esta ventana.<strong> Si solo ve una carpeta, ábrala: está dentro. Después pulse </strong>Ctrl + A<strong> (selecciona todo) y </strong>Ctrl + C** (copia).</p>
+<p>Abra luego la carpeta de su suite, la del doble clic en <code>lancer</code> para iniciarla (la carpeta del paso 3 de la instalación, con el nombre de la versión antigua). **Debe ver <code>lancer</code> aquí también.<strong> Haga clic en un lugar vacío y pulse </strong>Ctrl + V** (pega). Si aquí no ve <code>lancer</code> sino una sola carpeta, ábrala primero.</p>
+<p>Windows dirá probablemente que algunos archivos <strong>ya existen</strong>. Elija la opción que <strong>reemplaza</strong> los archivos del destino. No elija la que los omite: conservaría la versión antigua sin saberlo.</p>
+<p><strong>Deje que la copia llegue hasta el final.</strong> Si se detiene antes (una ventana cerrada, el equipo en reposo), empiece de nuevo el paso 4 desde el principio, en la misma carpeta: copiar dos veces los mismos archivos no hace ningún daño.</p>
+<p><strong>Debe ver</strong> cómo termina y desaparece la ventana de copia, y su carpeta de la suite sigue con sus archivos y carpetas.</p>
+<p><em>Aún no reproducido por un probador: no hemos anotado las palabras exactas de la ventana de Windows en cada versión.</em></p>
+<h2 id="paso-5-iniciar-el-lanzador-desde-su-propia-carpeta">Paso 5. Iniciar el lanzador, desde su propia carpeta</h2>
+<p>En <strong>su carpeta de la suite</strong> (no en la nueva), haga <strong>doble clic</strong> en el archivo llamado <code>lancer</code>, como en el paso 3 de la instalación.</p>
+<p><strong>Debe ver</strong> la ventana negra con sus líneas blancas, como la primera vez, y luego su navegador abriendo la suite.</p>
+<h2 id="paso-6-comprobar-la-versión">Paso 6. Comprobar la versión</h2>
+<p>En la suite, abra <strong>Ajustes</strong> y luego el grupo <strong>Acerca de</strong>.</p>
+<p><strong>Debe ver</strong> una línea que dice <strong>Versión</strong>, seguida del número de la versión nueva y de su fecha. Es el número del nombre del archivo del paso 2. Si ve el número antiguo, los archivos no se reemplazaron: vuelva al paso 1 y, en el paso 4, elija la opción que reemplaza.</p>
+<p>Si una nota dice <strong>«Nueva versión de la aplicación lista»</strong>, haga clic en <strong>Recargar</strong>. Su vuelo en curso y lo que espera para escribirse se conservan.</p>
+<h2 id="después">Después</h2>
+<p>Puede borrar la carpeta nueva y el archivo zip: ya no los necesita. Sus datos están donde estaban.</p>
+<h2 id="en-mac-o-linux-aún-no-escrito">En Mac o Linux (aún no escrito)</h2>
+<p>En Mac, <strong>NO copie las carpetas encima con el Finder</strong>: no fusiona carpetas, «Reemplazar» borra toda la carpeta de destino, con lo que es suyo dentro. La página para Mac aún no está escrita: pregúntenos. En Linux nadie lo ha reproducido todavía: pregúntenos igualmente.</p>
+</main>
+</body>
+</html>
