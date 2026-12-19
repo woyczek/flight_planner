@@ -216,8 +216,9 @@ def _clicked(data, today, opened, out):
     return sorted([r for r in out if (r[0].split('/')[0], r[0].split('/')[2]) not in newer] + more)
 
 
-def path_of(data, rel):
-    return os.path.join(os.path.realpath(data), 'local', *rel.split('/'))
+def path_of(data, rel, root=None):
+    """The path of a chart of `rel`. `root`: the real path of the data folder, when the caller asks for many charts and has resolved it once (a loop of a call: the folder does not change during it; the check of the FILE, link or reparse point, is `A._lstat_file`'s, chart by chart)."""
+    return os.path.join(root if root is not None else os.path.realpath(data), 'local', *rel.split('/'))
 
 
 def _digest(path, known):
@@ -566,7 +567,7 @@ def state(data, today):
     with charts left to read, `complete` when every chart on the disk is read; at most MAX_STATE_AERODROMES aerodromes."""
     counts = A.Counts()
     man = read_manifest(data)
-    tp = tool_print()
+    tp, root = tool_print(), os.path.realpath(data)
     on_disk = done = cal = atlas = stale = 0
     cycles, by, vac_at = set(), {}, set()
     for rel, icao, kind, _title in listing(data, today, counts):
@@ -576,7 +577,7 @@ def state(data, today):
         atlas += kind == 'VAC' and rel.startswith('vac/')
         cycles.add(rel.split('/')[1])
         f = man['files'].get(rel)
-        st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if f else None
+        st = A._lstat_file(path_of(data, rel, root), A.MAX_ORIGINAL) if f else None
         recorded = man['read'].get(f['sha256']) if st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None      # the file is the one that was read, by SOME readers
         r = recorded if recorded is not None and current(man, recorded, tp) else None
         if r is not None:

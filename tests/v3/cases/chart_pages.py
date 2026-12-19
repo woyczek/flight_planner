@@ -9854,3 +9854,54 @@ def k2030(c):
         K._QUEUE['thread'] = None
         K._LAST.clear()
         d.close()
+
+
+@case('K2031', 'The real path of the data folder is resolved ONCE per call, never once per chart (Optimisation, 19 Dec 2026: 7 125 `realpath` for 725 charts, 0.95 s of the card of the Map): `path_of(data, rel, root)` joins on the root it is given; `state`, `unread_files`, `chart_keep.state` and the witness resolve it once; '
+      'the check of the FILE (link, junction, reparse point) stays `_lstat_file`\'s, chart by chart, and a chart that is a link is still refused', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Optimisation (19 Dec 2026): the root does not change during a call, the guard of the file is not the root's realpath; invented data")
+def k2031(c):
+    _mod()
+    import chart_keep as K
+    import aero_charts as A
+    L = _local()
+    K._LAST.clear()
+    K._QUEUE['thread'] = None
+    d = Data()
+    real = os.path.realpath
+    calls = []
+    try:
+        _local_tree(d, '2026-11-26')
+        for n in range(12):
+            d.write_bytes(('local', 'eaip', '2026-11-26', f'AD_2_LFZZ_IAC_RWY{10 + n}_FNA_ILS_Z.pdf'), _blank_pdf(1, f'many{n}'))
+        today = '2026-12-14'
+        A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o}, 'geometry': {}, 'counts': []}, auto=lambda o, cancelled: ({}, []))
+        before = (K.state(d.root, today), L.state(d.root, today), K.unread_files(d.root, today))
+
+        def counting(p, *a, **k):
+            import traceback
+            calls.append(traceback.extract_stack(limit=3)[0].name)
+            return real(p, *a, **k)
+        os.path.realpath = counting
+        try:
+            after = (K.state(d.root, today), L.state(d.root, today), K.unread_files(d.root, today))
+            n_all, by_name = len(calls), list(calls)
+            del calls[:]
+            L.state(d.root, today)
+            n_local = len(calls)
+            del calls[:]
+            K.unread_files(d.root, today)
+            n_unread = len(calls)
+        finally:
+            os.path.realpath = real
+        c.eq(before, after, 'the answers are the same', what='same')
+        named = __import__('collections').Counter(by_name)
+        c.ok(named['state'] <= 6 and named['unread_files'] <= 6, str((n_local, n_unread, n_all, named)), 'the real path of the root is resolved a bounded number of times by `state` and by the list of the charts not read, not once per chart (13 charts here: 33 and 34 before)', what='bounded')
+        root = real(d.root)
+        rel = 'eaip/2026-11-26/AD_2_LFZZ_IAC_RWY10_FNA_ILS_Z.pdf'
+        c.eq((L.path_of(d.root, rel), L.path_of(d.root, rel, root)), (os.path.join(root, 'local', *rel.split('/')),) * 2, '`path_of` with a root joins on it; without, as before', what='path_of')
+        c.eq(A._lstat_file(L.path_of(d.root, rel, root), A.MAX_ORIGINAL) is not None, True, 'the file is a real file: seen', what='file')
+    finally:
+        os.path.realpath = real
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        d.close()

@@ -593,13 +593,13 @@ def fails(data):
 
 def _witness(data, originals):
     """{ sha256: path } of ONE chart, not among `originals`, that the current readers have already read and that is still the same file: the largest, the closest to a real load. {} when none."""
-    man, tool = L.read_manifest(data), L.tool_print()
+    man, tool, root = L.read_manifest(data), L.tool_print(), os.path.realpath(data)
     known = []
     for rel, f in man['files'].items():
         if f['sha256'] in man['read'] and f['sha256'] not in originals and L.current(man, man['read'][f['sha256']], tool):
-            st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL)
+            st = A._lstat_file(L.path_of(data, rel, root), A.MAX_ORIGINAL)
             if st is not None and st.st_size == f['size']:
-                known.append((f['size'], f['sha256'], L.path_of(data, rel)))
+                known.append((f['size'], f['sha256'], L.path_of(data, rel, root)))
     return {max(known)[1]: max(known)[2]} if known else {}
 
 
@@ -633,14 +633,14 @@ def unread_files(data, today):
     """The charts of this workstation that no current reader has read, ONE list for the card of the Map, the page « Planches » and the line of « Données » (the ergonomist, 19 Dec 2026): ([{ icao, kind, cycle, why }], cut).
     `why`, a closed list: `reading` (a read of the clicks is queued or under way), `no-library` (the last read found no PDF library), `failed` (the same PDF failed STRIKES times), `unread` (a file that came another
     way than a click, or whose failure was forgotten at the restart). A chart read by older readers is NOT here: it is read and served, counted `stale`, and read again when it is opened again. No path, no file name."""
-    man = L.read_manifest(data)
+    man, root = L.read_manifest(data), os.path.realpath(data)
     gone = {s for s, n in fails(data).items() if n >= STRIKES}
     waiting = _QUEUE['thread'] is not None
     wanted = set(unread(data, today)) if waiting else set()
     out, cut = [], 0
     for rel, icao, kind, _title in L.listing(data, today, A.Counts()):
         f = man['files'].get(rel)
-        st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL) if f else None
+        st = A._lstat_file(L.path_of(data, rel, root), A.MAX_ORIGINAL) if f else None
         r = man['read'].get(f['sha256']) if st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None
         if r is not None:
             continue
@@ -666,11 +666,11 @@ def state(data, today):
     if not got.get('ok') or not gone and 'unread' not in got['aerodromes'].values():
         return got
     man = L.read_manifest(data)
-    same = man['tool'] == L.tool_print()
+    same, root = man['tool'] == L.tool_print(), os.path.realpath(data)
     by, out, todo, atlas = {}, {}, {}, 0
     for rel, icao, _kind, title in L.listing(data, today, A.Counts()):
         f = man['files'].get(rel)
-        st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL) if f else None
+        st = A._lstat_file(L.path_of(data, rel, root), A.MAX_ORIGINAL) if f else None
         mine = st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns
         read = man['read'].get(f['sha256']) if mine else None
         if mine and read is None and f['sha256'] in gone:
