@@ -400,12 +400,15 @@ def unread(data, today=None):
 
 
 def on_disk_unread(data, today, man):
-    """The charts of this workstation that no reader has read, by any way they came (a click, « Données », the eAIP package): their paths under data/local/, the same test as `unread_files`."""
-    root, out = os.path.realpath(data), []
-    for rel, _icao, _kind, _title in L.listing(data, today, A.Counts()):
+    """The charts of this workstation that no reader has read, by any way they came (a click, « Données », the eAIP package), and those read by the CURRENT readers but without what the Map needs of them
+    (`incomplete`: the box of a page, the automatic calage and the circuits of a VAC, the calage of a procedure chart: a build that was stopped leaves such reads, and a VAC without them has no hand and no
+    track): their paths under data/local/. A chart read by OLDER readers stays for « Mettre à jour » and for its own opening."""
+    root, out, tool = os.path.realpath(data), [], L.tool_print()
+    for rel, _icao, kind, _title in L.listing(data, today, A.Counts()):
         f = man['files'].get(rel)
         st = A._lstat_file(L.path_of(data, rel, root), A.MAX_ORIGINAL) if f else None
-        if f is None or st is None or f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns or man['read'].get(f['sha256']) is None:
+        r = man['read'].get(f['sha256']) if f is not None and st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None
+        if r is None or L.current(man, r, tool) and incomplete(kind, r):
             out.append(rel)
     return out
 
