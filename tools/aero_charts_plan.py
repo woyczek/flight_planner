@@ -40,6 +40,15 @@ def check_dropped(f, refused, maximum=8):
         raise refused('bad-value')
 
 
+def check_tried(t, refused, need, maximum):
+    """The optional `tried` of a page left without a calage after the NAMED POINTS were tried and were too few: { n: the symbols recognised on the page, need: how many the fit needs, close: whether the ones found are too close together }.
+    `need` is the one of the code (tools/iac_graticule.py POINTS_MIN), `n` below it or `close` true (enough of them, but a cluster fixes neither the scale nor the turn)."""
+    if not isinstance(t, dict) or set(t) != {'n', 'need', 'close'} or type(t['n']) is not int or not 0 <= t['n'] <= maximum or t['need'] != need or type(t['close']) is not bool:
+        raise refused('bad-value')
+    if t['close'] != (t['n'] >= need):
+        raise refused('bad-value')
+
+
 def check(e, refused, number, limit):
     """Raises `refused(code)` for an entry `e` (its shape already closed) whose sheet fields are not the contract's: `drawing` and `drawingBox` together, a sheet of the list on a VAC, a box of some extent, a calage with
     no `blank` and whose box is the plan's frame, the thresholds and `no-thresholds` on a plan only, and no cause but the two of a plan."""

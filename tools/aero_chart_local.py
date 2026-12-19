@@ -446,7 +446,11 @@ def check_iac(v):
         raise A.Refused('bad-shape')
     seen = set()
     for p in v['pages']:
-        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale', 'dropped', 'droppedWhy'))
+        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale', 'dropped', 'droppedWhy', 'tried'))
+        if 'tried' in p:      # the points were tried and were too few, on a page left without a calage by the graticule
+            if p['cal'] is not None or p['why'] not in iac_graticule.GRID_OPEN:
+                raise A.Refused('bad-value')
+            A.PLAN.check_tried(p['tried'], A.Refused, iac_graticule.POINTS_MIN, iac_graticule.MAX_FIXES)
         if 'scale' in p:      # the scale printed on the page (iac_graticule.printed_scale)
             A._int(p['scale'], iac_graticule.SCALE_RANGE[0], iac_graticule.SCALE_RANGE[1])
         A._int(p['on'], 0, iac_graticule.MAX_FIXES)
@@ -1058,13 +1062,17 @@ def iac_page(number, doc, points, arp, matches=None):
         rec['why'] = 'zone-not-read'      # another State's aerodrome: the position is not looked for in the zone of the SIA base, which says nothing of whether the base knows it
     elif cal is None and why in G.GRID_OPEN and matches == 'unreadable':
         rec['why'] = 'base-unreadable'      # the base of the points is there and refused (too large, not readable): the cause says it, the page is not left to fail without a word
-    elif cal is None and why in G.GRID_OPEN and matches:
+    elif cal is None and why in G.GRID_OPEN and why != 'no-position' and isinstance(matches, dict) and not matches:      # (`no-position`: the grid cannot even say its hemisphere; that cause is the one to say)
+        rec['why'] = 'no-points'      # the base of this workstation holds NO point of this aerodrome: its own cause, with its own way out (import the zone in « Données »), never « too few points »
+    elif cal is None and why in G.GRID_OPEN and isinstance(matches, dict) and matches:      # (a word, `foreign` or `unreadable`, is not a set of points: the points were not tried)
         pcal, pwhy, facts = G.fit_points(doc, matches)
         if pcal is not None and (pcal['lon'][1] == pcal['lon'][3] or pcal['lat'][1] == pcal['lat'][3]):
             pcal, pwhy = None, 'points-disagree'
         if pcal is not None:
             rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias', 'dropped', 'droppedWhy') if k in facts})
-        elif pwhy != 'few':
+        elif pwhy == 'few':
+            rec['tried'] = {'n': facts['n'], 'need': G.POINTS_MIN, 'close': bool(facts.get('close'))}      # the second attempt is said beside the cause of the grid: how many symbols were recognised, how many the fit needs (a similitude has four unknowns: two points carry it, the third controls it) and whether they are too close together
+        else:
             rec['why'] = pwhy
             if pwhy in ('scale-break', 'points-disagree') and 'dropped' in facts:
                 rec.update(dropped=facts['dropped'], droppedWhy=facts['droppedWhy'])      # which symbols were left out and why: the owner reads which points not to take for a hand calage
@@ -1183,7 +1191,7 @@ def entries(rows, read, frames, runways=None, whys=None):
                         e['facts'] = a['facts']
             elif a and kind in IAC_KINDS:
                 e['why'] = a['why']
-                for k in ('dropped', 'droppedWhy'):
+                for k in ('dropped', 'droppedWhy', 'tried'):
                     if k in a:
                         e[k] = a[k]
             out.append(e)

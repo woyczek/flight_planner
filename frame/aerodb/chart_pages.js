@@ -21,7 +21,7 @@
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
     CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break',
       'not-to-scale',
-      'base-unreadable', 'zone-not-read', 'no-thresholds'
+      'base-unreadable', 'zone-not-read', 'no-thresholds', 'no-points'
     ],
     HOW = {
       automatic_graticule_fit: 'graticule',
@@ -970,15 +970,15 @@
   const Q_STATUSES = ['pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'],
     Q_JUDGED = ['pending', 'verified', 'refused'], // les statuts d'une carte qui porte un calage et sa méthode
     Q_METHODS = ['publisher', 'grid', 'manual', 'points', 'runway'],
-    Q_CAUSES = ['base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'not-to-scale',
-      'points-disagree', 'scale-break',
-      'skewed-graduations', 'zone-not-read', 'no-thresholds'
+    Q_CAUSES = ['base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'not-to-scale',
+      'points-disagree',
+      'scale-break', 'skewed-graduations', 'zone-not-read', 'no-thresholds'
     ],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
-      'tracksNotApplied', 'control', 'dropped', 'droppedWhy'
+      'tracksNotApplied', 'control', 'dropped', 'droppedWhy', 'tried'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1050,6 +1050,7 @@
           Object.keys(c.droppedWhy).sort().join() === [...n].sort().join() && Object.values(c.droppedWhy).every(w => w ===
             'scale-break' || w === 'contradicts'))) return null;
     }
+    if (own(c, 'tried') && !window.AeroDBChartUnread?.triedOk(c, Q_CAUSES)) return null; // les points nommés essayés, trop peu
     if (own(c, 'print') && (typeof c.print !== 'string' || !SHA.test(c.print))) return null;
     if (own(c, 'verdictAt') && (typeof c.verdictAt !== 'string' || !BUILT.test(c.verdictAt))) return null;
     if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map' || c.cause ===
@@ -1454,7 +1455,6 @@
 
   /** La taille de l'original d'une page superposable déjà rendue par link() (l'index), 0 sinon. */
   const bound = (sha256, page) => DRAWN.get(`${sha256}:${page}`) || QUEUED.get(`${sha256}:${page}`) || 0;
-
   const once = (k, f) => window.AeroDBChartFlight ? window.AeroDBChartFlight.flight.once(k, f) : f();
   window.AeroDBChartPages = {
     GENRES,

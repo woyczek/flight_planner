@@ -4493,7 +4493,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5521,7 +5521,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -5737,7 +5737,7 @@ def k1832(c):
     c.ok(got6[1] == 'points-disagree' and time.monotonic() - began < 2.0, str((got6[1], time.monotonic() - began)), 'six hundred named symbols that contradict each other: `points-disagree`, with no search (more than twenty-four), in a moment: the time of the child is not lost', what='crowd')
     c.eq(G.fit_points(doc, dict(wrong, CCCCC=(lon_c - 0.1, lat_c)))[1], 'points-disagree', 'two of four contradict: no majority, no calage: `points-disagree`', what='two off')
     c.eq(G.fit_points(doc, {n: (m[0] * 0.01 + 1.5, m[1] * 0.01 + 48.0) for n, m in matches.items()})[1], 'points-disagree', 'a scale that no chart has: `points-disagree`', what='no scale')
-    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'not-to-scale', 'points-disagree', 'scale-break', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')
+    c.eq(sorted(G.WHY_POINTS), ['base-unreadable', 'no-points', 'not-to-scale', 'points-disagree', 'scale-break', 'zone-not-read'], 'the causes of the points: the points disagree, the chart says it is not to scale, the base of the points is there and refused, the zone of the aerodrome is not read; a turn is never a cause (the four corners carry it)', what='causes')
     # the stored page: the grid fails, the points calibrate; the record says how and on what
     rec = L.iac_page(1, doc, {}, None, matches)
     c.eq((rec['by'], rec['why'], rec['on'], rec['cal'] is not None, sorted(rec['facts'])), ('points', None, 4, True, ['bias', 'metres', 'miss', 'turn']), 'a page without a graduated frame: calibrated by the points, `by: points`, `on` four, the facts beside it', what='page')
@@ -9723,3 +9723,80 @@ def k2021(c):
         c.eq((len(calls), naps), (3, [5, 5, 5]), 'a start held for the update of the suite is only « not now »: the thread waits', what='held')
     finally:
         d.close()
+
+
+@case('K2022', 'A page that no calage takes says what was TRIED (the ergonomist, 19 Dec 2026, LFLX): the cause of the grid and, beside it, the named points: `tried: { n, need, close }` (the symbols recognised, how many the fit needs, whether they are too close '
+      'together); a base of the workstation with NO point of the aerodrome is its own cause `no-points`, never « too few points »; a page the points were not tried on (foreign zone, base unreadable, hemisphere unknown) has none; '
+      'the record, the entry, the card of the queue and the page keep it, and refuse a false one', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026): « Graduations insuffisantes » alone, when the points were not tried or were tried, is a false cause; `need` is the number the calculation needs, not a convention; invented data")
+def k2022(c):
+    import math
+    import shutil
+    import subprocess
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    import aero_chart_local as L
+    import aero_charts_plan as PL
+    import charts_queue as Q
+    metres, turn, lon_c, lat_c = 40.0, 30.0, 1.5, 48.6667
+    k = math.cos(math.radians(lat_c))
+    a = metres * complex(math.cos(math.radians(turn)), math.sin(math.radians(turn)))
+
+    def truth(x, y):
+        z = a * complex(x - 300.0, -(y - 350.0))
+        return (lon_c + z.real / (k * G.M_PER_DEG), lat_c + z.imag / G.M_PER_DEG)
+
+    def page(at):
+        return G.read(_graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for x, y in at.values()], names=[(n, x, y + 14) for n, (x, y) in at.items()]))
+    far = {'AAAAA': (150, 250), 'BBBBB': (250, 450), 'CCCCC': (450, 300), 'DDDDD': (400, 480)}
+    near = {'AAAAA': (300, 350), 'BBBBB': (340, 350), 'CCCCC': (300, 390)}
+    known = lambda at: {n: truth(*p) for n, p in at.items()}
+    two = L.iac_page(1, page({n: far[n] for n in ('AAAAA', 'BBBBB')}), {}, None, known(far))
+    c.eq((two['why'], two['cal'], two['tried']), ('few-graduations', None, {'n': 2, 'need': G.POINTS_MIN, 'close': False}),
+         'two symbols recognised: the cause of the grid, and beside it what the points found: 2 of the 3 that the fit needs', what='few')
+    close = L.iac_page(1, page(near), {}, None, known(near))
+    c.eq((close['why'], close['tried']), ('few-graduations', {'n': 3, 'need': 3, 'close': True}), 'three symbols, enough in number but within a few points of each other: `close`, the words say « too close », never « too few »', what='close')
+    c.eq(G.POINTS_MIN, 3, 'the number that the fit needs: a similitude has four unknowns, two points carry it, the third controls it', what='need')
+    none = L.iac_page(1, page(far), {}, None, {})
+    c.eq((none['why'], 'tried' in none, none['cal']), ('no-points', False, None), 'a base with NO point of the aerodrome: its own cause `no-points`, nothing tried (the way out is to import the zone in « Données »)', what='no points')
+    for why_, m in (('few-graduations', 'foreign'), ('base-unreadable', 'unreadable')):
+        r = L.iac_page(1, page(far), {}, None, m)
+        c.eq((r['why'], 'tried' in r), (why_, False), f'{m}: the points were not tried, said as before', what=m)
+    c.eq('tried' in L.iac_page(1, page(far), {}, None, known(far)), False, 'four points that fit: a calage, nothing to say beside it', what='fits')
+    c.eq(L.iac_page(1, page(far), {}, None, None)['why'], 'few-graduations', 'no match given at all (an older chain): the cause of the grid, nothing invented', what='none given')
+    # the stored record, the entry and the card
+    L.check_iac({'sig': '0' * 16, 'pages': [two, {**close, 'page': 2}]})
+    L.check_iac({'sig': '0' * 16, 'pages': [none]})
+    for label, bad in (('enough symbols and not close', {'n': 4, 'need': 3, 'close': False}), ('n below need and not close', {'n': 2, 'need': 3, 'close': True}), ('need not the code\'s', {'n': 2, 'need': 2, 'close': False}), ('a key more', {'n': 2, 'need': 3, 'close': False, 'x': 1}),
+                       ('close not a boolean', {'n': 2, 'need': 3, 'close': 0}), ('n a string', {'n': '2', 'need': 3, 'close': False}), ('n negative', {'n': -1, 'need': 3, 'close': False})):
+        refused = None
+        try:
+            L.check_iac({'sig': '0' * 16, 'pages': [{**two, 'tried': bad}]})
+        except Exception as e:  # noqa: BLE001
+            refused = type(e).__name__
+        c.eq(refused, 'Refused', f'a false `tried` is refused: {label}', what=label)
+    refused = None
+    try:
+        L.check_iac({'sig': '0' * 16, 'pages': [{**two, 'why': 'points-disagree'}]})
+    except Exception as e:  # noqa: BLE001
+        refused = type(e).__name__
+    c.eq(refused, 'Refused', '`tried` on a page whose cause is not one of the grid is refused', what='other cause')
+    e = {'sha256': sha('SID'), 'page': 1, 'aerodrome': 'LFZZ', 'genres': ['SID'], 'title': 'T', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-12-03', 'georef': None, 'why': 'few-graduations', 'tried': two['tried']}
+    _mod().check_entry(e)
+    cd = Q.card(e)
+    c.eq((cd['status'], cd['cause'], cd['tried']), ('uncalibrated', 'few-graduations', two['tried']), 'the card of the queue carries the cause of the grid and what the points found', what='card')
+    en = {k_: v for k_, v in e.items() if k_ != 'tried'}
+    en['why'] = 'no-points'
+    _mod().check_entry(en)
+    c.eq((Q.card(en)['cause'], 'tried' in Q.card(en)), ('no-points', False), 'the card says `no-points` as a cause of its own', what='card no-points')
+    manual = Q.card(e, v={'verdict': 'not-a-map', 'at': '2026-12-15T10:00:00Z'})
+    c.eq('tried' in manual, False, 'a page that the owner judged is no longer described by what was tried', what='judged')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;const ok={georef:null,cause:'few-graduations',tried:{n:2,need:3,close:false}};const C=['few-graduations','no-points'];"
+              "process.stdout.write(JSON.stringify([U.triedOk(ok,C),U.triedOk({...ok,tried:{n:3,need:3,close:true}},C),U.triedOk({...ok,tried:{n:3,need:3,close:false}},C),U.triedOk({...ok,tried:{n:2,need:3,close:false,x:1}},C),"
+              "U.triedOk({...ok,tried:{n:2,need:4,close:false}},C),U.triedOk({...ok,georef:{}},C),U.triedOk({...ok,cause:'verified'},C),U.triedOk({...ok,tried:null},C),U.triedOk({...ok,tried:{n:'2',need:3,close:false}},C)]));")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    c.eq(json.loads(run.stdout), [True, True, False, False, False, False, False, False, False], 'the page accepts a `tried` of the closed shape on a page with no calage and a cause, and nothing else', what='page')

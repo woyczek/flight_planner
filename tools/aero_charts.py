@@ -68,7 +68,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds', 'no-points')      # why an approach chart has no calage (tools/iac_graticule.py WHY)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -221,11 +221,16 @@ def union_genres(a, b):
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'drawing', 'drawingBox', 'dropped', 'droppedWhy'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'drawing', 'drawingBox', 'dropped', 'droppedWhy', 'tried'))
     if 'scale' in e:                     # the scale printed on the page: a fact, the starting size of a hand calage (500 to 2 000 000)
         _int(e['scale'], 500, 2_000_000)
     if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
         raise Refused('bad-value')       # the closed cause, on a page without a calage only
+    if 'tried' in e:      # the named points were tried and were too few, beside the cause of the grid (tools/aero_charts_plan.py check_tried)
+        import iac_graticule
+        if e['georef'] is not None or e.get('why') not in iac_graticule.GRID_OPEN:
+            raise Refused('bad-value')
+        PLAN.check_tried(e['tried'], Refused, iac_graticule.POINTS_MIN, iac_graticule.MAX_FIXES)
     if 'dropped' in e or 'droppedWhy' in e:      # the symbols left out of the fit by the named points, on a page that has no calage (the calage has them in its `facts`): the owner reads which not to take for a hand calage
         if e['georef'] is not None or e.get('why') not in ('scale-break', 'points-disagree'):
             raise Refused('bad-value')

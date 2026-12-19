@@ -96,8 +96,18 @@
       await sleep(WAIT_MS);
     }
   }
+  /** Le champ `tried` de la carte `c` de la file (non calée, d'une des causes `causes`) : les points nommés ont été essayés, en trop petit nombre : { n: les symboles reconnus sur la carte, need: ce qu'exige le calcul
+   *  (une similitude a quatre inconnues : deux points la portent, le troisième la contrôle ; tools/iac_graticule.py POINTS_MIN = 3), close: vrai quand ils sont assez nombreux mais trop rapprochés pour fixer l'échelle
+   *  et la rotation (POINTS_SPAN_PT = 80 pt : un amas ne les fixe pas) }. */
+  function triedOk(c, causes) {
+    const t = c.tried;
+    return c.georef === null && causes.includes(c.cause) && plain(t) && Object.keys(t).sort().join() === 'close,n,need' && Number
+      .isInteger(t.n) && t.n >= 0 && t.n <= 100 && t.need === 3 &&
+      typeof t.close === 'boolean' && t.close === (t.n >= t.need);
+  }
   window.AeroDBChartUnread = {
     of,
-    retry
+    retry,
+    triedOk
   };
 })();

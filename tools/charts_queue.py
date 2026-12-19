@@ -29,7 +29,7 @@ import charts_tracks as CT
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'scale-break': 'scale-break', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'zone-not-read': 'zone-not-read', 'no-thresholds': 'no-thresholds'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'scale-break': 'scale-break', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'no-points': 'no-points', 'zone-not-read': 'zone-not-read', 'no-thresholds': 'no-thresholds'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 POINTS = 'automatic_points_fit'      # the calage by the named points: its own method, `points`, beside `grid` and `manual`
 RUNWAY = 'automatic_runway_thresholds'      # the calage of the plan under a VAC by the thresholds of a runway (SOG-0947): its own method, `runway`
@@ -157,22 +157,24 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
             out['cause'] = cause
         if 'dropped' in e:
             out['dropped'], out['droppedWhy'] = e['dropped'], e['droppedWhy']      # a page with no calage: the symbols left out and why (which points not to take for a hand calage)
+        if 'tried' in e:
+            out['tried'] = e['tried']      # the named points were tried beside the cause of the grid: { n recognised, need, close }
     if v is not None:
         if v.get('at'):
             out['verdictAt'] = v['at']
         if v['verdict'] == 'manual':      # the owner's own calage: what the index said (a method, a residual, a cause) is no longer the card's
-            for k in ('residualPt', 'controlled', 'points', 'cause', 'facts', 'dropped', 'droppedWhy'):
+            for k in ('residualPt', 'controlled', 'points', 'cause', 'facts', 'dropped', 'droppedWhy', 'tried'):
                 out.pop(k, None)
             g = v['georef']
             out.update({'status': 'verified', 'method': 'manual', 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
         elif v['verdict'] == 'not-a-map':
-            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box', 'facts', 'dropped', 'droppedWhy'):
+            for k in ('method', 'residualPt', 'controlled', 'points', 'cause', 'box', 'facts', 'dropped', 'droppedWhy', 'tried'):
                 out.pop(k, None)
             out.update({'status': 'not-a-map', 'georef': None})
         else:
             out['status'] = 'verified' if v['verdict'] == 'good' else 'refused'
             if v.get('georef'):      # a delivered « good », or the owner's verdict on the delivered calage, carries the calage judged where this workstation's differs or has none: that one is the card's (the reading of this workstation no longer describes it)
-                for k in ('residualPt', 'controlled', 'points', 'cause', 'facts', 'dropped', 'droppedWhy'):
+                for k in ('residualPt', 'controlled', 'points', 'cause', 'facts', 'dropped', 'droppedWhy', 'tried'):
                     out.pop(k, None)
                 g = v['georef']
                 out.update({'method': method_of(g), 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
