@@ -321,6 +321,30 @@
    "hand": "only"
   },
   {
+   "id": "kazaeronavigatsia",
+   "zone": "kz",
+   "kind": "enr",
+   "publisher": "Kazaeronavigatsia",
+   "country": "Kazakhstan",
+   "state": [
+    "Kazakhstan",
+    "Kazakhstan",
+    "Kasachstan",
+    "Kazajistán"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "lfv",
    "zone": "se",
    "kind": "enr",
