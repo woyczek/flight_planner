@@ -270,31 +270,24 @@ documentation | tools/report-vfr/vac_auto.py | changed | Explain page-local refe
 
 documentation | tools/report-vfr/vac_source_frames.py | changed | Explain independent per-map source/reviewed calibration, scope and budget refusals, unread inset debt and consumer-owned epoch-40/version-0.3.1 acceptance. | SOG-0754
 
-documentation | tools/aip/readers/annex_package.py | changed | Explain declared block-separated HTML cells, closed source datum qualification, shared-module fingerprints and unknown operational fields. | SOG-0754
-
-documentation | frame/aerodb/sources/kazaeronavigatsia.json | added | Document retained whole-package intake, author-only route/point evidence, shared-reader dependencies and pending generated-index/security integration. | SOG-0754
-
-documentation | tools/aip/readers/annex_package.py | changed | Explain declared conventional/RNAV column scope, preserved raw constraints, uniform extra fields, finite output bound and route-adjacency refusals. | SOG-0754
-
-documentation | frame/aerodb/sources/kazaeronavigatsia.json | changed | Explain explicit mixed-member source binding, preserved RNAV semantics, raw constraints and pending intake/security gates. | SOG-0754
-
-documentation | frame/aerodb/SPEC.md | changed | Grammaire métrique commune, parties titrées et qualification littérale du datum GEN, sans branche nationale | lecteurs eAIP
-documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Étendre les réglages déclaratifs de la famille Annex sans copie de lecteur | lecteurs eAIP
-documentation | docs/technique/EAIP_OTHER_COUNTRY_REUSE.md | new | Rejeu kirghize, compatibilité de six sources et réserves acquisition/audit, autres pays non revendiqués | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Priorité AWY puis procédures, prochaine adaptation polonaise et dette LFSB conservée | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Kirghizstan 1 sur 4 côté auteur, aucun branchement ni complétude nationale déclarés | lecteurs eAIP
-
-documentation | frame/aerodb/SPEC.md | changed | Flèches VAC et désignateurs réciproques à 45 points, versions des deux lecteurs et ambiguïtés conservées | lecteurs eAIP
-documentation | docs/technique/VAC_LFRD_ENTRY_REPLAY.md | new | MG 35 retrouvée, état des douze AD et dette de qualification ULM 17R/35L | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Corriger le rattachement ULM source puis reprendre la mutualisation AWY, LFSB reste en dette | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | France VAC reste à 2 sur 4 malgré le gain LFRD, réserve ULM explicite | lecteurs eAIP
-
-documentation | frame/aerodb/SPEC.md | changed | Cohérence des identités de flèche entre captures VAC, bornes indépendantes et refus explicites | lecteurs eAIP
-documentation | docs/technique/VAC_ENTRY_BOUNDARIES.md | new | Onze cas limites, trois contre-épreuves et bilan des treize VAC rejouées | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Consolidation des bornes VAC et dette ULM maintenue avant reprise de la mutualisation AWY | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Lectures des treize VAC conservées sans complétude nouvelle, France reste à 2 sur 4 | lecteurs eAIP
-
-documentation | frame/aerodb/SPEC.md | changed | Qualification source des entrées ULM par bande, QFU et texte publié, bornes et réserves explicites | lecteurs eAIP
-documentation | docs/technique/VAC_LFRD_ULM_REPLAY.md | new | Mains ULM 17R/35L lues en métadonnées et bilan des 27 VAC/VACH, LFSB reste en dette | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Fermer la lecture source ULM LFRD, conserver les variantes non qualifiées et reprendre la mutualisation AWY | lecteurs eAIP
-documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Gain LFRD vérifié sans complétude nationale ni installation active, France reste à 2 sur 4 | lecteurs eAIP
+documentation | tools/aip/readers/annex_package.py | changed | Explique les cellules HTML à blocs séparés déclarées, la qualification fermée du datum de la source, les empreintes des modules partagés et les champs opérationnels inconnus. | SOG-0754
+documentation | frame/aerodb/sources/kazaeronavigatsia.json | new | Documente la prise du paquet complet conservé, les preuves de voies et de points propres à l'auteur, les dépendances des lecteurs partagés et l'intégration de l'index généré et de la sécurité encore en attente. | SOG-0754
+documentation | tools/aip/readers/annex_package.py | changed | Explique la portée déclarée des colonnes conventionnelles et RNAV, les contraintes brutes conservées, les champs supplémentaires uniformes, la borne finie de la sortie et les refus d'adjacence des routes. | SOG-0754
+documentation | frame/aerodb/sources/kazaeronavigatsia.json | changed | Explique la liaison explicite d'une source à membres mixtes, la sémantique RNAV conservée, les contraintes brutes et les garde-fous de prise et de sécurité encore en attente. | SOG-0754
+documentation | frame/aerodb/SPEC.md | changed | Grammaire métrique commune, parties titrées et qualification littérale du datum GEN, sans branche nationale
+documentation | docs/technique/EAIP_PROCEDURE_REUSE.md | changed | Étendre les réglages déclaratifs de la famille Annex sans copie de lecteur
+documentation | docs/technique/EAIP_OTHER_COUNTRY_REUSE.md | new | Rejeu kirghize, compatibilité de six sources et réserves acquisition/audit, autres pays non revendiqués
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Priorité AWY puis procédures, prochaine adaptation polonaise et dette LFSB conservée
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Kirghizstan 1 sur 4 côté auteur, aucun branchement ni complétude nationale déclarés
+documentation | frame/aerodb/SPEC.md | changed | Flèches VAC et désignateurs réciproques à 45 points, versions des deux lecteurs et ambiguïtés conservées
+documentation | docs/technique/VAC_LFRD_ENTRY_REPLAY.md | new | MG 35 retrouvée, état des douze AD et dette de qualification ULM 17R/35L
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Corriger le rattachement ULM source puis reprendre la mutualisation AWY, LFSB reste en dette
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | France VAC reste à 2 sur 4 malgré le gain LFRD, réserve ULM explicite
+documentation | frame/aerodb/SPEC.md | changed | Cohérence des identités de flèche entre captures VAC, bornes indépendantes et refus explicites
+documentation | docs/technique/VAC_ENTRY_BOUNDARIES.md | new | Onze cas limites, trois contre-épreuves et bilan des treize VAC rejouées
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Consolidation des bornes VAC et dette ULM maintenue avant reprise de la mutualisation AWY
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Lectures des treize VAC conservées sans complétude nouvelle, France reste à 2 sur 4
+documentation | frame/aerodb/SPEC.md | changed | Qualification source des entrées ULM par bande, QFU et texte publié, bornes et réserves explicites
+documentation | docs/technique/VAC_LFRD_ULM_REPLAY.md | new | Mains ULM 17R/35L lues en métadonnées et bilan des 27 VAC/VACH, LFSB reste en dette
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Fermer la lecture source ULM LFRD, conserver les variantes non qualifiées et reprendre la mutualisation AWY
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Gain LFRD vérifié sans complétude nationale ni installation active, France reste à 2 sur 4
