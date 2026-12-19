@@ -380,14 +380,14 @@ def incomplete(kind, r):
 def unread(data, today=None):
     """The charts opened by a click that the current readers have not read yet, nor failed to read (their paths under data/local/)."""
     opened, failed = _doc(data)
-    if not opened:
+    if opened is None or not (opened or _WANT):
         return []
     day = today or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
     man = L.read_manifest(data)
     tool = L.tool_print()
     out = []
     for rel, _icao, kind, _title in L.listing(data, day, A.Counts()):
-        if rel not in opened:
+        if rel not in opened and rel not in _WANT:      # a chart that no click copied (put there by « Données » or the eAIP package) is wanted when the pilot opens it now (the user, 19 Dec 2026)
             continue
         f = man['files'].get(rel)
         r = man['read'].get(f['sha256']) if f else None
@@ -395,6 +395,17 @@ def unread(data, today=None):
         if r is not None and not good and rel not in _WANT:      # read by older readers: served as it is, read again when it is opened again (`after`)
             continue
         if not (f and (failed.get(f['sha256']) == tool or good)):
+            out.append(rel)
+    return out
+
+
+def on_disk_unread(data, today, man):
+    """The charts of this workstation that no reader has read, by any way they came (a click, « Données », the eAIP package): their paths under data/local/, the same test as `unread_files`."""
+    root, out = os.path.realpath(data), []
+    for rel, _icao, _kind, _title in L.listing(data, today, A.Counts()):
+        f = man['files'].get(rel)
+        st = A._lstat_file(L.path_of(data, rel, root), A.MAX_ORIGINAL) if f else None
+        if f is None or st is None or f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns or man['read'].get(f['sha256']) is None:
             out.append(rel)
     return out
 
@@ -409,6 +420,8 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
     if again is True:      # « read the charts opened again »: the failures of the clicks are forgotten first, so that they are asked again
         _forgive(data, set(fails(data)) | set(_doc(data)[1]))
     rels = set(unread(data, stamp[:10]))
+    if again is True:      # « Lire ces cartes »: EVERY chart of the disk that no current reader has read, whoever put it there (the list of the page names them all; the user, 19 Dec 2026: « terminé — 0 »)
+        rels |= set(on_disk_unread(data, stamp[:10], man))
     if isinstance(again, str):      # « read THIS chart again » (a page of « Planches » opened, « Réessayer »): what a click does, without the address (the ergonomist, 19 Dec 2026)
         _forgive(data, {again})
         for rel, *_ in L.listing(data, stamp[:10], A.Counts()):
