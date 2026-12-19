@@ -516,6 +516,7 @@ export async function foldData(A, side, icao, p, localP) {
     icao,
     rows,
     subs,
+    sig: indexSig(local, pages, icao), // ce que la section a lu (watchIndex)
     unread,
     // la quatrième cause (AeroDB.chartReadCause, 6d4cf3af74) : le terrain pas encore lu en entier ET la lecture des cartes qui tourne — elles le seront sans rien faire
     reading,
@@ -589,6 +590,8 @@ function chartsOf(done) {
           key,
           folds: Object.fromEntries(list)
         };
+        for (const [, d] of list)
+          if (waiting(d)) watchIndex(d.icao, done, d.sig);
         done();
       }, () => {});
   }
@@ -808,7 +811,7 @@ export function rowHtml(r, said = false, rep = null) {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
     }) : ''].filter(Boolean).join(' — '))}">${esc(tt(TX.procStale))}</span>` : '';
-  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
+  return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
 }
 
 /** SOG-0903 : le clic sur le titre d'une carte (le lien d'origine, un nouvel onglet) passe par AeroDB.openChart — « préparer puis ouvrir » : le lanceur de ce poste garde la carte et l'onglet
@@ -830,6 +833,8 @@ export function openTap(e, done) {
   p.then(r => {
     if (S !== me || r?.via !== 'launcher') return;
     (S.chKept ??= new Map()).set(url, r.kept || 'kept');
+    // gardée sans lecture annoncée sur une ligne sans page de l'index : la lecture peut encore venir (un travail déjà en file) — l'index du terrain est relu (watchIndex)
+    if (!r.kept && a.hasAttribute('data-nopage') && isCode(a.dataset.icao || '')) watchIndex(a.dataset.icao, done);
     for (const [id, u] of S.layFail || []) // l'original rouvert : la ligne « original absent » part
       if (u === url) S.layFail.delete(id);
     // LFRN : la ligne du tour de piste du terrain se relit (« calage en cours », puis ses mains une fois lue)
@@ -839,6 +844,53 @@ export function openTap(e, done) {
   }, () => {});
   return true;
 }
+
+/** L'état d'un terrain qui peut encore changer sans geste (le relais, 19 déc. 2026, LFRN et LFRD : la fiche restait sur « pas encore lues » après la fin de la lecture) :
+ *  ce que la section a lu de lui, résumé — l'état du terrain dans chartsLocal et les pages de son index (clé, feuille, état, calée ou non). */
+const indexSig = (local, pages, icao) => JSON.stringify([local?.state === 'ok' ? local.aerodromes?.[icao] ?? null : local?.state ?? null,
+  pages?.state ?? null,
+  Array.isArray(pages?.pages) ? pages.pages.map(x => [x?.sha256, x?.page, x?.drawing || '', x?.state, !!x?.georef]) : null
+]);
+const WATCH_FAST = 40, // relu toutes les 3 s les deux premières minutes, puis toutes les 30 s jusqu'à dix minutes
+  WATCH_ALL = 56;
+/** Relire l'index d'un terrain tant qu'il est en attente — « pas encore lues », « lecture en cours », une carte que le lanceur lit, ou un clic qui a gardé une carte sans
+ *  annoncer sa lecture sur une ligne sans page : chartsLocal et chartPages relus (borné : 3 s, puis 30 s, dix minutes au plus) ; dès que l'état lu change, la clé des blocs
+ *  change (S.chStamp), les tracés du terrain sont oubliés (circuitsForget) et `done` redessine : la fiche dit « lue, calée » sans rechargement. Un seul guet par terrain
+ *  (le dernier `done` gardé) ; `base` : l'état que la section a affiché (indexSig), sinon celui lu au départ. */
+export function watchIndex(icao, done, base = null) {
+  const A = S?.ctx?.aerodb;
+  if (!S || !isCode(icao) || typeof A?.chartPages !== 'function') return;
+  S.chWatch ||= new Map();
+  const had = S.chWatch.get(icao);
+  if (had) {
+    had.done = done;
+    return;
+  }
+  const me = S,
+    w = {
+      done
+    },
+    now = () => Promise.all([typeof A.chartsLocal === 'function' ? quiet(() => A.chartsLocal()) : null, quiet(() => A.chartPages(icao))])
+    .then(([l, p]) =>
+      indexSig(l, p, icao));
+  S.chWatch.set(icao, w);
+  (async () => {
+    const first = base ?? await now();
+    for (let n = 0; n < WATCH_ALL && S === me; n++) {
+      await new Promise(ok => setTimeout(ok, n < WATCH_FAST ? 3000 : 30000));
+      if (S !== me || S.chWatch?.get(icao) !== w) return;
+      if (await now() === first || S !== me) continue;
+      S.chWatch.delete(icao);
+      S.chStamp = (S.chStamp || 0) + 1; // la clé des blocs change : ils relisent l'index
+      import('./circuits.js').then(m => S === me && m.circuitsForget(icao)); // les tracés du terrain lu, sans autre geste
+      w.done?.();
+      return;
+    }
+    if (S === me && S.chWatch?.get(icao) === w) S.chWatch.delete(icao);
+  })();
+}
+/** Le terrain d'une section en attente (watchIndex) : rien à lire encore, une lecture qui tourne, ou une carte que le lanceur lit. */
+export const waiting = d => !!d && (d.unread || d.reading || termRows(d).some(r => keptOf(r) === 'reading'));
 
 /** SOG-0903 lot 2 : le lanceur lit et cale la carte en tâche de fond. Sa page paraît alors dans l'index de SON terrain (son titre est le nom publié du fichier) : on le relit toutes les 3 s,
  *  2 minutes au plus (une lecture du lanceur, pas un rattrapage du DOM), puis le bloc est relu et « Superposer » offert s'il y a un calage, sinon la ligne dit « pas encore calée ». */

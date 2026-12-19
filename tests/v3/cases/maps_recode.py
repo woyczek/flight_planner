@@ -10029,6 +10029,56 @@ def _d388_rows(kind, names):
     return [[kind, n] for n in names]
 
 
+# the answers of AeroDB changed under an open card (a reading job that ended), the section and its watch kept: nothing else moves
+_K2106_SWAP = r"""([o]) => { const S = window.__mp.S; window.__k2106 = [S.adCharts, S.adChartsUp, S.chWatch]; return true }"""
+_K2106_BACK = r"""() => { const S = window.__mp.S, [a, u, w] = window.__k2106; S.adCharts = a; S.adChartsUp = u; S.chWatch = w; S.laid = null; return true }"""
+_K2106_VAC = r"""() => { const s = document.querySelector('[data-ad-charts]'), r = s?.querySelector('li[data-chart-kind=VAC]'), T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null;
+  return [T(s?.querySelector('[data-charts-unread]')), r?.querySelector('[data-lay]')?.getAttribute('aria-label') || null, T(r?.querySelector('.mp-fl-kept'))] }"""
+
+
+@case('K2106', 'The card of an aerodrome follows a reading job that ends while it is open, without a reload: « Cartes pas encore lues. » then, once the index of the launcher has '
+      'the calibrated VAC, « Superposer » on its row and the line gone; a click on a chart that the launcher keeps without announcing its reading (no « kept »), on a row with no page '
+      'of the index, then the page calibrated: « Superposer » in place of « gardée sur ce poste, non calée »', 'K',
+      tags=('maps', 'aerodb'), designs=('standard', ), night=False, screens=False,
+      rule='The relay, 19 Dec 2026 (LFRN, LFRD: the card stayed on « pas encore lues » and « non calée »): « la fiche doit relire son index à la fin d\'un travail de lecture, et quand '
+           'un clic rend kept null sur une ligne sans page »; a red case by the real path')
+def k2106(c):
+    if c.width > 1000:
+        return
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    o = {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 3, 'unread': True, 'none': True}
+    # 1. nothing read yet: the line of the section, no « Superposer »
+    _d388_card(c, o)
+    c.eq(c.js(_K2106_VAC), ['Cartes pas encore lues.', None, None], 'the charts of LFXA on the disk, not read: the line, the VAC without « Superposer »', what='unread')
+    # the reading job ends: the launcher has the VAC calibrated — the card is not reopened, nothing is tapped
+    c.js(_K2106_SWAP, [o])
+    c.js(_D388_SET, [dict(o, cal=['VAC'], unread=False, none=False)])
+    c.js(_K2106_BACK)
+    c.until("() => !document.querySelector('[data-ad-charts] [data-charts-unread]') && document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-label') === 'Superposer'",
+            timeout=12000, what='the card read again by itself (red before: « Cartes pas encore lues. » until a reload)')
+    c.eq(c.js(_K2106_VAC), [None, 'Superposer', None], 'the reading ended: « Superposer » on the VAC, the line gone, without a reload', what='read')
+    # 2. charts read, the VAC with no page of the index: a click kept by the launcher with no « kept » (« already read »)
+    _d388_card(c, dict(o, unread=False))
+    c.js("""() => { const A = window.__mp.S.ctx.aerodb; A.openChart = () => Promise.resolve({ via: 'launcher' });
+      document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] .mp-fl-open').click(); return true }""")
+    c.until("() => !!document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] .mp-fl-kept')", timeout=5000, what='the row kept')
+    c.eq(c.js(_K2106_VAC), [None, None, 'gardée sur ce poste, non calée'], 'kept, no page of the index: « non calée »', what='kept')
+    c.js(_K2106_SWAP, [o])
+    c.js(_D388_SET, [dict(o, cal=['VAC'], unread=False, none=False)])
+    c.js("() => { window.__mp.S.ctx.aerodb.openChart = () => Promise.resolve({ via: 'launcher' }); return true }")
+    c.js(_K2106_BACK)
+    c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-label') === 'Superposer'",
+            timeout=12000, what='the index read again after the click (red before: « non calée » until a reload)')
+    c.eq(c.js(_K2106_VAC)[1], 'Superposer', 'the page calibrated on the launcher: « Superposer » on the row, without a reload', what='after click')
+    c.check_errors()
+
+
 @case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0850 (the user: « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking, adc, approches, vfr...) * cartes "

@@ -24,6 +24,8 @@ import {
   foldData,
   localOf,
   termRows,
+  waiting,
+  watchIndex,
   termBody,
   subTap,
   openTap
@@ -77,6 +79,7 @@ export function adChartsHtml(icao, done) {
         data,
         done
       };
+      if (waiting(data)) watchIndex(k, done, data.sig); // en attente : l'index est relu, la section suit sans rechargement
       done();
     }).catch(e => {
       // une fiche qui perd sa section ne se tait pas (le relais, 14 déc. : un catch vide a caché une table de textes amputée) : l'exception va à la console

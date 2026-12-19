@@ -177,6 +177,17 @@ does not give it:
 - `on('change')`: read again for a zone or a changed file; an `aircraft` change is ignored. An event with `coverage` or
   `refreshed` also asks the coverage again (§ 3 ter).
 
+- **A field the launcher starts writing ships in the SAME commit as the reader that accepts it, with its case** (the ergonomist, 19 Dec
+  2026: the second time that day a writer and its reader stopped agreeing). The readers of the page are strict (`chart_pages.js`
+  `entry()`: an unknown key refuses the whole aerodrome, « bad-entry »): `tried` written by `tools/aero_charts.py` without its reader
+  made the card of LFRD say « Cartes pas encore lues. », « non calée » and « Tracés de la VAC : pas reçus du lanceur. » with every
+  chart calibrated on the launcher (K2105).
+- **The index of an aerodrome is read again while it waits** (`flight_charts.js` `watchIndex`, 19 Dec 2026): no event tells the page
+  that a reading job ended, so a section that shows « pas encore lues », « lecture en cours » or a chart being read, or a click
+  that kept a chart without announcing its reading on a row with no page, asks `chartsLocal()` and `chartPages(icao)` again (every
+  3 s for two minutes, then every 30 s, ten minutes at most, one watch per aerodrome); as soon as what they say changes,
+  `S.chStamp` moves, the blocks read again and the card says « lue, calée » without a reload.
+
 ## 3 bis. Procedures
 
 The map draws the runway, SID, STAR and approach that **fuel** recorded in `route.procedures` (v2, `{ dep: { rwy, sid, trans },
