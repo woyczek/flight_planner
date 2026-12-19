@@ -19926,6 +19926,8 @@ def a623(c):
       return { ok: res.ok, ms, reads, was }; }""", real)
     c.eq(r['ok'], True, 'the job ends', what='ended')
     c.ok(len(real) >= 3 and real[0] <= 100 and real[-1] <= 1000, real, 'the early reads of the source start close and end before the regular second', what='FIRST_POLLS_MS')
+    starts = [sum(real[:i]) for i in range(len(real))]      # 19 Dec 2026: a read of the aerodrome card that ends near 700 ms was seen at 1.2 s, after the card's 1 s wait
+    c.ok(sum(real) >= 1000 and all(step <= 200 for at, step in zip(starts, real) if at < 1000), real, 'within the first second an end is seen at most 200 ms after it (no step over 200 ms that starts before 1 s), and the close reads cover that second', what='first second')
     c.ok(r['ms'] < 400, f"a job served at once is seen after {r['ms']} ms (reads at {r['reads']}), not after the regular second", f"ms {r['ms']}", what='seen early')
     c.check_errors()
 
