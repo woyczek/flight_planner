@@ -184,15 +184,16 @@ export function loadTraces(icao) {
   if (S.traces.has(icao)) return;
   S.traces.set(icao, 'loading');
   const me = S,
+    m = S.traces, // la Map de CETTE demande : une Map oubliée entre-temps (remise à null, refaite) ne reçoit pas sa réponse (K2009)
     A = S.ctx?.aerodb;
   Promise.resolve().then(() => typeof A?.vacTraces === 'function' ? A.vacTraces(icao) : {
     state: 'unavailable'
   }).catch(() => ({
     state: 'unavailable'
   })).then(r => {
-    if (S !== me) return;
+    if (S !== me || S.traces !== m) return;
     const t = tracesSanitize(r);
-    S.traces.set(icao, t);
+    m.set(icao, t);
     // même sans tracé relu : le dessin suivant demande les tracés trouvés (SOG-0957 ; avant, ils attendaient qu'on touche la Carte)
     schedule();
     if (!t.items.length) return;
@@ -252,15 +253,16 @@ export function loadCircuitText(icao) {
   if (S.circuitTexts.has(icao)) return;
   S.circuitTexts.set(icao, 'loading');
   const me = S,
+    m = S.circuitTexts, // comme loadTraces
     A = S.ctx?.aerodb;
   Promise.resolve().then(() => typeof A?.circuitText === 'function' ? A.circuitText(icao) : {
     state: 'unavailable'
   }).catch(() => ({
     state: 'unavailable'
   })).then(r => {
-    if (S !== me) return;
+    if (S !== me || S.circuitTexts !== m) return;
     const t = circuitTextSanitize(r, icao);
-    S.circuitTexts.set(icao, t);
+    m.set(icao, t);
     if (t && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
 }
@@ -401,6 +403,8 @@ function loadFound(icao) {
   if (!had) S.found.set(icao, 'loading');
   S.foundAsk.add(icao);
   const me = S,
+    m = S.found, // comme loadTraces : la réponse va à la Map de sa demande, jamais à une Map oubliée entre-temps
+    ask = S.foundAsk,
     A = S.ctx?.aerodb;
   Promise.resolve().then(() => typeof A?.vacFound === 'function' ? A.vacFound(icao) : {
     state: 'unavailable'
@@ -408,12 +412,13 @@ function loadFound(icao) {
     state: 'unavailable'
   })).then(r => {
     if (S !== me) return;
-    S.foundAsk.delete(icao);
+    ask.delete(icao); // la demande n'est plus en vol, même pour une Map oubliée : le dessin suivant redemande
+    if (S.found !== m) return;
     const f = {
       ...foundSanitize(r),
       at: performance.now()
     };
-    S.found.set(icao, f);
+    m.set(icao, f);
     if (!f.items.length && !foundCause(icao)) return; // une cause se dit à la fiche : elle est rafraîchie comme pour des tracés
     schedule();
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
@@ -545,13 +550,17 @@ function loadVacCircuits(icao) {
   if (!S.vacCirc.has(icao)) S.vacCirc.set(icao, 'loading'); // une réponse ratée reste dite telle quelle pendant qu'elle est redemandée
   S.vacCircAsk.add(icao);
   const me = S,
+    m = S.vacCirc, // comme loadTraces
+    ask = S.vacCircAsk,
+    at = S.vacCircAt,
     A = S.ctx?.aerodb;
   Promise.resolve().then(() => typeof A?.vacCircuits === 'function' ? A.vacCircuits(icao) : null).catch(() => null).then(r => {
     if (S !== me) return;
-    S.vacCircAsk.delete(icao);
+    ask.delete(icao);
+    if (S.vacCirc !== m) return;
     const v = vacCircuitsSanitize(r);
-    S.vacCirc.set(icao, v);
-    if (!v) return void S.vacCircAt.set(icao, performance.now());
+    m.set(icao, v);
+    if (!v) return void at.set(icao, performance.now());
     schedule();
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
@@ -564,9 +573,10 @@ function loadRunways(icao) {
   if (S.rwGeo.has(icao)) return;
   S.rwGeo.set(icao, 'loading');
   const me = S,
+    m = S.rwGeo, // comme loadTraces
     A = S.ctx?.aerodb;
   Promise.resolve().then(() => typeof A?.runways === 'function' ? A.runways(icao) : null).catch(() => null).then(w => {
-    if (S !== me) return;
+    if (S !== me || S.rwGeo !== m) return;
     const seen = new Set(),
       out = [];
     for (const x of (Array.isArray(w) ? w : []).slice(0, 24)) {
@@ -580,7 +590,7 @@ function loadRunways(icao) {
         lon: ok ? +x.lon : null
       });
     }
-    S.rwGeo.set(icao, out);
+    m.set(icao, out);
     if (!out.length) return;
     schedule();
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
@@ -603,14 +613,15 @@ function loadChartState(icao) {
   if (S.chartStates.has(icao)) return;
   S.chartStates.set(icao, 'loading');
   const me = S,
+    m = S.chartStates, // comme loadTraces
     A = S.ctx?.aerodb,
     ask = f => Promise.resolve().then(f).catch(() => null);
   ask(() => typeof A?.chartState === 'function' ? A.chartState(icao) : null).then(c => {
-    if (S !== me) return;
+    if (S !== me || S.chartStates !== m) return;
     const v = {
       none: c?.verdict === 'none'
     };
-    S.chartStates.set(icao, v);
+    m.set(icao, v);
     if (v.none && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
 }

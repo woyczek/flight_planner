@@ -1638,6 +1638,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Carte : la réponse d'une lecture par terrain (tracés relus, tracés trouvés, VAC lue, pistes, état des cartes, tour écrit) ne va plus qu'au cache de SA demande ; un cache oublié entre-temps ne fait plus d'erreur « null » (K2009 intermittent).
 - Carburant, étape Route : un vol sans niveau ne montre plus « Niveau non donné : route calculée à FL180 par défaut » quand ce calcul vient d'écrire FL180 dans le vol (SOG-0517) ; le niveau est écrit avant le dessin de la liste, la ligne ne restait plus jusqu'à la réponse des variantes (F240 resserré, F244 : attendu changé).
 - Fuel, Route card: under 3 s the head now says the duration alone, « Calculé en 1,2 s. » (no part, no « Copier le diagnostic »); from 3 s, the long form as before (the ergonomist, 19 Dec 2026, lifts the silence of 12 Nov; F157).
 - **VAC workbench: the previews check the version of pypdfium2 before the first import** (Q-0388, SOG-0754, case L1468). `tools/report-vfr/vac_server.py` `_render_preview` (mounted by the launcher, run by `proc_pdf.limited`) and `vac_parser.render_previews` (run by hand) call `pdf_guard.check_library('pypdfium2', plain=True)` before `import pypdfium2`: a library absent, under the floor of Sécurisation or over the maximum leaves by `SystemExit` with the fixed sentence of `pdf_guard`, and nothing is imported. The floor read is the one of `tools/requirements-optional.txt`. Rendering in a `-I` child like the `tools/pdf_*_child.py` is left to decide.
