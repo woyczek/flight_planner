@@ -19,6 +19,7 @@ empreinte et la même date (W2), la liste des fichiers (chemin relatif, taille :
 fermé, jamais un chemin ni un contenu. La version de Python du dossier est lue par le lanceur en l'appelant (lot 5)."""
 import base64
 import csv
+import errno
 import hashlib
 import io
 import os
@@ -26,6 +27,7 @@ import re
 import shutil
 import stat
 import sys
+import time
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,12 +59,43 @@ _PTH_LINE = re.compile(r'(?:python3[0-9]{2}\.zip|\.|#.*|)')
 _MEMBER = re.compile(r'[^\x00-\x1f\\:]{1,240}')
 
 
+SETTLE_TRIES, SETTLE_PAUSE = 5, 0.2      # 5 essais à 0,2 s : le temps qu'un antivirus ou un indexeur relâche un fichier ou un dossier TOUT JUSTE écrit (Windows refuse alors de le rouvrir ou de le renommer) ; au-delà, c'est une vraie panne
+
+
+def _settle(op, *args):
+    """`op(*args)`, REESSAYE (SETTLE_TRIES fois, SETTLE_PAUSE entre deux) sur PermissionError seulement : toute autre erreur, et la derniere PermissionError, remontent telles quelles."""
+    for attempt in range(SETTLE_TRIES):
+        try:
+            return op(*args)
+        except PermissionError:
+            if attempt == SETTLE_TRIES - 1:
+                raise
+            time.sleep(SETTLE_PAUSE)
+
+
+def _read_head(path, limit):
+    with open(path, 'rb') as f:
+        return f.read(limit)
+
+
+def _write_bytes(path, data):
+    with open(path, 'wb') as f:
+        f.write(data)
+
+
+def _os_cause(exc):
+    """Le NOM de l'erreur systeme (EACCES, ENOENT, EACCES/32 avec le code Windows), jamais son texte ni un chemin : ce que BuildRefused('io') garde pour qui cherche la panne (.cause, interne, jamais affiche)."""
+    name = errno.errorcode.get(getattr(exc, 'errno', None), type(exc).__name__)
+    win = getattr(exc, 'winerror', None)
+    return re.sub(r'[^A-Za-z0-9_/]', '', f'{name}/{win}' if isinstance(win, int) else name)[:40]
+
+
 class BuildRefused(RuntimeError):
     """Un refus d'assemblage ou de contrôle : un code FERMÉ (REASONS), jamais un chemin ni un contenu."""
 
     def __init__(self, code, cause=''):
         self.code = code if code in REASONS else 'io'
-        self.cause = cause      # le code FERMÉ de la roue refusée (pkg_wheel), quand le refus vient d'elle ; jamais un texte
+        self.cause = cause      # le code FERMÉ de la roue refusée (pkg_wheel), quand le refus vient d'elle, ou, pour 'io', le NOM de l'erreur système (_os_cause) ; jamais un texte ni un chemin, jamais affiché
         RuntimeError.__init__(self, f'paquet refuse : {self.code}')
 
 
@@ -243,45 +276,42 @@ def assemble(lock, files, parent):
         if len(pth) != 1:
             raise BuildRefused('pth')
         pth_path = os.path.join(build, pth[0])
-        with open(pth_path, 'rb') as f:
-            original = f.read(MAX_PTH + 1)
-        with open(pth_path, 'wb') as f:
-            f.write(pth_text(original))
+        original = _settle(_read_head, pth_path, MAX_PTH + 1)      # le fichier vient d'etre extrait : un antivirus peut le tenir un instant (_settle)
+        _settle(_write_bytes, pth_path, pth_text(original))
         site = os.path.join(build, *SITE.split('\\'))
         os.makedirs(site)
         os.makedirs(os.path.join(build, 'licenses', 'python'))
         if not os.path.isfile(os.path.join(build, 'LICENSE.txt')):
             raise BuildRefused('file')      # L4-2 : P13 exige le texte de la licence de Python, jamais un oubli en silence
-        shutil.copyfile(os.path.join(build, 'LICENSE.txt'), os.path.join(build, 'licenses', 'python', 'LICENSE.txt'))
+        _settle(shutil.copyfile, os.path.join(build, 'LICENSE.txt'), os.path.join(build, 'licenses', 'python', 'LICENSE.txt'))
         for pname in sorted(lock['packages']):
             wrote = _extract(copies[pname], site)
             dist = [n.split('/')[0] for n in wrote if n.split('/')[0].endswith('.dist-info')]
             dist = sorted(set(dist))
             if len(dist) != 1:
                 raise BuildRefused('record')
-            with open(os.path.join(site, *f'{dist[0]}/RECORD'.split('/')), 'rb') as f:
-                verify_record(f.read(pkg_wheel.MAX_META + 1), wrote, dist[0])
+            verify_record(_settle(_read_head, os.path.join(site, *f'{dist[0]}/RECORD'.split('/')), pkg_wheel.MAX_META + 1), wrote, dist[0])
             for n in wrote:
                 if n.startswith(f'{dist[0]}/') and re.search(r'(?:^|/)(?:licen[sc]e|copying|notice)[^/]*$', n, re.I):
                     out = os.path.join(build, 'licenses', pname, os.path.basename(n))
                     os.makedirs(os.path.dirname(out), exist_ok=True)
-                    shutil.copyfile(os.path.join(site, *n.split('/')), out)
+                    _settle(shutil.copyfile, os.path.join(site, *n.split('/')), out)
         with open(os.path.join(build, COPY), 'wb') as f:
             f.write(pkg_lock.canonical(lock).encode('ascii'))
         entries = file_list(build)
         longest = max(len(name) + 1 + len(p) for p, _s in entries)
         with open(os.path.join(build, MARKER), 'wb') as f:      # EN DERNIER
             f.write(marker_text(lock, entries).encode('ascii'))
-        os.rename(build, final)
+        _settle(os.rename, build, final)      # le dossier vient d'etre ecrit : meme raison
     except BuildRefused:
         shutil.rmtree(build, ignore_errors=True)
         raise
     except pkg_wheel.WheelRefused as exc:      # un refus d'assemblage reste UN type : BuildRefused('archive'), la cause de la roue dans .cause
         shutil.rmtree(build, ignore_errors=True)
         raise BuildRefused('archive', exc.code) from None
-    except OSError:
+    except OSError as exc:
         shutil.rmtree(build, ignore_errors=True)
-        raise BuildRefused('io') from None
+        raise BuildRefused('io', _os_cause(exc)) from None      # la cause : le nom de l'erreur systeme, interne
     finally:
         shutil.rmtree(private, ignore_errors=True)
     return {'folder': final, 'name': name, 'longest': longest, 'fingerprint': lock['fingerprint']}

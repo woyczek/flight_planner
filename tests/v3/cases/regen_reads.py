@@ -3263,7 +3263,7 @@ def k1986(c):
     src = (ROOT / 'tools' / 'pkg_build.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     mods = {n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)}
-    c.eq(sorted(mods), ['base64', 'csv', 'hashlib', 'io', 'os', 'pkg_lock', 'pkg_wheel', 're', 'shutil', 'stat', 'sys', 'zipfile'], 'no network, no process: the module launches neither pip nor the Python it makes', what='imports')
+    c.eq(sorted(mods), ['base64', 'csv', 'errno', 'hashlib', 'io', 'os', 'pkg_lock', 'pkg_wheel', 're', 'shutil', 'stat', 'sys', 'time', 'zipfile'], 'no network, no process: the module launches neither pip nor the Python it makes', what='imports')
     c.ok('subprocess' not in src and 'os.system' not in src and 'os.environ' not in src and 'getenv' not in src and '.extractall' not in src, '', 'no process, no environment variable, no extractall (every entry is written by this module, bounded)', what='no process')
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
     c.ok("lock['python_version']" in src and 'private' in src, '', 'the marker of a wheel on the full version of Python is evaluated with the one of the lock (b), and the private copy exists (N3)', what='source')
@@ -4358,3 +4358,78 @@ def k1989(c):
     src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
     old = [w for w in ('aide.html?doc=tutorial', 'Tutoriel d’installation', 'docs/tutorial/installation') if w in src]
     c.eq(old, [], 'the launcher prints no tutorial line (no V2 help address, no « hors ligne » line)', what='no tutorial line')
+
+
+@case('K2040', "data.11 lot 4, the assembly of the package survives a file or a folder that an antivirus still holds for a moment (tools/pkg_build.py): the rename of the finished folder and the reopening of the files just extracted are tried again on a PermissionError only (5 tries, 0.2 s apart), a rename that fails twice then passes builds the package, one that always fails is refused as « io » after the 5 tries with nothing left, any other error is not tried again, and the refusal keeps the NAME of the system error (EACCES, ENOENT…) in `.cause`, never on the screen",
+      'K', tags=('launcher', 'delivery'), static=True,
+      rule="the ergonomist (19 Dec 2026): K1986 went ERROR « paquet refusé : io » once in the parallel pass of Essais (assemble, the original OSError lost); the TEMP was on C:, the repository on E:; the bounded delay has its reason written beside it (the time an antivirus needs to release a file just written); the name of the error stays internal")
+def k2040(c):
+    import errno
+    import importlib
+    import os
+    import types
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        PB = importlib.import_module('pkg_build')
+        PL = importlib.import_module('pkg_lock')
+    finally:
+        sys.path.pop(0)
+    c.eq((PB.SETTLE_TRIES, PB.SETTLE_PAUSE), (5, 0.2), 'five tries, 0.2 s apart', what='bounds')
+    pause = PB.SETTLE_PAUSE
+    PB.SETTLE_PAUSE = 0
+    real_os = PB.os
+    try:
+        def run(fail, how=PermissionError, code=errno.EACCES):
+            """assemble() with a rename that fails `fail` times (None: always) before it works; (result or refusal, number of calls, what is left in the parent)."""
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                src, parent = os.path.join(td, 'src'), os.path.join(td, 'suite')
+                os.makedirs(src)
+                os.makedirs(parent)
+                inp = _pkg_build_inputs(src)
+                calls = []
+
+                def rename(a, b):
+                    calls.append(1)
+                    if fail is None or len(calls) <= fail:
+                        raise how(code, 'busy')
+                    real_os.rename(a, b)
+                shim = types.SimpleNamespace(**{k: getattr(real_os, k) for k in dir(real_os)})
+                shim.rename = rename
+                PB.os = shim
+                try:
+                    try:
+                        r = PB.assemble(inp['lock'], inp['files'], parent)
+                        out = ('built', os.path.isdir(r['folder']))
+                    except PB.BuildRefused as exc:
+                        out = (exc.code, exc.cause, str(exc))
+                finally:
+                    PB.os = real_os
+                return out, len(calls), sorted(os.listdir(parent))
+        out, calls, left = run(2)
+        c.eq((out, calls, len(left)), (('built', True), 3, 1), 'a rename that fails twice with PermissionError then passes builds the package (3 calls, the final folder only)', what='twice')
+        out, calls, left = run(None)
+        c.eq((out[:2], out[2], calls, left), (('io', 'EACCES'), 'paquet refuse : io', 5, []), 'a rename that always fails: « io » after the 5 tries, the cause is the NAME of the error, the message says no more, nothing is left', what='always')
+        out, calls, left = run(None, FileNotFoundError, errno.ENOENT)
+        c.eq((out[:2], calls, left), (('io', 'ENOENT'), 1, []), 'any other OSError is not tried again (one call) and keeps its name', what='other')
+        # the reopening of a file just extracted: a read that fails twice then passes
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            src, parent = os.path.join(td, 'src'), os.path.join(td, 'suite')
+            os.makedirs(src)
+            os.makedirs(parent)
+            inp = _pkg_build_inputs(src)
+            real_read, seen = PB._read_head, []
+
+            def flaky(path, limit):
+                seen.append(1)
+                if len(seen) <= 2:
+                    raise PermissionError(errno.EACCES, 'busy')
+                return real_read(path, limit)
+            PB._read_head = flaky
+            try:
+                r = PB.assemble(inp['lock'], inp['files'], parent)
+            finally:
+                PB._read_head = real_read
+            c.ok(os.path.isdir(r['folder']) and len(seen) >= 3, seen, 'a file just extracted that cannot be reopened twice is reopened the third time', what='reopen')
+    finally:
+        PB.os = real_os
+        PB.SETTLE_PAUSE = pause
