@@ -10,11 +10,11 @@ page says so and leads to Fuel; "See the example" shows a demonstration flight, 
 
 <a id="atmosphere-load"></a>**Loading the forecast.** The load button (the downward arrow, at the right of the map) reads the forecast along the
 route and around it. Nothing is asked at opening: the page shows what the device has already kept, and the button says beforehand what
-loading would cost ("Load (≈ 120 calls)", or "already on the device"). Outside the flight's
+loading would cost ("Load (≈ 120 calls)", or "already on the device"). Outside the flight’s
 area, the map shows the world synoptic published with the application, asking for nothing.
 
 <a id="atmosphere-map"></a>**The weather map.** Isobars, isotherms, cloud, wind, jet stream and convection, at the level chosen with the level chip
-("SFC", the requested level, the computed path or a fixed altitude). The Layers chip, left of the sheet's grip, opens a
+("SFC", the requested level, the computed path or a fixed altitude). The Layers chip, left of the sheet’s grip, opens a
 panel over the map, just above the sheet: it chooses what is drawn on the map and in the profile, and the cut stays in view below, redrawn by each box; the
 cross or Escape closes it. Touch a point already read on the map (a place of the route or a point of the grid, with its barbs) to open its slice: a finger takes the point within 22 px (the nearest wins), a mouse within 8 px; a touch on the empty map reads nothing.
 
@@ -38,13 +38,13 @@ slide it with two fingers; distances, points, winds and the height scale follow 
 (opening a slice, moving the block). "Whole flight", in the grip row, a double tap or a double click go back to the whole
 route; a change of route goes back to it too.
 
-<a id="atmosphere-details"></a>**The details.** The list button, at the right of the map, shows in the block the flight's summary
+<a id="atmosphere-details"></a>**The details.** The list button, at the right of the map, shows in the block the flight’s summary
 (distance, profile, climb, mean wind and deviation from the standard atmosphere in cruise, 0 °C isotherm), the aerodromes
 (METAR and TAF) and the table along the computed path; touch a row of the table to open the slice of that place.
 
 <a id="atmosphere-settings"></a>**Flight and settings.** The plane button, at the right of the map, opens the flight shown:
-its source (Fuel's current flight, the example, a `current_flight.json` file or a typed route), the departure (UTC), the
-requested level, the cruise speed, the data (Open-Meteo forecast or offline demonstration) and the map's grid. A second
+its source (Fuel’s current flight, the example, a `current_flight.json` file or a typed route), the departure (UTC), the
+requested level, the cruise speed, the data (Open-Meteo forecast or offline demonstration) and the map’s grid. A second
 touch on the button goes back to the cross-section.
 
 <a id="atmosphere-legend"></a>**The legend.** The "i" chip, in the grip row at the right (after ◀ and ▶), shows the legend of what is drawn; a touch on
@@ -55,7 +55,7 @@ the legend, the chip or Escape closes it.
   inversions and icing (hatching), wind (barbs: half 5 kt, feather 10, pennant 50), estimated cumulus base (grey
   dotted), terrain, route points (vertical lines); on a tall block, the bottom strips: low, mid, high cloud,
   precipitation, visibility under 8 km.
-- Slice: temperature (red), dew point (green), standard atmosphere (dashed), the flight's three levels at that point,
+- Slice: temperature (red), dew point (green), standard atmosphere (dashed), the flight’s three levels at that point,
   inversions, cloud (column at the right), wind, terrain.
 
 ## Good to know
@@ -63,6 +63,6 @@ the legend, the chip or Escape closes it.
 - The forecast comes from Open-Meteo (Météo-France AROME and ARPEGE over France, ICON in Europe, GFS elsewhere); the
   world synoptic comes from GFS (NOAA), every 3 hours up to 72 hours.
 - What is loaded stays on the device and works offline, in the weather store shared by Fuel, the Map and Weather; the
-  Map reuses its weather cross-section. The day's calls to Open-Meteo are counted in the status block of Settings.
+  Map reuses its weather cross-section. The day’s calls to Open-Meteo are counted in the status block of Settings.
 
 <!-- fr: 730918eb6af9 -->

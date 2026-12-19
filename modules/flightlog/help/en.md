@@ -1,7 +1,7 @@
 # My flights
 
 All your past flights in one place, one line per flight, from the most recent to the oldest: your reports, the
-airline website's log and your IVAO or VATSIM connections, with no duplicates.
+airline website’s log and your IVAO or VATSIM connections, with no duplicates.
 
 ## How to use
 
@@ -33,7 +33,7 @@ the report, which offers this flight first; once the report is saved, the line d
 
 - **Your reports**: those you have written, including those of the full suite. A report of the full suite opens in the
   full suite.
-- **The website log**: your rows of the airline's “Log des vols”, taken over by the Website module (pasting, or reading
+- **The website log**: your rows of the airline’s “Log des vols”, taken over by the Website module (pasting, or reading
   by the launcher).
 - **The network**: your IVAO and VATSIM connections of the last seven days (IDs set in ⚙). They are shown, never saved
   as flights.

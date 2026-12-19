@@ -540,7 +540,7 @@ Es genügt, die Mission im Studio zu öffnen und zu speichern, damit sie danach 
 Die Atmosphäre entlang des in Kraftstoff vorbereiteten Flugs: eine Wetterkarte in der gewählten Höhe, der senkrechte
 Schnitt der Route, der Schnitt eines Punkts, zur Abflugzeit oder später.
 
-## So geht's
+## So geht’s
 
 <a id="atmosphere-flight"></a>**Der Flug.** Wetter zeigt immer den in Kraftstoff vorbereiteten Flug (Route, Höhe, Flugdatum). Ohne geplanten Flug
 sagt die Seite es und führt zu Kraftstoff; „Beispiel ansehen" zeigt einen Vorführflug, im Griff als solcher markiert.
