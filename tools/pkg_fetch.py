@@ -115,7 +115,7 @@ def fetch_one(item, temp, *, opener, deadline, clock):
             pass
     if count != item['size']:
         raise FetchRefused('size')
-    if digest.hexdigest() != item['sha256']:
+    if item['sha256'] is not None and digest.hexdigest() != item['sha256']:      # None : « Refaire le verrou » (Python : aucune autre source) calcule l'empreinte ICI et la rend
         raise FetchRefused('sha256')
     return {'path': part, 'size': count, 'sha256': digest.hexdigest()}
 

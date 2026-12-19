@@ -240,8 +240,9 @@ def check_entries(z):
     return infos, names
 
 
-def inspect(path, name, entry, python_full='3.12.0'):
-    """Juge la roue `path` de la ligne `name` du verrou (`entry`) ; { requires: [noms], licence: [jetons], files: n } ou WheelRefused."""
+def inspect(path, name, entry, python_full='3.12.0', learn=False):
+    """Juge la roue `path` de la ligne `name` du verrou (`entry`) ; { requires: [noms], licence: [jetons], files: n } ou WheelRefused.
+    `learn` (« Refaire le verrou », jamais le démarrage) : `entry` n'a que url, version et size ; ce que la roue DÉCLARE (dépendances, licence) est rendu au lieu d'être comparé, tout le reste est jugé pareil."""
     try:
         st = os.lstat(path)
     except OSError:
@@ -278,18 +279,18 @@ def inspect(path, name, entry, python_full='3.12.0'):
         if wheel.get('root-is-purelib', [''])[0].lower() != ('true' if tag.endswith('-none-any') else 'false'):
             raise WheelRefused('tag')
         need = requirements(meta.get('requires-dist', []), python_full)
-        if sorted(need) != sorted(entry['requires']):
+        if not learn and sorted(need) != sorted(entry['requires']):
             raise WheelRefused('requires')
         declared = _declared(meta)
-        if declared is None or sorted(entry['licence']) != declared:
+        if declared is None or (not learn and sorted(entry['licence']) != declared):
             raise WheelRefused('licence')
         texts = [n for n in names if n.startswith(want + '/') and not n.endswith('/') and re.search(r'(?:^|/)(?:licen[sc]e|copying|notice)[^/]*$', n, re.I)]
         listed = meta.get('license-file', [])
         if not texts or any(f'{want}/{lf}' not in names and f'{want}/licenses/{lf}' not in names for lf in listed):
             raise WheelRefused('licence')
-        if entry['embeds'] and len(texts) < 2:
+        if not learn and entry['embeds'] and len(texts) < 2:
             raise WheelRefused('licence')
-    return {'requires': sorted(need), 'licence': declared, 'specs': need, 'files': len(infos)}
+    return {'requires': sorted(need), 'licence': declared, 'specs': need, 'files': len(infos), 'texts': len(texts)}
 
 
 def check_closure(lock, results):

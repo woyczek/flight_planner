@@ -1,6 +1,6 @@
 # The lock of the all-in-one Windows package (data.11)
 
-Status: **lots 1 to 4 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
+Status: **lots 1 to 4 and 3b of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
 The lock is made at a release by its maker (with his own yes, lot 3); the package is delivered only at lot 5.
 
 ## What the lock is
@@ -143,3 +143,44 @@ What the screens must say (lot 5, written here so it is not forgotten):
   gets `-B` AND `PYTHONDONTWRITEBYTECODE=1` (the environment of the children is cleaned, so it must be put back explicitly); the list never ignores `__pycache__` (a `.pyc` put there would be executed): a difference is a refusal whose message says what to do.
   A case of lot 5 starts every path that imports `pypdf`, `pdfplumber` or Pillow from the package and checks that `verify()` still passes afterwards.
 * **One type of refusal**: `assemble` raises `BuildRefused` only; a wheel refused by `pkg_wheel` comes out as `BuildRefused('archive')` with the closed code of the wheel in `.cause`, so lot 5 catches one type.
+
+## Lot 3b: « Refaire le verrou » (`tools/pkg_relock.py`)
+
+The mode **reserved to whoever prepares the release**. `python tools/pkg_relock.py [--wish FILE] [--lang fr|en|de|es]`. It writes a CANDIDATE lock and a readable diff in `<suite>/.launcher/relock/` (ignored by git);
+it touches neither `tools/python_package.lock`, nor git. The maker reads the diff, has Sécurisation read it, then copies the lock himself. Nothing at start-up calls it, and **no agent ever starts it, even to look**:
+a non-interactive input is a refusal **before the first request**, no option (`--yes`, `-y`, `--force`…) and no environment variable skips a question. No case touches the network: the opener, the clock and the signature checker are parameters.
+
+**The wanted list** is the maker's own file (`tools/python_package.wish`, strict ASCII, exact versions, never a « latest » resolved by a tool; invented values below):
+
+```
+wish format=1
+python version=3.12.7 licence=PSF-2.0
+pkg name=pypdf version=6.21.4 floor=6.21.4 embeds=-
+pkg name=pillow version=13.0.0 floor=13.0.0 embeds=BSD-3-Clause+FTL+IJG+MIT
+```
+
+(sorted by name, names of the closed list, the five roots all present). It adds what only the maker knows: the floor of each package and what a wheel embeds.
+
+**Two questions, NO by default, each BEFORE the network it allows** (P4: also for metadata):
+
+1. before any request: the exact list of the small reads (one JSON read per package on `pypi.org`, the announced size of Python on `www.python.org`), the three hosts (no proxy read, no redirect followed),
+   the rules and the reason of the 7-day threshold;
+2. after those reads and before any file: the PLAN, each file with its address, version, announced size, publication date and the sha256 announced by PyPI, and the total.
+
+**For each wheel**: it is downloaded (the bounded download of lot 3), its sha256 is computed HERE and compared to the digest of PyPI's JSON (two sources); a withdrawn version (`yanked`) is refused; a version published less than
+7 days ago is refused; the wheel is judged as at start-up (`pkg_wheel`); what it DECLARES (dependencies, licence) becomes its line of the lock; the lock is then read back by the strict analyser, and the proof is made again
+wheel by wheel against it, then the closure. **For Python**: sha256 computed here (python.org announces none), **Authenticode** of `python.exe`, `pythonw.exe` and `python3NN.dll` with the Python Software Foundation as signer
+(PowerShell, Windows only; the only process of the module). The sigstore / GPG signature of python.org is **NOT verified by this version, and the screen and the report say so**.
+
+**The threshold of 7 days comes with its reason, copied as is** (the text of Sécurisation, in code, on the screen in every language, and here):
+
+> 7 jours : convention de Sécurisation, pas une mesure — une version piégée d’un paquet de PyPI est en règle générale repérée et retirée en quelques heures à quelques jours, donc attendre 7 jours avant de figer une version laisse une marge large sans retarder un correctif de plus d’une semaine ; cela ne couvre pas un piège resté inaperçu plus longtemps, et ne remplace ni le refus d’une version retirée (« yanked ») ni la double source de sha256.
+
+**Every refusal says its cause AND what the maker can do** (four languages, closed codes): `yanked` (choose another version), `fresh` (wait, or the previous version), `tag` (another version, or have a tag reviewed),
+`digest` (do not use the file, try from another network), `size`, `wheel` (another version, or have the rule reviewed), `lock` (a dependency missing from the wanted list, a licence outside the closed list, a floor above the version),
+`signature` (do not publish, check the download on a Windows machine), `status` (a network with a mandatory proxy: none is read), `json`, `fetch`, `wish`, `io`.
+
+The first lock cannot be made here: no real version is known to this repository, and no agent asks the network. It is made by the maker, at his gesture; the diff is then read by Sécurisation before any commit.
+Also then: a case « the lock of the repository passes `parse()` » is added, and the rules of the licence texts and of the `RECORD` are confirmed on real wheels.
+
+Case `K1987`.

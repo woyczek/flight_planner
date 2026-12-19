@@ -3232,6 +3232,248 @@ def k1986(c):
     c.ok(re.search(r'\bpkg_build\.py\b', pd) is not None and 'pkg_build' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'in the delivery list of tools/ and not wired', what='delivery')
 
 
+@case('K1987', 'data.11 lot 3b, « Refaire le verrou » (tools/pkg_relock.py), reserved to whoever prepares the release: it starts ONLY at his gesture (a non-interactive input is a refusal BEFORE any request), asks TWICE with NO as default (first the exact list of the small reads, before any network, even of metadata; then, after those reads and before any file, the plan with each address, version, announced size, date and PyPI sha256), refuses a withdrawn version (yanked), a version less than 7 days old (the reason of the threshold copied as is next to the number), a sha256 that differs between PyPI and the local calculation, a wheel that breaks the rules, a Python whose python.exe, pythonw.exe or DLL is not signed by the Python Software Foundation, writes ONLY a candidate lock and a readable diff outside the repository, and every refusal says its cause AND what the maker can do, in four languages; no case touches the network',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Sécurisation P3, P4 (19 Dec 2026) and the ergonomist (data.11 lot 3b): played only by the user at his gesture, no agent launches it even to look; first the PLAN with nothing downloaded, then his yes on that list; the 7-day threshold with its reason copied as is, in code and doc; every refusal says its cause and what the release maker can do; the lock diff is a text he reads before any commit. Every file, version and date here is invented')
+def k1987(c):
+    import ast
+    import datetime
+    import hashlib
+    import importlib
+    import json
+    import os
+    import socket
+    import subprocess
+    import tempfile as tmp
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    PR = importlib.import_module('pkg_relock')
+    NOW = datetime.datetime(2026, 12, 19, 12, 0, 0, tzinfo=datetime.timezone.utc)
+    lock0 = PL.parse(_pkg_lock_text())
+    wish_text = ('wish format=1\npython version=3.12.7 licence=PSF-2.0\n' + ''.join(
+        f"pkg name={n} version={p['version']} floor={lock0['floors'][n]} embeds={'+'.join(p['embeds']) or '-'}\n" for n, p in sorted(lock0['packages'].items())))
+    nets = []
+    real = (socket.socket, socket.create_connection, subprocess.Popen)
+
+    class Boom:
+        def __init__(self, *a, **k):
+            nets.append(1)
+            raise OSError('no network or process in this case')
+    socket.socket, socket.create_connection, subprocess.Popen = Boom, Boom, Boom
+    try:
+        with tmp.TemporaryDirectory() as td:
+            def world(date='2026-12-19', *, inputs=None, up='2026-11-01T10:00:00.123456Z', mutate=None):
+                src = os.path.join(td, 'w%d' % len(os.listdir(td)))
+                os.makedirs(src)
+                inp = _pkg_build_inputs(src, date=date, **(inputs or {}))
+                urls = {}
+                for n, p in inp['lock']['packages'].items():
+                    data = open(inp['files'][n], 'rb').read()
+                    doc = {'info': {'name': n, 'version': p['version'], 'yanked': False},
+                           'urls': [{'packagetype': 'bdist_wheel', 'url': p['url'], 'digests': {'sha256': hashlib.sha256(data).hexdigest()}, 'size': len(data), 'upload_time_iso_8601': up, 'yanked': False}]}
+                    urls[PR.json_url(n, p['version'])] = ('json', doc)
+                    urls[p['url']] = ('bytes', data)
+                pdata = open(inp['files']['python'], 'rb').read()
+                urls[PR.python_url('3.12.7')] = ('bytes', pdata)
+                if mutate:
+                    mutate(urls, inp)
+                return inp, urls
+            log = []
+
+            class Resp:
+                def __init__(self, status, body, length=True):
+                    self.status, self.body, self.pos = status, body, 0
+                    self.headers = {'Content-Length': str(len(body))} if length else {}
+
+                def read1(self, n=-1):
+                    piece = self.body[self.pos:self.pos + min(n if n and n > 0 else 10 ** 9, 20000)]
+                    self.pos += len(piece)
+                    return piece
+
+                def close(self):
+                    pass
+
+            def opener_of(urls):
+                def opener(url, timeout):
+                    log.append(url)
+                    kind, val = urls.get(url, ('status', 404))
+                    if kind == 'json':
+                        return Resp(200, val if isinstance(val, bytes) else json.dumps(val).encode())
+                    if kind == 'bytes':
+                        return Resp(200, val)
+                    return Resp(val, b'')
+                return opener
+            wish_path = os.path.join(td, 'python_package.wish')
+            with open(wish_path, 'w', newline='') as f:
+                f.write(wish_text)
+            before = lambda: sorted(x for x in os.listdir(tmp.gettempdir()) if x.startswith('suite-relock-'))
+            outputs = []
+
+            def run(urls, answers=('y', 'y'), *, interactive=True, lang='en', signer=None, outdir=None, repo=None, wish=None):
+                log.clear()
+                outputs.clear()
+                it, asked = iter(answers), []
+                od = outdir or os.path.join(td, 'o%d' % len(os.listdir(td)))
+                keep_tmp = before()
+                try:
+                    r = PR.relock(wish or wish_path, ask=lambda p: asked.append(p) or next(it), out=outputs.append, interactive=interactive, opener=opener_of(urls), clock=lambda: 0, now=lambda: NOW,
+                                  signer=signer or (lambda p: ('Valid', 'CN=Python Software Foundation, O=Python Software Foundation, C=US')), lang=lang, outdir=od, repo_lock=repo, today=lambda: '2026-12-19')
+                    res = ('ok', r)
+                except PR.RelockRefused as exc:
+                    res = (exc.code, exc)
+                return res + (asked, od, before() == keep_tmp)
+            inp, urls = world()
+            first = lambda t: t[0]
+            # the wish file: strict
+            w = {}
+            for label, text in (('crlf', wish_text.replace('\n', '\r\n')), ('no final newline', wish_text[:-1]), ('blank line', wish_text + '\n'), ('unknown name', wish_text + 'pkg name=requests version=1.0.0 floor=1.0.0 embeds=-\n'),
+                                ('unsorted', '\n'.join([wish_text.split('\n')[0], wish_text.split('\n')[1]] + sorted(wish_text.split('\n')[2:-1], reverse=True)) + '\n'), ('range', wish_text.replace('version=7.0.1', 'version=>=7.0.1')),
+                                ('licence outside', wish_text.replace('licence=PSF-2.0', 'licence=GPL-3.0-only')), ('root missing', ''.join(l + '\n' for l in wish_text.split('\n')[:-1] if 'name=pypdf ' not in l)),
+                                ('python 3.11', wish_text.replace('3.12.7', '3.11.7')), ('non ASCII', wish_text.replace('wish', 'wi\u00e9h')), ('format 2', wish_text.replace('format=1', 'format=2')), ('extra key', wish_text.replace('embeds=-', 'embeds=- x=1', 1))):
+                p = os.path.join(td, 'bad.wish')
+                with open(p, 'wb') as f:
+                    f.write(text.encode('utf-8'))
+                try:
+                    PR.read_wish(p)
+                    w[label] = 'accepted'
+                except PR.RelockRefused as exc:
+                    if exc.code != 'wish':
+                        w[label] = exc.code
+            c.eq(w, {}, 'the wanted list is a strict file (format, sorted closed names, exact versions, closed licences, the five roots, Python 3.12.N, ASCII)', what='wish')
+            # non-interactive: refused BEFORE any request, nothing asked, nothing written
+            r = run(urls, interactive=False)
+            c.eq((r[0], log, r[2], os.path.exists(r[3]), r[4]), ('noninteractive', [], [], False, True), 'a non-interactive input is a refusal BEFORE the first request: nothing asked, nothing read, nothing written (no agent can start it)', what='non-interactive')
+            # first question: the exact list of the small reads, the hosts, the 7-day line AS IS, NO by default
+            r = run(urls, answers=('',))
+            screen = '\n'.join(outputs)
+            wanted = [PR.json_url(n, p['version']) for n, p in lock0['packages'].items()] + [PR.python_url('3.12.7')]
+            c.eq((r[0], log, len(r[2]), os.path.exists(r[3]), all(u in screen for u in wanted), 'NOTHING has been asked of the network yet' in screen, all(h in screen for h in PR.HOSTS), PR.SEVEN_DAYS in screen),
+                 ('declined', [], 1, False, True, True, True, True), 'Enter = NO: not one request, nothing written; the screen lists every exact request, the three hosts, and the 7-day reason AS IS next to the number', what='first question')
+            c.ok(PR.SEVEN_DAYS.startswith('7 jours : convention de Sécurisation, pas une mesure') and PR.SEVEN_DAYS.endswith('ni la double source de sha256.') and 'Sécurisation' in (ROOT / 'docs' / 'technique' / 'WINDOWS_PACKAGE_LOCK.md').read_text(encoding='utf-8'), '',
+                 'the reason of the 7-day threshold is the text of Sécurisation, whole, and the doc carries it', what='seven days text')
+            # second question: after the small reads only; the PLAN, nothing downloaded
+            r = run(urls, answers=('y', 'n'))
+            screen = '\n'.join(outputs)
+            reads = set(wanted)
+            c.eq((r[0], set(log) == reads and len(log) == len(wanted), all(p['url'] not in log for p in lock0['packages'].values()), os.path.exists(r[3]), r[4],
+                  all(p['url'] in screen and f"version {p['version']}" in screen and '2026-11-01' in screen and hashlib.sha256(open(inp['files'][n], 'rb').read()).hexdigest() in screen for n, p in lock0['packages'].items()), 'computed HERE only' in screen),
+                 ('declined', True, True, False, True, True, True), 'after the first yes only the small reads are made; the PLAN shows each file (address, version, date, PyPI sha256) and Python (sha256 computed here); a NO there downloads and writes nothing', what='plan')
+            # the whole run
+            old_lock = PL.canonical(lock0).replace('version=6.21.4', 'version=6.21.3')
+            stale = os.path.join(td, 'stale')
+            os.makedirs(stale)
+            open(os.path.join(stale, 'old.txt'), 'w').write('a file left by an earlier run')
+            r = run(urls, repo=old_lock, outdir=stale)
+            res = r[1]
+            cand = open(res['lock'], 'rb').read().decode('ascii') if r[0] == 'ok' else ''
+            diff = open(res['diff'], encoding='utf-8').read() if r[0] == 'ok' else ''
+            c.eq((r[0], cand == PL.canonical(inp['lock']), PL.parse(cand)['fingerprint'] == inp['lock']['fingerprint'] if cand else None, sorted(os.listdir(r[3])), r[4]),
+                 ('ok', True, True, ['python_package.diff', 'python_package.lock'], True), 'with two yes the candidate lock is EXACTLY the canonical lock of what was downloaded (read back by the strict analyser), alone with its diff in the output folder, and no temporary folder is left', what='whole run')
+            c.eq(('--- tools/python_package.lock' in diff, '+++ candidate' in diff, '-pkg name=pypdf version=6.21.3' in diff, '+pkg name=pypdf version=6.21.4' in diff, 'sha256 PyPI == computed here' in diff, 'Authenticode' in diff,
+                  'NOT verified' in diff or 'NON vérifiée' in diff, 'sigstore' in diff),
+                 (True,) * 8, 'the diff is a readable text: the unified diff of the repository lock to the candidate, what was checked for each file, Authenticode, and that the sigstore / GPG signature was NOT verified', what='diff')
+            c.eq(len(log), len(wanted) + len(lock0['packages']) + 1, 'only the announced requests were made: one read and one file per package, the size and the file of Python', what='requests')
+            # refusals: a cause and what to do, nothing written, nothing left
+            refused = {}
+
+            def expect(label, code, mutate=None, inputs=None, signer=None, up='2026-11-01T10:00:00.123456Z', detail=None, name=None):
+                _i, u = world(inputs=inputs, up=up, mutate=mutate)
+                r = run(u, signer=signer)
+                bad = r[0] != code or r[4] is not True or os.path.exists(os.path.join(r[3], 'python_package.lock')) or (detail is not None and (r[1].detail if r[0] != 'ok' else '') != detail) or (name is not None and r[1].name != name)
+                if r[0] == 'ok':
+                    bad = True
+                if bad:
+                    refused[label] = (r[0], r[4], getattr(r[1], 'detail', None))
+            pj = PR.json_url('pypdf', '6.21.4')
+            purl = lock0['packages']['pypdf']['url']
+
+            def edit_json(fn):
+                def mutate(urls, inp):
+                    kind, doc = urls[pj]
+                    fn(doc)
+                return mutate
+            expect('yanked file', 'yanked', mutate=edit_json(lambda d: d['urls'][0].update(yanked=True)), name='pypdf')
+            expect('yanked release', 'yanked', mutate=edit_json(lambda d: d['info'].update(yanked=True)), name='pypdf')
+            expect('yanked flag missing', 'yanked', mutate=edit_json(lambda d: d['urls'][0].pop('yanked')), name='pypdf')
+            expect('3 days old', 'fresh', up='2026-12-16T12:00:01Z')
+            expect('7 days less one second', 'fresh', up='2026-12-12T12:00:01Z')
+            expect('future', 'fresh', up='2026-12-20T00:00:00Z')
+            expect('sha256 differs from PyPI', 'digest', mutate=edit_json(lambda d: d['urls'][0]['digests'].update(sha256='0' * 64)), name='pypdf')
+            expect('size differs from PyPI', 'size', mutate=edit_json(lambda d: d['urls'][0].update(size=d['urls'][0]['size'] + 1)), name='pypdf')
+            expect('size absurd', 'size', mutate=edit_json(lambda d: d['urls'][0].update(size=10 ** 12)), name='pypdf')
+            expect('sdist only', 'tag', mutate=edit_json(lambda d: d['urls'][0].update(packagetype='sdist')), name='pypdf')
+            expect('tag outside the list', 'tag', mutate=edit_json(lambda d: d['urls'][0].update(url=d['urls'][0]['url'].replace('py3-none-any', 'py3-none-manylinux1_x86_64'))), name='pypdf')
+            expect('another host', 'tag', mutate=edit_json(lambda d: d['urls'][0].update(url=d['urls'][0]['url'].replace('files.pythonhosted.org', 'evil.example'))), name='pypdf')
+            expect('another project', 'json', mutate=edit_json(lambda d: d['info'].update(name='requests')), name='pypdf')
+            expect('another version', 'json', mutate=edit_json(lambda d: d['info'].update(version='9.9.9')), name='pypdf')
+            expect('not a list', 'json', mutate=edit_json(lambda d: d.update(urls={})), name='pypdf')
+            expect('bad digest text', 'json', mutate=edit_json(lambda d: d['urls'][0]['digests'].update(sha256='ZZ')), name='pypdf')
+            expect('bad date', 'json', mutate=edit_json(lambda d: d['urls'][0].update(upload_time_iso_8601='yesterday')), name='pypdf')
+            expect('garbage', 'json', mutate=lambda u, i: u.__setitem__(pj, ('json', b'{not json')), name='pypdf')
+            expect('too big', 'json', mutate=lambda u, i: u.__setitem__(pj, ('json', b'{"info": "' + b'x' * (PR.MAX_JSON + 10) + b'"}')), name='pypdf')
+            expect('404', 'status', mutate=lambda u, i: u.__setitem__(pj, ('status', 404)))
+            expect('redirect status', 'status', mutate=lambda u, i: u.__setitem__(pj, ('status', 302)))
+            expect('python size missing', 'status', name='python', mutate=lambda u, i: u.__setitem__(PR.python_url('3.12.7'), ('status', 404)))
+            expect('wheel file differs', 'digest', mutate=lambda u, i: u.__setitem__(purl, ('bytes', open(i['files']['pypdf'], 'rb').read()[:-1] + b'!')), name='pypdf')
+            expect('wheel fails 404', 'fetch', mutate=lambda u, i: u.__setitem__(purl, ('status', 404)), detail='status')
+            expect('hostile wheel (.pth)', 'wheel', inputs={'wheel_kw': {'pypdf': {'extra': [('pypdf/evil.pth', b'import os')]}}}, detail='forbidden', name='pypdf')
+            expect('hostile wheel (CON)', 'wheel', inputs={'wheel_kw': {'pypdf': {'extra': [('pypdf/CON.py', b'x')]}}}, detail='entry', name='pypdf')
+            expect('licence outside the list', 'lock', inputs={'wheel_kw': {'pypdf': {'expression': 'GPL-3.0-only'}}})
+            expect('python not signed by the PSF', 'signature', signer=lambda p: ('Valid', 'CN=Someone, O=Someone Else, C=US'))
+            expect('python signature not valid', 'signature', signer=lambda p: ('HashMismatch', 'O=Python Software Foundation'), detail='HashMismatch')
+            expect('no signature', 'signature', signer=lambda p: ('NotSigned', ''), detail='NotSigned')
+            expect('signer on another system', 'signature', signer=lambda p: ('NotSupported', ''))
+            expect('python without its dll', 'signature', inputs={'python_edit': lambda e: e.__setitem__(slice(None), [x for x in e if x[0] != 'python312.dll'])}, detail='missing')
+            c.eq(refused, {}, 'each refusal is a closed code with its name, leaves NOTHING in the output folder and no temporary folder, and the signature of python.exe, pythonw.exe and the DLL is required from the Python Software Foundation', what='refusals')
+            # the PSF signer is asked for the THREE files
+            asked_files = []
+            _i, u = world()
+            run(u, signer=lambda p: asked_files.append(os.path.basename(p)) or ('Valid', 'O=Python Software Foundation'))
+            c.eq(sorted(asked_files), ['a.exe', 'b.exe', 'c.dll'], 'the signer is asked for python.exe, pythonw.exe and the DLL', what='signer files')
+            # a lock whose dependency is missing from the wish is refused by the analyser (cause: closure)
+            bad_wish = os.path.join(td, 'nodep.wish')
+            with open(bad_wish, 'w', newline='') as f:
+                f.write(''.join(l + '\n' for l in wish_text.split('\n')[:-1] if 'name=pycparser ' not in l))
+            r = run(urls, wish=bad_wish)
+            c.eq((r[0], r[1].detail.split(':')[0] if r[0] == 'lock' else None, r[4]), ('lock', 'closure', True), 'a dependency that is not in the wanted list is refused by the analyser (the lock must be closed), with its cause', what='closure')
+            # every refusal says its cause AND what to do, in four languages
+            texts = {}
+            for code in PR.REASONS:
+                for lang in PR.LANGS:
+                    t = PR.RelockRefused(code, 'pypdf', '6.21.4', 'forbidden').text(lang)
+                    texts[(code, lang)] = t
+            weak = [k for k, t in texts.items() if len(t) < 40 or '{' in t or '}' in t or not t.rstrip().endswith(('.', ')'))]
+            c.eq((weak, len(texts), sorted(PR.FAIL) == sorted(PR.REASONS)), ([], len(PR.REASONS) * 4, True), 'each of the codes has its sentence in fr, en, de and es, complete (cause AND what to do), never a bare refusal', what='four languages')
+            c.ok(all('pypdf' in texts[(k, l)] for k in ('yanked', 'fresh', 'digest', 'wheel', 'tag') for l in PR.LANGS) and all('7' in texts[('fresh', l)] for l in PR.LANGS), '', 'the refusals of a version name it, and « fresh » says the number of days', what='names')
+            # each screen exists in the four languages
+            r = run(urls, answers=('', ), lang='de')
+            c.ok('NOCH NICHTS' in '\n'.join(outputs) and PR.SEVEN_DAYS in '\n'.join(outputs), '', 'the first screen in German, the 7-day reason still AS IS (in French, said so)', what='german')
+    finally:
+        socket.socket, socket.create_connection, subprocess.Popen = real
+    c.eq(nets, [], 'no socket and no process was used by the case', what='no network')
+    src = (ROOT / 'tools' / 'pkg_relock.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    top = sorted({n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)})
+    c.eq(top, ['argparse', 'datetime', 'difflib', 'json', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 're', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
+    users = sorted(f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess' and n.attr in ('run', 'Popen', 'call', 'check_output'))
+    c.eq(users, ['powershell_signer'], 'the only process is PowerShell for the Authenticode check, in ONE function, on a file made by this module', what='one process')
+    c.ok('os.environ' not in src and 'getenv' not in src and '--yes' not in src.replace("Aucune autre option : jamais de --yes", '') and 'shell=True' not in src, '', 'no environment variable, no shell, no option that skips a question', what='no skip')
+    keep = sys.stdin
+    try:
+        for flag in ('--yes', '-y', '--force', '--no-input', '--assume-yes'):
+            try:
+                PR.main([flag])
+                got = 'accepted'
+            except SystemExit as stop:
+                got = stop.code
+            if got != 2:
+                c.ok(False, '', f'{flag} must exit with 2 (got {got})', what='flags')
+    finally:
+        sys.stdin = keep
+    pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
+    c.ok(re.search(r'\bpkg_relock\.py\b', pd) is not None and 'pkg_relock' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'in the delivery list of tools/ and not wired: nothing at start-up can start it', what='delivery')
+
+
 
 @case('K1939', 'installer_bibliotheques ends without an alert when only the OPTIONAL group is missing (the OCR refused at its question or not offered on this Python: one neutral line, no « !! ATTENTION !! », code 0), keeps the alert when the PDF group fails, says before the first question what is downloaded and from where, tells the OCR question it is not needed to see the charts, and has a double-clickable twin for the Mac that keeps the questions',
       'K', tags=('launcher', 'delivery'),
