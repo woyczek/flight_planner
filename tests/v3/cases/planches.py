@@ -1112,8 +1112,11 @@ def l1418(c):
         c.ok(False, 'TX.flNoAutoWhy is missing from modules/maps/texts.js', 'the Map says « pas de calage automatique pour ce genre de carte » (same truth on both screens)')
     theirs = re.findall(r"'((?:[^'\\]|\\.)*)'", found.group(1))
     c.eq(len(theirs), 4, 'the Map says it in four languages')
-    mine = (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8')
-    block = re.search(r"'no-auto': \[(.*?)\]", mine[mine.index('causes: {'):], re.S)
+    # the causes of the page live in frame/lib/kept_charts.js (UNCAL.long, ONE table for the Map and the page); the page takes them from there, nowhere else
+    shared = (c.root / 'frame' / 'lib' / 'kept_charts.js').read_text(encoding='utf-8')
+    block = re.search(r"'no-auto': \[(.*?)\]", shared[shared.index('const UNCAL_LONG'):], re.S)
+    c.ok(bool(block), 'no `no-auto` in UNCAL_LONG of frame/lib/kept_charts.js', 'the long cause « pas de calage automatique » is in the shared table')
+    c.ok('causes: UNCAL.long' in (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8'), 'planches_texts.js does not take its causes from UNCAL.long', 'the page says the causes of the shared table')
     ours = re.findall(r"'((?:[^'\\]|\\.)*)'", block.group(1))
     for lang, a, b in zip(('fr', 'en', 'de', 'es'), theirs, ours):
         c.ok(a in b, f'{lang}: {b!r} / {a!r}', f'{lang}: the cause of the page says what the Map says')
@@ -2807,9 +2810,11 @@ def l1441(c):
         for b in pdfs:
             d.write_bytes(A.REVIEW + ('sources', sha_of(b) + '.pdf'), b)
         # a manifest of the current readers: the launcher has nothing to read again when the page opens (no job of its own runs during the case)
+        # the three charts are READ (a box each): a page without a box is read again when it opens and offers no verdict while it is not seen (cards kept on this computer, 19 Dec 2026)
         geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
-        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha_of(pdfs[0]), 'size': 1000, 'mtime': 1}},
-                                  'read': {sha_of(pdfs[0]): {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}})
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(),
+                                  'files': {f'eaip/2026-11-26/AD_2_LFXA_{i}.pdf': {'sha256': sha_of(b), 'size': 1000, 'mtime': 1} for i, b in enumerate(pdfs)},
+                                  'read': {sha_of(b): {'pages': 1, 'boxes': {'1': geom}, 'native': {}} for b in pdfs}})
         for path, value, policy in aero_docs(extra={'aerodromes': [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]}):
             if policy == 'reference':
                 d.write_json(tuple(path.split('/')), value)
