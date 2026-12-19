@@ -6401,9 +6401,16 @@ def l81(c):
 
 
 # ------------------------------------------------------------------------------------------------------ L85
+def _day_safe_now(t=None):
+    """The instant a fake running operation is dated from: its start (5 minutes before) must be on the same UTC day as the page's, or the page writes the day before the hour (« 18/12 23:59Z »)
+    and a case that reads the hour alone is red for the first five minutes of every UTC day."""
+    t = int(time.time()) if t is None else t
+    return t + 600 if t % 86400 < 600 else t
+
+
 def _running(now=None, **kw):
     """What AeroDB's « busy » refusal names (`running`, SOG-0245): the Procédures download of two States, started five minutes ago, a quarter of the way, last sign 5 s ago."""
-    now = int(time.time()) if now is None else now   # `now`: the instant of the page when the case pins it (the world of the cycle 2611: _WORLD_NOW)
+    now = _day_safe_now() if now is None else now   # `now`: the instant of the page when the case pins it (the world of the cycle 2611: _WORLD_NOW)
     r = {'id': 'o1', 'set': 'proc', 'verb': 'fetch', 'args': {'action': 'plan'}, 'started': now - 300, 'step': 'Lecture des sources', 'done': 2, 'total': 10, 'unit': 'states',
          'seen': now - 5, 'silent': 5, 'alive': 'alive', 'cancelling': False}
     r.update(kw)

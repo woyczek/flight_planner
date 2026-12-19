@@ -928,7 +928,10 @@ def init_script(design, tone, lang):
 def _client_without_early_polls(route):
     """Serves frame/lib/launcher.js with FIRST_POLLS_MS emptied (see run_one)."""
     r = route.fetch()
-    route.fulfill(response=r, body=re.sub(r'(export const FIRST_POLLS_MS = )\[[^\]]*\]', r'\1[]', r.text(), count=1))
+    body, n = re.subn(r'(export const FIRST_POLLS_MS = )\[[^\]]*\]', r'\1[]', r.text(), count=1)
+    if n != 1:  # the declaration changed its form: the bench would serve the early reads to every case, without saying so
+        raise RuntimeError('tests/v3/lib.py: FIRST_POLLS_MS is not declared as « export const FIRST_POLLS_MS = [...] » in frame/lib/launcher.js: the bench cannot empty it')
+    route.fulfill(response=r, body=body)
 
 
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
