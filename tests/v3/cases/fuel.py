@@ -17225,8 +17225,9 @@ def k2016(c):
     def line(no_rad):
         st['norad'] = no_rad
         open_proc(c)
-        c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the button « Calculer »')
-        c.tap(f'{FUEL} [data-do="rcompute"]')
+        # the NEW answer drawn (_compute_now): a list kept on the device from the first computation is drawn at the opening, with its line — read then, the
+        # line was the old one (noRad) unless the answer came first, which the early reads of the launcher client made likely
+        _compute_now(c, st)
         c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-conformline]')", timeout=10000, what='the line under « Calculé à »')
         return norm(c.text(f'{FUEL} [data-routealts] [data-conformline]') or '')
     c.eq(line(True), norm(only), 'without a RAD book: « Seul Eurocontrol valide un plan. » alone (red before: the two sentences)', what='noRad')
