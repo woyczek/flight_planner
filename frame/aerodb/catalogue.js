@@ -1132,6 +1132,39 @@
       'Persönliche Nutzung; Bedingungen von ALBCONTROL gelten.', 'Uso personal; condiciones de ALBCONTROL.'
     ]
   }, {
+    id: 'kazaeronavigatsia',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['Kazaeronavigatsia (AIP Kazakhstan)', 'Kazaeronavigatsia (Kazakhstan AIP)', 'Kazaeronavigatsia (AIP Kasachstan)',
+      'Kazaeronavigatsia (AIP Kazajistán)'
+    ],
+    url: 'https://www.ans.kz/en/ais/eaip',
+    gives: [
+      'Points désignés (ENR 4.4) et tronçons de voies (ENR 3), lus dans le paquet complet de l’eAIP ; ce qui n’est pas lu est dit. Déposez le paquet complet de l’eAIP.',
+      'Designated points (ENR 4.4) and airway segments (ENR 3), read in the complete eAIP package; what is not read is said. Drop the complete eAIP package.',
+      'Benannte Punkte (ENR 4.4) und Streckenabschnitte (ENR 3), aus dem vollständigen eAIP-Paket gelesen; was nicht gelesen wird, wird genannt. Das vollständige eAIP-Paket ablegen.',
+      'Puntos designados (ENR 4.4) y tramos de aerovías (ENR 3), leídos en el paquete completo del eAIP; lo que no se lee se dice. Deposite el paquete completo del eAIP.'
+    ],
+    pub: 'Kazaeronavigatsia',
+    credit: ['Source : Kazaeronavigatsia eAIP', 'Source: Kazaeronavigatsia eAIP', 'Quelle: Kazaeronavigatsia eAIP',
+      'Fuente: Kazaeronavigatsia eAIP'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; conditions de Kazaeronavigatsia applicables.', 'Personal use; Kazaeronavigatsia terms apply.',
+      'Persönliche Nutzung; Bedingungen von Kazaeronavigatsia gelten.', 'Uso personal; condiciones de Kazaeronavigatsia.'
+    ]
+  }, {
     id: 'lgs',
     rhythm: 'airac',
     group: 'base',
