@@ -650,3 +650,8 @@ The user: raise the limit of the « recette » comments, 2 000 signs. `MAX_COMME
 - **Why not in the welcome card, nor « next tutorial »**: both are the first journey (join, prepare, report); updating is not a step of it.
 - **When a page cannot be read** it says why (the launcher does not answer; the site does not have it) and, offline, the `.html` file to open: never a blank page. The failure is not kept, the next opening asks again. The pages are deliberately not in the frame's offline list (they are read with the launcher; the `.html` is the offline form).
 - **Open**: `tools/publish_dist.py` (`ALLOW`) does not ship `docs/tutorial/update.*`; until it does, the page answers « not included in this version » in a delivered suite. That file is the tools owner's.
+
+## 19 December 2026 — every view of the help opens at the top (found while checking the previous entry; case K2072)
+
+- **The defect.** The frame's router does not put the page back at the top from one help view to another. The unconditional `scrollIntoView` of the tutorial screen used to hide it; once it only scrolled to a requested anchor (the entry above), a tutorial opened from a scrolled chapter landed in the middle or at its own foot (scrollY 4432 at 390 px), and so did « Next tutorial » from the foot of the previous one.
+- **The fix.** `screen()` of `help.js` starts with `scrollTo(0, 0)`; an anchor in the address scrolls to its title afterwards, as before. K2072 walks chapter → tutorial → next tutorial → manual → « All the help » from a scrolled page, and the anchor.

@@ -587,6 +587,9 @@
     }
   }
   async function screen(view, c, q = {}) {
+    // chaque vue d'aide s'ouvre en haut : le routeur ne remet pas la page en haut d'une vue d'aide à l'autre (du manuel défilé à un tutoriel, du pied d'un tutoriel au suivant) ;
+    // une ancre demandée défile ensuite jusqu'à elle (après la mise en page)
+    scrollTo(0, 0);
     if (q.d && SUITE_DOCS[q.d]) return suiteDocScreen(view, c, q.d);
     if (q.t) return tutorialScreen(view, c, q.t, q);
     if (q.all) return indexScreen(view, c);

@@ -3417,6 +3417,48 @@ def k2070(c):
     c.check_errors()
 
 
+@case('K2072', 'Every view of the help opens at the top, from a scrolled one: from a chapter of the manual to a tutorial, from the foot of a tutorial to the next one (« Next tutorial »), back to the manual, to « All the help »; an anchor in the address still scrolls to it', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='19 Dec 2026 (found while checking K2070): the router does not put the page back at the top from one help view to another, and the unconditional scrollIntoView of the tutorial screen used to hide it; with the scroll to the anchor only, a tutorial opened from the foot of the previous one landed at its own foot')
+def k2072(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-chapter]')", timeout=20000, what='the Help with its chapters')
+    chapter = c.js("document.querySelector('[data-chapter]').dataset.chapter")
+
+    def at_top(what, sel):
+        c.until(sel, timeout=20000, what=what)
+        c.wait(900)
+        y = c.js('scrollY')
+        c.ok(y == 0, y, f'{what}: the view opens at the top (scrollY {y})')
+
+    def scrolled():
+        c.page.evaluate("() => scrollTo(0, document.scrollingElement.scrollHeight)")
+        c.wait(400)
+        c.ok(c.js('scrollY') > 300, c.js('scrollY'), 'the view before was scrolled down')
+    c.page.evaluate("(h) => { location.hash = h }", f'#help?m={chapter}')
+    c.until("!!document.querySelector('[data-chapter]')", timeout=20000, what='a chapter')
+    scrolled()
+    c.page.evaluate("() => { location.hash = '#help?t=prepare-flight' }")
+    at_top('from a scrolled chapter to a tutorial', "!!document.querySelector('article[data-tutorial=\"prepare-flight\"]')")
+    scrolled()
+    c.tap(".f-view > p.f-back a[href^='#help?t=']")
+    at_top('from the foot of a tutorial to the next one', "!!document.querySelector('article[data-tutorial=\"write-report\"]')")
+    scrolled()
+    c.tap(".f-view > p.f-back a[href='#help']")
+    at_top('from the foot of a tutorial back to the manual', "!!document.querySelector('[data-chapter]')")
+    scrolled()
+    c.page.evaluate("() => { location.hash = '#help?all=1' }")
+    at_top('from a scrolled manual to « All the help »', "!!document.querySelector('[data-help-tutorials]')")
+    # an anchor in the address still scrolls to it
+    c.page.evaluate("() => { location.hash = '#help?t=prepare-flight' }")
+    c.until("!!document.querySelector('article[data-tutorial=\"prepare-flight\"] h2[id]')", timeout=20000, what='the tutorial')
+    anchor = c.js("document.querySelectorAll('article[data-tutorial=\"prepare-flight\"] h2[id]')[2].id")
+    c.page.evaluate("(a) => { location.hash = '#help?t=prepare-flight&a=' + a }", anchor)
+    c.wait(900)
+    c.ok(c.page.evaluate("(a) => { const r = document.getElementById(a).getBoundingClientRect(); return scrollY > 0 && r.top >= 50 && r.top < innerHeight * 0.6 }", anchor), anchor, 'an anchor in the address still scrolls to its title, under the header')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):
