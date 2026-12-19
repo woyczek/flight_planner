@@ -60,4 +60,4 @@ der noch auf seinen Bericht wartet, trägt einen orangefarbenen Punkt: tippen Si
 
 **Weiterführend.** Die Kapitel [Bericht](#help?m=report) und [Meine Flüge](#help?m=flightlog) des Handbuchs.
 
-<!-- en: a8f3d568a5a6 -->
+<!-- en: e5fe78063acb -->

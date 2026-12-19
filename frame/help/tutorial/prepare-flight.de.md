@@ -70,4 +70,4 @@ Landung folgen Sie [Einen Bericht schreiben](#help?t=write-report).
 **Weiterführend.** Wie jeder Schritt funktioniert: die Kapitel [Kraftstoff](#help?m=fuel) und [Karte](#help?m=maps)
 des Handbuchs.
 
-<!-- en: 6caddb172ed2 -->
+<!-- en: 99cc218999e9 -->

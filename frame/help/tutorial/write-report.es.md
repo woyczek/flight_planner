@@ -57,4 +57,4 @@ aún espera su informe lleva un punto naranja: tóquelo, luego «Escribir el inf
 
 **Para ir más lejos.** Los capítulos [Informe](#help?m=report) y [Mis vuelos](#help?m=flightlog) del manual.
 
-<!-- en: a8f3d568a5a6 -->
+<!-- en: e5fe78063acb -->

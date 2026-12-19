@@ -2,7 +2,7 @@
 
 *Five minutes, once per device: from the configuration your airline sent you to a device that shares its data. Three steps, no account to create.*
 
-**Before you start.** Your airline's administrator sends you two things, separately: a link, a sog-config file or a QR code to scan with your phone's camera; and, apart, a token. Open the link: the “Join the airline” assistant starts. It also starts from the welcome card of the first opening, or from ⚙ Settings › “Join the airline…”. You have no account to create and no invitation to accept.
+**Before you start.** Your airline’s administrator sends you two things, separately: a link, a sog-config file or a QR code to scan with your phone’s camera; and, apart, a token. Open the link: the “Join the airline” assistant starts. It also starts from the welcome card of the first opening, or from ⚙ Settings › “Join the airline…”. You have no account to create and no invitation to accept.
 
 ## 1. The configuration received
 

@@ -35,12 +35,12 @@ to add it, then “Done”. Fuel follows each change.
 
 ![The Weather step: the real wind along the route](img/prepare-flight-3.en.png)
 
-**The airfields' weather.** Online, it is read by itself: below the wind, each airfield of the trip gives its
+**The airfields’ weather.** Online, it is read by itself: below the wind, each airfield of the trip gives its
 category, the wind on its runway, the ceiling and the visibility. “Read the aerodromes’ weather” reads it again.
 
 **The real wind.** Tick “Real weather: wind along the route”: the wind fields take the forecast wind at your level.
 
-**The temperature.** “Use ISA …” takes the day's temperature from the departure airfield. Then “Next · Result”.
+**The temperature.** “Use ISA …” takes the day’s temperature from the departure airfield. Then “Next · Result”.
 
 ## 4. Result
 

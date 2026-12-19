@@ -68,4 +68,4 @@ siga [Escribir un informe](#help?t=write-report).
 **Para ir más lejos.** Cómo funciona cada paso: los capítulos [Combustible](#help?m=fuel) y [Mapa](#help?m=maps) del
 manual.
 
-<!-- en: 6caddb172ed2 -->
+<!-- en: 99cc218999e9 -->
