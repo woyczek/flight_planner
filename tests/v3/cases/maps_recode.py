@@ -10079,6 +10079,72 @@ def k2106(c):
     c.check_errors()
 
 
+# K2107: the index of LFXA as the page reads it when ONE chart is set aside (chart_unread.js readList: its page out of `pages`, one line in `setAside`, its title revalidated alone)
+_K2107_ASIDE = r"""([aside]) => { const A = window.__mp.S.ctx.aerodb, real = A.chartPages;
+  A.chartPages = async icao => { const r = await real(icao); if (!aside || r?.state !== 'ok') return r;
+    return { ...r, pages: r.pages.filter(p => p.sha256 !== 'a'.repeat(64)), skipped: 1, setAside: [{ sha256: 'a'.repeat(64), page: 1, title: aside, cause: 'refused-data' }] } };
+  A.chartsRetry = async () => (window.__k2107 = (window.__k2107 || 0) + 1, { ok: true, state: 'started' });
+  return true }"""
+_K2107_ROWS = r"""() => { const s = document.querySelector('[data-ad-charts]'), T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+  return { rows: ['VAC', 'ADC'].map(k => { const li = s?.querySelector(`li[data-chart-kind=${k}]`);
+      return [k, li?.querySelector('[data-lay]')?.getAttribute('aria-label') || null, T(li?.querySelector('.mp-fl-kept')), li?.querySelector('[data-chart-aside]') ? 'aside' : null,
+        T(li?.querySelector('[data-chart-retry]'))] }),
+    general: T(s?.querySelector('[data-charts-unread]')), notes: document.querySelectorAll('#fNotes .f-note').length,
+    count: /ignorée|écartée|ignored|set aside/i.test(T(s) || '') } }"""
+
+
+@case('K2107', 'A chart that the page sets aside (AeroDB 90d90c03cd: its page out of the index, `setAside` with its file name, « données refusées ») says it on ITS row of the « Cartes » '
+      'section — « lecture échouée, données refusées » and « Réessayer », the link kept, no « Superposer » — while the other charts of the aerodrome stay served (the ADC: « Superposer »); '
+      'no count at the level of the aerodrome, no floating note; « Réessayer » asks AeroDB.chartsRetry and the row follows the index read again', 'K',
+      tags=('maps', 'aerodb'), designs=('standard', ), night=False, screens=True,
+      rule='The ergonomist, 19 Dec 2026, through the relay: the cause on the LINE of the chart by the common table (kept_charts.js), short « lecture échouée, données refusées », '
+           '« Réessayer »; the link stays without « Superposer »; no floating note; Sécurisation: the title of setAside is only used to attach the line, never shown')
+def k2107(c):
+    if c.width > 1000 or c.lang != 'fr':
+        return
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    o = {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC'], 'geo': _D388_GEO, 'vac': 3, 'unread': False}
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D388_SET, [o])
+    # the VAC (its file VAC.pdf) set aside by the page; the ADC read and calibrated
+    c.js(_K2107_ASIDE, ['VAC'])
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.adCharts?.data && !!document.querySelector('[data-ad-charts] li[data-chart-kind=VAC]')", timeout=15000, what='the card of LFXA and its charts read')
+    c.wait(300)
+    got = c.js(_K2107_ROWS)
+    c.eq(got, {'rows': [['VAC', None, 'lecture échouée, données refusées', 'aside', 'Réessayer'], ['ADC', 'Superposer', None, None, None]],
+               'general': None, 'notes': 0, 'count': False},
+         'the VAC set aside: its row says the cause in grey with « Réessayer », the link kept and no « Superposer »; the ADC still served; no line nor count for the aerodrome, '
+         'no floating note (red before: the VAC row said nothing)', what='set aside')
+    c.eq(c.js("() => { const li = document.querySelector('[data-ad-charts] li[data-chart-kind=VAC]'); return [li.querySelector('.mp-fl-open')?.getAttribute('href'), "
+              "li.querySelector('[data-chart-aside]')?.getAttribute('title')] }"), ['https://charts.invalid/LFXA/VAC.pdf', 'Données de lecture refusées par la suite.'],
+         'the link of the VAC stays; the long words of the cause (pdf_cause.js reasonLong) on its line, in its title', what='link')
+    # the VAC: the line of the traffic circuit says it again, by keptState (the same words, the same gesture)
+    c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit-why=failed]')", timeout=8000, what='the line of the circuit')
+    c.eq(c.js("() => document.querySelector('.mp-vfr-circ[data-circuit-why=failed]').textContent.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim()"),
+         'Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, données refusées. Données de lecture refusées par la suite. Réessayer', 'the line of the circuit: the VAC set aside, by keptState', what='circuit')
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-ad-charts] li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(400)
+    c.shot(f'K2107_carte_ecartee_{c.width}_fr.png')
+    # « Réessayer »: AeroDB.chartsRetry asked once, the button off during the ask; then the launcher reads it again with a reader the page accepts: the VAC served, without a reload
+    c.js("() => { document.querySelector('[data-ad-charts] [data-chart-retry]').click(); return true }")
+    c.until("() => window.__k2107 === 1", timeout=3000, what='AeroDB.chartsRetry asked')
+    c.js(_K2106_SWAP, [o])
+    c.js(_D388_SET, [o])
+    c.js(_K2107_ASIDE, [None])
+    c.js(_K2106_BACK)
+    c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-label') === 'Superposer'", timeout=12000,
+            what='the VAC served again after « Réessayer », without a reload')
+    c.eq([c.js("() => window.__k2107"), c.js(_K2107_ROWS)['rows'][0]], [1, ['VAC', 'Superposer', None, None, None]], 'one ask; the row back to « Superposer »', what='retry')
+    c.check_errors()
+
+
 @case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0850 (the user: « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking, adc, approches, vfr...) * cartes "

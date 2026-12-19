@@ -40,7 +40,9 @@ import {
   traceColor
 } from './lib/trace_paint.js';
 import {
-  chartsLinkHtml
+  asideOf,
+  chartsLinkHtml,
+  stemOf
 } from './flight_charts.js';
 import {
   keptState
@@ -663,9 +665,11 @@ function loadVacDoc(icao) {
       .chartUrl({
         icao,
         kind: 'VAC'
-      }) : null)]).then(async ([l, u]) => {
+      }) : null), ask(() => typeof A?.chartPages === 'function' ? A.chartPages(icao) : null)]).then(async ([l, u, pages]) => {
       const row = l?.state === 'ok' && Array.isArray(l.unread) ? l.unread.find(x => x?.icao === icao && x.kind === 'VAC') : null,
-        why = ['reading', 'failed', 'no-library', 'unread'].includes(row?.why) ? row.why : 'absent',
+        // la VAC écartée par la page (setAside : données refusées) : lue par le lanceur, refusée ici — « lecture échouée, données refusées », comme sa ligne de « Cartes »
+        aside = !row && typeof u === 'string' && asideOf(pages).has(stemOf(u)),
+        why = aside ? 'failed' : ['reading', 'failed', 'no-library', 'unread'].includes(row?.why) ? row.why : 'absent',
         // la bibliothèque PDF absente : sa cause (absent | old | new) dit le geste (pdf_cause.js, par keptState)
         pdf = why === 'no-library' ? (await ask(() => typeof A?.pdfReady === 'function' ? A.pdfReady() : null))?.cause ?? null : null;
       if (S !== me || S.vacDoc !== m) return;
@@ -673,7 +677,7 @@ function loadVacDoc(icao) {
         local: l?.state === 'ok',
         url: typeof u === 'string' && /^https?:\/\//.test(u) ? u : '',
         why,
-        reason: typeof row?.reason === 'string' ? row.reason : '',
+        reason: aside ? 'refused-data' : typeof row?.reason === 'string' ? row.reason : '',
         pdf
       });
       if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());

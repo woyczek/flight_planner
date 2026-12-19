@@ -82,13 +82,18 @@ const GENRE = {
   APP: 'IAC'
 };
 /** Le nom du fichier publié d'une adresse : son dernier segment, décodé, sans « .pdf » ('' s'il ne se lit pas). */
-function stemOf(url) {
+export function stemOf(url) {
   try {
     return decodeURIComponent(String(url || '').split(/[?#]/)[0].split('/').pop() || '').replace(/\.pdf$/i, '');
   } catch {
     return '';
   }
 }
+/** Les noms de fichier des cartes que la page a écartées (chart_unread.js setAside : données refusées, le titre revalidé seul) : un Set, qui sert SEULEMENT à rattacher une
+ *  ligne (Sécurisation, 19 déc. 2026 : jamais affiché). */
+export const asideOf = read => new Set(read?.state === 'ok' && Array.isArray(read.setAside) ? read.setAside.filter(x => x?.cause ===
+  'refused-data' && typeof x
+  .title === 'string').map(x => x.title) : []);
 /** Les pages de l'index qui SONT la carte d'une ligne (AeroDB, 15/12 : une page de l'eAIP lue sur ce poste porte title = le nom du fichier publié sans .pdf,
  *  titleFrom « file », et son cycle) : celles de son nom de fichier et de son cycle quand les deux le disent. */
 function filePages(read, url, cycle) {
@@ -474,7 +479,8 @@ export async function foldData(A, side, icao, p, localP) {
     none = named('unreadable'),
     // les cartes gardées non lues de CE terrain (chart_unread.js), chacune avec son état (l'ergonome, 19 déc. 2026)
     kl = local?.state === 'ok' && Array.isArray(local.unread) ? local.unread.filter(e => e?.icao === icao) : [],
-    entryOf = r => kl.find(e => e.kind === r.kind || e.kind === sigOf(r.kind));
+    entryOf = r => kl.find(e => e.kind === r.kind || e.kind === sigOf(r.kind)),
+    aside = asideOf(pages);
   for (const r of all) {
     // toutes les pages de sa carte écartées (« pas un plan », b4b62cc3d9) : « gardée sur ce poste » seul, ni « non calée » ni cause (l'ergonome, 17/12)
     const own = rowPages(pages, r);
@@ -493,6 +499,14 @@ export async function foldData(A, side, icao, p, localP) {
         reason: e.reason
       } : {})
     }) : null;
+    // la page de sa carte écartée par la page (chart_unread.js setAside, données refusées) : la cause sur SA ligne, « Réessayer » ; jamais de compte au niveau du terrain (l'ergonome)
+    r.aside = !r.here && !r.lay && aside.has(stemOf(r.url));
+    if (r.aside && !r.keptSt) r.keptSt = keptState({
+      why: 'failed',
+      icao,
+      kind: sigOf(r.kind),
+      reason: 'refused-data'
+    });
   }
   // « Cartes pas encore lues. » part quand chaque carte non lue du terrain dit son état sur sa ligne : deux mots pour un même état (l'ergonome, 19 déc. 2026, la règle de Cartes)
   const told = kl.length > 0 && kl.every(e => all.some(r => !r.here && !r.lay && entryOf(r) === e && (r.keptSt || keptOf(r))));
@@ -506,7 +520,8 @@ export async function foldData(A, side, icao, p, localP) {
   // la cause de chaque page que rien ne pose (b4b62cc3d9) : toute carte lue dont une page la porte, quelle que soit la sorte de sa ligne (une VAC, une ADC)
   if (known) {
     for (const r of all)
-      if (!r.lay && !r.noread && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR' || (r.here && r.kind !== 'VAC' && r.kind !==
+      if (!r.lay && !r.noread && !r.aside && (r.kind === 'APP' || r.kind === 'SID' || r.kind === 'STAR' || (r.here && r.kind !== 'VAC' &&
+          r.kind !==
           'VACH' && rowPages(pages, r).some(p =>
             typeof p.cause === 'string')))) Object.assign(r, chartCause(r,
         pages, local,
@@ -805,13 +820,30 @@ export function rowHtml(r, said = false, rep = null) {
     gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
-    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}">${esc(st)}</span>` : kept ?
+    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${r.keptSt.gesture?.code === 'retry' && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}">${esc(tt(r.keptSt.gesture.label))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
     }) : ''].filter(Boolean).join(' — '))}">${esc(tt(TX.procStale))}</span>` : '';
   return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
+}
+
+/** « Réessayer » sur la ligne d'une carte (keptState : lecture échouée, données refusées) : la relecture des cartes ouvertes par AeroDB (chartsRetry, le geste de la ligne du
+ *  tour de piste), le bouton éteint pendant la demande ; les tracés du terrain oubliés et son index relu (watchIndex) : la ligne suit sans rechargement. Rend true quand le clic est pris. */
+export function retryTap(e, done) {
+  const b = e.target.closest('[data-chart-retry]');
+  if (!b) return false;
+  e.preventDefault();
+  const icao = b.dataset.chartRetry,
+    A = S.ctx?.aerodb,
+    me = S;
+  if (!isCode(icao) || typeof A?.chartsRetry !== 'function' || b.disabled) return true;
+  b.disabled = true;
+  Promise.resolve().then(() => A.chartsRetry()).catch(() => null).then(() => S === me && import('./circuits.js').then(m => S === me && m
+    .circuitsForget(icao)));
+  watchIndex(icao, done);
+  return true;
 }
 
 /** SOG-0903 : le clic sur le titre d'une carte (le lien d'origine, un nouvel onglet) passe par AeroDB.openChart — « préparer puis ouvrir » : le lanceur de ce poste garde la carte et l'onglet
