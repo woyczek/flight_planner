@@ -20315,3 +20315,20 @@ def k2057(c):
         c.eq(w[-1][3], last, f'{name}: the line of its answer written in the reserved place', what=f'{name} last')
     c.check_errors()
 
+
+@case('K2059', 'The « Cartes » section of the aerodrome card keeps the row of the VAC when the VAC has a second sheet (the plan under its map, `drawing: plan`, '
+      'not calibrated): the pilot keeps the link that opens the VAC', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist, 19 Dec 2026 (on the capture of K2056): the section and the row of the VAC missing between the circuit line and « Procédures » — the '
+           'throw-away folder (no address of the VAC) or a defect of the second sheet? Invented aerodrome; the row written by hand')
+def k2059(c):
+    if c.lang != 'fr':
+        return
+    sha = 'c' * 64
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 420, 595],
+           'corners': [[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]}
+    row = {'sha256': sha, 'page': 1, 'state': 'current', 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'cycle': '2026-11-26', 'file': 'AD-2.LFXA.pdf'}
+    pages = {'state': 'ok', 'pages': [dict(row, georef=geo), dict(row, georef=None, drawing='plan', drawingBox=[40, 60, 380, 330])]}
+    _d418(c, {'real_found': True, 'url': _K2051_URL, 'pages': pages, 'local': {'state': 'ok', 'vac': 3, 'aerodromes': {}, 'reading': False, 'unread': []}})
+    got = c.js("() => [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.dataset.chartKind, li.querySelector('a.mp-fl-open')?.getAttribute('href')])")
+    c.eq(got, [['VAC', _K2051_URL]], 'the row of the VAC and its link, the plan sheet beside its page', what='rows')
+    c.check_errors()
