@@ -970,10 +970,9 @@ def _previous(folder, counts_info):
         return doc
     counts_info['refused'] = True
     try:
-        if ok:      # a copy beside it (`pages.json.refuse-<print>-<day>-<n>`), never read again, never erased; under Windows a rename can fail: the build goes on
+        if ok:      # a copy beside it (`pages.json.refuse-<print>-<day>-<n>`), never read again, never erased; under Windows a rename can fail: the build stops (`disk`), the file stays
             import aero_chart_local as L
-            if L.aside(folder, NAME)[1] == 'aside-full':
-                raise L.AsideFull
+            L.aside_or_hold(folder, NAME)
         else:
             os.remove(path)      # over 32 MB, a link, a directory...: not read at all, removed (the file only)
     except OSError:
@@ -1158,7 +1157,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
     except HeldIndex as e:
         L.write_manifest(data, lman_out)      # the reads are kept; the third refusal of a file (`AsideFull`) writes and erases nothing else, and is told with a closed code
-        return {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if isinstance(e, L.AsideFull) else {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
+        return {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if isinstance(e, L.AsideFull) else {'ok': False, 'reason': 'disk'} if isinstance(e, L.AsideDisk) else {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
     derived = merge(catalogue, framed(review, frames, geometry), native, counts, local)
     if previous:      # what the owner judged survives a new reading of the same PDF
         import charts_verdict

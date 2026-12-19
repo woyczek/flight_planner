@@ -491,7 +491,7 @@ def k1445(c):
             r = A.build(d.root)
         finally:
             os.rename = real_rename
-        c.ok(r['ok'] and calls, r, 'ok', 'a rename that fails (Windows) does not stop the build', what='rename fails')
+        c.ok(not r['ok'] and r.get('reason') == 'disk' and calls and open(os.path.join(folder, A.NAME), 'rb').read() == b'{"schema":4}', r, 'disk', 'a rename that fails (Windows) stops the build with a closed code and leaves the refused file where it is, no copy lost, none overwritten', what='rename fails')
         # over 32 MB: not opened, removed, said
         big = os.path.join(folder, A.NAME)
         with open(big, 'wb') as f:
@@ -10001,7 +10001,10 @@ def k2121(c):
             L.aside_counts(str(folder), A.NAME)
         finally:
             os.scandir = real_scandir
-        c.ok(len(seen) <= L.ASIDE_LIST, str(len(seen)), 'the listing stops at its bound, whatever the number of entries', what='bound')
+        c.ok(len(seen) <= L.ASIDE_LIST + 1, str(len(seen)), 'the listing stops at its bound, whatever the number of entries', what='bound')
+        c.eq((L.aside_counts(str(folder), A.NAME), L.aside_room(str(folder), A.NAME)), ((L.ASIDE_LIMIT, L.ASIDE_TOTAL), False), 'a listing cut by its bound counts as FULL: the copies beyond it are not counted, so none is made', what='cut')
+        for k in range(1000):
+            (folder / f'filler-{k}.tmp').unlink()
         # 7b. « Lire les cartes » (the full build) follows the same rule: its refused chart file is put aside, and at the bound it is left as it is, with a closed code
         g = Data()
         try:

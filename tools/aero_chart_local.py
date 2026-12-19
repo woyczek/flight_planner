@@ -565,6 +565,10 @@ class AsideFull(A.HeldIndex):
     """The previous chart file is refused in its content and its copies are at their bound: nothing replaces it, nothing is erased (the full build says `aside-full`)."""
 
 
+class AsideDisk(A.HeldIndex):
+    """A refused chart file that could not be put aside (a disk error): nothing replaces it, nothing is erased (the full build says `disk`)."""
+
+
 def _aside_pattern(name):
     return re.compile(re.escape(name) + r'\.refuse-([0-9a-f]{12})-[0-9]{8}-[0-9]{1,3}')
 
@@ -574,7 +578,9 @@ def aside_counts(folder, name):
     pattern, mine, total, mark = _aside_pattern(name), 0, 0, tool_print()[:12]
     try:
         with os.scandir(folder) as it:
-            for e in itertools.islice(it, ASIDE_LIST):
+            for n, e in enumerate(itertools.islice(it, ASIDE_LIST + 1)):
+                if n == ASIDE_LIST:      # a listing cut by its bound counts as FULL: the copies beyond it are not counted, so none is made
+                    return ASIDE_LIMIT, ASIDE_TOTAL
                 m = pattern.fullmatch(e.name)
                 if m:
                     total += 1
@@ -607,6 +613,13 @@ def aside(folder, name):
         except OSError:
             return None, 'disk'
     return None, 'aside-full'
+
+
+def aside_or_hold(folder, name):
+    """`aside` for the full build: a copy beside the refused file, or an exception that keeps it (`AsideFull`, `AsideDisk`: both are `HeldIndex`, nothing replaces the file)."""
+    why = aside(folder, name)[1]
+    if why:
+        raise AsideFull if why == 'aside-full' else AsideDisk
 
 
 def unaside(dest, folder, name):
