@@ -67,7 +67,12 @@ const UNCAL_SHORT = {
   ],
   // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
   unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
-  unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
+  unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible'],
+  // la base de ce poste n'a AUCUN point nommé du terrain (voir la proposition de UNCAL_LONG)
+  'no-points': ['aucun point nommé de ce terrain dans la base', 'no named point of this aerodrome in the base',
+    'kein benannter Punkt dieses Platzes in der Basis',
+    'ningún punto nombrado de este aeródromo en la base'
+  ]
 };
 /** Les mêmes causes en proposition (le bloc de la fiche de Maintenance : « Non calée : {cause}. »). `{data}` : le lien vers Données, à la charge de l'appelant. */
 const UNCAL_LONG = {
@@ -137,6 +142,12 @@ const UNCAL_LONG = {
   ],
   unreadable: ['la page n’a pas pu être lue', 'the page could not be read', 'die Seite konnte nicht gelesen werden',
     'no se ha podido leer la página'
+  ],
+  // la base de ce poste n'a AUCUN point nommé du terrain : sa propre cause, avec sa sortie (importer la zone du pays), jamais « trop peu de points » (l'ergonome, 19 déc. 2026)
+  'no-points': ['la base de ce poste n’a aucun point nommé de ce terrain. Importez la zone du pays dans {data}',
+    'the base of this computer holds no named point of this aerodrome. Import the country zone in {data}',
+    'die Basis dieses Rechners enthält keinen benannten Punkt dieses Platzes. Importieren Sie die Zone des Landes in {data}',
+    'la base de este equipo no contiene ningún punto nombrado de este aeródromo. Importe la zona del país en {data}'
   ]
 };
 /** Gèle une table de rangs et chacun de ses rangs : aucun écran ne peut modifier un texte que les autres lisent. */

@@ -144,6 +144,24 @@ export const TXP = {
     'Página apartada: no es un plano.'
   ],
   uncalibrated: ['Non calée : {why}.', 'Not calibrated: {why}.', 'Nicht kalibriert: {why}.', 'Sin calibrar: {why}.'],
+  // les points nommés ont été essayés à côté de la grille (`card.tried` : n reconnus, need exigés, close = assez nombreux mais trop rapprochés) : UNE phrase pour les deux essais (l'ergonome, 19 déc. 2026)
+  triedFew: [
+    ['Non calée\u202f: {why}, et {n} point nommé reconnu sur la carte (il en faut {need}).',
+      'Not calibrated: {why}, and {n} named point recognised on the chart ({need} are needed).',
+      'Nicht kalibriert: {why}, und {n} benannter Punkt auf der Karte erkannt ({need} nötig).',
+      'Sin calibrar: {why}, y {n} punto nombrado reconocido en la carta (se necesitan {need}).'
+    ],
+    ['Non calée\u202f: {why}, et {n} points nommés reconnus sur la carte (il en faut {need}).',
+      'Not calibrated: {why}, and {n} named points recognised on the chart ({need} are needed).',
+      'Nicht kalibriert: {why}, und {n} benannte Punkte auf der Karte erkannt ({need} nötig).',
+      'Sin calibrar: {why}, y {n} puntos nombrados reconocidos en la carta (se necesitan {need}).'
+    ]
+  ],
+  triedClose: ['Non calée\u202f: {why}, et les {n} points nommés reconnus sont trop rapprochés.',
+    'Not calibrated: {why}, and the {n} named points recognised are too close together.',
+    'Nicht kalibriert: {why}, und die {n} erkannten benannten Punkte liegen zu dicht beieinander.',
+    'Sin calibrar: {why}, y los {n} puntos nombrados reconocidos están demasiado juntos.'
+  ],
   causes: UNCAL.long,
   nogrid: ['Sans grille : à caler à la main si c’est un plan.', 'No grid: calibrate by hand if it is a map.',
     'Ohne Gitter: Von Hand kalibrieren, wenn es ein Plan ist.', 'Sin cuadrícula: calibre a mano si es un plano.'

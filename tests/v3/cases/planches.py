@@ -3684,3 +3684,57 @@ def l1471(c):
     c.eq((tb['shortData'], tb['longData']), (False, True), '{data} is only where the caller fills it (the long clauses), never in the short fragments', what='data')
     c.ok(got['rows']['four'] and got['rows']['count'] >= 8, str(got['rows']), 'every line and every gesture has four non-empty strings', what='rows four')
     c.eq((got['rows']['data'], got['rows']['reason']), (False, False), 'no {data} in a line or a gesture, and {r} is always filled', what='rows data')
+
+
+@case('K2063', 'Cartes: a page that the grid does not calibrate says what the named points gave — ONE sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », the singular, « trop rapprochés »), the cause `no-points` with its way out (« Importez la zone du pays dans Données »), a malformed `tried` ignored; a calibration on points that left some out says nothing more than its head and the names left out',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist of 19 Dec 2026 (LFLX): the points were tried beside the grid, the count is said; a base with no point of the aerodrome is its own cause with its own exit; AeroDB `card.tried` { n, need, close } and the cause `no-points`')
+def l1472(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    cs = cards()
+    for k in (2, 3, 4, 5):
+        cs[k].update(status='uncalibrated', method=None, georef=None, controlled=None)
+        cs[k].pop('cause', None)
+    cs[5].update(cause='few-graduations', tried={'n': 2, 'need': 3, 'close': False})
+    cs[2].update(cause='few-graduations', tried={'n': 1, 'need': 3, 'close': False})
+    cs[3].update(cause='few-graduations', tried={'n': 4, 'need': 3, 'close': True})
+    cs[4].update(cause='no-points', tried={'n': 2, 'need': 3, 'close': False})      # a producer that said both: `no-points` says nothing was tried
+    cs.append(card('park', 'LFXE', 'IAC', 'uncalibrated', name='Approche NDB RWY 08', cause='few-graduations', tried={'n': -1, 'need': 3, 'close': False}))
+    cs[-1]['page'] = 4
+    cs.append(card('old', 'LFXE', 'IAC', 'uncalibrated', name='Approche VOR RWY 26', cause='few-graduations', tried={'n': 2, 'need': 3, 'close': False, 'extra': 1}))
+    cs[-1]['page'] = 5
+    # a calibration on points that left some out
+    cs[0].update(method='points', controlled=True, residualPt=1.3, points=5, dropped=['RZ802', 'ANG', 'LUGEN'], droppedWhy={'RZ802': 'contradicts', 'ANG': 'scale-break', 'LUGEN': 'scale-break'})
+    cs[1].update(method='points', controlled=True, residualPt=0.9, points=4, dropped=['ANG'], droppedWhy={'ANG': 'contradicts'})
+    cs[7].update(method='points', controlled=True, residualPt=0.7, points=4)
+    _open(c, cards=cs, pdf=pdf('CARTE SANS NOM'))      # the drawing carries no name that contradicts the title of the card
+    cause = c.js("""async () => { const at = n => performance.getEntriesByType('resource').map(e => e.name).find(u => u.includes(n));
+      const X = await import(at('/planches_texts.js')); const i = %d; return { few: X.TXP.causes['few-graduations'][i], pts: X.TXP.causes['no-points'][i] } }""" % i)
+    fact = lambda key, chip='uncalibrated': (c.tap('[data-planches] [data-back]') if c.width <= 760 and c.shown('[data-planches] [data-back]') else None, _pick_key(c, key, chip),
+                                             c.until("!!document.querySelector('[data-planches] .pl-fact strong')", what='the line of fact'), c.text('[data-planches] .pl-fact strong'))[-1]
+    pre = {'fr': 'Non calée\u202f: ', 'en': 'Not calibrated: ', 'de': 'Nicht kalibriert: ', 'es': 'Sin calibrar: '}[c.lang]
+    two = {'fr': ', et 2 points nommés reconnus sur la carte (il en faut 3).', 'en': ', and 2 named points recognised on the chart (3 are needed).',
+           'de': ', und 2 benannte Punkte auf der Karte erkannt (3 nötig).', 'es': ', y 2 puntos nombrados reconocidos en la carta (se necesitan 3).'}[c.lang]
+    one = {'fr': ', et 1 point nommé reconnu sur la carte (il en faut 3).', 'en': ', and 1 named point recognised on the chart (3 are needed).',
+           'de': ', und 1 benannter Punkt auf der Karte erkannt (3 nötig).', 'es': ', y 1 punto nombrado reconocido en la carta (se necesitan 3).'}[c.lang]
+    close = {'fr': ', et les 4 points nommés reconnus sont trop rapprochés.', 'en': ', and the 4 named points recognised are too close together.',
+             'de': ', und die 4 erkannten benannten Punkte liegen zu dicht beieinander.', 'es': ', y los 4 puntos nombrados reconocidos están demasiado juntos.'}[c.lang]
+    c.eq(fact(f'{SHA["star"]}:1:LFXD'), pre + cause['few'] + two, 'the grid and the named points: ONE sentence for both tries, the number recognised and the number needed')
+    _shot(c, 'K2063_deux_points')
+    c.eq(fact(f'{SHA["ils"]}:1:LFXB'), pre + cause['few'] + one, 'one point recognised: the singular')
+    c.eq(fact(f'{SHA["vacb"]}:1:LFXB'), pre + cause['few'] + close, 'enough points but too close together: said as such, never « too few »')
+    got = fact(f'{SHA["sid"]}:1:LFXC')
+    c.ok(got.startswith(pre + cause['pts'].split('{data}')[0]) and '{data}' not in got and 'recogn' not in got and 'reconn' not in got, got, 'no point of the aerodrome in the base: its own cause and its exit, nothing said of points tried')
+    c.eq(c.count('[data-planches] [data-side] [data-go-data]'), 1, 'the exit is a link to Données')
+    _shot(c, 'K2063_aucun_point')
+    c.eq(fact(f'{SHA["park"]}:4:LFXE'), pre + cause['few'] + '.', 'a `tried` that is not the contract (a negative number) is ignored: the cause of the grid, alone')
+    c.eq(fact(f'{SHA["old"]}:5:LFXE'), pre + cause['few'] + '.', 'a `tried` with a key more is ignored too')
+    # a calibration on points that left some out: the head already says « sur 5 points nommés » and the line of SOG-0963 names the ones left out; no count is said a second time
+    lines = lambda: c.js("[...document.querySelectorAll('[data-planches] .pl-fact span')].map(s => s.textContent)")
+    head = lambda: c.text('[data-planches] .pl-fact strong')
+    fact(f'{SHA["vac"]}:1:LFXA', 'pending')
+    c.ok(not any(w in ' '.join(lines()) for w in ('retenus', 'kept,', 'behalten', 'retenidos')), str(lines()), 'no « 5 points retenus, 3 écartés »: the head and the names left out say it')
+    c.ok(any(x.startswith(('Points écartés', 'Points left out', 'Ausgelassene Punkte', 'Puntos descartados')) for x in lines()), str(lines()), 'the names of the points left out are still said (SOG-0963)')
+    c.ok('5' in head(), head(), 'and the head says the 5 named points')
+    _shot(c, 'K2063_points_retenus')
+    c.check_errors()

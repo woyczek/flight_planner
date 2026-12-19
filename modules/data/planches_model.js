@@ -1,6 +1,9 @@
 // V3 data — calcul pur de Maintenance › Cartes, volet « Planches » : la file (puces, type, recherche, groupes par terrain, ordre), les
 // mots d'une carte et la carte suivante. Aucun accès à la page, au réseau ni au stockage ; les textes viennent de planches_texts.js.
 // La forme d'une carte est celle du contrat de données avec AeroDB (modules/data/SPEC.md, « Planches »).
+import {
+  plural
+} from '../../frame/lib/plural.js';
 
 /** Les puces de la file, dans l'ordre de l'écran. */
 export const CHIPS = ['pending', 'uncalibrated', 'verified', 'refused', 'reissued'];
@@ -201,6 +204,19 @@ const POINT_REASONS = [
   ['contradicts', 'pointReasonOdd']
 ];
 
+/** Ce que les points nommés ont donné à une carte que la grille n'a pas calée (`card.tried`, d'un fichier non fiable) : { n, need, close } ou null ; `n` est un entier de 0 à 500,
+ *  `need` un entier de 1 à 20, `close` un booléen, et rien d'autre ; toute autre forme est ignorée sans un mot (la cause de la grille reste dite seule). */
+const triedOf = c => {
+  const x = c?.tried;
+  return x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).sort().join() === 'close,n,need' && Number.isInteger(x.n) && x
+    .n >= 0 && x.n <= 500 && Number.isInteger(x.need) &&
+    x.need >= 1 && x.need <= 20 && typeof x.close === 'boolean' ? {
+      n: x.n,
+      need: x.need,
+      close: x.close
+    } : null;
+};
+
 /** La ligne de fait d'une carte : { tone: 'info' | 'warn' | 'err' | 'mute', text, sub: [lignes] }. `was` : le verdict livré que le plan dit retiré
  *  (la carte dont le retrait est demandé ne porte plus de verdict : il se lit dans le plan), ou null. */
 export function factOf(c, t, T, lang, was = null, hand = true) {
@@ -261,8 +277,16 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
     // deux états normaux, en gris : « no-auto » (un genre sans calage automatique : SID, STAR, ADC, APDC, GMC) et une page sans aucune cause (pas
     // lue sur ce poste) ; une lecture qui a échoué sur une page qui devait se caler (graduations, cadre) reste une erreur, en rouge
     tone = !c.cause || c.cause === 'no-auto' ? 'mute' : 'err';
-    text = fill(t(T.uncalibrated), {
-      why: t(T.causes[causeOf(c)] || T.causes.unreadable)
+    const why = t(T.causes[causeOf(c)] || T.causes.unreadable),
+      tried = c.cause === 'no-points' || c.cause === 'no-auto' ? null : triedOf(
+        c); // `no-points` : la base n'a aucun point du terrain, rien n'a été essayé
+    // les points nommés essayés aussi : UNE phrase pour les deux essais (« trop peu » : leur nombre et celui qu'il en faut ; « trop rapprochés »)
+    text = tried ? fill(t(tried.close ? T.triedClose : plural(lang, tried.n, T.triedFew)), {
+      why,
+      n: num(tried.n, lang, 0),
+      need: num(tried.need, lang, 0)
+    }) : fill(t(T.uncalibrated), {
+      why
     });
     sub.push(t(T.notOverlaid));
     if (!c.cause) sub.push(t(T
