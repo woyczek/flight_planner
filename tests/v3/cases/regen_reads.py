@@ -2258,23 +2258,24 @@ def k1980(c):
     c.ok('pdftotext' not in text.replace('`pdftotext`', '').replace('pdftotext (', '') or 'subprocess.run(' + '[exe' not in text, '', 'the script does not run a native pdftotext any more', what='no pdftotext')
 
 
-def _pkg_lock_text(date='2026-12-19', edit=None):
+def _pkg_lock_text(date='2026-12-19', edit=None, minor=12):
     """Un verrou VALIDE aux valeurs inventées (aucun nombre du poste, aucun fichier réel), construit ligne à ligne ; `edit(lines)` le modifie avant l'assemblage."""
     import hashlib
     sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
+    own = f'cp3{minor}-cp3{minor}-win_amd64'      # la roue de LA branche du verrou
     spec = {   # nom: (version, étiquette, requires, licence, embeds)
-        'cffi': ('7.0.1', 'cp312-cp312-win_amd64', 'pycparser', 'MIT', '-'),
-        'charset-normalizer': ('8.1.0', 'cp312-cp312-win_amd64', '-', 'MIT', '-'),
+        'cffi': ('7.0.1', own, 'pycparser', 'MIT', '-'),
+        'charset-normalizer': ('8.1.0', own, '-', 'MIT', '-'),
         'cryptography': ('90.2.1', 'cp311-abi3-win_amd64', 'cffi', 'Apache-2.0+BSD-3-Clause', 'Apache-2.0'),
         'pdfminer-six': ('20260107', 'py3-none-any', 'charset-normalizer,cryptography', 'MIT', '-'),
         'pdfplumber': ('0.11.10', 'py3-none-any', 'pdfminer-six,pillow,pypdfium2', 'MIT', '-'),
-        'pillow': ('13.0.0', 'cp312-cp312-win_amd64', '-', 'HPND', 'BSD-3-Clause+FTL+IJG+MIT'),
+        'pillow': ('13.0.0', own, '-', 'HPND', 'BSD-3-Clause+FTL+IJG+MIT'),
         'pycparser': ('3.0.0', 'py3-none-any', '-', 'BSD-3-Clause', '-'),
         'pypdf': ('6.21.4', 'py3-none-any', '-', 'BSD-3-Clause', '-'),
         'pypdfium2': ('5.15.2', 'py3-none-win_amd64', '-', 'Apache-2.0+BSD-3-Clause', 'BSD-3-Clause'),
     }
-    lines = [f'meta format=1 date={date} python=3.12.7',
-             f'python version=3.12.7 url=https://www.python.org/ftp/python/3.12.7/python-3.12.7-embed-amd64.zip size=1000 sha256={sha("python")} licence=PSF-2.0']
+    lines = [f'meta format=1 date={date} python=3.{minor}.7',
+             f'python version=3.{minor}.7 url=https://www.python.org/ftp/python/3.{minor}.7/python-3.{minor}.7-embed-amd64.zip size=1000 sha256={sha("python")} licence=PSF-2.0']
     for name, (ver, tag, req, lic, emb) in spec.items():
         wheel = f'{name.replace("-", "_")}-{ver}-{tag}.whl'
         lines.append(f'pkg name={name} version={ver} url=https://files.pythonhosted.org/packages/ab/cd/{sha(name)[:60]}/{wheel} size=2000 sha256={sha(name)} licence={lic} embeds={emb} requires={req}')
@@ -2368,7 +2369,7 @@ def k1981(c):
         ('date without dashes', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '20261219'))),
         ('date far in the future', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2999-12-19'))),
         ('date before the suite', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2025-12-19'))),
-        ('python of another minor', 'meta', at('meta ', lambda s: s.replace('python=3.12.7', 'python=3.13.1'))),
+        ('meta python differs from the python line', 'python', at('meta ', lambda s: s.replace('python=3.12.7', 'python=3.13.1'))),
         ('python line disagrees', 'python', at('python ', lambda s: s.replace('version=3.12.7', 'version=3.12.8'))),
         ('python url of another version', 'python', at('python ', lambda s: s.replace('python-3.12.7-embed', 'python-3.12.8-embed'))),
         ('python url of another host', 'python', at('python ', lambda s: s.replace('www.python.org', 'python.org'))),
@@ -2392,6 +2393,34 @@ def k1981(c):
             if exc.code != code or leaked:
                 bad.append((label, exc.code, 'leaks content' if leaked else ''))
     c.eq(bad, [], f'the {len(refused)} refusals: each gives its closed code and says nothing of the file', what='refusals')
+    # the Python of the package is « 3.X.N, X at least the floor of tools/python_floor.py » (the ergonomist, 19 Dec 2026): the branch is the lock's own, the wheel tags follow it
+    import python_floor as PF
+    matrix = []
+
+    def verdict(text):
+        try:
+            return PL.parse(text)['python_version']
+        except PL.LockRefused as exc:
+            return exc.code
+    for minor in (11, 12, 13, 14, 15):
+        matrix.append((minor, verdict(_pkg_lock_text(minor=minor))))
+    matrix.append(('10 (under the floor)', verdict(_pkg_lock_text(minor=10))))
+    matrix.append(('12 with a cp313 wheel', verdict(_pkg_lock_text(edit=at('pkg name=pillow ', lambda s: s.replace('cp312-cp312-win_amd64', 'cp313-cp313-win_amd64'))))))
+    matrix.append(('14 with a cp312 wheel', verdict(_pkg_lock_text(minor=14, edit=at('pkg name=pillow ', lambda s: s.replace('cp314-cp314-win_amd64', 'cp312-cp312-win_amd64'))))))
+    matrix.append(('12 with abi3 of 13', verdict(_pkg_lock_text(edit=at('pkg name=cryptography ', lambda s: s.replace('cp311-abi3', 'cp313-abi3'))))))
+    matrix.append(('14 with abi3 of 13', verdict(_pkg_lock_text(minor=14, edit=at('pkg name=cryptography ', lambda s: s.replace('cp311-abi3', 'cp313-abi3'))))))
+    matrix.append(('3.012.7 written with a zero', verdict(_pkg_lock_text(edit=lambda ln: [ln.__setitem__(i, ln[i].replace('3.12.7', '3.012.7')) for i in (0, 1)]))))
+    keep_min = PF.MIN_PYTHON
+    try:
+        PF.MIN_PYTHON = (3, 13)      # the floor is READ at each analysis, copied nowhere
+        matrix.append(('floor raised to 13: 12', verdict(_pkg_lock_text(minor=12))))
+        matrix.append(('floor raised to 13: 13', verdict(_pkg_lock_text(minor=13))))
+    finally:
+        PF.MIN_PYTHON = keep_min
+    c.eq(matrix, [(11, '3.11.7'), (12, '3.12.7'), (13, '3.13.7'), (14, '3.14.7'), (15, '3.15.7'), ('10 (under the floor)', 'meta'), ('12 with a cp313 wheel', 'tag'), ('14 with a cp312 wheel', 'tag'),
+                  ('12 with abi3 of 13', 'tag'), ('14 with abi3 of 13', '3.14.7'), ('3.012.7 written with a zero', 'meta'), ('floor raised to 13: 12', 'meta'), ('floor raised to 13: 13', '3.13.7')],
+         'the branch of the package is the one of the lock (3.X.N, X at least the floor of python_floor, read at each analysis); the wheel tags follow it: another branch\'s wheel is refused, abi3 only up to it', what='python branch')
+    c.ok(PL.python_minor('3.14.7') == 14 and PL.python_minor('3.10.9') is None and PL.python_minor('4.0.0') is None and PL.python_minor(None) is None and PL.python_minor('3.14') is None, '', 'python_minor says the X of a 3.X.N at or above the floor, and nothing otherwise', what='python_minor')
     raw = [('non-ASCII', 'encoding', good.replace('MIT', 'MIT\u00e9', 1)), ('tab', 'encoding', good.replace(' ', '\t', 1)), ('lone CR', 'encoding', good.replace('\n', '\r', 1)),
            ('no final newline', 'format', good[:-1]), ('two final newlines', 'format', good + '\n'), ('empty', 'format', ''), ('leading blank', 'kind', '\n' + good),
            ('BOM', 'encoding', '\ufeff' + good), ('too big', 'size', good + ' ' * (PL.MAX_BYTES + 1)), ('not a text', 'encoding', None)]
@@ -2449,7 +2478,7 @@ def k1982(c):
     c.ok(PL.folder_name(copy) != PL.folder_name(repo) and PL.folder_name(copy) == PL.folder_name(PL.parse(good)), '', 'the folder name follows the fingerprint: the same lock, the same folder', what='folder name')
     tree = ast.parse((ROOT / 'tools' / 'pkg_lock.py').read_text(encoding='utf-8'))
     mods = {n.names[0].name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import)} | {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
-    c.eq(sorted(mods), ['datetime', 'hashlib', 'os', 're', 'stat'], 'the module imports nothing else: no network, no process, no archive, none of the libraries it describes', what='imports')
+    c.eq(sorted(mods), ['datetime', 'hashlib', 'os', 'python_floor', 're', 'stat', 'sys'], 'the module imports nothing else than the floor of Python (a file of the suite that imports nothing): no network, no process, no archive, none of the libraries it describes', what='imports')
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
     c.ok(re.search(r"\bpkg_lock\.py\b", pd.split('TOOLS = (', 1)[1].split(').split()', 1)[0]) is not None, '', 'a new tool module is in the delivery list of tools/ (TOOLS of publish_dist)', what='delivery')
     c.ok(not (ROOT / 'tools' / 'python_package.lock').exists() and 'pkg_lock' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'lot 1 is not wired: no real lock yet (made at the release, with the yes of its maker) and nothing at start-up reads the module', what='not wired')
@@ -2720,6 +2749,8 @@ def k1984(c):
                 bad[label] = ('a real name refused', exc.code)
         c.eq((PW.evaluate("python_full_version >= '3.12.5'"), PW.evaluate("python_full_version >= '3.12.5'", '3.12.8'), PW.evaluate("python_full_version >= '3.12.5'", '3.12.5')), (False, True, True),
              'a marker on the FULL version of Python is evaluated with the one of the lock, not a fixed one (b)', what='python_full_version')
+        c.eq((PW.evaluate('python_version == "3.12"'), PW.evaluate('python_version == "3.14"', '3.14.1'), PW.evaluate('python_version < "3.13"', '3.14.1'), PW.evaluate('python_version >= "3.13"', '3.14.1'), PW.evaluate('python_version == "3.14"')),
+             (True, True, False, True, False), 'a marker on python_version is evaluated for the BRANCH of the lock (the two first numbers of its Python), not for a fixed 3.12', what='marker by branch')
         keep = (PW.MAX_ENTRIES, PW.MAX_ENTRY, PW.MAX_TOTAL)
         try:
             PW.MAX_ENTRIES = 3
@@ -2994,22 +3025,24 @@ def k1985(c):
     c.ok(all(re.search(rf'\b{m}\.py\b', pd) for m in ('pkg_fetch', 'pkg_wheel')) and not any(m in lc for m in ('pkg_fetch', 'pkg_wheel')), '', 'the two modules are in the delivery list of tools/ and not wired', what='delivery')
 
 
-def _pkg_build_inputs(td, date='2026-12-19', pth=None, python_edit=None, wheel_kw=None):
+def _pkg_build_inputs(td, date='2026-12-19', pth=None, python_edit=None, wheel_kw=None, minor=12):
     """Un jeu COMPLET et synthétique pour tools/pkg_build : { lock, files } ; le Python embarquable (faux octets) et neuf roues dont les RECORD sont vrais, le verrou refait avec leurs tailles et empreintes."""
     import hashlib
     import os
     import zipfile
-    first = _pkg_lock_text(date=date)
+    first = _pkg_lock_text(date=date, minor=minor)
     sys.path.insert(0, str(ROOT / 'tools'))
     import importlib
     PL = importlib.import_module('pkg_lock')
     lock0 = PL.parse(first)
     pth = pth if pth is not None else b'python312.zip\r\n.\r\n\r\n# Uncomment to run site.main() automatically\r\n#import site\r\n'
-    entries = [('python.exe', b'MZ fake python'), ('pythonw.exe', b'MZ fake pythonw'), ('python312.dll', b'MZ fake dll'), ('python312.zip', b'PK stdlib'), ('python312._pth', pth),
+    if minor != 12 and pth == b'python312.zip\r\n.\r\n\r\n# Uncomment to run site.main() automatically\r\n#import site\r\n':
+        pth = pth.replace(b'python312', f'python3{minor}'.encode())
+    entries = [('python.exe', b'MZ fake python'), ('pythonw.exe', b'MZ fake pythonw'), (f'python3{minor}.dll', b'MZ fake dll'), (f'python3{minor}.zip', b'PK stdlib'), (f'python3{minor}._pth', pth),
                ('LICENSE.txt', b'Python licence text\n'), ('vcruntime140.dll', b'MZ fake runtime')]
     if python_edit:
         python_edit(entries)
-    pyzip = os.path.join(td, 'python-3.12.7-embed-amd64.zip')
+    pyzip = os.path.join(td, f'python-3.{minor}.7-embed-amd64.zip')
     with zipfile.ZipFile(pyzip, 'w', zipfile.ZIP_DEFLATED) as z:
         for n, d in entries:
             z.writestr(n, d)
@@ -3025,7 +3058,7 @@ def _pkg_build_inputs(td, date='2026-12-19', pth=None, python_edit=None, wheel_k
             for name, (size, sha) in sizes.items():
                 if (x.startswith('python ') and name == 'python') or x.startswith(f'pkg name={name} '):
                     ln[i] = re.sub(r'size=\d+ sha256=[0-9a-f]{64}', f'size={size} sha256={sha}', x)
-    return {'lock': PL.parse(_pkg_lock_text(date=date, edit=edit)), 'files': files}
+    return {'lock': PL.parse(_pkg_lock_text(date=date, edit=edit, minor=minor)), 'files': files}
 
 
 @case('K1986', 'data.11 lot 4, the ASSEMBLY of the package (tools/pkg_build.py): the embeddable Python and the verified wheels put in ONE dated folder built NEXT to the final one, the wheels extracted by this module with RECORD verified for every byte (no file out of RECORD, none with another hash or size, no link, no script, no launcher), python312._pth EXACTLY the original plus ONE relative line `Lib\\site-packages` with `#import site` still commented, the licences gathered, the lock copied in its canonical form, the marker \u00abcomplete\u00bb written LAST, then the rename; a folder that exists is never overwritten, an error leaves nothing; and the start-up check (verify: copy parsed by the same analyser, name BUILT from date and fingerprint, marker, list of files by stat) refuses every deviation by a closed code',
@@ -3098,6 +3131,11 @@ def k1986(c):
         r2 = PB.assemble(newer['lock'], newer['files'], parent)
         c.eq((r2['name'] != r['name'], PB.file_list(folder) == before, PB.verify(folder)['fingerprint'], sorted(os.listdir(parent)) == sorted([r['name'], r2['name']])),
              (True, True, lock['fingerprint'], True), 'a newer lock adds a SIBLING folder and leaves the first byte for byte as it was (valid by its own copy)', what='update')
+        new14 = _pkg_build_inputs(os.path.join(td, 'src14') if os.makedirs(os.path.join(td, 'src14')) is None else '', date='2027-02-01', minor=14)
+        r14 = PB.assemble(new14['lock'], new14['files'], parent)
+        f14 = os.path.join(parent, r14['name'])
+        c.eq((new14['lock']['python_version'], sorted(x for x in os.listdir(f14) if x.startswith('python3')), PB.verify(f14)['python']), ('3.14.7', ['python314._pth', 'python314.dll', 'python314.zip'], '3.14.7'),
+             'a package of the 3.14 branch is assembled and verified like one of 3.12: the names of its files (python314.*) are the branch\'s own, nothing says 3.12', what='assemble 3.14')
 
         seen = {}
 
@@ -3275,7 +3313,7 @@ def k1987(c):
                     urls[PR.json_url(n, p['version'])] = ('json', doc)
                     urls[p['url']] = ('bytes', data)
                 pdata = open(inp['files']['python'], 'rb').read()
-                urls[PR.python_url('3.12.7')] = ('bytes', pdata)
+                urls[PR.python_url(inp['lock']['python_version'])] = ('bytes', pdata)
                 if mutate:
                     mutate(urls, inp)
                 return inp, urls
@@ -3340,7 +3378,7 @@ def k1987(c):
             for label, text in (('crlf', wish_text.replace('\n', '\r\n')), ('no final newline', wish_text[:-1]), ('blank line', wish_text + '\n'), ('unknown name', wish_text + 'pkg name=requests version=1.0.0 floor=1.0.0 embeds=-\n'),
                                 ('unsorted', '\n'.join([wish_text.split('\n')[0], wish_text.split('\n')[1]] + sorted(wish_text.split('\n')[2:-1], reverse=True)) + '\n'), ('range', wish_text.replace('version=7.0.1', 'version=>=7.0.1')),
                                 ('licence outside', wish_text.replace('licence=PSF-2.0', 'licence=GPL-3.0-only')), ('root missing', ''.join(l + '\n' for l in wish_text.split('\n')[:-1] if 'name=pypdf ' not in l)),
-                                ('python 3.11', wish_text.replace('3.12.7', '3.11.7')), ('non ASCII', wish_text.replace('wish', 'wi\u00e9h')), ('format 2', wish_text.replace('format=1', 'format=2')), ('extra key', wish_text.replace('embeds=-', 'embeds=- x=1', 1))):
+                                ('python 3.10', wish_text.replace('3.12.7', '3.10.7')), ('non ASCII', wish_text.replace('wish', 'wi\u00e9h')), ('format 2', wish_text.replace('format=1', 'format=2')), ('extra key', wish_text.replace('embeds=-', 'embeds=- x=1', 1))):
                 p = os.path.join(td, 'bad.wish')
                 with open(p, 'wb') as f:
                     f.write(text.encode('utf-8'))
@@ -3382,6 +3420,34 @@ def k1987(c):
                   all(p['url'] in screen and f"version {p['version']}" in screen and '2026-11-01 (48 days ago)' in screen and hashlib.sha256(open(inp['files'][n], 'rb').read()).hexdigest() in screen for n, p in lock0['packages'].items()),
                   'computed here only' in screen and 'the Python zip and 9 wheels (.whl files)' in screen),
                  ('declined', True, True, False, True, True, True), 'after the first yes only the small reads are made; the PLAN shows each file (address, version, date, PyPI sha256) and Python (sha256 computed here); a NO there downloads and writes nothing', what='plan')
+            # the Python of the package is « 3.X.N, X at least the floor » (the ergonomist, 19 Dec 2026): the rule is on screen 1 in the four languages, and a 3.14 world goes end to end
+            rule = {l: PR.M['pyrule'][i].format(n=9) for i, l in enumerate(PR.LANGS)}
+            c.ok(all(w in rule['en'] for w in ('(a) its branch still receives Windows binaries from python.org', '(b) each of the 9 libraries of the wanted list has an allowed wheel', '(c) the cases of the suite have run green under that branch, wide pass included', '(c) is not measured here'))
+                 and all(w in rule['fr'] for w in ('(a) sa branche reçoit encore des binaires Windows de python.org', '(b) chacune des 9 bibliothèques', '(c) les cas de la suite ont tourné verts sous cette branche, passe large comprise', '(c) n’est pas mesurée ici'))
+                 and all(('(a)' in x and '(b)' in x and '(c)' in x and 'etc' not in x.lower().split() and '…' not in x) for x in rule.values()) and rule['en'] in en_screen, '',
+                 'screen 1 states the rule of the Python of the package (a)(b)(c) in the four languages, says which two the run shows and that (c) is the maker\'s, and names everything (no « etc. »)', what='python rule screen')
+            i14, u14 = world(inputs={'minor': 14})
+            w14 = os.path.join(td, 'python_package14.wish')
+            with open(w14, 'w', newline='') as f:
+                f.write(wish_text.replace('3.12.7', '3.14.7'))
+            r14 = run(u14, wish=w14)
+            txt14 = open(os.path.join(r14[3], 'python_package.lock'), encoding='ascii').read() if r14[0] == 'ok' else ''
+            lock14 = PL.parse(txt14) if txt14 else {}
+            c.eq((r14[0], lock14.get('python_version'), 'cp314-cp314-win_amd64' in txt14, 'cp312' in txt14, r14[4]), ('ok', '3.14.7', True, False, True),
+                 'a wanted list for Python 3.14 goes end to end: the lock says 3.14.7, its wheels are those of the 3.14 branch, none of 3.12', what='3.14 end to end')
+            fake = lambda urls_: {'info': {'name': 'pillow', 'version': lock0['packages']['pillow']['version'], 'yanked': False},
+                                  'urls': [{'packagetype': 'bdist_wheel', 'url': u, 'digests': {'sha256': 'a' * 64}, 'size': 1000, 'upload_time_iso_8601': '2026-11-01T10:00:00.123456Z', 'yanked': False} for u in urls_]}
+            w12 = lock0['packages']['pillow']['url']
+            w14u = w12.replace('cp312-cp312-win_amd64', 'cp314-cp314-win_amd64')
+            picked = {}
+            for label, urls_, minor in (('12 from a 12 wheel', [w12], 12), ('14 from a 12 wheel', [w12], 14), ('14 from both', [w12, w14u], 14), ('12 from both', [w14u, w12], 12), ('14 from 14 and abi3 of 11', [w14u, w14u.replace('cp314-cp314', 'cp311-abi3')], 14),
+                                         ('14 from abi3 of 11 only', [w14u.replace('cp314-cp314', 'cp311-abi3')], 14)):
+                try:
+                    picked[label] = PR.pick(fake(urls_), 'pillow', lock0['packages']['pillow']['version'], NOW, minor)['file'].split('-')[2:4]
+                except PR.RelockRefused as exc:
+                    picked[label] = exc.code
+            c.eq(picked, {'12 from a 12 wheel': ['cp312', 'cp312'], '14 from a 12 wheel': 'tag', '14 from both': ['cp314', 'cp314'], '12 from both': ['cp312', 'cp312'], '14 from 14 and abi3 of 11': ['cp314', 'cp314'], '14 from abi3 of 11 only': ['cp311', 'abi3']},
+                 'the wheel picked is the one of the branch of the list (the wheel of another branch is refused, never taken), and abi3 only as a second choice', what='pick by branch')
             # the whole run
             old_lock = PL.canonical(lock0).replace('version=6.21.4', 'version=6.21.3')
             stale = os.path.join(td, 'stale')
@@ -3519,7 +3585,7 @@ def k1987(c):
     src = (ROOT / 'tools' / 'pkg_relock.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     top = sorted({n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)})
-    c.eq(top, ['argparse', 'datetime', 'difflib', 'json', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 're', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
+    c.eq(top, ['argparse', 'datetime', 'difflib', 'json', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
     users = sorted(f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess' and n.attr in ('run', 'Popen', 'call', 'check_output'))
     c.eq(users, ['powershell_signer'], 'the only process is PowerShell for the Authenticode check, in ONE function, on a file made by this module', what='one process')
     c.ok('os.environ' not in src and 'getenv' not in src and '--yes' not in src.replace("Aucune autre option : jamais de --yes", '') and 'shell=True' not in src, '', 'no environment variable, no shell, no option that skips a question', what='no skip')

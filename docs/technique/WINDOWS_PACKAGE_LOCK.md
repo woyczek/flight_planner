@@ -12,8 +12,8 @@ what `canonical()` renders from what it read. So: no note, no blank line, no ext
 The **fingerprint** is the sha256 of the canonical text; it is what the consent (lot 2) and the package marker (lot 4) keep.
 
 ```
-meta format=1 date=YYYY-MM-DD python=3.12.N
-python version=3.12.N url=https://www.python.org/ftp/python/3.12.N/python-3.12.N-embed-amd64.zip size=… sha256=… licence=…
+meta format=1 date=YYYY-MM-DD python=3.X.N
+python version=3.X.N url=https://www.python.org/ftp/python/3.X.N/python-3.X.N-embed-amd64.zip size=… sha256=… licence=…
 pkg name=… version=… url=https://files.pythonhosted.org/packages/xx/yy/<60 hex>/<wheel>.whl size=… sha256=… licence=… embeds=… requires=…
 floor name=… min=…
 ```
@@ -28,12 +28,12 @@ Every refusal is a **closed code** (`pkg_lock.REASONS`) and a line number; nothi
 |---|---|
 | `size`, `encoding`, `format`, `lines` | a file over 32 KiB or not a regular file (a link, a folder), non-ASCII, a tab, a lone CR, a blank line, a note, an extra space, a missing or doubled final newline |
 | `kind`, `keys` | a line of an unknown kind or out of place (`-e …`), keys missing, extra (`--index-url=…`) or in another order |
-| `meta`, `python` | a format other than 1, a bad or pre-2026 date, a Python other than 3.12.N, a Python URL that is not the embeddable zip of www.python.org for that exact version |
+| `meta`, `python` | a format other than 1, a bad or pre-2026 date, a Python that is not `3.X.N` with X at least the floor of `tools/python_floor.py` (`MIN_PYTHON`, read at each analysis), a Python URL that is not the embeddable zip of www.python.org for that exact version |
 | `name`, `version` | a name outside the closed list, a duplicate, an unsorted line, a version that is not exact digits and dots (`>=`, `*`, `rc1`) |
-| `url`, `tag` | any host but files.pythonhosted.org, http, a port, a source distribution, a wheel whose name or version differs from its line, a build tag, a tag outside `py3-none-any`, `cp312-cp312-win_amd64`, `py3-none-win_amd64`, `cp3N-abi3-win_amd64` (N ≤ 12) |
+| `url`, `tag` | any host but files.pythonhosted.org, http, a port, a source distribution, a wheel whose name or version differs from its line, a build tag, a tag outside `py3-none-any`, `cp3X-cp3X-win_amd64` (the branch of the lock, X being its own), `abi3` up to X, `py3-none-win_amd64`, `cp3N-abi3-win_amd64` (N ≤ 12) |
 | `sha256`, `bytes`, `total` | a hash that is not 64 lower-case hex digits, a size outside the bounds (wheel ≤ 120 MiB, Python ≤ 40 MiB), a sum over 200 MiB (the ceiling is **measured by the lock**, not assumed) |
 | `licence` | a licence token outside the closed list (no GPL, AGPL or non-commercial clause), also in `embeds` (OpenSSL, PDFium, libjpeg, FreeType… inside a wheel) |
-| `requires`, `closure`, `roots` | a dependency badly written, absent from the lock (the lock must be **closed**: every `Requires-Dist` evaluated for cp312 / win_amd64 is a line), one of the five libraries the user reads missing |
+| `requires`, `closure`, `roots` | a dependency badly written, absent from the lock (the lock must be **closed**: every `Requires-Dist` evaluated for the Python of the lock / win_amd64 is a line), one of the five libraries the user reads missing |
 | `floor` | a floor missing, extra or badly written, or a package under its own floor |
 
 ## Judging a package against the repository lock
@@ -83,7 +83,7 @@ Neither is called by anything at start-up, and **no case touches the network**: 
 * entries: bounded count and sizes (a bomb is refused), no absolute name, drive letter, backslash (read from the name as the archive carries it, even on Windows), `..`, empty segment,
   control character, duplicate, link, encryption or unusual compression; no `.pth`, `sitecustomize`, `usercustomize` or `*.data` folder;
 * `METADATA` and `WHEEL` say what the lock says (name, version, tag, `Root-Is-Purelib`);
-* **the dependencies are recomputed**: every `Requires-Dist` is evaluated for cp312 / win_amd64 (extras left out; an unreadable marker or bound refuses the wheel, it is never taken as true) and must equal `requires` of the lock;
+* **the dependencies are recomputed**: every `Requires-Dist` is evaluated for the Python of the lock / win_amd64 (extras left out; an unreadable marker or bound refuses the wheel, it is never taken as true) and must equal `requires` of the lock;
   `check_closure` then checks that every wheel was judged and that each dependency's version in the lock satisfies the bound of the wheel that asks for it;
 * **the licences are cross-checked**: the tokens of the lock must equal what the wheel declares (`License-Expression`, else `License`, else unambiguous classifiers), the text of the licence must travel in the
   dist-info (and a wheel that embeds libraries must carry a second text).
@@ -100,13 +100,13 @@ No network, no process: the module starts neither pip nor the Python it makes. N
 **`assemble(lock, files, parent)`** takes what `pkg_fetch.fetch_all` verified, **re-verifies** every file (size and sha256 of the lock), has every wheel judged by `pkg_wheel.inspect` and the lock closed by `check_closure`,
 then builds in a folder **next to** the final one (`<name>.building`):
 
-* the embeddable Python, extracted with the same bounds as a wheel; `python312._pth` is **exactly the original plus ONE relative line** `Lib\site-packages` (same line endings; an original that is not the
+* the embeddable Python, extracted with the same bounds as a wheel; `python3XY._pth` (XY: the branch of the lock) is **exactly the original plus ONE relative line** `Lib\site-packages` (same line endings; an original that is not the
   known form is refused; `#import site` must be there and stay commented, so no `.pth`, `sitecustomize` or `usercustomize` is ever processed);
 * `Lib\site-packages`: the wheels, extracted **by this module** (the security review allowed it: no pip in the package, no pip run at build time). Every byte is hashed while written and compared to the wheel's
   `RECORD`; every file must be in `RECORD` with the right hash and size, nothing may be outside it (but `RECORD`, `INSTALLER`, `REQUESTED`), no name may leave the folder, nothing is a link, no script or launcher is written;
 * `licenses/`: the licence of Python and the licence texts of every dist-info;
 * `python_package.lock`: the **copy** of the lock, in its canonical form (the same fingerprint as the repository lock; a Windows checkout in CRLF gives the same copy);
-* `package.complete`: the marker, **written last**: `package format=1 date=… lock=<fingerprint of the copy> python=3.12.N files=<sha256 of the list of files (relative path, size)>`; then the folder is **renamed** to its final name.
+* `package.complete`: the marker, **written last**: `package format=1 date=… lock=<fingerprint of the copy> python=3.X.N files=<sha256 of the list of files (relative path, size)>`; then the folder is **renamed** to its final name.
 
 A final folder that already exists is never overwritten (`exists`); any error empties the building folder. The result also gives `longest`, the **measured** length of the deepest relative path (suite folder included),
 so that lot 5 can decide, from a measure, whether a short unzip folder is worth a gesture.
@@ -186,6 +186,18 @@ The first lock cannot be made here: no real version is known to this repository,
 Also then: a case « the lock of the repository passes `parse()` » is added, and the rules of the licence texts and of the `RECORD` are confirmed on real wheels.
 
 Case `K1987`.
+
+## Which Python the package carries
+
+**One rule, the same for the lock, the screens and the release** (the ergonomist, 19 Dec 2026): the Python of the package is the most recent version that meets three conditions.
+(a) its branch still receives Windows binaries from python.org; (b) each library of the wanted list has an allowed wheel for it; (c) the cases of the suite have run green under that branch, wide pass included.
+
+Nothing in the code freezes a branch. The lock says `python=3.X.N` and the analyser accepts any X at least the floor of `tools/python_floor.py` (`MIN_PYTHON`, read at each analysis, copied nowhere); the wheel tags admitted are those of that branch
+(`cp3X-cp3X-win_amd64`, `abi3` up to X, `py3-none-win_amd64`, `py3-none-any`), the dependency markers are evaluated for it, and the names of the files of the embeddable Python (`python3XY.dll`, `.zip`, `._pth`) follow it. A wheel of another branch is
+refused, never taken. An optical-reading library (the OCR group) is **not** in the package: its own bound (`OCR_PYTHON`, 3.11 and 3.12) weighs on no wheel of the PDF group, and in a package of 3.13 or later there is simply no OCR.
+
+The facts (a) and (b) need the network: they are established only at the maker's gesture, in « Refaire le verrou » (the size of the Python zip is read, a refusal says which one is missing: no zip for the branch, or no allowed wheel for a library), never before and by no agent.
+(c) is not measured by the tool: the maker establishes it before accepting the lock. Screen 1 of « Refaire le verrou » says the rule in the four languages. On the workstation of this project the cases run under Python 3.14.7.
 
 Words of the screens (the ergonomist's reading): the first screen says which sites serve THIS step (`pypi.org`, `www.python.org` for the size only) and which the next (`files.pythonhosted.org`, `www.python.org`); the line of the Python zip says « its size only, the file is not taken »;
 no capital letters for emphasis; a no says « Stopped at your request »; paths are given relative to the suite (`.launcher\relock\…`); the plan writes « published 2026-11-01 (48 days ago) » and calls the files « wheels (.whl files) » at their first mention.

@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import pkg_fetch  # noqa: E402
+import python_floor  # noqa: E402
 import pkg_lock  # noqa: E402
 import pkg_plan  # noqa: E402
 import pkg_wheel  # noqa: E402
@@ -78,6 +79,10 @@ M = {      # [fr, en, de, es]
               'Refused: a version withdrawn by its publisher (yanked); a version published less than {days} days ago.',
               'Abgelehnt: eine vom Herausgeber zurückgezogene Version (yanked); eine vor weniger als {days} Tagen veröffentlichte Version.',
               'Rechazadas: una versión retirada por su editor (yanked); una versión publicada hace menos de {days} días.'),
+    'pyrule': ('Le Python du paquet est la version la plus récente qui remplit trois conditions : (a) sa branche reçoit encore des binaires Windows de python.org ; (b) chacune des {n} bibliothèques de la liste voulue a une roue admise pour elle ; (c) les cas de la suite ont tourné verts sous cette branche, passe large comprise. Cette lecture montre (a) (elle lit la taille du zip de Python) et (b) (elle cherche une roue admise par bibliothèque) ; (c) n’est pas mesurée ici : à vous de l’établir avant de valider le verrou.',
+               'The Python of the package is the most recent version that meets three conditions: (a) its branch still receives Windows binaries from python.org; (b) each of the {n} libraries of the wanted list has an allowed wheel for it; (c) the cases of the suite have run green under that branch, wide pass included. This run shows (a) (it reads the size of the Python zip) and (b) (it looks for an allowed wheel per library); (c) is not measured here: it is yours to establish before accepting the lock.',
+               'Das Python des Pakets ist die neueste Version, die drei Bedingungen erfüllt: (a) ihr Zweig erhält noch Windows-Binärdateien von python.org; (b) jede der {n} Bibliotheken der gewünschten Liste hat ein erlaubtes Wheel dafür; (c) die Fälle der Suite liefen unter diesem Zweig grün, breiter Durchlauf eingeschlossen. Dieser Lauf zeigt (a) (er liest die Größe des Python-Zips) und (b) (er sucht ein erlaubtes Wheel je Bibliothek); (c) wird hier nicht gemessen: Sie stellen es fest, bevor Sie die Sperrdatei übernehmen.',
+               'El Python del paquete es la versión más reciente que cumple tres condiciones: (a) su rama aún recibe binarios de Windows de python.org; (b) cada una de las {n} bibliotecas de la lista deseada tiene una rueda admitida para ella; (c) los casos de la suite han pasado en verde con esa rama, pasada amplia incluida. Esta ejecución muestra (a) (lee el tamaño del zip de Python) y (b) (busca una rueda admitida por biblioteca); (c) no se mide aquí: le corresponde establecerlo antes de aceptar el bloqueo.'),
     'why7': ('Raison de ce seuil (texte de la relecture de sécurité, en français) :', 'Reason for this threshold (text of the security review, in French):',
              'Grund für diese Schwelle (Text der Sicherheitsprüfung, auf Französisch):', 'Motivo de este umbral (texto de la revisión de seguridad, en francés):'),
     'ask1': ('Faire ces lectures ? [o/N] ', 'Make these reads? [y/N] ', 'Diese Abfragen durchführen? [j/N] ', '¿Hacer estas lecturas? [s/N] '),
@@ -131,10 +136,10 @@ FAIL = {      # code → [fr, en, de, es] : la CAUSE puis ce que peut faire celu
               '{name} {version} was published less than {days} days ago: it will be acceptable from {date}. Wait until then, or choose the previous version.',
               '{name} {version} wurde vor weniger als {days} Tagen veröffentlicht: sie ist ab dem {date} annehmbar. Bis dahin warten oder die vorherige Version wählen.',
               '{name} {version} se publicó hace menos de {days} días: será aceptable a partir del {date}. Espere a esa fecha, o elija la versión anterior.'),
-    'tag': ('Aucune roue (fichier .whl) de {name} {version} n’a une étiquette admise (cp312 win_amd64, abi3, py3-none-win_amd64 ou py3-none-any ; jamais une sdist). Choisissez une autre version, ou faites relire l’ajout d’une étiquette par la relecture de sécurité.',
-            'No wheel (.whl file) of {name} {version} has an allowed tag (cp312 win_amd64, abi3, py3-none-win_amd64 or py3-none-any; never an sdist). Choose another version, or have the security review read the addition of a tag.',
-            'Kein Wheel (.whl-Datei) von {name} {version} hat ein erlaubtes Tag (cp312 win_amd64, abi3, py3-none-win_amd64 oder py3-none-any; nie ein sdist). Andere Version wählen oder das Hinzufügen eines Tags von der Sicherheitsprüfung lesen lassen.',
-            'Ninguna rueda (archivo .whl) de {name} {version} tiene una etiqueta admitida (cp312 win_amd64, abi3, py3-none-win_amd64 o py3-none-any; nunca un sdist). Elija otra versión, o pida a la revisión de seguridad que lea la adición de una etiqueta.'),
+    'tag': ('Aucune roue (fichier .whl) de {name} {version} n’a une étiquette admise (celle de la branche de Python voulue, cp3X win_amd64, ou abi3, py3-none-win_amd64, py3-none-any ; jamais une sdist, jamais la roue d’une autre branche). Choisissez une autre version, ou faites relire l’ajout d’une étiquette par la relecture de sécurité.',
+            'No wheel (.whl file) of {name} {version} has an allowed tag (that of the wanted Python branch, cp3X win_amd64, or abi3, py3-none-win_amd64, py3-none-any; never an sdist, never the wheel of another branch). Choose another version, or have the security review read the addition of a tag.',
+            'Kein Wheel (.whl-Datei) von {name} {version} hat ein erlaubtes Tag (die des gewünschten Python-Zweigs, cp3X win_amd64, oder abi3, py3-none-win_amd64, py3-none-any; nie ein sdist, nie das Wheel eines anderen Zweigs). Andere Version wählen oder das Hinzufügen eines Tags von der Sicherheitsprüfung lesen lassen.',
+            'Ninguna rueda (archivo .whl) de {name} {version} tiene una etiqueta admitida (la de la rama de Python deseada, cp3X win_amd64, o abi3, py3-none-win_amd64, py3-none-any; nunca un sdist, nunca la rueda de otra rama). Elija otra versión, o pida a la revisión de seguridad que lea la adición de una etiqueta.'),
     'digest': ('Le sha256 calculé ici pour {name} {version} diffère de celui de PyPI. N’utilisez pas ce fichier : refaites plus tard, depuis un autre réseau, et signalez-le à la relecture de sécurité.',
                'The sha256 computed here for {name} {version} differs from PyPI’s. Do not use this file: try again later, from another network, and report it to the security review.',
                'Das hier berechnete sha256 für {name} {version} weicht von dem von PyPI ab. Diese Datei nicht verwenden: später aus einem anderen Netz erneut versuchen und es der Sicherheitsprüfung melden.',
@@ -177,10 +182,10 @@ SUB = {      # (code, sous-code) → [fr, en, de, es] : la VRAIE cause de ces tr
                          'The wanted list does not have the exact expected form, line {line} ({detail}): first line « wish format=1 », then « python … », then one « pkg … » line per package, a single line break at the end, no extra space, no tab, no blank line. Copy the form from the manual.',
                          'Die gewünschte Liste hat nicht die erwartete genaue Form, Zeile {line} ({detail}): erste Zeile »wish format=1«, dann »python …«, dann eine Zeile »pkg …« je Paket, nur ein Zeilenumbruch am Ende, kein überzähliges Leerzeichen, kein Tabulator, keine Leerzeile. Form aus dem Handbuch übernehmen.',
                          'La lista deseada no tiene la forma exacta esperada, línea {line} ({detail}): primera línea « wish format=1 », luego « python … », luego una línea « pkg … » por paquete, un solo salto de línea al final, ni espacio de más, ni tabulación, ni línea vacía. Copie la forma del manual.'),
-    ('wish', 'python'): ('La ligne « python » de la liste voulue est refusée, ligne {line} ({detail}) : la version doit être 3.12.N exacte. Corrigez-la.',
-                         'The « python » line of the wanted list is refused, line {line} ({detail}): the version must be exactly 3.12.N. Fix it.',
-                         'Die Zeile »python« der gewünschten Liste wird abgelehnt, Zeile {line} ({detail}): die Version muss genau 3.12.N sein. Korrigieren.',
-                         'La línea « python » de la lista deseada se rechaza, línea {line} ({detail}): la versión debe ser exactamente 3.12.N. Corríjala.'),
+    ('wish', 'python'): ('La ligne « python » de la liste voulue est refusée, ligne {line} ({detail}) : la version doit être 3.X.N exacte, X au moins {floor} (le plancher de tools/python_floor.py). Corrigez-la.',
+                         'The « python » line of the wanted list is refused, line {line} ({detail}): the version must be exactly 3.X.N, X at least {floor} (the floor of tools/python_floor.py). Fix it.',
+                         'Die Zeile »python« der gewünschten Liste wird abgelehnt, Zeile {line} ({detail}): die Version muss genau 3.X.N sein, X mindestens {floor} (die Untergrenze von tools/python_floor.py). Korrigieren.',
+                         'La línea « python » de la lista deseada se rechaza, línea {line} ({detail}): la versión debe ser exactamente 3.X.N, X como mínimo {floor} (el mínimo de tools/python_floor.py). Corríjala.'),
     ('wish', 'licence'): ('Une licence de la liste voulue n’est pas dans la liste fermée, ligne {line} ({detail}) (ni GPL, ni AGPL, ni « non commercial »). Corrigez le mot, ou faites relire l’ajout d’une licence par la relecture de sécurité.',
                           'A licence of the wanted list is not in the closed list, line {line} ({detail}) (no GPL, no AGPL, no « non-commercial »). Fix the word, or have the security review read the addition of a licence.',
                           'Eine Lizenz der gewünschten Liste steht nicht in der geschlossenen Liste, Zeile {line} ({detail}) (weder GPL noch AGPL noch »nicht kommerziell«). Wort korrigieren oder das Hinzufügen einer Lizenz von der Sicherheitsprüfung lesen lassen.',
@@ -269,7 +274,7 @@ class RelockRefused(RuntimeError):
         sub = (self.detail or '').split(':')[0]
         row = SUB.get((self.code, sub)) or FAIL[self.code]
         line = self.line or (int(self.detail.split(':')[1]) if ':' in (self.detail or '') and self.detail.split(':')[1].isdigit() else 0)
-        return row[LANGS.index(lang)].format(name=self.name, version=self.version, detail=self.detail, line=line, days=MIN_AGE_DAYS, date=self.date)
+        return row[LANGS.index(lang)].format(name=self.name, version=self.version, detail=self.detail, line=line, days=MIN_AGE_DAYS, date=self.date, floor=python_floor.MIN_PYTHON[1])
 
 
 def _fields(line, keys):
@@ -287,7 +292,7 @@ def _fields(line, keys):
 def read_wish(path):
     """La liste voulue de celui qui prépare : un petit fichier ASCII STRICT ; { python: { version, licence }, packages: { nom: { version, floor, embeds } } } ou RelockRefused('wish', detail=code fermé).
         wish format=1
-        python version=3.12.N licence=A+B
+        python version=3.X.N licence=A+B
         pkg name=… version=… floor=… embeds=…          (triés par nom, les cinq que l'utilisateur lit y sont tous ; embeds=- si rien)"""
     def refuse(code, line=0):
         raise RelockRefused('wish', detail=code, line=line)
@@ -306,7 +311,7 @@ def read_wish(path):
     if len(lines) < 3 or lines[0] != 'wish format=1':
         refuse('format', 1)
     py = _fields(lines[1], ('version', 'licence')) if lines[1].startswith('python ') else None
-    if not py or not pkg_lock._PYVER.fullmatch(py['version']):
+    if not py or pkg_lock.python_minor(py['version']) is None:
         refuse('python', 2)
     try:
         licence = pkg_lock._licences(py['licence'], 0)
@@ -396,18 +401,18 @@ def announced_size(url, opener):
             pass
 
 
-def _rank(tag):
-    if tag == 'cp312-cp312-win_amd64':
+def _rank(tag, minor):
+    if tag == f'cp3{minor}-cp3{minor}-win_amd64':
         return 0
     if tag == 'py3-none-win_amd64':
         return 1
     m = re.fullmatch(r'cp3([0-9]{1,2})-abi3-win_amd64', tag)
     if m:
-        return 2 + 12 - int(m.group(1))
+        return 2 + minor - int(m.group(1))
     return 30 if tag == 'py3-none-any' else 99
 
 
-def pick(meta, name, version, now):
+def pick(meta, name, version, now, minor):
     """La roue à figer parmi `urls` du JSON de PyPI : seules les roues d'étiquette ADMISE, la mieux classée ; refus si elle est retirée (yanked) ou publiée depuis moins de 7 jours ; { file, url, size, sha256 (celui de
     PyPI), uploaded, age } ou RelockRefused. Rien du JSON n'est repris que validé : l'adresse passe le motif strict du verrou, le sha256 est 64 chiffres hexadécimaux, la taille un entier borné."""
     if not isinstance(meta, dict) or not isinstance(meta.get('info'), dict) or not isinstance(meta.get('urls'), list):
@@ -420,12 +425,12 @@ def pick(meta, name, version, now):
         if not isinstance(f, dict) or f.get('packagetype') != 'bdist_wheel' or not isinstance(f.get('url'), str):
             continue
         try:
-            pkg_lock._wheel_url(f['url'], name, version, 0)
+            pkg_lock._wheel_url(f['url'], name, version, 0, minor)
         except pkg_lock.LockRefused:
             continue
         tag = '-'.join(f['url'].rsplit('/', 1)[1][:-4].split('-')[2:])
-        if best is None or _rank(tag) < best[0]:
-            best = (_rank(tag), f)
+        if best is None or _rank(tag, minor) < best[0]:
+            best = (_rank(tag, minor), f)
     if best is None:
         raise RelockRefused('tag', name, version)
     f = best[1]
@@ -598,6 +603,7 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
     out(M['reqpy'][L].format(url=python_url(py_version)))
     out(M['hosts'][L].format(now=M['hosts_now'][L], next=M['hosts_next'][L]))
     out(M['rules'][L].format(days=MIN_AGE_DAYS))
+    out(M['pyrule'][L].format(n=len(names)))
     out(M['why7'][L])
     out(SEVEN_DAYS)
 
@@ -621,7 +627,7 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
             meta = json.loads(raw.decode('utf-8'))
         except (UnicodeDecodeError, ValueError, RecursionError):
             raise RelockRefused('json', n, wish['packages'][n]['version']) from None
-        items.append(pick(meta, n, wish['packages'][n]['version'], now()))
+        items.append(pick(meta, n, wish['packages'][n]['version'], now(), pkg_lock.python_minor(py_version)))
     py_url = python_url(py_version)
     try:
         py_size = announced_size(py_url, opener)

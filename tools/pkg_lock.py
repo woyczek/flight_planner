@@ -6,15 +6,16 @@ Ce module ne fait QUE lire et juger un texte : aucun réseau, aucun sous-process
 Le fichier (tools/python_package.lock, un fichier texte, aucun binaire) est sa propre forme CANONIQUE : l'analyseur refuse tout fichier qui n'est pas, octet pour octet (fins de ligne CRLF d'un dépôt Windows mises à part),
 ce que `canonical()` rend de ce qu'il a lu. Donc : ni note, ni ligne vide, ni espace en trop, ni ordre libre. Les lignes, dans cet ordre :
 
-  meta format=1 date=AAAA-MM-JJ python=3.12.N
-  python version=3.12.N url=https://www.python.org/ftp/python/3.12.N/python-3.12.N-embed-amd64.zip size=… sha256=… licence=…
+  meta format=1 date=AAAA-MM-JJ python=3.X.N
+  python version=3.X.N url=https://www.python.org/ftp/python/3.X.N/python-3.X.N-embed-amd64.zip size=… sha256=… licence=…
   pkg name=… version=… url=https://files.pythonhosted.org/packages/xx/yy/<60 hexa>/<roue>.whl size=… sha256=… licence=… embeds=… requires=…       (triées par nom)
   floor name=… min=…                                                                                                                                 (une par paquet, triées par nom)
 
   · `name` est la forme normalisée (PEP 503 : minuscules, « - »), dans la liste FERMÉE NAMES ; `version` et `min` sont des versions EXACTES de chiffres et de points (jamais « >= », « ~= », « * ») ;
   · l'URL d'une roue est contrôlée par un motif strict, l'hôte exact files.pythonhosted.org, et le nom de la roue (nom, version, étiquette) doit dire ce que dit la ligne ; une sdist, une étiquette hors liste, une roue à
-    numéro de construction sont refusées ; celle de Python est www.python.org, la version exacte 3.12.N ;
-  · `requires` liste, normalisés et triés, tous les Requires-Dist évalués par celui qui fait le verrou pour cp312 / win_amd64 (« - » si aucun) ; le verrou est CLOS : chacun est une ligne `pkg` du verrou (P2) ;
+    numéro de construction sont refusées ; celle de Python est www.python.org, la version exacte 3.X.N, X AU MOINS le plancher de tools/python_floor.py (MIN_PYTHON), lu à chaque analyse : la branche du paquet est celle de la ligne `meta`, jamais une branche figée ici, et les étiquettes
+    de roue admises suivent cette branche (cp3X, abi3 jusqu'à 3X) ;
+  · `requires` liste, normalisés et triés, tous les Requires-Dist évalués par celui qui fait le verrou pour la branche du verrou (cp3X) / win_amd64 (« - » si aucun) ; le verrou est CLOS : chacun est une ligne `pkg` du verrou (P2) ;
   · `licence` et `embeds` (les bibliothèques embarquées dans la roue : OpenSSL, PDFium, libjpeg…) ne portent que des jetons de la liste FERMÉE LICENCES, joints par « + » (P13) : une AGPL, une GPL, une clause non
     commerciale, ou un jeton inconnu, refusent le verrou entier ;
   · `floor` : la version minimale de compatibilité de chaque paquet (V5) ; un paquet du verrou sous son propre plancher est refusé.
@@ -26,6 +27,12 @@ import hashlib
 import os
 import re
 import stat
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import python_floor  # noqa: E402  (le plancher de Python : lu à chaque analyse, copié nulle part)
 
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'python_package.lock')       # le verrou du dépôt : la fabrication du PROCHAIN paquet, et la date d'un paquet plus récent (V3) ; jamais lu pour juger un paquet déjà fait
 FORMAT = '1'
@@ -67,9 +74,9 @@ REASONS = {
 _VERSION = re.compile(r'[0-9]{1,9}(?:\.[0-9]{1,9}){0,3}')
 _SHA = re.compile(r'[0-9a-f]{64}')
 _DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
-_PYVER = re.compile(r'3\.12\.[0-9]{1,2}')
+_PYVER = re.compile(r'3\.([1-9][0-9]?)\.(?:0|[1-9][0-9]?)')
 _VALUE = re.compile(r'[A-Za-z0-9._/:+,-]{1,400}')
-_PYURL = re.compile(r'https://www\.python\.org/ftp/python/(3\.12\.[0-9]{1,2})/python-(3\.12\.[0-9]{1,2})-embed-amd64\.zip')
+_PYURL = re.compile(r'https://www\.python\.org/ftp/python/(3\.[1-9][0-9]?\.(?:0|[1-9][0-9]?))/python-(3\.[1-9][0-9]?\.(?:0|[1-9][0-9]?))-embed-amd64\.zip')
 _WHEEL = re.compile(r'https://files\.pythonhosted\.org/packages/[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{60}/([A-Za-z0-9_.+-]{1,200}\.whl)')
 _ABI3 = re.compile(r'cp3([0-9]{1,2})-abi3-win_amd64')
 _NUMBER = re.compile(r'[1-9][0-9]{0,12}')
@@ -127,11 +134,20 @@ def _licences(value, line):
     return tuple(tokens)
 
 
-def _tag_ok(tag):
-    if tag in ('py3-none-any', 'cp312-cp312-win_amd64', 'py3-none-win_amd64'):
+def python_minor(version):
+    """Le « X » d'un Python « 3.X.N » du verrou, ou None : la forme n'est pas celle-là, ou X est SOUS le plancher de tools/python_floor.py (MIN_PYTHON, relu à chaque appel : le plancher n'est copié nulle part)."""
+    m = _PYVER.fullmatch(version) if isinstance(version, str) else None
+    if not m or python_floor.MIN_PYTHON[0] != 3 or int(m.group(1)) < python_floor.MIN_PYTHON[1]:
+        return None
+    return int(m.group(1))
+
+
+def _tag_ok(tag, minor):
+    """Une étiquette de roue admise POUR LA BRANCHE 3.`minor` : la roue de cette branche (cp3X), abi3 jusqu'à elle, ou sans code natif ; jamais celle d'une autre branche."""
+    if tag in ('py3-none-any', f'cp3{minor}-cp3{minor}-win_amd64', 'py3-none-win_amd64'):
         return True
     m = _ABI3.fullmatch(tag)
-    return bool(m) and 0 <= int(m.group(1)) <= 12
+    return bool(m) and 0 <= int(m.group(1)) <= minor
 
 
 def _fields(kind, rest, line):
@@ -149,7 +165,7 @@ def _fields(kind, rest, line):
     return out
 
 
-def _wheel_url(url, name, version, line):
+def _wheel_url(url, name, version, line, minor):
     m = _WHEEL.fullmatch(url)
     if not m:
         raise LockRefused('url', line)
@@ -158,7 +174,7 @@ def _wheel_url(url, name, version, line):
         raise LockRefused('url', line)
     if normalize(parts[0]) != name or parts[1] != version:
         raise LockRefused('url', line)
-    if not _tag_ok('-'.join(parts[2:])):
+    if not _tag_ok('-'.join(parts[2:]), minor):
         raise LockRefused('tag', line)
 
 
@@ -191,7 +207,7 @@ def parse(text):
             raise LockRefused('kind' if kind not in KEYS else 'format', number)
         f = _fields(kind, rest, number)
         if kind == 'meta':
-            if seen or f['format'] != FORMAT or not _PYVER.fullmatch(f['python']):
+            if seen or f['format'] != FORMAT or python_minor(f['python']) is None:
                 raise LockRefused('meta', number)
             lock['date'] = _date(f['date'], 'meta', number).isoformat()
             lock['python_version'] = f['python']
@@ -214,7 +230,7 @@ def parse(text):
                 raise LockRefused('name', number)
             if not _VERSION.fullmatch(f['version']):
                 raise LockRefused('version', number)
-            _wheel_url(f['url'], name, f['version'], number)
+            _wheel_url(f['url'], name, f['version'], number, python_minor(lock['python_version']))
             if not _SHA.fullmatch(f['sha256']):
                 raise LockRefused('sha256', number)
             licence = _licences(f['licence'], number)

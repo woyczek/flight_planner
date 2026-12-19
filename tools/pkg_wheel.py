@@ -11,7 +11,7 @@ morceau du fichier). Refusés :
     rapport de compression d'une bombe ;
   · ce qu'une roue n'a pas à porter : un .pth, sitecustomize, usercustomize, un dossier *.data (scripts, données hors du paquet), un lanceur .exe fabriqué à l'installation n'a pas lieu d'être dans la roue ;
   · METADATA : Name et Version égaux à ceux du verrou ; WHEEL : Wheel-Version 1.x, Root-Is-Purelib cohérent avec l'étiquette du verrou, l'étiquette du verrou parmi les Tag ;
-  · les dépendances : les Requires-Dist, ÉVALUÉES pour cp312 / win_amd64 (extras exclus), égales à `requires` du verrou, chacune satisfaite par la version du verrou (un marqueur ou une borne que l'évaluateur ne sait pas lire
+  · les dépendances : les Requires-Dist, ÉVALUÉES pour le Python du verrou / win_amd64 (extras exclus), égales à `requires` du verrou, chacune satisfaite par la version du verrou (un marqueur ou une borne que l'évaluateur ne sait pas lire
     refuse la roue : jamais de supposition) ;
   · les licences : les jetons de `licence` du verrou égaux à ceux que la roue DÉCLARE (License-Expression, sinon License, sinon des classifieurs sans ambiguïté), et au moins un License-File présent dans le dist-info
     (le texte de la licence voyage avec le paquet) ; les licences embarquées (`embeds`) exigent un License-File de plus que celui de la roue ou un dossier de licences (cf. docs/technique/WINDOWS_PACKAGE_LOCK.md)."""
@@ -44,8 +44,8 @@ REASONS = {
     'requires': 'dépendances de la roue différentes de celles du verrou, ou marqueur illisible',
     'licence': 'licence déclarée par la roue différente de celle du verrou, ou aucun texte de licence',
 }
-ENV = {'python_version': '3.12', 'python_full_version': None, 'platform_python_implementation': 'CPython', 'implementation_name': 'cpython',
-       'sys_platform': 'win32', 'platform_system': 'Windows', 'os_name': 'nt', 'platform_machine': 'AMD64', 'extra': ''}      # cp312 / win_amd64, extras exclus
+ENV = {'python_version': None, 'python_full_version': None, 'platform_python_implementation': 'CPython', 'implementation_name': 'cpython',
+       'sys_platform': 'win32', 'platform_system': 'Windows', 'os_name': 'nt', 'platform_machine': 'AMD64', 'extra': ''}      # win_amd64, extras exclus ; les deux versions de Python viennent de celle du verrou (jamais d'une branche figée ici)
 VERSIONS = ('python_version', 'python_full_version')
 _TOKEN = re.compile(r'\s*(?:(\()|(\))|(==|!=|<=|>=|~=|<|>)|("[^"]*"|\'[^\']*\')|([A-Za-z_][A-Za-z0-9_.]*))')
 _REQ = re.compile(r'\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(?:\(([^)]*)\)|([<>=!~][^;]*))?\s*(?:;(.*))?')
@@ -69,8 +69,8 @@ def _cmp(a, op, b):
 
 
 def evaluate(marker, python_full='3.12.0'):
-    """Vrai ou faux : un marqueur de dépendance (PEP 508) pour cp312 / win_amd64 sans extra ; WheelRefused('requires') si l'évaluateur ne sait pas le lire (jamais « supposé vrai »)."""
-    env = dict(ENV, python_full_version=python_full)
+    """Vrai ou faux : un marqueur de dépendance (PEP 508) pour le Python du verrou (`python_full`, « 3.X.N » : python_version en est les deux premiers nombres) / win_amd64 sans extra ; WheelRefused('requires') si l'évaluateur ne sait pas le lire (jamais « supposé vrai »)."""
+    env = dict(ENV, python_full_version=python_full, python_version='.'.join(python_full.split('.')[:2]))
     toks, pos = [], 0
     text = marker.strip()
     while pos < len(text):
@@ -161,7 +161,7 @@ def satisfied(version, spec):
 
 
 def requirements(lines, python_full='3.12.0'):
-    """{ nom normalisé: borne } des Requires-Dist qui s'appliquent à cp312 / win_amd64 sans extra ; un nom répété est refusé."""
+    """{ nom normalisé: borne } des Requires-Dist qui s'appliquent au Python du verrou / win_amd64 sans extra ; un nom répété est refusé."""
     out = {}
     for line in lines:
         m = _REQ.fullmatch(line.strip())

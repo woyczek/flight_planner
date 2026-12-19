@@ -5,7 +5,7 @@ Aucun réseau, aucun sous-processus (il ne lance ni pip, ni le Python qu'il fabr
 
 `assemble(lock, files, parent)` : `files` est ce que rend pkg_fetch.fetch_all ({ nom: chemin } des fichiers déjà vérifiés ; ils sont revérifiés ICI, taille et sha256 du verrou) ; le paquet est construit dans un dossier VOISIN
 (`<parent>/<nom>.building`), jamais dans le dossier final ; il contient :
-  · le Python embarquable, extrait (les mêmes bornes que pour une roue : nombre, tailles, noms sûrs, ni lien, ni chiffrement) ; son python312._pth est EXACTEMENT l'original plus UNE ligne, relative, `Lib\\site-packages` (P9),
+  · le Python embarquable, extrait (les mêmes bornes que pour une roue : nombre, tailles, noms sûrs, ni lien, ni chiffrement) ; son python3XY._pth (XY : la branche du verrou) est EXACTEMENT l'original plus UNE ligne, relative, `Lib\\site-packages` (P9),
     `#import site` restant commenté : ni .pth, ni sitecustomize, ni usercustomize ne sont traités ;
   · Lib\\site-packages : les roues, extraites par ce module (pas de pip dans le paquet) : chaque octet est haché en l'écrivant et comparé à RECORD ; tout fichier est dans RECORD avec le bon hash et la bonne taille, et aucun
     fichier n'est hors de RECORD (sauf RECORD, INSTALLER, REQUESTED) ; aucun nom absolu, aucun `..`, aucun lien ; AUCUN lanceur, AUCUN script ;
@@ -43,7 +43,7 @@ CHUNK = 64 * 1024
 REASONS = {
     'file': 'fichier absent, de la mauvaise taille ou d\u2019une empreinte qui n\u2019est pas celle du verrou',
     'archive': 'archive refusée (entrées, bornes, lien, chiffrement)',
-    'pth': 'python312._pth absent ou qui n\u2019est pas la forme connue',
+    'pth': 'python3XY._pth absent ou qui n\u2019est pas la forme connue',
     'record': 'un fichier hors de RECORD, ou dont le hash ou la taille diffèrent de RECORD',
     'exists': 'le dossier du paquet existe déjà : jamais écrasé',
     'io': 'écriture impossible',
@@ -52,7 +52,7 @@ REASONS = {
     'marker': 'marqueur absent, mal formé, ou d\u2019une autre empreinte, d\u2019une autre date ou d\u2019une autre version de Python',
     'list': 'la liste des fichiers n\u2019est pas celle du marqueur, ou l\u2019arbre porte un lien',
 }
-_MARKER = re.compile(r'package format=1 date=([0-9]{4}-[0-9]{2}-[0-9]{2}) lock=([0-9a-f]{64}) python=(3\.12\.[0-9]{1,2}) files=([0-9a-f]{64})\n')
+_MARKER = re.compile(r'package format=1 date=([0-9]{4}-[0-9]{2}-[0-9]{2}) lock=([0-9a-f]{64}) python=(3\.[1-9][0-9]?\.(?:0|[1-9][0-9]?)) files=([0-9a-f]{64})\n')
 _PTH_LINE = re.compile(r'(?:python3[0-9]{2}\.zip|\.|#.*|)')
 _MEMBER = re.compile(r'[^\x00-\x1f\\:]{1,240}')
 
@@ -67,7 +67,7 @@ class BuildRefused(RuntimeError):
 
 
 def pth_text(original):
-    """Le python312._pth du paquet : EXACTEMENT l'original (octets, fins de ligne comprises) plus UNE ligne relative, `Lib\\site-packages` ; BuildRefused('pth') si l'original n'est pas la forme connue : ASCII, 2 Ko au plus,
+    """Le python3XY._pth du paquet : EXACTEMENT l'original (octets, fins de ligne comprises) plus UNE ligne relative, `Lib\\site-packages` ; BuildRefused('pth') si l'original n'est pas la forme connue : ASCII, 2 Ko au plus,
     des lignes « pythonNNN.zip », « . », vides ou en commentaire seulement, « #import site » présent ET commenté (jamais « import site » actif : les .pth et usercustomize seraient traités), une seule fin de ligne."""
     try:
         text = original.decode('ascii')
