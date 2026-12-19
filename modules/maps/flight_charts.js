@@ -60,7 +60,8 @@ import {
   chartsAnchor
 } from './charts_link.js'; // SOG-0961 : le lien vers Maintenance › Cartes, une seule fonction pour la Carte
 import {
-  keptState
+  keptState,
+  PLAN_WORD
 } from '../../frame/lib/kept_charts.js'; // l'état d'une carte gardée non lue (lecture échouée, pas encore lue), les mots de Maintenance › Cartes
 import {
   isCode
@@ -117,16 +118,27 @@ function procLays(read, kind, rec, url, cycle) {
 /** Les lignes d'une carte selon ses feuilles calées (SOG-0843, 14 déc., l'ergonome) : aucune ou une feuille, la ligne seule (avec son geste s'il y a une feuille) ; n feuilles, UNE LIGNE PAR FEUILLE, chacune
  *  avec son geste « Superposer » / « Retirer » à côté de son lien. Une feuille se nomme par son TITRE lu dans l'index, sinon par les mots de la carte et « feuille n » ; jamais un numéro de page. */
 function sheetRows(row, lays) {
+  // le plan d'une page (l'ergonome, 19 déc. 2026, LFRN) : SA ligne, juste sous celle de sa page (overlaysOf les range ainsi), nommée par le titre de la ligne de sa
+  // page suivi de « · plan du terrain » (PLAN_WORD, le mot de Cartes, une seule source : kept_charts.js) ; « feuille n » ne compte que les pages entières
+  const whole = lays.filter(l => l.drawing !== 'plan'),
+    titleOf = l => l.name || (whole.length < 2 ? row.title : `${row.title} · ${tt(TX.flSheet, {
+      n: whole.indexOf(l) + 1
+    })}`),
+    planTitle = l => {
+      const mine = whole.find(w => w.sha256 === l.sha256 && w.page === l.page);
+      return `${mine ? titleOf(mine) : row.title} · ${tt(PLAN_WORD)}`;
+    };
   if (lays.length < 2) return [{
     ...row,
-    lay: lays[0] || null
+    lay: lays[0] || null,
+    ...(lays[0]?.drawing === 'plan' ? {
+      title: planTitle(lays[0])
+    } : {})
   }];
-  return lays.map((l, i) => ({
+  return lays.map(l => ({
     ...row,
     lay: l,
-    title: l.name || `${row.title} · ${tt(TX.flSheet, {
-      n: i + 1
-    })}`
+    title: l.drawing === 'plan' ? planTitle(l) : titleOf(l)
   }));
 }
 /** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */

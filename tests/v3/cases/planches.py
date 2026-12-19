@@ -3647,6 +3647,7 @@ def l1471(c):
   o.readGesture = [['fr', 1, 0], ['fr', 2, 0], ['de', 3, 2], ['es', 2, 3]].map(([l, n, i]) => m.keptReadGesture(n, l)[i]);
   o.cycle = m.keptList({ unread: [e('unread', { cycle: 'x'.repeat(10000) }), e('unread', { cycle: '2026-12' }), e('unread', { cycle: 'a b' }), e('unread', { cycle: '<b>' }), e('unread', { cycle: 12 })] }).items.map(i => i.cycle);
   const four = r => Array.isArray(r) && r.length === 4 && r.every(w => typeof w === 'string' && w.trim().length > 0);
+  o.plan = [Object.isFrozen(m.PLAN_WORD), [...m.PLAN_WORD], four(m.PLAN_WORD)];
   o.frozen = [Object.isFrozen(m.UNCAL), Object.isFrozen(m.UNCAL.short), Object.isFrozen(m.UNCAL.long), Object.values(m.UNCAL.short).every(Object.isFrozen), Object.values(m.UNCAL.long).every(Object.isFrozen)];
   o.tables = { shortCodes: Object.keys(m.UNCAL.short).length, longCodes: Object.keys(m.UNCAL.long).length, sameCodes: Object.keys(m.UNCAL.short).every(k => k in m.UNCAL.long),
     shortFour: Object.values(m.UNCAL.short).every(four), longFour: Object.values(m.UNCAL.long).every(four),
@@ -3684,6 +3685,8 @@ def l1471(c):
     c.eq(got['readGesture'], ['Lire cette carte', 'Lire ces cartes', 'Diese Karten lesen', 'Leer estas cartas'], 'the gesture of the list says what it does, by the plural of the frame: one chart, several', what='read gesture')
     c.eq(got['cycle'], ['', '2026-12', '', '', ''], 'the cycle is bounded ([0-9A-Za-z._-], 12 characters at most): 10 000 characters, a space, a tag, a number give nothing', what='cycle')
     c.eq(got['frozen'], [True] * 5, 'every table of texts is frozen, each row too: no screen can change what the others read', what='frozen')
+    c.eq(got['plan'], [True, ['plan du terrain', 'aerodrome plan', 'Flugplatzplan', 'plano del aeródromo'], True],
+         'the word of the plan of a page (PLAN_WORD, read by Cartes and by the Map, 19 Dec 2026): one frozen row in four languages, the words of Cartes', what='plan word')
     tb = got['tables']
     c.ok(tb['shortFour'] and tb['longFour'] and tb['sameCodes'] and tb['shortCodes'] == tb['longCodes'], str(tb), 'every cause has a short and a long text of four non-empty strings', what='uncal four')
     c.eq((tb['shortData'], tb['longData']), (False, True), '{data} is only where the caller fills it (the long clauses), never in the short fragments', what='data')

@@ -20059,6 +20059,52 @@ def k2111(c):
     c.check_errors()
 
 
+# the charts of LFXA beside the REAL index of its pages (chartPages through the test launcher, read by the real AeroDB): only the VAC, its original asked and held
+_K2112_SET = r"""() => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXA/VAC.pdf';
+  window.__k2112 = [];
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXA' && p.kind === 'VAC' ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXA: 'read' } });
+  A.chartOriginal = async (sha, page) => { window.__k2112.push([sha.slice(0, 8), page]); return new Promise(() => {}) };
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+_K2112_LAID = "() => { const L = window.__mp.S.laid; return L ? [L.id.slice(-7), L.drawing, L.box] : null }"
+
+
+@case('K2112', 'The plan of a page has ITS row (the ergonomist, 19 Dec 2026, LFRN): a VAC whose page 2 also carries a plan calibrated on its runway thresholds gives THREE '
+      'rows — « feuille 1 », « feuille 2 » and « feuille 2 · plan du terrain » just under it —, each with its own key (file, page, drawing); laying one then the other lays two '
+      'different drawings (the whole page, then the plan in its own frame)', 'K', tags=('maps', 'aerodb'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 19 Dec 2026 (after the diagnosis of LFRN): the whole page covers its plan with a white plate (georef.blank), so without its row the plan is '
+           'nowhere; the key of a sheet is (sha256, page, drawing); the word « plan du terrain » has ONE source, frame/lib/kept_charts.js PLAN_WORD (Frame and Cartes agreed)')
+def k2112(c):
+    import hashlib
+    s = hashlib.sha256(b'k2111').hexdigest()
+    _k2009_launcher(c, _k2111_pages(), {})
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_K2112_SET)
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXA and its charts read')
+    c.wait(300)
+    rows = [r[1] for r in c.js(_D417_CARD)['direct']]
+    c.eq(rows, ['Approche à vue (VAC) · feuille 1', 'Approche à vue (VAC) · feuille 2', 'Approche à vue (VAC) · feuille 2 · plan du terrain'],
+         'three rows: the two pages, then the plan of page 2 just under its page, named by the row of its page and « plan du terrain » (red before: the plan '
+         'had no row, deduplicated by file and page)', what='rows')
+    c.eq([k[0] for k in c.js(_D417_LAYS)], [f'{s}:1', f'{s}:2', f'{s}:2:plan'], 'the key of each row: the file, the page, and the drawing for the plan', what='keys')
+    c.tap(f'[data-ad-charts] [data-lay="{s}:2"]')
+    c.until("() => window.__k2112.length === 1", timeout=8000, what='page 2 asked')
+    whole = c.js(_K2112_LAID)
+    c.tap(f'[data-ad-charts] [data-lay="{s}:2:plan"]')
+    c.until("() => window.__k2112.length === 2", timeout=8000, what='the plan asked')
+    plan = c.js(_K2112_LAID)
+    c.eq([whole, plan], [[f'{s[-5:]}:2', '', [0, 0, 595, 842]], [':2:plan', 'plan', [20, 40, 360, 210]]],
+         'laid one after the other: the whole page in its frame, then the plan in ITS frame (two different drawings of the same page)', what='laid')
+    c.eq([[k[0][-7:], k[2]] for k in c.js(_D417_LAYS)], [[f'{s[-5:]}:1', 'false'], [f'{s[-5:]}:2', 'false'], [':2:plan', 'true']],
+         'one chart laid at a time: only the plan says « Retirer »', what='pressed')
+    c.eq(c.js("() => window.__k2112"), [[s[:8], 2], [s[:8], 2]], 'the original of the same page asked both times', what='original')
+    c.check_errors()
+
+
 # maps.16 (the ergonomist, 19 Dec 2026): what the reader READ of each found track (AeroDB, chart_candidates.js served: hand only when ONE, runways, phase, aircraftTypes)
 # and `onTrace` on the verdict of each runway (vacCircuits). Three found tracks of LFXA, their points given COUNTER-clockwise (east, north, west: left turns):
 # C1 page 1 not judged, hand MD (right: its points must be turned over), arrival, all families; C2 page 2 judged good, hand MG (left: kept as given), phase unknown,

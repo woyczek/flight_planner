@@ -1,7 +1,8 @@
 // V3 data — textes de Maintenance › Cartes, volet « Planches » : [fr, en, de, es] (CLAUDE.md : quatre langues, à l'écriture).
 // {clé} est remplacée par planches_model.fill ; les accords sont écrits en deux textes (un / plusieurs).
 import {
-  UNCAL
+  UNCAL,
+  PLAN_WORD
 } from '../../frame/lib/kept_charts.js'; // les causes d'une carte lue sans calage : une seule table, lue aussi par la Carte
 export const TXP = {
   title: ['Cartes', 'Charts', 'Karten', 'Cartas'],
@@ -46,7 +47,7 @@ export const TXP = {
   titleUnread: ['titre non lu', 'title not read', 'Titel nicht gelesen', 'título no leído'], // une carte de procédure sans titre ni piste
   part: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
   // la seconde feuille d'une page VAC (SOG-0947, l'ergonome, 18 déc. 2026) : « Approche à vue, plan du terrain, page 2 »
-  planWord: ['plan du terrain', 'aerodrome plan', 'Flugplatzplan', 'plano del aeródromo'],
+  planWord: PLAN_WORD, // une seule source, lue aussi par la Carte (la ligne du plan d'une page)
   // le mot court d'une ligne
   methods: {
     grid: ['grille', 'grid', 'Gitter', 'cuadrícula'],

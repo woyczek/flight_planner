@@ -161,6 +161,9 @@ export const UNCAL = Object.freeze({
   short: deepFreeze(UNCAL_SHORT),
   long: deepFreeze(UNCAL_LONG)
 });
+/** Le mot de la seconde feuille d'une page VAC, son plan du terrain (SOG-0947, l'ergonome, 18 déc. 2026 ; SPEC § 5 octies) : UNE source, lue par Cartes
+ *  (planches_texts.js planWord) et par la Carte (la ligne du plan d'une page, l'ergonome, 19 déc. 2026). Un rang gelé, comme ceux des tables. */
+export const PLAN_WORD = Object.freeze(['plan du terrain', 'aerodrome plan', 'Flugplatzplan', 'plano del aeródromo']);
 
 const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
 /** Le rang, ou le texte d'une langue de LANGS quand `lang` en est une. */

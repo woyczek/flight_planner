@@ -147,17 +147,21 @@ export function overlaysOf(read, kind, rec) {
   } else {
     pages = read.pages.filter(p => cur(p) && Array.isArray(p.genres) && p.genres.includes(kind));
   }
-  // les fichiers dans l'ordre où l'index les donne, les feuilles de chacun dans l'ordre des pages
+  // les fichiers dans l'ordre où l'index les donne, les feuilles de chacun dans l'ordre des pages, le plan d'une page juste après elle. La clé d'une feuille est
+  // (sha256, page, dessin) (l'ergonome, 19 déc. 2026, LFRN) : la page entière couvre son plan d'un aplat blanc (georef.blank), le plan a donc SA ligne ; dédoublonner
+  // par (sha256, page) le faisait disparaître
   const first = new Map(),
-    seen = new Set();
+    seen = new Set(),
+    plan = p => p.drawing === 'plan' ? 1 : 0,
+    keyOf = p => `${p.sha256}:${p.page}${plan(p) ? ':plan' : ''}`;
   pages.forEach(p => first.has(p.sha256) || first.set(p.sha256, first.size));
-  return pages.sort((x, y) => first.get(x.sha256) - first.get(y.sha256) || x.page - y.page).filter(p => !seen.has(`${p.sha256}:${p.page}`) && seen.add(
-    `${p.sha256}:${p.page}`)).map(page => {
+  pages.sort((x, y) => first.get(x.sha256) - first.get(y.sha256) || x.page - y.page || plan(x) - plan(y));
+  return pages.filter(p => !seen.has(keyOf(p)) && seen.add(keyOf(p))).map(page => {
     const g = page.georef,
       cal = calOf(g),
       t = typeof page.title === 'string' ? page.title.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
     return {
-      id: `${page.sha256}:${page.page}`,
+      id: keyOf(page), // le geste, la carte posée et son échec : la feuille, jamais sa voisine de la même page
       sha256: page.sha256,
       page: page.page,
       drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
