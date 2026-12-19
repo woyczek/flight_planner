@@ -19808,6 +19808,38 @@ def a624(c):
     c.ok('update.en.md' in (ROOT / 'docs' / 'INSTALL.md').read_text(encoding='utf-8'), '', 'docs/INSTALL.md § 7 leads to the page', what='INSTALL link')
 
 
+@case('A623', 'A job the launcher serves at once (a return to a request already computed) is seen within a few hundred ms, not after a second: the first reads of a followed job are close (FIRST_POLLS_MS), then the regular pace', 'A',
+      designs=('standard',), screens=False, night=False, langs4=False,
+      rule="18 Dec 2026 (Optimisation's measure, Carburant: two jobs per computation, each seen a second late; frame/lib/launcher.js FIRST_POLLS_MS). The bench serves the client with that array EMPTY (tests/v3/lib.py: the fakes of the cases are written for the regular second); this case puts the values of the source back")
+def a623(c):
+    real = [int(x) for x in re.search(r'export const FIRST_POLLS_MS = \[([^\]]*)\]', (ROOT / 'frame' / 'lib' / 'launcher.js').read_text(encoding='utf-8')).group(1).split(',') if x.strip()]
+    c.open('hello')
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async (real) => {
+      const L = await import('/frame/lib/launcher.js');
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const reads = [];
+      const fake = async (url, init) => {
+        const u = new URL(url), post = (init?.method || 'GET') === 'POST';
+        if (!u.pathname.endsWith('/__setup/regen/job')) return json({}, 404);
+        if (post) return json({ job: 'c1' });
+        reads.push(Math.round(performance.now() - t0));
+        return json({ id: 'c1', state: 'done', result: { ok: true } });
+      };
+      const lc = L.launcherClient({ root: location.origin + '/', fetch: fake, poll: 1000, busyEvery: 5000, ui: [() => {}, () => {}, (row, v) => String(row[0])] }).forModule({ routes: ['regen/job'] });
+      const was = [...L.FIRST_POLLS_MS];
+      L.FIRST_POLLS_MS.splice(0, L.FIRST_POLLS_MS.length, ...real);
+      const t0 = performance.now();
+      const res = await lc.job('regen/job', { set: 'route', verb: 'compute', args: {}, why: 'flight-plan' });
+      const ms = Math.round(performance.now() - t0);
+      L.FIRST_POLLS_MS.splice(0, L.FIRST_POLLS_MS.length, ...was);
+      return { ok: res.ok, ms, reads, was }; }""", real)
+    c.eq(r['ok'], True, 'the job ends', what='ended')
+    c.ok(len(real) >= 3 and real[0] <= 100 and real[-1] <= 1000, real, 'the early reads of the source start close and end before the regular second', what='FIRST_POLLS_MS')
+    c.ok(r['ms'] < 400, f"a job served at once is seen after {r['ms']} ms (reads at {r['reads']}), not after the regular second", f"ms {r['ms']}", what='seen early')
+    c.check_errors()
+
+
 @case('A603', 'Recette, tab « À trancher »: a question that has an answer is never « to decide » — its card says « Répondu le <date>, pas encore pris en compte » (the date in the form of the language, never ISO), the sentence under the title says how many answers wait (« 1 réponse pas encore prise en compte. », nothing when none) in place of « L\'ergonome lit vos réponses à chaque tour », the unanswered stay first, the tab keeps its own count, in the four languages; an answer given on this screen says it at once', 'A',
       designs=('standard',), screens=True, night=False, langs4=True,
       rule="the ergonomist's rule of 14 Dec 2026, the user's word « pris en compte » (67 answers of the user had never been taken into account by the sessions, the oldest since 1 Dec; the page showed them as « Votre réponse : … » and the generator said « 54 points à trancher, 0 sans réponse »): nothing said that they waited for US; the question stays listed until the relay closes it, so an answer on a listed question is an answer not yet taken into account")

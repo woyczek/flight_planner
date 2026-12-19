@@ -925,6 +925,12 @@ def init_script(design, tone, lang):
             f"localStorage.setItem('sogFrame:lang', {json.dumps(lang)}) }} catch (e) {{}}")
 
 
+def _client_without_early_polls(route):
+    """Serves frame/lib/launcher.js with FIRST_POLLS_MS emptied (see run_one)."""
+    r = route.fetch()
+    route.fulfill(response=r, body=re.sub(r'(export const FIRST_POLLS_MS = )\[[^\]]*\]', r'\1[]', r.text(), count=1))
+
+
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     """Executes one combination of one case in a fresh browser context; returns a result dict."""
     case = REGISTRY[case_id]
@@ -954,6 +960,10 @@ def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     # the base map style is answered with an empty one (a background only): MapLibre runs, as with tiles, with nothing to fetch
     ctx.route(re.compile(r'^https://tiles\.openfreemap\.org/styles/'),
               lambda route: route.fulfill(status=200, content_type='application/json', body=STUB_STYLE))
+    # the client of the launcher polls a job EARLY (FIRST_POLLS_MS: 60, 120, 250, 500 ms, then every second): the fake launchers of the cases script their answers for the regular pace
+    # of one second (a state read before the first view, between two, a failure read after the first job...), so the bench serves the client without the early polls; the early polls
+    # have a case of their own (A623), which puts the real reads back into the array of the client
+    ctx.route(re.compile(r'/frame/lib/launcher\.js(\?|$)'), _client_without_early_polls)
     page.add_init_script(_HELPERS_JS)
     page.add_init_script(init_script(design, tone, lang))
     c = Ctx(page, ctx, base, case, width, design, lang, tone)
