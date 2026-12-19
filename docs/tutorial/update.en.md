@@ -16,13 +16,13 @@ This page is for you if you installed the suite from a `.zip` file (the page [In
 
 If the black window of the launcher is open, close it (the **×** at its top right). **Closing this black window stops the suite**, and that is what you want here: files cannot be replaced while the suite uses them.
 
-**You should see** the black window disappear. Your browser may keep the suite's page open: leave it.
+**You should see** the black window disappear. Your browser may keep the suite’s page open: leave it.
 
 ## Step 2. Download the new file
 
 Open the download page of the project, the one you were given, and click the file whose name starts with `xplane-web-suite-` and ends with `.zip`, as in step 1 of the installation. Its name holds the new version, for example `xplane-web-suite-6.0.0-alpha.8.zip`. **Take this file, not the two called "Source code".**
 
-**You should see** the file in your browser's list of downloads, most often in the **Downloads** folder.
+**You should see** the file in your browser’s list of downloads, most often in the **Downloads** folder.
 
 ## Step 3. Unzip it, in a place that is only for passing through
 

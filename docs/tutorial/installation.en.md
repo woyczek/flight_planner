@@ -29,7 +29,7 @@ A `.zip` file is a folder squeezed into one single file, like clothes pressed in
 **Take this file, not the two called "Source code".** The page also lists "Source code (zip)" and "Source code
 (tar.gz)": they are not the suite and will not start.
 
-**You should see** the file in your browser's list of downloads. If your browser asks whether to keep the file, keep
+**You should see** the file in your browser’s list of downloads. If your browser asks whether to keep the file, keep
 it. If you cannot find it: open **File Explorer** (the folder icon in the bar at the bottom of your screen), then
 **Downloads** in the left column.
 
@@ -80,13 +80,13 @@ its top right), but do not close it while you use the suite.
 in). If it is missing, the first line says "Python est introuvable : installation…" and the launcher installs it by
 itself. Many lines scroll for a while: that is normal. It asks for no password.
 
-**If the launcher could not install Python.** It then writes "Python n'a pas pu etre installe automatiquement" and a web
+**If the launcher could not install Python.** It then writes "Python n’a pas pu etre installe automatiquement" and a web
 page opens: python.org. On that page, click **Download Python** and open the file that is downloaded. In the first
 window of its installer, **tick the box "Add python.exe to PATH"** at the bottom, then click **Install Now**. When it
 says it is finished, close the black window, and start again at step 3.
 
 **You should see**, at the end of the lines, "Suite servie sur http://127.0.0.1:8000/" then "Laissez cette fenêtre
-ouverte pendant l'utilisation". The suite is running.
+ouverte pendant l’utilisation". The suite is running.
 
 ## Step 6. Find the first page
 
@@ -266,7 +266,7 @@ aside, not erased.
 Tap the bug-shaped button at the top of the screen ("Report a problem or make a request"). Say what you did, what you
 saw and what you expected: the first line is used as the summary. Then, on any device:
 
-- "Open a GitHub ticket": the project's issue page (free GitHub account) opens, already filled in; read it again and
+- "Open a GitHub ticket": the project’s issue page (free GitHub account) opens, already filled in; read it again and
   submit. A text that is too long is copied instead: paste it into the page.
 - "Copy the report": the same text, to send it another way; its title also carries `[SOG-VIRTUAL]`, the mark of the suite.
 
@@ -295,14 +295,14 @@ List read from the code, not measured on the network: it is not exhaustive, espe
 | learningzone.eurocontrol.int | The performance of the types, on the "Download" button |
 | www.wikidata.org, en.wikipedia.org | A type whose ICAO sheet is incomplete, on the "Download" button |
 | www.aviationfanatic.com | As a last resort for a type, on the "Download" button |
-| www.sia.aviation-civile.gouv.fr | The procedures of the French aerodromes (eAIP), on the "Download" and "Build" buttons and when an aerodrome's procedures are read; in the same jobs, the list of the VAC charts of the cycle, asked once per cycle (never per aerodrome) |
+| www.sia.aviation-civile.gouv.fr | The procedures of the French aerodromes (eAIP), on the "Download" and "Build" buttons and when an aerodrome’s procedures are read; in the same jobs, the list of the VAC charts of the cycle, asked once per cycle (never per aerodrome) |
 | s3.openaip.net | The aeronautical base, on the "Build" button (openAIP, non-commercial licence) |
 | services6.arcgis.com, aip.enaire.es, aip.dfs.de | The base for the United States, Spain or Germany, on the "Build" button |
 | www.ead.eurocontrol.int | The publications of a country read through the EAD, on the "Read with the EAD" button, only with your EAD credentials |
 | metar.vatsim.net, avwx.rest | Weather without the launcher; avwx.rest only with a key you entered |
 | cdn.jsdelivr.net | The worldwide base of aerodromes, when an old page meets an unknown airfield |
-| flotte.defa-virtual.fr | A company's website, only if a company is set |
-| api.github.com, gitlab.com, framagit.org | A company's data repository or the updates, only if you set them |
+| flotte.defa-virtual.fr | A company’s website, only if a company is set |
+| api.github.com, gitlab.com, framagit.org | A company’s data repository or the updates, only if you set them |
 
 The **old pages** contact others, sometimes as soon as they open: the Planner looks on the aircraft sites above for a
 type that has no sheet here; other pages use tile.openstreetmap.org, vector.openstreetmap.org,

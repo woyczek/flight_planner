@@ -2,35 +2,35 @@
 
 *[English version](installation.mac-linux.en.md) · [Windows](installation.fr.md)*
 
-> **Non confirmé.** Le lanceur pour Mac et Linux est fourni, mais aucun testeur n'a encore joué cette page sur un Mac
+> **Non confirmé.** Le lanceur pour Mac et Linux est fourni, mais aucun testeur n’a encore joué cette page sur un Mac
 > ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez : la page Windows est
 > celle qui est écrite pour être suivie mot à mot.
 
 Sur un Mac, vous démarrez le lanceur par un double-clic, comme sous Windows. Sous Linux, vous le démarrez depuis un
-**terminal** et vous tapez une seule ligne, écrite plus bas. Dès que le navigateur s'ouvre, le reste est identique à
+**terminal** et vous tapez une seule ligne, écrite plus bas. Dès que le navigateur s’ouvre, le reste est identique à
 Windows.
 
-## Ce qu'il vous faut
+## Ce qu’il vous faut
 
 - Un **Mac**, ou un ordinateur sous **Linux**.
 - Un **navigateur** : le programme qui sert à visiter des sites web. Testé avec Chrome et Edge. Sous Linux, la suite
   retrouve Chrome, Chromium et Edge à leurs emplacements habituels (le paquet de votre distribution, `/opt`, snap) ; une
-  version Flatpak n'est pas retrouvée.
+  version Flatpak n’est pas retrouvée.
 - Une **connexion à Internet**.
 - Aucun compte, aucun mot de passe pour la suite. Sous Linux, installer Python peut demander votre mot de passe
-  d'administrateur (voir l'étape 4).
+  d’administrateur (voir l’étape 4).
 
 ## Étape 1. Télécharger le fichier
 
-Comme l'étape 1 de la [page Windows](installation.fr.md) : prenez le fichier `xplane-web-suite-….zip`, pas les deux qui
-s'appellent « Source code ».
+Comme l’étape 1 de la [page Windows](installation.fr.md) : prenez le fichier `xplane-web-suite-….zip`, pas les deux qui
+s’appellent « Source code ».
 
 ## Étape 2. Dézipper le fichier
 
 - **Mac** : double-cliquez sur le fichier zip dans **Téléchargements**. Un dossier `xplane-web-suite-6.0.0-alpha.7`
   apparaît à côté.
 - **Linux** : dans votre gestionnaire de fichiers, faites un clic droit sur le fichier zip et choisissez la ligne qui
-  l'extrait (« Extraire ici » dans la plupart des gestionnaires).
+  l’extrait (« Extraire ici » dans la plupart des gestionnaires).
 
 **Vous devez voir** le nouveau dossier, avec des fichiers dedans.
 
@@ -39,57 +39,57 @@ s'appellent « Source code ».
 Le **lanceur** est le petit programme qui démarre la suite à votre place.
 
 - **Mac** : dans le dossier, **double-cliquez** sur le fichier `lancer.command` (deux clics rapides). Une fenêtre
-  **Terminal** s'ouvre toute seule : un terminal est une fenêtre où l'ordinateur écrit ce qu'il fait, et où l'on peut
+  **Terminal** s’ouvre toute seule : un terminal est une fenêtre où l’ordinateur écrit ce qu’il fait, et où l’on peut
   taper une ligne de texte.
 - **Linux** : ouvrez un terminal dans ce dossier : dans votre gestionnaire de fichiers, ouvrez le dossier, puis choisissez
-  « Ouvrir dans un terminal » dans le menu du clic droit ou dans le menu de la fenêtre (si le vôtre n'en a pas, ouvrez
-  un terminal et tapez `cd ` suivi du dossier). Un terminal est une fenêtre où l'on tape une ligne de texte et où
-  l'ordinateur fait ce que dit la ligne. Tapez ensuite cette ligne unique et appuyez sur **Entrée** :
+  « Ouvrir dans un terminal » dans le menu du clic droit ou dans le menu de la fenêtre (si le vôtre n’en a pas, ouvrez
+  un terminal et tapez `cd ` suivi du dossier). Un terminal est une fenêtre où l’on tape une ligne de texte et où
+  l’ordinateur fait ce que dit la ligne. Tapez ensuite cette ligne unique et appuyez sur **Entrée** :
 
   ```
   sh lancer.sh
   ```
 
-  C'est la seule commande que vous tapez dans toute la suite.
+  C’est la seule commande que vous tapez dans toute la suite.
 
 **Vous devez voir** des lignes de texte apparaître dans la fenêtre du Terminal (elles sont écrites en français). Sur un
-Mac, vous pouvez d'abord voir une fenêtre de macOS : passez à l'étape 4.
+Mac, vous pouvez d’abord voir une fenêtre de macOS : passez à l’étape 4.
 
-## Étape 4. Répondre à ce que votre système demande, s'il demande
+## Étape 4. Répondre à ce que votre système demande, s’il demande
 
-**Mac : le premier double-clic peut être refusé.** macOS retient tout fichier venu d'Internet, et dit que le fichier « ne
-peut pas être ouvert, car Apple ne peut pas vérifier qu'il ne contient pas de logiciel malveillant ». Ouvrez
-**Réglages Système › Confidentialité et sécurité**, descendez jusqu'au message sur `lancer.command`, cliquez sur
+**Mac : le premier double-clic peut être refusé.** macOS retient tout fichier venu d’Internet, et dit que le fichier « ne
+peut pas être ouvert, car Apple ne peut pas vérifier qu’il ne contient pas de logiciel malveillant ». Ouvrez
+**Réglages Système › Confidentialité et sécurité**, descendez jusqu’au message sur `lancer.command`, cliquez sur
 **Ouvrir quand même**, puis confirmez. Sous un macOS plus ancien : clic droit sur le fichier, **Ouvrir**, puis de
-nouveau **Ouvrir**. Ne le faites que si vous avez pris le fichier au lien officiel, et seulement pour ce fichier. C'est
-demandé une seule fois. Si le fichier ne s'ouvre pas du tout, ouvrez un terminal dans le dossier, comme sous Linux
+nouveau **Ouvrir**. Ne le faites que si vous avez pris le fichier au lien officiel, et seulement pour ce fichier. C’est
+demandé une seule fois. Si le fichier ne s’ouvre pas du tout, ouvrez un terminal dans le dossier, comme sous Linux
 ci-dessus, et tapez `sh lancer.command`.
 
-**Python.** Le lanceur cherche **Python**, le programme dans lequel la suite est écrite (version 3.11 à 3.14). S'il
+**Python.** Le lanceur cherche **Python**, le programme dans lequel la suite est écrite (version 3.11 à 3.14). S’il
 manque :
 
 - **Mac avec Homebrew** (un outil pour installer des programmes) : le lanceur lance tout seul
   `brew install python@3.14`. Attendez.
-- **Mac sans Homebrew** : la page python.org/downloads/macos s'ouvre. Téléchargez-y Python 3.14, ouvrez le fichier et
+- **Mac sans Homebrew** : la page python.org/downloads/macos s’ouvre. Téléchargez-y Python 3.14, ouvrez le fichier et
   suivez son installateur, puis double-cliquez de nouveau sur `lancer.command`.
 - **Linux** : le lanceur demande « Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n] ». Tapez
-  `o` et appuyez sur **Entrée**, puis tapez votre **mot de passe d'administrateur** (rien ne s'affiche pendant que vous
-  le tapez : c'est normal) et appuyez sur **Entrée**. Il installe Python avec le gestionnaire de paquets de votre
+  `o` et appuyez sur **Entrée**, puis tapez votre **mot de passe d’administrateur** (rien ne s’affiche pendant que vous
+  le tapez : c’est normal) et appuyez sur **Entrée**. Il installe Python avec le gestionnaire de paquets de votre
   distribution (apt, dnf, pacman ou zypper).
-- **Python est là mais trop ancien** : le lanceur le dit, dit ce qu'il faut installer, puis s'arrête. Installez
+- **Python est là mais trop ancien** : le lanceur le dit, dit ce qu’il faut installer, puis s’arrête. Installez
   Python 3.11 à 3.14, puis démarrez de nouveau le lanceur.
 
-Si rien n'est demandé, passez à l'étape 5.
+Si rien n’est demandé, passez à l’étape 5.
 
 ## Étape 5. Attendre, et laisser la fenêtre du Terminal ouverte
 
 Les lignes défilent. **Fermer la fenêtre du Terminal arrête la suite.** Vous pouvez la réduire.
 
 **Vous devez voir**, à la fin, « Suite servie sur http://127.0.0.1:8000/ » et « Laissez cette fenêtre ouverte pendant
-l'utilisation ». La suite tourne, et votre navigateur s'ouvre tout seul.
+l’utilisation ». La suite tourne, et votre navigateur s’ouvre tout seul.
 
 ## La suite
 
-Continuez avec l'**étape 6** de la [page Windows](installation.fr.md) : de la première page de la suite à votre
-première carte, c'est identique. Une seule différence, pour les cartes en PDF : au lieu de double-cliquer sur
+Continuez avec l’**étape 6** de la [page Windows](installation.fr.md) : de la première page de la suite à votre
+première carte, c’est identique. Une seule différence, pour les cartes en PDF : au lieu de double-cliquer sur
 `installer_bibliotheques.cmd`, tapez `sh installer_bibliotheques.sh` dans le terminal.

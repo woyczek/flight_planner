@@ -70,7 +70,7 @@ missing:
   follow its installer, then double-click `lancer.command` again.
 - **Linux**: the launcher asks "Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n]". Type
   `o` and press **Enter**, then type your **administrator password** (nothing appears while you type it: that is
-  normal) and press **Enter**. It installs Python with your distribution's package manager (apt, dnf, pacman or
+  normal) and press **Enter**. It installs Python with your distribution’s package manager (apt, dnf, pacman or
   zypper).
 - **Python is there but too old**: the launcher says so, says what to install, then stops. Install Python 3.11 to 3.14,
   then start the launcher again.
@@ -82,7 +82,7 @@ If nothing is asked, go to step 5.
 The lines go by. **Closing the Terminal window stops the suite.** You may minimise it.
 
 **You should see**, at the end, "Suite servie sur http://127.0.0.1:8000/" and "Laissez cette fenêtre ouverte pendant
-l'utilisation". The suite is running, and your browser opens by itself.
+l’utilisation". The suite is running, and your browser opens by itself.
 
 ## The rest
 
