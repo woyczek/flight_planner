@@ -96,6 +96,10 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['al']
   },
+  kazaeronavigatsia: {
+    kind: 'licence',
+    zones: ['kz']
+  },
   lgs: {
     kind: 'licence',
     zones: ['lv']

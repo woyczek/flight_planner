@@ -475,6 +475,31 @@
       content: ['points', 'airways'],
       age: 'file'
     },
+    kazaeronavigatsia: {
+      kind: 'manual',
+      readable: true,
+      label: L4('Kazaeronavigatsia - AIP Kazakhstan', 'Kazaeronavigatsia - AIP Kazakhstan', 'Kazaeronavigatsia - AIP Kazakhstan',
+        'Kazaeronavigatsia - AIP Kazakhstan'),
+      gives: L4(
+        'points désignés (ENR 4.4) et tronçons de voies (ENR 3), lus dans le paquet complet de l’eAIP ; ce qui n’est pas lu est dit ; disponibilité non lue',
+        'designated points (ENR 4.4) and airway segments (ENR 3), read in the complete eAIP package; what is not read is said; availability unread',
+        'benannte Punkte (ENR 4.4) und Streckenabschnitte (ENR 3), aus dem vollständigen eAIP-Paket gelesen; was nicht gelesen wird, wird genannt; Verfügbarkeit ungelesen',
+        'puntos designados (ENR 4.4) y tramos de aerovías (ENR 3), leídos en el paquete completo del eAIP; lo que no se lee se dice; disponibilidad sin leer'
+      ),
+      howto: L4(
+        'Déposez le paquet complet de l’eAIP du Kazakhstan avec « Choisir le fichier… » (un zip), puis reconstruisez la base. Vérifiez son édition auprès du fournisseur.',
+        'Drop the complete eAIP package of Kazakhstan with “Choose the file…” (a zip), then rebuild the base. Check its edition with the publisher.',
+        'Legen Sie das vollständige eAIP-Paket Kasachstans mit „Datei wählen…“ (ein Zip) ab und bauen Sie die Basis neu. Prüfen Sie die Ausgabe beim Herausgeber.',
+        'Deposite el paquete completo del eAIP de Kazajistán con «Elegir el archivo…» (un zip) y reconstruya la base. Compruebe la edición con el editor.'
+      ),
+      licence: 'Kazaeronavigatsia (usage personnel)',
+      personal: 'licence',
+      hand: 'only',
+      rank: 'primary',
+      rhythm: 'airac',
+      content: ['points', 'airways'],
+      age: 'file'
+    },
     lps: {
       kind: 'manual',
       readable: true,
@@ -850,6 +875,7 @@
     sk: ['lps'],
     si: ['sloveniacontrol'],
     al: ['albcontrol'],
+    kz: ['kazaeronavigatsia'],
     hu: ['hungarocontrol'],
     us: ['faa', 'faaclass'],
     ca: ['navcan']

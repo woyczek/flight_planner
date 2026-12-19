@@ -20661,3 +20661,29 @@ def l1309(c):
         c.until("!document.querySelector('[data-sheet]') || document.querySelector('[data-sheet]').offsetParent === null", timeout=8000, what='the sheet is closed')
         c.js("() => { document.querySelector('[data-state-head]').scrollIntoView({ block: 'start' }); window.scrollBy(0, -140) }")
         c.shot(f'L1309_{c.width}_{lang}_head.png')
+
+
+@case('K2041', "Données: every source of the catalogue of AeroDB under a personal licence (frame/aerodb/sources/*.json, `licence: personal`) is registered in BOTH tables that keep the licence — PERSONAL of modules/data/model_sets.js (the tick « Je certifie… », the exclusion from the shared data repository and from the packages) and `personal:` of shared/aero_zones.js with its zone in EXTRA — with the same zone and the same kind, so that a new country (Kazakhstan, kazaeronavigatsia) cannot be read and leave a workstation without the licence being kept",
+      'K', tags=('data', 'security'), static=True,
+      rule="Sécurisation (19 Dec 2026): « enregistre kazaeronavigatsia dans PERSONAL et dans aero_zones.js, comme la Slovénie et l'Albanie ; sans cet enregistrement rien ne garde la licence personnelle » ; the case holds ALL personal sources, not only that one, and names the one that is missing")
+def k2041(c):
+    src = (ROOT / 'modules' / 'data' / 'model_sets.js').read_text(encoding='utf-8')
+    block = src[src.index('export const PERSONAL = {'):src.index('/** Le nombre de zones')]
+    personal = {sid: {'kind': kind, 'zones': sorted(re.findall(r"'([a-z]{2})'", zones)) if zones.strip().startswith('[') else zones.strip().strip("'")}
+                for sid, kind, zones in re.findall(r"^  ([a-z0-9_]+): \{\s*kind: '(\w+)',\s*zones: (\[[^\]]*\]|'[^']*')\s*\}", block, re.M)}
+    zones_js = _aero_personal()
+    catalogue = {}
+    for f in sorted((ROOT / 'frame' / 'aerodb' / 'sources').glob('*.json')):
+        if f.name == 'index.json':
+            continue
+        d = json.loads(f.read_text(encoding='utf-8'))
+        if d.get('licence') == 'personal':
+            catalogue[d['id']] = d['zone']
+    c.ok(len(catalogue) >= 23 and 'kazaeronavigatsia' in catalogue, sorted(catalogue), 'the catalogue says what it said (at least the 23 personal sources, Kazakhstan among them)', what='catalogue read')
+    lacking = sorted(s for s in catalogue if s not in personal)
+    c.eq(lacking, [], 'every personal source of the catalogue is in PERSONAL of model_sets.js', what='PERSONAL')
+    lacking = sorted(s for s in catalogue if s not in zones_js)
+    c.eq(lacking, [], 'every personal source of the catalogue is `personal:` in shared/aero_zones.js with its zone in EXTRA', what='aero_zones')
+    wrong = sorted(s for s, z in catalogue.items() if personal.get(s, {}).get('zones') != [z] or zones_js.get(s, {}).get('zones') != [z])
+    c.eq(wrong, [], 'the zone of each is the one of its catalogue entry in both tables', what='zones')
+    c.eq(sorted(s for s in personal if s in catalogue and personal[s]['kind'] != zones_js.get(s, {}).get('kind')), [], 'the kind (licence) is the same in both tables', what='kinds')
