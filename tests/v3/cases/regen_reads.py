@@ -4485,3 +4485,36 @@ def k2043(c):
     c.eq(len(bad), 2, 'the final reread refuses a pointer left in the package, for a manual image and for a tutorial image', what='pointer refused')
     ok = {img[0]: real, img[1]: b'version https://git-lfs.github.com/spec/v1 is how a pointer starts: ' + b'x' * 2000}
     c.eq([r for r in pd.check_package(ok, named | set(ok)) if 'pointeur LFS' in r], [], 'a real image and a long file that merely starts like a pointer pass', what='real passes')
+
+
+@case('K2045', "the list of the jobs of the launcher says which entry is a QUESTION (tools/jobs_view.py, field `read`, a true boolean on the place, the place beside and every read): true for a verb of PARALLEL (base/status, pdf/status), including a question started alone that took the PLACE, false for a verb that writes (vfr/fetch); the frame reads this field instead of copying the list of the verbs",
+      'K', static=True, tags=('launcher', 'frame'),
+      rule="the ergonomist, through the relay (19 Dec 2026): « une question au lanceur qui finit bien se tait » ; the list of the questions lives in one place (PARALLEL of tools/regen_jobs.py) and the frame cannot tell a question that took the place from a work by its row in the list")
+def k2045(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            alone = jobs.start('base', 'status', {}, author='TST')
+            c.eq(alone.get('ok'), True, 'a question started when nothing runs starts', what='question alone')
+            p = V.listing(jobs)['place']
+            c.eq((p and p['verb'], p and p.get('read')), ('status', True), 'it took the PLACE and the entry says it is a question (a true boolean)', what='place read')
+        finally:
+            gate.set()
+            _ended(jobs.cur, *jobs.reads.values())
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            w = jobs.start('vfr', 'fetch', {}, author='TST')
+            q = jobs.start('pdf', 'status', {}, author='TST')
+            c.eq((w.get('ok'), q.get('ok')), (True, True), 'a work that writes starts, a question starts beside it', what='started')
+            L = V.listing(jobs)
+            reads = [e for e in L['reads'] if e['id'] == q['job']]
+            c.eq((L['place']['verb'], L['place'].get('read'), len(reads), reads and reads[0].get('read')), ('fetch', False, 1, True),
+                 'the work that writes says read: false (a boolean, not a missing field), the question beside it says read: true', what='both')
+            c.ok(all(type(e.get('read')) is bool for e in [L['place'], *L['reads']]), [type(e.get('read')).__name__ for e in [L['place'], *L['reads']]], 'on every entry the field is a real boolean')
+            import regen_jobs
+            c.eq(sorted(k for k in ((e['set'], e['verb']) for e in [L['place'], *L['reads']]) if k in regen_jobs.PARALLEL), [('pdf', 'status')], 'and the field follows PARALLEL, the only list of the questions', what='parallel')
+        finally:
+            gate.set()
+            jobs.cancel(jobs.cur.id) if jobs.cur else None
+            _ended(jobs.cur, *jobs.reads.values())

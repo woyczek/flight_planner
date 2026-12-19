@@ -5,7 +5,9 @@ bloquent en silence (la synchronisation, le téléchargement de données aérona
 409 « busy ». Rien qui sorte du lanceur : ni chemin, ni jeton, ni adresse ; les arguments d'un travail sont ceux du résumé « busy » (zones, terrain, action).
 
 Les champs posés au départ, APRÈS validation, par une liste fermée (une valeur hors liste est ignorée, le champ reste « ») : `why` (le motif), `screen` (l'écran qui a demandé) ;
-« demandé par » = le trigramme (author) + screen. `cut_by` (pilot | yield | release) est posé par Jobs.cancel, Jobs._yield_auto et la libération.
+« demandé par » = le trigramme (author) + screen.
+`read` (un vrai booléen, sur la place, la place à côté et chaque lecture) : le verbe est une QUESTION (regen_jobs.PARALLEL : il n'écrit rien), même quand, lancée seule, elle a pris la PLACE ;
+le cadre ne dit pas « en cours » ni ne dit sa bonne fin pour une question, il lit ce champ (`read === true`) et ne recopie jamais la liste des verbes. `cut_by` (pilot | yield | release) est posé par Jobs.cancel, Jobs._yield_auto et la libération.
 
 La CLASSE D'ARRÊT de chaque verbe, en liste fermée : `clean` (l'arrêt est prouvé dans le code du verbe et sa conséquence est dite), `late` (le verbe ne s'arrête pas où on le coupe),
 `forbidden` (jamais coupé depuis l'écran, avec sa cause). TOUT verbe non classé ici, ou dont l'arrêt propre n'est pas prouvé, est `forbidden` / `unproven`. Bibliothèque standard seulement."""
@@ -115,10 +117,12 @@ def _args(args, key=()):
 
 def entry(jobs, j):
     """Un travail en cours : le résumé « busy » (identité, âge, étape, avancement, signes de vie) et qui l'a demandé, pourquoi, et comment il s'arrête."""
+    import regen_jobs
     d = j.data
     s = jobs._summary(j)
     s['args'] = _args(d.get('args'), (d['set'], d['verb']))      # la FORME de chaque valeur est bornée ici, pas seulement la clé (le résumé « busy » reste tel qu'il est)
-    return {**{'failed': 0}, **s, 'author': d.get('author') or '', 'screen': d.get('screen') or '', 'why': d.get('why') or '', 'auto': bool(getattr(j, 'auto', False)), **_counted(d.get('why'), d.get('n'), d.get('args')), **stop_of((d['set'], d['verb']))}
+    return {**{'failed': 0}, **s, 'author': d.get('author') or '', 'screen': d.get('screen') or '', 'why': d.get('why') or '', 'auto': bool(getattr(j, 'auto', False)),
+            'read': (d['set'], d['verb']) in regen_jobs.PARALLEL, **_counted(d.get('why'), d.get('n'), d.get('args')), **stop_of((d['set'], d['verb']))}
 
 
 def _count(v, top):
