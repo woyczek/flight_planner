@@ -89,11 +89,11 @@ export function stemOf(url) {
     return '';
   }
 }
-/** Les noms de fichier des cartes que la page a écartées (chart_unread.js setAside : données refusées, le titre revalidé seul) : un Set, qui sert SEULEMENT à rattacher une
- *  ligne (Sécurisation, 19 déc. 2026 : jamais affiché). */
-export const asideOf = read => new Set(read?.state === 'ok' && Array.isArray(read.setAside) ? read.setAside.filter(x => x?.cause ===
+/** Les cartes que la page a écartées (chart_unread.js setAside : données refusées) : une Map nom de fichier → sha256 de la carte. Le titre, revalidé seul, sert
+ *  SEULEMENT à rattacher une ligne (Sécurisation, 19 déc. 2026 : jamais affiché) ; le sha256, à relire CETTE carte (chartsRetry({ sha256 }) : une carte par clic). */
+export const asideOf = read => new Map(read?.state === 'ok' && Array.isArray(read.setAside) ? read.setAside.filter(x => x?.cause ===
   'refused-data' && typeof x
-  .title === 'string').map(x => x.title) : []);
+  .title === 'string' && /^[0-9a-f]{64}$/.test(x.sha256)).map(x => [x.title, x.sha256]) : []);
 /** Les pages de l'index qui SONT la carte d'une ligne (AeroDB, 15/12 : une page de l'eAIP lue sur ce poste porte title = le nom du fichier publié sans .pdf,
  *  titleFrom « file », et son cycle) : celles de son nom de fichier et de son cycle quand les deux le disent. */
 function filePages(read, url, cycle) {
@@ -500,7 +500,7 @@ export async function foldData(A, side, icao, p, localP) {
       } : {})
     }) : null;
     // la page de sa carte écartée par la page (chart_unread.js setAside, données refusées) : la cause sur SA ligne, « Réessayer » ; jamais de compte au niveau du terrain (l'ergonome)
-    r.aside = !r.here && !r.lay && aside.has(stemOf(r.url));
+    r.aside = !r.here && !r.lay ? aside.get(stemOf(r.url)) || '' : ''; // le sha256 de la carte écartée
     if (r.aside && !r.keptSt) r.keptSt = keptState({
       why: 'failed',
       icao,
@@ -820,7 +820,7 @@ export function rowHtml(r, said = false, rep = null) {
     gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
-    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${r.keptSt.gesture?.code === 'retry' && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}">${esc(tt(r.keptSt.gesture.label))}</button>` : ''}` : kept ?
+    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${r.keptSt.gesture && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${r.aside}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
@@ -829,8 +829,10 @@ export function rowHtml(r, said = false, rep = null) {
   return `<li class="mp-fl-row" data-chart-kind="${esc(r.kind)}"><a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''}${!r.here && !r.lay ? ' data-nopage' : ''} target="_blank" rel="noopener noreferrer" title="${esc(r.title)}"><span class="mp-fl-t">${esc(r.title)}</span></a>${old}${lay}${keptLine}</li>`;
 }
 
-/** « Réessayer » sur la ligne d'une carte (keptState : lecture échouée, données refusées) : la relecture des cartes ouvertes par AeroDB (chartsRetry, le geste de la ligne du
- *  tour de piste), le bouton éteint pendant la demande ; les tracés du terrain oubliés et son index relu (watchIndex) : la ligne suit sans rechargement. Rend true quand le clic est pris. */
+/** Le geste de keptState sur la ligne d'une carte (l'ergonome, 19 déc. 2026 : un geste, une place — la ligne de la carte, pas celle du tour de piste) : « Réessayer » relit
+ *  CETTE carte quand la ligne connaît son sha256 (chartsRetry({ sha256 }), une carte écartée), sinon « Lire les cartes » relit les cartes ouvertes non lues (chartsRetry() :
+ *  Sécurisation, jamais « Réessayer » pour ce geste lourd) ; le bouton éteint pendant la demande ; les tracés du terrain oubliés et son index relu (watchIndex) : la ligne suit
+ *  sans rechargement. Rend true quand le clic est pris. */
 export function retryTap(e, done) {
   const b = e.target.closest('[data-chart-retry]');
   if (!b) return false;
@@ -840,8 +842,13 @@ export function retryTap(e, done) {
     me = S;
   if (!isCode(icao) || typeof A?.chartsRetry !== 'function' || b.disabled) return true;
   b.disabled = true;
-  Promise.resolve().then(() => A.chartsRetry()).catch(() => null).then(() => S === me && import('./circuits.js').then(m => S === me && m
-    .circuitsForget(icao)));
+  const sha = /^[0-9a-f]{64}$/.test(b.dataset.sha256 || '') ? b.dataset.sha256 : '',
+    forget = () => S === me && import('./circuits.js').then(m => S === me && m.circuitsForget(
+      icao)); // la ligne du tour de piste dit la lecture
+  Promise.resolve().then(() => sha ? A.chartsRetry({
+    sha256: sha
+  }) : A.chartsRetry()).catch(() => null).then(forget);
+  setTimeout(forget, 400);
   watchIndex(icao, done);
   return true;
 }

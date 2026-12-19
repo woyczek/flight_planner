@@ -10083,7 +10083,7 @@ def k2106(c):
 _K2107_ASIDE = r"""([aside]) => { const A = window.__mp.S.ctx.aerodb, real = A.chartPages;
   A.chartPages = async icao => { const r = await real(icao); if (!aside || r?.state !== 'ok') return r;
     return { ...r, pages: r.pages.filter(p => p.sha256 !== 'a'.repeat(64)), skipped: 1, setAside: [{ sha256: 'a'.repeat(64), page: 1, title: aside, cause: 'refused-data' }] } };
-  A.chartsRetry = async () => (window.__k2107 = (window.__k2107 || 0) + 1, { ok: true, state: 'started' });
+  A.chartsRetry = async o => (window.__k2107 = (window.__k2107 || 0) + 1, window.__k2107o = o === undefined ? 'none' : o, { ok: true, state: 'started' });
   return true }"""
 _K2107_ROWS = r"""() => { const s = document.querySelector('[data-ad-charts]'), T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
   return { rows: ['VAC', 'ADC'].map(k => { const li = s?.querySelector(`li[data-chart-kind=${k}]`);
@@ -10128,10 +10128,18 @@ def k2107(c):
     # the VAC: the line of the traffic circuit says it again, by keptState (the same words, the same gesture)
     c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit-why=failed]')", timeout=8000, what='the line of the circuit')
     c.eq(c.js("() => document.querySelector('.mp-vfr-circ[data-circuit-why=failed]').textContent.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim()"),
-         'Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, données refusées. Données de lecture refusées par la suite. Réessayer', 'the line of the circuit: the VAC set aside, by keptState', what='circuit')
+         'Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, données de lecture refusées par la suite.', 'the line of the circuit: ONE sentence, the long words '
+         'in place of the short ones, and no button — the gesture lives on the row of the VAC in « Cartes » (the ergonomist, 19 Dec 2026: one gesture, one place)', what='circuit')
     c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-ad-charts] li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(400)
     c.shot(f'K2107_carte_ecartee_{c.width}_fr.png')
+    # the whole card at 390 for the ergonomist: the sheet pulled up in a tall window, its body scrolled to the top
+    c.page.set_viewport_size({'width': 390, 'height': 2400})
+    c.js("() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); S.dbodyEl.scrollTop = 0; return true }")
+    c.wait(800)
+    c.shot(f'K2107_fiche_entiere_{c.width}_fr.png')
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.wait(400)
     # « Réessayer »: AeroDB.chartsRetry asked once, the button off during the ask; then the launcher reads it again with a reader the page accepts: the VAC served, without a reload
     c.js("() => { document.querySelector('[data-ad-charts] [data-chart-retry]').click(); return true }")
     c.until("() => window.__k2107 === 1", timeout=3000, what='AeroDB.chartsRetry asked')
@@ -10141,7 +10149,8 @@ def k2107(c):
     c.js(_K2106_BACK)
     c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-label') === 'Superposer'", timeout=12000,
             what='the VAC served again after « Réessayer », without a reload')
-    c.eq([c.js("() => window.__k2107"), c.js(_K2107_ROWS)['rows'][0]], [1, ['VAC', 'Superposer', None, None, None]], 'one ask; the row back to « Superposer »', what='retry')
+    c.eq([c.js("() => window.__k2107"), c.js("() => window.__k2107o"), c.js(_K2107_ROWS)['rows'][0]], [1, {'sha256': 'a' * 64}, ['VAC', 'Superposer', None, None, None]],
+         'one ask, for THIS chart (its sha256: never the read of every chart of the workstation — Sécurisation); the row back to « Superposer »', what='retry')
     c.check_errors()
 
 
@@ -20404,15 +20413,15 @@ def k2051(c):
       screens=True, langs4=False,
       rule='The ergonomist, 19 Dec 2026 (BON for state 3): the cause through the shared function, with its exit; Cartes 78986e3bac (keptState)')
 def k2053(c):
-    W = {'fr': ('Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, lecture trop longue. Réessayer',
+    W = {'fr': ('Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, lecture trop longue.',
                 'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue. La lecture des PDF n’est pas installée sur ce lanceur. Sur le poste du lanceur, lancez '
                 'installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
-                'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue. Lire cette carte',
+                'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue.',
                 'Tour de piste non lu pour ce terrain : VAC gardée sur ce poste, calage en cours.'),
-         'en': ('Traffic circuit not read for this aerodrome. VAC LFXA: reading failed, reading took too long. Try again',
+         'en': ('Traffic circuit not read for this aerodrome. VAC LFXA: reading failed, reading took too long.',
                 'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet. PDF reading is not installed on this launcher. On the launcher’s workstation, run '
                 'installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
-                'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet. Read this chart',
+                'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet.',
                 'Traffic circuit not read for this aerodrome: VAC kept on this workstation, calibration under way.')}.get(c.lang)
     if W is None:
         return
@@ -20421,23 +20430,29 @@ def k2053(c):
                             'unread': [dict({'icao': 'LFXA', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': why}, **k)]}
     o = {'real_found': True, 'url': _K2051_URL}
     lines, _ = _d418(c, {**o, 'local': row('failed', reason='timeout')})
-    c.eq(lines, [['unread', failed]], 'reading failed: keptState’s line, its reason, « Réessayer » (red before: « … Consultez la VAC. », no cause)', what='failed')
+    c.eq(lines, [['unread', failed]], 'reading failed: keptState’s line, its reason; no button here, the VAC has its row in « Cartes » (the ergonomist, 19 Dec 2026: one '
+         'gesture, one place) (red before: « … Consultez la VAC. », no cause)', what='failed')
     if c.lang == 'fr' and c.width < 1000:
         _d418_shots(c, 'K2053_3_lecture_echouee')
     c.js("async () => { window.__mp.S.ctx.aerodb.pdfReady = async () => ({ state: 'ok', ready: false, cause: 'absent' }); return true }")
     lines, _ = _d418(c, {**o, 'local': row('no-library')})
     c.eq(lines, [['unread', nolib]], 'the PDF library absent: the cause and what to do, no button (red before: « … Consultez la VAC. »)', what='no-library')
     lines, _ = _d418(c, {**o, 'local': row('unread')})
-    c.eq(lines, [['unread', unread]], 'not read yet: « Lire cette carte » (red before: « … Consultez la VAC. »)', what='unread')
-    # the gesture: AeroDB's relaunch, the line says the read
-    lines, _ = _d418(c, {**o, 'local': row('failed', reason='timeout')})
+    c.eq(lines, [['unread', unread]], 'not read yet: the state, the gesture on the row of the VAC (red before: « … Consultez la VAC. »)', what='unread')
+    # the gesture, on the row of the VAC in « Cartes »: it does not know the sha256 of its chart, so it says « Lire les cartes » (Sécurisation, 19 Dec 2026) and asks AeroDB's
+    # relaunch of the opened charts; the line of the circuit says the read
+    lines, _ = _d418(c, {**o, 'local': row('failed', reason='timeout'), 'pages': {'state': 'ok', 'pages': []}})
+    c.until("() => !!document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-chart-retry]')", timeout=8000, what='the gesture on the row of the VAC')
+    c.eq(c.js("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-chart-retry]').textContent.trim()"),
+         {'fr': 'Lire les cartes', 'en': 'Read the charts'}[c.lang], 'the row does not know its sha256: « Lire les cartes », never « Réessayer »', what='label')
     c.js("""async () => { const A = window.__mp.S.ctx.aerodb; window.__k2053 = 0;
-      A.chartsRetry = () => { window.__k2053++; return new Promise(ok => setTimeout(() => ok({ state: 'ok', added: 1, failed: 0 }), 3000)) };
+      A.chartsRetry = o => { window.__k2053++; window.__k2053o = o === undefined ? 'none' : o; return new Promise(ok => setTimeout(() => ok({ state: 'ok', added: 1, failed: 0 }), 3000)) };
       A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: 'unread' }, reading: true,
         unread: [{ icao: 'LFXA', kind: 'VAC', cycle: '2026-11-26', why: window.__k2053 ? 'reading' : 'failed', reason: 'timeout' }] });
-      document.querySelector('.mp-vfr-circ [data-circuit-retry]').click(); return true }""")
+      document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-chart-retry]').click(); return true }""")
     c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit-why=reading]')", timeout=5000, what='the line after the gesture')
-    c.eq([c.js('() => window.__k2053'), c.js(_D418_LINES)], [1, [['unread', reading]]], 'one relaunch; the line says the read', what='gesture')
+    c.eq([c.js('() => window.__k2053'), c.js('() => window.__k2053o'), c.js(_D418_LINES)], [1, 'none', [['unread', reading]]], 'one relaunch, of the opened charts; the line '
+         'says the read', what='gesture')
     c.check_errors()
 
 

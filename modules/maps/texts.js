@@ -1422,6 +1422,9 @@ export const TX = {
   ],
   // une carte lue et sans calage n'attend plus rien du lanceur (l'ergonome, 17/12) : « non calée », sans « pas encore » ; toutes ses pages écartées (« pas un
   // plan ») : « gardée sur ce poste » seul
+  // le geste d'une ligne qui ne connaît pas le sha256 de sa carte (Sécurisation, 19 déc. 2026) : la relecture de TOUTES les cartes ouvertes non lues, dite comme telle —
+  // jamais « Réessayer » ni « Lire cette carte » (les mots de Données › « Lire les cartes »)
+  flReadAll: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
   flChartKept: ['gardée sur ce poste, non calée', 'kept on this workstation, not calibrated',
     'auf diesem Rechner gespeichert, nicht kalibriert',
     'guardada en este equipo, sin calibrar'

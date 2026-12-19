@@ -46,7 +46,10 @@ import {
 } from './flight_charts.js';
 import {
   keptState
-} from '../../frame/lib/kept_charts.js'; // LFRN, état (3) : l'état d'une VAC gardée non lue, sa cause et son geste — la fonction de Cartes, la même sur les trois écrans // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
+} from '../../frame/lib/kept_charts.js';
+import {
+  reasonWords
+} from '../../frame/lib/pdf_cause.js'; // LFRN, état (3) : l'état d'une VAC gardée non lue, sa cause et son geste — la fonction de Cartes, la même sur les trois écrans // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
 
 const ICAO = /^[A-Z0-9]{3,5}$/,
   num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
@@ -724,8 +727,15 @@ function keptLine(icao, doc) {
     check = tt(TX.circuitVacCheck),
     head = unread.endsWith(check) ? unread.slice(0, -check.length).trim() : unread,
     line = tt(st.line).replace('{s}', `VAC ${icao}`),
-    act = st.gesture ? ` <span class="mp-vfr-circ-act"><button type="button" class="f-btn f-link" data-circuit-retry="${esc(icao)}">${esc(tt(st.gesture.label))}</button></span>` : '';
-  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${doc.why}">${esc(head)} ${esc(line)}${st.cause ? ` ${esc(tt(st.cause))}` : ''}${act}</p>`;
+    // une raison qui a sa phrase longue (données refusées) : UNE phrase, la longue à la place de la courte (l'ergonome, 19 déc. 2026 : « VAC LFXA : lecture échouée, données de
+    // lecture refusées par la suite. ») ; la courte reste sur la ligne de la carte. La majuscule de début gardée en allemand (ses noms)
+    long = doc.why === 'failed' && st.cause ? tt(st.cause).replace(/\.$/, '') : '',
+    said = long ? line.replace(tt(reasonWords(doc.reason)), S.ctx?.lang?.() === 'de' ? long : long.charAt(0).toLowerCase() + long.slice(
+      1)) : line,
+    // un geste, une place (l'ergonome, 19 déc. 2026) : il vit sur la ligne de la VAC dans « Cartes » ; ici seulement quand la VAC n'y a pas de ligne (pas d'adresse), et il dit
+    // « Lire les cartes » (la ligne ne connaît pas le sha256 de la carte : Sécurisation)
+    act = st.gesture && !doc.url ? ` <span class="mp-vfr-circ-act"><button type="button" class="f-btn f-link" data-circuit-retry="${esc(icao)}">${esc(tt(TX.flReadAll))}</button></span>` : '';
+  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${doc.why}">${esc(head)} ${esc(said)}${st.cause && !long ? ` ${esc(tt(st.cause))}` : ''}${act}</p>`;
 }
 /** La piste choisie pour le vol sur ce terrain (départ ou arrivée, choisie dans Carburant), sans « RW » ; '' sans elle. */
 function flightRunway(icao) {
