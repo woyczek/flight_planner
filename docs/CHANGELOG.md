@@ -1686,6 +1686,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Carte, fiche d'un terrain : une VAC gardée et non lue dit, sur la ligne du tour de piste, son état, sa cause et son geste, comme Maintenance › Cartes : « lecture échouée » et sa raison avec « Réessayer », « pas encore lue » avec « Lire cette carte », ou la lecture des PDF absente du lanceur et ce qu'il faut faire.
 - Carte, fiche d'un terrain : la section « Cartes » ne redemande plus l'état des cartes du poste qu'elle a déjà (AeroDB 785f09c2cf) : une lecture de moins avant qu'elle paraisse.
 - Carte, fiche d'un terrain : le tour de piste ne se tait plus quand le lanceur répond. VAC absente de ce poste : « Tour de piste non lu pour ce terrain. Consultez la VAC. », « Consultez la VAC » ouvrant la VAC (gardée, lue, calée) ; pendant la lecture : « … VAC gardée sur ce poste, calage en cours. » ; lue sans main trouvée : « Main du tour de piste non trouvée sur la VAC de ce terrain. Consultez la VAC. ». Après le clic, les mains et les tracés trouvés viennent avec la lecture, sans autre geste.
 - Carte : une infobulle quittée juste avant que la Carte se remonte ne lève plus d'erreur (« Cannot set properties of undefined ») au bout de ses 5 s.

@@ -20078,3 +20078,47 @@ def k2051(c):
     if c.lang == 'fr' and c.width < 1000:
         _d418_shots(c, 'K2051_3_apres_clic_mains')
     c.check_errors()
+
+
+@case('K2053', 'LFRN, state (3): the VAC kept and not read says its state, its cause and its gesture by keptState (Cartes, frame/lib/kept_charts.js), the same words as on the '
+      'two other screens: reading failed (its reason) and « Réessayer »; the PDF library absent, its cause and what to do (pdf_cause.js); not read yet and « Lire cette carte »; '
+      'the gesture relaunches the read of the opened charts (AeroDB chartsRetry) and the line says the read', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=True, langs4=False,
+      rule='The ergonomist, 19 Dec 2026 (BON for state 3): the cause through the shared function, with its exit; Cartes 78986e3bac (keptState)')
+def k2053(c):
+    W = {'fr': ('Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, lecture trop longue. Réessayer',
+                'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue. La lecture des PDF n’est pas installée sur ce lanceur. Sur le poste du lanceur, lancez '
+                'installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
+                'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue. Lire cette carte',
+                'Tour de piste non lu pour ce terrain : VAC gardée sur ce poste, calage en cours.'),
+         'en': ('Traffic circuit not read for this aerodrome. VAC LFXA: reading failed, reading took too long. Try again',
+                'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet. PDF reading is not installed on this launcher. On the launcher’s workstation, run '
+                'installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
+                'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet. Read this chart',
+                'Traffic circuit not read for this aerodrome: VAC kept on this workstation, calibration under way.')}.get(c.lang)
+    if W is None:
+        return
+    failed, nolib, unread, reading = W
+    row = lambda why, **k: {'state': 'ok', 'vac': 3, 'aerodromes': {'LFXA': 'unread'}, 'reading': why == 'reading',
+                            'unread': [dict({'icao': 'LFXA', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': why}, **k)]}
+    o = {'real_found': True, 'url': _K2051_URL}
+    lines, _ = _d418(c, {**o, 'local': row('failed', reason='timeout')})
+    c.eq(lines, [['unread', failed]], 'reading failed: keptState’s line, its reason, « Réessayer » (red before: « … Consultez la VAC. », no cause)', what='failed')
+    if c.lang == 'fr' and c.width < 1000:
+        _d418_shots(c, 'K2053_3_lecture_echouee')
+    c.js("async () => { window.__mp.S.ctx.aerodb.pdfReady = async () => ({ state: 'ok', ready: false, cause: 'absent' }); return true }")
+    lines, _ = _d418(c, {**o, 'local': row('no-library')})
+    c.eq(lines, [['unread', nolib]], 'the PDF library absent: the cause and what to do, no button (red before: « … Consultez la VAC. »)', what='no-library')
+    lines, _ = _d418(c, {**o, 'local': row('unread')})
+    c.eq(lines, [['unread', unread]], 'not read yet: « Lire cette carte » (red before: « … Consultez la VAC. »)', what='unread')
+    # the gesture: AeroDB's relaunch, the line says the read
+    lines, _ = _d418(c, {**o, 'local': row('failed', reason='timeout')})
+    c.js("""async () => { const A = window.__mp.S.ctx.aerodb; window.__k2053 = 0;
+      A.chartsRetry = () => { window.__k2053++; return new Promise(ok => setTimeout(() => ok({ state: 'ok', added: 1, failed: 0 }), 3000)) };
+      A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: 'unread' }, reading: true,
+        unread: [{ icao: 'LFXA', kind: 'VAC', cycle: '2026-11-26', why: window.__k2053 ? 'reading' : 'failed', reason: 'timeout' }] });
+      document.querySelector('.mp-vfr-circ [data-circuit-retry]').click(); return true }""")
+    c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit-why=reading]')", timeout=5000, what='the line after the gesture')
+    c.eq([c.js('() => window.__k2053'), c.js(_D418_LINES)], [1, [['unread', reading]]], 'one relaunch; the line says the read', what='gesture')
+    c.check_errors()
+

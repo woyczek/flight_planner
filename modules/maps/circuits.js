@@ -41,7 +41,10 @@ import {
 } from './lib/trace_paint.js';
 import {
   chartsLinkHtml
-} from './flight_charts.js'; // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
+} from './flight_charts.js';
+import {
+  keptState
+} from '../../frame/lib/kept_charts.js'; // LFRN, état (3) : l'état d'une VAC gardée non lue, sa cause et son geste — la fonction de Cartes, la même sur les trois écrans // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
 
 const ICAO = /^[A-Z0-9]{3,5}$/,
   num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
@@ -646,13 +649,18 @@ function loadVacDoc(icao) {
       .chartUrl({
         icao,
         kind: 'VAC'
-      }) : null)]).then(([l, u]) => {
+      }) : null)]).then(async ([l, u]) => {
+      const row = l?.state === 'ok' && Array.isArray(l.unread) ? l.unread.find(x => x?.icao === icao && x.kind === 'VAC') : null,
+        why = ['reading', 'failed', 'no-library', 'unread'].includes(row?.why) ? row.why : 'absent',
+        // la bibliothèque PDF absente : sa cause (absent | old | new) dit le geste (pdf_cause.js, par keptState)
+        pdf = why === 'no-library' ? (await ask(() => typeof A?.pdfReady === 'function' ? A.pdfReady() : null))?.cause ?? null : null;
       if (S !== me || S.vacDoc !== m) return;
-      const row = l?.state === 'ok' && Array.isArray(l.unread) ? l.unread.find(x => x?.icao === icao && x.kind === 'VAC') : null;
       m.set(icao, {
         local: l?.state === 'ok',
         url: typeof u === 'string' && /^https?:\/\//.test(u) ? u : '',
-        why: ['reading', 'failed', 'no-library', 'unread'].includes(row?.why) ? row.why : 'absent'
+        why,
+        reason: typeof row?.reason === 'string' ? row.reason : '',
+        pdf
       });
       if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());
     });
@@ -678,6 +686,28 @@ function vacOpenLine(key, why, url, icao) {
     go = check.replace(/\.$/, '');
   const body = url && text.endsWith(check) ? `${esc(text.slice(0, -check.length))}<a class="mp-fl-open" href="${esc(url)}" data-icao="${esc(icao)}" data-circuit-open target="_blank" rel="noopener noreferrer">${esc(go)}</a>.` : esc(text);
   return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${body}</p>`;
+}
+/** LFRN, état (3) (l'ergonome, 19 déc. 2026) : la VAC gardée et non lue — lecture échouée, bibliothèque PDF absente, ou pas encore lue : « Tour de piste non lu pour ce
+ *  terrain. », puis l'état de keptState (Cartes, kept_charts.js : la même phrase sur les trois écrans), sa cause et son geste (« Réessayer », « Lire cette carte » : le travail
+ *  de relecture d'AeroDB, chartsRetry ; circuitEvents) ; null hors de la liste de keptState. doc.reason : l'échec ; doc.pdf : la cause de la bibliothèque (pdfReady). */
+function keptLine(icao, doc) {
+  const st = keptState({
+    why: doc.why,
+    icao,
+    kind: 'VAC',
+    ...(doc.why === 'failed' && doc.reason ? {
+      reason: doc.reason
+    } : {})
+  }, {
+    pdf: doc.pdf
+  });
+  if (!st) return null;
+  const unread = tt(TX.circuitUnread),
+    check = tt(TX.circuitVacCheck),
+    head = unread.endsWith(check) ? unread.slice(0, -check.length).trim() : unread,
+    line = tt(st.line).replace('{s}', `VAC ${icao}`),
+    act = st.gesture ? ` <span class="mp-vfr-circ-act"><button type="button" class="f-btn f-link" data-circuit-retry="${esc(icao)}">${esc(tt(st.gesture.label))}</button></span>` : '';
+  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${doc.why}">${esc(head)} ${esc(line)}${st.cause ? ` ${esc(tt(st.cause))}` : ''}${act}</p>`;
 }
 /** La piste choisie pour le vol sur ce terrain (départ ou arrivée, choisie dans Carburant), sans « RW » ; '' sans elle. */
 function flightRunway(icao) {
@@ -915,9 +945,24 @@ function vacLine(rows, ok) {
   return `<p class="mp-vfr-circ" data-circuit="vac">${esc(rows.some(w => w.verdict === 'unread') ? `${line}. ${tt(TX.circuitVacCheck)}` : line)}</p>`;
 }
 /** Le geste « Signaler » du désaccord (délégué : la fiche est redessinée) : l'écran Signaler du cadre, prérempli avec le terrain (le pilote le lit, rien ne part sans lui). */
+/** Le geste de keptState sur la ligne du tour de piste (« Réessayer », « Lire cette carte ») : la relecture des cartes ouvertes par AeroDB (chartsRetry), le bouton éteint
+ *  pendant la demande ; la ligne se relit tout de suite (« calage en cours » pendant la lecture), puis à la fin, avec les mains (circuitsForget). */
+function retryTap(e, b) {
+  const icao = b.dataset.circuitRetry,
+    A = S.ctx?.aerodb,
+    me = S;
+  e.preventDefault();
+  if (!isCode(icao) || typeof A?.chartsRetry !== 'function' || b.disabled) return;
+  b.disabled = true;
+  const p = Promise.resolve().then(() => A.chartsRetry()).catch(() => null);
+  setTimeout(() => S === me && circuitsForget(icao), 400);
+  p.then(() => S === me && circuitsForget(icao));
+}
 export function circuitEvents() {
   const el = S.dbodyEl,
     click = e => {
+      const again = e.target.closest('[data-circuit-retry]');
+      if (again) return retryTap(e, again);
       const b = e.target.closest('[data-circuit-report]');
       if (!b) return;
       const icao = b.dataset.circuitReport;
@@ -1056,8 +1101,10 @@ function circuitLines(icao, vac) {
     if (lv && lv !== 'loading') return vacOpenLine(TX.circuitNoHand, 'nohand', doc.url, icao);
     // gardée, lue en ce moment par le lanceur
     if (doc.why === 'reading') return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="reading">${esc(tt(TX.circuitVacReading))}</p>`;
-    // pas sur ce poste (ou pas encore lue) : l'ouvrir la garde, la lit et la cale
-    return vacOpenLine(TX.circuitUnread, doc.why === 'absent' ? 'unread' : doc.why, doc.url, icao);
+    // gardée et non lue (échouée, bibliothèque PDF absente, pas encore lue) : son état, sa cause et son geste (keptState)
+    if (doc.why !== 'absent') return keptLine(icao, doc) || vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao);
+    // pas sur ce poste : l'ouvrir la garde, la lit et la cale
+    return vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao);
   }
   if (!list.length) {
     // la VAC lue par un lecteur plus récent que la suite : dit tel quel, avant les causes du fichier d'extraction, jamais « non lu » (l'ergonome, 14 déc. 2026)
