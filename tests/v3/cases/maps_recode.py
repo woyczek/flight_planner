@@ -17119,6 +17119,7 @@ _D431_GEO = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum'
              'corners': [[-1.2, 46.1], [-0.2, 46.1], [-0.2, 46.7], [-1.2, 46.7]]}
 _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXA/';
   if (!window.__k1964) S.ctx = { ...S.ctx, launcherState: () => 'up' };   // a workstation with its launcher: the links to Cartes (SOG-0961)
+  if (!window.AeroDBChartUnread) await import('/frame/aerodb/chart_unread.js');   // chart_pages.js reads the optional fields with it (AeroDB 40137a6926)
   if (!window.AeroDBChartPages) await import('/frame/aerodb/chart_pages.js');
   const rec = (name, rwy) => ({ id: `LFXA.APP.${name.replace(/\W+/g, '')}.${rwy}`, kind: 'APP', name, runways: [`RW${rwy}`] });
   const keep = n => !o.only || o.only.includes(n);
