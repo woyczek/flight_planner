@@ -108,7 +108,7 @@ TOOLS_IN = {
         'vac_circuit_indications.py vac_drawing_conventions.py vac_endpoint_turns.py vac_family_directions.py vac_font_labels.py vac_forward_categories.py vac_glider_glyphs.py vac_heading_overprints.py vac_map_observations.py '
         'vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_route_legends.py vac_runway_axes.py '
         'vac_runway_table.py vac_server.py vac_source_contract.py vac_source_frames.py vac_trace_geometry.py vac_trace_roles.py vfr_core.py '
-        'vac_drawn_tracks.py vac_trace_capture.py vac_track_geometry.py vac_track_metadata.py vac_track_words.py vac_reference_pair.py vac_graticule_labels.py '
+        'vac_drawn_tracks.py vac_trace_capture.py vac_track_geometry.py vac_track_metadata.py vac_track_words.py vac_reference_pair.py vac_graticule_labels.py vac_auxiliary_entries.py '
     ),
     'route_engine': (
         '__init__.py airway_permissions.py base_stamp.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '
