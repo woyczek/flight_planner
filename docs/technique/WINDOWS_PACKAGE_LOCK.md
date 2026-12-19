@@ -142,3 +142,4 @@ What the screens must say (lot 5, written here so it is not forgotten):
 * **L4-1**: Python writes `__pycache__` next to what it imports, which changes the list of files and would make every following start refuse. Every Python started FROM the package (the launcher, the children of `pdf_guard`, `install_libs`, the tools)
   gets `-B` AND `PYTHONDONTWRITEBYTECODE=1` (the environment of the children is cleaned, so it must be put back explicitly); the list never ignores `__pycache__` (a `.pyc` put there would be executed): a difference is a refusal whose message says what to do.
   A case of lot 5 starts every path that imports `pypdf`, `pdfplumber` or Pillow from the package and checks that `verify()` still passes afterwards.
+* **One type of refusal**: `assemble` raises `BuildRefused` only; a wheel refused by `pkg_wheel` comes out as `BuildRefused('archive')` with the closed code of the wheel in `.cause`, so lot 5 catches one type.

@@ -60,8 +60,9 @@ _MEMBER = re.compile(r'[^\x00-\x1f\\:]{1,240}')
 class BuildRefused(RuntimeError):
     """Un refus d'assemblage ou de contrôle : un code FERMÉ (REASONS), jamais un chemin ni un contenu."""
 
-    def __init__(self, code):
+    def __init__(self, code, cause=''):
         self.code = code if code in REASONS else 'io'
+        self.cause = cause      # le code FERMÉ de la roue refusée (pkg_wheel), quand le refus vient d'elle ; jamais un texte
         RuntimeError.__init__(self, f'paquet refuse : {self.code}')
 
 
@@ -272,9 +273,12 @@ def assemble(lock, files, parent):
         with open(os.path.join(build, MARKER), 'wb') as f:      # EN DERNIER
             f.write(marker_text(lock, entries).encode('ascii'))
         os.rename(build, final)
-    except (BuildRefused, pkg_wheel.WheelRefused):
+    except BuildRefused:
         shutil.rmtree(build, ignore_errors=True)
         raise
+    except pkg_wheel.WheelRefused as exc:      # un refus d'assemblage reste UN type : BuildRefused('archive'), la cause de la roue dans .cause
+        shutil.rmtree(build, ignore_errors=True)
+        raise BuildRefused('archive', exc.code) from None
     except OSError:
         shutil.rmtree(build, ignore_errors=True)
         raise BuildRefused('io') from None

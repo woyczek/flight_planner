@@ -3155,7 +3155,7 @@ def k1986(c):
         # failures leave NOTHING
         fails = {}
 
-        def failing(label, code, **kw):
+        def failing(label, code, cause='', **kw):
             d2 = os.path.join(td, 'f-%d' % len(os.listdir(td)))      # a number, never the label (a name ending with dots is not a folder on Windows)
             os.makedirs(os.path.join(d2, 'src'))
             os.makedirs(os.path.join(d2, 'suite'))
@@ -3170,9 +3170,9 @@ def k1986(c):
             try:
                 PB.assemble(inp2['lock'], inp2['files'], os.path.join(d2, 'suite'))
                 fails[label] = 'accepted'
-            except (PB.BuildRefused, PW.WheelRefused) as exc:
-                if exc.code != code or os.listdir(os.path.join(d2, 'suite')):
-                    fails[label] = (exc.code, os.listdir(os.path.join(d2, 'suite')))
+            except PB.BuildRefused as exc:      # UN seul type de refus : une roue refusée sort en BuildRefused('archive'), sa cause dans .cause
+                if exc.code != code or exc.cause != cause or os.listdir(os.path.join(d2, 'suite')):
+                    fails[label] = (exc.code, exc.cause, os.listdir(os.path.join(d2, 'suite')))
         failing('python without its licence text', 'file', inputs={'python_edit': lambda e: e.__setitem__(slice(None), [x for x in e if x[0] != 'LICENSE.txt'])})
         # N3: what is judged and extracted is a PRIVATE copy hashed while copied, never the file that stays in files/
         d3 = os.path.join(td, 'n3')
@@ -3220,7 +3220,7 @@ def k1986(c):
         failing('RECORD names a missing file', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d + b'pypdf/ghost.py,sha256=AAAA,3\n') if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
         failing('RECORD size differs', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d.replace(b',6\n', b',7\n', 1)) if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
         failing('RECORD with ..', 'record', inputs={'wheel_kw': {'pypdf': {'record_edit': lambda e: e.__setitem__(slice(None), [(n, d + b'../evil.py,,\n') if n.endswith('/RECORD') else (n, d) for n, d in e])}}})
-        failing('wheel that is hostile', 'forbidden', inputs={'wheel_kw': {'pypdf': {'extra': [('pypdf/evil.pth', b'import os')]}}})
+        failing('wheel that is hostile', 'archive', 'forbidden', inputs={'wheel_kw': {'pypdf': {'extra': [('pypdf/evil.pth', b'import os')]}}})
         c.eq(fails, {}, 'an error of any kind refuses with its closed code and leaves NOTHING in the suite folder (no final folder, no building folder)', what='failures')
     src = (ROOT / 'tools' / 'pkg_build.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
