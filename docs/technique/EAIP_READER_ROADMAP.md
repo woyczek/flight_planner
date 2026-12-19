@@ -1,5 +1,28 @@
 # eAIP reader roadmap and session handoff
 
+## Latest extension: Romania point-family reuse
+
+Romania points move to **1-I**: the existing compact family reads the retained
+ENR 4.4 as **392 points**, while 16 struck occurrences are explicitly excluded
+and no occurrence remains unread. Its English identity/header is a closed layout
+setting; native amendment proof reuses the existing source-word capture. The GEN
+datum and graphical-amendment convention were checked on retained originals.
+
+[Original replay, preservation, gates and per-AD status](EAIP_ROMANIA_REUSE.md).
+AWY/procedures are not promoted: the sampled Romanian route pages need OCR grid
+capture. Default compact readings/refusals are preserved. First source intake,
+case allocation, distribution and review stay with the owner; the declaration is
+outside live sources. The generic audit has one open cases-missing point, not a
+green result. No active base, generated table, registry or consumer is changed.
+
+Next: other compatible retained AWY/point originals, then SID/STAR/APP. Native
+amendment capture and published references are mandatory for a marked source;
+text alone cannot qualify it. VAC reference AD are not replayed; LFSB remains
+technical debt. Read current origin/v3 SPEC and fixture rules before every writing
+iteration; local-first source bytes, pure deterministic readers, invented tests,
+no noreg/browser/install/push, rebase and commit only at final close-out.
+
+
 ## Latest extension: Georgia AWY/points
 
 Georgia moves to **1-I** for AWY and points: author-readable candidate using the

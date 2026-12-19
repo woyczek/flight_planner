@@ -1,4 +1,7 @@
-"""Canonical compact ENR points; explicit datum, raw conditions and conflicts."""
+"""READS: supplied compact ENR texts, optional bound PDF words/rules and parameters.
+WRITES: none; returns JSON for data/sia/<zone>/<filename>.geojson assembly.
+Canonical points with explicit datum, raw conditions and source conflicts.
+"""
 
 DECLARATION = {'contract': 'v1', 'note': 'compact ENR 4.4 points under an explicit datum (a delivery of the user): no profile names it'}
 import re
@@ -8,6 +11,7 @@ from aip import point_context
 from aip_fact_budget import Budget
 
 FAMILY='compact_designators'
+READING=2
 MAX_PAGES=cells.MAX_PAGES
 MAX_OUTPUT_CHARS=16000000
 _DMS=re.compile(r'^([0-9]{2,3})([0-9]{2})([0-9]{2}(?:[.,][0-9]{1,4})?)([NSEW])$',re.A)
@@ -28,9 +32,18 @@ def position(latitude,longitude,bounds):
     return tuple(values)
 
 
-def read(texts,profile):
+def read(texts,profile,*,native=None):
     box=point_context.bounds(profile);raw=cells.read(texts,profile);datum,ref=point_context.datum(profile,raw['printedDatum']);pool={};conflicts=set();duplicates=0
-    for row in raw['rows']:
+    layout=profile.get('layout') or {}
+    marks=layout.get('amendmentMarks',None if layout.get('pageStyle')=='split-four' else 'none')
+    if marks not in ('none','strike'):raise Refusal('bad-values','unknown point amendment grammar')
+    evidence=None;kept=raw['rows']
+    if marks=='strike':
+        amendment_ref=layout.get('amendmentReference')
+        if not isinstance(amendment_ref,str) or not amendment_ref.strip() or not point_context.REF.fullmatch(amendment_ref):raise Refusal('bad-values','published amendment reference required')
+        from aip.point_amendments import mark
+        evidence=mark(raw['rows'],native);kept=[raw['rows'][v['row']-1] for v in evidence['states'] if v['state']=='kept']
+    for row in kept:
         loc=position(row['latitude'],row['longitude'],box);ident=row['id']
         if ident in pool:
             if pool[ident][0]!=loc:conflicts.add(ident)
@@ -38,6 +51,9 @@ def read(texts,profile):
         else:pool[ident]=[loc,[row]]
     for ident in conflicts:pool.pop(ident,None)
     stats={**raw['stats'],'conflicting_points':len(conflicts),'duplicates':duplicates,'unpositioned':0 if datum else len(pool),'points':len(pool) if datum else 0}
+    if evidence is not None:
+        stats.update(deleted_rows=evidence['stats']['deleted'],amendment_unread=evidence['stats']['unread'])
+        stats['unread_rows']+=evidence['stats']['unread']
     try:
         budget=Budget(MAX_OUTPUT_CHARS);points=[]
         contexts={}
@@ -48,6 +64,8 @@ def read(texts,profile):
                 pages=dict.fromkeys(occurrence['page'] for occurrence in occurrences)
                 context='\n'.join(line for page in pages for line in contexts.get(page,[]))
                 remarks='Datum '+datum+'; '+ref+'\n'+source+'\nENR 4.4 occurrence-page context\n'+context
+                if evidence is not None:
+                    remarks+='\nReader '+FAMILY+' '+str(READING)+' schema 1; cycle '+raw['identification']['latest']['date']+'; sha256 '+native['sha256']+'; amendment '+amendment_ref
                 points.append(budget.object({'id':ident,'lat':round(loc[0],6),'lon':round(loc[1],6),'remarks':remarks}))
         return budget.finish(budget.object({'points':budget.array(points),'segments':[],'extra':[],'stats':stats}))
     except ValueError:raise Refusal('too-many-objects','designator canonical output bound') from None

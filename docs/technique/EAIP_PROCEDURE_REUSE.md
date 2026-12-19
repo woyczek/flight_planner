@@ -215,3 +215,15 @@ users derived from live declarations. No SID/STAR/APP claim follows from ENR reu
 second-country candidate without copying a parser. Its chart coding samples need
 OCR grid capture, not an asserted proc_rowspan_html match. Current declared users
 still derive solely from live declarations; the candidate is not in that count.
+
+
+| Reader | Recognized form | Declaration settings | Unread limits |
+| --- | --- | --- | --- |
+| compact_designators | Existing compact point rows under positive bilingual four/five/short headers; closed split-identity English four-column variant, with qualified native word strikes when present. | Bounds and explicit datum reference; pageStyle bilingual/split-four. New style requires amendmentMarks none/strike; strike additionally requires published amendmentReference and complete original-bound native evidence. | No edge, procedure, FRA permission or datum transformation. Unknown anchors/partial strikes are unread; first country intake and distributed helper/case binding need owner review. |
+
+[Romania source and preservation proof](EAIP_ROMANIA_REUSE.md) demonstrates the
+new declaration candidate without a country parser copy. It is not a live user;
+those still derive from declarations. Native graphical source proof cannot be
+replaced by the decoded text or a base lookup. The default family's full facts
+and named refusals stay unchanged; its existing indexed/collated consumers are
+included in the author unit scope. No procedure source-grid match is inferred.

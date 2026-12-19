@@ -1,0 +1,38 @@
+{
+  "texts": [
+    "AIP\nMODEL COUNTRY\nENR 4.4-1\n6 JUN 30\nMODEL AIS AIRAC AIP AMDT 17/30\nENR 4.4 NAME-CODE DESIGNATORS FOR SIGNIFICANT POINTS\nName-code\ndesignator Coordinates ATS route or other route Remarks\n1 2 3 4\nZENAA 230000S 0450000W Z801 FRA (I)\nInvented condition retained\nZENAB 230100S 0450000W NIL"
+  ],
+  "profile": {
+    "id": "modelpoints",
+    "zone": "xx",
+    "kind": "enr",
+    "country": "MODEL COUNTRY",
+    "publisher": "MODEL AIS",
+    "reader": "compact_designators",
+    "contents": [
+      "points"
+    ],
+    "rank": "primary",
+    "cadence": "editions",
+    "licence": "personal",
+    "intake": [
+      "deposit-pdf"
+    ],
+    "file": "modelpoints_xx_enr_{amendment}_{deposit}.geojson",
+    "layout": {
+      "parts": [
+        "4.4"
+      ],
+      "bounds": [
+        -90,
+        90,
+        -180,
+        180
+      ],
+      "coordinateDatum": "WGS84",
+      "datumReference": "GEN 2.1 3.1 model reference",
+      "pageStyle": "split-four",
+      "amendmentMarks": "none"
+    }
+  }
+}

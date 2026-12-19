@@ -4416,3 +4416,83 @@ locations to the byte hashes of retained originals before publication; an unknow
 binding remains unknown and prevents source-qualified use. The author reader
 neither reads a base nor installs/registers a source. New dependencies must be
 included by the distribution owner before a declaration uses this variant.
+
+
+#### Split-identity English compact point tables
+
+`compact_designators` keeps its default bilingual grammar unchanged. The closed
+`layout.pageStyle: split-four` selects a four-column English table: Name-code
+designator / Coordinates / ATS route or other route / Remarks, followed by its
+printed numeric header 1 2 3 4. Country identity must be an exact adjacent AIP /
+country pair; publisher must be printed exactly, alone or adjacent to its one
+amendment. Publisher-before and publisher-after amendments are recognised by
+fixed grammar and literal comparison, never a profile-built pattern.
+
+The first page must print its full positive column header. A later sequential
+page may repeat the full header or carry only its four numeric column labels,
+provided that the same supplied document established that header earlier and no
+unknown heading is being skipped. Each page keeps its own date and amendment;
+no containing edition or clock supplies it. Unknown ownership, columns, page
+order or conflicting metadata refuses. The closed complete English FRA-role
+legend is retained as document context, not attached as the last point's usage.
+All rows, notes, context, datums, conflicts, coordinates and budgets remain the
+existing compact interpreter's responsibility. The canonical return stays exactly
+points/segments/extra/stats, with points exactly id/lat/lon/remarks and no edges.
+
+The new page style must explicitly declare `amendmentMarks: none|strike`.
+Missing is unknown and refuses; `none` is a source qualification supplied by the
+coordinator, never inferred from text extraction. Default bilingual callers keep
+their previous behaviour. `strike` requires bound native evidence and an explicit published
+`amendmentReference` (the same bounded plain-reference grammar as the datum).
+The coordinator verifies that publisher convention; a line shape alone does not
+establish its meaning. Text alone cannot distinguish a point deleted by a
+graphical amendment.
+
+#### Native word-strike evidence for compact points
+
+`compact_designators.read(texts, profile, *, native=None)` uses
+`aip.point_amendments.mark` only when the declaration selects `strike`. The native
+parameter is exactly `{sha256, complete:true, pages}`. The coordinator must bind
+it to the original bytes and complete existing `pdf_words_child` capture; it is
+source extraction, never another reader's product or a base lookup. The lowercase
+64-hex hash is not calculated from decoded text. Native pages/words/rules retain
+their original PDF positions. A collated section cannot invent PDF page numbers.
+
+Every source occurrence needs one unique printed designator anchor and its exact
+coordinate pair in overlapping source text boxes. An unambiguous horizontal line
+through the central 60 percent of the name's height, covering at least 80 percent
+of its width and extending at most 15 percent beyond either end, proves the
+supported word-strike shape. Grid lines and underlines are not that proof. A
+partial crossing, ambiguous/missing anchor, unmatched position or missing page
+makes that occurrence unread. A clear name in a complete qualified capture is
+kept. Other graphical amendment conventions require their own source proof.
+Neither an unread occurrence nor a deleted one supplies a point or position.
+
+The pure helper returns exactly states/stats. Each occurrence has row/id,
+closed state kept/deleted/unread, a closed reason, and source evidence naming
+sha256/page plus the anchor box and any qualifying/ambiguous lines. Its states
+account for all occurrences; no partial or ambiguous line implies a deletion.
+Canonical stats add deleted_rows and amendment_unread; unread_rows includes the
+latter. Deleted observations are removed before live-position conflict checks,
+so an explicitly deleted old coordinate cannot poison its live replacement.
+Ambiguous duplicate anchors remain unread. Raw compact occurrences remain intact
+for audit. Source notes and FRA references are retained, never route permissions.
+
+The helper validates the existing native schema and bounds 200 pages, 10,000
+occurrences, 100,000 words, 100,000 rules, 2,000,000 comparison units and 2,000,000
+compact JSON characters. A nearby window is limited to 80 words before sorting
+or joining; more than eight crossing rules is ambiguous. Malformed native numbers,
+reversed rules and incomplete or invalid source binding refuse; source-position
+mismatches remain unread. Existing input,
+row/note and canonical-output budgets still apply. Inclusive bounds and one-over,
+word-strike/grid/underline pairs, source positions and disk-state independence
+are proved on invented data. The sole reading version is
+`compact_designators.READING` (2). The native-qualified output retains that
+reader/version/schema, the read source date and original hash in its existing
+remarks contract. The source proof uses the common sha256/page field names.
+
+No profile, coordinator, generated catalogue, runtime or active base is installed
+by these author modules. Integration must review the shared-reader change, bind
+GEN datum reference and exact source captures, include the new helper in the
+distribution and inspect both amendment and ordinary unread counters. A new
+country declares this family; no country, host or filename dispatch is added.

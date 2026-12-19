@@ -1,5 +1,28 @@
 # Reader completion ledger by country
 
+## Latest extension: Romania point-family reuse
+
+Romania points move to **1-I**: the existing compact family reads the retained
+ENR 4.4 as **392 points**, while 16 struck occurrences are explicitly excluded
+and no occurrence remains unread. Its English identity/header is a closed layout
+setting; native amendment proof reuses the existing source-word capture. The GEN
+datum and graphical-amendment convention were checked on retained originals.
+
+[Original replay, preservation, gates and per-AD status](EAIP_ROMANIA_REUSE.md).
+AWY/procedures are not promoted: the sampled Romanian route pages need OCR grid
+capture. Default compact readings/refusals are preserved. First source intake,
+case allocation, distribution and review stay with the owner; the declaration is
+outside live sources. The generic audit has one open cases-missing point, not a
+green result. No active base, generated table, registry or consumer is changed.
+
+Next: other compatible retained AWY/point originals, then SID/STAR/APP. Native
+amendment capture and published references are mandatory for a marked source;
+text alone cannot qualify it. VAC reference AD are not replayed; LFSB remains
+technical debt. Read current origin/v3 SPEC and fixture rules before every writing
+iteration; local-first source bytes, pure deterministic readers, invented tests,
+no noreg/browser/install/push, rebase and commit only at final close-out.
+
+
 ## Latest extension: Georgia AWY/points
 
 Georgia moves to **1-I** for AWY and points: author-readable candidate using the
@@ -1046,7 +1069,7 @@ AWY and points are separate: points appearing only as airway endpoints do not es
 | Egypt | 1-U | 1-U | 1-U | 1-U | 1-U |
 | Tunisia | 1-U | 1-U | 1-U | 1-U | 1-U |
 | Türkiye | 1-U | 1-U | 1-U | 1-U | 1-U |
-| Romania | 1-U | 1-U | 1-U | 1-U | 1-U |
+| Romania | 1-U | 1-I | 1-U | 1-U | 1-U |
 | Greece | 1-U | 1-U | 1-U | 1-T | 1-U |
 | Bulgaria | 1-U | 1-U | 1-U | 1-U | 1-U |
 | Hungary | 2-I | 2-I | 1-U | 1-T | 1-U |
@@ -1120,7 +1143,7 @@ AWY and points are separate: points appearing only as airway endpoints do not es
 | Egypt | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
 | Tunisia | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
 | Türkiye | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
-| Romania | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
+| Romania | ENR 4.4 author candidate now uses compact_designators: 392 retained points, 16 source strikes excluded and zero unread occurrences. GEN datum and amendment convention are retained/checked. Native captures are mandatory. | Points remain 1-I until owner intake/distribution/case binding and review. AWY sample needs OCR grid capture; no new SID/STAR/APP or other family capability is claimed. |
 | Greece | STAR is listed to write; first establish the route/point source and compatible family. | Official spaces/PRD pending; all VFR/ground families require assessment. |
 | Bulgaria | Establish retained official source/package and EAD availability; find a reusable AWY/point family before opening a new parser. No registered capability was established by this ledger. | All numbered 1-U families remain unassessed, not source absent. Assess actual document kinds, datum, directions/altitudes and package versus on-demand acquisition; do not promise completion from geography. |
 | Hungary | The existing headed fra_points profile still proves explicit fixed-route NIL and the designated FRA points; normal indexes/intake remain to verify. Narrative STAR OCR now refuses excessive heading candidates, and its actual OCR child limits rendered pixels. | OCR safety fixes alone do not establish an integrated STAR capability. Official spaces/PRD and visual/ground families remain as previously recorded. |

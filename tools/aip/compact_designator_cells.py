@@ -88,11 +88,30 @@ def _declaration(text):
     fail('bad-values','unsupported or unresolved printed designator datum')
 
 
+_ENGLISH_FOUR='name-codedesignatorcoordinatesatsrouteorotherrouteremarks1234'
+_ENGLISH_LEGEND='Legend for FRA relevance: (E)=Horizontal Entry point, (X)=Horizontal Exit point, (I)=Intermediate point, (A)=Arrival Connecting point, (D)=Departure Connection point'
+_SPLIT_AMDT=re.compile(r'^((?:AIRAC )?(?:AIP )?AMDT [0-9]{1,4}/(?:[0-9]{2}|20[0-9]{2})) (.{1,128})$',re.A)
+
+
+def _imprint(value,publisher):
+    """An amendment and its adjacent printed publisher, in either order."""
+    found=_SPLIT_AMDT.fullmatch(value)
+    if found and folded(found[2])==publisher:return _AMDT.fullmatch(found[1])
+    for marker in (' AIRAC AIP AMDT ',' AIP AMDT ',' AIRAC AMDT ',' AMDT '):
+        before,separator,after=value.partition(marker)
+        if separator and folded(before)==publisher:return _AMDT.fullmatch(marker.strip()+' '+after)
+    return None
+
+
 def _pages(texts,profile):
     if not isinstance(profile,dict) or any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=128 or any(unicodedata.category(c) in ('Cc','Cf','Cs') for c in profile[k]) for k in ('country','publisher')):fail('bad-values','bounded designator ownership required')
     if not isinstance(texts,(list,tuple)) or not texts or any(not isinstance(t,str) for t in texts):fail('not-enr','designator texts required')
     if len(texts)>MAX_PAGES or any(len(t)>200000 for t in texts) or sum(map(len,texts))>MAX_CHARS:fail('too-many-pages','designator text bound')
     if any(unicodedata.category(c) in ('Cc','Cf','Cs','Zl','Zp') and c not in '\n\r\t' for t in texts for c in t):fail('bad-values','designator controls')
+    layout=profile.get('layout') or {}
+    if not isinstance(layout,dict) or layout.get('pageStyle','bilingual') not in ('bilingual','split-four'):fail('bad-values','unknown compact page grammar')
+    english=layout.get('pageStyle')=='split-four'
+    qualified_header=False
     raw=[t.splitlines() for t in texts]
     if sum(map(len,raw))>MAX_LINES:fail('too-many-objects','designator line bound')
     if any(len(line)>400 or any(unicodedata.category(c) in ('Cc','Cf','Cs') and c!='\t' for c in line) for p in raw for line in p):fail('bad-values','designator raw line bound')
@@ -102,12 +121,20 @@ def _pages(texts,profile):
         if len(rows)<3:fail('not-enr','designator identity absent')
         owner=folded(' '.join(r['text'] for r in rows[:8]));pub=folded(profile['publisher']);country=folded(profile['country'])
         country_ok=any(folded(r['text']).partition('aip ')[2].split(' / ')[-1]==country for r in rows[:5] if folded(r['text']).startswith(('aip ','wef ')) or _HEAD.fullmatch(r['text']))
-        if not country_ok or pub not in owner:fail('not-enr','designator printed owner differs')
+        split_owner=[i for i in range(min(5,len(rows)-1)) if rows[i]['text']=='AIP' and folded(rows[i+1]['text'])==country]
+        publisher_ok=pub in owner
+        if english:
+            country_ok=len(split_owner)==1
+            publisher_ok=any(folded(r['text'])==pub or _imprint(r['text'],pub) is not None for r in rows[:8])
+        if not country_ok or not publisher_ok:fail('not-enr','designator printed owner differs')
         heads=[(i,_HEAD.fullmatch(r['text'])) for i,r in enumerate(rows[:8]) if _HEAD.fullmatch(r['text'])]
         if len(heads)!=1 or int(heads[0][1][1])!=number:fail('not-enr','designator page sequence')
         excluded={heads[0][0]};found_dates=[];amdts=[]
+        if english:
+            for i in split_owner:excluded.update((i,i+1))
         for i,r in enumerate(rows):
             value=r['text'];dm=_DATE.fullmatch(value);wef=_WEF.fullmatch(value);am=_AMDT.fullmatch(value)
+            if english and am is None:am=_imprint(value,pub)
             if wef:dm=_DATE.fullmatch(wef[1])
             if dm:
                 year=int(dm[3]);year+=2000 if year<100 else 0;day=dates.core.date_of(dm[1],dm[2],year)
@@ -149,8 +176,12 @@ def _pages(texts,profile):
         stop=markers[0];starts=[]
         for start in range(max(0,stop-19),stop):
             title=''.join(compact(r['text']) for r in rows[start:stop+1]);title=title.replace('coordinates(wgs84)','coordinates').replace('coordinates(ed50)','coordinates')
-            if title in _TEMPLATES:starts.append(start)
+            if title in ((_ENGLISH_FOUR,) if english else _TEMPLATES):starts.append(start)
+        if english and not starts and number>1 and qualified_header and rows[stop]['text']=='1 2 3 4':
+            if any(i not in excluded for i in range(stop)):fail('not-enr','unknown continuation heading')
+            starts=[stop]
         if len(starts)!=1:fail('not-enr','unsupported designator columns')
+        qualified_header=True
         start=starts[0];excluded.update(range(start,stop+1))
         header=''.join(compact(r['text']) for r in rows[start:stop+1])
         for datum in ('WGS84','ED50'):
@@ -160,6 +191,10 @@ def _pages(texts,profile):
             if 'name-codedesignatorsforsignificantpoints' not in prefix:fail('not-enr','designator title absent')
             for i,r in enumerate(rows[:start]):
                 if r['text'] in ('Datum WGS84','Datum ED50'):datums.add(r['text'].split()[1]);excluded.add(i)
+        if english:
+            for i,r in enumerate(rows):
+                if r['text'].startswith('Legend for FRA relevance:') and len(rows)-i<=3 and ' '.join(v['text'] for v in rows[i:])==_ENGLISH_LEGEND:
+                    excluded.update(range(i,len(rows)))
         remaining=[(i,r) for i,r in enumerate(rows) if i not in excluded]
         first=next((k for k,(_,r) in enumerate(remaining) if _start(r['text'],[v for _,v in remaining[k+1:k+2]]) or _possible(r['text'])),None)
         if first is None:fail('no-points','designator rows absent')
