@@ -137,6 +137,39 @@
       if (has(k)) out[k] = JSON.parse(JSON.stringify(e[k]));
     return out;
   }
+  /** La liste `pages` du lanceur lue page par page (Sécurisation, 19 déc. 2026) : `entry(e)` revalide une entrée (null : refusée). Une page au CONTENU refusé (champ inconnu, valeur hors bornes, forme) est écartée SEULE ; l'autre feuille de son couple
+   *  (page, plan : même sha256 et même page) l'est aussi. Une clé (sha256, page, feuille) en double refuse TOUT le terrain : la STRUCTURE de la liste n'est pas devinée. → { pages, skipped, setAside } ou null (doublon) : `skipped` les entrées
+   *  écartées (couple entier compris), `setAside` UNE ligne par carte écartée `{ sha256, page, cause: 'refused-data' }` (un couple page / plan = une carte ; jamais le texte du champ fautif ; une entrée qu'on ne sait pas nommer n'est que comptée).
+   *  Une entrée ne porte pas l'époque du lecteur : « lecteur plus récent » ne se distingue pas ici d'un contenu faux (seul `refused-data`). */
+  function readList(list, entry) {
+    const seen = new Set(),
+      lost = new Map(),
+      read = [];
+    let skipped = 0;
+    for (const e of list) {
+      const p = entry(e);
+      if (!p) {
+        skipped++;
+        if (plain(e) && /^[0-9a-f]{64}$/.test(e.sha256) && Number.isInteger(e.page) && e.page >= 1 && e.page <= 100000) lost.set(
+          `${e.sha256}:${e.page}`, {
+            sha256: e.sha256,
+            page: e.page,
+            cause: 'refused-data'
+          });
+        continue;
+      }
+      const key = `${p.sha256}:${p.page}:${p.drawing || ''}`;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      read.push(p);
+    }
+    const pages = read.filter(p => !lost.has(`${p.sha256}:${p.page}`));
+    return {
+      pages,
+      skipped: skipped + read.length - pages.length,
+      setAside: [...lost.values()]
+    };
+  }
   /** La cause d'une carte non lue : d'après l'état des cartes que l'appelant a déjà (`local`, la réponse de chartsLocal : `state: 'ok'`), sans reposer la question au lanceur (1,4 s de plus sur la fiche de la Carte) ;
    *  sans état, ou un état qui n'est pas « ok », `fetchLocal()` le demande une fois. `readCause` est une fonction pure de cet état et le revalide. */
   const causeOf = async (local, icao, fetchLocal) => window.AeroDBChartPages.readCause(plain(local) && local.state === 'ok' ? local :
@@ -146,6 +179,7 @@
     retry,
     triedOk,
     extrasOk,
+    readList,
     EXTRAS,
     causeOf
   };

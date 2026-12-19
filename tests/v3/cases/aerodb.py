@@ -4670,7 +4670,7 @@ def k1558(c):
               'bytes': sizes[t]} for t in ('good', 'big', 'wrong', 'busy')]
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async ([pages, keys]) => {
-      await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../chart_pages.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+      for (const f of ['chart_unread.js', 'chart_pages.js']) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../' + f; s.onload = ok; s.onerror = ko; document.head.append(s); });
       const CP = window.AeroDBChartPages, reader = { read: async () => null, list: async () => [], watch: () => () => {} };
       const mk = info => AeroDB.create({ reader, lnmperf: false, launcher: info === undefined ? null : { info: () => info, job: async () => null, request: async () => null } });
       const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
@@ -5057,7 +5057,7 @@ def k1560(c):
     pages = [page('vac', 'VAC'), page('adc', 'ADC'), page('stale', 'VAC', state='stale'), page('frameless', 'ADC', g=flat), page('sizeless', 'GMC', size=False)]
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async ([pages, keys]) => {
-      await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../chart_pages.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+      for (const f of ['chart_unread.js', 'chart_pages.js']) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '../' + f; s.onload = ok; s.onerror = ko; document.head.append(s); });
       const CP = window.AeroDBChartPages, reader = { read: async () => null, list: async () => [], watch: () => () => {} };
       const db = AeroDB.create({ reader, lnmperf: false, launcher: { info: () => ({}), job: async () => null, request: async () => null } });
       const got = CP.link(CP.accept({ ok: true, present: true, built: '2026-12-09T08:00:00Z', pages }, 'LFQQ'), [], '2026-11-26');

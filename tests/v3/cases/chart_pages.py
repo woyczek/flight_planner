@@ -1302,7 +1302,7 @@ def k1500(c):
     }
     body = ("const good=" + json.dumps(good) + ",bad=" + json.dumps(bad) + ";const ok=(pages)=>({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages});"
             "return {good:CP.accept(ok([good,{...good,page:2,georef:null,state:'stale'}]),'LFPG'),"
-            "bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.accept(ok([good,e]),'LFPG')])),"
+            "bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.accept(ok([{...good,sha256:'b'.repeat(64)},e]),'LFPG')])),"
             "dup:CP.accept(ok([good,good]),'LFPG'),busy:CP.accept({ok:false,reason:'busy'},'LFPG'),absent:CP.accept({ok:true,present:false},'LFPG'),"
             "cancelled:CP.accept({ok:false,cancelled:true},'LFPG'),refusedFile:CP.accept({ok:true,present:false,refused:'bad-shape'},'LFPG'),"
             "badIcao:CP.accept({ok:false,reason:'bad-icao'},'LFPG'),garbage:CP.accept('x','LFPG'),noBuilt:CP.accept({ok:true,present:true,pages:[]},'LFPG'),"
@@ -1310,7 +1310,7 @@ def k1500(c):
     r = _cp_run(c, body)
     c.eq((r['good']['state'], len(r['good']['pages']), r['good']['pages'][1]['georef']), ('ok', 2, None), 'a valid answer is read, a page without calage keeps georef null', what='good')
     c.eq(r['good']['pages'][0], good, 'an entry is read field for field, nothing added', what='entry')
-    c.eq({k: v for k, v in r['bad'].items() if v != {'state': 'refused', 'reason': 'bad-entry'}}, {}, 'each invalid entry refuses the whole answer (no page is kept)', what='refused')
+    c.eq({k: v for k, v in r['bad'].items() if {k2: v2 for k2, v2 in v.items() if k2 != 'setAside'} != {'state': 'ok', 'built': '2026-12-08T10:00:00Z', 'pages': [{**good, 'sha256': 'b' * 64}], 'skipped': 1}}, {}, 'each invalid entry is set aside ALONE and counted (the good page is kept, `skipped` 1: Sécurisation, 19 Dec 2026); the structure of the list refuses all (below)', what='refused')
     c.eq(r['dup'], {'state': 'refused', 'reason': 'bad-entry'}, 'a (sha256, page) listed twice refuses the answer', what='duplicate')
     c.eq(r['busy'], {'state': 'busy'}, 'busy is busy: no `pages`, never read as « no chart »', what='busy')
     c.eq((r['absent'], r['refusedFile']), ({'state': 'absent'}, {'state': 'absent'}), 'no file (or a refused file) is « absent »', what='absent')
@@ -1655,10 +1655,10 @@ def k1508(c):
            'lon 181': dict(good, georef=dict(g, corners=[[181, 4]] + _FRAME['corners'][1:])), 'three corners': dict(good, georef=dict(g, corners=_FRAME['corners'][:3])),
            'bytes 0': dict(good, bytes=0), 'bytes too big': dict(good, bytes=32 * 1024 * 1024 + 1), 'bytes float': dict(good, bytes=1.5), 'bytes string': dict(good, bytes='1')}
     body = ("const good=" + json.dumps(good) + ",bad=" + json.dumps(bad) + ";const ok=(pages)=>({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages});"
-            "return {good:CP.accept(ok([good]),'LFPG'),bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>[k,CP.accept(ok([e]),'LFPG').state]))};")
+            "return {good:CP.accept(ok([good]),'LFPG'),bad:Object.fromEntries(Object.entries(bad).map(([k,e])=>{const a=CP.accept(ok([e]),'LFPG');return [k,a.state+':'+a.pages.length+':'+a.skipped]}))};")
     r = _cp_run(c, body)
-    c.eq(r['good'], {'state': 'ok', 'built': '2026-12-08T10:00:00Z', 'pages': [good]}, 'a page with its frame and its size is read field for field', what='good')
-    c.eq({k: v for k, v in r['bad'].items() if v != 'refused'}, {}, 'a partial frame, another frame, a value out of its bounds or a size that is not an exact integer up to 32 MB refuses the answer', what='refused')
+    c.eq(r['good'], {'state': 'ok', 'built': '2026-12-08T10:00:00Z', 'pages': [good], 'skipped': 0, 'setAside': []}, 'a page with its frame and its size is read field for field', what='good')
+    c.eq({k: v for k, v in r['bad'].items() if v != 'ok:0:1'}, {}, 'a partial frame, another frame, a value out of its bounds or a size that is not an exact integer up to 32 MB sets the page aside (alone, counted)', what='refused')
 
 
 _ORIG_GEOREF = {'origin': 'manual', 'method': 'manual-references', 'datum': 'WGS84', **_FRAME}
@@ -2384,14 +2384,14 @@ def k1550(c):
     out = _cp_run(c, "const res=" + json.dumps(res) + ";const a=CP.accept(res,'LFPG');"
                   "const procs=[{id:'P1',name:'ILS Z RWY 27R'}];"
                   "const l=CP.link(a,procs,'2026-11-26'),n=CP.link(a,procs);"
-                  "const bad=['2026-1-1',7,null,'x'].map(v=>CP.accept({...res,pages:[{...res.pages[1],cycle:v}]},'LFPG').state);"
+                  "const bad=['2026-1-1',7,null,'x'].map(v=>{const a=CP.accept({...res,pages:[{...res.pages[1],cycle:v}]},'LFPG');return a.state+':'+a.pages.length+':'+a.skipped});"
                   "return {pages:l.pages.map(p=>[p.title,p.cycle,p.outdated]),overlay:l.procedures.P1&&l.procedures.P1.overlay,none:n.pages.map(p=>p.outdated),bad};")
     c.eq(out['pages'], [['ILS Z RWY 27R - LGL5A', '2026-10-29', True], ['VAC LFPG', '2026-11-26', False], ['ADC LFPG', None, False]],
          'each page: its cycle, outdated when older than the cycle in force; a page without cycle is never outdated', what='pages')
     c.eq(out['overlay'], {'sha256': 'b' * 64, 'page': 1, 'origin': 'manual', 'cycle': '2026-10-29', 'outdated': True},
          'the page to superpose carries its cycle and outdated: it stays superposable, the page marks it', what='overlay')
     c.eq(out['none'], [False, False, False], 'no cycle in force given (an old caller): nothing is outdated', what='no in force')
-    c.eq(out['bad'], ['refused'] * 4, 'a cycle not of the closed form refuses the whole answer', what='refused')
+    c.eq(out['bad'], ['ok:0:1'] * 4, 'a cycle not of the closed form sets the page aside, alone and counted', what='refused')
 
 
 @case('K1552', "The published chart names with a space (LFBO « …_CAT_ 1_2_3.pdf », LFBD « RWY_ 05-23_ENV ») are copied from the package, listed in the chart file with their title as published and kept "
@@ -4065,8 +4065,8 @@ def k1724(c):
     c.eq(refused, [], 'the file refuses it from another origin, without its box, out of it, empty, five times', what='file')
     good = {**_CP_PAGE, 'genres': ['VAC']}
     out = _cp_run(c, "const good=" + json.dumps(good) + ",g=" + json.dumps(g) + ",bad=" + json.dumps(bad) + ";const read=x=>CP.accept({ok:true,present:true,built:'2026-12-14T00:00:00Z',pages:[{...good,georef:x}]},'LFPG');"
-                     "return {good:read(g),bad:bad.map(x=>read(x).state)};")
-    c.eq((out['good']['state'], out['good']['pages'][0]['georef'].get('blank'), out['bad']), ('ok', g['blank'], ['refused'] * len(bad)), 'the page reads the same field and refuses the same forms', what='page')
+                     "return {good:read(g),bad:bad.map(x=>{const a=read(x);return a.state+':'+a.pages.length+':'+a.skipped})};")
+    c.eq((out['good']['state'], out['good']['pages'][0]['georef'].get('blank'), out['bad']), ('ok', g['blank'], ['ok:0:1'] * len(bad)), 'the page reads the same field and sets aside the same forms', what='page')
 
 
 @case('K1733', "The address of a heliport chart (AeroDB.chartUrl, kind VACH): the one of the SIA's atlas of the cycle of the page read on this workstation, for a code of four or five characters, and the "
@@ -4377,10 +4377,10 @@ def k1727(c):
     cal = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[-1.9, 48.0], [-1.5, 48.0], [-1.5, 48.4], [-1.9, 48.4]]}
     body = ("const P=" + json.dumps(page) + ",G=" + json.dumps(cal) + ";const ok=(p)=>CP.accept({ok:true,present:true,built:'2026-12-14T10:00:00Z',pages:[p]},'LFRN');"
             "const C={...P,georef:G};delete C.why;const stem=P.title,o=(pages,s)=>CP.chartOverlay(pages,s);"
-            "return {why:ok(P).pages?.[0].why,bad:[{...P,why:'other'},{...C,why:'not-aligned'},{...P,confirmed:1},{...C,confirmed:-1}].map(p=>ok(p).state),one:o([C],stem),none:[o([P],stem),o([C],'AD_2_LFRN_IAC_RWY28_VOR'),o([C,{...C,sha256:'b'.repeat(64)}],stem),"
+            "return {why:ok(P).pages?.[0].why,bad:[{...P,why:'other'},{...C,why:'not-aligned'},{...P,confirmed:1},{...C,confirmed:-1}].map(p=>{const a=ok(p);return a.state+':'+a.pages.length+':'+a.skipped}),one:o([C],stem),none:[o([P],stem),o([C],'AD_2_LFRN_IAC_RWY28_VOR'),o([C,{...C,sha256:'b'.repeat(64)}],stem),"
             "o([{...C,state:'stale'}],stem),o([{...C,titleFrom:'page'}],stem),o([C],''),o(null,stem)]};")
     out = _cp_run(c, body)
-    c.eq((out['why'], out['bad']), ('not-aligned', ['refused', 'refused', 'refused', 'refused']), 'the reader of the page keeps the cause, and refuses one outside the list or beside a calage, and a count without an automatic calage or negative', what='reader')
+    c.eq((out['why'], out['bad']), ('not-aligned', ['ok:0:1'] * 4), 'the reader of the page keeps the cause, and sets aside one outside the list or beside a calage, and a count without an automatic calage or negative', what='reader')
     c.eq((out['one'] or {}).get('sha256'), 'a' * 64, 'one current calibrated page of that chart: offered', what='offered')
     c.eq(out['none'], [None] * 7, 'no calage, another chart, two candidates, a stale page, a title read on a page, no name, no index: nothing', what='not offered')
     # the record of a coded approach names its published chart (chartFor): the calibrated page of that chart is its overlay, though neither its PDF nor its name is in the title
@@ -7526,8 +7526,8 @@ def k1899(c):
     unknown = {**raw, 'pages': pages + [page(4, 'ADC', 'AD-2.LFZZ ADC', zzz=1)]}      # since K2122 the reader KNOWS `facts` and `scale` (the contract of the writer): the closed list is shown with a key that nobody knows
     got = _cp_run(c, "const unknown=" + json.dumps(unknown) + ",raw=" + json.dumps(raw) + ",served=" + json.dumps(served) + ";const a=CP.accept(unknown,'LFZZ'),b=CP.accept(served,'LFZZ'),r=CP.accept(raw,'LFZZ');"
                   "return [a.state,a.reason||'',b.state,(b.pages||[]).map(p=>p.title),CP.vacOf(b,'LFZZ')?1:0,r.state];")
-    c.eq(got, ['refused', 'bad-entry', 'ok', ['AD-2.LFZZ', 'AD-2.LFZZ SID', 'AD-2.LFZZ IAC'], 1, 'ok'],
-         'the reader still refuses an entry that carries a key it does not know (closed list, by design); the served answer is accepted whole, and the VAC of the aerodrome is found; the raw answer, with `facts` and `scale`, is read too (K2122)', what='reader')
+    c.eq(got, ['ok', '', 'ok', ['AD-2.LFZZ', 'AD-2.LFZZ SID', 'AD-2.LFZZ IAC'], 1, 'ok'],
+         'an entry that carries a key the reader does not know is set aside ALONE (K2123: the other pages are read, the count says it); the served answer is accepted whole, and the VAC of the aerodrome is found; the raw answer, with `facts` and `scale`, is read too (K2122)', what='reader')
 
 @case('K1897', "The VAC index of a cycle (SOG-0948): `vac_index.ensure` finds the index on the disk or asks the SIA for it ONCE per cycle, never per aerodrome, writes vac-index.json (codes only, the shape that "
       "`proc_sia.vac_local` reads), takes nothing that the answer says for an address, keeps what is there, and a failure of any kind rends a warning and never raises", 'K', tags=('chart-pages',), static=True,
@@ -7898,12 +7898,12 @@ def k1918(c):
         c.eq(r.get('ok'), True, 'the pilot judges the calage of page 1 wrong', what='verdict')
         after = got()
         c.eq([(p['page'], p['georef'] is not None) for p in after['pages']], [(1, False), (2, True)], 'the page verb leaves page 1 without calage at once, no new build', what='after')
-        script = ("global.window={};require(process.argv[1]);require(process.argv[2]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;const asked=[];"
+        script = ("global.window={};require(process.argv[3]);require(process.argv[1]);require(process.argv[2]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;const asked=[];"
                   "const answers={before:" + json.dumps(before) + ",after:" + json.dumps(after) + "};let now='before';"
                   "const job=async b=>{if(b.args.action==='page')return answers[now];asked.push(now+b.args.page);return {ok:true,state:'ok',traces:[{id:'t'+b.args.page,segments:[[[0,0],[10,10]]]}]};};"
                   "const api={chartPages:icao=>CP.read(job,icao)};(async()=>{const o={};o.before=await C.found(job,api,'LFXA');now='after';o.after=await C.found(job,api,'LFXA');o.asked=asked;"
                   "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
-        run_ = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+        run_ = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
         c.eq(run_.returncode, 0, run_.stderr[-600:], what='runs')
         out = json.loads(run_.stdout)
         c.eq(([t['page'] for t in out['before']['traces']], [t['page'] for t in out['after']['traces']], out['asked']), ([1, 2], [2], ['before1', 'before2', 'after2']),
@@ -7993,8 +7993,8 @@ def k1919(c):
     if not node:
         c.skip('node is not here')
     out = _cp_run(c, "const e=x=>CP.accept({ok:true,present:true,built:'2026-12-18T08:48:40Z',pages:[{sha256:'" + s + "',page:1,aerodrome:'LFXA',genres:['VAC'],title:'t',titleFrom:'page',genreFrom:'review',state:'current',georef:null,...x}]},'LFXA');"
-                    "const r=[undefined,'good','bad','odd',true].map(v=>{const o=e(v===undefined?{}:{tracks:v});return [o.state,o.pages?.[0]?.tracks??null];});return r;")
-    c.eq(out, [['ok', None], ['ok', 'good'], ['ok', 'bad'], ['refused', None], ['refused', None]], 'the page of the frame takes `tracks` good | bad and nothing else', what='frame page')
+                    "const r=[undefined,'good','bad','odd',true].map(v=>{const o=e(v===undefined?{}:{tracks:v});return [o.state,o.pages?.[0]?.tracks??null,o.skipped];});return r;")
+    c.eq(out, [['ok', None, 0], ['ok', 'good', 0], ['ok', 'bad', 0], ['ok', None, 1], ['ok', None, 1]], 'the page of the frame takes `tracks` good | bad and nothing else (another word sets the page aside)', what='frame page')
 
 
 @case('K1950', 'The verdict of the tracks goes in the export too (SOG-0960, slice B), in a file of its own: `chart_tracks.json` in the folder of the charts (the export) and in frame/aerodb/ (what is delivered), `{ schema, tracks: [{ sha256, page, icao, verdict }] }`, '
@@ -8228,7 +8228,7 @@ def k1915(c):
                    "const l=CP.link(a,[],'2026-11-26');return [a.state,a.pages.map(p=>p.drawing||''),a.pages[1].drawingBox,a.pages[1].georef.method,l.pages.map(p=>p.drawing||''),CP.overlay(l.pages),r.state,r.reason||'',CP.calageState(a.pages[1].georef)];")
     c.eq(got[:4], ['ok', ['', 'plan'], _PLAN_BOX, 'automatic_runway_thresholds'], 'the entry of the plan is read whole, with its box and its method', what='entry')
     c.eq(got[5], {'sha256': page['sha256'], 'page': 1, 'origin': 'automatic'}, 'the page calibrated of a sheet is the page\'s: the plan never makes a second or a replacement', what='overlay')
-    c.eq(got[6:8], ['refused', 'bad-entry'], 'a sheet outside the closed list refuses the aerodrome\'s answer', what='word')
+    c.eq(got[6:8], ['ok', ''], 'a sheet outside the closed list is set aside ALONE (the page of that sheet and its partner are counted, the aerodrome is read)', what='word')
     c.eq(got[8], {'state': 'automatic', 'how': 'runway'}, 'a calage by the thresholds is automatic and says how', what='state')
     card = {'sha256': page['sha256'], 'page': 1, 'icao': 'LFZZ', 'kind': 'VAC', 'status': 'pending', 'method': 'runway', 'controlled': True, 'residualPt': 3.0, 'drawing': 'plan', 'bytes': 1000,
             'georef': {'frame': 'bl', 'box': _PLAN_BOX, 'corners': _PLAN_GEO['corners']}, 'box': _PLAN_BOX, 'print': 'a' * 64}
@@ -10094,14 +10094,50 @@ def k2122(c):
         c.ok(False, name, 'the writer also refuses this entry: the case compares like with like', what=name)
     res = lambda pages: {'ok': True, 'present': True, 'built': '2026-12-19T10:00:00Z', 'pages': pages}
     body = ('const r = ' + json.dumps(res(list(good.values()))) + '; const bad = ' + json.dumps({k: res([v]) for k, v in bad.items()}) + ';\n'
-            "const ok = CP.accept(r, 'LFXA'); const refused = {}; for (const [k, v] of Object.entries(bad)) { const a = CP.accept(v, 'LFXA'); refused[k] = a.state + ':' + (a.reason || ''); }\n"
-            'return { state: ok.state, kept: ok.pages && ok.pages.map(p => ({ tried: p.tried, scale: p.scale, dropped: p.dropped, droppedWhy: p.droppedWhy, facts: p.facts })), refused }')
+            "const ok = CP.accept(r, 'LFXA'); const refused = {}, skipped = {}; for (const [k, v] of Object.entries(bad)) { const a = CP.accept(v, 'LFXA'); refused[k] = a.state + ':' + (a.reason || ''); skipped[k] = a.skipped; }\n"
+            'return { state: ok.state, kept: ok.pages && ok.pages.map(p => ({ tried: p.tried, scale: p.scale, dropped: p.dropped, droppedWhy: p.droppedWhy, facts: p.facts })), refused, skipped }')
     out = _cp_run(c, body)
     c.eq(out['state'], 'ok', 'a page of entries that carry tried, scale, dropped and facts is read (red before: `bad-entry`, the whole aerodrome refused)', what='accepted')
     c.eq(out['kept'][0], {'tried': good['tried']['tried'], 'scale': 250000}, 'the fields are kept, copied', what='kept 1')
     c.eq(out['kept'][2]['droppedWhy'], good['dropped']['droppedWhy'], 'the names left out and their reasons are kept', what='kept 3')
     c.eq(out['kept'][3]['facts'], facts, 'the facts of a calage by points are kept', what='kept 4')
-    c.eq({k: v for k, v in out['refused'].items() if v != 'refused:bad-entry'}, {}, 'each wrong value refuses the page (bad-entry), like check_entry', what='refused')
+    c.eq({k: v for k, v in out['refused'].items() if v != 'ok:'}, {}, 'each wrong value sets the page aside (K2123: alone, counted), like check_entry', what='refused')
+    c.eq(out['skipped'], {k: 1 for k in bad}, 'and says it: `skipped` is 1 for each', what='skipped')
+
+
+@case('K2123', 'A page whose CONTENT is refused (unknown field, value out of bounds, shape) is set aside ALONE: the other pages of the aerodrome are read, the set-aside page is named by its card (`setAside: [{ sha256, page, cause: \'refused-data\' }]`, never the text of the faulty field) and counted (`skipped`); '
+      'the partner of a (page, plan) couple goes with it and the couple is ONE card; the STRUCTURE of the list (not an array, too many entries, a key twice) still refuses the whole aerodrome', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (19 Dec 2026, conditions a to d) and the ergonomist's words: one page that the reader does not know must not take the Map's chart of every other page of its aerodrome; never in silence; invented aerodromes only")
+def k2123(c):
+    base = {'aerodrome': 'LFXA', 'genres': ['IAC'], 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current', 'georef': None}
+    mk = lambda n, **more: {**base, 'sha256': format(n, 'x').rjust(64, '0'), 'page': 1, 'title': 'IAC INVENTED %d' % n, **more}
+    box = [0, 0, 100, 100]
+    three = [mk(1), mk(2), mk(3)]
+    cases = {
+        'one unknown + three good': three + [{**mk(4), 'zzz': 1}],
+        'one out of bounds + three good': three + [{**mk(4), 'scale': 3}],
+        'a couple, the plan sheet is wrong': three + [mk(4), {**mk(4), 'drawing': 'plan', 'drawingBox': box, 'zzz': 1}],
+        'a couple, the page is wrong': three + [{**mk(4), 'zzz': 1}, {**mk(4), 'drawing': 'plan', 'drawingBox': box}],
+        'an entry that is not an object': three + ['x', 7, None],
+        'a key twice': three + [mk(1)],
+    }
+    body = 'const L = ' + json.dumps(cases) + ';const ok = pages => ({ ok: true, present: true, built: \'2026-12-19T10:00:00Z\', pages });\n' \
+           "const out = {}; for (const [k, v] of Object.entries(L)) { const a = CP.accept(ok(v), 'LFXA'); out[k] = { state: a.state, reason: a.reason || '', n: (a.pages || []).map(p => p.sha256.slice(-1) + (p.drawing ? 'p' : '')).join(), skipped: a.skipped, aside: a.setAside }; }\n" \
+           "out.notArray = CP.accept({ ok: true, present: true, built: '2026-12-19T10:00:00Z', pages: { 0: 1 } }, 'LFXA').reason; out.tooMany = CP.accept(ok(Array.from({ length: 501 }, (_, i) => ({ ...L['a key twice'][0], page: i + 1 }))), 'LFXA').reason;\n" \
+           'return out'
+    got = _cp_run(c, body)
+    sha = lambda n: format(n, 'x').rjust(64, '0')
+    aside = lambda n: [{'sha256': sha(n), 'page': 1, 'cause': 'refused-data'}]
+    row = lambda n, skipped, a: {'state': 'ok', 'reason': '', 'n': n, 'skipped': skipped, 'aside': a}
+    c.eq(got['one unknown + three good'], row('1,2,3', 1, aside(4)), 'three pages read, one ignored and said by its card', what='unknown')
+    c.eq(got['one out of bounds + three good'], row('1,2,3', 1, aside(4)), 'a value out of bounds is a content fault too', what='bounds')
+    c.eq(got['a couple, the plan sheet is wrong'], row('1,2,3', 2, aside(4)), 'a plan sheet set aside takes its page with it: ONE card, two entries counted', what='plan wrong')
+    c.eq(got['a couple, the page is wrong'], row('1,2,3', 2, aside(4)), 'and the other way round', what='page wrong')
+    c.eq(got['an entry that is not an object'], row('1,2,3', 3, []), 'an entry that cannot be named is counted, never silent, no card', what='not named')
+    c.eq(got['a key twice'], {'state': 'refused', 'reason': 'bad-entry', 'n': ''}, 'a key twice refuses the whole aerodrome (the structure of the list)', what='twice')
+    loader = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"file === 'chart_pages\.js' && loadOwn\(\s*'chart_unread\.js', 'AeroDBChartUnread'\)", loader) is not None, 'aerodb.js loads chart_pages.js without chart_unread.js', 'never alone: the fields of the launcher and the list are read in chart_unread.js, a page loaded alone would refuse every aerodrome', what='loader')
+    c.eq((got['notArray'], got['tooMany']), ('bad-shape', 'bad-shape'), 'a list that is not an array, or too long, refuses the whole aerodrome', what='structure')
 
 
 @case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '

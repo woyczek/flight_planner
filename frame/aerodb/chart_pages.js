@@ -201,20 +201,16 @@
     if (res.present === false) return only('absent');
     if (res.present !== true || typeof res.built !== 'string' || !BUILT.test(res.built) || !Array.isArray(res.pages) || res.pages
       .length > MAX_ROWS) return refuse('bad-shape');
-    const pages = [],
-      seen = new Set();
-    for (const e of res.pages) {
-      const p = entry(e, icao),
-        key = p && `${p.sha256}:${p.page}:${p.drawing || ''}`;
-      if (!p || seen.has(key)) return refuse('bad-entry');
-      seen.add(key);
-      pages.push(p);
-    }
-    return {
+    const r = window.AeroDBChartUnread?.readList(res.pages, e => entry(e,
+      icao
+    )); // la liste lue page par page (chart_unread.js) : une page au contenu refusé est écartée SEULE et comptée (`skipped`), la structure en défaut refuse tout
+    return r ? {
       state: 'ok',
       built: res.built,
-      pages
-    };
+      pages: r.pages,
+      skipped: r.skipped,
+      setAside: r.setAside
+    } : refuse('bad-entry');
   }
 
   /** Le nom imprimé d'une fiche lu ENTIER dans un titre : sensible à la casse, borné par ce qui n'est ni lettre ni chiffre, trois caractères au moins, jamais un mot générique. Ni distance, ni sous-ensemble de mots (procedures.chartFor n'est pas repris). */
