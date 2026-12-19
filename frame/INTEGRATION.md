@@ -1337,6 +1337,17 @@ Pure (no DOM, no network, no storage), one function for the Map and the source a
 
 **A module that imports it declares** `'../../frame/lib/pdf_cause.js'` in `meta.files` (I26; the Map does). The source atlas serves the same file on `/pdf_cause.js` (`tools/source_atlas.py`), a fixed path.
 
+## 12l. The state, the cause and the gesture of a chart kept on this computer (`frame/lib/kept_charts.js`, SOG-0843, cases K2060 K2061 K2062)
+
+Pure (no DOM, no network, no storage), one file for every screen that says « charts kept on this computer, not read yet »: Maintenance › Cartes, the line « Cartes du poste » of Data and the airfield sheet of the Map. Four languages, `[fr, en, de, es]` rows like the frame's texts. **The launcher never gives a text, only a code from a closed list**; every sentence is written in this file, and a code that is not in the list gives `null` or « raison inconnue », never a copied text.
+
+- `keptState(entry, o)` → `null | { state, line, cause, gesture }` for ONE chart. `entry` is a line of `AeroDB.chartsLocal().unread` (`{ why: 'reading' | 'no-library' | 'failed' | 'unread', icao, kind, reason? }`; `reason` is a closed key of `pdf_cause.js`, via `reasonWords`) or `{ uncal: <code> }` for a chart that was read with no calage. `o = { pdf: 'absent' | 'old' | 'new' | null }` is `pdfReady().cause`. `line` is a row with `{s}` left to the caller (the airfield and the kind, in the caller's words); `cause` is a row or `null`; `gesture` is `{ code: 'read' | 'retry' | 'calibrate', label: row }` or `null` (a reading in progress lifts itself; a missing library says its own gesture). A malformed entry gives `null`, never an exception.
+- `no-library` does not copy the sentence: it is `pdfCause(o.pdf)` of `pdf_cause.js` (§ 12k), the missing library when the code is outside `absent | old | new`; the name of a library is never said. `failed` says the reason with `reasonWords(code)` (the closed `REASON` keys of `pdf_cause.js`, « raison inconnue » for any other).
+- `keptList(local, o)` → `{ items: [{ icao, kind, cycle, why, state }], cut, reading }` and `keptCount(local)`: the lines of `unread` with their state, and THE count every screen writes (the lines that are well formed plus those the answer cut: `unreadCut`). An absent or malformed answer is empty.
+- `uncalCause(code, lang)` / `uncalWhy(code, lang)`: the cause of a chart read with no calage, as a clause (« la grille n'a pas assez de graduations lisibles ») or a fragment (« graduations insuffisantes »); `null` outside the list; `lang` absent gives the row. The Map's words and Maintenance's are the same table (case L1418).
+
+**A module that imports it declares** `'../../frame/lib/kept_charts.js'` AND `'../../frame/lib/pdf_cause.js'` in `meta.files` (I26; Data does). The caller draws; it never builds a cause sentence of its own. Adding a cause is one row here, in four languages, with its case.
+
 ## 13. Service screens (`APP.screens`)
 
 A service screen is not a module. It is a screen of the frame, opened over the current module like Settings and the
