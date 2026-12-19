@@ -2,7 +2,7 @@
 
 Die Missionen der Gesellschaft, in der Anwendung Gesellschaft: die des gemeinsamen Repositorys (mit dem CPCO geschrieben): eine auswählen oder zufällig ziehen und dann in Kraftstoff vorbereiten.
 
-## So geht's
+## So geht’s
 
 <a id="missions-assigned"></a>**Meine zugewiesenen Missionen.** Weist Ihnen die Zentrale der Gesellschaft eine Mission zu, erscheint sie oben in Missionen unter „Meine zugewiesenen Missionen“: der Start (Flugplatz, Uhrzeit Z), das Luftfahrzeug, das Rufzeichen und, wenn die Zuweisung sie trägt, Treffpunkt und Kanäle der Besatzung („Öffnen“ für einen Link, „Kopieren“ für einen Server oder eine Frequenz); „Diesen Flug vorbereiten“ öffnet sie in Kraftstoff. Die Gruppe gibt es nur, wenn eine Zuweisung Ihr Kürzel trägt; eine stornierte Zuweisung oder eine, deren Start mehr als 12 h zurückliegt, steht dort nicht mehr. Zuweisungen sind für alle Piloten der Gesellschaft lesbar: Sitzungspasswörter gehören in den Kanal selbst.
 
