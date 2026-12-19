@@ -194,27 +194,50 @@ def marker_text(lock, entries):
     return f"package format=1 date={lock['date']} lock={lock['fingerprint']} python={lock['python_version']} files={list_digest(entries)}\n"
 
 
+def _copy_checked(src, dst, item):
+    """Copie `src` dans `dst` (créé en exclusif) en HACHANT ce qui est copié : au plus la taille du verrou + 1 octet lus ; taille et sha256 du verrou exigés ; BuildRefused('file') sinon. Rend `dst`."""
+    h, count = hashlib.sha256(), 0
+    try:
+        with open(src, 'rb') as f, open(dst, 'xb') as out:
+            while True:
+                block = f.read(min(CHUNK, item['size'] - count + 1))
+                if not block:
+                    break
+                count += len(block)
+                if count > item['size']:
+                    raise BuildRefused('file')
+                h.update(block)
+                out.write(block)
+    except OSError:
+        raise BuildRefused('file') from None
+    if count != item['size'] or h.hexdigest() != item['sha256']:
+        raise BuildRefused('file')
+    return dst
+
+
 def assemble(lock, files, parent):
     """Construit le paquet dans `parent` et rend { folder, name, longest, fingerprint } ; BuildRefused au premier écart, et ALORS rien ne reste (le dossier en construction est vidé, le dossier final n'existe pas)."""
     plan = [('python', lock['python'], files.get('python'))] + [(n, lock['packages'][n], files.get(n)) for n in sorted(lock['packages'])]
     for name, item, path in plan:
-        if not path or not os.path.isfile(path) or not _plain(path) or os.path.getsize(path) != item['size'] or _sha(path) != item['sha256']:
+        if not path or not os.path.isfile(path) or not _plain(path) or os.path.getsize(path) != item['size']:
             raise BuildRefused('file')
-    results = {}
-    for pname in sorted(lock['packages']):      # rien n'est posé avant que CHAQUE roue soit jugée et le verrou clos pour de vrai (pkg_wheel : WheelRefused propagé)
-        if files.get(pname) and os.path.isfile(files[pname]):
-            results[pname] = pkg_wheel.inspect(files[pname], pname, lock['packages'][pname])
-    if len(results) == len(lock['packages']):
-        pkg_wheel.check_closure(lock, results)
     name = pkg_lock.folder_name(lock)
     final, build = os.path.join(parent, name), os.path.join(parent, name + '.building')
+    private = build + '.in'      # N3 : un dossier créé pour l'occasion, HORS du paquet : ce qui est jugé et extrait est CETTE copie, hachée en la copiant, jamais le fichier qui reste dans files/ entre-temps
     if os.path.lexists(final):
         raise BuildRefused('exists')
-    if os.path.lexists(build):
-        shutil.rmtree(build, ignore_errors=True)
+    for stale in (build, private):
+        if os.path.lexists(stale):
+            shutil.rmtree(stale, ignore_errors=True)
     try:
         os.makedirs(build)
-        _extract(files['python'], build)
+        os.makedirs(private)
+        copies = {}
+        for pname, item, path in plan:
+            copies[pname] = _copy_checked(path, os.path.join(private, f'{len(copies)}.in'), item)
+        results = {pname: pkg_wheel.inspect(copies[pname], pname, lock['packages'][pname], lock['python_version']) for pname in sorted(lock['packages'])}      # rien n'est posé avant que CHAQUE roue soit jugée et le verrou clos pour de vrai
+        pkg_wheel.check_closure(lock, results)
+        _extract(copies['python'], build)
         pth = [n for n in os.listdir(build) if re.fullmatch(r'python3[0-9]{2}\._pth', n)]
         if len(pth) != 1:
             raise BuildRefused('pth')
@@ -226,11 +249,11 @@ def assemble(lock, files, parent):
         site = os.path.join(build, *SITE.split('\\'))
         os.makedirs(site)
         os.makedirs(os.path.join(build, 'licenses', 'python'))
-        for src, dst in (('LICENSE.txt', os.path.join(build, 'licenses', 'python', 'LICENSE.txt')),):
-            if os.path.isfile(os.path.join(build, src)):
-                shutil.copyfile(os.path.join(build, src), dst)
+        if not os.path.isfile(os.path.join(build, 'LICENSE.txt')):
+            raise BuildRefused('file')      # L4-2 : P13 exige le texte de la licence de Python, jamais un oubli en silence
+        shutil.copyfile(os.path.join(build, 'LICENSE.txt'), os.path.join(build, 'licenses', 'python', 'LICENSE.txt'))
         for pname in sorted(lock['packages']):
-            wrote = _extract(files[pname], site)
+            wrote = _extract(copies[pname], site)
             dist = [n.split('/')[0] for n in wrote if n.split('/')[0].endswith('.dist-info')]
             dist = sorted(set(dist))
             if len(dist) != 1:
@@ -249,12 +272,14 @@ def assemble(lock, files, parent):
         with open(os.path.join(build, MARKER), 'wb') as f:      # EN DERNIER
             f.write(marker_text(lock, entries).encode('ascii'))
         os.rename(build, final)
-    except BuildRefused:
+    except (BuildRefused, pkg_wheel.WheelRefused):
         shutil.rmtree(build, ignore_errors=True)
         raise
     except OSError:
         shutil.rmtree(build, ignore_errors=True)
         raise BuildRefused('io') from None
+    finally:
+        shutil.rmtree(private, ignore_errors=True)
     return {'folder': final, 'name': name, 'longest': longest, 'fingerprint': lock['fingerprint']}
 
 

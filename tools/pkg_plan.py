@@ -105,10 +105,15 @@ def keep(fingerprint, directory=None):
     if not _FP.fullmatch(fingerprint + '\n'):
         return False
     directory = directory or DIR
-    tmp = os.path.join(directory, NAME + '.tmp')
+    tmp = os.path.join(directory, f'{NAME}.{os.getpid()}.tmp')      # un nom qui porte le pid, créé en EXCLUSIF : un lien posé là n'est jamais suivi
     try:
         os.makedirs(directory, exist_ok=True)
-        with open(tmp, 'wb') as f:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o600)
+        with os.fdopen(fd, 'wb') as f:
             f.write(fingerprint.encode('ascii') + b'\n')
         os.replace(tmp, os.path.join(directory, NAME))
         return True
@@ -158,6 +163,8 @@ def main(argv=None, *, ask=input, out=print, interactive=None):
     ap.add_argument('--lock')
     ap.add_argument('--lang', choices=LANGS)
     args = ap.parse_args(argv)
+    if out is print and hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='replace')      # une console non UTF-8 (cp850, sortie redirigée) ne doit pas lever au milieu de l'écran, AVANT la question
     lang = _language(args.lang)
     try:
         lock = pkg_lock.read(args.lock)

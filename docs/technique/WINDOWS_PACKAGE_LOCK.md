@@ -119,3 +119,26 @@ Left to lot 5, said now: the version of the Python of the folder is read by call
 with `-B` or the list must be taken at a stated moment; the messages of the refusals (four languages) and the `lancer.cmd` that never falls back on the Python of the PATH.
 
 Case `K1986`.
+
+## Follow-up of the security reading of lots 2 to 4
+
+Corrections made after the reading, before anything is wired (cases `K1983` to `K1986` hold each of them; every one was checked red by breaking the code):
+
+* **N1, names that Windows brings back to another name** (`pkg_wheel.check_entries`, so the wheels AND the Python archive): a segment that ends with a dot or a space, a reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`, `LPT1-9`, with or
+  without an extension, superscript digits included), a character a Windows name cannot hold (`<>"|?*`), and two entries that differ only by case are refused with the code `entry`, so that the `.pth` / `sitecustomize` / `usercustomize` rule stands on its own.
+* **N2, a server that drips**: the download reads with `read1`, which returns after ONE `recv`, so the clock is looked at at each read of the network (`read(n)` loops until `n` bytes and the 30 s delay is per `recv`).
+* **N3, what is judged is what is installed**: `assemble` copies EVERY file into a private folder made for the occasion (outside the package, next to the folder being built, removed at the end), hashing while it copies (size and sha256 of the lock),
+  then judges, closes the lock and extracts THAT copy only. A file of `files/` changed at any moment changes nothing.
+* **(a)** the `.data` rule only concerns the FIRST segment (`name-version.data/`), so a plain file `res/foo.data` of a real wheel is accepted. **(b)** the markers are evaluated with the Python version of the lock (`python_full_version`).
+* **(d)** `fetch_all` places the files AT ONCE: a neighbour folder `files.tmp` is renamed to `files`, so a failure half way leaves nothing in `files/`.
+* **L2-1** `keep()` writes the consent to a temporary file named with the pid, created with `O_CREAT|O_EXCL`; **L2-2** `pkg_plan.main` reconfigures its output with `errors='replace'`, so a console that cannot encode `«`, `—` or `’` still shows the question.
+* **L4-2** the package is refused (`file`) if the archive of Python has no `LICENSE.txt` (its text is required, never forgotten silently).
+
+What the screens must say (lot 5, written here so it is not forgotten):
+
+* `verify()` reads **« the list of files is as expected »**: a file added, removed or of another size is detected; a byte changed at the same size is NOT (the cost chosen against hashing 85 MB at each start). Never « integrity verified ».
+* The licence control checks that a `LICENSE` / `COPYING` / `NOTICE` file EXISTS and that the declaration matches the lock; it is never displayed as « licence verified » (the proof is the declaration).
+* No proxy is read: behind a network that demands one, the download is refused with the code `status`; the refusal screen says it, so that the pilot does not see a bug.
+* **L4-1**: Python writes `__pycache__` next to what it imports, which changes the list of files and would make every following start refuse. Every Python started FROM the package (the launcher, the children of `pdf_guard`, `install_libs`, the tools)
+  gets `-B` AND `PYTHONDONTWRITEBYTECODE=1` (the environment of the children is cleaned, so it must be put back explicitly); the list never ignores `__pycache__` (a `.pyc` put there would be executed): a difference is a refusal whose message says what to do.
+  A case of lot 5 starts every path that imports `pypdf`, `pdfplumber` or Pillow from the package and checks that `verify()` still passes afterwards.

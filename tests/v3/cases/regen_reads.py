@@ -2559,6 +2559,36 @@ def k1983(c):
             out = []
             rc = PP.main(['--lock', lf, '--lang', 'de'], out=out.append, interactive=True)
             c.eq((rc, [ln for ln in out if 'evil' in ln or 'git+' in ln], len(out)), (1, [], 1), 'main: a refused lock is the exit code 1 and one line with the code, nothing of the file, nothing downloaded', what='main refused')
+            # L2-2 (Sécurisation): a console that cannot encode the screen (cp850, a redirected output) must not raise in the middle of it, BEFORE the question
+            import io
+            with open(lf, 'wb') as f:
+                f.write(_pkg_lock_text().encode('ascii'))
+            asked, keep_out = [], sys.stdout
+            sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding='ascii', errors='strict')
+            try:
+                try:
+                    rc = PP.main(['--lock', lf, '--lang', 'fr'], ask=lambda p: asked.append(p) or 'n', interactive=True)
+                    err = ''
+                except UnicodeEncodeError as exc:
+                    rc, err = None, type(exc).__name__
+            finally:
+                sys.stdout = keep_out
+            c.eq((rc, err, len(asked)), (3, '', 1), 'on a console that cannot encode « — ’ the screen is written with replacements and the QUESTION is still asked (never a refusal without a word)', what='console')
+            # L2-1: the yes is written to a file of its own (pid in the name, created EXCLUSIVELY): a link or a file left at the old fixed name is never followed
+            kd = os.path.join(td, 'kd')
+            os.makedirs(kd)
+            open(os.path.join(kd, 'package_consent.tmp'), 'wb').write(b'old fixed name')
+            c.ok(PP.keep('a' * 64, kd), '', 'the yes is kept', what='keep')
+            c.eq((sorted(os.listdir(kd)), open(os.path.join(kd, 'package_consent'), 'rb').read(), open(os.path.join(kd, 'package_consent.tmp'), 'rb').read()), (['package_consent', 'package_consent.tmp'], b'a' * 64 + b'\n', b'old fixed name'),
+                 'the old fixed temporary name is neither opened nor removed, and no temporary file of the pid stays', what='tmp name')
+            real_open = os.open
+            flags = []
+            os.open = lambda path, fl, *a, **k: (flags.append(fl), real_open(path, fl, *a, **k))[1]
+            try:
+                PP.keep('b' * 64, kd)
+            finally:
+                os.open = real_open
+            c.ok(len(flags) == 1 and flags[0] & os.O_EXCL and flags[0] & os.O_CREAT, '', 'the temporary file is created with O_EXCL|O_CREAT', what='O_EXCL')
     finally:
         socket.socket, socket.create_connection, subprocess.Popen = real
     c.eq(net, [], 'no network and no process is touched, from the plan to the answer', what='no network')
@@ -2668,6 +2698,28 @@ def k1984(c):
         hostile('usercustomize', 'forbidden', extra=[('pdfplumber/usercustomize.py', b'x')])
         hostile('data scripts', 'forbidden', extra=[('pdfplumber-0.11.10.data/scripts/evil', b'x')])
         hostile('name too long', 'entry', extra=[('pdfplumber/' + 'a' * 300, b'x')])
+        # N1 (Sécurisation): what Windows brings back to another name is refused by the check ITSELF
+        hostile('trailing dot', 'entry', extra=[('pdfplumber/evil.pth.', b'x')])
+        hostile('trailing space', 'entry', extra=[('pdfplumber/sitecustomize.py ', b'x')])
+        hostile('trailing dot on a folder', 'entry', extra=[('pdfplumber./x.py', b'x')])
+        hostile('CON', 'entry', extra=[('pdfplumber/CON.py', b'x')])
+        hostile('nul', 'entry', extra=[('pdfplumber/nul', b'x')])
+        hostile('Com1 with a long extension', 'entry', extra=[('pdfplumber/Com1.tar.gz', b'x')])
+        hostile('lpt9 as a folder', 'entry', extra=[('pdfplumber/LPT9/x.py', b'x')])
+        hostile('aux with a space', 'entry', extra=[('pdfplumber/aux .txt', b'x')])
+        hostile('superscript com', 'entry', extra=[('pdfplumber/com\u00b9.py', b'x')])
+        hostile('forbidden character', 'entry', extra=[('pdfplumber/a<b.py', b'x')])
+        hostile('same name, other case', 'entry', extra=[('PDFPLUMBER/__init__.py', b'x'), ('pdfplumber/__INIT__.py', b'y')])
+        hostile('same name, other case (one entry)', 'entry', extra=[('pdfplumber/Util.py', b'x'), ('pdfplumber/util.py', b'y')])
+        for label, extra in (('res/foo.data (a plain file)', [('pdfplumber/res/foo.data', b'x')]), ('console.py', [('pdfplumber/console.py', b'x')]), ('communication.py', [('pdfplumber/communication.py', b'x')]),
+                             ('a.b.c', [('pdfplumber/a.b.c', b'x')]), ('auxiliary', [('pdfplumber/auxiliary/nulls.py', b'x')]), ('a folder .data not first', [('pdfplumber/x.data/y', b'x')])):
+            try:
+                path, entry = _pkg_wheel(td, lock, 'pdfplumber', extra=extra)
+                PW.inspect(path, 'pdfplumber', entry)
+            except PW.WheelRefused as exc:
+                bad[label] = ('a real name refused', exc.code)
+        c.eq((PW.evaluate("python_full_version >= '3.12.5'"), PW.evaluate("python_full_version >= '3.12.5'", '3.12.8'), PW.evaluate("python_full_version >= '3.12.5'", '3.12.5')), (False, True, True),
+             'a marker on the FULL version of Python is evaluated with the one of the lock, not a fixed one (b)', what='python_full_version')
         keep = (PW.MAX_ENTRIES, PW.MAX_ENTRY, PW.MAX_TOTAL)
         try:
             PW.MAX_ENTRIES = 3
@@ -2849,6 +2901,38 @@ def k1985(c):
             expect('other error', 'status', opener=lambda u, t: (_ for _ in ()).throw(OSError('x')))
             tick = iter(range(0, 10 ** 6, 1000))
             expect('deadline', 'timeout', clock=lambda: next(tick))
+
+            class Drip(Resp):
+                """Un serveur qui goutte : read(n) bouclerait jusqu'à n octets sans qu'on regarde l'horloge ; seul read1 rend après UN recv (N2)."""
+                calls = 0
+
+                def read(self, n=-1):
+                    raise AssertionError('read(n) loops until n bytes: the clock would not be looked at between two recv')
+
+                def read1(self, n=-1):
+                    Drip.calls += 1
+                    piece = self.data[self.pos:self.pos + 1]
+                    self.pos += len(piece)
+                    return piece
+            tick2 = iter(range(0, 10 ** 6, 400))
+            expect('drip', 'timeout', opener=opener_of(resp=lambda u: Drip(by_url[u])), clock=lambda: next(tick2))
+            c.ok(0 < Drip.calls <= 6, '', f'a server that drips one byte at a time is cut by the DEADLINE after a few recv ({Drip.calls}), because the clock is looked at at each read1 (N2)', what='read1')
+            # d) the final placing is done AT ONCE: a failure half way leaves no file in files/ and no files.tmp
+            real_replace, count = PF.os.replace, [0]
+
+            def flaky(a, b):
+                count[0] += 1
+                if count[0] == len(blobs) + 3:      # en plein déplacement vers le dossier voisin
+                    raise OSError('disk full')
+                return real_replace(a, b)
+            PF.os.replace = flaky
+            try:
+                r = run()
+            finally:
+                PF.os.replace = real_replace
+            c.eq((r[0], os.path.exists(os.path.join(work, 'files')), os.path.exists(os.path.join(work, 'files.tmp')), [x for x in os.listdir(work) if x.startswith('suite-pkg-')]), ('io', False, False, []),
+                 'a failure while placing the files leaves NO file in files/, no files.tmp and no temporary folder (they are placed at once, by renaming a neighbour folder)', what='place at once')
+            shutil.rmtree(work, ignore_errors=True)
             keep = shutil.disk_usage
             shutil.disk_usage = lambda p: shutil._ntuple_diskusage(10, 5, 5)
             try:
@@ -3089,6 +3173,36 @@ def k1986(c):
             except (PB.BuildRefused, PW.WheelRefused) as exc:
                 if exc.code != code or os.listdir(os.path.join(d2, 'suite')):
                     fails[label] = (exc.code, os.listdir(os.path.join(d2, 'suite')))
+        failing('python without its licence text', 'file', inputs={'python_edit': lambda e: e.__setitem__(slice(None), [x for x in e if x[0] != 'LICENSE.txt'])})
+        # N3: what is judged and extracted is a PRIVATE copy hashed while copied, never the file that stays in files/
+        d3 = os.path.join(td, 'n3')
+        os.makedirs(os.path.join(d3, 'src'))
+        os.makedirs(os.path.join(d3, 'suite'))
+        inp3 = _pkg_build_inputs(os.path.join(d3, 'src'))
+        victim = inp3['files']['pypdf']
+        good = open(victim, 'rb').read()
+        real_inspect, seen_private = PB.pkg_wheel.inspect, []
+
+        def swapping(path, *a, **k):
+            seen_private.append(os.path.dirname(os.path.abspath(path)))
+            open(victim, 'wb').write(b'PK evil, swapped after the first check')      # the attacker has the files/ folder
+            return real_inspect(path, *a, **k)
+        PB.pkg_wheel.inspect = swapping
+        try:
+            r3 = PB.assemble(inp3['lock'], inp3['files'], os.path.join(d3, 'suite'))
+        finally:
+            PB.pkg_wheel.inspect = real_inspect
+        c.eq((sorted(os.listdir(os.path.join(d3, 'suite'))), PB.verify(r3['folder'])['fingerprint'] == inp3['lock']['fingerprint'], os.path.exists(os.path.join(r3['folder'], 'Lib', 'site-packages', 'pypdf', '__init__.py')),
+              all(os.path.abspath(x) != os.path.abspath(os.path.dirname(victim)) for x in seen_private)), ([r3['name']], True, True, True),
+             'a file of files/ swapped while the package is made changes NOTHING: the wheel is judged and extracted from a private copy (made for the occasion, outside the package, hashed while copied), and that copy is removed', what='private copy')
+        open(victim, 'wb').write(good[:-1] + bytes([good[-1] ^ 1]))
+        os.makedirs(os.path.join(d3, 'suite2'))
+        try:
+            PB.assemble(inp3['lock'], inp3['files'], os.path.join(d3, 'suite2'))
+            out = 'accepted'
+        except PB.BuildRefused as exc:
+            out = (exc.code, os.listdir(os.path.join(d3, 'suite2')))
+        c.eq(out, ('file', []), 'a file changed BEFORE the copy is refused by the hash taken while copying, and nothing is left', what='swapped before')
         failing('python file missing', 'file', mutate=lambda f: f.pop('python'))
         failing('wheel path missing', 'file', mutate=lambda f: f.update(pypdf=f['pypdf'] + '.none'))
 
@@ -3114,6 +3228,7 @@ def k1986(c):
     c.eq(sorted(mods), ['base64', 'csv', 'hashlib', 'io', 'os', 'pkg_lock', 'pkg_wheel', 're', 'shutil', 'stat', 'sys', 'zipfile'], 'no network, no process: the module launches neither pip nor the Python it makes', what='imports')
     c.ok('subprocess' not in src and 'os.system' not in src and 'os.environ' not in src and 'getenv' not in src and '.extractall' not in src, '', 'no process, no environment variable, no extractall (every entry is written by this module, bounded)', what='no process')
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
+    c.ok("lock['python_version']" in src and 'private' in src, '', 'the marker of a wheel on the full version of Python is evaluated with the one of the lock (b), and the private copy exists (N3)', what='source')
     c.ok(re.search(r'\bpkg_build\.py\b', pd) is not None and 'pkg_build' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'in the delivery list of tools/ and not wired', what='delivery')
 
 

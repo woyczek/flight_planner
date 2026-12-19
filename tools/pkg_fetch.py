@@ -92,12 +92,13 @@ def fetch_one(item, temp, *, opener, deadline, clock):
             declared = None
         if declared is not None and str(declared).strip() != str(item['size']):
             raise FetchRefused('size')
+        reader = getattr(resp, 'read1', None) or resp.read
         try:
             with open(part, 'wb') as out:
                 while True:
                     if clock() > deadline:
                         raise FetchRefused('timeout')
-                    chunk = resp.read(min(CHUNK, item['size'] - count + 1))
+                    chunk = reader(min(CHUNK, item['size'] - count + 1))      # N2 : read1 rend après UN recv, l'horloge est donc regardée à chaque lecture du réseau (read(n) boucle jusqu'à n octets)
                     if not chunk:
                         break
                     count += len(chunk)
@@ -144,14 +145,18 @@ def fetch_all(lock, workdir, consent_dir=None, *, opener=default_opener, clock=t
             stage = os.path.join(temp, 'ok-' + item['file'])
             os.replace(done[item['name']][1]['path'], stage)
             done[item['name']][1]['path'] = stage
-        os.makedirs(final, exist_ok=True)
+        stage_dir = final + '.tmp'      # tout est posé D'UN COUP : un dossier voisin renommé, jamais des fichiers un à un dans files/
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        os.makedirs(stage_dir)
         result = {}
         for name, (item, got) in done.items():
-            target = os.path.join(final, item['file'])
-            os.replace(got['path'], target)
-            result[name] = target
+            os.replace(got['path'], os.path.join(stage_dir, item['file']))
+            result[name] = os.path.join(final, item['file'])
+        shutil.rmtree(final, ignore_errors=True)
+        os.replace(stage_dir, final)
         return result
     except OSError:
         raise FetchRefused('io') from None
     finally:
         shutil.rmtree(temp, ignore_errors=True)
+        shutil.rmtree(final + '.tmp', ignore_errors=True)

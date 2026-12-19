@@ -32,6 +32,8 @@ MAX_TOTAL = 400 * 1024 ** 2            # la somme décompressée d'une roue : 40
 MAX_RATIO = 200                        # une entrée de plus d'1 Mo qui se décompresse plus de 200 fois est une bombe
 MAX_NAME = 240
 MAX_META = 1024 ** 2                   # METADATA / WHEEL lus bornés
+RESERVED = {'con', 'prn', 'aux', 'nul', 'conin$', 'conout$', *(f'com{k}' for k in '123456789\u00b9\u00b2\u00b3'), *(f'lpt{k}' for k in '123456789\u00b9\u00b2\u00b3')}      # les noms que Windows prend pour un PÉRIPHÉRIQUE, avec ou sans extension
+BADCHARS = set('<>"|?*')               # les caractères qu'un nom Windows ne porte pas
 REASONS = {
     'file': 'fichier qui n\u2019est pas une roue lisible de la taille du verrou',
     'entry': 'entrée refusée (nom, lien, chiffrement, méthode, doublon)',
@@ -213,19 +215,22 @@ def check_entries(z):
     infos = z.infolist()
     if not infos or len(infos) > MAX_ENTRIES:
         raise WheelRefused('bounds')
-    names, total = set(), 0
+    names, folded, total = set(), set(), 0
     for i in infos:
         n = i.orig_filename      # le nom TEL QUE L'ARCHIVE LE PORTE : zipfile remplace l'antislash par « / » sous Windows, et un antislash est refusé
         parts = n.split('/')
         if (not n or len(n) > MAX_NAME or n.startswith('/') or '\\' in n or ':' in n or any(ord(c) < 32 for c in n) or '..' in parts
-                or any(p == '' for p in parts[:-1]) or n in names):
+                or any(p == '' for p in parts[:-1]) or n.rstrip('/').casefold() in folded):
             raise WheelRefused('entry')
+        if any(ch in BADCHARS for ch in n) or any(p and (p.endswith('.') or p.endswith(' ') or p.split('.')[0].rstrip(' ').casefold() in RESERVED) for p in parts):
+            raise WheelRefused('entry')      # N1 (Sécurisation) : ce que Windows ramène à autre chose : un point ou une espace en fin de nom, CON / NUL / COM1…, et les doublons de casse (comparés en minuscules)
         if i.flag_bits & 1 or i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) or ((i.external_attr >> 16) & 0o170000) == 0o120000:
             raise WheelRefused('entry')
         names.add(n)
+        folded.add(n.rstrip('/').casefold())
         low = n.lower()
         base = low.rsplit('/', 1)[-1]
-        if base.endswith('.pth') or base in ('sitecustomize.py', 'usercustomize.py') or any(p.endswith('.data') for p in low.split('/')):
+        if base.endswith('.pth') or base in ('sitecustomize.py', 'usercustomize.py') or parts[0].lower().endswith('.data'):
             raise WheelRefused('forbidden')
         if i.file_size > MAX_ENTRY or (i.file_size > 1024 ** 2 and i.file_size > MAX_RATIO * max(i.compress_size, 1)):
             raise WheelRefused('bounds')
@@ -235,7 +240,7 @@ def check_entries(z):
     return infos, names
 
 
-def inspect(path, name, entry):
+def inspect(path, name, entry, python_full='3.12.0'):
     """Juge la roue `path` de la ligne `name` du verrou (`entry`) ; { requires: [noms], licence: [jetons], files: n } ou WheelRefused."""
     try:
         st = os.lstat(path)
@@ -272,7 +277,7 @@ def inspect(path, name, entry):
             raise WheelRefused('tag')
         if wheel.get('root-is-purelib', [''])[0].lower() != ('true' if tag.endswith('-none-any') else 'false'):
             raise WheelRefused('tag')
-        need = requirements(meta.get('requires-dist', []))
+        need = requirements(meta.get('requires-dist', []), python_full)
         if sorted(need) != sorted(entry['requires']):
             raise WheelRefused('requires')
         declared = _declared(meta)
