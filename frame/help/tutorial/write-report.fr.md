@@ -19,7 +19,7 @@ dit d’où viennent ses champs. Ajoutez ce qui manque : immatriculation, indica
 
 ## 2. Mission
 
-![Le pas Mission : famille et série](img/write-report-2.fr.png)
+![L’étape Mission : famille et série](img/write-report-2.fr.png)
 
 **Choisissez la famille.** Le genre de mission — transport, feux de forêt, sanitaire… —, puis sa série. La dernière
 famille utilisée est proposée d’abord.
@@ -29,7 +29,7 @@ obligatoire. Puis « Suivant → ».
 
 ## 3. Résultat
 
-![Le pas Résultat : issue et équipage](img/write-report-3.fr.png)
+![L’étape Résultat : issue et équipage](img/write-report-3.fr.png)
 
 **L’issue.** Choisissez-la, et écrivez vos observations s’il y en a.
 
