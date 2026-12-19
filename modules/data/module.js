@@ -210,11 +210,6 @@ import {
   startRegistryUpload
 } from './registry.js';
 import {
-  cancelTours,
-  chooseTours,
-  startToursUpload
-} from './tours.js';
-import {
   bindCovSort,
   closeCovTable,
   covClick,
@@ -283,14 +278,6 @@ function onClick(e) {
     if (rg.dataset.act === 'reg-cancel') return cancelRegistry();
     startGesture(rg);
     return chooseRegistry();
-  }
-  const tr = e.target.closest?.(
-    '[data-act="trk-choose"], [data-act="trk-cancel"]'); // « Choisir le fichier… » et « Annuler » des tours de piste VFR (tours.js)
-  if (tr) {
-    if (tr.disabled) return;
-    if (tr.dataset.act === 'trk-cancel') return cancelTours();
-    startGesture(tr);
-    return chooseTours();
   }
   const cg = e.target.closest?.('[data-act^="collect-"]'); // « Installer cette collection », « Vider la réserve », « Arrêter » (SOG-0741)
   if (cg) return collectGesture(cg);
@@ -587,8 +574,6 @@ function onChange(e) {
     t.value = '';
     if (S.uploadSource === 'registry_fr' && !S.uploadZone) return f ? startRegistryUpload(f) :
       undefined; // le fichier du registre français (registry.js)
-    if (S.uploadSource === 'vfr_circuits' && !S.uploadZone) return f ? startToursUpload(f) :
-      undefined; // le XML des tours de piste (tours.js)
     if (S.uploadSource === 'basulm' && !S.uploadZone) return f ? startHydroUpload(f) :
       undefined; // l'export BASULM de la ligne des plans d'eau (hydro.js)
     // une collection : un ou plusieurs PDF, un par un (collect.js)

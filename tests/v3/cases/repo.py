@@ -6576,7 +6576,7 @@ def i100(c):
         c.eq(sorted(R.readers(root, ['tests/v3/run.py', 'docs/x.md'], 'HEAD~1')), [], 'a path that is not a module of cases selects nothing here', what='other path')
     # the real tree: the fake launcher serves the cases of several files, and the runner asks for the readers
     real = R.readers(c.root, ['tests/v3/cases/data.py'], None)
-    c.ok({'D372', 'L134', 'L250'} <= set(real), sorted(real)[:5], 'the cases that go through the fake launcher are readers of cases/data.py')
+    c.ok({'D372', 'L102', 'L250'} <= set(real), sorted(real)[:5], 'the cases that go through the fake launcher are readers of cases/data.py')
     c.ok('case_readers.readers(' in (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8'), '', 'the runner selects them (run.py calls case_readers.readers)')
 
 

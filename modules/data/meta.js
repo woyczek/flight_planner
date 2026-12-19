@@ -58,7 +58,7 @@ export const meta = {
     'status.js', 'packs.js', 'model_world.js', 'world.js', 'hydro.js', 'model_coverage.js', 'covtable.js', 'upload.js', 'model_busy.js',
     'busy.js',
     'model_collect.js', 'collect.js', 'ead.js', 'package.js',
-    'model_countries.js', 'countries.js', 'model_todo.js', 'todo.js', 'later.js', 'registry.js', 'tours.js', 'model_tours.js',
+    'model_countries.js', 'countries.js', 'model_todo.js', 'todo.js', 'later.js', 'registry.js',
     'model_setstate.js', 'setstate.js', 'xplane.js',
     'zipmember.js', 'belgium.js', 'model_mapview.js', 'sources_index.js', '../../frame/aerodb/sources/index.json',
     'mapview.js', 'hatch.js', 'charts.js', 'vatsim.js', 'chart_cache.js', // SOG-0842 : le pas fixe des hachures de la carte des pays
