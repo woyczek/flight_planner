@@ -17351,3 +17351,15 @@ def k2058(c):
         c.shot('K2058_tuiles_390.png')
     c.check_errors()
 
+
+@case('K2100', 'The French Fuel manual follows the screen: « étape » for the five stages of the preparation, « toucher » for the gesture — never « pas » for a stage nor « tape »; '
+      'the trip fuel in the block sum says « délestage », the word of the tile', 'K', tags=('fuel', 'help'), screens=False, langs4=False, night=False, designs=('standard',),
+      rule='The ergonomist, 19 Dec 2026 (help.9, through the relay): the manual follows the screen, in the four languages, without changing the sense; « Délestage » on the tile')
+def k2100(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    text = (ROOT / 'modules' / 'fuel' / 'help' / 'fr.md').read_text(encoding='utf-8')
+    bad = re.findall(r"\b(?:cinq pas|un pas\b|chaque pas\b|du pas\b|ce pas\b|au pas\b|le pas\b|une tape\b|d'une tape\b|\bpas (?:Vol|Route|Météo|Résultat|Départ)\b|\bpas rempli)", text)
+    c.eq(bad, [], 'no « pas » for a stage, no « tape » (red before: « cinq pas », « une tape sur lui »…)', what='old words')
+    c.eq(['cinq étapes' in text, 'une étape à la fois' in text, 'roulage + délestage + contingence' in text], [True, True, True],
+         'the words of the screen: « cinq étapes », « une étape à la fois », « roulage + délestage + contingence »', what='new words')

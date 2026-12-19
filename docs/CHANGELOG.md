@@ -1691,6 +1691,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Manuel de Carburant (français) : il suit l'écran, « étape » pour les cinq étapes de la préparation et « toucher » pour le geste (plus « pas » ni « tape ») ; la somme du bloc dit « délestage », le mot de la tuile.
 - Carburant : la tuile du résultat et la colonne des routes disent « Délestage », le mot du tableau du devis (de « Strecke », es « Trayecto »), au lieu d'« Étape » ; un seul mot pour la même quantité, sans infobulle qui le répète.
 - Carte, fiche d'un terrain sur un poste lent : quand les lectures du tour de piste répondent après la seconde d'attente, sa ligne garde une place réservée et s'y écrit à la réponse ; rien ne remonte sans un geste.
 - Carte, section « Cartes » d'un terrain : une carte gardée et non lue dit son état sous son titre, en gris (« lecture échouée » et sa raison, « pas encore lue »), et « Cartes pas encore lues. » n'est plus écrit quand chaque carte non lue le dit ainsi : un seul mot pour un même état.
