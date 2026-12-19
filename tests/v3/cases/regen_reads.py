@@ -4340,3 +4340,21 @@ def k1999(c):
     t.thread = threading.Thread(target=real._run_read, args=(t, reg[('t', 'read')][0], {}), daemon=True)
     t.thread.start(); t.thread.join()
     c.eq((done, t.data['state']), ([True], 'done'), 'the thread of a read says it ran before its function', what='ran')
+
+
+@case('K2023', "the launcher prints no tutorial line at start (no address of the V2 help with a hard-coded language, no « hors ligne » line), and the delivery list carries the pages of the update tutorial (docs/tutorial/update.<lang>.md and .html, four languages) next to the installation ones, so that help.9 is delivered",
+      'K', tags=('launcher', 'delivery'), static=True,
+      rule="the ergonomist (19 Dec 2026, from the user's words): the launcher has no tutorial line, neither at an ordinary start nor at a first one, and no detection of a first start is made; publish_dist ALLOW did not carry docs/tutorial/update.* (a hole of delivery: help.9 was not delivered)")
+def k1989(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        pd = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    lack = [f'docs/tutorial/update.{lang}.{ext}' for lang in ('fr', 'en', 'de', 'es') for ext in ('md', 'html') if not pd.listed(f'docs/tutorial/update.{lang}.{ext}', set())]
+    c.eq(lack, [], 'every page of the update tutorial (four languages, .md and .html) is in the delivery list', what='update delivered')
+    c.ok(pd.listed('docs/tutorial/installation.fr.md', set()) and not pd.listed('docs/tutorial/update.fr.md.bak', set()), '', 'the list still carries the installation pages and nothing that merely resembles the new ones', what='neighbours')
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    old = [w for w in ('aide.html?doc=tutorial', 'Tutoriel d’installation', 'docs/tutorial/installation') if w in src]
+    c.eq(old, [], 'the launcher prints no tutorial line (no V2 help address, no « hors ligne » line)', what='no tutorial line')
