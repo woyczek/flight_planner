@@ -105,9 +105,14 @@
       .isInteger(t.n) && t.n >= 0 && t.n <= 500 && t.need === 3 &&
       typeof t.close === 'boolean' && t.close === (t.n >= t.need);
   }
+  /** La cause d'une carte non lue : d'après l'état des cartes que l'appelant a déjà (`local`, la réponse de chartsLocal : `state: 'ok'`), sans reposer la question au lanceur (1,4 s de plus sur la fiche de la Carte) ;
+   *  sans état, ou un état qui n'est pas « ok », `fetchLocal()` le demande une fois. `readCause` est une fonction pure de cet état et le revalide. */
+  const causeOf = async (local, icao, fetchLocal, readCause) => readCause(plain(local) && local.state === 'ok' ? local :
+    await fetchLocal(), String(icao || '').trim().toUpperCase());
   window.AeroDBChartUnread = {
     of,
     retry,
-    triedOk
+    triedOk,
+    causeOf
   };
 })();

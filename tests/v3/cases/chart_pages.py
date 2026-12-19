@@ -9905,3 +9905,28 @@ def k2031(c):
         K._QUEUE['thread'] = None
         K._LAST.clear()
         d.close()
+
+
+@case('K2032', 'The cause of an unread chart is read from the state of the charts that the caller already has (Optimisation, 19 Dec 2026, the section « Cartes » of the card of the Map: `chartReadCause` asked `base/charts local` AGAIN, 1.4 s more than the first answer, '
+      'after the bound of 1 s): given the answer of the first question (`state: \'ok\'`), no second question is asked and the cause is the one of `readCause`; given nothing, or an answer that is not `ok`, the state is asked once, as before', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="Optimisation (19 Dec 2026): `readCause` is a pure function of the state of the charts; the caller that has it passes it; no cache in time; invented data")
+def k2032(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);const U=window.AeroDBChartUnread,P=window.AeroDBChartPages;(async()=>{const ok={state:'ok',aerodromes:{LFZZ:'unread',LFXA:'read'},reading:true,pdf:true};let asked=0;"
+              "const ask=async()=>{asked++;return {state:'ok',aerodromes:{LFZZ:'unread'},reading:false}};const out={};"
+              "out.given=[await U.causeOf(ok,'LFZZ',ask,P.readCause),await U.causeOf(ok,'LFXA',ask,P.readCause),await U.causeOf(ok,'LFXB',ask,P.readCause),asked];asked=0;"
+              "out.none=[await U.causeOf(undefined,'LFZZ',ask,P.readCause),await U.causeOf({state:'no-launcher'},'LFZZ',ask,P.readCause),await U.causeOf(null,' lfzz ',ask,P.readCause),asked];"
+              "out.bad=[await U.causeOf(ok,'../x',ask,P.readCause),await U.causeOf({state:'ok',aerodromes:'x'},'LFZZ',async()=>({state:'ok',aerodromes:{}}),P.readCause)];process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    c.eq(o['given'], ['reading', 'read', 'absent', 0], 'the state that the caller has is used: the cause of each aerodrome, and NO second question', what='given')
+    c.eq(o['none'], ['unread', 'unread', 'unread', 3], 'no state, or one that is not ok: the state is asked, once for each call (as before); the aerodrome is written in capitals, trimmed', what='none')
+    c.eq(o['bad'], [None, None], 'an aerodrome out of form has no cause; a given state that says ok but is out of form (the list of the aerodromes) is revalidated by `readCause`: no cause, nothing guessed', what='bad')
+    src = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('chartReadCause: (icao, local) =>' in src and 'causeOf(local' in src, '', 'the service passes the state of the caller to the function that decides', what='service')
