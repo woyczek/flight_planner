@@ -19,6 +19,7 @@ The file of local sources, `local-sources.json` in the folder of the chart file 
 again (page count, geometry, native and automatic calage) only when its hash or the readers changed (`tool`). Read back, it is an UNTRUSTED input: strict JSON, closed shapes, a relative path of a
 closed form under eaip/ or vac/ only; the route recomputes the hash of the bytes it serves. Standard library only."""
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -54,6 +55,10 @@ NAME_MAX = 160
 MAX_FILES = 20000                      # names listed in one folder of a cycle
 MANIFEST = A.FOLDER + ('local-sources.json',)
 MAX_MANIFEST = 16 * 1024 * 1024
+MANIFEST_DEPTH = 13      # levels under the root that the file of local sources may have: the DEEPEST record the validators allow, plus two (a bound protects against a hostile nesting, it is not a place to grow). That record
+#                          is the plan of a VAC, read/<sha>/auto/<page>/plan/axes/<axis>/ends/<end>/xy: 11 levels (the other records are 8 at most). The plan of 18 Dec 2026 took the file past the 8 that it had before:
+#                          the reader refused the WHOLE file after ONE VAC was read (`too-deep`). The case K2039 builds that record, measures it and fails when a level is added without this number; the writer
+#                          (`write_manifest`) passes its output through the SAME check as the reader (`check_manifest`), so the file is never one that the reader refuses
 OPENED = A.FOLDER + ('opened.json',)   # the charts put in data/local/ one by one, by a click in the Map (SOG-0903 lot 2, tools/chart_keep.py)
 MAX_OPENED = 4000
 MAX_OPENED_BYTES = 1024 * 1024
@@ -519,31 +524,120 @@ def check_read(r):
     return r
 
 
+def check_manifest(doc):
+    """The file of local sources, validated as a whole (one bad record: none of it is trusted); the ONE check of the reader and of the writer. Raises A.Refused (or KeyError, TypeError, ValueError on a shape that is not one)."""
+    A._exact(doc, ('schema', 'tool', 'files', 'read'), ('stopped',))
+    if 'stopped' in doc and doc['stopped'] is not True:      # written by a build the page stopped, absent after a whole one
+        raise A.Refused('bad-value')
+    if doc['schema'] != 1 or not isinstance(doc['files'], dict) or not isinstance(doc['read'], dict) or len(doc['files']) > A.MAX_ENTRIES or len(doc['read']) > A.MAX_ENTRIES:
+        raise A.Refused('bad-shape')
+    A._text(doc['tool'], re.compile(r'[0-9a-f]{64}|'), 64)
+    for rel, v in doc['files'].items():
+        A._text(rel, REL, 200)
+        A._exact(v, ('sha256', 'size', 'mtime'))
+        A._text(v['sha256'], A.SHA, 64)
+        A._int(v['size'], 1, A.MAX_ORIGINAL)
+        A._int(v['mtime'], 0, 1 << 70)
+    for s, r in doc['read'].items():
+        A._text(s, A.SHA, 64)
+        check_read(r)
+    return doc
+
+
 def read_manifest(data):
     """The file of local sources, validated as a whole (one bad record: none of it is trusted), or an empty one."""
     path = os.path.join(os.path.realpath(data), *MANIFEST)
     if not A._chain_ok(data, MANIFEST[:-1]) or A._lstat_file(path, MAX_MANIFEST) is None:
         return _empty()
     try:
-        doc = A._strict(A._read_file(path, MAX_MANIFEST), MAX_MANIFEST, depth=8)
-        A._exact(doc, ('schema', 'tool', 'files', 'read'), ('stopped',))
-        if 'stopped' in doc and doc['stopped'] is not True:      # written by a build the page stopped, absent after a whole one
-            raise A.Refused('bad-value')
-        if doc['schema'] != 1 or not isinstance(doc['files'], dict) or not isinstance(doc['read'], dict) or len(doc['files']) > A.MAX_ENTRIES or len(doc['read']) > A.MAX_ENTRIES:
-            raise A.Refused('bad-shape')
-        A._text(doc['tool'], re.compile(r'[0-9a-f]{64}|'), 64)
-        for rel, v in doc['files'].items():
-            A._text(rel, REL, 200)
-            A._exact(v, ('sha256', 'size', 'mtime'))
-            A._text(v['sha256'], A.SHA, 64)
-            A._int(v['size'], 1, A.MAX_ORIGINAL)
-            A._int(v['mtime'], 0, 1 << 70)
-        for s, r in doc['read'].items():
-            A._text(s, A.SHA, 64)
-            check_read(r)
-        return doc
+        return check_manifest(A._strict(A._read_file(path, MAX_MANIFEST), MAX_MANIFEST, depth=MANIFEST_DEPTH))
     except (A.Refused, OSError, KeyError, TypeError, ValueError):
         return _empty()
+
+
+ASIDE_LIMIT = 3      # the copies of a refused file, of THIS print of the readers: three refusals in a row of a file that this very launcher has just written is a defect of the suite, not of the station (Sécurisation, 19 Dec 2026); beyond, nothing is written and the pilot is told
+ASIDE_TOTAL = 12      # the copies of a file whatever their print: a ceiling for the folder (each copy is at most the bound of its file); at it, nothing is written either
+ASIDE_LIST = 300      # the entries of the folder that are looked at; the rest is ignored
+ASIDE_NAMES = ('pages.json', 'local-sources.json')
+
+
+class AsideFull(A.HeldIndex):
+    """The previous chart file is refused in its content and its copies are at their bound: nothing replaces it, nothing is erased (the full build says `aside-full`)."""
+
+
+def _aside_pattern(name):
+    return re.compile(re.escape(name) + r'\.refuse-([0-9a-f]{12})-[0-9]{8}-[0-9]{1,3}')
+
+
+def aside_counts(folder, name):
+    """(the copies of `name` made with THIS print of the readers, the copies of `name` whatever their print): a listing of at most ASIDE_LIST entries, by a strict pattern; a copy is never opened."""
+    pattern, mine, total, mark = _aside_pattern(name), 0, 0, tool_print()[:12]
+    try:
+        with os.scandir(folder) as it:
+            for e in itertools.islice(it, ASIDE_LIST):
+                m = pattern.fullmatch(e.name)
+                if m:
+                    total += 1
+                    mine += m.group(1) == mark
+    except OSError:
+        pass
+    return mine, total
+
+
+def aside_room(folder, name):
+    """True when a refused `name` can still be put aside."""
+    mine, total = aside_counts(folder, name)
+    return mine < ASIDE_LIMIT and total < ASIDE_TOTAL
+
+
+def aside(folder, name):
+    """Put the file `name` (a content-refused one) aside, in the same folder: `<name>.refuse-<12 hexadecimals of the print>-<YYYYMMDD>-<n>`, a name never taken, never written over, never erased.
+    → (the path of the copy, None) | (None, 'aside-full' | 'disk')."""
+    if not aside_room(folder, name):
+        return None, 'aside-full'
+    day, mark = time.strftime('%Y%m%d', time.gmtime()), tool_print()[:12]
+    src = os.path.join(folder, name)
+    for n in range(1, ASIDE_TOTAL + 2):
+        dest = os.path.join(folder, f'{name}.refuse-{mark}-{day}-{n}')
+        if os.path.lexists(dest):
+            continue
+        try:
+            os.rename(src, dest)      # under Windows a rename onto a name that exists fails: nothing is replaced
+            return dest, None
+        except OSError:
+            return None, 'disk'
+    return None, 'aside-full'
+
+
+def unaside(dest, folder, name):
+    """Put the copy back where it was (the new file could not take its place)."""
+    try:
+        os.rename(dest, os.path.join(folder, name))
+    except OSError:
+        pass
+
+
+def manifest_state(data):
+    """'absent' | 'ok' | 'refused' (the CONTENT is refused: shape, value, depth, size of the text) | 'io' (not a plain file, over the bound, a folder that is not a folder, a read that fails: not a refusal of the content)."""
+    path = os.path.join(os.path.realpath(data), *MANIFEST)
+    if not A._chain_ok(data, MANIFEST[:-1]):
+        return 'io'
+    if not os.path.lexists(path):
+        return 'absent'
+    if A._lstat_file(path, MAX_MANIFEST) is None:
+        return 'io'
+    try:
+        check_manifest(A._strict(A._read_file(path, MAX_MANIFEST), MAX_MANIFEST, depth=MANIFEST_DEPTH))
+        return 'ok'
+    except OSError:
+        return 'io'
+    except (A.Refused, KeyError, TypeError, ValueError):
+        return 'refused'
+
+
+def refused(data):
+    """True when the file of local sources is THERE and the reader refuses its content: it reads as empty (a job that writes puts it aside, `aside`)."""
+    return manifest_state(data) == 'refused'
 
 
 MAX_STATE_AERODROMES = 2000
@@ -674,35 +768,88 @@ def circuits(data, icao, today):
             'unread': sorted(unread), 'onTrace': on_track(data, f['sha256']), **({'stale': True} if stale else {})}
 
 
-def write_manifest(data, doc):
-    """Replace the file of local sources (its folder is the one of the chart file); nothing to list removes it. Written only when its bytes change."""
+_WROTE = {}      # path -> (size, mtime) of the file this launcher wrote and validated last: a file that is still that one is not read again to be judged
+
+
+def write_manifest(data, doc, note=None):
+    """Replace the file of local sources (its folder is the one of the chart file); nothing to list removes it. Written only when its bytes change, and only bytes that the reader accepts. A file there that the
+    reader REFUSES (its content) is put aside, never erased (`aside`; `note['aside']` names it, `note['why']` says why a write did not happen: 'aside-full' | 'disk'); False when nothing was written."""
+    note = note if note is not None else {}
     folder = os.path.join(os.path.realpath(data), *MANIFEST[:-1])
     target = os.path.join(folder, MANIFEST[-1])
     if not A._chain_ok(data, MANIFEST[:-1]):
+        note['why'] = 'disk'
         return False
-    if not doc['files']:
+
+    def judged():
         try:
-            if A._lstat_file(target, MAX_MANIFEST) is not None:
+            st = os.lstat(target)
+        except OSError:
+            return 'absent'
+        return 'ok' if _WROTE.get(target) == (st.st_size, st.st_mtime_ns) else manifest_state(data)
+    if not doc['files']:
+        state = judged()
+        if state == 'refused':      # nothing to list, and a file that cannot be read: it is put aside, not removed
+            dest, why = aside(folder, MANIFEST[-1])
+            if why:
+                note['why'] = why
+                return False
+            note.setdefault('aside', []).append('local-sources')
+            return True
+        try:
+            if state != 'absent' and A._lstat_file(target, MAX_MANIFEST) is not None:
                 os.remove(target)
         except OSError:
             pass
+        _WROTE.pop(target, None)
         return True
     raw = json.dumps(doc, ensure_ascii=False, separators=(',', ':'), sort_keys=True, allow_nan=False).encode('utf-8')
     if len(raw) > MAX_MANIFEST:
+        note['why'] = 'disk'
+        return False
+    try:
+        check_manifest(A._strict(raw, MAX_MANIFEST, depth=MANIFEST_DEPTH))      # the writer never writes what the reader would refuse: the same bytes, the same bound, the same validation
+    except (A.Refused, KeyError, TypeError, ValueError):
+        note['why'] = 'disk'
         return False
     try:
         if A._lstat_file(target, MAX_MANIFEST) is not None and A._read_file(target, MAX_MANIFEST) == raw:
             return True
     except OSError:
         pass
+    state = judged()
+    if state == 'io':
+        note['why'] = 'disk'
+        return False
+    if state == 'refused' and not aside_room(folder, MANIFEST[-1]):      # said BEFORE anything is written
+        note['why'] = 'aside-full'
+        return False
     os.makedirs(folder, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix='.local-sources-', suffix='.tmp', dir=folder)
     try:
         with os.fdopen(fd, 'wb') as f:
             f.write(raw)
             f.flush()
-            os.fsync(f.fileno())      # on the disk BEFORE the replacement, as the chart file is (aero_charts.build): a power cut leaves the old manifest or the new one, never a half file under the final name
-        return A._replace(temp, target, None)
+            os.fsync(f.fileno())      # on the disk BEFORE the replacement, as the chart file is (aero_charts.build): a power cut leaves the old manifest or the new one, never a half file under the name
+        dest = None
+        if state == 'refused':      # the order: the new file is ready and read back above; the old one is put aside; the new one takes its place; if that fails, the old one comes back
+            dest, why = aside(folder, MANIFEST[-1])
+            if why:
+                note['why'] = why
+                return False
+        if not A._replace(temp, target, None):
+            if dest:
+                unaside(dest, folder, MANIFEST[-1])
+            note['why'] = 'disk'
+            return False
+        if dest:
+            note.setdefault('aside', []).append('local-sources')
+        try:
+            st = os.lstat(target)
+            _WROTE[target] = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            pass
+        return True
     finally:
         try:
             os.remove(temp)
@@ -782,6 +929,7 @@ def auto_of(text, number, sha=None):
 TRACKS = ('tracks',)                   # under the folder of the chart file: <sha256>.json. NOT in the file of local sources: one bad record there loses every read
 TRACKS_SCHEMA = 2                      # 2: a third place in each track, what the reader read about it (maps.16); no earlier form is read (an alpha: the next read writes this one)
 MAX_TRACK_TEXT = 160_000               # pdf_vac_child.TRACK_CHARS and its wrapping
+TRACK_DEPTH = 10      # the deepest track file is 7 levels (pages/page/tracks/track/segments/segment/point), the reader took 8: no margin; the writer reads its output with this bound
 MAX_TRACK_FILE = 2 * 1024 * 1024       # pdf_vac_child.PDF_TRACK_CHARS and the sizes of twenty pages
 
 
@@ -851,7 +999,7 @@ def write_tracks(data, sha, pages, tracks):
     temp = None
     try:
         raw = json.dumps(doc, separators=(',', ':'), allow_nan=False).encode('utf-8')
-        if len(raw) > MAX_TRACK_FILE:
+        if len(raw) > MAX_TRACK_FILE or safe_json.loads_strict(raw, MAX_TRACK_FILE, depth=TRACK_DEPTH)[1]:      # never a file the reader refuses
             return False
         os.makedirs(folder, exist_ok=True)
         fd, temp = tempfile.mkstemp(prefix='.tracks-', suffix='.tmp', dir=folder)
@@ -893,7 +1041,7 @@ def read_tracks(data, sha):
     if not A.SHA.fullmatch(sha) or not A._chain_ok(data, A.FOLDER + TRACKS) or A._lstat_file(path, MAX_TRACK_FILE) is None:
         return {}
     try:
-        doc = A._strict(A._read_file(path, MAX_TRACK_FILE), MAX_TRACK_FILE, depth=8)
+        doc = A._strict(A._read_file(path, MAX_TRACK_FILE), MAX_TRACK_FILE, depth=TRACK_DEPTH)
         A._exact(doc, ('schema', 'sha256', 'pages'))
         if doc['schema'] != TRACKS_SCHEMA or doc['sha256'] != sha or not isinstance(doc['pages'], dict) or len(doc['pages']) > AUTO_PAGES:
             return {}

@@ -469,27 +469,28 @@ def k1445(c):
         open(os.path.join(folder, A.NAME), 'wb').write(b'{"schema":2}')
         r = A.build(d.root)
         c.eq((r['ok'], r['previous']), (True, 'refused'), 'a previous file that is invalid: the build goes on', what='refused')
-        c.ok(os.path.isfile(os.path.join(folder, A.REFUSED_NAME)) and open(os.path.join(folder, A.REFUSED_NAME), 'rb').read() == b'{"schema":2}', '', 'renamed', 'it is renamed pages.json.refused', what='renamed')
+        aside = lambda: sorted(n for n in os.listdir(folder) if n.startswith(A.NAME + '.refuse-'))
+        c.ok(len(aside()) == 1 and open(os.path.join(folder, aside()[0]), 'rb').read() == b'{"schema":2}', '', 'renamed', 'it is put aside as pages.json.refuse-<print>-<day>-<n>', what='renamed')
         c.eq(json.loads(open(os.path.join(folder, A.NAME), encoding='utf-8').read())['inputs']['previous']['refused'], True, 'the flag is written in the NEW file', what='flag')
         A.build(d.root)
         c.eq(json.loads(open(os.path.join(folder, A.NAME), encoding='utf-8').read())['inputs']['previous']['refused'], False, 'and cleared at the next build', what='flag cleared')
         open(os.path.join(folder, A.NAME), 'wb').write(b'{"schema":3}')
         A.build(d.root)
-        c.eq(open(os.path.join(folder, A.REFUSED_NAME), 'rb').read(), b'{"schema":3}', 'ONE .refused, replaced', what='one refused')
-        real = os.replace
+        c.eq(sorted(open(os.path.join(folder, n), 'rb').read() for n in aside()), [b'{"schema":2}', b'{"schema":3}'], 'a copy each time, the first one never replaced nor erased', what='one refused')
+        real, real_rename = os.replace, os.rename
         calls = []
 
         def broken(a, b, *x):
-            if os.path.basename(b) == A.REFUSED_NAME:
+            if os.path.basename(b).startswith(A.NAME + '.refuse-'):
                 calls.append(1)
                 raise OSError('held')
-            return real(a, b, *x)
+            return real_rename(a, b, *x)
         open(os.path.join(folder, A.NAME), 'wb').write(b'{"schema":4}')
-        os.replace = broken
+        os.rename = broken
         try:
             r = A.build(d.root)
         finally:
-            os.replace = real
+            os.rename = real_rename
         c.ok(r['ok'] and calls, r, 'ok', 'a rename that fails (Windows) does not stop the build', what='rename fails')
         # over 32 MB: not opened, removed, said
         big = os.path.join(folder, A.NAME)
@@ -703,7 +704,7 @@ def k1448(c):
     lines = [src[:i].count('\n') + 1 for i in uses]
     text = src.split('\n')
     kinds = [text[n - 1].strip() for n in lines]
-    c.ok(all(k.startswith('REFUSED_NAME =') or 'os.replace(path, target)' in k or 'target = os.path.join(folder, REFUSED_NAME)' in k or k.startswith('The previous file') or '`pages.json.refused`' in k or "`.refused`" in k or 'pages.json.refused' in k for k in kinds), kinds, 'only its name and the rename', 'the refused file is only named and renamed to, never opened for reading', what='refused never read')
+    c.ok(all(k.startswith('The previous file') or 'dest, why = L.aside(folder, NAME)' in k or 'AsideFull' in k or '`pages.json.refused`' in k or "`.refused`" in k or 'pages.json.refused' in k for k in kinds), kinds, 'only its name and the rename', 'the refused file is only named and renamed to, never opened for reading', what='refused never read')
     # one reader of the file in the repository
     hits = []
     for base in ('frame', 'modules', 'shared', 'apps', 'tools'):
@@ -2178,7 +2179,7 @@ def k1802(c):
     os.fsync, A._replace = sync, replace
     try:
         os.makedirs(tmp.joinpath(*A.FOLDER))
-        doc = {'schema': 1, 'tool': 'x', 'files': {'eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf': {'sha256': 'a' * 64}}, 'read': {}}
+        doc = {'schema': 1, 'tool': 'a' * 64, 'files': {'eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf': {'sha256': 'a' * 64, 'size': 1000, 'mtime': 1}}, 'read': {}}      # a valid file: the writer reads its output back
         first = L.write_manifest(str(tmp), doc)
         c.eq([first, seen], [True, ['fsync', ('replace', True, True)]], 'written: flushed to the disk first, then the atomic replacement of a temporary file of the same folder', what='order')
         seen.clear()
@@ -9629,6 +9630,415 @@ def k2038(c):
                 proc.wait(10)
             except Exception:
                 proc.kill()
+
+
+@case('K2039', 'The file of local sources written by a read of a VAC WITH ITS PLAN is READ BACK (the user, 19 Dec 2026: « Lire » ends `done` and every chart goes back to « pas encore lue »; Optimisation, on a copy of his workstation: `read_manifest` '
+      'refused the whole file, `too-deep`, a plan with its axes, its ends and their points being 11 levels under the root, the bound being 8): the real job `add` reads a VAC whose reader gives a calibrated map, a plan with a strip '
+      'and its circuits; the real `read_manifest` gives it back whole, the state counts it read, the circuits are given; the deepest record that the validators allow is read back; a document nested beyond the bound is still refused',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026): what the writer of the file of local sources writes the reader must read; one VAC read must never erase the reads of all the others; the bound of the depth stays, at the depth of the deepest "
+           "record the validators allow plus a margin; invented aerodrome only")
+def k2039(c):
+    _mod()
+    import aero_charts as A
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    d = Data()
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8, 'frame': [30.0, 30.0, 390.0, 330.0], 'blank': [[30.0, 340.0, 390.0, 500.0]]}
+    plan = {'frame': [30.0, 340.0, 390.0, 500.0], 'axes': [{'ends': [{'runway': '17', 'xy': [60.0, 420.0]}, {'runway': '35', 'xy': [300.0, 420.0]}], 'width': 4.0}]}
+
+    asked = []
+
+    def reader(originals, cancelled):
+        asked.append(sorted(Path(p).name for p in originals.values()))
+        return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): box for s in originals}, 'counts': []}
+
+    def auto(vacs, cancelled, with_plan=True):
+        out = {}
+        for s in vacs:
+            r = V.circuits_of({'circuits': [_circuit_row('17', 'MG', 1, s, id='LFXB:17:MG:auto-p1')]}, 1)
+            r['rows'] = [{**x, 'sha256': s, 'page': 1} for x in r['rows']]
+            out[s] = [{'page': 1, 'size': [420.0, 595.0], 'cal': cal, 'circuits': r, **({'plan': plan} if with_plan else {})}]
+        return out, []
+
+    def depth(v):
+        return 1 + max((depth(x) for x in (v.values() if isinstance(v, dict) else v)), default=0) if isinstance(v, (dict, list)) else 0
+    try:
+        K._WANT.clear()
+        d.write_json(('proc', '2026-11-26', 'LFZZ.json'), {'charts': {}})
+        path = Path(d.root) / 'local' / 'vac' / '2026-11-26' / 'AD-2.LFXB.pdf'
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b'%PDF-1.4 invented LFXB')
+        other = Path(d.root) / 'local' / 'vac' / '2026-11-26' / 'AD-2.LFXA.pdf'
+        other.write_bytes(b'%PDF-1.4 invented LFXA')
+        # an earlier read of ANOTHER chart: it must still be there after the read of the VAC with its plan
+        got = K.add(d.root, reader, lambda vacs, cancelled: auto(vacs, cancelled, False), again=True)
+        c.eq((got.get('ok'), got.get('added')), (True, 2), 'the premise: two charts read, with no plan', what='first')
+        before = L.read_manifest(d.root)
+        c.eq(len(before['read']), 2, 'and the file of local sources gives them back', what='back')
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        man = L.read_manifest(d.root)
+        L.write_manifest(d.root, {**man, 'read': {k: v for k, v in man['read'].items() if k != sha}})      # the VAC is to be read again, with its plan
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('added')), (True, 1), 'the VAC is read, calibrated, with its plan and its circuits', what='second ' + str(got))
+        raw = (Path(d.root) / Path(*L.MANIFEST)).read_bytes()
+        c.ok(depth(json.loads(raw)) >= 11, str(depth(json.loads(raw))), 'the premise of the case: the file written is 11 levels deep (the plan, its axes, its ends, their points)', what='depth')
+        after = L.read_manifest(d.root)
+        c.eq((len(after['read']), sorted(after['read'])[0:0], 'plan' in (after['read'].get(sha, {}).get('auto') or [{}])[0]), (2, [], True),
+             'the file is read BACK whole: the two reads, the plan of the VAC (red before: the file is refused whole, `too-deep`, and every read is gone)', what='whole')
+        st = L.state(d.root, '2026-12-14')
+        c.eq((st['read'], st['calibrated']), (2, 2), 'the state counts the two charts read and calibrated (red before: 0 read)', what='state')
+        rows = L.circuits(d.root, 'LFXB', '2026-12-14')
+        c.eq((rows.get('ok'), [(x['runway'], x['hand']) for x in rows.get('rows') or []]), (True, [('17', 'MG')]), 'the circuits are given', what='circuits')
+        pagefile = lambda: A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())
+        sheets = lambda: sorted(((e['aerodrome'], e['page'], e.get('drawing')) for e in pagefile()['pages']), key=lambda t: (t[0], t[1], t[2] or ''))
+        c.eq(sheets(), [('LFXA', 1, None), ('LFXA', 1, 'plan'), ('LFXB', 1, None), ('LFXB', 1, 'plan')], 'the chart file holds the page AND the plan sheet of each VAC', what='sheets')
+        # a third chart, read by the same gesture: the page and the sheet of the others stay, and every pass succeeds (red before: the sheet wrote over its page, then took its calage: `chart-file-kept`)
+        third = Path(d.root) / 'local' / 'vac' / '2026-11-26' / 'AD-2.LFXC.pdf'
+        third.write_bytes(b'%PDF-1.4 invented LFXC')
+        passes = [K.add(d.root, reader, auto, again=True) for _ in range(3)]
+        c.eq([(x.get('ok'), x.get('added')) for x in passes], [(True, 1), (True, 0), (True, 0)], 'three passes in a row succeed: the third chart is added, the others are not read again', what=str(passes))
+        c.eq(sheets(), [('LFXA', 1, None), ('LFXA', 1, 'plan'), ('LFXB', 1, None), ('LFXB', 1, 'plan'), ('LFXC', 1, None), ('LFXC', 1, 'plan')], 'every page and every plan sheet is there, none wrote over another', what='sheets3')
+        # a workstation ALREADY touched: a plan sheet that wrote over its page (the state the defect left)
+        doc = pagefile()
+        doc['pages'] = [e for e in doc['pages'] if not (e['aerodrome'] == 'LFXB' and 'drawing' not in e)]
+        with open(os.path.join(d.root, *A.FOLDER, A.NAME), 'wb') as f:
+            f.write(A.serialise(doc))
+        c.eq(sorted(K.on_disk_unread(d.root, '2026-12-14', L.read_manifest(d.root))), ['vac/2026-11-26/AD-2.LFXB.pdf'], 'the chart whose sheet has lost its page is named by the gesture', what='orphan')
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('added')), (True, 1), 'the first « Lire ces cartes » after the correction reads that chart again', what='recover ' + str(got))
+        c.eq(sheets(), [('LFXA', 1, None), ('LFXA', 1, 'plan'), ('LFXB', 1, None), ('LFXB', 1, 'plan'), ('LFXC', 1, None), ('LFXC', 1, 'plan')], 'and the page is back, its sheet kept, with no other gesture', what='recovered')
+        # the bound is the depth of the deepest record plus two, and the writer is held to it
+        deepest = depth(json.loads((Path(d.root) / Path(*L.MANIFEST)).read_bytes()))
+        c.eq(L.MANIFEST_DEPTH, deepest + 2, 'the bound of the reader is the depth of the deepest record the validators allow (the plan of a VAC) plus two: fails when a level is added without it', what='bound')
+        c.ok(depth(pagefile()) <= A.MAX_DEPTH, str(depth(pagefile())), 'the chart file stays under the bound of its reader', what='pages depth')
+        manifest = Path(d.root) / Path(*L.MANIFEST)
+        good = manifest.read_bytes()
+        deep = json.loads(good)
+        node = deep['read']
+        for _ in range(30):
+            node = node.setdefault('x', {})
+        c.eq(L.write_manifest(d.root, deep), False, 'the writer does not write a file that the reader would refuse', what='writer')
+        c.eq(manifest.read_bytes(), good, 'and the file that was there is untouched', what='untouched')
+        manifest.write_bytes(good)
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('added'), len(L.read_manifest(d.root)['read'])), (True, 0, 3), 'the file given back is read whole and nothing is read again', what='given back ' + str(got))
+        # the chart file is refused AFTER a long reading: the reads are KEPT in the file of local sources, the answer is a closed code, and the next pass puts the pages back with nothing read again
+        pagepath = Path(d.root) / Path(*A.FOLDER) / A.NAME
+        fourth = Path(d.root) / 'local' / 'vac' / '2026-11-26' / 'AD-2.LFXD.pdf'
+        fourth.write_bytes(b'%PDF-1.4 invented LFXD')
+        real_append = K._append
+        K._append = lambda *a, **k: False
+        try:
+            asked.clear()
+            got = K.add(d.root, reader, auto, again=True)
+        finally:
+            K._append = real_append
+        c.eq((got.get('ok'), got.get('reason'), got.get('kept')), (False, 'chart-file-kept', 1), 'the chart file refused the new pages: a closed code, and the count of the reads kept', what=str(got))
+        c.eq(len(L.read_manifest(d.root)['read']), 4, 'the reading is NOT thrown away: the four reads are in the file of local sources (red before: nothing was written)', what='kept')
+        asked.clear()
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('added'), asked), (True, 1, []), 'the next pass derives the pages of the chart again from its read, reads no PDF, and succeeds', what='next ' + str(got))
+        c.eq(sorted(set(a for a, _p, _d in sheets())), ['LFXA', 'LFXB', 'LFXC', 'LFXD'], 'its pages are in the chart file', what='listed')
+        c.eq(K.add(d.root, reader, auto, again=True), {'ok': True, 'added': 0, 'failed': 0}, 'and the following pass has nothing to do', what='steady')
+        # the chart file removed (or lost): every read is listed again by the first gesture, once
+        pagepath.unlink()
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('added'), asked), (True, 4, []), 'a chart file that is gone is made again from the reads of the file of local sources, no PDF read', what='made ' + str(got))
+        c.eq(K.add(d.root, reader, auto, again=True), {'ok': True, 'added': 0, 'failed': 0}, 'and then nothing to do', what='steady 2')
+        # the job of a click that fails because a FILE is refused fails the same way again: ONE try, not three (the user's launcher: five jobs in a row)
+        fifth = Path(d.root) / 'local' / 'vac' / '2026-11-26' / 'AD-2.LFXE.pdf'
+        fifth.write_bytes(b'%PDF-1.4 invented LFXE')
+
+        class Failing:
+            starts = 0
+
+            def start(self, set_, verb, args, **kw):
+                Failing.starts += 1
+                return {'ok': True, 'job': 'j1'}
+
+            def view(self, id_):
+                return {'id': id_, 'state': 'done', 'result': {'ok': False, 'reason': 'chart-file-kept'}}
+        failing = Failing()
+        K._WANT.add('vac/2026-11-26/AD-2.LFXE.pdf')
+        K.queue(d.root, lambda: failing, sleep=lambda n: None)
+        c.eq(next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False), True, 'the queue of the clicks ends', what='ends')
+        c.eq(Failing.starts, 1, 'a refused file is tried ONCE by the queue of the clicks (red before: BUILDS = 3 tries, then the next click again)', what='tries')
+    finally:
+        d.close()
+
+
+@case('K2120', 'On the REAL trial launcher (tools/launch.py on a free port, a throw-away data folder, no simulator, no network): a workstation ALREADY TOUCHED by the defect of 18-19 Dec 2026 — the file of local sources 11 levels deep (the plan of a VAC) and a chart file where the '
+      'plan sheet of a VAC has written over its page — RECOVERS at the first « Lire ces cartes » with no other gesture, and the next two succeed too: the page and its sheet are both in the chart file after each, the file of local sources is read back whole '
+      '(the user, 19 Dec 2026: « lecture en boucle, toujours l\'échec »; `chart-file-kept`, `too-deep`)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026): a read of a VAC with its plan must never make the next reads fail or the earlier reads disappear; a station already touched recovers by the gesture it already has; the real launcher, a throw-away folder, invented aerodromes; no request out")
+def k2120(c):
+    import base64
+    import datetime
+    import http.client
+    import tempfile
+    from cases.planches import _trial_launcher, pdf
+    A = _mod()
+    import chart_keep as K
+    import aero_chart_local as L
+    V = _vac_child()
+    cycle = L.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8, 'frame': [30.0, 30.0, 390.0, 330.0], 'blank': [[30.0, 340.0, 390.0, 500.0]]}
+    plan = {'frame': [30.0, 340.0, 390.0, 500.0], 'axes': [{'ends': [{'runway': '17', 'xy': [60.0, 420.0]}, {'runway': '35', 'xy': [300.0, 420.0]}], 'width': 4.0}]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'local' / 'vac' / cycle
+        folder.mkdir(parents=True)
+        sha = {}
+        for icao in ('LFXA', 'LFXC'):
+            body = base64.b64decode(pdf(f'VAC {icao}'))
+            (folder / f'AD-2.{icao}.pdf').write_bytes(body)
+            sha[icao] = hashlib.sha256(body).hexdigest()
+        # the state the defect left, for LFXA: read by the current readers, with its plan (the file is 11 levels deep) ...
+        st = (folder / 'AD-2.LFXA.pdf').stat()
+        row = V.circuits_of({'circuits': [_circuit_row('17', 'MG', 1, sha['LFXA'], id='LFXA:17:MG:auto-p1')]}, 1)
+        row['rows'] = [{**x, 'sha256': sha['LFXA'], 'page': 1} for x in row['rows']]
+        pages = [{'page': 1, 'size': [420.0, 595.0], 'cal': cal, 'plan': plan, 'circuits': row}]
+        read = {'pages': 1, 'boxes': {'1': box}, 'native': {}, 'auto': pages, 'circuitReading': L.epoch_of(pages)}
+        L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': {f'vac/{cycle}/AD-2.LFXA.pdf': {'sha256': sha['LFXA'], 'size': st.st_size, 'mtime': st.st_mtime_ns}}, 'read': {sha['LFXA']: read}})
+        # ... and a chart file with its plan sheet and NOT its page (the sheet wrote over it)
+        base = dict(sha256=sha['LFXA'], page=1, aerodrome='LFXA', genres=['VAC'], title='AD-2.LFXA', titleFrom='file', genreFrom='published', cycle=cycle, bytes=st.st_size)
+        sheet = entry(A, **base, georef=None, drawing='plan', drawingBox=[30.0, 340.0, 390.0, 500.0], why='no-thresholds')
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, [sheet])))
+        c.ok(L.read_manifest(d.root)['read'], str(len(L.read_manifest(d.root)['read'])), 'the premise: the launcher can read the file of local sources, 11 levels deep (red before: refused `too-deep`, no read)', what='premise')
+        proc, port = _trial_launcher(data)
+        hdr = {'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'}
+
+        def call(method, path, body=None):
+            h = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+            h.request(method, path, body=json.dumps(body) if body is not None else None, headers=hdr)
+            r = h.getresponse()
+            return r.status, json.loads(r.read() or b'null')
+
+        def job(verb, args):
+            st_, got = call('POST', '/__setup/regen/job', {'set': 'base', 'verb': verb, 'args': args, 'author': 'TST'})
+            if not isinstance(got, dict) or 'job' not in got:
+                return {'refused': got, 'status': st_}
+            end = time.time() + 170
+            while time.time() < end:
+                v = call('GET', f'/__setup/regen/job?id={got["job"]}')[1]
+                if v.get('state') != 'running':
+                    return v
+                time.sleep(0.5)
+            return {'timeout': True}
+
+        def sheets():
+            return sorted(((e['aerodrome'], e['page'], e.get('drawing')) for e in A.parse((Path(d.root) / Path(*A.FOLDER) / A.NAME).read_bytes())['pages']), key=lambda t: (t[0], t[1], t[2] or ''))
+        try:
+            local = lambda: (lambda r: (r.get('read'), r.get('onDisk'), [(x['icao'], x['why']) for x in r.get('unread') or []]))(job('charts', {'action': 'local'}).get('result') or {})
+            c.eq(local(), (1, 2, [('LFXC', 'unread')]), 'the real launcher reads the file of local sources: LFXA read, LFXC unread', what='premise local')
+            circuits = lambda: (lambda r: (r.get('ok'), [(x['runway'], x['hand']) for x in r.get('rows') or []]))(job('charts', {'action': 'circuits', 'icao': 'LFXA'}).get('result') or {})
+            c.eq(circuits(), (True, [('17', 'MG')]), 'the hands of LFXA are given from the file of local sources, 11 levels deep (red before: `not-read`, the whole file refused)', what='circuits')
+            # the CLICK of the pilot on the chart already on the disk (what the Map does, `AeroDB.openChart`): the real route of the proxy, the queue of the launcher, the job { kept: true }
+            st, got = call('POST', '/__setup/chart-cache/prepare', {'url': f'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_{cycle[8:]}_{K.MONTHS[int(cycle[5:7]) - 1]}_{cycle[:4]}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFXA.pdf'})
+            c.eq((st, got.get('ok'), got.get('kept')), (200, True, 'reading'), 'the click on LFXA is answered `reading` (its page is lost in the chart file) and the job of the click is queued', what=str(got))
+            end = time.time() + 90
+            while time.time() < end and ('LFXA', 1, None) not in sheets():
+                time.sleep(1)
+            c.eq(sheets(), [('LFXA', 1, None), ('LFXA', 1, 'plan')], 'the job of the click SUCCEEDS: the page of LFXA is back in the chart file, with its plan sheet (red before: `chart-file-kept`, the page never comes back)', what='click')
+            steps = []
+            for n in range(3):
+                done = job('charts-build', {'kept': True, 'again': True})
+                res = done.get('result') or {}
+                steps.append((res.get('ok'), res.get('added'), res.get('failed'), res.get('reason')))
+            log = (Path(td) / 'launcher.log').read_text(encoding='utf-8', errors='replace')[-1200:]
+            c.eq(steps, [(True, 1, 0, None), (True, 0, 0, None), (True, 0, 0, None)], 'three « Lire ces cartes » in a row: success, success, success (the first reads LFXC; red before: `chart-file-kept`)', what=str(steps) + ' | ' + log)
+            c.eq(sheets(), [('LFXA', 1, None), ('LFXA', 1, 'plan'), ('LFXC', 1, None)], 'the page AND the plan sheet of LFXA are in the chart file, and the page of LFXC', what='sheets')
+            c.eq(local(), (2, 2, []), 'the real launcher reads the file of local sources whole after the passes: both charts read, none unread', what='local after')
+            import regen_jobs
+            c.eq(regen_jobs.stale_charts(str(data)), False, 'no reading starts again in the background (`keep-fresh`): after the reads the file of local sources is read whole, with the print of the readers of today (Optimisation, 19 Dec 2026: a loop of complete reads of 12 minutes, red before)', what='stale')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+
+
+@case('K2121', 'A file of the reads that the reader REFUSES in its content (the chart file, the file of local sources) is put aside by the job that writes, never erased and never written over: the copy is named `<file>.refuse-<12 hexadecimals of the print of the readers>-<YYYYMMDD>-<n>` '
+      'in the same folder, the new file is read back before it takes its place and the old one comes back if it cannot; a disk error renames nothing; a name already taken gives the next counter; the 4th refusal under the same print and the 13th copy whatever the print '
+      'write NOTHING and answer `aside-full`; forged names are ignored and never opened; the listing stops at its bound; a copy is in no archive, no HTTP answer, no data repository', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation and the ergonomist (19 Dec 2026): nothing is erased, nothing without a way out; a refusal of the CONTENT only; the count of THIS print is three, the ceiling twelve; the copies in no publication root; the pilot is told with closed codes")
+def k2121(c):
+    import re
+    import subprocess
+    import aero_charts as A
+    import chart_keep as K
+    import data_sync as DS
+    import publish_dist as PD
+    L = _local()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import launch as LAUNCH
+    d = Data()
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    asked = []
+
+    def reader(originals, cancelled):
+        asked.append(len(originals))
+        return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): box for s in originals}, 'counts': []}
+    V = _vac_child()
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8, 'frame': [30.0, 30.0, 390.0, 330.0], 'blank': [[30.0, 340.0, 390.0, 500.0]]}
+
+    def auto(vacs, cancelled):
+        out = {}
+        for s in vacs:
+            r = V.circuits_of({'circuits': [_circuit_row('17', 'MG', 1, s, id='LFXB:17:MG:auto-p1')]}, 1)
+            r['rows'] = [{**x, 'sha256': s, 'page': 1} for x in r['rows']]
+            out[s] = [{'page': 1, 'size': [420.0, 595.0], 'cal': cal, 'circuits': r}]
+        return out, []
+    folder = Path(d.root) / Path(*A.FOLDER)
+    mark, day = L.tool_print()[:12], time.strftime('%Y%m%d', time.gmtime())
+    copies = lambda n=None: sorted(x.name for x in folder.iterdir() if '.refuse-' in x.name and (n is None or x.name.startswith(n)))
+    pages_path, man_path = folder / A.NAME, folder / 'local-sources.json'
+    garbage = b'{"not":"a file of this suite"}'
+    try:
+        K._WANT.clear()
+        for icao in ('LFXA', 'LFXB'):
+            path = Path(d.root) / 'local' / 'vac' / '2026-11-26' / f'AD-2.{icao}.pdf'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(f'%PDF-1.4 invented {icao}'.encode())
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got, copies()), ({'ok': True, 'added': 2, 'failed': 0}, []), 'the premise: two charts read, no copy, no note', what='first ' + str(got))
+        pattern = re.compile(r'pages\.json\.refuse-[0-9a-f]{12}-[0-9]{8}-[0-9]{1,3}|local-sources\.json\.refuse-[0-9a-f]{12}-[0-9]{8}-[0-9]{1,3}')
+        # 1. the CONTENT of the file of local sources is refused: a copy, a new file read back, the pages kept
+        man_path.write_bytes(garbage)
+        asked.clear()
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('aside'), asked), (True, ['local-sources'], [2]), 'a refused manifest: the job reads again, says what it put aside (closed names)', what='manifest ' + str(got))
+        names = copies()
+        c.eq((names, bool(pattern.fullmatch(names[0])) if names else None, (folder / names[0]).read_bytes() == garbage if names else None, names[0].endswith(f'-{mark}-{day}-1') if names else None),
+             (names, True, True, True), 'the copy is named by the strict form, in the same folder, byte for byte what was refused', what='copy')
+        c.eq((L.manifest_state(d.root), len(L.read_manifest(d.root)['read'])), ('ok', 2), 'and the new file is read back whole', what='new')
+        # 2. the CONTENT of the chart file is refused: a copy, the pages made again from the reads, nothing read
+        pages_path.write_bytes(garbage)
+        asked.clear()
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('aside'), asked, chart_file_state(K, d.root)), (True, ['pages'], [], 'ok'), 'a refused chart file: put aside, the pages made again from the reads of the manifest, no PDF read', what='pages ' + str(got))
+        c.eq(sorted({e['aerodrome'] for e in A.parse(pages_path.read_bytes())['pages']}), ['LFXA', 'LFXB'], 'both charts have their pages again', what='both')
+        c.eq(K.add(d.root, reader, auto, again=True), {'ok': True, 'added': 0, 'failed': 0}, 'and the following pass has nothing to do and says nothing', what='steady')
+        # 3. a disk error renames nothing: the file is not a plain file
+        before = copies()
+        man_path.unlink()
+        man_path.mkdir()
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got, copies()), ({'ok': False, 'reason': 'disk'}, before), 'a manifest that is not a plain file is a disk error, not a refusal of the content: nothing is renamed, nothing is read', what='io ' + str(got))
+        man_path.rmdir()
+        K.add(d.root, reader, auto, again=True)
+        before = copies()
+        # 4. a failed replacement puts the old file back
+        real = A._replace
+        man_path.write_bytes(garbage)
+        A._replace = lambda temp, target, cancelled: False
+        try:
+            got = K.add(d.root, reader, auto, again=True)
+        finally:
+            A._replace = real
+        c.eq((got.get('ok'), got.get('reason'), man_path.read_bytes() == garbage, copies()), (False, 'disk', True, before), 'the new file could not take its place: the old one is back under its name, no copy stays', what='back ' + str(got))
+        # 5. three refusals under this print, the fourth is refused with a closed code, nothing erased
+        for n in (2, 3):
+            got = K.add(d.root, reader, auto, again=True)
+            man_path.write_bytes(garbage)
+        copies_now = {n: (folder / n).read_bytes() for n in copies()}
+        mans = [n for n in copies() if n.startswith('local-sources')]
+        c.eq(len(mans), 3, 'three copies of the file of local sources under this print (a name already taken gives the next counter)', what=str(mans))
+        asked.clear()
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got, asked, man_path.read_bytes() == garbage, {n: (folder / n).read_bytes() for n in copies()} == copies_now), ({'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT}, [], True, True),
+             'the fourth refusal under the same print: nothing is read, nothing is written, nothing is erased, a closed code with the limit', what='full ' + str(got))
+        c.eq(L.ASIDE_LIMIT, 3, 'the threshold is three', what='limit')
+        # 6. another print of the readers: its own count; the ceiling of twelve whatever the print
+        for n in mans:
+            (folder / n).rename(folder / n.replace(mark, 'e1e1e1e1e1e1'))
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('aside')), (True, ['local-sources']), 'the copies of ANOTHER print do not count: the first copy of this one is made', what='new print ' + str(got))
+        for k in range(2, 12):
+            (folder / f'pages.json.refuse-{k:012x}-{day}-1').write_bytes(b'x')
+        man_path.write_bytes(garbage)
+        total = len([n for n in copies() if n.startswith('local-sources')])
+        c.eq(total, 4, 'four copies of the manifest, whatever their print', what=str(total))
+        for k in range(20, 28):
+            (folder / f'local-sources.json.refuse-{k:012x}-{day}-1').write_bytes(b'x')
+        got = K.add(d.root, reader, auto, again=True)
+        c.eq((got.get('ok'), got.get('reason')), (False, 'aside-full'), 'twelve copies whatever the print: the write is refused, even with a print that has none of its own', what='ceiling ' + str(got))
+        # 7. forged names are ignored and never opened; the listing stops at its bound
+        forged = ['pages.json.refuse-XYZ', 'pages.json.refuse-0123456789ab-2026-1', 'pages.json.refuse-0123456789ab-20261219-1x', 'pages.json.refuse-0123456789ab-20261219-1.json', 'x.pages.json.refuse-0123456789ab-20261219-1']
+        for n in forged:
+            (folder / n).write_bytes(b'x')
+        c.eq(L.aside_counts(str(folder), A.NAME), (1, 11), 'forged names are not counted (only the strict form is: the one copy of this print and the ten of other prints)', what='forged')
+        seen = []
+        real_scandir = os.scandir
+
+        def counting(path):
+            it = real_scandir(path)
+
+            class Wrap:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    it.close()
+
+                def __iter__(self):
+                    for e in it:
+                        seen.append(e.name)
+                        yield e
+            return Wrap()
+        for k in range(1000):
+            (folder / f'filler-{k}.tmp').write_bytes(b'')
+        os.scandir = counting
+        try:
+            L.aside_counts(str(folder), A.NAME)
+        finally:
+            os.scandir = real_scandir
+        c.ok(len(seen) <= L.ASIDE_LIST, str(len(seen)), 'the listing stops at its bound, whatever the number of entries', what='bound')
+        # 7b. « Lire les cartes » (the full build) follows the same rule: its refused chart file is put aside, and at the bound it is left as it is, with a closed code
+        g = Data()
+        try:
+            _tasks_catalogue(A, g, ['one'])
+            A.build(g.root)
+            gf = Path(g.root) / Path(*A.FOLDER)
+            (gf / A.NAME).write_bytes(garbage)
+            r = A.build(g.root)
+            c.eq((r['ok'], r['previous'], len([x for x in gf.iterdir() if x.name.startswith(A.NAME + '.refuse-')])), (True, 'refused', 1), 'the full build puts its refused file aside (a copy) and builds', what='build ' + str(r)[:200])
+            for k in (2, 3):
+                (gf / A.NAME).write_bytes(garbage + bytes([k]))
+                A.build(g.root)
+            (gf / A.NAME).write_bytes(garbage)
+            r = A.build(g.root)
+            c.eq((r.get('ok'), r.get('reason'), r.get('cause'), (gf / A.NAME).read_bytes() == garbage, len([x for x in gf.iterdir() if x.name.startswith(A.NAME + '.refuse-')])), (False, 'aside-full', 'aside-full', True, 3), 'at the bound the full build writes nothing and erases nothing', what='full ' + str(r)[:200])
+        finally:
+            g.close()
+        # 8. a copy is in no archive, no HTTP answer, no data repository
+        name = f'pages.json.refuse-{mark}-{day}-1'
+        c.eq((LAUNCH.hidden(['data', 'local', 'charts', name]), PD.listed('data/local/charts/' + name, PD.named_tools())), (True, False), 'a copy is not served and is not in the delivery archive', what='archive')
+        g = Data()
+        try:
+            git = lambda *a: subprocess.run(['git', *a], cwd=g.root, check=True, capture_output=True)
+            git('init', '-q', '-b', 'main')
+            git('config', 'user.name', 'essai')
+            git('config', 'user.email', 'essai@example.invalid')
+            g.write_bytes(A.FOLDER + (name,), b'x')
+            g.write_bytes(A.FOLDER + ('local-sources.json.refuse-' + mark + '-' + day + '-1',), b'x')
+            c.eq((DS.pool_changes(g.root), DS.outside_changes(g.root)), ([], []), 'and the synchronisation of the data repository never lists it', what='sync')
+        finally:
+            g.close()
+    finally:
+        d.close()
+
+
+def chart_file_state(K, root):
+    return K.chart_file_state(root)
 
 
 @case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '

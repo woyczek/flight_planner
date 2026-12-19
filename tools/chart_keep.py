@@ -385,13 +385,16 @@ def unread(data, today=None):
     day = today or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
     man = L.read_manifest(data)
     tool = L.tool_print()
-    out = []
+    out, orphans = [], None
     for rel, _icao, kind, _title in L.listing(data, day, A.Counts()):
         if rel not in opened and rel not in _WANT:      # a chart that no click copied (put there by « Données » or the eAIP package) is wanted when the pilot opens it now (the user, 19 Dec 2026)
             continue
         f = man['files'].get(rel)
         r = man['read'].get(f['sha256']) if f else None
         good = r is not None and L.current(man, r, tool) and not (rel in _WANT and incomplete(kind, r))      # opened again: a read that lacks a box, a calage or its circuits is read again
+        if good and rel in _WANT and f:      # opened now: a chart read whose plan sheet has lost its page in the chart file is put back (what the defect of 18 Dec 2026 left)
+            orphans = unlisted(data, man, tool) if orphans is None else orphans
+            good = f['sha256'] not in orphans
         if r is not None and not good and rel not in _WANT:      # read by older readers: served as it is, read again when it is opened again (`after`)
             continue
         if not (f and (failed.get(f['sha256']) == tool or good)):
@@ -404,13 +407,48 @@ def on_disk_unread(data, today, man):
     (`incomplete`: the box of a page, the automatic calage and the circuits of a VAC, the calage of a procedure chart: a build that was stopped leaves such reads, and a VAC without them has no hand and no
     track): their paths under data/local/. A chart read by OLDER readers stays for « Mettre à jour » and for its own opening."""
     root, out, tool = os.path.realpath(data), [], L.tool_print()
+    orphans = unlisted(data, man, tool)
     for rel, _icao, kind, _title in L.listing(data, today, A.Counts()):
         f = man['files'].get(rel)
         st = A._lstat_file(L.path_of(data, rel, root), A.MAX_ORIGINAL) if f else None
         r = man['read'].get(f['sha256']) if f is not None and st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None
-        if r is None or L.current(man, r, tool) and incomplete(kind, r):
+        if r is None or L.current(man, r, tool) and incomplete(kind, r) or f is not None and f['sha256'] in orphans:
             out.append(rel)
     return out
+
+
+def unlisted(data, man, tool):
+    """The PDFs that the file of local sources says READ (by the readers of today) and that the chart file does not list as it should: those whose chart file holds the plan sheet of a page and NOT the page (what the
+    defect of 18 Dec 2026 left: the sheet wrote over its page), and those it lists NOT AT ALL (the pages were refused after a long reading, or the file was removed). Such a chart is not read again: its pages are derived again
+    from the read the manifest keeps (`add`). Everything the manifest says read when the chart file is refused in its content (it is put aside at the next write); nothing when it cannot be read at all (a disk error: the check before the reading says it)."""
+    try:
+        target = os.path.join(os.path.realpath(data), *A.FOLDER, A.NAME)
+        try:
+            keys = {A.PLAN.key_of(e) for e in A.parse(A._read_file(target, A.MAX_FILE))['pages']} if A._lstat_file(target, A.MAX_FILE) is not None else set()
+        except A.Refused:
+            keys = set()      # a chart file whose content is refused lists nothing: the next write puts it aside and makes the pages again from the reads
+    except OSError:
+        return set()
+    listed = {k[0] for k in keys}
+    return {k[0] for k in keys if len(k) == 3 and k[:2] not in keys} | {s for s, r in man['read'].items() if s not in listed and L.current(man, r, tool)}
+
+
+def chart_file_state(data):
+    """'absent' | 'ok' | 'refused' (the CONTENT is refused: `parse`) | 'io' (not a plain file, over the bound, a read that fails: not a refusal of the content). Said before a long reading that could not be written."""
+    target = os.path.join(os.path.realpath(data), *A.FOLDER, A.NAME)
+    if not A._chain_ok(data, A.FOLDER):
+        return 'io'
+    if not os.path.lexists(target):
+        return 'absent'
+    try:
+        if A._lstat_file(target, A.MAX_FILE) is None:
+            return 'io'
+        A.parse(A._read_file(target, A.MAX_FILE))
+        return 'ok'
+    except A.Refused:
+        return 'refused'
+    except OSError:
+        return 'io'
 
 
 def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
@@ -419,6 +457,13 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
     counts = A.Counts()
     stamp = A._stamp(now)
     man, tool = L.read_manifest(data), L.tool_print()
+    note = {'aside': [], 'why': None}      # what the writers say: the files put aside, the closed reason of a write that did not happen
+    folder = os.path.join(os.path.realpath(data), *A.FOLDER)
+    states = {'local-sources.json': L.manifest_state(data), A.NAME: chart_file_state(data)}      # said at once, before a long reading that could not be written (and would be lost)
+    if 'io' in states.values():      # a disk error, a folder that is not a folder: nothing is put aside (only a refusal of the CONTENT is)
+        return {'ok': False, 'reason': 'disk'}
+    if any(v == 'refused' and not L.aside_room(folder, n) for n, v in states.items()):      # the third refusal of a file that this launcher wrote is a defect of the suite: nothing more is written, the pilot is told
+        return {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT}
     force = set()
     if again is True:      # « read the charts opened again »: the failures of the clicks are forgotten first, so that they are asked again
         _forgive(data, set(fails(data)) | set(_doc(data)[1]))
@@ -432,6 +477,8 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
             if f and f['sha256'] == again:
                 force.add(again)
                 rels.add(rel)
+    if states[A.NAME] in ('refused', 'absent'):      # a chart file put aside (or never made): the pages of EVERY chart the manifest says read are made again from its reads, nothing is read
+        rels |= {rel for rel, f in man['files'].items() if f['sha256'] in unlisted(data, man, tool)}
     if not rels:
         return {'ok': True, 'added': 0, 'failed': 0}
     rows, files = L.scan(data, stamp[:10], man, counts)
@@ -478,10 +525,13 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
         if s in paths and s in read:
             read[s] = {**read[s], 'auto': pages, 'circuitReading': L.epoch_of(pages) or 0}
     done = {s: read[s] for s in paths if s in read}
-    if done and not _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done)):
-        return {'ok': False, 'reason': 'chart-file-kept'}
+    appended = not done or _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done), note)      # False: the pages were refused, the reads stay (below)
     merged = {**man['read'], **read}      # the reads of older readers that this pass did not read again stay as they were, served and counted « stale »
-    L.write_manifest(data, {'schema': 1, 'tool': man['tool'] if older else tool, 'files': {**man['files'], **mine}, 'read': {s: merged[s] for s in sorted(merged)}, **({'stopped': True} if man.get('stopped') else {})})
+    written = L.write_manifest(data, {'schema': 1, 'tool': man['tool'] if older else tool, 'files': {**man['files'], **mine}, 'read': {s: merged[s] for s in sorted(merged)}, **({'stopped': True} if man.get('stopped') else {})}, note)
+    if not written:      # the reads could not be kept: said (a disk error, or the third refusal of the file), never an « ok »
+        return {'ok': False, 'reason': note['why'] or 'disk', **({'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if note['why'] == 'aside-full' else {})}
+    if not appended:      # the reads are kept in the file of local sources (valid, read back); the chart file is left as it is; the next pass derives the pages again from them (`unlisted`)
+        return {'ok': False, 'reason': note['why'] or 'chart-file-kept', 'kept': len(done), **({'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if note['why'] == 'aside-full' else {})}
     if stopped:
         return {'ok': False, 'cancelled': True}
     failed = [s for s in paths if s not in read]
@@ -506,7 +556,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
             opened, said = _doc(data)
             if opened is not None:
                 _save(data, opened, {**said, **{s: tool for s in failed}})
-    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': _REASON[failed[0]]} if failed and failed[0] in _REASON else {})}
+    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': _REASON[failed[0]]} if failed and failed[0] in _REASON else {}), **({'aside': note['aside']} if note['aside'] else {})}      # `aside`: the files put aside by this job (closed names), said once by the frame
 
 
 def _forgive(data, shas):
@@ -525,20 +575,25 @@ def _forgive(data, shas):
         _REASON.pop(sha, None)
 
 
-def _append(data, rows, read, got, counts, now, new_files, replace=frozenset()):
+def _append(data, rows, read, got, counts, now, new_files, replace=frozenset(), note=None):
     """Add the pages of `rows` to the chart file (made when there is none); a page already listed keeps what it says, only a missing calage is filled. False: the file there cannot be read, or the
-    new one would be refused: it is left as it is."""
+    new one would be refused: it is left as it is. A file there whose CONTENT is refused is put aside (`L.aside`), never erased, and the pages are made again (`note['aside']`; `note['why']`: the closed reason)."""
+    note = note if note is not None else {}
     folder = os.path.join(os.path.realpath(data), *A.FOLDER)
     target = os.path.join(folder, A.NAME)
     if not _folders(os.path.realpath(data), A.FOLDER):
         return False
-    old = None
+    old, refused = None, False
     if os.path.lexists(target):
         try:
             if A._lstat_file(target, A.MAX_FILE) is None:
+                note['why'] = 'disk'
                 return False
             old = A.parse(A._read_file(target, A.MAX_FILE))
-        except (A.Refused, OSError):
+        except A.Refused:
+            refused = True      # the content is refused: the pages are made again from the reads, the old file is put aside below
+        except OSError:
+            note['why'] = 'disk'
             return False
     frames, native, geometry = {}, dict(got.get('native') or {}), dict(got.get('geometry') or {})
     for s, r in read.items():
@@ -548,7 +603,7 @@ def _append(data, rows, read, got, counts, now, new_files, replace=frozenset()):
     local = A.framed(L.entries(rows, read, frames), frames, geometry)
     derived = A.merge([], [], native, counts, local)
     A.sized(data, list(derived.values()), None, {r[0]: r[4] for r in rows})
-    pages = {(e['sha256'], e['page']): dict(e) for e in old['pages']} if old else {}
+    pages = {A.PLAN.key_of(e): dict(e) for e in old['pages']} if old else {}      # a page and its plan sheet are two entries (key_of): by (sha, page) alone the sheet wrote over its page, then took the calage of the page (SOG-0947, 18 Dec 2026)
     added = 0
     for key, e in derived.items():
         if key in pages and key[0] in replace:      # a chart read AGAIN by today's readers: its pages are the new ones, but a calage that the new attempt does not find stays (the file never loses one)
@@ -574,7 +629,7 @@ def _append(data, rows, read, got, counts, now, new_files, replace=frozenset()):
                   'local': {'present': True, 'files': new_files, 'entries': added, 'listed': new_files},
                   'previous': {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}}
     doc = {'schema': A.SCHEMA, 'built': A._stamp(now), 'builder': A.BUILDER, 'nativeReadPages': A.NATIVE_READ_PAGES, 'inputs': inputs, 'refused': old['refused'] if old else counts.listing(),
-           'pages': sorted(pages.values(), key=lambda e: (e['aerodrome'], e['sha256'], e['page']))}
+           'pages': sorted(pages.values(), key=A.PLAN.order_of)}      # the order of the file (a page before its plan sheet): the one `parse` demands, not (aerodrome, sha, page) alone
     temp = None
     try:
         raw = A.serialise(doc)
@@ -582,11 +637,25 @@ def _append(data, rows, read, got, counts, now, new_files, replace=frozenset()):
         fd, temp = tempfile.mkstemp(prefix='.pages-', suffix='.tmp', dir=folder)
         with os.fdopen(fd, 'wb') as f:
             f.write(raw)
+        dest = None
+        if refused:      # the order: the new file is ready and read back (`parse` above); the old one is put aside; the new one takes its place; if that fails, the old one comes back
+            dest, why = L.aside(folder, A.NAME)
+            if why:
+                note['why'] = why
+                return False
         if A._replace(temp, target, None):
             temp = None
+            if dest:
+                note.setdefault('aside', []).append('pages')
             return True
+        if dest:
+            L.unaside(dest, folder, A.NAME)
+        note['why'] = 'disk'
         return False
-    except (A.Refused, OSError):
+    except A.Refused:
+        return False      # the NEW file would be refused: the old one is left as it is
+    except OSError:
+        note['why'] = 'disk'
         return False
     finally:
         _drop(temp)
@@ -739,8 +808,8 @@ def _run(data, jobs, sleep):
             builds += 1
             while (seen := jobs().view(r['job'])).get('state') == 'running':
                 sleep(2)
-            if (seen.get('result') or {}).get('reason') == 'read-failed':
-                builds = BUILDS      # asking again would fail the same way; a new click asks again
+            if (seen.get('result') or {}).get('reason') in ('read-failed', 'chart-file-kept', 'aside-full', 'disk'):
+                builds = BUILDS      # asking again would fail the same way (a file the reader refuses stays so until it is mended): ONE failure, not one per try; a new click asks again
     except Exception:  # noqa: BLE001  (a background convenience: « Lire les cartes » of the Data screen remains)
         with _STATE:
             _QUEUE['thread'] = None

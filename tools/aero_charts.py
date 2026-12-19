@@ -36,7 +36,6 @@ SCHEMA = 1
 BUILDER = 'charts-pages/1'
 FOLDER = ('local', 'charts')
 NAME = 'pages.json'
-REFUSED_NAME = 'pages.json.refused'
 CATALOGUE = ('local', 'aip-replay', 'work', 'chart-catalogue.json')      # the output of tools/chart_catalogue.py (to confirm with the ergonomist)
 CATALOGUE_ROOT = ('local', 'aip-replay')                                   # the folder its rows are relative to (and its inputs-manifest.json)
 REVIEW = ('local', 'chart-review')                                         # the author's batch: index.json, base/, feedback/, sources/<sha256>.pdf
@@ -948,7 +947,7 @@ class HeldIndex(Exception):
 
 
 def _previous(folder, counts_info):
-    """The previous file, read by THE validation function (never the source of a current page); a refused one is renamed `pages.json.refused` (one kept, replaced) and the build goes on."""
+    """The previous file, read by THE validation function (never the source of a current page); a refused one is put aside (`aero_chart_local.aside`: a copy beside it, never erased, never written over; `AsideFull` when the copies are at their bound) and the build goes on."""
     path = os.path.join(folder, NAME)
     try:
         st = os.lstat(path)
@@ -970,14 +969,15 @@ def _previous(folder, counts_info):
         counts_info['entries'] = len(doc['pages'])
         return doc
     counts_info['refused'] = True
-    target = os.path.join(folder, REFUSED_NAME)
     try:
-        if ok:
-            os.replace(path, target)           # one `.refused`, replaced; never read again
+        if ok:      # a copy beside it (`pages.json.refuse-<print>-<day>-<n>`), never read again, never erased; under Windows a rename can fail: the build goes on
+            import aero_chart_local as L
+            if L.aside(folder, NAME)[1] == 'aside-full':
+                raise L.AsideFull
         else:
-            os.remove(path)                    # over 32 MB, a link, a directory...: not read at all, removed (the file only)
+            os.remove(path)      # over 32 MB, a link, a directory...: not read at all, removed (the file only)
     except OSError:
-        pass                                    # under Windows a rename can fail: the build goes on
+        pass
     return None
 
 
@@ -1156,9 +1156,9 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     pinfo = {'present': False, 'entries': 0, 'kept_stale': 0, 'retired': 0, 'refused': False}
     try:
         previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
-    except HeldIndex:
-        L.write_manifest(data, lman_out)      # the reads are kept
-        return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
+    except HeldIndex as e:
+        L.write_manifest(data, lman_out)      # the reads are kept; the third refusal of a file (`AsideFull`) writes and erases nothing else, and is told with a closed code
+        return {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if isinstance(e, L.AsideFull) else {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
     derived = merge(catalogue, framed(review, frames, geometry), native, counts, local)
     if previous:      # what the owner judged survives a new reading of the same PDF
         import charts_verdict
