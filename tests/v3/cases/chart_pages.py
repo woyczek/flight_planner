@@ -10173,6 +10173,58 @@ def k2124(c):
     c.eq((p['state'], p['n'], p['seen']['unplaced'], p['unc']), ('none', 0, 1, [{'sha256': 'a' * 64, 'page': 2, 'drawing': 'plan'}]), 'a track all in the plan\'s box waits for the plan: not drawn, the sheet named (« plan not calibrated »)', what='plan')
 
 
+@case('K2125', 'A VAC of two sheets, the entry routes found on sheet 1 and the circuit found on sheet 2 (a plan without calage under the map of sheet 2): `found()` serves BOTH, in the order of the pages, none stops at the first sheet that has traces; a sheet whose reader answer is « not computed » (read by an old reader) '
+      'gives nothing for itself and takes nothing from the other', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026): why does sheet 2 not pass when sheet 1 does? invented values, no station value")
+def k2125(c):
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    base = {'sha256': 'a' * 64, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD 2 LFXA VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000}
+    pages = [{**base, 'page': 1, 'georef': geo}, {**base, 'page': 2, 'georef': geo}, {**base, 'page': 2, 'drawing': 'plan', 'drawingBox': [15, 120, 365, 245], 'georef': None, 'why': 'no-thresholds'}]
+    meta = lambda r, h: {'runways': [r], 'hands': h, 'phase': 'unknown', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+    answers = {1: {'ok': True, 'state': 'ok', 'traces': [{'id': 'entry-w', 'segments': [[[20, 300], [120, 330]]], 'meta': meta('21', [])}]},
+               2: {'ok': True, 'state': 'ok', 'traces': [{'id': 'circuit-21', 'segments': [[[75, 345], [160, 440], [248, 535]]], 'meta': meta('21', ['MD'])}]}}
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
+              "const pages=" + json.dumps(pages) + ",ans=" + json.dumps(answers) + ";const run=async not2=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:(not2&&b.args.page===2?{ok:true,state:'not-computed',traces:[]}:ans[b.args.page]);"
+              "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.page+':'+t.id),seen:r.seen};};"
+              "(async()=>{process.stdout.write(JSON.stringify({both:await run(false),old2:await run(true)}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    out = json.loads(run.stdout)
+    c.eq((out['both']['state'], out['both']['ids'], out['both']['seen']['unplaced']), ('ok', ['1:entry-w', '2:circuit-21'], 0), 'both sheets are served, in the order of the pages', what='both')
+    c.eq((out['old2']['state'], out['old2']['ids']), ('ok', ['1:entry-w']), 'sheet 2 read by an old reader gives nothing of its own and takes nothing from sheet 1', what='old')
+
+
+@case('K2126', 'A launcher that refuses a second question while it answers one (`busy`) never makes `found()` serve a PARTIAL answer as `ok`: three calibrated pages asked together, the launcher answers one at a time and refuses the others at once: all three are served '
+      '(the refused pages are asked again, one by one, a bounded number of times); a page that stays `busy` makes the whole answer `busy` (nothing served, the Carte asks again), never `ok` with the pages that happened to win', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026, LFRS): the circuit of sheet 2 was lost at random by the order of the pages; `busy` is a failure state, not a half answer; invented values")
+def k2126(c):
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    base = {'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD 2 LFXA VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000, 'georef': geo}
+    pages = [{**base, 'sha256': ch * 64, 'page': n} for ch, n in (('a', 1), ('a', 2), ('b', 1))]
+    meta = {'runways': ['21'], 'hands': ['MD'], 'phase': 'unknown', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
+              "const pages=" + json.dumps(pages) + ",meta=" + json.dumps(meta) + ";"
+              "const run=async stuck=>{let inflight=0,asked=0;const job=async b=>{if(b.args.action==='page')return {ok:true,present:true,built:'2026-12-19T10:00:00Z',pages};asked++;"
+              "if(inflight>0||(stuck&&b.args.sha256==='b'.repeat(64)))return {ok:false,reason:'busy'};inflight++;await new Promise(r=>setTimeout(r,2));inflight--;"
+              "return {ok:true,state:'ok',traces:[{id:'t'+b.args.sha256[0]+b.args.page,segments:[[[75,345],[160,440]]],meta}]};};"
+              "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.id).sort(),asked};};"
+              "(async()=>{process.stdout.write(JSON.stringify({free:await run(false),stuck:await run(true)}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    out = json.loads(run.stdout)
+    c.eq((out['free']['state'], out['free']['ids']), ('ok', ['ta1', 'ta2', 'tb1']), 'the three pages are served although the launcher refuses the questions that overlap', what='free')
+    c.eq((out['stuck']['state'], out['stuck']['ids']), ('busy', []), 'a page that stays busy makes the answer busy, not an ok with the other two', what='stuck')
+    c.ok(out['stuck']['asked'] <= 3 + 3 * 4, out['stuck']['asked'], '<= 15', 'the questions asked again are bounded')
+
+
 @case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '
       'read and calibrated, give their original for each of their pages through `aero_charts.original` (what `chart-original` calls); the same bytes under two names of the manifest are served by the one that is on disk; '
       'a click forgets the questions of the charts already in flight (their answer is the one from before the copy)', 'K', tags=('chart-pages', 'aerodb'), static=True,
@@ -10854,7 +10906,7 @@ def k2032(c):
 
 
 @case('K2033', 'The pages of a VAC are read by the launcher TOGETHER, a few at a time, and served in the order of the pages (Optimisation, 19 Dec 2026, the card of the Map: `vacFound` read the eight pages of a chart one after the other, ~200 ms each, and ended at 999 ms, '
-      'the last question of the card): at most four at once (the pool of the launcher has four children), the answer is the one of a sequential read, in the same order, the refusals and the busy launcher said as before', 'K',
+      'the last question of the card): at most four at once (the pool of the launcher has four children), the answer is the one of a sequential read, in the same order, the refusals said as before, a launcher that stays busy says busy', 'K',
       tags=('chart-pages', 'aerodb'), static=True,
       rule="Optimisation (19 Dec 2026): the pages are independent questions; the order of the answer and the bound MAX_PAGES do not change; at most four at a time; invented data")
 def k2033(c):
@@ -10879,4 +10931,4 @@ def k2033(c):
     c.eq((o['fast']['ids'], o['slow']['ids']), (want, want), 'the tracks come in the order of the pages, whichever question ends first (the slow ones are the first ones here); only the first eight pages (MAX_PAGES)', what='order')
     c.eq((o['fast']['max'], o['slow']['max']), (4, 4), 'at most four questions at once (the four children of the pool), and they ARE asked together', what='parallel')
     c.eq((o['fast']['asked'], o['fast']['state'], o['fast']['seen']['pages']), ([str(i) for i in range(1, 9)], 'ok', 10), 'eight pages asked, in the order of the pages; the answer says the ten pages it saw', what='asked')
-    c.eq((o['busy']['state'], o['busy']['ids']), ('ok', [f't{i}' for i in range(1, 9) if i != 3]), 'a page that the launcher answers busy is left out, the others are served', what='busy')
+    c.eq((o['busy']['state'], o['busy']['ids']), ('busy', []), 'a page that the launcher keeps answering busy (asked again, one by one) makes the answer busy: never an ok without it (K2126)', what='busy')

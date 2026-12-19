@@ -110,6 +110,7 @@
     TOGETHER =
     4, // les pages d'une VAC sont demandées par lots de quatre, ensemble (le bassin du lanceur a quatre enfants : tools/pdf_pool.py MAX_WORKERS), et servies dans l'ordre des pages
     MAX_FOUND = 256,
+    RETRIES = 3, // fois qu'une page refusée `busy` est redemandée, une par une (le lanceur n'analyse qu'une page à la fois)
     ICAO = /^[A-Z0-9]{4,5}$/;
 
   /** Un point de la page (espace utilisateur PDF, cadre 'bl') en [lon, lat] par les quatre coins du calage ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) : interpolation bilinéaire ; null hors de la terre. */
@@ -160,14 +161,20 @@
         plan: 0,
         unplaced: 0
       }; // pourquoi la réponse peut être vide, en entiers fermés : l'écran dit « aucun calage » ou « hors du cadre » au lieu de « rien trouvé »
-    let busy = false;
     const answers = [];
     for (let i = 0; i < pages.length; i += TOGETHER) answers.push(...await Promise.all(pages.slice(i, i + TOGETHER).map(p => read(job, p
       .sha256, p.page, true))));
+    // le lanceur n'analyse qu'une page à la fois et refuse les autres sans attendre (`busy`) : les pages refusées sont redemandées UNE PAR UNE, RETRIES fois au plus ; une page encore refusée
+    // rend la réponse entière `busy` (la Carte redemande) : un `ok` veut toujours dire « complet », jamais les pages qui ont gagné le verrou au hasard
+    for (let n = 0; n < RETRIES && answers.some(a => a.state === 'busy'); n++)
+      for (const [i, p] of pages.entries())
+        if (answers[i].state === 'busy') answers[i] = await read(job, p.sha256, p.page, true);
+    if (answers.some(a => a.state === 'busy')) return {
+      state: 'busy'
+    };
     for (const [i, p] of pages.entries()) {
       const res = answers[i],
         plan = planOf(p);
-      if (res.state === 'busy') busy = true;
       if (res.state === 'refused') return res;
       if (res.state !== 'ok') continue;
       for (const t of res.traces) {
@@ -212,7 +219,7 @@
       seen,
       uncalibrated
     } : {
-      state: busy ? 'busy' : 'none',
+      state: 'none',
       seen,
       uncalibrated
     };
