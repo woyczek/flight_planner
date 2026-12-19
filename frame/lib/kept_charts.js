@@ -1,0 +1,263 @@
+/* L'ÉTAT d'une carte gardée sur ce poste, sa CAUSE et son GESTE : UNE fonction, quatre langues (l'ergonome, 19 déc. 2026 : une carte ouverte est lue et calée tout de suite ; ce qui reste
+   se dit une seule fois, par le même code, sur les trois écrans qui la montrent : Maintenance › Cartes, la ligne « Cartes du poste » de Données, la fiche du terrain de la Carte).
+   Code pur : ni DOM, ni réseau, ni stockage. Le lanceur ne donne JAMAIS un texte, seulement un CODE d'une liste fermée (AeroDB.chartsLocal().unread : reading | no-library | failed | unread ;
+   la file : les causes d'une carte lue sans calage) ; toutes les phrases sont écrites ICI, et un code qui n'est pas de la liste donne null ou « raison inconnue », jamais un texte recopié.
+   Rangs : [fr, en, de, es], comme les textes du cadre (t(row)) ; `{s}` (le terrain et la sorte, que l'appelant écrit avec ses mots de sorte) et `{data}` sont laissés à l'appelant.
+   « no-library » ne recopie pas la phrase : c'est celle de pdf_cause.js (pdfCause), dont le nom de bibliothèque n'est jamais dit.
+
+   API :
+     keptState(entry, o) → null | { state, line, cause, gesture }, pour UNE carte :
+       entry { why: 'reading' | 'no-library' | 'failed' | 'unread', icao, kind, reason? } (une ligne de `unread`) ou entry { uncal: code } (une carte lue, sans calage) ;
+       o { pdf: 'absent' | 'old' | 'new' | null } (pdfReady().cause : la cause de la bibliothèque, hors liste elle n'est pas dite) ;
+       line : le rang de la ligne ({s} à remplir), cause : le rang d'une seconde ligne (la cause de la bibliothèque, ou celle d'une carte non calée) ou null,
+       gesture : { code: 'read' | 'retry' | 'calibrate', label: rang } ou null (un état qui se lève seul, ou dont le geste est celui de la phrase de la bibliothèque) ;
+       entrée mal formée : null, jamais une exception.
+     keptList(local, o) → { items: [{ icao, kind, cycle, why, state }], cut, reading } : les lignes de `unread` d'une réponse de chartsLocal() ; liste absente ou d'une autre forme : vide.
+     keptReadGesture(n, lang) → le rang du geste UNIQUE de la liste (« Lire cette carte » pour une, « Lire ces cartes » pour plusieurs, par le pluriel du cadre).
+     keptCount(local) → le nombre de cartes gardées non lues (lignes + celles que la réponse a coupées) : le MÊME nombre sur chaque écran.
+     uncalCause(code, lang) / uncalWhy(code, lang) → la cause d'une carte lue sans calage, en proposition (« la grille n'a pas assez… ») ou en fragment (« graduations insuffisantes »), null hors liste ;
+       `lang` : 'fr' | 'en' | 'de' | 'es' pour un texte, absent pour le rang. UNCAL : les deux tables, pour les textes de Planches (planches_texts.js). */
+import {
+  plural
+} from './plural.js';
+import {
+  pdfCause,
+  reasonWords
+} from './pdf_cause.js';
+
+/** Les quatre causes d'une carte gardée non lue (AeroDB, chart_unread.js). */
+export const CODES = ['reading', 'no-library', 'failed', 'unread'];
+const LANGS = ['fr', 'en', 'de', 'es'];
+const N = '\u202f'; // l'espace fine insécable avant « : » (le français)
+
+/** Les causes d'une carte LUE sans calage, en fragment (la ligne d'une carte, le cadre de la Carte). */
+const UNCAL_SHORT = {
+  // la même cause que la phrase longue (causes) : la ligne de la file suit le bloc de la fiche
+  // les causes du calage par points nommés (AeroDB, 16 déc. 2026)
+  'points-disagree': ['points discordants', 'points disagree', 'Punkte widersprechen sich', 'puntos discordantes'],
+  'not-to-scale': ['hors échelle', 'not to scale', 'nicht maßstäblich', 'fuera de escala'],
+  // après l'exclusion des points au-delà d'une rupture d'échelle (AeroDB, 18 déc. 2026) : il en reste trop peu
+  'scale-break': ['trop peu de points', 'too few points', 'zu wenige Punkte', 'muy pocos puntos'],
+  'zone-not-read': ['pays non couvert', 'country not covered', 'Land nicht abgedeckt', 'país no cubierto'],
+  'base-unreadable': ['base des points illisible', 'named-point base unreadable', 'Punktebasis unlesbar', 'base de puntos ilegible'],
+  'no-auto': ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
+    'sin georreferenciación automática'
+  ],
+  'no-reference': ['pas de point de référence', 'no reference point', 'kein Referenzpunkt', 'sin punto de referencia'],
+  // AeroDB (16 déc. 2026) : la position du terrain manque à la base, le signe d'une longitude écrite sans E ni W ne peut donc pas être lu
+  'no-position': ['position du terrain inconnue de la base', 'airfield position unknown to the base',
+    'Flugplatzposition der Datenbasis unbekannt',
+    'posición del aeródromo desconocida en la base'
+  ],
+  'few-graduations': ['graduations insuffisantes', 'not enough graduations', 'zu wenige Gradmarken', 'graduaciones insuficientes'],
+  'skewed-graduations': ['graduations non alignées', 'graduations not aligned', 'Gradmarken nicht ausgerichtet',
+    'graduaciones no alineadas'
+  ],
+  // « contradicted » (AeroDB) : les graduations de la grille se contredisent ; mots à valider
+  contradicted: ['graduations contradictoires', 'contradictory graduations', 'widersprüchliche Gradmarken',
+    'graduaciones contradictorias'
+  ],
+  'no-frame': ['cadre non trouvé', 'frame not found', 'Rahmen nicht gefunden', 'marco no encontrado'],
+  // le plan du terrain (AeroDB, 18 déc. 2026) : pas de piste dessinée, ou pas de seuil publié à apparier ; mots à valider par l'ergonome
+  'no-thresholds': ['extrémités de piste introuvables', 'runway ends not found', 'Pistenenden nicht gefunden',
+    'extremos de pista no encontrados'
+  ],
+  'contradicted-plan': ['calage non confirmé', 'calibration not confirmed', 'Kalibrierung nicht bestätigt',
+    'calibración no confirmada'
+  ],
+  // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
+  unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
+  unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
+};
+/** Les mêmes causes en proposition (le bloc de la fiche de Maintenance : « Non calée : {cause}. »). `{data}` : le lien vers Données, à la charge de l'appelant. */
+const UNCAL_LONG = {
+  // calage par points nommés : les mots de l'ergonome (16 déc. 2026)
+  'points-disagree': ['les points nommés de la planche ne s’accordent pas avec la base. La planche n’est peut-être pas à l’échelle',
+    'the named points of the chart do not agree with the base. The chart may not be to scale',
+    'die benannten Punkte des Blatts stimmen nicht mit der Datenbasis überein. Das Blatt ist vielleicht nicht maßstäblich',
+    'los puntos nombrados de la carta no concuerdan con la base. Puede que la carta no esté a escala'
+  ],
+  'not-to-scale': ['la planche se dit hors échelle', 'the chart says it is not to scale',
+    'das Blatt bezeichnet sich als nicht maßstäblich', 'la carta dice que está fuera de escala'
+  ],
+  // les points au-delà d'une rupture d'échelle sont écartés (leurs noms sont dits sur la ligne) et ceux qui restent, d'accord entre eux, sont trop peu : la phrase de
+  // « points-disagree » serait fausse (l'ergonome, 18 déc. 2026)
+  'scale-break': ['trop peu de points nommés restent, une fois écartés ceux qui sont au-delà d’une rupture d’échelle',
+    'too few named points remain once those beyond a scale break are left out',
+    'zu wenige benannte Punkte bleiben, wenn die Punkte hinter einer Maßstabsunterbrechung ausgelassen sind',
+    'quedan muy pocos puntos nombrados una vez descartados los que están más allá de una ruptura de escala'
+  ],
+  'zone-not-read': ['pas de calage par les points nommés pour ce pays', 'no calibration by named points for this country',
+    'keine Kalibrierung über benannte Punkte für dieses Land', 'no hay calibración por puntos nombrados para este país'
+  ],
+  'base-unreadable': ['la base des points nommés est illisible. Mettez la base à jour dans {data} ; si ce message reste, signalez-le',
+    'the named-point base is unreadable. Update the base in {data}; if this message stays, report it',
+    'die Basis der benannten Punkte ist unlesbar. Aktualisieren Sie die Basis in {data}; bleibt diese Meldung, melden Sie sie',
+    'la base de los puntos nombrados es ilegible. Actualice la base en {data}; si este mensaje sigue, comuníquelo'
+  ],
+  // les mots de la Carte (Features : TX.flNoAutoWhy, modules/maps/texts.js), recopiés : la même vérité sur les deux écrans (cas L1418)
+  'no-auto': ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
+    'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
+  ],
+  'no-reference': ['aucun point de référence publié n’a été retrouvé sur la page', 'no published reference point was found on the page',
+    'auf der Seite wurde kein veröffentlichter Referenzpunkt gefunden',
+    'no se ha encontrado en la página ningún punto de referencia publicado'
+  ],
+  'no-position': ['la position du terrain est inconnue de la base : le signe d’une longitude écrite sans E ni W ne peut pas être lu',
+    'the position of the airfield is unknown to the base: the sign of a longitude written without E or W cannot be read',
+    'die Position des Flugplatzes ist der Datenbasis unbekannt: Das Vorzeichen einer Länge ohne E oder W kann nicht gelesen werden',
+    'la posición del aeródromo es desconocida en la base: no se puede leer el signo de una longitud escrita sin E ni W'
+  ],
+  'few-graduations': ['la grille n’a pas assez de graduations lisibles', 'the grid does not have enough readable graduations',
+    'das Gitter hat nicht genug lesbare Gradmarken', 'la cuadrícula no tiene suficientes graduaciones legibles'
+  ],
+  'skewed-graduations': ['les graduations de la grille ne sont pas alignées', 'the grid graduations are not aligned',
+    'die Gradmarken des Gitters sind nicht ausgerichtet', 'las graduaciones de la cuadrícula no están alineadas'
+  ],
+  contradicted: ['les graduations de la grille se contredisent', 'the graduations of the grid contradict each other',
+    'die Gradmarken des Gitters widersprechen sich', 'las graduaciones de la cuadrícula se contradicen'
+  ],
+  'no-frame': ['le cadre de la carte n’a pas été trouvé', 'the chart frame was not found', 'der Kartenrahmen wurde nicht gefunden',
+    'no se ha encontrado el marco de la carta'
+  ],
+  // le plan du terrain (l'ergonome, 18 déc. 2026 : ses mots)
+  'no-thresholds': ['les deux extrémités de piste n’ont pas été trouvées, sur le plan ou dans la base',
+    'the two runway ends were not found, on the plan or in the base',
+    'die beiden Pistenenden wurden im Plan oder in der Datenbasis nicht gefunden',
+    'no se han encontrado los dos extremos de pista, ni en el plano ni en la base'
+  ],
+  // le plan du terrain : le calage sur les extrémités de piste n'est pas confirmé par la barre d'échelle ou la seconde piste (l'ergonome, 18 déc. 2026 : sa phrase en français)
+  'contradicted-plan': ['le calage sur les extrémités de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan',
+    'the calibration on the runway ends does not agree with the scale bar or the second runway of the plan',
+    'die Kalibrierung an den Pistenenden stimmt mit der Maßstabsleiste oder der zweiten Piste des Plans nicht überein',
+    'la calibración con los extremos de pista no concuerda con la barra de escala o la segunda pista del plano'
+  ],
+  unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
+    'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'
+  ],
+  unreadable: ['la page n’a pas pu être lue', 'the page could not be read', 'die Seite konnte nicht gelesen werden',
+    'no se ha podido leer la página'
+  ]
+};
+/** Gèle une table de rangs et chacun de ses rangs : aucun écran ne peut modifier un texte que les autres lisent. */
+const deepFreeze = table => {
+  for (const row of Object.values(table)) Object.freeze(row);
+  return Object.freeze(table);
+};
+export const UNCAL = Object.freeze({
+  short: deepFreeze(UNCAL_SHORT),
+  long: deepFreeze(UNCAL_LONG)
+});
+
+const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+/** Le rang, ou le texte d'une langue de LANGS quand `lang` en est une. */
+const pick = (row, lang) => !row ? null : LANGS.includes(lang) ? row[LANGS.indexOf(lang)] : [...row];
+export const uncalCause = (code, lang) => pick(own(UNCAL_LONG, code), lang);
+export const uncalWhy = (code, lang) => pick(own(UNCAL_SHORT, code), lang);
+
+/** Les phrases de l'état d'une carte non lue (`{s}` : le terrain et la sorte ; `{r}` : la raison de l'échec, remplie ici). */
+const LINE = {
+  reading: [`{s}${N}: lecture en cours.`, '{s}: being read.', '{s}: wird gelesen.',
+    '{s}: se está leyendo.'
+  ], // chaque ligne dit son état, celle qui se lit aussi (l'ergonome, 19 déc. 2026)
+  unread: [`{s}${N}: pas encore lue.`, '{s}: not read yet.', '{s}: noch nicht gelesen.', '{s}: aún sin leer.'],
+  failed: [`{s}${N}: lecture échouée, {r}.`, '{s}: reading failed, {r}.', '{s}: Lesen fehlgeschlagen, {r}.', '{s}: lectura fallida, {r}.']
+};
+/** Les gestes : « Lire cette carte » (une carte jamais tentée : « Réessayer » serait faux), « Réessayer » (après un échec), « Caler à la main ». */
+const GESTURE = {
+  read: ['Lire cette carte', 'Read this chart', 'Diese Karte lesen', 'Leer esta carta'],
+  readMany: ['Lire ces cartes', 'Read these charts', 'Diese Karten lesen', 'Leer estas cartas'],
+  retry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+  calibrate: ['Caler à la main', 'Calibrate by hand', 'Von Hand kalibrieren', 'Calibrar a mano']
+};
+deepFreeze(LINE);
+deepFreeze(GESTURE);
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const ICAO = /^[A-Z0-9]{4,5}$/,
+  KIND = /^[A-Z]{2,6}$/;
+
+/** L'état d'UNE carte gardée : voir l'en-tête. */
+export function keptState(entry, o = {}) {
+  if (!plain(entry)) return null;
+  if (Object.prototype.hasOwnProperty.call(entry, 'uncal')) {
+    const why = uncalWhy(entry.uncal),
+      cause = uncalCause(entry.uncal);
+    return why && cause ? {
+      state: 'uncalibrated',
+      line: why,
+      cause,
+      gesture: {
+        code: 'calibrate',
+        label: [...GESTURE.calibrate]
+      }
+    } : null;
+  }
+  if (!CODES.includes(entry.why) || !ICAO.test(entry.icao) || !KIND.test(entry.kind)) return null;
+  const gesture = code => ({
+    code,
+    label: [...GESTURE[code]]
+  });
+  if (entry.why === 'reading') return {
+    state: 'reading',
+    line: [...LINE.reading],
+    cause: null,
+    gesture: null
+  };
+  if (entry.why === 'failed') {
+    const r = reasonWords(typeof entry.reason === 'string' ? entry.reason : '');
+    return {
+      state: 'failed',
+      line: LINE.failed.map((w, i) => w.replace('{r}', r[i])),
+      cause: null,
+      gesture: gesture('retry')
+    };
+  }
+  if (entry.why === 'no-library') {
+    // la cause de la bibliothèque : celle que pdfReady() donne (absent | old | new) ; une valeur hors de cette liste, ou absente, est lue comme « absent » (la ligne de cause est toujours dite)
+    const c = o && ['absent', 'old', 'new'].includes(o.pdf) ? pdfCause(o.pdf) : pdfCause('absent');
+    return {
+      state: 'no-library',
+      line: [...LINE.unread],
+      cause: c,
+      gesture: null
+    };
+  }
+  return {
+    state: 'unread',
+    line: [...LINE.unread],
+    cause: null,
+    gesture: gesture('read')
+  };
+}
+
+/** Le libellé du geste UNIQUE de la liste des cartes gardées : « Lire cette carte » (une carte à relancer), « Lire ces cartes » (plusieurs), par le pluriel du cadre ; `lang` : 'fr' | 'en' | 'de' | 'es'. → le rang [fr, en, de, es]. */
+export const keptReadGesture = (n, lang) => [...plural(lang, n, [GESTURE.read, GESTURE.readMany])];
+
+/** Les lignes de `unread` d'une réponse de chartsLocal(), chacune avec son état ; une ligne mal formée est écartée, une liste absente ou d'une autre forme donne une liste vide. */
+export function keptList(local, o) {
+  const raw = plain(local) && Array.isArray(local.unread) ? local.unread : [],
+    items = [];
+  for (const x of raw) {
+    const st = keptState(x, o);
+    if (st) items.push({
+      icao: x.icao,
+      kind: x.kind,
+      cycle: typeof x.cycle === 'string' && /^[0-9A-Za-z._-]{1,12}$/.test(x.cycle) ? x.cycle :
+      '', // le cycle est borné : une valeur hors de cette forme n'est pas recopiée
+      why: x.why,
+      state: st
+    });
+  }
+  const cut = plain(local) && Number.isInteger(local.unreadCut) && local.unreadCut > 0 && local.unreadCut <= 1e6 ? local.unreadCut : 0;
+  return {
+    items,
+    cut,
+    reading: items.some(i => i.why === 'reading')
+  };
+}
+
+/** Le nombre de cartes gardées non lues : le même sur chaque écran. */
+export const keptCount = local => {
+  const l = keptList(local);
+  return l.items.length + l.cut;
+};

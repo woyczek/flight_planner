@@ -465,7 +465,7 @@ export function createPane(host, {
       };
     }
     if (r.error) {
-      say(t(r.noBox ? TXP.notMeasured : TXP.plateBad));
+      say(r.noBox ? '' : t(TXP.plateBad)); // une page sans boîte est relue à son ouverture : l'écran dit la lecture, pas une phrase ici
       gl.hidden = true;
       return {
         ok: false,

@@ -55,6 +55,9 @@ export function pdfCause(code) {
   return !c ? null : code === 'new' ? [...c] : c.map((w, i) => `${w} ${GESTURE[i]}`);
 }
 
+/** La raison d'un échec de lecture, en rang [fr, en, de, es], d'après un code fermé de REASON ; « raison inconnue » pour tout autre (jamais le texte d'un enfant). */
+export const reasonWords = code => [...(own(REASON, code) || REASON.unknown)];
+
 /** Ce que dit l'aperçu d'une page quand il n'est pas possible : les trois causes disent ce que dit pdfCause ; toute autre raison : « Aperçu impossible : » et la phrase fixe de son code,
  *  « raison inconnue » pour un code qui n'est pas de la liste. */
 export function previewReason(code) {

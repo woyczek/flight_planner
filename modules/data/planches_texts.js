@@ -1,5 +1,8 @@
 // V3 data — textes de Maintenance › Cartes, volet « Planches » : [fr, en, de, es] (CLAUDE.md : quatre langues, à l'écriture).
 // {clé} est remplacée par planches_model.fill ; les accords sont écrits en deux textes (un / plusieurs).
+import {
+  UNCAL
+} from '../../frame/lib/kept_charts.js'; // les causes d'une carte lue sans calage : une seule table, lue aussi par la Carte
 export const TXP = {
   title: ['Cartes', 'Charts', 'Karten', 'Cartas'],
   // la file
@@ -53,44 +56,7 @@ export const TXP = {
     // le calage du plan du terrain (AeroDB, SPEC § 5 octies) : deux extrémités de piste de la base appariées à celles du trait de piste du plan
     runway: ['extrémités de piste', 'runway ends', 'Pistenenden', 'extremos de pista']
   },
-  causesShort: {
-    // la même cause que la phrase longue (causes) : la ligne de la file suit le bloc de la fiche
-    // les causes du calage par points nommés (AeroDB, 16 déc. 2026)
-    'points-disagree': ['points discordants', 'points disagree', 'Punkte widersprechen sich', 'puntos discordantes'],
-    'not-to-scale': ['hors échelle', 'not to scale', 'nicht maßstäblich', 'fuera de escala'],
-    // après l'exclusion des points au-delà d'une rupture d'échelle (AeroDB, 18 déc. 2026) : il en reste trop peu
-    'scale-break': ['trop peu de points', 'too few points', 'zu wenige Punkte', 'muy pocos puntos'],
-    'zone-not-read': ['pays non couvert', 'country not covered', 'Land nicht abgedeckt', 'país no cubierto'],
-    'base-unreadable': ['base des points illisible', 'named-point base unreadable', 'Punktebasis unlesbar', 'base de puntos ilegible'],
-    'no-auto': ['pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung',
-      'sin georreferenciación automática'
-    ],
-    'no-reference': ['pas de point de référence', 'no reference point', 'kein Referenzpunkt', 'sin punto de referencia'],
-    // AeroDB (16 déc. 2026) : la position du terrain manque à la base, le signe d'une longitude écrite sans E ni W ne peut donc pas être lu
-    'no-position': ['position du terrain inconnue de la base', 'airfield position unknown to the base',
-      'Flugplatzposition der Datenbasis unbekannt',
-      'posición del aeródromo desconocida en la base'
-    ],
-    'few-graduations': ['graduations insuffisantes', 'not enough graduations', 'zu wenige Gradmarken', 'graduaciones insuficientes'],
-    'skewed-graduations': ['graduations non alignées', 'graduations not aligned', 'Gradmarken nicht ausgerichtet',
-      'graduaciones no alineadas'
-    ],
-    // « contradicted » (AeroDB) : les graduations de la grille se contredisent ; mots à valider
-    contradicted: ['graduations contradictoires', 'contradictory graduations', 'widersprüchliche Gradmarken',
-      'graduaciones contradictorias'
-    ],
-    'no-frame': ['cadre non trouvé', 'frame not found', 'Rahmen nicht gefunden', 'marco no encontrado'],
-    // le plan du terrain (AeroDB, 18 déc. 2026) : pas de piste dessinée, ou pas de seuil publié à apparier ; mots à valider par l'ergonome
-    'no-thresholds': ['extrémités de piste introuvables', 'runway ends not found', 'Pistenenden nicht gefunden',
-      'extremos de pista no encontrados'
-    ],
-    'contradicted-plan': ['calage non confirmé', 'calibration not confirmed', 'Kalibrierung nicht bestätigt',
-      'calibración no confirmada'
-    ],
-    // une page non calée sans aucune cause : la lecture des cartes ne l'a pas lue sur ce poste (état normal, gris)
-    unread: ['pas lue', 'not read', 'nicht gelesen', 'no leída'],
-    unreadable: ['page illisible', 'unreadable page', 'Seite nicht lesbar', 'página ilegible']
-  },
+  causesShort: UNCAL.short,
   wordReissued: ['rééditée', 'reissued', 'neu aufgelegt', 'reeditada'],
   wordNotMap: ['pas un plan', 'not a map', 'kein Plan', 'no es un plano'],
   // la pastille d'état à côté du titre
@@ -178,75 +144,7 @@ export const TXP = {
     'Página apartada: no es un plano.'
   ],
   uncalibrated: ['Non calée : {why}.', 'Not calibrated: {why}.', 'Nicht kalibriert: {why}.', 'Sin calibrar: {why}.'],
-  causes: {
-    // calage par points nommés : les mots de l'ergonome (16 déc. 2026)
-    'points-disagree': ['les points nommés de la planche ne s’accordent pas avec la base. La planche n’est peut-être pas à l’échelle',
-      'the named points of the chart do not agree with the base. The chart may not be to scale',
-      'die benannten Punkte des Blatts stimmen nicht mit der Datenbasis überein. Das Blatt ist vielleicht nicht maßstäblich',
-      'los puntos nombrados de la carta no concuerdan con la base. Puede que la carta no esté a escala'
-    ],
-    'not-to-scale': ['la planche se dit hors échelle', 'the chart says it is not to scale',
-      'das Blatt bezeichnet sich als nicht maßstäblich', 'la carta dice que está fuera de escala'
-    ],
-    // les points au-delà d'une rupture d'échelle sont écartés (leurs noms sont dits sur la ligne) et ceux qui restent, d'accord entre eux, sont trop peu : la phrase de
-    // « points-disagree » serait fausse (l'ergonome, 18 déc. 2026)
-    'scale-break': ['trop peu de points nommés restent, une fois écartés ceux qui sont au-delà d’une rupture d’échelle',
-      'too few named points remain once those beyond a scale break are left out',
-      'zu wenige benannte Punkte bleiben, wenn die Punkte hinter einer Maßstabsunterbrechung ausgelassen sind',
-      'quedan muy pocos puntos nombrados una vez descartados los que están más allá de una ruptura de escala'
-    ],
-    'zone-not-read': ['pas de calage par les points nommés pour ce pays', 'no calibration by named points for this country',
-      'keine Kalibrierung über benannte Punkte für dieses Land', 'no hay calibración por puntos nombrados para este país'
-    ],
-    'base-unreadable': ['la base des points nommés est illisible. Mettez la base à jour dans {data} ; si ce message reste, signalez-le',
-      'the named-point base is unreadable. Update the base in {data}; if this message stays, report it',
-      'die Basis der benannten Punkte ist unlesbar. Aktualisieren Sie die Basis in {data}; bleibt diese Meldung, melden Sie sie',
-      'la base de los puntos nombrados es ilegible. Actualice la base en {data}; si este mensaje sigue, comuníquelo'
-    ],
-    // les mots de la Carte (Features : TX.flNoAutoWhy, modules/maps/texts.js), recopiés : la même vérité sur les deux écrans (cas L1418)
-    'no-auto': ['pas de calage automatique pour ce genre de carte', 'no automatic georeferencing for this kind of chart',
-      'keine automatische Georeferenzierung für diese Kartenart', 'sin georreferenciación automática para este tipo de carta'
-    ],
-    'no-reference': ['aucun point de référence publié n’a été retrouvé sur la page', 'no published reference point was found on the page',
-      'auf der Seite wurde kein veröffentlichter Referenzpunkt gefunden',
-      'no se ha encontrado en la página ningún punto de referencia publicado'
-    ],
-    'no-position': ['la position du terrain est inconnue de la base : le signe d’une longitude écrite sans E ni W ne peut pas être lu',
-      'the position of the airfield is unknown to the base: the sign of a longitude written without E or W cannot be read',
-      'die Position des Flugplatzes ist der Datenbasis unbekannt: Das Vorzeichen einer Länge ohne E oder W kann nicht gelesen werden',
-      'la posición del aeródromo es desconocida en la base: no se puede leer el signo de una longitud escrita sin E ni W'
-    ],
-    'few-graduations': ['la grille n’a pas assez de graduations lisibles', 'the grid does not have enough readable graduations',
-      'das Gitter hat nicht genug lesbare Gradmarken', 'la cuadrícula no tiene suficientes graduaciones legibles'
-    ],
-    'skewed-graduations': ['les graduations de la grille ne sont pas alignées', 'the grid graduations are not aligned',
-      'die Gradmarken des Gitters sind nicht ausgerichtet', 'las graduaciones de la cuadrícula no están alineadas'
-    ],
-    contradicted: ['les graduations de la grille se contredisent', 'the graduations of the grid contradict each other',
-      'die Gradmarken des Gitters widersprechen sich', 'las graduaciones de la cuadrícula se contradicen'
-    ],
-    'no-frame': ['le cadre de la carte n’a pas été trouvé', 'the chart frame was not found', 'der Kartenrahmen wurde nicht gefunden',
-      'no se ha encontrado el marco de la carta'
-    ],
-    // le plan du terrain (l'ergonome, 18 déc. 2026 : ses mots)
-    'no-thresholds': ['les deux extrémités de piste n’ont pas été trouvées, sur le plan ou dans la base',
-      'the two runway ends were not found, on the plan or in the base',
-      'die beiden Pistenenden wurden im Plan oder in der Datenbasis nicht gefunden',
-      'no se han encontrado los dos extremos de pista, ni en el plano ni en la base'
-    ],
-    // le plan du terrain : le calage sur les extrémités de piste n'est pas confirmé par la barre d'échelle ou la seconde piste (l'ergonome, 18 déc. 2026 : sa phrase en français)
-    'contradicted-plan': ['le calage sur les extrémités de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan',
-      'the calibration on the runway ends does not agree with the scale bar or the second runway of the plan',
-      'die Kalibrierung an den Pistenenden stimmt mit der Maßstabsleiste oder der zweiten Piste des Plans nicht überein',
-      'la calibración con los extremos de pista no concuerda con la barra de escala o la segunda pista del plano'
-    ],
-    unread: ['cette page n’a pas été lue sur ce poste', 'this page has not been read on this computer',
-      'diese Seite wurde auf diesem Rechner nicht gelesen', 'esta página no se ha leído en este equipo'
-    ],
-    unreadable: ['la page n’a pas pu être lue', 'the page could not be read', 'die Seite konnte nicht gelesen werden',
-      'no se ha podido leer la página'
-    ]
-  },
+  causes: UNCAL.long,
   nogrid: ['Sans grille : à caler à la main si c’est un plan.', 'No grid: calibrate by hand if it is a map.',
     'Ohne Gitter: Von Hand kalibrieren, wenn es ein Plan ist.', 'Sin cuadrícula: calibre a mano si es un plano.'
   ],
@@ -711,11 +609,35 @@ export const TXP = {
   // refus et états : jamais muets
   reading: ['Lecture des cartes…', 'Reading the charts…', 'Karten werden gelesen…', 'Leyendo las cartas…'],
   // « Lire les cartes » : le geste de Données › Procédures ; {go} est le lien vers ce panneau (?app=maintenance#data?source=charts), jamais une parenthèse
-  absent: ['Aucune carte lue sur ce poste : lancez « Lire les cartes » dans {go}.',
-    'No chart read on this computer: run “Read the charts” in {go}.',
-    'Auf diesem Rechner wurde keine Karte gelesen: Starten Sie „Karten lesen“ in {go}.',
-    'No se ha leído ninguna carta en este ordenador: inicie «Leer las cartas» en {go}.'
-  ],
+  // les cartes gardées sur ce poste et pas encore lues (l'ergonome, 19 déc. 2026) : jamais « lancez Lire les cartes » pour une carte cliquée, elle est lue tout de suite
+  kept: {
+    one: ['{n} carte sur ce poste, pas encore lue.', '{n} chart on this computer, not read yet.',
+      '{n} Karte auf diesem Rechner, noch nicht gelesen.',
+      '{n} carta en este equipo, aún sin leer.'
+    ],
+    many: ['{n} cartes sur ce poste ; aucune n’est encore lue.', '{n} charts on this computer; none has been read yet.',
+      '{n} Karten auf diesem Rechner; keine wurde bisher gelesen.', '{n} cartas en este equipo; ninguna se ha leído aún.'
+    ],
+    moreOne: ['{n} autre carte du poste pas encore lue.', '{n} other chart of this computer not read yet.',
+      '{n} weitere Karte dieses Rechners noch nicht gelesen.', '{n} otra carta de este equipo aún sin leer.'
+    ],
+    moreMany: ['{n} autres cartes du poste pas encore lues.', '{n} other charts of this computer not read yet.',
+      '{n} weitere Karten dieses Rechners noch nicht gelesen.', '{n} otras cartas de este equipo aún sin leer.'
+    ],
+    none: ['Aucune carte sur ce poste. Ouvrez-en une depuis la Carte : elle est gardée et lue tout de suite.',
+      'No chart on this computer. Open one from the Map: it is kept and read right away.',
+      'Keine Karte auf diesem Rechner. Öffnen Sie eine in der Karte: Sie wird sofort gespeichert und gelesen.',
+      'Ninguna carta en este equipo. Abra una desde el Mapa: se guarda y se lee enseguida.'
+    ],
+    // la relecture d'une carte sans boîte quand le lanceur finit un autre travail (l'ergonome, 19 déc. 2026 : ses mots)
+    waiting: ['Le lanceur finit un autre travail\u202f: cette carte sera lue ensuite.',
+      'The launcher is finishing another job: this chart will be read afterwards.',
+      'Der Launcher beendet noch eine andere Aufgabe: Diese Karte wird danach gelesen.',
+      'El lanzador está terminando otro trabajo: esta carta se leerá después.'
+    ],
+    openMap: ['Ouvrir la Carte', 'Open the Map', 'Karte öffnen', 'Abrir el Mapa'],
+    cut: ['et {n} autres', 'and {n} more', 'und {n} weitere', 'y {n} más']
+  },
   // la lecture des cartes de ce poste tourne (AeroDB.chartsLocal().reading) : les mots de la Carte (TX.adChReading de modules/maps/texts.js), recopiés (cas L1423)
   absentReading: ['Lecture des cartes de ce poste en cours.', 'The charts of this workstation are being read.',
     'Die Karten dieses Rechners werden gelesen.',
@@ -812,12 +734,6 @@ export const TXP = {
     'Siguen a la carta: muestran la lectura, no la calibración.'
   ],
   plateReading: ['Lecture de la planche…', 'Reading the chart…', 'Blatt wird gelesen…', 'Leyendo la carta…'],
-  // une carte sans `box` (la page n'a pas été mesurée) : une phrase vraie, distincte de « illisible » (une page qui ne se lit vraiment pas)
-  notMeasured: ['Cette page n’a pas été mesurée : elle ne peut pas être calée à la main.',
-    'This page has not been measured: it cannot be calibrated by hand.',
-    'Diese Seite wurde nicht vermessen: Sie kann nicht von Hand kalibriert werden.',
-    'Esta página no se ha medido: no se puede calibrar a mano.'
-  ],
   // des cartes que le contrôle de la file a écartées (`cardsDropped` d'AeroDB) : leur calage est illisible
   droppedOne: ['{n} carte écartée de la file : son calage est illisible.',
     '{n} chart left out of the queue: its calibration is unreadable.',

@@ -21,6 +21,7 @@ Rules covered
 import base64
 import json
 import math
+import os
 import re
 import urllib.parse
 
@@ -107,6 +108,12 @@ def _stub(cfg):
     const today = sessionStorage.getItem('pl-today');
     if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
     A.chartsLocal = async () => cfg.local || { state: 'ok', reading: false, aerodromes: {} };
+    // the gesture that starts the reads of the kept charts again, and the cause of the PDF reading (a case gives `retry` and `pdfReady`)
+    A.chartsRetry = async o => { (cfg.retried = cfg.retried || []).push(o && o.sha256 ? o.sha256 : 'all'); if (cfg.retryDelay) await new Promise(r => setTimeout(r, cfg.retryDelay));
+      if (o && o.signal && o.signal.aborted) return { state: 'aborted' };
+      if (o && o.sha256 && cfg.boxAfter && cfg.boxAfter[o.sha256]) for (const x of cfg.cards) if (x.sha256 === o.sha256) x.box = cfg.boxAfter[o.sha256];
+      return cfg.retry || { state: 'ok', added: 1, failed: 0 } };
+    A.pdfReady = async () => cfg.pdfReady || { state: 'ok', ready: true, cause: null };
     // `links` (SOG-0954): the procedures the index ties to a page, for the airfields ASKED; without a table in the case, every procedure of the aid of its kind is tied
     const tied = c => cfg.links ? (cfg.links[key(c)] || []) : (((cfg.aids || {}).procs || {})[({ SID: 'SID', STAR: 'STAR', IAC: 'APP' })[c.kind]] || []).map(p => ({ id: p.id, by: ['name'] }));
     A.chartQueue = async o => { window.__pl = window.__pl || {}; (window.__pl.queueAsked = window.__pl.queueAsked || []).push(JSON.stringify(o || {}));
@@ -494,7 +501,7 @@ def l1403(c):
     c.page.add_init_script("window.__plState = 1")
     c.js("window.__pl.queue = { state: 'absent' }; window.__pl.refuse = 'changed'")
     c.tap('[data-planches] [data-gesture=good]')
-    c.until("/Aucune carte lue/.test(document.querySelector('[data-planches]').textContent)", what='a chart that changed: the list is read again, and there is none')
+    c.until("/Aucune carte sur ce poste/.test(document.querySelector('[data-planches]').textContent)", what='a chart that changed: the list is read again, and there is none')
     _shot(c, 'L1403_vide')
     # today's computer: a launcher that serves no queue yet, then a queue without the verb of the verdicts
     c.js("sessionStorage.setItem('pl-today', 'queue')")
@@ -988,39 +995,67 @@ def l1412(c):
     c.eq(c.js("document.querySelector('[data-planches] [data-side] .pl-fact span').textContent"), 'Position initiale\u202f: la planche au centre du terrain', 'the starting position is named, not « Départ »')
 
 
-@case('L1413', 'Cartes: a card without `box` says a true sentence (« Cette page n’a pas été mesurée : elle ne peut pas être calée à la main. »), once, in the drawing zone, with no « Caler à la main », never « Planche illisible »; a page that really cannot be read keeps « Planche illisible »',
+@case('L1413', 'Cartes: a card without `box` is read again when the pilot opens it (AeroDB.chartsRetry({ sha256 }), once, never by a timer): « Lecture des cartes… », then « Le lanceur finit un autre travail : cette carte sera lue ensuite. » when it lasts, then the plate with its box and « Caler à la main »; a reading that fails says its cause with « Réessayer » and is NOT read again when the card is opened again; « Cette page n’a pas été mesurée » is said no more',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
-      rule='the ergonomist’s words of 15 Dec 2026')
+      rule='the ergonomist of 19 Dec 2026 and Sécurisation: opening a page is reading it again; one chart per click, a failure waits for « Réessayer »')
 def l1413(c):
+    reading = {'fr': 'Lecture des cartes…', 'en': 'Reading the charts…', 'de': 'Karten werden gelesen…', 'es': 'Leyendo las cartas…'}[c.lang]
+    waiting = {'fr': 'Le lanceur finit un autre travail\u202f: cette carte sera lue ensuite.', 'en': 'The launcher is finishing another job: this chart will be read afterwards.',
+               'de': 'Der Launcher beendet noch eine andere Aufgabe: Diese Karte wird danach gelesen.', 'es': 'El lanzador está terminando otro trabajo: esta carta se leerá después.'}[c.lang]
+    retry = {'fr': 'Réessayer', 'en': 'Try again', 'de': 'Erneut versuchen', 'es': 'Reintentar'}[c.lang]
+    failed = {'fr': 'lecture échouée, raison inconnue.', 'en': 'reading failed, unknown reason.', 'de': 'Lesen fehlgeschlagen, Grund unbekannt.', 'es': 'lectura fallida, motivo desconocido.'}[c.lang]
     cs = cards()
+    box = next(x['box'] for x in cs if x.get('box'))
     for x in cs:
         if x['sha256'] == SHA['star']:
             x.pop('box', None)
-    _open(c, cards=cs)
+    star = f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'
+    # the launcher is busy for a while, then reads the chart: the sentence of the reading, then of the wait, then the plate
+    _open(c, cards=cs, boxAfter={SHA['star']: box}, retryDelay=4500, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
     c.tap('[data-planches] [data-chip=uncalibrated]')
-    c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
-    c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the line of fact of the STAR')
-    c.until("!!document.querySelector('[data-planches] [data-msg]')", what='the sentence in the drawing zone')
-    want = {'fr': 'Cette page n’a pas été mesurée\u202f: elle ne peut pas être calée à la main.',
-            'en': 'This page has not been measured: it cannot be calibrated by hand.',
-            'de': 'Diese Seite wurde nicht vermessen: Sie kann nicht von Hand kalibriert werden.',
-            'es': 'Esta página no se ha medido: no se puede calibrar a mano.'}[c.lang]
-    c.eq(c.text('[data-planches] [data-msg]'), want, 'in the drawing zone')
-    c.eq(c.count('[data-planches] [data-why]'), 0, 'and ONCE: nothing under the gestures')
-    c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, '« Caler à la main » is not drawn at all, not even switched off (no prerequisite the pilot can lift)')
-    c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=notAMap]').disabled"), 'enabled', '« Ce n’est pas un plan » stays active: it asks for no measure')
-    c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=pass]').disabled"), 'enabled', '« Passer » stays active')
-    # the state block of a chart with no calibration of the publisher: grey (a normal state), and the words of the Map
-    c.eq(c.js("document.querySelector('[data-planches] .pl-fact').dataset.tone"), 'mute', 'the block of state is grey')
-    fact = {'fr': 'Non calée\u202f: pas de calage automatique pour ce genre de carte.', 'en': 'Not calibrated: no automatic georeferencing for this kind of chart.',
-            'de': 'Nicht kalibriert: keine automatische Georeferenzierung für diese Kartenart.', 'es': 'Sin calibrar: sin georreferenciación automática para este tipo de carta.'}[c.lang]
-    c.eq(c.js("document.querySelector('[data-planches] .pl-fact strong').textContent"), fact, 'the state, with the truth of the Map')
-    sub = {'fr': 'La Carte ne la superpose pas tant qu’elle n’est pas calée.', 'en': 'The Map does not overlay it until it is calibrated.',
-           'de': 'Die Karte legt sie erst auf, wenn sie kalibriert ist.', 'es': 'El Mapa no la superpone hasta que esté calibrada.'}[c.lang]
-    c.eq(c.js("document.querySelector('[data-planches] .pl-fact span').textContent"), sub, 'the sub-line of a chart that is not calibrated')
-    short = {'fr': 'pas de calage automatique', 'en': 'no automatic georeferencing', 'de': 'keine automatische Georeferenzierung', 'es': 'sin georreferenciación automática'}[c.lang]
-    c.ok(short in c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'), c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'), 'the short line of the queue follows the block')
-    c.ok('Planche illisible' not in c.js("document.body.textContent") and 'Unreadable chart' not in c.js("document.body.textContent"), 'no-illegible', 'never « illisible » for a page that was not measured')
+    c.tap(star)
+    c.until("!!document.querySelector('[data-planches] [data-msg]:not([hidden])')", what='the sentence of the reading')
+    c.eq(c.text('[data-planches] [data-msg]'), reading, 'a page without a box is read again: « Lecture des cartes… », said ONCE, in the drawing zone where the chart will appear (not under the gestures, which are under the screen at 390)')
+    # no verdict on a page that is not seen: « Ce n'est pas un plan » is off (like the other gestures that judge), « Passer » stays; the block of state is dimmed while it is read
+    c.ok(c.js("document.querySelector('[data-planches] [data-gesture=notAMap]').disabled"), 'disabled', '« Ce n’est pas un plan » is off while the page is read: a verdict asks for the drawing')
+    c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=pass]').disabled"), 'enabled', '« Passer » stays lit')
+    c.ok(c.js("document.querySelector('[data-planches] .pl-fact').classList.contains('pl-dim')"), 'dim', 'the block of the old state is dimmed while the page is read')
+    _shot(c, 'L1413_lecture')
+    c.until("/autre|another|andere|otro/.test(document.querySelector('[data-planches] [data-msg]')?.textContent || '')", what='the wait is said', timeout=8000)
+    c.eq(c.text('[data-planches] [data-msg]'), waiting, 'it lasts: the true state, said in the words of the ergonomist')
+    _shot(c, 'L1413_attente')
+    c.until("!document.querySelector('[data-planches] [data-msg]:not([hidden])') && !!document.querySelector('[data-planches] [data-gesture=byHand]')", what='the page is measured: its plate and « Caler à la main »', timeout=20000)
+    c.eq(c.js('window.__pl.retried'), [SHA['star']], 'ONE read, of this chart only (its sha256), asked once')
+    _shot(c, 'L1413_apres_lecture')
+    c.eq(c.js("[...document.body.textContent.matchAll(/pas été mesurée|not been measured/g)].length"), 0, 'the sentence « page not measured » is said no more')
+    # a read that fails: its cause, « Réessayer », and the card is not read again when it is opened again
+    cs2 = cards()
+    for x in cs2:
+        if x['sha256'] == SHA['star']:
+            x.pop('box', None)
+    _open(c, cards=cs2, retry={'state': 'refused', 'reason': 'x'}, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(star)
+    c.until("!!document.querySelector('[data-planches] [data-again-retry]')", what='the failure is said with « Réessayer »')
+    c.ok(c.js("document.querySelector('[data-planches] [data-msg]').firstChild.textContent").endswith(failed), c.text('[data-planches] [data-msg]'), 'the failure and its cause')
+    c.eq(c.count('[data-planches] [data-msg] [data-again-retry]'), 1, '« Réessayer » is in the drawing zone, under the sentence: the cause and its exit together, in view at 390')
+    c.eq(c.text('[data-planches] [data-again-retry]'), retry, 'the gesture')
+    c.ok(c.js("document.querySelector('[data-planches] [data-gesture=notAMap]').disabled && !document.querySelector('[data-planches] [data-gesture=pass]').disabled"), 'off/on', 'after a failure: no verdict on a page that is not seen, « Passer » stays')
+    _shot(c, 'L1413_echec')
+    c.eq(c.js('window.__pl.retried'), [SHA['star']], 'one read so far')
+    if c.width <= 760:      # the list is hidden behind the card at 390
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=pending]')
+    c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LFXA"]')
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(star)
+    c.until("!!document.querySelector('[data-planches] [data-again-retry]')", what='the failure is still said')
+    c.eq(c.js('window.__pl.retried'), [SHA['star']], 'a card whose last read failed is NOT read again when it is opened again')
+    c.tap('[data-planches] [data-again-retry]')
+    c.until("window.__pl.retried.length === 2", what='« Réessayer » reads it again')
+    c.check_errors()
 
 
 @case('L1414', 'Cartes: charts left out of the queue by the check are said in one line (« n cartes écartées de la file : leur calage est illisible. »), one and several, in four languages',
@@ -1116,13 +1151,15 @@ def l1419(c):
       rule='the ergonomist’s words of 16 Dec 2026: the path is a link to the panel, not a parenthesis')
 def l1421(c):
     go = {'fr': 'Données › Procédures', 'en': 'Data › Procedures', 'de': 'Daten › Verfahren', 'es': 'Datos › Procedimientos'}[c.lang]
-    absent = {'fr': 'Aucune carte lue sur ce poste\u202f: lancez «\u202fLire les cartes\u202f» dans ', 'en': 'No chart read on this computer: run “Read the charts” in ',
-              'de': 'Auf diesem Rechner wurde keine Karte gelesen: Starten Sie „Karten lesen“ in ', 'es': 'No se ha leído ninguna carta en este ordenador: inicie «Leer las cartas» en '}[c.lang]
+    none = {'fr': 'Aucune carte sur ce poste. Ouvrez-en une depuis la Carte\u202f: elle est gardée et lue tout de suite.', 'en': 'No chart on this computer. Open one from the Map: it is kept and read right away.',
+            'de': 'Keine Karte auf diesem Rechner. Öffnen Sie eine in der Karte: Sie wird sofort gespeichert und gelesen.', 'es': 'Ninguna carta en este equipo. Abra una desde el Mapa: se guarda y se lee enseguida.'}[c.lang]
+    open_map = {'fr': 'Ouvrir la Carte', 'en': 'Open the Map', 'de': 'Karte öffnen', 'es': 'Abrir el Mapa'}[c.lang]
     _open(c, queue={'state': 'absent'}, ready=False)
-    c.until("!!document.querySelector('[data-planches] .pl-state a[data-go-charts]')", what='the sentence of a queue that is absent, with its link')
-    c.eq(c.text('[data-planches] .pl-state'), absent + go + '.', 'the sentence, in the language of the screen')
-    c.eq(c.js("document.querySelector('[data-planches] .pl-state a').getAttribute('href')"), '?app=maintenance#data?source=charts', 'the path is a link to the panel that reads the charts')
-    c.eq(c.text('[data-planches] .pl-state a'), go, 'and the link is the path itself')
+    c.until("!!document.querySelector('[data-planches] .pl-state a[data-go-map]')", what='the sentence of a computer with no chart: where to open one')
+    c.eq(c.text('[data-planches] .pl-state'), f'{none} {open_map}', 'the sentence, in the language of the screen, then the link')
+    c.eq(c.js("document.querySelector('[data-planches] .pl-state a').getAttribute('href')"), '?app=pilot#maps', 'the link opens the Map')
+    _shot(c, 'L1421_poste_sans_carte')
+    c.eq(c.count('[data-planches] [data-go-charts]'), 0, 'a chart that is opened is read at once: no sentence sends the pilot to « Lire les cartes »')
     # a page with no cause: the gesture is the second line of its block
     cs = cards()
     for x in cs:
@@ -1267,9 +1304,9 @@ def l1420(c):
             _seen(c, "!!document.querySelector('[data-planches] [data-gesture=byHand]')", what='back to the gestures')
             # a page of the same file with no box (its geometry was not read): said, no « Caler à la main », « Ce n'est pas un plan » active
             c.tap(keyof(sid_pdf, 5, 'LFXB'))
-            _seen(c, "!!document.querySelector('[data-planches] [data-msg]')", timeout=30000, what='the sentence of a page not measured')
-            c.ok('pas été mesurée' in c.text('[data-planches] [data-msg]'), c.text('[data-planches] [data-msg]'), 'a page with no box says it was not measured')
-            c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, 'and offers no « Caler à la main »')
+            _seen(c, "!!document.querySelector('[data-planches] [data-msg]:not([hidden])')", timeout=30000, what='the reading of a page with no box')
+            c.ok('pas été mesurée' not in c.text('[data-planches] [data-side]'), c.text('[data-planches] [data-side]'), 'a page with no box is read again, it is not said « not measured »')
+            c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, 'and offers no « Caler à la main » while it has no box')
             # a VAC with no cause (not read again yet): grey, « cette page n'a pas été lue sur ce poste »
             c.tap(keyof(vac_pdf, 1, 'LFXA'))
             _seen(c, "!!document.querySelector('[data-planches] [data-side] .pl-fact')", what='the VAC')
@@ -1284,7 +1321,11 @@ def l1420(c):
             except Exception:
                 proc.kill()
         journal = data / 'local' / 'last_results.json'       # a job of the launcher that wrote: its name is in the journal, said with the failure
-        c.eq(_tree(td), before, 'nothing was written in the folder of the trial (the author’s data is never reached)' +
+        # the page of a chart with no box is read again when it is opened (AeroDB.chartsRetry, 19 Dec 2026): the launcher writes the index of the charts and its journal in data/local/ of the trial, as
+        # it must; everything else in the folder stays as it was
+        local = os.path.join('data', 'local')
+        c.eq({k: v for k, v in _tree(td).items() if not k.startswith(local)}, {k: v for k, v in before.items() if not k.startswith(local)},
+             'nothing was written in the folder of the trial outside data/local/ (the author’s data is never reached)' +
              (f' — journal: {journal.read_text(encoding="utf-8")[:600]}' if journal.exists() else ''))
 
 
@@ -1320,8 +1361,7 @@ def l1423(c):
     found = re.search(r"go: \['(Lire les cartes)', '([^']*)', '([^']*)', '([^']*)'\]", data)
     c.ok(found is not None, 'go: [...] not found in modules/data/texts.js', 'the gesture of Données, with its four names')
     mine = (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8')
-    block = re.search(r"  absent: \[(.*?)\],\n  goProcedures", mine, re.S).group(1)
-    block += re.search(r"  readGo: \[(.*?)\],\n", mine, re.S).group(1)
+    block = re.search(r"  readGo: \[(.*?)\],\n", mine, re.S).group(1)
     for name in found.groups():
         c.ok(name in block, name, f'the name « {name} » is the one of Données')
     maps = (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8')
@@ -3484,3 +3524,163 @@ def l1452(c):
     w = c.js('window.__pl.writes[2]')
     c.eq((w['sha256'], w['page'], w['icao'], w['drawing'], w['verdict'], w['georef']['box']), (vacb, 1, 'LFXB', 'plan', 'manual', PLAN_BOX), 'the hand calibration of the plan names the sheet and keeps its frame')
     c.check_errors()
+
+
+def _kept_local(**over):
+    """chartsLocal() of a computer whose queue is absent: charts on the disk that no reader has read, with the closed cause of each (AeroDB, chart_unread.js)."""
+    local = {'state': 'ok', 'reading': False, 'onDisk': 4, 'read': 0, 'calibrated': 0, 'stale': 0, 'aerodromes': {}, 'unreadCut': 0,
+             'unread': [{'icao': 'LFMI', 'kind': 'VAC', 'cycle': '2026-12-17', 'why': 'unread'}, {'icao': 'LFLX', 'kind': 'IAC', 'cycle': '2026-12-17', 'why': 'failed'},
+                        {'icao': 'LFXA', 'kind': 'SID', 'cycle': '2026-12-17', 'why': 'no-library'}, {'icao': 'LFXB', 'kind': 'VAC', 'cycle': '2026-12-17', 'why': 'reading'}]}
+    local.update(over)
+    return local
+
+
+_KEPT_WORDS = {
+    'head': {'fr': '4 cartes sur ce poste\u202f; aucune n’est encore lue.', 'en': '4 charts on this computer; none has been read yet.', 'de': '4 Karten auf diesem Rechner; keine wurde bisher gelesen.',
+             'es': '4 cartas en este equipo; ninguna se ha leído aún.'},
+    'more': {'fr': '4 autres cartes du poste pas encore lues.', 'en': '4 other charts of this computer not read yet.', 'de': '4 weitere Karten dieses Rechners noch nicht gelesen.',
+             'es': '4 otras cartas de este equipo aún sin leer.'},
+    'retry': {'fr': 'Réessayer', 'en': 'Try again', 'de': 'Erneut versuchen', 'es': 'Reintentar'},
+    'many': {'fr': 'Lire ces cartes', 'en': 'Read these charts', 'de': 'Diese Karten lesen', 'es': 'Leer estas cartas'},
+    'read': {'fr': 'Lire cette carte', 'en': 'Read this chart', 'de': 'Diese Karte lesen', 'es': 'Leer esta carta'},
+    'pdf': {'fr': 'La lecture des PDF de ce lanceur est trop ancienne.', 'en': 'The PDF reading of this launcher is too old.', 'de': 'Das PDF-Lesen dieses Starters ist zu alt.',
+            'es': 'La lectura de PDF de este lanzador es demasiado antigua.'},
+    'reading': {'fr': 'Lecture des cartes de ce poste en cours.', 'en': 'The charts of this workstation are being read.', 'de': 'Die Karten dieses Rechners werden gelesen.',
+                'es': 'Lectura de las cartas de este equipo en curso.'}}
+_KEPT_LINES = """() => [...document.querySelectorAll('[data-planches] [data-kept-line]')].map(l => ({ why: l.dataset.why, icao: l.dataset.icao, text: l.querySelector('[data-kept-text]').textContent.trim().replace(/[ \\n\\t]+/g, ' '), gesture: (l.querySelector('[data-kept-do]') || {}).textContent || '' }))"""
+
+
+@case('K2060', 'Cartes: the queue is absent but charts are kept on this computer — the page says THEIR count, one line per chart with its closed cause (not read yet, reading failed, PDF reading missing with the sentence of pdf_cause.js, reading in progress), never « no chart read », and its gesture is « Try again » (a chart never tried: « Read this chart »), never « Lire les cartes », in four languages',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist of 19 Dec 2026: a chart opened from the Map is read at once; what remains is a defect said with its cause; one truth for « charts read » (chartsLocal().unread)')
+def l1469(c):
+    w = _KEPT_WORDS
+    _open(c, queue={'state': 'absent'}, local=_kept_local(), pdfReady={'state': 'ok', 'ready': False, 'cause': 'old'}, ready=False)
+    c.until("!!document.querySelector('[data-planches] [data-kept-line]')", what='the kept charts are listed')
+    c.eq(c.text('[data-planches] [data-kept-head]'), w['head'][c.lang], 'the count of the charts kept on this computer, none read')
+    got = c.js(_KEPT_LINES)
+    c.eq([(x['why'], x['icao']) for x in got], [('unread', 'LFMI'), ('failed', 'LFLX'), ('no-library', 'LFXA'), ('reading', 'LFXB')], 'one line per chart, in the order of the answer, with its closed cause')
+    c.eq([x['gesture'] for x in got], ['', '', '', ''], 'no line carries a button: a gesture on ONE line that relaunches ALL the charts would promise something else')
+    c.eq(c.count('[data-planches] [data-kept-do]'), 1, 'ONE gesture, at the head of the list')
+    c.eq(c.text('[data-planches] [data-kept-do]'), w['many'][c.lang], 'it says what it does: two charts can be read (not read yet, failed): « Lire ces cartes »')
+    c.ok(c.js("!document.querySelector('[data-planches] [data-kept-do]').disabled && document.querySelector('[data-planches] [data-kept-do]').compareDocumentPosition(document.querySelector('[data-planches] [data-kept-line]')) & Node.DOCUMENT_POSITION_FOLLOWING"), 'ok', 'lit, and above the list (in view at 390)')
+    words = {'fr': ['pas encore lue', 'lecture échouée, raison inconnue', 'pas encore lue', 'lecture en cours'], 'en': ['not read yet', 'reading failed, unknown reason', 'not read yet', 'being read'],
+             'de': ['noch nicht gelesen', 'Lesen fehlgeschlagen, Grund unbekannt', 'noch nicht gelesen', 'wird gelesen'], 'es': ['aún sin leer', 'lectura fallida, motivo desconocido', 'aún sin leer', 'se está leyendo']}[c.lang]
+    c.ok(all(wd in x['text'] for x, wd in zip(got, words)), str([x['text'] for x in got]), 'every line says its state, the one that is being read too')
+    if c.lang == 'fr':
+        c.eq([x['text'] for x in got], ['LFMI · Approche à vue\u202f: pas encore lue.', 'LFLX · Approche\u202f: lecture échouée, raison inconnue.', 'LFXA · Départ\u202f: pas encore lue.', 'LFXB · Approche à vue\u202f: lecture en cours.'],
+             'the words of the four states, with the thin space before the colon')
+    c.eq(c.count('[data-planches] [data-kept-lib]'), 1, 'the state of the launcher (the PDF reading) is said ONCE above the list, not on every line')
+    c.ok(w['pdf'][c.lang] in c.text('[data-planches] [data-kept-lib]'), c.text('[data-planches] [data-kept-lib]'), 'with the sentence of pdf_cause.js (the cause that pdfReady gives)')
+    c.eq(c.count('[data-planches] [data-kept-line] [data-cause]'), 0, 'no line repeats it')
+    c.eq(any('pdfium' in x['text'].lower() for x in got), False, 'the name of a library is never said')
+    c.eq(c.count('[data-planches] [data-kept-reading]'), 0, 'the general sentence of a reading in progress leaves: one state, one place (the line of the chart says it)')
+    c.eq(c.count('[data-planches] [data-go-charts]'), 0, 'no sentence sends a chart that was opened to « Lire les cartes »')
+    c.eq(c.js("/Aucune carte lue|No chart read/.test(document.querySelector('[data-planches]').textContent)"), False, 'never « no chart read » when four are kept')
+    _shot(c, 'K2060_poste_sans_file')
+    # nothing failed: the gesture is « Read this chart », not « Try again » (a chart never tried)
+    c.js("window.__pl.local = { ...window.__pl.local, unread: window.__pl.local.unread.filter(x => x.why === 'unread') }; window.__pl.retried = []")
+    c.tap('[data-planches] [data-kept-do]')
+    c.until("window.__pl.retried.length === 1", what='the gesture asks AeroDB to read again')
+    c.until("!document.querySelector('[data-planches] [data-kept-line][data-why=failed]')", what='the page is read again after the gesture')
+    c.eq(c.text('[data-planches] [data-kept-do]'), w['read'][c.lang], 'a single chart to read: « Lire cette carte »')
+    _shot(c, 'K2060_jamais_tentee')
+    # nothing left to relaunch (one is being read, one is held by the PDF reading): the gesture is off and the reason is beside it
+    c.js("window.__pl.local = { ...window.__pl.local, unread: [{ icao: 'LFXA', kind: 'SID', cycle: '2026-12-17', why: 'no-library' }, { icao: 'LFXB', kind: 'VAC', cycle: '2026-12-17', why: 'reading' }] }; window.__pl.retried = []")
+    c.tap('[data-planches] [data-kept-do]')
+    c.until("!!document.querySelector('[data-planches] [data-kept-do][disabled]')", what='nothing to relaunch: the gesture is off')
+    c.ok(w['pdf'][c.lang] in c.text('[data-planches] [data-kept-lib]'), c.text('[data-planches] [data-kept-lib]'), 'and its reason is beside it: the sentence of the PDF reading, said once')
+    c.check_errors()
+
+
+@case('K2061', 'Cartes: the queue exists and charts of this computer are still unread — a grey line under the list says how many (« autres cartes »), the same lines and gesture, a refused gesture is said (the launcher is busy), in four languages',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist of 19 Dec 2026: the list of Maintenance never contradicts the line of « Cartes du poste » and the card of the Map: one count, one state per chart')
+def l1470(c):
+    w = _KEPT_WORDS
+    _open(c, local=_kept_local(), retry={'state': 'busy'})
+    c.until("!!document.querySelector('[data-planches] [data-kept-head]')", what='the grey line under the list')
+    c.eq(c.text('[data-planches] [data-kept-head]'), w['more'][c.lang], 'the count of the other charts of the computer, not read')
+    c.eq(c.count('[data-planches] [data-groups] [data-key]') > 0, True, 'the list of the charts that are read is still there')
+    c.eq(c.count('[data-planches] [data-kept-line]'), 4, 'one line per unread chart')
+    c.tap('[data-planches] [data-kept-do]')
+    busy = {'fr': 'Le lanceur fait un autre travail', 'en': 'The launcher is doing another job', 'de': 'Der Launcher erledigt gerade eine andere Aufgabe', 'es': 'El lanzador está haciendo otro trabajo'}[c.lang]
+    c.until(f"document.body.textContent.includes({busy!r})", what='a busy launcher is said, never silent')
+    c.eq(c.count('[data-planches] [data-kept-line]'), 4, 'the lines stay: nothing was read')
+    # the launcher takes the gesture, every chart is then read: no line at all
+    c.js("window.__pl.retry = { state: 'ok' }; window.__pl.local = { state: 'ok', reading: false, onDisk: 0, aerodromes: {}, unread: [], unreadCut: 0 }")
+    c.tap('[data-planches] [data-kept-do]')
+    c.until("!document.querySelector('[data-planches] [data-kept]')", what='every chart read: nothing under the list')
+    c.check_errors()
+
+
+@case('K2062', 'The state, the cause and the gesture of a chart kept on this computer, ONE function in four languages (frame/lib/kept_charts.js): the four closed causes, a code outside the list is null, a malformed entry or answer gives nothing and never an exception, the PDF reading says the sentence of pdf_cause.js and never a library name, the count is the same on every screen',
+      'K', tags=('data', 'planches'), static=True,
+      rule='the ergonomist of 19 Dec 2026 and Frame: one file in frame/lib, codes closed, pure, nothing copied from the launcher')
+def l1471(c):
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    mod = (c.root / 'frame' / 'lib' / 'kept_charts.js').as_uri()
+    script = """import(process.argv[2]).then(m => {
+  const e = (why, extra = {}) => ({ why, icao: 'LFMI', kind: 'VAC', ...extra }), o = {};
+  o.states = Object.fromEntries(['reading', 'no-library', 'failed', 'unread'].map(w => [w, m.keptState(e(w), { pdf: 'old' })]));
+  o.reason = m.keptState(e('failed', { reason: 'timeout' }));
+  o.badReason = m.keptState(e('failed', { reason: 'rm -rf' }));
+  o.lib = ['absent', 'old', 'new', 'zzz', null].map(p => m.keptState(e('no-library'), { pdf: p }).cause);
+  o.bad = [null, 7, 'x', [], {}, e('later'), e('unread', { icao: 'lfmi' }), e('unread', { kind: 'vac' }), { uncal: 'nope' }, { uncal: '__proto__' }, { uncal: 'constructor' }].map(x => m.keptState(x));
+  o.uncal = m.keptState({ uncal: 'few-graduations' });
+  o.why = [m.uncalWhy('few-graduations', 'de'), m.uncalWhy('nope', 'fr'), m.uncalWhy('few-graduations')];
+  o.cause = [m.uncalCause('few-graduations', 'fr'), m.uncalCause('constructor', 'fr')];
+  const L = { unread: [e('unread'), e('failed'), { why: 'unread' }, null], unreadCut: 5 };
+  o.count = [m.keptCount(L), m.keptCount(null), m.keptCount({ unread: 'x' }), m.keptCount({ unread: [e('unread')], unreadCut: -1 }), m.keptList(undefined).items.length];
+  o.list = m.keptList(L).items.map(i => i.why);
+  o.readGesture = [['fr', 1, 0], ['fr', 2, 0], ['de', 3, 2], ['es', 2, 3]].map(([l, n, i]) => m.keptReadGesture(n, l)[i]);
+  o.cycle = m.keptList({ unread: [e('unread', { cycle: 'x'.repeat(10000) }), e('unread', { cycle: '2026-12' }), e('unread', { cycle: 'a b' }), e('unread', { cycle: '<b>' }), e('unread', { cycle: 12 })] }).items.map(i => i.cycle);
+  const four = r => Array.isArray(r) && r.length === 4 && r.every(w => typeof w === 'string' && w.trim().length > 0);
+  o.frozen = [Object.isFrozen(m.UNCAL), Object.isFrozen(m.UNCAL.short), Object.isFrozen(m.UNCAL.long), Object.values(m.UNCAL.short).every(Object.isFrozen), Object.values(m.UNCAL.long).every(Object.isFrozen)];
+  o.tables = { shortCodes: Object.keys(m.UNCAL.short).length, longCodes: Object.keys(m.UNCAL.long).length, sameCodes: Object.keys(m.UNCAL.short).every(k => k in m.UNCAL.long),
+    shortFour: Object.values(m.UNCAL.short).every(four), longFour: Object.values(m.UNCAL.long).every(four),
+    shortData: Object.values(m.UNCAL.short).some(r => r.some(w => w.includes('{data}'))), longData: Object.values(m.UNCAL.long).some(r => r.some(w => w.includes('{data}'))) };
+  const rows = [...Object.values(o.states).map(s => s.line), o.reason.line, o.uncal.line, ...[m.keptState(e('unread')), m.keptState(e('failed')), o.uncal].map(s => s.gesture.label)];
+  o.rows = { count: rows.length, four: rows.every(four), data: rows.some(r => r.some(w => w.includes('{data}'))), reason: rows.some(r => r.some(w => w.includes('{r}'))) };
+  process.stdout.write(JSON.stringify(o));
+}).catch(err => { console.error(String(err && err.stack || err)); process.exit(3) })"""
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'the module runs in node', what='node')
+    got = json.loads(out.stdout)
+    st = got['states']
+    c.eq({k: (v['state'], (v['gesture'] or {}).get('code')) for k, v in st.items()},
+         {'reading': ('reading', None), 'no-library': ('no-library', None), 'failed': ('failed', 'retry'), 'unread': ('unread', 'read')},
+         'the four causes and their gesture: a reading in progress and a missing library have none (the sentence of the library gives its own)', what='states')
+    c.eq(st['unread']['line'], ['{s}\u202f: pas encore lue.', '{s}: not read yet.', '{s}: noch nicht gelesen.', '{s}: aún sin leer.'], 'unread: four languages, the thin space in French', what='unread')
+    c.eq(st['failed']['line'][0], '{s}\u202f: lecture échouée, raison inconnue.', 'failed, no reason given by the launcher: « raison inconnue »', what='failed')
+    c.eq(got['reason']['line'][0], '{s}\u202f: lecture échouée, lecture trop longue.', 'failed with a closed reason of pdf_cause.js', what='reason')
+    c.eq(got['badReason']['line'], st['failed']['line'], 'a reason outside the list is « raison inconnue », never the text copied', what='bad reason')
+    c.eq([x[0].split('.')[0] for x in got['lib']], ['La lecture des PDF n’est pas installée sur ce lanceur', 'La lecture des PDF de ce lanceur est trop ancienne',
+                                                    'La lecture des PDF de ce lanceur est trop récente pour la suite : mettez la suite à jour',
+                                                    'La lecture des PDF n’est pas installée sur ce lanceur', 'La lecture des PDF n’est pas installée sur ce lanceur'],
+         'the cause of the library: the one pdfReady gives (absent, old, new), a code outside the list is the missing library', what='library')
+    c.eq(any('pdfium' in w.lower() for r in (st['no-library']['cause'], *[x for x in got['lib'] if x]) for w in r), False, 'the name of a library is never said', what='no library name')
+    c.eq(got['bad'], [None] * 11, 'a malformed entry, a code outside the list, a word of the prototype: nothing, never an exception', what='bad')
+    c.eq((got['uncal']['state'], got['uncal']['gesture']['code'], got['uncal']['line'][1]), ('uncalibrated', 'calibrate', 'not enough graduations'), 'a chart read with no calage: its cause and « Caler à la main »', what='uncal')
+    c.eq(got['why'], ['zu wenige Gradmarken', None, ['graduations insuffisantes', 'not enough graduations', 'zu wenige Gradmarken', 'graduaciones insuficientes']],
+         'the fragment of the Map: a text for a language, the row without one, null outside the list', what='why')
+    c.eq(got['cause'], ['la grille n’a pas assez de graduations lisibles', None], 'the cause in a clause', what='cause')
+    c.eq(got['count'], [7, 0, 0, 1, 0], 'one count for every screen: the lines that are well formed plus those the answer cut; an absent or malformed answer is empty', what='count')
+    c.eq(got['list'], ['unread', 'failed'], 'a line that is not well formed is left out', what='list')
+    c.eq(got['readGesture'], ['Lire cette carte', 'Lire ces cartes', 'Diese Karten lesen', 'Leer estas cartas'], 'the gesture of the list says what it does, by the plural of the frame: one chart, several', what='read gesture')
+    c.eq(got['cycle'], ['', '2026-12', '', '', ''], 'the cycle is bounded ([0-9A-Za-z._-], 12 characters at most): 10 000 characters, a space, a tag, a number give nothing', what='cycle')
+    c.eq(got['frozen'], [True] * 5, 'every table of texts is frozen, each row too: no screen can change what the others read', what='frozen')
+    tb = got['tables']
+    c.ok(tb['shortFour'] and tb['longFour'] and tb['sameCodes'] and tb['shortCodes'] == tb['longCodes'], str(tb), 'every cause has a short and a long text of four non-empty strings', what='uncal four')
+    c.eq((tb['shortData'], tb['longData']), (False, True), '{data} is only where the caller fills it (the long clauses), never in the short fragments', what='data')
+    c.ok(got['rows']['four'] and got['rows']['count'] >= 8, str(got['rows']), 'every line and every gesture has four non-empty strings', what='rows four')
+    c.eq((got['rows']['data'], got['rows']['reason']), (False, False), 'no {data} in a line or a gesture, and {r} is always filled', what='rows data')

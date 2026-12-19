@@ -39,6 +39,14 @@ import {
 import {
   svg as icon
 } from '../../frame/lib/icons.js';
+import {
+  keptHtml,
+  readKept,
+  retryKept
+} from './planches_kept.js';
+import {
+  keptState
+} from '../../frame/lib/kept_charts.js'; // les cartes gardées sur ce poste et pas lues (chartsLocal().unread)
 
 const NOTE = 'planches-verdict',
   // un bouton vaut exactement sa touche ; maintenu, il répète (après REPEAT_DELAY, puis toutes les REPEAT_MS)
@@ -117,6 +125,8 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-pages[hidden]{display:none}
 [data-planches] .pl-pages button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-planches] .pl-msg{position:absolute;inset:40% 16px auto;z-index:4;margin:0 auto;max-width:28em;text-align:center;background:var(--sog-surface,#fff);border-radius:6px;padding:10px}
+[data-planches] .pl-msg .f-btn{display:block;margin:8px auto 0}
+[data-planches] .pl-fact.pl-dim{opacity:.55}
 [data-planches] .pl-msg[hidden],[data-planches] .pl-banner[hidden],[data-planches] .pl-opacity[hidden]{display:none}
 [data-planches] .pl-opacity{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:10px;min-height:var(--sog-touch);padding:0 10px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
 [data-planches] .pl-opacity output{min-width:3.2em;text-align:right}
@@ -168,6 +178,9 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-attrib{position:absolute;right:6px;top:6px;z-index:3;font-size:11px;background:rgba(255,255,255,.85);color:#333;padding:1px 5px;border-radius:3px}
 [data-planches] .pl-legend label{display:flex;align-items:center;gap:8px;cursor:pointer}
 [data-planches] .pl-state{margin:var(--sog-gap) 0}
+[data-planches] .pl-kept{margin-top:var(--sog-gap)}
+[data-planches] .pl-kept-list{list-style:none;margin:var(--sog-gap-s) 0;padding:0}
+[data-planches] .pl-kept-list li{margin:4px 0}
 [data-planches] [data-reload-app]+.pl-why{margin:6px 0 var(--sog-gap)}
 @container (max-width:720px){
   [data-planches] .pl-root{grid-template-columns:minmax(0,1fr)}
@@ -182,6 +195,7 @@ const NOTE = 'planches-verdict',
   [data-planches] .pl-gestures .pl-why{grid-column:1/-1}
 }`;
 
+const WAIT_SAYS_MS = 3000; // une relecture d'une carte qui dure plus que cela dit que le lanceur finit un autre travail
 let V = null; // l'écran monté : son état, ses nœuds, ses écouteurs
 
 const t = row => V.ctx.t(row);
@@ -302,7 +316,8 @@ function drawSide() {
   }
   const shown = V.plate,
     // un verdict se rend sur une planche VUE : tant qu'elle n'est pas affichée, les gestes qui jugent sont éteints, la raison dessous
-    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? t(shown.noBox ? TXP.notMeasured : TXP.plateBad) : '',
+    why = !canWrite() ? t(TXP.noVerdict) : !shown ? t(TXP.plateReading) : !shown.ok ? shown.noBox ? againText(c) || t(TXP.reading) : t(TXP
+      .plateBad) : '',
     label = {
       good: TXP.good,
       bad: TXP.bad,
@@ -310,8 +325,7 @@ function drawSide() {
       notAMap: TXP.notAMap,
       pass: TXP.pass
     },
-    // une page non mesurée : « Caler à la main » n'est pas dessiné (aucun préalable que le pilote puisse lever) ; « Ce n'est pas un plan » ne demande
-    // aucune mesure : il reste actif ; la phrase n'est dite qu'une fois, dans la zone de dessin
+    // une page non mesurée est relue à son ouverture : « Caler à la main » n'est pas dessiné, aucun verdict ne se rend sur une page qu'on ne voit pas (« Passer » reste), la phrase est dite UNE fois, dans la zone du dessin
     noBox = !!shown && !shown.ok && !!shown.noBox,
     // sans position du terrain ni vue ouverte : « Caler à la main » n'est pas dessiné (rien à lever ici), la cause est dite, « Ce n'est pas un plan » et « Passer » restent
     noPlace = !c.georef && !!c.box && !startPlace(c),
@@ -323,13 +337,14 @@ function drawSide() {
       label: label[g],
       // aucun calage automatique à attendre : « Caler à la main » en bouton principal
       main: g === 'byHand' && M.byHandFirst(c),
-      off: g !== 'pass' && (V.writing || !canWrite() || !shown?.ok && !(noBox && g === 'notAMap')),
+      off: g !== 'pass' && (V.writing || !canWrite() || !shown
+        ?.ok), // un verdict demande le dessin ; « Passer » reste toujours vif (l'ergonome, 19 déc. 2026)
       why
     })).concat(withdrawGesture(c)),
     tr = shown?.ok && shown.onMap ? V.traces : null,
     legend = legendRows();
   put(side,
-    `<div class="pl-fact" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
+    `<div class="pl-fact${V.again && !V.again.failed && V.again.key === M.keyOf(c) ? ' pl-dim' : ''}" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
 ${verdictBlock({
   aria: TXP.gestures,
   buttons: gestures,
@@ -693,8 +708,107 @@ async function showPlate(keepView = false) {
     });
   if (V !== me || r.stale || cardOf(me.key) !== c) return;
   me.plate = r;
-  drawSide();
+  drawAgain();
+  // une page dont la lecture n'a pas gardé la boîte : elle est relue à l'ouverture (AeroDB.chartsRetry({ sha256 })), une fois ; un échec attend « Réessayer »
+  if (r.noBox && !Array.isArray(c.box) && await readAgain(c)) return;
   await loadTraces();
+}
+
+/** Redessine le volet et dit la relecture dans la zone du dessin, là où le pilote regarde (le volet des gestes peut être sous l'écran à 390 px). */
+function drawAgain() {
+  drawSide();
+  const c = cardOf(V.key),
+    msg = $('[data-msg]');
+  if (!msg || !c || !V.plate || V.plate.ok || !V.plate.noBox)
+    return; // une autre phrase de la zone (une page illisible) reste celle du dessin
+  const text = againText(c);
+  msg.textContent = text;
+  msg.hidden = !text;
+  if (text && V.again.failed) { // la cause et sa sortie ensemble, visibles dans la zone du dessin
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'f-btn';
+    b.dataset.againRetry = '';
+    b.textContent = t(TXP.retry);
+    msg.append(b);
+  }
+}
+
+/** Le texte de la relecture de la carte `c` : la lecture, l'attente d'un lanceur pris, ou l'échec avec sa cause ; '' quand elle ne concerne pas cette carte. */
+function againText(c) {
+  const a = V.again;
+  if (!a || a.key !== M.keyOf(c)) return '';
+  if (a.failed) {
+    const st = keptState({
+      why: 'failed',
+      icao: c.icao,
+      kind: c.kind,
+      reason: a.failed.reason
+    });
+    return st ? t(st.line).replace('{s}', M.titleOf(c, t, TXP)) : t(TXP.unavailable);
+  }
+  return t(a.waiting ? TXP.kept.waiting : TXP.reading);
+}
+
+/** Relire UNE carte (AeroDB.chartsRetry({ sha256, signal })) : l'appel vient de l'ouverture de la carte par le pilote ou de son « Réessayer », jamais d'un minuteur ni d'un chargement.
+ *  Le signal tombe quand la page se ferme ou que la carte change (plus aucune demande) ; une carte dont la dernière lecture a échoué n'est pas relue seule à la réouverture. → true quand la carte a sa boîte (la page est redessinée). */
+async function readAgain(c, manual = false) {
+  const me = V,
+    key = M.keyOf(c);
+  if (manual) me.againFailed.delete(key);
+  if (me.againDone.has(key) && !me.againFailed.has(key)) me.againFailed.set(key, {
+    reason: 'unknown'
+  }); // lue de nouveau et toujours sans boîte : dit, jamais relue en boucle
+  if (me.againFailed.has(key) || !/^[0-9a-f]{64}$/.test(c.sha256)) {
+    me.again = {
+      key,
+      failed: me.againFailed.get(key) || {
+        reason: 'unknown'
+      }
+    };
+    drawAgain();
+    return false;
+  }
+  me.againCtl?.abort();
+  const ctl = new AbortController(),
+    timer = setTimeout(() => {
+      // la lecture dure : le lanceur finit sans doute un autre travail (rien ne le dit avant que la promesse se résolve)
+      if (V === me && !ctl.signal.aborted && me.again?.key === key && !me.again.failed) {
+        me.again.waiting = true;
+        drawAgain();
+      }
+    }, WAIT_SAYS_MS);
+  me.againCtl = ctl;
+  me.off.signal.addEventListener('abort', () => ctl.abort(), {
+    once: true
+  });
+  me.again = {
+    key,
+    waiting: false
+  };
+  drawAgain();
+  const r = await retryKept(me.ctx.aerodb, {
+    sha256: c.sha256,
+    signal: ctl.signal
+  });
+  clearTimeout(timer);
+  if (V !== me || ctl.signal.aborted || me.key !== key || r.state === 'aborted') return false;
+  if (r.state === 'ok' && !r.failed) {
+    me.againDone.add(key);
+    me.again = null;
+    await load(); // la file relue : la page a sa boîte, et load() la montre
+    return true;
+  }
+  me.againFailed.set(key, {
+    state: r.state,
+    reason: r.reason
+  });
+  me.again = {
+    key,
+    failed: me.againFailed.get(key)
+  };
+  drawAgain();
+  return false;
 }
 
 /** Choisir une carte. `open` : en fenêtre étroite, passer au volet de carte. */
@@ -703,6 +817,10 @@ async function select(key, {
 } = {}) {
   if (V.adjust && !await leaveAdjust()) return;
   const changed = V.key !== key;
+  if (changed) {
+    V.againCtl?.abort(); // la carte change : l'attente de l'ancienne tombe, sans rien dire
+    V.again = null;
+  }
   V.key = key;
   if (open) V.detail = true;
   if (changed) V.which = 'new';
@@ -1042,7 +1160,7 @@ async function byHand() {
   await placeRead(c);
   if (V !== me || cardOf(me.key) !== c) return;
   const start = c && startGeoref(c);
-  if (!start) return note(t(c && !c.georef && !c.box ? TXP.notMeasured : TXP.plateBad), 'warn', {
+  if (!start) return note(t(TXP.plateBad), 'warn', {
     key: NOTE
   });
   if (me.which === 'old') me.which = 'new';
@@ -1139,6 +1257,11 @@ function onClick(e) {
     return $('.pl-root').removeAttribute('data-detail');
   }
   if ('retry' in d) return load();
+  if ('keptDo' in d) return keptDo();
+  if ('againRetry' in d) {
+    const c = cardOf(V.key);
+    return c && readAgain(c, true);
+  }
   if ('reloadApp' in d) return window.SogFrame.reloadApp('reload: cartes');
   if (d.gesture === 'good' || d.gesture === 'bad') return verdict(d.gesture);
   if (d.gesture === 'notAMap') return verdict('not-a-map');
@@ -1168,7 +1291,7 @@ function frame() {
 <div class="pl-ship" data-ship hidden></div>
 <div class="pl-chips" data-chips role="group" aria-label="${esc(t(TXP.chipsLabel))}"></div>
 <div class="pl-filters"><select data-type aria-label="${esc(t(TXP.typeLabel))}">${Object.keys(M.TYPES).map(k => `<option value="${k}"${V.type === k ? ' selected' : ''}>${esc(t(TXP.types[k]))}</option>`).join('')}</select><input type="search" data-q value="${esc(V.q)}" placeholder="${esc(t(TXP.search))}" aria-label="${esc(t(TXP.search))}" autocomplete="off" spellcheck="false"></div>
-<button type="button" class="f-btn pl-next" data-next>${esc(t(TXP.nextOne))}</button><div data-groups></div></section>
+<button type="button" class="f-btn pl-next" data-next>${esc(t(TXP.nextOne))}</button><div data-groups></div><div data-kept-wrap></div></section>
 <section class="pl-detail"><p class="pl-why" data-empty>${esc(t(TXP.none))}</p><div data-card>
 <button type="button" class="f-btn pl-back" data-back><span aria-hidden="true">‹</span> ${esc(t(TXP.title))}</button>
 <div class="pl-head" data-head></div><div class="pl-cols"><div><div class="pl-map" data-mapbox></div>
@@ -1197,6 +1320,33 @@ function frame() {
   });
 }
 
+/** Ce que le bloc des cartes gardées a besoin de l'écran : les mots, la langue, l'échappement ; `queue` : la file existe (le bloc est alors sous la liste). */
+const keptCtx = queue => ({
+  t,
+  lang,
+  TXP,
+  esc,
+  queue
+});
+
+/** Dessine, sous la liste, les cartes du poste pas encore lues (rien quand toutes le sont). */
+function drawKept() {
+  const el = $('[data-kept-wrap]');
+  if (el) put(el, keptHtml(V.kept, keptCtx(true)));
+}
+
+/** Le geste des cartes gardées : relancer leur lecture (AeroDB.chartsRetry) ; « occupé » et le reste se disent, jamais muets ; une relance partie relit la file et la liste. */
+async function keptDo() {
+  const me = V,
+    r = await retryKept(me.ctx.aerodb);
+  if (V !== me) return;
+  if (r.state === 'ok') return load();
+  note(t(r.state === 'busy' ? TXP.busy : r.state === 'no-launcher' || r.state === 'paired' ? TXP.launcherOnly : TXP.unavailable),
+    'warn', {
+      key: 'planches-kept'
+    });
+}
+
 /** Lire la file (chartQueue) ; un état qui n'est pas « ok » est dit en clair, avec « Réessayer » quand cela peut changer. */
 async function load() {
   const me = V,
@@ -1219,12 +1369,18 @@ async function load() {
   if (r?.state !== 'ok' || !Array.isArray(r.cards)) {
     const s = r?.state;
     // la file absente : si la lecture des cartes de ce poste tourne, c'est ce que l'écran dit (le signal de la Carte : chartsLocal().reading), sans geste à faire
+    // la file absente : le poste n'a lu aucune carte. Ce qui est gardé et pas lu se dit avec sa cause (la liste commune des trois écrans), un poste sans carte dit où en ouvrir une ;
+    // jamais « lancez Lire les cartes » : une carte ouverte est lue tout de suite
     if (s === 'absent') {
-      const local = await Promise.resolve().then(() => A.chartsLocal?.()).catch(() => null);
+      const data = await readKept(A);
       if (V !== me) return;
-      return state(local?.state === 'ok' && local.reading === true ? 'absentReading' : 'absent', false);
+      if (!data.local) return state('unavailable', true);
+      me.pane?.destroy();
+      me.pane = null;
+      me.watch?.disconnect();
+      return put($('[data-body]'), keptHtml(data, keptCtx(false)));
     }
-    return state(s === 'absent' ? 'absent' : s === 'busy' ? 'busy' : s === 'no-launcher' || s === 'paired' ? 'launcherOnly' :
+    return state(s === 'busy' ? 'busy' : s === 'no-launcher' || s === 'paired' ? 'launcherOnly' :
       'unavailable', s === 'busy' || s === 'unavailable' || s === 'refused' || !s);
   }
   me.cards = r.cards;
@@ -1242,6 +1398,9 @@ async function load() {
   }
   if (!me.pane) frame();
   me.ship.refresh();
+  me.kept = await readKept(A);
+  if (V !== me) return;
+  drawKept();
   if (me.linked) {
     // l'adresse désignait une carte (le lien de la Carte) : sa puce, son terrain et elle-même, y compris sous « Vérifiées » ou « Refusées » ;
     // absente de la file : le terrain filtré, sa première puce non vide et UNE note qui le dit (jamais une liste vide sans phrase)
@@ -1315,6 +1474,11 @@ export async function mountPlanches(el, ctx) {
     cards: [],
     airfields: [],
     runways: new Map(), // la piste (procédures) des terrains absents de la base, lue une fois
+    again: null, // la relecture d'une carte sans boîte : { key, waiting } ou { key, failed: { state, reason } }
+    againCtl: null, // son signal : il tombe quand la carte change ou que la page se ferme
+    againDone: new Set(), // les cartes relues avec succès pendant cette visite
+    againFailed: new Map(), // les cartes dont la dernière lecture a échoué : jamais relues seules, « Réessayer » les relance
+    kept: null, // les cartes gardées sur ce poste et pas lues (readKept)
     flight: null,
     chip: 'pending',
     type: 'all',
