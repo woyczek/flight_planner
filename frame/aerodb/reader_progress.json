@@ -436,6 +436,26 @@
      "CTR"
     ]
    },
+   "kz": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 4,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "FIR",
+     "CTA",
+     "TMA",
+     "CTR"
+    ]
+   },
    "lt": {
     "cause": "reader-to-write",
     "documents": 0,
@@ -1128,6 +1148,25 @@
     "read": [],
     "reads": null,
     "referenced": true,
+    "source": null,
+    "state": "to-do",
+    "unread": [
+     "P",
+     "R",
+     "D"
+    ]
+   },
+   "kz": {
+    "cause": "reader-to-write",
+    "documents": 0,
+    "done": 0,
+    "edition": null,
+    "family": null,
+    "n": 3,
+    "publisher": null,
+    "read": [],
+    "reads": null,
+    "referenced": false,
     "source": null,
     "state": "to-do",
     "unread": [
@@ -2007,6 +2046,24 @@
     "ENR 3.1",
     "ENR 3.3"
    ]
+  },
+  "kz": {
+   "cause": "all-read",
+   "documents": 0,
+   "done": 2,
+   "edition": null,
+   "family": "annex_package",
+   "n": 2,
+   "publisher": "Kazaeronavigatsia",
+   "read": [
+    "ENR 3.1",
+    "ENR 4.4"
+   ],
+   "reads": "sections",
+   "referenced": false,
+   "source": "kazaeronavigatsia",
+   "state": "up-to-date",
+   "unread": []
   },
   "lt": {
    "cause": "all-read",
