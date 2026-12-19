@@ -9919,9 +9919,9 @@ def k2032(c):
         c.skip('node is not here')
     script = ("global.window={};require(process.argv[1]);require(process.argv[2]);const U=window.AeroDBChartUnread,P=window.AeroDBChartPages;(async()=>{const ok={state:'ok',aerodromes:{LFZZ:'unread',LFXA:'read'},reading:true,pdf:true};let asked=0;"
               "const ask=async()=>{asked++;return {state:'ok',aerodromes:{LFZZ:'unread'},reading:false}};const out={};"
-              "out.given=[await U.causeOf(ok,'LFZZ',ask,P.readCause),await U.causeOf(ok,'LFXA',ask,P.readCause),await U.causeOf(ok,'LFXB',ask,P.readCause),asked];asked=0;"
-              "out.none=[await U.causeOf(undefined,'LFZZ',ask,P.readCause),await U.causeOf({state:'no-launcher'},'LFZZ',ask,P.readCause),await U.causeOf(null,' lfzz ',ask,P.readCause),asked];"
-              "out.bad=[await U.causeOf(ok,'../x',ask,P.readCause),await U.causeOf({state:'ok',aerodromes:'x'},'LFZZ',async()=>({state:'ok',aerodromes:{}}),P.readCause)];process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+              "out.given=[await U.causeOf(ok,'LFZZ',ask),await U.causeOf(ok,'LFXA',ask),await U.causeOf(ok,'LFXB',ask),asked];asked=0;"
+              "out.none=[await U.causeOf(undefined,'LFZZ',ask),await U.causeOf({state:'no-launcher'},'LFZZ',ask),await U.causeOf(null,' lfzz ',ask),asked];"
+              "out.bad=[await U.causeOf(ok,'../x',ask),await U.causeOf({state:'ok',aerodromes:'x'},'LFZZ',async()=>({state:'ok',aerodromes:{}}))];process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     o = json.loads(run.stdout)
