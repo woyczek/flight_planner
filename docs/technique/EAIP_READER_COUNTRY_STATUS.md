@@ -1,33 +1,30 @@
 # Reader completion ledger by country
 
-## VAC entry boundary checkpoint
+## VAC source qualification checkpoint
 
-France VAC/VACH remains **2/4**. Three invented counter-examples proved an
-arrow-identity inconsistency: one arrow could silently keep the first capture's
-runway. The shared model now refuses contradictory/duplicate or multiple names;
-consistent repeats remain read. Eleven new edge cases and **539 tests pass**.
-LFRD plus the twelve mandatory reference AD preserve their source hands, entry
-metadata, categories, native geometry and calages. LFRD 35 MG remains read.
-[Per-AD replay and bounds](VAC_ENTRY_BOUNDARIES.md) record exact 250-point,
-128-indication and page-2000 pairs, with independent native-work limits.
-ULM 17R/35L source binding stays open; LFSB remains technical debt. Epoch 42 /
-reviewed 0.3.3 needs owner gate/fingerprint review. No active install, noreg,
-browser or push. Next: finish qualified ULM source binding, then AWY-first reuse.
-Read origin/v3 SPEC and fixture rules each iteration; local-first pure readers,
-invented tests and final-only commits/rebase. Other country stages unchanged.
+France VAC/VACH remains **2/4**. LFRD **17R MD / 35L MG** are now source-read
+ULM entry metadata, drawable=false, with same-original strip/table/heading/text
+proof. Its main-runway hands are preserved; no generic hand or full circuit is
+inferred. The source-reading line is **author-ready / integration pending**.
 
-## LFRD source correction
+[Per-AD replay and integration prerequisites](VAC_LFRD_ULM_REPLAY.md): 38 new
+invented cases, 577 VAC/contract tests green; all 27 retained VAC/VACH (197 pages)
+replayed with prior indications, categories, native geometry and calages
+preserved. The two LFRD partial curves become non-drawable entry metadata with
+full native audit proof. The older boundary guards remain tested. LFSB is
+explicit technical debt, not replayed. Other unresolved reference-AD readings
+are not marked complete by a preservation pass.
 
-France VAC/VACH stays **2/4**. LFRD 35 MG is recovered as metadata-only entry;
-17 MD, 11 MG and 29 MD are preserved. ULM 17R/35L still lacks a qualified
-thin-dash/pictogram-to-runway/category binding: keep it unread, no copied/default
-hand. All twelve reference AD replayed with previous hands, native geometry and
-calages preserved; LFSB remains technical debt. See the [replay and AD status](VAC_LFRD_ENTRY_REPLAY.md).
-Automatic epoch 41 / reviewed 0.3.2 needs owner-side gate/fingerprint review.
-No active installation or consumer wiring. Complete the ULM source binding,
-then resume AWY-first declaration reuse; all other country stages unchanged.
-Read current origin/v3 SPEC and fixture rules each iteration; local-first pure
-readers, invented tests, no noreg/browser, final-only commits and final rebase.
+Automatic epoch **43**, reviewed **0.3.3 unchanged**. Owner work before use:
+add vac_auxiliary_entries.py to publish_dist and aero_chart_local.TOOL_FILES,
+review the epoch/fingerprint, then consume category-aware entry metadata.
+No consumer/gate, generated index/progress or active base was changed here.
+Remaining family gaps: other source wording/strip shapes, pictogram-only
+classification and cross-map binding. They remain unread. Next: resume cheap
+AWY declaration reuse, then SID/STAR/APP; all other country stages unchanged.
+Read current origin/v3 SPEC and fixture rules every iteration; local-first
+pure readers, invented tests, no noreg/browser, final-only commits/rebase and
+no push. Prior source-checkpoint details remain in their linked replay reports.
 
 ## Latest other-country expansion
 

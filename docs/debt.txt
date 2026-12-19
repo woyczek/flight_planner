@@ -293,3 +293,8 @@ documentation | frame/aerodb/SPEC.md | changed | Cohérence des identités de fl
 documentation | docs/technique/VAC_ENTRY_BOUNDARIES.md | new | Onze cas limites, trois contre-épreuves et bilan des treize VAC rejouées | lecteurs eAIP
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Consolidation des bornes VAC et dette ULM maintenue avant reprise de la mutualisation AWY | lecteurs eAIP
 documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Lectures des treize VAC conservées sans complétude nouvelle, France reste à 2 sur 4 | lecteurs eAIP
+
+documentation | frame/aerodb/SPEC.md | changed | Qualification source des entrées ULM par bande, QFU et texte publié, bornes et réserves explicites | lecteurs eAIP
+documentation | docs/technique/VAC_LFRD_ULM_REPLAY.md | new | Mains ULM 17R/35L lues en métadonnées et bilan des 27 VAC/VACH, LFSB reste en dette | lecteurs eAIP
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Fermer la lecture source ULM LFRD, conserver les variantes non qualifiées et reprendre la mutualisation AWY | lecteurs eAIP
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Gain LFRD vérifié sans complétude nationale ni installation active, France reste à 2 sur 4 | lecteurs eAIP

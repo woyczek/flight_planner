@@ -1,5 +1,5 @@
 """Pure VAC/VACH drawn-track model: entry signs are metadata, not plots.
-READS: same-original native source tracks, source words and source pictograms.
+READS: same-original native tracks, words, pictograms and current table/reservation proofs.
 WRITES: none; JSON for data/sia/vac/<ICAO>.json assembly.
 No IO, prior product/base, source clock or country/airport dispatch.
 """
@@ -92,9 +92,9 @@ def _collect(tracks,additional,sha,page,kind,budget):
     return [fragments[k] for k in sorted(fragments)],arrows
 
 
-def _entry(chain,fragments,arrows,metadata,budget):
+def _entry(chain,fragments,arrows,metadata,budget,allow_thin=False):
     parts=[fragments[i] for i,_ in chain['parts']];ink=parts[0]['ink']
-    if ink=='purple' or metadata.get('phase')=='departure' or chain['closed'] or any(p['captureFamily']=='thin-dash' for p in parts):return None
+    if ink=='purple' or metadata.get('phase')=='departure' or chain['closed'] or not allow_thin and any(p['captureFamily']=='thin-dash' for p in parts):return None
     refs={p['id'] for p in parts};found=[]
     for reverse in (False,True):
         points=list(reversed(chain['points'])) if reverse else chain['points'];total,counter,length=path_turn(points,budget)
@@ -158,8 +158,8 @@ def _legend_metadata(metadata,key,legend_types):
     else:metadata['unread'].append('stroke-legend-conflict')
 
 
-def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),reader_version,cycle=None):
-    nodes,chars=_preflight([tracks,words,glyphs,additional,turns,text])
+def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),reader_version,cycle=None,auxiliary=None):
+    nodes,chars=_preflight([tracks,words,glyphs,additional,turns,text]+([auxiliary] if auxiliary is not None else []))
     if not isinstance(sha256,str) or not re.fullmatch(r'[a-f0-9]{64}',sha256) or type(page)is not int or not 1<=page<=2000 or kind not in ('VAC','VACH') or type(reader_version)is not int or reader_version<1 or not isinstance(text,str) or len(text)>200000:raise ValueError('VAC drawn-track identity')
     if cycle is not None:
         from datetime import date
@@ -168,6 +168,16 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
     for row in turns:
         if not isinstance(row,dict) or row.get('hand') not in ('MG','MD') or row.get('sha256') not in (None,sha256) or row.get('page')!=page or row.get('chartKind')!=kind:raise ValueError('VAC drawn-track foreign hand')
         if not isinstance(row.get('runway'),str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?',row['runway']) or not isinstance(row.get('source',{}),dict) or not isinstance(row.get('source',{}).get('turnRefs',[]),list):raise ValueError('VAC drawn-track hand source')
+    qualified={};used_auxiliary=set()
+    if auxiliary is not None:
+        if not isinstance(auxiliary,dict) or type(auxiliary.get('schema'))is not int or auxiliary.get('schema')!=1 or type(auxiliary.get('page'))is not int or any(auxiliary.get(k)!=v for k,v in (('sha256',sha256),('page',page),('chartKind',kind))) or not isinstance(auxiliary.get('rows'),list) or len(auxiliary['rows'])>32:raise ValueError('VAC auxiliary source report')
+        for row in auxiliary['rows']:
+            if not isinstance(row,dict) or set(row)!={'fragment','arrowRef','runway','hand','aircraftType','source'} or not isinstance(row['fragment'],str) or not _REF.fullmatch(row['fragment']) or row['fragment'] in qualified or not isinstance(row['arrowRef'],str) or not re.fullmatch('[CL][0-9]{1,6}',row['arrowRef']) or row['aircraftType']!='ultralight' or row['hand'] not in ('MG','MD') or not isinstance(row['runway'],str) or not re.fullmatch(r'(?:0[1-9]|[12][0-9]|3[0-6])[LR]',row['runway']):raise ValueError('VAC auxiliary entry identity')
+            proof=row['source']
+            if not isinstance(proof,dict) or proof.get('geometryAdded') is not False or type(proof.get('page'))is not int or any(proof.get(k)!=v for k,v in (('sha256',sha256),('page',page),('chartKind',kind),('role','entry-indication'),('geometryAdded',False))):raise ValueError('VAC auxiliary entry proof')
+            pair=proof.get('tablePair');heading=proof.get('heading');drawing=proof.get('entryDrawing')
+            if (not isinstance(pair,dict) or not isinstance(pair.get('rows'),list) or len(pair['rows'])!=2 or len([r for r in pair['rows'] if isinstance(r,dict) and r.get('runway')==row['runway']])!=1 or not isinstance(pair.get('reservation'),dict) or pair['reservation'].get('aircraftType')!='ultralight' or row['runway'] not in pair['reservation'].get('runways',[]) or not isinstance(heading,dict) or not isinstance(heading.get('text'),str) or not re.fullmatch('[0-3][0-9]{2}[°º]',heading['text']) or not point(heading.get('pdfXY')) or not isinstance(drawing,dict) or not isinstance(drawing.get('curve'),dict) or drawing['curve'].get('fragment')!=row['fragment'] or not isinstance(drawing.get('arrow'),dict) or drawing['arrow'].get('objectRef')!=row['arrowRef']):raise ValueError('VAC auxiliary proof content')
+            qualified[row['fragment']]=row
     budget=Budget();_glyphs(glyphs,sha256,page);fragments,arrows=_collect(tracks,additional,sha256,page,kind,budget);cs,rejected=captions(words,sha256,page,budget);source_fragment_count=len(fragments);source_sample_count=sum(len(f['points']) for f in fragments);objects={}
     for f in fragments:objects.setdefault(f['id'].split(':')[0],set()).add(f['id'])
     legends=[];legend_types={};sample_ids=set()
@@ -192,7 +202,16 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         if landing:
             chain={'parts':[(i,False)],'points':f['points'],'closed':f['closed'],'joins':[]}
             metadata=associate(f['points'],cs,glyphs,f['ink'],kind,text,budget)
-            entry=_entry(chain,fragments,arrows,metadata,budget)
+            entry=_entry(chain,fragments,arrows,metadata,budget,allow_thin=f['id'] in qualified and f['captureFamily']=='thin-dash')
+            if f['id'] in qualified and entry is not None:
+                q=qualified[f['id']]
+                if entry['hand']!=q['hand'] or q['arrowRef'] not in entry['arrowRefs'] or entry['runways'] and entry['runways']!=[q['runway']] or metadata['aircraftScope']=='explicit' and metadata['aircraftTypes']!=['ultralight']:entry=None
+                else:
+                    entry['runways']=[q['runway']];used_auxiliary.add(f['id'])
+                    metadata.update(aircraftTypes=['ultralight'],aircraftScope='explicit')
+                    metadata['aircraftEvidence'].append({'kind':'published-reserved-strip','source':q['source']})
+                    metadata['runwayEvidence']=[{'kind':'published-reserved-strip','runway':q['runway'],'hand':q['hand'],'source':q['source'],'requiresReview':True}]
+                    metadata['unread'].extend(['conditions-unread','runway-base-crosscheck-pending','complete-circuit-unqualified'])
         if entry is None:
             total,counter,length=path_turn(f['points'],budget)
             if len(f['points'])<=4 and length<8 and abs(total)>60:
@@ -243,6 +262,8 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         if not reduced['withinTolerance']:unread.append('characteristic-approximation-over-tolerance')
         out['traces'].append({'id':'track-p'+str(page)+'-'+str(len(out['traces'])),'kind':'drawn-track','drawable':True,'pointsPdf':reduced['points'],'closed':chain['closed'],'geometryCompleteness':'complete' if chain['closed'] else 'partial','sourcePointCount':reduced['sourcePointCount'],'simplification':{k:v for k,v in reduced.items() if k not in ('points','sourceIndices')},'reconstructions':reconstructions,'metadata':metadata,'source':source,'requiresReview':True,'unread':sorted(set(unread))})
         out['stats']['reconstructions']+=len(reconstructions)
+    for ref in sorted(set(qualified)-used_auxiliary):
+        out['unresolved'].append({'reason':'auxiliary-entry-unread','fragment':ref,'source':qualified[ref]['source']})
     out['stats'].update(traces=len(out['traces']),entryIndications=len(out['entryIndications']),legendSamples=len(legends),nativeUnreadFragments=len(native_refusals),unresolved=len(out['unresolved']),work=budget.work)
     if len(out['unresolved'])>MAX_UNRESOLVED:raise ValueError('VAC track unresolved count bound')
     if len(json.dumps(out,ensure_ascii=False,allow_nan=False,separators=(',',':')))>MAX_OUTPUT:raise ValueError('VAC track output bound')

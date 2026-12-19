@@ -4216,7 +4216,7 @@ category. Thin dashed paths and unrecognised aircraft pictograms retain their
 existing unresolved role; a reservation of a strip for an aircraft class alone
 proves neither its circuit hand nor its association with a nearby entry curve.
 
-Automatic owner epoch is 41 and the reviewed owner version is 0.3.2, each
+Automatic owner epoch is 43 and the reviewed owner version is 0.3.3, each
 specified once at its owning constant. Both owners share this source helper;
 cache/launcher support must explicitly follow the changed version. No gate,
 consumer, active data or distributed file list is modified by this reader fix.
@@ -4254,8 +4254,109 @@ binding. Thin dashed ULM tracks retain their source geometry/category and
 unqualified runway instead of being promoted to qualified entry metadata.
 All existing no-default-hand and five-verdict/absence contracts remain in force.
 
-Automatic owner epoch is 42, reviewed owner version 0.3.3; each version has one
+Automatic owner epoch is 43, reviewed owner version 0.3.3; each version has one
 owning code constant. Caller gates, import fingerprints, active installation
 and ZIP assembly remain integration work. The return envelope and public entry
 fields are unchanged. Invented boundary and contradictory-repeat cases hold
 both successful capture and refusal, alongside source-only original replays.
+
+
+### Small reserved-strip entry indications (`vac_auxiliary_entries`)
+
+The pure helper reads current-original native PDF primitives, positioned text
+and supplied original text pages. It reads no base, product, prior output,
+network, clock, country or object-ID table. It returns JSON only. Automatic
+source reading supplies its current in-memory capture; stored products never
+serve as inputs. The sole owning epoch is vac_auto.CIRCUIT_READING=43. Existing
+reviewed calls pass no auxiliary context and retain version 0.3.3/results.
+
+`context(texts, sha256=...)` returns exactly schema, sha256, reservations and
+unreadLines. It recognizes the closed printed English reservation grammar
+RWY <lettered reciprocal pair> strip reserved for authorized ULM. Unrecognised
+ULM context lines are counted. The pair must have reciprocal numbers and swapped
+L/R suffixes. Every source mention retains its physical PDF page and exact text.
+It is an aircraft-class statement, not an operating authorisation. No category
+comes from the green fill of a runway rectangle or from a default pictogram.
+
+`read(objects, records, traces, context, bounds=..., sha256=..., page=..., kind=...)`
+returns exactly schema, sha256, page, chartKind, rows, unresolved, stats and
+requiresReview. schema=1, requiresReview=true; stats contains checks, commands,
+strips and rows. Rows are exactly fragment, arrowRef, runway, hand, aircraftType
+and source. aircraftType=ultralight, hand=MG|MD. The envelope and all nested
+proofs name the original sha256 and physical page; a reservation on another page
+of that same original retains its own page. No HTML/PDF page or cycle is guessed.
+The automatic owner's existing source stamp carries the source-read or unknown
+AIRAC cycle, reader name/version and schema.
+
+Qualification requires ALL of the following source evidence:
+
+- One positioned RWY/QFU header pair plus a nearby Dimensions/Dimension header
+  (including its measured combined-header form). Explicit lettered runway names
+  and own QFU cells align within three PDF points, with at most five degrees of
+  name/QFU disagreement. Both QFUs and the reciprocal names must be printed.
+- The measured row grammar allows an explicit QFU followed by a printed
+  length x width and Unpaved/Non revêtue. Its ratio is unitless: no feet, metres,
+  physical length or threshold coordinate is invented. Two identical repeated
+  reservations keep all their source mentions without duplicating an axis.
+- A small convex rectangular strip has a black 0.25..0.65-point outline and
+  a fill. Its two long edges are parallel, its corners within two degrees of
+  perpendicular, opposite lengths agree within 0.25 point, length is 12..60
+  points, width 0.8..4 points and aspect 8..30. Explicit closure with optional h
+  and native rectangle operators are retained. The source rectangle's aspect
+  must agree with the printed dimension ratio within five percent.
+- Exactly one matching source QFU caption identifies each end, in a finite
+  -60..+5-point inward-axis corridor and within three points laterally. An entry
+  arrow must match exactly one such end in the same corridor and within fifteen
+  degrees of that source axis. Nothing selects the nearest of several candidates.
+- The black thin-dash family remains the existing 0.45..0.65-point width and
+  measured 4/2 dash grammar. A standalone m/l/c/l open source curve carries its
+  own unambiguous dart. Original commands and dart geometry must agree with
+  capture. The hand is recomputed from arrow-oriented native curvature, not QFU,
+  paint order, a reciprocal hand or a neighbouring runway. Monotonic measured
+  turn is 55..125 degrees, counterturn at most twelve degrees, length at most
+  250 points, final-tip distance at most twenty points and tangent agreement
+  within twenty degrees. The complete curve must remain in the source frame.
+
+Missing/contradictory/duplicate evidence stays unresolved, never repaired. The
+frame may be a uniquely proved vector source frame without geographic calage;
+no datum or base position is needed for these page-coordinate facts. Pages with
+multiple independent maps remain auxiliary-multi-map-unread for this family:
+a shared table is not attached across map frames. Existing independent calages
+and their traces are preserved.
+
+Each row source keeps strip commands/axis, complete table pair and headers,
+all reservation mentions, heading position, and entryDrawing (original curve
+commands/samples/pattern/width and original dart position/axis). These are audit
+proofs, not drawn navigation geometry. `vac_drawn_tracks` independently checks
+hand, source identity, fragment/dart and table/category agreement. It replaces
+only a qualified single thin fragment with drawable=false entry metadata,
+explicit aircraftTypes=[ultralight] and runway evidence. Conflicts stay unread;
+unqualified dashed complete/partial tracks keep their old geometry. Existing
+main-runway entries and other aircraft categories are never merged or relabelled.
+New category-specific indications are in entryIndications, not untyped circuits.
+No preferred hand, absence, route permission or complete circuit is asserted.
+
+Bounds are independent: 2,000 source pages, 200,000 characters/page and 4,000,000
+characters total for context; 32 reservation mentions, 500 characters/mention;
+6,000 native objects, 250,000 source commands, 4,096 positioned records;
+32 strip candidates, 256 heading captions; 512 captured fragments, 64 darts,
+256 bends, 32,768 captured commands and 20,000 samples; 100,000 charged checks,
+32 returned entries and 500,000 finite compact JSON characters. Excess raises
+ValueError without returning a successful prefix. Upstream PDF time/memory,
+capture work and existing model/original-output ceilings remain binding.
+
+Invented cases hold positive/refused positions, both hands, reflection,
+contradictions, repeated declarations, exact object/record/command/context/entry
+limits and the next values, full-output/work bounds, source matching and byte
+repeat with/without products/base. Complete invented PDFs exercise both automatic
+APIs; their calibrated-frame test uses an explicitly fabricated frame, and the
+unprojected-source-frame test uses only published vector primitives. Actual
+original replays stay private in data/local and never become test fixtures.
+
+Integration must include report-vfr/vac_auxiliary_entries.py in publish_dist's
+file list and aero_chart_local.TOOL_FILES, review/fingerprint epoch 43 and
+consume the category-aware entry metadata. This author change does not edit
+those owners' lists/gates, active data or consumers. If the optional helper is
+absent, the old reading survives with auxiliary-context-unread and detail
+auxiliary-reader-unavailable; this is not a successful ULM reading or a reason
+to omit the file from a release.

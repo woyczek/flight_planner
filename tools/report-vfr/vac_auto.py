@@ -424,14 +424,23 @@ def drawn_features(model,cal,code,kind,page_no,map_id=None):
     return features
 
 
-def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,turns=()):
+def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,turns=(),auxiliary_context=None,auxiliary_objects=None,auxiliary_bounds=None):
     from vac_trace_capture import read as capture
     from vac_drawn_tracks import read as model_read
     parameters=dict(sha256=sha256,page=page,size=size,kind=kind,bounds=bounds,styles='published')
     tracks={ink:capture(native,records,text,ink=ink,**parameters) for ink in ('black','green','purple')}
     extras=[{'ink':ink,'family':'thin-dash','report':capture(native,records,text,ink=ink,stroke_family='thin-dash',**parameters)} for ink in tracks]
     extras.append({'ink':'black','family':'short-dash','report':capture(native,records,text,stroke_family='short-dash',**parameters)})
-    model=model_read(tracks,words,glyphs,sha256=sha256,page=page,kind=kind,text=text,additional=extras,turns=turns,reader_version=CIRCUIT_READING)
+    auxiliary=None;auxiliary_report=None
+    if auxiliary_context is not None and auxiliary_context.get('reservations'):
+        from vac_auxiliary_entries import read as read_auxiliary
+        try:
+            auxiliary_report=read_auxiliary(auxiliary_objects if auxiliary_objects is not None else native,records,extras[0]['report'],auxiliary_context,bounds=auxiliary_bounds if auxiliary_bounds is not None else bounds,sha256=sha256,page=page,kind=kind)
+            if auxiliary_report['rows']:auxiliary=auxiliary_report
+        except ValueError as error:
+            auxiliary_report={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'rows':[],'unresolved':['auxiliary-source-unread'],'detail':str(error),'requiresReview':True}
+    model=model_read(tracks,words,glyphs,sha256=sha256,page=page,kind=kind,text=text,additional=extras,turns=turns,reader_version=CIRCUIT_READING,auxiliary=auxiliary)
+    if auxiliary_report is not None:model['auxiliaryEntryEvidence']=auxiliary_report
     model['captureStats']=[{'ink':ink,'family':family,**report['captureStats']} for ink,report,family in [(ink,report,'standard') for ink,report in tracks.items()]+[(e['ink'],e['report'],e['family']) for e in extras]]
     for report in glyphs:
         if report.get('detail'):model['unread'].append('aircraft-symbol-detector-unread')
@@ -484,7 +493,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=42
+CIRCUIT_READING=43
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -902,6 +911,21 @@ def automatic_seed(entry):
         digest=circuit_source_sha(source['file'])
         if source.get('sha256') not in (None,digest):raise ValueError('automatic VAC source digest changed')
         reader=PdfReader(source['file']);pages=[];texts=[];page_failures=[];arp=None;reference_pair=None;expected_pages=len(reader.pages);trace_chars=0;trace_budget_failed=False;font_chars=0;runway_table_chars=0;native_axis_chars=0;pictogram_chars=0;published_chars=0;arrow_path_chars=0;stroke_hand_chars=0;short_dash_chars=0;return_loop_chars=0;caption_chars=0;map_observation_chars=0;source_frame_chars=0;style_role_chars=0;forward_category_chars=0;heading_caption_chars=0;endpoint_chars=0;route_legend_chars=0;convention_chars=0;drawn_model_chars=0;panel_chars=0
+        auxiliary_context=None;auxiliary_context_error=None
+        try:
+            from vac_auxiliary_entries import context as auxiliary_source_context,MAX_CONTEXT_PAGES,MAX_CONTEXT_PAGE_CHARS,MAX_CONTEXT_CHARS
+            if expected_pages>MAX_CONTEXT_PAGES:raise ValueError('auxiliary source page bound')
+            context_pages=[];context_size=0
+            for source_page in reader.pages:
+                value=normalise(source_page.extract_text() or '')
+                if len(value)>MAX_CONTEXT_PAGE_CHARS or context_size+len(value)>MAX_CONTEXT_CHARS:raise ValueError('auxiliary source text bound')
+                context_size+=len(value);context_pages.append(value)
+            auxiliary_context=auxiliary_source_context(context_pages,sha256=digest)
+            del context_pages
+        except ModuleNotFoundError as error:
+            if error.name!='vac_auxiliary_entries':raise
+            auxiliary_context_error='auxiliary-reader-unavailable'
+        except ValueError as error:auxiliary_context_error=str(error)
         with pdfplumber.open(source['file'])as pdf:
             native_pages=len(pdf.pages)
             for n,(raw,p)in enumerate(zip(reader.pages,pdf.pages),1):
@@ -1252,7 +1276,8 @@ def automatic_seed(entry):
                 try:
                     if LANDING.search(text) or re.search(r'VISUAL\s+APPROACH|APPROCHE\s+[AÀ]\s+VUE',text,re.I):
                         if p.images:raise ValueError('page-image')
-                        trace_model=drawn_model(native,circuit_records,text,track_words,[glider_glyphs,glyphs],sha256=digest,page=n,kind=kind,size=[p.width,p.height],bounds=cal['mapBoundsPdf'] if cal else None,turns=circuit_read['circuits'])
+                        trace_model=drawn_model(native,circuit_records,text,track_words,[glider_glyphs,glyphs],sha256=digest,page=n,kind=kind,size=[p.width,p.height],bounds=cal['mapBoundsPdf'] if cal else None,turns=circuit_read['circuits'],auxiliary_context=auxiliary_context if not multi_map else None,auxiliary_objects=native+[dict(o,ref='R'+str(i)) for i,o in enumerate(p.rects)],auxiliary_bounds=axis_bounds)
+                        if auxiliary_context_error:trace_model['unread'].append('auxiliary-context-unread');trace_model['auxiliaryContextDetail']=auxiliary_context_error
                         if track_words.get('detail'):trace_model['unread'].append('track-words-unread');trace_model['wordDetail']=track_words['detail']
                         encoded_size=len(json.dumps(trace_model,ensure_ascii=False,allow_nan=False,separators=(',',':')))
                         if drawn_model_chars+encoded_size>16000000:raise ValueError('drawn model source output bound')
@@ -1263,6 +1288,7 @@ def automatic_seed(entry):
                 if multi_map:
                     try:
                         trace_model,map_models,features=map_panel_models(panel_plan,native,circuit_records,track_words,text,sha256=digest,page=n,kind=kind,size=[p.width,p.height],code=entry['icao'])
+                        if auxiliary_context and auxiliary_context['reservations']:trace_model['unread'].append('auxiliary-multi-map-unread')
                         extra_size=len(json.dumps([trace_model,map_models,features],ensure_ascii=False,allow_nan=False,separators=(',',':')))
                         if drawn_model_chars+extra_size>16000000:raise ValueError('multi-map source output bound')
                         drawn_model_chars+=extra_size
