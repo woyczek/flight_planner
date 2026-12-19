@@ -14856,8 +14856,9 @@ def d377(c):
     c.eq(steps, [36], f'the rows follow each other every 36 px in each block, two-line labels included — tops {tops}', what='row steps')
     cells = c.js("""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]') && !l.matches('.mp-l-main, .mp-l-detail'))
       .map(l => { const r = l.getBoundingClientRect(), g = l.closest('.mp-layers').getBoundingClientRect(), cols = getComputedStyle(l.closest('.mp-layers')).gridTemplateColumns.split(' ').length;
-        return [Math.round(r.width), Math.round((g.width - (cols - 1) * 16) / cols)] })""")
-    c.ok(all(abs(a - b) <= 2 for a, b in cells), str(cells), 'the label (the target) takes the whole width of its column')
+        return [Math.round(r.width), l.matches('.mp-circ-row') ? Math.round(g.width) : Math.round((g.width - (cols - 1) * 16) / cols)] })""")
+    # « Tours de piste VFR » is on a row of its own across both columns, its legend under it (the ergonomist, 18 Dec 2026, K2005): its target is that row
+    c.ok(all(abs(a - b) <= 2 for a, b in cells), str(cells), 'the label (the target) takes the whole width of its column (of the panel, for « Tours de piste VFR »)')
     # the whole row is the target: a tap on the right end of a label's row, away from the box, toggles its box
     k = g[0]['k']
     lab = c.page.locator(f'.mp-layers label:has(input[data-layer="{k}"])').first
