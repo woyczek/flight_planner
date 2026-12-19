@@ -927,7 +927,8 @@ def init_script(design, tone, lang):
 
 def _client_without_early_polls(route):
     """Serves frame/lib/launcher.js with FIRST_POLLS_MS emptied (see run_one)."""
-    r = route.fetch()
+    # the page asks with its cache validators (If-None-Match, If-Modified-Since): the real launcher answers 304 with NO body, and the bench would see no declaration. The bench asks for the whole file.
+    r = route.fetch(headers={k: v for k, v in route.request.headers.items() if k.lower() not in ('if-none-match', 'if-modified-since')})
     body, n = re.subn(r'(export const FIRST_POLLS_MS = )\[[^\]]*\]', r'\1[]', r.text(), count=1)
     if n != 1:  # the declaration changed its form: the bench would serve the early reads to every case, without saying so
         raise RuntimeError('tests/v3/lib.py: FIRST_POLLS_MS is not declared as « export const FIRST_POLLS_MS = [...] » in frame/lib/launcher.js: the bench cannot empty it')
