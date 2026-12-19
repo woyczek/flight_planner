@@ -384,8 +384,9 @@ export async function foldData(A, side, icao, p, localP) {
       for (const r of list) pre.set(r, ask(A, r));
       return list;
     }),
+    // l'état des cartes du poste déjà en main est passé à AeroDB (785f09c2cf) : chartReadCause ne relance pas base/charts local (Optimisation : la section « Cartes » sous 1 s)
     readP = Promise.resolve(localP).then(l => l?.state === 'ok' && l.aerodromes?.[icao] === 'unread' && typeof A?.chartReadCause ===
-      'function' ? quiet(() => A.chartReadCause(icao)) : null);
+      'function' ? quiet(() => A.chartReadCause(icao, l)) : null);
   // une question partie tôt et qui échoue reste dite par l'attente qui la lit (la console de la section, D436) ; jamais une promesse rejetée sans lecteur
   // quand le fil principal s'arrête avant elle
   for (const q of [recsP, readP]) q.catch(() => {});

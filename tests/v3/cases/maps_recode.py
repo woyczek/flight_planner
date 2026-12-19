@@ -20002,3 +20002,13 @@ def k2050(c):
     c.eq(c.js("async () => { const M = await import('/modules/maps/state.js'); return M.S?.linger ?? null }"), None,
          'the new state got no wait from the old timers (red before: TypeError in the timer)', what='new state')
     c.check_errors()
+
+
+@case('K2052', 'The section « Cartes » of the aerodrome asks the state of the charts of the workstation ONCE: the state already in hand (localOf) is passed to '
+      'AeroDB.chartReadCause, which then does not ask base/charts local again', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='Optimisation, 19 Dec 2026, through the relay: the section at 1.4 s with a shift of 354 px, expected ≈ 0.7 s under the bound of 1 s; AeroDB 785f09c2cf '
+           '(c2d3f1a5eb, K2032): chartReadCause(icao, local). Read in the source; the measure is Optimisation\'s case')
+def k2052(c):
+    src = (ROOT / 'modules/maps/flight_charts.js').read_text(encoding='utf-8')
+    c.eq(re.findall(r'A\.chartReadCause\(([^)]*)\)', src), ['icao, l'], 'the one call passes the state in hand (red before: [\'icao\'])', what='call')
+
