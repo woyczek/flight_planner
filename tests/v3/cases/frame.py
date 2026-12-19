@@ -21099,10 +21099,10 @@ def k1745(c):
     ONO = 'https://enasis.fr/pluginfile.php/106177/mod_resource/content/6/ONO%20FDF%202024.pdf'
     ATL = 'https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/a0a173662bf5cf5a136d6b02ffd7f72b.pdf'
     ATL23 = 'https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/16de290b4cdbe5cab8fb7067e60d78e8.pdf'
-    REPEALED = {'fr': 'abrogé par l\'arrêté 2024/031', 'en': 'repealed by order 2024/031', 'de': 'aufgehoben durch die Verfügung 2024/031', 'es': 'derogada por la orden 2024/031'}
+    REPEALED = {'fr': 'abrogé par l’arrêté 2024/031', 'en': 'repealed by order 2024/031', 'de': 'aufgehoben durch die Verfügung 2024/031', 'es': 'derogada por la orden 2024/031'}
     DATE_GIVEN = {'fr': '15/12/2026', 'en': '15/12/2026', 'de': '15.12.2026', 'es': '15/12/2026'}
     FRENCH = {'en': '(in French)', 'de': '(auf Französisch)', 'es': '(en francés)'}
-    QUOTE = 'effectue tous les virages à gauche quand il exécute son approche en vue d\'un atterrissage et après le décollage, sauf instructions ou indications contraires de l\'ATC'
+    QUOTE = 'effectue tous les virages à gauche quand il exécute son approche en vue d’un atterrissage et après le décollage, sauf instructions ou indications contraires de l’ATC'
     c.open('help', docs=LEVEL3)
     c.until("document.querySelectorAll('#fView .f-doc h1').length >= 5", timeout=20000, what='the manual is drawn')
     c.ok(c.count('#fView .f-doc a[href="#help?a=references-air"]') >= 1, '', 'the sentence of the Map that gives the regulatory left hand cites its source and leads to the section')
