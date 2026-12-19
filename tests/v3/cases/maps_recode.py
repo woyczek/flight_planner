@@ -8832,10 +8832,10 @@ def d392(c):
     c.js(load, None)
     c.eq(c.js(card, 'LFXA'), [['nolauncher', 'Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.']],
          'no launcher: « Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC. » (red before: « non lu pour ce terrain »)', what='no launcher')
-    # (2) the launcher, no file deposited
+    # (2) the launcher, no file deposited: a file only the user can make is never asked of the pilot (the ergonomist, 19 Dec 2026) — the line of the VAC
     c.js(load, {'ok': False, 'reason': 'no-file', 'message': 'aucun fichier'})
-    c.eq(c.js(card, 'LFXA'), [['nofile', 'Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.']],
-         'no file: « Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC. »', what='no file')
+    c.eq(c.js(card, 'LFXA'), [['unread', 'Tour de piste non lu pour ce terrain. Consultez la VAC.']],
+         'no file: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (red before: « fichier d’extraction pas encore déposé dans Données »)', what='no file')
     # (2b) the launcher refused the file deposited (the ergonomist's sentence, 9 Dec)
     c.js(load, {'ok': False, 'reason': 'refused', 'message': 'refusé'})
     c.eq(c.js(card, 'LFXA'), [['refused', 'Tour de piste non lu\u202f: le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.']],
@@ -18904,8 +18904,9 @@ def _k1928(c, found):
            '« Toujours pas le tracé des TDP eux même. » The contract `seen` of AeroDB 3d73ae1667. Invented aerodrome and answers; the sentences written by hand')
 def k1928(c):
     pre = 'Tracés trouvés sur la VAC, non dessinés : '
-    c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2)}), [['nocal', pre + 'leur feuille n’est pas calée. Calez-la dans Maintenance › Cartes.', _K1928_LINK]],
-         'two VAC pages, none georeferenced (red before: nothing said, nothing drawn)', what='nocal')
+    # two VAC pages, none georeferenced: AeroDB reads no page without calibration (seen.traces = 0) — « Tracés trouvés… » would be false: no line (the ergonomist,
+    # 19 Dec 2026, LFRN; red before: « Tracés trouvés sur la VAC, non dessinés : leur feuille n'est pas calée… »). The cause « pas calée » with tracks read: K1929
+    c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2)}), [], 'two VAC pages, none georeferenced, no track read: no « Tracés trouvés » line', what='nocal')
     c.shot(f'K1928_nocal_{c.width}.png')
     _d418_shots(c, 'K1928')
     c.eq(_k1928(c, {'state': 'none', 'seen': _seen(pages=2, judged=2)}), [['judged', pre + 'vous les avez jugés faux dans Maintenance › Cartes.', _K1928_LINK]],
@@ -18943,8 +18944,8 @@ def k1929(c):
          'four tracks in a plan without calibration: « pas calée », the link on that sheet (red before: nothing said, the page being calibrated)', what='unplaced')
     c.eq(_k1928(c, {'state': 'none', 'seen': seen, 'uncalibrated': [dict(plan, extra=1)]}), [['nocal', nocal, _K1928_LINK]],
          'a sheet entry of another shape is left: the cause stays, the link on the aerodrome', what='closed keys')
-    c.eq(_k1928(c, {'state': 'none', 'seen': dict(_seen(pages=2, judged=1), plan=0, unplaced=0), 'uncalibrated': []}), [['nocal', nocal, _K1928_LINK]],
-         'one page judged wrong, the other not georeferenced: « pas calée »', what='mixed')
+    c.eq(_k1928(c, {'state': 'none', 'seen': dict(_seen(pages=2, judged=1), plan=0, unplaced=0), 'uncalibrated': []}), [],
+         'one page judged wrong, the other not georeferenced, no track read: no line (the ergonomist, 19 Dec 2026: with zero track the line is not written)', what='mixed')
     c.eq(_k1928(c, {'state': 'none', 'seen': dict(_seen(pages=1, calibrated=1, traces=2, outside=1), plan=0, unplaced=2), 'uncalibrated': [plan]}), [],
          'counts that do not hold (outside and unplaced more than the tracks read): no line', what='incoherent')
     c.eq(c.js(_K1929_TX), ['Tracés trouvés sur la VAC, non dessinés : vous les avez jugés faux dans {link}.',
@@ -18965,11 +18966,12 @@ def k1960(c):
         _d418(c, dict({'compiled': _D418_COMPILED, 'runways': ['05', '23']}, **o))
         c.wait(500)
         return [k for k, _ in c.js(_D418_LINES)]
-    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=2)}}), ['found-cause'], 'found tracks, their sheet not georeferenced: the cause line alone '
-         '(red before: « non lu » above it, as if nothing had been found)', what='nocal')
+    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=2)}}), ['unread'], 'pages not georeferenced, no track read (a page without calibration is never read): '
+         'nothing was found, « non lu » (the ergonomist, 19 Dec 2026: never « Tracés trouvés » with zero track)', what='nocal')
     c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=1, calibrated=1, traces=2, outside=2)}}), ['found-cause'], 'tracks outside the frame: the cause line alone', what='outside')
-    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=2)}, 'vac': _vac(('05', 'mg', ['MG']))}), ['vac', 'found-cause'],
-         'the hands read stay, with the cause of the tracks', what='hands')
+    c.eq(kinds({'found': {'state': 'none', 'seen': _seen(pages=2)}, 'vac': _vac(('05', 'mg', ['MG']))}), ['vac'], 'the hands read stay; no track read, no cause line', what='hands')
+    c.eq(kinds({'found': {'state': 'none', 'seen': dict(_seen(pages=1, calibrated=1, traces=2), plan=0, unplaced=2)}, 'vac': _vac(('05', 'mg', ['MG']))}), ['vac', 'found-cause'],
+         'the hands read stay, with the cause of the tracks read in a plan without calibration', what='hands and cause')
     c.eq(kinds({'found': {'state': 'refused'}}), ['unread', 'found-cause'], 'nothing received from the launcher: nothing is known of the VAC, « non lu » stays', what='launcher')
     c.eq(kinds({'found': {'state': 'none'}}), ['unread'], 'nothing found at all: « non lu »', what='nothing')
     c.check_errors()

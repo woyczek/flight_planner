@@ -86,7 +86,8 @@ export function circuitsStale(r) {
   return out;
 }
 /** Lit les tours une fois par montage (le lanceur seul : sans lui, ou sans fichier déposé, rien ; la Carte ne dessine jamais un tour par défaut).
- *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'nofile' sans fichier déposé, 'refused' fichier refusé, 'failed' travail en échec
+ *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'refused' fichier refusé, 'failed' travail en échec ; sans fichier déposé, rien (l'ergonome, 19 déc. 2026 : un
+ *  fichier que seul l'utilisateur sait fabriquer n'est jamais demandé au pilote)
  *  (lecture relancée à la prochaine ouverture), '' sinon ; S.circuitsStale :
  *  les terrains périmés. */
 export function loadCircuits() {
@@ -109,7 +110,7 @@ export function loadCircuits() {
     if (S !== me) return;
     S.circuits = fin?.state === 'done' ? circuitsSanitize(fin.result) : null;
     const no = fin?.state === 'done' && fin.result?.ok === false ? fin.result.reason : '';
-    S.circuitsWhy = no === 'no-file' ? 'nofile' : no === 'refused' ? 'refused' : fin?.state === 'done' ? '' : 'failed';
+    S.circuitsWhy = no === 'refused' ? 'refused' : fin?.state === 'done' ? '' : 'failed';
     S.circuitsStale = fin?.state === 'done' ? circuitsStale(fin.result) : new Set();
     S.circuitsState = 'done';
     schedule();
@@ -434,8 +435,9 @@ export function foundCause(icao) {
     return ''; // un tracé relu : les trouvés ne sont pas en jeu (lus avant lui, ils sont gardés)
   const s = f.seen;
   if (s?.pages > 0 && s.judgedBad === s.pages) return 'judged';
-  if (s?.pages > 0 && s.calibrated === 0 || s?.unplaced > 0)
-    return 'nocal'; // pas calée : aucune page, ou le plan qui porte des tracés (AeroDB 673ea0bf1b)
+  // pas calée : des tracés lus, sur une page sans calage, ou dans le plan sans calage (AeroDB 673ea0bf1b). Aucun tracé lu (seen.traces = 0 : une page sans calage
+  // n'est jamais lue), la ligne « Tracés trouvés… » serait fausse : rien n'est dit (l'ergonome, 19 déc. 2026, LFRN)
+  if (s?.unplaced > 0 || s?.traces > 0 && s.calibrated === 0) return 'nocal';
   if (s?.traces > 0 && s.outside === s.traces) return 'outside';
   return ['refused', 'unavailable'].includes(f.state) ? 'launcher' : '';
 }
@@ -993,7 +995,7 @@ function circuitLines(icao, vac) {
   if (!list.length && V.vac.length) return vacLine(V.vac, V.validated);
   if (!list.length) {
     // la VAC lue par un lecteur plus récent que la suite : dit tel quel, avant les causes du fichier d'extraction, jamais « non lu » (l'ergonome, 14 déc. 2026)
-    const why = V.newer ? 'newer' : ['nolauncher', 'nofile', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale
+    const why = V.newer ? 'newer' : ['nolauncher', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale
       ?.has(icao) ?
       'stale' :
       'unread';
@@ -1003,7 +1005,6 @@ function circuitLines(icao, vac) {
     return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
       newer: TX.circuitNewer,
       nolauncher: TX.circuitNoLauncher,
-      nofile: TX.circuitNoFile,
       refused: TX.circuitRefused,
       failed: TX.circuitFailed,
       stale: TX.circuitStale,

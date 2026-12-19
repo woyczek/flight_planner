@@ -1489,7 +1489,6 @@ export const TX = {
     'Platzrunde nicht angezeigt: Die VAC wurde von einem neueren Leser als die Suite gelesen. Sehen Sie in der VAC nach.',
     'Circuito de tránsito no mostrado: la VAC la leyó un lector más reciente que la suite. Consulte la VAC.'
   ],
-  circuitNoFile: ['Tour de piste non lu : fichier d’extraction pas encore déposé dans Données. Consultez la VAC.'],
   circuitStale: ['Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.'],
   // la lecture du fichier par le lanceur a échoué : relancée à la prochaine ouverture de la Carte (l'ergonome, 09/12 (a)) ; français seul, dette SOG-0680
   circuitFailed: [
