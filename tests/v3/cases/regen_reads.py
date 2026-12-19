@@ -4518,3 +4518,22 @@ def k2045(c):
             gate.set()
             jobs.cancel(jobs.cur.id) if jobs.cur else None
             _ended(jobs.cur, *jobs.reads.values())
+
+
+@case('K2049', "the delivery list carries the two modules that readers of the AIP import (tools/publish_dist.py, TOOLS_IN['aip']): tools/aip/scoped_annex.py (read by readers/annex_package.py, Thailand) and tools/aip/point_amendments.py (read by readers/compact_designators.py, Romania); a package that holds the two readers WITH them has no « hors liste » and no « import absent », and one that holds a reader without its module is refused « import absent »",
+      'K', static=True, tags=('delivery', 'aip'),
+      rule="the relay (19 Dec 2026), after the simulation of the archive of Sécurisation on the two commits of the user (Thailand, Romania): « import absent » for both; the first alone, banded_route_rows.py, was the same hole (I107)")
+def k2049(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        pd = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    mods = ['tools/aip/scoped_annex.py', 'tools/aip/point_amendments.py']
+    c.eq([p for p in mods if not pd.listed(p, pd.named_tools())], [], 'the two modules are in the delivery list', what='listed')
+    readers = {'tools/aip/__init__.py': b'', 'tools/aip/readers/annex_package.py': b'from aip import scoped_annex\n', 'tools/aip/readers/compact_designators.py': b'from aip import point_amendments\n'}
+    tracked = pd.named_tools() | set(mods) | set(readers)
+    ours = lambda files: [r for r in pd.check_package(files, tracked) if 'aip/scoped_annex' in r or 'aip/point_amendments' in r or 'aip/readers/annex_package' in r or 'aip/readers/compact_designators' in r]
+    c.eq(ours({**readers, **{p: b'X = 1\n' for p in mods}}), [], 'with the two modules a package of the readers has no « hors liste » and no « import absent »', what='complete')
+    c.eq(sorted(r.split(' → ')[-1] for r in ours(readers) if r.startswith('import absent')), sorted(mods), 'a reader shipped without its module is refused « import absent » (what the simulation said)', what='refused')
