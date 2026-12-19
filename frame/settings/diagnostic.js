@@ -130,7 +130,8 @@
       'Python (sin módulo compilado en este equipo).'
     ],
     // Python choisi sur ce poste (tools/route_core/choisir_moteur) avec un module compilé (cause « chosen ») : une seule phrase, ce n'est pas un repli (l'ergonome, 19/12)
-    engChosen: ['Python, choisi sur ce poste (le module compilé n’est pas utilisé).', 'Python, chosen on this workstation (the compiled module is not used).',
+    engChosen: ['Python, choisi sur ce poste (le module compilé n’est pas utilisé).',
+      'Python, chosen on this workstation (the compiled module is not used).',
       'Python, auf diesem Arbeitsplatz gewählt (das kompilierte Modul wird nicht verwendet).',
       'Python, elegido en este puesto (el módulo compilado no se usa).'
     ],
