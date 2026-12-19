@@ -391,7 +391,7 @@ def unread(data, today=None):
             continue
         f = man['files'].get(rel)
         r = man['read'].get(f['sha256']) if f else None
-        good = r is not None and L.current(man, r) and not (rel in _WANT and incomplete(kind, r))      # opened again: a read that lacks a box, a calage or its circuits is read again
+        good = r is not None and L.current(man, r, tool) and not (rel in _WANT and incomplete(kind, r))      # opened again: a read that lacks a box, a calage or its circuits is read again
         if r is not None and not good and rel not in _WANT:      # read by older readers: served as it is, read again when it is opened again (`after`)
             continue
         if not (f and (failed.get(f['sha256']) == tool or good)):
@@ -426,8 +426,8 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
     # The age of the readers is kept PER CHART: a chart read by older readers is read again, as if it were new (the user, 19 Dec 2026), and the others are not touched. A read made here carries the print of today when
     # the file's own is another one (`current`); the file's print stays until the next read of the whole.
     kinds = {r[0]: r[2] for r in rows}
-    again = {s for s in paths if s in man['read'] and (s in force or not L.current(man, man['read'][s]) or incomplete(kinds[s], man['read'][s]))}      # the charts to read again: their pages are replaced in the chart file
-    read = {s: r for s, r in man['read'].items() if s not in again and L.current(man, r)}
+    again = {s for s in paths if s in man['read'] and (s in force or not L.current(man, man['read'][s], tool) or incomplete(kinds[s], man['read'][s]))}      # the charts to read again: their pages are replaced in the chart file
+    read = {s: r for s, r in man['read'].items() if s not in again and L.current(man, r, tool)}
     older = bool(man['read']) and man['tool'] != tool      # some reads of the file are of older readers: the new ones carry their own print, the file keeps its own
     own = {'tool': tool} if older else {}
     stopped, got, partial_auto, unable, no_library = False, {}, {}, False, False
@@ -593,10 +593,10 @@ def fails(data):
 
 def _witness(data, originals):
     """{ sha256: path } of ONE chart, not among `originals`, that the current readers have already read and that is still the same file: the largest, the closest to a real load. {} when none."""
-    man = L.read_manifest(data)
+    man, tool = L.read_manifest(data), L.tool_print()
     known = []
     for rel, f in man['files'].items():
-        if f['sha256'] in man['read'] and f['sha256'] not in originals and L.current(man, man['read'][f['sha256']]):
+        if f['sha256'] in man['read'] and f['sha256'] not in originals and L.current(man, man['read'][f['sha256']], tool):
             st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL)
             if st is not None and st.st_size == f['size']:
                 known.append((f['size'], f['sha256'], L.path_of(data, rel)))

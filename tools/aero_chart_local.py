@@ -548,10 +548,10 @@ def read_manifest(data):
 MAX_STATE_AERODROMES = 2000
 
 
-def current(man, r):
+def current(man, r, tp=None):
     """Was this read made by the readers of today? The age of the readers is kept PER CHART (the user, 19 Dec 2026: a chart opened is read at once by the current readers, whatever the age of the others):
     the print of the read itself when it has one, else the one of the file."""
-    return r.get('tool', man['tool']) == tool_print()
+    return r.get('tool', man['tool']) == (tp if tp is not None else tool_print())      # `tp`: the print, when the caller asks for many charts (it does not change during a call; computing it opens and hashes every file of TOOL_FILES)
 
 
 def calibrated(r):
@@ -566,6 +566,7 @@ def state(data, today):
     with charts left to read, `complete` when every chart on the disk is read; at most MAX_STATE_AERODROMES aerodromes."""
     counts = A.Counts()
     man = read_manifest(data)
+    tp = tool_print()
     on_disk = done = cal = atlas = stale = 0
     cycles, by, vac_at = set(), {}, set()
     for rel, icao, kind, _title in listing(data, today, counts):
@@ -577,7 +578,7 @@ def state(data, today):
         f = man['files'].get(rel)
         st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if f else None
         recorded = man['read'].get(f['sha256']) if st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None      # the file is the one that was read, by SOME readers
-        r = recorded if recorded is not None and current(man, recorded) else None
+        r = recorded if recorded is not None and current(man, recorded, tp) else None
         if r is not None:
             done += 1
             cal += calibrated(r)

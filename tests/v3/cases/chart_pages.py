@@ -9804,3 +9804,53 @@ def k2022(c):
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     c.eq(json.loads(run.stdout), [True, True, False, False, False, False, False, False, False, True, False], 'the page accepts a `tried` of the closed shape on a page with no calage and a cause, and nothing else', what='page')
+
+
+@case('K2030', 'The print of the readers is computed ONCE per call, never once per chart (Optimisation, 19 Dec 2026, the card of the Map: `base/charts local` took 4.2 s on a workstation of 725 charts read, 2.2 s of it in `tool_print`, which opens and hashes about fifty files '
+      'at each call; `current(man, r)` called it for every chart since the age of the readers is kept per chart): `state`, the list of the charts not read, the read of the charts opened and the witness of a read call it a bounded number of times '
+      'whatever the number of charts, and give the same answers as before', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Optimisation (19 Dec 2026): the print does not change during a call; an explicit argument, no cache in time; invented data")
+def k2030(c):
+    _mod()
+    import chart_keep as K
+    import aero_charts as A
+    L = _local()
+    K._LAST.clear()
+    K._QUEUE['thread'] = None
+    d = Data()
+    real = L.tool_print
+    calls = []
+    try:
+        bodies = _local_tree(d, '2026-11-26')
+        for n in range(12):      # twelve more charts of the eAIP: the number of calls must not follow the number of charts
+            d.write_bytes(('local', 'eaip', '2026-11-26', f'AD_2_LFZZ_IAC_RWY{10 + n}_FNA_ILS_Z.pdf'), _blank_pdf(1, f'many{n}'))
+        today = '2026-12-14'
+        A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o}, 'geometry': {}, 'counts': []}, auto=lambda o, cancelled: ({}, []))
+        K._save(d.root, [f'eaip/2026-11-26/AD_2_LFZZ_IAC_RWY{10 + n}_FNA_ILS_Z.pdf' for n in range(12)], {})
+        before = K.state(d.root, today)
+        L.tool_print = lambda: (calls.append(1), real())[1]
+        try:
+            after = K.state(d.root, today)
+            n_state = len(calls)
+            del calls[:]
+            K.unread(d.root, today)
+            n_unread = len(calls)
+            del calls[:]
+            man = L.read_manifest(d.root)
+            c.ok(sum(1 for r in man['read'].values() if L.current(man, r)) >= 12, str(len(man['read'])), 'the fixture has many charts read by the current readers', what='fixture')
+            del calls[:]
+            L.state(d.root, today)
+            n_local = len(calls)
+        finally:
+            L.tool_print = real
+        c.eq(before, after, 'the answer of `state` is the same', what='same')
+        c.ok(n_state <= 4 and n_unread <= 2 and n_local <= 2, str((n_state, n_unread, n_local)), 'the print is computed a bounded number of times by `state`, by the list of the charts not read and by the local state, not once per chart (13 charts here)', what='bounded')
+        man = L.read_manifest(d.root)
+        r = next(iter(man['read'].values()))
+        c.eq((L.current(man, r), L.current(man, r, 'b' * 64), L.current(man, {**r, 'tool': 'b' * 64}, 'b' * 64), L.current({**man, 'tool': 'c' * 64}, {k: v for k, v in r.items() if k != 'tool'}, real())), (True, False, True, False),
+             '`current` compares to the print it is given, else to the print of today; the print of the read itself wins over the one of the file', what='current')
+    finally:
+        L.tool_print = real
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        d.close()
