@@ -9695,6 +9695,31 @@ def k2021(c):
         finally:
             K.unread = real
             K._QUEUE['thread'] = None
-        c.eq((len(calls), set(naps)), (201, {5}), 'two hundred refusals behind another work (more than the 60 of the old bound): the thread asks again every 5 s, and reads when the place is free (red before: gave up after 60, in silence)', what='waits')
+        c.eq((len(calls), naps[:12], set(naps[13:])), (201, [5] * 12, {30}), 'two hundred refusals behind another work (more than the 60 of the old bound): the thread asks again every 5 s for the first minute, then every 30 s, and reads when the place is free (red before: gave up after 60, in silence)', what='waits')
+        # a refusal that does not pass by itself ends the thread at once (the launcher is older than the disk, or the arguments are wrong): never asking for ever
+        for refusal in ({'ok': False, 'status': 409, 'reason': 'code-changed'}, {'ok': False, 'status': 400, 'reason': 'invalid arguments'}):
+            calls.clear()
+            naps.clear()
+            K.unread = lambda data, today=None: ['vac/2026-11-26/AD-2.LFXB.pdf']
+            Jobs.start = lambda self, set_, verb, args, _r=refusal, **kw: calls.append(1) or _r
+            K._QUEUE['thread'] = None
+            try:
+                K._run(d.root, lambda: Jobs(), naps.append)
+            finally:
+                K.unread = real
+                K._QUEUE['thread'] = None
+            c.eq((len(calls), naps), (1, []), f'a refusal that does not pass by itself ({refusal["reason"]}) ends the thread after ONE ask, with no wait', what=refusal['reason'])
+        # held for the update of the suite: only « not now »
+        calls.clear()
+        naps.clear()
+        K.unread = lambda data, today=None: ['vac/2026-11-26/AD-2.LFXB.pdf'] if len(calls) < 3 else []
+        Jobs.start = lambda self, set_, verb, args, **kw: calls.append(1) or {'ok': False, 'status': 409, 'reason': 'updating', 'message': 'no job starts now (updating)'}
+        K._QUEUE['thread'] = None
+        try:
+            K._run(d.root, lambda: Jobs(), naps.append)
+        finally:
+            K.unread = real
+            K._QUEUE['thread'] = None
+        c.eq((len(calls), naps), (3, [5, 5, 5]), 'a start held for the update of the suite is only « not now »: the thread waits', what='held')
     finally:
         d.close()

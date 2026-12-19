@@ -44,6 +44,8 @@ COPIES = ('local', 'charts', 'copies.json')      # { schema, copies: { rel: [sha
 MAX_COPIES_BYTES = 4 * 1024 * 1024
 NO_ROOM = 'no-room'
 RETRY = 5
+SLOW = 30           # seconds between two asks once the place has been held for a minute (Sécurisation, 19 Dec 2026: a wait of several minutes does not read the manifest every 5 s)
+PASSING = ('busy', 'too-soon', 'yielded')      # the refusals of the launcher that are only « not now »: the thread waits (as for a start held for the update of the suite: `no job starts now`); any other (`code-changed`, invalid arguments) does not pass by itself, the thread ends
 _LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
 _STATE = threading.Lock()
 _QUEUE = {'thread': None, 'again': False}
@@ -712,8 +714,11 @@ def _run(data, jobs, sleep):
                     return
             r = jobs().start('base', 'charts-build', {'kept': True}, auto=True)
             if not r.get('ok'):
+                if r.get('reason') not in PASSING and not str(r.get('message')).startswith('no job starts now'):
+                    builds = BUILDS      # nothing changes until the launcher is restarted or the arguments mended: ending, never asking for ever; a new click asks again
+                    continue
                 waits += 1
-                sleep(RETRY)
+                sleep(RETRY if waits * RETRY <= 60 else SLOW)
                 continue
             builds += 1
             while (seen := jobs().view(r['job'])).get('state') == 'running':
