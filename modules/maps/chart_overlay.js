@@ -184,6 +184,7 @@ export function layTap(id, rows, done) {
   if (S.laid?.id === id) return unlay(done);
   unlay();
   S.layFail?.delete(id); // un nouvel essai : la ligne « original absent » part, elle revient si l'original manque encore
+  S.layWant = null; // un geste du pilote : « Réessayer » de la note du lanceur ne repose plus une carte d'avant
   lay(row, done); // SOG-0967 : la caméra ne bouge pas (« Voir » cadre, à la demande du pilote)
 }
 
@@ -194,6 +195,7 @@ function lay(row, done) {
     title: row.title,
     icao: row.icao, // la carte dans Cartes (le lien de la marque, SOG-0961)
     url: row.url, // le lien d'origine : « rouvrez » d'un original absent (fail)
+    row, // la ligne, reposée par « Réessayer » de la note du lanceur (fail 'down')
     head: [row.icao, SHORT[row.kind] || row.kind].filter(Boolean).join(' · '),
     state: 'loading',
     ctrl: new AbortController(),
@@ -277,9 +279,14 @@ export function unlay(done) {
 /** Les refus de la route de l'original (AeroDB.chartOriginal) qui disent que l'original de CETTE page n'est pas, ou plus, sur ce poste : le fichier manque, l'index ne
  *  le connaît plus, ou il a changé depuis la lecture. Rouvrir la carte le fait garder de nouveau par le lanceur. */
 const ABSENT = ['not-on-disk', 'unknown', 'hash-mismatch'];
+/** Le lanceur ne répond pas (AeroDB.chartOriginal : 'unavailable', ou une exception) : ce n'est pas la carte qui est illisible. Le 403 des gardes ('refused') n'en est pas : il reste
+ *  « Carte illisible » (l'ergonome, 19 déc. 2026 : lui dire « relancez-le » serait faux). */
+const DOWN = ['unavailable'];
 
 /** L'échec, la pastille retirée (l'ergonome, 19 déc. 2026 : trois échecs, trois phrases ; « Superposer » reste offert, jamais éteint) :
  *  'absent' — l'original absent de ce poste : la ligne de la carte le dit, avec « rouvrez » en lien (S.layFail, lu par flight_charts.js rowHtml ; pas de note en double) ;
+ *  'down' — le lanceur ne répond pas : la note du cadre (ctx.sayLauncher, « Le lanceur du poste ne répond pas : relancez-le, puis réessayez. », UNE note pour plusieurs échecs) ; son
+ *  « Réessayer », le lanceur retrouvé, repose la DERNIÈRE carte qui a échoué ainsi, sans autre geste, si aucune carte n'a été posée entre-temps (S.layWant) ;
  *  'bad' — tout autre refus, une page que pdf.js ne dessine pas, ou une carte lue que le fond refuse encore au bout de STYLE_WAIT_MS (load) : « Carte illisible ». */
 function fail(L, done, why = 'bad') {
   if (S?.laid !== L) return;
@@ -287,6 +294,14 @@ function fail(L, done, why = 'bad') {
   if (why === 'absent') S.layFail.set(L.id, L.url);
   else S.layFail.delete(L.id);
   unlay(done);
+  if (why === 'down') {
+    const me = S;
+    S.layWant = L.id;
+    // sans ctx.sayLauncher (un cadre plus ancien) : la phrase d'avant
+    if (S.ctx?.sayLauncher?.('down', {
+        retry: () => S === me && !S.laid && S.layWant === L.id && (S.layWant = null, lay(L.row, L.done))
+      })) return;
+  }
   if (why !== 'absent') S.ctx?.notify?.(tt(TX.flLayBad), 'warn', {
     key: 'maps-chart-laid'
   });
@@ -299,14 +314,17 @@ async function load(me, L, done) {
     if (S !== me || S.laid !== L) return;
     const r = canLay() ? await Promise.resolve().then(() => A.chartOriginal(L.sha256, L.page, {
       signal: L.ctrl.signal
-    })).catch(() => null) : null;
+    })).catch(() => ({
+      ok: false,
+      error: 'unavailable' // une exception de la lecture : le lanceur n'a pas répondu
+    })) : null;
     if (S !== me || S.laid !== L) return;
     if (r?.ok === false && r.error === 'busy') {
       await sleep(BUSY_MS[Math.min(n, BUSY_MS.length - 1)]);
       continue;
     }
     if (r?.ok !== true || !(r.bytes instanceof ArrayBuffer) || !r.bytes.byteLength || r.bytes.byteLength > MAX_BYTES) return fail(L,
-      done, ABSENT.includes(r?.error) ? 'absent' : 'bad');
+      done, ABSENT.includes(r?.error) ? 'absent' : DOWN.includes(r?.error) ? 'down' : 'bad');
     let pic = null;
     try {
       pic = await render(r.bytes, L);

@@ -1701,6 +1701,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Carte, « Superposer » : quand le lanceur ne répond pas, la note du cadre le dit (« Le lanceur du poste ne répond pas : relancez-le, puis réessayez. », avec « Réessayer »), une seule fois pour plusieurs cartes ; « Réessayer », le lanceur retrouvé, pose la dernière carte sans autre geste. Le refus des gardes reste « Carte illisible ».
 - Carte, « Superposer » : un changement de fond pendant la lecture de l'original ne donne plus « Carte illisible ». La carte attend le nouveau style, sa pastille « en cours », puis s'y pose.
 - Carte, « Superposer » : « Carte illisible » coupée en trois échecs. L'original absent de ce poste se dit sur la ligne de la carte, « original absent de ce poste : rouvrez la carte », « rouvrez » en lien ; les autres échecs gardent « Carte illisible ». « Superposer » reste offert.
 - Manuel de Carburant (français) : il suit l'écran, « étape » pour les cinq étapes de la préparation et « toucher » pour le geste (plus « pas » ni « tape ») ; la somme du bloc dit « délestage », le mot de la tuile.

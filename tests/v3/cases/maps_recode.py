@@ -9550,6 +9550,67 @@ def k2102(c):
          'laid when the style is loaded: its row says « Retirer », never « Carte illisible »', what='laid')
     c.check_errors()
 
+
+_K2104_NOTES = r"""() => [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.dataset.key, n.querySelector('span')?.textContent.replace(/[\u00a0\u202f]/g, ' '),
+  n.querySelector('[data-act]')?.textContent || null])"""
+
+
+@case('K2104', '« Superposer » when the launcher does not answer (AeroDB.chartOriginal « unavailable », or an exception): the note of the frame, read at its source (ctx.sayLauncher), '
+      '« Le lanceur du poste ne répond pas : relancez-le, puis réessayez. » with « Réessayer » — ONE note for two failures; the launcher found again, the last chart that failed so is laid '
+      'with no other gesture; the 403 of the guards (« refused ») stays « Carte illisible »', 'K', tags=('maps', ), designs=('standard', ), night=False,
+      rule='The ergonomist, 19 Dec 2026 (through the relay): the existing words of the frame, never copied into the texts of the Map; one note; « Réessayer » lays it again; refused is not « relancez-le »')
+def k2104(c):
+    import base64
+    pdf = _d384_pdf()
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    down = ['launcher-need', 'Le lanceur du poste ne répond pas : relancez-le, puis réessayez.', 'Réessayer']
+    # (1) the VAC: no answer from the launcher; (2) the SID: the read throws — ONE note of the frame for both
+    c.js("() => { window.__d384.answer = 'unavailable'; return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !document.querySelector('.mp-lay-chip') && !!document.querySelector('#fNotes .f-note[data-key=\"launcher-need\"]')", timeout=20000, what='unavailable: the note')
+    c.js("""() => { const A = window.__mp.S.ctx.aerodb; window.__k2104read = A.chartOriginal;
+      A.chartOriginal = async (...a) => { A.chartOriginal = window.__k2104read; await new Promise(r => setTimeout(r, 300)); throw new Error('the launcher went away') }; return true }""")
+    c.tap('.mp-follow li[data-chart-kind=SID] [data-lay]')
+    c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what='exception: the chip at once')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=20000, what='exception: the chip taken away')
+    c.wait(400)
+    notes = c.js(_K2104_NOTES)
+    c.eq([[n for n in notes if n[0] in ('launcher-need', 'maps-chart-laid')], c.js(_D384_ROWS)[0][1], c.js(_D384_ROWS)[3][1]], [[down], 'Superposer', 'Superposer'],
+         'the launcher that does not answer, twice: ONE note of the frame, its words and « Réessayer », never « Carte illisible »; « Superposer » offered '
+         '(red before: « Carte illisible : elle n’est pas superposée. »)', what='down')
+    c.js("() => { document.querySelector('.mp-follow li[data-chart-kind=SID]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K2104_lanceur_muet_{c.width}_{c.lang}.png')
+    # « Réessayer »: the launcher answers again (its status, as in K2075) — the last chart that failed so (the SID) is laid, with no other gesture
+    from cases.frame import LAUNCHER_STATUS
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(LAUNCHER_STATUS)))
+    c.js("() => { window.__d384.answer = 'ok'; return true }")
+    c.tap('#fNotes .f-note[data-key="launcher-need"] [data-act]')
+    c.until(f"() => {{ const m = ({_D384_LAID})(); return m.on && m.chip[0].startsWith('LFRS · SID') }}", timeout=20000, what='Réessayer: the SID laid')
+    c.eq([c.js(_D384_ROWS)[0][1], c.js(_D384_ROWS)[3][1]], ['Superposer', 'Retirer'], 'the launcher found again: the SID laid without another gesture, one chart at a time', what='retry')
+    c.tap('.mp-follow li[data-chart-kind=SID] [data-lay]')
+    c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
+    # (3) the 403 of the guards: « Carte illisible », not « relancez-le »
+    c.js("() => { window.__d384.answer = 'refused'; document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !document.querySelector('.mp-lay-chip') && !!document.querySelector('#fNotes .f-note[data-key=\"maps-chart-laid\"]')", timeout=20000, what='refused: the note')
+    c.eq([n for n in c.js(_K2104_NOTES) if n[0] in ('launcher-need', 'maps-chart-laid')], [['maps-chart-laid', 'Carte illisible : elle n’est pas superposée.', None]],
+         'refused (403): « Carte illisible », never « relancez-le »', what='refused')
+    c.check_errors()
+
 _D385_FAR = "() => { const S = window.__mp.S; S.userMoved = true; S.map.jumpTo({ center: [6.0, 44.0], zoom: 9 }); return true }"  # an invented place far from the chart
 _D385_VIEW = r"""() => { const S = window.__mp.S, v = S.map.getBounds(), c = S.map.getCenter(), chip = document.querySelector('.mp-lay-chip'), q = s => chip?.querySelector(s);
   const k = q('.mp-lay-k'), n = q('.mp-lay-n'), o = q('.mp-lay-old'), a = q('.mp-lay-auto'),
