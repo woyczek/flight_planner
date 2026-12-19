@@ -131,6 +131,9 @@
       '{name}: ha fallado. Notifíquelo.'),
     endUnread: row('{n} non lues', '{n} unread', '{n} nicht gelesen', '{n} sin leer'),
     endCut: row('{name} : arrêté — {c}.', '{name}: stopped — {c}.', '{name}: angehalten — {c}.', '{name}: detenido — {c}.'),
+    // un travail qui n'a rendu AUCUN compte (ni fait ni à faire) ne dit pas « — 0 » : un chiffre sans origine
+    endDoneNone: row('{name} : terminé.', '{name}: finished.', '{name}: beendet.', '{name}: terminado.'),
+    endCutNone: row('{name} : arrêté.', '{name}: stopped.', '{name}: angehalten.', '{name}: detenido.'),
     // les phrases du refus d'une coupure
     cannot: row('Ne se coupe pas : {why}.', 'Cannot be cut: {why}.', 'Lässt sich nicht abbrechen: {why}.',
       'No se puede cortar: {why}.'),
@@ -302,6 +305,8 @@
       alive: code(ALIVE, r.alive),
       silent: num(r.silent, 4e7),
       cancelling: r.cancelling === true,
+      read: r.read ===
+        true, // une QUESTION du lanceur (un verbe de tools/regen_jobs.py PARALLEL : une lecture pure, qui n'écrit rien) : le lanceur la dit, le cadre ne recopie aucune liste
       author: trig(r.author),
       screen: has(SCREEN, r.screen) ? r.screen : '',
       why: has(WHY, r.why) || (has(COUNTED, r.why) && num(r.n, 100000) > 0) ? r.why : '',
@@ -532,7 +537,8 @@
    *  « · + 1 » quand il y en a d'autres. */
   function work(list, o) {
     const t = o.t,
-      jobs = list ? [list.place, list.side, ...list.reads].filter(Boolean) : [];
+      jobs = list ? [list.place, list.side, ...list.reads].filter(j => j && !j.read) :
+    []; // une question du lanceur (read) ne se dit pas « en cours » dans la pastille : elle est brève
     if (!jobs.length) return null;
     const j = jobs[0],
       p = progress(j, o),
@@ -583,6 +589,9 @@
       }) : nb(done), miss && read ? t(T.endUnread, {
         n: fmt(miss)
       }) : ''].filter(Boolean).join(', ');
+    if (!done && !num(v.total)) return t(v.state === 'cancelled' ? T.endCutNone : T.endDoneNone, {
+      name
+    }); // le travail n'a rendu aucun compte : la phrase n'en dit pas
     return t(v.state === 'cancelled' ? T.endCut : T.endDone, {
       name,
       c

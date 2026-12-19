@@ -3720,6 +3720,76 @@ def k2078(c):
     c.check_errors()
 
 
+@case('K2079', 'A QUESTION to the launcher (a job the launcher flags `read`: a pure reading) that ends well says nothing — no « running » in the pill, no « finished — 0 » note; one that FAILS still says so; a real job that returned no count says « finished. » without a figure, and one that returned a count says it', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule='19 Dec 2026 (the ergonomist, « Base · charts (LFRN) : terminé — 0. »): the list of questions lives at ONE place — the launcher (regen_jobs.PARALLEL), which says `read: true` on each entry — and is read by the frame, never copied; silence only for the good end; the count is said only when the job returned one')
+def k2079(c):
+    lang = c.lang
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}, 'n': 0}
+    job = lambda jid, **k: {'id': jid, 'set': 'base', 'verb': 'charts', 'args': {'icao': 'LFRN'}, 'age': 3, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'maps', 'why': '', 'stop': 'clean',
+                            'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': '', 'done': 0, 'total': 0, 'unit': '', 'background': False, **k}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['n'] += 1
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    notes = "[...document.querySelectorAll('.f-note')].map(n => n.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim())"
+    SEE = "() => { const b = document.getElementById('fSync'), l = document.getElementById('fLimit'), on = b.getClientRects().length > 0; return on ? b.dataset.state : (l.hasAttribute('data-work') ? (l.hasAttribute('data-fail') ? 'workfail' : 'work') : '') }"
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+
+    def run(jid, kind, view, slot='reads', **k):
+        """A job that runs (in `slot` of the list), then ends with this view (the page reads it once)."""
+        st['list'][slot] = [job(jid, **k)] if slot == 'reads' else job(jid, **k)
+        n0 = st['n']
+        for _ in range(60):      # the pill reads the list every 5 s at rest: the job must have been READ while it ran (two reads), else « said nothing » proves nothing
+            if st['n'] >= n0 + 2:
+                break
+            c.wait(500)
+        c.eq(st['n'] >= n0 + 2, True, 'the list was read while the job ran', what='read while running')
+        seen = c.js(SEE)
+        c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+        st['view'] = {'ok': True, 'id': jid, 'step': '', 'unit': '', **view}
+        st['list'][slot] = [] if slot == 'reads' else None
+        c.wait(3800)
+        return seen, c.js(notes)
+    # 1. a question (the launcher says read: true) that ends well: nothing in the pill while it runs, nothing said at its end
+    seen, got = run('q1', 'question', {'state': 'done', 'done': 0, 'total': 0, 'result': {'ok': True}}, read=True)
+    c.ok(seen not in ('work', 'workfail'), seen, 'a question is not said « running » in the pill')
+    c.ok(got == [], str(got), 'a question that ends well says nothing (no « finished — 0 »)')
+    # 2. the same job WITHOUT the flag (or with a flag that is not the boolean true): said, with no figure — the job returned no count
+    seen, got = run('q2', 'plain', {'state': 'done', 'done': 0, 'total': 0, 'result': {'ok': True}}, read='yes')
+    c.eq(len(got), 1, 'a job that is not flagged read is said', what='one note')
+    c.ok(not re.search(r'[—-]\s*0\b', got[0]), got[0], 'no « — 0 »: a job that returned no count says no figure')
+    # 3. a real job that returned a count: the count is said
+    seen, got = run('j3', 'job', {'state': 'done', 'done': 120, 'total': 420, 'unit': 'charts', 'result': {'ok': True}}, slot='place', set='base', verb='charts-build', phase='charts', step='LFRN', done=100, total=420, unit='charts', rank=1, ranks=1)
+    c.ok(len(got) == 1 and '120' in got[0], str(got), 'a job that returned a count says it')
+    # 4. a question that FAILS is still said: the pill keeps the failure until its detail is opened
+    st['list']['reads'] = [job('q4', read=True)]
+    n0 = st['n']
+    for _ in range(60):
+        if st['n'] >= n0 + 2:
+            break
+        c.wait(500)
+    st['view'] = {'ok': True, 'id': 'q4', 'state': 'error', 'step': '', 'unit': '', 'done': 0, 'total': 0, 'result': {'ok': False}}
+    st['list']['reads'] = []
+    c.until("(" + SEE + ")() === 'workfail'", timeout=15000, what='a question that fails is still said (the pill)')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):
