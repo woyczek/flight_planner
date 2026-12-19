@@ -3242,6 +3242,7 @@ def k1987(c):
     import importlib
     import json
     import os
+    import shutil
     import socket
     import subprocess
     import tempfile as tmp
@@ -3309,15 +3310,25 @@ def k1987(c):
             before = lambda: sorted(x for x in os.listdir(tmp.gettempdir()) if x.startswith('suite-relock-'))
             outputs = []
 
-            def run(urls, answers=('y', 'y'), *, interactive=True, lang='en', signer=None, outdir=None, repo=None, wish=None):
+            PSF = 'CN=Python Software Foundation, O=Python Software Foundation, C=US'
+            MS = 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, C=US'
+            GOOD = lambda p: ('Valid', MS if os.path.basename(p) == '3.dll' else PSF)      # the 4th binary of the fake archive is vcruntime140.dll
+
+            def run(urls, answers=('y', 'y'), *, interactive=True, lang='en', signer=None, outdir=None, repo=None, wish=None, clock=None, on_second=None):
                 log.clear()
                 outputs.clear()
                 it, asked = iter(answers), []
                 od = outdir or os.path.join(td, 'o%d' % len(os.listdir(td)))
                 keep_tmp = before()
+
+                def answer(prompt):
+                    asked.append(prompt)
+                    if len(asked) == 2 and on_second:
+                        on_second()
+                    return next(it)
                 try:
-                    r = PR.relock(wish or wish_path, ask=lambda p: asked.append(p) or next(it), out=outputs.append, interactive=interactive, opener=opener_of(urls), clock=lambda: 0, now=lambda: NOW,
-                                  signer=signer or (lambda p: ('Valid', 'CN=Python Software Foundation, O=Python Software Foundation, C=US')), lang=lang, outdir=od, repo_lock=repo, today=lambda: '2026-12-19')
+                    r = PR.relock(wish or wish_path, ask=answer, out=outputs.append, interactive=interactive, opener=opener_of(urls), clock=clock or (lambda: 0), now=lambda: NOW,
+                                  signer=signer or GOOD, lang=lang, outdir=od, repo_lock=repo, today=lambda: '2026-12-19')
                     res = ('ok', r)
                 except PR.RelockRefused as exc:
                     res = (exc.code, exc)
@@ -3345,18 +3356,31 @@ def k1987(c):
             c.eq((r[0], log, r[2], os.path.exists(r[3]), r[4]), ('noninteractive', [], [], False, True), 'a non-interactive input is a refusal BEFORE the first request: nothing asked, nothing read, nothing written (no agent can start it)', what='non-interactive')
             # first question: the exact list of the small reads, the hosts, the 7-day line AS IS, NO by default
             r = run(urls, answers=('',))
+            run(urls, answers=('',), lang='fr')
+            c.ok('Arrêté à votre demande : rien de plus n’est demandé au réseau, rien n’est écrit.' in outputs, '', 'the French no says « Arrêté à votre demande »', what='no wording fr')
+            r = run(urls, answers=('',))
+            c.ok('Stopped at your request' in '\n'.join(outputs) and 'Refused' not in '\n'.join(outputs).replace('Refused: a version', ''), '', 'a no says « Stopped at your request », not « Refused »', what='no wording')
             screen = '\n'.join(outputs)
+            en_screen = screen
             wanted = [PR.json_url(n, p['version']) for n, p in lock0['packages'].items()] + [PR.python_url('3.12.7')]
-            c.eq((r[0], log, len(r[2]), os.path.exists(r[3]), all(u in screen for u in wanted), 'NOTHING has been asked of the network yet' in screen, all(h in screen for h in PR.HOSTS), PR.SEVEN_DAYS in screen),
+            c.eq((r[0], log, len(r[2]), os.path.exists(r[3]), all(u in screen for u in wanted), 'Nothing has been asked of the network yet' in screen, all(h in screen for h in PR.HOSTS), PR.SEVEN_DAYS in screen),
                  ('declined', [], 1, False, True, True, True, True), 'Enter = NO: not one request, nothing written; the screen lists every exact request, the three hosts, and the 7-day reason AS IS next to the number', what='first question')
-            c.ok(PR.SEVEN_DAYS.startswith('7 jours : convention de Sécurisation, pas une mesure') and PR.SEVEN_DAYS.endswith('ni la double source de sha256.') and 'Sécurisation' in (ROOT / 'docs' / 'technique' / 'WINDOWS_PACKAGE_LOCK.md').read_text(encoding='utf-8'), '',
-                 'the reason of the 7-day threshold is the text of Sécurisation, whole, and the doc carries it', what='seven days text')
+            doc = (ROOT / 'docs' / 'technique' / 'WINDOWS_PACKAGE_LOCK.md').read_text(encoding='utf-8')
+            c.ok(PR.SEVEN_DAYS.startswith('7 jours : convention de la relecture de sécurité du projet, pas une mesure — ') and PR.SEVEN_DAYS.endswith('ni la double source de sha256.') and PR.SEVEN_DAYS in doc, '',
+                 'the reason of the 7-day threshold is ONE constant, copied whole, on the screen and in the doc, with the new beginning', what='seven days text')
+            every = [x for row in list(PR.M.values()) + list(PR.FAIL.values()) + list(PR.SUB.values()) for x in row] + [PR.SEVEN_DAYS, doc]
+            c.eq([x[:60] for x in every if 'Sécurisation' in x or 'Securisation' in x], [], 'the name of a session is in no screen, no sentence and not in the doc', what='session name')
+            loud = sorted({w for x in every[:-2] for w in re.findall(r'\b[A-ZÀ-ÜÄÖ]{4,}\b', x)} - {'ASCII', 'JSON', 'AGPL'})
+            c.eq(loud, [], 'no capital letters for emphasis in any screen (the sentence is enough)', what='no shouting')
+            c.ok('Sites contacted at this step: pypi.org (the metadata) and www.python.org (the size of the Python zip). At the next step, if you accept the plan: files.pythonhosted.org (the wheels) and www.python.org (the Python zip)' in screen
+                 and f"{PR.python_url('3.12.7')} (its size only, the file is not taken)" in screen, '', 'the first screen says which sites serve THIS step and which the next, and that the Python zip is not taken, only its size', what='hosts wording')
             # second question: after the small reads only; the PLAN, nothing downloaded
             r = run(urls, answers=('y', 'n'))
             screen = '\n'.join(outputs)
             reads = set(wanted)
             c.eq((r[0], set(log) == reads and len(log) == len(wanted), all(p['url'] not in log for p in lock0['packages'].values()), os.path.exists(r[3]), r[4],
-                  all(p['url'] in screen and f"version {p['version']}" in screen and '2026-11-01' in screen and hashlib.sha256(open(inp['files'][n], 'rb').read()).hexdigest() in screen for n, p in lock0['packages'].items()), 'computed HERE only' in screen),
+                  all(p['url'] in screen and f"version {p['version']}" in screen and '2026-11-01 (48 days ago)' in screen and hashlib.sha256(open(inp['files'][n], 'rb').read()).hexdigest() in screen for n, p in lock0['packages'].items()),
+                  'computed here only' in screen and 'the Python zip and 9 wheels (.whl files)' in screen),
                  ('declined', True, True, False, True, True, True), 'after the first yes only the small reads are made; the PLAN shows each file (address, version, date, PyPI sha256) and Python (sha256 computed here); a NO there downloads and writes nothing', what='plan')
             # the whole run
             old_lock = PL.canonical(lock0).replace('version=6.21.4', 'version=6.21.3')
@@ -3370,17 +3394,23 @@ def k1987(c):
             c.eq((r[0], cand == PL.canonical(inp['lock']), PL.parse(cand)['fingerprint'] == inp['lock']['fingerprint'] if cand else None, sorted(os.listdir(r[3])), r[4]),
                  ('ok', True, True, ['python_package.diff', 'python_package.lock'], True), 'with two yes the candidate lock is EXACTLY the canonical lock of what was downloaded (read back by the strict analyser), alone with its diff in the output folder, and no temporary folder is left', what='whole run')
             c.eq(('--- tools/python_package.lock' in diff, '+++ candidate' in diff, '-pkg name=pypdf version=6.21.3' in diff, '+pkg name=pypdf version=6.21.4' in diff, 'sha256 PyPI == computed here' in diff, 'Authenticode' in diff,
-                  'NOT verified' in diff or 'NON vérifiée' in diff, 'sigstore' in diff),
+                  'not verified' in diff, 'sigstore' in diff),
                  (True,) * 8, 'the diff is a readable text: the unified diff of the repository lock to the candidate, what was checked for each file, Authenticode, and that the sigstore / GPG signature was NOT verified', what='diff')
             c.eq(len(log), len(wanted) + len(lock0['packages']) + 1, 'only the announced requests were made: one read and one file per package, the size and the file of Python', what='requests')
+            c.eq(('Authenticode: valid signature of the Python Software Foundation for 4 of 4 files' in diff, 'python312.zip' in diff, 'LICENSE.txt' in diff, 'Check it by hand before accepting the first lock' in diff),
+                 (True,) * 4, 'the report says « N files of M », and names what Authenticode does NOT cover (the standard library zip, the texts), and that the sigstore / GPG check is the maker\'s, by hand, before the first lock', what='coverage')
+            done_text = [o for o in outputs if o.startswith('Done.')][0]
+            c.ok(not re.search(r'[A-Za-z]:\\', done_text) and 'python_package.lock' in done_text and 'tools\\python_package.lock' in done_text, '', 'the end gives paths relative to the suite, never an absolute path of the machine', what='relative paths')
             # refusals: a cause and what to do, nothing written, nothing left
             refused = {}
 
-            def expect(label, code, mutate=None, inputs=None, signer=None, up='2026-11-01T10:00:00.123456Z', detail=None, name=None):
+            def expect(label, code, mutate=None, inputs=None, signer=None, up='2026-11-01T10:00:00.123456Z', detail=None, name=None, date=None):
                 _i, u = world(inputs=inputs, up=up, mutate=mutate)
                 r = run(u, signer=signer)
                 bad = r[0] != code or r[4] is not True or os.path.exists(os.path.join(r[3], 'python_package.lock')) or (detail is not None and (r[1].detail if r[0] != 'ok' else '') != detail) or (name is not None and r[1].name != name)
                 if r[0] == 'ok':
+                    bad = True
+                elif date is not None and r[1].date != date:
                     bad = True
                 if bad:
                     refused[label] = (r[0], r[4], getattr(r[1], 'detail', None))
@@ -3395,7 +3425,7 @@ def k1987(c):
             expect('yanked file', 'yanked', mutate=edit_json(lambda d: d['urls'][0].update(yanked=True)), name='pypdf')
             expect('yanked release', 'yanked', mutate=edit_json(lambda d: d['info'].update(yanked=True)), name='pypdf')
             expect('yanked flag missing', 'yanked', mutate=edit_json(lambda d: d['urls'][0].pop('yanked')), name='pypdf')
-            expect('3 days old', 'fresh', up='2026-12-16T12:00:01Z')
+            expect('3 days old', 'fresh', up='2026-12-16T12:00:01Z', date='2026-12-23')
             expect('7 days less one second', 'fresh', up='2026-12-12T12:00:01Z')
             expect('future', 'fresh', up='2026-12-20T00:00:00Z')
             expect('sha256 differs from PyPI', 'digest', mutate=edit_json(lambda d: d['urls'][0]['digests'].update(sha256='0' * 64)), name='pypdf')
@@ -3420,16 +3450,37 @@ def k1987(c):
             expect('hostile wheel (CON)', 'wheel', inputs={'wheel_kw': {'pypdf': {'extra': [('pypdf/CON.py', b'x')]}}}, detail='entry', name='pypdf')
             expect('licence outside the list', 'lock', inputs={'wheel_kw': {'pypdf': {'expression': 'GPL-3.0-only'}}})
             expect('python not signed by the PSF', 'signature', signer=lambda p: ('Valid', 'CN=Someone, O=Someone Else, C=US'))
-            expect('python signature not valid', 'signature', signer=lambda p: ('HashMismatch', 'O=Python Software Foundation'), detail='HashMismatch')
-            expect('no signature', 'signature', signer=lambda p: ('NotSigned', ''), detail='NotSigned')
+            expect('python signature not valid', 'signature', signer=lambda p: ('HashMismatch', 'O=Python Software Foundation'), detail='HashMismatch:python.exe')
+            expect('no signature', 'signature', signer=lambda p: ('NotSigned', ''), detail='NotSigned:python.exe')
+            expect('a .pyd not signed', 'signature', inputs={'python_edit': lambda e: e.append(('_ctypes.pyd', b'MZ fake'))}, signer=lambda p: ('NotSigned', '') if p.endswith('4.pyd') else GOOD(p), detail='NotSigned:_ctypes.pyd')
+            expect('a .pyd signed by someone else', 'signature', inputs={'python_edit': lambda e: e.append(('_ssl.pyd', b'MZ fake'))}, signer=lambda p: ('Valid', 'O=Someone Else') if p.endswith('4.pyd') else GOOD(p), detail='Valid:_ssl.pyd')
+            expect('the runtime signed by the PSF only', 'signature', signer=lambda p: ('Valid', PSF), detail='Valid:vcruntime140.dll')
+            expect('python.exe signed by Microsoft', 'signature', signer=lambda p: ('Valid', MS) if p.endswith('0.exe') else GOOD(p), detail='Valid:python.exe')
+            expect('a subject that quotes the organisation', 'signature', signer=lambda p: ('Valid', 'CN="x, O=Python Software Foundation", O=Evil, C=US') if p.endswith('1.exe') else GOOD(p), detail='Valid:pythonw.exe')
             expect('signer on another system', 'signature', signer=lambda p: ('NotSupported', ''))
             expect('python without its dll', 'signature', inputs={'python_edit': lambda e: e.__setitem__(slice(None), [x for x in e if x[0] != 'python312.dll'])}, detail='missing')
             c.eq(refused, {}, 'each refusal is a closed code with its name, leaves NOTHING in the output folder and no temporary folder, and the signature of python.exe, pythonw.exe and the DLL is required from the Python Software Foundation', what='refusals')
             # the PSF signer is asked for the THREE files
             asked_files = []
             _i, u = world()
-            run(u, signer=lambda p: asked_files.append(os.path.basename(p)) or ('Valid', 'O=Python Software Foundation'))
-            c.eq(sorted(asked_files), ['a.exe', 'b.exe', 'c.dll'], 'the signer is asked for python.exe, pythonw.exe and the DLL', what='signer files')
+            run(u, signer=lambda p: asked_files.append(os.path.basename(p)) or GOOD(p))
+            c.eq(sorted(asked_files), ['0.exe', '1.exe', '2.dll', '3.dll'], 'the signer is asked for EVERY .exe, .dll and .pyd of the archive, not three files', what='signer files')
+            c.eq((PR.subject_elements('CN="x, O=Python Software Foundation", O=Evil, C=US'), PR.subject_elements('CN=a\\, O=Python Software Foundation, O=Evil'), 'O=Python Software Foundation' in PR.subject_elements(PSF)),
+                 (['CN="x, O=Python Software Foundation"', 'O=Evil', 'C=US'], ['CN=a\\, O=Python Software Foundation', 'O=Evil'], True), 'the subject of a certificate is read with its quotes and its escapes: a CN that contains « , O=Python Software Foundation » is not an organisation', what='subject')
+            # (ii) the delay restarts AFTER the second yes: a maker who reads the plan for an hour loses nothing
+            clock_now = [0]
+            _i, u2 = world()
+            r = run(u2, clock=lambda: clock_now[0], on_second=lambda: clock_now.__setitem__(0, 10 ** 6))
+            c.eq(r[0], 'ok', 'the total delay restarts after the second yes (a long reading of the plan does not lose the download)', what='clock')
+            # (iii) the free disk space is checked before the first file
+            keep_du = shutil.disk_usage
+            shutil.disk_usage = lambda p: shutil._ntuple_diskusage(10, 5, 5)
+            try:
+                _i, u3 = world()
+                r = run(u3)
+            finally:
+                shutil.disk_usage = keep_du
+            c.eq((r[0], r[1].detail, [x for x in log if x in {p['url'] for p in lock0['packages'].values()}], r[4]), ('fetch', 'disk', [], True), 'not enough free disk space refuses BEFORE the first file, with its cause', what='disk')
             # a lock whose dependency is missing from the wish is refused by the analyser (cause: closure)
             bad_wish = os.path.join(td, 'nodep.wish')
             with open(bad_wish, 'w', newline='') as f:
@@ -3440,14 +3491,28 @@ def k1987(c):
             texts = {}
             for code in PR.REASONS:
                 for lang in PR.LANGS:
-                    t = PR.RelockRefused(code, 'pypdf', '6.21.4', 'forbidden').text(lang)
+                    t = PR.RelockRefused(code, 'pypdf', '6.21.4', 'forbidden', line=7, date='2026-12-08').text(lang)
                     texts[(code, lang)] = t
+            for (code, sub), _row in PR.SUB.items():
+                for lang in PR.LANGS:
+                    texts[(code + '/' + sub, lang)] = PR.RelockRefused(code, 'pypdf', '6.21.4', sub + ':' + sub, line=7).text(lang)
             weak = [k for k, t in texts.items() if len(t) < 40 or '{' in t or '}' in t or not t.rstrip().endswith(('.', ')'))]
-            c.eq((weak, len(texts), sorted(PR.FAIL) == sorted(PR.REASONS)), ([], len(PR.REASONS) * 4, True), 'each of the codes has its sentence in fr, en, de and es, complete (cause AND what to do), never a bare refusal', what='four languages')
+            c.eq((weak, len(texts), sorted(PR.FAIL) == sorted(PR.REASONS)), ([], (len(PR.REASONS) + len(PR.SUB)) * 4, True), 'each code, and each sub-code of wish, lock and wheel, has its sentence in fr, en, de and es, complete (cause AND what to do), never a bare refusal', what='four languages')
+            for code in ('wish', 'lock', 'wheel'):
+                subs = [s for (k, s) in PR.SUB if k == code]
+                for lang in PR.LANGS:
+                    got = [texts[(code + '/' + s, lang)] for s in subs]
+                    if len(set(got)) != len(got):
+                        c.ok(False, '', f'the sub-codes of {code} in {lang} must each have their own sentence', what='sub sentences')
+            c.ok(all('7' in texts[('wish/name', l)] for l in PR.LANGS) and all('2026-12-08' in texts[('fresh', l)] for l in PR.LANGS), '', 'a refusal of the wanted list gives the LINE, and « fresh » gives the date from which the version is acceptable', what='line and date')
+            c.ok(all(w in texts[('digest', l)].lower() for l, w in zip(PR.LANGS, ('relecture de sécurité', 'security review', 'sicherheitsprüfung', 'revisión de seguridad'))), '', 'a sha256 that differs asks to report it to the security review, in four languages', what='digest report')
+            # the sub-codes the other modules can really give are all covered
+            import pkg_wheel as _W
+            c.eq(sorted(set(_W.REASONS) - {s for (k, s) in PR.SUB if k == 'wheel'}), [], 'every closed code of the wheel judgement has its own sentence', what='wheel codes')
             c.ok(all('pypdf' in texts[(k, l)] for k in ('yanked', 'fresh', 'digest', 'wheel', 'tag') for l in PR.LANGS) and all('7' in texts[('fresh', l)] for l in PR.LANGS), '', 'the refusals of a version name it, and « fresh » says the number of days', what='names')
             # each screen exists in the four languages
             r = run(urls, answers=('', ), lang='de')
-            c.ok('NOCH NICHTS' in '\n'.join(outputs) and PR.SEVEN_DAYS in '\n'.join(outputs), '', 'the first screen in German, the 7-day reason still AS IS (in French, said so)', what='german')
+            c.ok('noch nichts' in '\n'.join(outputs) and PR.SEVEN_DAYS in '\n'.join(outputs), '', 'the first screen in German, the 7-day reason still AS IS (in French, said so)', what='german')
     finally:
         socket.socket, socket.create_connection, subprocess.Popen = real
     c.eq(nets, [], 'no socket and no process was used by the case', what='no network')
@@ -3471,7 +3536,18 @@ def k1987(c):
     finally:
         sys.stdin = keep
     pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8').split('TOOLS = (', 1)[1].split(').split()', 1)[0]
-    c.ok(re.search(r'\bpkg_relock\.py\b', pd) is not None and 'pkg_relock' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'in the delivery list of tools/ and not wired: nothing at start-up can start it', what='delivery')
+    c.ok(re.search(r'\bpkg_relock\.py\b', pd) is None and 'pkg_relock' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'NOT in the delivery list of tools/ (a tool that starts PowerShell has nothing to do on the pilots\' machines) and not wired', what='delivery')
+    if os.name == 'nt':      # the REAL signer, on a file signed by the system: a fake signer never sees an error of the command
+        notepad = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'notepad.exe')
+        if os.path.isfile(notepad):
+            with tempfile.TemporaryDirectory() as odd:
+                copy = os.path.join(odd, "o'brien dir")
+                os.makedirs(copy)
+                shutil_copy = importlib.import_module('shutil').copyfile
+                shutil_copy(notepad, os.path.join(copy, "n'o te.exe"))
+                got = [PR.powershell_signer(notepad), PR.powershell_signer(os.path.join(copy, "n'o te.exe"))]
+            c.eq([(g[0], 'O=Microsoft Corporation' in PR.subject_elements(g[1])) for g in got], [('Valid', True)] * 2, 'the REAL signer, on notepad.exe and on a copy under a path with an apostrophe and spaces: « Valid » and Microsoft Corporation', what='real signer')
+            c.ok(os.path.isabs(PR._powershell_path()) and PR._powershell_path().lower().endswith('powershell.exe'), '', 'PowerShell is called by its ABSOLUTE path (the system folder), not by its name', what='absolute powershell')
 
 
 

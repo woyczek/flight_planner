@@ -102,7 +102,7 @@ then builds in a folder **next to** the final one (`<name>.building`):
 
 * the embeddable Python, extracted with the same bounds as a wheel; `python312._pth` is **exactly the original plus ONE relative line** `Lib\site-packages` (same line endings; an original that is not the
   known form is refused; `#import site` must be there and stay commented, so no `.pth`, `sitecustomize` or `usercustomize` is ever processed);
-* `Lib\site-packages`: the wheels, extracted **by this module** (the choice of Sécurisation allowed it: no pip in the package, no pip run at build time). Every byte is hashed while written and compared to the wheel's
+* `Lib\site-packages`: the wheels, extracted **by this module** (the security review allowed it: no pip in the package, no pip run at build time). Every byte is hashed while written and compared to the wheel's
   `RECORD`; every file must be in `RECORD` with the right hash and size, nothing may be outside it (but `RECORD`, `INSTALLER`, `REQUESTED`), no name may leave the folder, nothing is a link, no script or launcher is written;
 * `licenses/`: the licence of Python and the licence texts of every dist-info;
 * `python_package.lock`: the **copy** of the lock, in its canonical form (the same fingerprint as the repository lock; a Windows checkout in CRLF gives the same copy);
@@ -147,7 +147,7 @@ What the screens must say (lot 5, written here so it is not forgotten):
 ## Lot 3b: « Refaire le verrou » (`tools/pkg_relock.py`)
 
 The mode **reserved to whoever prepares the release**. `python tools/pkg_relock.py [--wish FILE] [--lang fr|en|de|es]`. It writes a CANDIDATE lock and a readable diff in `<suite>/.launcher/relock/` (ignored by git);
-it touches neither `tools/python_package.lock`, nor git. The maker reads the diff, has Sécurisation read it, then copies the lock himself. Nothing at start-up calls it, and **no agent ever starts it, even to look**:
+it touches neither `tools/python_package.lock`, nor git. The maker reads the diff, has the security review read it, then copies the lock himself. Nothing at start-up calls it, and **no agent ever starts it, even to look**:
 a non-interactive input is a refusal **before the first request**, no option (`--yes`, `-y`, `--force`…) and no environment variable skips a question. No case touches the network: the opener, the clock and the signature checker are parameters.
 
 **The wanted list** is the maker's own file (`tools/python_package.wish`, strict ASCII, exact versions, never a « latest » resolved by a tool; invented values below):
@@ -169,18 +169,28 @@ pkg name=pillow version=13.0.0 floor=13.0.0 embeds=BSD-3-Clause+FTL+IJG+MIT
 
 **For each wheel**: it is downloaded (the bounded download of lot 3), its sha256 is computed HERE and compared to the digest of PyPI's JSON (two sources); a withdrawn version (`yanked`) is refused; a version published less than
 7 days ago is refused; the wheel is judged as at start-up (`pkg_wheel`); what it DECLARES (dependencies, licence) becomes its line of the lock; the lock is then read back by the strict analyser, and the proof is made again
-wheel by wheel against it, then the closure. **For Python**: sha256 computed here (python.org announces none), **Authenticode** of `python.exe`, `pythonw.exe` and `python3NN.dll` with the Python Software Foundation as signer
-(PowerShell, Windows only; the only process of the module). The sigstore / GPG signature of python.org is **NOT verified by this version, and the screen and the report say so**.
+wheel by wheel against it, then the closure. **For Python**: sha256 computed here (python.org announces none), **Authenticode** of EVERY `.exe`, `.dll` and `.pyd` of the archive (valid, signed by the Python Software Foundation; the Visual C++ runtime DLLs, listed by name in `MICROSOFT`, by Microsoft Corporation;
+`python.exe`, `pythonw.exe` and `python3NN.dll` must be there). The subject of the certificate is read with its quotes (a `CN` that contains « , O=Python Software Foundation » is not an organisation). The screen and the report say « N files of M » and name what Authenticode does
+NOT cover (the standard library `python312.zip`, the text files). PowerShell is called by its ABSOLUTE path (system folder) with the file name inside the command, between quotes (with `-Command`, what follows is glued to the command, not passed as an argument); it is the only process of the module, Windows only.
+The sigstore / GPG signature of python.org is **not verified by this version, and the screen and the report say so**: **before the FIRST real lock is committed, the maker checks it by hand, outside the tool, for that exact archive, and writes it in the commit message.**
 
-**The threshold of 7 days comes with its reason, copied as is** (the text of Sécurisation, in code, on the screen in every language, and here):
+**The threshold of 7 days comes with its reason, copied as is** (the text of the security review, one constant, `SEVEN_DAYS`, in code, on the screen in every language, and here):
 
-> 7 jours : convention de Sécurisation, pas une mesure — une version piégée d’un paquet de PyPI est en règle générale repérée et retirée en quelques heures à quelques jours, donc attendre 7 jours avant de figer une version laisse une marge large sans retarder un correctif de plus d’une semaine ; cela ne couvre pas un piège resté inaperçu plus longtemps, et ne remplace ni le refus d’une version retirée (« yanked ») ni la double source de sha256.
+> 7 jours : convention de la relecture de sécurité du projet, pas une mesure — une version piégée d’un paquet de PyPI est en règle générale repérée et retirée en quelques heures à quelques jours, donc attendre 7 jours avant de figer une version laisse une marge large sans retarder un correctif de plus d’une semaine ; cela ne couvre pas un piège resté inaperçu plus longtemps, et ne remplace ni le refus d’une version retirée (« yanked ») ni la double source de sha256.
 
 **Every refusal says its cause AND what the maker can do** (four languages, closed codes): `yanked` (choose another version), `fresh` (wait, or the previous version), `tag` (another version, or have a tag reviewed),
 `digest` (do not use the file, try from another network), `size`, `wheel` (another version, or have the rule reviewed), `lock` (a dependency missing from the wanted list, a licence outside the closed list, a floor above the version),
 `signature` (do not publish, check the download on a Windows machine), `status` (a network with a mandatory proxy: none is read), `json`, `fetch`, `wish`, `io`.
 
-The first lock cannot be made here: no real version is known to this repository, and no agent asks the network. It is made by the maker, at his gesture; the diff is then read by Sécurisation before any commit.
+The first lock cannot be made here: no real version is known to this repository, and no agent asks the network. It is made by the maker, at his gesture; the diff is then read by the security review before any commit.
 Also then: a case « the lock of the repository passes `parse()` » is added, and the rules of the licence texts and of the `RECORD` are confirmed on real wheels.
 
 Case `K1987`.
+
+Words of the screens (the ergonomist's reading): the first screen says which sites serve THIS step (`pypi.org`, `www.python.org` for the size only) and which the next (`files.pythonhosted.org`, `www.python.org`); the line of the Python zip says « its size only, the file is not taken »;
+no capital letters for emphasis; a no says « Stopped at your request »; paths are given relative to the suite (`.launcher\relock\…`); the plan writes « published 2026-11-01 (48 days ago) » and calls the files « wheels (.whl files) » at their first mention.
+Three refusals say their TRUE cause in the sentence, each sub-code with its own sentence and its own way out (the closed code stays in parentheses for the report): `wish` (file, format, python, licence, name, version, roots, with the line number), `lock` (licence, closure, requires, floor, total, bytes),
+`wheel` (forbidden, entry, bounds, file, metadata, tag, requires, licence). `fresh` says from when the version is acceptable (« acceptable from … »); `digest` adds « and report it to the security review ». The name of a working session appears nowhere in a screen or in this document: it is not a word of the product.
+
+Not delivered: `pkg_relock.py` is NOT in the white list of `tools/publish_dist.py` (a tool that starts PowerShell has nothing to do on the pilots' machines; the maker runs it from his checkout). The delay of 30 minutes restarts AFTER the second yes
+(reading the plan does not lose the download), and the free disk space (twice the total plus a margin, in the temporary folder) is checked before the first file.

@@ -1,4 +1,4 @@
-"""« REFAIRE LE VERROU » du paquet Windows « tout en un » (data.11, lot 3b) : le mode RÉSERVÉ à celui qui prépare la release (Sécurisation P3, P4).
+"""« REFAIRE LE VERROU » du paquet Windows « tout en un » (data.11, lot 3b) : le mode RÉSERVÉ à celui qui prépare la release (conditions P3 et P4 de la relecture de sécurité).
 
 Il écrit un verrou CANDIDAT et un DIFF lisible ; il ne touche NI tools/python_package.lock, NI git, NI le réseau en dehors de ce qui est dit à l'écran et accepté. Il n'est lancé QUE par la personne qui prépare la
 release, à son geste, dans un terminal : AUCUN agent ne le lance, même pour voir (entrée non interactive = refus avant le premier octet, aucun drapeau ni variable ne le contourne).
@@ -37,9 +37,9 @@ import pkg_wheel  # noqa: E402
 
 HOSTS = ('pypi.org', 'files.pythonhosted.org', 'www.python.org')
 MIN_AGE_DAYS = 7
-SEVEN_DAYS = ('7 jours : convention de Sécurisation, pas une mesure — une version piégée d’un paquet de PyPI est en règle générale repérée et retirée en quelques heures à quelques jours, '
+SEVEN_DAYS = ('7 jours : convention de la relecture de sécurité du projet, pas une mesure — une version piégée d’un paquet de PyPI est en règle générale repérée et retirée en quelques heures à quelques jours, '
               'donc attendre 7 jours avant de figer une version laisse une marge large sans retarder un correctif de plus d’une semaine ; cela ne couvre pas un piège resté inaperçu plus longtemps, '
-              'et ne remplace ni le refus d’une version retirée (« yanked ») ni la double source de sha256.')      # le texte de Sécurisation, COPIÉ TEL QUEL à côté du nombre
+              'et ne remplace ni le refus d’une version retirée (« yanked ») ni la double source de sha256.')      # le texte de la relecture de sécurité, COPIÉ TEL QUEL à côté du nombre (une seule constante : l'écran et la doc)
 MAX_JSON = 4 * 1024 ** 2
 MAX_WISH = 8192
 OUT = os.path.join(pkg_plan.DIR, 'relock')       # <suite>/.launcher/relock/ : jamais le dépôt
@@ -51,64 +51,74 @@ _TIME = re.compile(r'(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d{1,6})?(?:
 _SHA = re.compile(r'[0-9a-f]{64}')
 _FILE = re.compile(r'[A-Za-z0-9_.+-]{1,200}')
 M = {      # [fr, en, de, es]
-    'title': ('Refaire le verrou du paquet Windows : réservé à celui qui prépare la release. RIEN n’a encore été demandé au réseau.',
-              'Remaking the lock of the Windows package: reserved to whoever prepares the release. NOTHING has been asked of the network yet.',
-              'Sperrdatei des Windows-Pakets neu erstellen: nur für die Person, die das Release vorbereitet. Dem Netz wurde NOCH NICHTS angefragt.',
-              'Rehacer el bloqueo del paquete de Windows: reservado a quien prepara la versión. TODAVÍA no se ha pedido NADA a la red.'),
+    'title': ('Refaire le verrou du paquet Windows : réservé à celui qui prépare la release. Rien n’a encore été demandé au réseau.',
+              'Remaking the lock of the Windows package: reserved to whoever prepares the release. Nothing has been asked of the network yet.',
+              'Sperrdatei des Windows-Pakets neu erstellen: nur für die Person, die das Release vorbereitet. Dem Netz wurde noch nichts angefragt.',
+              'Rehacer el bloqueo del paquete de Windows: reservado a quien prepara la versión. Todavía no se ha pedido nada a la red.'),
     'wish': ('Liste voulue ({file}) : Python {py}, {n} paquets, versions exactes de votre choix (rien n’est résolu « à la dernière version »).',
              'Wanted list ({file}): Python {py}, {n} packages, exact versions of your choice (nothing is resolved to a « latest » version).',
              'Gewünschte Liste ({file}): Python {py}, {n} Pakete, genaue Versionen Ihrer Wahl (nichts wird auf eine »neueste« Version aufgelöst).',
              'Lista deseada ({file}): Python {py}, {n} paquetes, versiones exactas de su elección (nada se resuelve a una « última » versión).'),
-    'req1': ('Première étape, des lectures PETITES et aucun fichier : une lecture JSON par paquet, la taille annoncée du Python.',
-             'First step, SMALL reads and no file: one JSON read per package, the announced size of Python.',
-             'Erster Schritt, KLEINE Abfragen und keine Datei: eine JSON-Abfrage je Paket, die angekündigte Größe von Python.',
-             'Primer paso, lecturas PEQUEÑAS y ningún archivo: una lectura JSON por paquete, el tamaño anunciado de Python.'),
+    'req1': ('Première étape, des lectures petites et aucun fichier : une lecture JSON par paquet, la taille annoncée du zip de Python.',
+             'First step, small reads and no file: one JSON read per package, the announced size of the Python zip.',
+             'Erster Schritt, kleine Abfragen und keine Datei: eine JSON-Abfrage je Paket, die angekündigte Größe des Python-Zips.',
+             'Primer paso, lecturas pequeñas y ningún archivo: una lectura JSON por paquete, el tamaño anunciado del zip de Python.'),
     'req': ('  requête : {url}', '  request: {url}', '  Anfrage: {url}', '  petición: {url}'),
-    'hosts': ('Sites contactés : {hosts}. Aucun proxy lu, aucune redirection suivie.', 'Sites contacted: {hosts}. No proxy read, no redirect followed.',
-              'Kontaktierte Seiten: {hosts}. Kein Proxy gelesen, keine Weiterleitung befolgt.', 'Sitios contactados: {hosts}. Ningún proxy leído, ninguna redirección seguida.'),
+    'reqpy': ('  requête : {url} (sa taille seulement, le fichier n’est pas pris)', '  request: {url} (its size only, the file is not taken)',
+              '  Anfrage: {url} (nur seine Größe, die Datei wird nicht geholt)', '  petición: {url} (solo su tamaño, el archivo no se descarga)'),
+    'hosts': ('Sites contactés à cette étape : {now}. À l’étape suivante, si vous acceptez le plan : {next}. Aucun proxy lu, aucune redirection suivie.',
+              'Sites contacted at this step: {now}. At the next step, if you accept the plan: {next}. No proxy read, no redirect followed.',
+              'Kontaktierte Seiten in diesem Schritt: {now}. Im nächsten Schritt, wenn Sie den Plan annehmen: {next}. Kein Proxy gelesen, keine Weiterleitung befolgt.',
+              'Sitios contactados en este paso: {now}. En el paso siguiente, si acepta el plan: {next}. Ningún proxy leído, ninguna redirección seguida.'),
+    'hosts_now': ('pypi.org (les métadonnées) et www.python.org (la taille du zip de Python)', 'pypi.org (the metadata) and www.python.org (the size of the Python zip)',
+                  'pypi.org (die Metadaten) und www.python.org (die Größe des Python-Zips)', 'pypi.org (los metadatos) y www.python.org (el tamaño del zip de Python)'),
+    'hosts_next': ('files.pythonhosted.org (les roues) et www.python.org (le zip de Python)', 'files.pythonhosted.org (the wheels) and www.python.org (the Python zip)',
+                   'files.pythonhosted.org (die Wheels) und www.python.org (das Python-Zip)', 'files.pythonhosted.org (las ruedas) y www.python.org (el zip de Python)'),
     'rules': ('Refusés : une version retirée par son éditeur (yanked) ; une version publiée depuis moins de {days} jours.',
               'Refused: a version withdrawn by its publisher (yanked); a version published less than {days} days ago.',
               'Abgelehnt: eine vom Herausgeber zurückgezogene Version (yanked); eine vor weniger als {days} Tagen veröffentlichte Version.',
               'Rechazadas: una versión retirada por su editor (yanked); una versión publicada hace menos de {days} días.'),
-    'why7': ('Raison de ce seuil (texte de Sécurisation, en français) :', 'Reason for this threshold (Sécurisation’s text, in French):',
-             'Grund für diese Schwelle (Text von Sécurisation, auf Französisch):', 'Motivo de este umbral (texto de Sécurisation, en francés):'),
+    'why7': ('Raison de ce seuil (texte de la relecture de sécurité, en français) :', 'Reason for this threshold (text of the security review, in French):',
+             'Grund für diese Schwelle (Text der Sicherheitsprüfung, auf Französisch):', 'Motivo de este umbral (texto de la revisión de seguridad, en francés):'),
     'ask1': ('Faire ces lectures ? [o/N] ', 'Make these reads? [y/N] ', 'Diese Abfragen durchführen? [j/N] ', '¿Hacer estas lecturas? [s/N] '),
-    'plan': ('PLAN : {n} fichiers, {total}. Rien n’est encore téléchargé.', 'PLAN: {n} files, {total}. Nothing is downloaded yet.',
-             'PLAN: {n} Dateien, {total}. Noch nichts heruntergeladen.', 'PLAN: {n} archivos, {total}. Todavía no se ha descargado nada.'),
-    'row': ('  {file} — version {version} — {size} — publié le {uploaded} ({age} j) — sha256 annoncé par PyPI {sha}',
-            '  {file} — version {version} — {size} — published {uploaded} ({age} d) — sha256 announced by PyPI {sha}',
-            '  {file} — Version {version} — {size} — veröffentlicht am {uploaded} ({age} T) — von PyPI angekündigtes sha256 {sha}',
-            '  {file} — versión {version} — {size} — publicado el {uploaded} ({age} d) — sha256 anunciado por PyPI {sha}'),
-    'rowpy': ('  {file} — {size} — sha256 : calculé ICI seulement (python.org n’en annonce pas)', '  {file} — {size} — sha256: computed HERE only (python.org announces none)',
-              '  {file} — {size} — sha256: nur HIER berechnet (python.org kündigt keines an)', '  {file} — {size} — sha256: calculado SOLO AQUÍ (python.org no anuncia ninguno)'),
+    'plan': ('Plan : {n} fichiers, {total} : le zip de Python et {k} roues (fichiers .whl). Rien n’est encore téléchargé.',
+             'Plan: {n} files, {total}: the Python zip and {k} wheels (.whl files). Nothing is downloaded yet.',
+             'Plan: {n} Dateien, {total}: das Python-Zip und {k} Wheels (.whl-Dateien). Noch nichts heruntergeladen.',
+             'Plan: {n} archivos, {total}: el zip de Python y {k} ruedas (archivos .whl). Todavía no se ha descargado nada.'),
+    'row': ('  {file} — version {version} — {size} — publié le {uploaded} (il y a {age} jours) — sha256 annoncé par PyPI {sha}',
+            '  {file} — version {version} — {size} — published {uploaded} ({age} days ago) — sha256 announced by PyPI {sha}',
+            '  {file} — Version {version} — {size} — veröffentlicht am {uploaded} (vor {age} Tagen) — von PyPI angekündigtes sha256 {sha}',
+            '  {file} — versión {version} — {size} — publicado el {uploaded} (hace {age} días) — sha256 anunciado por PyPI {sha}'),
+    'rowpy': ('  {file} — {size} — sha256 : calculé ici seulement (python.org n’en annonce pas)', '  {file} — {size} — sha256: computed here only (python.org announces none)',
+              '  {file} — {size} — sha256: nur hier berechnet (python.org kündigt keines an)', '  {file} — {size} — sha256: calculado solo aquí (python.org no anuncia ninguno)'),
     'url': ('    adresse : {url}', '    address: {url}', '    Adresse: {url}', '    dirección: {url}'),
     'ask2': ('Télécharger ces fichiers et écrire le verrou candidat ? [o/N] ', 'Download these files and write the candidate lock? [y/N] ',
              'Diese Dateien herunterladen und die Kandidaten-Sperrdatei schreiben? [j/N] ', '¿Descargar estos archivos y escribir el bloqueo candidato? [s/N] '),
-    'declined': ('Refusé : rien n’est téléchargé, rien n’est écrit.', 'Declined: nothing is downloaded, nothing is written.', 'Abgelehnt: nichts wird heruntergeladen, nichts geschrieben.',
-                 'Rechazado: no se descarga nada, no se escribe nada.'),
+    'declined': ('Arrêté à votre demande : rien de plus n’est demandé au réseau, rien n’est écrit.', 'Stopped at your request: nothing more is asked of the network, nothing is written.',
+                 'Auf Ihren Wunsch angehalten: dem Netz wird nichts weiter angefragt, nichts geschrieben.', 'Detenido a petición suya: no se pide nada más a la red, no se escribe nada.'),
     'noninteractive': ('Pas de réponse possible (entrée non interactive) : ce mode ne se lance qu’à votre geste, dans un terminal. Rien n’est demandé au réseau.',
                        'No answer is possible (non-interactive input): this mode is only started by you, in a terminal. Nothing is asked of the network.',
                        'Keine Antwort möglich (nicht interaktive Eingabe): dieser Modus wird nur von Ihnen im Terminal gestartet. Dem Netz wird nichts angefragt.',
                        'No es posible responder (entrada no interactiva): este modo solo lo inicia usted, en un terminal. No se pide nada a la red.'),
-    'sigs': ('Signature sigstore / GPG de python.org : NON vérifiée (aucun vérificateur dans cette version). Authenticode : {status}.',
-             'python.org sigstore / GPG signature: NOT verified (no verifier in this version). Authenticode: {status}.',
-             'sigstore- / GPG-Signatur von python.org: NICHT geprüft (kein Prüfer in dieser Version). Authenticode: {status}.',
-             'Firma sigstore / GPG de python.org: NO verificada (ningún verificador en esta versión). Authenticode: {status}.'),
-    'done': ('Terminé. Verrou CANDIDAT : {lock}\nDiff à lire : {diff}\nIl n’est pas dans le dépôt : lisez le diff, faites-le relire par Sécurisation, puis copiez le verrou vous-même dans tools/python_package.lock.',
-             'Done. CANDIDATE lock: {lock}\nDiff to read: {diff}\nIt is not in the repository: read the diff, have Sécurisation read it, then copy the lock yourself to tools/python_package.lock.',
-             'Fertig. KANDIDATEN-Sperrdatei: {lock}\nZu lesende Diff: {diff}\nSie liegt nicht im Repository: Diff lesen, von Sécurisation lesen lassen, dann die Sperrdatei selbst nach tools/python_package.lock kopieren.',
-             'Terminado. Bloqueo CANDIDATO: {lock}\nDiff para leer: {diff}\nNo está en el repositorio: lea el diff, pídale a Sécurisation que lo lea y copie usted mismo el bloqueo a tools/python_package.lock.'),
+    'cover': ('Authenticode : signature valide de la Python Software Foundation pour {n} fichiers sur {m} (.exe, .dll, .pyd ; le runtime Visual C++ : signature valide de Microsoft). Non couverts par Authenticode : {rest}.',
+              'Authenticode: valid signature of the Python Software Foundation for {n} of {m} files (.exe, .dll, .pyd; the Visual C++ runtime: valid signature of Microsoft). Not covered by Authenticode: {rest}.',
+              'Authenticode: gültige Signatur der Python Software Foundation für {n} von {m} Dateien (.exe, .dll, .pyd; die Visual-C++-Laufzeit: gültige Signatur von Microsoft). Nicht von Authenticode abgedeckt: {rest}.',
+              'Authenticode: firma válida de la Python Software Foundation para {n} de {m} archivos (.exe, .dll, .pyd; el runtime de Visual C++: firma válida de Microsoft). No cubiertos por Authenticode: {rest}.'),
+    'sigs': ('Signature sigstore / GPG de python.org : non vérifiée (aucun vérificateur dans cette version). Vérifiez-la à la main avant de valider le premier verrou, et écrivez-le dans le message du commit.',
+             'python.org sigstore / GPG signature: not verified (no verifier in this version). Check it by hand before accepting the first lock, and say so in the commit message.',
+             'sigstore- / GPG-Signatur von python.org: nicht geprüft (kein Prüfer in dieser Version). Prüfen Sie sie von Hand, bevor Sie die erste Sperrdatei übernehmen, und vermerken Sie es in der Commit-Nachricht.',
+             'Firma sigstore / GPG de python.org: no verificada (ningún verificador en esta versión). Compruébela a mano antes de aceptar el primer bloqueo y anótelo en el mensaje del commit.'),
+    'done': ('Terminé. Verrou candidat : {lock}\nDiff à lire : {diff}\nIl n’est pas dans le dépôt : lisez le diff, faites-le relire par la relecture de sécurité, puis copiez vous-même le verrou dans tools\\python_package.lock.',
+             'Done. Candidate lock: {lock}\nDiff to read: {diff}\nIt is not in the repository: read the diff, have the security review read it, then copy the lock yourself to tools\\python_package.lock.',
+             'Fertig. Kandidaten-Sperrdatei: {lock}\nZu lesende Diff: {diff}\nSie liegt nicht im Repository: Diff lesen, von der Sicherheitsprüfung lesen lassen, dann die Sperrdatei selbst nach tools\\python_package.lock kopieren.',
+             'Terminado. Bloqueo candidato: {lock}\nDiff para leer: {diff}\nNo está en el repositorio: lea el diff, pida a la revisión de seguridad que lo lea y copie usted mismo el bloqueo a tools\\python_package.lock.'),
 }
-FAIL = {      # code → [fr, en, de, es] : la CAUSE puis ce que peut faire celui qui prépare la release ; {name} {version} {detail} : valeurs fermées, jamais un texte du serveur
-    'wish': ('La liste voulue est refusée ({detail}). Corrigez le fichier : format, noms de la liste fermée, versions exactes, planchers.',
-             'The wanted list is refused ({detail}). Fix the file: format, names of the closed list, exact versions, floors.',
-             'Die gewünschte Liste wird abgelehnt ({detail}). Datei korrigieren: Format, Namen der geschlossenen Liste, genaue Versionen, Untergrenzen.',
-             'La lista deseada se rechaza ({detail}). Corrija el archivo: formato, nombres de la lista cerrada, versiones exactas, mínimos.'),
+FAIL = {      # code → [fr, en, de, es] : la CAUSE puis ce que peut faire celui qui prépare la release ; {name} {version} {detail} {line} {date} : valeurs fermées, jamais un texte du serveur
     'noninteractive': M['noninteractive'], 'declined': M['declined'],
-    'json': ('La réponse de PyPI pour {name} {version} est illisible ou ne correspond pas. Réessayez plus tard ; si cela dure, ne publiez pas ce verrou.',
-             'PyPI’s answer for {name} {version} is unreadable or does not match. Try again later; if it persists, do not publish this lock.',
-             'Die Antwort von PyPI für {name} {version} ist unlesbar oder passt nicht. Später erneut versuchen; bleibt es so, dieses Lock nicht veröffentlichen.',
-             'La respuesta de PyPI para {name} {version} es ilegible o no coincide. Reintente más tarde; si persiste, no publique este bloqueo.'),
+    'json': ('La réponse de PyPI pour {name} {version} est illisible ou ne correspond pas à ce qui était demandé. Réessayez plus tard ; si cela dure, ne publiez pas ce verrou.',
+             'PyPI’s answer for {name} {version} is unreadable or does not match what was asked. Try again later; if it persists, do not publish this lock.',
+             'Die Antwort von PyPI für {name} {version} ist unlesbar oder passt nicht zur Anfrage. Später erneut versuchen; bleibt es so, dieses Lock nicht veröffentlichen.',
+             'La respuesta de PyPI para {name} {version} es ilegible o no coincide con lo pedido. Reintente más tarde; si persiste, no publique este bloqueo.'),
     'status': ('Le serveur n’a pas répondu par un fichier pour {name} {version} (indisponible, ou réseau à proxy obligatoire : aucun proxy n’est lu). Réessayez depuis un réseau sans proxy obligatoire.',
                'The server did not answer with a file for {name} {version} (down, or a network that requires a proxy: no proxy is read). Try again from a network with no mandatory proxy.',
                'Der Server antwortete nicht mit einer Datei für {name} {version} (nicht erreichbar oder Netz mit Pflicht-Proxy: es wird kein Proxy gelesen). Aus einem Netz ohne Pflicht-Proxy erneut versuchen.',
@@ -117,61 +127,149 @@ FAIL = {      # code → [fr, en, de, es] : la CAUSE puis ce que peut faire celu
                '{name} {version} was withdrawn by its publisher (yanked). Choose another version in the wanted list.',
                '{name} {version} wurde vom Herausgeber zurückgezogen (yanked). Wählen Sie eine andere Version in der gewünschten Liste.',
                '{name} {version} fue retirada por su editor (yanked). Elija otra versión en la lista deseada.'),
-    'fresh': ('{name} {version} est publiée depuis moins de {days} jours. Attendez, ou choisissez la version précédente.',
-              '{name} {version} was published less than {days} days ago. Wait, or choose the previous version.',
-              '{name} {version} wurde vor weniger als {days} Tagen veröffentlicht. Warten oder die vorherige Version wählen.',
-              '{name} {version} se publicó hace menos de {days} días. Espere, o elija la versión anterior.'),
-    'tag': ('Aucune roue de {name} {version} n’a une étiquette admise (cp312 win_amd64, abi3, py3-none-win_amd64 ou py3-none-any ; jamais une sdist). Choisissez une autre version, ou faites relire l’ajout d’une étiquette.',
-            'No wheel of {name} {version} has an allowed tag (cp312 win_amd64, abi3, py3-none-win_amd64 or py3-none-any; never an sdist). Choose another version, or have the addition of a tag reviewed.',
-            'Kein Wheel von {name} {version} hat ein erlaubtes Tag (cp312 win_amd64, abi3, py3-none-win_amd64 oder py3-none-any; nie ein sdist). Andere Version wählen oder das Hinzufügen eines Tags prüfen lassen.',
-            'Ninguna rueda de {name} {version} tiene una etiqueta admitida (cp312 win_amd64, abi3, py3-none-win_amd64 o py3-none-any; nunca un sdist). Elija otra versión, o haga revisar la adición de una etiqueta.'),
-    'digest': ('Le sha256 calculé ici pour {name} {version} diffère de celui de PyPI. N’utilisez pas ce fichier : refaites plus tard, depuis un autre réseau.',
-               'The sha256 computed here for {name} {version} differs from PyPI’s. Do not use this file: try again later, from another network.',
-               'Das hier berechnete sha256 für {name} {version} weicht von dem von PyPI ab. Diese Datei nicht verwenden: später aus einem anderen Netz erneut versuchen.',
-               'El sha256 calculado aquí para {name} {version} difiere del de PyPI. No use este archivo: reintente más tarde, desde otra red.'),
-    'size': ('La taille de {name} {version} est hors bornes ou n’est pas celle annoncée. Choisissez une autre version ou faites relire les bornes.',
-             'The size of {name} {version} is out of bounds or is not the announced one. Choose another version or have the bounds reviewed.',
-             'Die Größe von {name} {version} liegt außerhalb der Grenzen oder entspricht nicht der angekündigten. Andere Version wählen oder die Grenzen prüfen lassen.',
-             'El tamaño de {name} {version} está fuera de los límites o no es el anunciado. Elija otra versión o haga revisar los límites.'),
-    'wheel': ('La roue {name} {version} est refusée ({detail}) : elle n’est pas conforme aux règles du paquet. Choisissez une autre version, ou faites relire la règle.',
-              'The wheel {name} {version} is refused ({detail}): it does not follow the rules of the package. Choose another version, or have the rule reviewed.',
-              'Das Wheel {name} {version} wird abgelehnt ({detail}): es entspricht nicht den Regeln des Pakets. Andere Version wählen oder die Regel prüfen lassen.',
-              'La rueda {name} {version} se rechaza ({detail}): no cumple las reglas del paquete. Elija otra versión, o haga revisar la regla.'),
-    'lock': ('Le verrou candidat est refusé par l’analyseur ({detail}). Causes usuelles : une dépendance absente de la liste voulue (ajoutez-la, puis à la liste fermée après relecture de Sécurisation), '
-             'une licence hors de la liste fermée, un plancher au-dessus de la version, un total au-dessus du plafond.',
-             'The candidate lock is refused by the analyser ({detail}). Usual causes: a dependency missing from the wanted list (add it, then to the closed list after Sécurisation’s reading), '
-             'a licence outside the closed list, a floor above the version, a total over the ceiling.',
-             'Die Kandidaten-Sperrdatei wird vom Analysator abgelehnt ({detail}). Übliche Ursachen: eine in der gewünschten Liste fehlende Abhängigkeit (hinzufügen, dann nach Prüfung durch Sécurisation in die geschlossene Liste), '
-             'eine Lizenz außerhalb der geschlossenen Liste, eine Untergrenze über der Version, eine Summe über der Obergrenze.',
-             'El bloqueo candidato lo rechaza el analizador ({detail}). Causas habituales: una dependencia ausente de la lista deseada (añádala, y luego a la lista cerrada tras la lectura de Sécurisation), '
-             'una licencia fuera de la lista cerrada, un mínimo por encima de la versión, un total por encima del tope.'),
+    'fresh': ('{name} {version} est publiée depuis moins de {days} jours : elle sera acceptable à partir du {date}. Attendez cette date, ou choisissez la version précédente.',
+              '{name} {version} was published less than {days} days ago: it will be acceptable from {date}. Wait until then, or choose the previous version.',
+              '{name} {version} wurde vor weniger als {days} Tagen veröffentlicht: sie ist ab dem {date} annehmbar. Bis dahin warten oder die vorherige Version wählen.',
+              '{name} {version} se publicó hace menos de {days} días: será aceptable a partir del {date}. Espere a esa fecha, o elija la versión anterior.'),
+    'tag': ('Aucune roue (fichier .whl) de {name} {version} n’a une étiquette admise (cp312 win_amd64, abi3, py3-none-win_amd64 ou py3-none-any ; jamais une sdist). Choisissez une autre version, ou faites relire l’ajout d’une étiquette par la relecture de sécurité.',
+            'No wheel (.whl file) of {name} {version} has an allowed tag (cp312 win_amd64, abi3, py3-none-win_amd64 or py3-none-any; never an sdist). Choose another version, or have the security review read the addition of a tag.',
+            'Kein Wheel (.whl-Datei) von {name} {version} hat ein erlaubtes Tag (cp312 win_amd64, abi3, py3-none-win_amd64 oder py3-none-any; nie ein sdist). Andere Version wählen oder das Hinzufügen eines Tags von der Sicherheitsprüfung lesen lassen.',
+            'Ninguna rueda (archivo .whl) de {name} {version} tiene una etiqueta admitida (cp312 win_amd64, abi3, py3-none-win_amd64 o py3-none-any; nunca un sdist). Elija otra versión, o pida a la revisión de seguridad que lea la adición de una etiqueta.'),
+    'digest': ('Le sha256 calculé ici pour {name} {version} diffère de celui de PyPI. N’utilisez pas ce fichier : refaites plus tard, depuis un autre réseau, et signalez-le à la relecture de sécurité.',
+               'The sha256 computed here for {name} {version} differs from PyPI’s. Do not use this file: try again later, from another network, and report it to the security review.',
+               'Das hier berechnete sha256 für {name} {version} weicht von dem von PyPI ab. Diese Datei nicht verwenden: später aus einem anderen Netz erneut versuchen und es der Sicherheitsprüfung melden.',
+               'El sha256 calculado aquí para {name} {version} difiere del de PyPI. No use este archivo: reintente más tarde, desde otra red, y comuníquelo a la revisión de seguridad.'),
+    'size': ('La taille de {name} {version} est hors bornes ou n’est pas celle annoncée. Choisissez une autre version ou faites relire les bornes par la relecture de sécurité.',
+             'The size of {name} {version} is out of bounds or is not the announced one. Choose another version or have the security review read the bounds.',
+             'Die Größe von {name} {version} liegt außerhalb der Grenzen oder entspricht nicht der angekündigten. Andere Version wählen oder die Grenzen von der Sicherheitsprüfung lesen lassen.',
+             'El tamaño de {name} {version} está fuera de los límites o no es el anunciado. Elija otra versión o pida a la revisión de seguridad que lea los límites.'),
     'python': ('Le fichier de Python {version} est illisible ou hors bornes ({detail}). Vérifiez la version voulue et réessayez.',
                'The file of Python {version} is unreadable or out of bounds ({detail}). Check the wanted version and try again.',
                'Die Datei von Python {version} ist unlesbar oder außerhalb der Grenzen ({detail}). Gewünschte Version prüfen und erneut versuchen.',
                'El archivo de Python {version} es ilegible o está fuera de los límites ({detail}). Compruebe la versión deseada y reintente.'),
-    'signature': ('python.exe, pythonw.exe ou la DLL de Python sans signature valide de la Python Software Foundation ({detail}). Ne publiez pas : vérifiez le téléchargement, sur une machine Windows.',
-                  'python.exe, pythonw.exe or the Python DLL without a valid signature of the Python Software Foundation ({detail}). Do not publish: check the download, on a Windows machine.',
-                  'python.exe, pythonw.exe oder die Python-DLL ohne gültige Signatur der Python Software Foundation ({detail}). Nicht veröffentlichen: Download auf einem Windows-Rechner prüfen.',
-                  'python.exe, pythonw.exe o la DLL de Python sin firma válida de la Python Software Foundation ({detail}). No publique: compruebe la descarga, en una máquina Windows.'),
+    'signature': ('Un fichier du Python voulu n’a pas la signature valide qu’il doit avoir ({detail}) : python.exe, pythonw.exe, la DLL de Python et chaque .exe, .dll ou .pyd doivent porter une signature valide de la Python Software Foundation (le runtime Visual C++ : de Microsoft). Ne publiez pas : vérifiez le téléchargement, sur une machine Windows.',
+                  'A file of the wanted Python does not have the valid signature it must have ({detail}): python.exe, pythonw.exe, the Python DLL and every .exe, .dll or .pyd must carry a valid signature of the Python Software Foundation (the Visual C++ runtime: of Microsoft). Do not publish: check the download, on a Windows machine.',
+                  'Eine Datei des gewünschten Python hat nicht die gültige Signatur, die sie haben muss ({detail}): python.exe, pythonw.exe, die Python-DLL und jede .exe, .dll oder .pyd müssen eine gültige Signatur der Python Software Foundation tragen (die Visual-C++-Laufzeit: von Microsoft). Nicht veröffentlichen: Download auf einem Windows-Rechner prüfen.',
+                  'Un archivo del Python deseado no tiene la firma válida que debe tener ({detail}): python.exe, pythonw.exe, la DLL de Python y cada .exe, .dll o .pyd deben llevar una firma válida de la Python Software Foundation (el runtime de Visual C++: de Microsoft). No publique: compruebe la descarga, en una máquina Windows.'),
     'fetch': ('Téléchargement refusé ({detail}). Réessayez ; si cela se répète pour la même version, choisissez-en une autre.',
               'Download refused ({detail}). Try again; if it repeats for the same version, choose another one.',
               'Download abgelehnt ({detail}). Erneut versuchen; wiederholt es sich bei derselben Version, eine andere wählen.',
               'Descarga rechazada ({detail}). Reintente; si se repite con la misma versión, elija otra.'),
     'io': ('Lecture ou écriture impossible. Vérifiez la place disque et les droits du dossier .launcher.', 'Reading or writing is impossible. Check the disk space and the rights of the .launcher folder.',
            'Lesen oder Schreiben nicht möglich. Speicherplatz und Rechte des Ordners .launcher prüfen.', 'No se puede leer o escribir. Compruebe el espacio en disco y los permisos de la carpeta .launcher.'),
+    'wish': ('La liste voulue est refusée, ligne {line} ({detail}). Corrigez le fichier.', 'The wanted list is refused, line {line} ({detail}). Fix the file.',
+             'Die gewünschte Liste wird abgelehnt, Zeile {line} ({detail}). Datei korrigieren.', 'La lista deseada se rechaza, línea {line} ({detail}). Corrija el archivo.'),
+    'lock': ('Le verrou candidat est refusé par l’analyseur (code {detail}). Ne le publiez pas : montrez ce code à la relecture de sécurité.',
+             'The candidate lock is refused by the analyser (code {detail}). Do not publish it: show this code to the security review.',
+             'Die Kandidaten-Sperrdatei wird vom Analysator abgelehnt (Code {detail}). Nicht veröffentlichen: diesen Code der Sicherheitsprüfung zeigen.',
+             'El bloqueo candidato lo rechaza el analizador (código {detail}). No lo publique: muestre este código a la revisión de seguridad.'),
+    'wheel': ('La roue {name} {version} est refusée ({detail}) : elle ne suit pas les règles du paquet. Choisissez une autre version, ou faites relire la règle par la relecture de sécurité.',
+              'The wheel {name} {version} is refused ({detail}): it does not follow the rules of the package. Choose another version, or have the security review read the rule.',
+              'Das Wheel {name} {version} wird abgelehnt ({detail}): es entspricht nicht den Regeln des Pakets. Andere Version wählen oder die Regel von der Sicherheitsprüfung lesen lassen.',
+              'La rueda {name} {version} se rechaza ({detail}): no cumple las reglas del paquete. Elija otra versión, o pida a la revisión de seguridad que lea la regla.'),
+}
+SUB = {      # (code, sous-code) → [fr, en, de, es] : la VRAIE cause de ces trois refus, et SA sortie ; le sous-code (code fermé d'un autre module) reste entre parenthèses pour le compte rendu
+    ('wish', 'file'): ('La liste voulue est illisible : ce n’est pas un vrai fichier ASCII de moins de 8 Ko ({detail}). Recréez-la dans un éditeur de texte simple, sans accents.',
+                       'The wanted list is unreadable: it is not a real ASCII file under 8 KB ({detail}). Recreate it in a plain text editor, without accents.',
+                       'Die gewünschte Liste ist unlesbar: keine echte ASCII-Datei unter 8 KB ({detail}). In einem einfachen Texteditor ohne Umlaute neu erstellen.',
+                       'La lista deseada es ilegible: no es un archivo ASCII real de menos de 8 KB ({detail}). Vuelva a crearla en un editor de texto simple, sin acentos.'),
+    ('wish', 'format'): ('La liste voulue n’a pas la forme exacte attendue, ligne {line} ({detail}) : première ligne « wish format=1 », puis « python … », puis une ligne « pkg … » par paquet, un seul retour à la ligne à la fin, ni espace en trop, ni tabulation, ni ligne vide. Recopiez la forme du manuel.',
+                         'The wanted list does not have the exact expected form, line {line} ({detail}): first line « wish format=1 », then « python … », then one « pkg … » line per package, a single line break at the end, no extra space, no tab, no blank line. Copy the form from the manual.',
+                         'Die gewünschte Liste hat nicht die erwartete genaue Form, Zeile {line} ({detail}): erste Zeile »wish format=1«, dann »python …«, dann eine Zeile »pkg …« je Paket, nur ein Zeilenumbruch am Ende, kein überzähliges Leerzeichen, kein Tabulator, keine Leerzeile. Form aus dem Handbuch übernehmen.',
+                         'La lista deseada no tiene la forma exacta esperada, línea {line} ({detail}): primera línea « wish format=1 », luego « python … », luego una línea « pkg … » por paquete, un solo salto de línea al final, ni espacio de más, ni tabulación, ni línea vacía. Copie la forma del manual.'),
+    ('wish', 'python'): ('La ligne « python » de la liste voulue est refusée, ligne {line} ({detail}) : la version doit être 3.12.N exacte. Corrigez-la.',
+                         'The « python » line of the wanted list is refused, line {line} ({detail}): the version must be exactly 3.12.N. Fix it.',
+                         'Die Zeile »python« der gewünschten Liste wird abgelehnt, Zeile {line} ({detail}): die Version muss genau 3.12.N sein. Korrigieren.',
+                         'La línea « python » de la lista deseada se rechaza, línea {line} ({detail}): la versión debe ser exactamente 3.12.N. Corríjala.'),
+    ('wish', 'licence'): ('Une licence de la liste voulue n’est pas dans la liste fermée, ligne {line} ({detail}) (ni GPL, ni AGPL, ni « non commercial »). Corrigez le mot, ou faites relire l’ajout d’une licence par la relecture de sécurité.',
+                          'A licence of the wanted list is not in the closed list, line {line} ({detail}) (no GPL, no AGPL, no « non-commercial »). Fix the word, or have the security review read the addition of a licence.',
+                          'Eine Lizenz der gewünschten Liste steht nicht in der geschlossenen Liste, Zeile {line} ({detail}) (weder GPL noch AGPL noch »nicht kommerziell«). Wort korrigieren oder das Hinzufügen einer Lizenz von der Sicherheitsprüfung lesen lassen.',
+                          'Una licencia de la lista deseada no está en la lista cerrada, línea {line} ({detail}) (ni GPL, ni AGPL, ni « no comercial »). Corrija la palabra, o pida a la revisión de seguridad que lea la adición de una licencia.'),
+    ('wish', 'name'): ('Le nom de la ligne {line} de la liste voulue n’est pas dans la liste fermée, est en double, ou n’est pas dans l’ordre alphabétique ({detail}). Corrigez la ligne ; pour un nouveau paquet, faites relire son ajout à la liste fermée par la relecture de sécurité.',
+                       'The name on line {line} of the wanted list is not in the closed list, is duplicated, or is not in alphabetical order ({detail}). Fix the line; for a new package, have its addition to the closed list read by the security review.',
+                       'Der Name in Zeile {line} der gewünschten Liste steht nicht in der geschlossenen Liste, ist doppelt oder nicht alphabetisch geordnet ({detail}). Zeile korrigieren; für ein neues Paket das Hinzufügen zur geschlossenen Liste von der Sicherheitsprüfung lesen lassen.',
+                       'El nombre de la línea {line} de la lista deseada no está en la lista cerrada, está duplicado o no está en orden alfabético ({detail}). Corrija la línea; para un paquete nuevo, pida a la revisión de seguridad que lea su adición a la lista cerrada.'),
+    ('wish', 'version'): ('Une version de la ligne {line} de la liste voulue n’est pas exacte ({detail}) : chiffres et points seulement (6.21.4), jamais « >= », « * » ni « rc1 ». Corrigez-la.',
+                          'A version on line {line} of the wanted list is not exact ({detail}): digits and dots only (6.21.4), never « >= », « * » or « rc1 ». Fix it.',
+                          'Eine Version in Zeile {line} der gewünschten Liste ist nicht genau ({detail}): nur Ziffern und Punkte (6.21.4), nie »>=«, »*« oder »rc1«. Korrigieren.',
+                          'Una versión de la línea {line} de la lista deseada no es exacta ({detail}): solo cifras y puntos (6.21.4), nunca « >= », « * » ni « rc1 ». Corríjala.'),
+    ('wish', 'roots'): ('Un des cinq paquets que l’utilisateur lit manque dans la liste voulue ({detail}) : pdfminer-six, pdfplumber, pillow, pypdf et pypdfium2 doivent tous y être. Ajoutez la ligne qui manque.',
+                        'One of the five packages the user reads is missing from the wanted list ({detail}): pdfminer-six, pdfplumber, pillow, pypdf and pypdfium2 must all be there. Add the missing line.',
+                        'Eines der fünf Pakete, die der Benutzer liest, fehlt in der gewünschten Liste ({detail}): pdfminer-six, pdfplumber, pillow, pypdf und pypdfium2 müssen alle enthalten sein. Fehlende Zeile ergänzen.',
+                        'Falta en la lista deseada uno de los cinco paquetes que el usuario lee ({detail}): pdfminer-six, pdfplumber, pillow, pypdf y pypdfium2 deben estar todos. Añada la línea que falta.'),
+    ('lock', 'licence'): ('Une licence n’est pas dans la liste fermée, ligne {line} du verrou candidat ({detail}) : la roue déclare une licence que le paquet n’accepte pas (ni GPL, ni AGPL, ni « non commercial »). Choisissez une autre version, ou faites relire l’ajout de cette licence par la relecture de sécurité.',
+                          'A licence is not in the closed list, line {line} of the candidate lock ({detail}): the wheel declares a licence the package does not accept (no GPL, no AGPL, no « non-commercial »). Choose another version, or have the security review read the addition of this licence.',
+                          'Eine Lizenz steht nicht in der geschlossenen Liste, Zeile {line} der Kandidaten-Sperrdatei ({detail}): das Wheel deklariert eine Lizenz, die das Paket nicht akzeptiert (weder GPL noch AGPL noch »nicht kommerziell«). Andere Version wählen oder das Hinzufügen dieser Lizenz von der Sicherheitsprüfung lesen lassen.',
+                          'Una licencia no está en la lista cerrada, línea {line} del bloqueo candidato ({detail}): la rueda declara una licencia que el paquete no acepta (ni GPL, ni AGPL, ni « no comercial »). Elija otra versión, o pida a la revisión de seguridad que lea la adición de esta licencia.'),
+    ('lock', 'closure'): ('Une roue dépend d’un paquet qui n’est pas dans la liste voulue ({detail}) : le verrou doit être clos. Ajoutez ce paquet à la liste voulue ; s’il n’est pas dans la liste fermée des noms, faites relire son ajout par la relecture de sécurité.',
+                          'A wheel depends on a package that is not in the wanted list ({detail}): the lock must be closed. Add that package to the wanted list; if it is not in the closed list of names, have its addition read by the security review.',
+                          'Ein Wheel hängt von einem Paket ab, das nicht in der gewünschten Liste steht ({detail}): die Sperrdatei muss geschlossen sein. Dieses Paket in die gewünschte Liste aufnehmen; steht es nicht in der geschlossenen Namensliste, das Hinzufügen von der Sicherheitsprüfung lesen lassen.',
+                          'Una rueda depende de un paquete que no está en la lista deseada ({detail}): el bloqueo debe estar cerrado. Añada ese paquete a la lista deseada; si no está en la lista cerrada de nombres, pida a la revisión de seguridad que lea su adición.'),
+    ('lock', 'requires'): ('Les dépendances déclarées par une roue sont mal écrites ou hors de la liste fermée, ligne {line} du verrou candidat ({detail}). Choisissez une autre version, ou faites relire la liste fermée par la relecture de sécurité.',
+                           'The dependencies declared by a wheel are badly written or outside the closed list, line {line} of the candidate lock ({detail}). Choose another version, or have the closed list read by the security review.',
+                           'Die von einem Wheel deklarierten Abhängigkeiten sind falsch geschrieben oder außerhalb der geschlossenen Liste, Zeile {line} der Kandidaten-Sperrdatei ({detail}). Andere Version wählen oder die geschlossene Liste von der Sicherheitsprüfung lesen lassen.',
+                           'Las dependencias declaradas por una rueda están mal escritas o fuera de la lista cerrada, línea {line} del bloqueo candidato ({detail}). Elija otra versión, o pida a la revisión de seguridad que lea la lista cerrada.'),
+    ('lock', 'floor'): ('Un plancher de la liste voulue est au-dessus de la version voulue ({detail}). Baissez le plancher (floor=) ou choisissez une version plus récente.',
+                        'A floor of the wanted list is above the wanted version ({detail}). Lower the floor (floor=) or choose a newer version.',
+                        'Eine Untergrenze der gewünschten Liste liegt über der gewünschten Version ({detail}). Untergrenze (floor=) senken oder eine neuere Version wählen.',
+                        'Un mínimo de la lista deseada está por encima de la versión deseada ({detail}). Baje el mínimo (floor=) o elija una versión más reciente.'),
+    ('lock', 'total'): ('Le total des fichiers dépasse le plafond de 200 Mo du paquet ({detail}). Choisissez des versions plus petites, ou faites relire le plafond par la relecture de sécurité.',
+                        'The total of the files is over the 200 MB ceiling of the package ({detail}). Choose smaller versions, or have the ceiling read by the security review.',
+                        'Die Summe der Dateien übersteigt die Obergrenze von 200 MB des Pakets ({detail}). Kleinere Versionen wählen oder die Obergrenze von der Sicherheitsprüfung lesen lassen.',
+                        'El total de los archivos supera el tope de 200 MB del paquete ({detail}). Elija versiones más pequeñas, o pida a la revisión de seguridad que lea el tope.'),
+    ('lock', 'bytes'): ('La taille d’un fichier est hors bornes ({detail}) : une roue au plus 120 Mo, le Python au plus 40 Mo. Choisissez une autre version, ou faites relire la borne par la relecture de sécurité.',
+                        'The size of a file is out of bounds ({detail}): a wheel at most 120 MB, Python at most 40 MB. Choose another version, or have the bound read by the security review.',
+                        'Die Größe einer Datei liegt außerhalb der Grenzen ({detail}): ein Wheel höchstens 120 MB, Python höchstens 40 MB. Andere Version wählen oder die Grenze von der Sicherheitsprüfung lesen lassen.',
+                        'El tamaño de un archivo está fuera de los límites ({detail}): una rueda como máximo 120 MB, Python como máximo 40 MB. Elija otra versión, o pida a la revisión de seguridad que lea el límite.'),
+    ('wheel', 'forbidden'): ('La roue {name} {version} contient un fichier qui s’exécuterait au démarrage de Python ({detail}) : un fichier .pth, sitecustomize, usercustomize, ou un dossier .data à la racine. Le paquet n’en accepte jamais. Ne l’utilisez pas ; choisissez une autre version et signalez-le à la relecture de sécurité.',
+                             'The wheel {name} {version} contains a file that would run when Python starts ({detail}): a .pth file, sitecustomize, usercustomize, or a .data folder at the root. The package never accepts any. Do not use it; choose another version and report it to the security review.',
+                             'Das Wheel {name} {version} enthält eine Datei, die beim Start von Python ausgeführt würde ({detail}): eine .pth-Datei, sitecustomize, usercustomize oder einen .data-Ordner an der Wurzel. Das Paket akzeptiert so etwas nie. Nicht verwenden; andere Version wählen und es der Sicherheitsprüfung melden.',
+                             'La rueda {name} {version} contiene un archivo que se ejecutaría al arrancar Python ({detail}): un archivo .pth, sitecustomize, usercustomize o una carpeta .data en la raíz. El paquete nunca los acepta. No la use; elija otra versión y comuníquelo a la revisión de seguridad.'),
+    ('wheel', 'entry'): ('La roue {name} {version} contient un nom de fichier refusé ({detail}) : un chemin qui sort du dossier, un nom que Windows ramène à autre chose (point ou espace final, CON, NUL…), un doublon de casse ou un lien. Choisissez une autre version et signalez-le à la relecture de sécurité.',
+                         'The wheel {name} {version} contains a refused file name ({detail}): a path that leaves the folder, a name Windows turns into another (trailing dot or space, CON, NUL…), a case duplicate or a link. Choose another version and report it to the security review.',
+                         'Das Wheel {name} {version} enthält einen abgelehnten Dateinamen ({detail}): einen Pfad, der den Ordner verlässt, einen Namen, den Windows in einen anderen verwandelt (Punkt oder Leerzeichen am Ende, CON, NUL…), ein Groß-/Kleinschreibungs-Duplikat oder einen Link. Andere Version wählen und es der Sicherheitsprüfung melden.',
+                         'La rueda {name} {version} contiene un nombre de archivo rechazado ({detail}): una ruta que sale de la carpeta, un nombre que Windows convierte en otro (punto o espacio final, CON, NUL…), un duplicado de mayúsculas o un enlace. Elija otra versión y comuníquelo a la revisión de seguridad.'),
+    ('wheel', 'bounds'): ('La roue {name} {version} dépasse les bornes du paquet ({detail}) : trop de fichiers, un fichier trop gros ou une compression suspecte. Choisissez une autre version.',
+                          'The wheel {name} {version} exceeds the bounds of the package ({detail}): too many files, a file that is too big or a suspicious compression. Choose another version.',
+                          'Das Wheel {name} {version} überschreitet die Grenzen des Pakets ({detail}): zu viele Dateien, eine zu große Datei oder eine verdächtige Kompression. Andere Version wählen.',
+                          'La rueda {name} {version} supera los límites del paquete ({detail}): demasiados archivos, un archivo demasiado grande o una compresión sospechosa. Elija otra versión.'),
+    ('wheel', 'file'): ('Le fichier de la roue {name} {version} est illisible ou n’est pas une archive valide ({detail}). Réessayez le téléchargement ; si cela se répète, choisissez une autre version.',
+                        'The file of the wheel {name} {version} is unreadable or not a valid archive ({detail}). Try the download again; if it repeats, choose another version.',
+                        'Die Datei des Wheels {name} {version} ist unlesbar oder kein gültiges Archiv ({detail}). Download erneut versuchen; wiederholt es sich, andere Version wählen.',
+                        'El archivo de la rueda {name} {version} es ilegible o no es un archivo válido ({detail}). Repita la descarga; si se repite, elija otra versión.'),
+    ('wheel', 'metadata'): ('La roue {name} {version} n’a pas les fiches de description attendues, ou elles ne correspondent pas à son nom ou à sa version ({detail}). Choisissez une autre version.',
+                            'The wheel {name} {version} does not have the expected description files, or they do not match its name or version ({detail}). Choose another version.',
+                            'Das Wheel {name} {version} hat nicht die erwarteten Beschreibungsdateien, oder sie passen nicht zu seinem Namen oder seiner Version ({detail}). Andere Version wählen.',
+                            'La rueda {name} {version} no tiene los archivos de descripción esperados, o no coinciden con su nombre o versión ({detail}). Elija otra versión.'),
+    ('wheel', 'tag'): ('L’étiquette de la roue {name} {version} ne correspond pas à son nom de fichier ou n’est pas admise ({detail}). Choisissez une autre version.',
+                       'The tag of the wheel {name} {version} does not match its file name or is not allowed ({detail}). Choose another version.',
+                       'Das Tag des Wheels {name} {version} passt nicht zu seinem Dateinamen oder ist nicht erlaubt ({detail}). Andere Version wählen.',
+                       'La etiqueta de la rueda {name} {version} no coincide con su nombre de archivo o no está admitida ({detail}). Elija otra versión.'),
+    ('wheel', 'requires'): ('Les dépendances que la roue {name} {version} déclare ne se lisent pas, ou ne tiennent pas dans le verrou ({detail}). Choisissez une autre version, ou ajoutez ce qui manque à la liste voulue.',
+                            'The dependencies the wheel {name} {version} declares cannot be read, or do not fit in the lock ({detail}). Choose another version, or add what is missing to the wanted list.',
+                            'Die vom Wheel {name} {version} deklarierten Abhängigkeiten sind nicht lesbar oder passen nicht in die Sperrdatei ({detail}). Andere Version wählen oder das Fehlende in die gewünschte Liste aufnehmen.',
+                            'Las dependencias que declara la rueda {name} {version} no se pueden leer, o no caben en el bloqueo ({detail}). Elija otra versión, o añada lo que falta a la lista deseada.'),
+    ('wheel', 'licence'): ('La licence de la roue {name} {version} manque ou n’est pas acceptée ({detail}) : une déclaration de licence de la liste fermée et le texte de la licence dans la roue sont exigés (deux textes pour une roue qui embarque d’autres composants). Choisissez une autre version, ou faites relire la règle par la relecture de sécurité.',
+                           'The licence of the wheel {name} {version} is missing or not accepted ({detail}): a licence declaration from the closed list and the licence text inside the wheel are required (two texts for a wheel that bundles other components). Choose another version, or have the rule read by the security review.',
+                           'Die Lizenz des Wheels {name} {version} fehlt oder wird nicht akzeptiert ({detail}): eine Lizenzangabe aus der geschlossenen Liste und der Lizenztext im Wheel sind erforderlich (zwei Texte bei einem Wheel, das weitere Komponenten enthält). Andere Version wählen oder die Regel von der Sicherheitsprüfung lesen lassen.',
+                           'La licencia de la rueda {name} {version} falta o no se acepta ({detail}): se exigen una declaración de licencia de la lista cerrada y el texto de la licencia dentro de la rueda (dos textos para una rueda que incluye otros componentes). Elija otra versión, o pida a la revisión de seguridad que lea la regla.'),
 }
 
 
 class RelockRefused(RuntimeError):
     """Un refus : un code FERMÉ (REASONS), le nom et la version (valeurs de la liste voulue) et un détail qui est lui-même un code fermé d'un autre module ; jamais un texte venu du réseau."""
 
-    def __init__(self, code, name='', version='', detail=''):
+    def __init__(self, code, name='', version='', detail='', line=0, date=''):
         self.code = code if code in REASONS else 'io'
-        self.name, self.version, self.detail = name, version, detail
+        self.name, self.version, self.detail, self.line, self.date = name, version, detail, line, date
         RuntimeError.__init__(self, f'refaire le verrou refuse : {self.code}')
 
     def text(self, lang='fr'):
-        return FAIL[self.code][LANGS.index(lang)].format(name=self.name, version=self.version, detail=self.detail, days=MIN_AGE_DAYS)
+        """La phrase de l'écran : pour `wish`, `lock` et `wheel`, celle du SOUS-CODE (sa vraie cause et sa sortie), le sous-code restant entre parenthèses pour le compte rendu ; sinon celle du code."""
+        sub = (self.detail or '').split(':')[0]
+        row = SUB.get((self.code, sub)) or FAIL[self.code]
+        line = self.line or (int(self.detail.split(':')[1]) if ':' in (self.detail or '') and self.detail.split(':')[1].isdigit() else 0)
+        return row[LANGS.index(lang)].format(name=self.name, version=self.version, detail=self.detail, line=line, days=MIN_AGE_DAYS, date=self.date)
 
 
 def _fields(line, keys):
@@ -191,8 +289,8 @@ def read_wish(path):
         wish format=1
         python version=3.12.N licence=A+B
         pkg name=… version=… floor=… embeds=…          (triés par nom, les cinq que l'utilisateur lit y sont tous ; embeds=- si rien)"""
-    def refuse(code):
-        raise RelockRefused('wish', detail=code)
+    def refuse(code, line=0):
+        raise RelockRefused('wish', detail=code, line=line)
     try:
         st = os.lstat(path)
         if stat.S_ISLNK(st.st_mode) or getattr(st, 'st_file_attributes', 0) & 0x400 or not stat.S_ISREG(st.st_mode) or st.st_size > MAX_WISH:
@@ -203,36 +301,37 @@ def read_wish(path):
     except (OSError, UnicodeDecodeError):
         refuse('file')
     if len(raw) > MAX_WISH or not text.endswith('\n') or text.endswith('\n\n') or '\r' in text or '\t' in text:
-        refuse('format')
+        refuse('format', 1 + text.count('\n') if text.endswith('\n\n') else 0)
     lines = text[:-1].split('\n')
     if len(lines) < 3 or lines[0] != 'wish format=1':
-        refuse('format')
+        refuse('format', 1)
     py = _fields(lines[1], ('version', 'licence')) if lines[1].startswith('python ') else None
     if not py or not pkg_lock._PYVER.fullmatch(py['version']):
-        refuse('python')
+        refuse('python', 2)
     try:
         licence = pkg_lock._licences(py['licence'], 0)
     except pkg_lock.LockRefused:
-        refuse('licence')
+        refuse('licence', 2)
     if not licence:
-        refuse('licence')
+        refuse('licence', 2)
     packages, last = {}, ''
-    for line in lines[2:]:
+    for number, line in enumerate(lines[2:], 3):
         f = _fields(line, ('name', 'version', 'floor', 'embeds')) if line.startswith('pkg ') else None
         if not f:
-            refuse('format')
+            refuse('format', number)
         if f['name'] not in pkg_lock.NAMES or f['name'] <= last:
-            refuse('name')
+            refuse('name', number)
         if not pkg_lock._VERSION.fullmatch(f['version']) or not pkg_lock._VERSION.fullmatch(f['floor']):
-            refuse('version')
+            refuse('version', number)
         try:
             embeds = pkg_lock._licences(f['embeds'], 0)
         except pkg_lock.LockRefused:
-            refuse('licence')
+            refuse('licence', number)
         last = f['name']
         packages[f['name']] = {'version': f['version'], 'floor': f['floor'], 'embeds': embeds}
-    if any(r not in packages for r in pkg_lock.ROOTS):
-        refuse('roots')
+    missing = [r for r in pkg_lock.ROOTS if r not in packages]
+    if missing:
+        raise RelockRefused('wish', detail='roots:' + missing[0], line=0)
     return {'python': {'version': py['version'], 'licence': licence}, 'packages': packages}
 
 
@@ -346,50 +445,108 @@ def pick(meta, name, version, now):
         raise RelockRefused('json', name, version) from None
     age = now - uploaded
     if age < datetime.timedelta(days=MIN_AGE_DAYS):
-        raise RelockRefused('fresh', name, version)
+        raise RelockRefused('fresh', name, version, date=(uploaded + datetime.timedelta(days=MIN_AGE_DAYS)).strftime('%Y-%m-%d'))
     return {'name': name, 'version': version, 'file': f['url'].rsplit('/', 1)[1], 'url': f['url'], 'size': size, 'sha256': sha, 'uploaded': uploaded.strftime('%Y-%m-%d'), 'age': age.days}
 
 
-def powershell_signer(path):
-    """(état, sujet du signataire) d'un fichier : Get-AuthenticodeSignature de PowerShell (Windows seulement) ; le chemin est celui d'un fichier de CE module, jamais un nom venu d'une archive."""
+def _powershell_path():
+    """Le chemin ABSOLU de powershell.exe (le dossier système de Windows, pas son nom : CreateProcess chercherait d'abord dans le dossier courant, où celui qui prépare lance l'outil) ; None hors de Windows."""
     if os.name != 'nt':
+        return None
+    import ctypes
+    buf = ctypes.create_unicode_buffer(260)
+    if not ctypes.windll.kernel32.GetSystemDirectoryW(buf, 260):
+        return None
+    return os.path.join(buf.value, 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+
+
+def powershell_signer(path):
+    """(état, sujet du signataire) d'un fichier : Get-AuthenticodeSignature de PowerShell (Windows seulement) ; le chemin est celui d'un fichier de CE module, jamais un nom venu d'une archive.
+    Avec -Command, ce qui suit est COLLÉ au texte de la commande : le chemin y est donc écrit entre apostrophes (les siennes doublées), jamais passé comme un argument."""
+    exe = _powershell_path()
+    if exe is None or not os.path.isfile(exe):
         return ('NotSupported', '')
-    script = '$s = Get-AuthenticodeSignature -LiteralPath $args[0]; [Console]::Out.Write($s.Status.ToString() + "|" + $(if ($s.SignerCertificate) { $s.SignerCertificate.Subject } else { "" }))'
+    script = ("& { param($p) $s = Get-AuthenticodeSignature -LiteralPath $p; [Console]::Out.Write($s.Status.ToString() + '|' + $(if ($s.SignerCertificate) { $s.SignerCertificate.Subject } else { '' })) } '"
+              + path.replace("'", "''") + "'")
     try:
-        r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script, path], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        r = subprocess.run([exe, '-NoProfile', '-NonInteractive', '-Command', script], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return ('Error', '')
     status, _, subject = r.stdout.strip().partition('|')
     return (status[:40], subject[:400])
 
 
+def subject_elements(subject):
+    """Les éléments d'un sujet de certificat (« CN=…, O=…, C=US ») coupés sur les virgules HORS guillemets et non échappées : un champ entre guillemets qui contiendrait « , O=Python Software Foundation » reste UN élément (celui du CN)."""
+    out, cur, quoted, escaped = [], '', False, False
+    for ch in subject:
+        if escaped:
+            cur += ch
+            escaped = False
+        elif ch == '\\':
+            cur += ch
+            escaped = True
+        elif ch == '"':
+            cur += ch
+            quoted = not quoted
+        elif ch == ',' and not quoted:
+            out.append(cur.strip())
+            cur = ''
+        else:
+            cur += ch
+    out.append(cur.strip())
+    return out
+
+
+MAX_SIGNED = 200      # au plus 200 binaires dans l'archive du Python
+SIGNED_EXT = ('.exe', '.dll', '.pyd')
+MICROSOFT = ('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', 'ucrtbase.dll')      # le runtime Visual C++ : signé Microsoft Corporation, listé PAR NOM (à relire par la relecture de sécurité), tout le reste doit l'être par la PSF
+_SAFE = re.compile(r'[A-Za-z0-9_.-]{1,60}')
+
+
 def check_signatures(zip_path, version, workdir, signer):
-    """Authenticode de python.exe, pythonw.exe et python3NN.dll de l'archive : chacun « Valid » et signé par la Python Software Foundation ; { fichier: état } ou RelockRefused('signature')."""
-    names = list(SIGNED) + [f"python{version.split('.')[0]}{version.split('.')[1]}.dll"]
-    states = {}
+    """Authenticode de TOUS les .exe, .dll et .pyd de l'archive du Python : chacun « Valid », signé par la Python Software Foundation (sauf les DLL du runtime Visual C++, par nom : Microsoft Corporation) ;
+    python.exe, pythonw.exe et python3NN.dll doivent y être. Rend { signés: n, binaires: m, fichiers: { nom: état }, hors: [noms non couverts, jusqu'à 12] } ou RelockRefused('signature' / 'python')."""
+    must = list(SIGNED) + [f"python{version.split('.')[0]}{version.split('.')[1]}.dll"]
+    states, outside = {}, []
     try:
         with zipfile.ZipFile(zip_path) as z:
             infos, _ = pkg_wheel.check_entries(z)
-            by_name = {i.orig_filename: i for i in infos}
-            for n, tmp in zip(names, ('a.exe', 'b.exe', 'c.dll')):
-                info = by_name.get(n)
-                if info is None or info.file_size > 20 * 1024 ** 2:
-                    raise RelockRefused('signature', detail='missing')
-                target = os.path.join(workdir, tmp)
+            files = [i for i in infos if not i.orig_filename.endswith('/')]
+            binaries = [i for i in files if i.orig_filename.lower().endswith(SIGNED_EXT)]
+            if len(binaries) > MAX_SIGNED or any(m not in {i.orig_filename for i in binaries} for m in must):
+                raise RelockRefused('signature', detail='missing')
+            outside = [i.orig_filename for i in files if not i.orig_filename.lower().endswith(SIGNED_EXT) and _SAFE.fullmatch(i.orig_filename)][:12]
+            for k, info in enumerate(binaries):
+                name = info.orig_filename
+                if info.file_size > 20 * 1024 ** 2:
+                    raise RelockRefused('signature', detail='size')
+                target = os.path.join(workdir, f'{k}{os.path.splitext(name)[1].lower()}')
                 with z.open(info) as src, open(target, 'xb') as dst:
                     data = src.read(info.file_size + 1)
                     if len(data) != info.file_size:
                         raise RelockRefused('signature', detail='size')
                     dst.write(data)
                 status, subject = signer(target)
-                if status != 'Valid' or 'O=Python Software Foundation' not in [p.strip() for p in subject.split(',')]:
-                    raise RelockRefused('signature', detail=status if re.fullmatch(r'[A-Za-z]{1,40}', status or '') else 'unknown')
-                states[n] = status
+                org = 'O=Microsoft Corporation' if name.lower() in MICROSOFT else 'O=Python Software Foundation'
+                shown = (status if re.fullmatch(r'[A-Za-z]{1,40}', status or '') else 'unknown') + (':' + name if _SAFE.fullmatch(name) else '')
+                if status != 'Valid' or org not in subject_elements(subject):
+                    raise RelockRefused('signature', detail=shown)
+                states[name] = status
     except pkg_wheel.WheelRefused:
         raise RelockRefused('python', detail='archive') from None
     except (zipfile.BadZipFile, OSError):
         raise RelockRefused('python', detail='archive') from None
-    return states
+    return {'signed': len(states), 'binaries': len(binaries), 'files': states, 'outside': outside}
+
+
+def _shown(path, target):
+    """Un chemin dit RELATIF à la suite (.launcher\\relock\\…), jamais un chemin absolu du poste."""
+    try:
+        rel = os.path.relpath(path, os.path.dirname(HERE))
+    except ValueError:      # un autre disque : jamais de chemin absolu
+        rel = '..'
+    return rel if not rel.startswith('..') and not os.path.isabs(rel) else os.path.join(os.path.basename(target), os.path.basename(path))
 
 
 def lock_text(date, wish, python_item, wheels):
@@ -438,8 +595,8 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
     out(M['req1'][L])
     for n in names:
         out(M['req'][L].format(url=json_url(n, wish['packages'][n]['version'])))
-    out(M['req'][L].format(url=python_url(py_version)))
-    out(M['hosts'][L].format(hosts=', '.join(HOSTS)))
+    out(M['reqpy'][L].format(url=python_url(py_version)))
+    out(M['hosts'][L].format(now=M['hosts_now'][L], next=M['hosts_next'][L]))
     out(M['rules'][L].format(days=MIN_AGE_DAYS))
     out(M['why7'][L])
     out(SEVEN_DAYS)
@@ -474,7 +631,7 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
     if not 1 <= py_item['size'] <= pkg_lock.MAX_PYTHON:
         raise RelockRefused('python', detail='size')
     total = py_item['size'] + sum(i['size'] for i in items)
-    out(M['plan'][L].format(n=len(items) + 1, total=pkg_plan.size_text(total, lang)))
+    out(M['plan'][L].format(n=len(items) + 1, k=len(items), total=pkg_plan.size_text(total, lang)))
     out(M['rowpy'][L].format(file=py_item['file'], size=pkg_plan.size_text(py_item['size'], lang)))
     out(M['url'][L].format(url=py_item['url']))
     for i in items:
@@ -483,6 +640,13 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
     if not yes(M['ask2'][L]):
         out(M['declined'][L])
         raise RelockRefused('declined')
+    deadline = clock() + pkg_fetch.MAX_SECONDS      # l'échéance recommence APRÈS le second oui : lire le plan demi-heure ne fait pas perdre le téléchargement
+    try:
+        free = shutil.disk_usage(tempfile.gettempdir()).free
+    except OSError:
+        raise RelockRefused('io') from None
+    if free < 2 * total + pkg_fetch.MARGIN:
+        raise RelockRefused('fetch', detail='disk')
     work = tempfile.mkdtemp(prefix='suite-relock-')
     try:
         report = []
@@ -503,8 +667,9 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
             got[it['name']] = dict(it, path=r['path'], sha256=r['sha256'])
         signed = check_signatures(got['python']['path'], py_version, work, signer)
         report.append(f"python {py_version}: sha256 {got['python']['sha256']} (computed here)")
-        report.append('Authenticode (Python Software Foundation): ' + ', '.join(f'{k} {v}' for k, v in sorted(signed.items())))
-        report.append(M['sigs'][L].format(status='Valid'))
+        cover = M['cover'][L].format(n=signed['signed'], m=signed['binaries'], rest=', '.join(signed['outside']) or '-')
+        report.append(cover)
+        report.append(M['sigs'][L])
         wheels = {}
         for n in names:
             w = got[n]
@@ -541,8 +706,9 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
                 f.write('\n'.join(diff_lines(old, text, report, lang)) + '\n')
         except OSError:
             raise RelockRefused('io') from None
-        out(M['sigs'][L].format(status='Valid'))
-        out(M['done'][L].format(lock=lock_path, diff=diff_path))
+        out(cover)
+        out(M['sigs'][L])
+        out(M['done'][L].format(lock=_shown(lock_path, target), diff=_shown(diff_path, target)))
         return {'lock': lock_path, 'diff': diff_path, 'fingerprint': lock['fingerprint']}
     finally:
         shutil.rmtree(work, ignore_errors=True)
