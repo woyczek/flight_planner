@@ -201,9 +201,9 @@
     if (res.present === false) return only('absent');
     if (res.present !== true || typeof res.built !== 'string' || !BUILT.test(res.built) || !Array.isArray(res.pages) || res.pages
       .length > MAX_ROWS) return refuse('bad-shape');
-    const r = window.AeroDBChartUnread?.readList(res.pages, e => entry(e,
-      icao
-    )); // la liste lue page par page (chart_unread.js) : une page au contenu refusé est écartée SEULE et comptée (`skipped`), la structure en défaut refuse tout
+    const r = window.AeroDBChartUnread?.readList(res.pages, e => entry(e, icao), e => e.titleFrom === 'file' && text(e.title, MAX_TITLE) ?
+      e.title : null
+    ); // la liste lue page par page (chart_unread.js) : une page au contenu refusé est écartée SEULE et comptée (`skipped`), la structure en défaut refuse tout
     return r ? {
       state: 'ok',
       built: res.built,

@@ -10120,6 +10120,10 @@ def k2123(c):
         'a couple, the page is wrong': three + [{**mk(4), 'zzz': 1}, {**mk(4), 'drawing': 'plan', 'drawingBox': box}],
         'an entry that is not an object': three + ['x', 7, None],
         'a key twice': three + [mk(1)],
+        'file name': three + [{**mk(4, titleFrom='file', title='AD_2_LFXA_IAC_INVENTED'), 'zzz': 1}],
+        'file name too long': three + [{**mk(4, titleFrom='file', title='x' * 201), 'zzz': 1}],
+        'file name with a direction mark': three + [{**mk(4, titleFrom='file', title='AD_2_LFXA\u202eIAC'), 'zzz': 1}],
+        'file name of the partner': three + [{**mk(4, titleFrom='file', title=5), 'zzz': 1}, {**mk(4, titleFrom='file', title='AD_2_LFXA_PLAN_INVENTED', drawing='plan', drawingBox=box)}],
     }
     body = 'const L = ' + json.dumps(cases) + ';const ok = pages => ({ ok: true, present: true, built: \'2026-12-19T10:00:00Z\', pages });\n' \
            "const out = {}; for (const [k, v] of Object.entries(L)) { const a = CP.accept(ok(v), 'LFXA'); out[k] = { state: a.state, reason: a.reason || '', n: (a.pages || []).map(p => p.sha256.slice(-1) + (p.drawing ? 'p' : '')).join(), skipped: a.skipped, aside: a.setAside }; }\n" \
@@ -10134,6 +10138,10 @@ def k2123(c):
     c.eq(got['a couple, the plan sheet is wrong'], row('1,2,3', 2, aside(4)), 'a plan sheet set aside takes its page with it: ONE card, two entries counted', what='plan wrong')
     c.eq(got['a couple, the page is wrong'], row('1,2,3', 2, aside(4)), 'and the other way round', what='page wrong')
     c.eq(got['an entry that is not an object'], row('1,2,3', 3, []), 'an entry that cannot be named is counted, never silent, no card', what='not named')
+    named = lambda t: [{'sha256': sha(4), 'page': 1, 'title': t, 'cause': 'refused-data'}]
+    c.eq(got['file name'], row('1,2,3', 1, named('AD_2_LFXA_IAC_INVENTED')), 'a card whose title is the name of the published file says it (the only way a line of the sheet finds its card), revalidated alone', what='file name')
+    c.eq((got['file name too long']['aside'], got['file name with a direction mark']['aside']), (aside(4), aside(4)), 'a name that entry() would refuse (too long, a direction mark) is never carried', what='bad name')
+    c.eq(got['file name of the partner'], row('1,2,3', 2, named('AD_2_LFXA_PLAN_INVENTED')), 'the valid partner of a couple says the name when the refused entry cannot', what='partner name')
     c.eq(got['a key twice'], {'state': 'refused', 'reason': 'bad-entry', 'n': ''}, 'a key twice refuses the whole aerodrome (the structure of the list)', what='twice')
     loader = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     c.ok(re.search(r"file === 'chart_pages\.js' && loadOwn\(\s*'chart_unread\.js', 'AeroDBChartUnread'\)", loader) is not None, 'aerodb.js loads chart_pages.js without chart_unread.js', 'never alone: the fields of the launcher and the list are read in chart_unread.js, a page loaded alone would refuse every aerodrome', what='loader')

@@ -139,9 +139,9 @@
   }
   /** La liste `pages` du lanceur lue page par page (Sécurisation, 19 déc. 2026) : `entry(e)` revalide une entrée (null : refusée). Une page au CONTENU refusé (champ inconnu, valeur hors bornes, forme) est écartée SEULE ; l'autre feuille de son couple
    *  (page, plan : même sha256 et même page) l'est aussi. Une clé (sha256, page, feuille) en double refuse TOUT le terrain : la STRUCTURE de la liste n'est pas devinée. → { pages, skipped, setAside } ou null (doublon) : `skipped` les entrées
-   *  écartées (couple entier compris), `setAside` UNE ligne par carte écartée `{ sha256, page, cause: 'refused-data' }` (un couple page / plan = une carte ; jamais le texte du champ fautif ; une entrée qu'on ne sait pas nommer n'est que comptée).
+   *  écartées (couple entier compris), `setAside` UNE ligne par carte écartée `{ sha256, page, title?, cause: 'refused-data' }` (`title` : le nom du fichier publié quand `titleFrom` vaut 'file', revalidé seul par `nameOf`) (un couple page / plan = une carte ; jamais le texte du champ fautif ; une entrée qu'on ne sait pas nommer n'est que comptée).
    *  Une entrée ne porte pas l'époque du lecteur : « lecteur plus récent » ne se distingue pas ici d'un contenu faux (seul `refused-data`). */
-  function readList(list, entry) {
+  function readList(list, entry, nameOf) {
     const seen = new Set(),
       lost = new Map(),
       read = [];
@@ -150,12 +150,20 @@
       const p = entry(e);
       if (!p) {
         skipped++;
-        if (plain(e) && /^[0-9a-f]{64}$/.test(e.sha256) && Number.isInteger(e.page) && e.page >= 1 && e.page <= 100000) lost.set(
-          `${e.sha256}:${e.page}`, {
+        if (plain(e) && /^[0-9a-f]{64}$/.test(e.sha256) && Number.isInteger(e.page) && e.page >= 1 && e.page <= 100000) {
+          const title = nameOf(
+              e
+            ), // le nom du fichier publié, revalidé SEUL (les bornes de entry()), le seul rattachement d'une ligne de la fiche à l'index
+            old = lost.get(`${e.sha256}:${e.page}`);
+          lost.set(`${e.sha256}:${e.page}`, {
             sha256: e.sha256,
             page: e.page,
+            ...(title ?? old?.title ? {
+              title: title ?? old.title
+            } : {}),
             cause: 'refused-data'
           });
+        }
         continue;
       }
       const key = `${p.sha256}:${p.page}:${p.drawing || ''}`;
@@ -163,7 +171,12 @@
       seen.add(key);
       read.push(p);
     }
-    const pages = read.filter(p => !lost.has(`${p.sha256}:${p.page}`));
+    const pages = read.filter(p => {
+      const l = lost.get(`${p.sha256}:${p.page}`);
+      if (l && !l.title && p.titleFrom === 'file') l.title = p
+        .title; // le partenaire valide d'un couple dit le nom du fichier quand l'entrée refusée ne le dit pas
+      return !l;
+    });
     return {
       pages,
       skipped: skipped + read.length - pages.length,
