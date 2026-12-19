@@ -105,6 +105,38 @@
       .isInteger(t.n) && t.n >= 0 && t.n <= 500 && t.need === 3 &&
       typeof t.close === 'boolean' && t.close === (t.n >= t.need);
   }
+  /** Les champs FACULTATIFS d'une page de l'index que le lanceur écrit (tools/aero_charts.py check_entry, la même liste et les mêmes bornes : `EXTRAS`) : `scale` (l'échelle imprimée), `tried` (les points nommés essayés, trop peu : sur une page sans calage
+   *  dont la cause laisse leur chance aux points), `dropped` + `droppedWhy` (les symboles écartés de l'ajustement : sur une page sans calage de cause `scale-break` ou `points-disagree`), `facts` (ce que le calage par points a mesuré : à côté de ce
+   *  calage seulement). `e` : l'entrée du lanceur ; `cal` : son calage déjà revalidé (null sans calage). → { les champs présents, copiés } ou null (une valeur refusée : la page l'est, comme le fait check_entry). Un champ que le lanceur ajoute et que
+   *  cette liste ne connaît pas refuse la page : le cas K2122 compare les deux listes. */
+  const EXTRAS = ['scale', 'tried', 'dropped', 'droppedWhy', 'facts'],
+    DROP_WHY = ['scale-break', 'contradicts'],
+    num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi,
+    dropOk = f => !Object.hasOwn(f, 'dropped') ? !Object.hasOwn(f, 'droppedWhy') : Array.isArray(f.dropped) && f.dropped.length >= 1 && f
+    .dropped.length <= 8 && new Set(f.dropped).size === f.dropped.length && f.dropped.every(n => typeof n === 'string' &&
+      /^[A-Z0-9]{2,8}$/.test(n)) && plain(f.droppedWhy) && Object.keys(f.droppedWhy).sort().join() === [...f.dropped].sort().join() &&
+    Object.values(f.droppedWhy).every(w => DROP_WHY.includes(w));
+
+  function extrasOk(e, cal) {
+    const out = {},
+      has = k => Object.hasOwn(e, k);
+    if (has('scale') && !(Number.isInteger(e.scale) && e.scale >= 500 && e.scale <= 2000000)) return null;
+    if (has('tried') && !(cal === null && ['few-graduations', 'not-aligned', 'no-frame', 'no-position'].includes(e.why) && plain(e
+          .tried) && Object.keys(e.tried).sort().join() === 'close,n,need' && Number.isInteger(e.tried.n) &&
+        e.tried.n >= 0 && e.tried.n <= 500 && e.tried.need === 3 && typeof e.tried.close === 'boolean' && e.tried.close === (e.tried.n >=
+          3))) return null;
+    if ((has('dropped') || has('droppedWhy')) && !(cal === null && ['scale-break', 'points-disagree'].includes(e.why) && has('dropped') &&
+        dropOk(e))) return null;
+    if (has('facts')) {
+      const f = e.facts;
+      if (!(plain(cal) && cal.method === 'automatic_points_fit' && plain(f) && Object.keys(f).filter(k => !['dropped', 'droppedWhy']
+            .includes(k)).sort().join() === 'bias,metres,miss,turn' && dropOk(f) && num(f.metres, 3, 2000) && num(f.turn, -180, 180) &&
+          num(f.miss, 0, 1000) && Array.isArray(f.bias) && f.bias.length === 2 && f.bias.every(v => num(v, -1e6, 1e6)))) return null;
+    }
+    for (const k of EXTRAS)
+      if (has(k)) out[k] = JSON.parse(JSON.stringify(e[k]));
+    return out;
+  }
   /** La cause d'une carte non lue : d'après l'état des cartes que l'appelant a déjà (`local`, la réponse de chartsLocal : `state: 'ok'`), sans reposer la question au lanceur (1,4 s de plus sur la fiche de la Carte) ;
    *  sans état, ou un état qui n'est pas « ok », `fetchLocal()` le demande une fois. `readCause` est une fonction pure de cet état et le revalide. */
   const causeOf = async (local, icao, fetchLocal) => window.AeroDBChartPages.readCause(plain(local) && local.state === 'ok' ? local :
@@ -113,6 +145,8 @@
     of,
     retry,
     triedOk,
+    extrasOk,
+    EXTRAS,
     causeOf
   };
 })();

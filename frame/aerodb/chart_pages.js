@@ -133,15 +133,12 @@
     };
   }
 
-  /** Une entrée revalidée (check_entry) : une copie aux seuls champs connus, ou null si elle est refusée. */
+  /** Une entrée revalidée (check_entry) : une copie aux seuls champs connus, ou null si elle est refusée ; les champs facultatifs scale, tried, dropped, facts : chart_unread.js (U). */
   function entry(e, icao) {
     if (!plain(e)) return null;
-    const keys = Object.keys(e);
-    if (!KEYS.every(k => own(e, k)) || keys.some(k => !KEYS.includes(k) && !['runway', 'bytes', 'cycle', 'why', 'confirmed', 'cause',
-          'tracks', 'drawing', 'drawingBox'
-        ]
-        .includes(k)))
-      return null;
+    const U = window.AeroDBChartUnread,
+      optional = ['runway', 'bytes', 'cycle', 'why', 'confirmed', 'cause', 'tracks', 'drawing', 'drawingBox', ...(U?.EXTRAS || [])];
+    if (!KEYS.every(k => own(e, k)) || Object.keys(e).some(k => !KEYS.includes(k) && !optional.includes(k))) return null;
     if (own(e, 'cycle') && (typeof e.cycle !== 'string' || !CYCLE.test(e.cycle))) return null;
     if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
     if (own(e, 'tracks') && !['good', 'bad'].includes(e.tracks)) return null;
@@ -179,6 +176,9 @@
     if (own(e, 'cause')) out.cause = e.cause;
     if (own(e, 'confirmed')) out.confirmed = e.confirmed;
     if (own(e, 'tracks')) out.tracks = e.tracks; // le verdict du pilote sur les tracés trouvés de la page (SOG-0960), à part du calage
+    const extras = U?.extrasOk(e, cal);
+    if (extras === null) return null;
+    Object.assign(out, extras);
     if (own(e, 'drawing')) Object.assign(out, {
       drawing: e.drawing,
       drawingBox: [...e.drawingBox]

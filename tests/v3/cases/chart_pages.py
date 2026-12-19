@@ -1164,13 +1164,13 @@ def _cp_run(c, body):
     path = ROOT / 'frame' / 'aerodb' / 'chart_pages.js'
     c.ok(path.is_file(), str(path), 'frame/aerodb/chart_pages.js exists (the reader of AeroDB)', what='file')
     script = ("const fs=require('fs'),vm=require('vm');const ctx={setTimeout,Promise,console};ctx.window=ctx;vm.createContext(ctx);"
-              "vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),ctx,{filename:'chart_pages.js'});const CP=ctx.AeroDBChartPages;"
+              "vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),ctx,{filename:'chart_pages.js'});vm.runInContext(fs.readFileSync(process.argv[3],'utf8'),ctx,{filename:'chart_unread.js'});const CP=ctx.AeroDBChartPages;"
               "(async()=>{const out=await (async()=>{" + body + "})();process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     with tempfile.TemporaryDirectory() as td:
         js = Path(td) / 'run.js'
         js.write_text(script, encoding='utf-8')
-        out = subprocess.run([node, str(js), str(path)], capture_output=True, encoding='utf-8', timeout=60)
-    c.ok(out.returncode == 0, out.stderr[-400:], 'the script runs in node', what='node')
+        out = subprocess.run([node, str(js), str(path), str(path.with_name('chart_unread.js'))], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:600], 'the script runs in node', what='node')
     return json.loads(out.stdout)
 
 
@@ -1217,7 +1217,7 @@ def k1706(c):
         js = Path(td) / 'run.mjs'
         js.write_text(script, encoding='utf-8')
         out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
-    c.ok(out.returncode == 0, out.stderr[-400:], 'the module runs in node', what='node')
+    c.ok(out.returncode == 0, out.stderr[:600], 'the module runs in node', what='node')
     got = json.loads(out.stdout)
     gesture = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
                'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
@@ -7523,10 +7523,11 @@ def k1899(c):
     served = CV.overlay_pages(raw, 'nowhere')
     c.eq([sorted(set(e) & {'facts', 'scale', 'confirmed'}) for e in served['pages']], [[], ['confirmed'], ['confirmed']], 'neither `facts` nor `scale` leaves the launcher; `confirmed` stays (the page reads it)', what='keys')
     c.eq([sorted(k for k in e if k in ('facts', 'scale')) for e in raw['pages']], [[], ['facts'], ['scale']], 'what was asked is not changed in place', what='input')
-    got = _cp_run(c, "const raw=" + json.dumps(raw) + ",served=" + json.dumps(served) + ";const a=CP.accept(raw,'LFZZ'),b=CP.accept(served,'LFZZ');"
-                  "return [a.state,a.reason||'',b.state,(b.pages||[]).map(p=>p.title),CP.vacOf(b,'LFZZ')?1:0];")
-    c.eq(got, ['refused', 'bad-entry', 'ok', ['AD-2.LFZZ', 'AD-2.LFZZ SID', 'AD-2.LFZZ IAC'], 1],
-         'the reader still refuses an entry that carries a key it does not know (closed list, by design); the served answer is accepted whole, and the VAC of the aerodrome is found', what='reader')
+    unknown = {**raw, 'pages': pages + [page(4, 'ADC', 'AD-2.LFZZ ADC', zzz=1)]}      # since K2122 the reader KNOWS `facts` and `scale` (the contract of the writer): the closed list is shown with a key that nobody knows
+    got = _cp_run(c, "const unknown=" + json.dumps(unknown) + ",raw=" + json.dumps(raw) + ",served=" + json.dumps(served) + ";const a=CP.accept(unknown,'LFZZ'),b=CP.accept(served,'LFZZ'),r=CP.accept(raw,'LFZZ');"
+                  "return [a.state,a.reason||'',b.state,(b.pages||[]).map(p=>p.title),CP.vacOf(b,'LFZZ')?1:0,r.state];")
+    c.eq(got, ['refused', 'bad-entry', 'ok', ['AD-2.LFZZ', 'AD-2.LFZZ SID', 'AD-2.LFZZ IAC'], 1, 'ok'],
+         'the reader still refuses an entry that carries a key it does not know (closed list, by design); the served answer is accepted whole, and the VAC of the aerodrome is found; the raw answer, with `facts` and `scale`, is read too (K2122)', what='reader')
 
 @case('K1897', "The VAC index of a cycle (SOG-0948): `vac_index.ensure` finds the index on the disk or asks the SIA for it ONCE per cycle, never per aerodrome, writes vac-index.json (codes only, the shape that "
       "`proc_sia.vac_local` reads), takes nothing that the answer says for an address, keeps what is there, and a failure of any kind rends a warning and never raises", 'K', tags=('chart-pages',), static=True,
@@ -10042,6 +10043,65 @@ def k2121(c):
 
 def chart_file_state(K, root):
     return K.chart_file_state(root)
+
+
+@case('K2122', 'The page of the Map reads the CONTRACT of the launcher: the optional fields of an entry of `base/charts { action: \'page\' }` that the writer (tools/aero_charts.py check_entry) allows — `scale`, `tried`, `dropped` + `droppedWhy`, `facts`, with their bounds — are accepted and kept by `entry()` (chart_pages.js with chart_unread.js), a wrong value refuses the page, and the two lists are the SAME: a '
+      'field that the launcher adds without the page knowing it makes this case fail (the user, 19 Dec 2026, 8001: two SID pages carried `tried`, the page refused the WHOLE aerodrome, `bad-entry`: « Cartes pas encore lues », « non calée », no « Superposer »)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026): what the launcher writes the page of the Map must read; one list of optional fields, checked against the other; invented aerodromes only")
+def k2122(c):
+    import re
+    A = _mod()
+    src = (ROOT / 'tools' / 'aero_charts.py').read_text(encoding='utf-8')
+    m = re.search(r"def check_entry\(e\):\n    _exact\(e, \(([^)]*)\), \(([^)]*)\)\)", src)
+    writer = set(re.findall(r"'([A-Za-z]+)'", m.group(2)))
+    got = _cp_run(c, "return { extras: ctx.AeroDBChartUnread.EXTRAS }")
+    page_src = (ROOT / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
+    k = re.search(r"optional = \[([^\]]*?)\.\.\.", page_src, re.S)
+    listed = set(re.findall(r"'([A-Za-z]+)'", k.group(1))) | set(got['extras'])
+    served = {'cause', 'tracks'}      # added by the index when it SERVES a page (the cause of a page without a calage, the verdict of the tracks): not written by the builder
+    c.eq(sorted(listed), sorted(writer | served), 'the optional fields of the page are those of check_entry (and the two that the index adds when it serves): a field that one side adds without the other fails here', what='lists')
+    geo = {'origin': 'automatic', 'method': 'automatic_points_fit', 'datum': 'WGS84', 'residual': 0.5, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1, 44], [2, 44], [2, 45], [1, 45]]}
+    base = {'sha256': 'b' * 64, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['SID'], 'title': 'SID INVENTED 1', 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current', 'georef': None}
+    facts = {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0], 'dropped': ['ABCDE'], 'droppedWhy': {'ABCDE': 'scale-break'}}
+    good = {
+        'tried': {**base, 'why': 'few-graduations', 'tried': {'n': 2, 'need': 3, 'close': False}, 'scale': 250000},
+        'close': {**base, 'page': 2, 'why': 'no-frame', 'tried': {'n': 4, 'need': 3, 'close': True}},
+        'dropped': {**base, 'page': 3, 'why': 'scale-break', 'dropped': ['ABCDE', 'FGHIJ'], 'droppedWhy': {'ABCDE': 'scale-break', 'FGHIJ': 'contradicts'}},
+        'facts': {**base, 'page': 4, 'georef': geo, 'facts': facts, 'confirmed': 3},
+    }
+    for e in good.values():
+        A.check_entry(e)      # the contract of the writer accepts them (an entry the page would refuse for another reason is not a test of this)
+    bad = {
+        'tried on a calibrated page': {**good['facts'], 'tried': {'n': 2, 'need': 3, 'close': False}},
+        'tried with a close that lies': {**good['tried'], 'tried': {'n': 2, 'need': 3, 'close': True}},
+        'tried with a cause that closes the grid': {**good['tried'], 'why': 'points-disagree'},
+        'tried with a key more': {**good['tried'], 'tried': {'n': 2, 'need': 3, 'close': False, 'x': 1}},
+        'dropped without its why': {**good['dropped'], 'droppedWhy': {'ABCDE': 'scale-break'}},
+        'dropped on a calibrated page': {**good['facts'], 'dropped': ['ABCDE'], 'droppedWhy': {'ABCDE': 'scale-break'}},
+        'facts on a page that is not by points': {**good['facts'], 'georef': {**geo, 'method': 'automatic_graticule_fit'}},
+        'facts metres 0': {**good['facts'], 'facts': {**facts, 'metres': 0}},
+        'facts bias of three': {**good['facts'], 'facts': {**facts, 'bias': [0.0, 1.0, 2.0]}},
+        'scale 10': {**good['tried'], 'scale': 10},
+        'a field the page does not know': {**good['tried'], 'zzz': 1},
+    }
+    for name, e in bad.items():
+        if name == 'a field the page does not know':
+            continue
+        try:
+            A.check_entry(e)
+        except A.Refused:
+            continue
+        c.ok(False, name, 'the writer also refuses this entry: the case compares like with like', what=name)
+    res = lambda pages: {'ok': True, 'present': True, 'built': '2026-12-19T10:00:00Z', 'pages': pages}
+    body = ('const r = ' + json.dumps(res(list(good.values()))) + '; const bad = ' + json.dumps({k: res([v]) for k, v in bad.items()}) + ';\n'
+            "const ok = CP.accept(r, 'LFXA'); const refused = {}; for (const [k, v] of Object.entries(bad)) { const a = CP.accept(v, 'LFXA'); refused[k] = a.state + ':' + (a.reason || ''); }\n"
+            'return { state: ok.state, kept: ok.pages && ok.pages.map(p => ({ tried: p.tried, scale: p.scale, dropped: p.dropped, droppedWhy: p.droppedWhy, facts: p.facts })), refused }')
+    out = _cp_run(c, body)
+    c.eq(out['state'], 'ok', 'a page of entries that carry tried, scale, dropped and facts is read (red before: `bad-entry`, the whole aerodrome refused)', what='accepted')
+    c.eq(out['kept'][0], {'tried': good['tried']['tried'], 'scale': 250000}, 'the fields are kept, copied', what='kept 1')
+    c.eq(out['kept'][2]['droppedWhy'], good['dropped']['droppedWhy'], 'the names left out and their reasons are kept', what='kept 3')
+    c.eq(out['kept'][3]['facts'], facts, 'the facts of a calage by points are kept', what='kept 4')
+    c.eq({k: v for k, v in out['refused'].items() if v != 'refused:bad-entry'}, {}, 'each wrong value refuses the page (bad-entry), like check_entry', what='refused')
 
 
 @case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '
