@@ -13,7 +13,10 @@
   //   · tutoriels (frame/help/tutorial/<id>.<langue>.md, anglais d'abord) : écran #help?t=<id>, captures dans img/ ;
   //     langue absente : l'anglais ; carte d'accueil à la première ouverture (welcome), jusqu'à sa fermeture ou à
   //     l'ouverture d'un tutoriel (device/help.json, welcomed) ; elle mène aussi à l'assistant « Rejoindre la compagnie »
-  //     (#settings?join=1).
+  //     (#settings?join=1) ;
+  //   · pages de docs/tutorial lues SUR PLACE (docs/tutorial/<id>.<langue>.md, une seule source avec leur .html lisible hors ligne ; DOCS, DOC_PAGES) : « update » est dans
+  //     la liste des tutoriels, « installation » et « installation.mac-linux » n'y sont pas (#help?t=<id> les ouvre) ; les liens « autre langue » de la page ne sont pas
+  //     rendus (une langue par écran), ses liens vers une autre page et vers le manuel ouvrent l'aide ; sans réponse, l'écran dit sa cause (jamais une page blanche).
   //   · carte « Comment s'en servir » : un ✕ (« Masquer ») la masque pour ce module sur l'appareil (device/help.json,
   //     hidden) ; l'écran d'aide propose « Revoir les premiers pas » dans le chapitre d'un module masqué ;
   //   · aide au bon paragraphe : #help?m=<module>&a=<ancre> ouvre le chapitre et défile jusqu'au paragraphe, surligné
@@ -75,6 +78,17 @@
     ],
     start: ['Commencer par…', 'Start with…', 'Beginnen Sie mit…', 'Empiece por…'],
     next: ['Tutoriel suivant : {t} →', 'Next tutorial: {t} →', 'Nächstes Tutorial: {t} →', 'Siguiente tutorial: {t} →'],
+    // une page de docs/tutorial que l'aide ne peut pas lire : sa cause, et le fichier lisible hors ligne ({f})
+    docOffline: [
+      'Cette page se lit avec le lanceur, qui ne répond pas pour le moment. Relancez-le, ou ouvrez le fichier {f} du dossier de la suite.',
+      'This page is read through the launcher, which is not answering at the moment. Restart it, or open the file {f} in the suite folder.',
+      'Diese Seite wird über den Starter gelesen, der gerade nicht antwortet. Starten Sie ihn neu oder öffnen Sie die Datei {f} im Suite-Ordner.',
+      'Esta página se lee con el lanzador, que no responde por ahora. Reinícielo o abra el archivo {f} de la carpeta de la suite.'
+    ],
+    docAbsent: ['Cette page n’est pas livrée avec cette version de la suite.',
+      'This page is not included in this version of the suite.',
+      'Diese Seite gehört nicht zu dieser Version der Suite.', 'Esta página no está incluida en esta versión de la suite.'
+    ],
     inEnglish: ['(en anglais)', '(in English)', '(auf Englisch)', '(en inglés)'],
     // une seule porte « Aide » par écran (le « ? » de l'en-tête) ; en tête du manuel, le lien vers l'index de toute l'aide
     all: ['Toute l’aide', 'All help', 'Gesamte Hilfe', 'Toda la ayuda'],
@@ -88,6 +102,7 @@
   // tutoriels, dans l'ordre d'usage (fichiers frame/help/tutorial/<id>.<langue>.md, vérifiés par build_help.py)
   /** Le bouton « Signaler » de la barre d'en-tête (SOG-0316 : « pas trouvé le bug report »). */
   const reportBtn = c => `<a class="f-report" href="#signaler" data-report title="${esc(c.t(T.report))}">${esc(c.t(T.reportShort))}</a>`;
+  const DOCS = 'docs/tutorial/';
   const TUTORIALS = [{
     id: 'join-airline',
     title: ['Rejoindre la compagnie', 'Join the airline', 'Der Fluggesellschaft beitreten', 'Unirse a la aerolínea']
@@ -97,7 +112,18 @@
   }, {
     id: 'write-report',
     title: ['Écrire un compte rendu', 'Write a report', 'Einen Bericht schreiben', 'Escribir un informe']
+  }, {
+    id: 'update',
+    dir: DOCS, // lu sur place : docs/tutorial/update.<langue>.md (build_help.py le vérifie là)
+    title: ['Mettre à jour la suite', 'Update the suite', 'Die Suite aktualisieren', 'Actualizar la suite']
   }];
+  /** Pages de docs/tutorial que #help?t=<id> ouvre sans être dans la liste (build_help.py vérifie leurs fichiers fr et en). */
+  const DOC_PAGES = ['installation', 'installation.mac-linux'];
+  /** La page d'un tutoriel ou d'une page de docs/tutorial : { id, dir?, title? } ; null pour un id inconnu. */
+  const pageOf = id => TUTORIALS.find(x => x.id === id) || (DOC_PAGES.includes(id) ? {
+    id,
+    dir: DOCS
+  } : null);
   const docs = {}; // « application.langue » → promesse du texte du manuel (null s'il est introuvable)
   /** Application dont le manuel est lu (c.app : pilot, maintenance ; frame/help/<app>.<langue>.md), Pilote par défaut. */
   const appOf = c => /^[a-z]+$/.test(c?.app || '') ? c.app : 'pilot';
@@ -125,19 +151,33 @@
   }
   /** Typographie française : espace fine insécable avant : ; ! ? » et après «. */
   const frTypo = s => s.replace(/ ([:;!?»])/g, ' $1').replace(/« /g, '« ');
+  const fails = {}; // id → 'offline' | 'absent' : pourquoi la page d'un tutoriel n'a pas pu être lue (dite à l'écran)
   /** Tutoriel id : { text, lang } dans la langue de l'appli, sinon l'anglais (sa langue d'écriture), sinon le
-   *  français ; null s'il est introuvable. */
+   *  français ; null s'il est introuvable (fails[id] dit pourquoi : « offline » si le lanceur ne répond pas, « absent » si le site n'a pas la page). */
   async function tutorial(c, id) {
-    const get = l => tuts[`${id}.${l}`] ||= fetch(new URL(`frame/help/tutorial/${id}.${l}.md`, c.root), {
+    const dir = pageOf(id)?.dir || 'frame/help/tutorial/';
+    const get = l => tuts[`${id}.${l}`] ||= fetch(new URL(`${dir}${id}.${l}.md`, c.root), {
       cache: 'no-cache'
-    }).then(r => r.ok ? r.text() : null).catch(() => null);
+    }).then(r => r.ok ? r.text().then(text => ({
+      text
+    })) : {
+      fail: r.status >= 500 ? 'offline' : 'absent'
+    }).catch(() => ({
+      fail: 'offline'
+    })).then(v => {
+      if (v.fail) delete tuts[`${id}.${l}`]; // un échec n'est pas gardé : la prochaine ouverture redemande
+      return v;
+    });
+    let fail = 'absent';
     for (const l of tutorialLangs(c)) {
-      const text = await get(l);
-      if (text) return {
-        text: l === 'fr' ? frTypo(text) : text,
+      const got = await get(l);
+      if (got.text) return {
+        text: l === 'fr' ? frTypo(got.text) : got.text,
         lang: l
       };
+      if (got.fail === 'offline') fail = 'offline';
     }
+    fails[id] = fail;
     return null;
   }
   /** Fichiers de l'aide pour une langue (chemins relatifs à frame/help/) : le manuel, et chaque tutoriel dans cette
@@ -146,7 +186,8 @@
   function files(l, c = {}) {
     const lg = LANGS.includes(l) ? l : 'fr',
       tl = lg === 'fr' || lg === 'en' ? [lg] : [lg, 'en'];
-    return ['chapters.json', `${appOf(c)}.${lg}.md`, ...(c.tutorials === false ? [] : TUTORIALS.flatMap(x => tl.map(k => `tutorial/${x.id}.${k}.md`)))];
+    return ['chapters.json', `${appOf(c)}.${lg}.md`, ...(c.tutorials === false ? [] : TUTORIALS.filter(x => !x.dir).flatMap(x => tl.map(k =>
+      `tutorial/${x.id}.${k}.md`)))];
   }
   /** Note la carte d'accueil comme vue (device/help.json : welcomed) ; elle ne revient plus, et celle encore posée sous
    *  l'écran d'aide (le module reste dessous) est retirée. */
@@ -232,9 +273,10 @@
     return m ? `#help?d=${m[1].toLowerCase() === 'license' ? 'licence' : m[1].toLowerCase()}` : null;
   };
 
-  function md(text, base) {
+  function md(text, base, link) {
     const r = window.DocMarkdown.render(text, {
-      link: href => href.startsWith('#help?') ? href : href.startsWith('#') ? `#help?a=${encodeURIComponent(href.slice(1))}` : suiteDocLink(href) || href,
+      link: href => link?.(href) || (href.startsWith('#help?') ? href : href.startsWith('#') ? `#help?a=${encodeURIComponent(href.slice(1))}` : suiteDocLink(href) ||
+        href),
       image: src => base && !/^[a-z]+:/i.test(src) ? new URL(src, base).href : src
     });
     return r;
@@ -342,13 +384,16 @@
   }
 
   /** Liste des tutoriels (liens #help?t=<id>), « (en anglais) » quand la langue de l'appli manque ; fromIndex : les langues
-   *  viennent de l'index (chapters.json), aucun tutoriel n'est lu (la carte d'accueil, SOG-0729). */
-  async function tutorialList(c, fromIndex = false) {
+   *  viennent de l'index (chapters.json), aucun tutoriel n'est lu (la carte d'accueil, SOG-0729) ; first : seulement les tutoriels des premiers pas (pas ceux de docs/tutorial, comme « Mettre à jour »). */
+  async function tutorialList(c, fromIndex = false, first = false) {
     if (c.tutorials === false) return ''; // les tutoriels sont ceux de Pilote : pas dans le manuel d'une autre application
-    const known = fromIndex ? (await index(c))?.tutorials : null;
-    const items = await Promise.all(TUTORIALS.map(async x => {
-      const lang = known?.[x.id] && tutorialLangs(c).find(k => known[x.id].includes(k)),
-        got = known?.[x.id] ? lang && {
+    const idx = (await index(c))?.tutorials,
+      known = fromIndex ? idx : null;
+    const items = await Promise.all(TUTORIALS.filter(x => !(first && x.dir)).map(async x => {
+      // une page de docs/tutorial n'est jamais lue pour être listée : ses langues viennent de l'index, et l'écran dit sa cause s'il ne peut pas la lire
+      const langs = known?.[x.id] || (x.dir ? idx?.[x.id] : null),
+        lang = langs && tutorialLangs(c).find(k => langs.includes(k)),
+        got = langs ? lang && {
           lang
         } : await tutorial(c, x.id);
       return got ? `<li><a href="#help?t=${encodeURIComponent(x.id)}">${esc(c.t(x.title))}</a>${got.lang !== c.lang() ? ` <span class="f-muted">${esc(c.t(T.inEnglish))}</span>` : ''}</li>` : '';
@@ -415,7 +460,7 @@
     // tant que la base aéronautique manque, la carte « base absente » d'AeroDB est la carte des premiers pas (l'état du poste et UN geste) : pas deux cartes sur l'écran ; la carte d'accueil
     // (les tutoriels) vient à la première base construite, son drapeau « welcomed » n'est pas touché (15 déc. 2026, l'ergonome)
     if (await c.firstStepsCard?.().catch(() => false)) return null;
-    const list = await tutorialList(c, true);
+    const list = await tutorialList(c, true, true);
     if (!list) return null;
     const d = document.createElement('div');
     d.className = 'f-card f-welcome';
@@ -434,16 +479,42 @@
   }
   /** Écran d'un tutoriel (#help?t=<id>) : « ← Le manuel », le texte et ses captures, puis le tutoriel suivant ; la
    *  carte d'accueil ne revient plus. */
+  /** Les liens d'une page de docs/tutorial lue dans l'aide : « <id>.<langue>.md » vers une page connue ouvre cette page (dans la langue de l'écran), « ../MANUEL_UTILISATEUR.md » le manuel du cadre. */
+  const docsLink = href => {
+    const m = /^([\w.-]+?)\.(?:fr|en|de|es)\.md(?:#(.*))?$/.exec(href);
+    if (m && pageOf(m[1])) return `#help?t=${encodeURIComponent(m[1])}${m[2] ? `&a=${encodeURIComponent(m[2])}` : ''}`;
+    return /^\.\.\/MANUEL_UTILISATEUR\.md(?:#.*)?$/.test(href) ? '#help' : null;
+  };
+  const SEP = ' · '; // le séparateur des liens d'une même ligne (docs/tutorial)
+  /** Le texte d'une page de docs/tutorial sans ses liens « autre langue » (« *[English version](<id>.en.md) · … * » en tête) : l'aide a une langue par écran. */
+  function withoutLangLinks(text, id) {
+    const own = new RegExp(`^\\[[^\\]]*\\]\\(${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(?:fr|en|de|es)\\.md\\)$`),
+      lines = text.split('\n');
+    const head = lines.findIndex(l => l.startsWith('## '));
+    return lines.flatMap((line, i) => {
+      const m = (head < 0 || i < head) && /^\*(.+)\*$/.exec(line.trim());
+      if (!m) return [line];
+      const parts = m[1].split(SEP),
+        kept = parts.filter(x => !own.test(x.trim()));
+      return kept.length === parts.length ? [line] : kept.length ? ['*' + kept.join(SEP) + '*'] : [];
+    }).join('\n');
+  }
   async function tutorialScreen(view, c, id, q) {
-    const i = TUTORIALS.findIndex(x => x.id === id),
-      got = i < 0 ? null : await tutorial(c, id);
+    const x = pageOf(id),
+      i = TUTORIALS.findIndex(t => t.id === id),
+      got = x ? await tutorial(c, id) : null;
     if (!got) {
-      view.innerHTML = `<h1>${esc(c.t(T.title))}</h1><p class="f-card">${esc(c.t(T.missing))}</p>`;
+      // une page de docs/tutorial qui ne se lit pas dit sa cause et le fichier qui se lit hors ligne : jamais une page blanche
+      const file = `${DOCS}${id}.${c.lang() === 'fr' ? 'fr' : 'en'}.html`,
+        cause = x?.dir ? fails[id] || 'absent' : '';
+      view.innerHTML = `<h1>${esc(c.t(x?.title || T.title))}</h1><p class="f-card"${cause ? ` data-tutorial-cause="${cause}"` : ''}>${esc(cause === 'offline' ? c.t(T.docOffline, { f: file }) : cause ? c.t(T.docAbsent) : c.t(T.missing))}</p>`;
       return;
     }
     welcomed(c);
-    const r = md(got.text, new URL('frame/help/tutorial/', c.root).href),
-      next = TUTORIALS[i + 1],
+    const r = x.dir ? md(withoutLangLinks(got.text, id), new URL(x.dir, c.root).href, docsLink) : md(got.text, new URL(
+        'frame/help/tutorial/', c.root).href),
+      next = i >= 0 && !TUTORIALS[i + 1]?.dir ? TUTORIALS[i + 1] :
+      null, // « Tutoriel suivant » : un tutoriel des premiers pas, jamais « Mettre à jour »
       doc = document.createElement('article');
     doc.className = 'f-doc f-tut';
     doc.dataset.tutorial = id;
@@ -457,7 +528,9 @@
     // permaliens des titres : restent sur ce tutoriel
     for (const a of doc.querySelectorAll('a.doc-anchor')) a.setAttribute('href', a.getAttribute('href').replace('#help?', `#help?t=${encodeURIComponent(id)}&`));
     const target = q.a ? doc.querySelector(`[id="${CSS.escape(q.a)}"]`) : null;
-    setTimeout(() => (target || view).scrollIntoView({
+    // la page s'ouvre en haut (le routeur l'y a remise) : on ne défile que vers une ancre demandée, dont le titre garde sa marge sous l'en-tête collant (scroll-margin-top) ;
+    // défiler vers la zone elle-même cachait la barre « ← Le manuel / Signaler » sous l'en-tête
+    if (target) setTimeout(() => target.scrollIntoView({
       block: 'start'
     }), 0);
   }

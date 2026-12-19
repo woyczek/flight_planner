@@ -3330,6 +3330,93 @@ def a80(c):
 
 
 
+@case('K2070', 'The help reads the pages of docs/tutorial in place: « Mettre à jour » is in the list of tutorials (the manual, all the help) and not in the welcome card, the two installation pages open by #help?t=<id> without being listed, the « other language » links are not drawn, the links to a sister page and to the manual open the help, the images load, and a page that cannot be read says its cause and the file to open offline, never a blank page', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='19 Dec 2026 (the user: « attention au tutoriel proposé par le lanceur… ce n\'est pas la v3 » ; the ergonomist, Relay, help.9): the launcher\'s tutorial was the V2 help; the V3 help reads docs/tutorial itself (one source, the .html stay readable offline), « update » joins the list, installation and installation.mac-linux do not, the language is the one of the suite (English then French when missing), nothing is written in French in the address')
+def k2070(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-chapter]')", timeout=20000, what='the Help with its chapters')
+    lists = {}
+
+    def hrefs(sel):
+        return c.js(f"[...document.querySelectorAll('{sel}')].map(a => a.getAttribute('href'))")
+
+    def go(h, sel, what):
+        c.page.evaluate("(h) => { location.hash = h }", h)
+        c.until(sel, timeout=20000, what=what)
+        c.wait(300)
+    # the lists: the start card of the manual and « All the help » carry « Mettre à jour » last, never the installation pages
+    go('#help', "!!document.querySelector('[data-start]')", 'the manual with its start card')
+    lists['start'] = hrefs('[data-start] a')
+    go('#help?all=1', "!!document.querySelector('[data-help-tutorials]')", 'all the help')
+    lists['all'] = hrefs('[data-help-tutorials] a')
+    c.shot(f'K2070_{c.width}_{c.lang}_list.png')
+    for name, got in lists.items():
+        c.ok(got and got[-1] == '#help?t=update' and got.count('#help?t=update') == 1, str(got), f'{name}: « Mettre à jour » is in the list, last')
+        c.ok(not [h for h in got if 'installation' in h], str(got), f'{name}: the installation pages are not in the list')
+        c.ok(all(h.startswith('#help?t=') for h in got), str(got), f'{name}: every entry is an address of the help, no language in it')
+    # the update page: read in place, the other-language line and every .md link gone, the sister page and the manual open the help
+    go('#help?t=update', "!!document.querySelector('article[data-tutorial=\"update\"]')", 'the update page')
+    g = c.js("""() => { const a = document.querySelector('article[data-tutorial="update"]');
+        return { h1: a.querySelector('h1')?.textContent.trim(), steps: a.querySelectorAll('h2').length, len: a.textContent.length, md: [...a.querySelectorAll('a[href]')].filter(x => /\\.md(#|$)/.test(x.getAttribute('href'))).length,
+          self: [...a.querySelectorAll('a:not(.doc-anchor)')].filter(x => x.getAttribute('href') === '#help?t=update').length,
+          inst: [...a.querySelectorAll('a')].filter(x => x.getAttribute('href') === '#help?t=installation').length, lang: a.lang,
+          next: [...document.querySelectorAll('.f-back a')].map(x => x.getAttribute('href')) } }""")
+    c.ok(g['h1'] and g['steps'] >= 5 and g['len'] > 1500, g, 'the update page is read in full (a title, its steps, its text)')
+    c.eq([g['md'], g['self']], [0, 0], 'no link to a .md file, and none to the same page in another language', what='links')
+    c.ok(g['inst'] >= 1, g, 'the link to the installation page opens the help')
+    c.eq(g['next'], ['#help', '#help'], 'at the foot only « The manual »: no « next tutorial » after the update page', what='foot links')
+    c.ok(g['lang'] in ('', c.lang), g, 'the page is in the language of the suite (the four languages exist)')
+    c.shot(f'K2070_{c.width}_{c.lang}_update.png')
+    # a tutorial opens at the top: the bar « ← The manual / Feedback » is under the sticky header, not behind it (it opened scrolled by the height of the header)
+
+    def opens_at_top(what):
+        g = c.js("""() => { const h = document.querySelector('#fHead') || document.querySelector('header'), r = document.querySelector('[data-report]').getBoundingClientRect(), b = document.querySelector('.f-docbar').getBoundingClientRect();
+            return { y: Math.round(scrollY), head: Math.round(h.getBoundingClientRect().bottom), report: [Math.round(r.top), Math.round(r.bottom)], bar: Math.round(b.top) } }""")
+        c.ok(g['y'] == 0 and g['report'][0] >= g['head'] and g['bar'] >= g['head'], g, f'{what}: the page opens at the top, « Signaler » and the bar are not behind the header')
+    opens_at_top('update')
+    # « write a report » does not lead to « Mettre à jour »
+    go('#help?t=write-report', "!!document.querySelector('article[data-tutorial=\"write-report\"]')", 'the last of the first steps')
+    opens_at_top('write-report')
+    c.ok(not [h for h in hrefs('.f-back a') if h != '#help'], hrefs('.f-back a'), 'the last tutorial of the first steps has no « next » (the update is not a step of the first journey)')
+    # the two installation pages: not listed, opened by address, images loaded, the sister page and the other-language link
+    for page, sister in (('installation', 'installation.mac-linux'), ('installation.mac-linux', 'installation')):
+        go(f'#help?t={page}', f"!!document.querySelector('article[data-tutorial=\"{page}\"] h1')", f'the page {page}')
+        g = c.page.evaluate("""async () => { const a = document.querySelector('article.f-tut'); const imgs = [...a.querySelectorAll('img')], bad = [];
+            for (const i of imgs) {   // the images are lazy: each address is asked for, it must answer with an image
+              const r = await fetch(i.src, { cache: 'no-store' }).catch(() => null);
+              if (!r || !r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) bad.push(i.getAttribute('src'));
+            }
+            return { imgs: imgs.length, bad, md: [...a.querySelectorAll('a[href]')].filter(x => /\\.md(#|$)/.test(x.getAttribute('href'))).length,
+              links: [...a.querySelectorAll('a:not(.doc-anchor)')].map(x => x.getAttribute('href')).filter(h => h.startsWith('#help')) } }""")
+        c.eq([g['bad'], g['md']], [[], 0], f'{page}: every image loads and no .md link is left', what='images, links')
+        c.ok(f'#help?t={sister}' in g['links'], g['links'], f'{page}: the link to {sister} opens the help')
+        c.ok(f'#help?t={page}' not in g['links'], g['links'], f'{page}: no link to the same page in another language')
+        if page == 'installation':
+            c.ok(g['imgs'] >= 1, g, 'the installation page has its screenshots')
+    c.shot(f'K2070_{c.width}_{c.lang}_installation.png')
+    # an id the help does not know is the usual « not available » card, not a page of docs/tutorial
+    go('#help?t=nothing-here', "!!document.querySelector('.f-card')", 'an unknown tutorial')
+    c.eq(c.count('[data-tutorial-cause]'), 0, 'an unknown id does not pretend to be a page that could not be read', what='cause')
+    # the page cannot be read: the launcher does not answer (offline), or the site does not have it (absent) — the cause and the file for offline, never blank
+    for how, handler, want in (('offline', lambda r: r.abort(), 'offline'), ('absent', lambda r: r.fulfill(status=404, body='no'), 'absent')):
+        c.context.route(re.compile(r'/docs/tutorial/update\.[a-z]{2}\.md'), handler)
+        c.page.evaluate("() => { location.hash = '#help' }")   # the manual is the page that reloads, whatever the last screen was
+        c.page.reload()
+        c.until("!!document.querySelector('[data-chapter]')", timeout=20000, what=f'{how}: the help after the reload')
+        go('#help?t=update', "!!document.querySelector('[data-tutorial-cause]')", f'{how}: the cause is said')
+        g = c.js("() => { const n = document.querySelector('[data-tutorial-cause]'); return { cause: n.dataset.tutorialCause, text: n.textContent.trim(), h1: document.querySelector('h1')?.textContent.trim() } }")
+        c.eq(g['cause'], want, f'{how}: the cause is the right one', what='cause')
+        c.ok(len(g['text']) > 25 and g['h1'], g, f'{how}: a sentence and a title, not a blank page')
+        if how == 'offline':
+            c.ok(re.search(r'docs/tutorial/update\.(fr|en)\.html', g['text']), g['text'], 'offline: the sentence names the file that reads without the launcher')
+        c.context.unroute(re.compile(r'/docs/tutorial/update\.[a-z]{2}\.md'))
+    # the failure is not kept: the next opening asks again
+    go('#help', "!!document.querySelector('[data-start]')", 'the manual again')
+    go('#help?t=update', "!!document.querySelector('article[data-tutorial=\"update\"]')", 'the update page is read once the launcher answers again')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):

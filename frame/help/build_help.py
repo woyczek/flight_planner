@@ -16,7 +16,7 @@ Règles :
     chapitre, uniques dans le manuel ; celles qu'un module cite dans ctx.helpAnchor(...) existent (le « ? » du téléphone
     y mène : #help?m=<id>&a=<ancre>) ;
   · la feuille de route (frame/help/roadmap.json) : chaque texte en quatre langues et des états connus, sinon refus ;
-  · les tutoriels (liste TUTORIALS de help.js) : frame/help/tutorial/<id>.<langue>.md, écrits en anglais ; anglais et
+  · les tutoriels (liste TUTORIALS de help.js) : frame/help/tutorial/<id>.<langue>.md, écrits en anglais ; ceux marqués « dir: DOCS » et les pages DOC_PAGES se lisent sur place dans docs/tutorial/ ; anglais et
     français obligatoires, un seul titre « # » en tête, chaque image citée présente dans tutorial/img/, sinon refus ;
     une traduction porte <!-- en: <empreinte> --> de l'anglais (« à retraduire » sinon) ; allemand ou espagnol absent :
     signalé (l'anglais est affiché) ;
@@ -186,30 +186,38 @@ def anchor_errors(mid, texts):
     return out
 
 
+def tutorial_entries():
+    """[(id, dossier des fichiers .md)] : les tutoriels de TUTORIALS (help.js), puis les pages DOC_PAGES de docs/tutorial ; un tutoriel marqué « dir: DOCS » se lit sur place dans docs/tutorial."""
+    src = read(os.path.join(HERE, 'help.js'))
+    m = re.search(r'const TUTORIALS = \[(.*?)\];', src, re.S)
+    docs_dir, own_dir = os.path.join(ROOT, 'docs', 'tutorial'), os.path.join(HERE, 'tutorial')
+    listed = [(t, docs_dir if d else own_dir) for t, d in re.findall(r"\bid:\s*'([\w-]+)',(\s*dir:\s*DOCS,)?", m.group(1))] if m else []
+    p = re.search(r'const DOC_PAGES = \[(.*?)\];', src, re.S)
+    pages = [(t, docs_dir) for t in re.findall(r"'([\w.-]+)'", p.group(1))] if p else []
+    return listed, pages
+
+
 def tutorial_langs():
-    """{ id du tutoriel : [langues présentes] } (TUTORIALS de help.js), dans l'ordre de LANGS."""
-    m = re.search(r'const TUTORIALS = \[(.*?)\];', read(os.path.join(HERE, 'help.js')), re.S)
-    ids = re.findall(r"\bid:\s*'([\w-]+)'", m.group(1)) if m else []
-    return {t: [l for l in LANGS if os.path.isfile(os.path.join(HERE, 'tutorial', f'{t}.{l}.md'))] for t in ids}
+    """{ id du tutoriel : [langues présentes] } (TUTORIALS de help.js, dans son dossier), dans l'ordre de LANGS."""
+    return {t: [l for l in LANGS if os.path.isfile(os.path.join(d, f'{t}.{l}.md'))] for t, d in tutorial_entries()[0]}
 
 
 def tutorial_check():
-    """Tutoriels (TUTORIALS de help.js) : (erreurs, notes) — anglais et français présents, titre, images, empreintes."""
+    """Tutoriels (TUTORIALS de help.js) et pages DOC_PAGES de docs/tutorial : (erreurs, notes) — anglais et français présents, titre, images, empreintes (celles de frame/help/tutorial seulement)."""
     errors, notes = [], []
-    m = re.search(r'const TUTORIALS = \[(.*?)\];', read(os.path.join(HERE, 'help.js')), re.S)
-    ids = re.findall(r"\bid:\s*'([\w-]+)'", m.group(1)) if m else []
-    if not ids:
+    listed, pages = tutorial_entries()
+    if not listed:
         return ['frame/help/help.js : liste TUTORIALS introuvable'], notes
-    d = os.path.join(HERE, 'tutorial')
-    for tid in ids:
+    for tid, d in listed + pages:
+        own = d == os.path.join(HERE, 'tutorial')
         en = os.path.join(d, f'{tid}.en.md')
-        fp = fingerprint(read(en).strip()) if os.path.isfile(en) else None
+        fp = fingerprint(read(en).strip()) if own and os.path.isfile(en) else None
         for lang in ('en', 'fr', 'de', 'es'):
             p = os.path.join(d, f'{tid}.{lang}.md')
             if not os.path.isfile(p):
                 if lang in ('en', 'fr'):
                     errors.append(f'{rel(p)} manquant')
-                else:
+                elif own:
                     notes.append(f'{rel(p)} : à traduire (l\'anglais est affiché)')
                 continue
             t = read(p).strip()
