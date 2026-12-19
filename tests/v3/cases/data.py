@@ -20687,3 +20687,29 @@ def k2041(c):
     wrong = sorted(s for s, z in catalogue.items() if personal.get(s, {}).get('zones') != [z] or zones_js.get(s, {}).get('zones') != [z])
     c.eq(wrong, [], 'the zone of each is the one of its catalogue entry in both tables', what='zones')
     c.eq(sorted(s for s in personal if s in catalogue and personal[s]['kind'] != zones_js.get(s, {}).get('kind')), [], 'the kind (licence) is the same in both tables', what='kinds')
+
+
+_K2044_NODE = """
+import { pathToFileURL } from 'node:url';
+const { meta } = await import(pathToFileURL('modules/data/meta.js').href);
+console.log(JSON.stringify({ fail: meta.jobFail, note: meta.jobNote }));
+"""
+
+
+@case('K2044', "Données (modules/data/meta.js): the words of the end of a chart reading that did not succeed or that put its file aside are complete in four languages (fr, en, de, es) and of the shape the frame reads — jobFail['base/charts-build'] is an object { '' (the ordinary sentence), 'aside-full' (carries {n} in all four languages), 'disk' }, jobNote['base/charts-build'].aside is a sentence without a token, every one a non-empty string, the four of a sentence all different",
+      'K', tags=('i18n', 'frame'), static=True,
+      rule="the ergonomist (19 Dec 2026): the reading of the charts stops with a sentence of its own when the file of the readings was refused n times in a row (aside-full), another for a refused write (disk), and says in a note that the refused file is kept aside; a sentence missing in one language shows the fallback of the frame or nothing")
+def k2044(c):
+    import subprocess
+    r = subprocess.run(['node', '--input-type=module', '-e', _K2044_NODE], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=30)
+    c.eq(r.returncode, 0, 'the meta of the module loads in node', what=r.stderr[-200:] or 'loads')
+    got = json.loads(r.stdout)
+    fail, note = ((got.get(k) or {}).get('base/charts-build') for k in ('fail', 'note'))
+    fail, note = (v if isinstance(v, dict) else {} for v in (fail, note))      # the old shape (a list) or no note: the keys below say it
+    c.eq(sorted(fail), ['', 'aside-full', 'disk'], 'jobFail of base/charts-build is an object of the ordinary sentence and of the two causes', what='fail keys')
+    c.eq(sorted(note), ['aside'], 'jobNote of base/charts-build carries the note of the file put aside', what='note keys')
+    sentences = {f'fail {k or "ordinary"}': v for k, v in fail.items()} | {f'note {k}': v for k, v in note.items()}
+    bad = [k for k, v in sentences.items() if not (isinstance(v, list) and len(v) == 4 and all(isinstance(s, str) and s.strip() for s in v) and len(set(v)) == 4)]
+    c.eq(bad, [], 'each sentence is four different non-empty strings (fr, en, de, es)', what='four languages')
+    c.eq([s for s in fail['aside-full'] if '{n}' not in s], [], '« aside-full » carries {n} in the four languages', what='aside n')
+    c.eq([k for k, v in sentences.items() if k != 'fail aside-full' and any('{' in s for s in v)], [], 'no other sentence carries a token', what='no token')

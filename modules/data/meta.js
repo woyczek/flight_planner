@@ -15,12 +15,38 @@ export const meta = {
     read: []
   },
   // la phrase de la FIN d'un travail qui n'a pas abouti, par « jeu/verbe » : le cadre la dit, sur toute page (17 déc. 2026, les mots de l'ergonome)
+  // { '': la phrase ordinaire, <cause>: la phrase d'une cause fermée de result.cause } ; « aside-full » : la mise de côté du fichier des lectures refusé a atteint sa limite ({n} refus de suite, mot de l'ergonome, 19 déc. 2026) ; « disk » : une écriture refusée
   jobFail: {
-    'base/charts-build': ['La lecture des cartes a échoué. Vos cartes restent sur ce poste. Signalez-le.',
-      'Reading the charts failed. Your charts stay on this computer. Report it.',
-      'Das Lesen der Karten ist fehlgeschlagen. Ihre Karten bleiben auf diesem Rechner. Melden Sie es.',
-      'La lectura de las cartas ha fallado. Sus cartas quedan en este equipo. Comuníquelo.'
-    ]
+    'base/charts-build': {
+      '': ['La lecture des cartes a échoué. Vos cartes restent sur ce poste. Signalez-le.',
+        'Reading the charts failed. Your charts stay on this computer. Report it.',
+        'Das Lesen der Karten ist fehlgeschlagen. Ihre Karten bleiben auf diesem Rechner. Melden Sie es.',
+        'La lectura de las cartas ha fallado. Sus cartas quedan en este equipo. Comuníquelo.'
+      ],
+      'aside-full': [
+        'Lecture des cartes arrêtée : le fichier des lectures de ce poste a été refusé {n} fois de suite. Les copies sont gardées à côté, rien n’est effacé. Signalez-le.',
+        'Reading the charts stopped: this computer’s file of chart readings was refused {n} times in a row. The copies are kept aside, nothing is erased. Report it.',
+        'Das Lesen der Karten wurde angehalten: Die Datei mit den Kartenlesungen dieses Rechners wurde {n} Mal hintereinander abgelehnt. Die Kopien werden daneben aufbewahrt, nichts wird gelöscht. Melden Sie es.',
+        'Lectura de las cartas detenida: el archivo de lecturas de cartas de este equipo ha sido rechazado {n} veces seguidas. Las copias se guardan aparte, no se borra nada. Comuníquelo.'
+      ],
+      disk: [
+        'La lecture des cartes a échoué : le lanceur n’a pas pu écrire sur le disque de ce poste (disque plein, ou dossier protégé). Vos cartes restent sur ce poste. Libérez de la place ou vérifiez le dossier, puis réessayez.',
+        'Reading the charts failed: the launcher could not write to this computer’s disk (disk full, or protected folder). Your charts stay on this computer. Free some space or check the folder, then try again.',
+        'Das Lesen der Karten ist fehlgeschlagen: Der Launcher konnte nicht auf die Festplatte dieses Rechners schreiben (Festplatte voll oder geschützter Ordner). Ihre Karten bleiben auf diesem Rechner. Schaffen Sie Platz oder prüfen Sie den Ordner und versuchen Sie es dann erneut.',
+        'La lectura de las cartas ha fallado: el lanzador no ha podido escribir en el disco de este equipo (disco lleno o carpeta protegida). Sus cartas quedan en este equipo. Libere espacio o compruebe la carpeta e inténtelo de nuevo.'
+      ]
+    }
+  },
+  // la note d'une fin RÉUSSIE qui a dû mettre quelque chose de côté, par « jeu/verbe » puis par nom ; le cadre (jobs_pill.js) la dit, en succès (vert), quand result.aside d'un résultat ok est une liste qui nomme 'pages' ou 'local-sources' (contrat d'AeroDB) ; une note par travail, pas de {n}, pas de chemin
+  jobNote: {
+    'base/charts-build': {
+      aside: [
+        'Le fichier des lectures de cartes de ce poste était refusé : il est gardé à côté, rien n’est effacé. Les cartes sont relues. Vos calages et vos verdicts sont intacts.',
+        'This computer’s file of chart readings was refused: it is kept aside, nothing is erased. The charts are read again. Your calibrations and your verdicts are intact.',
+        'Die Datei mit den Kartenlesungen dieses Rechners wurde abgelehnt: Sie wird daneben aufbewahrt, nichts wird gelöscht. Die Karten werden neu gelesen. Ihre Kalibrierungen und Ihre Urteile sind unversehrt.',
+        'El archivo de lecturas de cartas de este equipo fue rechazado: se guarda aparte, no se borra nada. Las cartas se vuelven a leer. Sus calibraciones y sus veredictos están intactos.'
+      ]
+    }
   },
   files: ['meta.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js', 'model_chain.js',
     'model_map.js',
