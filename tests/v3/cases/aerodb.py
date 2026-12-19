@@ -27227,8 +27227,14 @@ def k739(c):
     found = []
     for name in modules:
         tree = ast.parse((folder / (name + '.py')).read_text(encoding='utf-8'))
+        local = set()      # a name that a comprehension binds (`p` of `{p['id']: p for p in points}`) is an element of its own loop, never the profile of the reader
+        for comp in ast.walk(tree):
+            if isinstance(comp, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                bound = {n.id for g in comp.generators for n in ast.walk(g.target) if isinstance(n, ast.Name)}
+                body = [comp.key, comp.value] if isinstance(comp, ast.DictComp) else [comp.elt]
+                local |= {id(n) for part in body for n in ast.walk(part) if isinstance(n, ast.Name) and n.id in bound}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value in ('id', 'zone', 'reader') and isinstance(node.value, ast.Name) and node.value.id in ('profile', 'p'):
+            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value in ('id', 'zone', 'reader') and isinstance(node.value, ast.Name) and node.value.id in ('profile', 'p') and id(node.value) not in local:
                 found.append((name, node.lineno, 'reads ' + str(node.slice.value) + ' of the profile'))
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'get' and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value in ('id', 'zone', 'reader') and isinstance(node.func.value, ast.Name) and node.func.value.id in ('profile', 'p'):
                 found.append((name, node.lineno, 'reads ' + str(node.args[0].value) + ' of the profile'))

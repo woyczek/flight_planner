@@ -1018,7 +1018,8 @@ def ka_points_bounds(c):
     c.eq([(readers.TABLE.get(k), [i for i, p in sources.load().items() if p['reader'] == k]) for k in ('compact_designators', 'indexed_point_sections')],
          [(('aip.readers.compact_designators', 'v1'), []), (('aip.readers.indexed_point_sections', 'v1'), [])], 'a key of the closed table, and no source names it', what='not branched')
     allowed = {'compact_designator_cells.py': {'re', 'unicodedata', 'aip', 'aip.common', 'aip.readers.interleaved_rnav', 'aip_fact_budget', 'aip_fact_encoding'},
-               'readers/compact_designators.py': {'re', 'aip', 'aip.common', 'aip_fact_budget'},
+               'readers/compact_designators.py': {'re', 'aip', 'aip.common', 'aip.point_amendments', 'aip_fact_budget'},
+              'point_amendments.py': {'re', 'aip.common', 'aip.native_columns', 'aip_fact_budget'},      # the amendments of the points of the Romanian reader: no IO, no base, no date (its header, checked here)
                'readers/indexed_point_sections.py': {'copy', 'aip', 'aip.common', 'aip.readers', 'aip.readers.rnav_point_sections', 'aip.reading_json', 'aip_fact_encoding'}}
     for rel, expected in allowed.items():
         found, calls = set(), set()
