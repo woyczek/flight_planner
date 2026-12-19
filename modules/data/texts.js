@@ -2207,10 +2207,10 @@ export const TX = {
     ],
     // SOG-0863 (les mots de l'ergonome, 9 déc. 2026) : le lecteur des cartes a changé depuis la dernière lecture : les cartes lues restent servies (titres, calage, superposition) et sont à relire
     stale: [
-      'Cartes du poste : {n} carte(s) à relire, le lecteur a changé. Elles restent affichées en attendant ; la relecture est longue : vous pouvez l’arrêter et la reprendre.',
-      'Charts of this workstation: {n} chart(s) to read again, the reader has changed. They stay displayed meanwhile; reading again is long: you can stop it and resume it.',
-      'Karten dieses Rechners: {n} Karte(n) neu zu lesen, der Leser hat sich geändert. Sie werden solange weiter angezeigt; das erneute Lesen dauert lange: Sie können es anhalten und fortsetzen.',
-      'Cartas de este equipo: {n} carta(s) por releer, el lector ha cambiado. Mientras tanto se siguen mostrando; la relectura es larga: puede detenerla y reanudarla.'
+      'Cartes du poste : {n} carte(s) à relire, le lecteur a changé. Elles restent affichées et sont relues quand vous les rouvrez.',
+      'Charts of this workstation: {n} chart(s) to read again, the reader has changed. They stay displayed and are read again when you reopen them.',
+      'Karten dieses Rechners: {n} Karte(n) neu zu lesen, der Leser hat sich geändert. Sie bleiben angezeigt und werden neu gelesen, wenn Sie sie wieder öffnen.',
+      'Cartas de este equipo: {n} carta(s) por releer, el lector ha cambiado. Siguen mostrándose y se releen cuando las vuelva a abrir.'
     ],
     // SOG-0929 (lot 4) : la lecture des cartes tourne en tâche de fond après « Construire » ; quatre langues
     queued: ['Cartes du poste : la lecture va démarrer seule, en tâche de fond. Vous pouvez continuer à travailler.',

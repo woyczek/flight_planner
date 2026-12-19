@@ -17333,8 +17333,8 @@ def k1562(c):
         ('none', _charts_state(0, 0, 0, None), head + 'pas encore téléchargées.', None),
         ('unread', _charts_state(10, 0, 0, cur.isoformat()), head + f"pas encore lues. La première lecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
         # SOG-0863: the reader of the charts changed (the fingerprint): all ten were read by OTHER readers — still served, to read again; never « pas encore lues »
-        ('stale', _charts_state(10, 0, 0, cur.isoformat(), stale=10), head + f"10 cartes à relire, le lecteur a changé. Elles restent affichées en attendant{N}; la relecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
-        ('stale1', _charts_state(10, 0, 0, cur.isoformat(), stale=1), head + f"1 carte à relire, le lecteur a changé. Elles restent affichées en attendant{N}; la relecture est longue{N}: vous pouvez l’arrêter et la reprendre.", 'Lire les cartes'),
+        ('stale', _charts_state(10, 0, 0, cur.isoformat(), stale=10), head + "10 cartes à relire, le lecteur a changé. Elles restent affichées et sont relues quand vous les rouvrez.", 'Lire les cartes'),
+        ('stale1', _charts_state(10, 0, 0, cur.isoformat(), stale=1), head + "1 carte à relire, le lecteur a changé. Elles restent affichées et sont relues quand vous les rouvrez.", 'Lire les cartes'),
         # the mixed state (a re-read running or stopped): the existing words, `stale` is not counted there
         ('mixed', _charts_state(10, 4, 1, cur.isoformat(), stale=3), head + '4 lues sur 10, 6 à lire.', 'Lire les cartes'),
         ('stopped', _charts_state(10, 6, 2, cur.isoformat(), stopped=True), head + '6 lues sur 10, lecture arrêtée.', 'Reprendre la lecture'),
@@ -17381,7 +17381,8 @@ def k1988(c):
     cases = [
         ('none', _charts_state(0, 0, 0, None), False),
         ('unread', _charts_state(10, 0, 0, cur.isoformat()), True),
-        ('stale', _charts_state(10, 0, 0, cur.isoformat(), stale=10), True),
+        ('stale', _charts_state(10, 0, 0, cur.isoformat(), stale=10), False),      # « à relire » : la ligne le dit, l'en-tête se tait (l'ergonome, 19 déc.)
+        ('stale1', _charts_state(10, 0, 0, cur.isoformat(), stale=1), False),
         ('partial', _charts_state(10, 6, 2, cur.isoformat()), True),
         ('stopped', _charts_state(10, 6, 2, cur.isoformat(), stopped=True), True),
         ('read', _charts_state(10, 10, 3, cur.isoformat()), False),

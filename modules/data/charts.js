@@ -137,10 +137,10 @@ export async function readCharts(force = false) {
 }
 
 /** Le pli « Procédures » (screen.js, foldView) : son en-tête dit le PIRE état de ses lignes (l'ergonome, 19 déc. 2026). Si la ligne « Cartes du poste » demande un geste (« Lire les cartes », « Reprendre la lecture »), ses mots,
- *  TELS QUELS (ceux de la ligne, jamais réécrits) ; null sinon (rien lu, rien à faire, une lecture qui tourne : aucun geste). Le pli ne s'ouvre pas tout seul. */
+ *  TELS QUELS (ceux de la ligne, jamais réécrits) ; null sinon (rien lu, rien à faire, une lecture qui tourne : aucun geste ; des cartes « à relire » : le bouton n'est là que par confort, l'en-tête se tait). Le pli ne s'ouvre pas tout seul. */
 export function chartsFoldNeed() {
   const l = lineOf(C().state);
-  return l && l[1] ? l[0] : null;
+  return l && l[1] && l[2] !== 'comfort' ? l[0] : null;
 }
 
 /** Redessine la ligne en place, seulement si son texte change. */
@@ -187,8 +187,10 @@ function lineOf(st) {
   if (c.next && (st.read < st.onDisk || st.stale > 0 || st.read === 0)) return [tt(TX.chartsLine.queued), ''];
   // SOG-0863 : les cartes sont celles d'AUTRES lecteurs (`stale`, l'empreinte des lecteurs a changé) : lues, encore servies, à relire ; jamais « pas encore lues » (après un arrêt `stale` retombe à 0 : l'état mixte garde ses mots)
   if (st.read === 0 && !st.stopped && Number.isInteger(st.stale) && st.stale > 0) return [tt(TX.chartsLine.stale, {
-    n: st.stale
-  }), 'go'];
+      n: st.stale
+    }), 'go',
+    'comfort'
+  ]; // « à relire » : la ligne le dit et garde « Lire les cartes » comme un confort ; l'en-tête du pli se tait (chartsFoldNeed, l'ergonome, 19 déc. 2026)
   if (st.read === 0 && !st.stopped) return [tt(TX.chartsLine.unread), 'go'];
   if (st.read < st.onDisk) return st.stopped ? [tt(TX.chartsLine.stopped, {
     r: st.read,
