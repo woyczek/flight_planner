@@ -6764,6 +6764,11 @@ def d_gdhover(c):
     c.until("() => !!document.querySelector('.mp-ad-ground')", timeout=8000, what='the aerodrome card offers the ground list')
     c.tap('.mp-ad-ground')
     c.until("() => window.__mp.S.dpanel === 'ground' && document.querySelectorAll('.mp-gd-row').length > 10", timeout=8000, what='the ground list is open')
+    # the pointer of a user who hovers the map is on the map, never on the list: the mouse of the tap on « Sol » rested on the card, and the list opened (or the
+    # card refreshed by an answer: vacFound since 13537d767c) put a row under it — pointerover chose that row (setGroundHl), the taxiway hovered next was then
+    # the chosen one, painted as chosen, never wide and light (measured: hover = hl = 'g:twy:L2', red 3 times in 12 at 1280 fr, « 0 »)
+    c.page.mouse.move(1, 1)
+    c.until("() => !window.__mp.S.ground.hl", timeout=4000, what='no row chosen by the resting mouse')
     c.js("""() => { window.__w7 = 0; const o = CanvasRenderingContext2D.prototype.stroke; if (!o.__hv) { CanvasRenderingContext2D.prototype.stroke = function () { if (this.lineWidth === 5 && this.globalAlpha < .6) window.__w7++; return o.apply(this, arguments) }; CanvasRenderingContext2D.prototype.stroke.__hv = true } return true }""")
     pos = c.js("""() => { const g = window.__mp.S.ground, r = window.__mp.S.box.getBoundingClientRect(), h = g.hits.filter(x => x.pts && x.pts.length > 1 && x.grp.startsWith('g:twy:'))
       .map(x => ({ grp: x.grp, p: x.pts[Math.floor(x.pts.length / 2)] })).find(x => x.p.x > 20 && x.p.x < r.width - 20 && x.p.y > 20 && x.p.y < r.height - 20); return h && { grp: h.grp, x: h.p.x, y: h.p.y } }""")
@@ -6773,8 +6778,11 @@ def d_gdhover(c):
     c.eq(c.js("() => window.__mp.S.ground.hover"), pos['grp'], 'the hovered element is the taxiway under the pointer', what='hover')
     row = c.js("(g) => { const b = document.querySelector(`.mp-gd-row[data-id=\"${CSS.escape(g)}\"]`); if (!b) return null; const r = b.getBoundingClientRect(), p = document.querySelector('.mp-dbody').getBoundingClientRect(); return { hover: b.dataset.hover, inView: r.bottom > p.top && r.top < p.bottom } }", pos['grp'])
     c.ok(row and row['hover'] == '1' and row['inView'], str(row), 'its row is marked in the list and in view')
-    c.wait(500)
-    c.ok(c.js("() => window.__w7") > 0, str(c.js("() => window.__w7")), 'the line is drawn wide and light on the map')
+    # the wide line is painted by the NEXT full drawing (groundHover: g.hover, then schedule()): waited for, never read after a fixed 500 ms
+    c.until("() => window.__w7 > 0", timeout=4000, what='the line drawn wide and light on the map')
+    # and kept by a drawing started again (g.hover is read by every full drawing): never lost until the pointer moves
+    c.js("async () => { window.__w7 = 0; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.until("() => window.__w7 > 0", timeout=4000, what='the wide line painted again by a new drawing, the pointer not moved')
     c.shot('D185_{}_delivered.png'.format('standard'))
     c.js("async () => { (await import('/modules/maps/tips.js')).hoverMap(1, 1); return true }")
     c.until("() => !window.__mp.S.ground.hover", timeout=4000, what='nothing under the pointer: nothing highlighted')
