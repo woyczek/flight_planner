@@ -45,6 +45,22 @@ const REASON = {
   path: ['fichier refusé', 'file refused', 'Datei abgelehnt', 'archivo rechazado'],
   unknown: ['raison inconnue', 'unknown reason', 'Grund unbekannt', 'motivo desconocido']
 };
+// le disque du poste refuse l'écriture (le code `disk` du lanceur) : la raison courte « VAC LFXA : lecture échouée, écriture impossible sur ce poste. » ; « Réessayer » RESTE offert (l'obstacle peut être passager) ;
+// la phrase longue de ce code est celle du jobFail du module (une seule source par phrase)
+REASON.disk = ['écriture impossible sur ce poste', 'cannot write on this computer', 'Schreiben auf diesem Rechner nicht möglich',
+  'escritura imposible en este equipo'
+];
+// le fichier des lectures de ce poste (pages.json, local-sources.json) refusé : UNE raison pour les deux codes du lanceur, et jamais « Réessayer » (NO_RETRY) : rien n'a été effacé, il est gardé à côté
+const KEPT = ['fichier des lectures de ce poste refusé, rien n’a été effacé',
+  'the readings file of this computer was refused, nothing was erased',
+  'Datei der Lesungen dieses Rechners abgelehnt, nichts wurde gelöscht',
+  'archivo de las lecturas de este equipo rechazado, no se ha borrado nada'
+];
+REASON['chart-file-kept'] = KEPT;
+REASON['manifest-refused'] = KEPT;
+
+/** Les raisons qu'un nouvel essai ne lève pas : pas de « Réessayer » pour elles (le fichier refusé est gardé à côté, c'est à signaler). */
+export const NO_RETRY = ['chart-file-kept', 'manifest-refused'];
 const IMPOSSIBLE = ['Aperçu impossible :', 'Preview not possible:', 'Vorschau nicht möglich:', 'Vista previa imposible:'];
 
 const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;

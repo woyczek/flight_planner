@@ -21,6 +21,7 @@ import {
   plural
 } from './plural.js';
 import {
+  NO_RETRY,
   pdfCause,
   reasonWords
 } from './pdf_cause.js';
@@ -220,7 +221,8 @@ export function keptState(entry, o = {}) {
       state: 'failed',
       line: LINE.failed.map((w, i) => w.replace('{r}', r[i])),
       cause: null,
-      gesture: gesture('retry')
+      gesture: NO_RETRY.includes(entry.reason) ? null : gesture(
+        'retry') // le fichier des lectures refusé : un nouvel essai ne le lève pas, jamais « Réessayer »
     };
   }
   if (entry.why === 'no-library') {

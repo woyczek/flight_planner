@@ -3612,6 +3612,114 @@ def k2076(c):
     c.check_errors()
 
 
+_K2077 = {
+    'aside': ['Le fichier des lectures de ce poste était refusé : il est gardé à côté, rien n’est effacé.', 'The readings file of this computer was refused: it is kept aside, nothing is erased.',
+              'Die Datei der Lesungen dieses Rechners wurde abgelehnt: sie wird daneben aufbewahrt, nichts wird gelöscht.', 'El archivo de las lecturas de este equipo fue rechazado: se guarda aparte, no se borra nada.'],
+    'full': ['Lecture arrêtée : fichier refusé {n} fois de suite. Signalez-le.', 'Reading stopped: file refused {n} times in a row. Report it.',
+             'Lesen angehalten: Datei {n}-mal in Folge abgelehnt. Melden Sie es.', 'Lectura detenida: archivo rechazado {n} veces seguidas. Comuníquelo.'],
+    'plain': ['La lecture des cartes a échoué (phrase générale).', 'Reading the charts failed (general sentence).', 'Das Lesen der Karten ist fehlgeschlagen (allgemein).', 'La lectura de las cartas ha fallado (general).'],
+    'report': ['Signaler', 'Feedback', 'Melden', 'Informar'],
+}
+
+
+@case('K2077', 'The end of a chart reading says what the launcher kept aside: a SUCCESS note when result.aside names the files kept (ONCE per job, no path, no file name, the module\'s sentence), and the red note of « refused n times in a row » with its number and a « Report » action; a reason without a number says the general sentence, never « {n} »', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule='19 Dec 2026 (the ergonomist, the failure of the reading of the charts; the contract of AeroDB): result.aside (closed names pages | local-sources), result.limit, result.cause | reason; the sentences are the module\'s (meta.jobNote, meta.jobFail), the frame says them once')
+def k2077(c):
+    lang, w = c.lang, _K2077
+    i = ['fr', 'en', 'de', 'es'].index(lang)
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}}
+    job = lambda jid: {'id': jid, 'set': 'base', 'verb': 'charts-build', 'args': {}, 'age': 40, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': '', 'why': 'keep-fresh', 'stop': 'clean',
+                       'effect': 'done-stays', 'also': '', 'tries': 0, 'step': 'LFXA', 'done': 120, 'total': 420, 'unit': 'charts', 'background': True, 'phase': 'charts', 'rank': 2, 'ranks': 3}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    def meta(route):      # the module's sentences, as BUGS writes them (meta.jobFail, meta.jobNote): the real meta.js with the two tables set after it
+        r = route.fetch()
+        add = (f"\nmeta.jobFail = {{ 'base/charts-build': {{ '': {json.dumps(w['plain'])}, 'aside-full': {json.dumps(w['full'])} }} }};"
+               f"\nmeta.jobNote = {{ 'base/charts-build': {{ aside: {json.dumps(w['aside'])} }} }};")
+        route.fulfill(response=r, body=r.text() + add)
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.context.route(re.compile(r'/modules/data/meta\.js'), meta)
+    notes = "[...document.querySelectorAll('.f-note')].map(n => ({ text: n.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim(), kind: n.dataset.kind, act: n.querySelector('[data-act]')?.textContent || null }))"
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+
+    def run(jid, result, state='done'):
+        """A reading that runs, then ends with this result (the page reads its view once)."""
+        st['list']['place'] = job(jid)
+        c.until(f"document.getElementById('fSync')?.dataset.state === 'work' || document.getElementById('fLimit')?.hasAttribute('data-work')", timeout=15000, what=f'the job {jid} runs')
+        c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+        st['view'] = {'ok': True, 'id': jid, 'state': state, 'step': '', 'done': 420, 'total': 420, 'unit': 'charts', 'result': result}
+        st['list']['place'] = None
+        c.wait(3500)
+        return c.js(notes)
+    # 1. a success that kept files aside: ONE success note, the module's sentence, no path, no file name
+    got = run('c1', {'ok': True, 'added': 3, 'failed': 0, 'aside': ['pages', 'local-sources']})
+    aside = [n for n in got if norm(w['aside'][i]) in norm(n['text'])]
+    c.eq((len(aside), aside[0]['kind'] if aside else None), (1, 'ok'), 'ONE success note with the sentence of the module (kind ok)', what='aside note')
+    c.ok(not re.search(r'pages\.json|local-sources|\\\\|/', ' '.join(n['text'] for n in got)), str(got), 'no path and no file name in what is said')
+    c.wait(6000)
+    c.eq(len([n for n in c.js(notes) if norm(w['aside'][i]) in norm(n['text'])]) <= 1, True, 'said once for the job, not again at the next reads of the list', what='once')
+    # 2. a name that is not of the closed list: nothing said
+    got = run('c2', {'ok': True, 'added': 1, 'failed': 0, 'aside': ['../etc/passwd']})
+    c.ok(not any(norm(w['aside'][i]) in norm(n['text']) for n in got), str(got), 'a name outside the closed list says nothing')
+    # 3. refused n times in a row: the red note with its number and the « Report » action
+    got = run('c3', {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': 3})
+    full = [n for n in got if norm(w['full'][i].replace('{n}', '3')) in norm(n['text'])]
+    c.eq((len(full), full[0]['kind'] if full else None, norm(full[0]['act'] or '') if full else None), (1, 'err', norm(w['report'][i])), 'one red note with the number 3 and the action « Report »', what='aside-full')
+    c.js("() => document.querySelector('.f-note [data-act]').click()")
+    c.until("location.hash.startsWith('#signaler')", timeout=8000, what='the action opens the report screen')
+    c.until("!!document.querySelector('[data-text]')", timeout=15000, what='the report screen is drawn (it is left only once it is)')
+    c.wait(800)
+    # 4. without a readable number: the general sentence, never « {n} »
+    c.js("() => { location.hash = '#help' }")
+    c.wait(500)
+    got = run('c4', {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full'})
+    c.ok(any(norm(w['plain'][i]) in norm(n['text']) for n in got) and not any('{n}' in n['text'] for n in got), str(got), 'no number: the general sentence, never « {n} »')
+    # 5. the reasons of the launcher that have no sentence of their own: the general one, no action
+    got = run('c5', {'ok': False, 'reason': 'chart-file-kept'})
+    plain = [n for n in got if norm(w['plain'][i]) in norm(n['text'])]
+    c.eq((len(plain), plain[0]['act'] if plain else 'x'), (1, None), 'chart-file-kept: the general sentence, without action', what='plain')
+    c.check_errors()
+
+
+@case('K2078', 'The closed reason « refused file of the readings of this computer, nothing erased » is ONE sentence for chart-file-kept and manifest-refused, in four languages, and a chart kept for that reason offers no « Retry » (the other failed reasons still do)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule='19 Dec 2026 (the ergonomist; AeroDB: pages.json / local-sources.json refused, the copy kept aside): frame/lib/pdf_cause.js REASON + NO_RETRY, frame/lib/kept_charts.js keptState')
+def k2078(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('.f-doc, [data-help-index], #fView')", timeout=20000, what='the frame')
+    got = c.js("""async () => { const P = await import(new URL('lib/pdf_cause.js', document.baseURI).href), K = await import(new URL('lib/kept_charts.js', document.baseURI).href),
+      e = r => K.keptState({ why: 'failed', icao: 'LFXA', kind: 'IAC', reason: r }), unknown = P.reasonWords('nope');
+      const disk = P.reasonWords('disk');
+      const a = P.reasonWords('chart-file-kept'), b = P.reasonWords('manifest-refused');
+      return { a, b, unknown, same: JSON.stringify(a) === JSON.stringify(b), noRetry: P.NO_RETRY, kept: e('chart-file-kept'), manifest: e('manifest-refused'), unreadable: e('unreadable'), keptLine: e('chart-file-kept')?.line, plain: e('nope')?.gesture?.code, disk, diskState: e('disk') } }""")
+    c.ok(got['same'] and len(got['a']) == 4 and all(isinstance(x, str) and len(x) > 20 for x in got['a']) and got['a'] != got['unknown'], str(got['a']), 'ONE sentence, four languages, for the two codes (not « unknown reason »)')
+    c.eq(sorted(got['noRetry']), ['chart-file-kept', 'manifest-refused'], 'the reasons without a new attempt', what='no retry')
+    c.eq((got['kept']['state'], got['kept']['gesture'], got['manifest']['gesture']), ('failed', None, None), 'a chart kept for that reason: a failed line and NO gesture (no « Retry »)', what='kept')
+    c.eq((got['unreadable']['gesture']['code'], got['plain']), ('retry', 'retry'), 'the other reasons keep « Retry »', what='others')
+    c.ok(all(got['a'][j] in got['keptLine'][j] for j in range(4)), str(got['keptLine']), 'the line of the card carries the sentence, in each language')
+    c.ok(len(got['disk']) == 4 and got['disk'] != got['unknown'] and len(set(got['disk'])) == 4 and got['disk'][0] == 'écriture impossible sur ce poste', str(got['disk']), 'the short reason of a write that cannot be done on this computer, in four languages (not « unknown reason »)')
+    c.eq((got['diskState']['state'], got['diskState']['gesture']['code']), ('failed', 'retry'), 'for that reason « Retry » stays offered (the obstacle may be passing)', what='disk retry')
+    c.ok(all(got['disk'][j] in got['diskState']['line'][j] for j in range(4)), str(got['diskState']['line']), 'the line of the card carries it, in each language: « …, écriture impossible sur ce poste »')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):

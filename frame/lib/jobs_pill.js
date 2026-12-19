@@ -22,8 +22,13 @@
     BACK = 'sogFrame:jobsReturn';
   const tx = (...r) => Object.freeze(r);
   const T = {
-    back: tx('← Retour', '← Back', '← Zurück', '← Volver')
+    back: tx('← Retour', '← Back', '← Zurück', '← Volver'),
+    report: tx('Signaler', 'Feedback', 'Melden',
+      'Informar') // l'action de la note « fichier des lectures refusé trop de fois » : la même que le bouton du manuel (help.js)
   };
+  // les noms FERMÉS que `result.aside` d'une lecture des cartes peut porter (AeroDB, base/charts-build : les fichiers de ce poste gardés à côté) ; aucun autre nom n'est dit
+  const ASIDE = ['pages', 'local-sources'];
+  const asideSaid = new Set(); // les travaux dont la note « gardé à côté » a été dite : UNE fois par travail
   let deps = null,
     cache = {
       k: null,
@@ -72,14 +77,40 @@
   };
   /** La note rouge d'un échec : la phrase du module (meta.jobFail['set/verbe'] : quatre langues, ou { '': …, cause: … } choisi par result.cause, liste close
    *  du module), sinon « {travail} : échec. Signalez-le. » ; des phrases entières, rien n'est composé ; jamais le texte de l'exception. */
-  async function sayFail(id, name, key, cause) {
-    const e = await import(new URL(`modules/${FAIL_SAID[key]}/meta.js`, ROOT).href).then(x => x.meta?.jobFail?.[key.replace('|', '/')], () => null),
-      r = Array.isArray(e) ? e : e && typeof e === 'object' ? e[typeof cause === 'string' && Object.hasOwn(e, cause) ? cause : ''] :
-      null;
-    deps.notify(Array.isArray(r) && r.length === 4 && r.every(s => typeof s === 'string' && s) ? deps.t(r) : deps.t(V().T.endFailed, {
+  async function sayFail(id, name, key, res) {
+    const cause = [res?.cause, res?.reason].find(c => typeof c === 'string' && c), // la cause (liste close du module), sinon la raison
+      e = await import(new URL(`modules/${FAIL_SAID[key]}/meta.js`, ROOT).href).then(x => x.meta?.jobFail?.[key.replace('|', '/')], () => null),
+      table = e && typeof e === 'object' && !Array.isArray(e),
+      pick = c => Array.isArray(e) ? e : table ? e[typeof c === 'string' && Object.hasOwn(e, c) ? c : ''] : null,
+      ok = x => Array.isArray(x) && x.length === 4 && x.every(s => typeof s === 'string' && s),
+      n = Number.isSafeInteger(res?.limit) && res.limit > 0 && res.limit < 1e6 ? res.limit : 0;
+    // « {n} » (« refusé {n} fois de suite ») : le nombre que le lanceur donne ; sans nombre lisible, la phrase générale (jamais « {n} » à l'écran)
+    let r = pick(cause);
+    if (ok(r) && r.some(s => s.includes('{n}')) && !n) r = pick('');
+    deps.notify(ok(r) ? deps.t(r, {
+      n
+    }) : deps.t(V().T.endFailed, {
       name
     }), 'err', {
-      key: `job-fail-${id}`
+      key: `job-fail-${id}`,
+      ...(cause === 'aside-full' ? {
+        action: {
+          label: deps.t(T.report),
+          run: () => {
+            location.hash = '#signaler';
+          }
+        }
+      } : {})
+    });
+  }
+  /** La note de SUCCÈS « le fichier des lectures de ce poste était refusé : il est gardé à côté » : `result.aside` (noms fermés ASIDE), UNE fois par travail, la phrase du module (meta.jobNote['set/verbe'].aside) ;
+   *  jamais un chemin ni un nom de fichier ; sans phrase du module ou sans nom de la liste : rien n'est dit. */
+  async function sayAside(id, key, res) {
+    if (!FAIL_SAID[key] || asideSaid.has(id) || !Array.isArray(res?.aside) || !res.aside.some(a => ASIDE.includes(a))) return;
+    asideSaid.add(id);
+    const r = await import(new URL(`modules/${FAIL_SAID[key]}/meta.js`, ROOT).href).then(x => x.meta?.jobNote?.[key.replace('|', '/')]?.aside, () => null);
+    if (Array.isArray(r) && r.length === 4 && r.every(s => typeof s === 'string' && s)) deps.notify(deps.t(r), 'ok', {
+      key: `job-aside-${id}`
     });
   }
   /** La fin d'un travail vu courir ou lancé par la page : sa vue, une fois, dit comment il a fini. Ne lève jamais ; sans fin lue (lanceur relancé, travail oublié) : rien n'est dit, faux. */
@@ -87,8 +118,9 @@
     const res = await deps.request(`regen/job?id=${encodeURIComponent(id)}`).catch(() => null),
       v = res && res.status < 400 && res.body && typeof res.body === 'object' ? res.body : null;
     if (!v || !['done', 'error', 'cancelled'].includes(v.state)) return false;
-    if (FAIL_SAID[key] && (v.state === 'error' || (v.state === 'done' && v.result?.ok === false))) await sayFail(id, name, key, v.result
-      ?.cause);
+    if (FAIL_SAID[key] && (v.state === 'error' || (v.state === 'done' && v.result?.ok === false))) await sayFail(id, name, key, v
+      .result);
+    else if (v.state === 'done') await sayAside(id, key, v.result);
     if (v.state === 'error') {
       fail = {
         id,
