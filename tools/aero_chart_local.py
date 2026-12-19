@@ -489,7 +489,9 @@ PAGE_KEYS = frozenset(str(n) for n in range(1, A.NATIVE_READ_PAGES + 1))      # 
 
 def check_read(r):
     """What the readers gave for one PDF: { pages, boxes: { '<n>': geometry }, native: { '<n>': record | None }, auto?: [...] }."""
-    A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading', 'iac'))
+    A._exact(r, ('pages', 'boxes', 'native'), ('auto', 'circuitReading', 'iac', 'tool'))
+    if 'tool' in r:      # the print of the readers that made THIS read, written only when it differs from the one of the file (a chart read alone, by a click, while the others were read by older readers)
+        A._text(r['tool'], re.compile(r'[0-9a-f]{64}'), 64)
     if 'iac' in r:
         check_iac(r['iac'])
     if 'circuitReading' in r:      # the epoch the CHILD returned for this read (epoch_of), whatever it is: the launcher understands one (CIRCUIT_UNDERSTOOD) and says the others as « not understood »
@@ -542,6 +544,12 @@ def read_manifest(data):
 MAX_STATE_AERODROMES = 2000
 
 
+def current(man, r):
+    """Was this read made by the readers of today? The age of the readers is kept PER CHART (the user, 19 Dec 2026: a chart opened is read at once by the current readers, whatever the age of the others):
+    the print of the read itself when it has one, else the one of the file."""
+    return r.get('tool', man['tool']) == tool_print()
+
+
 def calibrated(r):
     """A chart read with a calage: a native record on one of its pages, or a page the author's tool calibrated."""
     return any(v is not None for v in r['native'].values()) or any(p['cal'] is not None for p in (r.get('auto') or []) + (r.get('iac') or {}).get('pages', []))
@@ -554,7 +562,6 @@ def state(data, today):
     with charts left to read, `complete` when every chart on the disk is read; at most MAX_STATE_AERODROMES aerodromes."""
     counts = A.Counts()
     man = read_manifest(data)
-    same = man['tool'] == tool_print()
     on_disk = done = cal = atlas = stale = 0
     cycles, by, vac_at = set(), {}, set()
     for rel, icao, kind, _title in listing(data, today, counts):
@@ -566,14 +573,14 @@ def state(data, today):
         f = man['files'].get(rel)
         st = A._lstat_file(path_of(data, rel), A.MAX_ORIGINAL) if f else None
         recorded = man['read'].get(f['sha256']) if st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None      # the file is the one that was read, by SOME readers
-        r = recorded if same else None
+        r = recorded if recorded is not None and current(man, recorded) else None
         if r is not None:
             done += 1
             cal += calibrated(r)
         elif recorded is not None:      # SOG-0863 (E14): read by readers that are not the current ones: `stale`, still served by the chart file, to be read again (never « not read yet »)
             stale += 1
         by.setdefault(icao, []).append('read' if r is not None else 'stale' if recorded is not None else 'unread')
-    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'stale': stale, 'readersOld': bool(not same and man['read']), 'vac': atlas, 'vacAt': sorted(vac_at)[:MAX_STATE_AERODROMES], 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
+    return {'ok': True, 'onDisk': on_disk, 'read': done, 'calibrated': cal, 'stale': stale, 'vac': atlas, 'vacAt': sorted(vac_at)[:MAX_STATE_AERODROMES], 'cycle': min(cycles) if cycles else None, 'stopped': man.get('stopped') is True and done < on_disk,
             'complete': on_disk > 0 and done == on_disk,
             'aerodromes': {k: 'read' if all(x == 'read' for x in v) else 'unread' if 'unread' in v else 'stale' for k, v in sorted(by.items())[:MAX_STATE_AERODROMES]}}
 
@@ -628,7 +635,11 @@ def circuits(data, icao, today):
     if not isinstance(icao, str) or not ICAO.fullmatch(icao):
         return {'ok': False, 'reason': 'unreadable'}
     man = read_manifest(data)
-    rel = next((r for r, i, kind, _t in listing(data, today, A.Counts()) if i == icao and kind == 'VAC' and r.startswith('vac/')), None)
+    # A VAC is a VAC, whatever its folder (the user, 19 Dec 2026; the ergonomist): the one of the atlas (`vac/`) and the one of the eAIP (`eaip/`, `AD_2_<ICAO>_VAC.pdf`) are read by the same function. When an aerodrome has both,
+    # the one with a reading of the circuits and the most RECENT cycle wins; on the same cycle the atlas wins, because it is the only one on which the reader of the hands has been validated (the hands of the eAIP one stay « to check »).
+    files = sorted(((r.split('/')[1], r.startswith('vac/'), r) for r, i, kind, _t in listing(data, today, A.Counts()) if i == icao and kind == 'VAC'), reverse=True)
+    read_of = lambda r: man['read'].get((man['files'].get(r) or {}).get('sha256'))
+    rel = next((r for _c, _a, r in files if (read_of(r) or {}).get('circuitReading') and 'auto' in read_of(r)), files[0][2] if files else None)
     family = CIRCUIT_FAMILY['VAC']      # the circuits are read of a VAC alone: a heliport chart (VACH) is never read for them
     f = man['files'].get(rel) if rel else None
     if f is None:
@@ -638,8 +649,8 @@ def circuits(data, icao, today):
         return {'ok': False, 'reason': 'unreadable'}
     if f['size'] != st.st_size or f['mtime'] != st.st_mtime_ns:      # the FILE changed: the rows may be of another file, nothing is said
         return {'ok': False, 'reason': 'obsolete'}
-    stale = man['tool'] != tool_print()      # the READERS changed (an update): the earlier reading of the same file is still served, marked, until it is read again (SOG-0955)
     r = man['read'].get(f['sha256'])
+    stale = r is not None and not current(man, r)      # the READERS changed (an update): the earlier reading of the same file is still served, marked, until it is read again (SOG-0955); the age is the one of THIS read
     if r is None or 'auto' not in r or not r.get('circuitReading'):      # never read, or a read with no epoch (an older file: the next build reads it again) or whose child gave none
         return {'ok': False, 'reason': 'not-read'}
     if r['circuitReading'] not in CIRCUIT_UNDERSTOOD:      # read, by a reader that this build does not know: said as such
@@ -653,7 +664,7 @@ def circuits(data, icao, today):
         rows += [{'runway': x['runway'], 'hand': x['hand'], 'page': x['page'], 'handMethod': x['handMethod'], 'status': x['status'], 'family': family, **({'preferred': True} if x.get('preferred') is True else {})} for x in c['rows']]
         unread.update(c['unread'])
     cycle = rel.split('/')[1]
-    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED and not stale, 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
+    return {'ok': True, 'icao': icao, 'cycle': cycle, 'outdated': cycle < in_force(today), 'sha256': f['sha256'], 'reading': CIRCUIT_FORM, 'epoch': r['circuitReading'], 'validated': r['circuitReading'] in CIRCUIT_VALIDATED and not stale and rel.startswith('vac/'), 'pages': r['pages'], 'read': len(r['auto']), 'rows': rows,
             'unread': sorted(unread), 'onTrace': on_track(data, f['sha256']), **({'stale': True} if stale else {})}
 
 
@@ -693,11 +704,16 @@ def write_manifest(data, doc):
             pass
 
 
-def rel_of(data, sha):
-    """The parts under data/ of a local original named by its hash in the file of local sources (the first in order), or None: for the route of the original, which checks the chain and the hash."""
+def rels_of(data, sha):
+    """[the parts under data/] of every local original that the file of local sources names under this hash, the most recent cycle first (then by name): a chart that did not change from one cycle to the next has the SAME bytes under
+    two names, and the older copy is the first to leave (a copy made room for another is the one opened longest ago). The route of the original tries them in this order, each checked for its chain and its hash."""
     files = read_manifest(data)['files']
-    rel = next((r for r in sorted(files) if files[r]['sha256'] == sha), None)
-    return ('local',) + tuple(rel.split('/')) if rel else None
+    return [('local',) + tuple(r.split('/')) for r in sorted((r for r in files if files[r]['sha256'] == sha), key=lambda r: (r.split('/')[1], r.rsplit('/', 1)[-1], r), reverse=True)]
+
+
+def rel_of(data, sha):
+    """The first of `rels_of`, or None."""
+    return next(iter(rels_of(data, sha)), None)
 
 
 def epoch_of(pages):

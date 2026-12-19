@@ -1335,11 +1335,13 @@ def _original_bytes(data, sha, size):
             st = _plain_file(data, parts)
     if st == 'not-on-disk':                            # the third place: a local chart of the eAIP, named by its hash in the file of local sources (a closed relative path under data/local/eaip|vac)
         import aero_chart_local
-        local = aero_chart_local.rel_of(data, sha)
-        if local is None:
-            return 'not-on-disk', None
-        parts = local
-        st = _plain_file(data, parts)
+        for local in aero_chart_local.rels_of(data, sha) or [None]:      # the same bytes under two names of the manifest (a chart that did not change between two cycles): the one that is on the disk answers
+            if local is None:
+                return 'not-on-disk', None
+            parts = local
+            st = _plain_file(data, parts)
+            if st != 'not-on-disk':
+                break
     if isinstance(st, str):
         return st, None
     try:

@@ -2711,7 +2711,7 @@ def k1557(c):
     d = Data()
     try:
         today = _today()
-        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'readersOld': False, 'vac': 0, 'vacAt': [], 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
+        c.eq(L.state(d.root, today), {'ok': True, 'onDisk': 0, 'read': 0, 'calibrated': 0, 'stale': 0, 'vac': 0, 'vacAt': [], 'cycle': None, 'stopped': False, 'complete': False, 'aerodromes': {}},
              'no chart on the disk: « pas encore téléchargées »; no VAC of the atlas: 0 (the atlas is absent from this workstation)', what='none')
         bodies = _local_tree(d)
         h = sorted(hashlib.sha256(b).hexdigest() for b in bodies.values())
@@ -2742,7 +2742,7 @@ def k1557(c):
         real = L.tool_print
         L.tool_print = lambda: 'f' * 64
         try:
-            c.eq((L.state(d.root, today)['read'], L.state(d.root, today)['readersOld']), (0, True), 'other readers: nothing counts as read, and the state says that the readers are old (a chart opened now waits for a read of the whole)', what='tool')
+            c.eq((L.state(d.root, today)['read'], 'readersOld' in L.state(d.root, today)), (0, False), 'other readers: nothing counts as read by the current ones; there is no « readers old » of the whole workstation any more (the age is that of each chart, K2004)', what='tool')
         finally:
             L.tool_print = real
         man = os.path.join(d.root, *L.MANIFEST)
@@ -9139,3 +9139,201 @@ def k1975(c):
     c.eq((o['fail'], o['afterFail'], o['sizeEnd']), (['err', 'err'], 1, 0), 'a failure reaches every caller and is forgotten', what='fail')
     c.eq(o['same'], [True, 1], 'the file loaded a SECOND time keeps the first object and its questions in flight (two callers asking before the first load ends do not get two queues: measured by Optimisation, two `page` LFRS 5 ms apart)', what='twice')
     c.eq((o['pdfRead'], o['pdfWrite']), (1, 2), '`pdf/status` is a read: it does not forget the question in flight (the burst of the Map sends it between `page` and the second `page`: measured by Optimisation, two `page` and two `local` jobs at 61 and 64 ms on LFRS); a pdf verb that writes does', what='pdf-status')
+
+
+@case('K2004', 'A chart opened in the Map is READ and CALIBRATED at once, by the CURRENT readers, whatever the age of the others (the user, 19 Dec 2026: « lire une carte directement ALIMENTE aerodb en données… des cartes à recalculer '
+      'immédiatement »; the ergonomist: `later` refused, the age of the readers kept PER CHART): on a workstation whose other charts were read by an older reader, a click on a VAC of two pages of the atlas and on a VAC of the eAIP '
+      'answers `reading` (never `later`), reads them with their calage, adds their pages to the chart file and gives the circuits of each; the click on a chart read by an older reader reads it again and REPLACES its '
+      'pages, keeping a calage that the new attempt does not find; `state` counts each chart by its own readers', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026, four times): reading a chart feeds aerodb, immediately, with no update procedure; the ergonomist: the age of the readers is per chart, a VAC of the eAIP feeds the hands like a VAC of the atlas "
+           "(what it is, not its folder); invented aerodromes only")
+def k2004(c):
+    import threading
+    _mod()
+    import aero_charts as A
+    import chart_cache as C
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    d = Data()
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    atlas = lambda icao: f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.{icao}.pdf'
+    eaip = f'{web}/FRANCE/AIRAC-2026-11-26/html/eAIP/Cartes/LFXA/AD_2_LFXA_VAC.pdf'
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    cache = Path(d.root) / 'cache'
+    cache.mkdir()
+    cached = lambda u: cache / (C.key(*C.split(u)) + '.pdf')
+    for u in (atlas('LFZZ'), atlas('LFXB'), eaip):
+        cached(u).write_bytes(b'%PDF-1.4 invented ' + u[-24:].encode())
+    asked = []
+    found = {'cal': True}      # what the invented auto reader finds: a calage, or none (a new attempt that finds none)
+
+    def reader(originals, cancelled):
+        asked.append(sorted(Path(p).name for p in originals.values()))
+        pages = {s: 2 if Path(p).name == 'AD-2.LFXB.pdf' else 1 for s, p in originals.items()}
+        return {'native': {}, 'pages': pages, 'geometry': {}, 'counts': []}
+
+    def auto(vacs, cancelled):
+        out = {}
+        for s, p in vacs.items():
+            n, icao = (2, 'LFXB') if Path(p).name == 'AD-2.LFXB.pdf' else (1, 'LFXA' if 'LFXA' in Path(p).name else 'LFZZ')
+            rows = []
+            for page in range(1, n + 1):
+                r = V.circuits_of({'circuits': [_circuit_row('05', 'MG', page, s, id=f'{icao}:05:MG:auto-p{page}')] if page == n else []}, 1)
+                r['rows'] = [{**x, 'sha256': s, 'page': page} for x in r['rows']]
+                rows.append({'page': page, 'size': [420.0, 595.0], 'cal': cal if found['cal'] else None, 'circuits': r})
+            out[s] = rows
+        return out, []
+
+    class Jobs:
+        """The launcher's own job, as chart_keep.queue asks it: here it runs at once, with the invented readers (the real functions of the build, only the PDF libraries are replaced)."""
+        def start(self, set_, verb, args, **kw):
+            Jobs.result = K.add(d.root, reader, auto)
+            return {'ok': True, 'job': 'j1'}
+
+        def view(self, id_):
+            return {'id': id_, 'state': 'done'}
+
+    class H:
+        client_address = ('127.0.0.1', 1)
+        headers = {'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'invented'}
+        _lan = _relay = staticmethod(lambda: False)
+        _local_host = _allowed = staticmethod(lambda: True)
+        answered = []
+
+        def _json(self, obj, status=200):
+            self.answered.append(obj.get('kept'))
+    jobs, h = Jobs(), H()
+    idle = lambda: next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False)
+
+    def click(url):
+        C.post(h, json.dumps({'url': url}).encode(), str(cache), local=lambda u: K.locate(d.root, u), then=K.after(d.root, lambda: jobs))
+        idle()
+        return h.answered[-1]
+    manifest = lambda: json.loads(open(os.path.join(d.root, *L.MANIFEST), 'rb').read())
+    pages = lambda: sorted((e['aerodrome'], e['page'], e['georef'] is not None) for e in A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())['pages'])
+    try:
+        d.write_json(('proc', '2026-11-26', 'LFZZ.json'), {'charts': {}})
+        # 1. a chart read by the readers of today, then AGED: the other readers of this workstation are now older ones
+        c.eq(click(atlas('LFZZ')), 'reading', 'the first chart of a workstation with no chart file is read at once', what='first')
+        c.eq(pages(), [('LFZZ', 1, True)], 'its page is in the chart file, with its calage (the file is made by the reading)', what='made')
+        man = manifest()
+        man['tool'] = 'a' * 64
+        with open(os.path.join(d.root, *L.MANIFEST), 'w', encoding='utf-8') as f:
+            f.write(json.dumps(man))
+        K._WANT.clear()      # the launcher restarted with new readers: nothing has been opened since
+        before = L.state(d.root, '2026-12-14')
+        c.eq((before['read'], before['stale']), (0, 1), 'the readers changed: the chart is stale, the others are older (the premise of the case)', what='aged')
+        # 2. a VAC of two pages of the atlas and a VAC of the eAIP, clicked once each, the launcher's other reads being of an older reader
+        asked.clear()
+        got = [click(atlas('LFXB')), click(eaip)]
+        c.eq(got, ['reading', 'reading'], 'a click is never answered `later`: the chart is read now by the current readers (red before: later)', what='answer')
+        c.eq(sorted(set(sum(asked, []))), ['AD-2.LFXB.pdf', 'AD_2_LFXA_VAC.pdf'], 'both were read (red before: nothing was read, the readers being older)', what='read')
+        c.eq(pages(), [('LFXA', 1, True), ('LFXB', 1, True), ('LFXB', 2, True), ('LFZZ', 1, True)],
+             'the two pages of the atlas VAC and the page of the eAIP VAC are in the chart file WITH their calage: the click feeds aerodb', what='pages')
+        man = manifest()
+        mine = [r for r in man['read'].values() if r.get('tool') == L.tool_print()]
+        c.eq((man['tool'], len(mine), len(man['read'])), ('a' * 64, 2, 3), 'each chart carries the print of ITS readers: the two new ones the current print, the old one none (it is the manifest\'s: the older one)', what='print')
+        st = L.state(d.root, '2026-12-14')
+        c.eq((st['read'], st['stale'], 'readersOld' in st, st['calibrated']), (2, 1, False, 2), 'the state counts each chart by its own readers: two read, one stale; no « readers old » of the whole workstation', what='state')
+        rows = {i: L.circuits(d.root, i, '2026-12-14') for i in ('LFXB', 'LFXA')}
+        c.eq([(rows[i].get('ok'), [(x['runway'], x['hand']) for x in rows[i].get('rows') or []]) for i in rows], [(True, [('05', 'MG')])] * 2,
+             'the circuits of the atlas VAC and of the VAC of the eAIP are given: a VAC is a VAC, whatever its folder (red before: not-read, the readers being older, and the eAIP never given)', what='circuits')
+        c.eq((rows['LFXA'].get('validated'), rows['LFXB'].get('validated')), (False, True), 'the hands of a VAC of the eAIP are to check (the reader is validated on the atlas); the atlas one, read by today\'s readers, is validated', what='to check')
+        # 3. the chart read by an older reader is read AGAIN when it is opened again: its pages are replaced, a calage that the new attempt does not find stays
+        asked.clear()
+        found['cal'] = False
+        c.eq(click(atlas('LFZZ')), 'reading', 'opening again a chart read by an older reader reads it again', what='again')
+        c.eq(asked, [['AD-2.LFZZ.pdf']], 'only that chart is read again, the others are not', what='only')
+        c.eq(pages(), [('LFXA', 1, True), ('LFXB', 1, True), ('LFXB', 2, True), ('LFZZ', 1, True)], 'a calage that the new attempt does not find is kept (the chart file never loses one)', what='kept')
+        st = L.state(d.root, '2026-12-14')
+        c.eq((st['read'], st['stale']), (3, 0), 'now all three are read by the readers of today, one by one, without « Lire les cartes »', what='all')
+    finally:
+        d.close()
+
+
+@case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '
+      'read and calibrated, give their original for each of their pages through `aero_charts.original` (what `chart-original` calls); the same bytes under two names of the manifest are served by the one that is on disk; '
+      'a click forgets the questions of the charts already in flight (their answer is the one from before the copy)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the relay and the ergonomist (19 Dec 2026): every page that the index offers to lay on the map has its original on the workstation; invented data")
+def k1998(c):
+    _mod()
+    import aero_charts as A
+    import chart_cache as C
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    d = Data()
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    atlas = lambda icao: f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.{icao}.pdf'
+    eaip = f'{web}/FRANCE/AIRAC-2026-11-26/html/eAIP/Cartes/LFXA/AD_2_LFXA_VAC.pdf'
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    cache = Path(d.root) / 'cache'
+    cache.mkdir()
+    cached = lambda u: cache / (C.key(*C.split(u)) + '.pdf')
+    same = b'%PDF-1.4 invented same bytes'
+    for u in (atlas('LFXB'), eaip):
+        cached(u).write_bytes(same if u == eaip else b'%PDF-1.4 invented ' + u[-24:].encode())
+
+    def reader(originals, cancelled):
+        return {'native': {}, 'pages': {s: 2 if 'LFXB' in Path(p).name else 1 for s, p in originals.items()}, 'geometry': {}, 'counts': []}
+
+    def auto(vacs, cancelled):
+        return {s: [{'page': n, 'size': [420.0, 595.0], 'cal': cal, 'circuits': V.circuits_of({'circuits': []}, 1)} for n in range(1, (2 if 'LFXB' in Path(p).name else 1) + 1)] for s, p in vacs.items()}, []
+
+    class Jobs:
+        def start(self, set_, verb, args, **kw):
+            return {'ok': True, 'job': 'j1'} if K.add(d.root, reader, auto) is not None else {'ok': False}
+
+        def view(self, id_):
+            return {'id': id_, 'state': 'done'}
+
+    class H:
+        client_address = ('127.0.0.1', 1)
+        headers = {'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'invented'}
+        _lan = _relay = staticmethod(lambda: False)
+        _local_host = _allowed = staticmethod(lambda: True)
+        answered = []
+
+        def _json(self, obj, status=200):
+            self.answered.append(obj.get('kept'))
+    jobs, h = Jobs(), H()
+    idle = lambda: next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False)
+
+    def click(url):
+        C.post(h, json.dumps({'url': url}).encode(), str(cache), local=lambda u: K.locate(d.root, u), then=K.after(d.root, lambda: jobs))
+        idle()
+    entries = lambda: A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())['pages']
+    try:
+        d.write_json(('proc', '2026-11-26', 'LFXB.json'), {'charts': {}})
+        click(atlas('LFXB'))
+        click(eaip)
+        rows = sorted((e['aerodrome'], e['page'], e['georef'] is not None, e['sha256']) for e in entries())
+        c.eq([r[:3] for r in rows], [('LFXA', 1, True), ('LFXB', 1, True), ('LFXB', 2, True)], 'the two charts clicked are read and calibrated (the premise)', what='read')
+        c.eq([A.original(d.root, r[3], r[1])[0] for r in rows], [None, None, None], 'each page of a chart read at the click gives its original (`not-on-disk` on the real station: hypothesis (a), the click copies unknown to the route, is false here)', what='original')
+        # the same bytes under two names of the manifest: the first in order has left (a copy of another cycle removed), the other is on disk
+        sha = rows[0][3]
+        man = L.read_manifest(d.root)
+        rel = next(r for r, f in man['files'].items() if f['sha256'] == sha)
+        ghost = 'eaip/2026-10-29/AD_2_LFXA_VAC.pdf'
+        man['files'][ghost] = dict(man['files'][rel])
+        L.write_manifest(d.root, man)
+        c.eq((sorted(r for r, f in man['files'].items() if f['sha256'] == sha)[0], A.original(d.root, sha, 1)[0]), (ghost, None),
+             'two names of the manifest for the same bytes, the first in order not on disk: the original is the one that IS on disk (red before: `not-on-disk`, the first name only was tried)', what='twin')
+    finally:
+        d.close()
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.document={currentScript:null};global.location={href:'http://x/frame/aerodb/'};const notes=[];global.window={AeroDBChartFlight:{flight:{note:b=>notes.push(b)}}};"
+              "require(process.argv[1]);const tab={document:{title:'',createElement:()=>({style:{},click(){}}),body:{append(){}}},location:{}};const order=[];"
+              "(async()=>{const r=await window.AeroDBChartOpen.open(tab,'https://www.sia.aviation-civile.gouv.fr/x.pdf',{ms:2000},{here:true,lan:false,root:'http://x/',get:async()=>{order.push(notes.length);"
+              "return {status:200,text:async()=>JSON.stringify({ok:true,link:'/__cache/www.sia.aviation-civile.gouv.fr/x.pdf',kept:'reading'})}}});"
+              "process.stdout.write(JSON.stringify({r,notes,order}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_open.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    c.eq((o['order'], len(o['notes']), o['notes'][0]['args']['action'], o['r']['kept']), ([1], 2, 'prepare', 'reading'),
+         'the click forgets the questions of the charts in flight BEFORE it is sent (the answer would be the one from before the copy, without the chart) and again when the launcher answers (red before: never)', what='forget')

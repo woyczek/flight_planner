@@ -40,12 +40,20 @@
     } catch {}
   }
 
-  /** Demander au lanceur de garder la carte : { link: le lien local, kept: 'reading' (son calage est en cours) | 'later' (calée à la prochaine lecture de Données) | null }, ou null (refus, erreur,
+  /** Demander au lanceur de garder la carte : { link: le lien local, kept: 'reading' (son calage est en cours) | 'no-room' (pas de place pour la garder) | null }, ou null (refus, erreur,
    *  réponse hors forme, ou plus de WAIT_MS). */
   async function prepare(url, env, ms) {
     const ctl = new AbortController(),
-      timer = setTimeout(() => ctl.abort(), ms);
+      timer = setTimeout(() => ctl.abort(), ms),
+      // The click copies and reads the chart: a question of the charts already in flight (`pages`, `local`) holds the answer from BEFORE it, without the chart, and the page never asks again. It is forgotten when the click is sent
+      // and again when the launcher answers (chart_flight.js `flight.note`: a request that is not a read forgets what is in flight).
+      forget = () => window.AeroDBChartFlight?.flight.note({
+        args: {
+          action: 'prepare'
+        }
+      });
     try {
+      forget();
       const res = await env.get('__setup/chart-cache/prepare', {
         method: 'POST',
         cache: 'no-store',
@@ -59,6 +67,7 @@
           url
         })
       });
+      forget();
       if (res.status !== 200) return null;
       const text = await res.text(),
         a = text.length <= MAX_ANSWER ? JSON.parse(text) : null,
@@ -67,7 +76,7 @@
       if (!LOCAL.test(link) || /\.\.|\/\/|%2e|%2f|%5c|%25/i.test(link)) return null;
       return {
         link,
-        kept: ['reading', 'later', 'no-room'].includes(a.kept) ? a.kept : null
+        kept: ['reading', 'no-room'].includes(a.kept) ? a.kept : null
       };
     } catch {
       return null;

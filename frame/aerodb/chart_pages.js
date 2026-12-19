@@ -433,7 +433,6 @@
       read: done,
       calibrated: cal,
       stale: old,
-      readersOld: res.readersOld === true,
       vac: own(res, 'vac') ? res.vac : null,
       ...(own(res, 'vacAt') ? {
         vacAt: res.vacAt.slice()

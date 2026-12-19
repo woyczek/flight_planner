@@ -47,6 +47,7 @@ RETRY = 15
 _LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
 _STATE = threading.Lock()
 _QUEUE = {'thread': None, 'again': False}
+_WANT = set()      # the charts opened since the launcher started, whose reads of older readers are to be read again: a click asks for ITS chart, never for the others (a chart read by older readers waits to be opened again)
 
 
 def place(url):
@@ -372,13 +373,16 @@ def unread(data, today=None):
     day = today or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
     man = L.read_manifest(data)
     tool = L.tool_print()
-    same = man['tool'] == tool
     out = []
     for rel, *_ in L.listing(data, day, A.Counts()):
         if rel not in opened:
             continue
         f = man['files'].get(rel)
-        if not (f and (failed.get(f['sha256']) == tool or (same and man['read'].get(f['sha256']) is not None))):
+        r = man['read'].get(f['sha256']) if f else None
+        good = r is not None and L.current(man, r)
+        if r is not None and not good and rel not in _WANT:      # read by older readers: served as it is, read again when it is opened again (`after`)
+            continue
+        if not (f and (failed.get(f['sha256']) == tool or good)):
             out.append(rel)
     return out
 
@@ -392,14 +396,17 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
     if not rels:
         return {'ok': True, 'added': 0, 'failed': 0}
     man, tool = L.read_manifest(data), L.tool_print()
-    if man['tool'] != tool and man['read']:
-        return {'ok': False, 'reason': 'readers-changed'}      # the reads on the disk are of other readers: a read of the whole is due, « Lire les cartes » does it
     rows, files = L.scan(data, stamp[:10], man, counts)
     mine = {r: files[r] for r in rels if r in files}
     want_sha = {v['sha256'] for v in mine.values()}
     rows = [r for r in rows if r[0] in want_sha]
     paths = {r[0]: r[4] for r in rows}
-    read = dict(man['read']) if man['tool'] == tool else {}
+    # The age of the readers is kept PER CHART: a chart read by older readers is read again, as if it were new (the user, 19 Dec 2026), and the others are not touched. A read made here carries the print of today when
+    # the file's own is another one (`current`); the file's print stays until the next read of the whole.
+    again = {s for s in paths if s in man['read'] and not L.current(man, man['read'][s])}      # the charts to read again: their pages are replaced in the chart file
+    read = {s: r for s, r in man['read'].items() if s not in again and L.current(man, r)}
+    older = bool(man['read']) and man['tool'] != tool      # some reads of the file are of older readers: the new ones carry their own print, the file keeps its own
+    own = {'tool': tool} if older else {}
     stopped, got, partial_auto, unable = False, {}, {}, False
     try:
         fresh = {s: p for s, p in paths.items() if s not in read}
@@ -408,8 +415,8 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
         for s in fresh:
             r = L.stored(s, got)
             if r is not None:
-                read[s] = r
-        vacs = {r[0]: r[4] for r in rows if r[2] in L.GRATICULE_KINDS and r[0] in read and 'auto' not in read[r[0]]}
+                read[s] = {**r, **own}
+        vacs = {r[0]: r[4] for r in rows if r[2] in L.GRATICULE_KINDS and r[0] in read and 'auto' not in read[r[0]]}      # a VAC is a VAC: the VAC of the eAIP is calibrated and read for its hands like the one of the atlas
         if vacs:
             partial_auto = auto(vacs, cancelled)[0] or {}
         todo = A.iac_todo(data, rows, read) if iac is not None else {}
@@ -430,14 +437,16 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
         if s in paths and s in read:
             read[s] = {**read[s], 'auto': pages, 'circuitReading': L.epoch_of(pages) or 0}
     done = {s: read[s] for s in paths if s in read}
-    if done and not _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files'])):
+    if done and not _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done)):
         return {'ok': False, 'reason': 'chart-file-kept'}
-    L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': {**man['files'], **mine}, 'read': {s: read[s] for s in sorted(read)}, **({'stopped': True} if man.get('stopped') else {})})
+    merged = {**man['read'], **read}      # the reads of older readers that this pass did not read again stay as they were, served and counted « stale »
+    L.write_manifest(data, {'schema': 1, 'tool': man['tool'] if older else tool, 'files': {**man['files'], **mine}, 'read': {s: merged[s] for s in sorted(merged)}, **({'stopped': True} if man.get('stopped') else {})})
     if stopped:
         return {'ok': False, 'cancelled': True}
     failed = [s for s in paths if s not in read]
     if unable and failed and not done:      # nothing could be read: said, never a mute « ok »; nothing is noted against the PDF
         return {'ok': False, 'reason': 'read-failed', 'cause': 'no-library'}
+    _WANT.difference_update(rels)      # asked once: the next read of this chart waits for the next click
     if failed and not unable:      # a missing library is not the fault of the PDF
         with _LOCK:
             opened, said = _doc(data)
@@ -446,7 +455,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
     return {'ok': True, 'added': len(done), 'failed': len(failed)}
 
 
-def _append(data, rows, read, got, counts, now, new_files):
+def _append(data, rows, read, got, counts, now, new_files, replace=frozenset()):
     """Add the pages of `rows` to the chart file (made when there is none); a page already listed keeps what it says, only a missing calage is filled. False: the file there cannot be read, or the
     new one would be refused: it is left as it is."""
     folder = os.path.join(os.path.realpath(data), *A.FOLDER)
@@ -472,7 +481,10 @@ def _append(data, rows, read, got, counts, now, new_files):
     pages = {(e['sha256'], e['page']): dict(e) for e in old['pages']} if old else {}
     added = 0
     for key, e in derived.items():
-        if key not in pages:
+        if key in pages and key[0] in replace:      # a chart read AGAIN by today's readers: its pages are the new ones, but a calage that the new attempt does not find stays (the file never loses one)
+            kept = pages[key]
+            pages[key] = {**e, 'georef': kept['georef'], **({'confirmed': kept['confirmed']} if e['georef'] is None and 'confirmed' in kept else {})} if e['georef'] is None and kept['georef'] is not None else e
+        elif key not in pages:
             pages[key] = e
             added += 1
         elif pages[key]['georef'] is None and e['georef'] is not None:
@@ -528,11 +540,9 @@ def fails(data):
 def _witness(data, originals):
     """{ sha256: path } of ONE chart, not among `originals`, that the current readers have already read and that is still the same file: the largest, the closest to a real load. {} when none."""
     man = L.read_manifest(data)
-    if man['tool'] != L.tool_print():
-        return {}
     known = []
     for rel, f in man['files'].items():
-        if f['sha256'] in man['read'] and f['sha256'] not in originals:
+        if f['sha256'] in man['read'] and f['sha256'] not in originals and L.current(man, man['read'][f['sha256']]):
             st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL)
             if st is not None and st.st_size == f['size']:
                 known.append((f['size'], f['sha256'], L.path_of(data, rel)))
@@ -638,7 +648,8 @@ def _run(data, jobs, sleep):
 
 def after(data, jobs):
     """What chart_cache.post does with a chart it answers: give it its place in data/local/ (the entry of the cache is then removed) and have it read. → 'reading' (a read is queued), 'no-room', or None
-    or 'later' (kept, to be read by the next « Lire les cartes »), None (nothing to say: already read, or no place in data/local/). Never an exception towards the answer."""
+    None (nothing to say: already read, or no place in data/local/). Never `later`: a chart opened is read at once by the readers of today, whatever the age of the others (the user, 19 Dec 2026).
+    Never an exception towards the answer."""
     def then(url, copy):
         try:
             said = []
@@ -646,10 +657,8 @@ def after(data, jobs):
             if not rel:
                 return said[0] if said else None
             _drop(copy)
+            _WANT.add(rel)      # opened (again): a read of older readers is read again, as if it were new
             if rel in unread(data):
-                man = L.read_manifest(data)
-                if man['tool'] != L.tool_print() and man['read']:
-                    return 'later'      # the reads on the disk are of other readers: « Données » reads the whole
                 queue(data, jobs)
                 return 'reading'
         except (OSError, ValueError):
