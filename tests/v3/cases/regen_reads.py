@@ -2258,6 +2258,202 @@ def k1980(c):
     c.ok('pdftotext' not in text.replace('`pdftotext`', '').replace('pdftotext (', '') or 'subprocess.run([exe' not in text, '', 'the script does not run a native pdftotext any more', what='no pdftotext')
 
 
+def _pkg_lock_text(date='2026-12-19', edit=None):
+    """Un verrou VALIDE aux valeurs inventées (aucun nombre du poste, aucun fichier réel), construit ligne à ligne ; `edit(lines)` le modifie avant l'assemblage."""
+    import hashlib
+    sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
+    spec = {   # nom: (version, étiquette, requires, licence, embeds)
+        'cffi': ('7.0.1', 'cp312-cp312-win_amd64', 'pycparser', 'MIT', '-'),
+        'charset-normalizer': ('8.1.0', 'cp312-cp312-win_amd64', '-', 'MIT', '-'),
+        'cryptography': ('90.2.1', 'cp311-abi3-win_amd64', 'cffi', 'Apache-2.0+BSD-3-Clause', 'Apache-2.0'),
+        'pdfminer-six': ('20260107', 'py3-none-any', 'charset-normalizer,cryptography', 'MIT', '-'),
+        'pdfplumber': ('0.11.10', 'py3-none-any', 'pdfminer-six,pillow,pypdfium2', 'MIT', '-'),
+        'pillow': ('13.0.0', 'cp312-cp312-win_amd64', '-', 'HPND', 'BSD-3-Clause+FTL+IJG+MIT'),
+        'pycparser': ('3.0.0', 'py3-none-any', '-', 'BSD-3-Clause', '-'),
+        'pypdf': ('6.21.4', 'py3-none-any', '-', 'BSD-3-Clause', '-'),
+        'pypdfium2': ('5.15.2', 'py3-none-win_amd64', '-', 'Apache-2.0+BSD-3-Clause', 'BSD-3-Clause'),
+    }
+    lines = [f'meta format=1 date={date} python=3.12.7',
+             f'python version=3.12.7 url=https://www.python.org/ftp/python/3.12.7/python-3.12.7-embed-amd64.zip size=1000 sha256={sha("python")} licence=PSF-2.0']
+    for name, (ver, tag, req, lic, emb) in spec.items():
+        wheel = f'{name.replace("-", "_")}-{ver}-{tag}.whl'
+        lines.append(f'pkg name={name} version={ver} url=https://files.pythonhosted.org/packages/ab/cd/{sha(name)[:60]}/{wheel} size=2000 sha256={sha(name)} licence={lic} embeds={emb} requires={req}')
+    for name, (ver, *_rest) in spec.items():
+        lines.append(f'floor name={name} min={ver}')
+    if edit:
+        edit(lines)
+    return '\n'.join(lines) + '\n'
+
+
+def _line_of(lines, start):
+    return next(i for i, ln in enumerate(lines) if ln.startswith(start))
+
+
+@case('K1981', 'data.11 lot 1, the lock of the all-in-one Windows package: ONE strict analyser (tools/pkg_lock.py) takes a text that is its own canonical form and refuses the WHOLE file at the first deviation, by a closed code and a line number, never a piece of the file: -e, an option, a note, a blank line, a host outside the two, http, a source distribution, a wrong wheel tag or name, a duplicate, an unknown name, a version that is not exact, a short or upper-case hash, a size outside the bounds, a total over the ceiling, a licence outside the closed list (GPL, AGPL), a dependency absent from the lock, a missing root, a floor missing or above the version, a bad date, non-ASCII, a bad ending',
+      'K', tags=('launcher', 'delivery'), static=True,
+      rule='Sécurisation conditions P1, P2, P13 (19 Dec 2026) and the ergonomist (data.11, lot 1: lock format, reader, closure, refusals; no network, no archive, nothing at start-up); every value of the fixtures is invented; the case reads TEXT only, the module has no network and no process')
+def k1981(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    good = _pkg_lock_text()
+    lock = PL.parse(good)
+    c.eq((sorted(lock['packages']), lock['date'], lock['python']['version'], PL.canonical(lock) == good), (sorted(PL.NAMES), '2026-12-19', '3.12.7', True), 'a valid lock is read, and it is its own canonical form', what='valid')
+    crlf = PL.parse(good.replace('\n', '\r\n'))
+    c.eq(crlf['fingerprint'], lock['fingerprint'], 'the CRLF endings of a Windows checkout give the SAME fingerprint (the canonical form is hashed)', what='crlf')
+    c.ok(len(lock['fingerprint']) == 64 and PL.folder_name(lock) == f"python-2026-12-19-{lock['fingerprint'][:8]}", '', 'the folder name is BUILT from the date and 8 digits of the fingerprint', what='folder')
+    a = PL.parse(_pkg_lock_text(edit=lambda ln: ln.__setitem__(_line_of(ln, 'pkg name=pypdf '), ln[_line_of(ln, 'pkg name=pypdf ')].replace('size=2000', 'size=2001'))))['fingerprint']
+    c.ok(a != lock['fingerprint'], '', 'one changed byte changes the fingerprint (the consent is asked again)', what='one byte')
+
+    def at(start, fn):
+        def edit(ln):
+            i = _line_of(ln, start)
+            ln[i] = fn(ln[i])
+        return edit
+
+    def drop(*starts):
+        def edit(ln):
+            for s in starts:
+                del ln[_line_of(ln, s)]
+        return edit
+    hexa = 'ab' * 32
+    refused = [
+        ('-e line', 'kind', lambda ln: ln.insert(3, '-e git+https://example.invalid/x.git')),
+        ('note line', 'kind', lambda ln: ln.insert(1, '# a note')),
+        ('blank line', 'kind', lambda ln: ln.insert(2, '')),
+        ('option appended', 'keys', at('pkg name=pypdf ', lambda s: s + ' --index-url=https://evil.example/simple')),
+        ('extra key', 'keys', at('pkg name=pypdf ', lambda s: s + ' hash=1')),
+        ('keys swapped', 'keys', at('floor name=pypdf ', lambda s: 'floor min=6.21.4 name=pypdf')),
+        ('double space', 'format', at('pkg name=pypdf ', lambda s: s.replace(' size=', '  size='))),
+        ('other host', 'url', at('pkg name=pypdf ', lambda s: s.replace('files.pythonhosted.org', 'evil.example'))),
+        ('http', 'url', at('pkg name=pypdf ', lambda s: s.replace('https://', 'http://'))),
+        ('host with a port', 'url', at('pkg name=pypdf ', lambda s: s.replace('files.pythonhosted.org', 'files.pythonhosted.org:8443'))),
+        ('sdist', 'url', at('pkg name=pypdf ', lambda s: s.replace('-py3-none-any.whl', '.tar.gz'))),
+        ('wheel of another version', 'url', at('pkg name=pypdf ', lambda s: s.replace('pypdf-6.21.4-', 'pypdf-6.21.3-'))),
+        ('wheel of another name', 'url', at('pkg name=pypdf ', lambda s: s.replace('/pypdf-6.21.4-', '/pypdfx-6.21.4-'))),
+        ('build tag', 'url', at('pkg name=pypdf ', lambda s: s.replace('pypdf-6.21.4-py3', 'pypdf-6.21.4-1-py3'))),
+        ('manylinux', 'tag', at('pkg name=pillow ', lambda s: s.replace('cp312-cp312-win_amd64', 'cp312-cp312-manylinux_2_28_x86_64'))),
+        ('win32', 'tag', at('pkg name=pillow ', lambda s: s.replace('cp312-cp312-win_amd64', 'cp312-cp312-win32'))),
+        ('abi3 of a future python', 'tag', at('pkg name=cryptography ', lambda s: s.replace('cp311-abi3', 'cp313-abi3'))),
+        ('duplicate', 'name', lambda ln: ln.insert(_line_of(ln, 'pkg name=pypdf '), ln[_line_of(ln, 'pkg name=pypdf ')])),
+        ('not sorted', 'name', lambda ln: ln.insert(2, ln.pop(_line_of(ln, 'pkg name=pypdf ')))),
+        ('unknown name', 'name', at('pkg name=pypdf ', lambda s: s.replace('name=pypdf ', 'name=requests '))),
+        ('name not normalised', 'name', at('pkg name=pdfminer-six ', lambda s: s.replace('name=pdfminer-six', 'name=pdfminer.six'))),
+        ('version not exact', 'version', at('pkg name=pypdf ', lambda s: s.replace('version=6.21.4', 'version=6.21rc1'))),
+        ('version with >=', 'keys', at('pkg name=pypdf ', lambda s: s.replace('version=6.21.4', 'version=>=6.21.4'))),
+        ('version with a star', 'keys', at('pkg name=pypdf ', lambda s: s.replace('version=6.21.4', 'version=6.*'))),
+        ('short hash', 'sha256', at('pkg name=pypdf ', lambda s: s.replace(s.split('sha256=')[1].split(' ')[0], hexa[:60]))),
+        ('upper-case hash', 'sha256', at('pkg name=pypdf ', lambda s: s.replace(s.split('sha256=')[1].split(' ')[0], hexa.upper()))),
+        ('hash of the python', 'sha256', at('python ', lambda s: s.replace(s.split('sha256=')[1].split(' ')[0], 'xyz'))),
+        ('size 0', 'bytes', at('pkg name=pypdf ', lambda s: s.replace('size=2000', 'size=0'))),
+        ('size with a leading zero', 'bytes', at('pkg name=pypdf ', lambda s: s.replace('size=2000', 'size=02000'))),
+        ('size over a wheel', 'bytes', at('pkg name=pypdf ', lambda s: s.replace('size=2000', f'size={PL.MAX_WHEEL + 1}'))),
+        ('total over the ceiling', 'total', lambda ln: [ln.__setitem__(i, ln[i].replace('size=2000', f'size={PL.MAX_WHEEL}')) for i, x in enumerate(ln) if x.startswith('pkg ')]),
+        ('GPL', 'licence', at('pkg name=pypdf ', lambda s: s.replace('licence=BSD-3-Clause', 'licence=GPL-3.0'))),
+        ('AGPL', 'licence', at('pkg name=pypdf ', lambda s: s.replace('licence=BSD-3-Clause', 'licence=AGPL-3.0'))),
+        ('non-commercial', 'licence', at('pkg name=pillow ', lambda s: s.replace('embeds=BSD-3-Clause+FTL+IJG+MIT', 'embeds=CC-BY-NC-4.0'))),
+        ('licence none', 'licence', at('pkg name=pypdf ', lambda s: s.replace('licence=BSD-3-Clause', 'licence=-'))),
+        ('licence tokens not sorted', 'licence', at('pkg name=cryptography ', lambda s: s.replace('licence=Apache-2.0+BSD-3-Clause', 'licence=BSD-3-Clause+Apache-2.0'))),
+        ('python licence', 'licence', at('python ', lambda s: s.replace('licence=PSF-2.0', 'licence=GPL-2.0'))),
+        ('dependency absent', 'closure', drop('pkg name=cffi ', 'floor name=cffi ')),
+        ('dependency badly written', 'requires', at('pkg name=pdfplumber ', lambda s: s.replace('requires=pdfminer-six,pillow,pypdfium2', 'requires=pillow,pdfminer-six'))),
+        ('dependency on itself', 'requires', at('pkg name=pypdf ', lambda s: s.replace('requires=-', 'requires=pypdf'))),
+        ('dependency outside the list', 'requires', at('pkg name=pypdf ', lambda s: s.replace('requires=-', 'requires=numpy'))),
+        ('root missing', 'roots', drop('pkg name=pypdf ', 'floor name=pypdf ')),
+        ('floor missing', 'floor', drop('floor name=pypdf ')),
+        ('floor of a name that is not there', 'floor', lambda ln: ln.append('floor name=zzz min=1.0')),
+        ('floor above the version', 'floor', at('floor name=pypdf ', lambda s: 'floor name=pypdf min=6.21.5')),
+        ('floor not exact', 'floor', at('floor name=pypdf ', lambda s: 'floor name=pypdf min=6.x')),
+        ('bad month', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2026-13-19'))),
+        ('date without dashes', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '20261219'))),
+        ('date before the suite', 'meta', at('meta ', lambda s: s.replace('2026-12-19', '2025-12-19'))),
+        ('python of another minor', 'meta', at('meta ', lambda s: s.replace('python=3.12.7', 'python=3.13.1'))),
+        ('python line disagrees', 'python', at('python ', lambda s: s.replace('version=3.12.7', 'version=3.12.8'))),
+        ('python url of another version', 'python', at('python ', lambda s: s.replace('python-3.12.7-embed', 'python-3.12.8-embed'))),
+        ('python url of another host', 'python', at('python ', lambda s: s.replace('www.python.org', 'python.org'))),
+        ('python not embeddable', 'python', at('python ', lambda s: s.replace('-embed-amd64.zip', '-amd64.exe'))),
+        ('format 2', 'meta', at('meta ', lambda s: s.replace('format=1', 'format=2'))),
+        ('two meta', 'meta', lambda ln: ln.insert(1, ln[0])),
+        ('floor before pkg', 'kind', lambda ln: ln.insert(2, ln.pop())),
+    ]
+    bad = []
+    for label, code, edit in refused:
+        try:
+            text = _pkg_lock_text(edit=edit)
+        except Exception as exc:                 # a mistake of the case itself, said by its label
+            bad.append((label, f'case error {type(exc).__name__}'))
+            continue
+        try:
+            PL.parse(text)
+            bad.append((label, 'accepted'))
+        except PL.LockRefused as exc:
+            leaked = any(w in str(exc) for w in ('evil', 'GPL', 'requests', 'numpy', 'git+', 'index-url'))
+            if exc.code != code or leaked:
+                bad.append((label, exc.code, 'leaks content' if leaked else ''))
+    c.eq(bad, [], f'the {len(refused)} refusals: each gives its closed code and says nothing of the file', what='refusals')
+    raw = [('non-ASCII', 'encoding', good.replace('MIT', 'MIT\u00e9', 1)), ('tab', 'encoding', good.replace(' ', '\t', 1)), ('lone CR', 'encoding', good.replace('\n', '\r', 1)),
+           ('no final newline', 'format', good[:-1]), ('two final newlines', 'format', good + '\n'), ('empty', 'format', ''), ('leading blank', 'kind', '\n' + good),
+           ('BOM', 'encoding', '\ufeff' + good), ('too big', 'size', good + ' ' * (PL.MAX_BYTES + 1)), ('not a text', 'encoding', None)]
+    seen = {}
+    for label, code, text in raw:
+        try:
+            PL.parse(text)
+            seen[label] = 'accepted'
+        except PL.LockRefused as exc:
+            seen[label] = exc.code
+    c.eq(seen, {label: code for label, code, _t in raw}, 'the bytes of the file: encoding, ending, size', what='bytes')
+    c.eq(sorted(PL.REASONS), sorted(set(PL.REASONS)), 'the codes are a closed list', what='closed')
+
+
+@case('K1982', 'data.11 lot 1: tools/pkg_lock.py reads a lock BOUNDED from a real file only (a missing file, a folder, a file over the bound are refused with the same code, nothing of the path said), tells the packages under the floor of the repository lock and whether the repository lock is NEWER than the copy of a package (strictly by date; an older, equal or unreadable lock: no), imports only the standard library with no network or process, and is in the delivery list of tools/ (publish_dist TOOLS)',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Sécurisation V2, V3, V4, V5, P14 (19 Dec 2026): the copy of the lock judged by the same analyser, a floor that refuses the reading and never the launcher, « a newer package exists » never from the repository lock alone, a new tool module in publish_dist TOOLS; no real lock and no real number in the fixtures')
+def k1982(c):
+    import ast
+    import importlib
+    import os
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    good = _pkg_lock_text()
+    with tempfile.TemporaryDirectory() as td:
+        ok = os.path.join(td, 'a.lock')
+        with open(ok, 'wb') as f:
+            f.write(good.encode('ascii'))
+        big = os.path.join(td, 'big.lock')
+        with open(big, 'wb') as f:
+            f.write(good.encode('ascii') + b' ' * (PL.MAX_BYTES + 5))
+        bad = os.path.join(td, 'bad.lock')
+        with open(bad, 'wb') as f:
+            f.write(good.encode('ascii').replace(b'MIT', b'MIT\xe9', 1))
+        out = {}
+        for label, path in (('ok', ok), ('missing', os.path.join(td, 'none.lock')), ('folder', td), ('big', big), ('bad bytes', bad)):
+            try:
+                out[label] = PL.read(path)['date']
+            except PL.LockRefused as exc:
+                out[label] = (exc.code, td in str(exc) or 'none.lock' in str(exc))
+        c.eq(out, {'ok': '2026-12-19', 'missing': ('size', False), 'folder': ('size', False), 'big': ('size', False), 'bad bytes': ('encoding', False)},
+             'a lock is read from a real file only, bounded, and the refusal never says the path', what='read')
+    copy = PL.parse(good)
+    c.eq(PL.below_floor(copy, copy), [], 'a copy at its own floor is not below it', what='floor equal')
+    repo_text = _pkg_lock_text(date='2027-01-10', edit=lambda ln: [ln.__setitem__(i, ln[i].replace('version=6.21.4', 'version=6.21.5').replace('/pypdf-6.21.4-', '/pypdf-6.21.5-')) if x.startswith('pkg name=pypdf ') else
+                                                                  ln.__setitem__(i, 'floor name=pypdf min=6.21.5') if x.startswith('floor name=pypdf ') else None for i, x in enumerate(ln)])
+    repo = PL.parse(repo_text)
+    c.eq((PL.below_floor(copy, repo), PL.below_floor(repo, copy)), (['pypdf'], []), 'the floor of the repository lock names the package of the copy that is under it (and an older repository lock names none)', what='floor')
+    gone = PL.parse(_pkg_lock_text(edit=lambda ln: None))
+    gone['packages'].pop('pypdf')
+    c.eq(PL.below_floor(gone, copy), ['pypdf'], 'a package the floor asks for and the copy does not have is under the floor', what='floor missing')
+    older = PL.parse(_pkg_lock_text(date='2026-11-01'))
+    c.eq((PL.newer(copy, repo), PL.newer(copy, copy), PL.newer(copy, older), PL.newer(copy, None), PL.newer(None, repo)), (True, False, False, False, False),
+         'the repository lock is newer only by a later date: equal, older or unreadable (None): nothing', what='newer')
+    c.ok(PL.folder_name(copy) != PL.folder_name(repo) and PL.folder_name(copy) == PL.folder_name(PL.parse(good)), '', 'the folder name follows the fingerprint: the same lock, the same folder', what='folder name')
+    tree = ast.parse((ROOT / 'tools' / 'pkg_lock.py').read_text(encoding='utf-8'))
+    mods = {n.names[0].name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import)} | {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    c.eq(sorted(mods), ['datetime', 'hashlib', 'os', 're', 'stat'], 'the module imports nothing else: no network, no process, no archive, none of the libraries it describes', what='imports')
+    pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
+    c.ok(re.search(r"\bpkg_lock\.py\b", pd.split('TOOLS = (', 1)[1].split(').split()', 1)[0]) is not None, '', 'a new tool module is in the delivery list of tools/ (TOOLS of publish_dist)', what='delivery')
+    c.ok(not (ROOT / 'tools' / 'python_package.lock').exists() and 'pkg_lock' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'lot 1 is not wired: no real lock yet (made at the release, with the yes of its maker) and nothing at start-up reads the module', what='not wired')
+
+
 
 @case('K1939', 'installer_bibliotheques ends without an alert when only the OPTIONAL group is missing (the OCR refused at its question or not offered on this Python: one neutral line, no « !! ATTENTION !! », code 0), keeps the alert when the PDF group fails, says before the first question what is downloaded and from where, tells the OCR question it is not needed to see the charts, and has a double-clickable twin for the Mac that keeps the questions',
       'K', tags=('launcher', 'delivery'),
