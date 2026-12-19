@@ -10225,6 +10225,63 @@ def k2126(c):
     c.ok(out['stuck']['asked'] <= 3 + 3 * 4, out['stuck']['asked'], '<= 15', 'the questions asked again are bounded')
 
 
+@case('K2127', 'A VAC and the VACH of the same aerodrome that draw the SAME circuit (the heliport chart recalls the aeroplane circuit) give ONE track: the track of the VACH that coincides once placed (same runway, same hand, within a distance bound tied to the two calages) with a track of the VAC is the recall and is not served; '
+      'a track of the VACH without a twin stays; with no VAC calibrated nothing is removed', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026, on essai ec9c7f95e9): « la double carte HVAC / VAC donne deux tracés … à toi de comprendre comment éviter le doublon d'affichage »; invented values")
+def k2127(c):
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    base = {'aerodrome': 'LFXA', 'title': 'AD 2 LFXA', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000, 'page': 1}
+    vac = {**base, 'sha256': 'a' * 64, 'genres': ['VAC'], 'georef': geo}
+    vach = {**base, 'sha256': 'b' * 64, 'genres': ['VACH'], 'georef': geo}
+    meta = lambda r, h, t: {'runways': [r], 'hands': [h], 'phase': 'unknown', 'aircraftTypes': [t], 'aircraftScope': 'explicit', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+    circuit = [[75, 345], [160, 440], [248, 535], [200, 300]]
+    near = [[x + 1, y + 1] for x, y in circuit]      # one point of the page, about 40 m on the ground: the recall of the same circuit, calage perfectible
+    other = [[20, 100], [60, 120], [90, 90]]      # another runway, other hand: a real heliport circuit
+    answers = {'a': [{'id': 'v1', 'segments': [circuit], 'meta': meta('21', 'MD', 'powered-aircraft')}],
+               'b': [{'id': 'h1', 'segments': [near], 'meta': meta('21', 'MD', 'helicopter')}, {'id': 'h2', 'segments': [other], 'meta': meta('03', 'MG', 'helicopter')}]}
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
+              "const ans=" + json.dumps(answers) + ";const run=async pages=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:ans[b.args.sha256[0]]};"
+              "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.id).sort()};};"
+              "const V=" + json.dumps(vac) + ",H=" + json.dumps(vach) + ";(async()=>{process.stdout.write(JSON.stringify({both:await run([V,H]),novac:await run([{...V,georef:null},H])}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    out = json.loads(run.stdout)
+    c.eq(out['both']['ids'], ['h2', 'v1'], 'the recall of the VACH (h1) is not served: only the circuit of the VAC and the heliport circuit without a twin', what='both')
+    c.eq(out['novac']['ids'], ['h1', 'h2'], 'with no VAC calibrated nothing is removed', what='novac')
+
+
+@case('K2128', 'A helicopter circuit of the VACH that lies on the same drawing as an aeroplane circuit of the VAC (same runway, same hand, same geometry) but carries ANOTHER height (a lower helicopter circuit) is NOT the recall: it stays; two heights that agree, or one missing, are not a contradiction (K2127)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026, on essai ec9c7f95e9): « la double carte HVAC / VAC donne deux tracés … à toi de comprendre comment éviter le doublon d'affichage »; invented values")
+def k2128(c):
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    base = {'aerodrome': 'LFXA', 'title': 'AD 2 LFXA', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000, 'page': 1}
+    vac = {**base, 'sha256': 'a' * 64, 'genres': ['VAC'], 'georef': geo}
+    vach = {**base, 'sha256': 'b' * 64, 'genres': ['VACH'], 'georef': geo}
+    meta = lambda r, h, t, ht: {'runways': [r], 'hands': [h], 'phase': 'unknown', 'aircraftTypes': [t], 'aircraftScope': 'explicit', 'closed': None, 'altitudeFt': None, 'heightFt': ht}
+    circuit = [[75, 345], [160, 440], [248, 535], [200, 300]]
+    near = [[x + 1, y + 1] for x, y in circuit]      # one point of the page, about 40 m on the ground: the recall of the same circuit, calage perfectible
+    other = [[20, 100], [60, 120], [90, 90]]      # another runway, other hand: a real heliport circuit
+    def answers(vh, hh):
+        return {'a': [{'id': 'v1', 'segments': [circuit], 'meta': meta('21', 'MD', 'powered-aircraft', vh)}], 'b': [{'id': 'h1', 'segments': [near], 'meta': meta('21', 'MD', 'helicopter', hh)}]}
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
+              "const run=async(pages,ans)=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:ans[b.args.sha256[0]]};"
+              "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.id).sort()};};"
+              "const V=" + json.dumps(vac) + ",H=" + json.dumps(vach) + ";(async()=>{const A=" + json.dumps({'differ': answers(1000, 500), 'same': answers(1000, 1000), 'unread': answers(1000, None)}) + ";process.stdout.write(JSON.stringify({differ:await run([V,H],A.differ),same:await run([V,H],A.same),unread:await run([V,H],A.unread)}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    out = json.loads(run.stdout)
+    c.eq(out['differ']['ids'], ['h1', 'v1'], 'two heights that differ (1000 against 500): another circuit on the same drawing, it stays', what='differ')
+    c.eq((out['same']['ids'], out['unread']['ids']), (['v1'], ['v1']), 'two heights that agree, or one that is not read: no contradiction, the recall goes', what='agree')
+
+
 @case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '
       'read and calibrated, give their original for each of their pages through `aero_charts.original` (what `chart-original` calls); the same bytes under two names of the manifest are served by the one that is on disk; '
       'a click forgets the questions of the charts already in flight (their answer is the one from before the copy)', 'K', tags=('chart-pages', 'aerodb'), static=True,

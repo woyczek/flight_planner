@@ -126,6 +126,57 @@
       90 ? p : null;
   }
 
+  // Le rappel d'une VACH (SOG-0961, l'utilisateur, 19 déc. 2026 : « la double carte HVAC / VAC donne deux tracés ») : la carte des hélistations reproduit parfois le tour de piste AVION de la VAC du
+  // même terrain. Une source par voilure : le tour avion vient de la VAC, la VACH n'apporte que ses propres tracés. Un tracé de VACH est le RAPPEL d'un tracé de la VAC (non servi à la Carte ; la
+  // fiche de Maintenance montre les deux cartes) quand, tous trois : une piste en commun ; la MÊME main, connue des deux côtés (une main absente d'un côté ne décide rien : on garde) ; des cotes (altitude, hauteur) qui ne se contredisent pas (deux cotes lues et différentes : un autre tour sur le même dessin, on garde) ; la géométrie
+  // placée coïncide dans les DEUX sens (distance moyenne des sommets d'un tracé à l'autre) sous une borne tenue de l'écart de calage des deux cartes. La VAC non lue, non calée ou jugée fausse
+  // n'a aucun tracé ici : rien n'est retiré. Aucune voilure n'est déduite du genre du fichier : seule la coïncidence retire un tracé.
+  const M_DEG = 111320, // mètres par degré de latitude (la longitude suit le cosinus de la latitude)
+    RECALL_MIN_M = 60, // un calage « perfectible » met deux dessins du même circuit à quelques dizaines de mètres, jamais à zéro
+    RECALL_MAX_M =
+    300, // au-delà, ce sont deux circuits (deux pistes voisines, deux mains) : le plafond garde le rappel d'avaler un vrai tracé d'hélicoptère
+    RECALL_RESIDUALS = 3, // la borne suit l'écart de calage (en mètres) des deux cartes, trois fois
+    slackM = g => {
+      const [a, b] = g.corners,
+        w = Math.abs(g.box[2] - g.box[0]) || 1;
+      return (Number.isFinite(g.residual) ? g.residual : 0) * Math.hypot((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) *
+        M_DEG / w;
+    },
+    flat = (t, lat) => t.segments.map(s => s.map(([x, y]) => [x * M_DEG * Math.cos(lat * Math.PI / 180), y * M_DEG])),
+    toLine = (q, a, b) => {
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        l2 = dx * dx + dy * dy,
+        u = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+      return Math.hypot(q[0] - a[0] - u * dx, q[1] - a[1] - u * dy);
+    },
+    toLines = (q, lines) => Math.min(...lines.map(l => l.length > 1 ? Math.min(...l.slice(1).map((b, i) => toLine(q, l[i], b))) : Math
+      .hypot(q[0] - l[0][0], q[1] - l[0][1]))),
+    meanTo = (from, to) => {
+      const pts = from.flat();
+      return pts.reduce((n, q) => n + toLines(q, to), 0) / pts.length;
+    };
+
+  function recall(traces, origin) {
+    const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1).filter(i => i >= 0);
+    return traces.filter((t, i) => {
+      const o = origin[i];
+      if (!o.vach || o.plan || !t.hand || !t.runways?.length) return true;
+      const lat = t.segments[0][0][1],
+        mine = flat(t, lat);
+      return !aero.some(j => {
+        const v = traces[j];
+        if (v.hand !== t.hand || !v.runways.some(r => t.runways.includes(r)) || ['altitudeFt', 'heightFt'].some(k => Number
+            .isInteger(v[k]) && Number.isInteger(t[k]) && v[k] !== t[k]))
+          return false; // deux cotes qui se contredisent : un autre tour sur le même dessin, pas un rappel
+        const bound = Math.min(RECALL_MAX_M, Math.max(RECALL_MIN_M, RECALL_RESIDUALS * Math.max(slackM(o.g), slackM(origin[j]
+            .g)))),
+          theirs = flat(v, lat);
+        return meanTo(mine, theirs) <= bound && meanTo(theirs, mine) <= bound;
+      });
+    });
+  }
+
   /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]], + ce que le lecteur a lu (maps.16) : hand (UNE seule, sinon null), runways, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
    *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre, ou de plus de 5 % de la boîte du calage, est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
   async function found(job, api, icao) {
@@ -151,6 +202,7 @@
       all = r.pages.filter(p => !p.drawing && vac(p)),
       pages = all.filter(p => p.tracks !== 'bad' && (placed(p.georef) || planOf(p))).slice(0, MAX_PAGES),
       traces = [],
+      origin = [], // de chaque tracé servi : la carte (VACH ou non), la feuille (plan ?) et le calage qui l'a placé, pour le rappel
       uncalibrated = [],
       seen = {
         pages: all.length,
@@ -198,6 +250,11 @@
         if (lost) seen.outside++;
         if (lost || traces.length >= MAX_FOUND) continue;
         if (inPlan) seen.plan++;
+        origin.push({
+          vach: !p.genres.includes('VAC') && p.genres.includes('VACH'),
+          plan: !!inPlan,
+          g
+        });
         traces.push({
           id: t.id,
           page: p.page,
@@ -213,9 +270,12 @@
         });
       }
     }
-    return traces.length ? {
+    const kept = recall(traces, origin);
+    if (kept.length < traces.length) seen.recall = traces.length - kept
+      .length; // absent = 0 : les réponses sans rappel gardent leurs entiers
+    return kept.length ? {
       state: 'ok',
-      traces,
+      traces: kept,
       seen,
       uncalibrated
     } : {
