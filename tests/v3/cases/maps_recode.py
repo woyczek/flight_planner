@@ -20194,3 +20194,83 @@ def k2055(c):
     c.eq(c.js(_K2055_SECTION), {'general': [general], 'rows': [['failed', failed]]}, 'a chart not read that no row says: the general sentence stays', what='partial')
     c.check_errors()
 
+
+@case('K2056', 'LFRN, state 5 on the REAL trial launcher (tools/launch.py on a free port, a throw-away data folder, no simulator, no network): an invented VAC of LFXA, '
+      'its page calibrated and the plan under its map a second sheet with no calibration; the tracks the reader kept on that page fall inside the plan — the real verbs '
+      '(base/charts page and candidates), the real aerodb.vacFound, and the card says « leur feuille n\'est pas calée » with the link on that sheet', 'K',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist, 19 Dec 2026 (BON of dad74fdff7): state 5 seen on the real trial launcher after the placement. Invented aerodrome, chart and tracks; '
+           'nothing read from the author\'s data, no request out')
+def k2056(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    from lib import aero_docs
+    from cases.chart_pages import Data, document, entry, raw, _mod, _MAPS16_META
+    from cases.planches import _trial_launcher, _tree, _seen
+    A = _mod()
+    import aero_chart_local as L
+    s = hashlib.sha256(b'K2056 VAC LFXA invented').hexdigest()
+    media = [0.0, 0.0, 420.0, 595.0]
+    # the page: calibrated by its graticule round LFXA; the plan: a second sheet of the same page (SOG-0947), its frame in points of the page (bl), no calibration
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': media,
+           'corners': [[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]}
+    base = dict(sha256=s, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', cycle='2026-11-26', bytes=1000)
+    rows = [entry(A, **base, georef=geo, confirmed=3), entry(A, **base, georef=None, drawing='plan', drawingBox=[40.0, 60.0, 380.0, 330.0], why='no-thresholds')]
+    # one track the reader kept on page 1, in ITS frame (from the top left): x 100–300, y 295–495, i.e. 100–300 from the bottom — inside the frame of the plan
+    track = ['LFXA:VAC:auto-p1-C1', [[[100.0, 295.0], [300.0, 295.0], [300.0, 495.0], [100.0, 495.0], [100.0, 295.0]]], dict(_MAPS16_META)]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, rows)))
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': s, 'size': 1000, 'mtime': 1}},
+                                  'read': {s: {'pages': 1, 'boxes': {'1': {'media': media, 'crop': media, 'rotate': 0}}, 'native': {}}}})
+        # no local file named (L1420: with one, the launcher reads the charts again by itself and answers « busy » meanwhile)
+        manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
+        c.ok(L.write_tracks(d.root, s, [{'page': 1, 'size': [420.0, 595.0]}], {1: [track]}), '', 'the track kept by the reader is written', what='tracks')
+        for path, value, policy in aero_docs(extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                                                    'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}}):
+            if policy == 'reference':
+                d.write_json(tuple(path.split('/')), value)
+        import aero_traces as AT
+        got = AT.candidates(d.root, s, 1)
+        c.eq([got.get('state'), len(got.get('traces') or [])], ['ok', 1], 'the verb of the launcher serves the kept track of page 1 (read before the launcher starts)', what=str(got)[:400])
+        before = _tree(td)
+        proc, port = _trial_launcher(data)
+        try:
+            c.page.set_viewport_size({'width': 390, 'height': 844})
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('maps', wait=False, docs=[['device/level.json', {'level': 3}, 'cache'], ['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']])
+            c.page.wait_for_timeout(6000)       # Clear-Site-Data of the launcher: the frame starts again against it
+            c.ready('maps')
+            c.js(_STATE_JS)
+            c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
+              return true }""")
+            _seen(c, "(f => !!f && f !== 'loading')(window.__mp.S.found?.get('LFXA'))", 'the answer of the real vacFound')
+            f = c.js("() => { const f = window.__mp.S.found.get('LFXA'); return { state: f.state, n: f.items.length, seen: f.seen, uncalibrated: f.uncalibrated } }")
+            c.eq([f['state'], f['n'], (f.get('seen') or {}).get('unplaced'), f.get('uncalibrated')], ['none', 0, 1, [{'sha256': s, 'page': 1, 'drawing': 'plan'}]],
+                 'the real path: one track read, inside the plan, not placed; the sheet named', what=str(f))
+            _seen(c, "document.querySelector('.mp-vfr-circ[data-circuit=found-cause]')", 'the cause line', timeout=10000)
+            c.eq(c.js(_K1928_LINE), [['nocal', 'Tracés trouvés sur la VAC, non dessinés : leur feuille n’est pas calée. Calez-la dans Maintenance › Cartes.',
+                                       _K1928_LINK + f'&sha={s}&drawing=plan']], 'state 5: « leur feuille n’est pas calée », the link on the plan sheet (page 1 is not written: charts_link.js)', what='card')
+            # the card, expanded and scrolled to the lines of the circuit (no basemap without network: the capture is the card's)
+            c.js("() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); return true }")
+            c.wait(600)
+            c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('.mp-vfr-circ')?.scrollIntoView({ block: 'start' }); return true }")
+            c.wait(500)
+            c.shot('K2056_etat5_vrai_lanceur_card_390.png')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+        local = os.path.join('data', 'local')
+        c.eq({k: v for k, v in _tree(td).items() if not k.startswith(local)}, {k: v for k, v in before.items() if not k.startswith(local)},
+             'nothing written in the folder of the trial outside data/local/')
