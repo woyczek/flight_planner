@@ -132,9 +132,10 @@ export const READ_ONLY_EXCLUDED = ['stats/output'];
 export const READ_ONLY_JOBS = new Set(LAUNCHER_READ_ONLY.filter(j => !READ_ONLY_EXCLUDED.includes(j)));
 export const BEFORE_MAX_MS = 4000;
 /** Les premiers relevés d'un travail suivi (ms), avant le pas régulier `poll` : un travail court ou servi par le cache du lanceur (un retour
- *  à un essai déjà calculé, en quelques dizaines de ms) est vu presque aussitôt, au lieu d'une seconde au moins ; un travail long ne coûte
- *  que ces quelques relevés de plus. */
-export const FIRST_POLLS_MS = [60, 120, 250, 500];
+ *  à un essai déjà calculé, en quelques dizaines de ms) est vu presque aussitôt, au lieu d'une seconde au moins ; dans la première seconde,
+ *  une fin est vue au plus 200 ms après elle (une lecture d'une fiche qui finit vers 700 ms était vue à 1,2 s, après la borne d'attente
+ *  de la fiche, 19 déc. 2026) ; un travail long ne coûte que ces quelques relevés de plus (des GET locaux de quelques ms). */
+export const FIRST_POLLS_MS = [50, 100, 100, 150, 150, 200, 200, 200, 250, 300];
 /** Après l'annulation d'un travail par la page : le temps le plus long qu'elle attend sa vraie fin (le moteur ne lit pas toujours l'annulation tout de suite). Au-delà, elle rend la main : le refus 409
  *  qui le cite redevient celui d'un autre travail. */
 export const CANCEL_END_MAX_MS = 10 * 1000;
