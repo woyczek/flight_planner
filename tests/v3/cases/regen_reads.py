@@ -2255,7 +2255,7 @@ def k1980(c):
                 sys.modules['pypdf'] = keep[0]
             guard.check_library, shutil.which, subprocess.run = keep[1], keep[2], keep[3]
     text = (ROOT / 'AircraftDB' / 'update_aircraft_db.py').read_text(encoding='utf-8')
-    c.ok('pdftotext' not in text.replace('`pdftotext`', '').replace('pdftotext (', '') or 'subprocess.run([exe' not in text, '', 'the script does not run a native pdftotext any more', what='no pdftotext')
+    c.ok('pdftotext' not in text.replace('`pdftotext`', '').replace('pdftotext (', '') or 'subprocess.run(' + '[exe' not in text, '', 'the script does not run a native pdftotext any more', what='no pdftotext')
 
 
 def _pkg_lock_text(date='2026-12-19', edit=None):
