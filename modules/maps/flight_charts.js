@@ -60,6 +60,9 @@ import {
   chartsAnchor
 } from './charts_link.js'; // SOG-0961 : le lien vers Maintenance › Cartes, une seule fonction pour la Carte
 import {
+  keptState
+} from '../../frame/lib/kept_charts.js'; // l'état d'une carte gardée non lue (lecture échouée, pas encore lue), les mots de Maintenance › Cartes
+import {
   isCode
 } from '../../frame/lib/adnames.js'; // le code d'un terrain, celui du champ commun : quatre signes, ou cinq pour une hélistation (LF418)
 
@@ -468,7 +471,10 @@ export async function foldData(A, side, icao, p, localP) {
     raw = local?.state === 'ok' && local.aerodromes?.[icao] === 'unread',
     named = k => new Set(Array.isArray(local?.[k]?.[icao]) ? local[k][icao] : []),
     todo = named('unreadAt'),
-    none = named('unreadable');
+    none = named('unreadable'),
+    // les cartes gardées non lues de CE terrain (chart_unread.js), chacune avec son état (l'ergonome, 19 déc. 2026)
+    kl = local?.state === 'ok' && Array.isArray(local.unread) ? local.unread.filter(e => e?.icao === icao) : [],
+    entryOf = r => kl.find(e => e.kind === r.kind || e.kind === sigOf(r.kind));
   for (const r of all) {
     // toutes les pages de sa carte écartées (« pas un plan », b4b62cc3d9) : « gardée sur ce poste » seul, ni « non calée » ni cause (l'ergonome, 17/12)
     const own = rowPages(pages, r);
@@ -477,11 +483,23 @@ export async function foldData(A, side, icao, p, localP) {
     // une carte qu'aucune lecture n'a prise : seulement si l'index ne la porte pas — une page de l'index ou une feuille calée, c'est une carte LUE (l'utilisateur,
     // 18/12, essai-train-22 : la VAC calée perdait « Superposer » sur un poste où deux lectures récentes avaient échoué, K1896)
     r.noread = !r.here && !r.lay && none.has(stemOf(r.url));
+    // gardée et non lue, la lecture échouée ou pas encore faite : la ligne dit SON état, en gris, avec les mots de keptState (Cartes, kept_charts.js)
+    const e = !r.here && !r.lay ? entryOf(r) : null;
+    r.keptSt = e && ['failed', 'no-library', 'unread'].includes(e.why) ? keptState({
+      why: e.why,
+      icao,
+      kind: e.kind,
+      ...(typeof e.reason === 'string' ? {
+        reason: e.reason
+      } : {})
+    }) : null;
   }
+  // « Cartes pas encore lues. » part quand chaque carte non lue du terrain dit son état sur sa ligne : deux mots pour un même état (l'ergonome, 19 déc. 2026, la règle de Cartes)
+  const told = kl.length > 0 && kl.every(e => all.some(r => !r.here && !r.lay && entryOf(r) === e && (r.keptSt || keptOf(r))));
   // « Lecture des cartes de ce poste en cours. » reste au niveau du terrain (l'ergonome, 17/12) : sur l'état brut, même quand une carte est déjà lue ; tant
   // qu'elle tourne, les lignes ne disent pas de cause (elle peut encore changer)
   const reading = raw && (await readP) === 'reading',
-    unread = raw && !some,
+    unread = raw && !some && !told,
     known = pages?.state === 'ok' && canLay() && !unread && !reading;
   // SOG-0843 lot B (l'ergonome, 14 déc.) : chaque carte d'approche sans « Superposer » dit SA cause sur sa ligne ; rien tant que le calage n'est pas connu (la
   // ligne du terrain le dit)
@@ -778,7 +796,10 @@ export function rowHtml(r, said = false, rep = null) {
       s: acr
     })) : why === 'failed' ?
     noCalHtml(sigOf(r.kind), r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(sigOf(r.kind), r.at, false, why) : '',
-    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : kept ?
+    // l'état d'une carte gardée non lue (keptState) : la phrase sans le nom de la carte, que la ligne porte déjà ; « calage en cours » quand le lanceur la lit
+    st = !whyHtml && kept !== 'reading' && r.keptSt ? tt(r.keptSt.line).replace(/^\{s\}[\s\u202f]*:\s*/, '').replace(/\.$/, '') : '',
+    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : st ?
+    `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}">${esc(st)}</span>` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),

@@ -15431,6 +15431,8 @@ def _d418(c, o):
       // LFRN (K2051): the charts of the workstation (chartsLocal: its `unread` list) and the address of the VAC (chartUrl), when the case gives them
       if ('local' in o) A.chartsLocal = async () => o.local;
       if ('url' in o) A.chartUrl = async p => p?.icao === 'LFXA' && p.kind === 'VAC' ? o.url : null;
+      // K2055: the index of the pages of a workstation with its launcher (chartPages; chartOriginal: « Superposer » possible), as the real one answers it
+      if ('pages' in o) { A.chartPages = async () => o.pages; A.chartOriginal ||= async () => null }
       const GEO = { '10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872] };
       A.runways = async icao => icao === 'LFXA' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
       // the runways the Map DRAWS (procs.js runwayArrows reads S.runways, read with the flight): those of the answer; `drawn: false` = the Map holds NO runway
@@ -20157,3 +20159,38 @@ def k2054(c):
     c.eq(up, [], 'the VFR heading never moves up once drawn (no gesture)', what=f'moves (ms, top, before): {up}; first {tops[:1]}')
     c.ok(bool(tops) and tops[0][0] < 1200, str(tops[:1]), 'the body comes within the bounded wait', what='body')
     c.check_errors()
+
+
+_K2055_SECTION = """() => { const sec = document.querySelector('[data-ad-charts]'); if (!sec) return null;
+  return { general: [...sec.querySelectorAll('[data-charts-unread]')].map(e => e.textContent.trim()),
+    rows: [...sec.querySelectorAll('li[data-chart-kind=VAC]')].map(li => [li.querySelector('.mp-fl-kept')?.dataset.chartKeptState || null,
+      li.querySelector('.mp-fl-kept')?.textContent.replace(/\\s+/g, ' ').trim() || null]) } }"""
+
+
+@case('K2055', 'The « Cartes » section of the aerodrome card: when each chart of the aerodrome not read says its state on its row (keptState: « lecture échouée » and its reason, '
+      '« pas encore lue »), the general « Cartes pas encore lues. » goes — two words for one state; the row says it in grey under its title, as it says « gardée sur ce poste, non calée »',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist, 19 Dec 2026 (on the capture of K2053): « Cartes pas encore lues » under « lecture échouée » are two words for one state; the rule of Cartes: the general '
+           'sentence goes when each chart not read says its state')
+def k2055(c):
+    W = {'fr': ('lecture échouée, lecture trop longue', 'pas encore lue', 'Cartes pas encore lues.'),
+         'en': ('reading failed, reading took too long', 'not read yet', 'Charts not read yet.')}.get(c.lang)
+    if W is None:
+        return
+    failed, unread, general = W
+    row = lambda why, **k: {'state': 'ok', 'vac': 3, 'aerodromes': {'LFXA': 'unread'}, 'reading': False,
+                            'unread': [dict({'icao': 'LFXA', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': why}, **k)]}
+    o = {'real_found': True, 'url': _K2051_URL, 'pages': {'state': 'ok', 'pages': []}}
+    _d418(c, {**o, 'local': row('failed', reason='timeout')})
+    c.eq(c.js(_K2055_SECTION), {'general': [], 'rows': [['failed', failed]]},
+         'reading failed: the row says it in grey, the general sentence is gone (red before: « Cartes pas encore lues. » and no state on the row)', what='failed')
+    if c.lang == 'fr' and c.width < 1000:
+        _d418_shots(c, 'K2055_lecture_echouee')
+    _d418(c, {**o, 'local': row('unread')})
+    c.eq(c.js(_K2055_SECTION), {'general': [], 'rows': [['unread', unread]]}, 'not read yet: the row says it, no general sentence', what='unread')
+    # a chart of the aerodrome not read that no row shows (an ADC the section does not list): the general sentence stays, it is the only one to say it
+    _d418(c, {**o, 'local': dict(row('failed', reason='timeout'), unread=[{'icao': 'LFXA', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': 'failed', 'reason': 'timeout'},
+                                                                           {'icao': 'LFXA', 'kind': 'ZZZ', 'cycle': '2026-11-26', 'why': 'unread'}])})
+    c.eq(c.js(_K2055_SECTION), {'general': [general], 'rows': [['failed', failed]]}, 'a chart not read that no row says: the general sentence stays', what='partial')
+    c.check_errors()
+

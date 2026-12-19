@@ -1689,6 +1689,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Carte, section « Cartes » d'un terrain : une carte gardée et non lue dit son état sous son titre, en gris (« lecture échouée » et sa raison, « pas encore lue »), et « Cartes pas encore lues. » n'est plus écrit quand chaque carte non lue le dit ainsi : un seul mot pour un même état.
 - Carte, fiche d'un terrain : la ligne du tour de piste n'est plus peinte puis retirée à l'ouverture (« non lu » une demi-seconde) ; elle vient avec le corps de la fiche, et rien de ce qui est affiché ne remonte sans un geste.
 - Carte, fiche d'un terrain : une VAC gardée et non lue dit, sur la ligne du tour de piste, son état, sa cause et son geste, comme Maintenance › Cartes : « lecture échouée » et sa raison avec « Réessayer », « pas encore lue » avec « Lire cette carte », ou la lecture des PDF absente du lanceur et ce qu'il faut faire.
 - Carte, fiche d'un terrain : la section « Cartes » ne redemande plus l'état des cartes du poste qu'elle a déjà (AeroDB 785f09c2cf) : une lecture de moins avant qu'elle paraisse.
