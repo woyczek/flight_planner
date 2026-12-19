@@ -9394,7 +9394,7 @@ def k1989(c):
               "out.of=U.of({unread:[ok,{...ok,why:'later'},{...ok,icao:'lfzz'},{...ok,extra:1},{...ok,cycle:'26-11'},{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'unread'},'x',null,{...ok,kind:'../x'}],unreadCut:3});"
               "out.none=[U.of({}),U.of(null),U.of({unread:'x',unreadCut:-1}),U.of({unread:[],unreadCut:1.5})];"
               "out.many=U.of({unread:Array.from({length:2500},()=>ok)}).unread.length;"
-              "sl=async()=>{out.slept=(out.slept||0)+1};out.retry=[await U.retry('no-launcher'),await U.retry('paired'),await U.retry(async b=>{out.body=b;return {ok:true,added:2,failed:1}},undefined,sl),await U.retry(async()=>({ok:false,reason:'busy'}),undefined,sl),"
+              "sl=async()=>{out.slept=(out.slept||0)+1};out.retry=[await U.retry('no-launcher'),await U.retry('paired'),await U.retry(async b=>{out.body=b;return {ok:true,added:2,failed:1}},undefined,sl),await U.retry(async()=>({ok:false,reason:'busy'}),{signal:{get aborted(){return (out.slept||0)>=3}}},sl),"
               "await U.retry(async()=>({ok:false,reason:'merge-pending'}),undefined,sl),await U.retry(async()=>{throw new Error('x')},undefined,sl),await U.retry(async()=>null,undefined,sl)];"
               "process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -9404,9 +9404,9 @@ def k1989(c):
          'the page rebuilds each line: an unknown cause (« later » no longer exists), a lower-case aerodrome, a field more, a cycle or a kind out of form, a string or a null: dropped, never guessed', what='of')
     c.eq(o['none'], [{'unread': [], 'unreadCut': 0}] * 3 + [{'unread': [], 'unreadCut': 0}], 'a launcher that says nothing, or something out of form: an empty list and 0', what='none')
     c.eq(o['many'], 2000, 'at most 2000 lines', what='bound')
-    c.eq((o['retry'], o['body']), ([{'state': 'no-launcher'}, {'state': 'paired'}, {'state': 'ok', 'added': 2, 'failed': 1}, {'state': 'busy'}, {'state': 'refused', 'reason': 'merge-pending'}, {'state': 'unavailable'}, {'state': 'unavailable'}],
+    c.eq((o['retry'], o['body']), ([{'state': 'no-launcher'}, {'state': 'paired'}, {'state': 'ok', 'added': 2, 'failed': 1}, {'state': 'aborted'}, {'state': 'refused', 'reason': 'merge-pending'}, {'state': 'unavailable'}, {'state': 'unavailable'}],
                                      {'set': 'base', 'verb': 'charts-build', 'args': {'kept': True, 'again': True}}),
-         '`chartsRetry`: the job of the clicks `base/charts-build { kept: true, again: true }`; no launcher / paired said; a launcher busy waits its turn (8 tries) before `busy`, a refusal its reason; an error or no answer `unavailable`', what='retry')
+         '`chartsRetry`: the job of the clicks `base/charts-build { kept: true, again: true }`; no launcher / paired said; a launcher busy is waited for until the page lets go (`aborted`, said to nobody), a refusal its reason; an error or no answer `unavailable`', what='retry')
 
 
 @case('K2002', 'A chart read WITHOUT the box of its pages is read again when it is opened again (the relay and the ergonomist, 19 Dec 2026: « non calée, pas mesurée » — a page without a box cannot be calibrated by hand): every read keeps the box of EACH page '
@@ -9647,6 +9647,9 @@ def k2019(c):
         c.skip('node is not here')
     script = ("global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;(async()=>{const out={};const sha='ab'.repeat(32);let n=0;"
               "out.sha=await U.retry(async b=>{out.body=b;n++;return n<3?{ok:false,reason:'busy'}:{ok:true,added:1,failed:1,reason:'unreadable'}},{sha256:sha},async()=>{out.waited=(out.waited||0)+1});"
+              "const gate=[];const never=()=>new Promise(r=>gate.push(r));const shas=[1,2,3,4,5].map(i=>String(i).repeat(64));const held=shas.slice(0,4).map(h=>U.retry(async()=>never(),{sha256:h},async()=>{}));"
+              "const same=U.retry(async()=>never(),{sha256:shas[0]},async()=>{});out.same=same===held[0]||(await Promise.race([same,Promise.resolve('p')]))==='p';out.fifth=await U.retry(async()=>({ok:true}),{sha256:shas[4]},async()=>{});"
+              "gate.forEach(r=>r({ok:true,added:0,failed:0}));await Promise.all(held);out.freed=await U.retry(async()=>({ok:true,added:0,failed:0}),{sha256:shas[4]},async()=>{});"
               "out.bad=[await U.retry(async()=>({ok:true}),{sha256:'AB'.repeat(32)}),await U.retry(async()=>({ok:true}),{sha256:5})];"
               "out.reason=await U.retry(async()=>({ok:true,added:0,failed:1,reason:'<b>x</b>'}),{},async()=>{});"
               "out.of=U.of({unread:[{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'failed',reason:'unreadable'},{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'failed',reason:'a text'},{icao:'LFZZ',kind:'VAC',cycle:'2026-11-26',why:'unread',reason:'unreadable'}]});"
@@ -9655,6 +9658,43 @@ def k2019(c):
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     o = json.loads(run.stdout)
     c.eq((o['sha'], o['waited'], o['body']['args']), ({'state': 'ok', 'added': 1, 'failed': 1, 'reason': 'unreadable'}, 2, {'kept': True, 'again': 'ab' * 32}),
-         'the gesture of one chart waits its turn behind a work of the background (two answers `busy`, then it reads) and says the reason of a failure', what='wait')
+         'the gesture of one chart waits its turn behind a work of the launcher (two answers `busy`, then it reads), without any limit of time, and says the reason of a failure', what='wait')
+    c.eq((o['same'], o['fifth'], o['freed']['state']), (True, {'state': 'busy'}, 'ok'), 'one request in flight per chart (the same promise), four at most for the page: the fifth is `busy` without waiting, and the place is given back when they end', what='bounds')
     c.eq((o['bad'], o['reason']), ([{'state': 'refused', 'reason': 'bad-sha'}] * 2, {'state': 'ok', 'added': 0, 'failed': 1}), 'a sha out of form is refused before it is sent; a reason out of the closed list is dropped, never written', what='bad')
     c.eq(o['of']['unread'], [{'icao': 'LFZZ', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': 'failed', 'reason': 'unreadable'}], '`reason` only on a `failed` line, only a word of the closed list', what='of')
+
+
+@case('K2021', 'A click is never given up behind another work of the launcher (the ergonomist, 19 Dec 2026): the thread that reads the charts opened asks again, without a limit of tries (it gave up in silence after 60 refusals, 15 minutes), '
+      'every 5 seconds, and ends when the chart is read', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026): an individual gesture is not refused behind a background work; invented data")
+def k2021(c):
+    _mod()
+    import chart_keep as K
+    d = Data()
+    try:
+        d.write_json(('local', 'charts', 'opened.json'), {'schema': 1, 'files': ['vac/2026-11-26/AD-2.LFXB.pdf'], 'failed': {}})
+        d.write_json(('proc', '2026-11-26', 'LFXB.json'), {'charts': {}})
+        d.write_bytes(('local', 'vac', '2026-11-26', 'AD-2.LFXB.pdf'), b'%PDF-1.4 invented LFXB')
+        calls, naps = [], []
+
+        class Jobs:
+            def start(self, set_, verb, args, **kw):
+                calls.append(1)
+                if len(calls) <= 200:
+                    return {'ok': False, 'reason': 'busy'}
+                d.write_bytes(('local', 'vac', '2026-11-26', 'AD-2.LFXB.pdf'), b'')      # whatever: the thread ends when nothing is left unread (stubbed below)
+                return {'ok': True, 'job': 'j'}
+
+            def view(self, id_):
+                return {'state': 'done', 'result': {'reason': 'read-failed'}}
+        real = K.unread
+        K.unread = lambda data, today=None: ['vac/2026-11-26/AD-2.LFXB.pdf'] if len(calls) <= 200 else []
+        try:
+            K._QUEUE['thread'] = None
+            K._run(d.root, lambda: Jobs(), naps.append)
+        finally:
+            K.unread = real
+            K._QUEUE['thread'] = None
+        c.eq((len(calls), set(naps)), (201, {5}), 'two hundred refusals behind another work (more than the 60 of the old bound): the thread asks again every 5 s, and reads when the place is free (red before: gave up after 60, in silence)', what='waits')
+    finally:
+        d.close()

@@ -9,10 +9,12 @@
     return;
   const WHY = ['reading', 'no-library', 'failed', 'unread'],
     REASONS = ['unreadable', 'timeout', 'output', 'path', 'unknown'], // frame/lib/pdf_cause.js REASONS
-    TRIES = 8,
     WAIT_MS =
-    2500, // un geste attend son tour derrière un travail de fond : au plus TRIES x WAIT_MS, jamais refusé sur l'instant (la règle du 16 déc.)
+    2500, // un geste attend son tour derrière un travail du lanceur tant que la page est ouverte : le lanceur est interrogé de nouveau toutes les 2,5 s, la même demande, sans limite de durée
     MAX = 2000,
+    PAGE_MAX =
+    4, // les gestes de relecture en cours ou en attente pour TOUTE la page (Sécurisation, 19 déc. 2026) ; au-delà, `busy` sans attendre
+    flying = new Map(), // une demande en vol, et une attente, par carte (sha256) ; `all` : le geste sans carte
     plain = v => !!v && typeof v === 'object' && !Array.isArray(v),
     line = x => plain(x) && Object.keys(x).length === (x.reason === undefined ? 4 : 5) && /^[A-Z0-9]{4,5}$/.test(x.icao) && /^[A-Z]{2,6}$/
     .test(x.kind) && /^\d{4}-\d{2}-\d{2}$/.test(x.cycle) &&
@@ -33,13 +35,24 @@
   });
 
   /** Le geste « relire » : le travail `base/charts-build { kept: true, again }` (le même que celui d'un clic, sans l'adresse). `job` : le travail du lanceur de CE poste, ou ce qui l'empêche.
-   *  `o.sha256` : relire CETTE carte (une page de « Planches » ouverte, sa boîte manquante) ; sans lui : les cartes ouvertes non lues, leurs échecs oubliés. Le geste attend son tour derrière un travail de fond
-   *  (`busy` n'est rendu qu'après TRIES essais) ; `sleep` (les essais) remplace l'attente.
-   *  → { state: 'ok', added, failed, reason? } (la lecture est finie : `reason`, un mot de pdf_cause.js, quand une carte a échoué) | { state: 'busy' } | { state: 'refused', reason } | { state: 'no-launcher' | 'paired' | 'unavailable' }. */
-  async function retry(job, o, sleep = ms => new Promise(ok => setTimeout(ok, ms))) {
-    if (typeof job === 'string') return {
+   *  `o.sha256` : relire CETTE carte (une page de « Planches » ouverte, sa boîte manquante) ; sans lui : les cartes ouvertes non lues, leurs échecs oubliés. Le geste ATTEND son tour derrière un travail du lanceur, sans limite de durée (jamais refusé :
+   *  la règle du 16 déc.), jusqu'à ce que `o.signal` (AbortSignal) soit levé : la demande tombe alors sans rien dire (`aborted`) ; une seule demande en vol par carte (la même promesse est rendue), PAGE_MAX au plus pour la page, et on ne répète que sur le refus fermé `busy`, 2,5 s au moins entre deux demandes. `sleep` (les essais) remplace l'attente.
+   *  → { state: 'ok', added, failed, reason? } (la lecture est finie : `reason`, un mot de pdf_cause.js, quand une carte a échoué) | { state: 'aborted' } | { state: 'busy' } (déjà PAGE_MAX gestes de relecture sur la page : pas d'attente de plus) | { state: 'refused', reason } | { state: 'no-launcher' | 'paired' | 'unavailable' }. */
+  function retry(job, o, sleep = ms => new Promise(ok => setTimeout(ok, ms))) {
+    if (typeof job === 'string') return Promise.resolve({
       state: job
-    };
+    });
+    const key = o?.sha256 === undefined ? 'all' : o.sha256;
+    if (flying.has(key)) return flying.get(key); // la même carte : la même demande, jamais une seconde
+    if (flying.size >= PAGE_MAX) return Promise.resolve({
+      state: 'busy'
+    });
+    const p = run(job, o, sleep).finally(() => flying.delete(key));
+    flying.set(key, p);
+    return p;
+  }
+
+  async function run(job, o, sleep) {
     const sha = o?.sha256;
     if (sha !== undefined && !(typeof sha === 'string' && /^[0-9a-f]{64}$/.test(sha))) return {
       state: 'refused',
@@ -53,7 +66,10 @@
         again: sha === undefined ? true : sha
       }
     };
-    for (let n = 1;; n++) {
+    for (;;) {
+      if (o?.signal?.aborted) return {
+        state: 'aborted'
+      };
       let r;
       try {
         r = await job(body);
@@ -76,9 +92,6 @@
       if (r.reason !== 'busy') return {
         state: 'refused',
         reason: typeof r.reason === 'string' ? r.reason.slice(0, 40) : 'unknown'
-      };
-      if (n >= TRIES) return {
-        state: 'busy'
       };
       await sleep(WAIT_MS);
     }
