@@ -148,10 +148,13 @@ export function showTip(tip, box, x, y, html) {
 export function linger(k) {
   const tip = k === 'map' ? S.tipEl : S.ptipEl;
   if (tip.hidden || !tip.classList.contains('mp-hover') || S.linger?.[k]) return;
-  (S.linger ||= {})[k] = setTimeout(() => {
-    if (!S) return;
-    S.linger[k] = 0;
-    if (tip.classList.contains('mp-hover')) tip.hidden = true;
+  // l'état et sa table d'attente sont ceux du moment où l'infobulle est quittée : la Carte remontée entre-temps (un état neuf, sans S.linger) ne reçoit rien (le relais,
+  // 19 déc. 2026 : TypeError « setting 'prof' » dans ce minuteur, sur son Chrome)
+  const me = S,
+    wait = (S.linger ||= {});
+  wait[k] = setTimeout(() => {
+    wait[k] = 0;
+    if (S === me && tip.classList.contains('mp-hover')) tip.hidden = true;
   }, 5000);
 }
 /** Survol repris : l'attente de 5 s est annulée. */

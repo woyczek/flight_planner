@@ -1674,6 +1674,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Carte : une infobulle quittée juste avant que la Carte se remonte ne lève plus d'erreur (« Cannot set properties of undefined ») au bout de ses 5 s.
 - Carte, cartes du vol : plus aucun renvoi à « Lire les cartes ». La cause « absente, lancez « Lire les cartes » » (lecteurs anciens) et la marque « gardée sur ce poste : elle sera lue par « Lire les cartes » » sont retirées des quatre langues et de l'aide ; une carte ouverte est toujours lue tout de suite (AeroDB e7245973e0) : la cause d'absence est « ouvrez-la, le lanceur la garde et la lit », une carte encore à lire dit « gardée sur ce poste, calage en cours » jusqu'à sa lecture, sans abandon après deux minutes.
 - Carte, fiche d'un terrain : « Tracés trouvés sur la VAC, non dessinés : leur feuille n'est pas calée » ne se dit plus quand aucun tracé n'a été lu (une page sans calage n'est jamais lue) ; « fichier d'extraction pas encore déposé dans Données » retiré des quatre langues : sans fichier, la ligne est celle de la VAC (« Tour de piste non lu pour ce terrain »).
 - Carte : la réponse d'une lecture par terrain (tracés relus, tracés trouvés, VAC lue, pistes, état des cartes, tour écrit) ne va plus qu'au cache de SA demande ; un cache oublié entre-temps ne fait plus d'erreur « null » (K2009 intermittent).

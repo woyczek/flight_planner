@@ -19984,3 +19984,21 @@ def k2024(c):
     c.eq([w for w in ('Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas', 'later:', 'laterRead') if w in causes], [],
          'no cause sentence names « Lire les cartes », in no language; no key later / laterRead (red before: all six)', what='texts')
 
+
+@case('K2050', 'A tooltip left (linger: it stays 5 s, then goes) while the Map is mounted again: the timer of the old state writes nothing in the new one, which has no '
+      'table of waits — no « Cannot set properties of undefined », and the new state keeps no wait', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The relay, 19 Dec 2026, measured in the user\'s Chrome on v3 0aeb9c8554: TypeError « Cannot set properties of undefined (setting \'prof\') » at '
+           'modules/maps/tips.js:153, in the setTimeout of linger(), the state replaced in between; the guard « if (!S) return; » was not enough')
+def k2050(c):
+    c.open('maps', flight=True, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    got = c.js("""async () => { const M = await import('/modules/maps/state.js'), T = await import('/modules/maps/tips.js'), old = M.S;
+      for (const [k, el] of [['map', old.tipEl], ['prof', old.ptipEl]]) { if (!el) return 'no ' + k; el.hidden = false; el.classList.add('mp-hover'); T.linger(k) }
+      const waits = Object.keys(old.linger || {}).filter(k => old.linger[k]);
+      M.setS({ ...old, linger: undefined });   // the Map mounted again: a fresh state, without the table of waits
+      return waits }""")
+    c.eq(got, ['map', 'prof'], 'both tooltips left: two waits of 5 s', what='waits')
+    c.wait(5600)
+    c.eq(c.js("async () => { const M = await import('/modules/maps/state.js'); return M.S?.linger ?? null }"), None,
+         'the new state got no wait from the old timers (red before: TypeError in the timer)', what='new state')
+    c.check_errors()
