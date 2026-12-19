@@ -109,8 +109,8 @@ export function adChartsEvents() {
         e.preventDefault();
         return subTap(sub.dataset.subTap, redraw);
       }
-      if (e.target.closest('[data-ad-charts]') && openTap(e, redraw))
-        return; // SOG-0903 : le titre d'une carte : le lanceur la garde et l'onglet s'ouvre sur sa copie
+      if (e.target.closest('[data-ad-charts], [data-circuit-open]') && openTap(e, redraw))
+        return; // SOG-0903 : le titre d'une carte : le lanceur la garde et l'onglet s'ouvre sur sa copie ; « Consultez la VAC » de la ligne du tour de piste, le même geste (LFRN)
       const b = e.target.closest('[data-ad-charts] [data-lay]');
       if (b) layTap(b.dataset.lay, adChartRows(), redraw);
     };

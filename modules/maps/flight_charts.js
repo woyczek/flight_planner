@@ -806,6 +806,8 @@ export function openTap(e, done) {
   p.then(r => {
     if (S !== me || r?.via !== 'launcher') return;
     (S.chKept ??= new Map()).set(url, r.kept || 'kept');
+    // LFRN : la ligne du tour de piste du terrain se relit (« calage en cours », puis ses mains une fois lue)
+    if (isCode(a.dataset.icao || '')) import('./circuits.js').then(m => S === me && m.circuitsForget(a.dataset.icao));
     done?.();
     if (r.kept === 'reading') awaitRead(me, A, url, done, a.dataset.icao);
   }, () => {});
@@ -829,6 +831,8 @@ async function awaitRead(me, A, url, done, at = '') {
   }
   if (S !== me || !read) return;
   S.chKept.set(url, 'kept');
+  import('./circuits.js').then(m => S === me && m.circuitsForget(
+    icao)); // LFRN : les mains et les tracés trouvés de la VAC lue, sans autre geste
   S.chStamp = (S.chStamp || 0) + 1; // la clé des blocs change : ils relisent l'index, la carte vient d'y entrer
   done?.();
 }

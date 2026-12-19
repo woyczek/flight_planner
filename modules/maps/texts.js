@@ -1476,6 +1476,18 @@ export const TX = {
     'Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.',
     'Circuito de tránsito no leído para este aeródromo. Consulte la VAC.'
   ],
+  // LFRN (l'ergonome, 19 déc. 2026) : la VAC gardée sur ce poste, que le lanceur lit en ce moment (circuitUnread et flChartReading) ; la VAC lue sans main trouvée (ou une mise
+  // en page du tour non reconnue) — le mot de la main est celui de l'écran (circuitReadNoHand), « Consultez la VAC » en lien
+  circuitVacReading: ['Tour de piste non lu pour ce terrain : VAC gardée sur ce poste, calage en cours.',
+    'Traffic circuit not read for this aerodrome: VAC kept on this workstation, calibration under way.',
+    'Platzrunde für diesen Flugplatz nicht gelesen: VAC auf diesem Rechner gespeichert, Einpassung läuft.',
+    'Circuito de tránsito no leído para este aeródromo: VAC guardada en este equipo, calibrando.'
+  ],
+  circuitNoHand: ['Main du tour de piste non trouvée sur la VAC de ce terrain. Consultez la VAC.',
+    'Traffic circuit hand not found on the VAC of this aerodrome. Check the VAC.',
+    'Richtung der Platzrunde auf der VAC dieses Flugplatzes nicht gefunden. Sehen Sie in der VAC nach.',
+    'Mano del circuito de tránsito no encontrada en la VAC de este aeródromo. Consulte la VAC.'
+  ],
   // SOG-0855 (table A (b), mots de l'ergonome 09/12) : la cause dite quand le tour n'est pas lu (traduite le 14/12, sur son accord)
   circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.',
     'Traffic circuit not read: no launcher on this device. Check the VAC.',

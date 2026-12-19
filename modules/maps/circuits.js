@@ -465,6 +465,8 @@ function foundCauseLine(icao) {
  *  encore lus, ou, sans tracé relu, les tracés trouvés pas encore lus (une redemande d'un état raté n'est pas attendue). La fiche les attend comme sa section (SOG-0945 :
  *  au plus 1 s, rien ne bouge après la première peinture). */
 export function foundWaiting(icao) {
+  if (S.circForgot?.has(icao))
+    return false; // la fiche déjà peinte, ses réponses redemandées après un clic (circuitsForget) : elle ne se replie pas sur sa tête
   const tr = S.traces?.get(icao);
   if (tr === undefined || tr === 'loading') return true;
   if (tracesOf(icao).length) return false;
@@ -626,6 +628,56 @@ function loadChartState(icao) {
     m.set(icao, v);
     if (v.none && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
   });
+}
+/** LFRN (l'ergonome, 19 déc. 2026 : « jamais rien », une ligne qui dit ce qui manque et le geste) : la VAC d'UN terrain sur CE poste, pour la ligne du tour de piste quand
+ *  rien n'est dessiné — { local (le lanceur a répondu : la ligne est due), url (l'adresse de la VAC, chartUrl, ou ''), why } ; why : celui de la liste `unread` d'AeroDB
+ *  (chart_unread.js : 'reading', 'failed', 'no-library', 'unread'), ou 'absent' (aucune ligne : pas sur ce poste, ou lue). Une lecture par montage, la fiche rafraîchie à
+ *  l'arrivée ; circuitsForget la redemande après un clic. null tant qu'elle n'a pas répondu. */
+function loadVacDoc(icao) {
+  if (!isCode(icao)) return null;
+  S.vacDoc ||= new Map();
+  if (!S.vacDoc.has(icao)) {
+    S.vacDoc.set(icao, 'loading');
+    const me = S,
+      m = S.vacDoc, // comme loadTraces
+      A = S.ctx?.aerodb,
+      ask = f => Promise.resolve().then(f).catch(() => null);
+    Promise.all([ask(() => typeof A?.chartsLocal === 'function' ? A.chartsLocal() : null), ask(() => typeof A?.chartUrl === 'function' ? A
+      .chartUrl({
+        icao,
+        kind: 'VAC'
+      }) : null)]).then(([l, u]) => {
+      if (S !== me || S.vacDoc !== m) return;
+      const row = l?.state === 'ok' && Array.isArray(l.unread) ? l.unread.find(x => x?.icao === icao && x.kind === 'VAC') : null;
+      m.set(icao, {
+        local: l?.state === 'ok',
+        url: typeof u === 'string' && /^https?:\/\//.test(u) ? u : '',
+        why: ['reading', 'failed', 'no-library', 'unread'].includes(row?.why) ? row.why : 'absent'
+      });
+      if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());
+    });
+  }
+  const d = S.vacDoc.get(icao);
+  return d === 'loading' ? null : d;
+}
+/** LFRN (l'ergonome, 19 déc. 2026 : les mains et les tracés trouvés se dessinent dès le clic) : une VAC ouverte par le lanceur (gardée, puis lue) — les réponses gardées du
+ *  terrain sont oubliées (mains, tracés relus et trouvés, état des cartes, la VAC du poste) : la Carte les redemande, se redessine, et la fiche épinglée se relit. */
+export function circuitsForget(icao) {
+  if (!S || !isCode(icao)) return;
+  for (const m of [S.vacCirc, S.vacCircAt, S.found, S.traces, S.chartStates, S.vacDoc]) m?.delete(icao);
+  (S.circForgot ||= new Set()).add(icao);
+  schedule();
+  const me = S;
+  if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());
+}
+/** Une ligne du tour de piste dont la fin « Consultez la VAC. » est le LIEN qui ouvre la VAC par le lanceur (le geste du titre de la VAC dans « Cartes » : gardée, lue, calée ;
+ *  ad_charts.js le délègue à openTap) ; le texte nu sans adresse. */
+function vacOpenLine(key, why, url, icao) {
+  const text = tt(key),
+    check = tt(TX.circuitVacCheck),
+    go = check.replace(/\.$/, '');
+  const body = url && text.endsWith(check) ? `${esc(text.slice(0, -check.length))}<a class="mp-fl-open" href="${esc(url)}" data-icao="${esc(icao)}" data-circuit-open target="_blank" rel="noopener noreferrer">${esc(go)}</a>.` : esc(text);
+  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${body}</p>`;
 }
 /** La piste choisie pour le vol sur ce terrain (départ ou arrivée, choisie dans Carburant), sans « RW » ; '' sans elle. */
 function flightRunway(icao) {
@@ -990,9 +1042,23 @@ function circuitLines(icao, vac) {
   // tracés, la phrase de la VAC le dit déjà (vfrLabel, « à vérifier ») : pas de seconde phrase
   if (V.found.length) return V.vac.length ? vacLine(V.vac, V.validated) : '';
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
-  if (!vac && !V.vac.length && !V.newer) return ''; // la VAC lue par un lecteur plus récent se dit, même sans la compilation de la carte
+  // LFRN (l'ergonome, 19 déc. 2026) : la ligne est due dès que le lanceur répond, même sans la compilation VFR de la carte (vfrOf) ; sinon la VAC lue par un lecteur plus récent
+  // se dit seule
+  const doc = loadVacDoc(icao),
+    lv = S.vacCirc?.get(icao);
+  if (!vac && !V.vac.length && !V.newer && !doc?.local) return '';
   const list = V.xml;
   if (!list.length && V.vac.length) return vacLine(V.vac, V.validated);
+  if (!list.length && !V.newer && doc?.local) {
+    // des tracés trouvés non dessinés ont leur ligne (foundCauseLine) : une seule ligne par état
+    if (['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
+    // la VAC lue, aucune main trouvée (toutes ses pistes « non lu », ou une mise en page du tour non reconnue : unsupported-circuit-layout) : le constat et la VAC
+    if (lv && lv !== 'loading') return vacOpenLine(TX.circuitNoHand, 'nohand', doc.url, icao);
+    // gardée, lue en ce moment par le lanceur
+    if (doc.why === 'reading') return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="reading">${esc(tt(TX.circuitVacReading))}</p>`;
+    // pas sur ce poste (ou pas encore lue) : l'ouvrir la garde, la lit et la cale
+    return vacOpenLine(TX.circuitUnread, doc.why === 'absent' ? 'unread' : doc.why, doc.url, icao);
+  }
   if (!list.length) {
     // la VAC lue par un lecteur plus récent que la suite : dit tel quel, avant les causes du fichier d'extraction, jamais « non lu » (l'ergonome, 14 déc. 2026)
     const why = V.newer ? 'newer' : ['nolauncher', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale

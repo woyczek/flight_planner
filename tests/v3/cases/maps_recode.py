@@ -15428,12 +15428,15 @@ def _d418(c, o):
           && b.args?.icao === 'LFXA' ? o.vac.answer : { ok: false, reason: 'unreadable' }), String(icao || '').trim().toUpperCase(), {}, A.runways) };
       else A.vacCircuits = async icao => icao === 'LFXA' && o.vac ? o.vac : { state: 'not-read' };
       A.chartState = async icao => icao === 'LFXA' && o.chart ? o.chart : { verdict: 'unknown', why: [] };
+      // LFRN (K2051): the charts of the workstation (chartsLocal: its `unread` list) and the address of the VAC (chartUrl), when the case gives them
+      if ('local' in o) A.chartsLocal = async () => o.local;
+      if ('url' in o) A.chartUrl = async p => p?.icao === 'LFXA' && p.kind === 'VAC' ? o.url : null;
       const GEO = { '10': [46.4031, -0.7222], '28': [46.3961, -0.6772], '14': [46.4131, -0.7122], '32': [46.3881, -0.6872], '05': [46.3931, -0.7122], '23': [46.4081, -0.6872] };
       A.runways = async icao => icao === 'LFXA' ? (o.runways || Object.keys(GEO)).map(id => ({ id, lat: GEO[id][0], lon: GEO[id][1], approx: false })) : [];
       // the runways the Map DRAWS (procs.js runwayArrows reads S.runways, read with the flight): those of the answer; `drawn: false` = the Map holds NO runway
       // for LFXA (the capture the user judged: arrows beside no runway), an empty list it does not ask again
       S.runways = new Map(S.runways || []).set('LFXA', o.drawn === false ? [] : await A.runways('LFXA'));
-      S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
+      S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.vacDoc = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
       for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }""", o)
     c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
       window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }""")
@@ -20012,3 +20015,66 @@ def k2052(c):
     src = (ROOT / 'modules/maps/flight_charts.js').read_text(encoding='utf-8')
     c.eq(re.findall(r'A\.chartReadCause\(([^)]*)\)', src), ['icao, l'], 'the one call passes the state in hand (red before: [\'icao\'])', what='call')
 
+
+_K2051_URL = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_27_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFXA.pdf'
+_K2051_LINK = """() => [...document.querySelectorAll('.mp-vfr-circ a[data-circuit-open]')].map(a => [a.getAttribute('href'), a.dataset.icao,
+  a.textContent.replace(/[\u00a0\u202f]/g, ' ').trim(), a.classList.contains('mp-fl-open')])"""
+
+
+@case('K2051', 'LFRN: the line of the traffic circuit when nothing is drawn and the launcher answers — never nothing: the VAC not on this workstation, « Tour de piste non lu pour '
+      'ce terrain. Consultez la VAC. » with « Consultez la VAC » the link that OPENS the VAC (the gesture of its title in « Cartes »), even without the VFR compilation of the '
+      'chart; kept and read by the launcher right now, « … VAC gardée sur ce poste, calage en cours. »; read with no hand found, « Main du tour de piste non trouvée sur la VAC '
+      'de ce terrain. Consultez la VAC. » with the same link; the click: the line says the read, then the hands come with the read — no further gesture', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The user, third report on LFRN (« toujours pas les mains vfr, ni le tdp à rennes »); the ergonomist, 19 Dec 2026: in EACH state the Map shows the published track, '
+           'the circuit with its hands, or ONE line that says what is missing and the gesture — never nothing; her words for the states 1, 2 and 4')
+def k2051(c):
+    W = {'fr': ('Tour de piste non lu pour ce terrain. Consultez la VAC.', 'Tour de piste non lu pour ce terrain : VAC gardée sur ce poste, calage en cours.',
+                'Main du tour de piste non trouvée sur la VAC de ce terrain. Consultez la VAC.', 'Consultez la VAC'),
+         'en': ('Traffic circuit not read for this aerodrome. Check the VAC.', 'Traffic circuit not read for this aerodrome: VAC kept on this workstation, calibration under way.',
+                'Traffic circuit hand not found on the VAC of this aerodrome. Check the VAC.', 'Check the VAC'),
+         'de': ('Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.',
+                'Platzrunde für diesen Flugplatz nicht gelesen: VAC auf diesem Rechner gespeichert, Einpassung läuft.',
+                'Richtung der Platzrunde auf der VAC dieses Flugplatzes nicht gefunden. Sehen Sie in der VAC nach.', 'Sehen Sie in der VAC nach'),
+         'es': ('Circuito de tránsito no leído para este aeródromo. Consulte la VAC.', 'Circuito de tránsito no leído para este aeródromo: VAC guardada en este equipo, calibrando.',
+                'Mano del circuito de tránsito no encontrada en la VAC de este aeródromo. Consulte la VAC.', 'Consulte la VAC')}[c.lang]
+    unread, reading, nohand, go = W
+    local = lambda *rows: {'state': 'ok', 'vac': 3, 'aerodromes': {'LFXA': 'unread' if rows else 'read'}, 'reading': any(r == 'reading' for r in rows),
+                           'unread': [{'icao': 'LFXA', 'kind': 'VAC', 'cycle': '2026-11-26', 'why': r} for r in rows]}
+    link = [[_K2051_URL, 'LFXA', go, True]]
+    # 1. the VAC not on this workstation, no VFR compilation of the chart: the line and its link (red before: nothing)
+    lines, _ = _d418(c, {'real_found': True, 'local': local(), 'url': _K2051_URL})
+    c.eq(lines, [['unread', unread]], 'not on this workstation: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (red before: [])', what='1. absent')
+    c.eq(c.js(_K2051_LINK), link, '« Consultez la VAC » is the link that opens the VAC by the launcher', what='1. link')
+    if c.lang == 'fr' and c.width < 1000:
+        _d418_shots(c, 'K2051_1_vac_absente')
+    # 2. kept, the launcher reads it now (AeroDB's `unread` list: reading)
+    lines, _ = _d418(c, {'real_found': True, 'local': local('reading'), 'url': _K2051_URL})
+    c.eq(lines, [['unread', reading]], 'kept and being read: « … VAC gardée sur ce poste, calage en cours. » (red before: [])', what='2. reading')
+    if c.lang == 'fr' and c.width < 1000:
+        _d418_shots(c, 'K2051_2_vac_en_lecture')
+    # 4. read, no hand found on any runway (or a circuit layout not recognised): the finding and the VAC (red before: « Tour de piste non lu pour ce terrain. » without link)
+    lines, _ = _d418(c, {'real_found': True, 'local': local(), 'url': _K2051_URL, 'vac': _vac(('10', 'unread', []), ('28', 'unread', []))})
+    c.eq(lines, [['unread', nohand]], 'read, no hand: « Main du tour de piste non trouvée sur la VAC de ce terrain. Consultez la VAC. »', what='4. no hand')
+    c.eq(c.js(_K2051_LINK), link, 'the same link', what='4. link')
+    if c.lang == 'fr' and c.width < 1000:
+        _d418_shots(c, 'K2051_4_main_non_trouvee')
+    # the click: the launcher keeps it and reads it — the line says it, then the hands come with the read, the Map drawing their arrows, no further gesture
+    lines, _ = _d418(c, {'real_found': True, 'local': local(), 'url': _K2051_URL})
+    c.js("""async () => { const S = window.__mp.S, A = S.ctx.aerodb; window.__k2051 = 'before';
+      A.openChart = url => (window.__k2051 = 'reading', setTimeout(() => { window.__k2051 = 'read' }, 1500), Promise.resolve({ via: 'launcher', kept: 'reading' }));
+      A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: window.__k2051 === 'read' ? 'read' : 'unread' }, reading: window.__k2051 === 'reading',
+        unread: window.__k2051 === 'reading' ? [{ icao: 'LFXA', kind: 'VAC', cycle: '2026-11-26', why: 'reading' }] : [] });
+      A.chartPages = async () => ({ state: 'ok', built: '2026-12-19T10:00:00Z', procedures: {}, pages: window.__k2051 === 'read' ? [{ title: 'AD-2.LFXA', sha256: 'a'.repeat(64), page: 1 }] : [] });
+      A.vacCircuits = async icao => icao === 'LFXA' && window.__k2051 === 'read' ? { state: 'ok', cycle: '2026-11-26', outdated: false, pages: 2, read: 2, unread: [],
+        runways: [{ runway: '10', verdict: 'mg', hands: ['MG'], proof: null, why: [], check: 'recoupee' }, { runway: '28', verdict: 'md', hands: ['MD'], proof: null, why: [], check: 'recoupee' }] }
+        : { state: 'not-read' };
+      document.querySelector('.mp-vfr-circ a[data-circuit-open]').click(); return true }""")
+    c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit-why=reading]')", timeout=5000, what='the line after the click')
+    c.eq(c.js(_D418_LINES), [['unread', reading]], 'right after the click: « … calage en cours. »', what='click: reading')
+    c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit=vac]')", timeout=12000, what='the hands after the read')
+    c.eq(_arrows(c)['list'], [['10', 'left', 'vac'], ['28', 'right', 'vac']], 'once read: the arrows of both hands drawn, no further gesture (red before: none)',
+         what='click: arrows')
+    if c.lang == 'fr' and c.width < 1000:
+        _d418_shots(c, 'K2051_3_apres_clic_mains')
+    c.check_errors()
