@@ -1700,6 +1700,7 @@ translation debt is held in the register SOG-0680 and blocks the first version t
 
 ### V3
 
+- Carte, « Superposer » : un changement de fond pendant la lecture de l'original ne donne plus « Carte illisible ». La carte attend le nouveau style, sa pastille « en cours », puis s'y pose.
 - Carte, « Superposer » : « Carte illisible » coupée en trois échecs. L'original absent de ce poste se dit sur la ligne de la carte, « original absent de ce poste : rouvrez la carte », « rouvrez » en lien ; les autres échecs gardent « Carte illisible ». « Superposer » reste offert.
 - Manuel de Carburant (français) : il suit l'écran, « étape » pour les cinq étapes de la préparation et « toucher » pour le geste (plus « pas » ni « tape ») ; la somme du bloc dit « délestage », le mot de la tuile.
 - Carburant : la tuile du résultat et la colonne des routes disent « Délestage », le mot du tableau du devis (de « Strecke », es « Trayecto »), au lieu d'« Étape » ; un seul mot pour la même quantité, sans infobulle qui le répète.

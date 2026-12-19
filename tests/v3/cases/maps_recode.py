@@ -9512,6 +9512,44 @@ def k2101(c):
          'the read chart refused by the background (MapLibre throws): « Carte illisible » kept (the ergonomist, 19 Dec 2026), the row as before', what='put')
     c.check_errors()
 
+
+@case('K2102', '« Superposer » while the background changes (a new style loading when the original has been read and drawn): the chart waits for the style, the chip « en cours », '
+      'and is laid when the style is loaded (onStyleLoad → layRestore) — never « Carte illisible » for a background change', 'K', tags=('maps', ), designs=('standard', ),
+      night=False, rule='The relay, 19 Dec 2026 (the fact of K2101: MapLibre refuses a source only while its style is loading): the chart waits for the new style')
+def k2102(c):
+    import base64
+    pdf = _d384_pdf()
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    c.js("() => { window.__k2101 = []; window.addEventListener('frame-note', e => window.__k2101.push(e.detail.text)); return true }")
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    # the original answered while the background changes: its style is loading (MapLibre's own state, as after setStyle) when the drawing is laid
+    c.js("""() => { const S = window.__mp.S, A = S.ctx.aerodb, read = A.chartOriginal;
+      A.chartOriginal = async (...a) => { const r = await read(...a); window.__k2102style = S.map.getStyle(); S.map.style._loaded = false; return r };
+      return true }""")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !!window.__k2102style", timeout=5000, what='the original answered, the style loading')
+    c.wait(1500)  # pdf.js has drawn it, the background refused it
+    c.eq([c.js("() => document.querySelector('.mp-lay-chip')?.dataset.state || null"), c.js(f"() => ({_D384_LAID})().on"), c.js("() => window.__k2101.slice()")],
+         ['loading', False, []], 'while the style loads: the chip stays « en cours », nothing laid, no note (red before: « Carte illisible », the chip taken away)', what='waiting')
+    # the new style loaded: the chart is laid on it
+    c.js("() => { const S = window.__mp.S; S.map.style._loaded = true; S.map.setStyle(window.__k2102style, { diff: false }); return true }")
+    c.until(f"() => ({_D384_LAID})().on && document.querySelector('.mp-lay-chip')?.dataset.state === 'on'", timeout=10000, what='laid on the new style')
+    c.eq([c.js(_D384_ROWS)[0], c.js("() => window.__k2101.filter(t => t.includes('illisible'))")], [['VAC', 'Retirer', 'true'], []],
+         'laid when the style is loaded: its row says « Retirer », never « Carte illisible »', what='laid')
+    c.check_errors()
+
 _D385_FAR = "() => { const S = window.__mp.S; S.userMoved = true; S.map.jumpTo({ center: [6.0, 44.0], zoom: 9 }); return true }"  # an invented place far from the chart
 _D385_VIEW = r"""() => { const S = window.__mp.S, v = S.map.getBounds(), c = S.map.getCenter(), chip = document.querySelector('.mp-lay-chip'), q = s => chip?.querySelector(s);
   const k = q('.mp-lay-k'), n = q('.mp-lay-n'), o = q('.mp-lay-old'), a = q('.mp-lay-auto'),

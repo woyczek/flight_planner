@@ -55,7 +55,10 @@ export const layOpacity = () => {
 const SRC = 'sog-chart-laid',
   SHA = /^[0-9a-f]{64}$/,
   ORIGINS = ['native', 'manual', 'automatic'],
-  BUSY_MS = [1000, 2000, 4000, 8000];
+  BUSY_MS = [1000, 2000, 4000, 8000],
+  // la carte lue que le fond refuse parce que son style se charge (un changement de fond pendant la lecture de l'original) attend ce style : onStyleLoad (screen.js)
+  // appelle layRestore, qui la pose ; sans chargement de style dans ce délai, le refus est un vrai échec (« Carte illisible »)
+  STYLE_WAIT_MS = 10000;
 const fin = v => typeof v === 'number' && Number.isFinite(v);
 /** Les rectangles à vider d'une page (AeroDB 55ece7dfb `georef.blank` : le second dessin imprimé sous la carte d'une VAC, le plan d'aérodrome) : 1 à 4
  *  [x0, y0, x1, y1] du repère de `box` (PDF, bas-gauche), chacun dans la boîte (1 point de marge, la borne d'AeroDB) ; une liste hors de sa forme : aucun. */
@@ -262,6 +265,7 @@ export function unlay(done) {
   missionLine(false);
   S.laidChanged?.(); // SOG-0966 : retirer la carte l'efface de la vue gardée
   L.ctrl.abort();
+  clearTimeout(L.styleT);
   L.handle?.remove();
   S.ctx?.dismissNote?.(AWAY); // « Carte posée hors de l'écran » ne tient plus
   if (L.pic) L.pic.canvas.width = 0;
@@ -276,7 +280,7 @@ const ABSENT = ['not-on-disk', 'unknown', 'hash-mismatch'];
 
 /** L'échec, la pastille retirée (l'ergonome, 19 déc. 2026 : trois échecs, trois phrases ; « Superposer » reste offert, jamais éteint) :
  *  'absent' — l'original absent de ce poste : la ligne de la carte le dit, avec « rouvrez » en lien (S.layFail, lu par flight_charts.js rowHtml ; pas de note en double) ;
- *  'bad' — tout autre refus, une page que pdf.js ne dessine pas, ou une carte lue que le fond refuse (layCanvas rend null : le style du fond pas encore chargé) : « Carte illisible ». */
+ *  'bad' — tout autre refus, une page que pdf.js ne dessine pas, ou une carte lue que le fond refuse encore au bout de STYLE_WAIT_MS (load) : « Carte illisible ». */
 function fail(L, done, why = 'bad') {
   if (S?.laid !== L) return;
   S.layFail ??= new Map();
@@ -315,13 +319,24 @@ async function load(me, L, done) {
     }
     if (!pic) return fail(L, done);
     L.pic = pic;
-    L.state = 'on';
-    if (!put()) return fail(L, done);
-    chipDraw();
-    done();
-    awayNote(L);
+    if (!
+      put()
+    ) { // MapLibre ne refuse que sur un style pas encore chargé : la pastille reste « en cours », layRestore la pose au chargement du style
+      L.styleT = setTimeout(() => S === me && S.laid === L && L.state === 'loading' && fail(L, done), STYLE_WAIT_MS);
+      return;
+    }
+    placed(L, done);
     return;
   }
+}
+
+/** La carte posée : la pastille le dit, le bloc se redessine, et la note « hors de l'écran » si elle l'est. */
+function placed(L, done) {
+  clearTimeout(L.styleT);
+  L.state = 'on';
+  chipDraw();
+  done();
+  awayNote(L);
 }
 
 /** pdf.js du dépôt, chargé à la demande (le poste seul : jamais dans le service worker). */
@@ -418,7 +433,7 @@ export async function render(bytes, L) {
 
 /** La carte posée dans MapLibre (une source « canvas » et sa couche à l'opacité réglée, layOpacity, au-dessus du fond : la route et les marques restent par-dessus, dans le canevas de la
  *  Carte ; la pose est celle du socle, lib/map_base.js layCanvas, partagée avec l'écran Maintenance › Cartes) ; vrai si elle est posée (ou attend la carte),
- *  faux si MapLibre la refuse. */
+ *  faux si MapLibre la refuse (son style pas encore chargé : seul cas où addSource et addLayer lèvent). */
 export function put() {
   const m = S?.map,
     L = S?.laid;
@@ -431,9 +446,14 @@ export function put() {
   return !!L.handle;
 }
 
-/** Un nouveau style (le fond change : ses sources sont perdues) : la carte posée y est reposée. */
+/** Un nouveau style (le fond change : ses sources sont perdues) : la carte posée y est reposée ; une carte lue qui attendait ce style (load) y est posée. Une carte qui
+ *  attend encore (refusée de nouveau) garde son délai. */
 export function layRestore() {
-  if (S?.laid?.pic && !put()) fail(S.laid, S.laid.done);
+  const L = S?.laid;
+  if (!L?.pic) return;
+  if (put()) {
+    if (L.state === 'loading') placed(L, L.done);
+  } else if (L.state !== 'loading') fail(L, L.done);
 }
 
 /** La pastille de la carte posée, en haut à gauche de la carte (la maquette) : son titre, « périmé » s'il l'est, « calage automatique, à vérifier » pour un calage
