@@ -61,6 +61,8 @@ In Help, "Report a problem or make a request": pick a kind (bug, regression, erg
 Prepare the fuel of a flight and choose its level: an aircraft, a route, a level, and the quote comes out — taxi,
 trip fuel, reserve, block fuel, flight time and top of descent.
 
+![The Fuel quote: the Result at step 4, with block fuel, trip fuel, time and top of descent](manual/img/fuel-quote.en.png)
+
 ## How to use
 
 <a id="fuel-quote"></a>Preparation follows five steps, in the order a flight is prepared:

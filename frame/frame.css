@@ -1094,6 +1094,16 @@ html .f-head button.f-stale:focus-visible {
   border: 1px solid var(--sog-border);
   border-radius: var(--sog-radius-s)
 }
+/* manuels : l'image d'un chapitre (frame/help/manual/img, prise à 390 px), à la largeur de la colonne, au plus 390 px, centrée */
+.f-doc[data-chapter] img {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  margin: 8px auto 16px;
+  border: 1px solid var(--sog-border);
+  border-radius: var(--sog-radius-s)
+}
 .f-welcome .f-row {
   justify-content: space-between;
   align-items: center;

@@ -3459,6 +3459,84 @@ def k2072(c):
     c.check_errors()
 
 
+@case('K2073', 'The images of the manuals (frame/help/manual/shots.json): every image the sources of the manuals cite exists, every image of the manifest is cited by its own chapter in each of its languages, none is an orphan, each has an alternative text in the language of the manual, and the manifest is well formed', 'K', static=True,
+      rule='19 Dec 2026 (the ergonomist, « Dans le manuel, il faut des screenshots »): ONE manifest read by capture.py --manual and by this case; one image per language; the alternative text is the manual\'s')
+def k2073(c):
+    import re
+    help_dir = c.root / 'frame' / 'help'
+    man = json.loads((help_dir / 'manual' / 'shots.json').read_text(encoding='utf-8'))
+    langs, shots = man.get('langs'), man.get('shots')
+    c.ok(man.get('schema') == 1 and man.get('width') == 390 and langs == ['fr', 'en', 'de', 'es'] and isinstance(shots, list) and shots,
+         str({k: man.get(k) for k in ('schema', 'width', 'langs')}), 'schema 1, width 390, the four languages, a list of images')
+    keys = ('id', 'manual', 'chapter', 'screen', 'state')
+    bad = [s for s in shots if not all(isinstance(s.get(k), str) and s[k] for k in keys) or s['manual'] not in ('pilot', 'company', 'maintenance')
+           or not re.fullmatch(r'[a-z0-9-]+', s['id']) or set(s) - set(keys) - {'width', 'crop', 'langs'}]
+    c.ok(not bad and len({s['id'] for s in shots}) == len(shots), str(bad[:2]), 'every image has id, manual, chapter, screen, state; ids are unique file names')
+
+    def source(chapter, lang):
+        """The file a chapter is written in: modules/<id>/help/<lang>.md, frame/settings/help/ for Settings, frame/help/references/ for the reference texts."""
+        for p in (c.root / 'modules' / chapter / 'help' / f'{lang}.md', c.root / 'frame' / ('settings/help' if chapter == 'settings' else f'help/{chapter}') / f'{lang}.md'):
+            if p.is_file():
+                return p
+        return None
+    cite = re.compile(r'!\[([^\]]*)\]\(manual/img/([a-z0-9-]+)\.(fr|en|de|es)\.png\)')
+    missing, uncited, empty, same, wrong_chapter = [], [], [], [], []
+    expected = set()
+    for s in shots:
+        alts = {}
+        for lang in s.get('langs') or langs:
+            f = f"{s['id']}.{lang}.png"
+            expected.add(f)
+            png = help_dir / 'manual' / 'img' / f
+            if not (png.is_file() and png.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'):
+                missing.append(f)
+            src = source(s['chapter'], lang)
+            hits = [m for m in cite.finditer(src.read_text(encoding='utf-8'))] if src else []
+            mine = [m for m in hits if m.group(2) == s['id'] and m.group(3) == lang]
+            if not mine:
+                uncited.append(f'{f} in {s["chapter"]}/{lang}')
+                continue
+            alts[lang] = mine[0].group(1).strip()
+            if len(alts[lang]) < 15:
+                empty.append(f)
+        if len(set(alts.values())) != len(alts):
+            same.append(s['id'])
+    c.ok(not missing, str(missing), 'every image of the manifest exists (a PNG) for each of its languages')
+    c.ok(not uncited, str(uncited), 'every image of the manifest is cited by its own chapter, in each language')
+    c.ok(not empty and not same, str((empty, same)), 'each citation has an alternative text of its own language (not empty, not the same in two languages)')
+    on_disk = {p.name for p in (help_dir / 'manual' / 'img').glob('*.png')}
+    c.ok(on_disk == expected, str(sorted(on_disk ^ expected)), 'no orphan image: the folder holds exactly the images of the manifest')
+    foreign = []
+    for p in list(c.root.glob('modules/*/help/*.md')) + list((c.root / 'frame').glob('settings/help/*.md')) + list(help_dir.glob('references/*.md')) + list(help_dir.glob('intro*.md')):
+        for m in cite.finditer(p.read_text(encoding='utf-8')):
+            if f'{m.group(2)}.{m.group(3)}.png' not in expected:
+                foreign.append(f'{p.relative_to(c.root)}: {m.group(2)}.{m.group(3)}')
+    c.ok(not foreign, str(foreign[:3]), 'every image a manual cites is in the manifest')
+
+
+@case('K2074', 'The manual shows the image of its chapter, in its language: Fuel opens on its quote (frame/help/manual/img/fuel-quote.<lang>.png, 390 px wide, lazy), under the chapter title and before « How to use »; the fold « How to use » of the Fuel screen does not carry it', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='19 Dec 2026 (the ergonomist, « Dans le manuel, il faut des screenshots »): images in the MANUAL only, one per language; the model chapter is Fuel of the pilot manual')
+def k2074(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-chapter=\"fuel\"]')", timeout=20000, what='the manual with its Fuel chapter')
+    c.page.evaluate("() => { document.querySelector('[data-chapter=\"fuel\"] img')?.scrollIntoView({ block: 'center' }) }")
+    c.until("(() => { const i = document.querySelector('[data-chapter=\"fuel\"] img'); return !!i && i.complete && i.naturalWidth > 0 })()", timeout=20000, what='the image of the Fuel chapter, loaded')
+    got = c.js("""(() => { const sec = document.querySelector('[data-chapter="fuel"]'), i = sec.querySelector('img'), h = sec.querySelector('h1'), r = i.getBoundingClientRect(),
+      first = sec.querySelector('h2'); return { n: sec.querySelectorAll('img').length, src: i.getAttribute('src'), alt: i.alt, w: i.naturalWidth, lazy: i.loading, shown: Math.round(r.width), fits: r.right <= innerWidth + 1,
+      afterTitle: !!(h.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING), beforeHowTo: !first || !!(i.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) } })() """)
+    c.eq((got['n'], got['w'], got['lazy'], got['fits'], got['afterTitle'], got['beforeHowTo']), (1, 390, 'lazy', True, True, True), 'one image, 390 px wide, lazy, inside the screen, after the chapter title and before its first section', what='the chapter image')
+    c.ok(got['src'].endswith(f'/frame/help/manual/img/fuel-quote.{c.lang}.png') and len(got['alt']) >= 15, str((got['src'], got['alt'])), 'the image of the language of the manual, with its alternative text')
+    c.shot(f'K2074_{c.width}_{c.lang}_manual.png')
+    c.open('fuel', docs=LEVEL3)
+    c.until("!!document.querySelector('details[data-help=\"fuel\"] .f-doc')", timeout=20000, what='the fold How to use')
+    c.page.evaluate("() => { const d = document.querySelector('details[data-help=\"fuel\"]'); d.open = true }")
+    c.wait(600)
+    c.ok(c.js("(() => { const d = document.querySelector('details[data-help=\"fuel\"]'); return d.querySelector('.f-doc').textContent.length > 100 && !d.querySelector('img') })()"), 'the fold carries an image or is empty',
+         'the fold « How to use » has its text and no image: the images are in the manual only')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):

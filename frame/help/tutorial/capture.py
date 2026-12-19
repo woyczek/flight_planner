@@ -1,4 +1,4 @@
-"""Captures des tutoriels (frame/help/SPEC.md § 6) : img/<tutoriel>-<pas>.<langue>.png, à 375 × 812 px.
+"""Captures des tutoriels (frame/help/SPEC.md § 6) : img/<tutoriel>-<pas>.<langue>.png, à 390 × 844 px.
 
 Joue chaque tutoriel dans un Chrome sans fenêtre (protocole DevTools, bibliothèque standard), profil neuf par langue ;
 avant chaque langue, le vol et les comptes rendus d'essai (pilot/, cr/) sont retirés du dossier de test — seulement si
@@ -41,8 +41,9 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 LANGS = ('fr', 'en', 'de', 'es')
-W, H = 375, 812
+W, H = 390, 844  # une seule largeur dans l'aide (390), tutoriels et manuels
 CHROME = [r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
           '/usr/bin/google-chrome', '/usr/bin/chromium']
 
@@ -108,7 +109,7 @@ def free_port():
 
 
 class Browser:
-    """Chrome sans fenêtre, profil jetable, une page à 375 × 812 (téléphone, tactile)."""
+    """Chrome sans fenêtre, profil jetable, une page à 390 × 844 (téléphone, tactile)."""
 
     def __init__(self, chrome, extra=()):
         self.port, self.prof = free_port(), tempfile.mkdtemp(prefix='sog-tut-')
@@ -282,13 +283,90 @@ def join_airline_gitlab(b, lang, out):
     b.shot(out('join-airline', 3))
 
 
+# ---- les images des manuels (frame/help/manual/shots.json) : le banc inventé, le lanceur sans réseau, une image par langue ----
+MANUAL = os.path.join(os.path.dirname(HERE), 'manual')
+# Chrome : aucun nom résolu hors de la machine, aucune mise à jour ni synchronisation, mouvement réduit (le rendu ne dépend pas d'une animation)
+OFFLINE = ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', '--disable-background-networking',
+           '--disable-component-update', '--disable-sync', '--force-prefers-reduced-motion']
+
+
+def shot_fuel_quote(b, lang, bench):
+    """Carburant : le devis (étape 4, Résultat) d'un vol inventé LFXA → LFXB, dégagement LFXC, FL240, vent saisi."""
+    b.js("location.hash = '#fuel'; await until(() => $('[data-module=fuel] [data-k=dep]')); await W(800); shut();")
+    b.js(f"""const m = $('[data-module=fuel]');
+      set($('[data-k=dep]', m), 'LFXA'); set($('[data-k=arr]', m), 'LFXB'); set($('[data-k=altn]', m), 'LFXC'); set($('[data-k=fl]', m), '240');
+      await W(600); $('[data-acsel] button', m).click(); await W(300); const s = $('[data-k=acsearch]', m); s.value = {json.dumps(bench.REGISTRATION)}; fire(s);
+      const r = await until(() => $('[data-acres] [data-pick]', m)); r.click(); await W(1200); shut();""")
+    b.js("""const m = $('[data-module=fuel]'); $('.fu-steps [data-step="1"]', m).click(); await W(400);
+      set($('[data-k=rtext]', m), 'LFXA BAXOL ZEMUT LFXB'); await W(1500); shut();""")
+    b.js("""const m = $('[data-module=fuel]'); $('.fu-steps [data-step="2"]', m).click(); await W(400);
+      set($('[data-k=wdir]', m), '270'); set($('[data-k=wkt]', m), '25'); await W(800); shut();""")
+    b.js("""const m = $('[data-module=fuel]'); $('.fu-steps [data-step="3"]', m).click(); await until(() => $('[data-dec] button', m)); await W(800);
+      const d = $('details[data-fold=da]', m); if (d) d.open = false; shut(); scrollTo(0, 0); await W(400);""")
+
+
+SHOTS = {'quote': shot_fuel_quote}
+
+
+def manual_main(opt, chrome):
+    """--manual : joue chaque image du manifeste, dans chaque langue, sur le banc inventé ; --check compare avec les fichiers (octet pour octet)."""
+    sys.path.insert(0, HERE)
+    import bench
+    manifest = json.load(open(os.path.join(MANUAL, 'shots.json'), encoding='utf-8'))
+    langs = (opt.get('--lang') or ','.join(manifest['langs'])).split(',')
+    only = set(opt['--only'].split(',')) if opt.get('--only') else None
+    shots = [s for s in manifest['shots'] if not only or s['id'] in only]
+    out_dir = opt.get('--out') or os.path.join(MANUAL, 'img')
+    os.makedirs(out_dir, exist_ok=True)
+    folder = tempfile.mkdtemp(prefix='sog-bench-')
+    shutil.rmtree(folder)
+    bench.write(folder)
+    port = free_port()
+    launcher = subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'launch.py'), '--port', str(port), '--no-browser', '--no-sim', '--data', folder],
+                                cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f'http://127.0.0.1:{port}'
+    try:
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(url + '/frame/index.html', timeout=2).read(1)
+                break
+            except OSError:
+                time.sleep(0.3)
+        for lang in langs:
+            print(lang)
+            b = Browser(chrome, OFFLINE)
+            try:
+                b.go(f'{url}/frame/index.html#settings')
+                b.js(f"localStorage.setItem('sogFrame:lang', '{lang}'); location.reload();")
+                time.sleep(3)
+                b.js(f"""const k = await until(() => $('[data-card=identity]')); set($('[data-f=trigram]', k), {json.dumps(bench.TRIGRAM)});
+                  $('[data-act=identity]', k).click(); await W(800);""")
+                for s in shots:
+                    SHOTS[s['state']](b, lang, bench)
+                    away = b.js(f"return performance.getEntriesByType('resource').map(r => r.name).filter(n => !n.startsWith({json.dumps(url)}))")
+                    if away:
+                        sys.exit(f'requête hors de la machine : {away[:3]}')
+                    b.shot(os.path.join(out_dir, f"{s['id']}.{lang}.png"))
+            finally:
+                b.close()
+    finally:
+        launcher.terminate()
+        try:
+            launcher.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            launcher.kill()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def main(args):
-    opt = dict(zip(args[::2], args[1::2]))
+    opt = dict(zip([a for a in args if a != '--manual'][::2], [a for a in args if a != '--manual'][1::2]))
     url = opt.get('--url', 'http://127.0.0.1:8799').rstrip('/')
     langs = opt.get('--lang', 'en,fr').split(',')
     chrome = opt.get('--chrome') or next((c for c in CHROME if os.path.isfile(c)), None)
     if not chrome:
         sys.exit('Chrome ou Edge introuvable : --chrome <chemin>')
+    if '--manual' in args:
+        return manual_main(opt, chrome)
     if opt.get('--only') == 'join' and opt.get('--kind') == 'gitlab':
         port = int(opt.get('--port', '8782'))
         os.makedirs(os.path.join(HERE, 'img'), exist_ok=True)

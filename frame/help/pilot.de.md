@@ -64,6 +64,8 @@ In der Hilfe unter „Ein Problem melden oder einen Wunsch äußern“: Wählen 
 Den Kraftstoff eines Flugs vorbereiten und seine Flugfläche wählen: ein Luftfahrzeug, eine Route, eine Flugfläche, und
 die Berechnung steht — Rollen, Streckenkraftstoff, Reserve, Blockkraftstoff, Flugzeit und Sinkflugbeginn.
 
+![Die Kraftstoffberechnung: das Ergebnis in Schritt 4, mit Blockkraftstoff, Streckenverbrauch, Zeit und Beginn des Sinkflugs](manual/img/fuel-quote.de.png)
+
 ## So geht’s
 
 <a id="fuel-quote"></a>Die Vorbereitung folgt fünf Schritten, in der Reihenfolge, in der man einen Flug vorbereitet:

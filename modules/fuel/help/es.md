@@ -3,6 +3,8 @@
 Preparar el combustible de un vuelo y elegir su nivel: una aeronave, una ruta, un nivel, y sale el cálculo — rodaje,
 combustible de viaje, reserva, combustible de bloque, tiempo de vuelo e inicio del descenso.
 
+![El cálculo de combustible: el resultado en el paso 4, con combustible en calzos, combustible del trayecto, tiempo y comienzo del descenso](manual/img/fuel-quote.es.png)
+
 ## Cómo usarlo
 
 <a id="fuel-quote"></a>La preparación sigue cinco pasos, en el orden en que se prepara un vuelo:

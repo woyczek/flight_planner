@@ -606,7 +606,8 @@
       intro: introText,
       chapters
     } = split(text);
-    const r = md(text),
+    // les images des chapitres (img/<id>.<langue>.png, frame/help/manual/shots.json) : relatives au dossier du manuel ; chargées à la vue (loading="lazy" du rendu), jamais dans le pli « Comment s'en servir »
+    const r = md(text, new URL('frame/help/', c.root).href),
       heads = r.headings.filter(h => h.level <= 2),
       ids = Object.keys(chapters),
       introH1 = (introText.match(/^# /gm) || []).length,
