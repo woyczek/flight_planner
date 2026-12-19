@@ -870,11 +870,6 @@ export const TX = {
       'VFR-Strecke von der VAC-Karte gelesen, zu prüfen',
       'Trazado VFR leído en la carta VAC, por verificar'
     ],
-    // le tour du fichier d'extraction, dessiné en schéma (l'ergonome, 18 déc. 2026)
-    schema: ['Tour de piste schématique : forme non publiée', 'Schematic circuit: shape not published',
-      'Schematische Platzrunde: Form nicht veröffentlicht',
-      'Circuito esquemático: forma no publicada'
-    ],
     route: ['Itinéraire VFR, tracé non lu : droite entre les points de report',
       'VFR route, track not read: straight line between the reporting points',
       'VFR-Route, Strecke nicht gelesen: Gerade zwischen den Meldepunkten',
@@ -1497,11 +1492,6 @@ export const TX = {
     'Mano del circuito de tránsito no encontrada en la VAC de este aeródromo. Consulte la VAC.'
   ],
   // SOG-0855 (table A (b), mots de l'ergonome 09/12) : la cause dite quand le tour n'est pas lu (traduite le 14/12, sur son accord)
-  circuitNoLauncher: ['Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.',
-    'Traffic circuit not read: no launcher on this device. Check the VAC.',
-    'Platzrunde nicht gelesen: kein Starter auf diesem Gerät. Sehen Sie in der VAC nach.',
-    'Circuito de tránsito no leído: no hay lanzador en este dispositivo. Consulte la VAC.'
-  ],
   // SOG-0855 (mots de l'ergonome, 14 déc. 2026) : la VAC lue par un lecteur plus récent que la suite (AeroDB : `newer-reader`) — jamais « non lu », qui ne se dit plus que d'un terrain
   // que le lecteur n'a vraiment pas lu
   circuitNewer: ['Tour de piste non affiché\u202f: la VAC est lue par un lecteur plus récent que la suite. Consultez la VAC.',
@@ -1509,20 +1499,9 @@ export const TX = {
     'Platzrunde nicht angezeigt: Die VAC wurde von einem neueren Leser als die Suite gelesen. Sehen Sie in der VAC nach.',
     'Circuito de tránsito no mostrado: la VAC la leyó un lector más reciente que la suite. Consulte la VAC.'
   ],
-  circuitStale: ['Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.'],
   // la lecture du fichier par le lanceur a échoué : relancée à la prochaine ouverture de la Carte (l'ergonome, 09/12 (a)) ; français seul, dette SOG-0680
-  circuitFailed: [
-    'Tour de piste non lu : la lecture du fichier d’extraction a échoué. Rouvrez la Carte pour la relancer. Consultez la VAC.'
-  ],
-  circuitRefused: [
-    'Tour de piste non lu : le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.'
-  ],
-  circuitHand: ['Tour de piste : main {h} (tracé extrait)', 'Traffic circuit: {h}-hand (extracted track)',
-    'Platzrunde: {h} (extrahierter Verlauf)', 'Circuito de tránsito: mano {h} (trazado extraído)'
-  ],
   circuitLeft: ['gauche', 'left', 'Linksrunde', 'izquierda'],
   circuitRight: ['droite', 'right', 'Rechtsrunde', 'derecha'],
-  circuitAlt: ['altitude {a}', 'altitude {a}', 'Höhe {a}', 'altitud {a}'],
   circuitRotary: ['voilure tournante', 'rotary wing', 'Drehflügler', 'ala rotatoria'],
   // SOG-0917 (lot 3) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain bosnien (AeroDB, circuitText) : un côté publié n'est JAMAIS une main ; une ligne de faits (vocabulaire fermé), la source
   // dite avec l'amendement de la PAGE lue, un pli « Texte publié » portant la phrase telle qu'imprimée (en anglais, jamais traduite)
@@ -1571,6 +1550,7 @@ export const TX = {
   circuitReadHeli: ['Itinéraire hélicoptère tracé (relu sur la VAC)', 'Helicopter route drawn (reviewed on the VAC)',
     'Hubschrauberstrecke eingezeichnet (auf der VAC geprüft)', 'Ruta de helicópteros trazada (revisada en la VAC)'
   ],
+  circuitAlt: ['altitude {a}', 'altitude {a}', 'Höhe {a}', 'altitud {a}'],
   circuitHeight: ['hauteur {a}', 'height {a}', 'Höhe über Grund {a}', 'altura {a}'],
   circuitRunways: ['piste {r}', 'runway {r}', 'Piste {r}', 'pista {r}'],
   // SOG-0855 (l'ergonome, 14 déc. 2026) : la VAC lue, « en cours, à vérifier » ; une piste et sa main, la main préférée quand AeroDB la donne ; le désaccord avec le tracé extrait,
@@ -1596,23 +1576,6 @@ export const TX = {
   circuitRwUnread: ['{r} non lu', '{r} not read', '{r} nicht gelesen', '{r} no leído'],
   circuitRegulatory: ['Tour de piste\u202f: {l} (réglementaire, rien de publié)', 'Traffic circuit: {l} (regulatory, nothing published)',
     'Platzrunde: {l} (vorgeschrieben, nichts veröffentlicht)', 'Circuito de tránsito: {l} (reglamentario, nada publicado)'
-  ],
-  circuitDisagree: ['Tour de piste\u202f: la VAC lue et le tracé extrait ne disent pas la même main. Consultez la VAC.',
-    'Traffic circuit: the VAC read and the extracted track do not give the same hand. Check the VAC.',
-    'Platzrunde: die gelesene VAC und die extrahierte Spur nennen nicht dieselbe Richtung. Sehen Sie in der VAC nach.',
-    'Circuito de tránsito: la VAC leída y el trazado extraído no indican la misma mano. Consulte la VAC.'
-  ],
-  circuitReport: ['Signaler', 'Report', 'Melden', 'Informar'],
-  circuitReportTitle: ['Tour de piste de {icao} : la VAC lue et le tracé extrait diffèrent',
-    'Traffic circuit of {icao}: the VAC read and the extracted track differ',
-    'Platzrunde von {icao}: gelesene VAC und extrahierte Spur weichen ab',
-    'Circuito de tránsito de {icao}: la VAC leída y el trazado extraído difieren'
-  ],
-  circuitReportText: [
-    'Sur la Carte, la fiche de {icao} dit que la VAC lue et le tracé extrait ne donnent pas la même main du tour de piste.',
-    'On the Map, the card of {icao} says the VAC read and the extracted track do not give the same circuit hand.',
-    'Auf der Karte sagt die Karte von {icao}, dass die gelesene VAC und die extrahierte Spur nicht dieselbe Platzrundenrichtung nennen.',
-    'En el Mapa, la ficha de {icao} dice que la VAC leída y el trazado extraído no indican la misma mano del circuito.'
   ],
   vfrNoVac: ['séquences VAC : non importées', 'VAC sequences: not imported', 'VAC-Sequenzen: nicht importiert',
     'secuencias VAC: no importadas'

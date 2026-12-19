@@ -195,16 +195,16 @@ def l250(c):
     c.check_errors()
 
 
-@case('D372', 'The Map reads the traffic circuits of the user while a long job runs: the read goes through the real client of the launcher, beside the job, and the circuits are kept — not a 409 « busy » that leaves the Map with none',
+@case('D372', 'No more extractor (the user, 19 Dec 2026): the Map, opened in the VFR view on an aerodrome, asks the launcher NOTHING about the traffic circuits of an '
+      'extraction file — no job vfr/circuits through the real client of the launcher, though a file is deposited; nothing is erased either (no write is asked)',
       'D', tags=('maps', 'launcher'), screens=False, designs=('standard',), night=False, langs4=False,
-      rule='SOG-0841 (lot 1): vfr/circuits (once per mount of the Map) is PARALLEL (tools/regen_jobs.py: the fake launcher takes its lanes from that file) and READ_ONLY on the client; red before: a long job running refused it (409 busy), the Map drew no circuit')
+      rule='The relay, 19 Dec 2026, the user\'s decision: « plus d\'extracteur, la Carte ne dit plus rien d\'un fichier d\'extraction »; a file already deposited is '
+           'neither erased nor read. Was: the read of vfr/circuits beside a long job (SOG-0841 lot 1). The fake launcher of cases/data.py, its posts recorded')
 def d372(c):
     import importlib
     D = importlib.import_module('cases.data')
     M = importlib.import_module('cases.maps_recode')
-    R = D._running(id='o1', set='base', verb='update', args={}, step='Lecture des sources', done=3, total=40, unit='zones')
-    st = D._launcher(c, [], verbs=D._VERBS + ['vfr/circuits'], busy_running=R)
-    st['refuse'] = _long_job(R)
+    st = D._launcher(c, [], verbs=D._VERBS + ['vfr/circuits'])
     sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
     st['circuits'] = {'ok': True, 'aerodromes': {'LFRS': {'state': 'current', 'circuits': [
         {'id': 'RWY03-A', 'aircraft': 'fixed', 'altitude': {'ft': 1000, 'ref': 'AAL'}, 'closed': True, 'hand': 'right', 'points': sq(47.1569, -1.6078, .02)}]}}}
@@ -213,12 +213,14 @@ def d372(c):
     c.ready('maps', sheet=True)
     c.js(M._STATE_JS)
     M.hook_map(c)
-    c.js("() => { window.__mp.S.ctx.aerodb.vfrRoutes = async icao => icao === 'LFRS' ? { routes: [], points: [], analysis: {} } : null; window.__mp.S.vfr = new Map(); window.__mp.S.circuitsState = null; window.__mp.S.circuits = null; return true }")
-    c.js("() => { window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 11 }); return true }")
-    c.until("() => window.__mp.S.circuitsState === 'done'", timeout=10000, what='the circuits are read through the launcher, a long job running')
-    c.eq(c.js("() => [...(window.__mp.S.circuits || new Map()).keys()]"), ['LFRS'], 'the circuits of the user are kept', what='circuits')
+    c.js("() => { window.__mp.S.ctx.aerodb.vfrRoutes = async icao => icao === 'LFRS' ? { routes: [], points: [], analysis: {} } : null; window.__mp.S.vfr = new Map(); return true }")
+    c.js("async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFRS', name: '', lat: 47.1569, lon: -1.6078 }); "
+         "window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 11 }); return true }")
+    c.wait(3000)
     posts = [(p.get('set'), p.get('verb')) for p in st['posts']]
-    c.ok(('vfr', 'circuits') in posts, str(posts), 'the read went to the launcher through the real client')
+    c.ok(('vfr', 'circuits') not in posts, str(posts), 'the extraction file is not asked of the launcher (red before: the job vfr/circuits)')
+    lines = c.js("() => [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit)")
+    c.ok('extracted' not in lines, str(lines), 'nothing of the extraction file on the card')
     c.check_errors()
 
 

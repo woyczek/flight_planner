@@ -8763,99 +8763,6 @@ def d232(c):
     c.eq(r['zoom'], 11, 'the newest read wins: 14 then 30 (out of range) is 11, though the older read finished last', what=str(r))
 
 
-@case('D233', 'The VFR traffic circuits of the user’s extractor (SOG-0253), three states: the aerodrome’s VAC chart not read: nothing; read and no circuit extracted: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855) and nothing drawn; a circuit extracted: drawn as a SCHEMA by the painter (lib/trace_paint.js: 1 px, solid, 55 %, black for fixed wing, green for rotary; the altitude on the line) and its hand said', 'D',
-      tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
-      rule='SOG-0253 (the user, 13 Nov evening: « si la carte n’est pas lue, on n’affiche rien, bien sûr ! c’est MG si on ne trouve rien »; format VfrCircuits, AeroDB 34c24550e, reader 3818191f6): the Map read none of it')
-def d233(c):
-    c.page.set_viewport_size({'width': 1280, 'height': 760})
-    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
-    c.ready('maps', sheet=True)
-    c.js(_STATE_JS)
-    hook_map(c)
-    sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
-    res = {'ok': True, 'aerodromes': {'LFRS': {'state': 'current', 'circuits': [
-        {'id': 'RWY03-A', 'aircraft': 'fixed', 'altitude': {'ft': 1000, 'ref': 'AAL'}, 'closed': True, 'hand': 'right', 'points': sq(47.1569, -1.6078, .02)},
-        {'id': 'RWY03-H', 'aircraft': 'rotary', 'altitude': None, 'closed': True, 'hand': 'left', 'points': sq(47.1569, -1.6078, .03)}]},
-        'LFPO': {'state': 'obsolete', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'left', 'points': sq(48.72, 2.38, .02)}]}}}
-    c.js("""(res) => { const S = window.__mp.S; S.ctx = { ...S.ctx, launcher: { job: async (route, body) => (route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: res } : { ok: false }) } };
-      S.ctx.aerodb.vfrRoutes = async icao => icao === 'LFRS' || icao === 'LFML' ? { routes: [], points: [], analysis: {} } : null; S.vfr = new Map(); S.circuitsState = null; S.circuits = null; return true }""", res)
-    c.js(_DCT_HOOK)
-    c.js("() => { window.__mpMap.jumpTo({ center: [-1.6078, 47.1569], zoom: 11 }); return true }")
-    c.until("() => window.__mp.S.circuitsState === 'done'", timeout=10000, what='the circuits are read through the launcher')
-    c.wait(1200)
-    g = c.js("""() => ({ st: window.__st.filter(s => s.p.length === 5), tx: window.__tx, got: [...(window.__mp.S.circuits || new Map()).keys()] })""")
-    c.eq(g['got'], ['LFRS'], 'the circuits kept: the aerodrome whose chart is current; one whose chart changed (obsolete) gives none', what=str(g['got']))
-    # the grammar of the VACs fixed by the user on 14 Dec 2026 (the painter's table): the COLOUR says the family (black, green the helicopter), the DASH says
-    # « alternatif » and nothing else; a circuit of the extraction file is a SCHEMA — thin (1 px), solid, at 55 %, no halo (9bf0b649f5, dcf4293ac0: the
-    # expectation « dotted for rotary » written before them was stale)
-    drawn = sorted((x['c'], round(x['w'], 1), round(x['a'], 2), x['dash']) for x in g['st'])
-    c.eq(drawn, [('#111111', 1, 0.55, 0), ('#2e7d32', 1, 0.55, 0)],
-         'the two closed circuits drawn as schemas: fixed wing black, rotary green, 1 px, solid, 55 %, no halo (red before: a dotted rotary was expected)', what='drawn')
-    c.ok('1000 AAL' in g['tx'], str(g['tx'][-6:]), 'the altitude of the circuit is written on its line')
-    c.shot('D233_standard_circuits.png')
-    # the contents of the aerodromes
-    card = "async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 }); await new Promise(r => setTimeout(r, 700)); return [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuit, e.textContent]) }"
-    r1 = c.js(card, 'LFRS')
-    c.ok(len(r1) == 2 and r1[0][0] == 'extracted' and any(w in r1[0][1] for w in ('droite', 'right', 'Rechts', 'derecha')) and '1000 AAL' in r1[0][1], str(r1), 'an extracted circuit: its hand and its altitude are said')
-    r2 = c.js(card, 'LFML')
-    # SOG-0855 (table A, the ergonomist 9 Dec): no circuit extracted does not prove that none is published — « not read », never « left-hand » until AeroDB
-    # serves an absence verdict (epoch 8); the expected words written here, per language
-    unread = {'fr': 'Tour de piste non lu pour ce terrain. Consultez la VAC.', 'en': 'Traffic circuit not read for this aerodrome. Check the VAC.',
-              'de': 'Platzrunde für diesen Flugplatz nicht gelesen. Sehen Sie in der VAC nach.', 'es': 'Circuito de tránsito no leído para este aeródromo. Consulte la VAC.'}
-    c.eq(r2, [['unread', unread[c.lang]]], 'the chart read, no circuit: « Tour de piste non lu pour ce terrain. Consultez la VAC. », never « main gauche » '
-         '(red before: « Tour de piste : main gauche (rien de publié sur la carte) »)', what='read, no circuit')
-    r3 = c.js(card, 'LFPO')
-    c.eq(r3, [], 'the chart not read: nothing is said', what=str(r3))
-
-
-
-@case('D392', 'SOG-0855 table A (b): the aerodrome’s card says WHY the traffic circuit is not read — no launcher on this device, the extraction file '
-      'not deposited in Données, the VAC changed since the extraction (obsolete), else the aerodrome absent from the file', 'D',
-      tags=('maps',), screens=False, designs=('standard',), night=False,
-      rule='SOG-0855 (the user, 9 Dec: « la flèche de TDP n’est pas dessinée. normal ? LFAC. »; the ergonomist: without the cause the user cannot tell whether '
-      'his file is missing, stale, or lacks the aerodrome); the exact words of table A, French only (translation debt); invented launcher answers')
-def d392(c):
-    c.page.set_viewport_size({'width': 1280, 'height': 760})
-    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True, wait=False)
-    c.ready('maps', sheet=True)
-    c.js(_STATE_JS)
-    sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
-    # the launcher's answer: none (no launcher), « no-file », or a file where LFXB is obsolete and LFXC absent (invented aerodromes, their VAC read)
-    load = """async (res) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
-      S.ctx = { ...S.ctx, launcher: res === null ? undefined : { job: async (route, body) => { if (res === 'throw') throw new Error('job lost');
-        return route === 'regen/job' && body.verb === 'circuits' ? (res === 'error' ? { ok: false, state: 'error' } : { ok: true, state: 'done', result: res }) : { ok: false } } } };
-      S.ctx.aerodb.vfrRoutes = async icao => ['LFXA', 'LFXB', 'LFXC'].includes(icao) ? { routes: [], points: [], analysis: {} } : null;
-      S.vfr = new Map(); S.circuitsState = null; S.circuits = null; C.loadCircuits();
-      for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return S.circuitsState }"""
-    card = "async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 }); await new Promise(r => setTimeout(r, 700)); return [...document.querySelectorAll('.mp-vfr-circ')].map(e => [e.dataset.circuitWhy || '', e.textContent]) }"
-    # (1) no launcher on this device (the frame puts U+202F before « : », French typography)
-    c.js(load, None)
-    c.eq(c.js(card, 'LFXA'), [['nolauncher', 'Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC.']],
-         'no launcher: « Tour de piste non lu : pas de lanceur sur cet appareil. Consultez la VAC. » (red before: « non lu pour ce terrain »)', what='no launcher')
-    # (2) the launcher, no file deposited: a file only the user can make is never asked of the pilot (the ergonomist, 19 Dec 2026) — the line of the VAC
-    c.js(load, {'ok': False, 'reason': 'no-file', 'message': 'aucun fichier'})
-    c.eq(c.js(card, 'LFXA'), [['unread', 'Tour de piste non lu pour ce terrain. Consultez la VAC.']],
-         'no file: « Tour de piste non lu pour ce terrain. Consultez la VAC. » (red before: « fichier d’extraction pas encore déposé dans Données »)', what='no file')
-    # (2b) the launcher refused the file deposited (the ergonomist's sentence, 9 Dec)
-    c.js(load, {'ok': False, 'reason': 'refused', 'message': 'refusé'})
-    c.eq(c.js(card, 'LFXA'), [['refused', 'Tour de piste non lu\u202f: le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC.']],
-         'a refused file: « … le fichier d’extraction déposé a été refusé. Déposez-le à nouveau dans Données. Consultez la VAC. » (red before: « non lu pour ce terrain »)',
-         what='refused')
-    # (2c) the launcher's job failed (an error state, or lost): read again at the next opening of the Map (the ergonomist, 9 Dec, (a))
-    failed = [['failed', 'Tour de piste non lu : la lecture du fichier d’extraction a échoué. Rouvrez la Carte pour la relancer. Consultez la VAC.']]
-    for how in ('error', 'throw'):
-        c.js(load, how)
-        c.eq(c.js(card, 'LFXA'), failed, f'the job failed ({how}): « … la lecture du fichier d’extraction a échoué. Rouvrez la Carte pour la relancer. '
-             'Consultez la VAC. » (red before: « non lu pour ce terrain »)', what=f'failed {how}')
-    # (3) a file: LFXB's VAC changed since the extraction, LFXC absent from the file
-    c.js(load, {'ok': True, 'aerodromes': {'LFXB': {'state': 'obsolete', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'left', 'points': sq(47, -1, .02)}]}}})
-    c.eq(c.js(card, 'LFXB'), [['stale', 'Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC.']],
-         'the VAC changed: « Tour de piste périmé : la VAC a changé, extraction à refaire. Consultez la VAC. », never its old track', what='stale')
-    c.eq(c.js(card, 'LFXC'), [['unread', 'Tour de piste non lu pour ce terrain. Consultez la VAC.']],
-         'the aerodrome absent from the file: « Tour de piste non lu pour ce terrain. Consultez la VAC. »', what='absent')
-    c.check_errors()
-
-
 @case('D234', 'The flight follow-up, tranche a (SOG-0304, the validated mock-up): for a started flight, never ON the map — under it on a phone (one line closed, the whole when open), a 340 px column to the right of the map from 1 000 px (the map shrinks); the closed line says the next point, the time to it and the heading after it; open: NEXT POINT and the band of three cells (descent, planned at the point, safety); nothing for a flight not started', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
       rule='SOG-0304 (the user, 13 Nov: « Écran carte pendant le vol : une popup avec les infos cruciales, et un suivi du vol » ; Q-0051 yes to the mock-up modules/maps/maquette/suivi.html; the ergonomist: tranche a = the sheet / the column, the closed line, the next point, the band; captures against the mock-up): the Map showed the flight\u2019s progress in one note line only')
@@ -15678,8 +15585,8 @@ def d394(c):
 
 
 @case('D396', 'SOG-0889 (a), the Map: the author’s REVIEWED traces of the VAC (aerodb.vacTraces) are drawn as published (open sub-paths, his arrows) and said on the card '
-      '(« relu sur la VAC », hand, runway, altitude, height); a reviewed trace wins over the extraction file (never both); an aerodrome with none keeps the extraction file; '
-      'a damaged sub-path is left aside, never drawn « repaired »', 'D',
+      '(« relu sur la VAC », hand, runway, altitude, height); an aerodrome with none, or a reviewed answer stale or lost, says nothing of an extraction file (no more '
+      'extractor, 19 Dec 2026); a damaged sub-path is left aside, never drawn « repaired »', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0889 (a) (the ergonomist, 10 Dec: reviewed > XML > never two; two published hands both drawn; the hand finding between the reviewed trace and the file is in the '
       'build journal, never written by the Map); the answer of vacTraces is invented here, the real one is replayed by K1609 / K1610')
@@ -15689,7 +15596,7 @@ def d396(c):
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     # LFXA: two reviewed traces (a left-hand circuit with its runway, altitude, height and one arrow of the author, a VFR route) and a damaged sub-path that is left aside;
-    # LFXB: none; the extraction file knows both (a right-hand tour each)
+    # LFXB: none; an extraction file still deposited knows both (a right-hand tour each): never read (the user, 19 Dec 2026: no more extractor)
     trace = lambda i, kind, hand, alt, hgt, segs, arrows: {'id': i, 'kind': kind, 'aircraft': 'fixed', 'runways': ['05'] if kind == 'circuit' else [], 'hand': hand, 'altitudeFt': alt,
                                                           'heightFt': hgt, 'page': 1, 'segments': segs, 'arrows': arrows}
     reviewed = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [
@@ -15698,12 +15605,11 @@ def d396(c):
         trace('LFXA:circuit:p1:C3', 'circuit', 'MD', None, None, [[[-1.1, 46.9], [-181, 46.9]]], [])]}
     sq = lambda la, lo, d: [{'lat': la - d, 'lon': lo - d}, {'lat': la - d, 'lon': lo + d}, {'lat': la + d, 'lon': lo + d}, {'lat': la + d, 'lon': lo - d}]
     xml = {'ok': True, 'aerodromes': {k: {'state': 'current', 'circuits': [{'id': 'X', 'aircraft': 'fixed', 'closed': True, 'hand': 'right', 'points': sq(47, -1, .02)}]} for k in ('LFXA', 'LFXB')}}
-    c.js("""async ([rv, xml]) => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js');
-      S.ctx = { ...S.ctx, launcher: { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: xml } : { ok: false } } };
+    c.js("""async ([rv, xml]) => { const S = window.__mp.S; window.__d396 = [];
+      S.ctx = { ...S.ctx, launcher: { job: async (route, body) => (window.__d396.push(body?.verb), route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: xml } : { ok: false }) } };
       S.ctx.aerodb.vfrRoutes = async icao => ['LFXA', 'LFXB'].includes(icao) ? { routes: [], points: [], analysis: {} } : null;
-      S.ctx.aerodb.vacTraces = async icao => icao === 'LFXA' ? rv : { state: 'none' };
-      S.vfr = new Map(); S.circuitsState = null; S.circuits = null; S.traces = null; C.loadCircuits();
-      for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return S.circuitsState }""", [reviewed, xml])
+      S.ctx.aerodb.vacTraces = async icao => icao === 'LFXA' ? rv : { state: 'none' }; S.ctx.aerodb.vacFound = async () => ({ state: 'none' });
+      S.vfr = new Map(); S.traces = null; S.found = null; S.circuitsState = null; S.circuits = null; return true }""", [reviewed, xml])
     # the line of the circuit comes WITH the body of the card once its answers are in, within the bounded wait of the card (c55215361e, K2054: never painted then taken
     # away): polled for 3 s, never a fixed 900 ms
     card = """async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 47, lon: -1 });
@@ -15724,16 +15630,17 @@ def d396(c):
     c.eq([d['strokes'], d['fills'], d['texts']], [6, 1, ['1600 AMSL']],
          'the drawing: 3 sub-paths (2 of the circuit, 1 of the route), each stroked twice (edge, ink); the author’s ONE arrow; the altitude on the circuit', what=str(d))
     c.eq(d['tracesOf'], 2, 'the damaged trace is not kept', what=str(d))
-    # an aerodrome with no reviewed trace keeps the extraction file
+    # an aerodrome with no reviewed trace: « non lu », never the tour of the extraction file (red before: its tour « tracé extrait »)
     got = c.js(card, 'LFXB')
-    c.eq([g[0] for g in got], ['extracted'], 'LFXB: no reviewed trace: the extraction file’s tour, as before', what=str(got))
-    # a launcher that answers « stale » / « busy » / garbage: nothing reviewed, the extraction file speaks, no error
-    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.vacTraces = async () => ({ state: 'stale' }); S.traces = null; return true }""")
+    c.eq([g[0] for g in got], ['unread'], 'LFXB: no reviewed trace: « non lu », nothing of the extraction file', what=str(got))
+    # a launcher that answers « stale » / garbage: nothing reviewed, nothing of the extraction file, no error
+    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.vacTraces = async () => ({ state: 'stale' }); S.traces = null; S.found = null; return true }""")
     got = c.js(card, 'LFXA')
-    c.eq([g[0] for g in got], ['extracted'], 'a stale chart: no reviewed trace, the extraction file speaks', what=str(got))
-    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.vacTraces = async () => { throw new Error('lost') }; S.traces = null; return true }""")
+    c.eq([g[0] for g in got], ['unread'], 'a stale chart: no reviewed trace, « non lu », nothing of the extraction file', what=str(got))
+    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.vacTraces = async () => { throw new Error('lost') }; S.traces = null; S.found = null; return true }""")
     got = c.js(card, 'LFXA')
-    c.eq([g[0] for g in got], ['extracted'], 'a lost answer: the extraction file speaks, no error in the page', what=str(got))
+    c.eq([g[0] for g in got], ['unread'], 'a lost answer: « non lu », nothing of the extraction file, no error in the page', what=str(got))
+    c.eq(c.js("() => window.__d396"), [], 'the extraction file deposited is never asked of the launcher (red before: the job vfr/circuits)', what='no job')
     c.check_errors()
 
 
@@ -15780,11 +15687,13 @@ def _d418(c, o):
     c.js(_STATE_JS)
     hook_map(c)
     c.js("""async (o) => { const S = window.__mp.S, A = S.ctx.aerodb, C = await import('/modules/maps/circuits.js');
-      window.__d418 = { seeds: [] };
+      window.__d418 = { seeds: [], jobs: [] };
       S.ctx = { ...S.ctx, reportProblem: seed => (window.__d418.seeds.push(seed), true), launcherState: () => 'up',   // a workstation with its launcher (SOG-0961: the links to Cartes)
         // real_found (K2007, K2009): the launcher of the FRAME, the one of the workstation (the test launcher answers at its door) — never a second, fake one
         // without info(), which made the card say « pas de lanceur ici » while the tracks came through the launcher (the ergonomist, 18 Dec 2026)
-        launcher: o.real_found || o.real_relu ? S.ctx.launcher : { job: async (route, body) => route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false } } };
+        // the extraction file (o.xml) stays « deposited » on the launcher: the Map never asks it (K2103; window.__d418.jobs: what the Map asked)
+        launcher: o.real_found || o.real_relu ? S.ctx.launcher : { job: async (route, body) => (window.__d418.jobs.push(`${body?.set}/${body?.verb}`),
+          route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false }) } };
       if (!o.real_vfr) A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;   // real_vfr: the REAL vfrRoutes, reading sia/vfr/LFXA.json of the data (K2014)
       if (!o.real_relu) A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };   // real_relu: the REAL vacTraces, through the test launcher (K2011)
       if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };   // real_found: the REAL vacFound, through the test launcher (K2009)
@@ -15806,8 +15715,9 @@ def _d418(c, o):
       // the runways the Map DRAWS (procs.js runwayArrows reads S.runways, read with the flight): those of the answer; `drawn: false` = the Map holds NO runway
       // for LFXA (the capture the user judged: arrows beside no runway), an empty list it does not ask again
       S.runways = new Map(S.runways || []).set('LFXA', o.drawn === false ? [] : await A.runways('LFXA'));
-      S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.vacDoc = null; S.circuitsState = null; S.circuits = null; C.loadCircuits();
-      for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }""", o)
+      // S.circuitsState / S.circuits: the read of the extraction file, forgotten — a Map that still had the path would ask it again here (the red of K2103, K2010)
+      S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; S.chartStates = null; S.rwGeo = null; S.vacDoc = null; S.circuitsState = null; S.circuits = null;
+      return true }""", o)
     c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
       window.__mpMap.jumpTo({ center: [-0.7, 46.4], zoom: 12 }); return true }""")
     c.wait(2500)
@@ -15942,28 +15852,6 @@ def d420(c):
         c.eq(strokes, 0, 'nothing drawn', what='drawn')
         c.eq(_arrows(c)['list'], [], 'nothing read: no arrow', what='no arrow')
     _d418_shots(c, 'D420_unread')
-    c.check_errors()
-
-
-@case('D421', 'SOG-0855: the VAC read and the extracted track do not say the same hand — said at the aerodrome, « Tour de piste : la VAC lue et le tracé extrait ne '
-      'disent pas la même main. Consultez la VAC. », with « Signaler »; while the reading is « en cours », the extracted track STAYS drawn', 'D', tags=('maps',),
-      screens=False, designs=('standard',), night=False, rule=_D418_RULE + '; the ergonomist, 14 Dec 2026: a reader still known wrong (LFLE 14) must not make '
-      'disappear what the pilot saw yesterday; the extraction file has no runway: the disagreement is judged at the aerodrome, never per runway')
-def d421(c):
-    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('28', 'md', ['MD']), ('10', 'md', ['MD'])), 'xml': _D418_XML('left')})
-    c.eq([x[0] for x in lines], ['vac', 'extracted', 'disagree'], 'one line per source, then the disagreement', what=str(lines))
-    c.eq(lines[2][1], 'Tour de piste : la VAC lue et le tracé extrait ne disent pas la même main. Consultez la VAC. Signaler',
-         'the disagreement said at the aerodrome, with « Signaler » (red before: the extracted hand alone)', what='disagreement')
-    c.ok(strokes > 0, f'{strokes}', 'the extracted track is STILL drawn while the reading is « en cours »')
-    c.eq(_arrows(c)['list'], [['10', 'right', 'vac'], ['28', 'right', 'vac']], 'the arrows of the VAC read stay beside the extracted track (the disagreement is seen on the map)', what='arrows')
-    _d418_shots(c, 'D421_disagree')
-    c.tap('[data-circuit="disagree"] [data-circuit-report]')
-    seed = c.js("() => window.__d418.seeds")
-    c.ok(len(seed) == 1 and seed[0].get('airfield') == 'LFXA' and seed[0].get('screen') == 'maps' and 'LFXA' in seed[0].get('title', ''), str(seed),
-         '« Signaler » opens the frame\'s report prefilled with the aerodrome')
-    # the same hand on both sides: no disagreement
-    lines, _ = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('28', 'md', ['MD'])), 'xml': _D418_XML('right')})
-    c.eq([x[0] for x in lines], ['vac', 'extracted'], 'the same hand: no disagreement line', what=str(lines))
     c.check_errors()
 
 
@@ -18867,8 +18755,7 @@ _K1895_SET = r"""async ([tr]) => { const S = window.__mp.S, C = await import('/m
   S.ctx.aerodb.vfrRoutes = async icao => icao === 'LFXA' ? { routes: [{ key: 'N', codes: ['N', 'S'], geometry: [] }],
     points: [{ code: 'N', name: 'NOVEMBER', lat: 47.05, lon: -1.0, role: 'reporting_point' }, { code: 'S', name: 'SIERRA', lat: 46.95, lon: -1.0, role: 'reporting_point' }], analysis: {} } : null;
   S.ctx.aerodb.vacTraces = async icao => icao === 'LFXA' ? tr : { state: 'none' };
-  S.vfr = new Map(); S.vrpBase = new Map(); S.circuitsState = null; S.circuits = null; S.traces = null; C.loadCircuits();
-  for (let i = 0; i < 50 && S.circuitsState === 'loading'; i++) await new Promise(r => setTimeout(r, 100)); return true }"""
+  S.vfr = new Map(); S.vrpBase = new Map(); S.traces = null; return true }"""
 # one state: the box and the view set, LFXA pinned; what drawVfr draws (points taken, strokes of the circuits and routes), and the line of the card
 _K1895_STATE = r"""async ([preset, on]) => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), V = await import('/modules/maps/vfr.js'),
     C = await import('/modules/maps/circuits.js');
@@ -19378,8 +19265,10 @@ def k1961(c):
       rule='The ergonomist, 18 Dec 2026 (the user: « En vue topo, on veut aussi les données vfr »): « vue VFR » = the family VFR_MODES (vfr, topo), ONE exported function '
            'read by the three tests; no new box; the rule does not extend by itself to the mission views. Invented aerodrome and answers')
 def k1923(c):
-    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG'])), 'xml': _D418_XML('left'), 'runways': ['14', '32', '10', '28'],
-                               'preset': 'topo'})
+    # the circuit drawn: the tracks the reader found (no more extraction file, 19 Dec 2026), drawn under the sequences
+    lines, _ = _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG'])), 'found': _K1924_FOUND, 'runways': ['14', '32', '10', '28'],
+                         'preset': 'topo'})
+    strokes = c.js(_K1924_DRAW, 'LFXA')[0]
     st = c.js("""async () => { const S = window.__mp.S, St = await import('/modules/maps/state.js'), L = await import('/modules/maps/layers.js');
       return { preset: S.preset, vfr: St.vfrView(), vrp: St.vrpOn(), mission: L.themeProfile('topo').elements.vrpPoints, flight: L.builtinProfile('topo').elements.vrpPoints } }""")
     c.eq([st['preset'], st['vfr']], ['topo', True], 'the topographic view is a VFR view', what=str(st))
@@ -19997,7 +19886,7 @@ def k2005(c):
     c.eq(got.get('reviewed'), ['Tracé VFR relu', True], 'the solid track of the page judged good: its line, its swatch painted', what=str(p['lines']))
     c.eq(got.get('unreviewed'), ['Tracé VFR lu sur la carte VAC, à vérifier', True], 'the hollow track of the page not judged: its line, its swatch painted',
          what=str(p['lines']))
-    c.eq([k for k, _, _ in p['lines']], [k for k in ('reviewed', 'unreviewed', 'schema', 'route') if k in got], 'in the order relu, à vérifier, schéma, droite', what='order')
+    c.eq([k for k, _, _ in p['lines']], [k for k in ('reviewed', 'unreviewed', 'route') if k in got], 'in the order relu, à vérifier, droite', what='order')
     # the ergonomist, 18 Dec 2026: the box takes the whole row (both columns), under « Points de report VFR », its swatches indented under it (red before: right column)
     r = p['row'] or {}
     c.eq([r.get('full'), r.get('below'), r.get('under'), (r.get('indent') or 0) >= 20], [True, True, True, True], 'the whole row, its legend indented under it', what=str(r))
@@ -20020,12 +19909,6 @@ def k2005(c):
     c.ok(all(k == 'route' for k, _, _ in q['lines']), str(q['lines']), 'the legend says only what is still drawn', what='legend off')
     drawn = c.js("""() => { const o = window.__mp.S.lgVfrNow; return o ? [...o] : null }""")
     c.ok(drawn is not None and 'reviewed' not in drawn, str(drawn), 'no reviewed track drawn any more', what='drawn')
-    # the tour of the extraction file, drawn as a schema: its own line (the ergonomist, 18 Dec 2026; red before: no line)
-    _k1924(c, {'xml': _D418_XML('left'), 'runways': ['05', '23']})
-    c.tap('[data-mp="layers"]')
-    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the extraction tour')
-    q = c.js(_K2005_PANEL)
-    c.eq(q['lines'], [['schema', 'Tour de piste schématique\u202f: forme non publiée', True]], 'the schematic tour: its line, its swatch painted', what=str(q['lines']))
     c.check_errors()
 
 
@@ -20244,25 +20127,48 @@ def k2007(c):
     c.check_errors()
 
 
-@case('K2010', 'The tour of the extraction file drawn ALONE (a schema: « Tour de piste schématique : forme non publiée ») puts no « VFR, à vérifier » beside the aerodrome — '
-      'a schema has no verdict to give in Maintenance; the hands read, a found track not judged, an extracted point keep the tag', 'K',
+@case('K2010', 'No more extractor (the user, 19 Dec 2026): an extraction file still deposited on the launcher is neither read nor drawn — no schematic tour, no line '
+      '« Tour de piste schématique », no tag, no sentence, no job asked of the launcher; the hands read stay, with their tag', 'K',
       tags=('maps',), designs=('standard',), night=False, screens=False,
-      rule='The ergonomist, 18 Dec 2026, on K2005c_schema_390_fr (through the relay): « Seul le schéma est dessiné, et la Carte écrit pourtant « VFR, à vérifier » au '
-           'terrain. Vérifier quoi ? Un schéma n\'a pas de verdict à donner dans Maintenance. » Invented aerodrome and answers')
+      rule='The relay, 19 Dec 2026, the user\'s decision: « plus d\'extracteur, la Carte ne dit plus rien d\'un fichier d\'extraction, et le tour vient des tracés trouvés '
+           'et des mains lues »; an aerodrome without a reviewed or found track shows only its hands. Was: the schema drawn alone (K2010 of 18 Dec 2026). Invented aerodrome and answers')
 def k2010(c):
     _, warn, strokes, tags = _k1924(c, {'xml': _D418_XML('left'), 'runways': ['05', '23']})
-    c.ok(strokes[0] + strokes[1] > 0 if isinstance(strokes, (list, tuple)) else bool(strokes), str(strokes), 'the schema is drawn', what='drawn')
-    c.eq([warn, tags], [[], []], 'the schema alone: no sentence on the card, no tag on the Map (red before: « VFR, à vérifier »)', what='schema alone')
+    c.eq([strokes, warn, tags], [[0, 0], [], []], 'the extraction file alone: nothing drawn, no sentence, no tag (red before: the schema drawn)', what='nothing')
+    c.eq(c.js("() => window.__d418.jobs"), [], 'nothing asked of the launcher: the extraction file is not read (red before: vfr/circuits)', what='no job')
     c.tap('[data-mp="layers"]')
-    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the schema')
+    c.wait(600)
     q = c.js(_K2005_PANEL)
-    c.eq(q['lines'], [['schema', 'Tour de piste schématique\u202f: forme non publiée', True]], 'its own line says what it is', what=str(q['lines']))
-    c.js("() => { window.__mp.S.layersEl.querySelector('input[data-layer=circ]').closest('label').scrollIntoView({ block: 'center' }); return true }")
-    c.wait(400)
-    c.shot(f'K2010_schema_{c.width}_{c.lang}.png')
-    # the other elements keep the tag: the hands read (an epoch not validated) with the schema
-    _, _, _, tags = _k1924(c, {'xml': _D418_XML('left'), 'vac': _vac(('05', 'md', ['MD']))})
-    c.eq(tags, ['VFR, à vérifier'], 'the hands read beside the schema: « VFR, à vérifier » (the reading has its verdict to give)', what='hands')
+    c.eq([q['shown'], q['lines']], [False, []], 'no legend line: nothing is drawn (red before: « Tour de piste schématique : forme non publiée »)', what=str(q['lines']))
+    # the hands read stay, with their tag (an epoch not validated); still nothing of the extraction file
+    _, _, strokes, tags = _k1924(c, {'xml': _D418_XML('left'), 'vac': _vac(('05', 'md', ['MD']))})
+    c.eq([strokes, tags, _arrows(c)['list']], [[0, 0], ['VFR, à vérifier'], [['05', 'right', 'vac']]], 'the hands only: their arrow and their tag, no stroke',
+         what='hands')
+    c.check_errors()
+
+
+@case('K2103', 'No more extractor (the user, 19 Dec 2026), what stays: the author\'s REVIEWED traces and the pilot\'s VERDICTS on the found tracks are still read and '
+      'drawn, with an extraction file still deposited beside them — the reviewed circuit solid with its line « relu sur la VAC », the tracks of a page judged good solid '
+      '(« Tracé VFR relu »); the file is neither read (no job asked of the launcher) nor said', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 19 Dec 2026, through the relay: the removal of the extraction path goes with a case — « les tracés relus et les verdicts de l\'utilisateur restent '
+           'lus et dessinés après le retrait ; un XML déjà déposé n\'est ni effacé ni lu, sans phrase ». Invented aerodrome and answers')
+def k2103(c):
+    # the reviewed trace of the author, an extraction file deposited (a left-hand tour): the reviewed one read, drawn, said; the file never asked
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'relu': _K1924_RELU, 'xml': _D418_XML('left'), 'runways': ['05', '23']})
+    c.eq([x[0] for x in lines], ['read'], 'the reviewed trace said on the card, nothing of the extraction file', what=str(lines))
+    c.ok('relu sur la VAC' in lines[0][1] and 'main droite' in lines[0][1], lines[0][1], 'its line: « relu sur la VAC », its hand as reviewed', what='reviewed line')
+    c.ok(strokes > 0, str(strokes), 'the reviewed circuit drawn', what='reviewed drawn')
+    c.eq(c.js("() => window.__d418.jobs"), [], 'nothing asked of the launcher: the extraction file is not read (red before: vfr/circuits)', what='no job, reviewed')
+    # the pilot's verdict: a page judged good, its tracks solid; a page not judged, hollow; the file deposited, never asked
+    _d418(c, {'compiled': _D418_COMPILED, 'found': {'state': 'ok', 'traces': [_K1968_GOOD, _K1968_TODO]}, 'xml': _D418_XML('left'), 'runways': ['05', '23']})
+    st = c.js(_K1968_DRAW, 'LFXA')
+    c.ok(st['solid'] > 0 and st['hollow'] > 0, str(st), 'the page judged good drawn solid, the page not judged hollow: the verdict stays read', what='verdict drawn')
+    c.eq(c.js("() => window.__d418.jobs"), [], 'nothing asked of the launcher with the found tracks either', what='no job, found')
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
+    q = c.js(_K2005_PANEL)
+    c.eq([k for k, _, _ in q['lines']], ['reviewed', 'unreviewed'], 'the legend: the solid and the hollow drawn, no schematic tour', what=str(q['lines']))
     c.check_errors()
 
 

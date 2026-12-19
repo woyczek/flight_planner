@@ -1,16 +1,9 @@
-// V3 maps — les tours de piste VFR de l'extracteur de l'utilisateur (SOG-0253 ; AeroDB 34c24550e, format VfrCircuits : tools/report-vfr/FORMAT-DONNEES.md) :
-// le lanceur lit le XML déposé (verbe `vfr/circuits`, lecture seule) et la Carte les dessine EN VUE VFR : trait plein noir pour la voilure fixe, plein vert pour la tournante (le tiret ne dit qu'« alternatif »), une
-// flèche dans l'ordre du vol sur chaque branche, l'altitude sur le trait quand elle est donnée. TROIS états, la règle de l'utilisateur (13 nov.) : (1) la carte VAC du terrain n'est pas
-// lue : RIEN ; (2) lue, aucun tracé extrait : « Tour de piste non lu pour ce terrain. Consultez la VAC. » (SOG-0855, table A de l'ergonome, 09/12 : l'absence d'un
-// tracé extrait ne prouve pas l'absence de tour de piste publié ; « main gauche » attend un verdict d'absence d'AeroDB) ; (3) un tracé extrait : le tracé (et sa
-// main, déduite de l'ordre des points). L'état (2) dit sa cause (SOG-0855, table A (b)) : pas de lanceur sur l'appareil, fichier d'extraction pas déposé,
-// fichier refusé par le lanceur, terrain périmé (l'empreinte de sa VAC a changé depuis l'extraction : `obsolete`), sinon terrain absent du
-// fichier (« non lu pour ce terrain »).
-// Jamais un rectangle inventé sur une piste. Tout ce que dit le lanceur est une entrée non fiable : bornes (200 terrains, 20 tours, 64 points), nombres finis, textes nettoyés.
-// SOG-0889 (a) : les TRACÉS RELUS de l'auteur sur la VAC de CE poste (aerodb.vacTraces(icao), une lecture par terrain montré, au plus quatre) passent avant le fichier d'extraction :
-// relu valide > XML > jamais les deux pour un terrain. Un tracé relu est dessiné tel que publié (sous-chemins ouverts, jamais joints ni fermés ni lissés), avec ses flèches (celles que
-// l'auteur a posées, aucune inventée) ; sa main, son altitude et sa hauteur sont celles que l'AeroDB donne (une valeur publiée, sinon rien : jamais déduites de l'ordre des points) ;
-// la ligne de la fiche dit sa source (« relu sur la VAC »). L'écart de main entre le relu et le XML n'est pas écrit par la Carte : le journal de la construction le porte.
+// V3 maps — les tours de piste VFR d'un terrain, tirés de SA carte VAC sur CE poste (plus d'extracteur : la décision de l'utilisateur, 19 déc. 2026 — la Carte ne lit plus,
+// ne dessine plus et ne dit plus rien d'un fichier d'extraction, même déposé ; il n'est ni lu ni effacé). Les sources, par terrain, jamais deux : les TRACÉS RELUS de l'auteur
+// (SOG-0889 (a), aerodb.vacTraces), sinon les tracés TROUVÉS par le lecteur (SOG-0957, aerodb.vacFound) ; par piste, les MAINS lues sur la VAC (SOG-0855, aerodb.vacCircuits),
+// dessinées en flèches. Un terrain sans tracé relu ni trouvé ne montre que ses mains. Un tracé est dessiné tel que publié (sous-chemins ouverts, jamais joints ni fermés ni
+// lissés), avec les flèches que l'auteur a posées, aucune inventée ; sa main, son altitude et sa hauteur sont celles qu'AeroDB donne. Jamais un rectangle inventé sur une
+// piste. Tout ce que dit le lanceur est une entrée non fiable : bornes, nombres finis, textes nettoyés.
 
 import {
   isCode
@@ -51,85 +44,8 @@ import {
   reasonWords
 } from '../../frame/lib/pdf_cause.js'; // LFRN, état (3) : l'état d'une VAC gardée non lue, sa cause et son geste — la fonction de Cartes, la même sur les trois écrans // SOG-0957 : le lien « Maintenance › Cartes » des cartes non superposables, repris par les causes des tracés trouvés // le style d'un tracé : UNE définition, partagée avec Maintenance › Cartes
 
-const ICAO = /^[A-Z0-9]{3,5}$/,
-  num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
+const num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
   clean = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
-/** La réponse du verbe (`result`), nettoyée : Map OACI → [{ id, aircraft, altitude: { ft, ref } | null, closed, hand, points: [{ lat, lon }] }] ; les terrains dont la carte a changé
- *  (`obsolete`) ne rendent rien ; null sans réponse utilisable. */
-export function circuitsSanitize(r) {
-  if (!r || typeof r !== 'object' || r.ok === false || !r.aerodromes || typeof r.aerodromes !== 'object') return null;
-  const out = new Map();
-  for (const [icao, a] of Object.entries(r.aerodromes).slice(0, 200)) {
-    if (!ICAO.test(icao) || !a || typeof a !== 'object' || a.state === 'obsolete' || !Array.isArray(a.circuits)) continue;
-    const list = [];
-    for (const c of a.circuits.slice(0, 20)) {
-      const points = (Array.isArray(c?.points) ? c.points : []).slice(0, 64).filter(p => num(p?.lat, -90, 90) && num(p?.lon, -180, 180))
-        .map(p => ({
-          lat: +p.lat,
-          lon: +p.lon
-        }));
-      if (points.length < 2) continue;
-      list.push({
-        id: clean(c.id, 24),
-        aircraft: ['fixed', 'rotary', 'both'].includes(c.aircraft) ? c.aircraft : 'unknown',
-        altitude: c.altitude && num(c.altitude.ft, 0, 60000) ? {
-          ft: Math.round(+c.altitude.ft),
-          ref: ['AAL', 'AMSL'].includes(c.altitude.ref) ? c.altitude.ref : ''
-        } : null,
-        closed: c.closed !== false,
-        hand: c.hand === 'left' || c.hand === 'right' ? c.hand : '',
-        points
-      });
-    }
-    if (list.length) out.set(icao, list);
-  }
-  return out;
-}
-/** SOG-0855 : les terrains dont la VAC a changé depuis l'extraction (`obsolete`) : Set OACI (vide sans réponse utilisable). */
-export function circuitsStale(r) {
-  const out = new Set();
-  if (!r || typeof r !== 'object' || !r.aerodromes || typeof r.aerodromes !== 'object') return out;
-  for (const [icao, a] of Object.entries(r.aerodromes).slice(0, 200))
-    if (ICAO.test(icao) && a?.state === 'obsolete') out.add(icao);
-  return out;
-}
-/** Lit les tours une fois par montage (le lanceur seul : sans lui, ou sans fichier déposé, rien ; la Carte ne dessine jamais un tour par défaut).
- *  S.circuitsWhy (SOG-0855) : 'nolauncher' sans lanceur, 'refused' fichier refusé, 'failed' travail en échec ; sans fichier déposé, rien (l'ergonome, 19 déc. 2026 : un
- *  fichier que seul l'utilisateur sait fabriquer n'est jamais demandé au pilote)
- *  (lecture relancée à la prochaine ouverture), '' sinon ; S.circuitsStale :
- *  les terrains périmés. */
-export function loadCircuits() {
-  if (S.circuitsState) return;
-  S.circuitsState = 'loading';
-  const me = S,
-    L = S.ctx?.launcher;
-  S.circuitsWhy = '';
-  S.circuitsStale = new Set();
-  if (!L?.job) return void(S.circuitsState = 'none', S.circuitsWhy = 'nolauncher');
-  Promise.resolve().then(() => L.job('regen/job', {
-    set: 'vfr',
-    verb: 'circuits',
-    args: {},
-    why: 'screen-open' // SOG-0916 b (c) : la Carte s'ouvre : les circuits d'aérodrome se lisent (la liste des travaux du lanceur le dit)
-  }, {
-    onProgress: () => {},
-    signal: new AbortController().signal
-  })).then(fin => {
-    if (S !== me) return;
-    S.circuits = fin?.state === 'done' ? circuitsSanitize(fin.result) : null;
-    const no = fin?.state === 'done' && fin.result?.ok === false ? fin.result.reason : '';
-    S.circuitsWhy = no === 'refused' ? 'refused' : fin?.state === 'done' ? '' : 'failed';
-    S.circuitsStale = fin?.state === 'done' ? circuitsStale(fin.result) : new Set();
-    S.circuitsState = 'done';
-    schedule();
-    if (S.vfrPin) import('./vfr.js').then(m => S === me && m
-      .refreshAdCard()); // le contenu du terrain épinglé dit le tour de piste dès qu'il est lu
-  }, () => {
-    if (S !== me) return;
-    S.circuitsState = 'none';
-    S.circuitsWhy = 'failed'; // SOG-0855 : le travail du lanceur en échec (relancé à la prochaine ouverture de la Carte)
-  });
-}
 const numT = (v, lo, hi) => typeof v === 'number' && num(v, lo,
   hi); // une vraie valeur numérique : null, '', [] et true passeraient pour 0 par Number.isFinite(+v)
 /** SOG-0889 (a) : la réponse d'aerodb.vacTraces(), nettoyée (AeroDB l'a déjà revalidée : ici une seconde garde, la Carte ne dessine jamais ce qu'elle n'a pas borné) :
@@ -491,7 +407,7 @@ export function circuitWaiting(icao) {
   // une lecture DEMANDÉE et pas encore répondue ('loading'), jamais une lecture que circuitLine n'a pas demandée : un terrain aux tracés relus ne lit pas les tracés trouvés
   // (loadFound n'est pas appelé), et « pas demandé » tenait la ligne en attente pour toujours (D396, la noreg du 19/12 : la ligne jamais peinte). Les tracés relus en
   // attente (S.traces) tiennent la place que tenait « trouvés pas encore demandés » (K2054)
-  return S.circuitsState === 'loading' || [S.traces, S.found, S.vacCirc, S.circuitTexts, S.chartStates, S.rwGeo, S.vacDoc].some(m => m?.get
+  return [S.traces, S.found, S.vacCirc, S.circuitTexts, S.chartStates, S.rwGeo, S.vacDoc].some(m => m?.get
     ?.(icao) ===
     'loading');
 }
@@ -500,8 +416,6 @@ export const foundOf = icao => {
   const f = S.found?.get(icao);
   return f && f !== 'loading' ? f.items : [];
 };
-/** Les tours extraits d'un terrain ([] sans). */
-export const circuitsOf = icao => S.circuits?.get(icao) || [];
 /** SOG-0855 : la lecture des circuits sur la VAC de CE poste (aerodb.vacCircuits), nettoyée — une entrée non fiable : { runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread',
  *  hands: ['MG' | 'MD'], preferred: 'MG' | 'MD' | null, rotary: les mains lues sur une ligne d'hélicoptères }], validated, newer } ; null pour tout le reste (pas lue, refusée, une forme inconnue : la réponse ENTIÈRE est refusée, jamais une
  *  piste à demi lue). Les trois états d'une époque du lecteur (l'ergonome, 14 déc. 2026 ; AeroDB 2a5fbbcc0) : `validated: true` = une époque validée, la main dite sans réserve ;
@@ -746,13 +660,12 @@ function flightRunway(icao) {
   return typeof side?.rwy === 'string' ? side.rwy.trim().toUpperCase().replace(/^RW/, '') : '';
 }
 /** SOG-0855 (l'ergonome, 14 déc. 2026) : LA fonction du tour de piste d'un terrain, lue par la fiche (circuitLine) ET par le dessin (drawCircuits) — jamais deux règles.
- *  Les sources, par piste : le tracé relu (SOG-0889), puis la VAC lue (vacCircuits), puis le fichier d'extraction (XML : il n'a pas de piste, il se juge au niveau du terrain).
+ *  Les sources, par piste : le tracé relu (SOG-0889), sinon les tracés trouvés (SOG-0957), et les mains de la VAC lue (vacCircuits). Plus de fichier d'extraction (19 déc. 2026).
  *  Rend { read: tracés relus, vac: [{ runway, verdict, preferred }] (les pistes de la VAC lue qu'aucun tracé relu ne couvre, la piste du vol en tête ; [] quand aucune n'est
- *  lue), xml: tours extraits (seulement sans tracé relu), disagree (la VAC lue et le XML ne disent aucune main commune : dit à la fiche, le XML RESTE dessiné tant que la lecture
- *  est « en cours »), regulatory: pistes en main gauche réglementaire (SEULEMENT quand AeroDB dit qu'aucune carte n'existe, tout aéronef), draw: 'read' | 'xml' | null }.
+ *  lue), found: tracés trouvés (seulement sans tracé relu), regulatory: pistes en main gauche réglementaire (SEULEMENT quand AeroDB dit qu'aucune carte n'existe, tout aéronef),
+ *  draw: 'read' | 'found' | null }.
  *  La VAC lue ne donne aucun tracé : elle n'est jamais dessinée. */
 export function circuitVerdict(icao, vac) {
-  loadCircuits();
   loadTraces(icao);
   loadVacCircuits(icao);
   const read = tracesOf(icao),
@@ -763,15 +676,11 @@ export function circuitVerdict(icao, vac) {
     vacRows = rows.some(w => w.verdict !== 'unread') ? [...rows.filter(w => w.runway === first), ...rows.filter(w => w.runway !== first)] :
     [],
     // SOG-0957 (l'ergonome, 18 déc. 2026) : on cède PAR TERRAIN, jamais deux — le tracé relu, sinon les tracés trouvés par le lecteur (lus seulement quand aucun relu n'est
-    // venu), sinon le tour du fichier d'extraction
+    // venu) ; plus de tour du fichier d'extraction (19 déc. 2026)
     tr = S.traces?.get(icao),
-    found = read.length || !tr || tr === 'loading' ? [] : (loadFound(icao), foundOf(icao)),
-    xml = read.length || found.length ? [] : circuitsOf(icao),
-    side = w => w.verdict === 'two-hands' ? ['left', 'right'] : w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : [],
-    vacHands = new Set(vacRows.flatMap(side)),
-    xmlHands = new Set(xml.map(c => c.hand === 'right' ? 'right' : 'left'));
+    found = read.length || !tr || tr === 'loading' ? [] : (loadFound(icao), foundOf(icao));
   let regulatory = [];
-  if (!vac && !read.length && !xml.length) {
+  if (!vac && !read.length && !found.length) {
     loadChartState(icao);
     loadRunways(icao);
     const c = S.chartStates?.get(icao),
@@ -783,11 +692,9 @@ export function circuitVerdict(icao, vac) {
     vac: vacRows,
     allVac: lv && lv !== 'loading' ? lv.runways :
   [], // toutes les pistes de la VAC lue (les flèches : un tracé relu garde la flèche de sa piste)
-    xml,
     found,
-    disagree: vacHands.size > 0 && xmlHands.size > 0 && ![...vacHands].some(h => xmlHands.has(h)),
     regulatory,
-    draw: read.length ? 'read' : found.length ? 'found' : xml.length ? 'xml' : null,
+    draw: read.length ? 'read' : found.length ? 'found' : null,
     // les trois états de l'époque du lecteur (vacCircuitsSanitize) : la VAC lue validée (sa main sans réserve), lue par un lecteur plus récent que la suite (aucune main)
     validated: !!(lv && lv !== 'loading' && lv.validated),
     newer: !!(lv && lv !== 'loading' && lv.newer)
@@ -808,7 +715,7 @@ function givenVerdict(given) {
 }
 /** SOG-0855 (l'ergonome, 14 déc. 2026, « la flèche MD/MG » de l'utilisateur) : les flèches de main d'un terrain, un SYMBOLE de la main lue, jamais un tracé. Par piste, la main de la source la
  *  plus haute : le tracé relu qui la nomme (sa main), sinon la VAC lue ; deux mains : deux flèches pleines (la préférence, `preferred`, se lit sur la fiche : le creux ne dit
- *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute, le XML (il n'a pas de piste) et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
+ *  que « non relu », l'ergonome, 14 déc. 2026) ; « non lu » ou doute et la main réglementaire : aucune flèche. Chacune dessine le dernier virage, toujours VERS la piste (l'utilisateur, 14 déc. 2026) : partie du côté lu,
  *  elle finit sur l'axe prolongé côté approche, pointée vers le seuil du QFU, derrière son numéro ; sa taille est fixe à l'écran (ARROW px) ; rien aux zooms où la Carte ne dessine pas les pistes (sous le seuil de la compagnie,
  *  S.runwayZoom : la règle de procs.js runwayArrows, le zoom lu à l'échelle de la vue comme draw.js, MapsRender.zoomOf), ni quand la Carte ne dessine pas la piste (ses deux seuils dans S.runways : jamais une position devinée). Rend [{ runway, hand: 'left' | 'right', source: 'read' | 'vac', s: { x, y }, c: { x, y }, e: { x, y } }] : le départ, le point de
  *  contrôle et la pointe de la courbe (ARROW : 22 px de côté et 22 px d'approche), et la famille de la main (`family` : 'fixed' | 'rotary', l'avion par défaut ; SOG-0957 (d)).
@@ -1004,29 +911,13 @@ export function circuitEvents() {
   const el = S.dbodyEl,
     click = e => {
       const again = e.target.closest('[data-circuit-retry]');
-      if (again) return retryTap(e, again);
-      const b = e.target.closest('[data-circuit-report]');
-      if (!b) return;
-      const icao = b.dataset.circuitReport;
-      if (!isCode(icao)) return;
-      e.preventDefault();
-      S.ctx?.reportProblem?.({
-        kind: 'bug',
-        title: tt(TX.circuitReportTitle, {
-          icao
-        }),
-        text: tt(TX.circuitReportText, {
-          icao
-        }),
-        screen: 'maps',
-        airfield: icao
-      });
+      if (again) retryTap(e, again);
     };
   el.addEventListener('click', click);
   return () => el.removeEventListener('click', click);
 }
-/** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon le XML (même en désaccord avec la VAC
- *  lue : la lecture est « en cours »), jamais la VAC lue (elle ne donne pas de tracé) ni la main réglementaire (aucun rectangle inventé). */
+/** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon les tracés trouvés ; jamais la
+ *  VAC lue (elle ne donne pas de tracé, ses mains sont des flèches) ni la main réglementaire (aucun rectangle inventé), ni un tour schématique (plus d'extracteur, 19 déc. 2026). */
 export function drawCircuits(ctx, toC, icao, under = false) {
   const V = circuitVerdict(icao, true),
     theme = {
@@ -1041,7 +932,7 @@ export function drawCircuits(ctx, toC, icao, under = false) {
   // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d’autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste dessus, même état creux (l'ergonome, 18 déc. 2026 :
   // le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
   if (under !== (V.draw === 'found')) return;
-  if (V.draw === 'read') { // relu valide > XML : jamais les deux
+  if (V.draw === 'read') { // le relu l'emporte sur les trouvés : jamais les deux
     for (const t of V.read.filter(shown)) {
       const v = t.altitude || t.height;
       lg('reviewed');
@@ -1079,21 +970,6 @@ export function drawCircuits(ctx, toC, icao, under = false) {
         clear: S.rwClear // l'ergonome, 18 déc. 2026 : la pointe recule, entière et dégagée des numéros de piste (draw.js)
       });
     }
-    return;
-  }
-  // le tour du fichier d'extraction : un schéma, sa ligne de légende « Tour de piste schématique : forme non publiée » (l'ergonome, 18 déc. 2026)
-  for (const c of vfrView() && circOn() ? V.xml : []) {
-    lg('schema');
-    paint(ctx, toC, {
-      aircraft: c.aircraft,
-      kind: 'circuit',
-      segments: [c.closed && c.points.length ? [...c.points, c.points[0]] : c.points],
-      arrows: 'branch',
-      label: c.altitude ? `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` : null
-    }, {
-      state: 'schema', // un tour du fichier d'extraction est un schéma, pas un tracé lu (l'ergonome, 14 déc. 2026)
-      theme
-    });
   }
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
@@ -1110,8 +986,8 @@ function readLines(items) {
   return [...lines].join('');
 }
 /** La ligne du tour de piste dans le contenu du terrain, lue dans circuitVerdict (SOG-0855) : une ligne par source — les tracés relus, la VAC lue (les pistes qu'ils ne couvrent
- *  pas), le XML (sans tracé relu) — puis le désaccord VAC / XML avec « Signaler » ; sans rien de tout cela : la carte VAC du terrain (`vac`) n'est pas lue : la main gauche
- *  réglementaire si AeroDB dit qu'aucune carte n'existe, sinon rien ; lue : « non lu » et sa cause (pas de lanceur, pas de fichier, VAC changée, sinon terrain absent du fichier). */
+ *  pas) ; sans rien de tout cela : la carte VAC du terrain (`vac`) n'est pas lue : la main gauche réglementaire si AeroDB dit qu'aucune carte n'existe, sinon rien ; lue : son
+ *  état (« non lu », lue par un lecteur plus récent, gardée et non lue). Plus rien d'un fichier d'extraction (19 déc. 2026). */
 export function circuitLine(icao, vac) {
   // SOG-0957 : les tracés trouvés non dessinés disent pourquoi, sous les lignes du tour de piste (seulement sans tracé relu : la lecture n'est faite que dans ce cas)
   return circuitLines(icao, vac) + foundCauseLine(icao);
@@ -1122,7 +998,7 @@ function circuitLines(icao, vac) {
   const V = circuitVerdict(icao, vac),
     read = V.read;
   if (read.length) return readLines(read) + (V.vac.length ? vacLine(V.vac, V.validated) :
-    ''); // relu valide > XML : jamais les deux ; la VAC lue pour les autres pistes
+    ''); // le relu, puis la VAC lue pour les autres pistes
   const written = circuitTextOf(icao);
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
   // SOG-0957 (l'ergonome, 18 déc. 2026) : des tracés trouvés par le lecteur (sans tracé relu) : la main lue de la VAC s'il y en a une, jamais « non lu » ; d'où viennent les
@@ -1134,9 +1010,8 @@ function circuitLines(icao, vac) {
   const doc = loadVacDoc(icao),
     lv = S.vacCirc?.get(icao);
   if (!vac && !V.vac.length && !V.newer && !doc?.local) return '';
-  const list = V.xml;
-  if (!list.length && V.vac.length) return vacLine(V.vac, V.validated);
-  if (!list.length && !V.newer && doc?.local) {
+  if (V.vac.length) return vacLine(V.vac, V.validated);
+  if (!V.newer && doc?.local) {
     // des tracés trouvés non dessinés ont leur ligne (foundCauseLine) : une seule ligne par état
     if (['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
     // la VAC lue, aucune main trouvée (toutes ses pistes « non lu », ou une mise en page du tour non reconnue : unsupported-circuit-layout) : le constat et la VAC
@@ -1148,27 +1023,10 @@ function circuitLines(icao, vac) {
     // pas sur ce poste : l'ouvrir la garde, la lit et la cale
     return vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao);
   }
-  if (!list.length) {
-    // la VAC lue par un lecteur plus récent que la suite : dit tel quel, avant les causes du fichier d'extraction, jamais « non lu » (l'ergonome, 14 déc. 2026)
-    const why = V.newer ? 'newer' : ['nolauncher', 'refused', 'failed'].includes(S.circuitsWhy) ? S.circuitsWhy : S.circuitsStale
-      ?.has(icao) ?
-      'stale' :
-      'unread';
-    // SOG-0957 (l'ergonome, 18 déc. 2026) : « non lu » seulement quand RIEN n'a été trouvé sur la VAC, ni main ni tracé — des tracés trouvés non dessinés ont leur propre
-    // ligne (foundCauseLine : jugés faux, pas calée, hors du cadre) ; « pas reçus du lanceur » ne dit rien de la VAC : « non lu » reste
-    if (why === 'unread' && ['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
-    return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt({
-      newer: TX.circuitNewer,
-      nolauncher: TX.circuitNoLauncher,
-      refused: TX.circuitRefused,
-      failed: TX.circuitFailed,
-      stale: TX.circuitStale,
-      unread: TX.circuitUnread
-    }[why]))}</p>`;
-  }
-  return (V.vac.length ? vacLine(V.vac, V.validated) : '') + list.map(c => `<p class="mp-vfr-circ" data-circuit="extracted">${esc(tt(TX.circuitHand, {
-    h: c.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
-  }))}${c.altitude ? ` · ${esc(tt(TX.circuitAlt, { a: `${c.altitude.ft}${c.altitude.ref ? ` ${c.altitude.ref}` : ''}` }))}` : ''}${c.aircraft === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`).join('') +
-    // « Signaler » SOUS la phrase, jamais dans la ligne (l'ergonome, 14 déc. 2026 : un bouton au milieu du texte casse l'interligne)
-    (V.disagree ? `<p class="mp-vfr-circ" data-circuit="disagree">${esc(tt(TX.circuitDisagree))} <span class="mp-vfr-circ-act"><button type="button" class="f-btn f-link" data-circuit-report="${esc(icao)}">${esc(tt(TX.circuitReport))}</button></span></p>` : '');
+  // la VAC lue par un lecteur plus récent que la suite : dit tel quel, jamais « non lu » (l'ergonome, 14 déc. 2026)
+  const why = V.newer ? 'newer' : 'unread';
+  // SOG-0957 (l'ergonome, 18 déc. 2026) : « non lu » seulement quand RIEN n'a été trouvé sur la VAC, ni main ni tracé — des tracés trouvés non dessinés ont leur propre
+  // ligne (foundCauseLine : jugés faux, pas calée, hors du cadre)
+  if (why === 'unread' && ['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
+  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt(why === 'newer' ? TX.circuitNewer : TX.circuitUnread))}</p>`;
 }

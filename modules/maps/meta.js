@@ -15,9 +15,10 @@ export const meta = {
     prefix: 'missions/',
     policy: 'reference'
   }, 'cache/maps/', 'cache/fuel/display.json', 'cache/missions/', 'airline/'],
-  // les tours de piste VFR de l'extracteur de l'utilisateur (SOG-0253) : le verbe `vfr/circuits` du lanceur, LECTURE SEULE (circuits.js ; sans lanceur, rien n'est dessiné)
+  // aucune route : la Carte ne lance plus de travail (plus d'extracteur, 19 déc. 2026 : le verbe `vfr/circuits` n'est plus demandé) ; la déclaration reste pour le client réduit
+  // du lanceur (ground.js : la phrase d'attente du cadre, ctx.launcher.busy.text)
   launcher: {
-    routes: ['regen/job'],
+    routes: [],
     read: []
   },
   // SPEC § 2.2 : réglages de l'appareil, vol courant modifié sur la carte, seuils de la compagnie (page de réglage)

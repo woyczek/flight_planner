@@ -54,8 +54,7 @@ import {
   circuitLine,
   tracesOf,
   foundOf,
-  circuitWaiting,
-  circuitsOf
+  circuitWaiting
 } from './circuits.js';
 import {
   paint,
@@ -769,7 +768,7 @@ export function vfrTags(ctx, toC, pl) {
 /** La légende des tracés VFR sous la case « Tours de piste VFR » (l'ergonome, 18 déc. 2026 : le pilote apprend un trait là où il l'allume ; la forme de la légende de
  *  Maintenance › Cartes, un échantillon peint par le peintre commun puis le nom) : une ligne par état DESSINÉ sur la Carte à ce tour (« ne dit que ce qui est dessiné »),
  *  dans l'ordre relu, à vérifier, droite entre points de report ; rien de dessiné : la liste est cachée. Écrite seulement quand elle change. */
-const LG_ORDER = ['reviewed', 'unreviewed', 'schema', 'route'];
+const LG_ORDER = ['reviewed', 'unreviewed', 'route']; // plus de tour schématique (plus d'extracteur, 19 déc. 2026)
 export function circLegendSync() {
   const ul = S?.layersEl?.querySelector('[data-circ-lg]');
   if (!ul) return;
