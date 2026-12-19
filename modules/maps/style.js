@@ -276,6 +276,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-vfr-quote{margin:0 0 2px;padding:6px 10px;border-left:3px solid var(--sog-border);overflow-wrap:anywhere}
 [data-module="maps"] .mp-vfr-warn{margin:0;font-size:.9em;color:#00695c;font-style:italic}
 [data-module="maps"] .mp-vfr-circ-act{display:block;margin-top:.4em}
+[data-module="maps"] .mp-vfr-circslot{min-height:calc(2lh + 1em)} /* la place réservée de la ligne du tour de piste sur un poste lent (vfr.js circSlot) : deux lignes et leur marge */
 [data-module="maps"] .mp-vfr-seq{margin:2px 0 4px;padding-left:1.2em}
 [data-module="maps"] .mp-vfr-pts{margin:2px 0 6px;padding:0;list-style:none;column-width:19em;column-gap:16px}
 [data-module="maps"] .mp-vfr-pts li{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;break-inside:avoid}

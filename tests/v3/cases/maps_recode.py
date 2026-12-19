@@ -20274,3 +20274,44 @@ def k2056(c):
         local = os.path.join('data', 'local')
         c.eq({k: v for k, v in _tree(td).items() if not k.startswith(local)}, {k: v for k, v in before.items() if not k.startswith(local)},
              'nothing written in the folder of the trial outside data/local/')
+
+
+# a slow workstation: the found tracks answer AFTER the bounded wait (1 s); `found`: their answer
+_K2057_WATCH = r"""async ([ms, found]) => { const S = window.__mp.S, A = S.ctx.aerodb, V = await import('/modules/maps/vfr.js');
+  V.unpinAd(); await new Promise(r => setTimeout(r, 300));
+  A.vacFound = async icao => { await new Promise(r => setTimeout(r, ms)); return found };
+  for (const k of ['traces', 'found', 'vacDoc']) S[k]?.delete?.('LFXA');
+  S.adCharts = null; S.cov?.cache?.delete?.('LFXA');
+  const t0 = performance.now(), out = [];
+  V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
+  while (performance.now() < t0 + ms + 1500) {
+    await new Promise(r => requestAnimationFrame(r));
+    const b = S.dbodyEl, h = b?.querySelector('.mp-vfr-h'), top = h ? Math.round(h.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop) : null;
+    out.push([Math.round(performance.now() - t0), !!b?.querySelector('.mp-vfr-circ[data-circuit=unread]'), top,
+      [...(b?.querySelectorAll('.mp-vfr-circ') || [])].map(e => e.dataset.circuit + ':' + (e.dataset.foundWhy || '')).join(',')]) }
+  return out }"""
+
+
+@case('K2057', 'A slow workstation (the circuit reads answer after the bounded wait of 1 s): the body comes at 1 s with the place of the circuit line reserved and empty — '
+      'never « non lu » painted then taken away; the line written in its place when the answer comes, nothing below it moves', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=False, langs4=False,
+      rule='The ergonomist, 19 Dec 2026, condition on K2054: « si la ligne se peint puis change, sa place doit être réservée, sinon le saut revient sur un poste lent »; '
+           'the rule of the relay: nothing shown moves without a gesture. Invented aerodrome and answers')
+def k2057(c):
+    if c.lang != 'fr':
+        return
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'found': {'state': 'none', 'seen': _seen(pages=2, judged=2)},
+              'local': {'state': 'ok', 'vac': 3, 'aerodromes': {}, 'reading': False, 'unread': []}, 'url': _K2051_URL})
+    judged = {'state': 'none', 'seen': _seen(pages=2, judged=2)}
+    unplaced = {'state': 'none', 'seen': dict(_seen(pages=1, calibrated=1, traces=2), plan=0, unplaced=2), 'uncalibrated': [{'sha256': 'b' * 64, 'page': 2, 'drawing': 'plan'}]}
+    for name, found, last in (('judged', judged, 'found-cause:judged'), ('unplaced', unplaced, 'found-cause:nocal')):
+        w = c.js(_K2057_WATCH, [1500, found])
+        said = [t for t, u, _, _ in w if u]
+        c.eq(said, [], f'{name}: « non lu » never painted (red before: painted with the body at 1 s, then taken away)', what=f'{name} unread at {said[:2]}…{said[-1:]} ms')
+        tops = [(t, y) for t, _, y, _ in w if y is not None]
+        moved = sorted({y for _, y in tops})
+        c.eq(len(moved), 1, f'{name}: the VFR heading never moves once drawn (the place of the line reserved)', what=f'{name} tops {moved}; first {tops[:1]}')
+        c.ok(bool(tops) and 950 <= tops[0][0] <= 1300, str(tops[:1]), f'{name}: the body at 1 s, never abandoned', what=f'{name} body')
+        c.eq(w[-1][3], last, f'{name}: the line of its answer written in the reserved place', what=f'{name} last')
+    c.check_errors()
+

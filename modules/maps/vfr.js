@@ -415,6 +415,7 @@ export function pinAd(a, focus = null) {
   if (S.consult && S.consult.icao !== a.icao)
     consultClear(); // la procédure consultée vit avec la fiche de SON terrain : un autre épinglé la retire
   S.vfrPin = a.icao;
+  S.circSlot = null; // un geste : la place réservée de la ligne du tour de piste (un poste lent) ne vaut plus
   S.vfrCard = {
     name: a.name || '',
     lat: +a.lat,
@@ -557,6 +558,9 @@ function showAdCard(icao) {
     left = adWaitLeft(),
     hold = left && ((!charts && adChartsHeld()) || covWaiting(icao) || circuitWaiting(icao)) ? left :
     0; // SOG-0957 : la cause des tracés trouvés aussi ; et l'état de la VAC sur ce poste (la ligne du tour de piste, LFRN)
+  // La borne : WAIT_MS (ad_charts.js), 1 s, fondée sur la mesure de K1894 — la section à 627 ms, deux allers-retours de 300 ms (une tablette appairée) ; les lectures du tour de
+  // piste mesurées par Optimisation sur LFRS (19 déc. 2026) répondent entre 518 et 567 ms : dessous, avec marge. Au-delà (un poste plus lent), le corps paraît et la ligne du tour
+  // garde sa place réservée (circSlot, plus bas)
   // SOG-0945 (l'ergonome, 18/12) : tant que la section, ou la ligne de couverture qui la suit, peut encore venir (au plus 1 s, WAIT_MS), la tête seule — le terrain et les lignes du choix du vol, la
   // réponse au geste ; la section et tout ce qui la suit paraissent ensemble, dans l'ordre, quand elle a répondu (on n'ajoute que par le bas). Pas de mot
   // d'attente, pas de place réservée, pas d'intertitre vide ; la feuille du téléphone ne monte pas encore (elle monte avec la section, un seul mouvement)
@@ -568,7 +572,13 @@ function showAdCard(icao) {
     return;
   }
   // SOG-0917 (l'ergonome, 11 déc.) : la ligne du tour de piste vit dans le bloc du terrain (elle se nomme elle-même en gras), pas sous « Points de report VFR » : un tour de piste n'en est pas un
-  body = cardHtml(icao) + circuitLine(icao, v) + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
+  // un poste lent : une lecture du tour de piste encore attendue quand le corps se peint (la borne passée), sa place est réservée — deux lignes, vides — jusqu'au prochain
+  // geste ; la ligne s'y écrit à sa réponse, sans rien pousser (une ligne « non lu » peinte puis retirée faisait remonter le corps : la règle du relais, rien ne bouge sans un geste)
+  const waitC = circuitWaiting(icao);
+  if (waitC) S.circSlot = icao;
+  const cl = waitC ? '' : circuitLine(icao, v),
+    circ = S.circSlot === icao ? `<div class="mp-vfr-circslot" data-circuit-slot>${cl}</div>` : cl;
+  body = cardHtml(icao) + circ + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);
   // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)
