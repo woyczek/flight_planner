@@ -310,8 +310,8 @@ export function launcherClient({
       });
     }
     /** La vue rendue par le POST d'une question (`view`, la forme de GET regen/job?id) : acceptée SEULEMENT si elle est celle de CE travail et terminale ; tout le reste (absente, en cours, mal formée) : la boucle des relevés part comme avant. */
-    const firstView = (v, id) => v && typeof v === 'object' && !Array.isArray(v) && ['done', 'error', 'cancelled'].includes(v.state) && (v
-      .id === undefined || v.id === id) ? v : null;
+    const firstView = (v, id) => v && typeof v === 'object' && !Array.isArray(v) && ['done', 'error', 'cancelled'].includes(v.state) && v
+      .id === id ? v : null;
     async function followJob(r, id, {
       onProgress,
       signal,

@@ -3825,12 +3825,13 @@ def k2130(c):
         running: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: { id: 'q1', state: 'running' } })),
         other: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: { ...view, id: 'x9' } })),
         junk: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: 'done' })),
+        anonymous: await run({ set: 'base', verb: 'charts', args: { icao: 'LFRN' } }, () => ({ view: { state: 'done', result: { ok: true, from: 'view' } } })),
         notQuestion: await run({ set: 'base', verb: 'update', args: {} }, () => ({ view })),
       }; }""")
     c.eq((r['served']['ok'], r['served']['from'], r['served']['answer'], r['served']['gets']), (True, 'view', True, 0), 'a question whose POST answer carries its final view is served from it: `answer: true` sent, no GET job?id', what='served at once')
     c.eq((r['failed']['ok'], r['failed']['state'], r['failed']['gets']), (False, 'error', 0), 'a failed question is read the same way: the failure reaches the screen that asked, by the same code', what='failed view')
     c.eq((r['absent']['ok'], r['absent']['from'], r['absent']['answer'], r['absent']['gets'] >= 1), (True, 'poll', True, True), 'without `view` (the launcher did not answer: long question, answers already awaited): the polls start as before', what='no view')
-    c.eq([(r[k]['from'], r[k]['gets'] >= 1) for k in ('running', 'other', 'junk')], [('poll', True)] * 3, 'a view that is still running, that is another job\'s or that is not an object is never believed: the polls start', what='unusable view')
+    c.eq([(r[k]['from'], r[k]['gets'] >= 1) for k in ('running', 'other', 'junk', 'anonymous')], [('poll', True)] * 4, 'a view that is still running, that is another job\'s, that carries no id or that is not an object is never believed: the polls start', what='unusable view')
     c.eq((r['notQuestion']['from'], r['notQuestion']['answer'], r['notQuestion']['gets'] >= 1), ('poll', None, True), 'a verb that is not a question sends no `answer` and ignores a `view` it would be handed: the poll reads it', what='not a question')
     c.check_errors()
 
