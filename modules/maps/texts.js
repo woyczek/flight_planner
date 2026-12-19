@@ -1431,6 +1431,11 @@ export const TX = {
     'Karte nicht lesbar: Sie wird nicht überlagert.',
     'Carta ilegible: no se superpone.'
   ],
+  // l'ergonome, 19 déc. 2026 : « Carte illisible » coupée en échecs. L'original absent de ce poste, sur la ligne de la carte ({a}…{/a} : le lien qui la rouvre)
+  flLayAbsent: ['original absent de ce poste : {a}rouvrez{/a} la carte',
+    'original missing from this workstation: {a}reopen{/a} the chart',
+    'Original fehlt auf diesem Rechner: Karte {a}erneut öffnen{/a}', 'original ausente de este equipo: {a}vuelva a abrir{/a} la carta'
+  ],
   flChartApp: ['Approche {n}', 'Approach {n}', 'Anflug {n}', 'Aproximación {n}'],
   followAidsPos: ['Les plus proches de votre position.', 'The nearest to your position.', 'Die nächsten zu Ihrer Position.',
     'Las más cercanas a su posición.'

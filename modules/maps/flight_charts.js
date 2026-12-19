@@ -798,7 +798,10 @@ export function rowHtml(r, said = false, rep = null) {
     noCalHtml(sigOf(r.kind), r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(sigOf(r.kind), r.at, false, why) : '',
     // l'état d'une carte gardée non lue (keptState) : la phrase sans le nom de la carte, que la ligne porte déjà ; « calage en cours » quand le lanceur la lit
     st = !whyHtml && kept !== 'reading' && r.keptSt ? tt(r.keptSt.line).replace(/^\{s\}[\s\u202f]*:\s*/, '').replace(/\.$/, '') : '',
-    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : st ?
+    // l'original de la page absent de ce poste quand « Superposer » l'a demandé (chart_overlay.js fail) : « rouvrez » est le lien de la carte (openTap)
+    gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
+    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : gone ?
+    `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
     `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}">${esc(st)}</span>` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
@@ -827,6 +830,8 @@ export function openTap(e, done) {
   p.then(r => {
     if (S !== me || r?.via !== 'launcher') return;
     (S.chKept ??= new Map()).set(url, r.kept || 'kept');
+    for (const [id, u] of S.layFail || []) // l'original rouvert : la ligne « original absent » part
+      if (u === url) S.layFail.delete(id);
     // LFRN : la ligne du tour de piste du terrain se relit (« calage en cours », puis ses mains une fois lue)
     if (isCode(a.dataset.icao || '')) import('./circuits.js').then(m => S === me && m.circuitsForget(a.dataset.icao));
     done?.();

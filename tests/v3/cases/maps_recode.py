@@ -9426,8 +9426,8 @@ def d384(c):
     c.eq(c.js("() => window.__d384.calls.length"), 3, 'the busy workstation is asked again, never « illisible »', what='busy')
     c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
     c.until("() => !document.querySelector('.mp-lay-chip')", timeout=5000, what='taken away')
-    # a refusal, or bytes that are not a PDF: the note, the chip taken away
-    for answer in ('hash-mismatch', 'junk'):
+    # bytes that are not a PDF: the note, the chip taken away (an original absent from this workstation, « hash-mismatch » among them, says it on its row: K2101)
+    for answer in ('junk', ):
         c.js("(a) => { window.__d384.answer = a; return true }", answer)
         c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
         c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what=f'{answer}: the chip at once')
@@ -9444,6 +9444,72 @@ def d384(c):
         c.wait(500)
         c.eq(c.count('.mp-follow [data-lay]'), 0, f'{what}: no « Superposer »', what=what)
     c.eq(outside, [], 'no request left the workstation (pdf.js of the repository, no font fetched, no link of the PDF followed)', what='outside')
+    c.check_errors()
+
+_K2101_ROW = r"""() => { const li = document.querySelector('.mp-follow details[data-fold=dep] li[data-chart-kind=VAC]'), g = li?.querySelector('[data-lay-absent]'),
+  a = g?.querySelector('a.mp-fl-open'), b = li?.querySelector('[data-lay]');
+  return { line: g ? g.textContent.replace(/[\u00a0\u202f]/g, ' ') : null, link: a ? [a.textContent, a.getAttribute('href'), a.target] : null,
+    lay: b ? [b.getAttribute('aria-label'), b.disabled, getComputedStyle(b).opacity] : null, chip: !!document.querySelector('.mp-lay-chip'),
+    notes: window.__k2101.map(t => t.replace(/[\u00a0\u202f]/g, ' ')) } }"""
+
+
+@case('K2101', '« Carte illisible » is cut into three failures (the ergonomist, 19 Dec 2026): an original absent from this workstation says so on its row, « original absent de ce poste : '
+      'rouvrez la carte » with « rouvrez » the link of the chart, and no note; a page that pdf.js does not draw, or a read chart that the background refuses, keeps « Carte illisible »; '
+      '« Superposer » is never greyed out', 'K', tags=('maps', ), designs=('standard', ), night=False,
+      rule='The ergonomist, 19 Dec 2026 (through the relay): three failures, three sentences; the existing words first; no greyed « Superposer »')
+def k2101(c):
+    import base64
+    pdf = _d384_pdf()
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    c.js("() => { window.__k2101 = []; window.addEventListener('frame-note', e => window.__k2101.push(e.detail.text)); return true }")
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    vac = _D380_URLS['LFRS|VAC']
+    lay = ['Superposer', False, '1']
+    # (1) the original absent from this workstation: the file gone, unknown to the index, or changed since it was read
+    for answer in ('not-on-disk', 'unknown', 'hash-mismatch'):
+        c.js("(a) => { window.__d384.answer = a; window.__k2101.length = 0; return true }", answer)
+        c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+        c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what=f'{answer}: the chip at once')
+        c.until("() => !document.querySelector('.mp-lay-chip') && !!document.querySelector('.mp-follow [data-lay-absent]')", timeout=20000, what=f'{answer}: the row says it')
+        c.eq(c.js(_K2101_ROW), {'line': 'original absent de ce poste : rouvrez la carte', 'link': ['rouvrez', vac, '_blank'], 'lay': lay, 'chip': False, 'notes': []},
+             f'{answer}: the row says « original absent de ce poste : rouvrez la carte », « rouvrez » the link of the chart; « Superposer » not greyed; no note '
+             '(red before: « Carte illisible : elle n’est pas superposée. » in a note, nothing on the row)', what=answer)
+    c.js("() => { document.querySelector('.mp-follow li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")  # the row in view for the shot
+    c.wait(300)
+    c.shot(f'K2101_original_absent_{c.width}_{c.lang}.png')
+    # « rouvrez »: the chart opened through the launcher (AeroDB.openChart), the line goes
+    c.js("() => { window.__mp.S.ctx.aerodb.openChart = u => { window.__k2101open = u; return Promise.resolve({ via: 'launcher', kept: 'kept' }) }; return true }")
+    c.tap('.mp-follow [data-lay-absent] a.mp-fl-open')
+    c.until("() => !document.querySelector('.mp-follow [data-lay-absent]')", timeout=5000, what='reopened: the line goes')
+    c.eq([c.js("() => window.__k2101open"), c.js(_K2101_ROW)['lay']], [vac, lay], '« rouvrez » opens the chart through the launcher; « Superposer » still offered', what='reopened')
+    # (2) a page that pdf.js does not draw: « Carte illisible », in a note, nothing on the row
+    c.js("() => { window.__d384.answer = 'junk'; window.__k2101.length = 0; return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what='junk: the chip at once')
+    c.until("() => !document.querySelector('.mp-lay-chip') && window.__k2101.length > 0", timeout=20000, what='junk: the note')
+    c.eq(c.js(_K2101_ROW), {'line': None, 'link': None, 'lay': lay, 'chip': False, 'notes': ['Carte illisible : elle n’est pas superposée.']},
+         'a PDF that pdf.js does not draw: « Carte illisible » in a note, the row as before', what='render')
+    # (3) the chart read, the background refuses it (MapLibre throws): « Carte illisible » kept
+    c.js("() => { const m = window.__mp.S.map; window.__k2101add = m.addSource; m.addSource = () => { throw new Error('refused') }; window.__d384.answer = 'ok'; "
+         "window.__k2101.length = 0; return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what='put: the chip at once')
+    c.until("() => !document.querySelector('.mp-lay-chip') && window.__k2101.length > 0", timeout=20000, what='put: the note')
+    c.js("() => { const m = window.__mp.S.map; m.addSource = window.__k2101add; return true }")
+    c.eq(c.js(_K2101_ROW), {'line': None, 'link': None, 'lay': lay, 'chip': False, 'notes': ['Carte illisible : elle n’est pas superposée.']},
+         'the read chart refused by the background (MapLibre throws): « Carte illisible » kept (the ergonomist, 19 Dec 2026), the row as before', what='put')
     c.check_errors()
 
 _D385_FAR = "() => { const S = window.__mp.S; S.userMoved = true; S.map.jumpTo({ center: [6.0, 44.0], zoom: 9 }); return true }"  # an invented place far from the chart

@@ -180,6 +180,7 @@ export function layTap(id, rows, done) {
   if (!row) return;
   if (S.laid?.id === id) return unlay(done);
   unlay();
+  S.layFail?.delete(id); // un nouvel essai : la ligne « original absent » part, elle revient si l'original manque encore
   lay(row, done); // SOG-0967 : la caméra ne bouge pas (« Voir » cadre, à la demande du pilote)
 }
 
@@ -189,6 +190,7 @@ function lay(row, done) {
     ...row.lay,
     title: row.title,
     icao: row.icao, // la carte dans Cartes (le lien de la marque, SOG-0961)
+    url: row.url, // le lien d'origine : « rouvrez » d'un original absent (fail)
     head: [row.icao, SHORT[row.kind] || row.kind].filter(Boolean).join(' · '),
     state: 'loading',
     ctrl: new AbortController(),
@@ -268,11 +270,20 @@ export function unlay(done) {
   done?.();
 }
 
-/** L'échec : la pastille retirée et la note du cadre, une fois. */
-function fail(L, done) {
+/** Les refus de la route de l'original (AeroDB.chartOriginal) qui disent que l'original de CETTE page n'est pas, ou plus, sur ce poste : le fichier manque, l'index ne
+ *  le connaît plus, ou il a changé depuis la lecture. Rouvrir la carte le fait garder de nouveau par le lanceur. */
+const ABSENT = ['not-on-disk', 'unknown', 'hash-mismatch'];
+
+/** L'échec, la pastille retirée (l'ergonome, 19 déc. 2026 : trois échecs, trois phrases ; « Superposer » reste offert, jamais éteint) :
+ *  'absent' — l'original absent de ce poste : la ligne de la carte le dit, avec « rouvrez » en lien (S.layFail, lu par flight_charts.js rowHtml ; pas de note en double) ;
+ *  'bad' — tout autre refus, une page que pdf.js ne dessine pas, ou une carte lue que le fond refuse (layCanvas rend null : le style du fond pas encore chargé) : « Carte illisible ». */
+function fail(L, done, why = 'bad') {
   if (S?.laid !== L) return;
+  S.layFail ??= new Map();
+  if (why === 'absent') S.layFail.set(L.id, L.url);
+  else S.layFail.delete(L.id);
   unlay(done);
-  S.ctx?.notify?.(tt(TX.flLayBad), 'warn', {
+  if (why !== 'absent') S.ctx?.notify?.(tt(TX.flLayBad), 'warn', {
     key: 'maps-chart-laid'
   });
 }
@@ -291,7 +302,7 @@ async function load(me, L, done) {
       continue;
     }
     if (r?.ok !== true || !(r.bytes instanceof ArrayBuffer) || !r.bytes.byteLength || r.bytes.byteLength > MAX_BYTES) return fail(L,
-      done);
+      done, ABSENT.includes(r?.error) ? 'absent' : 'bad');
     let pic = null;
     try {
       pic = await render(r.bytes, L);
