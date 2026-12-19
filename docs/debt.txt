@@ -291,3 +291,7 @@ documentation | frame/aerodb/SPEC.md | changed | Qualification source des entré
 documentation | docs/technique/VAC_LFRD_ULM_REPLAY.md | new | Mains ULM 17R/35L lues en métadonnées et bilan des 27 VAC/VACH, LFSB reste en dette
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Fermer la lecture source ULM LFRD, conserver les variantes non qualifiées et reprendre la mutualisation AWY
 documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Gain LFRD vérifié sans complétude nationale ni installation active, France reste à 2 sur 4
+documentation | frame/aerodb/SPEC.md | changed | Variante partagée de tables ENR alternées, contrat fermé, bornes et rattachement des originaux par l’assembleur
+documentation | docs/technique/EAIP_GEORGIA_REUSE.md | new | Gain source géorgien et conservation néerlandaise, audit non clos et prérequis de distribution explicites
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Reprise de la couverture AWY à faible coût et garde de la dette LFSB
+documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Géorgie voies et points à 1-I, procédures et autres pays sans promotion non prouvée

@@ -1,5 +1,24 @@
 # Reader completion ledger by country
 
+## Latest extension: Georgia AWY/points
+
+Georgia moves to **1-I** for AWY and points: author-readable candidate using the
+shared `indsub_package` closed banded-inline layout, with 50 source points and
+42 joined segments on 12 routes. All have printed directions and vertical limits;
+one printed-distance discrepancy remains an explicit gap. No country parser copy
+or live source/consumer registration. Netherlands facts and GeoJSON are preserved.
+
+[Source replay, limits, gates and per-AD test status](EAIP_GEORGIA_REUSE.md).
+Normal intake, generic audit, original-byte provenance binding and distribution
+remain owner integration gates. SID/STAR/APP gain is not established by the
+image-only coding samples. Other countries/families retain their existing stages.
+VAC reference AD are not replayed in this ENR lot; LFSB stays technical debt.
+Next: cheap AWY grammar matches/Polish source qualification, then coding-grid
+reuse. Read current origin/v3 SPEC and fixture rules each iteration; local-first
+sources, pure readers, invented tests, no noreg/browser/install/push, final rebase
+and final-phase named-fix commit.
+
+
 ## VAC source qualification checkpoint
 
 France VAC/VACH remains **2/4**. LFRD **17R MD / 35L MG** are now source-read
@@ -1140,7 +1159,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Switzerland | 2-I | 1-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Iceland | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Armenia | 1-I | 1-I | 1-U | 2-P | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
-| Georgia | 1-U | 1-U | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Georgia | 1-I | 1-I | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 
 | Country | Rework / next action | Watch / acceptance condition |
 |---|---|---|
@@ -1157,7 +1176,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Switzerland | ENR 3.2 and explicit 3.1 NIL retain their existing reader path. New pure restricted_grid reads the indexed ENR 3.3 LFN layout, retaining physical conditions, levels, direction cells and occurrence-specific remarks; guarded_rnav_sections composes all three route sections without changing ordinary facts. Thirty-nine invented tests and private original layout/identification audits pass. | Remains 2-I: no source profile is switched. Public qualified reading refuses until the referenced GEN datum is retained and verified. ENR 4.4 inventory and current-edition verification remain open. AeroDB must bind native originals, preserve publishedUsage through base generation and gate specialised routes; source cells are not unrestricted permissions. Other families remain unassessed. |
 | Iceland | ENR 3.2/4.4 registered as all described sections; verify actual field and edition completeness before moving above stage 2. | No inferred procedure or official space/PRD capability; VFR/ground families unassessed. |
 | Armenia | AWY/points author candidate: shared annex_package reads retained ENR 3.3/4.4 (17 routes, 35 joined segments, 41 valid points); directions and limits read, vertical notes retained. STAR registration is unchanged. | 1-I until ordinary publisher-package/page intake and declaration integration: candidate is outside live sources, no install. One malformed point is counted. Procedures, spaces/PRD and VFR/ground remain separate. |
-| Georgia | Procedure family is registered but kinds remain unproved. Establish kind/position proofs before claiming SID/STAR/APP support; AWY/points not established. | Official spaces/PRD and VFR/ground families unassessed; a registry entry alone is not MVP evidence. |
+| Georgia | AWY/points candidate now replays through shared IndSub: 50 points, 12 joined routes, 42 segments; one distance mismatch remains counted. SID/STAR/APP sampled coding pages are image-only and need faithful grid capture. | 1-I until normal intake, generic audit, distribution and byte-provenance binding are reviewed by the owner. No source/caller is registered; other families stay unassessed. |
 
 ## Feeding steps by State — the six steps (SOG-0917, 11 December 2026)
 

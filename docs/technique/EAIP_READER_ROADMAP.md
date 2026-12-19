@@ -1,5 +1,24 @@
 # eAIP reader roadmap and session handoff
 
+## Latest extension: Georgia AWY/points
+
+Georgia moves to **1-I** for AWY and points: author-readable candidate using the
+shared `indsub_package` closed banded-inline layout, with 50 source points and
+42 joined segments on 12 routes. All have printed directions and vertical limits;
+one printed-distance discrepancy remains an explicit gap. No country parser copy
+or live source/consumer registration. Netherlands facts and GeoJSON are preserved.
+
+[Source replay, limits, gates and per-AD test status](EAIP_GEORGIA_REUSE.md).
+Normal intake, generic audit, original-byte provenance binding and distribution
+remain owner integration gates. SID/STAR/APP gain is not established by the
+image-only coding samples. Other countries/families retain their existing stages.
+VAC reference AD are not replayed in this ENR lot; LFSB stays technical debt.
+Next: cheap AWY grammar matches/Polish source qualification, then coding-grid
+reuse. Read current origin/v3 SPEC and fixture rules each iteration; local-first
+sources, pure readers, invented tests, no noreg/browser/install/push, final rebase
+and final-phase named-fix commit.
+
+
 ## VAC source qualification checkpoint
 
 France VAC/VACH remains **2/4**. LFRD **17R MD / 35L MG** are now source-read

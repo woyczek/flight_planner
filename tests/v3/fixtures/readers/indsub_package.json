@@ -1,0 +1,30 @@
+{
+  "members": {
+    "cover": "<h1>Invented Republic</h1><p>Effective date: 22 JAN 2032</p><p>AIRAC AIP AMDT 02/32</p><p>AIRAC AIP AMDT 02/32</p>",
+    "gen": "<meta name=\"EM.authorityCountry\" content=\"ZZ\"><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"><h1>GEN 0.1</h1><p>Invented Authority</p>",
+    "datum": "<meta name=\"EM.authorityCountry\" content=\"ZZ\"><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"><h1>GEN 2.1</h1><p>Datum: WGS84</p>",
+    "points": "<meta name=\"EM.authorityCountry\" content=\"ZZ\"><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"><h1>ENR 4.4</h1><table><tr><td>Name-code designator</td><td>Coordinates</td><td>ATS route or other route</td><td>Remarks</td></tr><tr><td>1</td><td>2</td><td>3</td><td>4</td></tr><tr><td>ZALFA</td><td>450000N 0650000E</td><td>Z901</td><td>Invented condition</td></tr><tr><td>ZBRAV</td><td>450100N 0650000E</td><td>Z901</td><td>Invented condition</td></tr><tr><td>ZCHAR</td><td>450200N 0650000E</td><td>Z901</td><td>Invented condition</td></tr></table>",
+    "routes": [
+      "<meta name=\"EM.authorityCountry\" content=\"ZZ\"><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"><h1>ENR 3.2</h1><table><tr><td>Route designator Coordinates</td><td>Waypoint</td><td>Magnetic bearing GeodesicDIST</td><td>Upper limits Lower limits Airspace classification</td><td>Direction of cruising levels</td><td>Navigation accuracy requirement</td><td>Remarks Controlling unit</td></tr><tr><td>Odd</td><td>Even</td></tr><tr><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr><tr><td>Z901 (RNAV 5)</td><td></td></tr><tr><td><span class=\"AeroSymbol\">p</span>ZALFA 450000N 0650000E</td><td></td></tr><tr><td></td><td></td><td>000° 180° 1.0 NM</td><td>FL 300 FL 100 Class C</td><td>↓</td><td>↑</td><td>+/-5 NM</td><td>Invented controller</td></tr><tr><td><span class=\"AeroSymbol\">p</span>ZBRAV 450100N 0650000E</td><td></td></tr><tr><td></td><td></td><td>000° 180° 1.0 NM</td><td>FL 300 FL 100 Class C</td><td>↓</td><td>↑</td><td>+/-5 NM</td><td>Invented controller</td></tr><tr><td><span class=\"AeroSymbol\">p</span>ZCHAR 450200N 0650000E</td><td></td></tr></table>"
+    ]
+  },
+  "profile": {
+    "country": "Invented Republic",
+    "publisher": "Invented Authority",
+    "layout": {
+      "routeLayout": "banded-inline",
+      "coverStyle": "full-date-short-amendment",
+      "parts": [
+        "3.2"
+      ],
+      "bounds": [
+        40,
+        50,
+        60,
+        70
+      ],
+      "datum": "WGS84",
+      "datumRef": "GEN 2.1"
+    }
+  }
+}

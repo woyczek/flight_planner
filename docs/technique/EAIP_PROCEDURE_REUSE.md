@@ -205,3 +205,13 @@ and GEN effective date. The scoped global datum statement requires an exact
 printed scope, never a country-specific parser branch. Country proposals and
 [original replay gates](EAIP_OTHER_COUNTRY_REUSE.md) stay separate from the
 users derived from live declarations. No SID/STAR/APP claim follows from ENR reuse.
+
+
+| Reader | Recognized form | Declaration settings | Unread limits |
+| --- | --- | --- | --- |
+| indsub_package | Existing attributed one-route IndSub tables, or positively headed banded inline-point tables with seven-cell conventional/eight-cell RNAV legs. | Closed routeLayout indsub/banded-inline; the latter needs source sections, bounds, GEN datum and full-date-short-amendment cover grammar. | Unknown rows/units/conditions remain gaps or incomplete. Image-only procedure coding is not HTML input. Normal acquisition, byte-provenance binding and first integration are separate owner gates. |
+
+[Georgia source and preservation evidence](EAIP_GEORGIA_REUSE.md) establishes the
+second-country candidate without copying a parser. Its chart coding samples need
+OCR grid capture, not an asserted proc_rowspan_html match. Current declared users
+still derive solely from live declarations; the candidate is not in that count.

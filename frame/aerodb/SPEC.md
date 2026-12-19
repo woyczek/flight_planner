@@ -4360,3 +4360,55 @@ those owners' lists/gates, active data or consumers. If the optional helper is
 absent, the old reading survives with auxiliary-context-unread and detail
 auxiliary-reader-unavailable; this is not a successful ULM reading or a reason
 to omit the file from a release.
+
+
+#### Banded inline-point tables in the shared IndSub package family
+
+`indsub_package` accepts the closed `routeLayout` values `indsub` (the unchanged
+existing default) and `banded-inline`. The latter selects `aip.banded_route_rows`;
+no country, host, filename or profile-built pattern selects executable code.
+Its declaration supplies `parts`, a coordinate envelope, `datum: WGS84`,
+`datumRef: GEN 2.1`, and `coverStyle: full-date-short-amendment`.
+
+The cover must print one full effective date and one short-year AIP amendment.
+One to four identical amendment occurrences are permitted; disagreement refuses.
+The GEN effective date and authority must agree with every route/point member;
+each declared ENR section must be present. The supplied GEN 2.1 original must
+qualify the datum. Contradictory printed foreign datum evidence refuses.
+
+Positive physical headers distinguish seven-cell conventional legs from
+eight-cell RNAV legs. An explicit Odd/Even subheader establishes the direction
+columns. Inline point rows alternate with their own printed track/distance row;
+only explicit AeroSymbol r/p glyphs are decoded as point symbols. A route heading
+supplies its route and any printed RNAV/RNP specification. A navigation-accuracy
+cell never becomes that specification. Flown direction and level series come
+from printed arrows, never from a bearing. A lone return bearing is recorded by
+direction and never shifted into an outbound bearing slot.
+
+Existing point/precision/conflict, NM-distance, vertical-limit and direction
+interpreters are reused. The printed leg distance must agree with the two source
+positions within 2 percent or 0.25 NM. Invalid, duplicate, unfinished or unknown
+rows count unread and break the pending connection. Unknown headings stop the
+route. All retained physical leg cells remain `sourceCells`; unimplemented
+conditions stay incomplete, never operational permissions. The result remains
+exactly `points`, `segments`, `extra`, `stats`, with integer counters.
+
+Bounds include 64 route members, 2,000,000 UTF-8 bytes per member, 32,000,000 bytes
+in aggregate, 10,000 rows, 4,096 retained points plus legs, 400 characters per cell
+and 4,000,000 serialized JSON characters. Shared HTML preflight adds its stricter
+40,000-tag/entity and 4,096-character tag bounds. Tests prove inclusive guards and
+one beyond, including a naturally populated 4,096-fact input. No silent cell
+truncation or fragmented-cell overflow is accepted.
+
+The reading version lives only in `indsub_package.READING`. `sourceReading`
+records reader/version/schema and the source effective date. HTML text has no
+PDF page. `sourceLocation` gives role, one-based member, physical table and row of a leg;
+`pointLocations` retains both settled endpoint observations. Public points carry
+only id/lat/lon/remarks; internal precision and provenance bookkeeping stay out
+of their closed contract.
+A decoded-text API does not know original bytes and must not mint `sha256` by
+rehashing normalized/re-encoded text. The acquisition/assembly owner binds these
+locations to the byte hashes of retained originals before publication; an unknown
+binding remains unknown and prevents source-qualified use. The author reader
+neither reads a base nor installs/registers a source. New dependencies must be
+included by the distribution owner before a declaration uses this variant.

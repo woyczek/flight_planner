@@ -1,4 +1,8 @@
-"""The family of the eAIP packages with one table PER ROUTE (« IndSubTable »): the Netherlands (SOG-0743, lot B).
+"""READS: supplied original package member texts and declarative source parameters.
+WRITES: none; returns JSON for data/sia/<zone>/<filename>.geojson assembly.
+
+The shared family of inline-point eAIP route tables. The default IndSub grammar
+is unchanged; the closed banded-inline variant is captured by aip.banded_route_rows.
 
 Contract `v1-package` (frame/aerodb/SPEC.md § 5 octies): the reader is given the TEXT of the members that the profile names, by role (`cover`, `gen`, `points`, `routes`), and says what the package holds: `identify(members, profile)` the edition, `read(members, profile)` the points and the legs. The archive, its bounds, the names and the writing of the set are the common part (`aip.package`, `aip.common`, `aip.sets`).
 
@@ -21,6 +25,8 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'indsub_package'
+READING = 2
+MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _POS = re.compile(r'\b(\d{6}(?:\.\d+)?[NS])\s*(\d{7}(?:\.\d+)?[EW])\b', re.A)
 _TABLE = re.compile(r'ENR_3_2_([A-Z]{1,2}\d{1,4}[A-Z]?)_IndSubTable\Z', re.A)
@@ -53,12 +59,21 @@ def _direction(box):
 
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR 3.2, no-amendment when the date or the amendment is unreadable or of another year."""
+    if (profile.get('layout') or {}).get('routeLayout') == 'banded-inline':
+        from aip.banded_route_rows import identify as identify_banded
+        return identify_banded(members, profile)
     return cover_edition(members, profile)
 
 
 def read(members, profile):
     """{ points, segments, extra, stats } of the package; a layout of the profile that does not fit the pages (a column outside the row, an unknown direction mode) is a Refusal `not-enr`, never an error up to the server."""
     try:
+        choice = (profile.get('layout') or {}).get('routeLayout', 'indsub')
+        if choice == 'banded-inline':
+            from aip.banded_route_rows import read as read_banded
+            return read_banded(members, profile)
+        if choice != 'indsub':
+            raise Refusal('bad-values', 'unknown inline table grammar')
         return _read(members, profile)
     except Refusal:
         raise

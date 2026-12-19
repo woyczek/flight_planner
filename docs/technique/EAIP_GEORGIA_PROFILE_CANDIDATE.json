@@ -1,0 +1,46 @@
+{
+  "id": "sakaeronavigatsia",
+  "zone": "ge",
+  "kind": "enr",
+  "publisher": "Sakaeronavigatsia Ltd",
+  "country": "Georgia",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "reader": "indsub_package",
+  "file": "sakaeronavigatsia_ge_enr_{amendment}_{deposit}.geojson",
+  "members": {
+    "cover": "html/UG-cover-en-GB.html",
+    "gen": "html/eAIP/UG-GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/UG-GEN-2.1-en-GB.html",
+    "points": "html/eAIP/UG-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/UG-ENR-3.1-en-GB.html",
+      "html/eAIP/UG-ENR-3.2-en-GB.html"
+    ]
+  },
+  "layout": {
+    "routeLayout": "banded-inline",
+    "coverStyle": "full-date-short-amendment",
+    "parts": [
+      "3.1",
+      "3.2"
+    ],
+    "bounds": [
+      40,
+      44,
+      39,
+      47
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  },
+  "cases": []
+}
