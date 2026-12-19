@@ -1069,9 +1069,9 @@ def iac_page(number, doc, points, arp, matches=None):
         if pcal is not None and (pcal['lon'][1] == pcal['lon'][3] or pcal['lat'][1] == pcal['lat'][3]):
             pcal, pwhy = None, 'points-disagree'
         if pcal is not None:
-            rec.update(cal=pcal, why=None, on=facts['n'], by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias', 'dropped', 'droppedWhy') if k in facts})
+            rec.update(cal=pcal, why=None, on=min(facts['n'], G.MAX_FIXES), by='points', facts={k: facts[k] for k in ('metres', 'turn', 'miss', 'bias', 'dropped', 'droppedWhy') if k in facts})
         elif pwhy == 'few':
-            rec['tried'] = {'n': facts['n'], 'need': G.POINTS_MIN, 'close': bool(facts.get('close'))}      # the second attempt is said beside the cause of the grid: how many symbols were recognised, how many the fit needs (a similitude has four unknowns: two points carry it, the third controls it) and whether they are too close together
+            rec['tried'] = {'n': min(facts['n'], G.MAX_FIXES), 'need': G.POINTS_MIN, 'close': bool(facts.get('close'))}      # the second attempt is said beside the cause of the grid: how many symbols were recognised, how many the fit needs (a similitude has four unknowns: two points carry it, the third controls it) and whether they are too close together
         else:
             rec['why'] = pwhy
             if pwhy in ('scale-break', 'points-disagree') and 'dropped' in facts:

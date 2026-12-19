@@ -9756,6 +9756,10 @@ def k2022(c):
          'two symbols recognised: the cause of the grid, and beside it what the points found: 2 of the 3 that the fit needs', what='few')
     close = L.iac_page(1, page(near), {}, None, known(near))
     c.eq((close['why'], close['tried']), ('few-graduations', {'n': 3, 'need': 3, 'close': True}), 'three symbols, enough in number but within a few points of each other: `close`, the words say « too close », never « too few »', what='close')
+    many = {f'P{i:04d}': (50 + (i * 7) % 500, 60 + (i * 13) % 700) for i in range(550)}
+    big = L.iac_page(1, G.read(_graticule_page(lats=(), lons=(), curves=[(x, y, 8.9) for x, y in many.values()], names=[(n, x, y + 14) for n, (x, y) in many.items()])), {}, None, {n: (1.0 + i * 1e-3, 48.0) for i, n in enumerate(many)})
+    c.ok(big.get('tried', {'n': 0})['n'] <= G.MAX_FIXES and big['on'] <= G.MAX_FIXES, str((big['why'], big.get('tried'), big['on'])), 'more named symbols than the reader keeps: the reader keeps MAX_FIXES of them and the counts are capped there too, so the record stays valid', what='cap')
+    L.check_iac({'sig': '0' * 16, 'pages': [big]})
     c.eq(G.POINTS_MIN, 3, 'the number that the fit needs: a similitude has four unknowns, two points carry it, the third controls it', what='need')
     none = L.iac_page(1, page(far), {}, None, {})
     c.eq((none['why'], 'tried' in none, none['cal']), ('no-points', False, None), 'a base with NO point of the aerodrome: its own cause `no-points`, nothing tried (the way out is to import the zone in « Données »)', what='no points')
@@ -9796,7 +9800,7 @@ def k2022(c):
         c.skip('node is not here')
     script = ("global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;const ok={georef:null,cause:'few-graduations',tried:{n:2,need:3,close:false}};const C=['few-graduations','no-points'];"
               "process.stdout.write(JSON.stringify([U.triedOk(ok,C),U.triedOk({...ok,tried:{n:3,need:3,close:true}},C),U.triedOk({...ok,tried:{n:3,need:3,close:false}},C),U.triedOk({...ok,tried:{n:2,need:3,close:false,x:1}},C),"
-              "U.triedOk({...ok,tried:{n:2,need:4,close:false}},C),U.triedOk({...ok,georef:{}},C),U.triedOk({...ok,cause:'verified'},C),U.triedOk({...ok,tried:null},C),U.triedOk({...ok,tried:{n:'2',need:3,close:false}},C)]));")
+              "U.triedOk({...ok,tried:{n:2,need:4,close:false}},C),U.triedOk({...ok,georef:{}},C),U.triedOk({...ok,cause:'verified'},C),U.triedOk({...ok,tried:null},C),U.triedOk({...ok,tried:{n:'2',need:3,close:false}},C),U.triedOk({...ok,tried:{n:500,need:3,close:true}},C),U.triedOk({...ok,tried:{n:501,need:3,close:true}},C)]));")
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
-    c.eq(json.loads(run.stdout), [True, True, False, False, False, False, False, False, False], 'the page accepts a `tried` of the closed shape on a page with no calage and a cause, and nothing else', what='page')
+    c.eq(json.loads(run.stdout), [True, True, False, False, False, False, False, False, False, True, False], 'the page accepts a `tried` of the closed shape on a page with no calage and a cause, and nothing else', what='page')

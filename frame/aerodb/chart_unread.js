@@ -102,7 +102,7 @@
   function triedOk(c, causes) {
     const t = c.tried;
     return c.georef === null && causes.includes(c.cause) && plain(t) && Object.keys(t).sort().join() === 'close,n,need' && Number
-      .isInteger(t.n) && t.n >= 0 && t.n <= 100 && t.need === 3 &&
+      .isInteger(t.n) && t.n >= 0 && t.n <= 500 && t.need === 3 &&
       typeof t.close === 'boolean' && t.close === (t.n >= t.need);
   }
   window.AeroDBChartUnread = {
