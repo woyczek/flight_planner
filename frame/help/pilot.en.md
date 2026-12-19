@@ -9,8 +9,8 @@ hand-off to the airline website. It works on a phone as on a computer, with or w
 
 - **The verbs.** On a phone, the bottom bar gives five entries: Prepare, Map, Weather, Report, Flights. Touch an already
   selected tab again when it groups several screens: a small list opens above it (Prepare: Fuel and Performance sheets). On a
-  screen, each tool is a verb of the left column. A tool's address (`#fuel`, `#report`…) is enough to come back to it.
-  Settings are the ⚙ button of the header. The application's name, top left, opens the list of applications: Pilot, Company (the airline's missions) and, at the Full level, Maintenance (the same
+  screen, each tool is a verb of the left column. A tool’s address (`#fuel`, `#report`…) is enough to come back to it.
+  Settings are the ⚙ button of the header. The application’s name, top left, opens the list of applications: Pilot, Company (the airline’s missions) and, at the Full level, Maintenance (the same
   plane in red); a tap switches to it.
 - **Your identity.** In ⚙ Settings, set your trigram and your IVAO, VATSIM and SimBrief IDs: the tools use them to
   prefill.
@@ -27,24 +27,24 @@ hand-off to the airline website. It works on a phone as on a computer, with or w
   10,000 allowed a day), the end of the AIRAC cycle when the published aeronautical database or procedures are behind the
   cycle in force and,
   on a phone, the source of the position during a flight. On a phone the header is reduced to the name, the ? button and the
-  ⚙ button. If the workstation's launcher disappears while the page is open, a notification says it once (“Launcher not answering”), then “The launcher is answering again.” when it is back.
+  ⚙ button. If the workstation’s launcher disappears while the page is open, a notification says it once (“Launcher not answering”), then “The launcher is answering again.” when it is back.
 - **Full screen.** On the map (the fixed-view tools), a round button at the bottom of the column of buttons over the map hides
   the header and the bottom bar to give the map all the room; the same button or Escape bring them back.
 - **Phone in landscape.** Turned on its side, the phone puts the bottom bar as a rail of icons at the left (the same five
-  entries; a second touch on Prepare opens its tools at the right of the rail), keeps the header, lays the map's data block as a
+  entries; a second touch on Prepare opens its tools at the right of the rail), keeps the header, lays the map’s data block as a
   column at the right (touch its first line, or drag it to the left, to widen or narrow it) and gives the map the whole height
   that remains. In full screen the column stays.
 
 ## Data and synchronisation
 
 - **Position and track of the flight.** With the « several users » use, the actual position and the track of your current
-  flight (one point per nautical mile or per minute, to about 100 m) are shared with the group and stay in the repository's
+  flight (one point per nautical mile or per minute, to about 100 m) are shared with the group and stay in the repository’s
   history; they never go to an outside service without a gesture of yours.
 - **Offline first.** Everything you do is kept on the device and works without network.
 - **Alone on this device.** With no exchange ticked in Settings, nothing goes elsewhere: export the device backup (one
   file) from time to time, it is the only copy.
 - **Several devices, or several users.** Tick the usage in Settings and set the access (GitHub repository and personal
-  token, or a workstation's launcher). Your writes leave together at synchronisation: at start, every 10 minutes
+  token, or a workstation’s launcher). Your writes leave together at synchronisation: at start, every 10 minutes
   online, or with the status button at the top of the screen.
 - **Conflicts.** A file changed here and elsewhere at the same time keeps its newest version; the other one stays
   available (status button, then "Conflicts") and can be taken back; "Seen" takes a conflict off the list and the count, "Mark
@@ -53,7 +53,7 @@ hand-off to the airline website. It works on a phone as on a computer, with or w
 
 ## Report a problem or make a request
 
-In Help, "Report a problem or make a request": pick a kind (bug, regression, ergonomics, performance, request), write a title and what happened (5,000 signs); the screen you came from, the size, the design, the language and the version are noted by themselves (never flight data or keys) and can be unticked. On the ergonomist's workstation the report is written at once to the suite's reports file, with up to three screenshots (they stay on that workstation, nothing is published); on any other device it goes to the company repository with the next grouped send, with no e-mail. On a device without a launcher (a phone, the published site), up to three photos or screenshots can be chosen or pasted (Ctrl+V; the sentence that says so is not shown on a touch screen): each shows as a thumbnail with its “×” before the send, a fourth is not attached and a notification says so, and each photo is reduced on the device (1,600 px, GPS position removed) before it goes to the repository, readable by the company's pilots. When a workstation's launcher does not answer or is too old, the “Choose files…” button stays shown, off, with its cause. One tap or click on the thumbnail of an attached screenshot, or on the workstation of a pilot's photo, opens it large (never beyond its real size); “×”, Escape or a tap beside it closes it. "My reports", under the form, is the list: one search field (accents and capitals ignored, each word as the start of a word; the words found are highlighted), then, on the ergonomist's workstation, the groups Now, Next, Later and To sort, seven rows each ("Show the next n" for the rest); the search also shows the matching cards of the Roadmap, with the number of linked reports. A row gives the kind, the title, the state in words, tinted when it says something ("Card SOG-nnnn" in blue, "Done · SOG-nnnn" in green, "Refused" in red; "sent", "read by the ergonomist" or "No card" stay neutral; on the workstation a report "not sent" is yellow: it leaves at the next opening of this screen; a pilot's report still to take over says "to check" in yellow), the date, the screen and the priority. A row opens the sheet of the report in the same screen ("← My reports" or the browser's Back return to the list, the draft of the form is kept): the noted context, the text, the linked card ("Open in the Roadmap") and the ergonomist's answer; on the workstation, the priority — the severity (Blocking, Annoying, Minor) and the frequency (Always, Often, Rarely), your own choice, from which the group follows: Now = Blocking, or Annoying and Always; Next = Annoying and Often, or Minor and Always; Later = the rest — and the comments (5,000 signs, "Add"). A pilot sees the last ten reports of this device, their state, the linked card and the answer, with no priority and no comment. Without access the report stays on the device ("not sent") and leaves when access is back.
+In Help, "Report a problem or make a request": pick a kind (bug, regression, ergonomics, performance, request), write a title and what happened (5,000 signs); the screen you came from, the size, the design, the language and the version are noted by themselves (never flight data or keys) and can be unticked. On the ergonomist’s workstation the report is written at once to the suite’s reports file, with up to three screenshots (they stay on that workstation, nothing is published); on any other device it goes to the company repository with the next grouped send, with no e-mail. On a device without a launcher (a phone, the published site), up to three photos or screenshots can be chosen or pasted (Ctrl+V; the sentence that says so is not shown on a touch screen): each shows as a thumbnail with its “×” before the send, a fourth is not attached and a notification says so, and each photo is reduced on the device (1,600 px, GPS position removed) before it goes to the repository, readable by the company’s pilots. When a workstation’s launcher does not answer or is too old, the “Choose files…” button stays shown, off, with its cause. One tap or click on the thumbnail of an attached screenshot, or on the workstation of a pilot’s photo, opens it large (never beyond its real size); “×”, Escape or a tap beside it closes it. "My reports", under the form, is the list: one search field (accents and capitals ignored, each word as the start of a word; the words found are highlighted), then, on the ergonomist’s workstation, the groups Now, Next, Later and To sort, seven rows each ("Show the next n" for the rest); the search also shows the matching cards of the Roadmap, with the number of linked reports. A row gives the kind, the title, the state in words, tinted when it says something ("Card SOG-nnnn" in blue, "Done · SOG-nnnn" in green, "Refused" in red; "sent", "read by the ergonomist" or "No card" stay neutral; on the workstation a report "not sent" is yellow: it leaves at the next opening of this screen; a pilot’s report still to take over says "to check" in yellow), the date, the screen and the priority. A row opens the sheet of the report in the same screen ("← My reports" or the browser’s Back return to the list, the draft of the form is kept): the noted context, the text, the linked card ("Open in the Roadmap") and the ergonomist’s answer; on the workstation, the priority — the severity (Blocking, Annoying, Minor) and the frequency (Always, Often, Rarely), your own choice, from which the group follows: Now = Blocking, or Annoying and Always; Next = Annoying and Often, or Minor and Always; Later = the rest — and the comments (5,000 signs, "Add"). A pilot sees the last ten reports of this device, their state, the linked card and the answer, with no priority and no comment. Without access the report stays on the device ("not sent") and leaves when access is back.
 
 <!-- chapter: fuel -->
 # Fuel and level
@@ -1077,9 +1077,9 @@ they are named without a link); paths relative to the root of the suite: `frame/
 
 <a id="references-fire"></a>**Forest fires and water scooping.** Addresses noted on 15/12/2026; they may change.
 
-- Ordre national d'opérations feux de forêt et d'espaces naturels (ONO FDF) 2024, Ministry of the Interior (in French): scooping areas, firefighting missions. [ONO FDF 2024 (PDF, in French, copy on enasis.fr)](https://enasis.fr/pluginfile.php/106177/mod_resource/content/6/ONO%20FDF%202024.pdf).
+- Ordre national d’opérations feux de forêt et d’espaces naturels (ONO FDF) 2024, Ministry of the Interior (in French): scooping areas, firefighting missions. [ONO FDF 2024 (PDF, in French, copy on enasis.fr)](https://enasis.fr/pluginfile.php/106177/mod_resource/content/6/ONO%20FDF%202024.pdf).
 - Préfecture maritime de la Méditerranée, order no. 059/2021 of 1 April 2021 (in French): scooping axes. [Order (PDF, in French)](https://www.premar-mediterranee.gouv.fr/uploads/mediterranee/arretes/4e33402666a06f854853da46481bbe5e.pdf).
-- Préfecture maritime de l'Atlantique, order no. 2024/031 of 15 March 2024 (in French): scooping in the Atlantic, text in force. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/a0a173662bf5cf5a136d6b02ffd7f72b.pdf).
-- Préfecture maritime de l'Atlantique, order no. 2023/092 of 14 June 2023 (in French) — repealed by order 2024/031. The suite takes the scooping axes of the Atlantic from it. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/16de290b4cdbe5cab8fb7067e60d78e8.pdf).
+- Préfecture maritime de l’Atlantique, order no. 2024/031 of 15 March 2024 (in French): scooping in the Atlantic, text in force. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/a0a173662bf5cf5a136d6b02ffd7f72b.pdf).
+- Préfecture maritime de l’Atlantique, order no. 2023/092 of 14 June 2023 (in French) — repealed by order 2024/031. The suite takes the scooping axes of the Atlantic from it. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/16de290b4cdbe5cab8fb7067e60d78e8.pdf).
 
-<!-- fr: 1307fb7ca373 -->
+<!-- fr: 4fae08d6bb25 -->

@@ -10,9 +10,9 @@
 
 <a id="references-fire"></a>**Forest fires and water scooping.** Addresses noted on 15/12/2026; they may change.
 
-- Ordre national d'opérations feux de forêt et d'espaces naturels (ONO FDF) 2024, Ministry of the Interior (in French): scooping areas, firefighting missions. [ONO FDF 2024 (PDF, in French, copy on enasis.fr)](https://enasis.fr/pluginfile.php/106177/mod_resource/content/6/ONO%20FDF%202024.pdf).
+- Ordre national d’opérations feux de forêt et d’espaces naturels (ONO FDF) 2024, Ministry of the Interior (in French): scooping areas, firefighting missions. [ONO FDF 2024 (PDF, in French, copy on enasis.fr)](https://enasis.fr/pluginfile.php/106177/mod_resource/content/6/ONO%20FDF%202024.pdf).
 - Préfecture maritime de la Méditerranée, order no. 059/2021 of 1 April 2021 (in French): scooping axes. [Order (PDF, in French)](https://www.premar-mediterranee.gouv.fr/uploads/mediterranee/arretes/4e33402666a06f854853da46481bbe5e.pdf).
-- Préfecture maritime de l'Atlantique, order no. 2024/031 of 15 March 2024 (in French): scooping in the Atlantic, text in force. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/a0a173662bf5cf5a136d6b02ffd7f72b.pdf).
-- Préfecture maritime de l'Atlantique, order no. 2023/092 of 14 June 2023 (in French) — repealed by order 2024/031. The suite takes the scooping axes of the Atlantic from it. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/16de290b4cdbe5cab8fb7067e60d78e8.pdf).
+- Préfecture maritime de l’Atlantique, order no. 2024/031 of 15 March 2024 (in French): scooping in the Atlantic, text in force. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/a0a173662bf5cf5a136d6b02ffd7f72b.pdf).
+- Préfecture maritime de l’Atlantique, order no. 2023/092 of 14 June 2023 (in French) — repealed by order 2024/031. The suite takes the scooping axes of the Atlantic from it. [Order (PDF, in French)](https://www.premar-atlantique.gouv.fr/uploads/atlantique/arretes/16de290b4cdbe5cab8fb7067e60d78e8.pdf).
 
-<!-- fr: 1307fb7ca373 -->
+<!-- fr: 4fae08d6bb25 -->
