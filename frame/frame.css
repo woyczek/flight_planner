@@ -786,11 +786,10 @@ html .f-head button.f-stale:focus-visible {
   text-align: left;
   vertical-align: top
 }
+/* le « # » de chaque titre n'est pas dessiné (l'ergonome, 19 déc. 2026 : illisible sur téléphone, où il n'y a pas de survol) ; l'ancre reste sur le titre (id) et dans le texte,
+   le sommaire et les liens internes marchent comme avant */
 .f-doc .doc-anchor {
-  margin-left: .3em;
-  color: var(--sog-muted);
-  text-decoration: none;
-  font-size: .75em
+  display: none
 }
 /* réglages, carte Administration : une page par ligne, un bouton (hauteur tactile) puis sa phrase ; le volet d'un bouton
    (limite de la zone du vol, export d'une configuration) s'ouvre sous sa ligne */
@@ -1127,7 +1126,23 @@ html .f-head button.f-stale:focus-visible {
 /* lien « ← » en tête d'un chapitre d'aide (p.f-back) : pas le bouton de retour de l'en-tête (.f-head .f-back), qui partage la
    classe et à qui cette marge de 16 px donnait 73 px de haut */
 p.f-back {
+  display: block;
+  /* un paragraphe, pas la boîte flex du bouton de l'en-tête : « Tutoriel suivant » et « ← Le manuel » au pied d'un tutoriel se coulent dans le texte */
   margin: 4px 0 var(--sog-gap)
+}
+p.f-back a[href='#help'] {
+  white-space: nowrap
+}
+/* « ← Le manuel » d'une vue d'aide, à côté de « Signaler » : sur téléphone la règle .f-back de l'en-tête (une cible de 44 px qui rétrécit, centrée) s'appliquait aussi à ce lien et le
+   cassait sur deux lignes ; ici c'est le lien qui se réduit (points de suspension si la place manque), jamais « Signaler » qui passe dessous */
+.f-docbar>p.f-back {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
 }
 @container (max-width: 760px) {
   .f-doc table,
@@ -2797,7 +2812,8 @@ li[data-off]>.f-sg-row .f-sg-t {
 /* la barre d'en-tête d'une vue de l'aide, de la recette et de la feuille de route : le titre ou le fil, et le bouton « Signaler » (SOG-0316) ; collante, il reste à portée quand la page défile */
 .f-docbar {
   position: sticky;
-  top: 0;
+  top: var(--f-head-h);
+  /* SOUS l'en-tête collant : à top: 0 la barre (« ← Le manuel », « Signaler ») passait derrière lui dès que la page défilait */
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
@@ -2810,6 +2826,10 @@ li[data-off]>.f-sg-row .f-sg-t {
 .f-docbar h1,
 .f-docbar p {
   margin: 0
+}
+/* un titre amené par une adresse (#help?…&a=…) s'arrête sous l'en-tête ET sous cette barre, qui est collée juste dessous (52 px) */
+.f-view:has(> .f-docbar) .f-doc :is(p, li, h1, h2, h3) {
+  scroll-margin-top: calc(var(--f-head-h) + 64px)
 }
 .f-report {
   display: inline-flex;

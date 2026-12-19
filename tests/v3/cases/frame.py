@@ -9719,6 +9719,63 @@ def a194(c):
     c.check_errors()
 
 
+@case('K2071', 'The help is readable on a phone: no « # » is drawn after a title (manual, tutorial, suite document) while the anchor stays on the title, and « ← The manual » stays on ONE line next to « Feedback », which never goes under it (390 and 320 px)', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True,
+      rule='19 Dec 2026 (the ergonomist, Relay: « aide lisible sur téléphone »): the « # » permalink after each title was drawn (no hover on a phone); the `.f-back` rule of the header (a 44 px target that shrinks) also hit « ← The manual » of a help view and broke it on two lines')
+def k2071(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-chapter]')", timeout=20000, what='the Help with its chapters')
+    chapter = c.js("document.querySelector('[data-chapter]').dataset.chapter")
+    views = [('the manual', f'#help?m={chapter}', 'h2'), ('a tutorial', '#help?t=prepare-flight', 'h2'), ('a suite document', '#help?d=version', 'h2'), ('all the help', '#help?all=1', None)]
+    probe = """() => { const doc = document.querySelector('.f-doc'), anchors = [...document.querySelectorAll('.f-doc a.doc-anchor')];
+        const bar = document.querySelector('.f-docbar p.f-back'), rep = document.querySelector('.f-docbar [data-report]');
+        const row = bar && rep ? { one: (a => a.getBoundingClientRect().height < 1.9 * parseFloat(getComputedStyle(a).fontSize))(bar.querySelector('a')), h: Math.round(bar.getBoundingClientRect().height), sameRow: rep.getBoundingClientRect().top < bar.getBoundingClientRect().bottom && rep.getBoundingClientRect().bottom > bar.getBoundingClientRect().top,
+          repH: Math.round(rep.getBoundingClientRect().height), fit: rep.getBoundingClientRect().right <= innerWidth + 1 } : null;
+        const h = doc && doc.querySelector('h1[id], h2[id], h3[id]');
+        return { anchors: anchors.length, drawn: anchors.filter(a => getComputedStyle(a).display !== 'none').length, withId: !!h, text: h ? h.innerText.trim() : '', row, hrefs: anchors.slice(0, 2).map(a => a.getAttribute('href')) } }"""
+    for width in (c.width, 320):
+        if width != c.width:
+            c.page.set_viewport_size({'width': width, 'height': 700})
+        for name, h, _ in views:
+            c.page.evaluate("() => { location.hash = '#help' }")
+            c.wait(300)
+            c.page.evaluate("(h) => { location.hash = h }", h)
+            c.until("!!document.querySelector('.f-view .f-docbar, .f-view .f-doc, [data-help-index]')", timeout=20000, what=f'{name}: the view')
+            c.wait(700)
+            g = c.js(probe)
+            if name != 'all the help':
+                c.ok(g['anchors'] >= 1 and g['drawn'] == 0 and g['withId'] and not g['text'].endswith('#'), g, f'{width} px, {name}: the anchors stay (id on the title, links in the text) and none is drawn')
+            if g['row']:
+                r = g['row']
+                c.ok(r['one'] and r['sameRow'] and r['repH'] >= 44 and r['fit'], g['row'], f'{width} px, {name}: « ← The manual » on one line, « Feedback » beside it (44 px at least), nothing out of the screen')
+            if name == 'a tutorial':
+                # scrolled, the bar is under the sticky header, not behind it: « Feedback » and « ← The manual » are what a tap would reach
+                c.page.evaluate("() => scrollTo(0, 1500)")
+                c.wait(300)
+                hit = c.js("""() => { const at = s => { const b = document.querySelector(s).getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && !!e.closest(s) };
+                    return { report: at('.f-docbar [data-report]'), back: at('.f-docbar p.f-back a') } }""")
+                c.ok(hit['report'] and hit['back'], hit, f'{width} px, scrolled: « Feedback » and « ← The manual » are not covered by the header')
+            if name == 'a tutorial':
+                # the foot of the tutorial: « Next tutorial » and « ← The manual » flow in the text, the link to the manual is not cut in two
+                c.page.evaluate("() => scrollTo(0, document.scrollingElement.scrollHeight)")
+                c.wait(300)
+                foot = c.js("""() => { const p = document.querySelector('.f-view > p.f-back'), a = p && p.querySelector('a[href="#help"]');
+                    return a ? { oneLine: a.getBoundingClientRect().height < 1.9 * parseFloat(getComputedStyle(a).fontSize), display: getComputedStyle(p).display } : null }""")
+                c.ok(foot and foot['oneLine'] and foot['display'] == 'block', foot, f'{width} px, the foot of a tutorial: « ← The manual » is not cut in two')
+                c.page.evaluate("() => scrollTo(0, 0)")
+            if width == c.width and name in ('the manual', 'a tutorial'):
+                c.shot(f'K2071_{c.width}_{c.lang}_{"manual" if name == "the manual" else "tutorial"}.png')
+    c.page.set_viewport_size({'width': c.width, 'height': 800 if c.width > 500 else 844})
+    # a heading's anchor still takes the reader there: the address of a title of a tutorial scrolls to it
+    c.page.evaluate("() => { location.hash = '#help?t=prepare-flight' }")
+    c.until("!!document.querySelector('article[data-tutorial=\"prepare-flight\"] h2[id]')", timeout=20000, what='the tutorial')
+    anchor = c.js("document.querySelectorAll('article[data-tutorial=\"prepare-flight\"] h2[id]')[2].id")
+    c.page.evaluate("(a) => { location.hash = '#help?t=prepare-flight&a=' + a }", anchor)
+    c.wait(900)
+    c.ok(c.page.evaluate("(a) => { const r = document.getElementById(a).getBoundingClientRect(); return scrollY > 0 && r.top >= document.querySelector('.f-docbar').getBoundingClientRect().bottom - 1 && r.top < innerHeight * 0.6 }", anchor), anchor, 'the address of a title still scrolls to it, under the header AND the sticky bar')
+    c.check_errors()
+
+
 @case('A195', "Design Metro: in the icon rail of the left bar (761 to 1099 px) the icon is centred in its box, the current entry and the others (SOG-0334); the other designs are as they were", 'A',
       designs=('standard',), screens=True, night=False, phone=False,
       rule="SOG-0334 (the user, Metro: « les icônes actives non centrées. peut-être même les inactives… un peu plus à gauche »): measured at 900 px the 20 px icon sat 9 px to the right of the centre of its 43 px box (metro.css: an 8 px left rule as a border and a 10 px padding on the left only, the rail's `padding: 0` overridden); the centre of the icon must be within 1 px of the centre of the box, whichever entry, in every design")

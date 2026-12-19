@@ -365,7 +365,7 @@ RULES = [
     ('modules/aircraft/**', ['M', 'I'] + TITLED, 'the aircraft module of Maintenance: fleet, sheets, registry (V3 § 10.34 A2)'),
     ('modules/hello/**', ['A34', 'I'], 'the example module (ctx.consume)'),
     ('frame/app.js', FRAME_ALL + ['L', 'M'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
-    ('frame/frame.css', FRAME_ALL, 'the frame reaches every screen'),
+    ('frame/frame.css', FRAME_ALL + ['K2071'], 'the frame reaches every screen; K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
     ('frame/index.html', FRAME_ALL, 'the frame reaches every screen'),
     ('frame/lib/*.js', FRAME_ALL + ['L'], 'frame library (dom.js and time.js are used by the Données module)'),
     ('frame/design/**', ['A', 'H', 'I', 'B2', 'B9'], 'designs and chrome (button look)'),
