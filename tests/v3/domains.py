@@ -11,7 +11,7 @@ import subprocess
 
 FRAME_ALL = list('ABCDEFGHI')
 SHEET = ['B', 'C', 'D', 'E', 'I']
-HELP = ['I', 'A11', 'A17', 'A18', 'K2070', 'K2072', 'K2073', 'K2074']
+HELP = ['I', 'A11', 'A17', 'A18', 'K2070', 'K2072', 'K2073', 'K2074', 'K2076']
 TITLED = ['A2', 'A17', 'A18']          # non-fixed modules: title in the phone header, "?" at the right paragraph, how-to card
 BASE_DEFAULT = 'origin/v3'
 

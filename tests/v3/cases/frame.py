@@ -3470,8 +3470,9 @@ def k2073(c):
          str({k: man.get(k) for k in ('schema', 'width', 'langs')}), 'schema 1, width 390, the four languages, a list of images')
     keys = ('id', 'manual', 'chapter', 'screen', 'state')
     bad = [s for s in shots if not all(isinstance(s.get(k), str) and s[k] for k in keys) or s['manual'] not in ('pilot', 'company', 'maintenance')
-           or not re.fullmatch(r'[a-z0-9-]+', s['id']) or set(s) - set(keys) - {'width', 'crop', 'langs'}]
-    c.ok(not bad and len({s['id'] for s in shots}) == len(shots), str(bad[:2]), 'every image has id, manual, chapter, screen, state; ids are unique file names')
+           or not re.fullmatch(r'[a-z0-9-]+', s['id']) or set(s) - set(keys) - {'width', 'zone', 'crop', 'langs'}
+           or s.get('zone', 'body') not in ('body', 'screen') or not (s.get('crop') is None or (isinstance(s['crop'], dict) and isinstance(s['crop'].get('from'), str) and set(s['crop']) <= {'from', 'to'}))]
+    c.ok(not bad and len({s['id'] for s in shots}) == len(shots), str(bad[:2]), 'every image has id, manual, chapter, screen, state (and zone body | screen, crop { from, to } when given); ids are unique file names')
 
     def source(chapter, lang):
         """The file a chapter is written in: modules/<id>/help/<lang>.md, frame/settings/help/ for Settings, frame/help/references/ for the reference texts."""
@@ -3480,7 +3481,7 @@ def k2073(c):
                 return p
         return None
     cite = re.compile(r'!\[([^\]]*)\]\(manual/img/([a-z0-9-]+)\.(fr|en|de|es)\.png\)')
-    missing, uncited, empty, same, wrong_chapter = [], [], [], [], []
+    missing, uncited, empty, same, wrong_chapter, tall = [], [], [], [], [], []
     expected = set()
     for s in shots:
         alts = {}
@@ -3490,6 +3491,8 @@ def k2073(c):
             png = help_dir / 'manual' / 'img' / f
             if not (png.is_file() and png.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'):
                 missing.append(f)
+            elif s.get('zone', 'body') == 'body' and int.from_bytes(png.read_bytes()[20:24], 'big') > 844 - 57 - 56:   # IHDR height: the body of the screen (844 high) minus the head (57) and the tab bar (56)
+                tall.append(f)
             src = source(s['chapter'], lang)
             hits = [m for m in cite.finditer(src.read_text(encoding='utf-8'))] if src else []
             mine = [m for m in hits if m.group(2) == s['id'] and m.group(3) == lang]
@@ -3502,6 +3505,7 @@ def k2073(c):
         if len(set(alts.values())) != len(alts):
             same.append(s['id'])
     c.ok(not missing, str(missing), 'every image of the manifest exists (a PNG) for each of its languages')
+    c.ok(not tall, str(tall), 'an image of zone « body » is no taller than the body of the screen (head and tab bar not in it)')
     c.ok(not uncited, str(uncited), 'every image of the manifest is cited by its own chapter, in each language')
     c.ok(not empty and not same, str((empty, same)), 'each citation has an alternative text of its own language (not empty, not the same in two languages)')
     on_disk = {p.name for p in (help_dir / 'manual' / 'img').glob('*.png')}
@@ -3522,10 +3526,13 @@ def k2074(c):
     c.until("!!document.querySelector('[data-chapter=\"fuel\"]')", timeout=20000, what='the manual with its Fuel chapter')
     c.page.evaluate("() => { document.querySelector('[data-chapter=\"fuel\"] img')?.scrollIntoView({ block: 'center' }) }")
     c.until("(() => { const i = document.querySelector('[data-chapter=\"fuel\"] img'); return !!i && i.complete && i.naturalWidth > 0 })()", timeout=20000, what='the image of the Fuel chapter, loaded')
+    c.page.evaluate("() => { document.querySelector('[data-chapter=\"fuel\"] img')?.scrollIntoView({ block: 'center' }) }")   # again: the image has its height now, the page below it moved
+    c.wait(400)
     got = c.js("""(() => { const sec = document.querySelector('[data-chapter="fuel"]'), i = sec.querySelector('img'), h = sec.querySelector('h1'), r = i.getBoundingClientRect(),
-      first = sec.querySelector('h2'); return { n: sec.querySelectorAll('img').length, src: i.getAttribute('src'), alt: i.alt, w: i.naturalWidth, lazy: i.loading, shown: Math.round(r.width), fits: r.right <= innerWidth + 1,
+      first = sec.querySelector('h2'); return { n: sec.querySelectorAll('img').length, src: i.getAttribute('src'), alt: i.alt, w: i.naturalWidth, lazy: i.loading, shown: Math.round(r.width), fits: r.right <= innerWidth + 1, box: (() => { const t = document.getElementById('fTabs'), foot = t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : innerHeight, head = document.querySelector('header.f-head').getBoundingClientRect().bottom; return { top: Math.round(r.top), bottom: Math.round(r.bottom), head: Math.round(head), foot: Math.round(foot), w: Math.round(r.width), h: Math.round(r.height), vh: innerHeight } })(),
       afterTitle: !!(h.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING), beforeHowTo: !first || !!(i.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) } })() """)
-    c.eq((got['n'], got['w'], got['lazy'], got['fits'], got['afterTitle'], got['beforeHowTo']), (1, 390, 'lazy', True, True, True), 'one image, 390 px wide, lazy, inside the screen, after the chapter title and before its first section', what='the chapter image')
+    c.eq((got['n'], got['w'], got['lazy'], got['fits'], got['afterTitle'], got['beforeHowTo']), (1, 390, 'lazy', True, True, True), 'one image, 390 px wide, lazy, WHOLE between the head and the tab bar (no scrolling to see it all), after the chapter title and before its first section', what='the chapter image')
+    c.ok(got['box']['top'] >= got['box']['head'] - 1 and got['box']['bottom'] <= got['box']['foot'] + 1, str(got['box']), 'the image is whole between the head and the foot')
     c.ok(got['src'].endswith(f'/frame/help/manual/img/fuel-quote.{c.lang}.png') and len(got['alt']) >= 15, str((got['src'], got['alt'])), 'the image of the language of the manual, with its alternative text')
     c.shot(f'K2074_{c.width}_{c.lang}_manual.png')
     c.open('fuel', docs=LEVEL3)
@@ -3584,6 +3591,24 @@ def k2075(c):
     c.eq(c.js('() => [window.__ctx.sayLauncher("none"), window.__ctx.sayLauncher("lan"), window.__ctx.sayLauncher("up"), window.__ctx.sayLauncher(), window.__ctx.sayLauncher("down ")]'),
          [False] * 5, 'any code but « down » is refused', what='refused')
     c.eq(c.js(LAUNCHER_NOTES), [], 'and says nothing', what='nothing said')
+    c.check_errors()
+
+
+@case('K2076', 'The top bar of the manual holds on ONE line at the width of a phone: the roadmap link keeps its name only (« Feuille de route »), « Signaler » beside it; the end of the sentence stays on wide screens', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='19 Dec 2026 (the ergonomist: at 390 the bar took two lines and cut a sentence below it): the link says its name, the rest is hidden under 761 px')
+def k2076(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('.f-docbar .f-rm-link a')", timeout=20000, what='the bar of the manual')
+    c.wait(500)
+    got = c.js("""(() => { const bar = document.querySelector('.f-docbar'), a = bar.querySelector('.f-rm-link a'), more = a.querySelector('.f-rm-more'), btn = bar.querySelector('button, a.f-report, .f-report'),
+      ra = a.getBoundingClientRect(), rb = btn.getBoundingClientRect(); return { h: Math.round(bar.getBoundingClientRect().height), sameRow: Math.abs((ra.top + ra.bottom) / 2 - (rb.top + rb.bottom) / 2) < 8,
+      moreShown: getComputedStyle(more).display !== 'none', name: a.firstChild.textContent, all: a.textContent, linkW: Math.round(ra.width), barW: Math.round(bar.getBoundingClientRect().width) } })() """)
+    phone = c.width <= 760
+    c.ok(got['sameRow'] and got['h'] <= 56, str(got), 'the link and « Report » are on the same row: the bar is one line high (56 px at most)')
+    c.eq(got['moreShown'], not phone, 'the end of the sentence is hidden on a phone and shown on a wide screen', what='more shown')
+    c.ok(len(got['name']) > 3 and got['all'].startswith(got['name']) and len(got['all']) > len(got['name']), str(got), 'the name is the first words of the full sentence, still in the page')
+    c.shot(f'K2076_{c.width}_{c.lang}_bar.png')
     c.check_errors()
 
 

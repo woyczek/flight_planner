@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "doc": "Manifeste des images des manuels (frame/help/SPEC.md § 6) : UNE source, lue par capture.py --manual et par le cas statique K2073. Une image : id (nom du fichier : img/<id>.<langue>.png), manual (pilot | company | maintenance), chapter (l'id du module), screen (l'écran joué), state (l'état joué, une fonction de capture.py), width (390 par défaut ; plus large seulement pour un écran qui n'existe qu'en large, avec « crop »), langs. Le texte de remplacement est celui du chapitre qui cite l'image, dans sa langue.",
+  "doc": "Manifeste des images des manuels (frame/help/SPEC.md § 6) : UNE source, lue par capture.py --manual et par le cas statique K2073. Une image : id (nom du fichier : img/<id>.<langue>.png), manual (pilot | company | maintenance), chapter (l'id du module), screen (l'écran joué), state (l'état joué, une fonction de capture.py), width (390 par défaut ; plus large seulement pour un écran qui n'existe qu'en large, avec « crop »), zone (« body » par défaut : le corps de l'écran, SANS l'en-tête ni la barre d'onglets du bas ; « screen » seulement si le texte parle de l'en-tête ou des onglets), crop ({ from, to } : de dessus le premier élément à dessous le second, sélecteurs de la page ; sans « to », jusqu'au bas du corps), langs. Le texte de remplacement est celui du chapitre qui cite l'image, dans sa langue.",
   "width": 390,
   "langs": ["fr", "en", "de", "es"],
   "shots": [
-    {"id": "fuel-quote", "manual": "pilot", "chapter": "fuel", "screen": "#fuel", "state": "quote"}
+    {"id": "fuel-quote", "manual": "pilot", "chapter": "fuel", "screen": "#fuel", "state": "quote", "crop": {"from": ".fu-steps"}}
   ]
 }

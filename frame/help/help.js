@@ -27,9 +27,11 @@
   const LANGS = ['fr', 'en', 'de', 'es'];
   const T = {
     title: FramePageWait.TITLES.help, // la table du cadre (SOG-0893)
-    roadmap: ['Feuille de route : ce qui est livré, en cours, prévu', 'Roadmap: what is delivered, in progress, planned',
-      'Fahrplan: was geliefert, in Arbeit, geplant ist', 'Hoja de ruta: lo entregado, en curso, previsto'
-    ],
+    roadmap: ['Feuille de route', 'Roadmap', 'Fahrplan', 'Hoja de ruta'],
+    roadmapMore: [' : ce qui est livré, en cours, prévu', ': what is delivered, in progress, planned',
+      ': was geliefert, in Arbeit, geplant ist',
+      ': lo entregado, en curso, previsto'
+    ], // la suite du nom, cachée à la largeur d'un téléphone (frame.css, .f-rm-more) : la barre tient sur une ligne
     report: ['Signaler un problème ou une demande', 'Report a problem or make a request', 'Ein Problem melden oder einen Wunsch äußern',
       'Informar de un problema o hacer una petición'
     ],
@@ -638,7 +640,7 @@
         `<p class="f-howto-show"><a href="#${esc(id)}" data-howto-show="${esc(id)}">${esc(c.t(T.showAgain))}</a></p>`);
     }
     view.replaceChildren(intro);
-    intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link">${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<a href="#roadmap">${esc(c.t(T.roadmap))}</a>`}</p>${reportBtn(c)}</div>`);
+    intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link">${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<a href="#roadmap">${esc(c.t(T.roadmap))}<span class="f-rm-more">${esc(c.t(T.roadmapMore))}</span></a>`}</p>${reportBtn(c)}</div>`);
     // « Commencer par… » : les tutoriels, après le titre du manuel
     const list = await tutorialList(c);
     if (list)(intro.querySelector('h1 ~ p:not(.f-rm-link)') || intro.querySelector('h1') || intro.firstChild).insertAdjacentHTML(

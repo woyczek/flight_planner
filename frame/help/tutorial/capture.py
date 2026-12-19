@@ -137,8 +137,10 @@ class Browser:
         self.ws.call('Page.navigate', url=url)
         time.sleep(2.5)
 
-    def shot(self, path):
-        data = base64.b64decode(self.ws.call('Page.captureScreenshot', format='png')['data'])
+    def shot(self, path, clip=None):
+        """clip : {y, height} en pixels de la fenêtre (toute la largeur) ; sans clip, la fenêtre entière."""
+        extra = {'clip': {'x': 0, 'y': clip['y'], 'width': W, 'height': clip['height'], 'scale': 1}} if clip else {}
+        data = base64.b64decode(self.ws.call('Page.captureScreenshot', format='png', **extra)['data'])
         with open(path, 'wb') as f:
             f.write(data)
         try:
@@ -308,6 +310,24 @@ def shot_fuel_quote(b, lang, bench):
 SHOTS = {'quote': shot_fuel_quote}
 
 
+def zone_clip(b, shot):
+    """La zone de l'image (manifeste : « zone », « crop ») : « body » (par défaut) = le corps de l'écran, SANS l'en-tête ni la barre d'onglets du bas (un écran dans l'écran, de faux
+    boutons sous le pouce) ; « screen » = la fenêtre entière (le texte parle de l'en-tête ou des onglets). « crop » { from, to } : de dessus l'élément `from` à dessous l'élément `to`
+    (sélecteurs de la page ; sans `to`, jusqu'au bas du corps), la page défilée pour que `from` soit en haut du corps."""
+    zone, crop = shot.get('zone', 'body'), shot.get('crop')   # le « clip » de Chrome est en coordonnées de la PAGE : le défilement s'ajoute à y
+    if zone == 'screen' and not crop:
+        return None
+    return b.js(f"""const head = document.querySelector('header.f-head').getBoundingClientRect().bottom, tabs = document.getElementById('fTabs'), crop = {json.dumps(crop)};
+      const foot = tabs && getComputedStyle(tabs).display !== 'none' ? tabs.getBoundingClientRect().top : innerHeight;
+      let top = {json.dumps(zone)} === 'screen' ? 0 : head, bottom = {json.dumps(zone)} === 'screen' ? innerHeight : foot;
+      if (crop) {{
+        const a = $(crop.from);
+        scrollBy(0, a.getBoundingClientRect().top - head - 8); await W(300);
+        top = head; bottom = crop.to ? Math.min(foot, $(crop.to).getBoundingClientRect().bottom + 8) : foot;
+      }}
+      return {{ y: Math.round(top + scrollY), height: Math.round(bottom - top) }};""")
+
+
 def manual_main(opt, chrome):
     """--manual : joue chaque image du manifeste, dans chaque langue, sur le banc inventé ; --check compare avec les fichiers (octet pour octet)."""
     sys.path.insert(0, HERE)
@@ -346,7 +366,7 @@ def manual_main(opt, chrome):
                     away = b.js(f"return performance.getEntriesByType('resource').map(r => r.name).filter(n => !n.startsWith({json.dumps(url)}))")
                     if away:
                         sys.exit(f'requête hors de la machine : {away[:3]}')
-                    b.shot(os.path.join(out_dir, f"{s['id']}.{lang}.png"))
+                    b.shot(os.path.join(out_dir, f"{s['id']}.{lang}.png"), zone_clip(b, s))
             finally:
                 b.close()
     finally:

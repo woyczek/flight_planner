@@ -1083,23 +1083,16 @@ html .f-head button.f-stale:focus-visible {
 [data-card="sync"] [data-flag]::before {
   content: "· "
 }
-/* tutoriels : captures d'écran de téléphone, au plus la largeur d'un téléphone, centrées ; carte d'accueil et
-   « Commencer par… » : liens à hauteur tactile */
-.f-tut img {
-  display: block;
-  width: 100%;
-  max-width: 300px;
-  height: auto;
-  margin: 8px auto 16px;
-  border: 1px solid var(--sog-border);
-  border-radius: var(--sog-radius-s)
-}
-/* manuels : l'image d'un chapitre (frame/help/manual/img, prise à 390 px), à la largeur de la colonne, au plus 390 px, centrée */
+/* tutoriels et manuels : captures d'écran de téléphone (frame/help/manual/img, tutorial/img : le CORPS de l'écran, sans l'en-tête ni la barre d'onglets), une seule classe. Au plus 300 px de large, centrées,
+   et ENTIÈRES sur un écran de téléphone sans défiler : la borne est PHYSIQUE, la hauteur de la fenêtre moins l'en-tête (--f-head-h), moins la barre d'onglets du bas (--f-tab-space, 0 hors téléphone), moins
+   les marges de l'image (24 px) ; la capture se réduit pour tenir, ses proportions gardées. Carte d'accueil et « Commencer par… » : liens à hauteur tactile */
+.f-tut img,
 .f-doc[data-chapter] img {
   display: block;
-  width: 100%;
-  max-width: 390px;
+  width: auto;
   height: auto;
+  max-width: min(100%, 300px);
+  max-height: calc(var(--f-vh) - var(--f-head-h) - var(--f-tab-space, 0px) - 24px);
   margin: 8px auto 16px;
   border: 1px solid var(--sog-border);
   border-radius: var(--sog-radius-s)
@@ -2836,6 +2829,12 @@ li[data-off]>.f-sg-row .f-sg-t {
 .f-docbar h1,
 .f-docbar p {
   margin: 0
+}
+/* à la largeur d'un téléphone, le lien de la feuille de route ne garde que son nom : le lien et « Signaler » tiennent sur une ligne (la fin de la phrase reste sur les écrans larges) */
+@media (max-width: 760px) {
+  .f-rm-link .f-rm-more {
+    display: none
+  }
 }
 /* un titre amené par une adresse (#help?…&a=…) s'arrête sous l'en-tête ET sous cette barre, qui est collée juste dessous (52 px) */
 .f-view:has(> .f-docbar) .f-doc :is(p, li, h1, h2, h3) {
