@@ -87,7 +87,7 @@ def f2(c):
     tiles = c.js("""[...document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles > *')].map(t => { const cs = getComputedStyle(t), r = t.getBoundingClientRect();
         return { label: (t.firstChild && t.firstChild.nodeType === 3 ? t.firstChild.textContent : '').trim(), value: ((t.querySelector('b') || {}).textContent || '').trim(), ws: cs.whiteSpace, top: Math.round(r.top), h: r.height } })""")
     c.eq(len(tiles), 3, 'three tiles', what='result tiles')
-    c.eq([t['label'] for t in tiles], [row(c, 'tripS'), row(c, 'time'), row(c, 'todS')], 'tiles Trip / Time / TOD in the language of the run', what='tile labels')
+    c.eq([t['label'] for t in tiles], [row(c, 'trip'), row(c, 'time'), row(c, 'todS')], 'tiles Trip / Time / TOD in the language of the run', what='tile labels')
     c.ok(len({t['top'] for t in tiles}) == 1, f'tile tops {[t["top"] for t in tiles]}', 'the three tiles are on one row')
     for t in tiles:
         c.ok(t['ws'] == 'nowrap' and t['value'], f'tile "{t["label"]}" white-space {t["ws"]}, value {t["value"]!r}', 'label and value on one line each')
@@ -10969,15 +10969,15 @@ def f304(c):
 # SOG-0545: the words of the list of routes, written in clear (never read from the texts of the module)
 _RT_WORDS = {
     # SOG-0552 (the ergonomist, 23 Nov): the label of the level `conform` and « Seul Eurocontrol » alone — changed on purpose
-    'fr': {'cols': ['Distance', 'Temps', 'Étape'],
+    'fr': {'cols': ['Distance', 'Temps', 'Délestage'],
            'line': 'Seul Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées.',
            'conform': 'Aucune infraction trouvée', 'fast': 'la plus rapide', 'eco': 'la plus économe', 'chosen': 'choisie', 'take': 'Choisir'},
     'en': {'cols': ['Distance', 'Time', 'Trip'], 'line': 'Only Eurocontrol validates a plan. The RAD rules that target a whole airspace are not examined.',
            'conform': 'No violation found', 'fast': 'fastest', 'eco': 'most economical', 'chosen': 'chosen', 'take': 'Choose'},
-    'de': {'cols': ['Entfernung', 'Zeit', 'Reise'],
+    'de': {'cols': ['Entfernung', 'Zeit', 'Strecke'],
            'line': 'Nur Eurocontrol validiert einen Plan. Die RAD-Regeln, die einen ganzen Luftraum betreffen, werden nicht geprüft.',
            'conform': 'Keine Verstöße gefunden', 'fast': 'die schnellste', 'eco': 'die sparsamste', 'chosen': 'gewählt', 'take': 'Auswählen'},
-    'es': {'cols': ['Distancia', 'Tiempo', 'Etapa'],
+    'es': {'cols': ['Distancia', 'Tiempo', 'Trayecto'],
            'line': 'Solo Eurocontrol valida un plan. Las reglas del RAD que se aplican a un espacio aéreo entero no se examinan.',
            'conform': 'No se encontró ninguna infracción', 'fast': 'la más rápida', 'eco': 'la más económica', 'chosen': 'elegida', 'take': 'Elegir'},
 }
@@ -17331,3 +17331,23 @@ def k2017(c):
     c.eq([g['prev'], g['live']], [False, 0], 'refused: the previous result gone, no route left', what=str(g))
     c.ok('Route impossible' in (c.text(f'{FUEL} [data-routealts]') or ''), c.text(f'{FUEL} [data-routealts]'), 'the cause in its place', what='cause')
     c.check_errors()
+
+
+@case('K2058', 'One word for the trip fuel on the Fuel screen: the first tile of the result says the word of the quote table (« Délestage », Trip, Strecke, Trayecto), '
+      'without a tooltip that would repeat it, on one line at its size (no ellipsis) at 390', 'K', tags=('fuel',), langs4=True, night=False, designs=('standard',),
+      screens=True, rule='The ergonomist, 19 Dec 2026: « Délestage » replaces « Étape » on the tile; in each language the word of the table wins; a tooltip that repeats the label '
+                         'serves no more. Words written by hand')
+def k2058(c):
+    W = {'fr': 'Délestage', 'en': 'Trip', 'de': 'Strecke', 'es': 'Trayecto'}[c.lang]
+    c.open('fuel', flight=True)
+    wait_quote(c)
+    t = c.js("""() => { const t = document.querySelector('[data-module=fuel] .fu-result .f-tiles > *'), cs = getComputedStyle(t);
+      return { label: t.firstChild.textContent.trim(), title: t.getAttribute('title'), over: t.scrollWidth > t.clientWidth, size: cs.fontSize } }""")
+    c.eq([t['label'], t['title'], t['over']], [W, None, False], 'the word of the table, no tooltip, nothing cut (red before: « Étape » with the tooltip « Délestage »)', what=str(t))
+    c.eq(row(c, 'trip'), W, 'the same word as the row of the quote table', what='table')
+    if c.lang == 'fr' and c.width < 1000:
+        c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-module=fuel] .fu-result')?.scrollIntoView({ block: 'start' }); return true }")
+        c.wait(300)
+        c.shot('K2058_tuiles_390.png')
+    c.check_errors()
+

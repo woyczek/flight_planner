@@ -704,7 +704,7 @@ before the start, in step 5 after (F11).
   du type » when no sheet serves; a button that opens the step Flight with the aircraft search focused; F101), then the fuel unit of
   the quote (« lb · lb/h », SOG-0074, F108) (levels joined by → without spaces, « FL » once, the wind source short, « unknown wind » for a
   range); the big figure at `--sog-h2` under 760 px of module (`--sog-h1` above); then three tiles on one row, label and value each on
-  one line: « Trip » (fr « Étape », de « Reise », es « Etapa »), « Time » and « TOD », labels at `--sog-size-xs`, values at
+  one line: « Trip » (fr « Délestage », de « Strecke », es « Trayecto »: the word of the quote table, ONE word for the trip fuel on the screen, the route columns too; no tooltip repeating it — the ergonomist, 19 Dec 2026, case K2058), « Time » and « TOD », labels at `--sog-size-xs`, values at
   `--sog-h3`, TOD's value without « before », the full name in each tile's `title`. A started flight shows « Flight started at hh:mm ·
   for 1 h 12 ». Module-scoped rules on `.f-bar` and `.f-tiles` (F2). A phone in landscape (`(orientation: landscape) and
   (max-height: 500px)`, SOG-0913, F434): the context line, then the block and the three tiles on ONE row (label and value of each tile

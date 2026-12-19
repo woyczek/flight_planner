@@ -1426,7 +1426,6 @@ const TX = {
   todVal: ['{d} avant', '{d} before', '{d} vorher', '{d} antes'],
   // barre de résultat compacte (téléphone) : libellés courts, le texte entier va dans l'infobulle
   blockS: ['Bloc', 'Block', 'Block', 'Bloque'],
-  tripS: ['Étape', 'Trip', 'Reise', 'Etapa'],
   // la distance du début de descente AVANT l'arrivée : une autre grandeur que la distance de la route (le libellé le dit)
   todS: ['TOD avant l’arrivée', 'TOD before arrival', 'TOD vor Ankunft', 'TOD antes de la llegada'],
   // SOG-0913 : le libellé court de la tuile, dans la barre basse d'un téléphone en paysage seulement (le long y serait coupé)
@@ -2935,7 +2934,7 @@ ${INS.CSS} /* SOG-0048 : la ligne d'instruments en tête de la barre (instrument
 [data-module="fuel"] .fu-result .f-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 0}
 [data-module="fuel"] .fu-result .f-tiles>*{padding:3px 8px;font-size:var(--sog-size-xs);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-result .f-tiles b{font-size:var(--sog-h3);overflow:hidden;text-overflow:ellipsis}
-/* SOG-0553 : une fourchette d'étape (vent inconnu) — les tuiles « Étape » et « Temps » à la largeur de leur contenu, « TOD » le reste ;
+/* SOG-0553 : une fourchette d'étape (vent inconnu) — les tuiles « Délestage » et « Temps » à la largeur de leur contenu, « TOD » le reste ;
    chaque chiffre à sa taille, aucun libellé coupé (mesuré à 390 et 360) */
 [data-module="fuel"] .fu-result .f-tiles:has(.fu-span){grid-template-columns:max-content max-content minmax(0,1fr)}
 /* SOG-0913 (l'ergonome, 10/12) : téléphone en paysage (écran bas) — la barre sur deux lignes : le contexte, puis le bloc et les trois
@@ -6203,7 +6202,7 @@ function routeAltsDraw() {
     lead = A.mode === 'levels' ? A.kept : routes.length && routes.every(([b]) => tier(routes[0][0]) <= tier(b)) ? routes[0][1] : -1,
     shown = [...routes].sort(([a, i], [b, j]) => (j === A.chosen) - (i === A.chosen) || (j === lead) - (i === lead) || tier(a) - tier(b) ||
       figCmp(fig0(fig.get(i)), fig0(fig.get(j))) || i - j),
-    cols = routes.some(([, i]) => fig.get(i)) ? `<div class="fu-rfigs fu-rcols f-muted" data-figcols aria-hidden="true"><span>${esc(tt(TX.unitDist))}</span><span>${esc(tt(TX.time))}</span><span>${esc(tt(TX.tripS))}</span></div>` : '',
+    cols = routes.some(([, i]) => fig.get(i)) ? `<div class="fu-rfigs fu-rcols f-muted" data-figcols aria-hidden="true"><span>${esc(tt(TX.unitDist))}</span><span>${esc(tt(TX.time))}</span><span>${esc(tt(TX.trip))}</span></div>` : '',
     // SOG-0552 (l'ergonome, 23/11) : une fois, au-dessus de la liste, dès qu'elle montre des routes, quel que soit le verdict : « Seul
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
     // SOG-0954 (l'ergonome, 19/12) : sans classeur RAD (noRad), « Seul Eurocontrol valide un plan. » seul — la seconde phrase laisserait croire les AUTRES règles examinées
@@ -7889,7 +7888,7 @@ const durTxt = m => {
   const t = Math.max(0, Math.round(+m || 0));
   return `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, '0')}`;
 };
-/** SOG-0553 (l'ergonome) : « Étape » de la barre, une fourchette par vent inconnu, écrite comme la ligne de route (« bas–haut kg ») ;
+/** SOG-0553 (l'ergonome) : « Délestage » de la barre (« Étape » jusqu'au 19 déc. 2026), une fourchette par vent inconnu, écrite comme la ligne de route (« bas–haut kg ») ;
  *  une valeur seule avec un vent connu ou des bornes égales à l'arrondi. */
 function tripTile(q, unit) {
   const lo = q.tripLow,
@@ -9287,7 +9286,7 @@ function refresh(now = false) {
       au = autonomy(q, sheet); // SOG-0737 : le bloc nominal et le carburant utilisable, tous deux dans l'unité de la fiche
     res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>
-      <div class="f-tiles"><span class="f-muted" title="${esc(tt(TX.trip))}">${esc(tt(TX.tripS))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
+      <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
       ${au?.over ? `<div class="f-warn" data-overusable>${esc(tt(TX.overUsable, { b: fuelTxt(au.block, unit), u: fuelTxt(au.usable, unit) }))}</div>` : ''}${q.overMtow ? `<div class="f-warn">${esc(tt(TX.overMtow))}</div>` : ''}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   instDraw();
