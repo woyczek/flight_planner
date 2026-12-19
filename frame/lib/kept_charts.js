@@ -23,6 +23,7 @@ import {
 import {
   NO_RETRY,
   pdfCause,
+  reasonLong,
   reasonWords
 } from './pdf_cause.js';
 
@@ -220,7 +221,7 @@ export function keptState(entry, o = {}) {
     return {
       state: 'failed',
       line: LINE.failed.map((w, i) => w.replace('{r}', r[i])),
-      cause: null,
+      cause: reasonLong(entry.reason), // la phrase longue de la raison quand elle en a une (données refusées), sinon null
       gesture: NO_RETRY.includes(entry.reason) ? null : gesture(
         'retry') // le fichier des lectures refusé : un nouvel essai ne le lève pas, jamais « Réessayer »
     };

@@ -3707,8 +3707,9 @@ def k2078(c):
     got = c.js("""async () => { const P = await import(new URL('lib/pdf_cause.js', document.baseURI).href), K = await import(new URL('lib/kept_charts.js', document.baseURI).href),
       e = r => K.keptState({ why: 'failed', icao: 'LFXA', kind: 'IAC', reason: r }), unknown = P.reasonWords('nope');
       const disk = P.reasonWords('disk');
+      const rd = P.reasonWords('refused-data'), rdLong = P.reasonLong('refused-data');
       const a = P.reasonWords('chart-file-kept'), b = P.reasonWords('manifest-refused');
-      return { a, b, unknown, same: JSON.stringify(a) === JSON.stringify(b), noRetry: P.NO_RETRY, kept: e('chart-file-kept'), manifest: e('manifest-refused'), unreadable: e('unreadable'), keptLine: e('chart-file-kept')?.line, plain: e('nope')?.gesture?.code, disk, diskState: e('disk') } }""")
+      return { a, b, unknown, same: JSON.stringify(a) === JSON.stringify(b), noRetry: P.NO_RETRY, kept: e('chart-file-kept'), manifest: e('manifest-refused'), unreadable: e('unreadable'), keptLine: e('chart-file-kept')?.line, plain: e('nope')?.gesture?.code, disk, diskState: e('disk'), rd, rdLong, rdState: e('refused-data'), noLong: P.reasonLong('disk') } }""")
     c.ok(got['same'] and len(got['a']) == 4 and all(isinstance(x, str) and len(x) > 20 for x in got['a']) and got['a'] != got['unknown'], str(got['a']), 'ONE sentence, four languages, for the two codes (not « unknown reason »)')
     c.eq(sorted(got['noRetry']), ['chart-file-kept', 'manifest-refused'], 'the reasons without a new attempt', what='no retry')
     c.eq((got['kept']['state'], got['kept']['gesture'], got['manifest']['gesture']), ('failed', None, None), 'a chart kept for that reason: a failed line and NO gesture (no « Retry »)', what='kept')
@@ -3717,6 +3718,10 @@ def k2078(c):
     c.ok(len(got['disk']) == 4 and got['disk'] != got['unknown'] and len(set(got['disk'])) == 4 and got['disk'][0] == 'écriture impossible sur ce poste', str(got['disk']), 'the short reason of a write that cannot be done on this computer, in four languages (not « unknown reason »)')
     c.eq((got['diskState']['state'], got['diskState']['gesture']['code']), ('failed', 'retry'), 'for that reason « Retry » stays offered (the obstacle may be passing)', what='disk retry')
     c.ok(all(got['disk'][j] in got['diskState']['line'][j] for j in range(4)), str(got['diskState']['line']), 'the line of the card carries it, in each language: « …, écriture impossible sur ce poste »')
+    # refused-data (AeroDB: a chart page set aside because its content is refused): a short reason, a long sentence, « Retry » offered
+    c.ok(len(got['rd']) == 4 and len(set(got['rd'])) == 4 and got['rd'] != got['unknown'] and got['rd'][0] == 'données refusées' and len(got['rdLong'] or []) == 4 and len(set(got['rdLong'])) == 4, str((got['rd'], got['rdLong'])), 'refused-data: a short reason and a long sentence, four languages each')
+    c.eq((got['rdState']['state'], got['rdState']['gesture']['code'], got['rdState']['cause']), ('failed', 'retry', got['rdLong']), 'refused-data: a failed line, « Retry » offered (not in NO_RETRY), the long sentence as the second line', what='refused-data state')
+    c.ok(all(got['rd'][j] in got['rdState']['line'][j] for j in range(4)) and got['noLong'] is None and got['diskState']['cause'] is None, str(got['rdState']['line']), 'the line carries the short reason; a reason with no long sentence keeps no second line')
     c.check_errors()
 
 

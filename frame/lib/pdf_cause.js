@@ -59,6 +59,18 @@ const KEPT = ['fichier des lectures de ce poste refusé, rien n’a été effac�
 REASON['chart-file-kept'] = KEPT;
 REASON['manifest-refused'] = KEPT;
 
+// une page de carte écartée parce que son contenu est refusé (le code `refused-data` d'AeroDB, `setAside` de chart_pages.accept) : la raison courte de la ligne de la carte (« lecture échouée, données refusées »)
+// et la longue, la seconde ligne (reasonLong) ; « Réessayer » est offert (la relecture remplace les pages : pas dans NO_RETRY)
+REASON['refused-data'] = ['données refusées', 'data refused', 'Daten abgelehnt', 'datos rechazados'];
+const LONG = {
+  'refused-data': ['Données de lecture refusées par la suite.', 'Reading data refused by the suite.',
+    'Lesedaten von der Suite abgelehnt.', 'Datos de lectura rechazados por la suite.'
+  ]
+};
+
+/** La phrase longue d'une raison, en rang [fr, en, de, es], ou null quand la raison n'en a pas (la ligne courte suffit). */
+export const reasonLong = code => own(LONG, code) ? [...LONG[code]] : null;
+
 /** Les raisons qu'un nouvel essai ne lève pas : pas de « Réessayer » pour elles (le fichier refusé est gardé à côté, c'est à signaler). */
 export const NO_RETRY = ['chart-file-kept', 'manifest-refused'];
 const IMPOSSIBLE = ['Aperçu impossible :', 'Preview not possible:', 'Vorschau nicht möglich:', 'Vista previa imposible:'];
