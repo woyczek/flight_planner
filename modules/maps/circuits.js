@@ -962,7 +962,21 @@ export function drawHandArrows(ctx, toC, icao, runways = null, given = null) {
 /** La ligne de la VAC lue (SOG-0855) : chaque piste et sa main, « non lu » pour une piste que la lecture n'a pas trouvée ; « lecture en cours, à vérifier sur la VAC » tant que
  *  l'époque du lecteur n'est pas validée (`ok` faux), la ligne sans réserve quand elle l'est ; « Consultez la VAC. » quand une piste n'est pas lue. */
 function vacLine(rows, ok) {
-  const one = w => tt(w.verdict === 'mg' ? TX.circuitRwMg : w.verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
+  // une piste dont une main au moins est lue sur une ligne d'hélicoptères (w.rotary) : chaque main dite seule, la famille sur la sienne — « 03 main gauche · main droite
+  // (voilure tournante) » (l'ergonome, 19 déc. 2026 : les mots de la fiche suivent les deux flèches, la noire pour l'avion, la verte pour l'hélicoptère) ; la main préférée d'abord
+  const hand = (w, h, i) => `${tt(h === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
+      r: i ? '' : w.runway
+    }).trim()}${w.rotary.includes(h) ? ` (${tt(TX.circuitRotary)})` : ''}`,
+    // les mains de la piste, de son verdict (vacCircuitsSanitize ne garde pas `hands` : le verdict les tient)
+    hands = w => ({
+      mg: ['MG'],
+      md: ['MD'],
+      'two-hands': ['MG', 'MD']
+    } [w.verdict] || []),
+    fam = w => (w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w)).map((h, i) => hand(w, h, i)).join(
+      ' · ');
+  const one = w => Array.isArray(w.rotary) && w.rotary.length && hands(w).length ? fam(w) : tt(w.verdict === 'mg' ? TX.circuitRwMg : w
+    .verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
     .circuitRwUnread : w.preferred === 'MG' ?
     TX.circuitRwPrefMg : w.preferred === 'MD' ? TX.circuitRwPrefMd : TX.circuitRwBoth, {
       r: w.runway

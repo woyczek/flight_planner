@@ -10178,6 +10178,26 @@ def k2109(c):
     c.check_errors()
 
 
+@case('K2108', 'A runway with two hands of two families (left-hand for the aeroplanes, right-hand for the helicopters, read on a line of helicopters): the card says each hand '
+      'alone, the family on its own — « 32 main gauche · main droite (voilure tournante) » — and the Map draws two arrows, the dark one for the aeroplane, the green one for '
+      'the helicopter; a runway without a helicopter row keeps its words', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 19 Dec 2026, through the relay: « 03 main gauche · main droite (voilure tournante) » by TX.circuitRotary, and two arrows, the black one for the '
+           'aeroplanes, the green one for the helicopters. Invented aerodrome and answers; the inks written by hand from the painter\'s table (K1925)')
+def k2108(c):
+    if c.width > 1000 or c.lang != 'fr':
+        return
+    vac = dict(_vac(('32', 'two-hands', ['MG', 'MD']), ('05', 'md', ['MD'])), rows=[
+        {'runway': '32', 'hand': 'MG', 'page': 1, 'family': 'fixed'}, {'runway': '32', 'hand': 'MD', 'page': 1, 'family': 'rotary'},
+        {'runway': '05', 'hand': 'MD', 'page': 1, 'family': 'fixed'}])
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': vac})
+    c.eq(lines, [['vac', 'Tour de piste : 32 main gauche · main droite (voilure tournante) · 05 main droite (lecture en cours, à vérifier sur la VAC)']],
+         'each hand of 32 alone, « (voilure tournante) » on the hand of the helicopters; 05 as before (red before: « 32 main gauche et main droite », no family)', what='card')
+    c.eq(c.js(_K1925_INK, 'LFXA'), [['05', 'right', 'vac', '#111111'], ['32', 'left', 'vac', '#111111'], ['32', 'right', 'vac', '#2e7d32']],
+         'two arrows on 32: the dark one for the aeroplane, the green one for the helicopter', what='arrows')
+    c.check_errors()
+
+
 @case('D388', 'SOG-0850 lot 1: the section « Cartes » of the aerodrome card — the direct rows VAC, ADC, APDC, the closed folds « Approches · 7 », « Départs · 4 », « Arrivées · 4 » (two STARs on one chart: one row), « Superposer » for a calibrated page; more than seven approaches by runway; the lines « non calées », « pas encore lues », the VAC head line; the title « LFXA · Grand Terrain Inventé », « Points de report VFR » as a subheading; on a phone the sheet pulled up', 'D',
       tags=('maps',), designs=('standard',), night=False,
       rule="SOG-0850 (the user: « sur une fiche de terrain, les mêmes boutons que sur les fiches de dégagement, adep, adest. * cartes détaillées (parking, adc, approches, vfr...) * cartes "
