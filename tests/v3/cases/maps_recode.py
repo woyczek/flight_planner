@@ -9611,6 +9611,37 @@ def k2104(c):
          'refused (403): « Carte illisible », never « relancez-le »', what='refused')
     c.check_errors()
 
+
+@case('K2105', 'The index of an aerodrome as the launcher writes it today (tools/aero_charts.py check_entry) is read by the page: a page with its printed scale, a page left without '
+      'calage with what was tried (« tried ») or with the symbols left out (« dropped », « droppedWhy ») — never the whole aerodrome refused for one optional field (« bad-entry »), '
+      'which made the card of LFRD say « Cartes pas encore lues. », « non calée » and « Tracés de la VAC : pas reçus du lanceur. » with every chart calibrated on the launcher', 'K',
+      tags=('maps', 'aerodb'), designs=('standard', ), night=False, screens=False,
+      rule='The user, 19 Dec 2026 (regression_lecture_8001, 6 to 9: the card of LFRD against base/charts { action: page } measured on 8001); the relay: one line of cause, then a red case')
+def k2105(c):
+    if c.width > 1000:
+        return
+    c.open('maps', wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    # chart_pages.js is loaded with the reads of the charts (chartsJob)
+    c.js("async () => { await window.__mp.S.ctx.aerodb.chartsLocal().catch(() => null); return !!window.AeroDBChartPages }")
+    base = {'sha256': 'a' * 64, 'page': 2, 'aerodrome': 'LFRD', 'genres': ['VAC'], 'title': 'VAC LFRD', 'titleFrom': 'page', 'genreFrom': 'published', 'state': 'current', 'georef': None}
+    # each entry is accepted by the launcher's own contract (tools/aero_charts.py check_entry: checked when the case was written)
+    sets = {
+        'scale': [dict(base, scale=50000)],
+        'tried': [dict(base, page=3, genres=['IAC'], title='RNP RWY 32', why='few-graduations', tried={'n': 2, 'need': 3, 'close': False})],
+        # LFRD on 8001 (the relay, 19 Dec 2026): two SID pages carry « tried »
+        'sid': [dict(base, page=5, genres=['SID'], title='SID RWY 22', why='few-graduations', tried={'n': 1, 'need': 3, 'close': False}),
+                dict(base, page=6, genres=['SID'], title='SID RWY 04', why='no-frame', tried={'n': 0, 'need': 3, 'close': False})],
+        'dropped': [dict(base, page=4, genres=['IAC'], title='ILS RWY 14', why='points-disagree', dropped=['ABDIL'], droppedWhy={'ABDIL': 'contradicts'})],
+    }
+    sets['all'] = sets['scale'] + sets['tried'] + sets['dropped'] + sets['sid']
+    got = c.js("""(sets) => Object.fromEntries(Object.entries(sets).map(([k, pages]) => { const r = window.AeroDBChartPages.accept({ ok: true, present: true,
+      built: '2026-12-19T10:00:00Z', pages }, 'LFRD'); return [k, [r.state, r.reason || null, (r.pages || []).length]] }))""", sets)
+    c.eq(got, {'scale': ['ok', None, 1], 'tried': ['ok', None, 1], 'sid': ['ok', None, 2], 'dropped': ['ok', None, 1], 'all': ['ok', None, 5]},
+         'each optional field the launcher writes is read; the aerodrome keeps its pages (red before: « refused », « bad-entry », no page at all)', what='accepted')
+    c.check_errors()
+
 _D385_FAR = "() => { const S = window.__mp.S; S.userMoved = true; S.map.jumpTo({ center: [6.0, 44.0], zoom: 9 }); return true }"  # an invented place far from the chart
 _D385_VIEW = r"""() => { const S = window.__mp.S, v = S.map.getBounds(), c = S.map.getCenter(), chip = document.querySelector('.mp-lay-chip'), q = s => chip?.querySelector(s);
   const k = q('.mp-lay-k'), n = q('.mp-lay-n'), o = q('.mp-lay-old'), a = q('.mp-lay-auto'),
