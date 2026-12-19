@@ -17371,6 +17371,42 @@ def k1562(c):
     c.check_errors()
 
 
+@case('K1988', "Données: the header of the FOLDED « Procédures » panel says the WORST state of its lines: when the line « Cartes du poste » asks for a gesture (« Lire les cartes », « Reprendre la lecture »), the header takes the words of that line AS THEY ARE, in the « to do » tone, "
+      "and says « à jour » alone only when no line of the body asks for a gesture; the fold does not open by itself",
+      'K', tags=('data',), designs=('standard',), screens=False, night=False,
+      rule="the ergonomist (19 Dec 2026, from the facts of BUGS SOG): the line of the charts sits in a fold that is closed by default, so a header that says « à jour » hid a gesture the line asked for; the header is a net, the cause (a chart opened one by one is READ) is another lot; "
+           "the words are the existing ones of the line, never rewritten")
+def k1988(c):
+    _, cur, prev, _ = _cycles()
+    cases = [
+        ('none', _charts_state(0, 0, 0, None), False),
+        ('unread', _charts_state(10, 0, 0, cur.isoformat()), True),
+        ('stale', _charts_state(10, 0, 0, cur.isoformat(), stale=10), True),
+        ('partial', _charts_state(10, 6, 2, cur.isoformat()), True),
+        ('stopped', _charts_state(10, 6, 2, cur.isoformat(), stopped=True), True),
+        ('read', _charts_state(10, 10, 3, cur.isoformat()), False),
+        ('old', _charts_state(10, 10, 3, prev.isoformat()), False),
+    ]
+    st = _charts_open(c, cases[0][1])
+    head = "(() => { const e = document.querySelector('[data-body] > details.f-group[data-group=proc] > summary > .d-fstate'); return e ? [e.dataset.foldState, e.dataset.foldWhy || '', e.textContent.replace(/\\s+/g, ' ').trim()] : null })()"
+    c.js("() => { document.querySelector('[data-body] > details.f-group[data-group=proc]').open = false }")
+    base = None
+    for name, state, asks in cases:
+        st['charts_local'] = state
+        c.js(_CHARTS_REREAD)
+        text = c.js("(() => document.querySelector('[data-set-panel=proc] [data-charts-text]').textContent.replace(/\\s+/g, ' ').trim())()")
+        got = c.js(head)
+        if base is None:
+            base = got      # « none » asks nothing: what the header says without any gesture of the charts
+        if asks and base and base[0] not in ('todo', 'run'):
+            c.eq(got, ['todo', 'charts', text], f'the state « {name} » asks for a gesture: the header of the folded panel takes the words of the line as they are, in the « to do » tone', what=f'{name}: header')
+            c.ok(c.js("(() => !document.querySelector('[data-body] > details.f-group[data-group=proc] > summary > [data-attn]').hasAttribute('hidden'))()"), '', f'the state « {name} »: the attention dot of the fold shows', what=f'{name}: dot')
+        else:
+            c.eq(got, base, f'the state « {name} » asks for no gesture (or the fold already says « to do »): the header is what it was', what=f'{name}: header')
+        c.eq(c.js("(() => document.querySelector('[data-body] > details.f-group[data-group=proc]').open)()"), False, f'the state « {name} »: the fold does not open by itself', what=f'{name}: closed')
+    c.check_errors()
+
+
 def _cache_shot(c, name):
     if c.lang == 'fr' and name == 'closed':      # ONE capture for the ergonomist: the folded line at 390, framed around the line (the same frame as K1562)
         top = c.js("(() => Math.max(0, document.querySelector('[data-set-panel=proc] [data-cache-line]').getBoundingClientRect().top + window.scrollY - 260))()")

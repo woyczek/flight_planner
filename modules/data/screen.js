@@ -71,6 +71,7 @@ import {
   wantRoute
 } from './route.js';
 import {
+  chartsFoldNeed,
   showCharts,
   wantCharts
 } from './charts.js';
@@ -677,7 +678,19 @@ function heldCount(x) {
 }
 /** Ce que dit la ligne repliée d'un jeu : { k ('ok' | 'todo' | 'unknown' | 'none'), word, why } — le mot d'état et la raison en mots (« à faire — plus ancien que le cycle · le 05/10 ») quand le lanceur dit le jeu (`datasets` de base/cycle) ; sinon l'état tiré de la publication (foldWord). Un jeu à faire dit sa raison ;
  *  la publication à regarder (« n à faire ») reste dite quand le jeu est à jour ; plusieurs jeux à faire sous un pli : leur nombre. */
+/** Le mot du pli d'un jeu : celui de foldViewOf ; pour « Procédures », le PIRE état de ses lignes (l'ergonome, 19 déc. 2026) : quand la ligne « Cartes du poste » demande un geste, l'en-tête reprend ses mots, tels quels, en ton « à faire »
+ *  (sauf pendant un travail, ou quand le pli dit déjà « à faire »). « À jour » seul : aucune ligne du corps ne demande de geste. Le pli ne s'ouvre pas tout seul. */
 function foldView(id, st) {
+  const v = foldViewOf(id, st),
+    need = id === 'proc' && v.k !== 'run' && v.k !== 'todo' ? chartsFoldNeed() : null;
+  return need ? {
+    k: 'todo',
+    word: need,
+    why: 'charts'
+  } : v;
+}
+
+function foldViewOf(id, st) {
   if (setRunning(id)) return {
     k: 'run',
     word: tt(TX.d4.stRunning),
@@ -845,6 +858,7 @@ function renderBody() {
   S.cycleId = S.airac ? S.airac.cycleOf(S.now).id : undefined;
   const d = S.d;
   S.groups = groupsOf();
+  S.onCharts = refreshFoldStates; // la ligne « Cartes du poste » dit son état : l'en-tête du pli « Procédures » le redit
   const myCov = S.body.querySelector('details.d-mycov');
   if (myCov) S.myCovOpen = myCov.open; // « Ma couverture » ouvert à l'instant : l'événement toggle n'est peut-être pas encore passé
   const grp = groupsHtml();

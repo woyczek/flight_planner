@@ -136,6 +136,13 @@ export async function readCharts(force = false) {
   renderCharts();
 }
 
+/** Le pli « Procédures » (screen.js, foldView) : son en-tête dit le PIRE état de ses lignes (l'ergonome, 19 déc. 2026). Si la ligne « Cartes du poste » demande un geste (« Lire les cartes », « Reprendre la lecture »), ses mots,
+ *  TELS QUELS (ceux de la ligne, jamais réécrits) ; null sinon (rien lu, rien à faire, une lecture qui tourne : aucun geste). Le pli ne s'ouvre pas tout seul. */
+export function chartsFoldNeed() {
+  const l = lineOf(C().state);
+  return l && l[1] ? l[0] : null;
+}
+
 /** Redessine la ligne en place, seulement si son texte change. */
 function renderCharts() {
   const el = S.body?.querySelector('[data-charts-line]'),
@@ -146,6 +153,7 @@ function renderCharts() {
   const fresh = t.content.firstElementChild;
   if (!fresh) return el.remove();
   if (fresh.outerHTML !== el.outerHTML) el.replaceWith(fresh);
+  S.onCharts?.(); // l'en-tête du pli redit son état d'après la ligne (une écriture seulement si le mot change : refreshFoldStates)
   showCharts();
 }
 /** L'adresse `#data?source=charts` (le lien derrière « Lire les cartes » de Cartes et de Fiches, Features SOG) : à demander avant le premier dessin, elle ouvre le groupe des procédures et marque la ligne « Cartes du poste ». Une seule fois par montage ; la ligne Route n'est pas touchée. */
