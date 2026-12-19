@@ -2454,6 +2454,125 @@ def k1982(c):
     c.ok(not (ROOT / 'tools' / 'python_package.lock').exists() and 'pkg_lock' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'lot 1 is not wired: no real lock yet (made at the release, with the yes of its maker) and nothing at start-up reads the module', what='not wired')
 
 
+@case('K1983', 'data.11 lot 2, the PLAN and the CONSENT of the all-in-one package (tools/pkg_plan.py): the list is drawn from the lock (every exact address with file, size, sha256 and licences, the total, the two hosts only, the date and the freeze), said in four languages BEFORE the question; the question is o/N with NO by default (Enter, any other word, an end of input, a non-interactive input: all a refusal and nothing is written); no option and no environment variable skips it; the yes is kept as the fingerprint of the lock and nothing else, and a lock changed by one byte asks again; nothing touches the network or a process',
+      'K', tags=('launcher', 'delivery', 'security'), static=True,
+      rule='Sécurisation P4, P12, V1 (19 Dec 2026): the consent BEFORE any network, NO by default, a non-interactive input is a refusal, no flag skips the question (same rule as the OCR), the yes kept as the sha256 of the lock in canonical form, and nothing says « agreement » without a yes (lesson of C1 of 0c0f5c979f); the ergonomist: data.11 lot 2; every value invented')
+def k1983(c):
+    import ast
+    import importlib
+    import os
+    import socket
+    import subprocess
+    sys.path.insert(0, str(ROOT / 'tools'))
+    PL = importlib.import_module('pkg_lock')
+    PP = importlib.import_module('pkg_plan')
+    lock = PL.parse(_pkg_lock_text())
+    plan = PP.plan(lock)
+    c.eq((len(plan['items']), plan['items'][0]['kind'], plan['hosts'], plan['total'], [i['name'] for i in plan['items'][1:]] == sorted(lock['packages'])),
+         (10, 'python', ['files.pythonhosted.org', 'www.python.org'], 1000 + 9 * 2000, True), 'the plan is the lock: Python first then the wheels by name, the total is the sum of the sizes of the lock, two hosts only', what='plan')
+    c.eq([i['url'] for i in plan['items']], [lock['python']['url']] + [lock['packages'][n]['url'] for n in sorted(lock['packages'])], 'every address is the exact one of the lock', what='urls')
+    seen = {}
+    for lang in PP.LANGS:
+        text = '\n'.join(PP.lines(lock, lang))
+        seen[lang] = (all(i['url'] in text and i['sha256'] in text and i['file'] in text for i in plan['items']), '2026-12-19' in text, lock['fingerprint'][:12] in text, 'files.pythonhosted.org, www.python.org' in text,
+                      PP.size_text(plan['total'], lang) in text, lang)
+    c.eq({k: v[:5] for k, v in seen.items()}, {k: (True, True, True, True, True) for k in PP.LANGS}, 'the screen says in the four languages: every address, file and sha256, the date, the fingerprint, the two hosts, the total', what='screen')
+    c.ok(len({'\n'.join(PP.lines(lock, lang)) for lang in PP.LANGS}) == 4 and PP.size_text(1572864, 'fr') == '1,5 Mo' and PP.size_text(1572864, 'en') == '1.5 MB', '', 'four distinct texts; sizes written in the language, from the sizes of the lock', what='languages')
+    freeze = {lang: PP.M['intro'][i] for i, lang in enumerate(PP.LANGS)}
+    c.ok(all(w in freeze[lang] for lang, w in (('fr', 'GELÉ'), ('en', 'FROZEN'), ('de', 'EINGEFROREN'), ('es', 'CONGELADO'))), '', 'the screen says the package is frozen (fixes arrive with the next version)', what='frozen')
+    asked, net = [], []
+    real = (socket.socket, socket.create_connection, subprocess.Popen)
+
+    class Boom:
+        def __init__(self, *a, **k):
+            net.append('used')
+            raise OSError('no network or process in this case')
+    socket.socket, socket.create_connection, subprocess.Popen = Boom, Boom, Boom
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            def run(answer, *, interactive=True, lang='fr', lk=lock, directory=td):
+                out = []
+
+                def ask(prompt):
+                    asked.append(prompt)
+                    if isinstance(answer, BaseException):
+                        raise answer
+                    return answer
+                r = PP.decide(lk, directory, ask=ask, out=out.append, interactive=interactive, lang=lang)
+                return r, '\n'.join(out)
+            outcomes = {}
+            for label, answer in (('empty', ''), ('n', 'n'), ('N', 'N'), ('no', 'no'), ('word', 'peut-etre'), ('spaces', '   '), ('o?', 'o?'), ('EOF', EOFError()), ('Ctrl-C', KeyboardInterrupt())):
+                asked.clear()
+                r, text = run(answer)
+                outcomes[label] = (r['yes'], r['why'], len(asked), PP.kept(td), PP.M['accepted'][0] in text or PP.M['kept'][0] in text, sorted(os.listdir(td)))
+            c.eq(outcomes, {k: (False, 'declined', 1, None, False, []) for k in outcomes}, 'NO by default: Enter, no, another word, an end of input and Ctrl-C refuse; nothing is written; nothing says « agreement »', what='default no')
+            asked.clear()
+            r, text = run('o', interactive=False)
+            c.eq((r, len(asked), PP.kept(td), sorted(os.listdir(td)), PP.M['noninteractive'][0] in text, PP.M['accepted'][0] in text), ({'yes': False, 'why': 'noninteractive', 'kept': False}, 0, None, [], True, False),
+                 'a non-interactive input is a refusal: the question is not even asked, even if a « o » was waiting, and nothing is written', what='non interactive')
+            for lang, yes in (('fr', 'o'), ('fr', 'OUI'), ('en', 'y'), ('en', 'Yes'), ('de', 'j'), ('de', 'Ja'), ('es', 's'), ('es', 'sí'), ('es', 'si')):
+                with tempfile.TemporaryDirectory() as d2:
+                    r, text = run(yes, lang=lang, directory=d2)
+                    raw = open(os.path.join(d2, PP.NAME), 'rb').read() if os.path.exists(os.path.join(d2, PP.NAME)) else b''
+                    outcomes[(lang, yes)] = (r['yes'], r['why'], raw == lock['fingerprint'].encode() + b'\n', os.listdir(d2), d2.encode() not in raw)
+            c.eq({k: v for k, v in outcomes.items() if isinstance(k, tuple)}, {k: (True, 'asked', True, [PP.NAME], True) for k in outcomes if isinstance(k, tuple)},
+                 'the answer of the language is a yes (o, oui | y, yes | j, ja | s, si, sí); what is kept is the fingerprint, one line, no name, no path', what='yes')
+            asked.clear()
+            r1, _ = run('o')
+            r2, text2 = run('o')
+            c.eq((r1['why'], r2['why'], len(asked), PP.M['kept'][0] in text2), ('asked', 'kept', 1, True), 'the same lock again: one question only, then « already agreed (same fingerprint) »', what='kept')
+            one = PL.parse(_pkg_lock_text(edit=lambda ln: ln.__setitem__(2, ln[2].replace('size=2000', 'size=2001'))))
+            asked.clear()
+            r3, _ = run('', lk=one)
+            c.eq((r3['why'], len(asked), PP.kept(td) == lock['fingerprint'], one['fingerprint'] != lock['fingerprint']), ('declined', 1, True, True), 'a lock changed by one byte asks again (the yes of another lock does not hold)', what='changed')
+            path = os.path.join(td, PP.NAME)
+            junk = {}
+            for label, content in (('short', b'abc\n'), ('upper', lock['fingerprint'].upper().encode() + b'\n'), ('long', lock['fingerprint'].encode() * 2), ('name', b'someone ' + lock['fingerprint'].encode()), ('not hex', b'z' * 64 + b'\n'), ('empty', b'')):
+                with open(path, 'wb') as f:
+                    f.write(content)
+                asked.clear()
+                r, _ = run('')
+                junk[label] = (PP.kept(td), r['why'], len(asked))
+            c.eq(junk, {k: (None, 'declined', 1) for k in junk}, 'a kept file that is not exactly 64 lower-case hex digits is no yes: the question is asked again', what='junk')
+            os.remove(path)
+            os.mkdir(path)
+            c.eq(PP.kept(td), None, 'a folder in place of the file is no yes', what='folder')
+            os.rmdir(path)
+            code = {}
+            code['option'] = None
+            for flag in ('--yes', '-y', '--force', '--assume-yes', '--no-input'):
+                try:
+                    PP.main([flag])
+                    code[flag] = 'accepted'
+                except SystemExit as stop:
+                    code[flag] = stop.code
+            c.eq({k: v for k, v in code.items() if k != 'option'}, {k: 2 for k in code if k != 'option'}, 'no option skips the question (the parser knows --lock and --lang only)', what='no flag')
+            lf = os.path.join(td, 'x.lock')
+            with open(lf, 'wb') as f:
+                f.write(_pkg_lock_text().encode('ascii'))
+            out = []
+            rc = PP.main(['--lock', lf, '--lang', 'en'], ask=lambda p: 'y', out=out.append, interactive=False)
+            c.eq((rc, PP.M['noninteractive'][1] in '\n'.join(out)), (3, True), 'main: a non-interactive input is the exit code 3, in the language asked', what='main non interactive')
+            with open(lf, 'wb') as f:
+                f.write(_pkg_lock_text(edit=lambda ln: ln.append('-e git+https://evil.example/x')).encode('ascii'))
+            out = []
+            rc = PP.main(['--lock', lf, '--lang', 'de'], out=out.append, interactive=True)
+            c.eq((rc, [ln for ln in out if 'evil' in ln or 'git+' in ln], len(out)), (1, [], 1), 'main: a refused lock is the exit code 1 and one line with the code, nothing of the file, nothing downloaded', what='main refused')
+    finally:
+        socket.socket, socket.create_connection, subprocess.Popen = real
+    c.eq(net, [], 'no network and no process is touched, from the plan to the answer', what='no network')
+    src = (ROOT / 'tools' / 'pkg_plan.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    top = {n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)}
+    inner = {n.names[0].name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Import)}
+    c.eq((sorted(top), sorted(inner)), (['argparse', 'os', 'pkg_lock', 're', 'stat', 'sys'], ['install_libs']), 'the module imports no network, no process, no archive module; the language comes from install_libs, imported inside one function', what='imports')
+    c.ok('os.environ' not in src and 'getenv' not in src and 'environ[' not in src, '', 'no environment variable is read: nothing can skip the question', what='no environment')
+    c.ok(set(re.findall(r'install_libs\.(\w+)', src)) == {'language'}, '', 'install_libs is used for its language function only (never its pip)', what='install_libs use')
+    pd = (ROOT / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
+    c.ok(re.search(r'\bpkg_plan\.py\b', pd.split('TOOLS = (', 1)[1].split(').split()', 1)[0]) is not None and 'pkg_plan' not in (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8'), '',
+         'in the delivery list of tools/ and not wired: nothing at start-up asks this question', what='delivery')
+
+
 
 @case('K1939', 'installer_bibliotheques ends without an alert when only the OPTIONAL group is missing (the OCR refused at its question or not offered on this Python: one neutral line, no « !! ATTENTION !! », code 0), keeps the alert when the PDF group fails, says before the first question what is downloaded and from where, tells the OCR question it is not needed to see the charts, and has a double-clickable twin for the Mac that keeps the questions',
       'K', tags=('launcher', 'delivery'),

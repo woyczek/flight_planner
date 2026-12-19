@@ -1,6 +1,6 @@
 # The lock of the all-in-one Windows package (data.11)
 
-Status: **lot 1 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
+Status: **lots 1 and 2 of 5, not wired.** Nothing at start-up reads this module, no real lock exists yet, no archive is built or published.
 The lock is made at a release by its maker (with his own yes, lot 3); the package is delivered only at lot 5.
 
 ## What the lock is
@@ -47,3 +47,19 @@ Every refusal is a **closed code** (`pkg_lock.REASONS`) and a line number; nothi
 ## Cases
 
 `K1981` (the format and its refusals, every value invented), `K1982` (bounded reading, floor, newer, imports, delivery list).
+
+## Lot 2: the plan and the consent (`tools/pkg_plan.py`)
+
+Standard library only, no network, no process. It reads a lock, says what the build WOULD download, and asks one question.
+
+* **The plan is the lock**: every exact address with its file name, size, sha256 and licences (and what a wheel embeds), the total, the date of the lock,
+  the two hosts (`www.python.org`, `files.pythonhosted.org`) and that the package is **frozen** (library fixes only arrive with the next version of the suite).
+  Four languages (fr, en, de, es). The screen says "agreement" only after a yes, or a yes kept for the same fingerprint.
+* **The question is o/N, NO by default**: Enter, any other word, an end of input and Ctrl-C refuse. A **non-interactive input is a refusal**: the question is not even asked.
+  No option and no environment variable skips it (the parser knows `--lock` and `--lang` only); a test goes through the parameters of `decide()`, never the environment.
+* **The yes is the fingerprint of the lock** (sha256 of the canonical form), one line of 64 hex digits in `<suite>/.launcher/package_consent` (ignored by git, no name, no path).
+  A lock changed by one byte has another fingerprint and the question is asked again: the yes lets the same package be made again, never another.
+* Exit codes of `python tools/pkg_plan.py`: 0 yes, 3 no or non-interactive, 1 lock refused.
+
+Case `K1983`.
+
