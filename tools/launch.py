@@ -1753,6 +1753,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             v = regen().release_job(str(a.get('id') or '')[:40], jobs_view.trigram(a.get('author')))
         else:
             v = regen().start(a.get('set'), a.get('verb'), a.get('args'), a.get('author') or '', page_auto=a.get('auto') is True, why=a.get('why'), screen=a.get('screen'))      # `auto: true` (le booléen, ce corps seulement) : la liste fermée AUTO_OK, ignoré ailleurs (SOG-0841, tools/regen_jobs.py)
+            if a.get('answer') is True and v.get('ok') is True:      # la réponse d'une QUESTION dans ce POST (le booléen, ce corps seulement ; Jobs.answer : PARALLEL seul, borné), sinon l'identifiant comme avant
+                v = regen().answer(v)
         return self._json(v, v.get('status', 200) if v.get('ok') is False else 200)
 
     @route('GET', '/__setup/personal', public='poste')
