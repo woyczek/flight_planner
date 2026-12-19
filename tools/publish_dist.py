@@ -137,6 +137,11 @@ def named_tools():
     return {f'tools/{n}' for n in TOOLS} | {f'tools/{d}/{n}' for d, names in TOOLS_IN.items() for n in names.split()}
 
 
+def is_lfs_pointer(data):
+    """Vrai pour un pointeur Git LFS (quelques octets) laissé à la place du fichier : build() le remplace par l'objet du magasin local, check_package() le refuse s'il en reste un."""
+    return data.startswith(LFS_HEAD) and len(data) < 1024
+
+
 def listed(path, named):
     return path not in ABSENT_FILES and (path in named or any(matches(path, x) for x in ALLOW))
 
@@ -185,6 +190,7 @@ def check_package(files, tracked):
     named = named_tools()
     out = [f'hors liste : {p}' for p in files if not listed(p, named)]
     out += [f'interdit : {p}' for p in files if forbidden(p)]
+    out += [f'pointeur LFS dans le paquet (l’image réelle manque) : {p}' for p in files if is_lfs_pointer(files[p])]
     out += [f'écran que l’archive ne porte pas : {p}' for p in files if p in ABSENT_FILES]
     out += [f'{p} : ce que l’archive ne porte pas n’est pas dit à la page' for p in SAYS_ABSENT if p in files and ABSENT_META not in files[p]]
     out += [f'frame/sw.js : {f} encore demandé' for f in sorted(ABSENT_FILES) if f"'{f[6:]}'".encode('ascii') in files.get('frame/sw.js', b'')]
@@ -353,7 +359,7 @@ def build(version, tag, out_zip):
     kept = []
     for path, mode, sha in files:
         data = git('cat-file', 'blob', sha, binary=True)
-        if data.startswith(LFS_HEAD) and len(data) < 1024:
+        if is_lfs_pointer(data):
             real = lfs_object(data, store)
             if real is None:
                 missing.append(path)

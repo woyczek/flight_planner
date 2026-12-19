@@ -4451,3 +4451,37 @@ def k2042(c):
            'frame/help/manual/img/fuel-quote.fr.png.bak', 'frame/help/manual/img/sub/fuel-quote.fr.png', 'frame/help/manual/fuel-quote.fr.png']
     c.eq([p for p in out if pd.listed(p, set())], [], 'the manifest, the taker, another file of that folder, a sub-folder image and an image outside img/ stay out of the package', what='the rest stays out')
     c.ok(pd.listed('frame/help/tutorial/img/join-airline-1.fr.png', set()), '', 'the images of the tutorial are still carried', what='tutorial images')
+
+
+@case('K2043', "the delivery never carries a Git LFS pointer in place of an image (tools/publish_dist.py): a pointer is replaced by the object of the local store when its hash is right, is « absent » (None, so no archive is written) when the object is missing or its content does not match the hash, and the final reread of the package (check_package) refuses a pointer that is still there, for an image of a manual and for one of the tutorial, while a real file and a text that merely starts like one pass",
+      'K', tags=('delivery', 'help'), static=True,
+      rule="Security (19 Dec 2026): the PNG of the repository are Git LFS pointers of 130 bytes; build() replaced them, but nothing checked the finished package, and no case played either half")
+def k2043(c):
+    import hashlib
+    import importlib
+    import os
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        pd = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    real = b'\x89PNG\r\n\x1a\n' + b'x' * 300
+    oid = hashlib.sha256(real).hexdigest()
+    pointer = f'version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize {len(real)}\n'.encode('ascii')
+    with tempfile.TemporaryDirectory() as store:
+        c.eq(pd.lfs_object(pointer, store), None, 'an object missing from the local store is « absent »: build() writes no archive', what='absent')
+        d = os.path.join(store, oid[:2], oid[2:4])
+        os.makedirs(d)
+        with open(os.path.join(d, oid), 'wb') as f:
+            f.write(real)
+        c.eq(pd.lfs_object(pointer, store), real, 'a pointer is replaced by the object of the store', what='replaced')
+        with open(os.path.join(d, oid), 'wb') as f:
+            f.write(real + b'!')
+        c.eq(pd.lfs_object(pointer, store), None, 'an object whose content does not match its hash is refused', what='bad hash')
+    named = pd.named_tools()
+    img = ['frame/help/manual/img/fuel-quote.fr.png', 'frame/help/tutorial/img/join-airline-1.fr.png']
+    files = {p: pointer for p in img}
+    bad = [r for r in pd.check_package(files, named | set(files)) if 'pointeur LFS' in r]
+    c.eq(len(bad), 2, 'the final reread refuses a pointer left in the package, for a manual image and for a tutorial image', what='pointer refused')
+    ok = {img[0]: real, img[1]: b'version https://git-lfs.github.com/spec/v1 is how a pointer starts: ' + b'x' * 2000}
+    c.eq([r for r in pd.check_package(ok, named | set(ok)) if 'pointeur LFS' in r], [], 'a real image and a long file that merely starts like a pointer pass', what='real passes')
