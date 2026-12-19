@@ -52,7 +52,7 @@ ALLOW = (
     'apps/*/*.html apps/*/*.js apps/*/*.css apps/cr/*/*.html apps/outils/pelicandromes/*.html apps/cpco/jspdf.LICENSE apps/cpco/jspdf.SOURCE.txt '
     'frame/*.js frame/*.css frame/*.html frame/*.webmanifest frame/lib/*.js frame/store/*.js frame/settings/*.js frame/settings/help/*.md frame/satview/*.js frame/satview/*.css '
     'frame/help/*.js frame/help/*.json frame/help/*.fr.md frame/help/*.en.md frame/help/*.de.md frame/help/*.es.md '
-    'frame/help/tutorial/*.fr.md frame/help/tutorial/*.en.md frame/help/tutorial/*.de.md frame/help/tutorial/*.es.md frame/help/tutorial/img/*.png '
+    'frame/help/tutorial/*.fr.md frame/help/tutorial/*.en.md frame/help/tutorial/*.de.md frame/help/tutorial/*.es.md frame/help/tutorial/img/*.png frame/help/manual/img/*.png '  # les images du manuel (Frame f2f35508c8) : shots.json et capture.py restent hors du paquet
     'frame/design/*.css frame/design/aqua/*.webp frame/design/aqua/day/*.webp frame/design/aqua/night/*.webp '
     'frame/aerodb/*.js frame/aerodb/*.css frame/aerodb/*.json frame/aerodb/sources/*.json frame/aerodb/build/headless.html frame/aerodb/build/headless.js '
     'modules/*/*.js modules/*/*.yaml modules/*/families/*.js modules/*/lib/*.js modules/*/lib/*.css modules/*/help/*.md '

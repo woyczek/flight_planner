@@ -4433,3 +4433,21 @@ def k2040(c):
     finally:
         PB.os = real_os
         PB.SETTLE_PAUSE = pause
+
+
+@case('K2042', "the delivery list carries the images of the manuals (frame/help/manual/img/<id>.<lang>.png, tools/publish_dist.py) and nothing else of that folder: a PNG of manual/img enters the archive, the manifest frame/help/manual/shots.json, the taker frame/help/tutorial/capture.py, a file that merely resembles an image and a PNG in a sub-folder do not, and the images of the tutorial are still carried",
+      'K', tags=('delivery', 'help'), static=True,
+      rule="the ergonomist (19 Dec 2026, Frame f2f35508c8): the images of the manual are in frame/help/manual/img/; ALLOW covered frame/help/tutorial/img/*.png only, so an archive carried a manual quoting an image it did not hold; shots.json and capture.py stay out of the package")
+def k2042(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        pd = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    shots = [f'frame/help/manual/img/fuel-quote.{lang}.png' for lang in ('fr', 'en', 'de', 'es')]
+    c.eq([p for p in shots if not pd.listed(p, set())], [], 'a PNG of frame/help/manual/img/ is in the delivery list (four languages)', what='manual image enters')
+    out = ['frame/help/manual/shots.json', 'frame/help/tutorial/capture.py', 'frame/help/manual/capture.py', 'frame/help/manual/img/shots.json',
+           'frame/help/manual/img/fuel-quote.fr.png.bak', 'frame/help/manual/img/sub/fuel-quote.fr.png', 'frame/help/manual/fuel-quote.fr.png']
+    c.eq([p for p in out if pd.listed(p, set())], [], 'the manifest, the taker, another file of that folder, a sub-folder image and an image outside img/ stay out of the package', what='the rest stays out')
+    c.ok(pd.listed('frame/help/tutorial/img/join-airline-1.fr.png', set()), '', 'the images of the tutorial are still carried', what='tutorial images')
