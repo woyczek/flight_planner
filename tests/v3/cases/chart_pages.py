@@ -9930,3 +9930,32 @@ def k2032(c):
     c.eq(o['bad'], [None, None], 'an aerodrome out of form has no cause; a given state that says ok but is out of form (the list of the aerodromes) is revalidated by `readCause`: no cause, nothing guessed', what='bad')
     src = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     c.ok('chartReadCause: (icao, local) =>' in src and 'causeOf(local' in src, '', 'the service passes the state of the caller to the function that decides', what='service')
+
+
+@case('K2033', 'The pages of a VAC are read by the launcher TOGETHER, a few at a time, and served in the order of the pages (Optimisation, 19 Dec 2026, the card of the Map: `vacFound` read the eight pages of a chart one after the other, ~200 ms each, and ended at 999 ms, '
+      'the last question of the card): at most four at once (the pool of the launcher has four children), the answer is the one of a sequential read, in the same order, the refusals and the busy launcher said as before', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="Optimisation (19 Dec 2026): the pages are independent questions; the order of the answer and the bound MAX_PAGES do not change; at most four at a time; invented data")
+def k2033(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 200], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
+    pages = [{'sha256': f'{i:x}' * 64, 'page': 1 + i % 2, 'state': 'current', 'genres': ['VAC'], 'georef': geo} for i in range(1, 11)]
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";"
+              "const run=async(slow,ref)=>{let now=0,max=0;const asked=[];const job=async b=>{asked.push(b.args.sha256[0]);now++;max=Math.max(max,now);"
+              "await new Promise(r=>setTimeout(r,slow?(16-parseInt(b.args.sha256[0],16))*3:1));now--;"
+              "if(ref&&b.args.sha256[0]===ref)return {ok:false,reason:'busy'};return {ok:true,state:'ok',traces:[{id:'t'+b.args.sha256[0],segments:[[[0,0],[100,200]]]}]}};"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages:PAGES})},'LFZZ');return {max,asked,ids:(r.traces||[]).map(t=>t.id),state:r.state,seen:r.seen}};"
+              "(async()=>{const o={};o.fast=await run(false);o.slow=await run(true);o.busy=await run(false,'3');"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    want = [f't{i}' for i in range(1, 9)]
+    c.eq((o['fast']['ids'], o['slow']['ids']), (want, want), 'the tracks come in the order of the pages, whichever question ends first (the slow ones are the first ones here); only the first eight pages (MAX_PAGES)', what='order')
+    c.eq((o['fast']['max'], o['slow']['max']), (4, 4), 'at most four questions at once (the four children of the pool), and they ARE asked together', what='parallel')
+    c.eq((o['fast']['asked'], o['fast']['state'], o['fast']['seen']['pages']), ([str(i) for i in range(1, 9)], 'ok', 10), 'eight pages asked, in the order of the pages; the answer says the ten pages it saw', what='asked')
+    c.eq((o['busy']['state'], o['busy']['ids']), ('ok', [f't{i}' for i in range(1, 9) if i != 3]), 'a page that the launcher answers busy is left out, the others are served', what='busy')

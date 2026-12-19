@@ -107,6 +107,8 @@
   }
 
   const MAX_PAGES = 8,
+    TOGETHER =
+    4, // les pages d'une VAC sont demandées par lots de quatre, ensemble (le bassin du lanceur a quatre enfants : tools/pdf_pool.py MAX_WORKERS), et servies dans l'ordre des pages
     MAX_FOUND = 256,
     ICAO = /^[A-Z0-9]{4,5}$/;
 
@@ -159,8 +161,11 @@
         unplaced: 0
       }; // pourquoi la réponse peut être vide, en entiers fermés : l'écran dit « aucun calage » ou « hors du cadre » au lieu de « rien trouvé »
     let busy = false;
-    for (const p of pages) {
-      const res = await read(job, p.sha256, p.page, true),
+    const answers = [];
+    for (let i = 0; i < pages.length; i += TOGETHER) answers.push(...await Promise.all(pages.slice(i, i + TOGETHER).map(p => read(job, p
+      .sha256, p.page, true))));
+    for (const [i, p] of pages.entries()) {
+      const res = answers[i],
         plan = planOf(p);
       if (res.state === 'busy') busy = true;
       if (res.state === 'refused') return res;
