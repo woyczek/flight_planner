@@ -16902,11 +16902,10 @@ _D431_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 
     cycle: o.localCycle || null, outdated: !!o.localOld });
   A.chartReadCause = async icao => icao !== 'LFXA' ? null : unread() ? (o.reading ? 'reading' : 'unread') : 'read';
   // the phrase a, cause 1: the gesture « ouvrir la carte » as the launcher answers it (chart_keep.after): 'reading' — read at once, its page enters the index of its
-  // aerodrome; 'later' — kept, read at the next update in Data (the aerodrome is then « unread » until that update)
+  // aerodrome (the launcher answers nothing else: AeroDB e7245973e0)
   if (o.open) A.openChart = (url, opts) => { window.__k178xOpened = url;
     // o.openAs: what the read gives (K1788: a SID, read and not calibrated — AeroDB calibrates none); default an IAC calibrated
     if (o.open === 'reading') setTimeout(() => { window.__k178xRead = [{ t: url.split('/').pop().replace(/\.pdf$/, ''), cal: true, ...(o.openAs || {}) }] }, 800);
-    else { window.__k178xUnread = true; window.__k178xTodo = [url.split('/').pop().replace(/\.pdf$/, '')] }   // on the disk, named by the launcher (unreadAt)
     return Promise.resolve({ via: 'launcher', kept: o.open }) };
   else delete A.openChart;
   // the original: the invented PDF of D384 (a pale box, a red square at its corner (x0, y1), a blue one at (x1, y0)), so that the chart laid is SEEN
@@ -17089,23 +17088,11 @@ _K178X = {
                       'fehlt auf diesem Rechner'),
                'es': ('Carta IAC ausente de este equipo: ábrala y el lanzador la guarda y la lee.', 'Cartas IAC ausentes de este equipo: ábralas y el lanzador las guarda y las lee.',
                       'ausente de este equipo')},
-    'later': {'fr': ('Carte IAC absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures pour la superposer.',
-                     'Cartes IAC absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans Données › Procédures pour les superposer.', 'absente de ce poste'),
-              'en': ('IAC chart missing from this workstation: open it, then run "Read the charts" in Data › Procedures to overlay it.',
-                     'IAC charts missing from this workstation: open them, then run "Read the charts" in Data › Procedures to overlay them.', 'missing from this workstation'),
-              'de': ('IAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter Daten › Verfahren, um sie zu überlagern.',
-                     'IAC-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter Daten › Verfahren, um sie zu überlagern.',
-                     'fehlt auf diesem Rechner'),
-              'es': ('Carta IAC ausente de este equipo: ábrala y luego inicie «Leer las cartas» en Datos › Procedimientos para superponerla.',
-                     'Cartas IAC ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en Datos › Procedimientos para superponerlas.', 'ausente de este equipo')},
-    # what the row says right after the gesture: [read at once, read at the next update]
-    'kept': {'fr': ('gardée sur ce poste, calage en cours', 'gardée sur ce poste : elle sera lue par « Lire les cartes » dans Données › Procédures.'),
-             'en': ('kept on this workstation, calibration under way', 'kept on this workstation: it will be read by "Read the charts" in Data › Procedures.'),
-             'de': ('auf diesem Rechner gespeichert, Einpassung läuft', 'auf diesem Rechner gespeichert: Sie wird von „Karten lesen“ unter Daten › Verfahren gelesen.'),
-             'es': ('guardada en este equipo, calibrando', 'guardada en este equipo: se leerá con «Leer las cartas» en Datos › Procedimientos.')},
-    # the link of « Lire les cartes » (the ergonomist, 15 Dec): the row « Cartes du poste » of Données › Procédures — its opening is AeroDB's case
-    'read': '?app=maintenance#data?source=charts',
-    'readWords': {'fr': 'Données › Procédures', 'en': 'Data › Procedures', 'de': 'Daten › Verfahren', 'es': 'Datos › Procedimientos'},
+    # what the row says right after the gesture: read at once
+    'kept': {'fr': ('gardée sur ce poste, calage en cours',),
+             'en': ('kept on this workstation, calibration under way',),
+             'de': ('auf diesem Rechner gespeichert, Einpassung läuft',),
+             'es': ('guardada en este equipo, calibrando',)},
     # the past cycle (the ergonomist, 16 Dec, after AeroDB's facts): (a) the WORKSTATION stayed at the old cycle — « Mettre à jour », the button of Données that
     # downloads then builds; (b) the FLIGHT cites a chart of an old cycle, the workstation up to date — no gesture, no promise
     'old': {'fr': ('Carte IAC d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans Données.',
@@ -17175,26 +17162,13 @@ _K1782_TAP = """() => { const a = [...document.querySelectorAll('[data-ad-charts
   a.click(); return !!window.__k178xOpened }"""
 
 
-def _k1782_reopen(c):
-    """The card closed and pinned again after a reload of the page (the pilot comes back to it later), its fold « Approches » opened: the index and the state of the workstation
-    read again, nothing kept of the gesture."""
-    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); const S = window.__mp.S; S.adCharts = null; S.chKept = null; return true }")
-    c.js(_D388_PIN)
-    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card again')
-    c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
-    c.wait(500)
-
-
 @case('K1782', 'An approach chart missing from this workstation: the sentence says what OPENING it gives, and the case plays the gesture — read at once by the launcher: « ouvrez-la, '
-      'le lanceur la garde et la lit. », then « calage en cours », then « Superposer »; when the readers of the workstation are old (readersOld): « ouvrez-la, puis lancez « Lire '
-      'les cartes » dans Données › Procédures pour la superposer. », then « elle sera lue par « Lire les cartes » », the card reopened says « Cartes pas encore lues. », and « Superposer » after '
-      'the update; two of a group: the short cause, the sentence once at the foot', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      'le lanceur la garde et la lit. », then « calage en cours », then « Superposer »; never « Lire les cartes », even when an answer says old readers (AeroDB e7245973e0: an opened chart is always read at once); two of a group: the short cause, the sentence once at the foot', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
       rule='The relay and the ergonomist, 15 Dec 2026: the sentence TRUE to the end of the gesture (the user: « carte absente alors que je l’ai ouverte 10× »), two sentences '
-           'chosen by readersOld (AeroDB cb558e94ca); chart_keep.after: « reading » or « later » on the global manifest')
+           'chosen by readersOld (AeroDB cb558e94ca), one left by AeroDB e7245973e0: an opened chart is always read at once')
 def k1782(c):
     one, many, short = _K178X['absent'][c.lang]
-    later = _K178X['later'][c.lang][0]
-    reading_kept, later_kept = _K178X['kept'][c.lang]
+    reading_kept = _K178X['kept'][c.lang][0]
     unread = _K178X['reading'][c.lang][1]
     o = _k178x_open(c)
     only = ['ILS RWY 27', 'VOR RWY 09']
@@ -17209,27 +17183,12 @@ def k1782(c):
     c.eq(c.js(_K1782_ROW), {'why': None, 'kept': None, 'lay': True}, 'once read and calibrated: « Superposer » — what the sentence promised', what='reading: laid')
     if c.lang == 'fr':
         c.shot(f'K1782_standard_{c.width}_fr_lue.png')
-    # 2. old readers: the sentence says the update, the gesture keeps it, the card reopened says « pas encore lues », the update gives « Superposer »
+    # 2. an answer that still says old readers (readersOld, gone with AeroDB e7245973e0: an opened chart is always read at once): the same sentence, never « Lire les
+    # cartes » (red before: « ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures pour la superposer. »)
     c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
-    _d431_card(c, {**o, 'only': only, 'open': 'later', 'readersOld': True})
-    c.eq(c.js(_K1782_ROW), {'why': later, 'kept': None, 'lay': False}, 'before: « ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures pour la superposer. »',
-         what='later: before')
-    c.eq(c.js(_K1782_TAP), True, 'the gesture', what='later: opened')
-    c.until("() => !!document.querySelector('[data-ad-charts] [data-chart-kept=later]')", timeout=5000, what='the row after the gesture')
-    c.eq(c.js(_K1782_ROW), {'why': None, 'kept': later_kept, 'lay': False}, 'right after: « elle sera lue par « Lire les cartes » », never « superposable »', what='later: kept')
-    c.eq(c.js(_K1780_READ, "[data-ad-charts] [data-chart-kept='later']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]], 'its link', what='later: kept link')
-    if c.lang == 'fr':
-        c.shot(f'K1782_standard_{c.width}_fr_gardee_sera_lue.png')
-    _k1782_reopen(c)
-    line = "() => { const e = document.querySelector('[data-ad-charts] [data-charts-unread]'); return e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null }"
-    c.eq([c.js(line), c.js(_K1782_ROW)], [None, {'why': None, 'kept': later_kept, 'lay': False}],
-         'the card reopened: other charts of the aerodrome are read, so no « Cartes pas encore lues. » (the ergonomist, 17/12, K1891); the row says it is kept, to be read by '
-         '« Lire les cartes » — named by the launcher (unreadAt), nothing kept of the gesture', what='later: reopened')
-    if c.lang == 'fr':
-        c.shot(f'K1782_standard_{c.width}_fr_pas_encore_lues.png')
-    c.js("() => { window.__k178xRead = [{ t: 'LFXA.APP.VORRWY09.09', cal: true }]; delete window.__k178xUnread; delete window.__k178xTodo; return true }")   # the update in Data
-    _k1782_reopen(c)
-    c.eq(c.js(_K1782_ROW), {'why': None, 'kept': None, 'lay': True}, 'after the update: « Superposer »', what='later: laid')
+    _d431_card(c, {**o, 'only': only, 'readersOld': True})
+    c.eq(c.js(_K1782_ROW), {'why': one, 'kept': None, 'lay': False}, 'old readers said: « ouvrez-la, le lanceur la garde et la lit. », never « Lire les cartes »',
+         what='old readers: before')
     # 3. two of a group: the short cause on each row, the sentence once at the foot, in the plural
     c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': ['ILS RWY 27', 'VOR RWY 09', 'VPT RWY 09']})
@@ -17384,26 +17343,18 @@ _K1787_GROUP = r"""() => { const e = document.querySelector('[data-ad-charts] de
 _K1788 = {
     'fr': {'absent': ('Carte SID absente de ce poste : ouvrez-la, le lanceur la garde et la lit.',
                       'Cartes SID absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.', 'absente de ce poste'),
-           'later': ('Carte SID absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures.',
-                     'Cartes SID absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans Données › Procédures.', 'absente de ce poste'),
            'reading': 'gardée sur ce poste, lecture en cours',
            'star': 'Cartes STAR absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.'},
     'en': {'absent': ('SID chart missing from this workstation: open it and the launcher keeps it and reads it.',
                       'SID charts missing from this workstation: open them and the launcher keeps them and reads them.', 'missing from this workstation'),
-           'later': ('SID chart missing from this workstation: open it, then run "Read the charts" in Data › Procedures.',
-                     'SID charts missing from this workstation: open them, then run "Read the charts" in Data › Procedures.', 'missing from this workstation'),
            'reading': 'kept on this workstation, being read',
            'star': 'STAR charts missing from this workstation: open them and the launcher keeps them and reads them.'},
     'de': {'absent': ('SID-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
                       'SID-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.', 'fehlt auf diesem Rechner'),
-           'later': ('SID-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter Daten › Verfahren.',
-                     'SID-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter Daten › Verfahren.', 'fehlt auf diesem Rechner'),
            'reading': 'auf diesem Rechner gespeichert, wird gelesen',
            'star': 'STAR-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.'},
     'es': {'absent': ('Carta SID ausente de este equipo: ábrala y el lanzador la guarda y la lee.',
                       'Cartas SID ausentes de este equipo: ábralas y el lanzador las guarda y las lee.', 'ausente de este equipo'),
-           'later': ('Carta SID ausente de este equipo: ábrala y luego inicie «Leer las cartas» en Datos › Procedimientos.',
-                     'Cartas SID ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en Datos › Procedimientos.', 'ausente de este equipo'),
            'reading': 'guardada en este equipo, leyéndose',
            'star': 'Cartas STAR ausentes de este equipo: ábralas y el lanzador las guarda y las lee.'}}
 _K1788_ROW = r"""() => { const li = document.querySelector('[data-ad-charts] details[data-sub=sid] li[data-chart-kind]');
@@ -17456,7 +17407,7 @@ def k1787(c):
 
 @case('K1788', 'A departure or arrival chart (SID, STAR) absent from this workstation says its cause of absence as an IAC, by the same mechanism (chartCause): « Carte SID '
       'absente de ce poste : ouvrez-la, le lanceur la garde et la lit. », the gesture, « gardée sur ce poste, lecture en cours » (never « calage en cours »), then the TRUE '
-      'cause once read: « pas de calage automatique… »; old readers: « … puis lancez « Lire les cartes » dans Données › Procédures. », never « pour la superposer »; two of '
+      'cause once read: « pas de calage automatique… »; never « Lire les cartes », even when an answer says old readers (AeroDB e7245973e0); two of '
       'them: the short cause, the sentence at the foot; « Cartes de départ et d’arrivée : pas encore superposables. » said nowhere, its key gone', 'K', tags=('maps',),
       designs=('standard',), night=False, screens=True, langs4=True,
       rule='The relay and the ergonomist, 16 Dec 2026: « OUI à la cause d\'absence comme pour les IAC, par la MÊME fonction (un seul mécanisme pour tous les genres) » ; '
@@ -17480,12 +17431,10 @@ def k1788(c):
     c.eq(c.js(_K1788_ROW), {'why': None, 'kept': W['reading'], 'lay': False}, 'right after: « lecture en cours », never « calage en cours »', what='absent: reading')
     c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why=noauto]')", timeout=20000, what='the chart read')
     c.eq(c.js(_K1788_ROW), {'why': noauto, 'kept': None, 'lay': False}, 'once read: the TRUE cause, « pas de calage automatique… » (K1787)', what='absent: read')
-    # 2. old readers: « Lire les cartes », its link, never « pour la superposer »
+    # 2. an answer that still says old readers (gone with AeroDB e7245973e0): the cause of absence, never « Lire les cartes » (red before: « … puis lancez « Lire les cartes » »)
     c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readersOld': True})
-    c.eq(c.js(_K1788_ROW)['why'], W['later'][0], 'old readers: « Lire les cartes », without « pour la superposer »', what='later')
-    c.eq(c.js(_K1780_READ, "[data-ad-charts] details[data-sub=sid] [data-chart-why='later']")[0][1], [[_K178X['read'], _K178X['readWords'][c.lang]]],
-         'the path is the link to « Lire les cartes »', what='later: link')
+    c.eq(c.js(_K1788_ROW)['why'], one, 'old readers said: « ouvrez-la, le lanceur la garde et la lit. », never « Lire les cartes »', what='old readers')
     # 3. two absent: the short cause on each row, the sentence once at the foot
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': 'two'})
     c.eq([r[:3] for r in c.js(_K1787_SID)], [['absent', short, True], ['absent', short, True]], 'two of them: the short cause on each row', what='two: rows')
@@ -18605,7 +18554,7 @@ def k1895(c):
 
 
 @case('K1891', 'The aerodrome of the panel: « Cartes pas encore lues. » is said only when NO chart of the aerodrome is read; as soon as one is, the line is silent and the chart '
-      'still to read says it on its own row (« gardée sur ce poste : elle sera lue par « Lire les cartes »… »), named by AeroDB (chartsLocal unreadAt); a chart that no '
+      'still to read says it on its own row (« gardée sur ce poste, calage en cours »), named by AeroDB (chartsLocal unreadAt); a chart that no '
       'reading took (unreadable) opens by its title, without « Superposer » nor a line of cause; « Lecture des cartes de ce poste en cours. » stays at the aerodrome', 'K',
       tags=('maps',), designs=('standard',), night=False,
       rule='the user (the Mac, after the hotfix, LFRN): « Charts not read yet. » at the head while ADC, GMC and the approaches were read and calibrated, the VAC alone '
@@ -18621,7 +18570,8 @@ def k1891(c):
     a = c.js(_K1891_SEE)
     c.eq(a['line'], None, 'one chart of LFRS is read: « Cartes pas encore lues. » is silent (red before: said at the head)', what=str(a))
     rows = {r[0]: r[1:] for r in a['rows']}
-    c.eq(rows.get('VAC'), ['later', False, False, True], 'the VAC still to read says it on its row: « gardée sur ce poste : elle sera lue par « Lire les cartes »… »', what=str(a))
+    c.eq(rows.get('VAC'), ['reading', False, False, True], 'the VAC still to read says it on its row: « gardée sur ce poste, calage en cours » — the launcher reads it '
+         '(AeroDB 003465e611), never « Lire les cartes » (red before: « later »)', what=str(a))
     c.eq(rows.get('ADC'), ['kept', False, False, True], 'the ADC read (in the index) is kept on this workstation', what=str(a))
     c.eq(rows.get('APDC'), [None, False, False, True], 'the APDC that no reading took opens by its title: no mark, no cause, no « Superposer »', what=str(a))
     if c.width < 1000:
@@ -20012,3 +19962,23 @@ def k2013(c):
     c.eq(marks(False), [], 'computed with the RAD: no mark', what='with RAD')
     c.eq(marks(True, 'route'), [], 'a route typed after (from « route »): no mark — the mark is that of the route computed', what='typed')
     c.check_errors()
+
+
+@case('K2024', 'The causes of the Map never send a chart to « Lire les cartes »: no cause nor mark « later » (old readers) in flight_charts.js, no sentence of a cause nor mark of a row in texts.js '
+      'that names the gesture, in any of the four languages — an opened chart is always read at once', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='AeroDB e7245973e0 (R1, 19 Dec 2026): « later » gone, chartsLocal() no longer gives readersOld; the ergonomist: the dead code that sends to « Lire les cartes » '
+           'leaves in the same fix. Read in the sources, no page')
+def k2024(c):
+    src = (ROOT / 'modules/maps/flight_charts.js').read_text(encoding='utf-8')
+    tx_src = (ROOT / 'modules/maps/texts.js').read_text(encoding='utf-8')
+    c.eq([w for w in ('readersOld', "'later'", 'flCauseLater', 'flChartLater', 'readHtml', 'READ_CHARTS') if w in src], [],
+         'flight_charts.js: no cause nor mark « later », no readersOld read, no link to « Lire les cartes » (red before: all six)', what='flight_charts')
+    marks = tx_src[tx_src.index('\n  flChartReadingRead:'):tx_src.index('\n  flLayBad:')]
+    c.eq([w for w in ('Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas') if w in marks], [],
+         'no mark of a row (« gardée sur ce poste… ») names « Lire les cartes »: a chart still to read says « calage en cours » (red before: all four)', what='marks')
+    # every cause sentence of the Map: flCause* rows and the tables flCauseShort / flCauseMany, up to the next key at two spaces
+    causes = ''.join(m.group(0) for m in re.finditer(r'\n  flCause[A-Za-z]*: [\[{].*?(?=\n  [A-Za-z]+: )', tx_src, re.S))
+    c.ok(len(causes) > 2000, len(causes), 'the cause sentences found in texts.js', what='read')
+    c.eq([w for w in ('Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas', 'later:', 'laterRead') if w in causes], [],
+         'no cause sentence names « Lire les cartes », in no language; no key later / laterRead (red before: all six)', what='texts')
+

@@ -1205,25 +1205,11 @@ export const TX = {
     '{s}-Karte vom Flug genannt: Sie wird im gültigen Zyklus nicht mehr veröffentlicht.',
     'Carta {s} citada por el vuelo: ya no se publica en el ciclo vigente.'
   ],
-  // une SID ou une STAR absente, lecteurs anciens (l'ergonome, 16/12 : la cause d'absence comme pour les IAC) : « Lire les cartes » la LIT, sans promettre « pour la
-  // superposer » — lue, elle dit « pas de calage automatique » (K1787)
-  flCauseLaterRead: ['Carte {s} absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans {link}.',
-    '{s} chart missing from this workstation: open it, then run "Read the charts" in {link}.',
-    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}.',
-    'Carta {s} ausente de este equipo: ábrala y luego inicie «Leer las cartas» en {link}.'
-  ],
-  flReadWhere: ['Données › Procédures', 'Data › Procedures', 'Daten › Verfahren', 'Datos › Procedimientos'],
-  // la cause 1 (l'ergonome, 15/12 : la phrase VRAIE jusqu'au bout du geste ; AeroDB cb558e94ca, readersOld de base/charts local) : la carte ouverte est lue tout de suite par
-  // le lanceur, sauf quand les lectures du poste sont d'anciens lecteurs — elle ne l'est alors qu'à la mise à jour des cartes dans Données (later)
+  // la cause 1 (l'ergonome, 15/12 : la phrase VRAIE jusqu'au bout du geste) : la carte ouverte est lue tout de suite par le lanceur, toujours (AeroDB e7245973e0)
   flCauseAbsent: ['Carte {s} absente de ce poste : ouvrez-la, le lanceur la garde et la lit.',
     '{s} chart missing from this workstation: open it and the launcher keeps it and reads it.',
     '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
     'Carta {s} ausente de este equipo: ábrala y el lanzador la guarda y la lee.'
-  ],
-  flCauseLater: ['Carte {s} absente de ce poste : ouvrez-la, puis lancez « Lire les cartes » dans {link} pour la superposer.',
-    '{s} chart missing from this workstation: open it, then run "Read the charts" in {link} to overlay it.',
-    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}, um sie zu überlagern.',
-    'Carta {s} ausente de este equipo: ábrala y luego inicie «Leer las cartas» en {link} para superponerla.'
   ],
   // K1787 (l'ergonome, 15/12) : une SID ou une STAR lue sur ce poste et pas calée — aucun calage automatique n'en est tenté (AeroDB). La CAUSE seule (flNoAutoWhy) est
   // celle que la page Cartes de Maintenance reprend mot pour mot (un cas les confronte) ; la phrase de la Carte y ajoute le sujet et le geste
@@ -1239,7 +1225,6 @@ export const TX = {
   // et son geste viennent UNE fois au pied du groupe, au pluriel ; une carte seule garde la phrase entière
   flCauseShort: {
     absent: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
-    later: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
     old: ['cycle passé, poste pas à jour', 'past cycle, workstation not up to date', 'früherer Zyklus, Rechner nicht aktuell',
       'ciclo pasado, equipo no actualizado'
     ],
@@ -1259,16 +1244,6 @@ export const TX = {
       '{s} charts missing from this workstation: open them and the launcher keeps them and reads them.',
       '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
       'Cartas {s} ausentes de este equipo: ábralas y el lanzador las guarda y las lee.'
-    ],
-    later: ['Cartes {s} absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans {link} pour les superposer.',
-      '{s} charts missing from this workstation: open them, then run "Read the charts" in {link} to overlay them.',
-      '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}, um sie zu überlagern.',
-      'Cartas {s} ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en {link} para superponerlas.'
-    ],
-    laterRead: ['Cartes {s} absentes de ce poste : ouvrez-les, puis lancez « Lire les cartes » dans {link}.',
-      '{s} charts missing from this workstation: open them, then run "Read the charts" in {link}.',
-      '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie und starten Sie dann „Karten lesen“ unter {link}.',
-      'Cartas {s} ausentes de este equipo: ábralas y luego inicie «Leer las cartas» en {link}.'
     ],
     old: ['Cartes {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans {link}.',
       '{s} charts of a past cycle: this workstation does not have the cycle in force. Update the base in {link}.',
@@ -1444,13 +1419,6 @@ export const TX = {
   ],
   flChartReading: ['gardée sur ce poste, calage en cours', 'kept on this workstation, calibration under way',
     'auf diesem Rechner gespeichert, Einpassung läuft', 'guardada en este equipo, calibrando'
-  ],
-  // le geste par son nom (l'ergonome, 15/12 : « Lire les cartes ») ; {link} : Données › Procédures, en lien. Jamais « superposable » : la lecture peut finir sur un échec
-  // ou sur « pas de calage automatique » — la ligne dit ensuite la cause vraie, d'après la lecture
-  flChartLater: ['gardée sur ce poste : elle sera lue par « Lire les cartes » dans {link}.',
-    'kept on this workstation: it will be read by "Read the charts" in {link}.',
-    'auf diesem Rechner gespeichert: Sie wird von „Karten lesen“ unter {link} gelesen.',
-    'guardada en este equipo: se leerá con «Leer las cartas» en {link}.'
   ],
   // une carte lue et sans calage n'attend plus rien du lanceur (l'ergonome, 17/12) : « non calée », sans « pas encore » ; toutes ses pages écartées (« pas un
   // plan ») : « gardée sur ce poste » seul

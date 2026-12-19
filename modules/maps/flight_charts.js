@@ -458,7 +458,7 @@ export async function foldData(A, side, icao, p, localP) {
   // session seule : revenir sur la page la redit (le relais, 17/12, sur le Mac de l'utilisateur : LFRN, K1881)
   for (const r of [...rows, ...subs.flatMap(s => s.rows)]) r.here = filePages(pages, r.url, r.cycle).length > 0;
   // « Cartes pas encore lues. » ne se dit que si AUCUNE carte du terrain n'est lue (l'ergonome, 17/12, K1891) : une seule page de l'index suffit à la taire. Chaque
-  // carte encore à lire dit alors SA marque (« gardée sur ce poste : elle sera lue par « Lire les cartes »… », keptOf), par son nom (AeroDB chartsLocal
+  // carte encore à lire dit alors SA marque (« gardée sur ce poste, calage en cours », keptOf : le lanceur la lit, AeroDB 003465e611), par son nom (AeroDB chartsLocal
   // unreadAt, ef36bf2188) ; une carte qu'aucune lecture n'a prise (unreadable) s'ouvre par son titre, sans geste ni ligne de cause. Les titres sont un texte
   // de tiers : comparés au nom du fichier, jamais écrits.
   const local = await localP,
@@ -637,18 +637,8 @@ export function chartsLinkHtml(key, at = null, vars = {}) {
   return `${a}${chartsAnchor(tt(TX.flNoCalWhere), at)}${b ?? ''}`; // le lien, ou le texte nu là où Cartes n'est pas atteignable (SOG-0961)
 }
 
-/** « Lire les cartes » de Données › Procédures (l'ergonome, 15/12) : l'adresse de la ligne « Cartes du poste » du panneau des procédures. */
-const READ_CHARTS = '?app=maintenance#data?source=charts';
 /** La tête de Données, où est le bouton de mise à jour de la base (le cycle passé, l'ergonome, 16/12). */
 const DATA_HOME = '?app=maintenance#data';
-/** Une phrase dont {link} est le chemin « Données › Procédures » en lien vers « Lire les cartes » (la cause 1b), HTML échappé. */
-function readHtml(key, s) {
-  const [a, b] = esc(tt(key, {
-    s,
-    link: '\u0001'
-  })).split('\u0001');
-  return `${a}<a href="${READ_CHARTS}" data-read-go>${esc(tt(TX.flReadWhere))}</a>${b ?? ''}`;
-}
 /** Le cycle passé, poste pas à jour : « … Mettez la base à jour dans Données. », « Données » en lien vers la tête de la page, HTML échappé. */
 function oldHtml(key, s) {
   const [a, b] = esc(tt(key, {
@@ -661,8 +651,8 @@ function oldHtml(key, s) {
 /** La cause VRAIE d'une carte de procédure qui ne se superpose pas (la phrase a), UN seul mécanisme pour tous les genres (l'ergonome, 16/12 : une SID ou une STAR
  *  absente dit sa cause comme une IAC) : { why, at? }. Lue sur ce poste (une page de l'index est elle, par une fiche ou par son fichier) et pas calée : 'failed' pour
  *  une approche (son calage automatique a échoué), 'noauto' pour une SID ou une STAR (AeroDB : aucune n'est calée, le lecteur n'en tente aucune — K1787), le lien sur
- *  SA page ; absente : 'old' (cycle passé : le lanceur ne garde pas une carte d'un cycle purgé), 'later' (les lecteurs du poste sont anciens : AeroDB cb558e94ca),
- *  sinon 'absent' (l'ouvrir suffit : le lanceur la garde et la lit). « reliée à aucune procédure » ne se dit sur aucune ligne. */
+ *  SA page ; absente : 'old' (cycle passé : le lanceur ne garde pas une carte d'un cycle purgé), sinon 'absent' (l'ouvrir suffit : le lanceur la garde et la lit,
+ *  toujours tout de suite : AeroDB e7245973e0). « reliée à aucune procédure » ne se dit sur aucune ligne. */
 function chartCause(r, pages, local, icao) {
   const lost = causeWhy(rowPages(pages, r)),
     mine = filePages(pages, r.url, r.cycle).find(x => typeof x.sha256 === 'string' && x.cause !== 'not-a-map');
@@ -684,8 +674,7 @@ function chartCause(r, pages, local, icao) {
   return {
     // un cycle passé (l'ergonome, 16/12) : le cycle de l'entrée comparé à celui du poste (chartsLocal) — le poste plus récent que l'entrée et à jour : le VOL cite une
     // carte qui n'est plus publiée ('gone') ; sinon le poste est resté à l'ancien cycle ('old')
-    why: r.outdated ? local?.outdated !== true && !!local?.cycle && !!r.cycle && r.cycle < local.cycle ? 'gone' : 'old' : local
-      ?.readersOld === true ? 'later' : 'absent'
+    why: r.outdated ? local?.outdated !== true && !!local?.cycle && !!r.cycle && r.cycle < local.cycle ? 'gone' : 'old' : 'absent'
   };
 }
 
@@ -724,20 +713,17 @@ function pageAt(read, ids, icao) {
 }
 
 /** L'état « gardée » d'une ligne : 'kept' quand l'index du poste porte sa carte (r.here, relu à chaque lecture du bloc : la même source au retour sur la page) ;
- *  sinon la réponse du lanceur à un clic de CETTE session (S.chKept : 'reading', il la lit ; 'later', à la prochaine lecture ; 'kept'), le temps que l'index la porte ; null. */
-const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) === 'reading' ? 'reading' : r.todo ? 'later' : S.chKept?.get(r
+ *  sinon la réponse du lanceur à un clic de CETTE session (S.chKept : 'reading', il la lit ; 'kept'). Une carte du poste encore à lire
+ *  (r.todo, unreadAt) : 'reading' — le lanceur redemande tant qu'une carte ouverte reste non lue (AeroDB 003465e611), plus de « Lire les cartes », le temps que l'index la porte ; null. */
+const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) === 'reading' || r.todo ? 'reading' : S.chKept?.get(r
     .url) ||
   null;
 
-/** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'later' (absente, et le lanceur ne la lira qu'à
- *  la mise à jour : ses lecteurs sont anciens), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
- *  pas calée) ; rien quand le lanceur lit encore la carte ouverte (ou la lira à la mise à jour) : sa ligne le dit d'abord. */
+/** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
+ *  pas calée) ; rien quand le lanceur lit encore la carte ouverte : sa ligne le dit d'abord. */
 function causeOf(r) {
   const kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r);
-  return !r.lay && !r.noread && ['absent', 'later', 'old', 'gone', 'failed', 'noauto', 'bad'].includes(r.why) && kept !== 'reading' &&
-    kept !==
-    'later' ? r
-    .why : '';
+  return !r.lay && !r.noread && ['absent', 'old', 'gone', 'failed', 'noauto', 'bad'].includes(r.why) && kept !== 'reading' ? r.why : '';
 }
 /** Les causes que deux lignes ou plus d'un même groupe partagent (l'ergonome, 15/12) : chaque ligne dit alors la cause courte et la phrase vient une fois au pied. */
 function repeated(rows) {
@@ -755,10 +741,10 @@ function causeFoot(rows, icao) {
     // les sigles des cartes qui la partagent, chacun une fois (« Cartes ADC, APDC non superposables… ») : une ligne directe d'ADC et une d'APDC
     // peuvent avoir la même cause depuis la table de Cartes (b4b62cc3d9)
     sOf = k => [...new Set(rows.filter(r => causeOf(r) === k).map(r => sigOf(r.kind)))].join(', ');
-  return ['absent', 'later', 'old', 'gone', 'failed', 'noauto', 'bad'].filter(k => rep.has(k)).map(k =>
+  return ['absent', 'old', 'gone', 'failed', 'noauto', 'bad'].filter(k => rep.has(k)).map(k =>
     `<p class="f-muted mp-fl-say" data-cause-foot="${k}">${k === 'failed' || k === 'noauto' || k === 'bad' ? noCalHtml(sOf(k), {
       icao
-    }, true, k) : k === 'old' ? oldHtml(TX.flCauseMany.old, sOf(k)) : k === 'later' ? readHtml(TX.flCauseMany[sOf(k) !== 'IAC' ? 'laterRead' : k], sOf(k)) : esc(tt(TX.flCauseMany[k], {
+    }, true, k) : k === 'old' ? oldHtml(TX.flCauseMany.old, sOf(k)) : esc(tt(TX.flCauseMany[k], {
       s: sOf(k)
     }))}</p>`).join('');
 }
@@ -786,13 +772,13 @@ export function rowHtml(r, said = false, rep = null) {
     acr = acrOf(r.kind),
     whyHtml = !why ? '' : rep?.has(why) ? esc(tt(TX.flCauseShort[why] || '')) : why === 'absent' ? esc(tt(TX.flCauseAbsent, {
       s: acr
-    })) : why === 'later' ? readHtml(acr === 'IAC' ? TX.flCauseLater : TX.flCauseLaterRead, acr) : why === 'old' ? oldHtml(TX.flCauseOld,
+    })) : why === 'old' ? oldHtml(TX.flCauseOld,
       acr) : why === 'gone' ? esc(tt(TX.flCauseGone, {
       s: acr
     })) : why === 'failed' ?
     noCalHtml(sigOf(r.kind), r.at) : why === 'noauto' || why === 'bad' ? noCalHtml(sigOf(r.kind), r.at, false, why) : '',
     keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : kept ?
-    `<span class="mp-fl-kept" data-chart-kept="${kept}">${kept === 'later' ? readHtml(TX.flChartLater, '') : esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
+    `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
     old = r.outdated && !said ? `<span class="mp-fl-old" data-chart-old title="${esc([tt(TX.flChartOld), r.cycle ? tt(TX.flChartCycle, {
       w: tt(TX.procStale),
       c: dayText(r.cycle)
@@ -833,13 +819,15 @@ async function awaitRead(me, A, url, done, at = '') {
   const name = stemOf(url),
     icao = isCode(at) ? at : /^AD[-_]2[._]([A-Z0-9]{4})(?![A-Z0-9])/.exec(name)?.[1];
   let read = false;
-  for (let n = 0; icao && !read && n < 40 && S === me; n++) {
-    await new Promise(ok => setTimeout(ok, 3000));
+  // la ligne dit « calage en cours » (ou « lecture en cours ») jusqu'à la lecture : le lanceur ne l'abandonne pas (AeroDB 003465e611) ; relu toutes les 3 s les deux
+  // premières minutes, puis toutes les 30 s, tant que la Carte est la même
+  for (let n = 0; icao && !read && S === me; n++) {
+    await new Promise(ok => setTimeout(ok, n < 40 ? 3000 : 30000));
     const pages = await quiet(() => A.chartPages(icao));
     read = !!pages?.pages?.some(p => p?.title === name);
   }
-  if (S !== me) return;
-  S.chKept.set(url, read ? 'kept' : 'later');
+  if (S !== me || !read) return;
+  S.chKept.set(url, 'kept');
   S.chStamp = (S.chStamp || 0) + 1; // la clé des blocs change : ils relisent l'index, la carte vient d'y entrer
   done?.();
 }
