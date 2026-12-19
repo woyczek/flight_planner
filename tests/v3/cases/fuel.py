@@ -7424,6 +7424,9 @@ def f240(c):
     L = f'{FUEL} [data-routealts] [data-rnolevel]'
     R0 = f'{FUEL} [data-altlist] [data-alt="0"]'
     c.until(f"!!document.querySelector('{R0}')", timeout=10000, what='the route line')
+    # the line leaves with the answer of the variants (the second request: the drawing waits for it, « never during a computation »): read at the
+    # end of the computation, not between the level written and that answer (read there, the case depended on the early reads of the launcher client)
+    c.until(f"!document.querySelector('{L}') && !document.querySelector('{FUEL} [data-rbusy]')", timeout=15000, what='the computation over (the variants answered)')
     c.eq(c.count(L), 0, 'the level written: no « Niveau non donné » line', what='no line')
     c.ok('FL180' in norm(c.text(R0) or '') and norm(tx(T, 'rFlDefault', c.lang).replace('{fl}', '180')) not in norm(c.text(R0) or ''),
          c.text(R0), 'the FL of the route line is the flight\'s, never « par défaut »')
