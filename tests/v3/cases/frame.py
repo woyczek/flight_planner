@@ -19738,7 +19738,7 @@ def a622(c):
       out.afterEndMs = tB - Math.round(st.endA - t0);                 // how long after the real end of the cancelled job the head ended (its own run included)
       out.headMs = tB - tHead;
       out.said = notes.length;                                         // a retouch says nothing to the pilot: no note at all, neither « busy » nor « cancelled »
-      // 2. the cancelled job never ends (a stuck engine): the page gives up the wait at the bound, says nothing of its own, and the next request is refused as before
+      // 2. the cancelled job never ends (a stuck engine): the page gets its « cancelled » AT ONCE, the wait of the next request ends at the bound, says nothing of its own, and the request is refused as before
       const st2 = { posts: 0 };
       const fake2 = async (url, init) => {
         const u = new URL(url), post = (init?.method || 'GET') === 'POST';
@@ -19758,15 +19758,18 @@ def a622(c):
       ac2.abort();
       const kRes = await k;
       out.stuck = [kRes.cancelled === true, at() - tCut, notes2.length];
+      const tNext = at();
       const nextRes = await lc2.job('regen/job', { set: 'route', verb: 'compute', args: { level: 390 }, why: 'flight-plan' });
+      out.nextMs = at() - tNext;
       out.next = [nextRes.ok, nextRes.status || null, nextRes.reason || null, nextRes.running && nextRes.running.id];
       return out; }""")
-    c.eq(r['a'], [False, True, 'j1'], 'the request cancelled by the page ends « cancelled », as before', what='cancelled result')
+    c.eq(r['a'], [False, True, 'j1'], 'the request cancelled by the page ends « cancelled », as before, at once', what='cancelled result')
     c.eq(r['b'], [True, None, None, 'j2'], 'the request sent right after the cancel is NOT « busy »: it starts alone, at the real end of the cancelled job', what='next request starts alone')
     c.eq(r['said'], 0, 'a retouch says nothing to the pilot: no note at all (neither « busy » nor « cancelled »)', what='no sentence')
     c.ok(0 <= r['afterEndMs'] < 1200, f"the head ends {r['afterEndMs']} ms after the real end of the cancelled job (the engine took {r['engineMs']} ms after the cancel; the head waited {r['headMs']} ms in all): the wait is the job's own end, not a poll of seconds", f"afterEnd {r['afterEndMs']}", what='measured wait')
-    c.eq((r['stuck'][0], r['stuck'][2]), (True, 0), 'a cancelled job that never ends: the page returns « cancelled » at the bound and says nothing of its own', what='stuck: nothing said')
-    c.ok(r['max'] - 600 <= r['stuck'][1] <= r['max'] + 2000, f"the wait stopped after {r['stuck'][1]} ms for a bound of {r['max']} ms", f"stuck {r['stuck'][1]}", what='stuck: bound')
+    c.eq((r['stuck'][0], r['stuck'][2]), (True, 0), 'a cancelled job that never ends: the page gets « cancelled » and says nothing of its own', what='stuck: nothing said')
+    c.ok(r['stuck'][1] < 1000, f"the screen that cancelled gets its answer after {r['stuck'][1]} ms: at once, never after the end of the job (« Arrêter » of Données says « arrêt demandé » on the spot, K1547)", f"stuck {r['stuck'][1]}", what='stuck: at once')
+    c.ok(r['max'] - 600 <= r['nextMs'] <= r['max'] + 2000, f"the next request waited {r['nextMs']} ms for a bound of {r['max']} ms", f"next {r['nextMs']}", what='stuck: bound')
     c.eq(r['next'], [False, 409, 'busy', 'k1'], 'after the bound the next request is refused as before (409 busy, with `running`): the words are the ones that already exist, none is new', what='stuck: refused as before')
     c.ok(0 < r['max'] <= 15000, f"the wait for the end of a cancelled job is bounded ({r['max']} ms)", f"bound {r['max']}", what='bounded')
     c.check_errors()

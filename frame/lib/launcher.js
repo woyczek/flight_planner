@@ -298,15 +298,20 @@ export function launcherClient({
           ownEnds.set(x, end);
         };
       also(id);
-      return followJob(r, id, opts, also).finally(() => {
-        for (const x of mine) ownEnds.delete(x);
-        done();
+      const tails = [], // les suites d'un travail annulé : on les attend (en silence) avant de lâcher `ownEnds`, sans retarder la réponse
+        release = () => {
+          for (const x of mine) ownEnds.delete(x);
+          done();
+        };
+      return followJob(r, id, opts, also, p => tails.push(p)).finally(() => {
+        if (tails.length) Promise.allSettled(tails).then(release);
+        else release();
       });
     }
     async function followJob(r, id, {
       onProgress,
       signal
-    }, also) {
+    }, also, hold) {
       const busy = () =>
         ({ // SOG-0841 : « pas maintenant » (409 occupé), la réponse que les écrans lisent déjà : le sol se tait, le NAT dit { busy }, jamais un échec
           ok: false,
@@ -327,10 +332,11 @@ export function launcherClient({
           const c = await call(`${r}/cancel`, {
             id
           });
-          // le travail annulé tourne encore un moment (le moteur ne lit pas l'annulation sur l'instant) : tant qu'il tourne, le lanceur répond 409 à la demande suivante en le citant. On le suit donc jusqu'à sa
-          // vraie fin, sans rien dire à l'écran (ni progression ni note) : son identifiant reste dans `ownEnds`, ce 409 reste « ma propre opération » et la demande suivante part seule à cette fin (SOG-0659),
-          // au lieu de passer en « poste occupé » avec son attente de plusieurs secondes (la retouche de Carburant pendant les variantes de la précédente : 7 s à l'écran au lieu de 2, mesure d'Optimisation).
-          if (c.ok !== false) {
+          // le travail annulé tourne encore un moment (le moteur ne lit pas l'annulation sur l'instant) : tant qu'il tourne, le lanceur répond 409 à la demande suivante en le citant. L'écran qui l'a annulé
+          // reprend la main AUSSITÔT (il dit « arrêt demandé » : « Arrêter » des Données), et le travail est suivi jusqu'à sa vraie fin, en silence (ni progression ni note), à part : son identifiant reste dans `ownEnds`,
+          // ce 409 reste « ma propre opération » et la demande suivante part seule à cette fin (SOG-0659), au lieu de passer en « poste occupé » avec son attente de plusieurs secondes (la retouche de Carburant
+          // pendant les variantes de la précédente : 7 s à l'écran au lieu de 2, mesure d'Optimisation).
+          if (c.ok !== false && hold) hold((async () => {
             const until = Date.now() + CANCEL_END_MAX_MS;
             for (let n = 0; Date.now() < until && !life?.aborted; n++) {
               await sleep(Math.min(poll, FIRST_POLLS_MS[n] ?? poll), life);
@@ -341,7 +347,7 @@ export function launcherClient({
               }
               if (st.state !== 'running') break;
             }
-          }
+          })());
           return {
             ok: false,
             cancelled: true,
