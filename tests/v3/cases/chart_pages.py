@@ -10148,6 +10148,31 @@ def k2123(c):
     c.eq((got['notArray'], got['tooMany']), ('bad-shape', 'bad-shape'), 'a list that is not an array, or too long, refuses the whole aerodrome', what='structure')
 
 
+@case('K2124', 'A track found inside the frame of a CALIBRATED map page is served PLACED even when the page has a plan sheet without calage next to it (the geometry of a landing-by-sight chart: a map frame above, a small plan below, the plan\'s box 0.3 pt under the map\'s frame, '
+      'the page\'s calage covering the whole sheet): `found()` puts it on the map (`plan` 0, `unplaced` 0, no sheet in `uncalibrated`), never « plan not calibrated »; a track whose points all fall in the plan\'s box is the only one that waits for the plan', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (19 Dec 2026, LFRS): « ça vient du lecteur, ou de chez toi ? »; the raw numbers of the case are the sheet's, as invented values (no station value): the track of the map frame is not the plan's")
+def k2124(c):
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 0.0003, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 400, 600], 'corners': [[1.0, 45.0], [1.2, 45.0], [1.2, 45.2], [1.0, 45.2]]}
+    base = {'sha256': 'a' * 64, 'page': 2, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD 2 LFXA ATT 01', 'titleFrom': 'page', 'genreFrom': 'published', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000}
+    pages = [{**base, 'georef': geo}, {**base, 'drawing': 'plan', 'drawingBox': [15, 120, 365, 245], 'georef': None, 'why': 'no-thresholds'}]
+    meta = {'runways': ['21'], 'hands': ['MD'], 'phase': 'unknown', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': None, 'altitudeFt': None, 'heightFt': 1000}
+    in_map, in_plan = [[75, 345], [160, 440], [248, 535]], [[40, 150], [200, 200], [300, 230]]
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
+              "const pages=" + json.dumps(pages) + ",meta=" + json.dumps(meta) + ";const run=async pts=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:[{id:'t1',segments:[pts],meta}]};"
+              "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,seen:r.seen,unc:r.uncalibrated,n:(r.traces||[]).length,plan:(r.traces||[]).filter(t=>t.drawing==='plan').length};};"
+              "(async()=>{process.stdout.write(JSON.stringify({map:await run(" + json.dumps(in_map) + "),plan:await run(" + json.dumps(in_plan) + ")}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_pages.js').resolve()), str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    out = json.loads(run.stdout)
+    m, p = out['map'], out['plan']
+    c.eq((m['state'], m['n'], m['plan'], m['seen']['unplaced'], m['seen']['plan'], m['unc']), ('ok', 1, 0, 0, 0, []), 'a track in the map frame is placed by the calage of the page, whatever the plan next to it', what='map')
+    c.eq((p['state'], p['n'], p['seen']['unplaced'], p['unc']), ('none', 0, 1, [{'sha256': 'a' * 64, 'page': 2, 'drawing': 'plan'}]), 'a track all in the plan\'s box waits for the plan: not drawn, the sheet named (« plan not calibrated »)', what='plan')
+
+
 @case('K1998', 'The ORIGINAL of a chart read at the click is served (the relay, 19 Dec 2026: « Superposer » was offered on LFLX and `chartOriginal` answered `not-on-disk`): a VAC of two pages and a VAC of the eAIP copied by a click, '
       'read and calibrated, give their original for each of their pages through `aero_charts.original` (what `chart-original` calls); the same bytes under two names of the manifest are served by the one that is on disk; '
       'a click forgets the questions of the charts already in flight (their answer is the one from before the copy)', 'K', tags=('chart-pages', 'aerodb'), static=True,
