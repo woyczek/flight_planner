@@ -5110,7 +5110,7 @@ def k1561(c):
       out.body = asked[0];
       return out;
     }""", good)
-    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'stale': 0, 'state': 'ok', 'outdated': True, 'reading': False, 'unreadable': {}, 'unreadAt': {}}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null, no `stale`: 0', what='good')
+    c.eq(r['good'], {**{k: v for k, v in good.items() if k != 'ok'}, 'vac': None, 'stale': 0, 'state': 'ok', 'outdated': True, 'reading': False, 'unreadable': {}, 'unreadAt': {}, 'unread': [], 'unreadCut': 0}, 'the state as the launcher says it; a cycle older than the one in force: outdated; a launcher that says no `vac`: null, no `stale`: 0', what='good')
     c.eq((r['stale']['state'], r['stale']['read'], r['stale']['stale'], r['stale']['aerodromes']), ('ok', 6, 4, {'LFPG': 'stale', 'LFQQ': 'unread'}), 'SOG-0863 (E14): `stale`, the charts read by readers that have changed since (served, to be read again), and an aerodrome marked `stale`', what='stale')
     c.eq((r['staleAll']['state'], r['staleAll']['read'], r['staleAll']['stale'], r['staleAll']['complete']), ('ok', 0, 10, False), 'after a change of the readers: nothing read by the current ones, ten stale: not « nothing read »', what='stale all')
     c.eq((r['old']['state'], 'readersOld' in r['old']), ('ok', False), 'there is no « readers old » of the whole workstation any more (19 Dec 2026): the age of the readers is that of each chart, and a launcher that still says it is not passed on', what='readers old')

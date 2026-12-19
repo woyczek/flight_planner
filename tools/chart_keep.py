@@ -47,6 +47,7 @@ RETRY = 15
 _LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
 _STATE = threading.Lock()
 _QUEUE = {'thread': None, 'again': False}
+_LAST = {}      # why the last read of the clicks did not read: { 'cause': 'no-library' }, kept in memory only (a restart forgets it: the charts then say `unread`, and opening one reads it)
 _WANT = set()      # the charts opened since the launcher started, whose reads of older readers are to be read again: a click asks for ITS chart, never for the others (a chart read by older readers waits to be opened again)
 
 
@@ -365,6 +366,12 @@ def keep(data, url, copy, said=None):
             _drop(temp)
 
 
+def incomplete(kind, r):
+    """A read that lacks what the Map and the page « Planches » need of its chart: the box of a page (without it a page « has not been measured » and cannot be calibrated by hand), the automatic calage and the circuits of a VAC
+    (`auto`), the calage of the graticule or of the named points of a procedure chart (`iac`). Such a chart is read again when it is opened again, as a chart of older readers is."""
+    return len(r['boxes']) < min(r['pages'], A.NATIVE_READ_PAGES) or kind in L.GRATICULE_KINDS and 'auto' not in r or kind in L.IAC_KINDS and 'iac' not in r
+
+
 def unread(data, today=None):
     """The charts opened by a click that the current readers have not read yet, nor failed to read (their paths under data/local/)."""
     opened, failed = _doc(data)
@@ -374,12 +381,12 @@ def unread(data, today=None):
     man = L.read_manifest(data)
     tool = L.tool_print()
     out = []
-    for rel, *_ in L.listing(data, day, A.Counts()):
+    for rel, _icao, kind, _title in L.listing(data, day, A.Counts()):
         if rel not in opened:
             continue
         f = man['files'].get(rel)
         r = man['read'].get(f['sha256']) if f else None
-        good = r is not None and L.current(man, r)
+        good = r is not None and L.current(man, r) and not (rel in _WANT and incomplete(kind, r))      # opened again: a read that lacks a box, a calage or its circuits is read again
         if r is not None and not good and rel not in _WANT:      # read by older readers: served as it is, read again when it is opened again (`after`)
             continue
         if not (f and (failed.get(f['sha256']) == tool or good)):
@@ -403,11 +410,12 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
     paths = {r[0]: r[4] for r in rows}
     # The age of the readers is kept PER CHART: a chart read by older readers is read again, as if it were new (the user, 19 Dec 2026), and the others are not touched. A read made here carries the print of today when
     # the file's own is another one (`current`); the file's print stays until the next read of the whole.
-    again = {s for s in paths if s in man['read'] and not L.current(man, man['read'][s])}      # the charts to read again: their pages are replaced in the chart file
+    kinds = {r[0]: r[2] for r in rows}
+    again = {s for s in paths if s in man['read'] and (not L.current(man, man['read'][s]) or incomplete(kinds[s], man['read'][s]))}      # the charts to read again: their pages are replaced in the chart file
     read = {s: r for s, r in man['read'].items() if s not in again and L.current(man, r)}
     older = bool(man['read']) and man['tool'] != tool      # some reads of the file are of older readers: the new ones carry their own print, the file keeps its own
     own = {'tool': tool} if older else {}
-    stopped, got, partial_auto, unable = False, {}, {}, False
+    stopped, got, partial_auto, unable, no_library = False, {}, {}, False, False
     try:
         fresh = {s: p for s, p in paths.items() if s not in read}
         got = (reader(fresh, cancelled) or {}) if fresh else {}
@@ -418,7 +426,9 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
                 read[s] = {**r, **own}
         vacs = {r[0]: r[4] for r in rows if r[2] in L.GRATICULE_KINDS and r[0] in read and 'auto' not in read[r[0]]}      # a VAC is a VAC: the VAC of the eAIP is calibrated and read for its hands like the one of the atlas
         if vacs:
-            partial_auto = auto(vacs, cancelled)[0] or {}
+            asked = auto(vacs, cancelled)
+            partial_auto = asked[0] or {}
+            no_library = any(code == 'auto-unavailable' for _source, code, _n in (asked[1] if len(asked) > 1 else ()))      # the PDF library of the VAC reader is missing: said, the chart stays to be read again
         todo = A.iac_todo(data, rows, read) if iac is not None else {}
         if todo:
             try:
@@ -445,8 +455,13 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None):
         return {'ok': False, 'cancelled': True}
     failed = [s for s in paths if s not in read]
     if unable and failed and not done:      # nothing could be read: said, never a mute « ok »; nothing is noted against the PDF
+        _LAST['cause'] = 'no-library'
         return {'ok': False, 'reason': 'read-failed', 'cause': 'no-library'}
-    _WANT.difference_update(rels)      # asked once: the next read of this chart waits for the next click
+    _WANT.difference_update(rels)      # asked once: a chart still incomplete waits for the next click, it is not read again and again
+    if no_library:
+        _LAST['cause'] = 'no-library'
+    elif done:
+        _LAST.clear()
     if failed and not unable:      # a missing library is not the fault of the PDF
         with _LOCK:
             opened, said = _doc(data)
@@ -575,12 +590,36 @@ def note(data, originals, got, again=None):
             _write(data, FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': dict(list(new.items())[-MAX_FAILS:])}, MAX_FAILS_BYTES)
 
 
+def unread_files(data, today):
+    """The charts of this workstation that no current reader has read, ONE list for the card of the Map, the page « Planches » and the line of « Données » (the ergonomist, 19 Dec 2026): ([{ icao, kind, cycle, why }], cut).
+    `why`, a closed list: `reading` (a read of the clicks is queued or under way), `no-library` (the last read found no PDF library), `failed` (the same PDF failed STRIKES times), `unread` (a file that came another
+    way than a click, or whose failure was forgotten at the restart). A chart read by older readers is NOT here: it is read and served, counted `stale`, and read again when it is opened again. No path, no file name."""
+    man = L.read_manifest(data)
+    gone = {s for s, n in fails(data).items() if n >= STRIKES}
+    waiting = _QUEUE['thread'] is not None
+    wanted = set(unread(data, today)) if waiting else set()
+    out, cut = [], 0
+    for rel, icao, kind, _title in L.listing(data, today, A.Counts()):
+        f = man['files'].get(rel)
+        st = A._lstat_file(L.path_of(data, rel), A.MAX_ORIGINAL) if f else None
+        r = man['read'].get(f['sha256']) if st is not None and f['size'] == st.st_size and f['mtime'] == st.st_mtime_ns else None
+        if r is not None:
+            continue
+        why = 'failed' if f and f['sha256'] in gone else 'reading' if rel in wanted else 'no-library' if _LAST.get('cause') == 'no-library' else 'unread'
+        if len(out) >= L.MAX_STATE_AERODROMES:
+            cut += 1
+            continue
+        out.append({'icao': icao, 'kind': kind, 'cycle': rel.split('/')[1], 'why': why})
+    return out, cut
+
+
 def state(data, today):
     """`aero_chart_local.state` without the charts that no reading took: after STRIKES failed readings (same PDF, same readers) a chart leaves the count of the charts to read and is named in
     `unreadable` ({ ICAO: [title] }); `unreadAt` names, the same way, the charts still to be read, so that a card says WHICH one. Here and not in the module of the readers: a change there makes
     every workstation read all its charts again."""
     got = L.state(data, today)
     got['unreadable'], got['unreadAt'] = {}, {}
+    got['unread'], got['unreadCut'] = unread_files(data, today) if got.get('ok') else ([], 0)
     gone = {s for s, n in fails(data).items() if n >= STRIKES}
     if not got.get('ok') or not gone and 'unread' not in got['aerodromes'].values():
         return got

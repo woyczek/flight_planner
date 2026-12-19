@@ -1039,7 +1039,8 @@
     };
     /** Le travail base/charts du lanceur de CE poste pour chart_pages.js (chargé ici), ou 'no-launcher', 'paired' ; `run.answer` : la réponse du lanceur à la dernière demande de CETTE fonction (ctx.launcher.state). Il est fait dans chart_flight.js (`jobOf`) : un travail qui n'est pas une lecture y fait oublier les lectures en vol. */
     const chartsJob = () => Promise.all([loadOwn('chart_pages.js', 'AeroDBChartPages'), loadOwn('chart_open.js', 'AeroDBChartOpen').catch(
-      () => {}), loadOwn('chart_flight.js', 'AeroDBChartFlight')]).then(() => AeroDBChartFlight.jobOf(launcher));
+      () => {}), loadOwn('chart_flight.js', 'AeroDBChartFlight'), loadOwn('chart_unread.js', 'AeroDBChartUnread')]).then(() =>
+      AeroDBChartFlight.jobOf(launcher));
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
     const vacOnDisk = (icao, kind) => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao, kind), () => null);
     /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
@@ -3116,6 +3117,7 @@
       /** L'état des cartes de CE poste (SPEC § 5 septies, base/charts { action: 'local' }, lecture seule, sans lire de PDF) :
        *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsLocal: () => chartsJob().then(job => window.AeroDBChartPages.local(job, airacCycles(1, now())[0])),
+      chartsRetry: () => chartsJob().then(job => window.AeroDBChartUnread.retry(job)),
       chartReadCause: async icao => window.AeroDBChartPages.readCause(await api.chartsLocal(), String(icao || '').trim().toUpperCase()),
       /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : ({ state: 'newer-reader' } : lecteur plus récent que la suite ; `validated: false` : à vérifier sur la VAC) { state: 'ok', validated, cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null, why: [motifs fermés du doute], check }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, ou à défaut celles de la base du terrain (recoupement des seuils), une sans ligne est `unread` / `piste-non-trouvee`, une lue sur la VAC et inconnue de la base n'est mise en doute que si la base tient la liste OFFICIELLE du terrain, sinon servie avec `check: 'non-recoupee'`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
       async vacCircuits(icao, o = {}) {

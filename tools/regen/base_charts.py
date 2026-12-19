@@ -122,6 +122,8 @@ def build(job, args, ctx):
         import chart_keep
         try:
             r = chart_keep.add(ctx['data'], reader, auto, cancelled=job.cancelled, iac=iac)
+            if r.get('ok') and r.get('added'):      # ONE reading, two doors (the ergonomist, 19 Dec 2026): what the full build derives after the chart file, the reviewed traces of the author's batch, is derived here too, for the pages just added
+                r['traces'] = _traces(job, ctx)
             if r.get('cause') == 'no-library':
                 import pdf_guard
                 job.log(f'lecture de PDF impossible sur ce poste : une bibliothèque manque ou ne convient pas. {pdf_guard.HOW_TO}')

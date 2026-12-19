@@ -433,6 +433,7 @@
       read: done,
       calibrated: cal,
       stale: old,
+      ...(window.AeroDBChartUnread ? window.AeroDBChartUnread.of(res) : {}),
       vac: own(res, 'vac') ? res.vac : null,
       ...(own(res, 'vacAt') ? {
         vacAt: res.vacAt.slice()
