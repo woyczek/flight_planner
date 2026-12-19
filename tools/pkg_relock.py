@@ -17,7 +17,6 @@ Bibliothèque standard seulement. Aucun cas ne touche le réseau : l'ouvreur, l'
 import argparse
 import datetime
 import difflib
-import json
 import os
 import re
 import shutil
@@ -35,6 +34,7 @@ import python_floor  # noqa: E402
 import pkg_lock  # noqa: E402
 import pkg_plan  # noqa: E402
 import pkg_wheel  # noqa: E402
+import safe_json  # noqa: E402
 
 HOSTS = ('pypi.org', 'files.pythonhosted.org', 'www.python.org')
 MIN_AGE_DAYS = 7
@@ -623,10 +623,9 @@ def relock(wish_path, *, ask=input, out=print, interactive=None, opener=None, cl
             raw, _length = _read_small(json_url(n, wish['packages'][n]['version']), opener, deadline, clock, MAX_JSON)
         except RelockRefused as exc:
             raise RelockRefused(exc.code, n, wish['packages'][n]['version'], exc.detail) from None
-        try:
-            meta = json.loads(raw.decode('utf-8'))
-        except (UnicodeDecodeError, ValueError, RecursionError):
-            raise RelockRefused('json', n, wish['packages'][n]['version']) from None
+        meta, why = safe_json.loads_strict(raw, MAX_JSON)      # la réponse de PyPI est un JSON NON FIABLE : la garde est celle du dépôt (K469), jamais une garde de plus ici
+        if why:
+            raise RelockRefused('json', n, wish['packages'][n]['version'])
         items.append(pick(meta, n, wish['packages'][n]['version'], now(), pkg_lock.python_minor(py_version)))
     py_url = python_url(py_version)
     try:

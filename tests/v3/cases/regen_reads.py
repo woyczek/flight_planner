@@ -3585,7 +3585,7 @@ def k1987(c):
     src = (ROOT / 'tools' / 'pkg_relock.py').read_text(encoding='utf-8')
     tree = ast.parse(src)
     top = sorted({n.names[0].name.split('.')[0] for n in tree.body if isinstance(n, ast.Import)})
-    c.eq(top, ['argparse', 'datetime', 'difflib', 'json', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
+    c.eq(top, ['argparse', 'datetime', 'difflib', 'os', 'pkg_fetch', 'pkg_lock', 'pkg_plan', 'pkg_wheel', 'python_floor', 're', 'safe_json', 'shutil', 'stat', 'subprocess', 'sys', 'tempfile', 'zipfile'], 'standard library only, and the modules of the chain', what='imports')
     users = sorted(f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'subprocess' and n.attr in ('run', 'Popen', 'call', 'check_output'))
     c.eq(users, ['powershell_signer'], 'the only process is PowerShell for the Authenticode check, in ONE function, on a file made by this module', what='one process')
     c.ok('os.environ' not in src and 'getenv' not in src and '--yes' not in src.replace("Aucune autre option : jamais de --yes", '') and 'shell=True' not in src, '', 'no environment variable, no shell, no option that skips a question', what='no skip')
