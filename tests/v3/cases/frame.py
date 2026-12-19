@@ -3537,6 +3537,56 @@ def k2074(c):
     c.check_errors()
 
 
+@case('K2075', 'ctx.sayLauncher(\'down\', { retry }): a call that failed while the frame still believes the launcher up says the frame\'s own note, ONCE (two simultaneous calls, then the frame noticing the departure: one note), each retry is called once when the launcher is back, the note stays while it is not, any other code is refused', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True,
+      rule='19 Dec 2026 (the ergonomist, for the Map: chartOriginal fails \'unavailable\' or throws, the state is still \'up\' so needLauncher says nothing): ONE note, the retry of every caller, only \'down\'')
+def k2075(c):
+    L = LAUNCHER_TEXTS
+    lang = c.lang
+    live = {'up': True}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        if not live['up']:
+            return route.abort()
+        body = LAUNCHER_STATUS if path.endswith('/__setup/status') else {'ok': True}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=LAUNCHER_MODULE))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('atmosphere', wait=False)
+    c.until('!!window.__ctx', timeout=15000, what='the module and its ctx')
+    c.wait(1500)
+    c.eq(c.js('() => window.__ctx.launcherState()'), 'up', 'the frame believes the launcher up', what='up')
+    # the call of the module failed (a throw, or unavailable): two callers say it together
+    c.eq(c.js('() => { window.__r = { a: 0, b: 0 }; return [window.__ctx.sayLauncher("down", { retry: () => { window.__r.a++ } }), window.__ctx.sayLauncher("down", { retry: () => { window.__r.b++ } })] }'),
+         [True, True], 'two callers at once: both accepted', what='accepted')
+    got = c.js(LAUNCHER_NOTES)
+    c.eq([[norm(n[0]), norm(n[1] or '')] for n in got], [[norm(L['down'][lang]), norm(L['retry'][lang])]], 'ONE note: the reason and « Retry »', what='one note')
+    # then the frame notices the departure by itself (a call that fails): still one note (no « launcher gone » beside it)
+    live['up'] = False
+    c.js('async () => { await window.__ctx.launcher.call("calc") }')
+    c.until("window.__ctx.launcherState() === 'down'", what='down')
+    c.wait(600)
+    c.eq(len(c.js(LAUNCHER_NOTES)), 1, 'the departure noticed afterwards adds no second note', what='still one')
+    # Retry while it is still gone: nothing is retried, the note stays
+    c.tap('#fNotes .f-note [data-act]')
+    c.wait(900)
+    c.eq(c.js('() => window.__r'), {'a': 0, 'b': 0}, 'Retry while it is gone: nothing is retried', what='not retried')
+    c.eq(len(c.js(LAUNCHER_NOTES)), 1, 'the note stays', what='note stays')
+    # it is back: Retry finds it, calls every retry once
+    live['up'] = True
+    c.tap('#fNotes .f-note [data-act]')
+    c.until('window.__r.a === 1 && window.__r.b === 1', timeout=8000, what='both retries')
+    c.wait(500)
+    c.eq(c.js('() => window.__r'), {'a': 1, 'b': 1}, 'each retry is called once', what='retried once')
+    # any other code is refused: nothing said
+    c.js('() => { for (const n of document.querySelectorAll("#fNotes .f-note")) n.remove() }')
+    c.eq(c.js('() => [window.__ctx.sayLauncher("none"), window.__ctx.sayLauncher("lan"), window.__ctx.sayLauncher("up"), window.__ctx.sayLauncher(), window.__ctx.sayLauncher("down ")]'),
+         [False] * 5, 'any code but « down » is refused', what='refused')
+    c.eq(c.js(LAUNCHER_NOTES), [], 'and says nothing', what='nothing said')
+    c.check_errors()
+
+
 @case('A81', 'The suite’s version: the last line of the Status block and the head of the copyable diagnostic', 'A', designs=('standard',), screens=False, night=False,
       rule='Simplification 1 Nov (the user: no « About », no footer, no version in Diagnostics): the version is written once — by the launcher (its status) or by build_pages (version.json of the site without a launcher) — and shown as the last line of the Status block « SOG <git describe> · <date> », and at the head of the copyable diagnostic')
 def a81(c):

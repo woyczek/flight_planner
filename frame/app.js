@@ -1266,6 +1266,9 @@
       m: m ? t(m.label) : String(id ?? '')
     });
   };
+  /** Vrai si une note de cette clé et de ce genre est affichée ou attend dans la file. */
+  const noteLive = (key, kind) => noteQueue.some(x => x.key === key && x.kind === kind) || [...$('fNotes').querySelectorAll('.f-note')]
+    .some(n => n.dataset.key === key && n.dataset.kind === kind);
   /** Retire une note par sa clé (SOG-0600 : « pas de position réelle » se retire d'elle-même quand la position arrive) : celle qui est affichée et celle qui attend dans la file d'un téléphone ;
    *  rien si elle n'existe plus. La minuterie de la note affichée s'éteint seule (la note n'est plus dans la page). */
   function dismissNote(key) {
@@ -1606,9 +1609,10 @@
   function sayGone(gone) {
     if (gone) {
       goneSaid = matchMedia('(max-width: 760px)').matches;
-      if (goneSaid) notify(t(T.sync.launcherLost), 'warn', {
-        key: 'launcher-gone'
-      });
+      if (goneSaid && !noteLive('launcher-need', 'warn')) notify(t(T.sync.launcherLost),
+        'warn', { // la raison d'un module (« Réessayer »), déjà là, dit le départ : une seule note
+          key: 'launcher-gone'
+        });
     } else if (goneSaid) {
       goneSaid = false;
       dismissNote('launcher-gone');
@@ -5181,29 +5185,15 @@
   /** La raison pour laquelle un geste qui passe par le lanceur ne part pas (none, down, lan, undeclared), en une notification, la même pour tous les
    *  modules (SOG-0208) ; « Réessayer » (none, down) cherche le lanceur de nouveau : trouvé, il le dit et rappelle `retry`, sinon la raison revient,
    *  avec son « Réessayer ». */
-  function sayLauncher(why, retry) {
-    const again = why === 'none' || why === 'down';
-    if (why === 'down') dismissNote('launcher-gone'); // la raison, avec « Réessayer », dit déjà le départ : une seule note (SOG-0692)
-    notify(t(T.need[why]), 'warn', {
-      key: 'launcher-need',
-      ...(again ? {
-        action: {
-          label: t(T.need.retry),
-          run: async () => {
-            if (!await recheckLauncher()) return sayLauncher(launcherState() === 'down' ? 'down' : 'none', retry);
-            notify(t(T.need.back), 'ok', {
-              key: 'launcher-need'
-            });
-            try {
-              await retry?.();
-            } catch (e) {
-              console.error(e);
-            }
-          }
-        }
-      } : {})
-    });
-  }
+  let launcherNote = null;
+  const sayLauncher = (why, retry, together) => (launcherNote ||= window.FrameLauncherNote
+    .create({ // les gestes en attente et « Réessayer » : frame/lib/launcher_note.js
+      notify,
+      dismissNote,
+      text: k => t(T.need[k]),
+      recheck: recheckLauncher,
+      state: launcherState
+    })).say(why, retry, together);
 
   function ctxFor(entry, meta, query = Object.freeze({}), root = null, inPane = false, life = null, keptOverlay = undefined) {
     let lcOf = null,
@@ -5251,6 +5241,9 @@
       // needLauncher({ retry }) rend ctx.launcher, ou null en disant POURQUOI (la même notification pour tous, avec « Réessayer ») ;
       // un geste qui passe par le lanceur ne reste jamais muet
       launcherState,
+      // sayLauncher('down', { retry }) : un appel du module vient d'échouer alors que le cadre croit le lanceur présent ('up') : la même note que needLauncher, UNE fois ; les `retry`
+      // de tous les appelants sont rappelés, chacun une fois, quand « Réessayer » retrouve le lanceur. Seul 'down' est accepté (faux, rien de dit, un avertissement en console)
+      sayLauncher: (code, o) => code === 'down' ? (sayLauncher('down', o?.retry, true), true) : (console.warn(`sayLauncher: only 'down' is accepted (the module ${entry.id} said ${JSON.stringify(code)})`), false),
       needLauncher: ({
         retry
       } = {}) => {
