@@ -20122,3 +20122,38 @@ def k2053(c):
     c.eq([c.js('() => window.__k2053'), c.js(_D418_LINES)], [1, [['unread', reading]]], 'one relaunch; the line says the read', what='gesture')
     c.check_errors()
 
+
+# The card of an aerodrome watched frame by frame from the pin, its found tracks answering in 500 ms (Optimisation, LFRS, 19 Dec 2026: the line « non lu » painted in the head at
+# 40–65 ms, taken away at 520–570 ms, the body moving up 20–26 px with no gesture)
+_K2054_WATCH = r"""async () => { const S = window.__mp.S, A = S.ctx.aerodb, V = await import('/modules/maps/vfr.js');
+  V.unpinAd(); await new Promise(r => setTimeout(r, 300));
+  A.vacFound = async icao => { await new Promise(r => setTimeout(r, 500)); return { state: 'none', seen: { pages: 2, calibrated: 0, judgedBad: 2, traces: 0, outside: 0 } } };
+  for (const k of ['traces', 'found', 'vacDoc']) S[k]?.delete?.('LFXA');
+  S.adCharts = null; S.cov?.cache?.delete?.('LFXA');
+  const t0 = performance.now(), out = [];
+  V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
+  while (performance.now() < t0 + 2500) {
+    await new Promise(r => requestAnimationFrame(r));
+    const b = S.dbodyEl, h = b?.querySelector('.mp-vfr-h'), top = h ? Math.round(h.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop) : null;
+    out.push([Math.round(performance.now() - t0), !!b?.querySelector('.mp-vfr-circ[data-circuit=unread]'), top]) }
+  return out }"""
+
+
+@case('K2054', 'The card of an aerodrome never paints a circuit line it takes away: while the found tracks (or the state of the VAC on this workstation) may still change it, '
+      'the head does not show it; it comes with the body, and nothing drawn moves up without a gesture', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='Optimisation, 19 Dec 2026 (LFRS, essai 277bf52039): « Traffic circuit not read » painted at 38–65 ms, removed at 518–567 ms, the body up 20–26 px; the relay: '
+           '« rien de ce qui est affiché ne bouge sans un geste ». Invented aerodrome and answers')
+def k2054(c):
+    if c.lang != 'fr':
+        return
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'found': {'state': 'none', 'seen': _seen(pages=2, judged=2)},
+              'local': {'state': 'ok', 'vac': 3, 'aerodromes': {}, 'reading': False, 'unread': []}, 'url': _K2051_URL})
+    w = c.js(_K2054_WATCH)
+    said = [t for t, u, _ in w if u]
+    c.eq(said, [], 'the line « non lu » is never painted: the tracks judged wrong make it empty (red before: painted then taken away)', what=f'unread at {said[:3]}…{said[-2:]} ms')
+    tops = [(t, y) for t, _, y in w if y is not None]
+    up = [(t, a, b) for (t, a), (_, b) in zip(tops[1:], tops) if a < b]
+    c.eq(up, [], 'the VFR heading never moves up once drawn (no gesture)', what=f'moves (ms, top, before): {up}; first {tops[:1]}')
+    c.ok(bool(tops) and tops[0][0] < 1200, str(tops[:1]), 'the body comes within the bounded wait', what='body')
+    c.check_errors()

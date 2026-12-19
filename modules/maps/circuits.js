@@ -476,6 +476,14 @@ export function foundWaiting(icao) {
   const f = S.found?.get(icao);
   return f === undefined || f === 'loading';
 }
+/** La ligne du tour de piste attend-elle encore une réponse qui peut la changer : les tracés trouvés (foundWaiting), ou une des lectures que circuitLine a demandées (les
+ *  mains lues, le tour écrit, l'état des cartes, les seuils, l'état de la VAC sur ce poste, les tours extraits) ? Tant que oui, la tête de la fiche ne la peint pas : une ligne « non lu » peinte puis retirée faisait remonter tout le corps sans geste (Optimisation, LFRS, 19 déc. 2026 :
+ *  peinte à 40–65 ms, retirée à 520–570 ms). Après un clic (circuitsForget), jamais : la fiche déjà peinte ne se replie pas sur sa tête. */
+export function circuitWaiting(icao) {
+  if (S.circForgot?.has(icao)) return false;
+  return foundWaiting(icao) || S.circuitsState === 'loading' || [S.vacCirc, S.circuitTexts, S.chartStates, S.rwGeo, S.vacDoc].some(m => m
+    ?.get?.(icao) === 'loading');
+}
 /** Les tracés trouvés d'un terrain ([] sans). */
 export const foundOf = icao => {
   const f = S.found?.get(icao);

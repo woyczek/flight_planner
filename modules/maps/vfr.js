@@ -54,7 +54,7 @@ import {
   circuitLine,
   tracesOf,
   foundOf,
-  foundWaiting,
+  circuitWaiting,
   circuitsOf
 } from './circuits.js';
 import {
@@ -549,17 +549,20 @@ function showAdCard(icao) {
   // SOG-0850 : la section « Cartes » après les procédures choisies, avant la couverture et le contenu VFR, sous son intertitre
   // une réponse tardive de CETTE fiche (la section, la fin de l'attente) ne la rouvre que si elle est encore montrée : un autre contenu ouvert entre-temps (« Sol », un autre
   // terrain) reste (la règle de ground.js ; D113, D115, D374)
+  circuitLine(icao,
+    v); // la ligne du tour de piste demande ses lectures dès l'épingle : la fiche les attend avec la section (circuitWaiting)
   const late = () => S.dkey === `ad:${icao}` && refreshAdCard(),
     charts = adChartsHtml(icao, late),
     cov = covCard(icao),
     left = adWaitLeft(),
-    hold = left && ((!charts && adChartsHeld()) || covWaiting(icao) || foundWaiting(icao)) ? left :
-    0; // SOG-0957 : la cause des tracés trouvés aussi
+    hold = left && ((!charts && adChartsHeld()) || covWaiting(icao) || circuitWaiting(icao)) ? left :
+    0; // SOG-0957 : la cause des tracés trouvés aussi ; et l'état de la VAC sur ce poste (la ligne du tour de piste, LFRN)
   // SOG-0945 (l'ergonome, 18/12) : tant que la section, ou la ligne de couverture qui la suit, peut encore venir (au plus 1 s, WAIT_MS), la tête seule — le terrain et les lignes du choix du vol, la
   // réponse au geste ; la section et tout ce qui la suit paraissent ensemble, dans l'ordre, quand elle a répondu (on n'ajoute que par le bas). Pas de mot
   // d'attente, pas de place réservée, pas d'intertitre vide ; la feuille du téléphone ne monte pas encore (elle monte avec la section, un seul mouvement)
   if (hold) {
-    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + circuitLine(icao, v), label);
+    // la ligne du tour de piste attend ses réponses avec le corps : peinte avant elles, elle disait « non lu » une demi-seconde puis partait (le corps remontait)
+    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + (circuitWaiting(icao) ? '' : circuitLine(icao, v)), label);
     clearTimeout(S.adHoldT);
     S.adHoldT = setTimeout(late, hold + 20);
     return;
