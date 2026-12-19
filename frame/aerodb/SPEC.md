@@ -4191,7 +4191,7 @@ built from a profile. Existing dash canonicalization applies, never a repair of
 source digits or other prose. Conditional statements, mere ellipsoid mentions,
 other scopes and contradictory datums do not qualify. Original GEN authority,
 reference/edition checks remain required. Annex and detached owner epochs are
-5, defined once in their respective modules. Direct procedure users that pass
+defined once in their respective modules. Direct procedure users that pass
 no country acquire no scoped declaration. All shared users must be replayed.
 
 Invented tests hold both flow senses, positions, units, malformed physical
@@ -4496,3 +4496,69 @@ by these author modules. Integration must review the shared-reader change, bind
 GEN datum reference and exact source captures, include the new helper in the
 distribution and inspect both amendment and ordinary unread counters. A new
 country declares this family; no country, host or filename dispatch is added.
+
+#### Scoped grouped-foot Annex package tables
+
+`annex_package` accepts the closed `routeLayout: grouped-annex` with
+`coverStyle: scoped-short`. It shares the existing registry, distance check,
+RNAV leg kernel and ten-cell conventional kernel; it is not a country reader.
+The declaration fixes headingRow=1, inline=false, trueTracks=false,
+series-by-direction, labels F/B and RNAV direction columns 4/5. Conventional
+series remain in their own physical columns 7/8. Courses stay magnetic source
+text, never true tracks or a direction inferred from a bearing.
+
+The cover must print one full effective date and one distinct short-year AIRAC
+AIP AMDT number (up to eight identical occurrences). The short year must agree.
+GEN 0.1, GEN 2.1, ENR 4.4 and every route member must agree on effective-date
+metadata, DC.coverage and DC.publisher. Identity metadata must be inside one
+complete head ending within 65,536 characters; at most eight identical coverage
+or publisher fields are accepted, conflicting values refuse. Source section
+headings occur in the first forty visible lines: one distinct heading, repeated
+at most four times. Every declared part among 3.1/3.2/3.3 must be supplied.
+
+A supplied GEN 2.1 must carry the complete scoped global WGS84 statement for
+the literal declared datumArea. A fixed source grammar captures that area; no
+regular expression comes from the declaration. An optional numbered paragraph
+prefix is structural. Merely general/conditional statements, ellipsoid mentions,
+other scopes and contradictory or unknown named datum fields do not qualify.
+No source bytes, clock, base or previous output are inferred from decoded text.
+
+A route title may contain spaces immediately inside its RNAV/RNP parentheses.
+Route titles have exactly two cells. Point-list data rows have exactly three
+unspanned cells; other rows are counted unread. Physical RNAV legs have seven
+cells; conventional legs have ten. The first
+cell spans two columns, all others span one, and no leg rowspan is allowed.
+Each retained leg has its own explicit NM distance, two valid adjoining source
+positions and agreement within max(0.25 NM, 2 percent). Missing/unknown rows or
+headings break adjacency and are counted. A spaced parenthesized beacon code
+is read only with its own single complete coordinate pair; trailing extra text
+and multiple codes/positions are not repaired. Default layouts are unchanged.
+
+Thousands in a foot value may use groups of three digits, with an explicit FT
+unit. FL, SFC and GND retain their own meanings. A bare level, bad grouping,
+reversed limits, AGL or a lower boundary expressed using both feet and FL stays
+unknown, retaining its original text. A feet/FL pair is not an equality or a
+choice of reference. The verticalReference is explicitly unread.
+
+The exact return remains {points,segments,extra,stats}; every stats value is an
+integer. Public points have exactly id,lat,lon,remarks, after precision conflict
+settlement. Each segment's declared groupedSource contains memberIndex,
+tableIndex,rowIndex (zero-based source locations, never PDF pages), verticalBand,
+magneticTrack, routeHeading, routeAvailability, tableRemarks and verticalReference.
+Table remarks are raw context, not a rule applied to the route. Availability,
+eligibility and other published constraints remain incomplete. No new original
+hash is fabricated from decoded strings; intake binds these member locations
+and the point set to actual byte identities.
+
+Bounds: 63 route members plus the point member give at most MAX_PAGES=64
+identified route/point members; each source is at most 8,000,000 UTF-8 bytes and
+characters, all supplied texts together at most 64,000,000 bytes. Cell text is
+at most 4,096 characters with fewer than 2,000 capture parts; no silent truncation.
+At most 64 pre-route table notes and 16,000 note characters are retained. The
+shared point ceiling (20,000), segment ceiling (60,000), independent HTML capture
+bounds and incremental/full 16,000,000-character finite JSON bound apply.
+Excess refuses; a successful prefix is never returned. Source-head, member,
+cell, context and full-output boundaries have invented positive/next-value cases.
+The single owner epoch is annex_package.READING; default users' facts and refusals
+must be compared when the shared implementation changes. No country registration,
+acquisition route, installation or consumer is implied by an author declaration.

@@ -1,5 +1,24 @@
 # Reader completion ledger by country
 
+## Latest extension: Thailand AWY/points through the shared Annex reader
+
+Thailand moves to **1-I** for AWY and points: **345 points, 570 distinct segments
+on 132 joined routes** from the retained 26 November 2026 edition. Every kept
+segment has source-read direction; 544 have readable limits, 26 keep ambiguous
+feet/FL lower boundaries unknown. Sixty-four unread/unjoined events stay counted.
+[Original replay, shared-user preservation, gates and per-AD status](EAIP_THAILAND_REUSE.md).
+The candidate stays outside live sources: country case binding, shared-reader
+review/audit, distribution, ordinary intake and actual-byte binding remain open.
+The generic audit is not green; no active coverage or operational validity claim.
+
+Next: other compatible shared-table AWY declarations, then SID/STAR/APP.
+The sampled Thai SID table is raster and twelve-column (VPA/TCH): it needs faithful
+capture/grammar qualification before any procedure gain. No copied country parser.
+VAC reference AD are not replayed in this extension; LFSB stays technical debt.
+Read current origin/v3 SPEC and fixture rules each iteration; originals under
+data/local first, pure deterministic readers, invented tests, no noreg/browser,
+no install/push, final rebase and commits only at final close-out.
+
 ## Latest extension: Romania point-family reuse
 
 Romania points move to **1-I**: the existing compact family reads the retained
@@ -1352,3 +1371,15 @@ reviewed tests; no retained real original yet proves that supported multi-frame
 family. Next: retain a real two-grid reference, extend unsupported frame families,
 and continue existing source-axis/category debts. LFSB remains technical debt.
 The per-AD evidence is in VAC_VACH_REPLAY_2026-12-18.md; no Map completion claim.
+
+### Thailand country-family checkpoint
+
+| Country | AWY | Points | SID | STAR | APP | Ground | VAC | VACH | VFR traces | Spaces | PRD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Thailand | 1-I | 1-I | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U | 1-U |
+
+1-I is author-readable/integration pending, not installed. Source notes and
+unknown limits remain explicit. Procedure links are not procedure reads. Raster
+coding capture, extra VPA/TCH and initial VA/DF handling are the next procedure
+qualification debts. Case allocation/audit/distribution/intake/byte-binding remain
+owner gates; no generated source-progress table or active country profile changes.

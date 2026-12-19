@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Extend the shared Annex reader with a bounded scoped/grouped-foot table variant and an unregistered Thailand candidate: retain raw constraints, own source locations and unknown mixed vertical references. Preserve existing users; ordinary intake, country cases, original-byte binding, review and distribution remain owner gates.
+
 - Maintenance › Cartes: a page the grid does not calibrate says what the named points gave — one sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », « …, les 4 points nommés reconnus sont trop rapprochés ») from `card.tried { n, need, close }`; the cause `no-points` (the base of the computer has no point of the aerodrome) says its way out, « Importez la zone du pays dans Données », and nothing of points tried. Four languages; `no-points` joins the table `UNCAL` of `frame/lib/kept_charts.js` (shared with the Map). Case K2063.
 - Maintenance › Cartes: the re-read of a chart whose page has no box moves out of `planches.js` into `planches_reread.js` (`createReread`: its state, its sentence, « Réessayer »); `planches.js` goes from 1 567 to under 1 500 lines (I65: one file, one job). No change on screen.
 - Extend the shared compact point reader with a closed split-identity English layout and bound native word-strike evidence. Keep deleted and unread occurrences separate; add an unregistered Romanian candidate with original datum/amendment references. Preserve the default grammar; owner intake, case binding, review and distribution remain pending.

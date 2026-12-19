@@ -333,3 +333,5 @@ documentation | frame/aerodb/SPEC.md | changed | Variante anglaise partagée des
 documentation | docs/technique/EAIP_ROMANIA_REUSE.md | new | Rejeu roumain, barrés séparés, conservation du lecteur partagé et prérequis de distribution et de recette | lecteurs eAIP
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Gain des points roumains et reprise AWY puis procédures sans nouvelle promesse VAC | lecteurs eAIP
 documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Points roumains à 1-I, voies et autres familles non promues, LFSB maintenu en dette | lecteurs eAIP
+
+documentation | docs/technique/EAIP_THAILAND_REUSE.md | new | Extension Annex partagée : déclaration thaïlandaise candidate, limites inconnues et contrôles avant intégration | eAIP

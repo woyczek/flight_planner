@@ -1,25 +1,27 @@
 {
   "members": {
-    "cover": "<p>Armenia ARMATS Effective date: 22 JAN 2032</p>",
-    "gen": "<meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"/><meta name=\"EM.number\" content=\"09\"/><meta name=\"EM.year\" content=\"2032\"/><meta name=\"EM.authorityCountry\" content=\"ZZ\"/><p>ARMATS</p>",
-    "points": "<h2>ENR 4.4</h2><table class=\"ENR-table\"><tr class=\"Table-row-type-3\"><td>ZALFA</td><td>400000N 0450000E</td><td>Z901</td><td>FRA (I)</td></tr><tr class=\"Table-row-type-3\"><td>ZBRAV</td><td>400100N 0450000E</td><td>Z901</td><td>FRA (I)</td></tr><tr class=\"Table-row-type-3\"><td>ZCHAR</td><td>400200N 0450000E</td><td>Z901</td><td>FRA (I)</td></tr></table>",
+    "cover": "<p>Inland Republic Inland AIS Effective date: 22 JAN 2032 AIRAC AIP AMDT 01/32</p>",
+    "gen": "<html><head><meta name=\"DC.coverage\" content=\"Inland Republic\"/><meta name=\"DC.publisher\" content=\"Inland Office\"/><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"/></head><body><h2>GEN 0.1</h2><p>Inland AIS</p></body></html>",
+    "datum": "<html><head><meta name=\"DC.coverage\" content=\"Inland Republic\"/><meta name=\"DC.publisher\" content=\"Inland Office\"/><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"/></head><body><h2>GEN 2.1</h2><p>3.1 All published geographical coordinates in the Example FIR indicating latitude and longitude are expressed in terms of the World Geodetic System-1984 (WGS-84) geodetic reference datum.</p></body></html>",
+    "points": "<html><head><meta name=\"DC.coverage\" content=\"Inland Republic\"/><meta name=\"DC.publisher\" content=\"Inland Office\"/><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"/></head><body><h2>ENR 4.4</h2><table class=\"ENR-table\"><tr><td>ZALPA</td><td>390000N 0800000E</td><td>Z901, Z902</td></tr><tr><td>ZBRAV</td><td>390100N 0800000E</td><td>Z901, Z902</td></tr><tr><td>ZCHAR</td><td>390200N 0800000E</td><td>Z901, Z902</td></tr></table></body></html>",
     "routes": [
-      "<h2>ENR 3.3</h2><table class=\"ENR-table\"><tr class=\"Table-row-type-1\"><td>Z901 (RNAV 5)</td><td></td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZALFA</td><td>400000N 0450000E</td></tr><tr class=\"Table-row-type-3\"><td></td><td>000° / 180°</td><td>1.0 NM</td><td>FL300 / FL100 MNM FLIGHT ALT 7000FT AMSL</td><td>Odd(1)</td><td>Even(1)</td><td>Invented control condition</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZBRAV</td><td>400100N 0450000E</td></tr><tr class=\"Table-row-type-3\"><td></td><td>000° / 180°</td><td>1.0 NM</td><td>FL300 / FL100 MNM FLIGHT ALT 7000FT AMSL</td><td>Odd(1)</td><td>Even(1)</td><td>Invented control condition</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZCHAR</td><td>400200N 0450000E</td></tr></table>"
-    ],
-    "datum": "<html><head><meta name=\"EM.effectiveDateStart\" content=\"2031-01-01\"/><meta name=\"EM.authorityCountry\" content=\"ZZ\"/></head><body><h2>GEN 2.1</h2><p>Datum: WGS84</p></body></html>"
+      "<html><head><meta name=\"DC.coverage\" content=\"Inland Republic\"/><meta name=\"DC.publisher\" content=\"Inland Office\"/><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"/></head><body><h2>ENR 3.1</h2><table class=\"ENR-table\"><tr><td>Route Remarks: Invented condition before this route.</td></tr><tr class=\"Table-row-type-1\"><td>Z902</td><td>Route availability: (1) H24</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZALPA</td><td>390000N 0800000E</td><td></td><td></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\"></td><td>000° 180°</td><td>1.0 NM</td><td></td><td>FL 400 7 500 ft</td><td>8 000 ft</td><td>10</td><td>Odd(1)</td><td>Even(1)</td><td>Invented control</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZBRAV</td><td>390100N 0800000E</td><td></td><td></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\"></td><td>000° 180°</td><td>1.0 NM</td><td></td><td>FL 400 7 500 ft</td><td>8 000 ft</td><td>10</td><td>Odd(1)</td><td>Even(1)</td><td>Invented control</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZCHAR</td><td>390200N 0800000E</td><td></td><td></td></tr></table></body></html>",
+      "<html><head><meta name=\"DC.coverage\" content=\"Inland Republic\"/><meta name=\"DC.publisher\" content=\"Inland Office\"/><meta name=\"EM.effectiveDateStart\" content=\"2032-01-22\"/></head><body><h2>ENR 3.3</h2><table class=\"ENR-table\"><tr class=\"Table-row-type-3\"><td>{RNP Type}</td><td>Initial Track MAG</td><td>Great Circle Dist (NM)</td><td>Upper limit Lower limit</td><td>FL series</td><td>Controlling unit {Airspace class} Remarks</td></tr><tr><td>Route Remarks: Invented condition before this route.</td></tr><tr class=\"Table-row-type-1\"><td>Z901 ( RNAV 5)</td><td>Route availability: (1) H24</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZALPA</td><td>390000N 0800000E</td><td></td><td></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\"></td><td>000° 180°</td><td>1.0 NM</td><td>FL 400 7 500 ft</td><td>Odd(1)</td><td>Even(1)</td><td>Invented control</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZBRAV</td><td>390100N 0800000E</td><td></td><td></td></tr><tr class=\"Table-row-type-3\"><td colspan=\"2\"></td><td>000° 180°</td><td>1.0 NM</td><td>FL 400 7 500 ft</td><td>Odd(1)</td><td>Even(1)</td><td>Invented control</td></tr><tr class=\"Table-row-type-2\"><td>▲</td><td>ZCHAR</td><td>390200N 0800000E</td><td></td><td></td></tr></table></body></html>"
+    ]
   },
   "profile": {
-    "country": "Armenia",
-    "publisher": "ARMATS",
+    "country": "Inland Republic",
+    "publisher": "Inland AIS",
     "layout": {
       "parts": [
+        "3.1",
         "3.3"
       ],
       "bounds": [
-        39,
-        41,
-        44,
-        46
+        30,
+        60,
+        60,
+        95
       ],
       "headingRow": 1,
       "inline": false,
@@ -33,10 +35,11 @@
         4,
         5
       ],
-      "coverStyle": "gen-amendment",
-      "bandSeparator": "slash",
+      "coverStyle": "scoped-short",
+      "routeLayout": "grouped-annex",
       "datum": "WGS84",
-      "datumRef": "GEN 2.1"
+      "datumRef": "GEN 2.1",
+      "datumArea": "Example FIR"
     }
   }
 }

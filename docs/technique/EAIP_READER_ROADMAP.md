@@ -1,5 +1,24 @@
 # eAIP reader roadmap and session handoff
 
+## Latest extension: Thailand AWY/points through the shared Annex reader
+
+Thailand moves to **1-I** for AWY and points: **345 points, 570 distinct segments
+on 132 joined routes** from the retained 26 November 2026 edition. Every kept
+segment has source-read direction; 544 have readable limits, 26 keep ambiguous
+feet/FL lower boundaries unknown. Sixty-four unread/unjoined events stay counted.
+[Original replay, shared-user preservation, gates and per-AD status](EAIP_THAILAND_REUSE.md).
+The candidate stays outside live sources: country case binding, shared-reader
+review/audit, distribution, ordinary intake and actual-byte binding remain open.
+The generic audit is not green; no active coverage or operational validity claim.
+
+Next: other compatible shared-table AWY declarations, then SID/STAR/APP.
+The sampled Thai SID table is raster and twelve-column (VPA/TCH): it needs faithful
+capture/grammar qualification before any procedure gain. No copied country parser.
+VAC reference AD are not replayed in this extension; LFSB stays technical debt.
+Read current origin/v3 SPEC and fixture rules each iteration; originals under
+data/local first, pure deterministic readers, invented tests, no noreg/browser,
+no install/push, final rebase and commits only at final close-out.
+
 ## Latest extension: Romania point-family reuse
 
 Romania points move to **1-I**: the existing compact family reads the retained

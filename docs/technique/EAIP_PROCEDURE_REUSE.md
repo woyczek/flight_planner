@@ -227,3 +227,16 @@ those still derive from declarations. Native graphical source proof cannot be
 replaced by the decoded text or a base lookup. The default family's full facts
 and named refusals stay unchanged; its existing indexed/collated consumers are
 included in the author unit scope. No procedure source-grid match is inferred.
+
+## Scoped grouped-foot Annex extension
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| annex_package | Existing type-1 route/type-2 point tables; ten-cell conventional or seven-cell RNAV legs, explicit grouped-foot limits and spaced beacon/title tokens. | grouped-annex/scoped-short, datumArea, supplied matching GEN/ENR metadata, fixed F/B physical columns; no country/host/file dispatch. | Mixed feet/FL reference choice, source restrictions/operational availability, magnetic-to-true conversion, normal publisher intake and registration. |
+
+The Thailand candidate uses this existing family; declared live users remain
+computed by reader_reuse_usage.py. Its sampled raster SID table has twelve
+columns including VPA/TCH and initial VA/DF legs, not the existing eleven-column
+serial family's full grammar. Native grid capture returns no table. Faithful
+OCR and explicit coordinate-original provenance come before any declaration.
+No country procedure copy, parser rename or reader registration is introduced.
