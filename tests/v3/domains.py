@@ -475,6 +475,7 @@ RULES = [
     ('frame/aerodb/chart_pages.js', ['K1704'], 'AeroDB.pdfReady: the reading of the PDF of this launcher (pdf/status, read-only), said on the Map only when the launcher says it'),
     ('frame/aerodb/sources.js', ['K2165'], 'The sites contacted without a gesture, told to the pilot in four languages from the same closed list as the launcher'),
     ('modules/maps/circuits.js', ['K2181', 'K2182'], 'A track found is drawn by the nature AeroDB serves: a circuit thick under the circuits box, an itinerary thin under the points box, a nature not told never thick'),
+    ('frame/aerodb/chart_candidates.js', ['K2183'], 'The same itinerary read on the VAC and on the VACH is served once: the twin of the VACH (no hand, no runway, same extent under the bound of the recall) is not served'),
     ('frame/aerodb/chart_candidates.js', ['K2180'], 'The nature of a track found (circuit, report_route, helicopter_route) is derived once from the signs of the reader: a circuit only on a positive sign, never every track'),
     ('tools/chart_commit.py', ['K2170', 'K2171', 'K2173', 'K2175', 'K2176', 'K2177'], 'The writer of the clicks and the whole pass write into the state of now under the one lock of the charts; the manifest of the local sources from the state of now, under the one lock of the charts'),
     ('tools/charts_verdict.py', ['K2179'], 'A gesture that writes a verdict takes the lock of the charts after its own; the end of the whole pass reads the words of the owner again under it'),

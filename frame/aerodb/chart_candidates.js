@@ -131,11 +131,12 @@
   // fiche de Maintenance montre les deux cartes) quand, tous trois : une piste en commun ; la MÊME main, connue des deux côtés (une main absente d'un côté ne décide rien : on garde) ; des cotes (altitude, hauteur) qui ne se contredisent pas (deux cotes lues et différentes : un autre tour sur le même dessin, on garde) ; la géométrie
   // placée coïncide dans les DEUX sens (distance moyenne des sommets d'un tracé à l'autre) sous une borne tenue de l'écart de calage des deux cartes. La VAC non lue, non calée ou jugée fausse
   // n'a aucun tracé ici : rien n'est retiré. Aucune voilure n'est déduite du genre du fichier : seule la coïncidence retire un tracé.
+  // Un tracé de la VACH sans main ni piste (un itinéraire, que la VAC porte aussi : la carte des hélistations reprend le dessin) est le jumeau d'un tracé de la VAC quand les deux sont
+  // de même phase et de même nature, sans cotes qui se contredisent, et coïncident dans les deux sens : la copie de la VAC reste, aucune cote n'est reportée.
   const M_DEG = 111320, // mètres par degré de latitude (la longitude suit le cosinus de la latitude)
     RECALL_MIN_M = 60, // un calage « perfectible » met deux dessins du même circuit à quelques dizaines de mètres, jamais à zéro
     RECALL_MAX_M =
     300, // au-delà, ce sont deux circuits (deux pistes voisines, deux mains) : le plafond garde le rappel d'avaler un vrai tracé d'hélicoptère
-    RECALL_RESIDUALS = 3, // la borne suit l'écart de calage (en mètres) des deux cartes, trois fois
     slackM = g => {
       const [a, b] = g.corners,
         w = Math.abs(g.box[2] - g.box[0]) || 1;
@@ -157,23 +158,46 @@
       return pts.reduce((n, q) => n + toLines(q, to), 0) / pts.length;
     };
 
+  // Deux tracés placés sont le MÊME dessin quand leur distance moyenne est sous la borne DANS LES DEUX SENS : la même étendue, un tracé partiel n'est pas un jumeau.
+  // La borne est la SOMME des écarts de calage des deux cartes (en mètres, sans facteur : chaque carte place un point à son écart près, deux placements du même point diffèrent
+  // au plus de la somme des deux), tenue entre RECALL_MIN_M et RECALL_MAX_M. Le plancher porte ce que l'écart ne mesure pas : il dit l'ajustement du quadrillage, pas l'erreur de
+  // placement du dessin, et deux placements du même dessin diffèrent bien plus que cet écart. Le plafond sépare deux dessins.
+  const coincide = (t, o, v, ov) => {
+    const lat = t.segments[0][0][1],
+      bound = Math.min(RECALL_MAX_M, Math.max(RECALL_MIN_M, slackM(o.g) + slackM(ov.g))),
+      mine = flat(t, lat),
+      theirs = flat(v, lat);
+
+    return meanTo(mine, theirs) <= bound && meanTo(theirs, mine) <= bound;
+  };
+
+  // Deux cotes lues et différentes : un autre tour sur le même dessin. Une cote d'un seul côté ne contredit rien (et rien n'en est reporté).
+  const contradict = (t, v) => ['altitudeFt', 'heightFt'].some(k => Number.isInteger(v[k]) && Number.isInteger(t[k]) && v[k] !== t[k]);
+
   function recall(traces, origin) {
-    const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1).filter(i => i >= 0);
+    const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1).filter(i => i >= 0),
+      vac = traces.map((t, i) => i).filter(i => !origin[i].vach && !origin[i].plan);
+
     return traces.filter((t, i) => {
       const o = origin[i];
-      if (!o.vach || o.plan || !t.hand || !t.runways?.length) return true;
-      const lat = t.segments[0][0][1],
-        mine = flat(t, lat);
-      return !aero.some(j => {
-        const v = traces[j];
-        if (v.hand !== t.hand || !v.runways.some(r => t.runways.includes(r)) || ['altitudeFt', 'heightFt'].some(k => Number
-            .isInteger(v[k]) && Number.isInteger(t[k]) && v[k] !== t[k]))
-          return false; // deux cotes qui se contredisent : un autre tour sur le même dessin, pas un rappel
-        const bound = Math.min(RECALL_MAX_M, Math.max(RECALL_MIN_M, RECALL_RESIDUALS * Math.max(slackM(o.g), slackM(origin[j]
-            .g)))),
-          theirs = flat(v, lat);
-        return meanTo(mine, theirs) <= bound && meanTo(theirs, mine) <= bound;
-      });
+
+      if (!o.vach || o.plan) return true;
+
+      // Un tour avec sa main et sa piste : le même tour, de la même main, sur une piste commune.
+      if (t.hand && t.runways?.length)
+        return !aero.some(j => {
+          const v = traces[j];
+
+          return v.hand === t.hand && v.runways.some(r => t.runways.includes(r)) && !contradict(t, v) && coincide(t, o, v, origin[
+            j]);
+        });
+
+      // Un tracé sans main ni piste (un itinéraire) : le jumeau d'un tracé de la VAC de même phase et de même nature, de la même étendue.
+      if (!t.hand && !t.runways?.length)
+        return !vac.some(j => traces[j].phase === t.phase && traces[j].nature === t.nature && !contradict(t, traces[j]) && coincide(t,
+          o, traces[j], origin[j]));
+
+      return true;
     });
   }
 

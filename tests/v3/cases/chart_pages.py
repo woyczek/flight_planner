@@ -11880,3 +11880,55 @@ def k2180(c):
     c.eq(got['loopOnly'], {'loop-around': 'circuit', 'loop-beside': 'circuit', 'loop-far': 'report_route'}, 'a closed loop is a circuit only AROUND the runway: `closed` alone says nothing (the reader sets it for any complete geometry)', what='loop only')
     c.eq((got['noApi'], got['throws'], got['junk']), ({'loop-around': 'report_route', 'hand': 'circuit', 'heli': 'helicopter_route'}, {'loop-around': 'report_route', 'hand': 'circuit'}, {'loop-around': 'report_route'}),
          'without the runways (no reading, a failed one, a wrong shape) a closed loop has no sign: an itinerary, never a guessed circuit; the other signs stand', what='no runways')
+
+
+@case('K2183', 'A track of the VACH with no hand and no runway (an itinerary) that coincides in BOTH directions with a track of the VAC is not served: the copy of the VAC stays (the ergonomist, 20 Dec 2026, LFRS: the same '
+      'drawing served twice, one copy by each chart). The bound is the one of the recall of the VACH: it is the sum of the residuals of the two calages, with no factor, between a floor of 60 m and a ceiling of 300 m; a neighbour beyond it, a partial track (the same extent in both directions), '
+      'another phase or another nature, two cotes that contradict each other, a track with a hand: kept; a cote on one side only: the twin goes and nothing is carried over', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='The ergonomist, 20 Dec 2026 (the double black lines of LFRS: the VAC and the VACH of the aerodrome carry the same drawing, none of its tracks with a hand nor a runway so that the recall never took them out): '
+           '« un tracé de la VACH sans main ni piste qui coïncide dans les deux sens avec un tracé de la VAC n\'est pas servi; la borne suit le calage et ne dépasse jamais 300 m; un tracé partiel n\'est pas un jumeau ». Invented charts')
+def k2183(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;"
+              "const geo=(dx,dy,res)=>({origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,100,200],...(res?{residual:res}:{}),"
+              "corners:[[1+dx,48+dy],[2+dx,48+dy],[2+dx,49+dy],[1+dx,49+dy]]});"
+              "const meta=o=>({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:false,altitudeFt:null,heightFt:null,...o});"
+              "const LONG=[[10,20],[30,40],[50,60],[70,80],[90,100]],HALF=LONG.slice(0,3);"
+              "const run=async(vac,vach,shift,res)=>{const pages=[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:geo(0,0,res)},{sha256:'b'.repeat(64),page:1,state:'current',genres:['VACH'],georef:geo(shift[0],shift[1],res)}];"
+              "const ANS={a:vac,b:vach};const job=async b=>{const l=ANS[b.args.sha256[0]];return {ok:true,state:l.length?'ok':'none',traces:l.map(([id,pts,m])=>({id,segments:[pts],meta:m}))}};"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages})},'LFZZ');return (r.traces||[]).map(t=>t.sha256[0]+':'+t.id)};"
+              "const near=[-0.0009,0.0008],far=[0.02,0],T=(id,pts,m)=>[id,pts,meta(m||{})];"
+              "(async()=>{const o={};"
+              "o.twin=await run([T('t',LONG)],[T('t',LONG)],near,0.2);"
+              "o.far=await run([T('t',LONG)],[T('t',LONG)],far,0.2);"
+              "o.uncalibrated=await run([T('t',LONG)],[T('t',LONG)],near,0);"
+              "o.sumShort=await run([T('t',LONG)],[T('t',LONG)],near,0.06);"
+              "o.sumLong=await run([T('t',LONG)],[T('t',LONG)],near,0.08);"
+              "o.partialVach=await run([T('t',LONG)],[T('t',HALF)],near,0.2);"
+              "o.partialVac=await run([T('t',HALF)],[T('t',LONG)],near,0.2);"
+              "o.phase=await run([T('t',LONG)],[T('t',LONG,{phase:'arrival'})],near,0.2);"
+              "o.nature=await run([T('t',LONG)],[T('t',LONG,{aircraftTypes:['helicopter']})],near,0.2);"
+              "o.contradict=await run([T('t',LONG,{altitudeFt:1100,heightFt:1000})],[T('t',LONG,{altitudeFt:1500,heightFt:1000})],near,0.2);"
+              "o.oneSide=await run([T('t',LONG,{altitudeFt:1100,heightFt:1000})],[T('t',LONG)],near,0.2);"
+              "o.hand=await run([T('t',LONG)],[T('t',LONG,{hands:['MG']})],near,0.2);"
+              "o.alone=await run([],[T('t',LONG)],near,0.2);"
+              "o.two=await run([T('t',LONG),T('u',[[10,150],[40,160],[70,150]])],[T('t',LONG),T('v',[[10,10],[20,12],[30,10]])],near,0.2);"
+              "o.tour=await run([T('t',LONG,{hands:['MG'],runways:['09']})],[T('t',LONG,{hands:['MG'],runways:['09']})],near,0.2);"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    both = ['a:t', 'b:t']
+    c.eq(got['twin'], ['a:t'], 'the same drawing read on the VAC and on the VACH, placed about a hundred metres apart (across the line) by the two calages: one copy, the one of the VAC (red before: both)', what='twin')
+    c.eq((got['far'], got['uncalibrated']), (both, both), 'a neighbour beyond the bound (a kilometre apart) is kept; with no residual in the calages the bound is its smallest, 60 m: about a hundred metres is a neighbour, the bound follows the calage', what='bound')
+    c.eq((got['sumShort'], got['sumLong']), (both, ['a:t']), 'the bound is the SUM of the two residuals, no factor: two placements about a hundred metres apart are no twin under a sum a little shorter, and are one under a sum a little longer (red with a factor of three: the short one would go too)', what='sum')
+    c.eq((got['partialVach'], got['partialVac']), (both, both), 'a partial track is no twin, whichever chart holds the whole (the same extent in both directions)', what='partial')
+    c.eq((got['phase'], got['nature']), (both, both), 'another phase, another nature (a helicopter itinerary against an itinerary): no twin', what='phase and nature')
+    c.eq((got['contradict'], got['oneSide']), (both, ['a:t']), 'two cotes that contradict each other: no twin; a cote on one side only: the twin goes, nothing is carried over (the copy of the VAC keeps its own)', what='cotes')
+    c.eq((got['hand'], got['alone']), (both, ['b:t']), 'a track of the VACH with a hand is not an itinerary of this rule (kept); a track of the VACH with nothing to coincide with is kept', what='kept')
+    c.eq(got['two'], ['a:t', 'a:u', 'b:v'], 'two tracks each side: the twin goes, the neighbour of the VAC and the track of the VACH that has no twin stay', what='two')
+    c.eq(got['tour'], ['a:t'], 'control: a circuit with its hand and its runway on both charts is still recalled (the rule of 19 Dec 2026)', what='tour')
