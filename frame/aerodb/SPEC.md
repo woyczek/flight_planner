@@ -231,6 +231,8 @@ the suite root) and has no listing.
 - **The findings of the route check** (`tools/route_engine`, SOG-0532, SOG-0787, SOG-0788): a finding is said to a screen by a stable `code` and closed `values`; `text` stays the engine's French sentence (journals,
   report, search) and nothing decides the words from it. A new finding that counts for the verdict, marks a leg or limits the coverage is born with its code. The table of codes and values: INTEGRATION.md,
   « Route check: the codes of the findings ».
+- **The cycle collector during a route computation** (`tools/route_engine/collector.py`): paused during `plan.compute`, its pass comes 2 s after
+  the answer when no computation holds the solver lock; at once past 2 million pending objects, or when its thread cannot start. K1993, K1997.
 
 ## 5. API
 
