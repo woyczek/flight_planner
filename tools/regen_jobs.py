@@ -398,6 +398,7 @@ NOTES = {('base', 'charts-verdict')}
 PARALLEL = {('base', 'ead-plan'), ('base', 'status'), ('base', 'cycle'), ('base', 'coverage'), ('base', 'scope'), ('base', 'last'), ('aircraft', 'registry'), ('route', 'fra-points'), ('ground', 'state'), ('pdf', 'status'), ('signalement', 'lister'), ('signalement', 'detail'),
             ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
+CHARTS_KEY = ('base', 'charts-build')      # la lecture des cartes (la voie de fond) : la file la reconnaît par sa clé
 BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que son propre dossier de cartes : ni la base ni les procédures que le calcul lit)
 OVERPASS_GAP_S = 10.0          # jamais deux requêtes d'Overpass parties à moins de 10 s l'une de l'autre, même cédées et reprises à la chaîne : le plancher de 30 s (MIN_GAP) ne s'applique pas à une reprise, c'est la seule borne de débit
 YIELD_WAIT_S, YIELD_SHIELD_WAIT_S = 8, 20      # l'attente d'une cession (le geste reçoit « occupé » au-delà, comme avant) ; 20 s tant que le travail écrit (bouclier)
@@ -441,6 +442,7 @@ class Jobs:
         self.registry = dict(registry)
         self.ctx = ctx if ctx is not None else {}
         self.ctx['running'] = self.running      # SOG-0929 : un verbe de lecture (base/charts, action `local`) demande si une lecture de fond (la lecture des cartes) tient la place
+        self.ctx['failed_reading'] = self.failed_reading      # la ligne « Cartes du poste » (base/charts, action `local`) demande si la relecture de fond de ce lancement est tombée en panne
         self.ctx['gap_started'] = self.gap_started      # SOG-0666 : un verbe (weather/world status) dit l'heure du dernier départ compté pour l'attente minimale
         self.lock = threading.Lock()
         self.journal_lock = threading.Lock()  # le journal des derniers résultats (last_results.json) : deux travaux qui finissent ensemble ne l'écrivent pas en même temps (lecture, ajout, écriture : une entrée perdue sinon)
@@ -459,6 +461,7 @@ class Jobs:
         self.yield_wait_s = YIELD_WAIT_S if yield_wait_s is None else yield_wait_s
         self.shield_wait_s = YIELD_SHIELD_WAIT_S if shield_wait_s is None else shield_wait_s
         self.queue = []      # les demandes cédées à un geste, à reprendre : { key, args, author, tries, born, origin } ; au plus RESUME_MAX, une par (verbe, arguments) ; perdue à l'arrêt du lanceur
+        self.failed_reread = None      # la dernière relecture des cartes EN PANNE (le travail fini) tant qu'aucune relecture n'a réussi depuis : la liste des travaux la garde (listing, `failed`) ; en mémoire, un nouveau lancement la remet en file
         self.ceded = collections.OrderedDict()      # identifiant du travail cédé → { queued, resumedAs?, gaveUp? } : ce que la page qui le suivait lit (view) pour aller au travail repris
         self.activity = self.clock()      # le dernier départ ou la dernière fin d'un travail (la fenêtre de silence de la reprise)
         self.net_last = {}      # verbe → heure (horloge monotone) du dernier départ d'un travail qui demande au réseau d'Overpass (OVERPASS_GAP_S)
@@ -516,11 +519,20 @@ class Jobs:
         k = ('base', 'charts-build')
         if k not in self.registry or not auto_allowed(k, {}) or merge_pending(self.ctx) or not stale_charts(self.ctx.get('data')):
             return
-        queued = next((q for q in self.queue if q['key'] == k), None)      # une lecture coupée et reprise de la file du dernier lancement : la même cause est à dire si les lecteurs ont changé entre-temps
-        if queued:
-            queued['why'] = 'readers-changed'
-            return
-        self.queue.append({'key': k, 'args': {}, 'author': '', 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'readers-changed', 'screen': ''})      # la cause à elle (« les lecteurs ont été mis à jour »), le texte est au cadre
+        with self.lock:      # au lancement personne d'autre ; plus tard (_requeue_stale) la reprise et les gestes passent ici aussi
+            queued = next((q for q in self.queue if q['key'] == k), None)      # une lecture coupée et reprise de la file du dernier lancement : la même cause est à dire si les lecteurs ont changé entre-temps
+            if queued:
+                queued['why'] = 'readers-changed'
+                return
+            self.queue.append({'key': k, 'args': {}, 'author': '', 'tries': 0, 'born': self.clock(), 'origin': '', 'why': 'readers-changed', 'screen': ''})      # la cause à elle (« les lecteurs ont été mis à jour »), le texte est au cadre
+
+    def _requeue_stale(self):
+        """L'ergonome (20 déc. 2026) : une lecture `auto` n'est jamais abandonnée tant que sa cause dure. À sa borne (soixante cessions ou douze heures) la lecture des lecteurs changés sort de la file, puis REVIENT par la même fonction qu'au
+        lancement (_queue_stale_charts : elle ne revient que si les cartes sont encore lues par d'autres lecteurs, jamais une fois la lecture finie). Le délai de retour est le silence que la reprise exige déjà avant tout départ (RESUME_QUIET_S :
+        cinq secondes pour cette lecture) : elle repart au premier moment sans geste, jamais au milieu d'une série de gestes ; l'entrée est neuve, ses bornes repartent de zéro (sinon elle serait abandonnée à nouveau aussitôt). Pas de boucle
+        sans avancement : une carte qui échoue ne remet rien en file (la lecture finit et écrit les lecteurs d'aujourd'hui, ses échecs comptés), et ce qui était lu est gardé (points de reprise du manifeste). Hors du verrou : lit le disque."""
+        self._queue_stale_charts()
+        self._kick()
 
     def _pending(self):
         """SOG-0929 : ce que le lanceur reprendra à sa relance : les entrées de la file de PERSIST_QUEUE et le travail de ce genre qui court (cédé ou non), { key, author, tries } ; la fin d'un tel travail (fini, arrêté par le pilote, en erreur) le retire d'ici."""
@@ -766,8 +778,29 @@ class Jobs:
             self._queue_yielded(job)
         else:
             self._remember(job)
+            self._note_reread(job)
             self._follow_up(job)
         self._kick()
+
+    def failed_reading(self):
+        """La relecture des cartes en panne que ce lancement garde (voir _note_reread), { why, reason } (des codes, jobs_view.broken), ou None : ce que la ligne « Cartes du poste » dit de la panne."""
+        with self.lock:
+            j = self.failed_reread
+        return jobs_view.broken(j) if j is not None else None
+
+    def _note_reread(self, job):
+        """L'ergonome (20 déc. 2026) : une relecture des cartes qui tombe en panne ne revient pas seule avant le prochain lancement, mais sa ligne ne disparaît pas (un abandon muet est refusé) : elle reste dans la liste des travaux
+        (listing, `failed`) avec sa cause et le résultat qu'elle a rendu, jusqu'à ce qu'une relecture des cartes réussisse (le geste « Lire les cartes » ou la reprise du prochain lancement). Une panne : un travail `auto` fini en erreur ou
+        sans `ok: True` ; un arrêt du pilote n'en est pas une, une cession non plus (elle ne passe jamais ici)."""
+        if (job.data.get('set'), job.data.get('verb')) != CHARTS_KEY or job.data.get('state') not in ('error', 'done'):
+            return
+        res = job.data.get('result')
+        good = isinstance(res, dict) and res.get('ok') is True
+        with self.lock:
+            if good:
+                self.failed_reread = None
+            elif getattr(job, 'auto', False):
+                self.failed_reread = job
 
     # ------------------------------------------------------------------------------------------------------------------- SOG-0841 (lot 2) : la file de reprise
     def _settle(self, origin, **kw):
@@ -795,16 +828,20 @@ class Jobs:
                 tries, born = max(tries, e['tries']), min(born, e['born'])
                 self._settle(e['origin'], queued=False, resumedAs=job.id)
             max_tries, ttl = RESUME_BOUNDS.get(key, (RESUME_TRIES, RESUME_TTL_S))
+            again = False
             if tries > max_tries or now - born >= ttl:
                 self._settle(job.id, queued=False, gaveUp=True)
                 self._save()
-                return
-            self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', ''),
-                               'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks', 'failed') if k in job.data}, **left})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
-            self._settle(job.id, queued=True)
-            while len(self.queue) > RESUME_MAX:
-                self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
-            self._save()      # SOG-0929 : l'entrée d'une lecture de fond est gardée d'un lancement à l'autre
+                again = key == CHARTS_KEY and job.data.get('why') == 'readers-changed'      # sa cause dure : elle revient (_requeue_stale)
+            else:
+                self.queue.append({'key': key, 'args': a, 'author': job.author, 'tries': tries, 'born': born, 'origin': job.id, 'why': job.data.get('why', ''), 'screen': job.data.get('screen', ''),
+                                   'last': {k: job.data[k] for k in ('done', 'total', 'step', 'unit', 'rank', 'ranks', 'failed') if k in job.data}, **left})      # SOG-0929 : où le travail en était, pour la liste des travaux (la pastille dit « n sur m · en pause » d'UNE seule lecture)
+                self._settle(job.id, queued=True)
+                while len(self.queue) > RESUME_MAX:
+                    self._settle(self.queue.pop(0)['origin'], queued=False, gaveUp=True)
+                self._save()      # SOG-0929 : l'entrée d'une lecture de fond est gardée d'un lancement à l'autre
+        if again:
+            self._requeue_stale()
 
     def _follow_up(self, job):
         """SOG-0929 : un travail qui finit DONE avec `chartsNext: true` dans son résultat met en file le travail de fond de FOLLOW_UP (la lecture des cartes après les procédures) : une entrée par (verbe, arguments), sans argument,
@@ -839,10 +876,15 @@ class Jobs:
         départ ou la dernière fin n'est pas passé ; ground/fetch attend de plus OVERPASS_GAP_S depuis la dernière requête. La demande repart par start() : contrôle des arguments, garde de l'usage personnel, voies ; une entrée dont le contrôle échoue est jetée SANS être lancée."""
         now = self.clock()
         with self.lock:
-            for e in [e for e in self.queue if now - e['born'] >= RESUME_BOUNDS.get(e['key'], (RESUME_TRIES, RESUME_TTL_S))[1]]:
+            expired = [e for e in self.queue if now - e['born'] >= RESUME_BOUNDS.get(e['key'], (RESUME_TRIES, RESUME_TTL_S))[1]]
+            for e in expired:
                 self.queue.remove(e)
                 self._settle(e['origin'], queued=False, gaveUp=True)
                 self._save()
+            again = any(e['key'] == CHARTS_KEY and e.get('why') == 'readers-changed' for e in expired)
+        if again:      # la lecture des lecteurs changés a atteint sa borne : elle revient (_requeue_stale) et part dès ce passage si le silence est passé
+            self._requeue_stale()
+        with self.lock:
             if not self.queue or self.held or any(j and j.data['state'] == 'running' for j in (self.cur, self.side)):
                 return None
             e = next((c for c in self.queue if now - self.activity >= self.resume_quiet.get(c['key'], 3.0)
@@ -962,7 +1004,9 @@ class Jobs:
 
     def hold(self, why):
         """Suspend les départs (start refusé avec reason why) si aucun travail ne tourne ; False sinon. view, cancel, claim et
-        put répondent pendant la suspension : le verrou n'est tenu que le temps de poser le drapeau."""
+        put répondent pendant la suspension : le verrou n'est tenu que le temps de poser le drapeau. « Mettre à jour » est un geste du pilote : un travail du lanceur lui-même (la lecture de fond) lui cède d'abord (_yield_auto), un autre
+        travail le refuse comme avant."""
+        self._yield_auto()
         with self.lock:
             if self.held or self.cur and self.cur.data['state'] == 'running' or self.side and self.side.data['state'] == 'running':
                 return False
@@ -1037,8 +1081,11 @@ class Jobs:
         return {'id': j.id, 'set': d['set'], 'verb': d['verb'], 'args': keep, 'started': d['started'], 'age': max(0, int(time.time() - d['started'])), 'step': d['step'], 'done': d['done'], 'total': d['total'], 'unit': d['unit'],
                 **({'phase': d['phase']} if d.get('phase') == 'charts' else {}), **({'rank': d['rank'], 'ranks': d['ranks']} if 'rank' in d else {}), **({'background': True} if d.get('background') else {}), **({'failed': d['failed']} if 'failed' in d else {}), **self.vitals(j)}
 
-    def running(self):
-        """Le travail qui tient la place (voir _summary), ou None."""
+    def running(self, give_way=False):
+        """Le travail qui tient la place (voir _summary), ou None. `give_way` : le geste qui demande (le dépôt d'un fichier par la page Données) passe avant un travail du lanceur lui-même, comme tout geste (_yield_auto) : la lecture de fond
+        cède et reprend seule ; un travail qui n'a pas fini de céder dans le délai garde la place, et le refus « occupé » reste, dit."""
+        if give_way:
+            self._yield_auto()
         with self.lock:
             j = self.cur
             return self._summary(j) if j and j.data['state'] == 'running' else None

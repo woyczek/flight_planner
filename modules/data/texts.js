@@ -2212,6 +2212,28 @@ export const TX = {
       'Karten dieses Rechners: {n} Karte(n) neu zu lesen, der Leser hat sich geändert. Sie bleiben angezeigt und werden neu gelesen, wenn Sie sie wieder öffnen.',
       'Cartas de este equipo: {n} carta(s) por releer, el lector ha cambiado. Siguen mostrándose y se releen cuando las vuelva a abrir.'
     ],
+    // l'ergonome (20 déc. 2026) : la relecture de fond lancée par le lanceur est tombée en panne ; {c} : la cause, dite par `cause` ci-dessous (des codes du lanceur, jamais un texte)
+    failed: ['Cartes du poste : lecture en tâche de fond échouée, {c}. Les cartes déjà lues sont gardées.',
+      'Charts of this workstation: background reading failed, {c}. The charts already read are kept.',
+      'Karten dieses Rechners: Lesen im Hintergrund fehlgeschlagen, {c}. Die bereits gelesenen Karten bleiben erhalten.',
+      'Cartas de este equipo: lectura en segundo plano fallida, {c}. Las cartas ya leídas se conservan.'
+    ],
+    // les causes connues d'une relecture en panne (les codes de base/charts-build : `cause` de read-failed, ou `reason`) ; l'imprévu dit zoneError.unknown (« cause inconnue »)
+    cause: {
+      disk: ['écriture impossible (disque plein ?)', 'could not write (disk full?)', 'Schreiben nicht möglich (Datenträger voll?)',
+        'no se pudo escribir (¿disco lleno?)'
+      ],
+      'reader-not-started': ['le lecteur de cartes n’a pas démarré', 'the chart reader did not start',
+        'der Kartenleser ist nicht gestartet', 'el lector de cartas no arrancó'
+      ],
+      internal: ['erreur interne', 'internal error', 'interner Fehler', 'error interno'],
+      'unsafe-folder': ['dossier des cartes non sûr', 'chart folder not safe', 'Kartenordner nicht sicher',
+        'carpeta de cartas no segura'
+      ],
+      'merge-pending': ['une fusion interrompue attend dans data/', 'an interrupted merge waits in data/',
+        'eine unterbrochene Zusammenführung wartet in data/', 'una fusión interrumpida espera en data/'
+      ]
+    },
     // SOG-0929 (lot 4) : la lecture des cartes tourne en tâche de fond après « Construire » ; quatre langues
     queued: ['Cartes du poste : la lecture va démarrer seule, en tâche de fond. Vous pouvez continuer à travailler.',
       'Charts of this workstation: reading will start by itself, in the background. You can keep working.',

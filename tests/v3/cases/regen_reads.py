@@ -898,7 +898,7 @@ def k1660(c):
         try:
             L0 = V.listing(jobs)
             c.eq({k: L0[k] for k in ('ok', 'held', 'place', 'side', 'reads', 'max_reads', 'queue', 'locks')}, {'ok': True, 'held': '', 'place': None, 'side': None, 'reads': [], 'max_reads': 6, 'queue': [], 'locks': []}, 'nothing runs: no place, no side, no read, no queue, no lock', what='empty')
-            c.eq(sorted(V.listing(jobs)), ['at', 'held', 'locks', 'max_reads', 'ok', 'place', 'queue', 'reads', 'side'], 'the list has these keys and no other', what='keys')
+            c.eq(sorted(V.listing(jobs)), ['at', 'failed', 'held', 'locks', 'max_reads', 'ok', 'place', 'queue', 'reads', 'side'], 'the list has these keys and no other (`failed`: the reading of the charts that broke down, null otherwise)', what='keys')
             r = jobs.start('vfr', 'fetch', {'zones': ['fr', 'be'], 'icao': 'LFPO', 'action': 'x', 'path': 'Z:/invented/place', 'token': 'tk-invented-1', 'deep': {'a': 1}}, author='TST', why='update-data', screen='data')
             c.eq(r.get('ok'), True, f'a clean job starts ({r})', what='started')
             L = V.listing(jobs)
@@ -5237,3 +5237,161 @@ def k2210(c):
     got = c.js("""(asked) => asked.map(([unit, done, failed]) => window.FrameJobsView.endSay({ state: 'done', done, total: done || 5, failed, unit }, 'Base · Lire', { t: window.SogFrame.t }))""", asked)
     c.eq([norm(x) for x in got], [norm(x) for x in want], 'every end phrase agrees with its count (charts, sheets, files; read and unread; 0, 1, 2, 5)', what='end phrases')
     c.check_errors()
+
+
+@case('K2211', 'The reading of the charts that the launcher queues after an update (cause readers-changed) lets EVERY gesture of the pilot through while it runs, and takes up again alone: a read of a screen, a route computation, '
+      'a note of the pilot, a work that writes, the deposit of a file by the page Données and « Mettre à jour » are never told « busy »; the reading gives way and starts again with its cause; past its limit it leaves the queue and the next launch queues it again',
+      'K', static=True, tags=('launcher',),
+      rule='the user (16 Dec 2026): « il ne peut JAMAIS refuser une action individuelle »; the relay and the ergonomist (20 Dec 2026), before the general reading that the readers of aerodb-sight cause on every workstation: which case holds « pendant cette relecture, un geste individuel passe »; '
+           'red before: the deposit (POST /__setup/upload: base_upload.receive busy=REGEN.running()) and « Mettre à jour » (Jobs.hold) were refused 409 « busy » for the hours of the reading')
+def k2211(c):
+    import inspect
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_commit as CC
+    _imports()
+    import regen_jobs as RJ
+    import jobs_view
+    ok = lambda a: a if isinstance(a, dict) else None
+    wrote = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        store = str(Path(td) / '.regen_last.json')
+        _stale_world(td, A.NATIVE_READ_PAGES, False)      # the chart file reads as many pages as the code: only the print of the readers is old (an update of the readers, nothing else)
+        J, jobs, clk, gate, runs = _charts_world(td, store=store)
+        jobs.registry.update({('base', 'status'): (lambda job, a, ctx: {'ok': True}, ok), ('base', 'charts-verdict'): (lambda job, a, ctx: wrote.append('note') or {'ok': True}, ok)})
+        quiet = [0.0]
+
+        def start_reading(n):
+            quiet[0] += 6.0
+            clk[0] = quiet[0]
+            c.ok(bool(jobs.resume_tick()), '', f'the reading starts alone (start {n})')
+            _until(c, lambda: len(runs) == n and jobs.cur is not None and jobs.cur.data['state'] == 'running', f'the reading runs (start {n})')
+            return jobs.cur
+
+        def gave_way(job, what):
+            job.thread.join(5)
+            c.eq((job.data['state'], job.data.get('yielded')), ('cancelled', True), f'{what}: the reading gives way (cancelled + yielded, not a failure)', what=f'{what}: yielded')
+            c.eq([(e['key'], e['why']) for e in jobs.queue], [(('base', 'charts-build'), 'readers-changed')], f'{what}: and it is back in the queue with its cause', what=f'{what}: requeued')
+
+        try:
+            c.eq([(e['key'], e['why']) for e in jobs.queue], [(('base', 'charts-build'), 'readers-changed')], 'the update left the readers changed: the reading is queued by the launcher itself', what='queued at the start')
+            reading = start_reading(1)
+            c.eq((reading.data.get('why'), reading.auto, (jobs_view.listing(jobs)['place'] or {}).get('why')), ('readers-changed', True, 'readers-changed'), 'it runs as the launcher\'s own, with its cause, in the list of the jobs', what='running')
+            r = jobs.start('base', 'status', {}, author='TST')
+            c.eq((r.get('ok'), reading.yielded, reading.data['state']), (True, False, 'running'), 'a read of a screen runs beside: accepted, the reading does not give way', what='read')
+            r = jobs.start('route', 'compute', {}, author='TST')
+            c.eq((r.get('ok'), reading.yielded, reading.data['state']), (True, False, 'running'), 'a route computation runs beside: accepted, the reading does not give way', what='route')
+            _ended(jobs.side)
+            for n, (key, what) in enumerate((('base/charts-verdict', 'a note of the pilot'), ('gesture/run', 'a work that writes')), start=1):
+                r = jobs.start(*key.split('/'), {}, author='TST')
+                c.eq((r.get('ok'), r.get('status')), (True, None), f'{what} is accepted, never « busy » ({r})', what=what)
+                gave_way(reading, what)
+                _ended(jobs.cur)
+                reading = start_reading(n + 1)
+            c.eq(wrote, ['note'], 'and the note was written', what='note written')
+
+            # the deposit of a file by the page Données: POST /__setup/upload asks `busy` of the launcher (tools/launch.py): it must give way to the reading as a gesture does
+            params = inspect.signature(jobs.running).parameters
+            c.ok('give_way' in params, 'Jobs.running(give_way=True) is what the deposit asks (the reading gives way to it)', 'the deposit of a file is not refused during the reading: Jobs.running knows how to give way')
+            if 'give_way' in params:
+                c.eq(jobs.running(give_way=True), None, 'the deposit of a file: nothing holds the place any more (the reading gave way), it is not told « busy »', what='deposit')
+                gave_way(reading, 'the deposit of a file')
+                reading = start_reading(4)
+            launch_src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+            c.ok('REGEN.running(give_way=True)' in launch_src, 'the route of the deposit asks the launcher with give_way=True', 'tools/launch.py: the deposit (base_upload.receive busy=…) gives way to a reading in the background')
+            # « Mettre à jour » (launch.update_suite) suspends the starts with Jobs.hold: it gives way too, then holds
+            c.eq(jobs.hold('updating'), True, '« Mettre à jour »: the starts are suspended (the reading gave way), it is not told « busy »', what='update')
+            gave_way(reading, '« Mettre à jour »')
+            c.eq((jobs.resume_tick(), jobs.held), (None, 'updating'), 'while the starts are suspended the reading does not start again', what='held')
+            jobs.release()
+            quiet[0] += 6.0
+            clk[0] = quiet[0]
+            reading = start_reading(5)
+            # the bound: past twelve hours since the first start the reading leaves the queue (said to the page that followed it) and COMES BACK by the function of the launch, at the next silence, with fresh bounds: it is never given up while its cause lasts
+            jobs.start('gesture', 'run', {}, author='TST')
+            gave_way(reading, 'a last gesture')
+            _ended(jobs.cur)
+            first = jobs.queue[0]
+            clk[0] += 13 * 3600
+            back = jobs.resume_tick()
+            c.eq(first['origin'] in jobs.ceded and jobs.ceded[first['origin']].get('gaveUp'), True, 'past twelve hours the bound is reached: the request is given up and said so to the page that followed it', what='given up')
+            c.ok(bool(back), '', 'and the reading comes back at once (the silence has passed): the launcher is still open, nothing was asked')
+            _until(c, lambda: len(runs) == 6 and jobs.cur is not None and jobs.cur.data['state'] == 'running', 'the reading runs again')
+            c.eq((jobs.cur.data.get('why'), jobs.cur.auto, jobs.cur.tries), ('readers-changed', True, 0), 'with its cause, as the launcher\'s own, its bounds back to zero', what='back')
+            gate.set()
+            _ended(jobs.cur)
+            c.eq((jobs.cur.data['state'], jobs.queue), ('done', []), 'and it ends done: nothing is left in the queue', what='finished')
+        finally:
+            gate.set()
+            _ended(jobs.cur, jobs.side)
+    # the next launch: the readers are still those of an update (the chart file keeps the print of the OLD readers while some reads are theirs: chart_commit.update_manifest), so the launcher queues the reading again
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        store = str(Path(td) / '.regen_last.json')
+        _stale_world(td, A.NATIVE_READ_PAGES, False)
+        data = str(Path(td) / 'data')
+        f1, f2, s1, s2, old = 'eaip/2026-11-26/AD_2_LFXA_VAC.pdf', 'eaip/2026-11-26/AD_2_LFXB_VAC.pdf', 'a' * 64, 'b' * 64, '0' * 64
+        rec = {'pages': 1, 'boxes': {}, 'native': {}}
+        fil = lambda s: {'sha256': s, 'size': 7, 'mtime': 2}
+        L.write_manifest(data, {'schema': 1, 'tool': old, 'files': {f1: fil(s1), f2: fil(s2)}, 'read': {s1: rec}})      # the readers of before the update read one chart
+        c.ok(CC.update_manifest(data, {}, {s2: rec}, L.tool_print(), {}, stopped=True), '', 'a pass of the new readers read the second chart and was stopped (a checkpoint)')
+        man = L.read_manifest(data)
+        c.eq((man['tool'], man.get('stopped'), sorted(man['read'])), (old, True, sorted([s1, s2])), 'the file keeps the print of the old readers while it holds reads of theirs', what='manifest')
+        c.eq(RJ.stale_charts(data), True, 'the reading is still to do after the pass that was cut', what='still stale')
+        J, again, clk2, gate2, runs2 = _charts_world(td, store=store)
+        try:
+            c.eq([(e['key'], e['why'], e['tries']) for e in again.queue], [(('base', 'charts-build'), 'readers-changed', 0)], 'the next launch queues the reading again, with its cause: it is not abandoned in silence', what='next launch')
+        finally:
+            gate2.set()
+    # a reading that FAILS (neither ceded nor stopped by the pilot) does not come back alone before the next launch, but its line does not vanish: it stays in the list of the jobs, with its cause and what it said,
+    # until a reading of the charts succeeds (the gesture « Lire les cartes »); the next launch queues it again
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        _stale_world(td, A.NATIVE_READ_PAGES, False)
+        J, jobs, clk, gate, runs = _charts_world(td)
+        mode = ['disk']
+        check = jobs.registry[('base', 'charts-build')][1]
+
+        def charts(job, a, ctx):
+            runs.append(job.id)
+            if mode[0] == 'disk':      # a failure of KNOWN cause, as tools/regen/base_charts.py says it (`read-failed`, cause `disk`)
+                return {'ok': False, 'reason': 'read-failed', 'cause': 'disk'}
+            if mode[0] == 'raise':      # the unforeseen: an exception
+                raise RuntimeError('disk full /secret/place')
+            return {'ok': True}
+        jobs.registry[('base', 'charts-build')] = (charts, check)
+        base = _verbs('base_charts')
+        local = lambda: base.read(type('Stub', (), {'cancelled': staticmethod(lambda: False)})(), {'action': 'local'}, jobs.ctx)
+        try:
+            clk[0] = 6.0
+            c.ok(bool(jobs.resume_tick()), '', 'the reading starts alone')
+            _ended(jobs.cur)
+            L = jobs_view.listing(jobs)
+            f = L['failed'] or {}
+            c.eq((L['place'], L['queue'], (f.get('set'), f.get('verb'), f.get('why'), f.get('auto'), f.get('state'), f.get('reason')), sorted(k for k in f if k in ('message', 'text', 'error'))),
+                 (None, [], ('base', 'charts-build', 'readers-changed', True, 'done', 'disk'), []), 'a reading that fails does not come back alone, and its line stays: its cause, its state and the CODE of its failure (never a text)', what='failed')
+            c.eq(local().get('failed'), {'why': 'readers-changed', 'reason': 'disk'}, 'the line « Cartes du poste » (base/charts, action `local`) is told the same two codes, nothing else', what='local says')
+            jobs.start('gesture', 'run', {}, author='TST')
+            _ended(jobs.cur)
+            c.eq(((jobs_view.listing(jobs)['failed'] or {}).get('verb'), jobs.cur.data['verb']), ('charts-build', 'run'), 'another work takes the place: the line of the failure stays all the same', what='stays')
+            mode[0] = 'raise'      # the unforeseen says « unknown », and what the exception said stays in the journal of the work: not in the answer
+            jobs._queue_stale_charts()
+            clk[0] += 6.0
+            c.ok(bool(jobs.resume_tick()), '', 'the launcher queued it again by the same function and it starts at the next silence (an exception this time)')
+            _ended(jobs.cur)
+            c.eq((jobs.cur.data['state'], local().get('failed'), '/secret' in json.dumps(jobs_view.listing(jobs), default=str)), ('error', {'why': 'readers-changed', 'reason': 'unknown'}, False), 'an exception is « unknown », and its text is nowhere in what the screens read', what='unknown')
+            mode[0] = 'ok'
+            c.ok(jobs.start('base', 'charts-build', {}, author='TST').get('ok') is True, '', 'the gesture « Lire les cartes » (base/charts-build from the page) starts')
+            _ended(jobs.cur)
+            c.eq((jobs.cur.data['state'], jobs_view.listing(jobs)['failed'], 'failed' in local()), ('done', None, False), 'a reading that succeeds clears the line, and the answer of `local`', what='cleared')
+            mode[0] = 'disk'
+            jobs.start('base', 'charts-build', {}, author='TST')
+            _ended(jobs.cur)
+            c.eq(jobs_view.listing(jobs)['failed'], None, 'a reading started by the pilot that fails is shown by its own page: only the launcher\'s own reading keeps a line', what='not auto')
+        finally:
+            gate.set()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        _stale_world(td, A.NATIVE_READ_PAGES, False)
+        J, jobs, clk, gate, runs = _charts_world(td)
+        try:
+            c.eq([(e['key'], e['why'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), 'readers-changed', 0)], 'the next launch (the failure wrote nothing: the readers are still the old ones) queues the reading again', what='after the failure')
+        finally:
+            gate.set()

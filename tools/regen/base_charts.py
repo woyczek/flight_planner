@@ -211,6 +211,9 @@ def read(job, args, ctx):
                 got = chart_keep.state(ctx['data'], today)
                 running = ctx['running']() if callable(ctx.get('running')) else None      # the launcher's own question « which work holds the place? » (tools/regen_jobs.py): a reading of the charts is under way
                 got['reading'] = bool(isinstance(running, dict) and (running.get('set'), running.get('verb')) == ('base', 'charts-build'))
+                failed = ctx['failed_reading']() if callable(ctx.get('failed_reading')) else None      # the launcher's relaunch-less failure: the background reading that broke down and that nothing has read again since (tools/regen_jobs.py _note_reread)
+                if failed and not got['reading']:
+                    got['failed'] = failed
                 return got
             return aero_chart_local.circuits(ctx['data'], args['icao'], today)
         if args['action'] == 'circuit-text':      # SOG-0917: the facts of the traffic circuit written in the AD 4 sheet of Bosnia and Herzegovina (zones/ba/, revalidated, read only)

@@ -167,10 +167,24 @@ def listing(jobs):
         cur, side, held = jobs.cur, jobs.side, jobs.held
         reads = [r for r in jobs.reads.values() if r.data['state'] == 'running']
         queue = list(jobs.queue)
+        down = jobs.failed_reread
     running = lambda j: j is not None and j.data['state'] == 'running'
     now = jobs.clock()
     return {'ok': True, 'at': int(time.time()), 'held': held, 'place': entry(jobs, cur) if running(cur) else None, 'side': entry(jobs, side) if running(side) else None,
-            'reads': [entry(jobs, r) for r in reads], 'max_reads': jobs.MAX_READS, 'queue': [_queued(jobs, e, now) for e in queue], 'locks': _locks()}
+            'reads': [entry(jobs, r) for r in reads], 'max_reads': jobs.MAX_READS, 'queue': [_queued(jobs, e, now) for e in queue], 'failed': _broken(jobs, down), 'locks': _locks()}
+
+
+def broken(j):
+    """Ce que la liste et la ligne « Cartes du poste » disent d'une relecture des cartes en panne : des CODES seulement, jamais un texte du lanceur (le texte de l'exception va au journal du travail) : { why (la cause du travail),
+    reason (la cause connue de l'échec : `cause` quand le résultat en dit une (read-failed : disk, reader-not-started, internal), sinon son `reason` ; `unknown` pour l'imprévu, une exception) }."""
+    res = j.data.get('result') if isinstance(j.data.get('result'), dict) else {}
+    ok = lambda v: isinstance(v, str) and re.fullmatch(r'[a-z0-9-]{1,60}', v)
+    return {'why': code(j.data.get('why'), WHY), 'reason': res['cause'] if ok(res.get('cause')) else res['reason'] if ok(res.get('reason')) else 'unknown'}
+
+
+def _broken(jobs, j):
+    """La relecture des cartes en panne que la liste garde (Jobs.failed_reread), ou None : l'entrée d'un travail, son état (error | done) et ses codes d'échec (broken)."""
+    return None if j is None else {**entry(jobs, j), 'state': j.data['state'], **broken(j)}
 
 
 def _find(jobs, id_):

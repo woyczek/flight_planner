@@ -20663,3 +20663,54 @@ def k2048(c):
     said = [str(p.relative_to(ROOT)) for p in [*(base / 'help').glob('*.md'), *(ROOT / 'frame' / 'help').glob('maintenance.*.md')]
             if re.search(r'data-circuits|VfrCircuits|extracteur|extractor|Extraktor', p.read_text(encoding='utf-8'))]
     c.eq(said, [], 'the manuals of the module and their copy in the help of the frame no longer say the XML, the extractor or the paragraph of the fold', what='manuals')
+
+
+# The words of the line « Cartes du poste » when the reading of the charts that the launcher started by itself broke down (modules/data/texts.js chartsLine.failed / cause), by language: the frame, then the causes
+_CHARTS_FAILED = {
+    'fr': ('Cartes du poste : lecture en tâche de fond échouée, {c}. Les cartes déjà lues sont gardées.', {'disk': 'écriture impossible (disque plein ?)', 'reader-not-started': 'le lecteur de cartes n’a pas démarré', 'unknown': 'cause inconnue'}),
+    'en': ('Charts of this workstation: background reading failed, {c}. The charts already read are kept.', {'disk': 'could not write (disk full?)', 'reader-not-started': 'the chart reader did not start', 'unknown': 'unknown cause'}),
+    'de': ('Karten dieses Rechners: Lesen im Hintergrund fehlgeschlagen, {c}. Die bereits gelesenen Karten bleiben erhalten.',
+           {'disk': 'Schreiben nicht möglich (Datenträger voll?)', 'reader-not-started': 'der Kartenleser ist nicht gestartet', 'unknown': 'unbekannte Ursache'}),
+    'es': ('Cartas de este equipo: lectura en segundo plano fallida, {c}. Las cartas ya leídas se conservan.', {'disk': 'no se pudo escribir (¿disco lleno?)', 'reader-not-started': 'el lector de cartas no arrancó', 'unknown': 'causa desconocida'}),
+}
+
+
+@case('K2212', "Données: a reading of the charts that the launcher started by itself and that broke down is SAID on the line « Cartes du poste » (the frame, the cause by its code, « Les cartes déjà lues sont gardées »), "
+      "with the gesture that starts it again (« Lire les cartes », « Reprendre la lecture » after a stopped pass), and the header of the folded « Procédures » panel speaks (the line is not a comfort); a reading that runs or a state without `failed` says what it said before",
+      'K', tags=('data', 'launcher'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule="the ergonomist, through the relay (20 Dec 2026): a background reading that breaks down is never given up in silence: its line stays, with its cause and its gesture; the answer of base/charts { local } carries `failed` { why, reason } (codes only, never a text of the launcher) while no reading of the charts has succeeded since; "
+           "unknown is for the unforeseen (an exception)")
+def k2212(c):
+    _, cur, prev, _ = _cycles()
+    frame, causes = _CHARTS_FAILED[c.lang]
+    failed = lambda reason: {'why': 'readers-changed', 'reason': reason}
+    cases = [
+        ('disk', {**_charts_state(10, 0, 0, cur.isoformat(), stale=10), 'failed': failed('disk')}, frame.replace('{c}', causes['disk']), 'go', True),
+        ('unknown', {**_charts_state(10, 0, 0, cur.isoformat(), stale=10), 'failed': failed('unknown')}, frame.replace('{c}', causes['unknown']), 'go', True),
+        ('code not known to the page', {**_charts_state(10, 0, 0, cur.isoformat(), stale=10), 'failed': failed('a-code-nobody-wrote')}, frame.replace('{c}', causes['unknown']), 'go', True),
+        ('stopped pass', {**_charts_state(10, 6, 2, cur.isoformat(), stopped=True), 'failed': failed('reader-not-started')}, frame.replace('{c}', causes['reader-not-started']), 'resume', True),
+        ('no failure: to read again, the header is silent', _charts_state(10, 0, 0, cur.isoformat(), stale=10), None, 'go', False),
+    ]
+    st = _charts_open(c, _charts_state(0, 0, 0, None))
+    head = "(() => { const e = document.querySelector('[data-body] > details.f-group[data-group=proc] > summary > .d-fstate'); return e ? [e.dataset.foldState, e.dataset.foldWhy || '', e.textContent.replace(/\\s+/g, ' ').trim()] : null })()"
+    c.js("() => { document.querySelector('[data-body] > details.f-group[data-group=proc]').open = false }")
+    base = c.js(head)
+    for name, state, text, act, speaks in cases:
+        st['charts_local'] = state
+        c.js(_CHARTS_REREAD)
+        c.until("!!document.querySelector('[data-set-panel=proc] [data-charts-text]')", timeout=6000, what=f'the line, state {name}')
+        got = c.js("(() => document.querySelector('[data-set-panel=proc] [data-charts-text]').textContent.replace(/\\s+/g, ' ').trim())()")
+        if text is not None:
+            c.eq(norm(got), norm(text), f'« {name} »: the frame, the cause in words, the charts already read are kept', what=f'{name}: words')
+        c.eq(c.js("(() => [...document.querySelectorAll('[data-set-panel=proc] [data-charts-line] button')].map(b => b.dataset.chartsAct))()"), [act], f'« {name} »: the gesture of the line is the existing one ({act})', what=f'{name}: gesture')
+        header = c.js(head)
+        if speaks:
+            c.eq(header, ['todo', 'charts', got], f'« {name} »: the header of the folded panel takes the words of the line as they are, in the « to do » tone', what=f'{name}: header')
+        else:
+            c.eq(header, base, f'« {name} »: the header says nothing more than without the charts', what=f'{name}: header silent')
+    st['charts_local'] = {**_charts_state(10, 4, 1, cur.isoformat(), stale=3), 'reading': True, 'failed': failed('disk')}
+    c.js(_CHARTS_REREAD)
+    c.until("!!document.querySelector('[data-set-panel=proc] [data-charts-text]')", timeout=6000, what='the line, reading')
+    now = c.js("(() => document.querySelector('[data-set-panel=proc] [data-charts-text]').textContent.replace(/\\s+/g, ' ').trim())()")
+    c.ok(causes['disk'] not in now, now, 'a reading that runs says that it runs, never the failure of the one before')
+    c.check_errors()

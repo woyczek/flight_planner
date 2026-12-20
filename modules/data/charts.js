@@ -185,6 +185,11 @@ function lineOf(st) {
     n: c.bg.total
   }) : tt(TX.chartsLine.reading), ''];
   if (c.next && (st.read < st.onDisk || st.stale > 0 || st.read === 0)) return [tt(TX.chartsLine.queued), ''];
+  // l'ergonome (20 déc. 2026) : la relecture de fond que le lanceur a lancée seul est tombée en panne et ne revient pas avant son prochain lancement : la ligne le dit, avec la cause (des codes du lanceur, dits par chartsLine.cause), garde « Lire les cartes »
+  // et n'est PAS un confort : l'en-tête du pli parle (chartsFoldNeed) ; le bouton suit la logique de la ligne (« Reprendre la lecture » après un passage partiel arrêté). Elle disparaît quand une lecture des cartes réussit (le lanceur n'envoie plus `failed`).
+  if (st.failed) return [tt(TX.chartsLine.failed, {
+    c: tt(M.own(TX.chartsLine.cause, st.failed.reason) || TX.zoneError.unknown)
+  }), st.stopped && st.read < st.onDisk ? 'resume' : 'go'];
   // SOG-0863 : les cartes sont celles d'AUTRES lecteurs (`stale`, l'empreinte des lecteurs a changé) : lues, encore servies, à relire ; jamais « pas encore lues » (après un arrêt `stale` retombe à 0 : l'état mixte garde ses mots)
   if (st.read === 0 && !st.stopped && Number.isInteger(st.stale) && st.stale > 0) return [tt(TX.chartsLine.stale, {
       n: st.stale
