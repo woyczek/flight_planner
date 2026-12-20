@@ -1405,6 +1405,10 @@ export const TX = {
     'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
     'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'
   ],
+  // le geste d'une ligne qui ne connaît pas le sha256 de sa carte (Sécurisation, 19 déc. 2026) : la relecture de TOUTES les cartes ouvertes non lues, dite comme telle —
+  // jamais « Réessayer » ni « Lire cette carte » (les mots de Données › « Lire les cartes »). Un libellé de BOUTON, hors de la tranche
+  // des marques de ligne (flChartReadingRead … flLayBad) que lit K2024 : aucune marque ne nomme « Lire les cartes »
+  flReadAll: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
   // SOG-0903 : l'onglet vide qu'ouvre le clic sur une carte pendant que le lanceur la garde, et la ligne d'une carte gardée par le lanceur mais pas encore calée
   flChartWait: ['Préparation de la carte…', 'Preparing the chart…', 'Karte wird vorbereitet…', 'Preparando la carta…'],
   // une SID ou une STAR que le lanceur lit : jamais « calage en cours » (aucune n'est calée automatiquement, AeroDB)
@@ -1417,9 +1421,6 @@ export const TX = {
   ],
   // une carte lue et sans calage n'attend plus rien du lanceur (l'ergonome, 17/12) : « non calée », sans « pas encore » ; toutes ses pages écartées (« pas un
   // plan ») : « gardée sur ce poste » seul
-  // le geste d'une ligne qui ne connaît pas le sha256 de sa carte (Sécurisation, 19 déc. 2026) : la relecture de TOUTES les cartes ouvertes non lues, dite comme telle —
-  // jamais « Réessayer » ni « Lire cette carte » (les mots de Données › « Lire les cartes »)
-  flReadAll: ['Lire les cartes', 'Read the charts', 'Karten lesen', 'Leer las cartas'],
   flChartKept: ['gardée sur ce poste, non calée', 'kept on this workstation, not calibrated',
     'auf diesem Rechner gespeichert, nicht kalibriert',
     'guardada en este equipo, sin calibrar'
