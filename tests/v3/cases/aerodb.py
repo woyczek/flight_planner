@@ -7431,14 +7431,14 @@ def k121(c):
         reg = {('t', 'build'): (lambda job, a, x: {'ok': True}, lambda a: {}), ('route', 'fra-points'): (lambda job, a, x: R.fra_points(job, a, ctx), R.check_fra_points)}
         j = RJ.Jobs(reg, ctx, min_gap={}, store=store)
         for key in (('t', 'build'), ('route', 'fra-points')):
-            j.start(*key, {'date': '2026-11-10'} if key[1] == 'fra-points' else {})  # a date: without one the job takes today's, and the book of 2026-11-26 is in force since
+            r = j.start(*key, {'date': '2026-11-10'} if key[1] == 'fra-points' else {})  # a date: without one the job takes today's, and the book of 2026-11-26 is in force since
             for _ in range(100):
-                if j.cur.data['state'] != 'running':
+                if j.view(r['job'])['state'] != 'running':      # the read runs beside, in `reads`: followed by its id, as the page does
                     break
                 time.sleep(0.05)
             time.sleep(0.1)
         saved = open(store, encoding='utf-8').read()
-        c.eq(('_points' in saved, 'NOSLI' in saved, json.loads(saved)['work']['verb'], len(j.cur.view()['result']['_points'])), (False, False, 'build', 3),
+        c.eq(('_points' in saved, 'NOSLI' in saved, json.loads(saved)['work']['verb'], len(j.view(r['job'])['result']['_points'])), (False, False, 'build', 3),
              'the page gets the points; tools/.regen_last.json never holds them; the read does not replace the last job that wrote', what='store')
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async () => {
