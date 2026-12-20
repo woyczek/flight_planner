@@ -98,6 +98,7 @@ REPARSE = 0x400                        # FILE_ATTRIBUTE_REPARSE_POINT (junctions
 _ANALYSIS = threading.Lock()           # one analysis at a time around the reading of the file
 ANALYSIS_WAIT = 1.5                      # seconds a reader waits for its turn: three times the longest analysis seen under load (0.2 to 0.5 s)
 FLIGHT = chart_flight.Flight()
+_HELD = [None]                         # the ONE document kept, ((path, sha256 of the bytes), document): memory by the fingerprint of the CONTENT, never by the size or the date of the file
 
 
 class Refused(ValueError):
@@ -984,10 +985,12 @@ def _previous(folder, counts_info):
 
 
 def _replace(temp, target, cancelled):
-    """os.replace fails under Windows while a read holds the file open: a few tries, then the old file stays intact."""
+    """os.replace fails under Windows while a read holds the file open: a few tries, then the old file stays intact. A file put in place drops the document kept of the analysis
+    (the fingerprint would not serve it stale: this is the second belt, one place for every writer of the file of pages)."""
     for i in range(REPLACE_TRIES):
         try:
             os.replace(temp, target)
+            forget_analysis()
             return True
         except OSError:
             if cancelled is not None and cancelled():
@@ -1371,6 +1374,28 @@ def _listed_original(data, sha, page):
 
 
 # ------------------------------------------------------------------------------------------------ the reader (writes nothing)
+def forget_analysis():
+    """Drops the document kept: the writer calls it under its lock when it replaces the file (the fingerprint already prevents a stale document: this is the second belt)."""
+    _HELD[0] = None
+
+
+def _analysed(path, cancelled):
+    """The analysed document of the file at `path`, under the lock of the analysis. The bytes are always read and fingerprinted (SHA-256): the same bytes as the document kept give the
+    same document without a new analysis, other bytes are analysed. ONE document is kept, with no lifetime; a file that does not pass `parse`, or an analysis that is cancelled, keeps nothing."""
+    raw = _read_file(path, MAX_FILE)
+    key = (path, hashlib.sha256(raw).digest())
+    held = _HELD[0]
+
+    if held is not None and held[0] == key:
+        return held[1]
+
+    _HELD[0] = None
+    doc = parse(raw, cancelled)
+    _HELD[0] = (key, doc)
+
+    return doc
+
+
 def _load(data, cancelled=None):
     """(doc, stat) or (None, None) when absent. A missing folder gives absent and is not created; the file is read in ONE call under the single-analysis lock and closed."""
     path = os.path.join(os.path.realpath(data), *FOLDER, NAME)
@@ -1382,7 +1407,7 @@ def _load(data, cancelled=None):
         return None, None
     if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & REPARSE or st.st_size > MAX_FILE:
         raise Refused('too-large' if st.st_size > MAX_FILE else 'bad-file')
-    doc = FLIGHT.run(_ANALYSIS, ANALYSIS_WAIT, (path, st.st_size, st.st_mtime_ns, getattr(st, 'st_ino', 0)), lambda: parse(_read_file(path, MAX_FILE), cancelled))
+    doc = FLIGHT.run(_ANALYSIS, ANALYSIS_WAIT, (path, st.st_size, st.st_mtime_ns, getattr(st, 'st_ino', 0)), lambda: _analysed(path, cancelled))
     if doc is FLIGHT.BUSY:                             # one analysis at a time: a reader waits its turn (bounded), « busy » only beyond; one that waited takes the result
         raise Refused('busy')
     return doc, st

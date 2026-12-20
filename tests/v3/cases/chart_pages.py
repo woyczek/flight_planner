@@ -11105,18 +11105,20 @@ def k2141(c):
         c.eq([(o.get('ok'), o.get('present'), o.get('reason')) for o in out], [(True, True, None)] * 3, 'three readers at once: all three answer, none is told « busy »', what='three')
         c.eq(len(count), 1, 'and the file was parsed once between them', what='one analysis')
         c.ok(out[0] == out[1] == out[2], out, 'same', 'the same answer for the three', what='same')
+        A.forget_analysis()      # the memory by content (K2186) is another thing: here, that the SHARING of the result does not outlive the readers that waited
         A.pages(d.root, 'EGAA')
-        c.eq(len(count), 2, 'a reader that comes after the end of the analysis reads the file again (nothing is kept)', what='no memory')
+        c.eq(len(count), 2, 'a reader that comes after the end of the analysis analyses the file again (the shared result is not kept; the document kept by content is K2186)', what='no memory')
         path = os.path.join(d.root, *A.FOLDER, A.NAME)
         old = os.stat(path)
         threading.Timer(0.05, lambda: os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 10 ** 9))).start()
+        A.forget_analysis()
         n0 = len(count)
         first = threading.Thread(target=lambda: A.pages(d.root, 'EGAA'))
         first.start()
         time.sleep(0.1)
         A.pages(d.root, 'EGAA')
         first.join()
-        c.eq(len(count) - n0, 2, 'a file that changed (its modification time) while a reader was at work is read again by the next one', what='changed')
+        c.eq(len(count) - n0, 1, 'a file that changed (its modification time) while a reader was at work is read again by the next one (not shared), and the bytes are the same: the document kept by content serves it, one analysis only (K2186)', what='changed')
         c.eq(A._ANALYSIS.acquire(blocking=False), True, 'the lock is free at the end', what='free')
         A._ANALYSIS.release()
     finally:
@@ -11932,3 +11934,127 @@ def k2183(c):
     c.eq((got['hand'], got['alone']), (both, ['b:t']), 'a track of the VACH with a hand is not an itinerary of this rule (kept); a track of the VACH with nothing to coincide with is kept', what='kept')
     c.eq(got['two'], ['a:t', 'a:u', 'b:v'], 'two tracks each side: the twin goes, the neighbour of the VAC and the track of the VACH that has no twin stay', what='two')
     c.eq(got['tour'], ['a:t'], 'control: a circuit with its hand and its runway on both charts is still recalled (the rule of 19 Dec 2026)', what='tour')
+
+
+@case('K2186', 'The analysis of the file of pages is kept by the FINGERPRINT OF ITS CONTENT (the ergonomist, 19 Dec 2026, rank 1 of 20 Dec: « la mémoire de l\'analyse par empreinte »): a reader that arrives after the end of an analysis and sees the SAME bytes takes the document that was kept '
+      '(one parse for two questions); never the stat of the file (a file replaced from outside with the same size and the same date is read again and gives ITS content, never the old one), a file that is no longer valid is refused and never served from the memory, '
+      'the memory holds ONE document (another workstation folder takes its place), the writer forgets it when it replaces the file, a parse that is cancelled keeps nothing',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='the ergonomist (19 and 20 Dec 2026): memory by CONTENT fingerprint (not size + date), one entry, no lifetime, nothing changes in the answers; the red case: a file replaced outside of the writer, same size and same date, is never served old; invented charts')
+def k2186(c):
+    A = _mod()
+    calls = []
+    real = A.parse
+    A.parse = lambda raw, cancelled=None: (calls.append(len(raw)), real(raw, cancelled))[1]
+    d, e = Data(), Data()
+    try:
+        _batch_state(A, d, 2, 'k2186')
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        A.forget_analysis()
+        first = A.pages(d.root, 'LFAA')
+        second = A.pages(d.root, 'LFAA')
+        c.eq((len(calls), first == second, [p['title'] for p in first['pages']]), (1, True, ['Carte 0']), 'two questions one after the other on the same bytes: ONE analysis, the same answer (red before: two)', what='memory')
+        c.eq(A.pages(d.root, 'LFBA')['pages'][0]['title'], 'Carte 1', 'another aerodrome of the same file is served from the same document', what='other aerodrome')
+        c.eq(len(calls), 1, 'and still one analysis', what='still one')
+        # the file replaced from outside: the same size, the same date, other content
+        st = os.stat(path)
+        body = open(path, 'rb').read()
+        other = body.replace(b'Carte 0', b'Carte 9')
+        c.ok(len(other) == len(body), '', 'the replacement has the same size (the premise)')
+        with open(path, 'wb') as f:
+            f.write(other)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        c.eq(A.pages(d.root, 'LFAA')['pages'][0]['title'], 'Carte 9', 'a file replaced outside of the writer with the same size and the same date gives ITS content, never the old one (the stat is no key)', what='replaced')
+        c.eq(len(calls), 2, 'read again once', what='again')
+        # a file that is no longer valid: refused, never the old document
+        with open(path, 'wb') as f:
+            f.write(b'x' * len(other))
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        bad = A.pages(d.root, 'LFAA')
+        c.eq((bad.get('ok'), bad.get('present'), bool(bad.get('pages'))), (True, False, False), 'bytes that are no longer a valid file are refused, the old document is not served', what='invalid')
+        with open(path, 'wb') as f:
+            f.write(body)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        c.eq(A.pages(d.root, 'LFAA')['pages'][0]['title'], 'Carte 0', 'the valid file back: its own content', what='back')
+        # one entry
+        _batch_state(A, e, 2, 'k2186b')
+        n = len(calls)
+        A.pages(e.root, 'LFAA')
+        A.pages(e.root, 'LFAA')
+        A.pages(d.root, 'LFAA')
+        c.eq(len(calls) - n, 2, 'the memory holds ONE document: another folder takes its place (two analyses for the three questions), nothing is kept for the first', what='one entry')
+        # the writer forgets
+        A.pages(d.root, 'LFAA')
+        n = len(calls)
+        A.pages(d.root, 'LFAA')
+        A.forget_analysis()
+        A.pages(d.root, 'LFAA')
+        c.eq(len(calls) - n, 1, '`forget_analysis` (called by the writer under its lock when it replaces the file) drops the document', what='forget')
+        # every writer goes through `_replace`: a file put in place drops the document
+        A.pages(d.root, 'LFAA')
+        n = len(calls)
+        spare = os.path.join(d.root, 'spare.tmp')
+        with open(spare, 'wb') as f:
+            f.write(body)
+        c.ok(A._replace(spare, path, None), '', 'the file is put in place')
+        A.pages(d.root, 'LFAA')
+        c.eq(len(calls) - n, 1, 'a file put in place by a writer (`_replace`) drops the document kept: the next question analyses again', what='writer')
+        # a cancelled parse keeps nothing
+        A.forget_analysis()
+        try:
+            A._load(d.root, cancelled=lambda: True)
+        except (A.Cancelled, A.Refused):
+            pass
+        n = len(calls)
+        A.pages(d.root, 'LFAA')
+        c.eq(len(calls) - n, 1, 'an analysis that is cancelled leaves nothing in the memory', what='cancelled')
+    finally:
+        A.parse = real
+        A.forget_analysis()
+        d.close()
+        e.close()
+
+
+@case('K2187', 'The document kept by the fingerprint (K2186) is the SAME object for every question and has no lifetime, so no way of reading the file of pages may write into it (Sécurisation, condition 1 of 20 Dec 2026): after the first analysis the document kept is '
+      'written out (JSON, sorted keys); EVERY way of reading is called (the pages of an aerodrome, the status, the queue of Maintenance, the tracks of a page, the review state, the overlay of the verdicts, the original of a page, the verb `base/charts` `page` and `status`); the document kept is '
+      'written out again and equals, to the character, the document of a FRESH analysis of the same bytes; a way of reading that writes `e[\'x\'] = 1` into a page it renders is caught by the same comparison (the red control)',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='Sécurisation (20 Dec 2026, on 6b1f7ee8f6, ac8fe13662): « un document partagé en lecture seule, avec un cas qui le prouve »; K2143 is a static guard by names, this one runs the readers; invented charts')
+def k2187(c):
+    A = _mod()
+    import aero_traces as T
+    import charts_queue as Q
+    import charts_verdict as CV
+    RJ = _verbs()
+    d = Data()
+    try:
+        shas, pages, _man = _batch_state(A, d, 3, 'k2187')
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        raw = open(path, 'rb').read()
+        dump = lambda doc: json.dumps(doc, sort_keys=True)  # noqa: E731
+        fresh = dump(A.parse(raw))
+        A.forget_analysis()
+        A.status(d.root)
+        kept = lambda: dump(A._HELD[0][1])  # noqa: E731
+        c.ok(A._HELD[0] is not None and kept() == fresh, '', 'after the first analysis the document kept is the one of a fresh analysis (the premise)')
+        icaos = sorted({e['aerodrome'] for e in pages})
+        verb = RJ.REGISTRY[('base', 'charts')][0]
+        ways = [lambda: A.status(d.root), lambda: A.reads_fewer(d.root), lambda: Q.queue(d.root), lambda: T.review_state(d.root),
+                lambda: [T.candidates(d.root, s, 1) for s in shas], lambda: [T.read(d.root, i) for i in icaos],
+                lambda: [A._listed_original(d.root, s, 1) for s in shas],
+                lambda: [CV.overlay_pages(A.pages(d.root, i), d.root) for i in icaos], lambda: [A.pages(d.root, i) for i in icaos],
+                lambda: [verb(_Job(), {'action': 'page', 'icao': i}, {'data': d.root}) for i in icaos], lambda: verb(_Job(), {'action': 'status'}, {'data': d.root})]
+        n = len(ways)
+        answers = [way() for way in ways]
+        c.eq((n >= 10, all(a is not None for a in answers)), (True, True), 'every way of reading answers (the premise: none is skipped)', what='ways')
+        c.eq(kept() == fresh, True, 'after every way of reading, the document kept equals, to the character, the document of a fresh analysis of the same bytes', what='unchanged')
+        c.ok(A._HELD[0] is not None, '', 'and it is still the one kept (nothing dropped it, nothing reanalysed it)')
+        # the red control: a way of reading that writes into a page it renders is caught by the same comparison
+        def writes():
+            doc, _st = A._load(d.root)
+            doc['pages'][0]['x'] = 1
+        writes()
+        c.eq(kept() == fresh, False, 'the control: a way of reading that writes `e[\'x\'] = 1` into a page of the document is caught by the comparison', what='control')
+    finally:
+        A.forget_analysis()
+        d.close()
