@@ -233,6 +233,9 @@ the suite root) and has no listing.
   « Route check: the codes of the findings ».
 - **The cycle collector during a route computation** (`tools/route_engine/collector.py`): paused during `plan.compute`, its pass comes 2 s after
   the answer when no computation holds the solver lock; at once past 2 million pending objects, or when its thread cannot start. K1993, K1997.
+- **The window of a route result** (`tools/route_engine/clock.py`, `results_cache.lookup` / `keep`): `plan.compute` answers `window: { from, until }` when the same result
+  holds for every departure in [from, until[ (never past midnight UTC); the results cache keeps it without the minute and serves it only inside the window and before
+  `until` on the workstation's clock. No window (unknown bound, a date without an hour): the whole request is the key, minute included. K2082, K2083, K2084.
 
 ## 5. API
 
