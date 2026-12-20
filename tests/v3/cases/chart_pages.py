@@ -4235,7 +4235,7 @@ def k1730(c):
     ccal, cwhy = G.fit(cdoc, west)
     c.ok(cwhy is None and ccal is not None and ccal['lon'][1] < 0 and ccal['lon'][3] < 0 and abs(ccal['lon'][1] + 0.5) < 1e-6, str((ccal, cwhy)), 'no letter: the aerodrome west of Greenwich gives the sign (000° 30\' is 0.5° WEST), a reading and not a deduction', what='split fit')
     c.eq((G.fit(cdoc, None)[1], G.fit(G.read(_graticule_page(lons=('000° 30’',), split=True)), west)[1]), ('no-position', 'few-graduations'), 'the aerodrome unknown: `no-position`; one longitude only: `few-graduations` — two defects, two words', what='split why')
-    c.eq(sorted([*G.WHY, *G.WHY_POINTS, 'no-thresholds']), sorted(_mod().CALAGE_WHY), 'the causes of the reader (the graticule\'s and the named points\') and the plan\'s own, `no-thresholds` (SOG-0947), are the closed list of the chart file', what='closed list')
+    c.eq(sorted([*G.WHY, *G.WHY_POINTS, 'no-thresholds', 'unreadable']), sorted(_mod().CALAGE_WHY), 'the causes of the reader (the graticule\'s and the named points\') and the plan\'s own, `no-thresholds` (SOG-0947), are the closed list of the chart file', what='closed list')
 
     at = {'AAAAA': (150, 250), 'BBBBB': (250, 300), 'CCCCC': (180, 400)}
     here = G.laid(cal, {n: _graticule_point(*p) for n, p in at.items()}, doc['size'])
@@ -4506,7 +4506,7 @@ def k1772(c):
     finally:
         d.tmp.cleanup()
     # the whole path of the page reads the same closed fields
-    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
+    c.ok(set(Q.CAUSES) == {'base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'unreadable', 'zone-not-read'} and set(Q.STATUSES) == {'pending', 'verified', 'refused', 'not-a-map', 'nogrid', 'uncalibrated'}, '', 'the closed lists of the queue')
 
 
 @case('K1773', 'AeroDB.chartQueue (SOG-0903 lot 2, lot A): the answer of the verb is revalidated field by field — a card with an unknown field, a bad key, a boolean page, a NaN, a calage outside its bounds or a status that '
@@ -5534,7 +5534,7 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'zone-not-read')),
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'unreadable', 'zone-not-read')),
          'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
@@ -11304,7 +11304,7 @@ def k2145(c):
         got = K.add(d.root, reader, auto, again=vac, forgive=False)
         c.eq((got, asked, K.fails(d.root).get(vac)), ({'ok': True, 'added': 0, 'failed': 0}, [], K.STRIKES), 'an automatic read of a chart that already failed reads nothing and forgets nothing: it stays `failed` until a gesture', what='kept failed')
         got = K.add(d.root, reader, auto, again=vac)
-        c.eq((got['ok'], got['added'], len(asked), K.fails(d.root).get(vac)), (True, 1, 1, None), 'the gesture (the default) forgets the failures and reads it (K2019)', what='gesture')
+        c.eq((got['ok'], got['added'], len(asked), K.fails(d.root).get(vac)), (True, 1, 1, 1), 'the gesture (the default) forgets the failures and reads it (K2019); the stand-in automatic reader fails again: ONE count (of STRIKES), the chart is tried again at its next opening (K2207)', what='gesture')
         K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {}}, K.MAX_FAILS_BYTES)
         A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o if s != h['AD-2.LFZZ.pdf']}, 'geometry': {}, 'counts': []}, auto=auto)
         asked.clear()
@@ -12496,4 +12496,79 @@ def k2206(c):
         got, listed, left = reading([('native', 'original-mismatch', 2)], remove=True)
         c.eq((got, listed), ({'ok': True, 'added': 0, 'failed': 0}, {}), 'originals removed during the pass: no failure, no « file refused », no « unreadable PDF »', what='add removed')
     finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2207', 'A PDF that the native reader read and the automatic reader did NOT is tried STRIKES times, then each of its pages says `unreadable` (the ergonomist, 21 Dec 2026, Q3 line 2): never read again by an opening, '
+      'a reading too long is taken again, a missing library blames no chart; the cause is produced in the three lists together (`CALAGE_WHY`, `WHY_CAUSE`, `Q_CAUSES`) and the screens have its words (`frame/lib/kept_charts.js`, four languages)',
+      'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 21 Dec 2026 (Q3 line 2): `unreadable` is for a page the AUTOMATIC reader could not read because it failed; a page it read keeps its own cause; a reading too long is retried, not a cause. Invented PDFs, stand-in readers')
+def k2207(c):
+    import re
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_keep as K
+    import charts_queue as Q
+    day = '2026-12-17'
+    js = (c.root / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
+    lists = {name: set(re.findall(r"'([a-z-]+)'", re.search(name + r' = \[(.*?)\]', js, re.S).group(1))) for name in ('CALAGE_WHY', 'Q_CAUSES')}
+    words = (c.root / 'frame' / 'lib' / 'kept_charts.js').read_text(encoding='utf-8')
+    said = {name: set(re.findall(r"^\s*'?([a-z-]+)'?: \[", re.search(r'const ' + name + r' = \{(.*?)\n\};', words, re.S).group(1), re.M)) for name in ('UNCAL_SHORT', 'UNCAL_LONG')}
+    c.eq(('unreadable' in A.CALAGE_WHY, 'unreadable' in lists['CALAGE_WHY'], Q.WHY_CAUSE.get('unreadable'), 'unreadable' in lists['Q_CAUSES'], 'unreadable' in Q.CAUSES), (True, True, 'unreadable', True, True),
+         'the cause is produced by the pages file, the queue and the page together (a value on one side only refuses the whole page on the other)', what='lists')
+    c.eq(sorted(set(Q.CAUSES) - {'no-auto'} - (said['UNCAL_SHORT'] & said['UNCAL_LONG'])), [], 'every cause that the queue produces has its short and its long sentence in frame/lib/kept_charts.js (four languages there)', what='words')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2207-'))
+    try:
+        data = tmp / 'data'
+        rel = 'vac/2026-11-26/AD-2.LFZZ.pdf'
+        (data / 'local' / rel).parent.mkdir(parents=True, exist_ok=True)
+        (data / 'local' / rel).write_bytes(b'%PDF-1.4 invented')
+        rows = L.scan(str(data), day, L.read_manifest(str(data)), A.Counts())[1]
+        sha = rows[rel]['sha256']
+        asked = []
+        mode = {'codes': [], 'ok': False}
+
+        def reader(originals, cancelled):
+            asked.append(len(originals))
+            return {'pages': {s: 2 for s in originals}, 'native': {}, 'geometry': {}, 'counts': []}
+
+        def auto(vacs, cancelled):
+            if mode['ok']:
+                return {s: [] for s in vacs}, []
+            return {}, list(mode['codes'])
+        pages = lambda: [(p['page'], p.get('why')) for p in A.parse((data / 'local' / 'charts' / 'pages.json').read_bytes())['pages']]  # noqa: E731
+        opening = lambda: K.add(str(data), reader, auto, again=sha, forgive=False)  # noqa: E731
+        K._save(str(data), [rel], {})
+        K._WANT.add(rel)
+        opening()
+        c.eq((len(asked), pages(), K.fails(str(data))), (1, [(1, None), (2, None)], {sha: 1}), 'the automatic reader failed once: the pages say nothing yet (one more try), the failure is counted with `unreadable`', what='first')
+        opening()
+        c.eq((len(asked), pages(), K.fails(str(data)), K.fail_reasons(str(data))), (2, [(1, 'unreadable'), (2, 'unreadable')], {sha: K.STRIKES}, {sha: 'unreadable'}),
+             'the second failure is the last: every page says `unreadable` (red before: no cause, the chart read again at every opening)', what='strikes')
+        for _ in range(3):
+            c.eq(opening(), {'ok': True, 'added': 0, 'failed': 0}, 'a PDF at STRIKES is never read again by an opening: no reading, nothing added', what='stop')
+        c.eq((len(asked), K.unread(str(data), day)), (2, []), 'the opened chart is not offered to the next pass of the clicks either', what='not offered')
+        K._forgive(str(data), {sha})
+        K._WANT.add(rel)
+        mode['ok'] = True
+        K.add(str(data), reader, auto, again=sha, forgive=False)
+        c.eq((len(asked), K.fails(str(data))), (3, {}), 'a gesture gives the chart its chance again; read this time, no count is left', what='gesture')
+        # a reading too long is taken again; a missing library blames no chart
+        K._forgive(str(data), {sha})
+        mode.update(ok=False, codes=[('auto', 'auto-timeout', 1)])
+        K._WANT.add(rel)
+        K.add(str(data), reader, auto, again=sha, forgive=False)
+        mode['codes'] = [('auto', 'auto-unavailable', 1)]
+        K.add(str(data), reader, auto, again=sha, forgive=False)
+        c.eq(K.fails(str(data)), {}, 'a reading too long and a missing library are no failure of the PDF', what='transient')
+    finally:
+        K._WANT.clear()
+        K._LAST.clear()      # the missing library of the last step is the memory of this process: it must not reach the next case
         shutil.rmtree(tmp, ignore_errors=True)

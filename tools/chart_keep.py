@@ -526,7 +526,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
     read = {s: r for s, r in man['read'].items() if s not in again and L.current(man, r, tool)}
     older = bool(man['read']) and man['tool'] != tool      # some reads of the file are of older readers: the new ones carry their own print, the file keeps its own
     own = {'tool': tool} if older else {}
-    stopped, got, partial_auto, unable, no_library = False, {}, {}, False, False
+    stopped, got, partial_auto, unable, no_library, dead = False, {}, {}, False, False, set()
     try:
         fresh = {s: p for s, p in paths.items() if s not in read}
         got = (reader(fresh, cancelled) or {}) if fresh else {}
@@ -539,7 +539,10 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
         if vacs:
             asked = auto(vacs, cancelled)
             partial_auto = asked[0] or {}
-            no_library = any(code == 'auto-unavailable' for _source, code, _n in (asked[1] if len(asked) > 1 else ()))      # the PDF library of the VAC reader is missing: said, the chart stays to be read again
+            codes = {code for _source, code, _n in (asked[1] if len(asked) > 1 else ())}
+            no_library = 'auto-unavailable' in codes      # the PDF library of the VAC reader is missing: said, the chart stays to be read again
+            if not no_library and 'auto-timeout' not in codes:      # a PDF the native reader read and the automatic one did NOT (it failed, not « too long »: that one is taken again): `unreadable` page by page
+                dead = {s for s in vacs if s not in partial_auto}
         todo = A.iac_todo(data, rows, read) if iac is not None else {}
         if todo:
             try:
@@ -557,11 +560,12 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
     for s, pages in partial_auto.items():
         if s in paths and s in read:
             read[s] = {**read[s], 'auto': pages, 'circuitReading': L.epoch_of(pages) or 0}
+    final = set() if stopped else strike_auto(data, tool, dead, set(partial_auto) & set(paths))      # the PDFs whose automatic reading failed STRIKES times: their pages say `unreadable`
     done = {s: read[s] for s in paths if s in read}
     delta = {s: r for s, r in read.items() if man['read'].get(s) != r}      # what this pass READ or completed: the reads of older readers that it did not read again, and everything another writer wrote since the start, stay as they are in the file
     try:
         with chart_lock.hold(data):      # ONE lock for the chart file and the manifest (20 Dec 2026): both are written from the state of NOW, never from the copy taken at the start of a long reading
-            appended = not done or _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done), note)      # False: the pages were refused, the reads stay (below)
+            appended = not done or _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done), note, final)      # False: the pages were refused, the reads stay (below)
             written = chart_commit.update_manifest(data, mine, delta, tool, note)
     except chart_lock.LockRefused as e:      # `busy`: another writer holds it for more than ten seconds; nothing is written, the next pass reads again
         return {'ok': False, 'reason': e.reason}
@@ -593,6 +597,27 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
     return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': reason} if failed else {}), **({'aside': note['aside']} if note['aside'] else {})}      # `aside`: the files put aside by this job (closed names), said once by the frame
 
 
+def strike_auto(data, tool, dead, healthy):
+    """The automatic reader failed on the PDFs `dead` (the native reader had read them): each failure is COUNTED, with the reason `unreadable`, and the ones that reached STRIKES are returned: their pages say `unreadable` and
+    the chart is not asked again by an opening (the ergonomist, 21 Dec 2026). WHY a number and why STRIKES (two): the failure of a reader can be passing (a loaded workstation, a library that failed once), so the chart is
+    tried a second time, never a third; past it the page is final until a gesture (`_forgive`) or other readers (the print of the readers is part of the file). `healthy`: the PDFs the reader took this time, their count ends."""
+    if not dead and not healthy:
+        return set()
+    with _LOCK:
+        known, why = _fails_doc(data)
+        new, told = {s: n for s, n in known.items() if s not in healthy}, {s: r for s, r in why.items() if s not in healthy}
+        for s in dead:
+            new[s] = min(new.get(s, 0) + 1 if s in told else 1, STRIKES)
+            told[s] = 'unreadable'
+        if (new, told) != (known, why):
+            _write_fails(data, new, told)
+        final = {s for s in dead if new[s] >= STRIKES}
+        opened, said = _doc(data)
+        if final and opened is not None:
+            _save(data, opened, {**said, **{s: marked(tool, 'unreadable') for s in final}})      # the list of the clicks does not offer it to the next pass
+    return final
+
+
 def _forgive(data, shas):
     """Forget the failures of these PDFs (the two lists that count them): a gesture of the pilot gives them their whole chance again, they do not stay off the count for ever after two failures."""
     shas = set(shas)
@@ -607,7 +632,7 @@ def _forgive(data, shas):
             _save(data, opened, {k: v for k, v in said.items() if k not in shas})
 
 
-def _append(data, rows, read, got, counts, now, new_files, replace=frozenset(), note=None):
+def _append(data, rows, read, got, counts, now, new_files, replace=frozenset(), note=None, dead=()):
     """Add the pages of `rows` to the chart file (made when there is none); a page already listed keeps what it says, only a missing calage is filled. False: the file there cannot be read, or the
     new one would be refused: it is left as it is. A file there whose CONTENT is refused is put aside (`L.aside`), never erased, and the pages are made again (`note['aside']`; `note['why']`: the closed reason)."""
     note = note if note is not None else {}
@@ -633,6 +658,9 @@ def _append(data, rows, read, got, counts, now, new_files, replace=frozenset(), 
         native.update(kept['native'])
         geometry.update(kept['geometry'])
     local = A.framed(L.entries(rows, read, frames), frames, geometry)
+    for e in local:
+        if e['sha256'] in dead and e['georef'] is None and 'why' not in e and 'drawing' not in e:
+            e['why'] = 'unreadable'      # the automatic reader failed on this PDF: each page says ITS cause (a closed word of the screen), and the chart is no more « incomplete » to be read again at every opening
     derived = A.merge([], [], native, counts, local)
     A.sized(data, list(derived.values()), None, {r[0]: r[4] for r in rows})
     pages = {A.PLAN.key_of(e): dict(e) for e in old['pages']} if old else {}      # a page and its plan sheet are two entries (key_of): by (sha, page) alone the sheet wrote over its page, then took the calage of the page (SOG-0947, 18 Dec 2026)
