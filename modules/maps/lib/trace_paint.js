@@ -197,7 +197,7 @@ export function paintVertex(ctx, x, y, look, opts = {}) {
  *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du
  *  dernier sous-chemin : un sens unique), label: texte ou null (posé au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' |
  *  'schema', theme: { bg, dark }, look: un nom de LOOKS (TRACE_LOOKS) ou rien — un nom inconnu vaut rien : le style de la Carte, clear: les rectangles (px) que la
- *  pointe 'end' ne couvre pas, headAt }. toC(lat, lon) → { x, y }.
+ *  pointe 'end' ne couvre pas, headAt ; one marked `cut: true` also interrupts the stroke }. toC(lat, lon) → { x, y }.
  *  Rend vrai si quelque chose est peint. */
 export function paint(ctx, toC, trace, {
   state = 'reviewed',
@@ -227,6 +227,17 @@ export function paint(ctx, toC, trace, {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const branches = [];
+
+  // a rectangle marked `cut` (an arrow of the Map) interrupts the stroke: one clip per rectangle, so that two that overlap still
+  // stay both empty (an even-odd clip of their union would paint their overlap again); the heads are painted after, unclipped
+  ctx.save();
+  for (const r of (clear || []).filter(r => r?.cut)) {
+    ctx.beginPath();
+    ctx.rect(-1e6, -1e6, 2e6, 2e6);
+    ctx.rect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    ctx.clip('evenodd');
+  }
+
   for (const sg of trace.segments) {
     const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
     if (q.length < 2) continue;
@@ -257,6 +268,8 @@ export function paint(ctx, toC, trace, {
       if (!longest || len > longest.len) longest = br;
     }
   }
+  ctx.restore();
+
   // les flèches de sens : celles de l'auteur, sinon une par branche
   ctx.fillStyle = col;
   ctx.strokeStyle = col;

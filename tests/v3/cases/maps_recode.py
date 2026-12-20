@@ -20213,12 +20213,13 @@ def k2007(c):
          '19 Dec 2026, A2; red before: black)', what='inks')
     c.eq(sorted(p['words']), ['arrivée', 'départ'], 'the role words given by the reader only; none for the phase unknown', what='words')
     c.eq(p['heads'], 2, 'two arrow heads: C1 and C2 (C3 has none)', what='heads')
-    c.eq(_arrows(c)['list'], [['05', 'left', 'vac']], 'one hand, one place: the hand MD of 23 is on C1, drawn: no arrow at the end of 23 (red before: both); 05 keeps '
-         'its own (no onTrace for it)', what='one place')
+    c.eq(_arrows(c)['list'], [], 'one hand, one place: the hand MD of 23 is on C1, drawn: no arrow at the end of 23 (red before: both); 05 has none either since '
+         'R4 (K2119): C2, a circuit of 05 drawn with its head MG, is already the sign of that threshold', what='one place')
     _d418_shots(c, 'K2007_hands')
     # the track that carries the hand is not drawn (its page judged wrong: not served): the hand comes back at the end of the runway
     _k1924(c, {'found': {'state': 'ok', 'traces': [_K2007_C2, _K2007_C3]}, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, [])})
-    c.eq(_arrows(c)['list'], [['05', 'left', 'vac'], ['23', 'right', 'vac']], 'C1 not served: the hand of 23 back at the end of its runway, never lost', what='not drawn')
+    c.eq(_arrows(c)['list'], [['23', 'right', 'vac']], 'C1 not served: the hand of 23 back at the end of its runway, never lost (05 keeps the head of C2, R4)',
+         what='not drawn')
     # outside the VFR view, the box « Points de report VFR » unticked there by default: no point, so no track nor arrow on a track (the rule of the points, K2115)
     _k1924(c, {'found': found, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, []), 'preset': 'auto'})
     c.eq(c.js(_K2007_PAINT, 'LFXA')['heads'], 0, 'IFR view, the points not drawn: no track, no arrow on a track', what='IFR view')
@@ -20381,6 +20382,45 @@ def k2118(c):
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
     c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · Consultez la VAC.']],
          'the only cote read is impossible: its line says « Consultez la VAC. », no line « non lue » (red before: the cote said)', what='alone')
+    c.check_errors()
+
+
+# A reviewed circuit of runway 23 drawn with its own arrow head; which thresholds keep their vector; what the painter clips around
+# the arrows of LFXA (one clip per cut rectangle, each stroke of a track)
+_K2119_RELU = dict(_K1924_RELU, traces=[dict(_K1924_RELU['traces'][0], arrows=[{'at': [-0.6722, 46.40], 'azimuth': 0}])])
+_K2119_VECTORS = """() => (window.__mp.S.rwNow || []).filter(w => w.icao === 'LFXA').map(w => [w.name, !w.noVec]).sort()"""
+_K2119_CUTS = """async (icao) => { const C = await import('/modules/maps/circuits.js'), m = window.__mpMap;
+  const toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  let clips = 0;
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'clip') clips++; if (k === 'measureText') return { width: 10 } },
+    set: (o, k, v) => (o[k] = v, true) });
+  C.drawCircuits(ctx, toC, icao, true);
+  return { cuts: (window.__mp.S.trkCuts?.get(icao) || []).length, clips } }"""
+
+
+@case('K2119', 'One sign per threshold (R4, the ergonomist, 20 Dec 2026): the arrow head of the runway\'s own circuit first, then the hand arrow, then the '
+      'threshold vector; a hand the circuit already shows with its head has no second arrow, found or reviewed, whether the VAC links it to the track or not; '
+      'a threshold with a head or a hand has no vector; every track is interrupted around the arrows left (the painter does not stroke there)', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, R4 (the user\'s captures of LFRN and LFRS): « Un seul signe par seuil, par priorité : la pointe du tracé du tour de cette '
+           'piste ; la flèche de main ; le vecteur de seuil » and « Une flèche de main et un tracé ne se recouvrent jamais ». Invented aerodrome and answers')
+def k2119(c):
+    # the found circuit of 23 (hand MD, its head at the end), the VAC reads MD on 23 and MG on 05 without linking the hand to the track
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2007_C1]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    c.eq(_arrows(c)['list'], [['05', 'left', 'vac']], 'the head of the circuit of 23 says its hand: no hand arrow on 23, the one of 05 stays (red before: '
+         'a second arrow on 23)', what='found head')
+    c.eq(c.js(_K2119_VECTORS), [['05', False], ['23', False]], 'no vector where a head or a hand is drawn', what='vectors')
+    got = c.js(_K2119_CUTS, 'LFXA')
+    c.eq(got, {'cuts': 1, 'clips': 1}, 'the track is interrupted around the hand arrow of 05: one cut, one clip when it is stroked (red before: none)', what='cuts')
+    # no hand read on 23: its head alone hides the vector of 23
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2007_C1]}, 'runways': ['05', '23'], 'vac': _vac(('05', 'mg', ['MG']))})
+    c.eq(c.js(_K2119_VECTORS), [['05', False], ['23', False]], 'the head of the circuit of 23 is its sign: no vector beside it (red before: the vector of 23 drawn)',
+         what='head only')
+    # a reviewed circuit of 23 drawn with its arrow: no hand arrow on 23 either
+    _k1924(c, {'relu': _K2119_RELU, 'runways': ['05', '23'], 'vac': _vac()})
+    c.eq(_arrows(c)['list'], [], 'the reviewed circuit of 23 shows its hand with its own arrow: no hand arrow (red before: the arrow of the reviewed hand)',
+         what='reviewed head')
+    c.eq(c.js(_K2119_VECTORS), [['05', True], ['23', False]], 'its threshold has no vector; 05, with no sign, keeps its own', what='reviewed vectors')
     c.check_errors()
 
 

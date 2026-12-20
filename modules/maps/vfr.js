@@ -53,6 +53,8 @@ import {
   traceStrokes,
   drawHandArrows,
   handArrows,
+  tipHands,
+  signCuts,
   circuitVerdict,
   circuitLine,
   circuitSlotLine,
@@ -627,8 +629,12 @@ export function vfrHandRunways(toC) {
   const out = new Set();
   if (!circDrawn())
     return out; // les mains suivent la règle des points de report (l'ergonome, 20 déc. 2026) : les terrains montrés, la case « Tours de piste VFR »
-  for (const icao of vfrShown())
+  for (const icao of vfrShown()) {
     for (const h of handArrows(icao, toC)) out.add(`${icao}|${h.runway}`);
+
+    // the head of the runway's own circuit is its sign too: one sign per threshold, never a vector beside it
+    for (const k of tipHands(icao)) out.add(`${icao}|${k.split('|')[0]}`);
+  }
   return out;
 }
 /** Terrains montrés : l'aperçu, l'épinglé, et en mode VFR le départ et l'arrivée. */
@@ -649,6 +655,9 @@ export function drawVfr(ctx, toC) {
   const ads = vfrShown();
   S.vfrHits = [];
   S.lgVfrNow = new Set(); // les états de tracé dessinés à ce tour (la légende sous « Tours de piste VFR » : circLegendSync)
+
+  // computed once per drawing: every track of the aerodrome is interrupted around its arrows (circuits.js signCuts)
+  S.trkCuts = new Map([...ads].map(icao => [icao, signCuts(ctx, toC, icao)]));
   try {
     drawVfrAds(ctx, toC, ads);
   } finally {
@@ -709,7 +718,8 @@ function drawVfrAds(ctx, toC, ads) {
           label: null
         }, {
           state: read ? 'unreviewed' : 'schema',
-          theme
+          theme,
+          clear: S.trkCuts.get(icao) || []
         });
       }
       // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences, par le peintre des tracés (son style de sommet)

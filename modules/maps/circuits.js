@@ -803,6 +803,25 @@ function givenVerdict(given) {
 // BACK : la place de la pointe derrière le seuil, inchangée
 const ARROW = 22,
   BACK = 28;
+/** The hands that a drawn circuit already shows with its own arrow head, as « runway|hand ». One sign per threshold: the head of
+ *  the circuit first, then the hand arrow, then the threshold vector — a second sign of the same hand would only cover the track.
+ *  Only a circuit counts (its nature, served by AeroDB for a found track); a departure is never one. */
+export function tipHands(icao, V = circuitVerdict(icao, true)) {
+  const out = new Set();
+  if (!circDrawn()) return out;
+
+  const add = t => {
+    for (const r of t.runways || []) out.add(`${r}|${t.hand}`);
+  };
+  if (V.draw === 'read')
+    for (const t of V.read)
+      if (t.kind === 'circuit' && t.hand && t.arrows?.length) add(t);
+  if (V.draw === 'found')
+    for (const t of V.found)
+      if (t.end && t.hand && t.nature === 'circuit' && t.phase !== 'departure') add(t);
+  return out;
+}
+
 export function handArrows(icao, toC, runways = null, given = null) {
   const own = Array.isArray(runways);
   if (given && !own) return []; // hors de la Carte, aucune piste à soi : aucune flèche
@@ -812,10 +831,13 @@ export function handArrows(icao, toC, runways = null, given = null) {
     hands = new Map(),
     // maps.16 « une main, un lieu » (l'ergonome, 19 déc. 2026) : une main que la VAC porte SUR un tracé (onTrace) que la Carte dessine avec sa flèche au bout n'a pas de
     // seconde flèche au bout de la piste ; un tracé non dessiné (une page jugée fausse, un tracé relu qui l'emporte) la laisse au bout de la piste
-    onTrace = new Set(!given && V.draw === 'found' && circDrawn() ? V.found.filter(t => t.end).map(t => `${t.page}|${t.id}|${t.hand}`) : []);
+    // only the head of a circuit counts, as in tipHands: an itinerary is not the sign of a threshold
+    onTrace = new Set(!given && V.draw === 'found' && circDrawn() ? V.found.filter(t => t.end && t.nature === 'circuit' && t.phase !==
+      'departure').map(t => `${t.page}|${t.id}|${t.hand}`) : []),
+    tips = given ? new Set() : tipHands(icao, V);
   for (const t of V.read)
     for (const r of t.runways || [])
-      if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r)) hands.set(r, {
+      if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r) && !tips.has(`${r}|${t.hand}`)) hands.set(r, {
         source: 'read',
         list: [{
           hand: t.hand,
@@ -823,7 +845,10 @@ export function handArrows(icao, toC, runways = null, given = null) {
         }]
       });
   for (const w of V.allVac) {
-    const there = new Set((w.onTrace || []).filter(x => onTrace.has(`${x.page}|${x.id}|${x.hand}`)).map(x => x.hand)),
+    const there = new Set((w.onTrace || []).filter(x => onTrace.has(`${x.page}|${x.id}|${x.hand}`)).map(x => x.hand));
+    for (const hand of ['left', 'right'])
+      if (tips.has(`${w.runway}|${hand}`)) there.add(hand);
+    const
       list = (w.verdict === 'mg' ? ['left'] : w.verdict === 'md' ? ['right'] : ['left', 'right']).filter(hand => !there.has(hand)).map(
         hand => ({
           hand,
@@ -1074,7 +1099,7 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     }, {
       state,
       theme,
-      clear: clear ? S.rwClear : null
+      clear: traceClear(S.trkCuts?.get(icao) || [], clear)
     });
   }
 }
@@ -1125,14 +1150,16 @@ export function traceStrokes(toC, icao) {
  *  l'inverse ») : chaque vecteur de seuil de ses pistes (S.rwNow, draw.js ; paint_aids.js vecFrom : la flèche verte de la piste de départ choisie en est un), chaque
  *  flèche de main (handArrows : sa courbe et sa pointe), chaque pointe posée sur un tracé dessiné (trace_paint.js arrowHeads, la pointe 'end' reculée devant les
  *  numéros de piste comme au dessin : S.rwClear). Rien n'est peint ici : la place est prise (force 'reserve'). Rend les boîtes réservées. */
-export function reserveTraceArrows(ctx, toC, icao, pl) {
-  const boxes = [],
-    box = (pts, pad) => ({
-      x0: Math.min(...pts.map(p => p.x)) - pad,
-      x1: Math.max(...pts.map(p => p.x)) + pad,
-      y0: Math.min(...pts.map(p => p.y)) - pad,
-      y1: Math.max(...pts.map(p => p.y)) + pad
-    });
+const ptsBox = (pts, pad) => ({
+  x0: Math.min(...pts.map(p => p.x)) - pad,
+  x1: Math.max(...pts.map(p => p.x)) + pad,
+  y0: Math.min(...pts.map(p => p.y)) - pad,
+  y1: Math.max(...pts.map(p => p.y)) + pad
+});
+
+/** The box of each threshold vector still drawn for an aerodrome, as painted (head, tail, wings) with 2 px of air. */
+function vectorBoxes(ctx, icao) {
+  const boxes = [];
   ctx.save();
   ctx.font = '700 11px Arial,sans-serif';
   for (const w of (S.rwNow || []).filter(w => w.icao === icao && !w.noVec)) {
@@ -1145,7 +1172,7 @@ export function reserveTraceArrows(ctx, toC, icao, pl) {
         y: v.head.y - v.uy * h
       },
       wing = h * .55 + 1.5;
-    boxes.push(box([v.head, v.tail, {
+    boxes.push(ptsBox([v.head, v.tail, {
       x: base.x - v.uy * wing,
       y: base.y + v.ux * wing
     }, {
@@ -1154,13 +1181,34 @@ export function reserveTraceArrows(ctx, toC, icao, pl) {
     }], 2));
   }
   ctx.restore();
-  for (const a of handArrows(icao, toC)) boxes.push(box([a.s, a.c, a.e], 7));
+  return boxes;
+}
+
+/** Where the tracks of an aerodrome are interrupted: around each hand arrow and each threshold vector still drawn, so that an
+ *  arrow and a track never cover each other (the circuit of the arrow's own runway already took its place: tipHands). The
+ *  rectangles carry `cut`: the painter does not stroke inside them, and a head never falls there (trace_paint.js headAt). */
+export function signCuts(ctx, toC, icao) {
+  const hands = handArrows(icao, toC).map(a => ptsBox([a.s, a.c, a.e], 3));
+  return [...vectorBoxes(ctx, icao), ...hands].map(r => ({
+    ...r,
+    cut: true
+  }));
+}
+
+/** The rectangles a track of the aerodrome keeps clear of: the runway numbers for a found track's head (`numbers`), and the
+ *  cuts around the arrows for every track. */
+const traceClear = (cuts, numbers) => [...(numbers ? S.rwClear || [] : []), ...cuts];
+
+export function reserveTraceArrows(ctx, toC, icao, pl) {
+  const boxes = vectorBoxes(ctx, icao),
+    cuts = signCuts(ctx, toC, icao);
+  for (const a of handArrows(icao, toC)) boxes.push(ptsBox([a.s, a.c, a.e], 7));
   for (const {
       tr,
       clear
     }
     of mapTraces(icao))
-    for (const h of arrowHeads(toC, tr, clear ? S.rwClear : null)) boxes.push(headBox(h.x, h.y));
+    for (const h of arrowHeads(toC, tr, traceClear(cuts, clear))) boxes.push(headBox(h.x, h.y));
   boxes.forEach((b, i) => MapsRender.kit.ask(pl, {
     layer: 'points',
     rank: 'runway',
