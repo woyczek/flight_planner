@@ -11156,7 +11156,7 @@ def k2142(c):
         [t.start() for t in ts]
         [t.join() for t in ts]
         return res
-    c.eq((together(3, 'k', analyse('a', 0.1)), len(calls)), (['a'] * 3, 1), 'three at once, the same file: one analysis, three results', what='shared')
+    c.eq((together(3, 'k', analyse('a', 0.1)), len(calls), f._done), (['a'] * 3, 1, None), 'three at once, the same file: one analysis, three results, and nothing keeps the document once the last reader has taken it', what='shared')
     calls.clear()
     c.eq((f.run(lock, 1.0, 'k', analyse('b')), f.run(lock, 1.0, 'k', analyse('c')), calls, f._done), ('b', 'c', ['b', 'c'], None), 'two quiet readers one after the other: two analyses, nothing kept', what='quiet')
     calls.clear()
@@ -11180,4 +11180,29 @@ def k2142(c):
     c.ok(0.15 <= waited <= 2.0, waited, 'bounded', 'after about the bound', what='bound')
     c.eq(lock.acquire(blocking=False), True, 'the lock is free at the end', what='free')
     lock.release()
+
+@case('K2143', 'Chart pages: the document of the file of pages is SHARED between the readers that waited for the same analysis (K2141, `chart_flight`), so no reader of `aero_charts._load` writes into it: the only functions of the readers that change a subscript, an attribute or a list of a name that holds a page or the document are the builder (its own data, never the shared one) and local copies; '
+      'a new one fails here, to be checked (copy first)', 'K',
+      tags=('chart-pages', 'aerodb'), static=True, rule='Sécurisation (19 Dec 2026, reading ac8fe13662): « doc partagé = lecture seule », with a case that proves it; invented values')
+def k2143(c):
+    import ast
+    names = {'doc', 'e', 'entry', 'p', 'x', 'row', 'rows', 'page', 'pages', 'hit', 'g', 'georef', 'ent'}
+    allowed = {('aero_charts.py', f) for f in ('_review_task', 'merge', 'build', 'sized', 'status')} | {('charts_verdict.py', 'overlay_pages')}
+
+    def root(n):
+        while isinstance(n, (ast.Subscript, ast.Attribute)):
+            n = n.value
+        return n.id if isinstance(n, ast.Name) else None
+    found = set()
+    for name in ('aero_charts.py', 'aero_traces.py', 'charts_queue.py', 'charts_verdict.py'):
+        tree = ast.parse((ROOT / 'tools' / name).read_text(encoding='utf-8'))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            for n in ast.walk(fn):
+                targets = n.targets if isinstance(n, (ast.Assign, ast.Delete)) else [n.target] if isinstance(n, (ast.AugAssign, ast.AnnAssign)) else []
+                if any(isinstance(t, (ast.Subscript, ast.Attribute)) and root(t) in names for t in targets) or (
+                        isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ('append', 'update', 'pop', 'setdefault', 'sort', 'extend', 'remove', 'clear', 'insert') and root(n.func.value) in names):
+                    found.add((name, fn.name))
+    c.eq(sorted(found - allowed), [], 'no reader of the shared document writes into a page or into the document: a new writer is checked (copy first) and listed here', what='writes')
 

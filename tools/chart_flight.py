@@ -34,6 +34,9 @@ class Flight:
         try:
             done = self._done
             if done and done[0] == key and done[1] >= arrival:
+                with self._mutex:
+                    if not self._waiting:      # the last reader that waited takes the result: nothing keeps the document any more
+                        self._done = None
                 return done[2]
             self._done = None
             result = analyse()
