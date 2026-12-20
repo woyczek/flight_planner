@@ -4,6 +4,7 @@ reported as reviews; they never become permissions or silently pass as valid.
 """
 import collections,functools,math,re,threading
 import datetime as _dt
+from . import clock as route_clock      # l'horloge du calcul : chaque horaire jugé y dit quand il change d'état
 from . import fra   # SOG-0081 : import relatif
 from . import geo
 from . import rad_diagnostics
@@ -14,6 +15,7 @@ def active_during(clock,start,end):
     import datetime as dt
     match=re.fullmatch(r'(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)',clock)
     if not match:return None
+    route_clock.slack(route_clock.window_slack(match[0],(start,end)))      # le verdict tient tant qu'aucune borne de l'horaire n'est franchie
     a=int(match[1])*60+int(match[2]);b=int(match[3])*60+int(match[4])
     day=start.replace(hour=0,minute=0,second=0,microsecond=0)-dt.timedelta(days=1)
     while day<=end:
@@ -147,6 +149,8 @@ def summer_time(moment):
         return dt.datetime.combine(d-dt.timedelta(days=(d.weekday()+1)%7),dt.time(1,0))
     begin,end=last_sunday(3),last_sunday(10)
     day=dt.timedelta(hours=24)
+    marks=[x for c in (begin,end) for x in (c-day,c,c+day) if x>moment]      # la réponse change à ces instants (été, hiver, « à moins de 24 h »)
+    if marks:route_clock.slack(min(marks)-moment)
     if abs(moment-begin)<day or abs(moment-end)<day:return None
     return begin<moment<end
 
@@ -162,6 +166,8 @@ def airac_state(first,second,moment):
     import datetime as dt
     if not isinstance(moment,dt.datetime):return None
     a,b=MONTHS.index(first),MONTHS.index(second)
+    month=dt.datetime(moment.year+moment.month//12,moment.month%12+1,1)      # la réponse ne change qu'au mois suivant
+    route_clock.slack(month-moment.replace(tzinfo=None))
     span=(b-a)%12;pos=(moment.month-1-a)%12
     if span==0:return None
     if 1<=pos<=span-1:return True
@@ -199,14 +205,22 @@ def _clock_active(clock,start,end):
     seen=[one_active(x,start,end) for x in items]
     return seen[0] if seen[0] is not None and all(x==seen[0] for x in seen) else None
 
-_clock_memo=functools.lru_cache(maxsize=8192,typed=True)(_clock_active)      # une fonction pure (l'horaire, le début, la fin) : un jugement de route demande cent mille fois quelques milliers des mêmes triplets
+def _clock_judged(clock,start,end):
+    """(le verdict de _clock_active, l'horizon de ce jugement) : gardés ensemble, l'horizon est rejoué à chaque service (clock.py)."""
+    with route_clock.record() as horizon:
+        verdict=_clock_active(clock,start,end)
+    return verdict,horizon
+
+_clock_memo=functools.lru_cache(maxsize=8192,typed=True)(_clock_judged)      # une fonction pure (l'horaire, le début, la fin) : un jugement de route demande cent mille fois quelques milliers des mêmes triplets
 
 def clock_active(clock,start,end):
     """Vrai / faux si la règle est active pendant [start, end] ; None si l'horaire n'est pas lisible ou pas décidé (voir _clock_active). Les réponses sont gardées
     pour les mêmes (horaire, début, fin) : 8192 au plus, les plus anciennes oubliées. Un horaire qui n’est pas un texte, un texte de plus de MAX_CONDITION signes, ou des instants qui ne sont pas des datetime naïfs (UTC) sont jugés à chaque fois, jamais gardés."""
     if not isinstance(clock,str) or len(clock)>MAX_CONDITION or not all(type(t) is _dt.datetime and t.tzinfo is None for t in (start,end)):
         return _clock_active(clock,start,end)      # revue de Sécurisation (R3) : seuls un horaire écrit (borné AVANT le cache) et deux instants naïfs (UTC) sont gardés ; le reste est jugé à chaque fois
-    return _clock_memo(clock,start,end)
+    verdict,horizon=_clock_memo(clock,start,end)
+    route_clock.replay(horizon)      # un verdict gardé dit encore quand il change : le calcul qui le reprend le sait
+    return verdict
 
 def names(text):
     return set(re.findall(r'[A-Z][A-Z0-9_*]{1,30}',text.upper()))

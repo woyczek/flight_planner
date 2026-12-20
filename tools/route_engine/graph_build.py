@@ -6,11 +6,28 @@ import collections
 import json
 import sys
 
+from . import clock      # l'horloge du calcul : chaque graphe gardé garde aussi ce que sa construction a appris du temps
+
 KEEP=2      # les graphes gardés d'une demande à la suivante (la base et la route libre) : celui de la route de tête et celui du niveau des alternatives
 COST_ONLY=('objective','fra_preference','_fuel_model')      # les champs que seul le coût des arêtes lit (planning.edge_cost) : les changer garde la structure du graphe
 
 
-def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=False,via=(),when=None,enable_fra=True,terminal=None):
+def build(self,*args,**kwargs):
+    """Nav.routing_graph : _build, la pile des horizons de l'horloge remise si une exception passe (une construction interrompue n'en laisse
+    aucun ouvert)."""
+    frames=clock.mark()
+    try:
+        return _build(self,*args,**kwargs)
+    finally:
+        clock.restore(frames)
+
+
+def _horizons(self,name):
+    """Le dictionnaire des horizons d'un cache du Nav (même clé que le cache) ; vidé avec lui (Nav.release_graph_caches)."""
+    return self.__dict__.setdefault(name,{})
+
+
+def _build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=False,via=(),when=None,enable_fra=True,terminal=None):
     E=sys.modules[type(self).__module__]      # le module du moteur de CE Nav, lu à l'appel
     DEADLINE,SEARCH_CAP_S,interrupted,RoutingGraph,nm,planning,flight_profile,dt=E.DEADLINE,E.SEARCH_CAP_S,E.interrupted,E.RoutingGraph,E.nm,E.planning,E.flight_profile,E.dt
     terminal=terminal or {}
@@ -20,12 +37,17 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
     if not hasattr(self,'_routing_cache'):self._routing_cache=collections.OrderedDict()
     if cache_key in self._routing_cache:
         self.graph_seconds=0.0
+        clock.replay(_horizons(self,'_routing_horizons').get(cache_key))      # le graphe gardé rejoue les heures que sa construction a jugées
         return self._routing_cache[cache_key]
+    whole=clock.open_horizon()      # ce que la construction de CE graphe apprend du temps (gardé avec lui, plus bas)
     import time
     if not hasattr(self,'_routing_base'):self._routing_base=collections.OrderedDict()
     base_key=json.dumps([dep,arr,fl,radius,profile_options,allow_steps,strict,via,str(when),enable_fra,{k:v for k,v in cost_fields.items() if k not in ('_rad_avoid',)+COST_ONLY},sorted((getattr(self,'fra_floors',None) or {}).items())],sort_keys=True)      # SOG-0468 (1) : le graphe SANS les règles RAD (la construction, 1 à 3 s) ne dépend ni des interdictions ni des évitements : une reprise RAD ne le refait pas, elle n'applique que ses règles
     base=self._routing_base.get(base_key)
-    if base is not None:self._routing_base.move_to_end(base_key)      # le plus récemment servi part en dernier
+    if base is not None:
+        self._routing_base.move_to_end(base_key)      # le plus récemment servi part en dernier
+        clock.replay(_horizons(self,'_base_horizons').get(base_key))
+    else:base_horizon=clock.open_horizon()
     if base is None:
         E.halt()      # l'arrêt demandé : avant de construire un graphe
         if DEADLINE is not None and time.perf_counter()>DEADLINE:raise interrupted(round(SEARCH_CAP_S))      # SOG-0524 : plus de graphe écarté « faute de temps » (la réponse dépendait de la charge du poste) : seul le garde-fou de temps interrompt
@@ -63,12 +85,17 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
         if enable_fra and getattr(self,'fra',None) and self.fra.book:
             key=(dep,arr,fl,allow_steps,tuple(via),when.isoformat(timespec='minutes'),terminal.get('search_density','normal'))
             if key not in self._fra_graph_cache:
-                self._fra_graph_cache[key]=self.fra.graph(g,dep,arr,fl,when,via,allow_steps,terminal.get('search_density','normal'))
+                with clock.record() as horizon:
+                    self._fra_graph_cache[key]=self.fra.graph(g,dep,arr,fl,when,via,allow_steps,terminal.get('search_density','normal'))
+                _horizons(self,'_fra_graph_horizons')[key]=horizon
                 if not hasattr(self,'_fra_discards'):self._fra_discards={}
                 self._fra_discards[key]=list(self.fra.discards)
                 while len(self._fra_graph_cache)>KEEP:
                     old=next(iter(self._fra_graph_cache));self._fra_graph_cache.pop(old);self._fra_discards.pop(old,None)
-            else:self._fra_graph_cache[key]=self._fra_graph_cache.pop(key)      # le plus récemment servi part en dernier
+                    _horizons(self,'_fra_graph_horizons').pop(old,None)
+            else:
+                self._fra_graph_cache[key]=self._fra_graph_cache.pop(key)      # le plus récemment servi part en dernier
+                clock.replay(_horizons(self,'_fra_graph_horizons').get(key))
             fra_disc=list(getattr(self,'_fra_discards',{}).get(key,[]))
             g=dict(self._fra_graph_cache[key])      # chaque liste est refaite plus bas (filtre de niveau) avant tout ajout : le dictionnaire seul est copié
         if terminal.get('unable_rnav'):
@@ -149,8 +176,10 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
                 g.setdefault(waypoint,[]).append((key,edge))
                 g.setdefault(key,[]).append((waypoint,edge))
         base=(g,used_procs,a,b,restricted,capped_any,fra_disc)
+        clock.close_horizon(base_horizon)
         self._routing_base[base_key]=base
-        while len(self._routing_base)>KEEP:self._routing_base.popitem(last=False)
+        _horizons(self,'_base_horizons')[base_key]=base_horizon
+        while len(self._routing_base)>KEEP:_horizons(self,'_base_horizons').pop(self._routing_base.popitem(last=False)[0],None)
     g,used_procs,a,b,restricted,capped_any,fra_disc=base
     costed=self.__dict__.setdefault('_routing_costed',{})      # le coût des arêtes, pour CE graphe et ces champs de coût : une retouche de coût seul garde la structure
     cost_key=json.dumps([cost_fields.get(k) for k in COST_ONLY],sort_keys=True)
@@ -188,6 +217,8 @@ def build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fals
         graph.flight=dict(profile_options,departure=flight_profile.elevation(dep,self.ads[dep].get('elev')),arrival=flight_profile.elevation(arr,self.ads[arr].get('elev')),ceiling=fl*100,free_departure=not used_procs.get(dep),free_arrival=not used_procs.get(arr),strict=strict)   # SOG-0161 : sans SID (STAR) lue, la montée (la descente) du raccord est celle que la procédure ferait : supposée libre, dite « repli » par le contrôle
     self.graph_seconds=round(time.perf_counter()-built,3)
     self._graph_cost=max(getattr(self,'_graph_cost',0.0),self.graph_seconds)      # SOG-0475 : le coût d'un graphe de CE calcul (remis à 0 par plan.plan)
+    clock.close_horizon(whole)
     self._routing_cache[cache_key]=(graph,a,b)
-    if len(self._routing_cache)>1:self._routing_cache.popitem(last=False)
+    _horizons(self,'_routing_horizons')[cache_key]=whole
+    if len(self._routing_cache)>1:_horizons(self,'_routing_horizons').pop(self._routing_cache.popitem(last=False)[0],None)
     return graph,a,b

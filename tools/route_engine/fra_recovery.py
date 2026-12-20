@@ -3,6 +3,7 @@ Only physical nodes receive proposed bridges. FRA I states cannot be entered or
 left via these bridges: source E/X/A/D gateways remain mandatory.
 """
 import collections,datetime as dt,math
+from . import clock      # l'horloge du calcul : l'instant du vol, et ce que le graphe régional apprend du temps
 from . import engine,planning,geo,graph_build   # SOG-0081 : imports relatifs ; SOG-0468 (3) : geo.R_NM
 
 def project(p,a,b):
@@ -20,17 +21,20 @@ def project(p,a,b):
 
 def build(request,nav,rad,anchors,samples,required_area=None,prepare_only=False):
     if not request.get('enable_fra',True) or request.get('unable_rnav') or not nav.fra.book:return None
-    when=dt.datetime.fromisoformat(request['date'].replace('Z','+00:00'))
-    if when.tzinfo:when=when.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    when=clock.now()      # l'instant du vol, lu à l'horloge du calcul (route_engine/clock.py)
     dep,arr=request['dep'],request['arr'];fl=int(request['fl']);via=engine.via_points(request)
     cache_key=engine.json.dumps([dep,arr,fl,via,when.isoformat(),samples,{k:request.get(k) for k in ['objective','fra_preference','speed_kt','climb_fpm','descent_fpm','_fuel_model']}],sort_keys=True)
     if not hasattr(nav,'_fra_recovery_graph_cache'):nav._fra_recovery_graph_cache={}
     if cache_key not in nav._fra_recovery_graph_cache:
         last=next(reversed(nav._fra_graph_cache),None)      # le graphe de route libre le plus récemment servi, LUI seul : celui que le moteur gardait quand il n'en gardait qu'un (graph_build.KEEP)
         cached=nav._fra_graph_cache[last] if last is not None and last[:5]==(dep,arr,fl,True,tuple(via)) and last[5]==when.isoformat(timespec='minutes') else None
+        recovery=clock.open_horizon()      # ce que CE graphe régional apprend du temps, gardé avec lui (clock.py) ; refermé plus bas
+        if cached is not None:clock.replay(graph_build._horizons(nav,'_fra_graph_horizons').get(last))
         if cached is None:
-            cached=nav.fra.graph(nav.graph(None),dep,arr,fl,when,via,True)
+            with clock.record() as horizon:
+                cached=nav.fra.graph(nav.graph(None),dep,arr,fl,when,via,True)
             nav._fra_graph_cache[(dep,arr,fl,True,tuple(via),when.isoformat(timespec='minutes'),'normal')]=cached
+            graph_build._horizons(nav,'_fra_graph_horizons')[(dep,arr,fl,True,tuple(via),when.isoformat(timespec='minutes'),'normal')]=horizon
             while len(nav._fra_graph_cache)>graph_build.KEEP:nav._fra_graph_cache.pop(next(iter(nav._fra_graph_cache)))
         source=cached
         # Limit the regional graph to a corridor around every imposed portion.
@@ -92,9 +96,13 @@ def build(request,nav,rad,anchors,samples,required_area=None,prepare_only=False)
             g[u]=[(v,dict(e,_cost=planning.edge_cost(e,request)*(4 if e.get('kind')=='DCT_PROPOSAL' else 1))) for v,e in es if nav.nodes[u]['id'] not in points and nav.nodes[v]['id'] not in points and (e['route'],nav.nodes[u]['id'],nav.nodes[v]['id']) not in segments]
         options=engine.profile_options(request)
         g.flight=dict(options,departure=engine.flight_profile.elevation(dep,nav.ads[dep].get('elev')),arrival=engine.flight_profile.elevation(arr,nav.ads[arr].get('elev')),ceiling=fl*100)
+        clock.close_horizon(recovery)
         nav._fra_recovery_graph_cache={cache_key:g}
+        nav._fra_recovery_horizons={cache_key:recovery}
         nav._fra_graph_cache.clear()
+        graph_build._horizons(nav,'_fra_graph_horizons').clear()
         del source,cached
+    else:clock.replay(getattr(nav,'_fra_recovery_horizons',{}).get(cache_key))      # le graphe régional gardé rejoue les heures jugées à sa construction
     prepared=nav._fra_recovery_graph_cache[cache_key]
     g=engine.RoutingGraph(prepared);g.flight=prepared.flight;g.required_fra_area=required_area
     if prepare_only:return g
@@ -193,8 +201,7 @@ def windowed(request,nav,rad,anchors,base_path):
 def upper_regions(request,nav,anchors,exclude=()):
     """Dedicated upper FRA regions close to the imposed great-circle corridor."""
     from . import fra   # SOG-0081 : import relatif
-    when=dt.datetime.fromisoformat(request['date'].replace('Z','+00:00'))
-    if when.tzinfo:when=when.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    when=clock.now()      # l'instant du vol, lu à l'horloge du calcul (route_engine/clock.py)
     fl=int(request['fl']);groups=collections.defaultdict(lambda:{'E':[],'X':[]})
     for record in nav.fra.records:
         if record['area'] in exclude or record['lower'] is None or record['lower']<30000 or not nav.fra.eligible(record,fl,when):continue

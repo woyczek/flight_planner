@@ -77,21 +77,21 @@ def compute(job, args, ctx):
     if args.get('action') == 'parity':      # SOG-0908 b : aucune recherche, aucun graphe, ni cache ni relecture NAT : le contexte (gardé) et le tableau des niveaux de la France
         return _parity(job, args, ctx)
     info, req = _nat_before(args, data, ctx)      # SOG-0394 lot C : la source des routes NAT est relue AVANT la réponse (et avant la clé du cache : l'empreinte change à l'écriture) quand rien ne couvre le passage du vol
-    k = sig = None
+    asked = sig = None
     if not regen_jobs.merge_pending(ctx):
         book, no_rad = _book(rad_file)      # sans livre RAD : un calcul NON contrôlé, gardé sous une autre clé (un livre importé ensuite ne le sert jamais)
         try:
-            k, sig = RC.key({**args, 'noRad': True} if no_rad else args), RC.signature(data, book, fra_file if os.path.isfile(fra_file) else None)
+            asked, sig = ({**args, 'noRad': True} if no_rad else args), RC.signature(data, book, fra_file if os.path.isfile(fra_file) else None)
         except (OSError, ValueError, TypeError):
-            k = sig = None
-    if k:
-        hit = RC.load(data, k, sig)
+            asked = sig = None
+    if sig:
+        hit = RC.lookup(data, asked, sig)      # l'entrée à fenêtre du départ demandé, sinon celle de la demande entière (results_cache.py)
         if hit:
             job.step('route : résultat gardé', 1, 1, 'cache')
             return _nat_attach({**hit[0], 'cache': {'hit': True, **hit[1]}}, info, req, data)
     res = _compute_fresh(job, args, ctx)
-    if k and isinstance(res, dict) and res.get('ok') is True:
-        meta = RC.store(data, k, sig, res)
+    if sig and isinstance(res, dict) and res.get('ok') is True:
+        meta = RC.keep(data, asked, sig, res)
         if meta:
             res = {**res, 'cache': {'hit': False, **meta}}
     return _nat_attach(res, info, req, data)

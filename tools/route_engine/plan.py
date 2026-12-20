@@ -16,7 +16,7 @@ import time
 import json
 import threading
 
-from . import base_stamp, collector, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, rad_geometry, recovery, view
+from . import base_stamp, clock, collector, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, rad_geometry, recovery, view
 
 FIELDS = {
     'proposals': bool, 'sections': bool, 'fl_basis': str, 'dep': str, 'arr': str, 'route': str, 'via': (list, str), 'fl': int, 'date': str, 'mode': str, 'radius': (int, float), 'dep_runway': str, 'arr_runway': str,
@@ -93,8 +93,19 @@ def check_request(request):
 
 
 def nav_time(request):
+    """L'instant que la demande donne (datetime naïf UTC). Hors d'un calcul seulement (nat_refresh) : dans un calcul, clock.now()."""
     value = dt.datetime.fromisoformat(request['date'].replace('Z', '+00:00'))
     return value.astimezone(dt.timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
+def request_instant(request):
+    """(l'instant du vol, datetime naïf UTC ; vrai si la demande donne une heure) : sans heure, minuit de sa date ; sans date, minuit
+    du jour (SOG-0532 (7)). L'horloge d'un calcul (clock.computing) part de là."""
+    text = str(request.get('date') or engine.today())
+    value = dt.datetime.fromisoformat(text.replace('Z', '+00:00'))
+    if value.tzinfo:
+        value = value.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return value, len(text) > 10
 
 
 # SOG-0296 : le contexte chargé (la base, le moteur initialisé, le RAD) est GARDÉ d'un calcul à l'autre : relire 507 fichiers JSON et refaire l'init prenait ~1,7 s à chaque demande. Ce qui le garde valable : l'EMPREINTE
@@ -155,10 +166,8 @@ def drop_contexts():
 
 def context(request, root):
     """Les données de navigation et le RAD de la date, GARDÉS d'un calcul à l'autre tant que l'empreinte de leurs fichiers ne change pas (voir plus haut, SOG-0296) ; refaits sinon."""
-    date = dt.datetime.fromisoformat(str(request.get('date') or engine.today()).replace('Z', '+00:00'))      # SOG-0532 (7) : sans date, celle du jour
-    if date.tzinfo:
-        date = date.astimezone(dt.timezone.utc)
-    date = date.date()
+    # le jour du calcul, lu à l'horloge ; hors d'un calcul (la parité), le jour de la demande, sinon celui du jour (SOG-0532 (7))
+    date = (clock.now() if clock.current() else request_instant(request)[0]).date()
     now = time.monotonic()
     for k in [k for k, v in _CONTEXTS.items() if now - v['at'] > IDLE_S]:
         del _CONTEXTS[k]
@@ -169,11 +178,13 @@ def context(request, root):
         hit['at'] = now
         _CONTEXTS.move_to_end(key)
         CONTEXT_STATS['reused'] += 1
+        clock.replay(hit.get('horizon'))      # ce que sa construction a appris du temps vaut pour ce calcul aussi
         return hit['nav'], hit['rad']
     _CONTEXTS.pop(key, None)          # l'ancien (empreinte changée) part avant que le neuf soit construit : jamais deux Nav pour la même clé en mémoire
-    nav, rad = engine.Nav(root, date), engine.Rad(date)
+    with clock.record() as horizon:
+        nav, rad = engine.Nav(root, date), engine.Rad(date)
     CONTEXT_STATS['built'] += 1
-    _CONTEXTS[key] = {'sig': sig, 'nav': nav, 'rad': rad, 'at': now}
+    _CONTEXTS[key] = {'sig': sig, 'nav': nav, 'rad': rad, 'at': now, 'horizon': horizon}
     while len(_CONTEXTS) > MAX_CONTEXTS:
         _CONTEXTS.popitem(last=False)
     return nav, rad
@@ -200,7 +211,7 @@ def budgets(request, ocean):
 def depart_of(request, now=None):
     """(l'instant de départ UTC sans fuseau, 'request') : l'heure que la demande DONNE ; (None, 'none') quand elle n'en donne pas (une date seule, « 2026-11-16 ») : on ne suppose RIEN (décision de l'ergonomie, 16 nov. : la règle du 13/11, « même si on n'a pas la bonne nat, on essaie tout de même de les utiliser »), la validité horaire des routes NAT n'est alors pas vérifiée et la réponse le dit (`sections.depart`) ; `now` n'est plus utilisé (gardé pour les appelants)."""
     if len(str(request.get('date', ''))) > 10:
-        return nav_time(request), 'request'
+        return (clock.now() if clock.current() else nav_time(request)), 'request'
     return None, 'none'
 
 
@@ -542,7 +553,7 @@ def plan(request, root):
                 forced = dict(request, require_fra=True, enable_fra=True)
                 try:
                     check_budget()
-                    route, path = nav.generate(dep, arr, fl, radius, blocks, options, True, mandatory, nav_time(request), True, forced)
+                    route, path = nav.generate(dep, arr, fl, radius, blocks, options, True, mandatory, clock.now(), True, forced)
                     consider(route, fl, 'adapt', path, forced)
                 except ValueError as e:
                     failures.append('Recherche FRA imposée : ' + str(e))
@@ -552,7 +563,7 @@ def plan(request, root):
                         break
                     try:
                         check_budget()
-                        route, path = nav.generate(dep, arr, level, radius, rad.blocks(dep, arr, None), options, allow_steps=True, via=mandatory, when=nav_time(request), enable_fra=request.get('enable_fra', True), terminal=request)
+                        route, path = nav.generate(dep, arr, level, radius, rad.blocks(dep, arr, None), options, allow_steps=True, via=mandatory, when=clock.now(), enable_fra=request.get('enable_fra', True), terminal=request)
                         consider(route, level, 'adapt', path)
                     except ValueError as e:
                         failures.append(f'FL{level}: ' + str(e))
@@ -562,13 +573,13 @@ def plan(request, root):
             if allow_levels and level_ok and len(alternatives) < 3 and (rejected or request.get('mode') == 'validate'):
                 try:
                     check_budget()
-                    route, path = nav.generate(dep, arr, fl, radius, blocks, options, True, mandatory, nav_time(request), request.get('enable_fra', True), request)
+                    route, path = nav.generate(dep, arr, fl, radius, blocks, options, True, mandatory, clock.now(), request.get('enable_fra', True), request)
                     consider(route, fl, 'adapt', path)
                 except ValueError as e:
                     failures.append(str(e))
             if len(alternatives) < 3 and (level_ok or primary.get('ok')):      # une route trouvée avec une ERREUR a des variantes par pénalisation de liens ; sans route (et sans affaire de niveau) elles ne peuvent rien
                 try:
-                    routes = nav.alternate_routes(dep, arr, fl, radius, blocks, count=4, profile_options=options, allow_steps=bool(allow_levels), via=mandatory, when=nav_time(request), enable_fra=request.get('enable_fra', True), terminal=request, return_paths=True)
+                    routes = nav.alternate_routes(dep, arr, fl, radius, blocks, count=4, profile_options=options, allow_steps=bool(allow_levels), via=mandatory, when=clock.now(), enable_fra=request.get('enable_fra', True), terminal=request, return_paths=True)
                     for route, path in routes:
                         consider(route, fl, 'adapt' if allow_levels else 'natural', path)
                         if len(alternatives) == 3:
@@ -583,7 +594,7 @@ def plan(request, root):
                     found = False
                     try:
                         check_budget()
-                        route, path = nav.generate(dep, arr, level, radius, rad.blocks(dep, arr, None), options, allow_steps=True, via=mandatory, when=nav_time(request), enable_fra=request.get('enable_fra', True), terminal=request)
+                        route, path = nav.generate(dep, arr, level, radius, rad.blocks(dep, arr, None), options, allow_steps=True, via=mandatory, when=clock.now(), enable_fra=request.get('enable_fra', True), terminal=request)
                         found = True
                         consider(route, level, 'adapt', path)
                     except ValueError as e:
@@ -664,6 +675,16 @@ def _bound_one(r):
     return r
 
 
+def with_window(res, c):
+    """Le résultat, avec `window: { from, until }` (ISO UTC) quand le calcul sait dire sa fenêtre : le même résultat pour tout départ dans
+    [from, until[ (route_engine/clock.py) ; sans fenêtre (inconnue, ou nulle), rien n'est ajouté et le cache garde la minute."""
+    end = c.until()
+    if end is None or end - c.instant < dt.timedelta(minutes=1):
+        return res
+    iso = lambda t: t.strftime('%Y-%m-%dT%H:%M:%SZ')
+    return dict(res, window={'from': iso(c.instant), 'until': iso(end)})
+
+
 def bound_result(res):
     """Le plan, borné : trois alternatives au plus, segments, remarques et essais plafonnés."""
     out = dict(res)
@@ -724,7 +745,12 @@ def compute(request, data, rad_file, fra_file, stop=None):
             COLLECTOR.pause()      # le ramasse-miettes des cycles en pause le temps du calcul ; son passage vient après la réponse (route_engine/collector.py)
             outer_stop, engine.STOP = engine.STOP, stop if stop is not None else engine.STOP      # sous le verrou : l'arrêt de CETTE demande (un appel imbriqué sans `stop` garde celui de son appelant)
             try:
-                return bound_result(plan(request, data))
+                instant, timed = request_instant(request)
+                with clock.computing(instant) as c:
+                    if not timed:
+                        clock.unknown("la demande ne donne pas d'heure")
+                    clock.until(instant.date() + dt.timedelta(days=1))      # les lectures au jour (cycle, RAD, procédures) : le jour suivant
+                    return with_window(bound_result(plan(request, data)), c)
             finally:
                 engine.STOP = outer_stop
                 COLLECTOR.resume_later()

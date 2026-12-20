@@ -9,6 +9,7 @@ from . import planning
 from . import rad_flight
 from . import nav_data
 from . import nat_layer     # SOG-0263
+from . import clock       # l'horloge du calcul : l'instant du vol et la fenêtre de son résultat
 from . import graph_build   # Nav.routing_graph : la construction du graphe d'une demande
 from . import rust_core     # le cœur Rust (tools/route_core) : la boucle des routes de rechange, quand le module est compilé sur le poste ; sinon Python, la référence
 from . import geo, airway_permissions, rad_geometry     # SOG-0468 (3) : la formule du grand cercle, une fois
@@ -311,7 +312,7 @@ class Nav:
         return key in incident
 
     def release_graph_caches(self):
-        for name in ['_fra_graph_cache','_fra_discards','_routing_cache','_routing_base','_routing_costed','_fra_recovery_graph_cache','_turn_cache']:
+        for name in ['_fra_graph_cache','_fra_discards','_routing_cache','_routing_base','_routing_costed','_fra_recovery_graph_cache','_turn_cache','_fra_graph_horizons','_base_horizons','_routing_horizons','_fra_recovery_horizons']:
             cache=getattr(self,name,None)
             if cache is not None:cache.clear()
         if getattr(self,'fra',None):self.fra.release()      # SOG-0587 : les voisins de route libre du clic
@@ -948,9 +949,12 @@ def assess(request,_nav=None,_rad=None,_path=None):
     dep=str(request.get('dep','')).strip().upper(); arr=str(request.get('arr','')).strip().upper()
     for ad in [dep,arr]:
         if not re.fullmatch(r'[A-Z0-9]{3,4}|[A-Z]{2}\d{3}',ad,re.A): raise ValueError('Code aérodrome invalide : '+ad)      # SOG-0466 lot 2 : ou le code de liste d'une hélistation (« LF418 »)
-    when=dt.datetime.fromisoformat(str(request.get('date') or today()).replace('Z','+00:00'))      # SOG-0532 (7) : sans date, celle du jour
-    # UI and CLI inputs are UTC. Offset-aware ISO requests are normalized to UTC.
-    if when.tzinfo: when=when.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    # l'instant du vol, lu à l'horloge du calcul (route_engine/clock.py) ; hors d'un calcul, la date de la demande (SOG-0532 (7) : sans date, celle du jour)
+    if clock.current():when=clock.now()
+    else:
+        when=dt.datetime.fromisoformat(str(request.get('date') or today()).replace('Z','+00:00'))
+        # UI and CLI inputs are UTC. Offset-aware ISO requests are normalized to UTC.
+        if when.tzinfo: when=when.astimezone(dt.timezone.utc).replace(tzinfo=None)
     fl=int(request.get('fl',180))
     if fl<10 or fl>660: raise ValueError('Le niveau doit être compris entre FL010 et FL660.')
     options=profile_options(request); mandatory=via_points(request)

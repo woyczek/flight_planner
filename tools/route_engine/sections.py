@@ -13,6 +13,7 @@ import datetime
 import math
 import time
 
+from . import clock      # l'horloge du calcul (route_engine/clock.py)
 from . import engine, free_route, nat_layer
 
 EUROPE_NEED = 3      # SOG-0412 (le temps) : la recherche d'Europe vers les entrées des routes NAT s'arrête dès que EUROPE_NEED entrées sont atteintes (les moins chères d'abord : elles sortent de la file dans l'ordre de leur coût) ; les autres ne sont cherchées que si aucune des trois n'a donné de route valable ni de chaîne (EIDW → KJFK : 15 020 états, 7 s, pour les six entrées ; 738 états, 0,05 s, pour trois : la même route)
@@ -167,6 +168,8 @@ def _solve(nav, g, start, end):
             rejected[tid] = ('network', f"route NAT {lab(tid)} : ni son entrée ni sa sortie ne se relie au réseau haut à ce niveau")
     info = {'candidates': [], 'tried': [], 'chosen': None, 'sections': [], 'rejected': [], 'depart': ({'time': hour.strftime('%Y-%m-%dT%H:%MZ'), 'basis': depart[1]} if hour else {'time': None, 'basis': 'none', 'text': 'heure de départ non donnée : validité horaire des routes NAT non vérifiée'} if depart else None)}
     nav.sections_info = info
+    if hour:
+        clock.unknown('vol par sections : la réponse écrit l\'heure de départ et les heures de passage')      # jamais servie pour une autre minute
     # SOG-0354 L5 (4) défaut 2 : un autre NIVEAU peut-il changer la réponse ? Seulement si une track écartée POUR LE NIVEAU serait valable (sens, heure au passage de son entrée) à l'un des niveaux qu'elle propose ; sinon la reprise à un niveau plus bas refait la même recherche pour rien (plan.level_matters)
     recoverable = []
     for tid, (code, _text) in sorted(rejected.items()):
