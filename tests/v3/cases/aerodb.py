@@ -34989,3 +34989,28 @@ def k2203(c):
     c.eq(('chart' in r['olzom20'][0], r['olzom20'][0]['url'].endswith('OLZOM_MONOT_DORDI.pdf')), (False, True), 'a SID whose chart is designated: no `chart` field', what='sid')
     c.eq((r['okasi20'][0]['url'], r['okasi20'][0].get('chart'), r['okasi20'][1]), (data, False, data), 'the chart is not designated (the SOUTH_INSTR charts do not say which SID they carry): the DATA page, said `chart: false`; without detail the address alone, as before', what='fallback')
     c.eq(('chart' in r['rwy'][0], r['unknown']), (False, [None]), 'the runway chart carries no such field; an unknown procedure is still null', what='others')
+
+
+@case('K2208', 'AeroDB.status().outdated: the publication of the cycle in force is missing (the most recent published cycle, over ALL the zones, is older than the cycle in force); false when it is there or published ahead; null when no list is known '
+      '(never « up to date » by default); the rule is ONE function of the frame, `AeroAirac.outdated` (the ergonomist, 21 Dec 2026: the « behind » rule lives in the frame, Carburant and Données consume it)',
+      'K', tags=('aerodb',),
+      rule='The ergonomist, 21 Dec 2026 (the sentence « cycle not yet published » of Carburant waits for this field); frame/aerodb/SPEC § status')
+def k2208(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-12-21T12:00:00Z');      // the cycle in force: 2026-11-26; the next, 2026-12-24
+      const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, now: () => day });
+      const zone = (z, ...cycles) => Object.fromEntries(cycles.map(d => [`sia/base/${z}/${d}.json`, { zone: z }]));
+      const ask = async files => (await mk(files).status()).outdated;
+      return {
+        behind: await ask({ ...zone('fr', '2026-10-29'), ...zone('be', '2026-10-01') }),
+        there: await ask({ ...zone('fr', '2026-10-29', '2026-11-26') }),
+        mixed: await ask({ ...zone('fr', '2026-10-29'), ...zone('be', '2026-11-26') }),
+        ahead: await ask({ ...zone('fr', '2026-12-24') }),
+        none: await ask({}),
+        whole: await (async () => { const s = await mk({ ...zone('fr', '2026-11-26'), 'sia/base/be/2026-10-29/meta.json': {} }).status(); return [s.published, s.source, s.missing, s.cycle]; })(),
+        rule: [AeroAirac.outdated(['2026-10-29'], day), AeroAirac.outdated([], day), AeroAirac.outdated(['no', null], day), AeroAirac.outdated(['2026-11-26'], day)]
+      };
+    }""")
+    c.eq(r, {'behind': True, 'there': False, 'mixed': False, 'ahead': False, 'none': None, 'whole': [{'fr': '2026-11-26', 'be': '2026-10-29'}, 'list', [], None], 'rule': [True, None, None, False]},
+         'the most recent published cycle over all the zones decides: older than the one in force → true; there or ahead → false; no list → null (red before: status() had no `outdated`), and the fields that were already there are unchanged', what='outdated')

@@ -299,6 +299,8 @@ RULES = [
     ('tools/route_engine/airway_permissions.py', ['K1026', 'K1028', 'K1213', 'K1214', 'K1218'], 'The published bounds of a leg and the code of the reason for a level outside them (SOG-0770, SOG-0779)'),
     ('tools/route_engine/procedures.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324'], 'The SID and STAR read by the route engine; a constraint that cannot be read makes the procedure incomplete'),
     ('frame/aerodb/chart_pages.js', ['K1677', 'K1576', 'K1577'], 'SOG-0917 lot 2: circuitText, the circuit written in an AD 4 sheet, revalidated by the page.'),
+    ('frame/aerodb/aerodb.js', ['K2208'], 'status().outdated: the publication of the cycle in force is missing (most recent published cycle over all the zones older than the cycle in force); null when unknown'),
+    ('frame/aerodb/airac.js', ['K2208'], 'AeroAirac.outdated: the one rule of the frame for « the publication of the cycle in force is missing »'),
     ('frame/aerodb/aerodb.js', ['K1677'], 'SOG-0917 lot 2: AeroDB.circuitText.'),
     ('tools/check_reader.py', ['K1679', 'K1680', 'K1681', 'K1682'], 'The guard of the readers played by a command (the module of an author is an untrusted document).'),
     ('tests/v3/cases/aip_check_reader.py', ['K1679', 'K1680', 'K1681', 'K1682'], 'The guard of the readers played by a command.'),

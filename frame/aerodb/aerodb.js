@@ -2270,7 +2270,9 @@
       },
       /** État : zones publiées et leur cycle (null : inconnues), source de la liste (list, index, none), zones ouvertes et
        *  leur format, zones sans fichier, cycle le plus récent ouvert. */
-      status: () => heldDo(H => H.status(lent(), missing, pickCycle)),
+      // `AeroAirac.outdated` : LA règle du cadre « la publication du cycle en vigueur manque » (Carburant et Données la lisent par `outdated`, aucun n'écrit la sienne)
+      status: () => loadOwn('airac.js', 'AeroAirac').then(A => heldDo(H => H.status(lent(), missing, pickCycle, dates => A.outdated(
+        dates, now())))),
       /** Zones ouvertes pour l'emprise de q. */
       ready: async (q = {}) => {
         const b = boxOf(q);

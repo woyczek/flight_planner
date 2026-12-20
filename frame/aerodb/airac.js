@@ -65,8 +65,14 @@
       past = list.filter(d => d <= today);
     return past.length ? past[past.length - 1] : list[0] || null;
   }
+  /** Le plus récent des cycles publiés est-il antérieur au cycle en vigueur ? (« la publication manque pour le cycle du jour ») : true | false ; null quand aucune date lisible n'est publiée (inconnu : jamais « à jour » par défaut). */
+  function outdated(dates, when = Date.now()) {
+    const list = [].concat(dates || []).filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    return list.length ? list[list.length - 1] < iso(startOf(when)) : null;
+  }
   const api = {
     cycleOf,
+    outdated,
     cycleDate,
     idOf,
     next,

@@ -154,14 +154,16 @@
   };
 
   /** L'état de la base (status() d'aerodb.js, sorti ici pour son plafond de taille) : les zones publiées et leur cycle, la source de la liste, les zones ouvertes et leur format, les zones sans fichier, le cycle le plus
-   *  récent ouvert. `pickCycle` est le choix du cycle à lire qu'aerodb.js tient. */
-  const status = async (c, missing, pickCycle) => {
+   *  récent ouvert. `pickCycle` est le choix du cycle à lire qu'aerodb.js tient, `outdated` la règle du cadre (airac.js) sur une liste de cycles. */
+  const status = async (c, missing, pickCycle, outdated) => {
     const {
       published,
       loaded
     } = use(c), pub = await published();
     return {
       published: pub.zones ? Object.fromEntries(Object.entries(pub.zones).map(([k, e]) => [k, pickCycle(e.cycles)])) : null,
+      // la publication du cycle en vigueur manque-t-elle (le plus récent des cycles publiés de TOUTES les zones est plus ancien) ; null : inconnu (liste absente ou vide)
+      outdated: pub.zones ? outdated(Object.values(pub.zones).flatMap(e => e.cycles)) : null,
       source: pub.source,
       loaded: Object.fromEntries([...loaded.values()].map(z => [z.id, `${z.cycle}${z.split ? '' : ' (whole)'}`])),
       missing: [...missing],
