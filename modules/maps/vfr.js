@@ -52,6 +52,7 @@ import {
   handArrows,
   circuitVerdict,
   circuitLine,
+  circuitSlotLine,
   tracesOf,
   foundOf,
   circuitWaiting
@@ -78,6 +79,10 @@ import {
 // marqués « à vérifier », jamais un itinéraire publié ni un sens de parcours.
 // séquences et tracés tirés des VAC (les points de report : MapsRender.vrpColor), couleur de la palette de la Carte
 const vfrCol = () => MapsRender.palette(!!S.theme?.dark).vfr;
+/** Le délai de la place réservée de la ligne du tour de piste (circSlot), compté depuis qu'elle paraît (la borne d'1 s de la fiche passée) : une lecture qui n'a pas répondu
+ *  n'est plus attendue, la place dit son état (LFRS, l'ergonome, 20 déc. 2026 : « passé le délai… Jamais rien »). Les lectures de LFRS répondent en 518 à 567 ms
+ *  (Optimisation, 19 déc. 2026) : 4 s de plus, c'est un lanceur muet, pas un poste lent. */
+const CIRC_SLOT_MS = 4000;
 /** Le rayon d'un toucher sur un terrain : 22 px, une zone de 44 px de large (une cible de doigt), à tout zoom (SOG-0310). */
 export const TAP_R = 22;
 /** Terrain dessiné sous (x, y), à 22 px près (une cible de doigt) ; null sinon. */
@@ -414,7 +419,9 @@ export function pinAd(a, focus = null) {
   if (S.consult && S.consult.icao !== a.icao)
     consultClear(); // la procédure consultée vit avec la fiche de SON terrain : un autre épinglé la retire
   S.vfrPin = a.icao;
-  S.circSlot = null; // un geste : la place réservée de la ligne du tour de piste (un poste lent) ne vaut plus
+  S.circSlot = null; // un geste : la place réservée de la ligne du tour de piste (un poste lent) ne vaut plus, ni son délai
+  S.circLate = null;
+  clearTimeout(S.circSlotT);
   S.vfrCard = {
     name: a.name || '',
     lat: +a.lat,
@@ -573,10 +580,21 @@ function showAdCard(icao) {
   // SOG-0917 (l'ergonome, 11 déc.) : la ligne du tour de piste vit dans le bloc du terrain (elle se nomme elle-même en gras), pas sous « Points de report VFR » : un tour de piste n'en est pas un
   // un poste lent : une lecture du tour de piste encore attendue quand le corps se peint (la borne passée), sa place est réservée — deux lignes, vides — jusqu'au prochain
   // geste ; la ligne s'y écrit à sa réponse, sans rien pousser (une ligne « non lu » peinte puis retirée faisait remonter le corps : la règle du relais, rien ne bouge sans un geste)
-  const waitC = circuitWaiting(icao);
-  if (waitC) S.circSlot = icao;
+  // La place ne reste jamais vide sans un mot (LFRS, l'ergonome, 20 déc. 2026 : « un refus muet, interdit ») : chaque réponse attendue relit la fiche (circuits.js cardAnswered) ;
+  // une lecture muette n'est plus attendue passé CIRC_SLOT_MS — la ligne s'écrit avec ce qui a répondu ; une ligne qui ne dit rien laisse la phrase de circuitSlotLine
+  const waitC = circuitWaiting(icao) && S.circLate !== icao;
+  if (waitC && S.circSlot !== icao) {
+    S.circSlot = icao;
+    const me = S;
+    clearTimeout(S.circSlotT);
+    S.circSlotT = setTimeout(() => {
+      if (S !== me || S.circSlot !== icao) return;
+      S.circLate = icao;
+      refreshAdCard();
+    }, CIRC_SLOT_MS);
+  }
   const cl = waitC ? '' : circuitLine(icao, v),
-    circ = S.circSlot === icao ? `<div class="mp-vfr-circslot" data-circuit-slot>${cl}</div>` : cl;
+    circ = S.circSlot === icao ? `<div class="mp-vfr-circslot" data-circuit-slot>${cl || (waitC ? '' : circuitSlotLine(icao))}</div>` : cl;
   body = cardHtml(icao) + circ + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);

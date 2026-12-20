@@ -121,11 +121,16 @@ export function loadTraces(icao) {
     m.set(icao, t);
     // même sans tracé relu : le dessin suivant demande les tracés trouvés (SOG-0957 ; avant, ils attendaient qu'on touche la Carte)
     schedule();
-    // la fiche épinglée se relit quand un tracé arrive, ou quand sa ligne du tour de piste attendait cette réponse (sa place réservée, circSlot) : sans tracé, rien
-    // d'autre ne la relisait et la ligne restait vide (D396, la noreg du 19/12)
-    if (!t.items.length && S.circSlot !== icao) return;
-    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    cardAnswered(icao, me, t.items.length > 0); // D396, la noreg du 19/12 : sans tracé, la place réservée restait vide
   });
+}
+/** Une lecture du tour de piste d'`icao` a répondu (`me` : l'état de SA demande) : la fiche épinglée se relit quand la réponse la change (`changed`), ET, quelle que soit la
+ *  réponse, quand sa ligne du tour de piste l'attendait dans sa place réservée (circSlot, un poste lent) — une réponse qui ne change rien n'en relisait aucune, et la
+ *  dernière arrivée laissait la place vide sans un mot (LFRS, 20 déc. 2026 : les circuits `not-read`, les tracés trouvés `none` ; l'ergonome : « un refus muet, interdit »).
+ *  UNE règle pour toutes les lectures que circuitLine demande (tracés relus et trouvés, mains, tour écrit, état des cartes, seuils, VAC du poste). */
+function cardAnswered(icao, me, changed) {
+  if (S !== me || S.vfrPin !== icao || !changed && S.circSlot !== icao) return;
+  import('./vfr.js').then(v => S === me && v.refreshAdCard());
 }
 const TXT_REFS = {
     agl: 'AGL',
@@ -190,7 +195,7 @@ export function loadCircuitText(icao) {
     if (S !== me || S.circuitTexts !== m) return;
     const t = circuitTextSanitize(r, icao);
     m.set(icao, t);
-    if (t && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    cardAnswered(icao, me, !!t);
   });
 }
 const circuitTextOf = icao => {
@@ -351,11 +356,12 @@ function loadFound(icao) {
     if (f.state === 'busy') setTimeout(() => {
       if (S !== me || S.found !== m || m.get(icao) !== f) return;
       schedule();
-      if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());
+      cardAnswered(icao, me, true);
     }, VAC_RETRY_MS + 50);
-    if (!f.items.length && !foundCause(icao)) return; // une cause se dit à la fiche : elle est rafraîchie comme pour des tracés
+    if (!f.items.length && !foundCause(icao)) return void cardAnswered(icao, me,
+      false); // une cause se dit à la fiche : elle est rafraîchie comme pour des tracés
     schedule();
-    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    cardAnswered(icao, me, true);
   });
 }
 /** SOG-0957 (l'ergonome, 18 déc. 2026 : « un tracé qui ne vient pas doit dire pourquoi ») : la cause d'un terrain dont la lecture des tracés trouvés n'a RIEN donné, la
@@ -507,9 +513,12 @@ function loadVacCircuits(icao) {
     if (S.vacCirc !== m) return;
     const v = vacCircuitsSanitize(r);
     m.set(icao, v);
-    if (!v) return void at.set(icao, performance.now());
+    if (!v) {
+      at.set(icao, performance.now());
+      return void cardAnswered(icao, me, false); // pas lue (LFRS : `not-read`) : la place réservée dit « non lu »
+    }
     schedule();
-    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    cardAnswered(icao, me, true);
   });
 }
 /** Les pistes d'UN terrain (aerodb.runways) : [{ id (sans « RW »), lat, lon (le seuil, null sans lui) }] ; une lecture par montage, la Carte redessinée et la fiche rafraîchie à
@@ -538,9 +547,9 @@ function loadRunways(icao) {
       });
     }
     m.set(icao, out);
-    if (!out.length) return;
+    if (!out.length) return void cardAnswered(icao, me, false);
     schedule();
-    if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    cardAnswered(icao, me, true);
   });
 }
 const rwysOf = icao => {
@@ -569,7 +578,7 @@ function loadChartState(icao) {
       none: c?.verdict === 'none'
     };
     m.set(icao, v);
-    if (v.none && S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());
+    cardAnswered(icao, me, v.none);
   });
 }
 /** LFRN (l'ergonome, 19 déc. 2026 : « jamais rien », une ligne qui dit ce qui manque et le geste) : la VAC d'UN terrain sur CE poste, pour la ligne du tour de piste quand
@@ -604,7 +613,7 @@ function loadVacDoc(icao) {
         reason: aside ? 'refused-data' : typeof row?.reason === 'string' ? row.reason : '',
         pdf
       });
-      if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());
+      cardAnswered(icao, me, true);
     });
   }
   const d = S.vacDoc.get(icao);
@@ -998,6 +1007,12 @@ function readLines(items) {
 export function circuitLine(icao, vac) {
   // SOG-0957 : les tracés trouvés non dessinés disent pourquoi, sous les lignes du tour de piste (seulement sans tracé relu : la lecture n'est faite que dans ce cas)
   return circuitLines(icao, vac) + foundCauseLine(icao);
+}
+/** La place réservée de la ligne du tour de piste (vfr.js circSlot) quand sa ligne ne dit rien — ses lectures muettes passé leur délai, ou des réponses qui ne disent rien :
+ *  la phrase existante « Tour de piste non lu pour ce terrain. Consultez la VAC. », la fin en lien sur la VAC quand son adresse est connue. Jamais une place vide (l'ergonome,
+ *  20 déc. 2026 : « passé le délai, la place dit son état par une phrase existante… Jamais rien »). */
+export function circuitSlotLine(icao) {
+  return vacOpenLine(TX.circuitUnread, 'unread', loadVacDoc(icao)?.url || '', icao);
 }
 
 function circuitLines(icao, vac) {

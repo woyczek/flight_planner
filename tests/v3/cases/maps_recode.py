@@ -20721,6 +20721,91 @@ def k2057(c):
     c.check_errors()
 
 
+# the reserved place of the circuit line (circSlot), watched from outside the page (the CSP of the real launcher): [ms since the pin, the slot shown, its words]
+_K2114_SLOT = """() => { const s = document.querySelector('[data-circuit-slot]'); return s ? [true, s.textContent.replace(/\\s+/g, ' ').trim()] : [false, ''] }"""
+# the circuit read of the VAC made slow (`ms`: its REAL answer given that late) or mute (`ms` null: it never answers), the answers of LFXA forgotten, then the pin
+_K2114_PIN = """async ms => { const S = window.__mp.S, A = S.ctx.aerodb, V = await import('/modules/maps/vfr.js'), real = A.__k2114 ||= A.vacCircuits;
+  V.unpinAd(); await new Promise(r => setTimeout(r, 300));
+  A.vacCircuits = ms === null ? () => new Promise(() => {}) : async icao => { const r = await real.call(A, icao); await new Promise(z => setTimeout(z, ms)); return r };
+  for (const k of ['traces', 'found', 'vacCirc', 'vacCircAt', 'vacDoc', 'chartStates', 'rwGeo']) S[k]?.delete?.('LFXA');
+  S.vacCircAsk?.delete?.('LFXA'); S.foundAsk?.delete?.('LFXA'); S.circForgot?.delete?.('LFXA');
+  window.__k2114 = performance.now();
+  V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
+  return true }"""
+
+
+@case('K2114', 'LFRS (the place of the circuit line stayed empty): a VAC on the workstation, its page calibrated, its circuits NOT read (the real launcher answers « not-read ») and '
+      'no reading in the background; the card of the aerodrome opened on a slow workstation (the circuit read answering after the bounded wait of 1 s): the reserved place '
+      'speaks — the existing line « Tour de piste non lu pour ce terrain. Consultez la VAC. » written in it at the answer; a circuit read that NEVER answers: the place says the '
+      'same line once its wait is over, never nothing', 'K', tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist, 20 Dec 2026, through the relay (Optimisation\'s copy: the circuits question answers { ok: false, reason: \'not-read\' }, the found tracks « none », the place '
+           'reserved stayed empty in 2 trials of 6): « une place réservée qui reste vide sans un mot est un refus muet, interdit. Passé le délai, la place dit son état par une '
+           'phrase existante ». REAL trial launcher; invented aerodrome and chart; nothing read from the author\'s data, no request out')
+def k2114(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    from lib import aero_docs
+    from cases.chart_pages import Data, document, entry, raw, _mod
+    from cases.planches import _trial_launcher, _seen
+    A = _mod()
+    import aero_chart_local as L
+    s = hashlib.sha256(b'K2114 VAC LFXA invented').hexdigest()
+    media = [0.0, 0.0, 420.0, 595.0]
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': media,
+           'corners': [[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]}
+    rows = [entry(A, sha256=s, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', cycle='2026-11-26', bytes=1000,
+                  georef=geo, confirmed=3)]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, rows)))
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': s, 'size': 1000, 'mtime': 1}},
+                                  'read': {s: {'pages': 1, 'boxes': {'1': {'media': media, 'crop': media, 'rotate': 0}}, 'native': {}}}})
+        # no local file named: the launcher starts no reading of its own (L1420) — the circuits of the VAC stay « not read », nothing reads them in the background
+        manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
+        for path, value, policy in aero_docs(extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                                                    'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}}):
+            if policy == 'reference':
+                d.write_json(tuple(path.split('/')), value)
+        proc, port = _trial_launcher(data)
+        try:
+            c.page.set_viewport_size({'width': 390, 'height': 844})
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('maps', wait=False, docs=[['device/level.json', {'level': 3}, 'cache'], ['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']])
+            c.page.wait_for_timeout(6000)       # Clear-Site-Data of the launcher: the frame starts again against it
+            c.ready('maps')
+            c.js(_STATE_JS)
+            got = c.js("async () => { const r = await window.__mp.S.ctx.aerodb.vacCircuits('LFXA'); return r?.state ?? null }")
+            c.eq(got, 'not-read', 'the real launcher: the circuits of this VAC are not read (the state of LFRS on the copy of Optimisation)', what='circuits')
+            line = 'Tour de piste non lu pour ce terrain. Consultez la VAC.'
+            # (1) slow: the real answer of the circuit read 2 s after the pin — the body paints at 1 s with the place reserved, the answer comes into it
+            c.js(_K2114_PIN, 2000)
+            _seen(c, "document.querySelector('[data-circuit-slot]')", 'the place reserved', timeout=4000)
+            c.eq(c.js(_K2114_SLOT), [True, ''], 'slow: the place reserved, empty while the circuit read is awaited', what='slow, before')
+            c.page.wait_for_timeout(3000)
+            c.eq(c.js(_K2114_SLOT), [True, line], 'slow: the answer « not read » written in the reserved place (red before: the place stayed empty, the card was not read again)',
+                 what='slow, after')
+            # (2) mute: the circuit read never answers — the place says the line once its wait is over
+            c.js(_K2114_PIN, None)
+            _seen(c, "document.querySelector('[data-circuit-slot]')", 'the place reserved', timeout=4000)
+            c.page.wait_for_timeout(6000)
+            c.eq(c.js(_K2114_SLOT), [True, line], 'mute: the place says « non lu » once its wait is over, never nothing (red before: empty for ever)', what='mute')
+            c.check_errors()
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+
+
 @case('K2059', 'The « Cartes » section of the aerodrome card keeps the row of the VAC when the VAC has a second sheet (the plan under its map, `drawing: plan`, '
       'not calibrated): the pilot keeps the link that opens the VAC', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
       rule='The ergonomist, 19 Dec 2026 (on the capture of K2056): the section and the row of the VAC missing between the circuit line and « Procédures » — the '
