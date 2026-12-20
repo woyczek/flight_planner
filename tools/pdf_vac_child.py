@@ -116,20 +116,52 @@ def _listed(values, allowed):
     return sorted({v for v in values if isinstance(v, str) and v in allowed}) if isinstance(values, list) else []
 
 
-def _one_height(rows, key):
-    """The one value of `key` among the altitude readings of a track (integers from 0 to 60 000 feet), or None when the reader gives none or several: never a choice between two."""
-    found = {r[key] for r in rows if isinstance(r, dict) and type(r.get(key)) is int and 0 <= r[key] <= META_FEET} if isinstance(rows, list) else set()
-    return next(iter(found)) if len(found) == 1 else None
+def _cotes(rows):
+    """(altitudeFt, heightFt) of a track from the altitude readings that the reader gave it, each an integer from 0 to 60 000 feet or None.
+
+    The pair of the Map (« 1 100 (1 000) ») is ONE published line, so it comes from ONE row and nowhere else: a pair whose height is not under its altitude is read by no
+    line, and an altitude and a height that two different lines gave are never put together. A value read alone stays alone, a second value of the same kind that
+    differs is no choice to make: none is served."""
+    def feet(v):
+        return v if type(v) is int and 0 <= v <= META_FEET else None
+
+    seen = []
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict):
+            continue
+        a, h = feet(r.get('altitudeFt')), feet(r.get('heightFt'))
+        nothing = (a, h) == (None, None)
+        impossible = a is not None and h is not None and h >= a
+
+        if not nothing and not impossible:
+            seen.append((a, h))
+
+    pairs = {r for r in seen if None not in r}
+    alone_a = {a for a, h in seen if h is None}
+    alone_h = {h for a, h in seen if a is None}
+
+    if pairs:
+        if len(pairs) > 1:
+            return None, None
+
+        a, h = next(iter(pairs))
+
+        return (a, h) if alone_a <= {a} and alone_h <= {h} else (None, None)
+
+    if alone_a and alone_h:
+        return None, None
+
+    return (next(iter(alone_a)) if len(alone_a) == 1 else None), (next(iter(alone_h)) if len(alone_h) == 1 else None)
 
 
 def meta_of(f):
     """What the reader read about the drawn track `f`, as the closed record of the kept file: { runways, hands, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }."""
     m = f.get('metadata') if isinstance(f.get('metadata'), dict) else {}
     runways = sorted({r for r in m['runways'] if isinstance(r, str) and META_RUNWAY.fullmatch(r)}) if isinstance(m.get('runways'), list) else []
-    rows = m.get('altitudes')
+    altitude, height = _cotes(m.get('altitudes'))
     return {'runways': runways[:MAX_META_RUNWAYS], 'hands': _listed(m.get('hands'), META_HANDS), 'phase': m['phase'] if m.get('phase') in META_PHASES else 'unknown',
             'aircraftTypes': _listed(m.get('aircraftTypes'), META_TYPES), 'aircraftScope': m['aircraftScope'] if m.get('aircraftScope') in META_SCOPES else 'default-all',
-            'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': _one_height(rows, 'altitudeFt'), 'heightFt': _one_height(rows, 'heightFt')}
+            'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': altitude, 'heightFt': height}
 
 
 def tracks_of(p):

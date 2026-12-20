@@ -517,6 +517,7 @@ RULES = [
     ('tools/iac_graticule.py', ['K1730', 'K1731', 'K1727', 'K1583', 'I80'], 'SOG-0843: the calage of an approach chart by its graticule and the witness of the published points'),
     ('tools/pdf_iac_child.py', ['K1583', 'K1731', 'I80'], 'SOG-0843: the bounded child that reads the plan of an approach chart (graticule labels, waypoint symbols)'),
     ('tools/chart_points.py', ['K1731', 'K1583'], 'SOG-0843: the published points of an aerodrome and its position, read only and bounded'),
+    ('tools/pdf_vac_child.py', ['K2184'], 'The pair altitude (height) of a track found comes from ONE line of the chart, with the height under the altitude'),
     ('tools/pdf_vac_child.py', ['K1712', 'K1543', 'K1574', 'K1583'], "The bounded child that runs the author's automatic calage of a VAC (vac_auto) on one owned copy (launched by pdf_guard only)"),
     ('tools/regen/base_charts.py', ['K1709', 'K2211', 'K1449', 'K1450', 'K1453', 'K1543', 'K1546', 'K1548', 'K1555', 'K1556', 'K1557', 'K1676'], "the launcher's verbs of the per-page chart file: base/charts-build (a work verb) and base/charts (read only, parallel)"),
     ('tests/v3/cases/chart_pages.py', ['K1440', 'K1441', 'K1442', 'K1443', 'K1444', 'K1445', 'K1446', 'K1447', 'K1448', 'K1449', 'K1450', 'K1451', 'K1452', 'K1453', 'K1542', 'K1543', 'K1544', 'K1545', 'K1546', 'K1549', 'K1550', 'K1552', 'K1553', 'K1554', 'K1555', 'K1556', 'K1557', 'K1583', 'K1584'], 'Chart pages: shape and bounds, strict reading, the three sources, the merge, the stale pages, the links, the reader, what the build writes'),
