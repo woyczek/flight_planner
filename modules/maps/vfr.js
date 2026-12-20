@@ -80,8 +80,10 @@ import {
 // séquences et tracés tirés des VAC (les points de report : MapsRender.vrpColor), couleur de la palette de la Carte
 const vfrCol = () => MapsRender.palette(!!S.theme?.dark).vfr;
 /** Le délai de la place réservée de la ligne du tour de piste (circSlot), compté depuis qu'elle paraît (la borne d'1 s de la fiche passée) : une lecture qui n'a pas répondu
- *  n'est plus attendue, la place dit son état (LFRS, l'ergonome, 20 déc. 2026 : « passé le délai… Jamais rien »). Les lectures de LFRS répondent en 518 à 567 ms
- *  (Optimisation, 19 déc. 2026) : 4 s de plus, c'est un lanceur muet, pas un poste lent. */
+ *  n'est plus attendue, la place dit son état (LFRS, l'ergonome, 20 déc. 2026 : « passé le délai… Jamais rien » ; un seuil, sa raison écrite ici, comme pour WAIT_MS).
+ *  Sa raison : la plus longue réponse relevée des lectures du tour de piste est de 567 ms (LFRS, Optimisation, 19 déc. 2026) ; un lanceur occupé est redemandé par AeroDB
+ *  après 250, 500 puis 1 000 ms (chart_pages.js local, 4 essais) : 1,75 s d'attente au plus, plus ses réponses. 4 s, c'est plus du double : au-delà, un lanceur muet, pas
+ *  un poste lent. */
 const CIRC_SLOT_MS = 4000;
 /** Le rayon d'un toucher sur un terrain : 22 px, une zone de 44 px de large (une cible de doigt), à tout zoom (SOG-0310). */
 export const TAP_R = 22;

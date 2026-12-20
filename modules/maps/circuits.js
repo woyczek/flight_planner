@@ -1047,11 +1047,18 @@ export function circuitLine(icao, vac) {
   const said = circuitLines(icao, vac);
   return said + altUnreadLine(icao, circuitVerdict(icao, vac), said) + foundCauseLine(icao);
 }
-/** La place réservée de la ligne du tour de piste (vfr.js circSlot) quand sa ligne ne dit rien — ses lectures muettes passé leur délai, ou des réponses qui ne disent rien :
- *  la phrase existante « Tour de piste non lu pour ce terrain. Consultez la VAC. », la fin en lien sur la VAC quand son adresse est connue. Jamais une place vide (l'ergonome,
- *  20 déc. 2026 : « passé le délai, la place dit son état par une phrase existante… Jamais rien »). */
+/** La phrase de la place réservée selon ce qui est SU (l'ergonome, 20 déc. 2026) : la question des circuits posée au lanceur et sans réponse passé le délai de la place
+ *  (vfr.js circLate) — « Tracés de la VAC : pas reçus du lanceur. » (foundCause.launcher), jamais « non lu », un fait que la fiche ne connaît pas ; sans bouton : la question se
+ *  repose seule (VAC_RETRY_MS). Elle ne se dit que du terrain dont la place a passé son délai : après un clic (circuitsForget), des lectures en vol ne disent rien. */
+const circuitMute = icao => S.circLate === icao && S.vacCirc?.get(icao) === 'loading',
+  launcherLine = () => `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="launcher">${esc(tt(TX.foundCause.launcher))}</p>`,
+  // « non lu » : un fait seulement quand le lanceur a répondu (`not-read`, ou rien de lu) ; la question muette dit qu'elle n'a pas reçu
+  unreadOr = (icao, html) => circuitMute(icao) ? launcherLine() : html;
+/** La place réservée de la ligne du tour de piste (vfr.js circSlot) quand sa ligne ne dit rien (jamais une place vide, l'ergonome, 20 déc. 2026 : « passé le délai, la place
+ *  dit son état par une phrase existante… Jamais rien ») : une lecture encore muette, « pas reçus du lanceur » ; toutes répondues, « Tour de piste non lu pour ce terrain.
+ *  Consultez la VAC. », la fin en lien sur la VAC quand son adresse est connue. */
 export function circuitSlotLine(icao) {
-  return vacOpenLine(TX.circuitUnread, 'unread', loadVacDoc(icao)?.url || '', icao);
+  return circuitWaiting(icao) ? launcherLine() : vacOpenLine(TX.circuitUnread, 'unread', loadVacDoc(icao)?.url || '', icao);
 }
 
 function circuitLines(icao, vac) {
@@ -1081,14 +1088,15 @@ function circuitLines(icao, vac) {
     // gardée, lue en ce moment par le lanceur
     if (doc.why === 'reading') return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="reading">${esc(tt(TX.circuitVacReading))}</p>`;
     // gardée et non lue (échouée, bibliothèque PDF absente, pas encore lue) : son état, sa cause et son geste (keptState)
-    if (doc.why !== 'absent') return keptLine(icao, doc) || vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao);
+    if (doc.why !== 'absent') return keptLine(icao, doc) || unreadOr(icao, vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao));
     // pas sur ce poste : l'ouvrir la garde, la lit et la cale
-    return vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao);
+    return unreadOr(icao, vacOpenLine(TX.circuitUnread, 'unread', doc.url, icao));
   }
   // la VAC lue par un lecteur plus récent que la suite : dit tel quel, jamais « non lu » (l'ergonome, 14 déc. 2026)
   const why = V.newer ? 'newer' : 'unread';
   // SOG-0957 (l'ergonome, 18 déc. 2026) : « non lu » seulement quand RIEN n'a été trouvé sur la VAC, ni main ni tracé — des tracés trouvés non dessinés ont leur propre
   // ligne (foundCauseLine : jugés faux, pas calée, hors du cadre)
   if (why === 'unread' && ['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
-  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${esc(tt(why === 'newer' ? TX.circuitNewer : TX.circuitUnread))}</p>`;
+  return why === 'unread' ? unreadOr(icao, `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="unread">${esc(tt(TX.circuitUnread))}</p>`) :
+    `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="newer">${esc(tt(TX.circuitNewer))}</p>`;
 }

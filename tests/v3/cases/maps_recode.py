@@ -20774,6 +20774,8 @@ def k2057(c):
 
 # the reserved place of the circuit line (circSlot), watched from outside the page (the CSP of the real launcher): [ms since the pin, the slot shown, its words]
 _K2114_SLOT = """() => { const s = document.querySelector('[data-circuit-slot]'); return s ? [true, s.textContent.replace(/\\s+/g, ' ').trim()] : [false, ''] }"""
+# the place of the VFR heading in the body of the card (what comes after the reserved place): it never moves when the line is written again
+_K2114_TOP = """() => (b => { const h = b?.querySelector('.mp-vfr-h'); return h ? Math.round(h.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop) : null })(window.__mp.S.dbodyEl)"""
 # the circuit read of the VAC made slow (`ms`: its REAL answer given that late) or mute (`ms` null: it never answers), the answers of LFXA forgotten, then the pin
 _K2114_PIN = """async ms => { const S = window.__mp.S, A = S.ctx.aerodb, V = await import('/modules/maps/vfr.js'), real = A.__k2114 ||= A.vacCircuits;
   V.unpinAd(); await new Promise(r => setTimeout(r, 300));
@@ -20787,11 +20789,12 @@ _K2114_PIN = """async ms => { const S = window.__mp.S, A = S.ctx.aerodb, V = awa
 
 @case('K2114', 'LFRS (the place of the circuit line stayed empty): a VAC on the workstation, its page calibrated, its circuits NOT read (the real launcher answers « not-read ») and '
       'no reading in the background; the card of the aerodrome opened on a slow workstation (the circuit read answering after the bounded wait of 1 s): the reserved place '
-      'speaks — the existing line « Tour de piste non lu pour ce terrain. Consultez la VAC. » written in it at the answer; a circuit read that NEVER answers: the place says the '
-      'same line once its wait is over, never nothing', 'K', tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      'speaks — the existing line « Tour de piste non lu pour ce terrain. Consultez la VAC. » written in it at the answer; a circuit read not answered once the wait of the '
+      'place is over (4 s): « Tracés de la VAC : pas reçus du lanceur. », replaced in the place by its late answer, nothing moving; never nothing', 'K', tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=True, langs4=False,
       rule='The ergonomist, 20 Dec 2026, through the relay (Optimisation\'s copy: the circuits question answers { ok: false, reason: \'not-read\' }, the found tracks « none », the place '
            'reserved stayed empty in 2 trials of 6): « une place réservée qui reste vide sans un mot est un refus muet, interdit. Passé le délai, la place dit son état par une '
-           'phrase existante ». REAL trial launcher; invented aerodrome and chart; nothing read from the author\'s data, no request out')
+           'phrase existante »; the sentence by what is KNOWN (the ergonomist, 20 Dec 2026): nothing answered, « pas reçus du lanceur », never « non lu »; answered « not-read », « non lu ». '
+           'REAL trial launcher; invented aerodrome and chart; nothing read from the author\'s data, no request out')
 def k2114(c):
     if c.lang != 'fr' or c.width > 1000:
         return
@@ -20836,6 +20839,14 @@ def k2114(c):
             got = c.js("async () => { const r = await window.__mp.S.ctx.aerodb.vacCircuits('LFXA'); return r?.state ?? null }")
             c.eq(got, 'not-read', 'the real launcher: the circuits of this VAC are not read (the state of LFRS on the copy of Optimisation)', what='circuits')
             line = 'Tour de piste non lu pour ce terrain. Consultez la VAC.'
+            none = 'Tracés de la VAC : pas reçus du lanceur.'
+
+            def shot(name):
+                c.js("() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); return true }")
+                c.page.wait_for_timeout(400)
+                c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); document.querySelector('[data-circuit-slot]')?.scrollIntoView({ block: 'start' }); return true }")
+                c.page.wait_for_timeout(300)
+                c.shot(f'K2114_{name}_390.png')
             # (1) slow: the real answer of the circuit read 2 s after the pin — the body paints at 1 s with the place reserved, the answer comes into it
             c.js(_K2114_PIN, 2000)
             _seen(c, "document.querySelector('[data-circuit-slot]')", 'the place reserved', timeout=4000)
@@ -20843,11 +20854,25 @@ def k2114(c):
             c.page.wait_for_timeout(3000)
             c.eq(c.js(_K2114_SLOT), [True, line], 'slow: the answer « not read » written in the reserved place (red before: the place stayed empty, the card was not read again)',
                  what='slow, after')
-            # (2) mute: the circuit read never answers — the place says the line once its wait is over
+            shot('non_lu')
+            # (2) late: the real answer 7 s after the pin — once the wait of the place is over (4 s after it appeared) nothing has answered: « pas reçus du lanceur » (the
+            # ergonomist, 20 Dec 2026: never « non lu », a fact the card does not know); then the answer comes and the line is written again IN the place, nothing moves
+            c.js(_K2114_PIN, 7000)
+            _seen(c, "document.querySelector('[data-circuit-slot]')", 'the place reserved', timeout=4000)
+            top = c.js(_K2114_TOP)
+            c.page.wait_for_timeout(4600)
+            c.eq(c.js(_K2114_SLOT), [True, none], 'late: the wait over and the circuit read not answered, the place says « pas reçus du lanceur » (red before: « non lu », '
+                 'not known)', what='late, nothing answered')
+            shot('rien_recu')
+            _seen(c, f"(s => s && s.textContent.includes({json.dumps(line)}))(document.querySelector('[data-circuit-slot]'))", 'the late answer', timeout=6000)
+            c.eq([c.js(_K2114_SLOT), c.js(_K2114_TOP)], [[True, line], top], 'late: the answer « not read » replaces the sentence in the place; the VFR heading has not moved',
+                 what='late, answered')
+            shot('reponse_tardive')
+            # (3) mute: the circuit read never answers — the place says it once its wait is over, never nothing
             c.js(_K2114_PIN, None)
             _seen(c, "document.querySelector('[data-circuit-slot]')", 'the place reserved', timeout=4000)
             c.page.wait_for_timeout(6000)
-            c.eq(c.js(_K2114_SLOT), [True, line], 'mute: the place says « non lu » once its wait is over, never nothing (red before: empty for ever)', what='mute')
+            c.eq(c.js(_K2114_SLOT), [True, none], 'mute: the place says « pas reçus du lanceur » once its wait is over, never nothing (red before: empty for ever)', what='mute')
             c.check_errors()
         finally:
             proc.terminate()
