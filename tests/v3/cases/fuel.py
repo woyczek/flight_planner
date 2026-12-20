@@ -5802,6 +5802,43 @@ def f214(c):
 
 
 
+@case('K2221', 'The rule « périmé » of the proposals in progress returns its CAUSE (frame/lib/route_alts.js staleCause): « base » (the stamp of the base changed), '
+      '« nat » (a route by the NAT, another UTC day), « airac » (another cycle), or null; isStale is staleCause !== null and gives, for every combination, the '
+      'value of the former formula — the order only chooses the cause said', 'K', tags=('fuel',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule='The ergonomist, 21 Dec 2026 (the loop « Recalculer » at a change of cycle): Fuel says the ONE cause that played, in the order base > NAT > AIRAC; '
+           'V3 Frame (owner of route_alts.js): one rule, the same guards, a grid against the former formula')
+def k2221(c):
+    c.open('fuel', wait=False)
+    c.until("!!document.querySelector('[data-module=fuel]')", timeout=15000, what='the frame is up')
+    got = c.js("""() => Promise.all([import('/frame/lib/route_alts.js'), import('/frame/lib/fms.js')]).then(([RA, F]) => {
+      const now = new Date('2026-12-20T12:00:00Z'),
+        nat = { alternatives: [{ id: 1, nat: 'S' }] }, plain = { alternatives: [{ id: 1, segments: [{ via: 'UN10' }] }] },
+        // the former formula, written again here: isStale must keep its value for every entry
+        former = (R, stamp) => { if (!R?.computed_at) return false; const t = new Date(R.computed_at); if (!Number.isFinite(t.getTime())) return false;
+          return F.airacOf(t) !== F.airacOf(now) || !!(R.base && stamp && stamp !== R.base) || RA.natRoute(R.answer) && String(R.computed_at).slice(0, 10) !==
+            now.toISOString().slice(0, 10) },
+        // [name, R, stamp]: 2026-12-20 and 2026-12-19 in the cycle of 2026-11-26, 2026-11-20 in the one before
+        grid = [['none', { computed_at: '2026-12-20T08:00:00Z', base: 'b1', answer: plain }, 'b1'],
+          ['base', { computed_at: '2026-12-20T08:00:00Z', base: 'b1', answer: plain }, 'b2'],
+          ['nat', { computed_at: '2026-12-19T08:00:00Z', base: 'b1', answer: nat }, 'b1'],
+          ['airac', { computed_at: '2026-11-20T08:00:00Z', base: 'b1', answer: plain }, 'b1'],
+          ['base+nat', { computed_at: '2026-12-19T08:00:00Z', base: 'b1', answer: nat }, 'b2'],
+          ['base+airac', { computed_at: '2026-11-20T08:00:00Z', base: 'b1', answer: plain }, 'b2'],
+          ['nat+airac', { computed_at: '2026-11-20T08:00:00Z', base: 'b1', answer: nat }, 'b1'],
+          ['all', { computed_at: '2026-11-20T08:00:00Z', base: 'b1', answer: nat }, 'b2'],
+          ['stamp unknown', { computed_at: '2026-12-20T08:00:00Z', base: 'b1', answer: plain }, ''],
+          ['base unknown', { computed_at: '2026-12-20T08:00:00Z', base: '', answer: plain }, 'b2'],
+          ['bad date', { computed_at: 'hier', base: 'b1', answer: nat }, 'b2'],
+          ['no date', { base: 'b1', answer: nat }, 'b2'],
+          ['nothing', null, 'b2']];
+      return grid.map(([k, R, st]) => [k, RA.staleCause(R, st, now), RA.isStale(R, st, now) === former(R, st)]) })""")
+    c.eq(got, [['none', None, True], ['base', 'base', True], ['nat', 'nat', True], ['airac', 'airac', True], ['base+nat', 'base', True],
+               ['base+airac', 'base', True], ['nat+airac', 'nat', True], ['all', 'base', True], ['stamp unknown', None, True], ['base unknown', None, True],
+               ['bad date', None, True], ['no date', None, True], ['nothing', None, True]],
+         'the cause in the order base > nat > airac, null when nothing is stale; isStale the value of the former formula on every row', what='grid')
+    c.check_errors()
+
+
 @case('F215', 'Route step, the proposals in progress survive (SOG-0224, schema 2 of route_alts.json): compute, open the detail of the second, '
       'leave Fuel and come back, reload — the list and the open detail are there WITHOUT the launcher, with « Calculé à … »; « Fermer les '
       'propositions » ends them; another aircraft ends them; another AIRAC « périmé » with « Recalculer », never erased', 'F', tags=('fuel',),
