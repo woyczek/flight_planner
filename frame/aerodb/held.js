@@ -153,10 +153,27 @@
     };
   };
 
+  /** L'état de la base (status() d'aerodb.js, sorti ici pour son plafond de taille) : les zones publiées et leur cycle, la source de la liste, les zones ouvertes et leur format, les zones sans fichier, le cycle le plus
+   *  récent ouvert. `pickCycle` est le choix du cycle à lire qu'aerodb.js tient. */
+  const status = async (c, missing, pickCycle) => {
+    const {
+      published,
+      loaded
+    } = use(c), pub = await published();
+    return {
+      published: pub.zones ? Object.fromEntries(Object.entries(pub.zones).map(([k, e]) => [k, pickCycle(e.cycles)])) : null,
+      source: pub.source,
+      loaded: Object.fromEntries([...loaded.values()].map(z => [z.id, `${z.cycle}${z.split ? '' : ' (whole)'}`])),
+      missing: [...missing],
+      cycle: [...new Set([...loaded.values()].map(z => z.cycle))].sort().pop() || null
+    };
+  };
+
   window.AeroDBHeld = {
     notRead: (c, k) => notRead(use(c), k),
     lookup: (c, ident, opts) => lookup(use(c), ident, opts),
     keptCycle: (c, id, e, wanted) => keptCycle(use(c), id, e, wanted),
-    baseState
+    baseState,
+    status
   };
 })();

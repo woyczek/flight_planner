@@ -2270,16 +2270,7 @@
       },
       /** État : zones publiées et leur cycle (null : inconnues), source de la liste (list, index, none), zones ouvertes et
        *  leur format, zones sans fichier, cycle le plus récent ouvert. */
-      async status() {
-        const pub = await published();
-        return {
-          published: pub.zones ? Object.fromEntries(Object.entries(pub.zones).map(([k, e]) => [k, pickCycle(e.cycles)])) : null,
-          source: pub.source,
-          loaded: Object.fromEntries([...loaded.values()].map(z => [z.id, `${z.cycle}${z.split ? '' : ' (whole)'}`])),
-          missing: [...missing],
-          cycle: [...new Set([...loaded.values()].map(z => z.cycle))].sort().pop() || null
-        };
-      },
+      status: () => heldDo(H => H.status(lent(), missing, pickCycle)),
       /** Zones ouvertes pour l'emprise de q. */
       ready: async (q = {}) => {
         const b = boxOf(q);
