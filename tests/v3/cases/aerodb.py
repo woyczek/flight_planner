@@ -34747,3 +34747,16 @@ def k2165(c):
     for lang, text in zip(('fr', 'en', 'de', 'es'), o['texts']):
         c.eq((all(h in text for h in o['hosts']), sorted(set(rx.findall(text.replace('www.', 'www ')))) and [h for h in rx.findall(text) if h not in o['hosts'] and not any(h in x for x in o['hosts'])]), (True, []), f'{lang}: the text names every listed host and no other', what=lang)
         c.ok('EAD' in text, text, f'{lang}: the text says that EAD Basic is not read without a gesture', what=f'ead {lang}')
+
+
+@case('K2166', 'The automatic read of a VAC (`base/charts-build { kept, again, auto }`) contacts NO site (the claim of the pilot text of the screen « Sources » lists only the SIA for the procedures; BUGS SOG, 20 Dec 2026: « d\'après le code, elle ne contacte aucun site »): the files of that job (`chart_keep`, `aero_chart_local`, `aero_traces`, `regen/base_charts`, `chart_original`, `pdf_pool`) '
+      'name no network module (urlopen, urllib.request, http.client, requests, socket, outbound, aero_fetch, `chart_cache.prepare|post|opener|agent`, `proc_sia.fetch|url_exists|download_aerodrome|read_aerodrome`), so a site added to that path is a red case, and the text of the screen must then say it', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026): « confirme par écrit qu'elle ne contacte aucun site, sinon le texte est incomplet » ; a static guard on the names, the children of the PDF readers are not followed")
+def k2166(c):
+    # the names of the network, and the two ways of the family that go through OTHER names (Sécurisation): `chart_cache` (opening a chart) and `proc_sia` (the reception of the SIA); a CALL of those names (a docstring that speaks of `chart_cache.post` is not one)
+    pat = re.compile(r'urlopen|urllib\.request|http\.client|^\s*(?:import|from)\s+(?:requests|socket|outbound|aero_fetch)\b|\boutbound\.|\baero_fetch\.'
+                     r'|\bchart_cache\.(?:prepare|post|opener|agent)\s*\(|\b(?:S|proc_sia)\.(?:fetch|url_exists|download_aerodrome|read_aerodrome)\s*\(', re.M)
+    for f in ('chart_keep.py', 'aero_chart_local.py', 'aero_traces.py', 'regen/base_charts.py', 'chart_original.py', 'pdf_pool.py'):
+        src = (ROOT / 'tools' / f).read_text(encoding='utf-8')
+        found = sorted({m.group(0).strip() for m in pat.finditer(src)})
+        c.eq(found, [], f'{f}: no network module', what=f)
