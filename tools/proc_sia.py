@@ -1403,9 +1403,73 @@ def merge_index(folder, cycle, entries):
 
 
 # ---------------------------------------------------------------------------------------------------------- réseau et CLI
-def fetch(url, timeout=60):
+# La réception des fichiers du SIA a des bornes (l'ergonome, 20 déc. 2026 : « une réception sans borne de taille est un défaut du geste d'aujourd'hui ») : par fichier, par terrain, en durée totale. Un dépassement est un REFUS dit par sa cause,
+# jamais un fichier tronqué en silence. Les nombres sont ceux que Sécurisation fixe, avec leur raison à côté (elle les relit).
+RECEIVE_PAGE_MAX = 8 * 1024 * 1024        # une page de l'eAIP : la borne de eaip_fr_package.PAGE_MAX pour les mêmes fichiers reprises d'un paquet
+RECEIVE_PDF_MAX = 64 * 1024 * 1024        # une table de codage, une page DATA, une carte IAC : eaip_fr_package.PDF_MAX
+RECEIVE_TERRAIN_MAX = 256 * 1024 * 1024   # tout ce qu'UN terrain reçoit : quatre fois le plus gros fichier permis ; les tables d'un terrain se comptent en centaines de Ko, ce plafond n'est jamais touché par une lecture saine
+RECEIVE_FILES_MAX = 300                   # fichiers demandés pour UN terrain : eaip_fr_package.MAX_DATA (200 tables ; le plus chargé d'un cycle en a 98) + 64 cartes finales (procedure_files) + les pages et la demande de la VAC
+RECEIVE_SECONDS_MAX = 30 * 60             # durée totale d'UN terrain : le geste dure « quelques minutes » (INTEGRATION), 60 s au plus par demande ; une demi-heure est le signe d'un serveur qui s'éternise, pas d'une lecture
+
+
+class ReceiveRefused(OSError):
+    """Une réception refusée : `cause` est un mot d'une liste fermée (`file-too-big`, `terrain-too-big`, `too-many-files`, `too-long`) ; le texte ne porte ni adresse ni chemin."""
+
+    def __init__(self, cause, text):
+        super().__init__(f'reception refused ({cause}): {text}')
+        self.cause = cause
+
+
+def time_now():
+    return time.monotonic()
+
+
+def fetch(url, timeout=60, limit=None):
+    """Les octets d'une adresse du SIA, lus par morceaux et arrêtés à la borne du fichier (RECEIVE_PAGE_MAX, RECEIVE_PDF_MAX pour un .pdf) : une longueur annoncée au-delà la refuse avant toute lecture ;
+    au-delà de la borne, `ReceiveRefused('file-too-big')`, jamais un fichier tronqué."""
+    cap = limit or (RECEIVE_PDF_MAX if url.split('?')[0].lower().endswith('.pdf') else RECEIVE_PAGE_MAX)
     with outbound.urlopen(urllib.request.Request(url), timeout=timeout) as r:
-        return r.read()
+        size = r.headers.get('Content-Length')
+        if size and size.isdigit() and int(size) > cap:
+            raise ReceiveRefused('file-too-big', f'a file of {int(size) // 1048576} MB, over {cap // 1048576} MB')
+        parts, n = [], 0
+        while True:
+            part = r.read(1 << 16)
+            if not part:
+                return b''.join(parts)
+            n += len(part)
+            if n > cap:
+                raise ReceiveRefused('file-too-big', f'a file over {cap // 1048576} MB')
+            parts.append(part)
+
+
+class Reception:
+    """Ce que le lanceur reçoit pour UN terrain : enveloppe de `get(url)` qui compte les fichiers demandés, les octets reçus et le temps, et refuse AVANT d'aller plus loin au-delà des bornes du terrain (RECEIVE_*, lues au départ du terrain). Un fichier pris
+    du disque n'est pas une demande (`disk`). `line` : la ligne UNIQUE du journal, sans adresse, chemin ni nom de fichier."""
+
+    def __init__(self, get):
+        self.get, self.t0 = get, time_now()
+        self.files, self.terrain, self.seconds = RECEIVE_FILES_MAX, RECEIVE_TERRAIN_MAX, RECEIVE_SECONDS_MAX
+        self.asked = self.disk = self.bytes = 0
+
+    def ask(self):
+        """Une demande va partir (un fichier, ou la demande de la VAC) : les bornes de nombre et de durée."""
+        if self.asked >= self.files:
+            raise ReceiveRefused('too-many-files', f'more than {self.files} files for one aerodrome')
+        if time_now() - self.t0 > self.seconds:
+            raise ReceiveRefused('too-long', f'more than {self.seconds // 60} minutes for one aerodrome')
+        self.asked += 1
+
+    def __call__(self, url):
+        self.ask()
+        body = self.get(url)
+        self.bytes += len(body)
+        if self.bytes > self.terrain:
+            raise ReceiveRefused('terrain-too-big', f'more than {self.terrain // 1048576} MB for one aerodrome')
+        return body
+
+    def line(self, icao):
+        return f'{icao} : réception : {self.asked} fichier(s) demandé(s), {self.disk} pris du disque, {self.bytes} octet(s) reçu(s), {int(time_now() - self.t0)} s'
 
 
 def pdf_names(icao, page_html, skipped=None):
@@ -1654,7 +1718,7 @@ def download_aerodrome(eaip, icao, cache, get=None):
     `get(url)` returns bytes (fetch by default); no PDF is interpreted here."""
     if not ICAO_RE.fullmatch(str(icao)):
         raise ValueError(f'code OACI refusé : {icao!r} (quatre lettres ou chiffres)')
-    get, cache = get or fetch, Path(cache)
+    get, cache = Reception(get or fetch), Path(cache)
     page, local = cache_page(cache, page_name(icao), f'{eaip}/html/eAIP/{page_name(icao)}', get)
     fetched, unchanged = (0, 1) if local else (1, 0)
     files = pdf_names(icao, page.decode('utf-8', 'replace'))
@@ -1675,6 +1739,16 @@ def download_aerodrome(eaip, icao, cache, get=None):
 
 
 def read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, step=None, get=None, vac_exists=None, cycle=None):
+    """Read one aerodrome from SIA AD 2 (see `_read_aerodrome`) with the bounds of its reception (RECEIVE_*) and ONE line of the journal that says what was received — also when the reading is refused or fails."""
+    rec = Reception(get or fetch)
+    try:
+        return _read_aerodrome(eaip, icao, cache, resolve, say, rows_dir, step, rec, vac_exists, cycle)
+    finally:
+        if rec.asked or rec.disk:
+            say(rec.line(icao))
+
+
+def _read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, step=None, get=None, vac_exists=None, cycle=None):
     """Read one aerodrome from SIA AD 2, DATA/CODE and final ILS/LOC IACs.
 
     Return None only when neither coding tables nor final ILS/LOC IACs are indexed.
@@ -1697,9 +1771,10 @@ def read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, st
     if step:
         step(f'{icao}: page AD 2', 0, 0)
     page, local = cache_page(cache, page_name(icao), f'{eaip}/html/eAIP/{page_name(icao)}', get)
+    get.disk += local
     page = page.decode('utf-8', 'replace')
     if vac_exists is None:                               # la page lue du disque : la VAC aussi, jamais une demande ; demandée (HEAD) seulement quand la page l'a été
-        vac_exists = (lambda url: vac_local(cache, icao)) if local else (lambda url: vac_local(cache, icao) or url_exists(url))
+        vac_exists = (lambda url: vac_local(cache, icao)) if local else (lambda url: vac_local(cache, icao) or (get.ask(), url_exists(url))[1])
     skipped = []
     files = pdf_names(icao, page, skipped)
     for n in skipped:
@@ -1716,6 +1791,7 @@ def read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, st
         if step:
             step(f'{icao}: {name}', len(seen), len(wanted))
         seen.add(name)
+        get.disk += p.exists()
         if not p.exists():
             p.write_bytes(get(f'{eaip}/html/eAIP/Cartes/{icao}/{quote(name)}'))
         try:

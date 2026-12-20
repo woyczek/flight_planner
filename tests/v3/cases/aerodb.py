@@ -34289,3 +34289,154 @@ def k1976(c):
       return out;
     }""")
     c.eq(r['together'], ['local:', 'page:LFXA', 'page:LFZZ'], 'five reads of one aerodrome and two of the state of the charts: one job each; another aerodrome has its own', what='together')
+
+
+def _sia_module():
+    import importlib
+    _reader_modules()
+    return importlib.import_module('proc_sia')
+
+
+class _Reply:
+    """A reply of an invented server: its announced length (or none) and its body, read by pieces."""
+
+    def __init__(self, body, announce=True):
+        self.body, self.at, self.reads = body, 0, 0
+        self.headers = {'Content-Length': str(len(body))} if announce else {}
+        self.status = 200
+
+    def read(self, n=-1):
+        self.reads += 1
+        part = self.body[self.at:] if n is None or n < 0 else self.body[self.at:self.at + n]
+        self.at += len(part)
+        return part
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+@case('K2146', 'What the launcher RECEIVES from the SIA for « Lire les procédures » has a size bound (the ergonomist, 20 Dec 2026: « une réception sans borne de taille est un défaut du geste d\'aujourd\'hui »): `proc_sia.fetch` reads by pieces and refuses a file over its bound — a page `RECEIVE_PAGE_MAX`, a PDF `RECEIVE_PDF_MAX` — '
+      'whether the server announces its length or not, with the closed cause `file-too-big` (a `ReceiveRefused`, an `OSError`), nothing truncated and nothing said that is a path or an address; a file AT the bound is taken', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="the ergonomist (20 Dec 2026): bound by file, by aerodrome, total time; over = refusal said by the cause, nothing cut in silence; Sécurisation sets the numbers; invented server")
+def k2146(c):
+    S = _sia_module()
+    old = (S.outbound.urlopen, S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX) if hasattr(S, 'RECEIVE_PAGE_MAX') else None
+    c.ok(old is not None, 'proc_sia declares RECEIVE_PAGE_MAX and RECEIVE_PDF_MAX', 'the bounds of a received page and of a received PDF', what='declared')
+    if old is None:
+        return
+    seen = {}
+
+    def serve(body, announce=True):
+        def urlopen(req, timeout=None, absent_ok=False):
+            seen['reply'] = _Reply(body, announce)
+            return seen['reply']
+        S.outbound.urlopen = urlopen
+    try:
+        S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX = 100, 1000
+        url = 'https://example.org/AIRAC-2026-11-26/html/eAIP/'
+
+        def got(name, body, announce=True):
+            serve(body, announce)
+            try:
+                return len(S.fetch(url + name))
+            except OSError as e:
+                return (type(e).__name__, getattr(e, 'cause', None), 'example.org' in str(e) or 'http' in str(e).lower() or '/' in str(e))
+        c.eq(got('FR-AD-2.LFZZ-fr-FR.html', b'x' * 100), 100, 'a page AT its bound is taken', what='page at bound')
+        c.eq(got('FR-AD-2.LFZZ-fr-FR.html', b'x' * 101), ('ReceiveRefused', 'file-too-big', False), 'a page over its bound is refused, the server announcing its length (before any reading) …', what='page announced')
+        c.eq(seen['reply'].reads, 0, 'nothing of it was read when the length announced it', what='no read')
+        c.eq(got('FR-AD-2.LFZZ-fr-FR.html', b'x' * 5000, announce=False), ('ReceiveRefused', 'file-too-big', False), '… and the server not announcing it (read by pieces, stopped at the bound)', what='page not announced')
+        c.ok(seen['reply'].at <= 100 + (1 << 16), seen['reply'].at, 'the reading stopped near the bound: no more than one piece beyond it', what='stopped')
+        c.eq(got('Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf', b'x' * 1000), 1000, 'a PDF has its own, larger bound: AT it, taken', what='pdf at bound')
+        c.eq(got('Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf', b'x' * 1001, announce=False), ('ReceiveRefused', 'file-too-big', False), 'a PDF over it is refused', what='pdf over')
+    finally:
+        S.outbound.urlopen, S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX = old
+
+
+@case('K2147', 'The reception for ONE aerodrome has a bound of its own (the ergonomist, 20 Dec 2026, numbers by Sécurisation): files asked, bytes received, total time (`Reception`, in `read_aerodrome` and `download_aerodrome`); over any of them: a refusal with a closed cause — `too-many-files`, `terrain-too-big`, `too-long` — '
+      'raised BEFORE the file that would go over is written (nothing truncated, no `.tmp` left, the complete files already received stay and are not asked again); a file taken from the disk counts for none of them; the bounds are read when the aerodrome starts', 'K',
+      tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="the ergonomist (20 Dec 2026): « dépassement = refus dit par la cause existante, rien de tronqué en silence » ; invented aerodrome and server, no real network")
+def k2147(c):
+    import tempfile
+    from pathlib import Path
+    S = _sia_module()
+    names = ['AD_2_LFZZ_DATA_01.pdf', 'AD_2_LFZZ_DATA_RWY09_RNAV_CODE.pdf', 'AD_2_LFZZ_DATA_RWY27_RNAV_CODE.pdf']
+    c.ok(all(hasattr(S, k) for k in ('RECEIVE_FILES_MAX', 'RECEIVE_TERRAIN_MAX', 'RECEIVE_SECONDS_MAX', 'ReceiveRefused', 'Reception')), 'proc_sia declares the three bounds, `ReceiveRefused` and `Reception`', 'the bounds of one aerodrome', what='declared')
+    if not hasattr(S, 'Reception'):
+        return
+    page = ''.join(f'<a href="Cartes/LFZZ/{n}">chart</a>' for n in names).encode()
+    eaip = 'https://example.org/AIRAC-2026-11-26'
+    keep = (S.RECEIVE_FILES_MAX, S.RECEIVE_TERRAIN_MAX, S.RECEIVE_SECONDS_MAX, S.time_now)
+    clock = {'t': 0.0}
+
+    def run(td, size=10, step=0.0, **bounds):
+        for k, v in bounds.items():
+            setattr(S, k, v)
+        asked = []
+
+        def get(url):
+            asked.append(url.rsplit('/', 1)[-1])
+            clock['t'] += step
+            return page if url.endswith('.html') else b'x' * size
+        clock['t'] = 0.0
+        S.time_now = lambda: clock['t']
+        try:
+            r = S.download_aerodrome(eaip, 'LFZZ', Path(td), get=get)
+        except OSError as e:
+            r = (type(e).__name__, getattr(e, 'cause', None))
+        return r, asked, sorted(p.name for p in Path(td).iterdir())
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            r, asked, files = run(td)
+            c.eq((r['fetched'], len(asked)), (4, 4), 'under every bound: the page and the three PDF are received', what='under')
+        with tempfile.TemporaryDirectory() as td:
+            r, asked, files = run(td, RECEIVE_FILES_MAX=2)
+            c.eq((r, len(asked), [f for f in files if f.endswith('.pdf')]), (('ReceiveRefused', 'too-many-files'), 2, ['AD_2_LFZZ_DATA_01.pdf']), 'a third file is not asked: `too-many-files`; the page and the first PDF stay (complete)', what='files')
+        with tempfile.TemporaryDirectory() as td:
+            r, asked, files = run(td, size=600, RECEIVE_TERRAIN_MAX=1000 + len(page), RECEIVE_FILES_MAX=300)
+            c.eq((r, [f for f in files if f.endswith('.pdf')], [f for f in files if f.endswith('.tmp')]), (('ReceiveRefused', 'terrain-too-big'), ['AD_2_LFZZ_DATA_01.pdf'], []), 'the second PDF would take the aerodrome over its bytes: refused, NOT written (no `.tmp`, nothing cut); the first stays', what='bytes')
+        with tempfile.TemporaryDirectory() as td:
+            r, asked, files = run(td, step=400.0, RECEIVE_TERRAIN_MAX=10 ** 9, RECEIVE_SECONDS_MAX=1000)
+            c.eq((r, len(asked), [f for f in files if f.endswith('.tmp')]), (('ReceiveRefused', 'too-long'), 3, []), 'the total time of the aerodrome is over: `too-long`, no further file is asked', what='time')
+        with tempfile.TemporaryDirectory() as td:
+            run(td, RECEIVE_FILES_MAX=300, RECEIVE_SECONDS_MAX=10 ** 6)
+            r, asked, files = run(td, RECEIVE_FILES_MAX=1)
+            c.eq((r['fetched'], r['unchanged'], asked), (0, 4, []), 'files already on the disk are not asked again and count for NO bound (a bound of 1 file, everything on the disk: nothing refused)', what='disk')
+    finally:
+        S.RECEIVE_FILES_MAX, S.RECEIVE_TERRAIN_MAX, S.RECEIVE_SECONDS_MAX, S.time_now = keep
+
+
+@case('K2148', 'The journal of the job says, ONCE per aerodrome, what was received (the ergonomist, 20 Dec 2026: « une seule ligne, dans le journal existant du travail »): files asked, files taken from the disk, bytes received, seconds — said at the end of the reading, and ALSO when it was refused or failed; '
+      'no address, no path, no aerodrome file name; shown on the workstation only (never written to the repository or to a case: the case reads its own invented numbers)', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="the ergonomist (20 Dec 2026): the count line to size the comfort bound on what the user says; journal only")
+def k2148(c):
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    S = _sia_module()
+    F, rows, file = _fr_iac_fixture('LFZI')
+    page = f'<a href="Cartes/LFZI/{file}">chart</a>'.encode()
+    eaip = 'https://example.org/AIRAC-2026-11-26'
+    said = []
+    with tempfile.TemporaryDirectory() as td, patch.object(S, 'all_pages_rows', return_value=[rows]), patch.object(S, 'iac_pages_rows', return_value=[rows]):
+        get = lambda url: page if url.endswith('.html') else b'%PDF fixture'
+        S.read_aerodrome(eaip, 'LFZI', Path(td), say=lambda *a: said.append(' '.join(map(str, a))), get=get, vac_exists=lambda url: False)
+        first = [s for s in said if 'réception' in s]
+        said.clear()
+        S.read_aerodrome(eaip, 'LFZI', Path(td), say=lambda *a: said.append(' '.join(map(str, a))), get=get, vac_exists=lambda url: False)
+        second = [s for s in said if 'réception' in s]
+    said.clear()
+    with tempfile.TemporaryDirectory() as td:
+        try:
+            S.read_aerodrome(eaip, 'LFZI', Path(td), say=lambda *a: said.append(' '.join(map(str, a))), get=lambda url: (_ for _ in ()).throw(OSError('x')), vac_exists=lambda url: False)
+        except OSError:
+            pass
+    third = [s for s in said if 'réception' in s]
+    c.eq(len(first), 1, 'ONE line « réception » per aerodrome', what='one line')
+    c.ok(first and re.fullmatch(r'LFZI : réception : 2 fichier\(s\) demandé\(s\), 0 pris du disque, \d+ octet\(s\) reçu\(s\), \d+ s', first[0]) is not None, first, 'files asked (the page and the chart), taken from the disk, bytes, seconds', what='first')
+    c.ok(second and re.fullmatch(r'LFZI : réception : 0 fichier\(s\) demandé\(s\), 2 pris du disque, 0 octet\(s\) reçu\(s\), \d+ s', second[0]) is not None, second, 'the second reading asks for nothing: everything from the disk', what='second')
+    c.ok(not any(x in ''.join(first + second) for x in ('http', 'example.org', '/', '\\', '.pdf', '.html')), first + second, 'no address, no path, no file name in the line', what='no names')
+    c.eq(len(third), 1, 'a reading that fails says its line too', what='failure')
