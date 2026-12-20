@@ -829,7 +829,7 @@ async function edOpen(s, mode, line = null, draft = null) {
       base: ED.blank(),
       cadre: ED.cadreOf(ED.blank())
     }) : edDoc(s.ed);
-    if (SV.on(s.ed, SKH)) Object.assign(s
+    if (SV.on(s.ed, GESTES)) Object.assign(s
       .ed, { // SOG-0664 : une mission neuve s'ouvre sur le squelette (l'onglet « Mission »), le Cadre replié dessous
         step: 'skel',
         tab: 'mission'
@@ -915,7 +915,7 @@ function edCadreHtml(s) {
     <div class="f-row">${field('edser', TX.edSeries, text('edser', c.series, ` inputmode="numeric" maxlength="5"${e.regSeries ? ` placeholder="${esc(e.regSeries)}"` : ''}`), idHint ? '' : seriesHint)}${field('edid', TX.edId, text('edid', c.id, ' maxlength="5" autocapitalize="characters"'), idHint)}</div>
     ${field('edtitle', TX.edTitle, text('edtitle', c.title, ' maxlength="200"'))}
     <div class="f-row ms-cadrepair">${field('edth', TX.edTheatre, sel('edth', theatres.map(t => ({ code: t, label: t })), c.theatre))}${field('edest', EDTX.skDuration, SV.durSelect(s, 'edest', c.duration))}</div>
-    ${FV.orderHtml(s, FLOW_H)}
+    ${FV.orderHtml(s, GESTES)}
 `;
 }
 
@@ -1217,23 +1217,34 @@ function edTimelineHtml(s) {
     // les cartes proposées nomment les zones par leur rang : dans l'atelier voilé, elles ne se proposent pas (un rang dirait le caché)
     missing = e.veil ? [] : ED.proposedMaps(doc);
   return `<h3>6. ${esc(s.tt(TX.stepTimeline))}</h3>
-    ${FV.flowHtml(s, FLOW_H)}
+    ${FV.flowHtml(s, GESTES)}
     <div class="ms-edsub" data-edmapsgrp><h4>${esc(s.tt(TX.mpTitle))}</h4>
     <div class="f-list" data-edmaps>${maps.length ? maps.map(m => `<div class="ms-plrow ms-rkrow" data-map="${esc(m.id)}"><span class="ms-plbody"><b>${esc(TX[`mt_${m.type}`] ? s.tt(TX[`mt_${m.type}`]) : m.type || m.id)}</b><span class="f-muted">${esc([m.description || m.id, m.unplaced ? s.tt(TX.mpUnplaced) : ''].filter(Boolean).join(' · '))}</span></span></div>`).join('') : `<p class="f-muted" data-nomap>${esc(s.tt(TX.mpNone))}</p>`}</div>
     ${missing.length ? `<div class="f-row ms-pladd"><button type="button" data-do="edmapspropose">${esc(s.tt(TX.mpPropose, { n: missing.length }))}</button></div>` : ''}</div>`;
 }
 
-/** Ce que le déroulé (editor_flow_view.js) prend de l'atelier : le document de la séance, les lignes montrées (atelier voilé), les tiroirs,
- *  le dessin, le rafraîchissement sur place et « Annuler le geste » vidé. */
-const FLOW_H = {
-  doc: edDoc,
+/** Les gestes de l'atelier que ses vues sorties empruntent (le `h` de editor_flow_view.js et de editor_skel_view.js) : UN seul objet,
+ *  le même pour toutes, car une vue sortie ne peut pas importer module.js. */
+const GESTES = {
+
+  // le document de la séance, et les lignes que l'atelier voilé montre
+  doc: e => edDoc(e),
   shown: edShown,
+
+  // les tiroirs de la séance
   drawers: e => edDrawers(e),
+
+  // le dessin entier, ou la mise à jour sur place de ce qui suit la frappe
   draw: s => draw(s),
   refresh: s => edRefresh(s),
+
+  // « Annuler le geste » : vidé par une retouche, ou nourri de l'état d'avant (edMapSnap) ; la clé dite en clair
   clear: e => edUndoClear(e),
   remember: e => edMapRemember(e),
-  said: (s, r) => edSaid(s, r) // SOG-0620 : « Annuler le geste » rend l'état d'avant (edMapSnap) ; la clé dite en clair
+  said: (s, r) => edSaid(s, r),
+
+  // l'état du module en cours : une réponse tardive ne touche pas un autre montage
+  state: () => state()
 };
 
 /** Vrai sur un module large (la fiche à côté de la carte) : à l'ouverture, le premier groupe de la fiche est déplié ; sur un module
@@ -1787,20 +1798,12 @@ function edItinRepaint(s, focusSel = '') {
 function edSheetHtml(s, doc) {
   const names = edNames();
   return `<section class="f-card ms-atsheet" data-atsheet>${edModelHtml(s)}
-    <div data-steps>${SV.html(s, SKH)}${ED.STEPS.filter(k => k !== 'places').map(k => {
+    <div data-steps>${SV.html(s, GESTES)}${ED.STEPS.filter(k => k !== 'places').map(k => {
     const ok = edStepOk(s.ed, doc, k),
       open = s.ed.step === k;
     return `<div class="ms-atgrp" data-grp="${k}" data-open="${open ? '1' : ''}"><button type="button" class="ms-atsum" data-do="edstep" data-step="${k}" aria-expanded="${open}"${open ? ' aria-current="step"' : ''}><span class="ms-stepmark" data-kind="${ok ? 'ok' : 'warn'}" data-mark="${k}" aria-hidden="true">${ok ? '' : '!'}</span><b>${esc(s.tt(names[k]))}</b><span class="ms-atline f-muted" data-line="${k}">${esc(edLine(s, doc, k))}</span></button>${open ? `<div class="ms-atbody" data-edform>${edGroupBody(s, k)}</div>` : ''}</div>`;
   }).join('')}</div></section>`;
 }
-
-/** SOG-0664 : les gestes de l'atelier que le squelette emprunte (editor_skel_view.js : h). */
-const SKH = {
-  doc: e => edDoc(e),
-  draw: s => draw(s),
-  state: () => state(),
-  clear: e => edUndoClear(e)
-};
 
 /** SOG-0508 : la fenêtre des briques en vie — { s, el, sig, pool, fresh, off } ; une à la fois, posée dans document.body (kwSync). */
 let KW = null;
@@ -3489,7 +3492,7 @@ function edCadreSet(s, key, value) {
  *  effet la seconde. */
 export function edAfter(s) {
   try {
-    SV.noteCheck(s, SKH); // SOG-0664 : la note du squelette part à la première retouche
+    SV.noteCheck(s, GESTES); // SOG-0664 : la note du squelette part à la première retouche
     if (!s) { // au démontage : la carte en vie, quelle qu'elle soit, et le champ de terrain (SOG-0465) ; le brouillon, une dernière fois
       const live = DRAFT_LIVE;
       DRAFT_LIVE = null;
@@ -4241,7 +4244,7 @@ export function edInput(s, ev) {
   const e = s.ed,
     k = ev.target?.dataset?.k;
   if (k === 'eddr') return e.veil ? undefined : edDrawerInput(s, ev); // la fiche d'un tiroir (jamais dans l'atelier voilé)
-  if (k === 'edsk') return SV.input(s, ev, SKH); // SOG-0664 : un réglage du squelette — « Ce qui sera posé » suit
+  if (k === 'edsk') return SV.input(s, ev, GESTES); // SOG-0664 : un réglage du squelette — « Ce qui sera posé » suit
   if (k === 'edrefseek') { // « Chercher un repère » : le texte est gardé ; Entrée (un « change » le champ encore en main) cherche
     e.refSeek = String(ev.target.value ?? '').slice(0, 40);
     if (e.seekRows) { // le texte a changé : les candidats de l'ancien ne se proposent plus
@@ -4271,7 +4274,7 @@ export function edInput(s, ev) {
     return draw(s);
   }
   if (k === 'edtr') return edTrialInput(s, ev); // le volet de l'essai des clés
-  if (k === 'edflow') return FV.input(s, ev, FLOW_H); // SOG-0620 : la fiche d'un événement du déroulé
+  if (k === 'edflow') return FV.input(s, ev, GESTES); // SOG-0620 : la fiche d'un événement du déroulé
   if (k === 'edrisk') { // un risque : le champ retouché en place, la ligne redessinée à « OK »
     const row = e.risks?.[+ev.target.dataset.i],
       f = ev.target.dataset.f;
@@ -4466,12 +4469,12 @@ function edItinOk(s, doc) {
 }
 
 function edRefresh(s) {
-  SV.noteCheck(s, SKH); // SOG-0664 : la note du squelette part à la première retouche
+  SV.noteCheck(s, GESTES); // SOG-0664 : la note du squelette part à la première retouche
   const e = s.ed,
     doc = edDoc(e),
     q = sel => s.el.querySelector(sel);
   put(q('[data-edhead]'), [e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '));
-  putProp(q('[data-grp="skel"]'), 'hidden', !SV.on(e, SKH, doc)); // SOG-0664 : une chose écrite, le squelette n'est plus offert
+  putProp(q('[data-grp="skel"]'), 'hidden', !SV.on(e, GESTES, doc)); // SOG-0664 : une chose écrite, le squelette n'est plus offert
   for (const k of ED.STEPS) {
     const ok = edStepOk(e, doc, k) && (k !== 'places' || edItinOk(s, doc)),
       mark = q(`[data-mark="${k}"]`);
@@ -4766,7 +4769,7 @@ export function edClick(s, b) {
     line = r?.lines.find(x => x.idx === idx);
   // SOG-0459 : dans l'atelier voilé, rien d'un tiroir ni de l'essai ne joue — même d'une page forgée
   if (s.ed?.veil && VEILED_OFF.has(b.dataset.do)) return;
-  if (FV.act(s, b, FLOW_H)) return; // SOG-0620 : les gestes du déroulé (une ligne, « ＋ Événement », « Retirer cet événement »)
+  if (FV.act(s, b, GESTES)) return; // SOG-0620 : les gestes du déroulé (une ligne, « ＋ Événement », « Retirer cet événement »)
   switch (b.dataset.do) {
     case 'edcreate':
       return edOpen(s, 'new');
@@ -5115,9 +5118,9 @@ export function edClick(s, b) {
     }
     case 'edskelpose': // SOG-0664 : « Poser le squelette »
     case 'edskelpass': // SOG-0664 : « Passer »
-      return SV.act(s, b, SKH);
+      return SV.act(s, b, GESTES);
     case 'edstep':
-      if (!ED.OPEN.includes(b.dataset.step) && !(b.dataset.step === 'skel' && SV.on(s.ed, SKH))) return;
+      if (!ED.OPEN.includes(b.dataset.step) && !(b.dataset.step === 'skel' && SV.on(s.ed, GESTES))) return;
       // un groupe touché se déplie ; déjà déplié, il se replie (un seul à la fois)
       s.ed.step = s.ed.step === b.dataset.step ? '' : b.dataset.step;
       edLoadStep(s.ed);
