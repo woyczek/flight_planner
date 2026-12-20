@@ -235,7 +235,7 @@ the suite root) and has no listing.
   the answer when no computation holds the solver lock; at once past 2 million pending objects, or when its thread cannot start. K1993, K1997.
 - **The window of a route result** (`tools/route_engine/clock.py`, `results_cache.lookup` / `keep`): `plan.compute` answers `window: { from, until }` when the same result
   holds for every departure in [from, until[ (never past midnight UTC); the results cache keeps it without the minute and serves it only inside the window and before
-  `until` on the workstation's clock. No window (unknown bound, a date without an hour): the whole request is the key, minute included. K2082, K2083, K2084.
+  `until` on the workstation's clock. No window (unknown bound, a date without an hour): the whole request is the key, minute included. A served result says the departure asked, never the one it was computed for. K2082 to K2085.
 
 ## 5. API
 
