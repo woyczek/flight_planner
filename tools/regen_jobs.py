@@ -643,12 +643,13 @@ class Jobs:
         if regen_fast.takes(key, a):      # la lecture d'UNE carte (base/charts-build { kept }) : sa voie, ses places, jamais celle du lanceur
             return regen_fast.submit(self, key, fn, a, author, why, screen, auto)
         if key in PARALLEL:
+            # Une lecture ne prend JAMAIS la place, seule ou non : elle n'écrit rien, un geste qui arrive pendant qu'elle court n'a donc rien à
+            # attendre (seule sur la place, elle faisait refuser route/compute en 409 « occupé » tant qu'un écran lisait). La borne est MAX_READS.
             with self.lock:
-                held, running = self.held, bool(self.cur and self.cur.data['state'] == 'running')
+                held = self.held
             if held:
                 return {'ok': False, 'status': 409, 'reason': held, 'message': f'no job starts now ({held})'}
-            if running:      # une lecture pure à côté du travail qui tient la place (ou d'une autre lecture qui la tient) : jamais refusée. Seule, elle se comporte comme avant (le dernier travail, le fichier du dernier travail)
-                return self._start_read(key, fn, a, author, why, screen)
+            return self._start_read(key, fn, a, author, why, screen)
         resumable = bool(page_auto is True or _resume) and auto_allowed(key, a)      # jugé sur les arguments normalisés, après la garde
         if key != ('weather', 'world') and not (auto or resumable):      # un travail lancé sans geste ne fait jamais céder un autre : il reçoit « occupé » (la page le prend pour « pas maintenant »)
             self._yield_auto(key)
@@ -978,7 +979,7 @@ class Jobs:
         with self.lock:
             j, s = self.cur, self.side
         if j and id_ and j.id == id_:
-            j.polled = time.time()      # SOG-0432 : la page suit encore ce travail (une lecture qui tient la place seule)
+            j.polled = time.time()      # SOG-0432 : la page suit encore ce travail (une lecture ne tient plus la place seule depuis K2157 : ce chemin ne sert plus qu'à un travail d'un autre genre)
         v = j.view() if j else self.kept  # sans travail dans ce lancement : celui du précédent (« interrupted » s'il courait)
         if j and v and v.get('state') == 'running':
             v = {**v, **self.vitals(j)}      # SOG-0245 : le travail en cours dit s'il est vivant (seen, silent, alive, cancelling)
@@ -1085,7 +1086,7 @@ class Jobs:
                 pass
 
     def _sweep(self, now=None):
-        """SOG-0432, sous le verrou : une LECTURE (un verbe de PARALLEL, parallèle ou seule à tenir la place) ne garde pas sa place indéfiniment. Sans signe de vie (« stuck », « gone ») ou, un arrêt demandé, sans obéir depuis
+        """SOG-0432, sous le verrou : une LECTURE (un verbe de PARALLEL : elle ne tient jamais la place, K2157) ne garde pas sa place indéfiniment. Sans signe de vie (« stuck », « gone ») ou, un arrêt demandé, sans obéir depuis
         read_grace_s : libérée, de la même manière que release_job. Que la page n'interroge plus depuis read_orphan_s (elle est partie) : arrêt demandé (cancel), journal compris. Un travail qui écrit n'est jamais touché ici
         (release_job, à la demande de la page). Rend les processus à arrêter hors du verrou."""
         now = now or time.time()

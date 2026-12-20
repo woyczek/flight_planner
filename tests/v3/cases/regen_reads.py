@@ -1066,7 +1066,7 @@ def k1664(c):
             _ended(jobs.cur)
             gate.clear()
             first = jobs.start('base', 'status', {}, author='TST')
-            read = jobs.cur
+            read = jobs.reads[first['job']]      # a read never takes the place (K2157): it is a read of its own
             jobs.start('pdf', 'status', {}, author='TST')      # a start runs the guard of the reads: the first has given no sign of life (stale_s = 0)
             c.eq((read.data['cut_by'], read.data['cut_why'], isinstance(read.data['cut_silent'], int), read.data['cut_author']), ('guard', 'silent', True, ''), 'stopped by the launcher itself: « guard », the reason « silent », the seconds of silence, nobody\'s trigram', what='guard')
             c.eq(read.data['result'].get('reason'), 'released', 'and its result keeps saying released (the pages that read it are not changed)', what='result')
@@ -1763,9 +1763,9 @@ def k1870(c):
     import regen_jobs as J
     jobs = J.Jobs({('base', 'charts'): (lambda job, a, ctx: {'ok': True}, lambda a: {})}, {}, auto_resume=False)
     for _ in range(J.Jobs.READS_KEPT + 8):
-        jobs.start('base', 'charts', {})
-        jobs.cur.thread.join(5)
-    c.eq(len(jobs.reads), J.Jobs.READS_KEPT, 'the reads kept after they held the place are bounded like the others', what='bound')
+        started = jobs.start('base', 'charts', {})
+        jobs.reads[started['job']].thread.join(5)
+    c.eq(len(jobs.reads), J.Jobs.READS_KEPT, 'the reads kept are bounded', what='bound')
 
 
 @case('K1871', 'On the real trial launcher, the answer of a finished job that is not a read stays readable after the next job starts: the verdict gesture, then a read, then GET of the gesture; '
@@ -4498,8 +4498,9 @@ def k2045(c):
         try:
             alone = jobs.start('base', 'status', {}, author='TST')
             c.eq(alone.get('ok'), True, 'a question started when nothing runs starts', what='question alone')
-            p = V.listing(jobs)['place']
-            c.eq((p and p['verb'], p and p.get('read')), ('status', True), 'it took the PLACE and the entry says it is a question (a true boolean)', what='place read')
+            L = V.listing(jobs)
+            mine = [e for e in L['reads'] if e['id'] == alone['job']]
+            c.eq((L['place'], len(mine), mine and mine[0].get('read')), (None, 1, True), 'it does not take the place (K2157): it is a read of its own and the entry says it is a question (a true boolean)', what='place read')
         finally:
             gate.set()
             _ended(jobs.cur, *jobs.reads.values())
@@ -4579,11 +4580,11 @@ def k2080(c):
         J, jobs, gate = _answer_lanes(td)
         try:
             res = jobs.start('base', 'status', {}, author='TST')
-            j = jobs.cur
+            j = jobs.reads[res['job']]
             j.polled = 0.0
             a = A.answer(jobs, res)
             c.eq((a.get('ok'), a.get('job'), (a.get('view') or {}).get('state'), (a.get('view') or {}).get('result')), (True, res.get('job'), 'done', {'ok': True, 'n': 1}),
-                 'a question that started alone (it took the place) is answered in its POST: its id, and its view done with its result', what='alone')
+                 'a question that started alone (a read of its own, it never takes the place: K2157) is answered in its POST: its id, and its view done with its result', what='alone')
             c.eq(a.get('view'), jobs.view(res['job']), 'the view is exactly the one GET job?id gives (the same function, Jobs.view)', what='same view')
             c.ok(j.polled > 0, j.polled, 'taking the answer counts as the page following the question (the sweep never judges it abandoned)', what='followed')
             w = jobs.start('vfr', 'fetch', {}, author='TST')
@@ -5131,3 +5132,57 @@ def k2155(c):
     finally:
         gate.set()
         d.close()
+
+
+@case('K2157', "a read of a screen (a verb of PARALLEL) started ALONE never takes the place: a route computation asked while it runs is accepted and runs, it is not told « busy »; the read keeps its own id, runs on and ends done",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist (20 Dec 2026): « un verbe PARALLEL ne prend JAMAIS la place courante ; il part toujours à côté » ; the user (16 Dec): the launcher never refuses an individual gesture ; red before: the lone read held the place and the computation got a 409 « busy: Base — charts »")
+def k2157(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            read = jobs.start('base', 'status', {}, author='TST')
+            c.eq(read.get('ok'), True, 'the read starts', what='read')
+            c.eq(jobs.cur, None, 'and it does NOT hold the place: nothing is the current job', what='place')
+            c.eq(jobs.view(read.get('job')).get('state'), 'running', 'the read is followed by its own id and runs', what='read view')
+            route = jobs.start('route', 'compute', {}, author='TST')
+            c.eq((route.get('ok'), route.get('reason')), (True, None), 'the computation asked meanwhile is accepted, not told busy', what='compute')
+            c.eq((jobs.cur.data['set'], jobs.cur.data['verb']), ('route', 'compute'), 'and it takes the place', what='compute place')
+            c.eq(jobs.view(read.get('job')).get('state'), 'running', 'the read is not cut by it', what='read kept')
+        finally:
+            gate.set()
+            time.sleep(0.3)
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())
+        c.eq(jobs.view(read.get('job')).get('state'), 'done', 'the read ends done', what='read done')
+        c.eq(jobs.cur.data['state'], 'done', 'and so does the computation', what='compute done')
+
+
+@case('K2158', "a « busy » stays the answer behind a REAL current job (a verb that is not PARALLEL): the same verb and a computation are told 409 with the running job in the summary, a read starts beside; and the reads started ALONE count in the bound of the reads (MAX_READS): the first of them counts, the seventh is told busy",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist (20 Dec 2026): « le 409 reste le « pas maintenant » voulu derrière un VRAI travail courant (SOG-0841 inchangé) » ; the bound of the reads before any read goes out in front (the first « Auto » of a screen)")
+def k2158(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            work = jobs.start('gesture', 'run', {}, author='TST')
+            c.eq(work.get('ok'), True, 'a current job that is not a read holds the place', what='work')
+            again = jobs.start('gesture', 'run', {}, author='TST')
+            c.eq((again.get('ok'), again.get('status'), again.get('reason'), (again.get('running') or {}).get('verb')), (False, 409, 'busy', 'run'), 'the same verb is told busy, the running job in the answer', what='again')
+            route = jobs.start('route', 'compute', {}, author='TST')
+            c.eq((route.get('ok'), route.get('status'), route.get('reason')), (False, 409, 'busy'), 'a computation is not a background job: still told busy behind it (SOG-0841)', what='compute')
+            read = jobs.start('base', 'status', {}, author='TST')
+            c.eq(read.get('ok'), True, 'a read starts beside it', what='read beside')
+        finally:
+            gate.set()
+            time.sleep(0.3)
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            asked = [jobs.start('base', 'status', {'n': n}, author='TST') for n in range(J.Jobs.MAX_READS + 1)]
+            c.eq([r.get('ok') for r in asked], [True] * J.Jobs.MAX_READS + [False], 'with nothing else running, MAX_READS reads start (the first counts) and the next is told busy', what='bound')
+            c.eq(asked[-1].get('reason'), 'busy', 'with the reason busy', what='reason')
+        finally:
+            gate.set()
+            time.sleep(0.3)
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())

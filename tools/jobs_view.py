@@ -6,7 +6,7 @@ bloquent en silence (la synchronisation, le téléchargement de données aérona
 
 Les champs posés au départ, APRÈS validation, par une liste fermée (une valeur hors liste est ignorée, le champ reste « ») : `why` (le motif), `screen` (l'écran qui a demandé) ;
 « demandé par » = le trigramme (author) + screen.
-`read` (un vrai booléen, sur la place, la place à côté et chaque lecture) : le verbe est une QUESTION (regen_jobs.PARALLEL : il n'écrit rien), même quand, lancée seule, elle a pris la PLACE ;
+`read` (un vrai booléen, sur la place, la place à côté et chaque lecture) : le verbe est une QUESTION (regen_jobs.PARALLEL : il n'écrit rien), même lancée seule (elle part alors à côté, jamais sur la PLACE, K2157) ;
 le cadre ne dit pas « en cours » ni ne dit sa bonne fin pour une question, il lit ce champ (`read === true`) et ne recopie jamais la liste des verbes. `cut_by` (pilot | yield | release) est posé par Jobs.cancel, Jobs._yield_auto et la libération.
 
 La CLASSE D'ARRÊT de chaque verbe, en liste fermée : `clean` (l'arrêt est prouvé dans le code du verbe et sa conséquence est dite), `late` (le verbe ne s'arrête pas où on le coupe),
