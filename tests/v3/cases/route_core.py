@@ -7,7 +7,10 @@ Rules covered
     cause is kept for the diagnostic and the pilot sees no error.
   * K1993 the speed of the Python engine changes no answer: the costs of a whole graph read once per request are the costs of
     planning.edge_cost (same numbers, same types, same errors), and the cycle collector paused during one computation is always
-    given back (after an answer, after an error, and left off when it was off).
+    given back, AFTER the answer (route_engine/collector.py: its pass, a fraction of a second over the graphs kept for the next
+    tweak, no longer delays the answer, except past a memory bound): after an answer and after an error, never while another
+    computation runs (it is scheduled again), and left off
+    when it was off.
   * K1995 on invented data the free-route graph of the Rust core (fra.Fra.graph) is Python's: the same edges in the same order, the same
     dictionaries (keys in order, values and types, a gate shared by its entry and its exit), the same nodes, discards and neighbour
     work, over the levels of one click; a list the core cannot reproduce to the bit (or a position that is not finite), or a failing
@@ -177,7 +180,7 @@ def json_dump(x):
     return json.dumps(x)
 
 
-@case('K1993', 'Route engine, speed of the Python engine: the cost of every edge of a graph, read once per request (planning.edge_coster), is planning.edge_cost to the bit — same numbers, same int/float types, same errors — and the cycle collector paused for one computation (plan.compute) is always given back, after an answer as after an error',
+@case('K1993', 'Route engine, speed of the Python engine: the cost of every edge of a graph, read once per request (planning.edge_coster), is planning.edge_cost to the bit — same numbers, same int/float types, same errors — and the cycle collector paused for one computation (plan.compute) is always given back after the answer — after an answer as after an error, never while a computation runs, left off when it was off',
       'K', static=True, tags=('route-core',),
       rule='The user (18 Dec 2026): « le gain le plus fort d\'abord » ; the ergonomist: the alpha is judged on the Python engine, a speed-up never changes an answer')
 def k1993(c):
@@ -199,31 +202,70 @@ def k1993(c):
     c.eq([p for p in pairs if p[0] != p[1]], [], 'the same cost, to the bit and the type, for every request and edge', what='costs')
     bad = [both({'objective': 'fastest', 'speed_kt': 'vite'}, e) for e in edges] + [both({'objective': 'fuel', '_fuel_model': None}, e) for e in edges]
     c.eq([p for p in bad if p[0] != p[1]], [], 'a request edge_cost refuses is refused the same way, edge by edge (a planned speed still answers)', what='errors')
-    seen, saved = [], (plan.check_request, plan.plan, plan.bound_result)
+    import threading
+    from route_engine import collector
+    seen, saved = [], (plan.check_request, plan.plan, plan.bound_result, plan.COLLECTOR)
+
     def fake(request, data):
         seen.append(gc.isenabled())
         if request.get('fail'):
             raise ValueError('refusée')
         return {'ok': True}
+
+    def held_elsewhere():      # a computation running in another thread: no pass, the end of that computation schedules it again
+        hold, done = threading.Event(), threading.Event()
+
+        def worker():
+            with plan.SOLVER_LOCK:
+                hold.set()
+                done.wait(5)
+        t = threading.Thread(target=worker, daemon=True)
+        t.start()
+        hold.wait(5)
+        plan.COLLECTOR.run()
+        state = (gc.isenabled(), plan.COLLECTOR.timer is not None)      # still paused, the pass scheduled again
+        done.set()
+        t.join(5)
+        return state
+
     plan.check_request, plan.plan, plan.bound_result = (lambda r: r), fake, (lambda r: r)
+    plan.COLLECTOR = collector.Collector(plan.SOLVER_LOCK, later_s=3600)      # the clock never starts the pass here: it is called by hand
     was = gc.isenabled()
     try:
         gc.enable()
         first = plan.compute({}, None, None, None)
+        waiting = (gc.isenabled(), plan.COLLECTOR.timer is not None)      # after the answer: still paused, one pass scheduled
+        busy = held_elsewhere()
+        plan.COLLECTOR.run()
         after = gc.isenabled()
         try:
             plan.compute({'fail': True}, None, None, None)
         except ValueError:
             pass
+        plan.COLLECTOR.run()
         after_error = gc.isenabled()
         gc.disable()
         plan.compute({}, None, None, None)
-        still_off = not gc.isenabled()
+        still_off = (not gc.isenabled(), plan.COLLECTOR.timer is None)
+        plan.COLLECTOR.run()
+        still_off += (not gc.isenabled(),)
+        gc.enable()
+        bound, collector.MAX_PENDING = collector.MAX_PENDING, -1      # over the memory bound: the pass is made at once, in the answer
+        try:
+            plan.compute({}, None, None, None)
+        finally:
+            collector.MAX_PENDING = bound
+        at_once = (gc.isenabled(), plan.COLLECTOR.timer is None)
     finally:
-        plan.check_request, plan.plan, plan.bound_result = saved
+        if plan.COLLECTOR.timer is not None:
+            plan.COLLECTOR.timer.cancel()
+        plan.check_request, plan.plan, plan.bound_result, plan.COLLECTOR = saved
         (gc.enable if was else gc.disable)()
-    c.eq((first, seen, after, after_error, still_off), ({'ok': True}, [False, False, False], True, True, True),
-         'paused during the computation, given back after an answer and after an error, left off when it was off', what='collector')
+    c.eq((first, seen, waiting, busy, after, after_error, still_off, at_once),
+         ({'ok': True}, [False, False, False, False], (False, True), (False, True), True, True, (True, True, True), (True, True)),
+         'paused during the computation, still paused right after the answer with one pass waiting, not given back while another computation '
+         'holds the lock (the pass scheduled again), given back by the pass after an answer and after an error, left off when it was off, '
+         'and given back at once past the memory bound', what='collector')
 
 
 @case('K1994', 'Route engine, the loop of the pilot: a tweak that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the graph built for the request before — those fields are read by planning.edge_cost only, never by what builds the graph (graph_build, terminal_gates, procedures, free route); the graphs kept from one request to the next stay bounded (two)',
@@ -474,12 +516,14 @@ def k1997(c):
         engine.STOP = None
     c.ok(again == found and len(calls) >= 1, (len(calls), again == found), 'a stop that is never asked is read during the search and changes nothing')
     # plan.compute: the stop of THIS request during the computation, everything given back after a Cancelled
-    seen, saved = [], (plan.check_request, plan.plan, plan.bound_result)
+    from route_engine import collector
+    seen, saved = [], (plan.check_request, plan.plan, plan.bound_result, plan.COLLECTOR)
     def fake(request, data):
         seen.append((engine.STOP is request['stop'], gc.isenabled()))
         engine.halt()
         return {'ok': True}
     plan.check_request, plan.plan, plan.bound_result = (lambda r: r), fake, (lambda r: r)
+    plan.COLLECTOR = collector.Collector(plan.SOLVER_LOCK, later_s=3600)      # its pass is called by hand below (K1993 covers the clock)
     was = gc.isenabled()
     try:
         gc.enable()
@@ -494,12 +538,15 @@ def k1997(c):
         free = []
         t = threading.Thread(target=lambda: free.append(plan.SOLVER_LOCK.acquire(blocking=False) and (plan.SOLVER_LOCK.release() or True)))
         t.start(); t.join()
+        plan.COLLECTOR.run()      # the pass made after the answer
         after = (engine.STOP, gc.isenabled(), plan.rad_geometry.SHARED, free)
     finally:
-        plan.check_request, plan.plan, plan.bound_result = saved
+        if plan.COLLECTOR.timer is not None:
+            plan.COLLECTOR.timer.cancel()
+        plan.check_request, plan.plan, plan.bound_result, plan.COLLECTOR = saved
         (gc.enable if was else gc.disable)()
     c.eq((first, raised, seen, after), ({'ok': True}, 'Cancelled', [(True, False), (True, False)], (None, True, None, [True])),
-         'the stop is the request\'s own during the computation; a Cancelled leaves through plan.compute with the lock free, the collector on, '
+         'the stop is the request\'s own during the computation; a Cancelled leaves through plan.compute with the lock free, the collector on after its pass, '
          'SHARED and the stop removed', what='given back')
     # route/compute: « cancelled », nothing kept
     real = plan.compute

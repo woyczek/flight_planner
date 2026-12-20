@@ -307,6 +307,7 @@ RULES = [
     ('tests/v3/cases/aip_bhansa.py', ['K1670', 'K1671', 'K1672', 'K1673', 'K1674', 'K1675', 'K1676', 'K1677'], 'AD 4 Bosnia and Herzegovina: the reader of the traffic circuit in prose.'),
     ('tools/route_engine/level_rule.py', ['I', 'K1642'], 'SOG-0908 b: the series of levels of the direct track (parity), no search'),
     ('tools/route_engine/plan.py', ['I', 'K1642', 'K1993', 'K1997', 'K2029'], 'SOG-0908 b: route/compute action parity, the closed request'),
+    ('tools/route_engine/collector.py', ['K1993'], 'The cycle collector paused during a route computation, its pass made after the answer when the engine is idle'),
     ('tools/regen/stats.py', ['I', 'K87', 'K1643'], 'SOG-0894: the verbs stats/output and stats/landings'),
     ('tools/route_engine/view.py', ['I', 'K1644', 'K499', 'K504'], 'SOG-0915: the faulty state of the screen (violated_ids, violated_n, budget_out)'),
     ('tools/route_engine/fra.py', ['I', 'K360', 'K373', 'K670', 'K1949', 'K1994', 'K1995', 'K2029'], 'The free-route graph: Python, and the Rust core that gives the same graph (two engines)'),
