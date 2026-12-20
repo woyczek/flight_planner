@@ -7138,6 +7138,34 @@ def f234(c):
         c.eq(got['puts'], 1, f'{k}: the flight written once', what='writes')
 
 
+@case('K2196', 'Procedures: the card drawn again on the same aerodromes asks aerodb no chart question (chartOnly, approachSummary: each one reads the '
+      'pages of the charts, base/charts « page ») — a change of level reaches the card through the procedures it keeps or drops (Auto, « raccord direct »), '
+      'here a STAR chosen at LFML; its questions are kept per aerodrome and per state of its charts', 'K', tags=('fuel', 'aerodb'), designs=('standard',),
+      screens=False, langs4=False,
+      rule='Optimisation (relay, 20 Dec 2026): 2 to 8 chart questions per change of level, more than 20 at the first « Auto », « Calculer » refused twice '
+           'in twelve (« The launcher is busy: Base — charts »); the ergonomist: « aucune question de cartes sans entrée changée : le terrain compte, '
+           'le niveau non »')
+def k2196(c):
+    if c.lang != 'fr':
+        return
+    c.page.add_init_script(_S0377_SPY)
+    open_proc(c, procs=V2_PROCS)
+    wait_rows(c, 'arr')
+    c.until("window.__s377.asks.some(a => a.startsWith('approachSummary:'))", timeout=15000, what='the first drawing asked the charts of LFML')
+    c.wait(3000)
+    unfold(c, 'arr')
+    c.wait(1500)
+    opts = [v for v, _ in (sel_opts(c, 'p-arr-star') or []) if v and v != '__none']
+    cur = c.js(f"document.querySelector('{FUEL} select[data-k=\"p-arr-star\"]')?.value")
+    for new in [v for v in opts if v != cur][:2]:
+        c.js("window.__s377.reset()")
+        pick_proc(c, 'p-arr-star', new)
+        c.wait(4000)   # the whole sequence: settle, the route read again, the weather, the writes
+        got = c.js("window.__s377.asks")
+        c.ok('coverage:LFML' in got, got, f'{new}: the side of LFML drawn again')
+        c.eq([a for a in got if a.split(':')[0] in ('chartOnly', 'approachSummary')], [], f'{new}: no chart question', what=new)
+
+
 @case('F237', 'Route step, « Calculer A → B » for a flight across the Atlantic (one end west of 35° W, the other east of 15° W): while the '
       'engine searches, the waiting line also says « Vol transocéanique : la recherche peut prendre jusqu\'à 20 secondes »; nothing of it for '
       'a flight that does not cross, nothing left once the answer is drawn', 'F', tags=('fuel', 'aerodb'), designs=('standard',),

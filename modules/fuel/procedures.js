@@ -359,6 +359,20 @@ export function createProcedures(host) {
       icao
     })))[0]);
   }
+  /** The chart questions of an aerodrome (aerodb.chartOnly, approachSummary): each one reads the pages of its charts (base/charts, action
+   *  'page'), and the card is drawn three or four times for a change of level. One question per aerodrome and per state of its charts,
+   *  for the life of the screen: `charts`, what aerodb says of the aerodrome (its coverage, its records); the level is not an input (the
+   *  ergonomist, 20 Dec 2026: « aucune question de cartes sans entrée changée : le terrain compte, le niveau non »). A question that
+   *  failed is not kept: the next drawing asks again. */
+  const chartAsks = new Map();
+  const chartAsk = (key, ask) => {
+    if (!chartAsks.has(key)) chartAsks.set(key, Promise.resolve().then(ask).catch(e => {
+      chartAsks.delete(key);
+      throw e;
+    }));
+    return chartAsks.get(key);
+  };
+
   /** Ce qu'une ligne montre pour un côté : { icao, name, cov, rwys, all, unread, lists: { SID | STAR | APP: [enregistrements] }, nodata } ;
    *  null sans terrain de quatre caractères. Toutes les fiches du terrain sont lues en une fois (all) ; les listes en gardent les sortes
    *  du côté, toutes les fiches, jamais coupées par la piste (une fiche qui ne la dessert pas est marquée ⚠, pas retirée). name : le
@@ -386,17 +400,22 @@ export function createProcedures(host) {
       }))).filter(p => kinds.includes(p?.kind) && p.status === 'doubt' && String(p.name ?? '').trim() && !/\.NONAME\./i.test(String(p
         .id ?? ''))),
       // les approches que l'AIP ne donne qu'en carte (aerodb.chartOnly, quand aerodb l'a : [{ name, runway, url }])
-      chartOnly = side === 'arr' && typeof ctx.aerodb?.chartOnly === 'function' ? await Promise.resolve().then(() => ctx.aerodb
+      // the state of the aerodrome's charts as aerodb tells it: a question is asked again only when it changes (chartAsk)
+      charts = `${icao}|${JSON.stringify(cov ?? null)}|${every.length}`,
+      chartOnly = side === 'arr' && typeof ctx.aerodb?.chartOnly === 'function' ? await chartAsk(`only|${charts}`, () => ctx.aerodb
         .chartOnly(icao)).catch(() => []) : [],
       // SOG-0374 lot C : au Royaume-Uni, les cartes SID (départ : celles d'où aucune SID n'est lue) ou STAR (arrivée : aucune n'est lue)
       // que le fichier du terrain liste, nommées par leur libellé (aerodb.chartOnly, adresse composée par aerodb, jamais ici)
-      kindCharts = /^EG[A-Z]{2}$/.test(String(icao || '').toUpperCase()) && typeof ctx.aerodb?.chartOnly === 'function' ? await Promise
-      .resolve().then(() => ctx.aerodb.chartOnly(icao, {
-        kind: side === 'dep' ? 'SID' : 'STAR'
-      })).catch(() => []) : [],
+      kindCharts = /^EG[A-Z]{2}$/.test(String(icao || '').toUpperCase()) && typeof ctx.aerodb?.chartOnly === 'function' ? await chartAsk(
+        `${side}|${charts}`, () => ctx.aerodb.chartOnly(icao, {
+          kind: side === 'dep' ? 'SID' : 'STAR'
+        })).catch(() => []) : [],
       // SOG-0248 : « aucune approche » ne se dit que quand aerodb le sait (approachSummary.none : un terrain du SIA sans carte d'approche)
-      summary = side === 'arr' && typeof ctx.aerodb?.approachSummary === 'function' ? await Promise.resolve().then(() => ctx.aerodb
-        .approachSummary(icao)).catch(() => null) : null;
+      // the list just read is given to it: the pages of the charts are read ONCE per drawing (AeroDB 212934dbaf)
+      summary = side === 'arr' && typeof ctx.aerodb?.approachSummary === 'function' ? await chartAsk(`sum|${charts}`, () => ctx.aerodb
+        .approachSummary(icao, {
+          chartOnly
+        })).catch(() => null) : null;
     return {
       icao,
       name: adLabel({
