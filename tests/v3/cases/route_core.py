@@ -885,11 +885,15 @@ def k2083(c):
             hours = []
             for engine_form in (False, True):      # computed at 09:58, served at 09:59, the end of its window: every hour of the answer is the one asked
                 ask(day + '09:58', engine=engine_form, fl=280)
+                first = dict(state['last']['cache'])
                 ask(day + '09:59', engine=engine_form, fl=280)
                 text = json.dumps({k: v for k, v in state['last'].items() if k != 'cache'}, ensure_ascii=False)
-                hours.append(('09:58' in text, text.count('09:59') >= 2))
-            c.eq(hours, [(False, True), (False, True)], 'a result served at the end of its window says the hour asked, never the hour it was computed '
-                 'for (the request, the route, its report, the window), in the screen\'s form and in the engine\'s', what='hour-asked')
+                served = state['last']['cache']
+                hours.append(('09:58' in text, text.count('09:59') >= 2, served['hit'], (served['computedAt'], served['until']) == (first['computedAt'], first['until'])))
+            c.eq(hours, [(False, True, True, True), (False, True, True, True)], 'a result served at the end of its window says the hour of DEPARTURE asked, '
+                 'never the one it was computed for (the request, the route, its report, the window), in the screen\'s form and in the engine\'s; its '
+                 'cache.computedAt and cache.until stay those of the first computation (the hour of the CALCULATION is a true fact, shown by Carburant)',
+                 what='hour-asked')
             engine = [ask(day + '09:58', engine=True), ask(day + '09:59', engine=True), ask(day + '10:00', engine=True)]
             c.eq(engine, ['computed', 'served', 'computed'], 'the same through the engine\'s form ({ plan: { window } })', what='engine-form')
             state['rule'] = '08:00-10:30'      # applied at 10:28, it closes 2 min later
