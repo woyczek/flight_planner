@@ -82,15 +82,19 @@ a condition.
 `python tests/v3/run.py --touched`; the full pass after the push, in the background on the pushed head, and a fix at once
 if it is red.
 
-**ONE heavy job at a time on this computer** (decision of the ergonomist, 24 Nov 2026; before it, two passes at 10 workers each crashed
-a browser driver): every pass of `run.py` that starts a browser (a full pass, a targeted one, a single case) takes a lock in the
-computer's temp folder (`sog-heavy.lock`: what for, process number, process start time, worktree — nothing else), shared by every worktree, and a held
-lock makes the next one **wait**: it says who holds it every minute and gives up at its `--lock-timeout` (an argument, default 4 h; exit 3, it never runs anyway); `--no-wait` refuses at once; `--wait` is kept and is now the rule.
-Nothing runs beside it any more (the former « targeted pass beside a full one at 4 runs » is withdrawn). A pass with no browser case
+**TWO heavy places on this computer** (decision of the ergonomist, 24 Nov 2026, with a second place since 20 Dec 2026 on the words of the user, « 2 files possibles en parallèle »; before the first decision, two passes at 10 workers each crashed
+a browser driver): every pass of `run.py` that starts a browser (a full pass, a targeted one, a single case) takes one of two places, two lock files in the
+computer's temp folder (`sog-heavy.lock` and `sog-heavy-2.lock`: what for, process number, process start time, worktree — nothing else, plus `exclusive` for a measure), shared by every worktree: a train and the cases of a session run together. When both places are held the next job **waits** and says every minute
+WHO holds the two places (the process, what for, since when, the worktree); it gives up at its `--lock-timeout` (an argument, default 4 h; exit 3, it never runs anyway); `--no-wait` refuses at once; `--wait` is kept and is now the rule.
+Three conditions of the ergonomist: **(1)** a measure of time does not share the computer — a pass or a script that gives figures of time (the perf loop) takes BOTH places with `--measure`
+(`python tests/v3/heavy_lock.py --measure --label "perf loop" -- python my_measure.py`, `with heavy('perf loop', exclusive=True):`, `run.py --measure`); nobody takes a place beside it; one that ran beside another job says so: `meta.heavy.beside` of
+`report.json` and `beside` of its journal line (`heavy_lock.beside()` for a script); a figure taken under load without saying so is refused. **(2)** the wait names the two holders. **(3)** two heavy jobs share neither a port nor a browser profile:
+each pass asks the system for a free port (`run.py free_port`) and launches its own browser with a throw-away profile (`lib.py`, `profile_guard.isolate`); the one thing the lock keeps for itself: two jobs of the SAME worktree write the same `tests/v3/report.json`, so the second one waits even when a place is free (it says so).
+`SOG_HEAVY_SLOTS=1` gives the computer one place back (the environment can only lower the number, never raise it). A pass with no browser case
 (the static ones) is free. The lock is also the ONE entry point of every other script that starts a headless browser (a capture of a
 mock-up or of a tutorial, a diagnostic): `python tests/v3/heavy_lock.py --label "what for" -- python my_script.py`, or
 `with heavy_lock.heavy('what for'):` in Python. The lock of a **live** process is never freed, however long (past two hours the one that waits says so and waits);
-only a **dead** process frees it, judged by its number AND its start time (Windows reuses numbers), said and freed; nobody stops another one's process. Case I27 tests it.
+only a **dead** process frees it, judged by its number AND its start time (Windows reuses numbers), said and freed; nobody stops another one's process. Cases I27 (the rules of one place) and I111 (the two places) test it.
 **Transition**: the file `sog-heavy.lock` is seen ONLY by the new `run.py` and `heavy_lock.py`; an older `run.py` in another worktree still takes the former `sog-noreg-full.lock`, does not see the new lock and can run beside a heavy job. So, at the push: the tree of Essais (`E:\DEFA-essais`) goes on the pushed SHA before its next pass, and a session that starts `run.py` or a capture script from an older worktree rebases first.
 
 **A pass never sees the profile of the machine** (`tests/v3/profile_guard.py`, case I110; 16 Dec 2026: a test launcher started with `--no-sim` read the real

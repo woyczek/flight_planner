@@ -68,12 +68,13 @@ def take_lock(wait=False, path=None, timeout=None):
     return HL.take('a noreg pass', wait, path, timeout=timeout)
 
 
-def heavy_slot(browser, jobs, wait=True, timeout=None):
+def heavy_slot(browser, jobs, wait=True, timeout=None, measure=False):
     """The place of a pass on this computer: (allowed, jobs).  A pass with no browser case (the static ones) is free; any other takes
-    the ONE heavy lock and waits for it (wait=False: refused at once; `timeout` seconds: gives up; both exit 3).  Its runs are never lowered: nothing runs beside it."""
+    one of the TWO heavy places and waits for it (wait=False: refused at once; `timeout` seconds: gives up; both exit 3).  A pass that gives figures of time
+    (`--measure`) takes BOTH places: nobody runs beside it.  Its runs are not lowered: the number of workers is what the pass names."""
     if not browser:
         return True, jobs
-    return HL.take('a noreg pass', wait, None, timeout=timeout), jobs
+    return HL.take('a measure pass' if measure else 'a noreg pass', wait, None, timeout=timeout, exclusive=measure), jobs
 
 
 def is_wide(args, cases, registry):
@@ -425,7 +426,9 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             'slowest': [{'id': r['id'], 'runs': r['runs'], 'secs': r.get('secs', 0)} for r in slow],
             'failed': tracked if tracked is not None else failures_of(results), 'replay_of': replay_of,
             'journeys': None if touched is None else [{'id': j, 'title': journeys.JOURNEYS[j]['title'], 'files': f, 'e2e': journeys.JOURNEYS[j]['e2e']} for j, f in touched.items()],
-            'options': {k: v for k, v in vars(args).items() if v not in (None, False, [], '')}}
+            'options': {k: v for k, v in vars(args).items() if v not in (None, False, [], '')},
+            # a figure of time taken beside another heavy job is declared: who held the other place when this pass took its own, and who holds one now
+            'heavy': HL.beside_report()}
     (HERE / 'report.json').write_text(json.dumps({'meta': meta, 'cases': results}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     replay = header.startswith(('Replay of', 'Scope of'))
     L = [f'**{header if replay else "Areas run: " + header}**', '',
@@ -480,7 +483,8 @@ def main():
     ap.add_argument('--keep-server', action='store_true', help='leave the static server running and print its address')
     ap.add_argument('--wait', action='store_true', help='(kept: waiting is now the rule) a pass waits for the heavy job already running on this computer')
     ap.add_argument('--lock-timeout', type=int, default=HL.DEFAULT_TIMEOUT, metavar='SECONDS', help=f'how long a pass waits for the heavy lock before giving up (exit 3, it does not run anyway); default {HL.DEFAULT_TIMEOUT}, 0: no end')
-    ap.add_argument('--no-wait', action='store_true', help='refuse to start (exit 3) instead of waiting when another heavy job runs on this computer')
+    ap.add_argument('--no-wait', action='store_true', help='refuse to start (exit 3) instead of waiting when both heavy places of this computer are held')
+    ap.add_argument('--measure', action='store_true', help='this pass gives figures of time: it takes BOTH heavy places and nobody runs beside it (a figure taken beside another heavy job says so in report.json: meta.heavy.beside)')
     ap.add_argument('--jobs', type=int, default=DEFAULT_JOBS, help=f'worker processes (default {DEFAULT_JOBS}: a wide pass names its number, at the end of the day; 1 runs in this process)')
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
     args = ap.parse_args()
@@ -554,8 +558,8 @@ def main():
         if not allowed:
             print(why)
             return 3
-    # any pass that starts a browser takes the ONE heavy lock of this computer and waits for it (--no-wait: refused, exit 3)
-    ok, args.jobs = heavy_slot(any(not registry[j[0]].static for j in jobs), args.jobs, not args.no_wait, args.lock_timeout or None)
+    # any pass that starts a browser takes one of the TWO heavy places of this computer and waits for it (--no-wait: refused, exit 3)
+    ok, args.jobs = heavy_slot(any(not registry[j[0]].static for j in jobs), args.jobs, not args.no_wait, args.lock_timeout or None, args.measure)
     if not ok:
         return 3
     t0 = time.time()

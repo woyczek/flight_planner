@@ -2134,7 +2134,7 @@ def i25(c):
     c.ok(not L.SYNC_LOCK.locked() and after == '', after, 'the synchronisation lock and the jobs\u2019 starts are given back')
 
 
-@case('I27', 'ONE heavy job at a time on this computer (the noreg runner and every script that starts a browser): a held lock makes the next one WAIT, only a DEAD process frees a lock (number and start time), a wait has a said end (SOG-0594)', 'I', static=True,
+@case('I27', 'ONE heavy place: a held place makes the next job WAIT (the noreg runner and every script that starts a browser; SOG_HEAVY_SLOTS=1 gives the computer one place back; the two places are the case I111), only a DEAD process frees a lock (number and start time), a wait has a said end (SOG-0594)', 'I', static=True,
       rule='ergonomist, 24 Nov 2026: tests/v3/heavy_lock.py is the one entry point, run.py takes it for ANY pass with a browser case (heavy_slot). (1) the lock of a LIVE process is never freed, however long (past two hours the one that waits says who and since when, and waits); (2) dead = the number is gone OR lives with another start time than the one written (Windows reuses numbers); (3) a wait has a said end, `timeout` an argument, and never runs anyway; (4) the lock holds only what for, number, start time, worktree, in the temp folder. REPLACES the case of 30 Oct (« a targeted pass runs beside one full pass at 4 runs at a time »), whose rule is withdrawn by this decision')
 def i27(c):
     import importlib
@@ -2146,10 +2146,10 @@ def i27(c):
     R = importlib.import_module('run')
     HL = importlib.import_module('heavy_lock')
     tmp = Path(tempfile.mkdtemp(prefix='sog-locks-'))
-    kept = HL.LOCK, HL.POLL
+    kept = HL.LOCK, HL.POLL, HL.SLOTS
     said = []
     try:
-        HL.LOCK, HL.POLL = tmp / 'heavy.lock', .1
+        HL.LOCK, HL.POLL, HL.SLOTS = tmp / 'heavy.lock', .1, 1      # this case is about the rules of ONE place (the two places are the case I111)
         # a pass with no browser case (the static ones) is free, whatever is held
         c.eq(R.heavy_slot(False, 10, wait=False), (True, 10), 'a pass without a browser case is free, its runs untouched', what='static pass')
         # nobody holds it: a pass with a browser takes it, with its runs untouched (nothing runs beside it, so nothing is lowered)
@@ -2204,7 +2204,7 @@ def i27(c):
         c.eq(HL.take('later', wait=False, say=said.append), True, 'the same empty file a minute later is unreadable for good: freed and taken', what='old empty lock')
         HL.drop()
         # the command line: the command runs with the lock held and its exit code comes back; held by a live job, it gives up at its --timeout
-        env = {**os.environ, 'TMP': str(tmp), 'TEMP': str(tmp), 'TMPDIR': str(tmp), 'SOG_HEAVY_JOURNAL': str(tmp / 'journal.jsonl')}      # the counter writes in the temporary folder of the case, not in the journal of the computer
+        env = {**os.environ, 'SOG_HEAVY_SLOTS': '1', 'TMP': str(tmp), 'TEMP': str(tmp), 'TMPDIR': str(tmp), 'SOG_HEAVY_JOURNAL': str(tmp / 'journal.jsonl')}      # the counter writes in the temporary folder of the case, not in the journal of the computer
         tool = str(c.root / 'tests' / 'v3' / 'heavy_lock.py')
         out = sp.run([sys.executable, tool, '--label', 'tool case', '--', sys.executable, '-c', 'import sys;sys.stdout.write(open(sys.argv[1]).read())', str(tmp / 'sog-heavy.lock')],
                      capture_output=True, text=True, env=env)
@@ -2213,7 +2213,87 @@ def i27(c):
         out = sp.run([sys.executable, tool, '--timeout', '1', '--', sys.executable, '-c', 'print("RAN")'], capture_output=True, text=True, env=env)
         c.ok(out.returncode == 3 and 'RAN' not in out.stdout and 'gave up' in out.stdout, f'{out.returncode} {out.stdout[:200]}', 'held by a live job, the command line gives up at its --timeout with a failure code and does not run the command')
     finally:
-        HL.LOCK, HL.POLL = kept
+        HL.LOCK, HL.POLL, HL.SLOTS = kept
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('I111', 'TWO heavy places on this computer (the user, 20 Dec 2026: « 2 files possibles en parallèle »): two jobs hold the lock together, a third WAITS and names the two that hold the places (who, since when); a job that MEASURES time takes both places and shares the computer with nobody; two jobs of one worktree never share it (the report, the one folder of results)', 'I', static=True,
+      rule="the user, 20 Dec 2026, through the relay; conditions of the ergonomist: (1) a measure of time does not share the computer (it takes BOTH places, or says in its result that it ran beside another heavy job); (2) the wait does not keep quiet: it names who holds the two places and since when; (3) two heavy jobs share neither a port nor a browser profile — each pass takes a free port of its own (run.py free_port) and launches its own browser with a throw-away profile (lib.py chromium.launch, profile_guard.isolate), and the lock keeps the one thing it cannot give them: two jobs of the SAME worktree write the same tests/v3/report.json, so the second waits. Red before: the lock had one place")
+def i111(c):
+    import importlib
+    import json
+    import os
+    import time as _t
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    HL = importlib.import_module('heavy_lock')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-places-'))
+    kept_poll, said = HL.POLL, []
+    base = tmp / 'heavy.lock'
+    second = tmp / 'heavy-2.lock'
+    mine = HL.start_time(os.getpid())
+    journal = tmp / 'journal.jsonl'
+    kept_env = os.environ.get('SOG_HEAVY_JOURNAL')
+    os.environ['SOG_HEAVY_JOURNAL'] = str(journal)
+
+    def other(path, label, cwd, **more):
+        # the lock of ANOTHER job, alive (this very process stands for it): what the file of a job of another worktree says
+        path.write_text(json.dumps({'label': label, 'pid': os.getpid(), 'start': mine, 'cwd': cwd, **more}), encoding='utf-8')
+
+    try:
+        HL.POLL = .1
+        c.eq(HL.SLOTS, 2, 'the computer has TWO heavy places', what='places')
+        # two jobs hold the lock at the same time: one of another worktree is there, this one takes the second place
+        other(base, 'pass of the train', 'E:/other-a')
+        c.eq(HL.beside(path=base, slots=2), ['pass of the train'], 'the job that runs beside is known by its label (a number taken beside another job can say so)', what='beside')
+        c.eq(HL.take('cases of a session', wait=False, path=base, slots=2, say=said.append), True, 'a second job takes the second place while the first one runs', what='two together')
+        c.ok(base.exists() and second.exists(), f'{base.exists()} {second.exists()}', 'the two places are two lock files, each held')
+        c.eq(json.loads(second.read_text(encoding='utf-8'))['label'], 'cases of a session', 'and the second one is ours', what='second place')
+        # a third waits (refused at once with --no-wait) and names the TWO that hold the places
+        said.clear()
+        c.eq(HL.take('a third', wait=False, path=base, slots=2, say=said.append), False, 'a third job does not run: both places are taken', what='third refused')
+        c.ok(said and 'pass of the train' in said[-1] and 'cases of a session' in said[-1] and said[-1].count('since') == 2, str(said), 'and the sentence names the two that hold the places, each with since when')
+        said.clear()
+        c.eq(HL.take('a patient third', wait=True, path=base, slots=2, say=said.append, timeout=1), False, 'a third that waits gives up at its timeout, it never runs anyway', what='third timeout')
+        c.ok(any('pass of the train' in s and 'cases of a session' in s for s in said) and any('gave up' in s and 'did NOT run' in s for s in said), str(said), 'the wait says the two holders too, and the end of the wait')
+        # a job that MEASURES TIME needs the two places: with one of them held, it does not run
+        said.clear()
+        c.eq(HL.take('perf loop', wait=False, path=base, slots=2, exclusive=True, say=said.append), False, 'a measure does not share the computer: refused while another job holds a place', what='measure refused')
+        c.ok(said and 'pass of the train' in said[-1], str(said), 'and says who is beside')
+        HL.drop(base)
+        c.ok(base.exists() and not second.exists(), f'{base.exists()} {second.exists()}', 'our place is given back, the other job keeps its own')
+        # a place is FREE, the other one is held: a measure still does not run, and it does not keep the free place while it waits to have both and gives up
+        said.clear()
+        c.eq(HL.take('perf loop', wait=False, path=base, slots=2, exclusive=True, say=said.append), False, 'a measure does not run with a place free and the other held: it needs both', what='measure, one free')
+        c.ok(base.exists() and not second.exists(), f'{base.exists()} {second.exists()}', 'and the free place is given back when it gives up (nobody is locked out by a measure that did not run)')
+        base.unlink()
+        # alone, a measure takes both places; nobody takes one beside it; the line of the journal says it
+        c.eq(HL.take('perf loop', wait=False, path=base, slots=2, exclusive=True, say=said.append), True, 'alone, a measure takes the computer', what='measure alone')
+        c.ok(base.exists() and second.exists() and json.loads(base.read_text(encoding='utf-8')).get('exclusive') is True, '', 'both places are held, and say that it is a measure')
+        said.clear()
+        c.eq(HL.take('beside a measure', wait=False, path=base, slots=2, say=said.append), False, 'no job takes a place beside a measure', what='beside a measure')
+        c.ok(said and said[-1].count('perf loop') == 2, str(said), 'and both places name the measure')
+        HL.drop(base)
+        c.ok(not base.exists() and not second.exists(), '', 'a measure gives both places back')
+        rows = [json.loads(l) for l in journal.read_text(encoding='utf-8').splitlines()] if journal.exists() else []
+        c.ok(rows and rows[-1].get('exclusive') is True and rows[-1].get('label') == 'perf loop' and rows[-1].get('beside') == [], str(rows[-1:] or rows), 'the journal line of a measure says that it took the computer, with nobody beside')
+        # two jobs of ONE worktree never share the computer: they write the same report
+        other(base, 'pass of this worktree', str(HL.ROOT))
+        said.clear()
+        c.eq(HL.take('second pass here', wait=False, path=base, slots=2, say=said.append), False, 'a second job of the SAME worktree waits, a place is free', what='same worktree')
+        c.ok(said and 'same worktree' in said[-1] and 'pass of this worktree' in said[-1], str(said), 'and says why (the same worktree writes the same report)')
+        base.unlink()
+        # a job started beside another says so in its journal line, and `beside` stays empty alone
+        other(base, 'pass of the train', 'E:/other-a')
+        c.eq(HL.take('one beside', wait=False, path=base, slots=2, say=said.append), True, 'one beside the other', what='beside again')
+        HL.drop(base)
+        c.eq(json.loads(journal.read_text(encoding='utf-8').splitlines()[-1]).get('beside'), ['pass of the train'], 'the journal line says who ran beside (a figure taken under load is declared)', what='journal beside')
+        base.unlink()
+    finally:
+        HL.POLL = kept_poll
+        if kept_env is None:
+            os.environ.pop('SOG_HEAVY_JOURNAL', None)
+        else:
+            os.environ['SOG_HEAVY_JOURNAL'] = kept_env
         shutil.rmtree(tmp, ignore_errors=True)
 
 
