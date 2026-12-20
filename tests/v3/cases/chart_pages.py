@@ -8458,7 +8458,9 @@ def k1954(c):
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / 'plan.pdf'
         path.write_bytes(_plan_pdf([(60, 439, 197, 4.4)], [('10', 48, 444), ('28', 262, 444)]))
-        got = V.plans_of(str(path), [{'calibration': {'blankBoundsPdf': [frame]}}])
+        # the clock stands at the start of the child: the budget of the plans is counted from the IMPORT of the module (`V.STARTED`), so a case that runs long after it, in a long pass, would have
+        # no time left and read nothing (red in two broad passes in a row, green alone)
+        got = V.plans_of(str(path), [{'calibration': {'blankBoundsPdf': [frame]}}], clock=lambda: V.STARTED)
     c.eq(sorted(got), [1], 'the plan of page 1 is read from the PDF', what='read')
     c.eq(L.auto_of(V.with_plan(json.dumps({'size': [420, 600], 'cal': cal}), got[1], 100000), 1)['plan']['axes'][0]['ends'][0]['runway'], '10', 'and what the child writes is what the parent takes back, end to end', what='round trip')
     # the time: the plans have a budget (30 s, and half of what is left of the 120 s of the child), tested before each page
