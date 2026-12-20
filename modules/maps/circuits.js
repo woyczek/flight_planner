@@ -1076,11 +1076,15 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     lg = (t, state) => {
       const L = S.lgVfrNow;
       if (!L) return;
-      L.add(t.kind === 'circuit' && t.phase !== 'departure' ? 'circuit' : t.phase === 'departure' ? '' : 'itinerary');
-      L.add(`ink:${t.phase === 'departure' ? 'departure' : t.aircraft === 'rotary' ? 'rotary' : 'fixed'}`);
-      if (t.glider) L.add('type:glider');
-      L.add(`state:${state}`);
-      L.delete('');
+
+      // each line of the legend goes under the box that draws its mark: circuits and departures under « Tours de piste VFR »,
+      // itineraries under « Points de report VFR » (vfr.js circLegendSync)
+      const g = t.kind === 'circuit' || t.phase === 'departure' ? 'circ' : 'vrp';
+      L.add(`${g}:${t.kind === 'circuit' && t.phase !== 'departure' ? 'circuit' : t.phase === 'departure' ? '' : 'itinerary'}`);
+      L.add(`${g}:ink:${t.phase === 'departure' ? 'departure' : t.aircraft === 'rotary' ? 'rotary' : 'fixed'}`);
+      if (t.glider) L.add(`${g}:type:glider`);
+      L.add(`${g}:state:${state}`);
+      L.delete(`${g}:`);
     };
   // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d'autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste
   // dessus (le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)

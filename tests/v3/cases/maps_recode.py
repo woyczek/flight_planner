@@ -19724,13 +19724,13 @@ def k1921(c):
 
 # SOG-0960 (the ergonomist, 18 Dec 2026): the verdict of the pilot on the found tracks is PER PAGE (AeroDB: a page judged good serves its tracks `judged: 'good'`, a page
 # judged wrong serves none). The state is no longer drawn (the ergonomist, 19 Dec 2026, A5): each stroke of the painter by its width — 2.4 = a circuit (thick), 1.2 = an
-# itinerary or a departure (thin) (lib/trace_paint.js THICK, THIN) — and the states the legend is told (S.lgVfrNow 'state:reviewed' | 'state:unreviewed')
+# itinerary or a departure (thin) (lib/trace_paint.js THICK, THIN) — and the states the legend is told (S.lgVfrNow 'circ:state:reviewed' | 'circ:state:unreviewed', the box first, R2)
 _K1968_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S, was = S.lgVfrNow, n = { thick: 0, thin: 0, states: [] };
   S.lgVfrNow = new Set();
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.thick++;
     if (Math.abs(o.lineWidth - 1.2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
-  n.states = [...S.lgVfrNow].filter(k => k.startsWith('state:')).map(k => k.slice(6)).sort(); S.lgVfrNow = was;
+  n.states = [...new Set([...S.lgVfrNow].filter(k => /^(circ|vrp):state:/.test(k)).map(k => k.replace(/^(circ|vrp):state:/, '')))].sort(); S.lgVfrNow = was;
   return n }"""
 _K1968_GOOD = {'id': 'LFXA:p1:1', 'page': 1, 'sha256': _K1924_SHA, 'judged': 'good', 'segments': [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]]}
 _K1968_TODO = {'id': 'LFXA:p2:1', 'page': 2, 'sha256': _K1924_SHA, 'segments': [[[-0.70, 46.39], [-0.69, 46.40]]]}
@@ -19951,7 +19951,7 @@ def k2005(c):
     c.ok(all(k in ('route', 'itinerary', 'inks', 'toCheck') for k, _, _ in q['lines']), str(q['lines']), 'the legend says only what is still drawn (the sequences)',
          what='legend off')
     drawn = c.js("""() => { const o = window.__mp.S.lgVfrNow; return o ? [...o] : null }""")
-    c.ok(drawn is not None and 'state:reviewed' not in drawn and 'circuit' not in drawn, str(drawn), 'no circuit drawn any more', what='drawn')
+    c.ok(drawn is not None and 'circ:state:reviewed' not in drawn and 'circ:circuit' not in drawn, str(drawn), 'no circuit drawn any more', what='drawn')
     c.check_errors()
 
 
@@ -20421,6 +20421,38 @@ def k2119(c):
     c.eq(_arrows(c)['list'], [], 'the reviewed circuit of 23 shows its hand with its own arrow: no hand arrow (red before: the arrow of the reviewed hand)',
          what='reviewed head')
     c.eq(c.js(_K2119_VECTORS), [['05', True], ['23', False]], 'its threshold has no vector; 05, with no sign, keeps its own', what='reviewed vectors')
+    c.check_errors()
+
+
+# At LFXA with the sequences of _D428_SEQ (NA-NB a straight line, NB-NC read): the found circuit of 23 alone, then with an itinerary
+# found from NA towards the aerodrome; the lines of the legend under each box (null: the list hidden or absent)
+_K2190_C1 = dict(_K2007_C1, nature='circuit')
+_K2190_I1 = {'id': 'LFXA:p1:I1', 'page': 1, 'sha256': _K1924_SHA, 'segments': [[[-0.745, 46.418], [-0.72, 46.41], [-0.70, 46.40]]], 'nature': 'report_route',
+             'runways': [], 'phase': 'arrival', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all', 'closed': False, 'altitudeFt': None, 'heightFt': None}
+_K2190_LEGEND = """() => { const L = window.__mp.S.layersEl, rows = sel => { const ul = L?.querySelector(sel);
+  return ul && !ul.hidden ? [...ul.querySelectorAll('li')].map(li => li.dataset.lg) : null };
+  return { vrp: rows('[data-vrp-lg]'), circ: rows('[data-circ-lg]') } }"""
+
+
+@case('K2190', 'Each box carries its own strokes (R2, the ergonomist, 20 Dec 2026): the straight line between two reporting points gives way only to an '
+      'ITINERARY found on the chart, never to a circuit (never two drawings of one link, never none); the legend writes each line under the box that draws '
+      'its mark — the itineraries under « Points de report VFR », the circuits under « Tours de piste VFR »', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, R2 (the user: « la case des points de report doit aussi couper les tracés qui les relient ; la case du tour de piste ne '
+           'coupe que le tour »): « foundDrawn se calcule sur les ITINÉRAIRES trouvés ... Légende : chaque ligne sous le groupe qui a le nom de SA case ». '
+           'Invented aerodrome and answers')
+def k2190(c):
+    _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1]}, 'runways': ['05', '23']})
+    c.tap('[data-mp="layers"]')
+    c.wait(800)
+    c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'route', 'inks', 'toCheck'], 'circ': ['circuit', 'inks', 'toCheck']},
+         'a circuit found: the straight line NA-NB stays, and the legend splits by box (red before: the line given way to the circuit, every line under the '
+         'circuits)', what='circuit only')
+    _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1, _K2190_I1]}, 'runways': ['05', '23']})
+    c.tap('[data-mp="layers"]')
+    c.wait(800)
+    c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'inks', 'toCheck'], 'circ': ['circuit', 'inks', 'toCheck']},
+         'an itinerary found: the straight line gives way to it, one drawing of the link', what='itinerary found')
     c.check_errors()
 
 
@@ -21120,16 +21152,18 @@ def k2115(c):
     c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
     c.wait(400)
     q = c.js(_K2005_PANEL)
-    # the straight line NA → NB gives way to the found tracks drawn (SOG-0957: never two drawings of one line), so no line « droite » here
+    # R2 (K2190): the lines of the circuits under « Tours de piste VFR », the read itinerary and the straight line NA → NB (a found CIRCUIT does not replace a link)
+    # under « Points de report VFR »
     c.eq([[k, t] for k, t, _ in q['lines']], [
-        ['circuit', 'Tour de piste'], ['itinerary', 'Itinéraire VFR'], ['inks', 'Noir : avions ; vert : hélicoptères ; violet : départ'],
+        ['circuit', 'Tour de piste'], ['inks', 'Noir : avions ; vert : hélicoptères ; violet : départ'],
         ['types', 'Planeur : écrit sur le trait'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
-         'five lines, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
-    dots = c.js("""() => [...window.__mp.S.layersEl.querySelectorAll('[data-lg=inks] canvas')].map(cv => { const g = cv.getContext('2d'), w = cv.width, h = cv.height,
+         'four lines under the circuits, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
+    c.eq(c.js(_K2190_LEGEND)['vrp'], ['itinerary', 'route', 'inks', 'toCheck'], 'the itinerary read and the straight line under the box of the points (R2)', what='legend of the points')
+    dots = c.js("""() => [...window.__mp.S.layersEl.querySelectorAll('[data-circ-lg] [data-lg=inks] canvas')].map(cv => { const g = cv.getContext('2d'), w = cv.width, h = cv.height,
       d = g.getImageData(0, 0, w, h).data, at = (x, y) => d[(y * w + x) * 4 + 3] > 200; return [cv.style.width, at(w >> 1, h >> 1), at(w >> 1, 1), at(1, h >> 1)] })""")
     c.eq(dots, [['12px', True, False, False]] * 3, 'the inks: three filled DOTS (inked in the middle, not at the edge of their square), not three bits of line read '
          'as a dash (the ergonomist, 20 Dec 2026)', what='dots')
-    c.eq([sw for _, _, sw in q['lines']], [[True], [True], [True, True, True], [], []], 'a swatch painted by the common painter for each mark drawn, three for the '
+    c.eq([sw for _, _, sw in q['lines']], [[True], [True, True, True], [], []], 'a swatch painted by the common painter for each mark drawn (the itinerary under its own box, R2), three for the '
          'inks; none for the words and the state', what='swatches')
     c.js("() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.scrollIntoView({ block: 'center' }); return true }")
     c.wait(400)

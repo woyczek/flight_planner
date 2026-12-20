@@ -686,7 +686,9 @@ function drawVfrAds(ctx, toC, ads) {
       const reviewed = tracesOf(icao).some(t => t.kind === 'report_route'),
         // SOG-0957 (l'ergonome, 18 déc. 2026) : jamais deux dessins du même trait — la droite « schéma » d'une séquence cède devant les tracés trouvés du terrain quand
         // ils sont dessinés (« Tours de piste VFR » cochée, aucun tracé relu)
-        foundDrawn = circDrawn() && !tracesOf(icao).length && foundOf(icao).length > 0,
+        // the straight line of a sequence gives way to the itineraries found on the chart, drawn under the same box: never two
+        // drawings of one link, never none (a found circuit or departure does not replace a link)
+        foundDrawn = !tracesOf(icao).length && foundOf(icao).some(t => t.nature !== 'circuit' && t.phase !== 'departure'),
         theme = {
           bg: S.theme.bg,
           dark: !!S.theme.dark
@@ -709,7 +711,7 @@ function drawVfrAds(ctx, toC, ads) {
           else if (runs[runs.length - 1].length) runs.push([]);
         }
         // la légende (circLegendSync) : un itinéraire lu, fin, noir, à vérifier ; sans tracé lu, la droite entre les points de report
-        for (const k of read ? ['itinerary', 'ink:fixed', 'state:unreviewed'] : ['route']) S.lgVfrNow.add(k);
+        for (const k of read ? ['itinerary', 'ink:fixed', 'state:unreviewed'] : ['route']) S.lgVfrNow.add(`vrp:${k}`);
         paint(ctx, toC, {
           aircraft: 'fixed', // une séquence ne porte pas encore de famille : noir, la couleur par défaut de la table
           kind: 'route',
@@ -815,12 +817,27 @@ export function vfrTags(ctx, toC, pl) {
  *  lignes, chacune seulement quand sa marque est à l'écran à ce tour (S.lgVfrNow, rempli par drawCircuits et drawVfr), dans cet ordre — [épais] « Tour de piste » ;
  *  [fin] « Itinéraire VFR » ; [droite] l'itinéraire non lu ; [les encres présentes] « Noir : avions ; vert : hélicoptères ; violet : départ » ; « Planeur : écrit sur le
  *  trait » ; « À vérifier : lu sur la carte VAC, pas encore relu » ; « Relu sur la carte VAC ». Les deux dernières n'ont pas d'échantillon : l'état n'est plus dessiné,
- *  l'étiquette du terrain le dit. Rien de dessiné : la liste est cachée. Écrite seulement quand elle change. */
+ *  l'étiquette du terrain le dit. Rien de dessiné : la liste est cachée. Écrite seulement quand elle change.
+ *  Each line sits under the box that draws its mark: the itineraries under « Points de report VFR », the circuits and the
+ *  departure under « Tours de piste VFR » — the pilot learns a stroke where they switch it on. */
 const LG_INKS = ['fixed', 'rotary', 'departure'];
 export function circLegendSync() {
-  const ul = S?.layersEl?.querySelector('[data-circ-lg]');
-  if (!ul) return;
-  const has = k => !!S.lgVfrNow?.has(k),
+  const circ = S?.layersEl?.querySelector('[data-circ-lg]');
+  if (!circ) return;
+
+  // the itineraries go under « Points de report VFR »; without that row, under its name at the head of the list of the circuits
+  const vrp = S.layersEl.querySelector('[data-vrp-lg]'),
+    vrpRows = legendRows('vrp');
+  if (vrp) legendFill(vrp, vrpRows);
+  const head = vrp || !vrpRows.length ? [] : [
+    ['vrpHead', '', tt(TX.layerNames.vrp)]
+  ];
+  legendFill(circ, [...head, ...(vrp ? [] : vrpRows), ...legendRows('circ')]);
+}
+
+/** The lines of the legend for the marks one box draws at this drawing (`g`: 'circ' or 'vrp', the prefix of S.lgVfrNow). */
+function legendRows(g) {
+  const has = k => !!S.lgVfrNow?.has(`${g}:${k}`),
     inks = LG_INKS.filter(k => has(`ink:${k}`)),
     sw = (k, o) => `<canvas data-swatch="${k}" data-sw='${esc(JSON.stringify(o))}'></canvas>`,
     cap = s => s.charAt(0).toUpperCase() + s.slice(1),
@@ -844,8 +861,13 @@ export function circLegendSync() {
       })],
       has('state:unreviewed') && ['toCheck', '', tt(TX.lgVfr.toCheck)],
       has('state:reviewed') && ['reviewed', '', tt(TX.lgVfr.reviewed)]
-    ].filter(Boolean),
-    key = `${rows.map(r => r[2]).join('|')}|${S.theme?.dark ? 1 : 0}`;
+    ].filter(Boolean);
+  return rows;
+}
+
+/** Writes the lines into one list of the legend, only when they change, and paints their samples. */
+function legendFill(ul, rows) {
+  const key = `${rows.map(r => r[2]).join('|')}|${S.theme?.dark ? 1 : 0}`;
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.hidden = !rows.length;
