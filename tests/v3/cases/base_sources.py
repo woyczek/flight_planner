@@ -1144,7 +1144,7 @@ def k116(c):
     ok = jobs.start('base', 'status', {'zones': ['fr'], 'personal': ['nats']})
     c.eq(ok.get('ok'), True, 'a valid request still starts', what='valid')
     for _ in range(100):
-        if jobs.cur.data['state'] != 'running':
+        if jobs.view(ok['job'])['state'] != 'running':      # base/status is a read: it runs beside and is followed by its id
             break
         time.sleep(0.1)
     other = {v: RJ.Jobs(RJ.REGISTRY, {}).start('base', v, a) for v, a in (('update', {'zones': ['fr'], 'fetch': 'x'}), ('status', {'zones': 'fr'}), ('fetch', {'zones': ['fr'], 'personal': ['nope']}), ('purge', {'zones': ['fr'], 'what': ['all']}), ('pickup', {'zones': ['fr'], 'dry': 1}))}
@@ -1156,14 +1156,14 @@ def k116(c):
         reg = {('t', 'build'): (lambda job, a, ctx: {'ok': False, 'reason': 'failed', 'message': 'HTTP 404'}, lambda a: {}), ('base', 'status'): (lambda job, a, ctx: {'ok': True}, lambda a: {})}
         j = RJ.Jobs(reg, {}, min_gap={}, store=store)
         for key in (('t', 'build'), ('base', 'status')):
-            j.start(*key, {})
+            started = j.start(*key, {})
             for _ in range(100):
-                if j.cur.data['state'] != 'running':
+                if j.view(started['job'])['state'] != 'running':      # a read (base/status) runs beside, in `reads`, and never takes the place: it is followed by its id, as the page does
                     break
                 time.sleep(0.05)
             time.sleep(0.1)
         saved = json.load(open(store, encoding='utf-8'))
-        c.eq((saved['job']['verb'], saved['work']['verb'], saved['work']['result']['message']), ('status', 'build', 'HTTP 404'), 'tools/.regen_last.json: `job` is the last job (the status), `work` the last job that wrote (the build, with its result): a status no longer erases the text of a failure', what='work kept')
+        c.eq((saved['job']['verb'], saved['work']['verb'], saved['work']['result']['message'], j.cur.data['verb']), ('build', 'build', 'HTTP 404', 'build'), 'tools/.regen_last.json: `job` is the last job that held the place (the build: a read never does, since 59d20408c6) and `work` the last job that wrote (the build, with its result): a status does not erase the text of a failure', what='work kept')
         again = RJ.Jobs(reg, {}, min_gap={}, store=store)
         c.eq((again.work or {}).get('verb'), 'build', 'and it is read back at the next start of the launcher', what='work reloaded')
 

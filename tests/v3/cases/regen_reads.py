@@ -145,7 +145,7 @@ def k1462(c):
             for key, args in plays:
                 got = jobs.start(key[0], key[1], args)
                 c.ok(got.get('ok') is True, str(got), f'{key[0]}/{key[1]} starts')
-                job = jobs.cur or next(iter(jobs.reads.values()))
+                job = jobs.reads.get(got['job']) or jobs.cur      # this read, by its id: `next(iter(reads))` is the OLDEST one, so the next four were never joined and the folder was removed under their thread
                 job.thread.join(20)
                 states.append((f'{key[0]}/{key[1]}', job.data['state']))
             after = _tree(Path(td))
