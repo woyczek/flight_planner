@@ -346,6 +346,13 @@ function loadFound(icao) {
       at: performance.now()
     };
     m.set(icao, f);
+    // 'busy' (AeroDB, 19 déc. 2026 : une page encore refusée après ses redemandes, la réponse ENTIÈRE est 'busy', jamais un 'ok' partiel) : redemandé après VAC_RETRY_MS
+    // par une minuterie, sans attendre qu'un geste redessine la Carte ; la redemande passe par le dessin (circuitVerdict → loadFound), pour les terrains encore montrés
+    if (f.state === 'busy') setTimeout(() => {
+      if (S !== me || S.found !== m || m.get(icao) !== f) return;
+      schedule();
+      if (S.vfrPin === icao) import('./vfr.js').then(v => S === me && v.refreshAdCard());
+    }, VAC_RETRY_MS + 50);
     if (!f.items.length && !foundCause(icao)) return; // une cause se dit à la fiche : elle est rafraîchie comme pour des tracés
     schedule();
     if (S.vfrPin === icao) import('./vfr.js').then(m => S === me && m.refreshAdCard());

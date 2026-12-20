@@ -20249,6 +20249,28 @@ def k2010(c):
     c.check_errors()
 
 
+@case('K2110', 'The tracks found answered « busy » (AeroDB, 19 Dec 2026: a page still refused after its retries makes the WHOLE answer busy, never a partial ok) are asked '
+      'again by a timer after VAC_RETRY_MS (15 s), with no gesture: the Map does not wait for a pan or a tap to redraw; the tracks drawn at the second answer', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The relay and AeroDB, 19 Dec 2026 (LFRS: found() refused pages busy): contract (A), « busy » without tracks; the Map adds the timer that was missing — '
+           'before, a busy answer was asked again only at the next drawing of the Map. Invented aerodrome and answers')
+def k2110(c):
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23']})
+    # the first answer busy, the second the tracks; nothing else redraws the Map in between (no gesture)
+    c.js("""async (fo) => { const S = window.__mp.S, A = S.ctx.aerodb; window.__k2110 = [];
+      A.vacFound = async icao => { window.__k2110.push(Math.round(performance.now())); return window.__k2110.length === 1 ? { state: 'busy' } : fo };
+      S.found = null; S.foundAsk = null; (await import('/modules/maps/vfr.js')).refreshAdCard(); return true }""", _K1924_FOUND)
+    c.until("() => (window.__k2110 || []).length === 1", timeout=5000, what='the first ask')
+    c.wait(2000)
+    c.eq([len(c.js("() => window.__k2110")), c.js(_K1924_DRAW, 'LFXA')[0]], [1, 0], 'busy: nothing drawn, asked once', what='busy')
+    c.until("() => (window.__k2110 || []).length >= 2", timeout=20000, what='the second ask, by the timer (red before: never, no gesture)')
+    t = c.js("() => window.__k2110")
+    c.ok(14500 <= t[1] - t[0] <= 19000, str(t), 'asked again after about 15 s', what='delay')
+    c.wait(800)
+    c.ok(c.js(_K1924_DRAW, 'LFXA')[0] > 0, '', 'the tracks of the second answer drawn', what='drawn')
+    c.check_errors()
+
+
 @case('K2103', 'No more extractor (the user, 19 Dec 2026), what stays: the author\'s REVIEWED traces and the pilot\'s VERDICTS on the found tracks are still read and '
       'drawn, with an extraction file still deposited beside them — the reviewed circuit solid with its line « relu sur la VAC », the tracks of a page judged good solid '
       '(« Tracé VFR relu »); the file is neither read (no job asked of the launcher) nor said', 'K',
