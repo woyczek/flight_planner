@@ -22,6 +22,12 @@ def build(self,*args,**kwargs):
         clock.restore(frames)
 
 
+def when_key(when):
+    """L'instant d'une clé de cache : entier, secondes comprises. Un horizon rejoué porte des durées relatives à l'instant qui l'a fait :
+    à la minute, une demande de la même minute plus tard rejouerait une borne trop loin (lecture d'AeroDB, 20/12)."""
+    return when.isoformat(timespec='seconds')
+
+
 def _horizons(self,name):
     """Le dictionnaire des horizons d'un cache du Nav (même clé que le cache) ; vidé avec lui (Nav.release_graph_caches)."""
     return self.__dict__.setdefault(name,{})
@@ -83,7 +89,7 @@ def _build(self,dep,arr,fl,radius,blocks=(),profile_options=None,allow_steps=Fal
         when=when or dt.datetime.combine(self.date,dt.time(12))
         fra_disc=[]      # SOG-0610 : les entrées et sorties de route libre écartées pour leur seule orientation de niveau (rendues avec la route : `fra_causes`)
         if enable_fra and getattr(self,'fra',None) and self.fra.book:
-            key=(dep,arr,fl,allow_steps,tuple(via),when.isoformat(timespec='minutes'),terminal.get('search_density','normal'))
+            key=(dep,arr,fl,allow_steps,tuple(via),when_key(when),terminal.get('search_density','normal'))
             if key not in self._fra_graph_cache:
                 with clock.record() as horizon:
                     self._fra_graph_cache[key]=self.fra.graph(g,dep,arr,fl,when,via,allow_steps,terminal.get('search_density','normal'))

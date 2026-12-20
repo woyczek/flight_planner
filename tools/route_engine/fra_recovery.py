@@ -27,15 +27,17 @@ def build(request,nav,rad,anchors,samples,required_area=None,prepare_only=False)
     if not hasattr(nav,'_fra_recovery_graph_cache'):nav._fra_recovery_graph_cache={}
     if cache_key not in nav._fra_recovery_graph_cache:
         last=next(reversed(nav._fra_graph_cache),None)      # le graphe de route libre le plus récemment servi, LUI seul : celui que le moteur gardait quand il n'en gardait qu'un (graph_build.KEEP)
-        cached=nav._fra_graph_cache[last] if last is not None and last[:5]==(dep,arr,fl,True,tuple(via)) and last[5]==when.isoformat(timespec='minutes') else None
+        cached=nav._fra_graph_cache[last] if last is not None and last[:5]==(dep,arr,fl,True,tuple(via)) and last[5]==graph_build.when_key(when) else None
         recovery=clock.open_horizon()      # ce que CE graphe régional apprend du temps, gardé avec lui (clock.py) ; refermé plus bas
         if cached is not None:clock.replay(graph_build._horizons(nav,'_fra_graph_horizons').get(last))
         if cached is None:
             with clock.record() as horizon:
                 cached=nav.fra.graph(nav.graph(None),dep,arr,fl,when,via,True)
-            nav._fra_graph_cache[(dep,arr,fl,True,tuple(via),when.isoformat(timespec='minutes'),'normal')]=cached
-            graph_build._horizons(nav,'_fra_graph_horizons')[(dep,arr,fl,True,tuple(via),when.isoformat(timespec='minutes'),'normal')]=horizon
-            while len(nav._fra_graph_cache)>graph_build.KEEP:nav._fra_graph_cache.pop(next(iter(nav._fra_graph_cache)))
+            made=(dep,arr,fl,True,tuple(via),graph_build.when_key(when),'normal')
+            nav._fra_graph_cache[made]=cached
+            graph_build._horizons(nav,'_fra_graph_horizons')[made]=horizon
+            while len(nav._fra_graph_cache)>graph_build.KEEP:      # un graphe retiré part avec son horizon
+                old=next(iter(nav._fra_graph_cache));nav._fra_graph_cache.pop(old);graph_build._horizons(nav,'_fra_graph_horizons').pop(old,None)
         source=cached
         # Limit the regional graph to a corridor around every imposed portion.
         near_cache={};projection_cache={}

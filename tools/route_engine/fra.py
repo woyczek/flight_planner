@@ -128,7 +128,7 @@ class Fra:
             q=tr(p)
             return any(fast(a,q)+fast(q,b)-d<=CORRIDOR_EXCESS_NM for a,b,d in legs)
         lvls=KEEP_LEVELS if LEVEL_HINT and fl in LEVEL_HINT and fl in KEEP_LEVELS else frozenset((fl,))      # plusieurs niveaux essayés : tous, pour que la retouche suivante reprenne ce contexte      # SOG-0587 : les niveaux du CLIC (plan.levels les pose) ; hors d'un clic : le niveau seul, rien n'est gardé
-        ckey=(dep,arr,tuple(via),when.isoformat(timespec='minutes'),bool(steps),density,lvls)
+        ckey=(dep,arr,tuple(via),when.isoformat(timespec='seconds'),bool(steps),density,lvls)      # l'instant entier (graph_build.when_key)
         ctx=self._neigh[1] if self._neigh and self._neigh[0]==ckey and type(self._neigh[1]) is dict else None      # un contexte du cœur Rust (rust_core.fra_graph) n'est pas le sien
         if ctx is None:      # SOG-0587 : les points admissibles à l'UN des niveaux (la boîte, le couloir, l'heure et les remarques ne dépendent pas du niveau), dans l'ordre de la liste ; leurs voisins sont calculés UNE fois (`near`), pour tous les niveaux
             with clock.record() as horizon:      # les heures des lignes jugées ici : gardées avec le contexte, rejouées à sa reprise

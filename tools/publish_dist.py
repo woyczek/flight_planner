@@ -111,7 +111,7 @@ TOOLS_IN = {
         'vac_drawn_tracks.py vac_trace_capture.py vac_track_geometry.py vac_track_metadata.py vac_track_words.py vac_reference_pair.py vac_graticule_labels.py vac_auxiliary_entries.py '
     ),
     'route_engine': (
-        '__init__.py airway_permissions.py base_stamp.py collector.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '
+        '__init__.py airway_permissions.py base_stamp.py clock.py collector.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '
         'fra_floor.py fra_recovery.py free_route.py geo.py graph_build.py import_books.py layered.py leg_alerts.py level_rule.py nat_layer.py nat_refresh.py '
         'nav_data.py official.py plan.py planning.py procedures.py rad_diagnostics.py rad_flight.py rad_geometry.py rad_via.py rust_core.py recovery.py '
         'results_cache.py rules_reading.py sections.py space_compose.py space_dct.py spaces.py view.py xlsx.py xplane_fill.py '

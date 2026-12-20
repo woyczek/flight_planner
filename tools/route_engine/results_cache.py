@@ -116,7 +116,7 @@ def lookup(data, args, sig, now=None):
         return None
     at = instant_of(args)
     if at is not None:
-        hit = load(data, free, sig, now, at=at)
+        hit = load(data, free, sig, now, at=at, windowed=True)
         if hit:
             return hit
     return load(data, whole, sig, now)
@@ -135,6 +135,11 @@ def keep(data, args, sig, res, now=None):
             nat = until_of(res, now)
             until = min(_iso(end.replace(tzinfo=dt.timezone.utc)), nat) if nat else _iso(end.replace(tzinfo=dt.timezone.utc))
             return store(data, free_key(args), sig, res, now, until=until, start=_iso(start.replace(tzinfo=dt.timezone.utc)))
+        if not args.get('date'):      # sans date, le vol est « aujourd'hui » : jamais servi le lendemain
+            now = now or dt.datetime.now(dt.timezone.utc)
+            day = _iso(dt.datetime.combine(now.astimezone(dt.timezone.utc).date() + dt.timedelta(days=1), dt.time(), dt.timezone.utc))
+            nat = until_of(res, now)
+            return store(data, key(args), sig, res, now, until=min(day, nat) if nat else day)
         return store(data, key(args), sig, res, now)
     except (TypeError, ValueError):
         return None
@@ -176,9 +181,10 @@ def _sound(doc):
     return True
 
 
-def load(data, k, sig, now=None, kind=None, at=None):
+def load(data, k, sig, now=None, kind=None, at=None, windowed=False):
     """(résultat, { computedAt, until }) gardé pour cette demande, ou None : fichier absent, trop gros, illisible, d'une autre version, d'une autre empreinte, échu.
-    Une entrée à fenêtre (`from`) n'est servie qu'à un départ `at` dans [from, until[ ; jamais sans `at`."""
+    Une entrée à fenêtre (`from`) n'est servie qu'à un départ `at` dans [from, until[ ; jamais sans `at`. `windowed` (la clé libre) : une
+    entrée sans `from` n'y est jamais servie."""
     if not ENABLED:
         return None
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -190,6 +196,8 @@ def load(data, k, sig, now=None, kind=None, at=None):
         return None
     computed, until, start = doc.get('computedAt'), doc.get('until'), doc.get('from')
     if not isinstance(computed, str) or (until is not None and (not isinstance(until, str) or until <= _iso(now))):
+        return None
+    if windowed and start is None:      # la clé libre ne garde que des entrées à fenêtre (keep écrit toujours `from`)
         return None
     if start is not None:      # une entrée à fenêtre : le départ demandé doit être dedans
         lo, hi = _instant(start), _instant(until)
