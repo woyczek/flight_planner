@@ -4665,3 +4665,21 @@ def k2081(c):
                 proc.wait(10)
             except Exception:
                 proc.kill()
+
+
+@case('K2099', "the delivery list carries tools/chart_flight.py (tools/publish_dist.py, TOOLS), the module tools/aero_charts.py imports for its lock with a bounded wait: a package that holds aero_charts.py WITH it has no « import absent » and no « hors liste », and one that holds aero_charts.py without it is refused « import absent »",
+      'K', static=True, tags=('delivery', 'aerodb'),
+      rule="AeroDB (20 Dec 2026, ac8fe13662): without that file an archive fails at the import of aero_charts; the same hole as banded_route_rows.py and the two AIP modules (I107, K2049)")
+def k2099(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        pd = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    c.ok(pd.listed('tools/chart_flight.py', pd.named_tools()), '', 'tools/chart_flight.py is in the delivery list')
+    src = {'tools/aero_charts.py': b'import chart_flight\n'}
+    tracked = pd.named_tools() | {'tools/chart_flight.py', 'tools/aero_charts.py'}
+    ours = lambda files: [r for r in pd.check_package(files, tracked) if 'chart_flight' in r or 'aero_charts' in r]
+    c.eq(ours({**src, 'tools/chart_flight.py': b'X = 1\n'}), [], 'with the module, a package of aero_charts.py has no « hors liste » and no « import absent »', what='complete')
+    c.eq(sorted(r.split(' → ')[-1] for r in ours(src) if r.startswith('import absent')), ['tools/chart_flight.py'], 'aero_charts.py shipped without it is refused « import absent »', what='refused')
