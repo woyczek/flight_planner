@@ -73,6 +73,13 @@ import * as IV from './fpl_ivao.js'; // SOG-0752 : « Déposer sur IVAO ↗ », 
 import * as VS from './fpl_vatsim.js'; // SOG-0752 : « Déposer sur VATSIM ↗ » (copie, puis sa page de dépôt préremplie)
 import * as CC from './climb_chart.js'; // « Consignes de montée » et SOG-0761 : le point de l'altitude courante
 import * as RTM from './route_timing.js'; // SOG-0134 : la durée d'un calcul de route, ses textes (extrait, I65)
+import {
+  placeName,
+  missionNames,
+  namesOf,
+  locksOf,
+  markLocks
+} from './mission_names.js'; // les noms et les verrous des points imposés par la mission (extrait, I65)
 import * as QC from './quote_calc.js'; // SOG-0750 : le calcul du devis d'une entrée donnée (extrait)
 import * as OB from './open_batch.js'; // SOG-0750 : l'ouverture regroupe ses entrées tardives
 import * as RLM from './route_limits.js'; // SOG-0669 : « Ce que le contrôle ne couvre pas » (extrait)
@@ -10948,59 +10955,6 @@ function aidsDraw() {
 // sur la carte ». Le vol garde route.locks ([{ id : le mot du texte, en coordonnées à la minute ; mid : l'identifiant de la mission ;
 // name }], posé par applyMission) ; chaque relecture de la route marque ces points lock: 'mission' dans route.points (la Carte les
 // verrouille dans son Édition) ; la liste ne les monte, descend ni retire ; un texte qui en perd un le retrouve à la sortie du champ.
-/** SOG-0618 : le nom d'un lieu de la mission (origine, destination), nettoyé et borné ; '' sans nom. */
-const placeName = p => String(p?.name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60);
-/** SOG-0618 : les noms des lieux de la mission, par mot de coordonnées de la route ({ « 4500N00100E » → « Lac … » }) : les bouts sans
- *  code (ends : [[mot, lieu]]) et les points de la route — déjà réduits par applyMission à ceux que la partie visible cite (MS.pilotView) :
- *  jamais le nom d'un lieu caché ; le premier nom d'un mot gardé, 60 mots au plus. */
-function missionNames(points, ends) {
-  const out = {},
-    add = (w, name) => {
-      if (w && name && !Object.hasOwn(out, w) && Object.keys(out).length < 60) out[w] = name;
-    };
-  for (const [w, p] of ends) add(w, placeName(p));
-  for (const p of points) add(RT.icaoCoord(p.lat, p.lon), placeName(p));
-  return out;
-}
-/** SOG-0618 : les noms du vol, bornés (la route est relue de pilot/, écrite par la Carte aussi : une entrée non fiable) — un mot de
- *  coordonnées à la minute, un nom de 60 signes au plus, sans caractère de contrôle ; 60 au plus. */
-function namesOf(r) {
-  const N = r?.names && typeof r.names === 'object' && !Array.isArray(r.names) ? r.names : {};
-  return Object.fromEntries(Object.entries(N).slice(0, 60).filter(([w, n]) => /^\d{4}[NS]\d{5}[EW]$/.test(w) && typeof n === 'string')
-    .map(([w, n]) => [w, placeName({
-      name: n
-    })]).filter(([, n]) => n));
-}
-/** Les verrous du vol, bornés (la route est relue de pilot/, écrite par la Carte aussi). */
-function locksOf(r) {
-  return (Array.isArray(r?.locks) ? r.locks : []).slice(0, 60).filter(l => l && /^\d{4}[NS]\d{5}[EW]$/.test(String(l.id || '')));
-}
-/** route.points avec lock: 'mission' (et l'identifiant de la mission) sur les points imposés, retiré des autres ; et (SOG-0618) le nom
- *  du lieu de la mission (`place`) sur un point dont le mot est dans route.names, retiré des autres. */
-function markLocks(r, points) {
-  const by = new Map(locksOf(r).map(l => [l.id, l])),
-    names = namesOf(r);
-  return (points || []).map(p => {
-    if (!p || typeof p !== 'object') return p;
-    const k = String(p.id || '').toUpperCase(),
-      l = by.get(k),
-      {
-        lock,
-        mission,
-        place,
-        ...rest
-      } = p,
-      base = Object.hasOwn(names, k) ? {
-        ...rest,
-        place: names[k]
-      } : rest;
-    return l ? {
-      ...base,
-      lock: 'mission',
-      mission: String(l.mid || '').slice(0, 40)
-    } : base;
-  });
-}
 /** Remet dans le texte de la route les points imposés qu'il a perdus : chacun juste après l'imposé qui le précède (l'ordre de la
  *  mission), sinon après le départ ; rend les identifiants de la mission remis ([] quand rien ne manquait). */
 function keepLocks(r) {

@@ -3309,3 +3309,4 @@ network as parameter, the sentence turned so no elision is needed (« sur la pag
 1 Dec decision below, « an address FIXED », is replaced by this one); the four sentences « Plan de vol copié, page de VATSIM ouverte… »
 stay as they are. The touched texts are in four languages. The manual gains « Déposer sur IVAO ou VATSIM » (`#fuel-networks`): it had
 no sentence on the two buttons, so none to remove. The real proof is the user's gesture after the push: no session opens VATSIM's page.
+- **21 Dec 2026 — module.js at its I65 ceiling: the names and locks of the mission's points in `mission_names.js`** (the rule of 20 Dec: a named block moved, nothing compacted; before the lot « périmé » of 24 Dec). No change of behaviour: placeName, missionNames, namesOf, locksOf, markLocks leave module.js unchanged, exported; keepLocks, which writes the route field, stays. meta.js files (I26).
