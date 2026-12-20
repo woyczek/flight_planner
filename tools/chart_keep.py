@@ -513,6 +513,10 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
     if states[A.NAME] in ('refused', 'absent'):      # a chart file put aside (or never made): the pages of EVERY chart the manifest says read are made again from its reads, nothing is read
         rels |= {rel for rel, f in man['files'].items() if f['sha256'] in unlisted(data, man, tool)}
     if not rels:
+        folders = A.Counts()
+        L.listing(data, stamp[:10], folders)
+        if folders.rows.get(('local', 'source-unreadable')):      # a folder of the charts that cannot be listed (a fault of the workstation, not of a chart): nothing to read AND something unseen: the job FAILS with its word, no card is accused
+            return {'ok': False, 'reason': 'source-unreadable'}
         return {'ok': True, 'added': 0, 'failed': 0}
     rows, files = L.scan(data, stamp[:10], man, counts)
     mine = {r: files[r] for r in rels if r in files}

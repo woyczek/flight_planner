@@ -12575,3 +12575,43 @@ def k2207(c):
         K._WANT.clear()
         K._LAST.clear()      # the missing library of the last step is the memory of this process: it must not reach the next case
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2209', 'A folder of the charts that cannot be listed FAILS the reading with its own word, `source-unreadable`, and accuses no chart (the ergonomist, 21 Dec 2026, Q3 line 5): no failure written, the cards keep their state, '
+      'a healthy tree with nothing to read is still « ok, 0 »', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 21 Dec 2026 (Q3 line 5, `source-unreadable`): the JOB fails with a new cause word (frame/lib/pdf_cause.js REASON), never a per-card failure, never the path of the folder')
+def k2209(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import chart_keep as K
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2209-'))
+    try:
+        data = tmp / 'data'
+        (data / 'local' / 'vac' / '2026-11-26').mkdir(parents=True)
+        K._save(str(data), [], {})
+        K._WANT.clear()
+        asked = []
+        reader = lambda originals, cancelled: asked.append(originals) or {'pages': {}, 'native': {}, 'geometry': {}, 'counts': []}  # noqa: E731
+        auto = lambda vacs, cancelled: ({}, [])  # noqa: E731
+        c.eq(K.add(str(data), reader, auto), {'ok': True, 'added': 0, 'failed': 0}, 'a healthy tree with nothing to read: ok, nothing added', what='healthy')
+        names = L._names
+
+        def broken(path, counts):
+            counts.add('local', 'source-unreadable')      # what a folder that the operating system refuses to list does
+            return None
+        L._names = broken
+        try:
+            got = K.add(str(data), reader, auto)
+        finally:
+            L._names = names
+        c.eq((got, asked, K.fails(str(data)), K.fail_reasons(str(data)), 'data' in json.dumps(got)), ({'ok': False, 'reason': 'source-unreadable'}, [], {}, {}, False),
+             'the folder cannot be listed: the job fails with its closed word, no reader asked, no failure written, no path in the answer (red before: « ok, 0 », mute)', what='folder')
+    finally:
+        K._WANT.clear()
+        shutil.rmtree(tmp, ignore_errors=True)
