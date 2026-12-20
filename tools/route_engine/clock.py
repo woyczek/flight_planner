@@ -110,7 +110,11 @@ def now():
 
 
 def slack(d):
-    """Le jugement en cours tient tant que le départ glisse de moins que `d` (timedelta, ≥ 0)."""
+    """Le jugement en cours tient tant que le départ glisse de moins que `d` (timedelta, ≥ 0). None : une borne qu'on ne sait pas
+    dire (un horaire que window_slack ne lit pas) rend la fenêtre inconnue ; jamais une erreur du calcul."""
+    if d is None:
+        unknown('un horaire jugé dont la borne ne se lit pas')
+        return
     if d < dt.timedelta(0):
         d = dt.timedelta(0)
     for f in _FRAMES.get():
@@ -183,7 +187,7 @@ def window_slack(text, instants):
     l'un d'eux, ou None si l'horaire n'est pas de cette forme. Une borne qui tombe pile sur un instant est déjà franchie : les deux juges
     (rad_flight.active_during : début < fin de fenêtre, fin ≥ début de fenêtre ; fra.time_ok : a ≤ t < b) y donnent déjà l'état d'après ;
     elle revient un jour plus tard."""
-    m = PAIR.fullmatch(str(text).replace(' ', ''))
+    m = PAIR.fullmatch(re.sub(r'\s', '', str(text)))      # tout blanc retiré (tabulation, espace insécable, U+202F) : les juges les lisent
     if not m:
         return None
     marks = (int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4]))

@@ -392,7 +392,7 @@ def plan(request, root):
             raise SearchBudget(limit['what'] + '. Les propositions déjà contrôlées sont conservées ; la recherche n’est pas exhaustive.')
     request = dict(request, root=root)
     if not request.get('date'):
-        request['date'] = engine.today()      # SOG-0532 (7) : la date du vol, à défaut celle du jour (jamais une date figée dans le code)
+        request['date'] = clock.now().date().isoformat() if clock.current() else engine.today()      # SOG-0532 (7) : la date du vol, à défaut celle du jour (jamais une date figée dans le code)
     context_began = time.perf_counter()
     nav, rad = context(request, root)
     nav.fra_floors = fra_floor.floors(rad) if fra_floor.CAP_SEARCH else {}      # SOG-0401 (lot 3) : les planchers de route libre de la Suisse et de l'Italie (RAD, annexe 3B) : le graphe de la recherche y ramène le plafond des voies si CAP_SEARCH (vrai depuis le lot C de SOG-0576 ; sans autre route, le graphe est refait sans ce plafond : le contrôle dit l'infraction)

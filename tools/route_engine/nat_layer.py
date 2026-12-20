@@ -88,7 +88,7 @@ def check(meta, fl, east, eta=None):
         if not (a and b):
             clock.unknown(f'route NAT {tid} : sans heure de début ou de fin')      # sa fenêtre n'est pas dite : on ne devine pas sa fin
         else:
-            clock.slack(min([x - t for x in (a, b) if x > t], default=dt.timedelta(days=1)))      # le verdict tient jusqu'au début ou à la fin
+            clock.slack(min([x - t for x in (a, b) if x > t or (x == t and x is b)], default=dt.timedelta(days=1)))      # jusqu'au début ou à la fin (à la fin pile : juste après)
         if (a and t < a) or (b and t > b):
             window = ' de ' + a.strftime('%H%M') + 'Z' if a else ''
             window += (' à ' + b.strftime('%H%M') + 'Z') if b else ''

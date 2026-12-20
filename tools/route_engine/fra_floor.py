@@ -63,7 +63,8 @@ def floors(rad):
     book = getattr(rad, 'book', None)
     if not book:
         return {}
-    key = book.get('sha256') or book.get('file')
+    book_key = book.get('sha256') or book.get('file')
+    key = (book_key, str(getattr(rad, 'date', None))) if book_key else None      # le classeur ET le jour : floors ne garde que les lignes actives ce jour
     if key and key in CACHE:
         return CACHE[key]
     per = {z: [] for z in COUNTRIES}

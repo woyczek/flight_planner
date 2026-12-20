@@ -949,7 +949,8 @@ DATE_READS = [
     ('plan.py', 'date = (clock.now() if clock.current() else request_instant(request)[0]).date()', 'plan.context: the day read on the clock'),
     ('plan.py', "if len(str(request.get('date', ''))) > 10:", 'depart_of: whether an hour is given; the instant comes from the clock'),
     ('plan.py', "if not request.get('date'):", 'a request with no date: its window is unknown'),
-    ('plan.py', "request['date'] = engine.today()", 'a request with no date: its window is unknown'),
+    ('plan.py', "request['date'] = clock.now().date().isoformat() if clock.current() else engine.today()", 'a request with no date: its window is unknown; '
+     'the day read on the clock in a computation (one « today » only, never two around midnight)'),
     ('plan.py', 'clock.until(instant.date() + dt.timedelta(days=1))', 'the bound of the day'),
     ('procedures.py', "folder.name<=str(nav.date)", 'the cycle of the procedures: ' + DAY),
     ('procedures.py', "if d.get('cycle','9999')<=str(nav.date)", DAY),
@@ -957,11 +958,13 @@ DATE_READS = [
     ('rad_flight.py', 'd=dt.date(moment.year,month,31)', 'summer_time: the dates of the clock change, told to the clock'),
     ('results_cache.py', "text = args.get('date') if isinstance(args, dict) else None", 'the cache, outside the computation: the departure asked'),
     ('results_cache.py', 'now = now or dt.datetime.now(dt.timezone.utc)', 'the cache, outside the computation: the workstation time for the deadline'),
+    ('results_cache.py', "if not args.get('date'):      # sans date", 'a request with no date: kept for the day only'),
+    ('results_cache.py', 'now.astimezone(dt.timezone.utc).date() + dt.timedelta(days=1)', 'a request with no date is kept until the end of the workstation\'s day'),
     ('rust_core.py', '_state.update(cause=cause, when=int(time.time() * 1000))', 'the time of a fallback of the module, for the diagnostic')]
 REPLAYED = 'its horizon is kept with it and replayed at each use (clock.record / replay)'
 NO_TIME = 'does not depend on the hour'
 CACHES = {
-    'CACHE': 'dct_limits, fra_floor: the RAD rows active on the day (key: the book and its date): ' + DAY,
+    'CACHE': 'dct_limits, fra_floor: the RAD rows active on the day (key: the book and the day of the RAD, K2085): ' + DAY,
     '_fra_graph_cache': REPLAYED, '_routing_cache': REPLAYED, '_routing_base': REPLAYED, '_fra_recovery_graph_cache': REPLAYED,
     '_fra_recovery_horizons': 'the horizons of the regional graphs', '_clock_memo': REPLAYED, '_CONTEXTS': REPLAYED,
     '_match': 'the aerodrome groups of the RAD: ' + NO_TIME, '_blk': 'the all-day prohibitions: ' + DAY,
@@ -1009,3 +1012,65 @@ def k2084(c):
             for m in re.finditer(p, text):
                 names.setdefault(m.group(1), path.name)
     c.eq(sorted(f'{f}: {n}' for n, f in names.items() if n not in CACHES), [], 'every cache kept in memory is listed: replayed, or set aside with its reason', what='caches')
+
+
+@case('K2085', 'Route engine, the window of a result read by AeroDB (20 Dec): a free-route time written with a non-breaking space is read and bounded, '
+      'never an error; a bound that cannot be read makes the window unknown; the free-route floors are kept per book AND per day of the RAD; a '
+      'free-route context made at 21:58:00 is not served at 21:58:40 (the whole instant is in the key, never the minute alone); a bound that falls '
+      'exactly on the instant counts on the side the judge decides (the summer form one day before, the end of a NAT track); the windowed key of '
+      'the results cache serves only entries with their `from`; a request with no date is never served the next day', 'K', static=True,
+      tags=('route-core',), rule='AeroDB, review of v3-route-window (6697da87c6), 20 Dec: points 2, 3, 5, 6 and 7')
+def k2085(c):
+    import datetime
+    import json
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    from route_engine import clock, fra, fra_floor, nat_layer, rad_flight, results_cache as RC
+    D = datetime.datetime
+    passage = D(2026, 12, 20, 9, 58, 30)
+    spaces = [_horizon_of(lambda s=s: fra.time_ok(f'10:00{s}-{s}12:00', passage))[0:4:3] for s in (' ', '\u00a0', '\u202f', '\t')]
+    c.eq(spaces, [(90.0, False)] * 4, 'a free-route time is read and bounded whatever the blank between its hours (the judge and the clock read '
+         'the same text)', what='blanks')
+    c.eq(bool(_horizon_of(lambda: clock.slack(None))[2]), True, 'a bound that cannot be read makes the window unknown, never an error', what='none')
+    edges = [_horizon_of(lambda: rad_flight.summer_time(D(2026, 3, 28, 1, 0)))[0],
+             _horizon_of(lambda: nat_layer.check({'track': 'A', 'direction': 'east', 'from': '2026-12-20T08:00:00Z', 'to': '2026-12-20T10:00:00Z'},
+                                                 350, True, D(2026, 12, 20, 10, 0)))[0]]
+    c.eq(edges, [0.0, 0.0], 'a bound exactly at the instant that the judge has not crossed yet (one day before the summer change, the end of a NAT '
+         'track) ends the window at once', what='bounds')
+
+    class Rad:      # an invented book: one floor row of Italy, active on the first day only
+        def __init__(self, day):
+            self.date, self.book = day, {'sha256': 'invented', 'sheets': {fra_floor.SHEET: [{'v': ['ADD', '', '', '', 'LIRRFRA', 'ABV FL305', 'H24', 'FRA', '']}]}}
+
+        def active(self, r):
+            return self.date == datetime.date(2026, 12, 20)
+    fra_floor.CACHE.clear()
+    days = [fra_floor.floors(Rad(datetime.date(2026, 12, 20))), fra_floor.floors(Rad(datetime.date(2026, 12, 21)))]
+    c.eq([bool(x) for x in days], [True, False], 'the free-route floors of a book are those of the day of the RAD (a row active the first day only is '
+         'not read on the second)', what='floors')
+    saved_state, saved_hint = dict(rust_core._state), fra.LEVEL_HINT
+    rust_core._state.update(module=None, cause=None)
+    try:
+        f = _fra_world(fra)
+        fra.LEVEL_HINT = frozenset((290, 330))
+        made = [_horizon_of(lambda t=t: f.graph({'XDEP': [('Q00', {'route': 'DCT', 'nm': 1.0})]}, 'XDEP', 'XARR', 290, t, (), False, 'normal'))[0]
+                for t in (D(2026, 12, 20, 21, 58), D(2026, 12, 20, 21, 58, 40))]
+        c.eq(made, [120.0, 80.0], 'the night row opens at 22:00: 120 s after 21:58:00, 80 s after 21:58:40 — the context of the first is not '
+             'replayed for the second', what='same-minute')
+        from route_engine import graph_build
+        c.eq(graph_build.when_key(D(2026, 12, 20, 21, 58)) != graph_build.when_key(D(2026, 12, 20, 21, 58, 40)), True, 'the free-route graphs kept by '
+             'graph_build and fra_recovery (graph_build.when_key) are kept per instant, seconds included', what='graph-key')
+    finally:
+        fra.LEVEL_HINT = saved_hint
+        rust_core._state.clear(); rust_core._state.update(saved_state)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        now = D(2026, 6, 10, 9, 0, tzinfo=datetime.timezone.utc)
+        asked = {'action': 'compute', 'adep': 'LFRS', 'adest': 'LFML', 'fl': 270, 'date': '2026-06-10T09:00'}
+        RC.store(td, RC.free_key(asked), 'S', {'ok': True, 'made': 'by hand'}, now)      # a free-key file without `from`: never written by keep
+        c.eq(RC.lookup(td, asked, 'S', now), None, 'the windowed key serves only an entry that says its window', what='from')
+        undated = {'action': 'compute', 'adep': 'LFRS', 'adest': 'LFML', 'fl': 270}
+        meta = RC.keep(td, undated, 'S', {'ok': True}, now)
+        c.eq((meta or {}).get('until'), '2026-06-11T00:00:00Z', 'a request with no date is kept until the end of the day only', what='undated')
+    static = {'fra_recovery drops the horizon with the graph': "_horizons(nav,'_fra_graph_horizons').pop(old,None)" in (ROOT / 'tools' / 'route_engine' / 'fra_recovery.py').read_text(encoding='utf-8')}
+    c.eq([k for k, v in static.items() if not v], [], 'a graph taken out of a cache leaves with its horizon', what='static')

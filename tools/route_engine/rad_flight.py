@@ -149,7 +149,7 @@ def summer_time(moment):
         return dt.datetime.combine(d-dt.timedelta(days=(d.weekday()+1)%7),dt.time(1,0))
     begin,end=last_sunday(3),last_sunday(10)
     day=dt.timedelta(hours=24)
-    marks=[x for c in (begin,end) for x in (c-day,c,c+day) if x>moment]      # la réponse change à ces instants (été, hiver, « à moins de 24 h »)
+    marks=[x for c in (begin,end) for x in (c-day,c,c+day) if x>moment or (x==moment and x==c-day)]      # la réponse change à ces instants ; à c-day pile, juste après
     if marks:route_clock.slack(min(marks)-moment)
     if abs(moment-begin)<day or abs(moment-end)<day:return None
     return begin<moment<end
