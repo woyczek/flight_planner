@@ -2563,7 +2563,7 @@ def _lfbo_docs():
 
 @case('D85', 'LFBO, real positions: the runway numbers at the thresholds, then the threshold beacons, then the procedure, then the route — one pass, by rank', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
-      rule='refactor R-M2 + R-M5 (c), § 10.33, SPEC § 3: one collision pass over every label of the map, by the closed list (aerodrome, runway numbers, beacons, procedures, route, the rest); at LFBO (14L / 14R, the ILS DMEs TD, TBS, TBN at the thresholds, VOR TOU, SID AMOLO 7A) the four runway numbers are written, the beacons’ boxes next, the procedure’s name then slides where they are not; no two placed labels overlap')
+      rule='refactor R-M2 + R-M5 (c), § 10.33, SPEC § 3: one collision pass over every label of the map, by the closed list (aerodrome, runway numbers, beacons, procedures, route, the rest); at LFBO (14L / 14R, the ILS DMEs TD, TBS, TBN at the thresholds, VOR TOU, SID AMOLO 7A) the four runway numbers are written, the beacons’ boxes next, the procedure’s name then slides where they are not; no two placed labels overlap V2 (the ergonomist, 20 Dec 2026): the DMEs of the ILS only with their ILS — a view without the ILS draws none, the pass of the DMEs judged in Low IFR')
 def d85(c):
     c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
     docs = _lfbo_docs()
@@ -2579,6 +2579,19 @@ def d85(c):
     rw = sorted(x['key'][4:].split('@')[0] for x in placed if x['rank'] == 'runway')
     c.eq(rw, ['14L', '14R', '32L', '32R'], 'every runway of LFBO has its number at its threshold (rank 2)', what='runway numbers')
     navs = sorted(x['key'].split('@')[0] for x in placed if x['rank'] == 'navaid')
+    # V2 (the ergonomist, 20 Dec 2026: « un DME apparié à un ILS n'est dessiné que si son ILS l'est »): TD, TBS, TBN are the DMEs of the ILS of LFBO — a view
+    # without the ILS draws none of them (not a missing box); the rank pass of the threshold DMEs is then judged in Low IFR, which draws the ILS
+    if not c.js("() => !!window.__mp.S.profile?.elements?.navIls"):
+        c.eq(sorted(set(navs) & {'TBN', 'TBS', 'TD'}), [], 'a view without the ILS draws none of its paired DMEs (V2)', what='no ILS: no ILS DME')
+        c.ok('TOU' in navs, str(navs), 'the VOR TOU keeps its box: a VOR never follows the ILS', what='no ILS: TOU')
+        _bench_mode(c, 'low')
+        c.until("() => !!window.__mp.S.profile?.elements?.navIls && (window.__mapPass || []).filter(x => x.rank === 'runway' && x.r).length >= 4",
+                timeout=12000, what='Low IFR: the ILS drawn, the four runway numbers placed')
+        c.wait(300)
+        placed = [x for x in c.js('() => window.__mapPass') if x['r']]
+        rw = sorted(x['key'][4:].split('@')[0] for x in placed if x['rank'] == 'runway')
+        c.eq(rw, ['14L', '14R', '32L', '32R'], 'Low IFR: every runway of LFBO has its number at its threshold (rank 2)', what='Low IFR: runway numbers')
+        navs = sorted(x['key'].split('@')[0] for x in placed if x['rank'] == 'navaid')
     # SOG-0319: the runway number is reserved as the whole sign it is drawn (16 px high), no longer a narrower box; a beacon whose box would sit under a sign is dropped (a hidden beacon costs less than a cut number)
     # K2116 (the ergonomist, 20 Dec 2026): a floating button is reserved before every label — a beacon whose place is under a button at this size yields too
     gone = _under_buttons(c, sorted({'TBN', 'TOU'} - set(navs)))
