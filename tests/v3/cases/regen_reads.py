@@ -3,7 +3,7 @@
 Rules covered
   * K1460 (SOG-0841, commit 1) the three reads of files of data/ that any pilot can write are bounded in size and fail closed: `aircraft.fleet_codes` (airline/fleet.json, 1 MiB),
     `vfr.base_icaos` (sia/base/fr/<cycle>/aerodromes.json, 20 MB) and `vfr.read_state` (the `_state.json` of a cache, 1 MiB); at the bound the file is read, one byte more it is not.
-  * K1463 (SOG-0841, commit 3) `vfr_circuits.compiled_sha`, which `vfr/circuits` runs at each mount of the Map, reads a file of sia/vfr/ of 2 000 000 bytes at most (read bounded to MAX + 1 bytes, closed failure None).
+  * K1463 (SOG-0841, commit 3) `vfr_circuits.compiled_sha` (the verb vfr/circuits that ran it at each mount of the Map is gone, K2156; `aero_traces` still calls it), reads a file of sia/vfr/ of 2 000 000 bytes at most (read bounded to MAX + 1 bytes, closed failure None).
   * K1464 (SOG-0841, commit 4) a trapped file of sia/vfr/ (« [1] », not an object; two million « [ », too deep) is set aside ALONE: its fingerprint is None and the next aerodrome is still read.
   * K1461 (SOG-0841, commit 2) the lanes, read by `ast`: every verb of PARALLEL is READ_ONLY (no exception), the five reads (vfr/circuits, vfr/status, aircraft/status, proc/status, proc/lnm) are
     PARALLEL, weather/world is not, and READ_ONLY is the list of the client (frame/lib/launcher.js) plus its one named exclusion (stats/output).
@@ -79,15 +79,15 @@ def _sets(path, names):
     return out
 
 
-@case('K1461', 'Lanes of the launcher: every verb of PARALLEL is READ_ONLY (no exception), the five reads of SOG-0841 are PARALLEL, weather/world is not, and READ_ONLY is the list of the client plus stats/output',
+@case('K1461', 'Lanes of the launcher: every verb of PARALLEL is READ_ONLY (no exception), the four reads of SOG-0841 that remain are PARALLEL (vfr/circuits is gone, K2156), weather/world is not, and READ_ONLY is the list of the client plus stats/output',
       'K', static=True, tags=('launcher',),
       rule='SOG-0841 (lot 1; Sécurisation 7 Dec 2026): a verb goes PARALLEL only if it writes NOTHING, not even a cache; pdf/status was PARALLEL without being READ_ONLY and wrote last_results.json')
 def k1461(c):
     lanes = _sets(ROOT / 'tools' / 'regen_jobs.py', {'READ_ONLY', 'PARALLEL', 'BACKGROUND', 'SIDE'})
     ro, par = lanes['READ_ONLY'], lanes['PARALLEL']
-    five = {('vfr', 'circuits'), ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm')}
+    five = {('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm')}      # four since 20 Dec 2026: vfr/circuits is gone (K2156)
     c.eq(sorted(par - ro), [], 'every verb of PARALLEL is READ_ONLY: the list of the exceptions is EMPTY', what='PARALLEL in READ_ONLY')
-    c.eq(sorted(five - par), [], 'the five reads of SOG-0841 are PARALLEL', what='five reads')
+    c.eq(sorted(five - par), [], 'the four reads of SOG-0841 that remain are PARALLEL', what='five reads')
     c.ok(('weather', 'world') not in par and ('weather', 'world') not in ro, '', 'weather/world stays apart: its run migrates folders before the status branch, and a lane is a key (set, verb), not an action')
     c.eq(sorted(par & (lanes['BACKGROUND'] | lanes['SIDE'])), [], 'a verb is in one lane only', what='lanes apart')
     src = (ROOT / 'frame' / 'lib' / 'launcher.js').read_text(encoding='utf-8')
@@ -104,7 +104,7 @@ def _tree(root):
     return out
 
 
-@case('K1462', 'The six reads that run beside a long job write nothing: vfr/circuits, vfr/status, aircraft/status, proc/status, proc/lnm and pdf/status, played through the jobs of the launcher on an invented tree, leave the tree (directories and files) as it was',
+@case('K1462', 'The five reads that run beside a long job write nothing: vfr/status, aircraft/status, proc/status, proc/lnm and pdf/status, played through the jobs of the launcher on an invented tree, leave the tree (directories and files) as it was',
       'K', static=True, tags=('launcher',),
       rule='SOG-0841 (lot 1; Sécurisation): a read beside a job writes nothing, not a cache, not a journal, not an empty directory; red before: pdf/status was written in data/local/last_results.json')
 def k1462(c):
@@ -117,7 +117,7 @@ def k1462(c):
     registry = {}
     for m in mods.values():
         registry.update(m.VERBS)
-    plays = [(('vfr', 'circuits'), {}), (('vfr', 'status'), {'cycle': '2026-12-03'}), (('aircraft', 'status'), {}), (('proc', 'status'), {'states': ['LF']}),
+    plays = [(('vfr', 'status'), {'cycle': '2026-12-03'}), (('aircraft', 'status'), {}), (('proc', 'status'), {'states': ['LF']}),
              (('proc', 'lnm'), {'icao': 'ZZAA', 'personal': True}), (('pdf', 'status'), {})]
     with tempfile.TemporaryDirectory() as td:
         data, adb, lnm = Path(td) / 'data', Path(td) / 'AircraftDB', Path(td) / 'lnm'
@@ -152,7 +152,7 @@ def k1462(c):
         finally:
             pdf_guard.versions = pdf_guard.versions_before
             pdf_guard._STATUS['value'] = None
-    c.eq([s for _, s in states], ['done'] * 6, f'the six reads end done ({states})', what='six reads played')
+    c.eq([s for _, s in states], ['done'] * 5, f'the five reads end done ({states})', what='five reads played')
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
     c.eq(changed, [], 'the tree is the same before and after: no file, no empty directory, no size, no time changed', what='tree')
 
@@ -4704,3 +4704,35 @@ def k2172(c):
     full = {**src, **{f'tools/{m}.py': b'X = 1\n' for m in mods}}
     c.eq(ours(full), [], 'with the two modules, a package of chart_keep.py has no « hors liste » and no « import absent »', what='complete')
     c.eq(sorted(r.split(' → ')[-1] for r in ours(src) if r.startswith('import absent')), ['tools/chart_commit.py', 'tools/chart_lock.py'], 'chart_keep.py shipped without them is refused « import absent »', what='refused')
+
+
+@case('K2156', "No more extractor, the server side (the user, 19 Dec 2026): the launcher has NO verb `vfr/circuits` (neither in its registry, nor in READ_ONLY and PARALLEL, nor in the client's list), and the upload of a base REFUSES the XML `VfrCircuits` (« unrecognised »): a file of the extractor is neither taken nor kept in data/local/upload",
+      'K', static=True, tags=('launcher',),
+      rule="The relay, 20 Dec 2026, the user's decision « il n'y a plus d'extracteur, que des lecteurs intégrés » and « le fichier XML ne SERA PAS déposé »: the screen's deposit was removed on 19 Dec (K2048); this removes what the server still accepted. Red before: base_upload.recognise took the file, the verb read it")
+def k2156(c):
+    # DEBT (AeroDB, 20 Dec 2026): `tools/vfr_circuits.py` and `aero_traces.xml_circuits` stay until AeroDB's next change of fingerprint, which removes them together (a file already on disk is still read there; none can be deposited any more)
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import base_upload as BU
+    import regen_jobs as J
+    J.load_verbs()
+    c.ok(('vfr', 'circuits') not in J.REGISTRY, '', 'the registry of the launcher has no verb vfr/circuits')
+    c.ok(not hasattr(_verbs('vfr'), 'circuits'), '', 'tools/regen/vfr.py has no function for it')
+    lanes = _sets(ROOT / 'tools' / 'regen_jobs.py', {'READ_ONLY', 'PARALLEL'})
+    c.eq([k for k, v in lanes.items() if ('vfr', 'circuits') in v], [], 'neither READ_ONLY nor PARALLEL names it', what='lanes')
+    src = (ROOT / 'frame' / 'lib' / 'launcher.js').read_text(encoding='utf-8')
+    c.ok("'vfr/circuits'" not in re.search(r'const LAUNCHER_READ_ONLY = \[(.*?)\];', src, re.S).group(1), '', 'the client of the launcher no longer lists it')
+    doc = ('<?xml version="1.0" encoding="UTF-8"?><VfrCircuits airac="2610" extractor="x"><Aerodrome icao="LFXX" source="AD-2.LFXX.pdf" sha256="' + 'a' * 64 + '">'
+           '<Circuit id="A" closed="true"><Point seq="1" lat="1" lon="1"/><Point seq="2" lat="1" lon="2"/><Point seq="3" lat="2" lon="2"/></Circuit></Aerodrome></VfrCircuits>')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        f = Path(td) / 'x.xml'
+        f.write_text(doc, encoding='utf-8')
+        got = []
+        for name in ('extractor.xml', 'vfr_circuits.xml', ''):
+            try:
+                got.append(('taken', BU.recognise(str(f), name)['source']))
+            except BU.Refused as e:
+                got.append(('refused', e.args[0]))
+        c.eq(got, [('refused', 'unrecognised')] * 3, 'the upload refuses the XML of the extractor, whatever its name', what='upload')
+

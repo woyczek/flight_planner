@@ -404,11 +404,7 @@ def recognise(path, hint='', today=None, data=None):
             rec = None
         if rec:
             return {'source': 'avians', 'zone': 'is', 'name': 'avians_is_enr_4.4.html' if rec[0] == 'points' else f'avians_is_enr_3.2_{rec[1]}.html', 'cycle': None}
-    if first == b'<' and os.path.getsize(path) <= 2 * 1024 * 1024:      # SOG-0253 : le XML `VfrCircuits` de l'extracteur de l'utilisateur, reconnu par sa RACINE ; gardé tel quel (data/local/upload/vfr_circuits.xml), lu par le verbe vfr/circuits, jamais publié
-        with open(path, 'rb') as f:
-            body = f.read(4096)
-        if b'<VfrCircuits' in body and b'<!DOCTYPE' not in body.upper() and b'<!ENTITY' not in body.upper():
-            return {'source': 'vfr_circuits', 'zone': '', 'name': 'vfr_circuits.xml', 'cycle': None}
+    # SOG-0253 (RETIRÉ le 20 déc. 2026 : plus d'extracteur, le XML `VfrCircuits` n'est plus reconnu ni gardé ; un tel fichier tombe plus bas, « non reconnu »)
     m = BASULM_HINT.fullmatch(hint or '')
     if m and (first == b'<' or head.startswith(b'\xef\xbb\xbf<')) and os.path.getsize(path) <= BASULM_MAX:      # SOG-0846 : l'export BASULM (KML ou GPX) CHOISI sur la ligne des plans d'eau : le nom est l'indice que la page donne (« basulm.kml »), la RACINE doit lui répondre ; gardé tel quel (data/local/upload/basulm.<ext>, un dossier que le verbe basulm/import lit comme Téléchargements) ; ni DOCTYPE ni entité
         with open(path, 'rb') as f:

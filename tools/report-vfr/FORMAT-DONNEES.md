@@ -59,7 +59,7 @@ Une empreinte différente peut résulter d'un changement purement documentaire. 
 
 ## VfrCircuits — the circuits drawn by the user's extractor (SOG-0253)
 
-The traffic circuit of a VAC chart is in the drawing, not in the text. The user's extractor writes it as XML; this is what the launcher reads (`tools/vfr_circuits.py`, verb `vfr/circuits`). The file is deposited by the page as `data/local/upload/vfr_circuits.xml` (recognised by its root), kept local, never published.
+The traffic circuit of a VAC chart is in the drawing, not in the text. The user's extractor wrote it as XML. **Since 20 Dec 2026 there is no extractor and the file is no longer taken**: the upload refuses it and the verb `vfr/circuits` is gone; only a file already deposited is still read by `aero_traces` (`tools/vfr_circuits.py`), until AeroDB removes both. The format below is kept as documentation of that reader. The file is deposited by the page as `data/local/upload/vfr_circuits.xml` (recognised by its root), kept local, never published.
 
 ```xml
 <VfrCircuits airac="2610" extractor="name v1">

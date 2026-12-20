@@ -11282,13 +11282,9 @@ def k242(c):
       rule='Ergonomist 13 Nov 2026 (Q-0050: « par défaut, à gauche… je cherche à faire un extracteur de tracés vers du xml »): nobody enters the 28 terrains and no session reads the drawing; the user\'s extractor writes the XML `VfrCircuits` (points in the order of the flight, aircraft, altitude and its reference), deposited by the page in data/local/upload/vfr_circuits.xml; tools/vfr_circuits.py reads it with the bounds said (2 MB, 200 terrains, 20 circuits, 64 points: over, the file is refused), no DOCTYPE / ENTITY, finite coordinates in range, names cleaned, a malformed circuit or point left out and counted; `hand` is deduced from the order (left = counter-clockwise seen from above), unknown when open or under three points; the sha256 of a terrain is compared with the one of the PDF the compilation read: different = obsolete (its circuits are not returned); the Map draws the extracted circuits only (the default left hand is a sentence, never a drawing). Invented example of the bench')
 def k244(c):
     import importlib
-    import json
     import sys
-    import tempfile
-    from pathlib import Path
     sys.path.insert(0, str(ROOT / 'tools'))
     V = importlib.import_module('vfr_circuits')
-    RJ = _regen()
     sha = lambda ch: ch * 64
     pt = lambda seq, lat, lon, code='': f'<Point seq="{seq}" lat="{lat}" lon="{lon}"' + (f' code="{code}"' if code else '') + '/>'
     left = ''.join(pt(i, la, lo) for i, (la, lo) in enumerate([(48.00, -1.70), (48.00, -1.60), (48.05, -1.60), (48.05, -1.70)], 1))
@@ -11347,37 +11343,6 @@ def k244(c):
              'even with the search in the bytes switched off, the parser itself refuses a document type or an entity declaration', what='by construction')
     finally:
         V._DANGER = was
-    # the upload takes it by its root, the verb returns it, nothing is written outside data/local/upload
-    BU = importlib.import_module('base_upload')
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        data = Path(td) / 'data'
-        (data / 'local' / 'upload').mkdir(parents=True)
-        (data / 'sia' / 'vfr').mkdir(parents=True)
-        (data / 'sia' / 'vfr' / 'LFXX.json').write_text(json.dumps({'ad': 'LFXX', 'source': {'file': 'AD-2.LFXX.pdf', 'sha256': sha('a'), 'cycle': None}}), encoding='utf-8')
-        f = Path(td) / 'x.xml'
-        f.write_text(doc, encoding='utf-8')
-        c.eq({k: v for k, v in BU.recognise(str(f), 'extractor.xml').items() if k != 'cycle'}, {'source': 'vfr_circuits', 'zone': '', 'name': 'vfr_circuits.xml'}, 'the upload recognises the file by its root and gives it its canonical name', what='upload')
-        f.write_bytes(b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><VfrCircuits/>')
-        try:
-            BU.recognise(str(f), 'x.xml')
-            got = 'taken'
-        except BU.Refused:
-            got = 'refused'
-        c.eq(got, 'refused', 'a file with a DOCTYPE is not taken by the upload', what='upload doctype')
-        fn, check = RJ.REGISTRY[('vfr', 'circuits')]
-        c.eq((check({}), check({'x': 1})), ({}, None), 'the verb takes no argument', what='check')
-        r = fn(RJ.Job('vfr', 'circuits', {}), {}, {'data': str(data)})
-        c.eq((r['ok'], r['reason']), (False, 'no-file'), 'without the deposited file: no-file', what='no file')
-        (data / 'local' / 'upload' / 'vfr_circuits.xml').write_text(doc, encoding='utf-8')
-        r = fn(RJ.Job('vfr', 'circuits', {}), {}, {'data': str(data)})
-        c.eq((r['ok'], {k: v['state'] for k, v in r['aerodromes'].items()}, r['warnings']['circuits'], r['aerodromes']['LFXX']['circuits'][0]['hand']), (True, {'LFXX': 'current', 'LFYY': 'unchecked', 'LFZZ': 'unchecked'}, 3, 'left'),
-             'the verb reads the deposited file against the compiled PDF fingerprint (LFYY: no compiled file here: unchecked)', what='verb')
-        before = sorted(str(p.relative_to(data)) for p in data.rglob('*') if p.is_file())
-        fn(RJ.Job('vfr', 'circuits', {}), {}, {'data': str(data)})
-        c.eq(sorted(str(p.relative_to(data)) for p in data.rglob('*') if p.is_file()), before, 'nothing is written by the verb', what='read-only')
-        (data / 'local' / 'upload' / 'vfr_circuits.xml').write_bytes(b'<VfrCircuits><!DOCTYPE x></VfrCircuits>')
-        r = fn(RJ.Job('vfr', 'circuits', {}), {}, {'data': str(data)})
-        c.eq((r['ok'], r['reason']), (False, 'refused'), 'a hostile deposited file is refused, said', what='refused file')
 
 
 @case('K265', 'chartFor (SOG-0330): an approach read on a NUMBERED data page (« …_DATA_01 », « …_DATA_02 ») gets its DRAWN chart from its own name (ILS 26 of LFLC, ILS of LFLL), one chart or none; it no longer falls back on the data table', 'K', tags=('aerodb',), phone=False,
