@@ -549,6 +549,26 @@
     "vfr"
    ]
   },
+  "tools/regen_auto.py": {
+   "kind": "transport",
+   "when": "serve",
+   "why": "the verb key of the automatic read of the procedures of an aerodrome and the limits it keeps in memory: it opens no file of the base itself, the read is regen/proc.py",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "proc"
+   ]
+  },
+  "tools/regen_policy.py": {
+   "kind": "transport",
+   "when": "serve",
+   "why": "the closed list of the jobs that start without a gesture and how they resume: verb keys and bounds, it opens no file",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "proc"
+   ]
+  },
   "tools/regen_jobs.py": {
    "kind": "transport",
    "when": "serve",
