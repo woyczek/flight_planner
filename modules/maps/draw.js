@@ -800,6 +800,8 @@ function draw() {
     cs = mission || pick ? null : consultLayout(toC);
   consultChip();
   for (const w of rwys) w.noVec = !!handRw?.has(`${w.icao}|${w.name}`);
+  S.rwNow =
+    rwys; // les vecteurs de seuil de CE dessin (px de la vue) : leur place réservée avant les étiquettes des tracés VFR (circuits.js reserveTraceArrows)
   if (S.tuneEl) got('tune')?.markTune(zReal, zv, (shown.n + shown.s) / 2, W, H);
   // nos villes dessinées à ce zoom : les noms de lieux du fond s'effacent (sinon « Mérignac » en double)
   baseNames(!!S.profile?.cities && !!S.data?.data?.cities?.length && ['citiesBig', 'citiesMid', 'citiesSmall'].some(zoomOn));

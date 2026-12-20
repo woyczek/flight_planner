@@ -20942,7 +20942,8 @@ _K2115_ORDER = """async () => { const P = CanvasRenderingContext2D.prototype, in
   const e = window.__k2115e, S = window.__mp.S; window.__k2115e = null;
   const lab = (S.trkLab || []).map(l => ({ t: l.text, r: [l.r.x0, l.r.y0, l.r.x1, l.r.y1].map(v => Math.round(v)) }));
   return { lastStroke: e.map(x => x[0]).lastIndexOf('s'), firstLabel: Math.min(...lab.map(l => e.findIndex(x => x[0] === 't' && x[1] === l.t))), lab,
-    rw: (S.rwClear || []).map(b => [b.x0, b.y0, b.x1, b.y1].map(v => Math.round(v))) } }"""
+    rw: (S.rwClear || []).map(b => [b.x0, b.y0, b.x1, b.y1].map(v => Math.round(v))),
+    arrows: (S.trkArrows || []).map(b => [b.x0, b.y0, b.x1, b.y1].map(v => Math.round(v))) } }"""
 _K2115_GEO = {'origin': 'manual', 'method': 'invented', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 600, 400],
               'corners': [[-0.78, 46.37], [-0.64, 46.37], [-0.64, 46.43], [-0.78, 46.43]]}
 
@@ -21004,6 +21005,7 @@ def k2115(c):
     rects = [l['r'] for l in o['lab']]
     c.eq([[l['t'], b] for l in o['lab'] for b in o['rw'] + [m for m in rects if m is not l['r']] if hit(l['r'], b)], [],
          'no label on a runway number nor on another label (red before: « départ · voilure tournante » under « 05 »)', what=str(o))
+    c.eq([[l['t'], b] for l in o['lab'] for b in o['arrows'] if hit(l['r'], b)], [], 'no label on an arrow', what=str(o))
     # the tag says the state (A5)
     c.js(_DCT_HOOK)
     c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
@@ -21037,6 +21039,12 @@ def k2115(c):
     # the bare background, then the VAC and the VACH laid under the tracks
     c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
     c.wait(1200)
+    # the bare background, close: the arrows (the hands by the runways, the heads on the tracks) are reserved in the pass before the labels — a label yields to an
+    # arrow, never the reverse (the ergonomist, 20 Dec 2026)
+    o = c.js(_K2115_ORDER)
+    c.ok(len(o['arrows']) > 0 and len(o['lab']) == 4, str(o), 'the arrows of the aerodrome reserved in the pass, the four labels placed', what='arrows reserved')
+    c.eq([[l['t'], b] for l in o['lab'] for b in o['arrows'] + o['rw'] if hit(l['r'], b)], [], 'no label on an arrow nor on a runway number (red before: « départ · '
+         'voilure tournante » on the green arrow by « 05 », only its tip seen)', what=str(o))
     c.shot(f'K2115_fond_nu_{c.width}.png')
     c.js(_K2115_CHARTS, [{'a': base64.b64encode(_k2115_pdf('LFXA - VAC INVENTEE')).decode(), 'e': base64.b64encode(_k2115_pdf('LFXA - VACH INVENTEE')).decode()}])
     c.js("async () => { const S = window.__mp.S; S.adCharts = null; S.adChartsUp = null; (await import('/modules/maps/vfr.js')).refreshAdCard(); return true }")

@@ -49,6 +49,7 @@ import {
 import {
   drawCircuits,
   askTraceLabels,
+  reserveTraceArrows,
   drawHandArrows,
   handArrows,
   circuitVerdict,
@@ -759,6 +760,8 @@ export function vfrTags(ctx, toC, pl) {
   // les étiquettes des tracés (l'ergonome, 20 déc. 2026 : « la cote doit se lire ») : demandées à la même passe, peintes après les traits (circuits.js paintTraceLabels) ;
   // les places de ce tour seulement (la passe joue deux tours : celles du dernier restent)
   S.trkLab = [];
+  // les flèches d'abord (mains, pointes des tracés) : leurs boîtes réservées, une étiquette leur cède (l'ergonome, 20 déc. 2026)
+  S.trkArrows = [...vfrShown()].flatMap(icao => reserveTraceArrows(ctx, toC, icao, pl)); // gardées pour le cas K2115
   for (const icao of vfrShown()) askTraceLabels(ctx, toC, icao, pl);
   for (const icao of vfrShown()) {
     const v = vfrOf(icao),

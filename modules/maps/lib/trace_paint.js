@@ -99,6 +99,48 @@ function headAt(q, clear) {
   return end;
 }
 
+/** Les pointes de flèche que paint pose pour un tracé, en px (mêmes règles : celles de l'auteur, 'branch' au milieu de chaque branche assez longue, 'end' au bout
+ *  du dernier sous-chemin reculé par headAt devant `clear`) : [{ x, y }]. Leur place est réservée dans la passe de collision avant les étiquettes (l'ergonome,
+ *  20 déc. 2026 : « une étiquette cède devant une flèche, jamais l'inverse »). */
+export function arrowHeads(toC, trace, clear = null) {
+  if (!trace || !Array.isArray(trace.segments)) return [];
+  const out = [];
+  let tail = null;
+  for (const sg of trace.segments) {
+    const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+    if (q.length < 2) continue;
+    tail = q;
+    if (trace.arrows === 'branch')
+      for (let i = 1; i < q.length; i++)
+        if (Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y) > MIN_BRANCH) out.push({
+          x: (q[i].x + q[i - 1].x) / 2,
+          y: (q[i].y + q[i - 1].y) / 2
+        });
+  }
+  if (trace.arrows === 'end' && tail) {
+    const h = headAt(tail, clear);
+    out.push({
+      x: h.x,
+      y: h.y
+    });
+  } else if (Array.isArray(trace.arrows))
+    for (const a of trace.arrows) {
+      const p = toC(a.lat, a.lon);
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) out.push({
+        x: p.x,
+        y: p.y
+      });
+    }
+  return out;
+}
+/** La boîte (px) d'une pointe de flèche en (x, y) : le disque de HEAD_R et son air. */
+export const headBox = (x, y) => ({
+  x0: x - HEAD_R - CLEAR_AIR,
+  x1: x + HEAD_R + CLEAR_AIR,
+  y0: y - HEAD_R - CLEAR_AIR,
+  y1: y + HEAD_R + CLEAR_AIR
+});
+
 /** Une pointe de flèche pleine en (x, y) dans la direction `ang` (radians, repère du canevas). */
 function head(ctx, x, y, ang) {
   const c = Math.cos(ang),

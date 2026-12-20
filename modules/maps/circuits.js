@@ -31,8 +31,13 @@ import {
   paint,
   paintLabel,
   labelPlaces,
+  arrowHeads,
+  headBox,
   traceColor
 } from './lib/trace_paint.js';
+import {
+  vecFrom
+} from './paint_aids.js'; // le vecteur de seuil tel qu'il est dessiné : sa place réservée avant les étiquettes des tracés
 import {
   asideOf,
   chartsLinkHtml,
@@ -1058,6 +1063,46 @@ export function askTraceLabels(ctx, toC, icao, pl) {
       })
     });
   }
+}
+/** Les flèches d'un terrain montré, réservées dans LA passe AVANT les étiquettes des tracés (vfr.js vfrTags ; l'ergonome, 20 déc. 2026 : « la main est l'information
+ *  première du tour de piste : les flèches des mains sont des boîtes réservées dans la passe, comme les cartouches ; une étiquette cède devant une flèche, jamais
+ *  l'inverse ») : chaque vecteur de seuil de ses pistes (S.rwNow, draw.js ; paint_aids.js vecFrom : la flèche verte de la piste de départ choisie en est un), chaque
+ *  flèche de main (handArrows : sa courbe et sa pointe), chaque pointe posée sur un tracé dessiné (trace_paint.js arrowHeads, la pointe 'end' reculée devant les
+ *  numéros de piste comme au dessin : S.rwClear). Rien n'est peint ici : la place est prise (force 'reserve'). Rend les boîtes réservées. */
+export function reserveTraceArrows(ctx, toC, icao, pl) {
+  const boxes = [],
+    box = (pts, pad) => ({
+      x0: Math.min(...pts.map(p => p.x)) - pad,
+      x1: Math.max(...pts.map(p => p.x)) + pad,
+      y0: Math.min(...pts.map(p => p.y)) - pad,
+      y1: Math.max(...pts.map(p => p.y)) + pad
+    });
+  ctx.save();
+  ctx.font = '700 11px Arial,sans-serif';
+  for (const w of (S.rwNow || []).filter(w => w.icao === icao && !w.noVec)) {
+    const v = vecFrom(w, Math.max(16, ctx.measureText(w.name).width + 8));
+    boxes.push(box([v.head, v.tail], 7));
+  }
+  ctx.restore();
+  for (const a of handArrows(icao, toC)) boxes.push(box([a.s, a.c, a.e], 7));
+  for (const {
+      tr,
+      clear
+    }
+    of mapTraces(icao))
+    for (const h of arrowHeads(toC, tr, clear ? S.rwClear : null)) boxes.push(headBox(h.x, h.y));
+  boxes.forEach((b, i) => MapsRender.kit.ask(pl, {
+    layer: 'points',
+    rank: 'runway',
+    key: `trkarrow:${icao}:${i}`,
+    anchor: {
+      x: (b.x0 + b.x1) / 2,
+      y: (b.y0 + b.y1) / 2
+    },
+    boxes: [b],
+    force: 'reserve'
+  }));
+  return boxes;
 }
 /** Les étiquettes des tracés, aux places que la passe leur a données, PAR-DESSUS tous les traits (draw.js, après drawVfr). */
 export function paintTraceLabels(ctx) {
