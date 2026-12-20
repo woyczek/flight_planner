@@ -29,6 +29,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
+import regen_auto  # 20 déc. : la lecture d'office des procédures du SIA (ses limites, son refus)
 import jobs_view  # SOG-0916 : les listes fermées des champs `why` et `screen` d'un travail, la classe d'arrêt de chaque verbe, la liste des travaux
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
 import safe_json  # SOG-0468 : l'UN lecteur borné des fichiers JSON non fiables
@@ -363,13 +364,11 @@ STORE_MAX = 4 * 1024 * 1024      # la taille au plus du fichier du dernier trava
 FAILED_MAX = 100000      # SOG-0929 : la borne du compte de lectures échouées (celle de base/charts-build)
 RANKS_MAX = 20      # SOG-0929 : « n sur m » d'un travail de plusieurs sortes (la lecture des cartes : eAIP, VAC, approches) : m au plus vingt
 QUIET_S = 120    # secondes sans signe de vie avant qu'un travail soit dit silencieux (SOG-0245)
-# SOG-0432 : une LECTURE (un verbe de PARALLEL, brève par nature) ne garde pas sa place indéfiniment. La page la suit en l'interrogeant (toutes les secondes) : sans question depuis READ_ORPHAN_S, la page est partie (onglet fermé,
-# écran quitté) et la lecture est arrêtée (cancel) ; si elle ne s'arrête pas dans READ_GRACE_S, ou si elle ne donne plus signe de vie (« stuck », « gone »), le lanceur la libère et la place revient (comme release_job, de lui-même).
+# SOG-0432 : une LECTURE (un verbe de PARALLEL, brève par nature) ne garde pas sa place indéfiniment. La page la suit en l'interrogeant (toutes les secondes) : sans question depuis READ_ORPHAN_S, la page est partie (onglet fermé, écran quitté) et la lecture est arrêtée (cancel) ; si elle ne s'arrête pas dans READ_GRACE_S, ou si elle ne donne plus signe de vie (« stuck », « gone »), le lanceur la libère et la place revient (comme release_job, de lui-même).
 READ_ORPHAN_S = 120
 READ_GRACE_S = 30
 STALE_S = 300    # secondes sans signe de vie avant qu'il soit dit « ne répond plus » : le lanceur peut alors le libérer (Jobs.release_job)
-# délai minimal entre deux départs d'un même verbe, en secondes : chaque jeu exporte le sien (tools/regen/<jeu>.py, MIN_GAP ; load_verbs les réunit ici) ; celui d'EAD Basic
-# (30 s, tools/regen/proc.py) fait partie de ses conditions : un terrain par geste, jamais en masse (EAD_BASIC.md § 1)
+# délai minimal entre deux départs d'un même verbe, en secondes : chaque jeu exporte le sien (tools/regen/<jeu>.py, MIN_GAP ; load_verbs les réunit ici) ; celui d'EAD Basic (30 s, tools/regen/proc.py) fait partie de ses conditions : un terrain par geste, jamais en masse (EAD_BASIC.md § 1)
 MIN_GAP = {}
 SOURCE_PART = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$')     # un nom de dossier ou de fichier de data/local/sources/ : ni séparateur, ni « .. » (le premier signe n'est pas un point), ni espace
 # la raison d'un refus d'arguments (400), dans ses mots : chaque jeu exporte EXPLAIN = { (jeu, verbe): fonction(args) → { reason, message, ...paramètres } | None } ; load_verbs les réunit ici (SOG-0144)
@@ -382,8 +381,7 @@ READ_ONLY = {('base', 'ead-plan'), ('base', 'status'), ('base', 'coverage'), ('b
 # SOG-0929 (AeroDB, base/charts-verdict) : une NOTE du pilote (un verdict sur une carte : un geste bref qui n'écrit que son propre fichier) est un travail ORDINAIRE pour la place — il la prend, il est refusé 409 pendant une construction (l'écriture est refusée pendant une régénération,
 # condition de Sécurisation) — mais il ne remplace pas « le dernier travail qui a écrit » (Jobs.work) ni l'entrée du journal des derniers résultats : l'écran Données dirait sinon que la dernière opération est un verdict. Liste FERMÉE, distincte de READ_ONLY (celle du client).
 NOTES = {('base', 'charts-verdict')}
-# SOG-0206 : la page lit seule, en fond, la couche sol d'un terrain (ground/fetch, ~30 s) dès qu'elle a lu ses procédures ; le contrôle de route que le pilote lance à ce moment-là
-# était refusé (409 « a job is already running ») et l'écran disait « n'a pas répondu ». Un travail de SIDE (le calcul et le contrôle de route, qui ne font que lire la base et les
+# SOG-0206 : la page lit seule, en fond, la couche sol d'un terrain (ground/fetch, ~30 s) dès qu'elle a lu ses procédures ; le contrôle de route que le pilote lance à ce moment-là était refusé (409 « a job is already running ») et l'écran disait « n'a pas répondu ». Un travail de SIDE (le calcul et le contrôle de route, qui ne font que lire la base et les
 # procédures) part donc à côté d'un travail de BACKGROUND (qui n'écrit que proc/ground/, jamais ce que le calcul lit) : un seul à côté à la fois, jamais à côté d'un autre travail.
 # SOG-0384 : les LECTURES PURES de l'état (rien n'est écrit, chacune est brève) ne tiennent PAS la place : un travail qui écrit tourne, elles partent à côté (et à côté l'une de l'autre) au lieu d'être refusées 409 « a job is already running » — l'écran Données demande base/status, base/cycle et pdf/status
 # à l'ouverture ; la seconde était refusée et l'écran disait « l'état de votre base n'est pas connu ». Chacune est un travail à part (son identifiant, view, cancel), jamais écrit dans le fichier du dernier travail, jamais « le travail qui tient la place » (running()).
@@ -394,11 +392,10 @@ PARALLEL = {('base', 'ead-plan'), ('base', 'status'), ('base', 'cycle'), ('base'
             ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('proc', 'lnm'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
 # SOG-0410 : la liste « Mes signalements » et la fiche d'un signalement (signalement/lister, /detail) sont des LECTURES brèves ; elles partent à côté d'un travail qui écrit (une reconstruction de la base ne rend pas la liste muette : 409). noter et commenter ÉCRIVENT : ils restent seuls.
 BACKGROUND = {('ground', 'fetch'), ('base', 'charts-build')}      # SOG-0929 : un calcul de route part à côté de la lecture des cartes (elle n'écrit que son propre dossier de cartes : ni la base ni les procédures que le calcul lit)
-# SOG-0841 (lot 2) : deux travaux que la PAGE lance sans geste du pilote (ground/fetch après la lecture des procédures d'un terrain, base/update de la zone `nat` à l'ouverture d'un écran) tiennent la place seule : un geste du pilote
-# était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
+# SOG-0841 (lot 2) : deux travaux que la PAGE lance sans geste du pilote (ground/fetch après la lecture des procédures d'un terrain, base/update de la zone `nat` à l'ouverture d'un écran) tiennent la place seule : un geste du pilote était refusé 409 « occupé ». La page peut les marquer `auto: true` (corps du POST de regen/job SEULEMENT, et seulement le booléen `true`) : ils CÈDENT alors la place à un geste (_yield_auto) et sont repris seuls (Jobs.resume_tick).
 # La liste est FERMÉE et jugée sur les arguments NORMALISÉS (après check et la garde de l'usage personnel), jamais sur le JSON brut ; le drapeau ne rend préemptible que SON travail et n'est jamais recopié (ni dans les arguments, ni dans
 # la vue d'un autre travail, ni dans le journal) ; sur tout autre verbe, un dry, une autre zone ou un non-booléen il est ignoré en silence : un travail ordinaire, jamais cédé.
-AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build'), ('vfr', 'build')}
+AUTO_OK = {('ground', 'fetch'), ('base', 'update'), ('base', 'charts-build'), ('vfr', 'build'), ('proc', 'eaip-fetch')}
 ARRIVALS_MAX = 800      # SOG-0953 : les terrains d'un vfr/build lancé après l'arrivée de cartes : tous ceux qui sont arrivés, un seul travail et un seul commit (regen/vfr.py ARRIVALS_MAX = MAX_ICAOS)
 AUTO_NAT = {'zones': ['nat'], 'personal': [], 'fetch': True}
 
@@ -414,6 +411,8 @@ def auto_allowed(key, a):
     if key == ('vfr', 'build'):      # SOG-0953 : jamais la construction du cache ENTIER sans geste : seulement la forme { cycle, icaos } (des codes, 10 au plus), même si la page pose `auto: true`
         icaos = a.get('icaos')
         return isinstance(icaos, list) and 0 < len(icaos) <= ARRIVALS_MAX
+    if key == ('proc', 'eaip-fetch'):
+        return regen_auto.allowed(a)      # 20 déc. : la forme seule ; les limites (un terrain du SIA, une fois par cycle…) sont jugées par regen_auto.claim, qui REFUSE
     if key == ('base', 'charts-build'):
         return a == {}      # SOG-0929 : sans argument (pas la forme { kept: true } d'une carte gardée, qui ne lit aucune carte d'un paquet)
     return False
@@ -422,14 +421,14 @@ def auto_allowed(key, a):
 RESUME_MAX = 8                 # demandes cédées gardées en file (la plus ancienne s'en va, dite « gaveUp »)
 RESUME_TRIES = 5               # cessions supportées par une demande ; la sixième : abandon
 RESUME_TTL_S = 900             # horloge monotone : une demande cédée il y a plus de quinze minutes n'est plus reprise
-RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0, ('base', 'charts-build'): 5.0}      # silence exigé après le dernier départ ou la dernière fin de travail : une rafale de gestes n'est pas interrompue de nouveau ; ground/fetch : 10 s (Overpass, Sécurisation)
+RESUME_QUIET_S = {('ground', 'fetch'): 10.0, ('base', 'update'): 3.0, ('base', 'charts-build'): 5.0, ('proc', 'eaip-fetch'): 5.0}      # silence exigé après le dernier départ ou la dernière fin de travail : une rafale de gestes n'est pas interrompue de nouveau ; ground/fetch : 10 s (Overpass, Sécurisation)
 # Pourquoi 3 s, 5 s et 10 s (SOG-0929, demande de l'ergonome) : la fenêtre de silence doit dépasser le temps que met la PAGE à enchaîner ses gestes, sinon la reprise part entre deux étapes d'une chaîne et est cédée aussitôt. Ce temps est celui du suivi de la page :
 # un travail suivi par une seconde (launcher.js, `poll = 1000`), l'étape suivante part dans la seconde ou les deux qui suivent la fin. base/update (la zone nat, courte, sans réseau lourd) : 3 s. ground/fetch : 10 s, la politesse envers Overpass (OVERPASS_GAP_S, Sécurisation).
 # base/charts-build : 5 s, parce que sa reprise coûte (le point de reprise relu, des enfants lancés) et qu'une cession à chaque étape d'une chaîne la ferait recommencer pour rien ; 5 s font plus de deux relevés de la page. C'est une MARGE sur ce relevé d'une seconde, pas une mesure.
 # SOG-0929 (lot 4, l'utilisateur : « il faut que ça tourne en tâche de fond, et on revient quand c'est fini ») : la lecture des cartes (base/charts-build, 654 cartes de France, plus d'une heure) n'est plus la fin de « Procédures · Construire » : la construction finit, dite finie ;
 # le lanceur met LUI-MÊME la lecture en file (FOLLOW_UP : le résultat de proc/build porte `chartsNext: true`), elle part seule quand la place est libre, CÈDE à tout geste du pilote et est reprise seule, comme les travaux de SOG-0841 (AUCUN second mécanisme).
 # Ses bornes de reprise sont les siennes : une lecture d'une heure cédée par une chaîne de travaux épuiserait RESUME_TRIES (5) et RESUME_TTL_S (15 min), faits pour ground/fetch. (cessions, durée en secondes, horloge monotone)
-RESUME_BOUNDS = {('base', 'charts-build'): (60, 12 * 3600)}
+RESUME_BOUNDS = {('base', 'charts-build'): (60, 12 * 3600), ('proc', 'eaip-fetch'): (5, 1800)}
 # SOG-0941 (2) : un « Télécharger » qui pose une carte nouvelle met aussi la lecture en file (les verbes ne disent `chartsNext` que dans ce cas)
 DOWNLOADS = (('proc', 'fetch'), ('proc', 'eaip-fetch'), ('vfr', 'fetch'))
 FOLLOW_UP = {k: ('base', 'charts-build') for k in (('proc', 'build'), *DOWNLOADS)}      # le travail qui finit → le travail de fond mis en file après lui (liste FERMÉE ; seulement si son résultat porte `chartsNext: true`)
@@ -700,6 +699,7 @@ class Jobs:
             if gap and key in self.last and now - self.last[key] < gap and not (_resume and resumable):
                 wait = max(1, int(gap - (now - self.last[key]) + 0.999))
                 return {'ok': False, 'status': 429, 'reason': 'too-soon', 'wait': wait, 'message': f'too soon: wait {wait} s'}
+            if (refused := regen_auto.claim(self, key, a, page_auto, _resume)) is not None: return refused      # `auto` sur proc/eaip-fetch : jugé et marqué ICI, jamais rétrogradé en geste
             prev = self.last.get(key)
             if not free:
                 self.last[key] = now
@@ -884,7 +884,7 @@ class Jobs:
         with self.lock:
             if r.get('ok'):
                 return r['job']
-            if r.get('status') in (409, 429):      # la place est reprise ou la suspension posée entre-temps : l'entrée reste, en tête
+            if r.get('status') in (409, 429) and r.get('reason') not in regen_auto.CLOSED:      # la place est reprise ou la suspension posée entre-temps : l'entrée reste, en tête (un refus d'office n'est pas passager : jetée, ci-dessous)
                 self.queue.insert(0, e)
             else:      # le contrôle des arguments échoue (400) : jetée sans être lancée
                 self._settle(e['origin'], queued=False, gaveUp=True)

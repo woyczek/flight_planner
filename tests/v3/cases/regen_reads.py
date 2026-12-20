@@ -4907,3 +4907,94 @@ def k2151(c):
             for ch in 'abcdef12345':
                 hold.setdefault(ch, threading.Event()).set()
             time.sleep(0.5)
+
+
+@case('K2152', "the read of the procedures of an aerodrome that the sheet starts by itself (`proc/eaip-fetch` with `auto: true`, tools/regen_auto.py): that verb ALONE is `auto`-able (never `proc/ead-fetch`, nothing else); the launcher judges its limits (a terrain of the SIA, ONE terrain at a time) and a refusal REFUSES the POST (409, `auto-refused` or `busy`: closed words) — it is never demoted to a gesture, which would be a network read nobody asked for; a gesture on ANOTHER terrain takes the place at once and the automatic read gives way (put back in the queue, not a failure)",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="the user (20 Dec 2026): « Oui, ainsi que ses procédures » ; Sécurisation (the grid of the sheet): « auto booléen strict ; AUTO_OK = ce seul verbe ; limites côté lanceur » and « un refus refuse, jamais rétrogradé en geste » ; the ergonomist: an automatic read never answers « busy » to a touch, it gives way")
+def k2152(c):
+    import importlib
+    J, _ = _imports()
+    P = importlib.import_module('regen.proc')
+    c.eq((('proc', 'eaip-fetch') in J.AUTO_OK, ('proc', 'ead-fetch') in J.AUTO_OK, sorted(k for k in J.AUTO_OK if k[0] == 'proc')), (True, False, [('proc', 'eaip-fetch')]), 'AUTO_OK holds proc/eaip-fetch and no other verb of the procedures', what='AUTO_OK')
+    c.eq((J.auto_allowed(('proc', 'eaip-fetch'), {'icao': 'LFZZ'}), J.auto_allowed(('proc', 'eaip-fetch'), {}), J.auto_allowed(('proc', 'ead-fetch'), {'icao': 'LFZZ'})), (True, False, False), 'only the form (one terrain): the limits are judged at the start, which refuses', what='form')
+    gate, started = threading.Event(), threading.Event()
+    P._AUTO.clear()
+    P._AUTO_RUN[0] = None
+    P._AUTO_STARTS[0] = 0
+
+    def fetch(job, a, ctx):
+        started.set()
+        end = time.monotonic() + 10
+        while not (gate.is_set() or job.cancelled()) and time.monotonic() < end:
+            time.sleep(0.01)
+        return {'ok': not job.cancelled()}
+    check = lambda a: {'icao': a['icao'].strip().upper()} if isinstance(a, dict) and set(a) == {'icao'} and isinstance(a['icao'], str) else None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('proc', 'eaip-fetch'): (P._noting(fetch), check), ('proc', 'ead-fetch'): (fetch, check), ('gesture', 'run'): (lambda job, a, ctx: {'ok': True}, lambda a: a if isinstance(a, dict) else None)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        try:
+            foreign = jobs.start('proc', 'eaip-fetch', {'icao': 'EGAA'}, author='TST', page_auto=True)
+            c.eq((foreign.get('ok'), foreign.get('status'), foreign.get('reason'), jobs.cur), (False, 409, 'auto-refused', None), 'a terrain that is not of the SIA, asked by itself: the POST is REFUSED with the closed word, nothing starts, it is not turned into a gesture', what='foreign')
+            first = jobs.start('proc', 'eaip-fetch', {'icao': 'LFZZ'}, author='TST', page_auto=True)
+            c.eq(first.get('ok'), True, 'the read of LFZZ starts by itself', what='starts')
+            c.ok(started.wait(3), '', 'and runs')
+            same = jobs.start('proc', 'eaip-fetch', {'icao': 'LFZY'}, author='TST', page_auto=True)
+            c.eq((same.get('ok'), same.get('status'), same.get('reason')), (False, 409, 'busy'), 'a SECOND terrain by itself while one is read: refused (the place is taken), not turned into a gesture', what='one at a time')
+            c.eq((jobs.cur.id if jobs.cur else None, jobs.cur.auto if jobs.cur else None), (first.get('job'), True), 'nothing else started: the place is still the first read, which is `auto`', what='no demotion')
+            other = jobs.start('gesture', 'run', {}, author='TST')
+            c.eq(other.get('ok'), True, 'a gesture on something else takes the place at once: never « busy » to a touch', what='gesture')
+            view = jobs.view(first.get('job'))
+            c.eq((view.get('state'), view.get('yielded'), len(jobs.queue)), ('cancelled', True, 1), 'and the automatic read gave way: put back in the queue (the launcher resumes it), neither an error nor a stop of the pilot', what='gives way')
+            c.eq(P._AUTO_RUN[0], None, 'its mark « in progress » is cleared, so that the resume finds it allowed again, and it is no failure of the terrain', what='mark cleared')
+            ead = jobs.start('proc', 'ead-fetch', {'icao': 'LFZZ'}, author='TST', page_auto=True)
+            c.eq((ead.get('ok'), getattr(jobs.cur, 'auto', None) if jobs.cur and jobs.cur.id == ead.get('job') else None), (True, False), '`auto` on proc/ead-fetch is no effect: an ordinary gesture (it is not in AUTO_OK, and the launcher never read EAD by itself)', what='ead')
+        finally:
+            gate.set()
+            P._AUTO.clear()
+            P._AUTO_RUN[0] = None
+            P._AUTO_STARTS[0] = 0
+            _ended(jobs.cur, *jobs.reads.values())
+
+
+@case('K2153', "a read of the procedures put back in the queue whose terrain is judged REFUSED at its resume (`auto-refused` / `auto-limit`: it was read meanwhile, or the limit is reached) is thrown away, as an entry whose arguments no longer pass; it does not stay at the head of the queue, passed again every half second, and so does not starve the entry behind it (here the reading of the charts, which starts); a « busy » or a 429 still keeps its entry at the head; and the module of the procedures offers what tools/regen_auto.py calls (auto_claim, auto_release: a tree without them is refused at once)",
+      'K', static=True, tags=('launcher', 'procedure-readers'),
+      rule="Sécurisation (20 Dec 2026, on dc8ec33978): « un refus de claim en reprise n'est PAS transitoire … l'entrée reste en tête jusqu'à RESUME_BOUNDS et affame les reprises derrière elle »; and « la pile : ce commit se pose APRÈS auto_claim, sinon AttributeError sous le verrou »")
+def k2153(c):
+    import importlib
+    J, _ = _imports()
+    P = importlib.import_module('regen.proc')
+    c.eq([hasattr(P, n) for n in ('auto_claim', 'auto_release')], [True, True], 'regen/proc.py offers auto_claim and auto_release (the commit of the launcher is placed AFTER those of the procedures)', what='stack order')
+    P._AUTO.clear()
+    P._AUTO_RUN[0] = None
+    ran = []
+    ok = lambda a: a if isinstance(a, dict) else None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('proc', 'eaip-fetch'): (lambda job, a, ctx: ran.append('proc') or {'ok': True}, lambda a: {'icao': a['icao']} if isinstance(a, dict) and isinstance(a.get('icao'), str) else None),
+                       ('base', 'charts-build'): (lambda job, a, ctx: ran.append('charts') or {'ok': True}, ok)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False, resume_quiet_s={('proc', 'eaip-fetch'): 0.0, ('base', 'charts-build'): 0.0})
+        entry = lambda key, args: {'key': key, 'args': args, 'author': 'TST', 'tries': 0, 'born': jobs.clock(), 'origin': '', 'why': '', 'screen': ''}
+        try:
+            jobs.queue.append(entry(('proc', 'eaip-fetch'), {'icao': 'EGAA'}))      # refused at the resume: not a terrain of the SIA
+            jobs.queue.append(entry(('base', 'charts-build'), {}))
+            started = [jobs.resume_tick() for _ in range(2)]
+            c.eq((started[0], started[1] is not None, len(jobs.queue)), (None, True, 0), 'the refused entry is thrown away at the first pass, the entry behind it starts at the second: nothing stays at the head', what='no starvation')
+            jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
+            c.eq(ran, ['charts'], 'the reading of the charts ran; the procedures of that terrain were never read', what='ran')
+            held = {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running'}
+            jobs.queue.append(entry(('proc', 'eaip-fetch'), {'icao': 'LFZZ'}))
+            real = jobs.start
+            jobs.start = lambda *a, **k: held
+            try:
+                c.eq((jobs.resume_tick(), len(jobs.queue), jobs.queue[0]['key'] if jobs.queue else None), (None, 1, ('proc', 'eaip-fetch')), 'a « busy » keeps its entry at the head, as before', what='busy kept')
+            finally:
+                jobs.start = real
+        finally:
+            P._AUTO.clear()
+            P._AUTO_RUN[0] = None
+            _ended(jobs.cur, *jobs.reads.values())
+
