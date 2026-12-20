@@ -14,7 +14,10 @@
     MAX = 2000,
     PAGE_MAX =
     4, // les gestes de relecture en cours ou en attente pour TOUTE la page (Sécurisation, 19 déc. 2026) ; au-delà, `busy` sans attendre
+    AUTO_MAX =
+    2, // les lectures AUTOMATIQUES en vol pour la page (l'ouverture d'une fiche : la VAC, puis ses procédures) : leur propre borne, jamais prise sur les PAGE_MAX places des gestes
     flying = new Map(), // une demande en vol, et une attente, par carte (sha256) ; `all` : le geste sans carte
+    autoFlying = new Map(), // une demande automatique en vol par carte (sha256)
     plain = v => !!v && typeof v === 'object' && !Array.isArray(v),
     line = x => plain(x) && Object.keys(x).length === (x.reason === undefined ? 4 : 5) && /^[A-Z0-9]{4,5}$/.test(x.icao) && /^[A-Z]{2,6}$/
     .test(x.kind) && /^\d{4}-\d{2}-\d{2}$/.test(x.cycle) &&
@@ -42,6 +45,7 @@
     if (typeof job === 'string') return Promise.resolve({
       state: job
     });
+    if (o?.auto !== undefined) return retryAuto(job, o, sleep);
     const key = o?.sha256 === undefined ? 'all' : o.sha256;
     if (flying.has(key)) return flying.get(key); // la même carte : la même demande, jamais une seconde
     if (flying.size >= PAGE_MAX) return Promise.resolve({
@@ -52,8 +56,29 @@
     return p;
   }
 
+  /** La lecture AUTOMATIQUE d'UNE carte (`o.auto === true` avec `o.sha256`, l'ouverture d'une fiche : l'utilisateur, 20 déc. 2026) : la même demande `base/charts-build { kept: true, again: <sha256>, auto: true }`, d'un rang plus BAS que le geste, jamais plus haut.
+   *  Le champ est fermé (`true` et une carte : `false`, `1`, `'true'`, `null`, sans carte → `refused` `bad-auto`, aucune demande : une forme mauvaise ne gagne aucun rang) ; un geste n'envoie jamais la clé. Elle n'attend pas : un lanceur occupé → `busy` tout de suite
+   *  (la fiche redemandera à sa prochaine ouverture, aucune minuterie), elle ne prend aucune des PAGE_MAX places des gestes (AUTO_MAX à elle), une demande en vol par carte, et la carte qu'un geste lit déjà est LA SIENNE (pas de demande de rang plus bas à côté) ;
+   *  un geste pour la même carte part, lui, avec sa propre demande : le lanceur lui donne la place. */
+  function retryAuto(job, o, sleep) {
+    const sha = o.sha256;
+    if (o.auto !== true || !(typeof sha === 'string' && /^[0-9a-f]{64}$/.test(sha))) return Promise.resolve({
+      state: 'refused',
+      reason: 'bad-auto'
+    });
+    if (flying.has(sha)) return flying.get(sha);
+    if (autoFlying.has(sha)) return autoFlying.get(sha);
+    if (autoFlying.size >= AUTO_MAX) return Promise.resolve({
+      state: 'busy'
+    });
+    const p = run(job, o, sleep).finally(() => autoFlying.delete(sha));
+    autoFlying.set(sha, p);
+    return p;
+  }
+
   async function run(job, o, sleep) {
-    const sha = o?.sha256;
+    const sha = o?.sha256,
+      auto = o?.auto === true;
     if (sha !== undefined && !(typeof sha === 'string' && /^[0-9a-f]{64}$/.test(sha))) return {
       state: 'refused',
       reason: 'bad-sha'
@@ -63,7 +88,10 @@
       verb: 'charts-build',
       args: {
         kept: true,
-        again: sha === undefined ? true : sha
+        again: sha === undefined ? true : sha,
+        ...(auto ? {
+          auto: true
+        } : {})
       }
     };
     for (;;) {
@@ -92,6 +120,9 @@
       if (r.reason !== 'busy') return {
         state: 'refused',
         reason: typeof r.reason === 'string' ? r.reason.slice(0, 40) : 'unknown'
+      };
+      if (auto) return {
+        state: 'busy'
       };
       await sleep(WAIT_MS);
     }

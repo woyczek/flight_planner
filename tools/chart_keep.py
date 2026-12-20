@@ -451,9 +451,10 @@ def chart_file_state(data):
         return 'io'
 
 
-def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
+def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forgive=True):
     """The job `base/charts-build { kept: true }`: read the unread charts of the clicks and ADD their entries to the chart file; no other entry is erased or computed again (a read of the whole is
-    « Lire les cartes »). A PDF that no reader takes is noted (its hash and the readers) and not asked again by a click. → { ok, added, failed } | { ok: False, reason } | { ok: False, cancelled }."""
+    « Lire les cartes »). A PDF that no reader takes is noted (its hash and the readers) and not asked again by a click. `forgive=False` (the automatic read of the opening of a card, `again` a sha256): the failures are NOT forgotten, and a chart that
+    already failed STRIKES times is not read (`added: 0`), it waits for a gesture. → { ok, added, failed } | { ok: False, reason } | { ok: False, cancelled }."""
     counts = A.Counts()
     stamp = A._stamp(now)
     man, tool = L.read_manifest(data), L.tool_print()
@@ -465,13 +466,16 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None):
     if any(v == 'refused' and not L.aside_room(folder, n) for n, v in states.items()):      # the third refusal of a file that this launcher wrote is a defect of the suite: nothing more is written, the pilot is told
         return {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT}
     force = set()
+    if isinstance(again, str) and not forgive and fails(data).get(again, 0) >= STRIKES:      # an automatic read never gives a failed chart its chance again: a gesture does
+        return {'ok': True, 'added': 0, 'failed': 0}
     if again is True:      # « read the charts opened again »: the failures of the clicks are forgotten first, so that they are asked again
         _forgive(data, set(fails(data)) | set(_doc(data)[1]))
     rels = set(unread(data, stamp[:10]))
     if again is True:      # « Lire ces cartes »: EVERY chart of the disk that no current reader has read, whoever put it there (the list of the page names them all; the user, 19 Dec 2026: « terminé — 0 »)
         rels |= set(on_disk_unread(data, stamp[:10], man))
     if isinstance(again, str):      # « read THIS chart again » (a page of « Planches » opened, « Réessayer »): what a click does, without the address (the ergonomist, 19 Dec 2026)
-        _forgive(data, {again})
+        if forgive:
+            _forgive(data, {again})
         for rel, *_ in L.listing(data, stamp[:10], A.Counts()):
             f = man['files'].get(rel)
             if f and f['sha256'] == again:

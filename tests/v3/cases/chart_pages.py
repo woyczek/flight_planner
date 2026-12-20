@@ -11206,3 +11206,101 @@ def k2143(c):
                     found.add((name, fn.name))
     c.eq(sorted(found - allowed), [], 'no reader of the shared document writes into a page or into the document: a new writer is checked (copy first) and listed here', what='writes')
 
+
+
+@case('K2144', 'The page asks the launcher to read ONE chart by itself, « auto » (the user, 20 Dec 2026: « Oui, ainsi que ses procédures » to the reading of the VAC when its card opens; the ergonomist\'s conditions): `AeroDB.chartsRetry({ sha256, auto: true })` sends `base/charts-build { kept: true, again: <sha256>, auto: true }`, '
+      'the field is CLOSED (`true` and a sha256, nothing else: `false`, `1`, `\'true\'`, no sha256 are refused on the page, `bad-auto`, with no request), a gesture NEVER carries it, it only LOWERS the rank (an automatic read never takes a place of the gestures: its own bound, one request in flight per chart, '
+      'a launcher busy is answered `busy` at once and never waited for, a gesture for the same chart sends its own request even while the automatic one is in flight, an automatic read for a chart that a gesture is already reading is that gesture\'s), a page that lets go stops it', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (20 Dec 2026): « auto » closed (true or absent), it can only lower the rank, gestures never take it, the same rule for the sheets read at the opening; red case on the rank; Sécurisation reads")
+def k2144(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = (
+        "global.window={};require(process.argv[1]);const U=window.AeroDBChartUnread;const sha=n=>String(n).repeat(64).slice(0,64);const T=setTimeout(()=>{console.error('a request that nobody answers: the page waits for it');process.exit(4)},8000);(async()=>{const out={};"
+        "const never=()=>{throw new Error('slept')};const ok={ok:true,added:1,failed:0};"
+        # 1. the body of an automatic read, and of the gestures
+        "let seen=[];const job=async b=>{seen.push(JSON.parse(JSON.stringify(b)));return ok};"
+        "out.auto=await U.retry(job,{sha256:sha(1),auto:true},never);out.autoBody=seen.splice(0);"
+        "await U.retry(job,{sha256:sha(2)},never);await U.retry(job,undefined,never);await U.retry(job,{sha256:sha(3),auto:undefined},never);out.gestureBodies=seen.splice(0);"
+        # 2. a closed field
+        "out.bad=[];for(const o of [{auto:true},{sha256:sha(1),auto:false},{sha256:sha(1),auto:1},{sha256:sha(1),auto:'true'},{sha256:sha(1),auto:null},{sha256:sha(1),auto:{}}]) out.bad.push(await U.retry(job,o,never));out.badSeen=seen.splice(0);"
+        # 3. a busy launcher: said at once, never waited for
+        "let slept=0;out.busy=await U.retry(async b=>{seen.push(1);return {ok:false,reason:'busy'}},{sha256:sha(4),auto:true},async()=>{slept++});out.busyCalls=seen.splice(0).length;out.busySlept=slept;"
+        "out.refused=await U.retry(async()=>({ok:false,reason:'merge-pending'}),{sha256:sha(4),auto:true},never);out.thrown=await U.retry(async()=>{throw new Error('x')},{sha256:sha(4),auto:true},never);"
+        # 4. a page that lets go
+        "const ac=new AbortController();ac.abort();out.aborted=await U.retry(job,{sha256:sha(5),auto:true,signal:ac.signal},never);out.abortedSeen=seen.splice(0).length;"
+        # 5. the rank: automatic reads never take the place of the gestures
+        "const held=[];const hold=async b=>{seen.push(JSON.parse(JSON.stringify(b.args)));return new Promise(r=>held.push(r))};"
+        "const A1=U.retry(hold,{sha256:sha(6),auto:true},never),A1b=U.retry(hold,{sha256:sha(6),auto:true},never);out.sameAuto=A1===A1b;"
+        "const A2=U.retry(hold,{sha256:sha(7),auto:true},never);const A3=await U.retry(hold,{sha256:sha(8),auto:true},never);out.thirdAuto=A3;"
+        "out.inFlight=seen.splice(0).map(a=>[a.auto===true,a.again.slice(0,2)]);"
+        "const Gsame=U.retry(hold,{sha256:sha(6)},never);out.gestureOwnRequest=Gsame!==A1;out.afterGesture=seen.splice(0).map(a=>[a.auto===true,a.again.slice(0,2)]);"
+        "const G=[21,22,23].map(n=>U.retry(hold,{sha256:sha(n)},never));const G5=await U.retry(hold,{sha256:sha(24)},never);out.fifthGesture=G5;out.gestureRequests=seen.splice(0).map(a=>[a.auto===true,a.again.slice(0,2)]);"
+        "const Aover=U.retry(hold,{sha256:sha(21),auto:true},never);out.autoOnGesture=Aover===G[0];out.noRequestForIt=seen.length;"
+        "held.forEach(r=>r(ok));await Promise.all([A1,A2,Gsame,...G]);out.afterAll=await U.retry(job,{sha256:sha(26)},never);"
+        "clearTimeout(T);process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_unread.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    s = lambda n: str(n) * 64
+    c.eq((o['auto'], o['autoBody']), ({'state': 'ok', 'added': 1, 'failed': 0}, [{'set': 'base', 'verb': 'charts-build', 'args': {'kept': True, 'again': s(1)[:64], 'auto': True}}]),
+         'an automatic read of ONE chart: `base/charts-build { kept: true, again: <sha256>, auto: true }`', what='auto body')
+    c.eq([sorted(b['args']) for b in o['gestureBodies']], [['again', 'kept']] * 3, 'a gesture never carries `auto` (the key is absent, not `false`), with a chart or without', what='gesture')
+    c.eq((o['bad'], o['badSeen']), ([{'state': 'refused', 'reason': 'bad-auto'}] * 6, []), '`auto` is closed: `true` with a sha256 and nothing else; a refused field sends NO request (an ill-formed field gains no rank)', what='closed')
+    c.eq((o['busy'], o['busyCalls'], o['busySlept']), ({'state': 'busy'}, 1, 0), 'a launcher that is busy: `busy` at once, one request, never waited for (the card asks again when it is opened again, no timer)', what='busy')
+    c.eq((o['refused'], o['thrown']), ({'state': 'refused', 'reason': 'merge-pending'}, {'state': 'unavailable'}), 'a refusal says its reason, an error says `unavailable`, as the gesture does', what='others')
+    c.eq((o['aborted'], o['abortedSeen']), ({'state': 'aborted'}, 0), 'a page that let go stops it before any request', what='aborted')
+    c.ok(o['sameAuto'], 'one request in flight per chart for the automatic reads', 'a second automatic read of the same chart is the same promise', what='one per chart')
+    c.eq(o['thirdAuto'], {'state': 'busy'}, 'the automatic reads have their own bound (two at once for the page): the third is `busy`, no request', what='auto bound')
+    c.eq(o['fifthGesture'], {'state': 'busy'}, 'with two automatic reads in flight the gestures still have their four places: the fifth is `busy`', what='gesture bound')
+    c.eq(o['inFlight'], [[True, '66'], [True, '77']], 'two automatic requests reached the launcher, the third did not', what='in flight')
+    c.eq(o['gestureRequests'], [[False, '21'], [False, '22'], [False, '23']], 'three more gestures reached the launcher (four with the one that took over), the fifth did not', what='gestures in flight')
+    c.ok(o['gestureOwnRequest'] and o['afterGesture'] == [[False, '66']], 'a gesture for the chart that an automatic read is reading sends ITS OWN request, without `auto`: the launcher gives it the place (the rank is the launcher\'s)', 'the rank is decided by the launcher', what='gesture takes over')
+    c.ok(o['autoOnGesture'] and o['noRequestForIt'] == 0, 'an automatic read for a chart that a gesture is reading is that gesture\'s: no request of lower rank beside it', 'the gesture\'s promise', what='auto beside gesture')
+    c.eq(o['afterAll'], {'state': 'ok', 'added': 1, 'failed': 0}, 'everything let go: the places are free again', what='free')
+
+
+@case('K2145', 'A chart read AGAIN without forgiving (`chart_keep.add(…, again=<sha256>, forgive=False)`, the automatic read of the opening of a card: the user, 20 Dec 2026): a chart that has not failed is read, as the gesture does; a chart that already failed `STRIKES` times is NOT read again and its failures are KEPT '
+      '(`{ ok, added: 0, failed: 0 }`, no reader asked) — otherwise every opening of the card would start a read that fails again; the gesture (`forgive` by default) forgets them and reads it, as before (K2019)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (20 Dec 2026): an automatic read forgets no failure, a gesture does; invented data")
+def k2145(c):
+    _mod()
+    import aero_charts as A
+    import chart_keep as K
+    L = _local()
+    K._LAST.clear()
+    K._QUEUE['thread'] = None
+    d = Data()
+    try:
+        bodies = _local_tree(d, '2026-11-26')
+        h = {n: hashlib.sha256(b).hexdigest() for n, b in bodies.items()}
+        vac = h['AD-2.LFZZ.pdf']
+        asked = []
+
+        def reader(originals, cancelled):
+            asked.append(sorted(originals))
+            return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
+        auto = lambda o, cancelled: ({}, [])
+        A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o if s != vac}, 'geometry': {}, 'counts': []}, auto=auto)
+        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {vac: K.STRIKES}}, K.MAX_FAILS_BYTES)
+        K._save(d.root, set(), {})
+        c.eq(K.fails(d.root).get(vac), K.STRIKES, 'the premise: the chart failed STRIKES times with these readers', what='premise')
+        got = K.add(d.root, reader, auto, again=vac, forgive=False)
+        c.eq((got, asked, K.fails(d.root).get(vac)), ({'ok': True, 'added': 0, 'failed': 0}, [], K.STRIKES), 'an automatic read of a chart that already failed reads nothing and forgets nothing: it stays `failed` until a gesture', what='kept failed')
+        got = K.add(d.root, reader, auto, again=vac)
+        c.eq((got['ok'], got['added'], len(asked), K.fails(d.root).get(vac)), (True, 1, 1, None), 'the gesture (the default) forgets the failures and reads it (K2019)', what='gesture')
+        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {}}, K.MAX_FAILS_BYTES)
+        A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o if s != h['AD-2.LFZZ.pdf']}, 'geometry': {}, 'counts': []}, auto=auto)
+        asked.clear()
+        got = K.add(d.root, reader, auto, again=vac, forgive=False)
+        c.eq((got['ok'], got['added'], len(asked)), (True, 1, 1), 'a chart that has NOT failed is read by the automatic read, as by the gesture', what='not failed')
+    finally:
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        d.close()
