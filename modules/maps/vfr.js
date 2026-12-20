@@ -54,6 +54,7 @@ import {
   drawHandArrows,
   handArrows,
   tipHands,
+  vacAutoRead,
   signCuts,
   circuitVerdict,
   circuitLine,
@@ -219,7 +220,7 @@ export function vrpTap(x, y) {
     linger('map');
     return true;
   }
-  pinAd(a, t.id);
+  pinAd(a, t.id, true);
   return true;
 }
 /** Position d'un terrain : celle de la carte (terrains dessinés, données lues), sinon celle des points de la route. */
@@ -422,8 +423,9 @@ export function adHover(a, x, y) {
     c: adCounts(a.icao)
   })));
 }
-/** Terrain épinglé (toucher) : surbrillance gardée et son contenu dans le bloc de données. */
-export function pinAd(a, focus = null) {
+/** Terrain épinglé (toucher) : surbrillance gardée et son contenu dans le bloc de données. `touch`: the pilot touched or clicked THIS aerodrome (not a
+ *  card coming back): its VAC is read now when it is on the workstation and not read (vacAutoRead). */
+export function pinAd(a, focus = null, touch = false) {
   hideTips();
   if (S.consult && S.consult.icao !== a.icao)
     consultClear(); // la procédure consultée vit avec la fiche de SON terrain : un autre épinglé la retire
@@ -439,6 +441,7 @@ export function pinAd(a, focus = null) {
   };
   vfrOf(a.icao);
   baseVrpOf(a.icao);
+  if (touch) vacAutoRead(a.icao);
   pinView(a.icao);
   schedule();
 }

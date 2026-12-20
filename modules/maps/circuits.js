@@ -575,8 +575,11 @@ function loadVacCircuits(icao) {
     m.set(icao, v);
     if (!v) {
       at.set(icao, performance.now());
+      (S.vacCircNot ||= new Set())[r?.state === 'not-read' ? 'add' : 'delete'](icao);
+      if (r?.state === 'not-read' && AUTO_WANT.has(icao)) vacAutoSend(icao); // the pilot touched it: its VAC is read now
       return void cardAnswered(icao, me, false); // pas lue (LFRS : `not-read`) : la place réservée dit « non lu »
     }
+    AUTO_WANT.delete(icao);
     schedule();
     cardAnswered(icao, me, true);
   });
@@ -1008,6 +1011,51 @@ function retryTap(e, b) {
   setTimeout(() => S === me && circuitsForget(icao), 400);
   p.then(() => S === me && circuitsForget(icao));
 }
+/** The automatic reads of the VAC sent in this page session, by « ICAO|sha256 »: 'sent' while in flight, then 'done'. A new cycle is a new file, so a new
+ *  sha256: one request per aerodrome and per cycle. A busy launcher is not an answer: the key is dropped and the next touch asks again. Module level,
+ *  so a new mount of the Map does not ask again. */
+const AUTO_SENT = new Map();
+
+/** The aerodromes touched by the pilot whose circuit read has not answered yet: the automatic read starts when it answers « not read ». */
+const AUTO_WANT = new Set();
+
+/** The automatic read of the VAC of an aerodrome the pilot touched or clicked (the user, 20 Dec 2026: « Oui, ainsi que ses procédures »; the
+ *  ergonomist's table of the same day). Only for a VAC whose sha256 the page knows (a page of the index) and whose circuits the launcher answers
+ *  « not read » (K2114): a VAC never read has no sha256 on the page yet. Nothing offline, nothing without a launcher. Nothing is shown while it
+ *  waits (its contract gives no sign of progress): the card stays as it was, its gestures active; at its answer the card reads its lines again in
+ *  place (circuitsForget), the words the launcher then gives (read, failed with its cause). */
+export function vacAutoRead(icao) {
+  if (!isCode(icao) || typeof S?.ctx?.aerodb?.chartsRetry !== 'function' || navigator.onLine === false) return;
+  const v = S.vacCirc?.get(icao);
+  if (v === null && S.vacCircNot?.has(icao)) return void vacAutoSend(icao);
+  if (v === undefined || v === 'loading') AUTO_WANT.add(icao);
+}
+
+/** Sends the automatic read of the VAC of `icao`, once its sha256 is read from the index of the pages (chartPages, shared with the card). */
+function vacAutoSend(icao) {
+  AUTO_WANT.delete(icao);
+  const me = S,
+    A = S.ctx.aerodb;
+  Promise.resolve().then(() => typeof A.chartPages === 'function' ? A.chartPages(icao) : null).catch(() => null).then(read => {
+    if (S !== me) return;
+    const shas = read?.state === 'ok' && Array.isArray(read.pages) ? read.pages.filter(p => p?.aerodrome === icao && Array.isArray(p
+          .genres) && p.genres
+        .includes('VAC') && typeof p.sha256 === 'string' && /^[0-9a-f]{64}$/.test(p.sha256)).map(p => p.sha256) : [],
+      sha = shas[0],
+      key = `${icao}|${sha}`;
+    if (!sha || AUTO_SENT.has(key)) return;
+    AUTO_SENT.set(key, 'sent');
+    Promise.resolve().then(() => A.chartsRetry({
+      sha256: sha,
+      auto: true
+    })).catch(() => null).then(r => {
+      if (r?.state === 'busy') return void AUTO_SENT.delete(key);
+      AUTO_SENT.set(key, 'done');
+      if (S === me) circuitsForget(icao);
+    });
+  });
+}
+
 export function circuitEvents() {
   const el = S.dbodyEl,
     click = e => {

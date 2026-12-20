@@ -283,7 +283,7 @@ function open() {
       name: p.name,
       lat: p.lat,
       lon: p.lon
-    });
+    }, null, true);
     else need('edit').then(m => {
       if (S?.find.pick === p && m.addPlace({
           id: p.code,

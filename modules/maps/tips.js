@@ -364,7 +364,7 @@ export function tapAt(x, y, lat, lon) {
     y
   ); // les contrôleurs en ligne d'un terrain (de petites pastilles sur lui) gardent leur infobulle : la zone de 44 px du terrain ne les couvre pas
   const end = onMission() ? null : endAt(x, y);
-  if (end) return pinAd(end);
+  if (end) return pinAd(end, null, true);
   if (pelicanTap(x, y)) return; // un pélicandrome de la case « Pélicandromes » : sa fiche (le nom, le code, la catégorie, le statut)
   if (!onMission() && vrpTap(x, y)) return;
   if (altnTap(x, y)) return; // un terrain de dégagement proposé par Carburant : sa fiche, « Proposer à Carburant » (SOG-0398, lot 2)
@@ -372,7 +372,7 @@ export function tapAt(x, y, lat, lon) {
   if (!onMission() && navTap(x, y)) return; // une balise ou un point de voie : sa fiche, avec « Direct vers ce point » (SOG-0088)
   if (!onMission() && groundTap(x, y)) return; // un trait ou un point du sol touché : sa ligne dans le panneau (§ 10.40)
   const ad = onMission() ? null : adAt(x, y) || fieldAt(x, y); // le terrain : son point, ou n'importe où dans son emprise (au zoom du sol)
-  if (ad) return pinAd(ad);
+  if (ad) return pinAd(ad, null, true);
   if (!S.cardEl.hidden) return hideTips();
   if (tipAt(x, y, null, null, true)) return mapTip(lat, lon, x, y);
   const s = S.prof && projNow() ? MapsProfile.nearest(S.prof, projNow(), x, y) :

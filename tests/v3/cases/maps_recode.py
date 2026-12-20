@@ -20434,6 +20434,51 @@ _K2190_LEGEND = """() => { const L = window.__mp.S.layersEl, rows = sel => { con
   return { vrp: rows('[data-vrp-lg]'), circ: rows('[data-circ-lg]') } }"""
 
 
+# K2191: the VAC read when the pilot touches its aerodrome — LFXA of _d418 (its circuits « not read »), its VAC calibrated in the index of the pages
+_K2191_SHA = ('91' * 32, '92' * 32)
+_k2191_pages = lambda sha: {'state': 'ok', 'pages': [{'sha256': sha, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page',
+                                                      'genreFrom': 'review', 'state': 'ok', 'georef': None}]}
+# the launcher's answer to the automatic read, and the requests the Map sent (the options of chartsRetry, « gesture » without them); the circuit reads counted
+_K2191_SPY = """([answer, sha]) => { const S = window.__mp.S, A = S.ctx.aerodb, read = A.vacCircuits;
+  window.__k2191 = []; window.__k2191v = 0;
+  A.chartsRetry = async o => (window.__k2191.push(o ? JSON.stringify(o) : 'gesture'), answer);
+  A.chartPages = async () => ({ state: 'ok', pages: [{ sha256: sha, page: 1, aerodrome: 'LFXA', genres: ['VAC'], title: 'VAC LFXA', titleFrom: 'page',
+    genreFrom: 'review', state: 'ok', georef: null }] });
+  if (!A.__k2191) { A.__k2191 = 1; A.vacCircuits = async icao => (window.__k2191v++, read.call(A, icao)) }
+  return true }"""
+# one gesture on LFXA, then 1.5 s: « hover » (the preview), « back » (the card coming back, not a touch), « tap » (a touch on the map where LFXA is)
+_K2191_DO = """async how => { const V = await import('/modules/maps/vfr.js'), T = await import('/modules/maps/tips.js'), m = window.__mpMap;
+  V.unpinAd(); V.previewAd(null); await new Promise(r => setTimeout(r, 300)); const v0 = window.__k2191v;
+  if (how === 'hover') V.previewAd('LFXA');
+  if (how === 'back') V.pinAd({ icao: 'LFXA', name: 'GRAND TERRAIN INVENTÉ', lat: 46.4, lon: -0.7 });
+  if (how === 'tap') { const p = m.project([-0.7, 46.4]); T.tapAt(p.x, p.y, 46.4, -0.7) }
+  await new Promise(r => setTimeout(r, 1500));
+  return { sent: window.__k2191.slice(), pinned: window.__mp.S.vfrPin || null, reread: window.__k2191v > v0 } }"""
+
+
+@case('K2191', 'A touch on an aerodrome reads its VAC (the user, 20 Dec 2026: « Oui, ainsi que ses procédures »; the ergonomist\'s table of the same day, part VAC): its VAC '
+      'calibrated on the workstation, its circuits « not read », ONE automatic request `chartsRetry({ sha256, auto: true })`; never on a hover nor a card coming back; '
+      'one per aerodrome and per file; a busy launcher is not an answer (asked again at the next touch); at the answer the card reads its circuits again', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026 (table approved with five corrections): « un toucher ou un clic sur CE terrain, jamais le survol »; « une demande qui ATTEND ne se dit '
+           'pas »; (a) only a VAC whose sha256 the page knows. Invented aerodrome and answers')
+def k2191(c):
+    _d418(c, {'pages': _k2191_pages(_K2191_SHA[0])})
+    c.js(_K2191_SPY, [{'state': 'ok', 'added': 1, 'failed': 0}, _K2191_SHA[0]])
+    auto = [json.dumps({'sha256': _K2191_SHA[0], 'auto': True}, separators=(',', ':'))]
+    got = [c.js(_K2191_DO, 'hover')['sent'], c.js(_K2191_DO, 'back')['sent']]
+    c.eq(got, [[], []], 'a hover and a card coming back read nothing', what='no touch')
+    tap = c.js(_K2191_DO, 'tap')
+    c.eq([tap['pinned'], tap['sent'], tap['reread']], ['LFXA', auto, True], 'a touch on LFXA: its card pinned, ONE automatic request for its VAC (red before: none), then its '
+         'circuits read again at the answer', what='touch')
+    c.eq(c.js(_K2191_DO, 'tap')['sent'], auto, 'a second touch: no second request for the same file', what='once')
+    c.js(_K2191_SPY, [{'state': 'busy'}, _K2191_SHA[1]])
+    busy = [json.dumps({'sha256': _K2191_SHA[1], 'auto': True}, separators=(',', ':'))]
+    c.eq([c.js(_K2191_DO, 'tap')['sent'], c.js(_K2191_DO, 'tap')['sent']], [busy, busy + busy], 'a new file of the VAC (a new cycle): asked; the launcher busy: asked '
+         'again at the next touch, never by a timer', what='busy')
+    c.check_errors()
+
+
 @case('K2190', 'Each box carries its own strokes (R2, the ergonomist, 20 Dec 2026): the straight line between two reporting points gives way only to an '
       'ITINERARY found on the chart, never to a circuit (never two drawings of one link, never none); the legend writes each line under the box that draws '
       'its mark — the itineraries under « Points de report VFR », the circuits under « Tours de piste VFR »', 'K',
