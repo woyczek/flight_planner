@@ -1409,6 +1409,7 @@ RECEIVE_PAGE_MAX = 8 * 1024 * 1024        # une page de l'eAIP : la borne de eai
 RECEIVE_PDF_MAX = 64 * 1024 * 1024        # une table de codage, une page DATA, une carte IAC : eaip_fr_package.PDF_MAX
 RECEIVE_TERRAIN_MAX = 256 * 1024 * 1024   # tout ce qu'UN terrain reçoit : quatre fois le plus gros fichier permis ; les tables d'un terrain se comptent en centaines de Ko, ce plafond n'est jamais touché par une lecture saine
 RECEIVE_FILES_MAX = 300                   # fichiers demandés pour UN terrain : eaip_fr_package.MAX_DATA (200 tables ; le plus chargé d'un cycle en a 98) + 64 cartes finales (procedure_files) + les pages et la demande de la VAC
+RECEIVE_FILE_SECONDS = 120                # durée d'UN fichier, de la demande au dernier octet (Sécurisation) : le délai de 60 s de urlopen est par opération de socket, pas pour le fichier — un serveur qui livre un octet toutes les 59 s tiendrait un fil des heures sous 64 Mio
 RECEIVE_SECONDS_MAX = 30 * 60             # durée totale d'UN terrain : le geste dure « quelques minutes » (INTEGRATION), 60 s au plus par demande ; une demi-heure est le signe d'un serveur qui s'éternise, pas d'une lecture
 
 
@@ -1426,7 +1427,8 @@ def time_now():
 
 def fetch(url, timeout=60, limit=None):
     """Les octets d'une adresse du SIA, lus par morceaux et arrêtés à la borne du fichier (RECEIVE_PAGE_MAX, RECEIVE_PDF_MAX pour un .pdf) : une longueur annoncée au-delà la refuse avant toute lecture ;
-    au-delà de la borne, `ReceiveRefused('file-too-big')`, jamais un fichier tronqué."""
+    au-delà de la borne, `ReceiveRefused('file-too-big')`, jamais un fichier tronqué. Une échéance (RECEIVE_FILE_SECONDS) est regardée à chaque morceau : un serveur qui livre trop lentement → `ReceiveRefused('too-long')`."""
+    t0 = time_now()
     cap = limit or (RECEIVE_PDF_MAX if url.split('?')[0].lower().endswith('.pdf') else RECEIVE_PAGE_MAX)
     with outbound.urlopen(urllib.request.Request(url), timeout=timeout) as r:
         size = r.headers.get('Content-Length')
@@ -1435,6 +1437,8 @@ def fetch(url, timeout=60, limit=None):
         parts, n = [], 0
         while True:
             part = r.read(1 << 16)
+            if time_now() - t0 > RECEIVE_FILE_SECONDS:
+                raise ReceiveRefused('too-long', f'a file that takes more than {RECEIVE_FILE_SECONDS} seconds')
             if not part:
                 return b''.join(parts)
             n += len(part)

@@ -34440,3 +34440,43 @@ def k2148(c):
     c.ok(second and re.fullmatch(r'LFZI : réception : 0 fichier\(s\) demandé\(s\), 2 pris du disque, 0 octet\(s\) reçu\(s\), \d+ s', second[0]) is not None, second, 'the second reading asks for nothing: everything from the disk', what='second')
     c.ok(not any(x in ''.join(first + second) for x in ('http', 'example.org', '/', '\\', '.pdf', '.html')), first + second, 'no address, no path, no file name in the line', what='no names')
     c.eq(len(third), 1, 'a reading that fails says its line too', what='failure')
+
+
+@case('K2149', 'A file that is delivered TOO SLOWLY is refused (Sécurisation, 20 Dec 2026: the timeout of 60 s of the connection is per socket operation, not per file — a server that gives a byte every 59 s would hold a thread for hours under the byte bound): `proc_sia.fetch` looks at a deadline of its own, `RECEIVE_FILE_SECONDS` (120), at EVERY piece, and refuses '
+      'with the closed cause `too-long`, nothing returned, nothing written; a file that arrives within the deadline is taken; the clock is injected (no real waiting) — the condition that holds BEFORE the opening of a card reads the procedures without a gesture', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="Sécurisation (20 Dec 2026, reading e5b3ccb493): a read started without the pilot looking must not hold the heavy channel; invented slow server, injected clock, no real network")
+def k2149(c):
+    S = _sia_module()
+    c.ok(hasattr(S, 'RECEIVE_FILE_SECONDS'), 'proc_sia declares RECEIVE_FILE_SECONDS', 'the deadline of one file', what='declared')
+    if not hasattr(S, 'RECEIVE_FILE_SECONDS'):
+        return
+    keep = (S.outbound.urlopen, S.time_now, S.RECEIVE_FILE_SECONDS)
+    clock = {'t': 0.0}
+
+    def serve(body, per_piece, announce=False):
+        class Slow(_Reply):
+            def read(self, n=-1):
+                clock['t'] += per_piece
+                return super().read(n)
+
+        def urlopen(req, timeout=None, absent_ok=False):
+            return Slow(body, announce)
+        S.outbound.urlopen = urlopen
+
+    def got(body, per_piece):
+        clock['t'] = 0.0
+        serve(body, per_piece)
+        try:
+            return len(S.fetch('https://example.org/AIRAC-2026-11-26/html/eAIP/Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf'))
+        except OSError as e:
+            return (type(e).__name__, getattr(e, 'cause', None), clock['t'])
+    try:
+        S.time_now = lambda: clock['t']
+        S.RECEIVE_FILE_SECONDS = 120
+        piece = 1 << 16
+        c.eq(got(b'x' * (piece * 2), 30.0), piece * 2, 'a file delivered in time (three readings, 90 s) is taken', what='in time')
+        c.eq(got(b'x' * (piece * 5), 50.0), ('ReceiveRefused', 'too-long', 150.0), 'a file delivered too slowly (50 s a piece) is refused at the third piece, 150 s: `too-long`, nothing returned', what='too slow')
+        c.eq(got(b'x' * piece, 59.0), piece, 'a connection that answers within its own deadline of 60 s and ends in time is taken', what='one piece')
+        c.eq(got(b'x' * (piece * 100), 59.0), ('ReceiveRefused', 'too-long', 177.0), 'a server that gives a piece every 59 s is stopped at the third piece — 120 s after the request, not after hours', what='drip')
+    finally:
+        S.outbound.urlopen, S.time_now, S.RECEIVE_FILE_SECONDS = keep
