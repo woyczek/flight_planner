@@ -12246,3 +12246,33 @@ def k2188(c):
     c.eq(got['placed']['outside'], 2, 'the two that are not served are counted « outside », the word that exists (« they leave the calibrated frame »)', what='outside')
     c.eq((got['bare']['by'], got['bare']['unplaced'], got['bare']['uncal']), ({'page': 'page'}, 4, 1),
          'a plan with no calage serves none of its tracks, neither by the plan nor by the page (red before: the one that crosses came out by the page); the track of the page is still served by the page; the page of the plan is listed once as « not calibrated »', what='no calage')
+
+
+@case('K2189', 'The summary of the approaches of an aerodrome does not ask the charts a second time when the caller has just read them (the ergonomist, rank 1, 20 Dec 2026, « une seule question par affichage »): `approachSummary(icao, { chartOnly })` takes the list '
+      'that `chartOnly` returned and counts it without calling `chartOnly` again (which reads the pages of the aerodrome); without that option it asks once, as before; a value that is not a list of objects is ignored (the question is asked, never a wrong count); '
+      'the counts are the same either way (coded, chartOnly, published, none)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='The ergonomist, 20 Dec 2026: one question per display; approachSummary accepts the list of chartOnly already read')
+def k2189(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={AeroCatalogue:{siaRegionOf:()=>'LF'}};require(process.argv[1]);const S=window.AeroDBChartState;let asked=0;"
+              "const LIST=[{name:'ILS RWY 05',runway:'05',url:'https://x/a.pdf'},{name:'VOR RWY 23',runway:'23',url:'https://x/b.pdf'}];"
+              "const api={sources:async()=>null,chartOnly:async()=>{asked++;return LIST},procedures:async()=>[{kind:'APP',name:'RNP',runways:['05']}]};"
+              "(async()=>{const o={};"
+              "asked=0;o.plain=[await S.approachSummary(api,'LFZZ'),asked];"
+              "asked=0;o.given=[await S.approachSummary(api,'LFZZ',{chartOnly:LIST}),asked];"
+              "asked=0;o.empty=[await S.approachSummary(api,'LFZZ',{chartOnly:[]}),asked];"
+              "asked=0;o.bad=[await S.approachSummary(api,'LFZZ',{chartOnly:'x'}),asked];"
+              "asked=0;o.badItem=[await S.approachSummary(api,'LFZZ',{chartOnly:[1]}),asked];"
+              "process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_state.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    same = {'coded': 1, 'chartOnly': 2, 'published': True, 'none': False, 'sia': True}
+    c.eq(got['plain'], [same, 1], 'without the option the charts are asked once, as before', what='plain')
+    c.eq(got['given'], [same, 0], 'with the list the caller has just read: the same summary and NOT ONE question to the charts (red before: asked again)', what='given')
+    c.eq(got['empty'], [{**same, 'chartOnly': 0}, 0], 'an empty list read is a list: nothing is asked, none of them counted', what='empty')
+    c.eq((got['bad'], got['badItem']), ([same, 1], [same, 1]), 'a value that is not a list of objects is ignored: the question is asked, the count is the real one', what='ignored')

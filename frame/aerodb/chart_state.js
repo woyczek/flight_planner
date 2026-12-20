@@ -130,9 +130,9 @@
     }
   }
 
-  /** Les approches PUBLIÉES d'un terrain, d'un coup (SOG-0248) : `{ coded, chartOnly, published, none, sia }` : `coded` approches lues (par nom et piste, transitions comptées une fois, celles en doute comprises), `chartOnly` cartes sans fiche (chartOnly()), `published` : l'AIP en
+  /** Les approches PUBLIÉES d'un terrain, d'un coup (SOG-0248) : `{ coded, chartOnly, published, none, sia }` : `coded` approches lues (par nom et piste, transitions comptées une fois, celles en doute comprises), `chartOnly` cartes sans fiche (chartOnly() ; `o.chartOnly` : la liste déjà lue par l'appelant, sans nouvelle question), `published` : l'AIP en
    *  publie au moins une, `none` : l'AIP n'en publie AUCUNE (jamais vrai hors SIA, dont les cartes ne sont pas listées : `sia` faux). « Aucune approche » ne se dit que quand `none` est vrai ; sinon la liste des approches codées PLUS les lignes « carte seulement dans l'AIP » de chartOnly(). */
-  async function approachSummary(api, icao) {
+  async function approachSummary(api, icao, o = {}) {
     const k = String(icao || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{4}$/.test(k)) return {
       coded: 0,
@@ -142,8 +142,10 @@
       sia: false
     };
     await api.sources().catch(() => null);
-    const sia = !!window.AeroCatalogue?.siaRegionOf?.(k),
-      [only, procs] = await Promise.all([api.chartOnly(k).catch(() => []), api.procedures(k, {
+    // `o.chartOnly` : la liste que l'appelant vient de lire (aerodb.chartOnly) : la question des cartes n'est posée qu'UNE fois par affichage ; une valeur qui n'est pas une liste d'objets est ignorée (on redemande)
+    const known = Array.isArray(o?.chartOnly) && o.chartOnly.every(x => x && typeof x === 'object') ? o.chartOnly : null,
+      sia = !!window.AeroCatalogue?.siaRegionOf?.(k),
+      [only, procs] = await Promise.all([known ?? api.chartOnly(k).catch(() => []), api.procedures(k, {
         doubt: true
       }).catch(() => [])]),
       coded = new Set(procs.filter(p => p.kind === 'APP').map(p => `${String(p.name || '').toUpperCase()}|${(p.runways || []).join('/')}`)).size;

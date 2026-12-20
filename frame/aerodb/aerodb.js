@@ -3169,9 +3169,9 @@
       },
       /** Les approches PUBLIÉES d'un terrain, d'un coup (SOG-0248) : `{ coded, chartOnly, published, none, sia }` : `coded` approches lues (par nom et piste, transitions comptées une fois, celles en doute comprises), `chartOnly` cartes sans fiche (chartOnly()), `published` : l'AIP en
        *  publie au moins une, `none` : l'AIP n'en publie AUCUNE (jamais vrai hors SIA, dont les cartes ne sont pas listées : `sia` faux). « Aucune approche » ne se dit que quand `none` est vrai ; sinon la liste des approches codées PLUS les lignes « carte seulement dans l'AIP » de chartOnly(). */
-      async approachSummary(icao) {
+      async approachSummary(icao, o) {
         await loadOwn('chart_state.js', 'AeroDBChartState');
-        return window.AeroDBChartState.approachSummary(api, icao);
+        return window.AeroDBChartState.approachSummary(api, icao, o);
       },
       /** L'état des cartes d'un terrain (SOG-0855, chart_state.js) : { verdict: 'none' | 'some' | 'unknown', why: [motif fermé] } ; `none` (aucune carte) seulement quand la liste publiée de l'eAIP est lue complète sur CE poste, que le terrain n'y est pas, que l'atlas VAC est présent et lu, et que le terrain n'a rien : France seulement (le Royaume-Uni reste `unknown`) ; sinon `unknown`, jamais deviné. */
       async chartState(icao) {
