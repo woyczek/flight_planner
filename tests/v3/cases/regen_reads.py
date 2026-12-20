@@ -5205,3 +5205,35 @@ def k2159(c):
             time.sleep(0.3)
             _ended(jobs.cur, jobs.side, *jobs.reads.values())
         c.eq((jobs.view(read['job']).get('state'), jobs.cur.data['state']), ('done', 'done'), 'both end: the read done, the work done, nothing stays held', what='ends')
+
+
+# The words of the end phrase of a job in each language (frame/lib/jobs_view.js endSay): the sentence, then for charts, sheets and files the noun [one, many], then the participle [one, many].
+_END_WORDS = {
+    'fr': {'say': '{} : terminé — {}.', 'charts': ('carte', 'cartes'), 'sheets': ('fiche', 'fiches'), 'files': ('fichier', 'fichiers'), 'read': ('lue', 'lues'), 'unread': ('non lue', 'non lues')},
+    'en': {'say': '{}: finished — {}.', 'charts': ('chart', 'charts'), 'sheets': ('sheet', 'sheets'), 'files': ('file', 'files'), 'read': ('read', 'read'), 'unread': ('unread', 'unread')},
+    'de': {'say': '{}: beendet — {}.', 'charts': ('Karte', 'Karten'), 'sheets': ('Blatt', 'Blätter'), 'files': ('Datei', 'Dateien'), 'read': ('gelesen', 'gelesen'), 'unread': ('nicht gelesen', 'nicht gelesen')},
+    'es': {'say': '{}: terminado — {}.', 'charts': ('carta', 'cartas'), 'sheets': ('ficha', 'fichas'), 'files': ('archivo', 'archivos'), 'read': ('leída', 'leídas'), 'unread': ('sin leer', 'sin leer')},
+}
+
+
+@case('K2210', "the end phrase of a job agrees with its count in the four languages (frame/lib/jobs_view.js endSay): « 1 carte lue », « 2 cartes lues », « 0 carte lue » (French: 0 and 1 are singular, as frame/lib/plural.js), « 1 non lue », the sheets and the files; "
+      "red before: « 1 carte lues » and « 1 non lues » (the participle was always plural) and « 0 fichiers » (n === 1)",
+      'A', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame', 'launcher'),
+      rule="the ergonomist, through the relay (20 Dec 2026): « Base · Lire : terminé — 1 carte lues. » ; the rule of the plural is the one of frame/lib/plural.js (the classic script cannot import it: the case compares)")
+def k2210(c):
+    lang = c.lang
+    W = _END_WORDS[lang]
+    one = lambda n: (0 <= n < 2) if lang == 'fr' else n == 1
+    noun = lambda unit, n: W[unit][0 if one(n) else 1]
+    asked = [(unit, done, 0) for unit in ('charts', 'sheets') for done in (0, 1, 2, 5)] + [('charts', 2, 1), ('charts', 1, 12), ('files', 0, 0), ('files', 1, 0), ('files', 2, 0)]
+    want = []
+    for unit, done, failed in asked:
+        count = f"{done} {noun(unit, done)}" + (f" {W['read'][0 if one(done) else 1]}" if unit != 'files' else '')
+        if failed and unit != 'files':
+            count += f", {failed} {W['unread'][0 if one(failed) else 1]}"
+        want.append(W['say'].format('Base · Lire', count))
+    c.open('hello')
+    c.until('!!window.FrameJobsView && !!window.SogFrame', timeout=15000, what='the words of the jobs, loaded with the frame')
+    got = c.js("""(asked) => asked.map(([unit, done, failed]) => window.FrameJobsView.endSay({ state: 'done', done, total: done || 5, failed, unit }, 'Base · Lire', { t: window.SogFrame.t }))""", asked)
+    c.eq([norm(x) for x in got], [norm(x) for x in want], 'every end phrase agrees with its count (charts, sheets, files; read and unread; 0, 1, 2, 5)', what='end phrases')
+    c.check_errors()

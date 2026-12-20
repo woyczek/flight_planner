@@ -126,10 +126,11 @@
     failLine: row('{name} a échoué{why}', '{name} failed{why}', '{name} ist fehlgeschlagen{why}', '{name} ha fallado{why}'),
     stop: row('Arrêter', 'Stop', 'Anhalten', 'Detener'),
     endDone: row('{name} : terminé — {c}.', '{name}: finished — {c}.', '{name}: beendet — {c}.', '{name}: terminado — {c}.'),
-    endRead: row('{n} lues', '{n} read', '{n} gelesen', '{n} leídas'),
+    endRead: [row('{n} lue', '{n} read', '{n} gelesen', '{n} leída'), row('{n} lues', '{n} read', '{n} gelesen', '{n} leídas')],
     endFailed: row('{name} : échec. Signalez-le.', '{name}: failed. Please report it.', '{name}: fehlgeschlagen. Bitte melden Sie es.',
       '{name}: ha fallado. Notifíquelo.'),
-    endUnread: row('{n} non lues', '{n} unread', '{n} nicht gelesen', '{n} sin leer'),
+    endUnread: [row('{n} non lue', '{n} unread', '{n} nicht gelesen', '{n} sin leer'), row('{n} non lues', '{n} unread',
+      '{n} nicht gelesen', '{n} sin leer')],
     endCut: row('{name} : arrêté — {c}.', '{name}: stopped — {c}.', '{name}: angehalten — {c}.', '{name}: detenido — {c}.'),
     // un travail qui n'a rendu AUCUN compte (ni fait ni à faire) ne dit pas « — 0 » : un chiffre sans origine
     endDoneNone: row('{name} : terminé.', '{name}: finished.', '{name}: beendet.', '{name}: terminado.'),
@@ -347,6 +348,10 @@
       locks: many(b.locks, lock)
     };
   }
+
+  // L'accord d'un nom avec son nombre : la règle de frame/lib/plural.js (fr : 0 et 1 au singulier ; en, de, es : n = 1 seulement).
+  // Un script classique ne peut pas importer ce module ES : la règle est écrite ici, et un cas compare les deux sur une suite de nombres.
+  const one = (l, n) => Number.isFinite(n) && (l === 'fr' ? n >= 0 && n < 2 : n === 1);
 
   const lang = (t, l) => l || String(typeof t === 'function' ? t(['fr', 'en', 'de', 'es']) : 'fr').slice(0, 2) || 'fr';
   /** La durée : « 12 s », « 2 min », « 1 h 05 » (espace insécable). */
@@ -577,16 +582,17 @@
     if (!v || typeof v !== 'object' || !name) return '';
     const t = o.t,
       done = num(v.done),
-      at = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang(t, o.lang))),
+      L = lang(t, o.lang),
+      at = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(L)),
       fmt = n => n.toLocaleString(['fr', 'en', 'de', 'es'][at]),
       read = v.unit === 'charts' || v.unit === 'sheets',
-      nb = n => has(UNIT, v.unit) ? `${fmt(n)} ${UNIT[v.unit][n === 1 ? 0 : 1][at]}` : fmt(n),
+      nb = n => has(UNIT, v.unit) ? `${fmt(n)} ${UNIT[v.unit][one(L, n) ? 0 : 1][at]}` : fmt(n),
       miss = num(v
         .failed
       ), // « non lues » : SEULEMENT le compte que le travail publie lui-même (`failed`) ; jamais total − done (un travail arrêté ou cédé n'a pas « échoué » sur le reste)
-      c = [read ? t(T.endRead, {
+      c = [read ? t(T.endRead[one(L, done) ? 0 : 1], {
         n: nb(done)
-      }) : nb(done), miss && read ? t(T.endUnread, {
+      }) : nb(done), miss && read ? t(T.endUnread[one(L, miss) ? 0 : 1], {
         n: fmt(miss)
       }) : ''].filter(Boolean).join(', ');
     if (!done && !num(v.total)) return t(v.state === 'cancelled' ? T.endCutNone : T.endDoneNone, {
