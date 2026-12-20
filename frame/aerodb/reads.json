@@ -1031,6 +1031,8 @@
    ]
   },
   "tools/chart_keep.py": {"when": "build", "parts": [{"name": "copy", "reads": [], "writes": ["local_eaip", "local_vac"], "gates": [{"family": "charts", "why": "the list of the clicks only says whether a copy is made, never what it holds"}]}, {"name": "read", "reads": ["local_eaip", "local_vac", "charts", "charts_manifest"], "writes": ["charts", "charts_manifest"], "selfReads": [{"family": "charts", "stamp": "an entry already listed keeps what it says, only a missing calage is filled; the readers print of the failed reads"}, {"family": "charts_manifest", "stamp": "the print of the readers"}]}]},
+  "tools/chart_commit.py": {"when": "build", "reads": ["charts", "charts_manifest"], "writes": ["charts", "charts_manifest"], "selfReads": [{"family": "charts", "stamp": "the chart file as it is now, merged with what a writer brings (chart_commit: the rule of conflict); a page another writer changed is taken as it is there"}, {"family": "charts_manifest", "stamp": "the print of the readers; a record another writer recorded after the pass started stays"}]},
+  "tools/chart_lock.py": {"when": "build", "reads": [], "writes": [], "gates": [{"family": "charts", "why": "the folder of the charts only holds the lock file `.charts.lock`, opened for the system lock and never for its content: it says who may write the chart files, not what they hold"}]},
   "tools/regen/base_charts.py": {
    "when": "build",
    "parts": [
