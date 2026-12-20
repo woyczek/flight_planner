@@ -48,10 +48,18 @@ class Collector:
             self._schedule()
 
     def _schedule(self):
-        """Le passage programmé `later_s` plus tard (sous `guard`), par un fil qui ne retient pas la fin du lanceur."""
-        self.timer = threading.Timer(self.later_s, self.run)
-        self.timer.daemon = True
-        self.timer.start()
+        """Le passage programmé `later_s` plus tard (sous `guard`), par un fil qui ne retient pas la fin du lanceur. Un fil qui ne peut pas
+        partir (RuntimeError, sous une pression de mémoire ou de fils) : le passage est fait tout de suite ; l'erreur ne remplace jamais
+        la réponse du calcul et ne laisse aucun passage promis sans fil."""
+        timer = threading.Timer(self.later_s, self.run)
+        timer.daemon = True
+        try:
+            timer.start()
+        except RuntimeError:
+            self.timer = None
+            self._collect()
+            return
+        self.timer = timer
 
     def run(self):
         """Le passage programmé, si le verrou des calculs est libre ; sinon il est reprogrammé (un calcul qui commence l'annule, et sa fin

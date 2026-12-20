@@ -256,16 +256,27 @@ def k1993(c):
         finally:
             collector.MAX_PENDING = bound
         at_once = (gc.isenabled(), plan.COLLECTOR.timer is None)
+
+        class NoThread(threading.Timer):      # a thread that cannot start (memory or thread pressure)
+            def start(self):
+                raise RuntimeError("can't start new thread")
+        real_timer, collector.threading.Timer = collector.threading.Timer, NoThread
+        try:
+            no_thread = plan.compute({}, None, None, None)
+        finally:
+            collector.threading.Timer = real_timer
+        no_thread = (no_thread, gc.isenabled(), plan.COLLECTOR.timer is None)
     finally:
         if plan.COLLECTOR.timer is not None:
             plan.COLLECTOR.timer.cancel()
         plan.check_request, plan.plan, plan.bound_result, plan.COLLECTOR = saved
         (gc.enable if was else gc.disable)()
-    c.eq((first, seen, waiting, busy, after, after_error, still_off, at_once),
-         ({'ok': True}, [False, False, False, False], (False, True), (False, True), True, True, (True, True, True), (True, True)),
+    c.eq((first, seen, waiting, busy, after, after_error, still_off, at_once, no_thread),
+         ({'ok': True}, [False, False, False, False, False], (False, True), (False, True), True, True, (True, True, True), (True, True),
+          ({'ok': True}, True, True)),
          'paused during the computation, still paused right after the answer with one pass waiting, not given back while another computation '
          'holds the lock (the pass scheduled again), given back by the pass after an answer and after an error, left off when it was off, '
-         'and given back at once past the memory bound', what='collector')
+         'given back at once past the memory bound, and at once when its thread cannot start (the answer stays the answer)', what='collector')
 
 
 @case('K1994', 'Route engine, the loop of the pilot: a tweak that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the graph built for the request before — those fields are read by planning.edge_cost only, never by what builds the graph (graph_build, terminal_gates, procedures, free route); the graphs kept from one request to the next stay bounded (two)',

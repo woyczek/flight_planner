@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Route engine: the pass of the cycle collector no longer delays the answer of a route computation (`tools/route_engine/collector.py`): paused during the computation as before, it runs 2 s after the answer when no computation holds the solver lock, at once past two million pending objects or when its thread cannot start. During those 2 s the whole launcher runs without the cycle collector (it is global), bounded by the pending count read at the end of each computation, not during the window.
 - Extend the shared Annex reader with a bounded scoped/grouped-foot table variant and an unregistered Thailand candidate: retain raw constraints, own source locations and unknown mixed vertical references. Preserve existing users; ordinary intake, country cases, original-byte binding, review and distribution remain owner gates.
 
 - Maintenance › Cartes: a page the grid does not calibrate says what the named points gave — one sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », « …, les 4 points nommés reconnus sont trop rapprochés ») from `card.tried { n, need, close }`; the cause `no-points` (the base of the computer has no point of the aerodrome) says its way out, « Importez la zone du pays dans Données », and nothing of points tried. Four languages; `no-points` joins the table `UNCAL` of `frame/lib/kept_charts.js` (shared with the Map). Case K2063.
