@@ -759,12 +759,12 @@ def d57(c):
 _RWY_JS = """([px, zoom]) => { const pr = window.__pr, k = Math.cos(47.15 * Math.PI / 180), toC = (lat, lon) => ({ x: (lon + 2) * px * k, y: (48 - lat) * px });
   return pr.runwayArrows(toC, zoom).map(w => ({ side: w.side, name: w.name, col: w.col, lw: w.lw,
     brg: (Math.atan2(w.b.x - w.a.x, -(w.b.y - w.a.y)) * 180 / Math.PI + 360) % 360, len: Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y),
-    sid: pr.colOf('sid'), app: pr.colOf('app') })) }"""
+    sid: pr.colOf('sid'), app: pr.colOf('app'), route: pr.flightCol() })) }"""
 _PROFILES_PUT = """(v) => window.FrameData.adapter({ id: 't-rz', reads: ['airline/'], writes: ['airline/'] }).put('airline/map_profiles.json', v)"""
 
 
 @case('D58', 'The runways as threshold vectors, above the airline’s zoom threshold', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
-      rule='V3 § 10.30 (replacing the full-length arrow of § 10.24): a 24 px screen vector from each threshold along the true bearing, the designator at its tail, the chosen runway bold in its side’s hue; only from maps.runwayZoom (airline/map_profiles.json runwayZoom, 8 to 16, 11 by default)')
+      rule='V3 § 10.30 (replacing the full-length arrow of § 10.24): a 24 px screen vector from each threshold along the true bearing, the designator at its tail, the chosen runway bold in the ink of the route (the ergonomist, 20 Dec 2026, K2117: « ce qui est au vol est à l\'encre de la route », no longer the hue of its procedure); only from maps.runwayZoom (airline/map_profiles.json runwayZoom, 8 to 16, 11 by default)')
 def d58(c):
     _open_proc(c, _proc_flight())
     c.until("() => !!(window.__mp.S.procs && window.__mp.S.procs.depRwy && window.__mp.S.runways && (window.__mp.S.runways.get('LFRS') || []).length)", timeout=8000, what='the runways read')
@@ -777,7 +777,8 @@ def d58(c):
     c.ok(all(abs(w['len'] - 24) < .5 for w in near), f"{[round(w['len'], 1) for w in near]}", '24 px on the screen, whatever the zoom')
     c.ok(abs(c.js(_RWY_JS, [40000, 15])[0]['len'] - 24) < .5, 'length changes with the zoom', 'still 24 px ten times closer')
     c.ok(abs(((d['brg'] - 30 + 180) % 360) - 180) < 3, f"{d['brg']:.1f}°", 'a runway read from its number (03) points to 030° (its QFU)')
-    c.eq((d['col'], a['col'], d['lw'], a['lw']), (d['sid'], a['app'], 3.5, 3.5), 'the chosen runway bold, in its side’s hue (SID, approach)', what='hue and width')
+    c.eq((d['col'], a['col'], d['lw'], a['lw']), (d['route'], a['route'], 3.5, 3.5), 'the chosen runway bold, in the ink of the route, departure as arrival (K2117)',
+         what='hue and width')
     c.eq(c.js(_RWY_JS, [4000, 10.9]), [], 'below the threshold nothing is drawn', what='vectors at zoom 10.9')
     # the airline's setting moves the threshold; a value out of 8..16 falls back to 11
     c.js(_PROFILES_PUT, {'runwayZoom': 14})
