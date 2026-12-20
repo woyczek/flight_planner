@@ -654,6 +654,12 @@ export const TXP = {
       'Der Launcher beendet noch eine andere Aufgabe: Diese Karte wird danach gelesen.',
       'El lanzador está terminando otro trabajo: esta carta se leerá después.'
     ],
+    // la relecture de l'ouverture quand le lanceur est pris : elle ne l'attend pas (mots à valider par l'ergonome)
+    busy: ['Le lanceur fait un autre travail\u202f: cette carte n’a pas été relue.',
+      'The launcher is busy with another job: this chart has not been read again.',
+      'Der Launcher ist mit einer anderen Aufgabe beschäftigt: Diese Karte wurde nicht erneut gelesen.',
+      'El lanzador está ocupado con otro trabajo: esta carta no se ha vuelto a leer.'
+    ],
     openMap: ['Ouvrir la Carte', 'Open the Map', 'Karte öffnen', 'Abrir el Mapa'],
     cut: ['et {n} autres', 'and {n} more', 'und {n} weitere', 'y {n} más']
   },

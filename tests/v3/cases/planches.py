@@ -109,7 +109,9 @@ def _stub(cfg):
     if (cfg.noReader || today === 'queue') { A.chartQueue = undefined; return A }
     A.chartsLocal = async () => cfg.local || { state: 'ok', reading: false, aerodromes: {} };
     // the gesture that starts the reads of the kept charts again, and the cause of the PDF reading (a case gives `retry` and `pdfReady`)
-    A.chartsRetry = async o => { (cfg.retried = cfg.retried || []).push(o && o.sha256 ? o.sha256 : 'all'); if (cfg.retryDelay) await new Promise(r => setTimeout(r, cfg.retryDelay));
+    A.chartsRetry = async o => { (cfg.retried = cfg.retried || []).push(o && o.sha256 ? o.sha256 : 'all'); (cfg.retriedOpts = cfg.retriedOpts || []).push({ keys: Object.keys(o || {}).sort(), auto: o && o.auto });
+      if (o && o.auto === true && cfg.autoBusy) return { state: 'busy' };
+      if (cfg.retryDelay || (cfg.manualDelay && !(o && o.auto))) await new Promise(r => setTimeout(r, cfg.retryDelay || cfg.manualDelay));
       if (o && o.signal && o.signal.aborted) return { state: 'aborted' };
       if (o && o.sha256 && cfg.boxAfter && cfg.boxAfter[o.sha256]) for (const x of cfg.cards) if (x.sha256 === o.sha256) x.box = cfg.boxAfter[o.sha256];
       return cfg.retry || { state: 'ok', added: 1, failed: 0 } };
@@ -995,13 +997,11 @@ def l1412(c):
     c.eq(c.js("document.querySelector('[data-planches] [data-side] .pl-fact span').textContent"), 'Position initiale\u202f: la planche au centre du terrain', 'the starting position is named, not « Départ »')
 
 
-@case('L1413', 'Cartes: a card without `box` is read again when the pilot opens it (AeroDB.chartsRetry({ sha256 }), once, never by a timer): « Lecture des cartes… », then « Le lanceur finit un autre travail : cette carte sera lue ensuite. » when it lasts, then the plate with its box and « Caler à la main »; a reading that fails says its cause with « Réessayer » and is NOT read again when the card is opened again; « Cette page n’a pas été mesurée » is said no more',
+@case('L1413', 'Cartes: a card without `box` is read again when the pilot opens it (AeroDB.chartsRetry({ sha256 }), once, never by a timer): « Lecture des cartes… », then the plate (a read that lasts is still « Lecture des cartes… »: the opening read is automatic and never waits for the launcher, K2064), then the plate with its box and « Caler à la main »; a reading that fails says its cause with « Réessayer » and is NOT read again when the card is opened again; « Cette page n’a pas été mesurée » is said no more',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist of 19 Dec 2026 and Sécurisation: opening a page is reading it again; one chart per click, a failure waits for « Réessayer »')
 def l1413(c):
     reading = {'fr': 'Lecture des cartes…', 'en': 'Reading the charts…', 'de': 'Karten werden gelesen…', 'es': 'Leyendo las cartas…'}[c.lang]
-    waiting = {'fr': 'Le lanceur finit un autre travail\u202f: cette carte sera lue ensuite.', 'en': 'The launcher is finishing another job: this chart will be read afterwards.',
-               'de': 'Der Launcher beendet noch eine andere Aufgabe: Diese Karte wird danach gelesen.', 'es': 'El lanzador está terminando otro trabajo: esta carta se leerá después.'}[c.lang]
     retry = {'fr': 'Réessayer', 'en': 'Try again', 'de': 'Erneut versuchen', 'es': 'Reintentar'}[c.lang]
     failed = {'fr': 'lecture échouée, raison inconnue.', 'en': 'reading failed, unknown reason.', 'de': 'Lesen fehlgeschlagen, Grund unbekannt.', 'es': 'lectura fallida, motivo desconocido.'}[c.lang]
     cs = cards()
@@ -1010,7 +1010,7 @@ def l1413(c):
         if x['sha256'] == SHA['star']:
             x.pop('box', None)
     star = f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'
-    # the launcher is busy for a while, then reads the chart: the sentence of the reading, then of the wait, then the plate
+    # the launcher takes a while to read the chart: the sentence of the reading, then the plate
     _open(c, cards=cs, boxAfter={SHA['star']: box}, retryDelay=4500, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
     c.tap('[data-planches] [data-chip=uncalibrated]')
     c.tap(star)
@@ -1021,9 +1021,9 @@ def l1413(c):
     c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=pass]').disabled"), 'enabled', '« Passer » stays lit')
     c.ok(c.js("document.querySelector('[data-planches] .pl-fact').classList.contains('pl-dim')"), 'dim', 'the block of the old state is dimmed while the page is read')
     _shot(c, 'L1413_lecture')
-    c.until("/autre|another|andere|otro/.test(document.querySelector('[data-planches] [data-msg]')?.textContent || '')", what='the wait is said', timeout=8000)
-    c.eq(c.text('[data-planches] [data-msg]'), waiting, 'it lasts: the true state, said in the words of the ergonomist')
-    _shot(c, 'L1413_attente')
+    # a read that lasts is a read, not a wait: the opening read is automatic and never waits for the launcher, so the sentence of the wait is not said here (it belongs to « Réessayer », K2064)
+    c.page.wait_for_timeout(4000)
+    c.eq(c.text('[data-planches] [data-msg]'), reading, 'it lasts: still « Lecture des cartes… », never « le lanceur finit un autre travail » (this read does not wait for the launcher)')
     c.until("!document.querySelector('[data-planches] [data-msg]:not([hidden])') && !!document.querySelector('[data-planches] [data-gesture=byHand]')", what='the page is measured: its plate and « Caler à la main »', timeout=20000)
     c.eq(c.js('window.__pl.retried'), [SHA['star']], 'ONE read, of this chart only (its sha256), asked once')
     _shot(c, 'L1413_apres_lecture')
@@ -3745,4 +3745,52 @@ def l1472(c):
     c.ok(any(x.startswith(('Points écartés', 'Points left out', 'Ausgelassene Punkte', 'Puntos descartados')) for x in lines()), str(lines()), 'the names of the points left out are still said (SOG-0963)')
     c.ok('5' in head(), head(), 'and the head says the 5 named points')
     _shot(c, 'K2063_points_retenus')
+    c.check_errors()
+
+
+@case('K2064', 'Cartes: the read of a page without a box that comes from its OPENING is automatic — AeroDB.chartsRetry({ sha256, signal, auto: true }), the lowest rank, never waiting for the launcher: a busy launcher is said at once (« …cette carte n’a pas été relue. », with « Réessayer ») and NOT remembered (the page is asked again when it is opened again, never by a timer); « Réessayer » and the gesture of the list never send `auto`, and the gesture waits and says so',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the user, 20 Dec 2026 (reactivity is performance, rank 1) and the ergonomist: `auto` is closed (true or absent), it can only LOWER the rank, a gesture never takes it')
+def k2064(c):
+    busy = {'fr': 'Le lanceur fait un autre travail\u202f: cette carte n’a pas été relue.', 'en': 'The launcher is busy with another job: this chart has not been read again.',
+            'de': 'Der Launcher ist mit einer anderen Aufgabe beschäftigt: Diese Karte wurde nicht erneut gelesen.', 'es': 'El lanzador está ocupado con otro trabajo: esta carta no se ha vuelto a leer.'}[c.lang]
+    waiting = {'fr': 'Le lanceur finit un autre travail\u202f: cette carte sera lue ensuite.', 'en': 'The launcher is finishing another job: this chart will be read afterwards.',
+               'de': 'Der Launcher beendet noch eine andere Aufgabe: Diese Karte wird danach gelesen.', 'es': 'El lanzador está terminando otro trabajo: esta carta se leerá después.'}[c.lang]
+    cs = cards()
+    for x in cs:
+        if x['sha256'] == SHA['star']:
+            x.pop('box', None)
+    star = f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'
+    opts = lambda: c.js('window.__pl.retriedOpts')
+    _open(c, cards=cs, autoBusy=True, manualDelay=4500, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(star)
+    c.until("!!document.querySelector('[data-planches] [data-again-retry]')", what='the busy launcher is said with « Réessayer » at once, nothing waited')
+    c.eq(c.text('[data-planches] [data-msg]').replace(c.text('[data-planches] [data-again-retry]'), ''), busy, 'the words: the launcher is busy, this chart was not read again')
+    c.eq(opts(), [{'keys': ['auto', 'sha256', 'signal'], 'auto': True}], 'the opening read is automatic: `auto: true` with the sha256 and the signal, nothing else')
+    c.ok(c.js("document.querySelector('[data-planches] [data-gesture=notAMap]').disabled && !document.querySelector('[data-planches] [data-gesture=pass]').disabled"), 'off/on', 'no verdict on a page that is not seen, « Passer » stays')
+    c.ok(not c.js("document.querySelector('[data-planches] .pl-fact').classList.contains('pl-dim')"), 'not dim', 'the block is not dimmed: nothing is being read')
+    _shot(c, 'K2064_occupe')
+    # not remembered: the page is asked again when it is opened again (no timer, no memory of a busy launcher)
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=pending]')
+    c.tap(f'[data-planches] [data-key="{SHA["rnav"]}:1:LFXA"]')
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(star)
+    c.until("window.__pl.retried.length === 2", what='opened again: asked again')
+    c.eq(opts()[1], {'keys': ['auto', 'sha256', 'signal'], 'auto': True}, 'the second ask is automatic too')
+    c.until("!!document.querySelector('[data-planches] [data-again-retry]')", what='and said again')
+    # « Réessayer » is a gesture: no `auto`, it waits for its turn and says so
+    c.tap('[data-planches] [data-again-retry]')
+    c.until("window.__pl.retried.length === 3", what='the gesture asks')
+    c.eq(opts()[2], {'keys': ['sha256', 'signal'], 'auto': None}, '« Réessayer » never sends the key `auto`')
+    c.until("/autre|another|andere|otro/.test(document.querySelector('[data-planches] [data-msg]')?.textContent || '')", what='the gesture waits and says so', timeout=8000)
+    c.eq(c.text('[data-planches] [data-msg]'), waiting, 'the wait is the gesture’s: the words of the ergonomist')
+    # the code: the gesture of the list sends no option at all, and the screen never builds `auto` itself outside the opening read
+    from lib import ROOT
+    screen = (ROOT / 'modules' / 'data' / 'planches.js').read_text(encoding='utf-8')
+    c.ok('retryKept(me.ctx.aerodb);' in screen and not re.search(r'\bauto\s*:', screen), 'planches.js', 'the gesture of the list sends no option (no `auto:` in the screen)')
     c.check_errors()

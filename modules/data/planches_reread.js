@@ -3,6 +3,9 @@
 // carte va apparaître (le volet des gestes peut être sous l'écran à 390 px) ; l'échec porte « Réessayer ». Aucun appel ne part d'un minuteur ni d'un chargement : seulement de l'ouverture
 // de la carte ou de « Réessayer » ; le signal tombe quand la carte change ou que la page se ferme ; une carte dont la dernière lecture a échoué n'est pas relue seule à la réouverture.
 // Sécurisation, 19 déc. 2026 : une carte par geste, une demande en vol, jamais une boucle.
+// Le rang (l'utilisateur, 20 déc. 2026 : la réactivité est une affaire de performance) : la relecture née de l'OUVERTURE porte `auto: true` — elle ne peut que baisser le rang de la demande,
+// n'attend jamais le lanceur (occupé : `busy` tout de suite, dit sans être mémorisé : la carte est redemandée à sa prochaine ouverture, aucune minuterie) et ne prend aucune place des gestes ;
+// « Réessayer » est un geste : il n'envoie jamais la clé, attend son tour et le dit.
 //
 // API : createReread(me, h) → { text(c), dimmed(c), draw(), read(c, manual), reset() } ; `me` : l'état de l'écran monté (key, plate, off, ctx) ;
 //   `h` : { current(), card(key), redraw(), reload(), node(), t, TXP, M } — l'écran garde son état, ce module garde celui de la relecture.
@@ -23,7 +26,8 @@ export function createReread(me, h) {
     TXP,
     M
   } = h;
-  let again = null, // { key, waiting } pendant la lecture, { key, failed: { state, reason } } après un échec, null sinon
+  let again =
+    null, // { key, waiting } pendant la lecture, { key, failed: { state, reason } } après un échec, { key, busy: true } si le lanceur était pris, null sinon
     ctl = null; // le signal de la demande en cours : il tombe quand la carte change ou que la page se ferme
   const done = new Set(), // les cartes relues avec succès pendant cette visite
     failed = new Map(), // les cartes dont la dernière lecture a échoué : jamais relues seules, « Réessayer » les relance
@@ -32,6 +36,7 @@ export function createReread(me, h) {
   /** Le texte de la relecture de la carte `c` : la lecture, l'attente d'un lanceur pris, ou l'échec avec sa cause ; '' quand elle ne concerne pas cette carte. */
   function text(c) {
     if (!again || again.key !== M.keyOf(c)) return '';
+    if (again.busy) return t(TXP.kept.busy);
     if (again.failed) {
       const st = keptState({
         why: 'failed',
@@ -45,7 +50,7 @@ export function createReread(me, h) {
   }
 
   /** La carte `c` se relit-elle en ce moment (le bloc de son ancien état est alors estompé) ? */
-  const dimmed = c => !!again && !again.failed && again.key === M.keyOf(c);
+  const dimmed = c => !!again && !again.failed && !again.busy && again.key === M.keyOf(c);
 
   /** Redessine le volet et dit la relecture dans la zone du dessin, avec « Réessayer » après un échec. */
   function draw() {
@@ -57,7 +62,7 @@ export function createReread(me, h) {
     const words = text(c);
     msg.textContent = words;
     msg.hidden = !words;
-    if (words && again.failed) { // la cause et sa sortie ensemble, visibles dans la zone du dessin
+    if (words && (again.failed || again.busy)) { // la cause et sa sortie ensemble, visibles dans la zone du dessin
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'f-btn';
@@ -73,10 +78,11 @@ export function createReread(me, h) {
     again = null;
   }
 
-  /** Relire UNE carte (AeroDB.chartsRetry({ sha256, signal })) : l'appel vient de l'ouverture de la carte par le pilote ou de son « Réessayer », jamais d'un minuteur ni d'un chargement.
-   *  → true quand la carte a sa boîte (la page est redessinée par le rechargement de la file). */
+  /** Relire UNE carte (AeroDB.chartsRetry({ sha256, signal }), avec `auto: true` quand elle vient de l'ouverture) : l'appel vient de l'ouverture de la carte par le pilote ou de son
+   *  « Réessayer » (`manual`), jamais d'un minuteur ni d'un chargement. → true quand la carte a sa boîte (la page est redessinée par le rechargement de la file). */
   async function read(c, manual = false) {
-    const key = M.keyOf(c);
+    const key = M.keyOf(c),
+      auto = !manual; // le geste n'envoie jamais la clé : seule l'ouverture prend le rang bas
     if (manual) failed.delete(key);
     if (done.has(key) && !failed.has(key)) failed.set(key, {
       reason: 'unknown'
@@ -93,7 +99,8 @@ export function createReread(me, h) {
     }
     ctl?.abort();
     const mine = new AbortController(),
-      timer = setTimeout(() => {
+      timer = auto ? 0 : setTimeout(() => {
+        // le geste attend son tour derrière le lanceur ; la lecture de l'ouverture, elle, ne l'attend jamais (une lecture qui dure n'est pas une attente)
         if (live() && !mine.signal.aborted && again?.key === key && !again.failed) {
           again.waiting = true;
           draw();
@@ -110,7 +117,10 @@ export function createReread(me, h) {
     draw();
     const r = await retryKept(me.ctx.aerodb, {
       sha256: c.sha256,
-      signal: mine.signal
+      signal: mine.signal,
+      ...(auto ? {
+        auto: true
+      } : {})
     });
     clearTimeout(timer);
     if (!live() || mine.signal.aborted || me.key !== key || r.state === 'aborted') return false;
@@ -119,6 +129,14 @@ export function createReread(me, h) {
       again = null;
       await h.reload(); // la file relue : la page a sa boîte, et le rechargement la montre
       return true;
+    }
+    if (auto && r.state === 'busy') { // le lanceur est pris : dit, jamais mémorisé (la carte est redemandée à sa prochaine ouverture)
+      again = {
+        key,
+        busy: true
+      };
+      draw();
+      return false;
     }
     failed.set(key, {
       state: r.state,
