@@ -5186,3 +5186,22 @@ def k2158(c):
             gate.set()
             time.sleep(0.3)
             _ended(jobs.cur, jobs.side, *jobs.reads.values())
+
+
+@case('K2159', "a work that writes starts WHILE a read goes on alone (the order is new since K2157: the read no longer holds the place): vfr/fetch is accepted and takes the place, the read is not cut and ends done, nothing stays blocked",
+      'K', static=True, tags=('launcher',),
+      rule="Sécurisation (20 Dec 2026, on 59d20408c6): « un travail qui écrit part PENDANT une lecture seule est nouveau ; seul risque : sous Windows, un remplacement de fichier que la lecture a ouvert (échec propre, jamais bloqué) »")
+def k2159(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        J, V, jobs, gate = _lanes(td)
+        try:
+            read = jobs.start('base', 'status', {}, author='TST')
+            work = jobs.start('vfr', 'fetch', {}, author='TST')
+            c.eq((read.get('ok'), work.get('ok')), (True, True), 'the read starts alone, then the work that writes is accepted while it runs', what='both')
+            c.eq((jobs.cur.data['set'], jobs.cur.data['verb']), ('vfr', 'fetch'), 'the work takes the place', what='place')
+            c.eq(jobs.view(read['job']).get('state'), 'running', 'the read is not cut by it', what='read kept')
+        finally:
+            gate.set()
+            time.sleep(0.3)
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())
+        c.eq((jobs.view(read['job']).get('state'), jobs.cur.data['state']), ('done', 'done'), 'both end: the read done, the work done, nothing stays held', what='ends')
