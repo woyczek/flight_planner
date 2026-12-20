@@ -20222,7 +20222,9 @@ def k2007(c):
     c.eq(c.js(_K2007_PAINT, 'LFXA')['heads'], 0, 'IFR view, the points not drawn: no track, no arrow on a track', what='IFR view')
     # the REAL path (the ergonomist, 19 Dec 2026: « K2007 passe par le vrai chemin »): the real vacFound, the test launcher, a track found with ONE hand read
     from cases import chart_pages as CP
-    meta = dict(CP._MAPS16_META, runways=['23'], hands=['MD'], phase='arrival', aircraftTypes=['all'], aircraftScope='default-all')
+    # a cote that LFXA (120 ft) makes possible: 1100 - 1000 is its elevation within 100 ft (K2118)
+    meta = dict(CP._MAPS16_META, runways=['23'], hands=['MD'], phase='arrival', aircraftTypes=['all'], aircraftScope='default-all', altitudeFt=1100,
+                heightFt=1000)
     # the page calibrated round LFXA (its frame of 595 x 842 pt over about 7 x 7 km), so that the capture shows the track beside the runways
     # a TRUE right-hand circuit of runway 23 (the ergonomist, 18 Dec 2026: « vent arrière, base, puis finale dans l'axe jusqu'au seuil 23 ») — downwind 049° 1 km NW of
     # the runway, base 139°, final 229° on the axis to the threshold 23 (46.4081, -0.6872), in points of the page (x: lon -0.75..-0.65 over 595 pt, y: lat 46.43..46.37 over 842 pt)
@@ -20232,7 +20234,7 @@ def k2007(c):
     c.until("() => { const f = window.__mp.S.found?.get('LFXA'); return !!f && f !== 'loading' }", timeout=8000, what='the answer of the real vacFound')
     p = c.js(_K2007_PAINT, 'LFXA')
     r = {f[0]: f[1:5] for f in p['found']}.get('R1')
-    c.eq([r, p['words'], p['heads'], p['inks']], [['right', True, 'arrival', 'fixed'], ['arrivée · 1500 ft (1000)'], 1, ['#111111']],
+    c.eq([r, p['words'], p['heads'], p['inks']], [['right', True, 'arrival', 'fixed'], ['arrivée · 1100 ft (1000)'], 1, ['#111111']],
          'by the real path: the hand MD read on the track, its arrow at the end, « arrivée » and its cote (K2113), the aircraft ink for « all »', what=str(p))
     end = c.js("() => (t => t && [t.segments.at(-1).at(-1).lat, t.segments.at(-1).at(-1).lon])(window.__mp.S.found.get('LFXA').items[0])")
     c.ok(end and abs(end[0] - 46.4081) < .0015 and abs(end[1] + 0.6872) < .0015, str(end), 'the track ends at the threshold of 23, where its arrow falls', what='end')
@@ -20242,7 +20244,7 @@ def k2007(c):
     c.wait(1200)
     tx = c.js("() => window.__tx")
     last = lambda w: max([i for i, t in enumerate(tx) if t == w] or [-1])
-    word = 'arrivée · 1500 ft (1000)'   # the word of the track and its cote (K2113)
+    word = 'arrivée · 1100 ft (1000)'   # the word of the track and its cote (K2113)
     c.ok(last(word) >= 0 and last('23') >= 0, str([last('23'), last(word)]), 'the number « 23 » and the word of the track both written', what='numbers over')
     # the label of the track takes a free place of the collision pass, never the cartouche of a number (the ergonomist, 20 Dec 2026: painted over the strokes)
     lab = c.js("() => { const S = window.__mp.S, hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; "
@@ -20337,6 +20339,46 @@ def k2113(c):
                'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
     alt = [x for x in c.js(_D418_LINES) if x[0] == 'alt']
     c.eq(alt, [['alt', 'Altitude du tour de piste non lue. Consultez la VAC.']], 'no cote known: the line once per aerodrome, never once per runway', what='unread')
+    c.check_errors()
+
+
+# At LFXA (elevation 120 ft in the _d418 fixture): T1 reads 79 ft over a height of 7700 ft, which puts the ground at -7621 ft;
+# T3 reads 2000 ft over 1000 ft, which puts it at 1000 ft, not 120; T2 has a height alone, never compared.
+_K2118_T1 = dict(_K2113_T1, altitudeFt=79, heightFt=7700)
+_K2118_T3 = dict(_K2113_T3, altitudeFt=2000, heightFt=1000)
+_K2118_SAN = """async () => { const C = await import('/modules/maps/circuits.js'), seg = [[[-0.7, 46.4], [-0.6, 46.5]]];
+  const one = (a, h, e) => C.foundSanitize({ state: 'ok', traces: [{ id: 'x', segments: seg, altitudeFt: a, heightFt: h }] }, e).items[0];
+  return [[79, 7700, null], [1100, 1000, null], [1100, 1000, 120], [1100, 1000, 250], [2000, 1000, 120], [10, null, 120], [50, null, 120], [null, 7700, 120],
+    [1150, 1000, 50]].map(([a, h, e]) => { const t = one(a, h, e); return [t.altitudeFt, t.heightFt, t.coteBad] }) }"""
+
+
+@case('K2118', 'An impossible cote of a found track is never said (R6, the ergonomist, 20 Dec 2026): the altitude minus the height must be the aerodrome\'s elevation within '
+      '100 ft, an altitude alone never under it by more than 100 ft (without the elevation, only a height above the altitude is impossible); an impossible cote is neither '
+      'on the Map nor in the card, the line of its track ends with « Consultez la VAC. » once per aerodrome, and never « Altitude du tour de piste non lue »', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, R6 (the user\'s capture 4, « 79 ft (7700) » south of LFRS): « au seul endroit où les cotes sont assainies (foundSanitize) ... '
+           'Incohérent : aucune cote sur la Carte ni la fiche, la ligne dit « Consultez la VAC. » ; jamais de correction devinée ». Invented aerodrome and answers')
+def k2118(c):
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2118_T1, _K2113_T2, _K2118_T3]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    got = c.js(_K2118_SAN)
+    c.eq(got, [[None, None, True], [1100, 1000, False], [1100, 1000, False], [None, None, True], [None, None, True], [None, None, True], [50, None, False],
+               [None, 7700, False], [1150, 1000, False]],
+         'impossible: a height above the altitude (no elevation known), a difference 150 ft or more away from the elevation, an altitude 110 ft under the ground; '
+         'possible: 1100 (1000) at 120 ft, 50 ft at 120 ft (within 100), a height alone, 1150 (1000) at 50 ft (red before: every cote kept)', what='rule')
+    p = c.js(_K2007_PAINT, 'LFXA')
+    c.eq(sorted(w for w in p['words'] if w not in ('05', '23')), sorted(['arrivée', '(500 ft)', 'départ']),
+         'no impossible cote on the Map: the role alone (red before: « arrivée · 79 ft (7700) », « départ · 2000 ft (1000) »)', what='tags')
+    lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · Consultez la VAC.'],
+                 ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante'],
+                 ['found', 'Tour de piste tracé (lu sur la VAC)']],
+         'no impossible cote in the card; the first line with one ends with « Consultez la VAC. », once for the aerodrome (red before: « altitude 79 ft · hauteur '
+         '7700 ft », « altitude 2000 ft · hauteur 1000 ft »)', what='card')
+    # the impossible cote the only one read: it was read, so never « non lue »; « Consultez la VAC. » said once
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2118_T1]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · Consultez la VAC.']],
+         'the only cote read is impossible: its line says « Consultez la VAC. », no line « non lue » (red before: the cote said)', what='alone')
     c.check_errors()
 
 
@@ -20928,7 +20970,7 @@ _K2115_TRK = lambda i, page, sha, seg, phase, types, **k: dict({'id': f'LFXA:p{p
                                                                  'altitudeFt': None, 'heightFt': None}, **k)
 _K2115_FOUND = {'state': 'ok', 'traces': [
     # an aeroplane arrival circuit of runway 23 (downwind 1 km NW, base, final to the threshold), its cote read
-    _K2115_TRK('A1', 1, 'a', [[-0.7257, 46.3969], [-0.6859, 46.4208], [-0.6774, 46.4140], [-0.6872, 46.4081]], 'arrival', ['powered-aircraft'], altitudeFt=1500, heightFt=1000),
+    _K2115_TRK('A1', 1, 'a', [[-0.7257, 46.3969], [-0.6859, 46.4208], [-0.6774, 46.4140], [-0.6872, 46.4081]], 'arrival', ['powered-aircraft'], altitudeFt=1100, heightFt=1000),  # possible at LFXA (120 ft): K2118
     # the helicopter circuit of the VACH (south-east), its departure (south-west), and a glider circuit (west), its phase not read
     _K2115_TRK('H1', 1, 'e', [[-0.690, 46.380], [-0.672, 46.380], [-0.672, 46.390], [-0.690, 46.390], [-0.690, 46.380]], 'arrival', ['helicopter']),
     _K2115_TRK('H2', 1, 'e', [[-0.700, 46.398], [-0.716, 46.386], [-0.738, 46.381]], 'departure', ['helicopter'], closed=False),
@@ -21015,7 +21057,7 @@ def k2115(c):
     c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
     # the labels: one each, rôle · type · cote, placed by THE collision pass, painted over every stroke, never on another label nor on a runway number
     o = c.js(_K2115_ORDER)
-    c.eq(sorted(l['t'] for l in o['lab']), ['arrivée', 'arrivée · 1500 ft (1000)', 'départ · voilure tournante', 'planeur'], 'one label each, rôle · type · cote — the '
+    c.eq(sorted(l['t'] for l in o['lab']), ['arrivée', 'arrivée · 1100 ft (1000)', 'départ · voilure tournante', 'planeur'], 'one label each, rôle · type · cote — the '
          'violet of the departure no longer says the wing: « voilure tournante » is written; the glider written on its track', what='labels')
     c.ok(o['firstLabel'] > o['lastStroke'] >= 0, str([o['firstLabel'], o['lastStroke']]), 'the labels painted AFTER the last stroke of the tracks: no stroke crosses '
          'a cote (the ergonomist, 20 Dec 2026; red before: painted with each track, under the sequences)', what='over the strokes')

@@ -250,7 +250,33 @@ export const foundCote = t => t.altitudeFt && t.heightFt ? `${t.altitudeFt} ft (
 export const traceLabel = (t, cote) => [t.phase === 'departure' ? tt(TX.ptDep) : t.phase === 'arrival' ? tt(TX.ptArr) : '',
   t.phase === 'departure' && (t.family || t.aircraft) === 'rotary' ? tt(TX.circuitRotary) : '', t.glider ? tt(TX.traceGlider) : '', cote
 ].filter(Boolean).join(' · ') || null;
-export function foundSanitize(r) {
+
+/** Is the cote read on a found track impossible? With both values, altitude minus height is the aerodrome's elevation,
+ *  within COTE_TOL because VAC cotes are rounded to the hundred. An altitude alone may not lie under the ground. Without the
+ *  elevation, only a height above the altitude is impossible. A height alone is never compared. An impossible cote is
+ *  dropped, never corrected by a guess. */
+const COTE_TOL = 100;
+
+export const coteImpossible = (alt, hgt, elevFt) => {
+  const elev = Number.isFinite(elevFt) ? elevFt : null;
+  if (alt && hgt) return elev === null ? alt - hgt < -COTE_TOL : Math.abs(alt - hgt - elev) > COTE_TOL;
+  return !!alt && elev !== null && alt < elev - COTE_TOL;
+};
+
+/** The elevation (ft) of an aerodrome, from the same sources as its position (vfr.js adPos); null when unknown. */
+export function adElev(icao) {
+  const code = x => window.MapsRender?.adCode?.(x) || x?.icao;
+  const drawn = (S.adHits || []).find(h => code(h.a) === icao)?.a;
+  const listed = (S.data?.data?.aerodromes || []).find(x => code(x) === icao);
+  const onRoute = (S.route?.points || []).find(p => p.id === icao);
+  const a = drawn || listed || onRoute;
+
+  return a && a.elev !== null && a.elev !== '' && Number.isFinite(+a.elev) ? +a.elev : null;
+}
+
+/** The found tracks for the Map, read from an untrusted answer. elevFt: the aerodrome's elevation (adElev), null when unknown,
+ *  so that an impossible cote is dropped here, the one place where cotes are cleaned. */
+export function foundSanitize(r, elevFt = null) {
   const state = typeof r?.state === 'string' ? clean(r.state, 16) : 'unavailable',
     items = [];
   if (r && typeof r === 'object' && r.state === 'ok' && Array.isArray(r.traces))
@@ -270,7 +296,10 @@ export function foundSanitize(r) {
       // maps.16 (l'ergonome, 19 déc. 2026 ; AeroDB, chart_candidates.js served) : ce que le lecteur a lu du tracé, à valeurs fermées (une autre valeur vaut « pas dit ») :
       // la main SEULEMENT quand il en donne une, la phase, la famille — « all » (toutes) à l'encre des aéronefs, l'hélicoptère seul à la sienne, jamais une troisième
       const hand = t.hand === 'MG' ? 'left' : t.hand === 'MD' ? 'right' : null,
-        ordered = hand ? handOrder(segments, hand) : null;
+        ordered = hand ? handOrder(segments, hand) : null,
+        alt = ftOf(t.altitudeFt),
+        hgt = ftOf(t.heightFt),
+        bad = coteImpossible(alt, hgt, elevFt); // neither on the Map nor in the card: its line sends the pilot to the VAC
       items.push({
         id: clean(t.id, 96),
         page: Number.isInteger(t.page) && t.page >= 1 && t.page <= 999 ? t.page : null,
@@ -289,8 +318,9 @@ export function foundSanitize(r) {
         // la cote lue par le lecteur (l'ergonome, 19 déc. 2026) : la piste, l'altitude et la hauteur, chacune SEULEMENT quand il la donne, entière et dans ses bornes ;
         // jamais la valeur d'un autre tracé (deux tracés de la même piste gardent chacun la sienne)
         runways: (Array.isArray(t.runways) ? t.runways.slice(0, 4) : []).filter(r => typeof r === 'string' && RWY_RE.test(r)),
-        altitudeFt: ftOf(t.altitudeFt),
-        heightFt: ftOf(t.heightFt)
+        altitudeFt: bad ? null : alt,
+        heightFt: bad ? null : hgt,
+        coteBad: bad
       });
     }
   // `seen` (AeroDB 3d73ae1667) : pourquoi la réponse peut être vide, cinq entiers fermés — gardé seulement entier et cohérent, sinon aucun (la fiche ne dit alors rien)
@@ -372,7 +402,7 @@ function loadFound(icao) {
     ask.delete(icao); // la demande n'est plus en vol, même pour une Map oubliée : le dessin suivant redemande
     if (S.found !== m) return;
     const f = {
-      ...foundSanitize(r),
+      ...foundSanitize(r, adElev(icao)),
       at: performance.now()
     };
     m.set(icao, f);
@@ -1158,14 +1188,23 @@ function readLines(items) {
 }
 /** Les lignes de la fiche pour les tracés TROUVÉS (l'ergonome, 19 déc. 2026) : le modèle exact de la ligne d'un tracé relu (mêmes champs, même ordre), « lu » au lieu de
  *  « relu » ; la main et la piste seulement si le lecteur les donne ; l'altitude et la hauteur lues, en pieds, sans référence ; « voilure tournante » pour un tracé vert ;
- *  « à vérifier » n'est pas répété (l'étiquette du terrain le dit). Une ligne par tracé, les lignes identiques une seule fois. */
-function foundLines(items) {
+ *  « à vérifier » n'est pas répété (l'étiquette du terrain le dit). Une ligne par tracé, les lignes identiques une seule fois.
+ *  A track whose cote was impossible says none; the first such line ends with « Consultez la VAC. », once per aerodrome,
+ *  a link to the VAC when it has an address (as vacOpenLine), so the pilot reads the cote on the chart itself. */
+function foundLines(icao, items) {
   const lines = new Set();
+  const check = tt(TX.circuitVacCheck);
+  const url = items.some(t => t.coteBad) ? loadVacDoc(icao)?.url : null;
+  const link = `<a class="mp-fl-open" href="${esc(url)}" data-icao="${esc(icao)}" data-circuit-open target="_blank" rel="noopener noreferrer">`;
+  const vac = url ? `${link}${esc(check.replace(/\.$/, ''))}</a>.` : esc(check);
+
+  let toSay = items.some(t => t.coteBad);
   for (const t of items.slice(0, 16)) {
     const head = t.hand ? tt(TX.circuitFoundHand, {
       h: t.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
     }) : tt(TX.circuitFoundNoHand);
-    lines.add(`<p class="mp-vfr-circ" data-circuit="found">${esc(head)}${t.runways.length ? ` · ${esc(tt(TX.circuitRunways, { r: t.runways.join(', ') }))}` : ''}${t.altitudeFt ? ` · ${esc(tt(TX.circuitAlt, { a: `${t.altitudeFt} ft` }))}` : ''}${t.heightFt ? ` · ${esc(tt(TX.circuitHeight, { a: `${t.heightFt} ft` }))}` : ''}${t.family === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`);
+    lines.add(`<p class="mp-vfr-circ" data-circuit="found">${esc(head)}${t.runways.length ? ` · ${esc(tt(TX.circuitRunways, { r: t.runways.join(', ') }))}` : ''}${t.altitudeFt ? ` · ${esc(tt(TX.circuitAlt, { a: `${t.altitudeFt} ft` }))}` : ''}${t.heightFt ? ` · ${esc(tt(TX.circuitHeight, { a: `${t.heightFt} ft` }))}` : ''}${t.family === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}${t.coteBad && toSay ? ` · ${vac}` : ''}</p>`);
+    if (t.coteBad) toSay = false;
   }
   return [...lines].join('');
 }
@@ -1174,7 +1213,8 @@ function foundLines(items) {
 function altUnreadLine(icao, V, said) {
   const circ = V.read.filter(t => t.kind === 'circuit');
   if (!circ.length && !V.found.length && !V.vac.length) return '';
-  if (circ.some(t => t.altitude || t.height) || V.found.some(t => t.altitudeFt || t.heightFt)) return '';
+  // an impossible cote was read, and its track's line already sends the pilot to the VAC: « non lue » would be false
+  if (circ.some(t => t.altitude || t.height) || V.found.some(t => t.altitudeFt || t.heightFt || t.coteBad)) return '';
   // « Consultez la VAC. » une fois par terrain (l'ergonome, 20 déc. 2026) : déjà dit par une ligne au-dessus (les mains lues, une piste « non lu »), la phrase s'arrête avant
   const check = tt(TX.circuitVacCheck),
     alt = tt(TX.circuitAltUnread);
@@ -1214,7 +1254,7 @@ function circuitLines(icao, vac) {
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
   // SOG-0957 (l'ergonome, 18 déc. 2026) : des tracés trouvés par le lecteur (sans tracé relu) : la main lue de la VAC s'il y en a une, jamais « non lu » ; d'où viennent les
   // tracés, la phrase de la VAC le dit déjà (vfrLabel, « à vérifier ») : pas de seconde phrase
-  if (V.found.length) return (V.vac.length ? vacLine(V.vac, V.validated) : '') + foundLines(V
+  if (V.found.length) return (V.vac.length ? vacLine(V.vac, V.validated) : '') + foundLines(icao, V
     .found); // la ligne des mains par piste reste au-dessus
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
   // LFRN (l'ergonome, 19 déc. 2026) : la ligne est due dès que le lanceur répond, même sans la compilation VFR de la carte (vfrOf) ; sinon la VAC lue par un lecteur plus récent
