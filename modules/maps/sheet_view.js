@@ -383,9 +383,16 @@ export function legendSync() {
  *  Écrit seulement ce qui change. */
 /** SOG-0792 (l'ergonome) : le titre du volet ne se coupe pas — trop long pour sa ligne, il perd ses derniers éléments (« · »), jamais
  *  « … » ; le titre entier reste dans son infobulle. Écrit seulement s'il change ; une ligne sans largeur (cachée) garde le titre entier. */
-function fitTitle() {
+function fitTitle(again = true) {
   const el = S?.dtitleEl;
   if (!el) return;
+  // mesuré encore à l'image suivante, la ligne posée : un titre mesuré pendant un état passager de la ligne (une puce encore là, le contenu qui change dans la même
+  // tâche) restait coupé alors que sa place revenait (l'ergonome, 20 déc. 2026 : « LFXA » seul au retour de Couches, la place de « · Grand Terrain Inventé » libre)
+  const me = S;
+  if (again && !me.titleFit) me.titleFit = requestAnimationFrame(() => {
+    me.titleFit = 0;
+    if (S === me) fitTitle(false);
+  });
   const full = el.dataset.full || '',
     parts = full.split(' · '),
     put = t => {

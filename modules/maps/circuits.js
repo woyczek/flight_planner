@@ -29,6 +29,8 @@ import {
 } from '../../frame/lib/flight_path.js'; // SOG-0855 : la piste choisie du vol passe en tête
 import {
   paint,
+  paintLabel,
+  labelPlaces,
   traceColor
 } from './lib/trace_paint.js';
 import {
@@ -952,16 +954,55 @@ export function circuitEvents() {
 }
 /** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon les tracés trouvés ; jamais la
  *  VAC lue (elle ne donne pas de tracé, ses mains sont des flèches) ni la main réglementaire (aucun rectangle inventé), ni un tour schématique (plus d'extracteur, 19 déc. 2026). */
+/** Les tracés que la Carte dessine pour un terrain montré, chacun { tr, state, clear } (tr : le tracé du peintre, son étiquette « rôle · type · cote » comprise) —
+ *  UNE liste pour les traits (drawCircuits) et pour leurs étiquettes (askTraceLabels). L'ergonome, 20 déc. 2026 (« c'est comme les points de report », son mot du 18/12) :
+ *  les mêmes TERRAINS que les points de report (l'appelant ne passe que les terrains montrés, vfr.js vfrShown : l'aperçu, l'épinglé, le départ et l'arrivée en vue VFR),
+ *  plus de seconde règle de vue ; chaque couche obéit à SA case : « Tours de piste VFR » (circDrawn) les tours, « Points de report VFR » (vrpOn) les itinéraires relus. */
+function mapTraces(icao, V = circuitVerdict(icao, true)) {
+  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : circDrawn();
+  if (V.draw === 'read') // le relu l'emporte sur les trouvés : jamais les deux
+    return V.read.filter(shown).map(t => {
+      const v = t.altitude || t.height;
+      return {
+        tr: {
+          id: t.id,
+          aircraft: t.aircraft,
+          kind: t.kind,
+          segments: t.segments,
+          arrows: t.arrows,
+          label: traceLabel({
+            aircraft: t.aircraft
+          }, t.kind === 'circuit' && v ? `${v.ft} ${v.ref}` : '')
+        },
+        state: 'reviewed',
+        clear: false
+      };
+    });
+  // SOG-0957, SOG-0960 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu ; le verdict PAR PAGE (une page jugée bonne « relu », une page
+  // non jugée « à vérifier », une page jugée fausse : rien, AeroDB ne la sert pas) ; le trait PLEIN quel que soit l'état (A1, A5 : l'étiquette du terrain le dit) ;
+  // maps.16 : la main du lecteur, une flèche au bout du tracé
+  if (V.draw === 'found') return (circDrawn() ? V.found : []).map(t => ({
+    tr: {
+      id: t.id,
+      aircraft: t.family,
+      kind: 'circuit', // AeroDB ne sert pas la nature : un tracé trouvé est un tour de piste (épais), un départ fin (closed dit la forme du trait, pas la nature)
+      phase: t.phase,
+      glider: t.glider,
+      segments: t.segments,
+      arrows: t.end ? 'end' : [],
+      label: traceLabel(t, foundCote(t) || '')
+    },
+    state: t.good ? 'reviewed' : 'unreviewed',
+    clear: true // l'ergonome, 18 déc. 2026 : la pointe recule, entière et dégagée des numéros de piste (draw.js S.rwClear)
+  }));
+  return [];
+}
 export function drawCircuits(ctx, toC, icao, under = false) {
   const V = circuitVerdict(icao, true),
     theme = {
       bg: S.theme?.bg,
       dark: !!S.theme?.dark
-    };
-  // L'ergonome, 20 déc. 2026 (« c'est comme les points de report », son mot du 18/12) : le tour de piste se dessine EXACTEMENT là où les points de report du terrain le
-  // sont — l'appelant ne passe que les terrains montrés (vfr.js vfrShown : l'aperçu, l'épinglé, le départ et l'arrivée en vue VFR), la case « Points de report VFR »
-  // cochée (state.js circDrawn) ; plus de seconde règle de vue. La case « Tours de piste VFR » éteint les traits des tours seuls ; « Points de report VFR » (vrpOn) les itinéraires
-  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : circDrawn(),
+    },
     // la légende des tracés VFR (vfr.js circLegendSync) : ce que CE tracé met à l'écran — son épaisseur, son encre, son type écrit, son état
     lg = (t, state) => {
       const L = S.lgVfrNow;
@@ -972,53 +1013,59 @@ export function drawCircuits(ctx, toC, icao, under = false) {
       L.add(`state:${state}`);
       L.delete('');
     };
-  // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d’autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste dessus, même état creux (l'ergonome, 18 déc. 2026 :
-  // le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
+  // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d'autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste
+  // dessus (le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
   if (under !== (V.draw === 'found')) return;
-  if (V.draw === 'read') { // le relu l'emporte sur les trouvés : jamais les deux
-    for (const t of V.read.filter(shown)) {
-      const v = t.altitude || t.height,
-        tr = {
-          aircraft: t.aircraft,
-          kind: t.kind,
-          segments: t.segments,
-          arrows: t.arrows,
-          label: traceLabel({
-            aircraft: t.aircraft
-          }, t.kind === 'circuit' && v ? `${v.ft} ${v.ref}` : '')
-        };
-      lg(tr, 'reviewed');
-      paint(ctx, toC, tr, {
-        state: 'reviewed',
-        theme
-      });
+  for (const {
+      tr,
+      state,
+      clear
     }
-    return;
+    of mapTraces(icao, V)) {
+    lg(tr, state);
+    // l'étiquette n'est pas peinte ici : demandée à la passe de collision (askTraceLabels), peinte par-dessus tous les traits (paintTraceLabels)
+    paint(ctx, toC, {
+      ...tr,
+      label: null
+    }, {
+      state,
+      theme,
+      clear: clear ? S.rwClear : null
+    });
   }
-  // SOG-0957 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu : en CREUX (« non relu », l'état du peintre commun), à l'encre générale (celle
-  // de l'avion), sans main ni flèche ni altitude (le lecteur n'en donne pas) ; ils suivent la vue VFR comme les tours de piste. SOG-0960 (l'ergonome, 18 déc. 2026) : le
-  // verdict est PAR PAGE — les tracés d'une page jugée bonne PLEINS (« relu »), ceux d'une page non jugée creux, chacun dans son état sur le même terrain (un geste de
-  // validation ne retire jamais d'information) ; une page jugée fausse : rien (AeroDB ne la sert pas)
-  if (V.draw === 'found') {
-    for (const t of circDrawn() ? V.found : []) {
-      // maps.16 : la main du lecteur, une flèche au bout du tracé ; le trait PLEIN quel que soit l'état (A1, A5 : l'étiquette du terrain dit « à vérifier »)
-      const tr = {
-        aircraft: t.family,
-        kind: 'circuit', // AeroDB ne sert pas la nature : un tracé trouvé est un tour de piste (épais), un départ fin (closed dit la forme du trait, pas la nature)
-        phase: t.phase,
-        glider: t.glider,
-        segments: t.segments,
-        arrows: t.end ? 'end' : [],
-        label: traceLabel(t, foundCote(t) || '')
-      };
-      lg(tr, t.good ? 'reviewed' : 'unreviewed');
-      paint(ctx, toC, tr, {
-        state: t.good ? 'reviewed' : 'unreviewed',
-        theme,
-        clear: S.rwClear // l'ergonome, 18 déc. 2026 : la pointe recule, entière et dégagée des numéros de piste (draw.js)
-      });
+}
+/** Les étiquettes des tracés d'un terrain montré, demandées à LA passe de collision de la Carte (l'ergonome, 20 déc. 2026 : « la cote doit se lire » ; vfr.js vfrTags,
+ *  le crochet adTags de render.js, rang « runway » : après les noms des terrains et les numéros de piste, qui gardent leur place) : la première place libre autour
+ *  de la branche la plus longue (trace_paint.js labelPlaces) ; aucune place : l'étiquette se tait (la fiche dit la cote). Les places prises sont gardées
+ *  (S.trkLab) et peintes après tous les traits (paintTraceLabels). */
+export function askTraceLabels(ctx, toC, icao, pl) {
+  for (const {
+      tr
     }
+    of mapTraces(icao)) {
+    const at = tr.label && labelPlaces(ctx, toC, tr, tr.label);
+    if (!at) continue;
+    MapsRender.kit.ask(pl, {
+      layer: 'points',
+      rank: 'runway',
+      key: `trklab:${icao}:${tr.id}`,
+      anchor: at.anchor,
+      boxes: at.boxes,
+      paint: r => (S.trkLab ||= []).push({
+        r,
+        text: tr.label,
+        tr
+      })
+    });
   }
+}
+/** Les étiquettes des tracés, aux places que la passe leur a données, PAR-DESSUS tous les traits (draw.js, après drawVfr). */
+export function paintTraceLabels(ctx) {
+  const theme = {
+    bg: S.theme?.bg,
+    dark: !!S.theme?.dark
+  };
+  for (const L of S.trkLab || []) paintLabel(ctx, L.r, L.text, L.tr, theme);
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
 function readLines(items) {

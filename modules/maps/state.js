@@ -86,10 +86,10 @@ export const tt = (row, v) => S.ctx.t(row, v);
 export const vrpOn = () => S?.profile?.elements?.vrpPoints !== false;
 /** La case « Tours de piste VFR » (l'ergonome, 18 déc. 2026) : les traits des tours de piste et les mains ; comme « Points de report VFR », cochée d'origine. */
 export const circOn = () => S?.profile?.elements?.vfrCircuits !== false;
-/** Le tour de piste d'un terrain montré (traits trouvés et relus, mains) est-il dessiné ? La règle des points de report, exactement (l'ergonome, 20 déc. 2026 : « là où
- *  les points de report du terrain sont dessinés, le tour de piste l'est aussi ; là où ils ne le sont pas, il ne l'est pas. Pas une seconde règle d'affichage ») :
- *  sur les terrains montrés (vfr.js vfrShown), la case « Points de report VFR » cochée — et la sienne, « Tours de piste VFR », qui l'éteint seul. */
-export const circDrawn = () => vrpOn() && circOn();
+/** Le tour de piste d'un terrain montré (traits trouvés et relus, mains) est-il dessiné ? La règle des points de report (l'ergonome, 20 déc. 2026 : les mêmes TERRAINS,
+ *  vfr.js vfrShown, et le même défaut PAR VUE que les points de report, layers.js layerDefaults) ; chaque couche obéit à SA case, jamais une case qui en commande
+ *  une autre : celle-ci, « Tours de piste VFR ». */
+export const circDrawn = () => circOn();
 /** Les vues VFR de la Carte : la famille des modes VFR (ses seuils de zoom, layers.js), et pour le contenu VFR d'un terrain (SOG-0959, l'ergonome, 18 déc. 2026 :
  *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
 export const VFR_MODES = Object.freeze(['vfr', 'topo']);

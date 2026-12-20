@@ -77,6 +77,9 @@ import {
   isStarted
 } from './flight_time.js';
 import {
+  paintTraceLabels
+} from './circuits.js'; // les étiquettes des tracés VFR, aux places de la passe, par-dessus les traits
+import {
   drawVfr,
   vfrTags,
   vfrVrpIds,
@@ -833,6 +836,7 @@ function draw() {
   if (!mission && !pick && L.atc) drawAtcBand(ctx,
     toC); // SOG-0381 : la bande des périmètres tenus, sous les objets de la carte (plus légère que la route)
   onCanvas();
+  S.trkLab = []; // les places des étiquettes des tracés VFR de CE dessin (vfr.js vfrTags) : rien d'un dessin précédent
   const got0 = MapsRender.draw(ctx, {
     toC: toCs,
     W: CW,
@@ -942,6 +946,8 @@ function draw() {
   // l'ergonome, 18 déc. 2026 (K2007_real, K2011) : un tour de piste finit toujours près d'un seuil — les numéros de piste repeints au-dessus des tracés VFR, à la place
   // où la passe les a écrits (SOG-0388, le même peintre que pour la couche sol)
   if (!mission && !pick && rwys.length) screen(c => repaintRunwayNumbers(c, rwys))(ctx);
+  // l'ergonome, 20 déc. 2026 (« la cote doit se lire ») : les étiquettes des tracés VFR, aux places que la passe leur a données, par-dessus tous les traits
+  if (!mission && !pick) paintTraceLabels(ctx);
   // une vue de plus de WORLD_NM : pas de barbules (SOG-0156), et le dit dans les notes (écrit seulement quand cela change)
   const world = !mission && widthNm(shown) > WORLD_NM;
   if (world !== !!S.worldView) {

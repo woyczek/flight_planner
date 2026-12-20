@@ -15627,8 +15627,11 @@ def d396(c):
     d = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), calls = [], S = window.__mp.S;
       const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push([String(k), a]), set: (o, k, v) => (o[k] = v, true) });
       C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 1.1) * 1000, y: (47.2 - la) * 1000 }), 'LFXA');
-      const n = k => calls.filter(c => c[0] === k).length;
-      return { strokes: n('stroke'), fills: n('fill'), texts: calls.filter(c => c[0] === 'fillText').map(c => c[1][0]), tracesOf: C.tracesOf('LFXA').length } }""")
+      const n = k => calls.filter(c => c[0] === k).length, keep = S.trkLab;
+      // the labels go through the collision pass (the ergonomist, 20 Dec 2026): asked without a placer, each takes its first place
+      S.trkLab = []; C.askTraceLabels(document.createElement('canvas').getContext('2d'), (la, lo) => ({ x: (lo + 1.1) * 1000, y: (47.2 - la) * 1000 }), 'LFXA', null);
+      const texts = S.trkLab.map(l => l.text); S.trkLab = keep;
+      return { strokes: n('stroke'), fills: n('fill'), texts, tracesOf: C.tracesOf('LFXA').length } }""")
     c.eq([d['strokes'], d['fills'], d['texts']], [6, 1, ['1600 AMSL']],
          'the drawing: 3 sub-paths (2 of the circuit, 1 of the route), each stroked twice (edge, ink); the author’s ONE arrow; the altitude on the circuit', what=str(d))
     c.eq(d['tracesOf'], 2, 'the damaged trace is not kept', what=str(d))
@@ -18786,10 +18789,10 @@ _K1895_STATE = r"""async ([preset, on]) => { const S = window.__mp.S, L = await 
 
 @case('K1895', 'SOG-0946 (1): the box « Points de report VFR » of Couches commands the reporting points AND the sequences between them everywhere — the pinned aerodrome '
       'as the layer: unticked, neither is drawn (and none is taken), the card lists the points with the grey line « Non dessinés sur la carte : cochez « Points de report '
-      'VFR » dans Couches. »; the circuits follow the points exactly (the ergonomist, 20 Dec 2026): drawn where they are, not where they are not', 'K', tags=('maps',), designs=('standard',), night=False,
+      'VFR » dans Couches. »; the circuits obey their own box, never this one (the ergonomist, 20 Dec 2026: each layer its own box)', 'K', tags=('maps',), designs=('standard',), night=False,
       rule='RBR, 17 Dec 2026 (SIG-6b25eee908): « les points de report vfr sont affichés … clic sur couches, la case n’est pas cochée »; the ergonomist, 18 Dec 2026: A with a '
-           'bound — one state, one place; never a silent cut. The ergonomist, 20 Dec 2026: « là où les points de report du terrain sont dessinés, le tour de piste l\'est '
-           'aussi ; là où ils ne le sont pas, il ne l\'est pas. Pas une seconde règle d\'affichage » (was: the circuits follow the VFR view, never the box)')
+           'bound — one state, one place; never a silent cut. The ergonomist, 20 Dec 2026: the circuits on the same aerodromes and with the same default per view as '
+           'the points (« Tours de piste VFR » unticked in IFR by default), each layer its own box — never a box that commands another')
 def k1895(c):
     c.open('maps?view=-1.4,46.7,-0.6,47.3', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'ifr', 'layers': {}}, 'cache']], flight=False, airfields=True,
            wait=False, aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 47.0, 'lon': -1.0, 'elev': 120, 'hardLen': 2800, 'public': True}],
@@ -18810,14 +18813,14 @@ def k1895(c):
          'IFR, unticked: nothing of the VFR drawn, no tag on the map, the card says it (red before: the points and the circuit drawn)',
          what=str(a))
     c.shot(f'K1895_standard_{c.width}_fr_ifr_decochee.png')
-    # ticked: the points, the route and the circuit of the pinned aerodrome, as in the VFR view
+    # ticked: the points and the route; the circuit obeys its own box (unticked in IFR by default, as the points)
     b = c.js(_K1895_STATE, ['ifr', True])
-    c.eq(b, {'points': 2, 'circuits': 4, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'IFR, ticked: the points, the route and the circuit (each one sub-path, '
-         'edge and ink): drawn where the points are (red before: no circuit outside the VFR view)', what=str(b))
-    # the VFR view, unticked: no point, so no circuit either
+    c.eq(b, {'points': 2, 'circuits': 2, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'IFR, ticked: the points and the route (one sub-path, edge and ink); '
+         'the circuit not drawn: its own box is unticked there by default', what=str(b))
+    # the VFR view, unticked: the circuit alone (its own box is ticked)
     d = c.js(_K1895_STATE, ['vfr', False])
-    c.eq(d, {'points': 0, 'circuits': 0, 'tags': [], 'line': line, 'box': False},
-         'VFR, unticked: neither the points nor the circuit (red before: the circuit alone); no tag', what=str(d))
+    c.eq(d, {'points': 0, 'circuits': 2, 'tags': ['VFR, relu'], 'line': line, 'box': False},
+         'VFR, unticked: the circuit alone, the points and the route not drawn; the tag says what is drawn (the reviewed circuit)', what=str(d))
     # the VFR view, ticked: today's drawing
     e = c.js(_K1895_STATE, ['vfr', True])
     c.eq(e, {'points': 2, 'circuits': 4, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'VFR, ticked: the drawing of today (points, route, circuit)', what=str(e))
@@ -20141,6 +20144,10 @@ _K2007_PAINT = """async (icao) => { const C = await import('/modules/maps/circui
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 1.2].some(w => Math.abs(o.lineWidth - w) < .01)) out.inks.push(o.strokeStyle);
     if (k === 'fillText') out.words.push(a[0]); if (k === 'closePath') out.heads++ }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
+  // the labels go through the collision pass (the ergonomist, 20 Dec 2026): asked without a placer, each takes its first place
+  const S = window.__mp.S, keep = S.trkLab; S.trkLab = [];
+  C.askTraceLabels(document.createElement('canvas').getContext('2d'), (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, null);
+  out.words.push(...S.trkLab.map(l => l.text)); S.trkLab = keep;
   const f = C.foundOf(icao).map(t => [t.id, t.hand, t.end, t.phase, t.family, [t.segments[0][0].lon, t.segments[0][0].lat]]);
   return { ...out, inks: [...new Set(out.inks)].sort(), found: f } }"""
 
@@ -20218,8 +20225,11 @@ def k2007(c):
     tx = c.js("() => window.__tx")
     last = lambda w: max([i for i, t in enumerate(tx) if t == w] or [-1])
     word = 'arrivée · 1500 ft (1000)'   # the word of the track and its cote (K2113)
-    c.ok(last(word) >= 0 and last('23') > last(word), str([last('23'), last(word)]), 'the number « 23 » painted over the track (red before: under it)',
-         what='numbers over')
+    c.ok(last(word) >= 0 and last('23') >= 0, str([last('23'), last(word)]), 'the number « 23 » and the word of the track both written', what='numbers over')
+    # the label of the track takes a free place of the collision pass, never the cartouche of a number (the ergonomist, 20 Dec 2026: painted over the strokes)
+    lab = c.js("() => { const S = window.__mp.S, hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; "
+               "return (S.trkLab || []).map(l => [l.text, (S.rwClear || []).some(b => hit(l.r, b))]) }")
+    c.eq(lab, [[word, False]], 'its label placed by the pass, clear of the runway numbers', what='label clear')
     # the arrow head WHOLE and clear of the cartouche of the number (the ergonomist, 18 Dec 2026: « le trait va jusqu'au seuil, sous le cartouche ; la pointe recule
     # le long du tracé, juste assez pour être entière et dégagée — une distance d'écran ») : the triangles of the frame, the black cartouches, the stroke of the track
     g = c.js(_K2007_HEAD)
@@ -20913,14 +20923,26 @@ _K2115_PAINT = """async (icao) => { const C = await import('/modules/maps/circui
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 20000, y: (48 - la) * 20000 }), icao, true);
   return { st: [...new Set(out.st.map(s => s.join(' ')))].sort(), dashes: [...new Set(out.dashes)], words: out.words.sort() } }"""
 # the strokes of the circuits as the Map draws them, through drawVfr (the aerodromes shown: vfrShown) — the thick ones (2.4 px), with LFXA pinned or not
-_K2115_SHOWN = """async ([pin, vrp]) => { const V = await import('/modules/maps/vfr.js'), L = await import('/modules/maps/layers.js'), S = window.__mp.S,
+_K2115_SHOWN = """async ([pin, layer, on]) => { const V = await import('/modules/maps/vfr.js'), L = await import('/modules/maps/layers.js'), S = window.__mp.S,
     cv = document.createElement('canvas'), keep = S.vfrPin;
-  L.setLayer('vrp', vrp); await new Promise(r => setTimeout(r, 300));
+  if (layer) { L.setLayer(layer, on); await new Promise(r => setTimeout(r, 300)) }
   if (!pin) S.vfrPin = null;
   cv.width = 800; cv.height = 600; const ctx = cv.getContext('2d'), st = ctx.stroke.bind(ctx); let n = 0;
   ctx.stroke = (...a) => (Math.abs(ctx.lineWidth - 2.4) < .01 && n++, st(...a));
   V.drawVfr(ctx, (la, lo) => ({ x: (lo + 1) * 1000, y: (47 - la) * 1000 }));
   S.vfrPin = keep; return n }"""
+# a full drawing of the Map, in the order of its calls: the strokes of the tracks (their widths and inks) and the words written; then the places the pass gave the
+# labels of the tracks (S.trkLab) and the cartouches of the runway numbers (S.rwClear)
+_K2115_ORDER = """async () => { const P = CanvasRenderingContext2D.prototype, inks = ['#111111', '#2e7d32', '#7b1fa2'];
+  if (!P.__k2115) { P.__k2115 = 1; const sk = P.stroke, ft = P.fillText;
+    P.stroke = function () { if (window.__k2115e && [2.4, 1.2].some(w => Math.abs(this.lineWidth - w) < .01) && inks.includes(String(this.strokeStyle).toLowerCase()))
+      window.__k2115e.push(['s']); return sk.apply(this, arguments) };
+    P.fillText = function (t) { window.__k2115e?.push(['t', String(t)]); return ft.apply(this, arguments) } }
+  window.__k2115e = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
+  const e = window.__k2115e, S = window.__mp.S; window.__k2115e = null;
+  const lab = (S.trkLab || []).map(l => ({ t: l.text, r: [l.r.x0, l.r.y0, l.r.x1, l.r.y1].map(v => Math.round(v)) }));
+  return { lastStroke: e.map(x => x[0]).lastIndexOf('s'), firstLabel: Math.min(...lab.map(l => e.findIndex(x => x[0] === 't' && x[1] === l.t))), lab,
+    rw: (S.rwClear || []).map(b => [b.x0, b.y0, b.x1, b.y1].map(v => Math.round(v))) } }"""
 _K2115_GEO = {'origin': 'manual', 'method': 'invented', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 600, 400],
               'corners': [[-0.78, 46.37], [-0.64, 46.37], [-0.64, 46.43], [-0.78, 46.43]]}
 
@@ -20971,15 +20993,25 @@ def k2115(c):
     c.eq(p['st'], ['#111111 2.4', '#2e7d32 2.4', '#7b1fa2 1.2'], 'the aeroplane and glider circuits thick black, the helicopter circuit thick green, the helicopter departure '
          'thin VIOLET (red before: hollow strokes 2.4 / 4.4, the departure green)', what='inks and widths')
     c.eq(p['dashes'], [''], 'every stroke solid: no dash (the dash says « variante » only, none read)', what='solid')
-    c.eq(p['words'], ['arrivée', 'arrivée · 1500 ft (1000)', 'départ · voilure tournante', 'planeur'], 'one label each, rôle · type · cote — the violet of the departure '
-         'no longer says the wing: « voilure tournante » is written; the glider written on its track (red before: « départ », no « planeur »)', what='labels')
+    c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
+    # the labels: one each, rôle · type · cote, placed by THE collision pass, painted over every stroke, never on another label nor on a runway number
+    o = c.js(_K2115_ORDER)
+    c.eq(sorted(l['t'] for l in o['lab']), ['arrivée', 'arrivée · 1500 ft (1000)', 'départ · voilure tournante', 'planeur'], 'one label each, rôle · type · cote — the '
+         'violet of the departure no longer says the wing: « voilure tournante » is written; the glider written on its track', what='labels')
+    c.ok(o['firstLabel'] > o['lastStroke'] >= 0, str([o['firstLabel'], o['lastStroke']]), 'the labels painted AFTER the last stroke of the tracks: no stroke crosses '
+         'a cote (the ergonomist, 20 Dec 2026; red before: painted with each track, under the sequences)', what='over the strokes')
+    hit = lambda a, b: a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+    rects = [l['r'] for l in o['lab']]
+    c.eq([[l['t'], b] for l in o['lab'] for b in o['rw'] + [m for m in rects if m is not l['r']] if hit(l['r'], b)], [],
+         'no label on a runway number nor on another label (red before: « départ · voilure tournante » under « 05 »)', what=str(o))
     # the tag says the state (A5)
     c.js(_DCT_HOOK)
     c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
     c.wait(1200)
     c.eq(sorted({t for t in c.js("() => window.__tx") if re.match(r'^(VAC|VFR), ', t)}), ['VFR, à vérifier'], 'the state in the tag of the aerodrome: « VFR, à vérifier »',
          what='tag')
-    # the legend (B): only what is on screen, in its order, at most seven lines
+    # the legend (B): only what is on screen, in its order, at most seven lines; the title of the card the same before and after (the ergonomist's question)
+    title = c.js("() => window.__mp.S.dtitleEl.textContent")
     c.tap('[data-mp="layers"]')
     c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
     c.wait(400)
@@ -20989,6 +21021,10 @@ def k2115(c):
         ['circuit', 'Tour de piste'], ['itinerary', 'Itinéraire VFR'], ['inks', 'Noir : avions ; vert : hélicoptères ; violet : départ'],
         ['types', 'Planeur : écrit sur le trait'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
          'five lines, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
+    dots = c.js("""() => [...window.__mp.S.layersEl.querySelectorAll('[data-lg=inks] canvas')].map(cv => { const g = cv.getContext('2d'), w = cv.width, h = cv.height,
+      d = g.getImageData(0, 0, w, h).data, at = (x, y) => d[(y * w + x) * 4 + 3] > 200; return [cv.style.width, at(w >> 1, h >> 1), at(w >> 1, 1), at(1, h >> 1)] })""")
+    c.eq(dots, [['12px', True, False, False]] * 3, 'the inks: three filled DOTS (inked in the middle, not at the edge of their square), not three bits of line read '
+         'as a dash (the ergonomist, 20 Dec 2026)', what='dots')
     c.eq([sw for _, _, sw in q['lines']], [[True], [True], [True, True, True], [], []], 'a swatch painted by the common painter for each mark drawn, three for the '
          'inks; none for the words and the state', what='swatches')
     c.js("() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.scrollIntoView({ block: 'center' }); return true }")
@@ -20996,6 +21032,8 @@ def k2115(c):
     c.shot(f'K2115_legende_{c.width}.png')
     c.tap('[data-mp="layers"]')
     c.wait(400)
+    c.eq([title, c.js("() => window.__mp.S.dtitleEl.textContent")], ['LFXA · Grand Terrain Inventé'] * 2, 'the card says the code and the name, before the layers and '
+         'when it comes back after them: the title cut on a passing state of its line is measured again at the next frame (red before: « LFXA » alone)', what='title')
     # the bare background, then the VAC and the VACH laid under the tracks
     c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
     c.wait(1200)
@@ -21011,14 +21049,16 @@ def k2115(c):
              "window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
         c.wait(1500)
         c.shot(f'K2115_{kind.lower()}_posee_{c.width}.png')
-    # the rule of the reporting points: outside the VFR view, the aerodrome pinned is shown — with the box « Points de report VFR » ticked its circuits are drawn;
-    # unticked, or not pinned (not shown), neither its points nor its circuits
+    # the rule of the reporting points: the same AERODROMES and the same default PER VIEW; each layer obeys its own box (the ergonomist, 20 Dec 2026)
     _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND, 'preset': 'auto'})
-    c.eq([c.js(_K2115_SHOWN, [True, True]) > 0, c.js(_K2115_SHOWN, [False, True]), c.js(_K2115_SHOWN, [True, False])], [True, 0, 0],
-         'IFR view: pinned and the box ticked, drawn with its points (red before: not drawn); not pinned, or the box unticked, neither', what='IFR view')
+    boxes = c.js("() => [window.__mp.S.profile?.elements?.vrpPoints, window.__mp.S.profile?.elements?.vfrCircuits]")
+    c.eq(boxes, [False, False], 'IFR view: « Tours de piste VFR » unticked by default, as « Points de report VFR » (red before: ticked everywhere)', what='IFR defaults')
+    c.eq([c.js(_K2115_SHOWN, [True, None, None]), c.js(_K2115_SHOWN, [True, 'circ', True]) > 0, c.js(_K2115_SHOWN, [False, 'circ', True])], [0, True, 0],
+         'IFR view: pinned, its box unticked by default: not drawn; ticked: drawn (red before: never outside the VFR view); not pinned (not shown): not drawn', what='IFR view')
     _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND})
-    c.eq([c.js(_K2115_SHOWN, [False, True]) > 0, c.js(_K2115_SHOWN, [True, False])], [True, 0], 'VFR view: the departure of the flight is shown even not pinned — its '
-         'circuits drawn, as its points; the box of the points unticked: neither (red before: the circuits alone)', what='VFR view')
+    c.eq([c.js(_K2115_SHOWN, [False, None, None]) > 0, c.js(_K2115_SHOWN, [False, 'vrp', False]) > 0, c.js(_K2115_SHOWN, [False, 'circ', False])], [True, True, 0],
+         'VFR view: the departure of the flight is shown even not pinned — its circuits drawn; the box of the points unticked: still drawn (each layer its own box); '
+         'its own box unticked: not drawn', what='VFR view')
     c.check_errors()
 
 

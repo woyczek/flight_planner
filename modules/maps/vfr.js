@@ -48,6 +48,7 @@ import {
 } from './coverage.js';
 import {
   drawCircuits,
+  askTraceLabels,
   drawHandArrows,
   handArrows,
   circuitVerdict,
@@ -60,7 +61,8 @@ import {
 import {
   paint,
   paintVertex,
-  traceSwatch
+  traceSwatch,
+  inkDot
 } from './lib/trace_paint.js'; // le trait des séquences : le peintre et sa table, jamais un style écrit ici
 import {
   hideTips,
@@ -754,6 +756,10 @@ function drawVfrAds(ctx, toC, ads) {
  *  du symbole couvrent les six premières : l'étiquette passe sous le nom) — et ne couvre jamais son nom ; sans place libre, elle est peinte à la première (un avertissement
  *  ne se tait pas). Le relais, 14 déc. 2026 : le mécanisme commun, jamais un décalage à la main. */
 export function vfrTags(ctx, toC, pl) {
+  // les étiquettes des tracés (l'ergonome, 20 déc. 2026 : « la cote doit se lire ») : demandées à la même passe, peintes après les traits (circuits.js paintTraceLabels) ;
+  // les places de ce tour seulement (la passe joue deux tours : celles du dernier restent)
+  S.trkLab = [];
+  for (const icao of vfrShown()) askTraceLabels(ctx, toC, icao, pl);
   for (const icao of vfrShown()) {
     const v = vfrOf(icao),
       tone = vacTone(icao, v, true),
@@ -811,8 +817,9 @@ export function circLegendSync() {
         kind: 'route',
         state: 'schema'
       }), tt(TX.lgVfr.route)],
+      // les encres : trois pastilles pleines, pas trois bouts de trait (l'ergonome, 20 déc. 2026 : côte à côte, ils se lisaient comme un tireté)
       inks.length && ['inks', inks.map(k => sw(`ink-${k}`, {
-        kind: 'route',
+        dot: true,
         aircraft: k === 'rotary' ? 'rotary' : 'fixed',
         phase: k === 'departure' ? 'departure' : null
       })).join(''), cap(inks.map(k => tt(TX.lgVfr.inks[k])).join(tt(TX.lgVfr.inkSep)))],
@@ -831,13 +838,17 @@ export function circLegendSync() {
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {
     const o = JSON.parse(cv.dataset.sw),
-      w = cv.dataset.swatch.startsWith('ink-') ? 16 : 28; // trois encres côte à côte tiennent dans la place d'un échantillon
+      w = o.dot ? 12 : 28; // trois pastilles côte à côte tiennent dans la place d'un échantillon
     cv.width = w * dpr;
     cv.height = h * dpr;
     cv.style.width = `${w}px`;
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    traceSwatch(ctx, 0, 0, w, h, null, {
+    if (o.dot) inkDot(ctx, w / 2, h / 2, 4.5, o, {
+      bg: S.theme?.bg,
+      dark: !!S.theme?.dark
+    });
+    else traceSwatch(ctx, 0, 0, w, h, null, {
       state: o.state || 'reviewed',
       kind: o.kind || 'circuit',
       aircraft: o.aircraft || 'fixed',

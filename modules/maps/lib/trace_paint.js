@@ -248,6 +248,88 @@ export function paint(ctx, toC, trace, {
   ctx.restore();
   return drawn;
 }
+/** L'étiquette d'un tracé de la Carte (l'ergonome, 20 déc. 2026 : « la cote doit se lire ») : ses places candidates, demandées à la passe de collision de la Carte
+ *  (jamais une seconde passe) — au-dessus puis au-dessous du milieu de la branche la plus longue, puis à son tiers et à ses deux tiers, puis de même sur les deux
+ *  branches suivantes. ctx mesure le texte (sa police posée ici). Rend { anchor, boxes } (rectangles en px avec cx, cy), ou null sans branche assez longue. */
+export const LABEL_FONT = '700 11px Arial,sans-serif';
+export function labelPlaces(ctx, toC, trace, text) {
+  if (!ctx || !text || !Array.isArray(trace?.segments)) return null;
+  const br = [];
+  for (const sg of trace.segments) {
+    const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+    for (let i = 1; i < q.length; i++) {
+      const len = Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y);
+      if (len > MIN_BRANCH) br.push({
+        a: q[i - 1],
+        b: q[i],
+        len
+      });
+    }
+  }
+  if (!br.length) return null;
+  br.sort((u, v) => v.len - u.len);
+  ctx.save();
+  ctx.font = LABEL_FONT;
+  const w = Math.ceil(ctx.measureText(text).width) + 6,
+    h = 15;
+  ctx.restore();
+  const boxes = [];
+  for (const {
+      a,
+      b
+    }
+    of br.slice(0, 3))
+    for (const t of [.5, 1 / 3, 2 / 3]) {
+      const x = a.x + (b.x - a.x) * t,
+        y = a.y + (b.y - a.y) * t;
+      for (const cy of [y - 11, y + 11]) boxes.push({
+        x0: x - w / 2,
+        x1: x + w / 2,
+        y0: cy - h / 2,
+        y1: cy + h / 2,
+        cx: x,
+        cy
+      });
+    }
+  const m = br[0];
+  return {
+    anchor: {
+      x: (m.a.x + m.b.x) / 2,
+      y: (m.a.y + m.b.y) / 2
+    },
+    boxes
+  };
+}
+/** Peindre l'étiquette d'un tracé dans la place r que la passe lui a donnée, PAR-DESSUS les traits : un fond à la couleur de la carte (aucun trait ne la barre), le texte à
+ *  l'encre du tracé (traceInk). */
+export function paintLabel(ctx, r, text, trace, theme = {}) {
+  if (!ctx || !r || !text) return;
+  const cx = Number.isFinite(r.cx) ? r.cx : (r.x0 + r.x1) / 2,
+    cy = Number.isFinite(r.cy) ? r.cy : (r.y0 + r.y1) / 2;
+  ctx.save();
+  ctx.globalAlpha = .88;
+  ctx.fillStyle = theme.bg || '#ffffff';
+  ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+  ctx.globalAlpha = 1;
+  ctx.font = LABEL_FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = traceInk(trace, !!theme.dark);
+  ctx.fillText(text, cx, cy + .5);
+  ctx.restore();
+}
+/** La pastille d'une encre (la légende de la Carte, l'ergonome, 20 déc. 2026 : « c'est l'encre qui est la marque, pas le trait ») : un disque plein de rayon rad en
+ *  (x, y), à l'encre du tracé (traceInk : la famille, ou le violet du départ), cerné du fond. */
+export function inkDot(ctx, x, y, rad, trace, theme = {}) {
+  if (!ctx) return false;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.fillStyle = traceInk(trace, !!theme.dark);
+  ctx.fill();
+  ctx.restore();
+  return true;
+}
 /** La pastille de légende d'un style : un bout de tracé peint par paint lui-même dans le rectangle (x, y, w, h) du canevas — le motif, pas un carré de couleur.
  *  look : un nom de TRACE_LOOKS ; opts : { state, theme } comme paint, et { aircraft, kind, phase } du tracé montré (la légende de la Carte : épais, fin, noir, vert,
  *  violet). Rend vrai si quelque chose est peint. */

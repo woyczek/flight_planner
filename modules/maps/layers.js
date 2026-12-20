@@ -317,7 +317,9 @@ export function layerDefaults(B) {
     navaids: E('navaids'),
     fixes: E('airwaysLow') || E('airwaysHigh'),
     vrp: E('vrpPoints'),
-    circ: true, // « Tours de piste VFR » : cochée d'origine dans tous les modes, comme les points de report (les tours ne se dessinent qu'en vue VFR)
+    circ: E(
+      'vrpPoints'
+    ), // « Tours de piste VFR » : le défaut des points de report dans chaque vue (l'ergonome, 20 déc. 2026 ; cochée partout avant, décochée en IFR comme eux)
     obstacles: E('obstacles'),
     mora: E('mora'),
     cities: !!B.cities || E('agglos'),
