@@ -3641,6 +3641,7 @@ def k1810(c):
     import json
     import os
     import tempfile
+    import threading
     import time
     RJ, B, fn, check = _d5_modules()
     import launch as L
@@ -3661,7 +3662,7 @@ def k1810(c):
             self.match, self.left, self.waits, self.seen = match, times, [], 0
 
         def __enter__(self):
-            self.real_replace, self.real_sleep = os.replace, time.sleep
+            self.real_replace, self.real_sleep, self.tid = os.replace, time.sleep, threading.get_ident()
 
             def replace(a, b, *k, **kw):
                 if self.match(str(a)) and self.left > 0:
@@ -3670,7 +3671,7 @@ def k1810(c):
                     raise PermissionError(13, 'Permission denied (a handle is open)')
                 return self.real_replace(a, b, *k, **kw)
             os.replace = replace
-            time.sleep = lambda s: self.waits.append(s)
+            time.sleep = lambda s: self.waits.append(s) if threading.get_ident() == self.tid else self.real_sleep(s)      # the sleeps of THIS thread only: another thread of the worker that sleeps meanwhile is not a wait of the build
             return self
 
         def __exit__(self, *a):
@@ -34291,10 +34292,26 @@ def k1976(c):
     c.eq(r['together'], ['local:', 'page:LFXA', 'page:LFZZ'], 'five reads of one aerodrome and two of the state of the charts: one job each; another aerodrome has its own', what='together')
 
 
+_SIA_COPIES = [0]
+
+
 def _sia_module():
-    import importlib
+    """A PRIVATE copy of `tools/proc_sia.py`, loaded under a name of its own for each case: the cases of the reception patch its constants, its clock and its network, and a neighbour case of the same worker that leaves `proc_sia` patched
+    (K2146 and K2149 were red in a wide pass, green alone: `fetch` replaced by a neighbour answered 17 bytes) can no longer change what these cases read. The shared modules (`outbound`, `urllib`) are never patched: a case that needs another network replaces `S.outbound` on its OWN copy."""
+    import importlib.util
+    import sys
     _reader_modules()
-    return importlib.import_module('proc_sia')
+    _SIA_COPIES[0] += 1
+    name = f'proc_sia_copy_{_SIA_COPIES[0]}'
+    spec = importlib.util.spec_from_file_location(name, ROOT / 'tools' / 'proc_sia.py')
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return mod
 
 
 class _Reply:
@@ -34322,8 +34339,9 @@ class _Reply:
       'whether the server announces its length or not, with the closed cause `file-too-big` (a `ReceiveRefused`, an `OSError`), nothing truncated and nothing said that is a path or an address; a file AT the bound is taken', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
       rule="the ergonomist (20 Dec 2026): bound by file, by aerodrome, total time; over = refusal said by the cause, nothing cut in silence; Sécurisation sets the numbers; invented server")
 def k2146(c):
+    import types
     S = _sia_module()
-    old = (S.outbound.urlopen, S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX) if hasattr(S, 'RECEIVE_PAGE_MAX') else None
+    old = (S.outbound, S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX) if hasattr(S, 'RECEIVE_PAGE_MAX') else None
     c.ok(old is not None, 'proc_sia declares RECEIVE_PAGE_MAX and RECEIVE_PDF_MAX', 'the bounds of a received page and of a received PDF', what='declared')
     if old is None:
         return
@@ -34333,7 +34351,7 @@ def k2146(c):
         def urlopen(req, timeout=None, absent_ok=False):
             seen['reply'] = _Reply(body, announce)
             return seen['reply']
-        S.outbound.urlopen = urlopen
+        S.outbound = types.SimpleNamespace(urlopen=urlopen)      # on the private copy only
     try:
         S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX = 100, 1000
         url = 'https://example.org/AIRAC-2026-11-26/html/eAIP/'
@@ -34352,7 +34370,7 @@ def k2146(c):
         c.eq(got('Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf', b'x' * 1000), 1000, 'a PDF has its own, larger bound: AT it, taken', what='pdf at bound')
         c.eq(got('Cartes/LFZZ/AD_2_LFZZ_DATA_01.pdf', b'x' * 1001, announce=False), ('ReceiveRefused', 'file-too-big', False), 'a PDF over it is refused', what='pdf over')
     finally:
-        S.outbound.urlopen, S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX = old
+        S.outbound, S.RECEIVE_PAGE_MAX, S.RECEIVE_PDF_MAX = old
 
 
 @case('K2147', 'The reception for ONE aerodrome has a bound of its own (the ergonomist, 20 Dec 2026, numbers by Sécurisation): files asked, bytes received, total time (`Reception`, in `read_aerodrome` and `download_aerodrome`); over any of them: a refusal with a closed cause — `too-many-files`, `terrain-too-big`, `too-long` — '
@@ -34446,11 +34464,12 @@ def k2148(c):
       'with the closed cause `too-long`, nothing returned, nothing written; a file that arrives within the deadline is taken; the clock is injected (no real waiting) — the condition that holds BEFORE the opening of a card reads the procedures without a gesture', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
       rule="Sécurisation (20 Dec 2026, reading e5b3ccb493): a read started without the pilot looking must not hold the heavy channel; invented slow server, injected clock, no real network")
 def k2149(c):
+    import types
     S = _sia_module()
     c.ok(hasattr(S, 'RECEIVE_FILE_SECONDS'), 'proc_sia declares RECEIVE_FILE_SECONDS', 'the deadline of one file', what='declared')
     if not hasattr(S, 'RECEIVE_FILE_SECONDS'):
         return
-    keep = (S.outbound.urlopen, S.time_now, S.RECEIVE_FILE_SECONDS)
+    keep = (S.outbound, S.time_now, S.RECEIVE_FILE_SECONDS)
     clock = {'t': 0.0}
 
     def serve(body, per_piece, announce=False):
@@ -34461,7 +34480,7 @@ def k2149(c):
 
         def urlopen(req, timeout=None, absent_ok=False):
             return Slow(body, announce)
-        S.outbound.urlopen = urlopen
+        S.outbound = types.SimpleNamespace(urlopen=urlopen)
 
     def got(body, per_piece):
         clock['t'] = 0.0
@@ -34479,7 +34498,7 @@ def k2149(c):
         c.eq(got(b'x' * piece, 59.0), piece, 'a connection that answers within its own deadline of 60 s and ends in time is taken', what='one piece')
         c.eq(got(b'x' * (piece * 100), 59.0), ('ReceiveRefused', 'too-long', 177.0), 'a server that gives a piece every 59 s is stopped at the third piece — 120 s after the request, not after hours', what='drip')
     finally:
-        S.outbound.urlopen, S.time_now, S.RECEIVE_FILE_SECONDS = keep
+        S.outbound, S.time_now, S.RECEIVE_FILE_SECONDS = keep
 
 
 @case('K2160', 'A read of the procedures that the page starts WITHOUT a gesture (`auto`, the opening of a card: the user, 20 Dec 2026) is allowed by the launcher under the conditions of the verb (`tools/regen/proc.py auto_allowed(data, icao, cycle)`, all in memory, strict boolean): a terrain of the SIA only (never EAD, never a code of another State, never a code out of form), '
