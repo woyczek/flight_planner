@@ -11765,6 +11765,7 @@ def k2178(c):
         finally:
             CL.hold = hold_real
         c.eq((answer, len(merged or [])), (None, n), 'the pass of the bound number of charts is written', what='written')
+        # the bound is LOCK_WAIT_S, not a third of it: the worst case (measured 2.89 s on 22 MB) only has to never turn a writer that comes in into `busy`; the ordinary case, the one the pilot lives, is K2177 (0.12 s, a third)
         c.ok(spans and max(spans) <= CL.LOCK_WAIT_S, f'{max(spans or [0.0]):.2f} s, file of {size} bytes', 'the worst case holds the lock at most as long as the wait of a writer that comes in', what='worst')
     finally:
         d.close()
