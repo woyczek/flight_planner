@@ -161,7 +161,8 @@
   // Deux tracés placés sont le MÊME dessin quand leur distance moyenne est sous la borne DANS LES DEUX SENS : la même étendue, un tracé partiel n'est pas un jumeau.
   // La borne est la SOMME des écarts de calage des deux cartes (en mètres, sans facteur : chaque carte place un point à son écart près, deux placements du même point diffèrent
   // au plus de la somme des deux), tenue entre RECALL_MIN_M et RECALL_MAX_M. Le plancher porte ce que l'écart ne mesure pas : il dit l'ajustement du quadrillage, pas l'erreur de
-  // placement du dessin, et deux placements du même dessin diffèrent bien plus que cet écart. Le plafond sépare deux dessins.
+  // placement du dessin, et deux placements du même dessin diffèrent bien plus que cet écart. PROVISOIRE, sans raison mesurée : 60 m n'est pas une mesure, et en
+  // attendant la règle de l'ergonome (la précision du dessin, pas des mètres) des doubles restent servis. Le plafond sépare deux dessins.
   const coincide = (t, o, v, ov) => {
     const lat = t.segments[0][0][1],
       bound = Math.min(RECALL_MAX_M, Math.max(RECALL_MIN_M, slackM(o.g) + slackM(ov.g))),
