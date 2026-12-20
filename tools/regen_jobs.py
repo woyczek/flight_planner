@@ -1018,6 +1018,12 @@ class Jobs:
         with self.lock:
             self.held = ''
 
+    @staticmethod
+    def _auto(j):
+        """`auto: True` pour la page qui suit ce travail, seulement s'il a été lancé sans geste (l'attribut vivant du travail) ; absent sinon, jamais `false`. Posé à la RÉPONSE, jamais dans `job.data` ni dans
+        `Job.view()` : `_save` écrit la vue du travail dans tools/.regen_last.json que `_load` relit comme un fichier hostile, le drapeau ne doit pas y entrer pour en ressortir comme une affirmation."""
+        return {'auto': True} if getattr(j, 'auto', False) is True else {}
+
     def view(self, id_=None):
         """Le travail id_ ({ ok: False, status: 410 } s'il n'est plus là) ; sans id_, le courant ou le dernier."""
         with self.lock:
@@ -1027,6 +1033,8 @@ class Jobs:
         v = j.view() if j else self.kept  # sans travail dans ce lancement : celui du précédent (« interrupted » s'il courait)
         if j and v and v.get('state') == 'running':
             v = {**v, **self.vitals(j)}      # SOG-0245 : le travail en cours dit s'il est vivant (seen, silent, alive, cancelling)
+        if j and v and v.get('id') == j.id:
+            v = {**v, **self._auto(j)}
         if id_:
             with self.lock:
                 r = self.reads.get(id_)
@@ -1034,9 +1042,9 @@ class Jobs:
                 r.polled = time.time()      # SOG-0432 : la page la suit encore
                 with self.lock:
                     c = self.ceded.get(id_)      # un travail cédé dont la place est reprise : sa vue ET où en est sa demande
-                return {**r.view(), **(self.vitals(r) if r.data['state'] == 'running' else {}), **(c or {})}
+                return {**r.view(), **(self.vitals(r) if r.data['state'] == 'running' else {}), **(c or {}), **self._auto(r)}
             if s and s.id == id_ and not (v and v.get('id') == id_):
-                return {**s.view(), **(self.vitals(s) if s.data['state'] == 'running' else {})}
+                return {**s.view(), **(self.vitals(s) if s.data['state'] == 'running' else {}), **self._auto(s)}
             with self.lock:
                 c = self.ceded.get(id_)
             if c is not None:      # SOG-0841 (lot 2) : un travail cédé à un geste : la page qui le suivait lit où en est sa demande (en file, reprise comme tel travail, abandonnée), même quand d'autres travaux ont pris la place

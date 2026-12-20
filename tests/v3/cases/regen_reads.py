@@ -386,7 +386,8 @@ def k1470(c):
             gj.thread.join(5)
             c.eq((gj.data['state'], gj.data.get('yielded'), gj.data['result']), ('cancelled', True, {'ok': False, 'reason': 'yielded'}),
                  'the reading ends « cancelled » + yielded, its result says yielded (neither « cancelled » nor an error)', what='yielded')
-            c.ok('auto' not in gj.view() and 'auto' not in gj.data['args'] and 'auto' not in jobs.view(jobs.cur.id), '', 'the flag is copied nowhere: not in the arguments, not in a view')
+            c.ok('auto' not in gj.view() and 'auto' not in gj.data['args'], '', 'the flag is copied nowhere: not in the arguments, not in the data of the job')
+            c.eq(jobs.view(jobs.cur.id).get('auto') is True, bool(jobs.cur.auto), 'the answer made for the page carries it, true only (K2213), from the live attribute', what='answer')
             jobs.cur.thread.join(5)
         finally:
             net.hold.set()
@@ -5395,3 +5396,46 @@ def k2211(c):
             c.eq([(e['key'], e['why'], e['tries']) for e in jobs.queue], [(('base', 'charts-build'), 'readers-changed', 0)], 'the next launch (the failure wrote nothing: the readers are still the old ones) queues the reading again', what='after the failure')
         finally:
             gate.set()
+
+@case('K2213', 'The answer made for the page about a job (regen/job?id=, Jobs.view) says `auto: true` for a job that the launcher started without a gesture of the pilot (the reading of the charts after an update), '
+      'and has no `auto` field for a gesture of the pilot or a read of a screen; the flag is put on the ANSWER only, from the live attribute of the job: not in `job.data`, not in `Job.view()`, so not in tools/.regen_last.json '
+      'nor in what a next launch reads back (`kept`), and an `auto` sent in the arguments does nothing.',
+      'K', static=True, tags=('launcher',),
+      rule='AeroDB and the ergonomist (21 Dec 2026): « une relecture automatique ne notifie JAMAIS » (lot Q3 of the charts read on a click: frame/lib/jobs_pill.js uses `auto` only to fall silent, never to allow or decide); '
+           'Sécurisation OUI with conditions (21 Dec 2026): closed field of the answer, true or absent, never written to disk and read back as a claim (the file is read as hostile)')
+def k2213(c):
+    from aero_charts import NATIVE_READ_PAGES
+    J, _ = _imports()
+    ok = lambda a: a if isinstance(a, dict) else None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        store = str(Path(td) / '.regen_last.json')
+        _stale_world(td, NATIVE_READ_PAGES, False)
+        J, jobs, clk, gate, runs = _charts_world(td, store=store)
+        jobs.registry.update({('base', 'status'): (lambda job, a, ctx: {'ok': True}, ok)})
+        try:
+            clk[0] = 6.0
+            c.ok(bool(jobs.resume_tick()), '', 'the launcher starts the reading by itself')
+            _until(c, lambda: runs and jobs.cur is not None and jobs.cur.data['state'] == 'running', 'the reading runs')
+            reading = jobs.cur
+            c.eq((jobs.view(reading.id).get('state'), jobs.view(reading.id).get('auto')), ('running', True), 'the answer about the automatic reading says auto: true', what='auto')
+            c.eq(('auto' in reading.data, 'auto' in reading.view()), (False, False), 'the flag is not in the data of the job nor in its own view', what='not in data')
+            r = jobs.start('base', 'status', {}, author='TST')
+            _until(c, lambda: jobs.view(r['job']).get('state') != 'running', 'the read answers')
+            c.eq('auto' in jobs.view(r['job']), False, 'the answer about a read of a screen has no auto field', what='read')
+            r = jobs.start('base', 'charts-build', {'kept': True, 'auto': True}, author='TST')
+            c.ok(r.get('ok') is not True, '', f'an `auto` sent in the arguments is not accepted ({r})')
+            gate.set()
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())
+            c.eq(jobs.view(reading.id).get('auto'), True, 'the automatic one keeps it once ended (the page reads its end by id)', what='ended')
+            saved = Path(store).read_text(encoding='utf-8')
+            c.eq('"auto"' in saved, False, 'the file of the last job does not carry it', what='file')
+            later = J.Jobs(jobs.registry, ctx=jobs.ctx, store=store, auto_resume=False)
+            k = later.view()['job']
+            c.eq((k.get('id') == reading.id, 'auto' in k, 'auto' in later.view(reading.id)), (True, False, False), 'a next launch reads the job back without the flag (kept)', what='kept')
+            r = jobs.start('base', 'charts-build', {}, author='TST')
+            c.eq(r.get('ok'), True, f'a gesture of the pilot starts a reading ({r})', what='gesture')
+            _ended(jobs.cur)
+            c.eq('auto' in jobs.view(r['job']), False, 'the answer about a reading started by a gesture has no auto field', what='gesture view')
+        finally:
+            gate.set()
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())
