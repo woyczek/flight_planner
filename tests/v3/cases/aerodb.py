@@ -4834,8 +4834,8 @@ def k1709(c):
         first = K.add(str(data), reader, lambda vacs, cancelled: ({}, []))
         read = lambda: A.parse((data / 'local/charts/pages.json').read_bytes())['pages']
         before = read()
-        c.eq([first, [(e['title'], e['cycle']) for e in before], K.unread(str(data))], [{'ok': True, 'added': 1, 'failed': 1}, [('AD-2.LFZZ', '2026-11-26')], []],
-             'the chart read enters the chart file; the PDF no reader takes is noted and is not « unread » any more: a later click asks nothing again', what='failed read noted')
+        c.eq([first, [(e['title'], e['cycle']) for e in before], K.unread(str(data))], [{'ok': True, 'added': 1, 'failed': 1, 'reason': 'unreadable'}, [('AD-2.LFZZ', '2026-11-26')], []],
+             'the chart read enters the chart file; the PDF no reader takes is noted (and a failure with no code from the readers says `unreadable`: it always has a closed word) and is not « unread » any more: a later click asks nothing again', what='failed read noted')
         post(two)
         idle()
         asked.clear()
@@ -33380,7 +33380,7 @@ def k1876(c):
         L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {good: {'pages': 1, 'boxes': {}, 'native': {}}}})
         said = lambda: (lambda s: (s['onDisk'], s['read'], s['aerodromes'].get('LFZZ'), s['unreadable']))(K.state(str(data), day))
         well = lambda w: {'pages': {s: 1 for s in w}}      # the reader still reads the chart it read before
-        failed = lambda counts=(): K.note(str(data), {bad: 'x'}, {'pages': {}, 'counts': list(counts)}, well)
+        failed = lambda counts=(): K.note(str(data), {bad: str(data / 'local' / rels[1])}, {'pages': {}, 'counts': list(counts)}, well)      # the original is there: one that is gone is no failure
         failed()
         c.eq(said(), (2, 1, 'unread', {}), 'one failure: still to be read', what='once')
         c.eq(K.state(str(data), day)['unreadAt'], {'LFZZ': ['AD-2.LFZZ']}, 'and it is named, so that the card says which one (the other is read)', what='which one')
@@ -33395,7 +33395,7 @@ def k1876(c):
                 return False
         got = B.read(Job(), {'action': 'local'}, {'data': str(data)})
         c.eq((got.get('unreadable'), got.get('vac') <= got.get('onDisk')), ({'LFZZ': ['AD-2.LFZZ']}, True), 'the answer of the launcher carries it, and stays one the page accepts', what='verb')
-        K.note(str(data), {bad: 'x'}, {'pages': {bad: 1}, 'counts': []})
+        K.note(str(data), {bad: str(data / 'local' / rels[1])}, {'pages': {bad: 1}, 'counts': []})
         c.eq(said(), (2, 1, 'unread', {}), 'read at last: forgotten', what='read')
         failed()
         failed()
@@ -33456,7 +33456,7 @@ def k1878(c):
         K._save(str(data), list(rels), {})
         _rows, files = L.scan(str(data), day, L.read_manifest(str(data)), A.Counts())
         good, b1, b2 = (files[r]['sha256'] for r in rels)
-        two = {b1: 'x', b2: 'y'}
+        two = {b1: str(data / 'local' / rels[1]), b2: str(data / 'local' / rels[2])}      # the originals are there: one that is gone is no failure
         none = {'pages': {}, 'counts': [('native', 'native-unreadable', 2)]}
         asked = []
 
@@ -33468,14 +33468,14 @@ def k1878(c):
         c.eq((K.fails(str(data)), asked), ({}, []), 'nothing read yet by these readers: no witness, nothing counted', what='no witness')
         L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {good: {'pages': 1, 'boxes': {}, 'native': {}}}})
         K.note(str(data), two, none, broken)
-        K.note(str(data), {b1: 'x'}, none, broken)
+        K.note(str(data), {b1: two[b1]}, none, broken)
         c.eq((K.fails(str(data)), asked), ({}, [[good], [good]]), 'the chart read before is not read either: the station is broken, not the PDFs (one PDF or several)', what='broken station')
         K.note(str(data), two, none, None)
         K.note(str(data), two, none, lambda w: (_ for _ in ()).throw(OSError('disk')))
         c.eq(K.fails(str(data)), {}, 'no way to prove it, or the proof raises: nothing', what='no proof')
         K.note(str(data), two, {'pages': {b1: 1}, 'counts': []}, broken)
         c.eq(K.fails(str(data)), {b2: 1}, 'one PDF of the pass read: the other one is at fault, no witness asked', what='partial')
-        K.note(str(data), {b2: 'y'}, none, lambda w: {'pages': {s: 1 for s in w}})
+        K.note(str(data), {b2: two[b2]}, none, lambda w: {'pages': {s: 1 for s in w}})
         c.eq(K.fails(str(data)), {b2: 2}, 'the witness is read: a lone broken chart is still counted, and leaves the count at the second fault', what='lone broken')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -483,6 +483,7 @@ RULES = [
     ('modules/maps/circuits.js', ['K2181', 'K2182'], 'A track found is drawn by the nature AeroDB serves: a circuit thick under the circuits box, an itinerary thin under the points box, a nature not told never thick'),
     ('frame/aerodb/chart_candidates.js', ['K2183'], 'The same itinerary read on the VAC and on the VACH is served once: the twin of the VACH (no hand, no runway, same extent under the bound of the recall) is not served'),
     ('frame/aerodb/chart_state.js', ['K2189'], 'approachSummary takes the list of chartOnly the caller has just read: one question to the charts per display'),
+    ('tools/chart_keep.py', ['K2206'], 'A failed reading carries a closed reason written WITH the failure (first step that blocked, default `unreadable`), kept on the disk; an old failure with no reason is read once more; a reading too long, a vanished original, a pass that did not reach the PDF are no failure'),
     ('tools/charts_queue.py', ['K2201'], 'A page set aside or read with no calage keeps the box of its page, the closed cause `no-frame` for a page read with no frame'),
     ('tools/charts_verdict.py', ['K2201'], 'The card that answers a verdict carries the frames of the file of local sources, like the queue'),
     ('frame/aerodb/chart_pages.js', ['K2204'], 'The detail of the address of a chart is composed here: `chart: false` only on the fallback'),

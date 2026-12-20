@@ -54,8 +54,14 @@ _STATE = threading.Lock()
 _QUEUE = {'thread': None, 'again': False}
 _LAST = {}      # why the last read of the clicks did not read: { 'cause': 'no-library' }, kept in memory only (a restart forgets it: the charts then say `unread`, and opening one reads it)
 REASONS = ('unreadable', 'timeout', 'output', 'path', 'unknown')      # frame/lib/pdf_cause.js REASONS
-REASON_OF = {'native-unreadable': 'unreadable', 'auto-unreadable': 'unreadable', 'auto-invalid': 'output', 'original-mismatch': 'path', 'source-too-large': 'path'}      # the codes the readers count -> a closed reason of frame/lib/pdf_cause.js
-_REASON = {}      # { sha256: reason }: why the last read of this PDF failed, when the readers said it with one code; memory only
+# The codes the readers count -> a closed reason of frame/lib/pdf_cause.js. NOT here, on purpose (the ergonomist, 20 Dec 2026): `original-mismatch` (the original is gone or changed between the listing and the reading: nothing is
+# written down against the PDF, at the next listing the chart is not there any more) and `source-too-large` (the pass did not reach the PDF: it stays « not read yet », taken again), `source-unreadable` (a fault of the workstation, not of a chart).
+REASON_OF = {'native-unreadable': 'unreadable', 'native-timeout': 'timeout', 'auto-unreadable': 'unreadable', 'auto-timeout': 'timeout', 'auto-invalid': 'output'}
+# The order of the steps of a pass that can block a chart: when the readers say several codes, the reason is that of the FIRST in this order (a rule, not a choice; the ergonomist, 20 Dec 2026); a pass that fails a
+# PDF and says NO code (the child was killed, the memory ran out) is `DEFAULT_REASON`: a failure always carries a closed word, never none.
+ORDER = ('native-unreadable', 'native-timeout', 'auto-unreadable', 'auto-timeout', 'auto-invalid')
+DEFAULT_REASON = 'unreadable'
+AGAIN = ('timeout',)      # the reasons that pass: a reading too LONG is taken again, never written down against the PDF (a loaded workstation must not accuse a chart); a PDF unreadable is written down
 _WANT = set()      # the charts opened since the launcher started, whose reads of older readers are to be read again: a click asks for ITS chart, never for the others (a chart read by older readers waits to be opened again)
 
 
@@ -112,6 +118,26 @@ def _doc(data):
     files, said = doc.get('files') or [], doc.get('failed')
     failed = {k: v for k, v in list(said.items())[:L.MAX_OPENED] if A.SHA.fullmatch(k) and isinstance(v, str) and len(v) <= 128} if isinstance(said, dict) else {}
     return {r for r in files[:L.MAX_OPENED] if isinstance(r, str) and L.REL.fullmatch(r)}, failed
+
+
+def reason_in(counts):
+    """The closed reason of a pass, from the codes that its readers counted [(source, code, n)]: the one of the FIRST code of ORDER that is there; DEFAULT_REASON when there is none (a failure always has a word)."""
+    codes = {code for _source, code, _n in (counts or ())}
+    return next((REASON_OF[code] for code in ORDER if code in codes), DEFAULT_REASON)
+
+
+def marked(tool, reason):
+    """What the list of the clicks keeps for a PDF that failed: the readers' print AND the closed reason, ONE value: the failure and its reason live and die together (the ergonomist, 20 Dec 2026)."""
+    return f'{tool}/{reason}'
+
+
+def failure_reason(failed, sha, tool):
+    """The closed reason of the failure of `sha` in the list of the clicks, for THESE readers; None when it did not fail, failed for other readers, or was written down by a launcher that kept no reason (an old
+    format is « not tried yet »: the chart is read once more, never « unknown reason »)."""
+    value = failed.get(sha)
+    if isinstance(value, str) and value.startswith(tool + '/') and value[len(tool) + 1:] in REASONS:
+        return value[len(tool) + 1:]
+    return None
 
 
 def _write(data, parts, doc, bound):
@@ -400,7 +426,7 @@ def unread(data, today=None):
             good = f['sha256'] not in orphans
         if r is not None and not good and rel not in _WANT:      # read by older readers: served as it is, read again when it is opened again (`after`)
             continue
-        if not (f and (failed.get(f['sha256']) == tool or good)):
+        if not (f and (failure_reason(failed, f['sha256'], tool) is not None or good)):
             out.append(rel)
     return out
 
@@ -545,7 +571,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
         return {'ok': False, 'reason': note['why'] or 'chart-file-kept', 'kept': len(done), **({'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if note['why'] == 'aside-full' else {})}
     if stopped:
         return {'ok': False, 'cancelled': True}
-    failed = [s for s in paths if s not in read]
+    failed = [s for s in paths if s not in read and os.path.lexists(paths[s])]      # an original that is gone (removed during the pass) is no failure: the next listing has not the chart any more
     if unable and failed and not done:      # nothing could be read: said, never a mute « ok »; nothing is noted against the PDF
         _LAST['cause'] = 'no-library'
         return {'ok': False, 'reason': 'read-failed', 'cause': 'no-library'}
@@ -554,20 +580,17 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
         _LAST['cause'] = 'no-library'
     elif done:
         _LAST.clear()
+    reason = reason_in(got.get('counts'))      # ONE closed word for the pass (the first step that blocked, in the order of ORDER): every failure carries one, never none
+    if {code for _source, code, _n in (got.get('counts') or ())} & {'source-too-large', 'source-unreadable'}:
+        failed = []      # a pass that did not reach the PDF, or whose folder failed, accuses no chart and says nothing of any: the chart stays « not read yet » and the next pass takes it
     if failed and not unable:      # a missing library is not the fault of the PDF
-        reasons = {REASON_OF[code] for _source, code, _n in (got.get('counts') or ()) if code in REASON_OF}
-        for s in failed:
-            if len(reasons) == 1:
-                _REASON[s] = next(iter(reasons))      # one code for the whole pass: the reason of each failed PDF; several codes: none is said (the screen says « unknown reason »)
-            else:
-                _REASON.pop(s, None)
-        if len(_REASON) > MAX_FAILS:
-            _REASON.clear()
-        with _LOCK:
-            opened, said = _doc(data)
-            if opened is not None:
-                _save(data, opened, {**said, **{s: tool for s in failed}})
-    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': _REASON[failed[0]]} if failed and failed[0] in _REASON else {}), **({'aside': note['aside']} if note['aside'] else {})}      # `aside`: the files put aside by this job (closed names), said once by the frame
+        noted = failed if reason not in AGAIN else []      # written down against a PDF: not a reading too long (taken again)
+        if noted:
+            with _LOCK:
+                opened, said = _doc(data)
+                if opened is not None:
+                    _save(data, opened, dict(list({**said, **{s: marked(tool, reason) for s in noted}}.items())[-MAX_FAILS:]))
+    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': reason} if failed else {}), **({'aside': note['aside']} if note['aside'] else {})}      # `aside`: the files put aside by this job (closed names), said once by the frame
 
 
 def _forgive(data, shas):
@@ -576,14 +599,12 @@ def _forgive(data, shas):
     if not shas:
         return
     with _LOCK:
-        known = fails(data)
+        known, why = _fails_doc(data)
         if shas & set(known):
-            _write(data, FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {k: v for k, v in known.items() if k not in shas}}, MAX_FAILS_BYTES)
+            _write_fails(data, {k: v for k, v in known.items() if k not in shas}, {k: v for k, v in why.items() if k not in shas})
         opened, said = _doc(data)
         if opened is not None and shas & set(said):
             _save(data, opened, {k: v for k, v in said.items() if k not in shas})
-    for sha in shas:
-        _REASON.pop(sha, None)
 
 
 def _append(data, rows, read, got, counts, now, new_files, replace=frozenset(), note=None):
@@ -672,19 +693,40 @@ def _append(data, rows, read, got, counts, now, new_files, replace=frozenset(), 
         _drop(temp)
 
 
-def fails(data):
-    """{ sha256: n } of the PDFs that the CURRENT readers could not take; {} for another fingerprint of the readers or a file that is not exactly this one."""
+def _fails_doc(data):
+    """({ sha256: n }, { sha256: reason }) of the file of the failures, every key validated; ({}, {}) for another fingerprint of the readers or a file that is not exactly this one. A count with no reason beside it
+    is kept here (so that it is rewritten), and left out by `fails`."""
     path = os.path.join(os.path.realpath(data), *FAILS)
     if not A._chain_ok(data, FAILS[:-1]) or A._lstat_file(path, MAX_FAILS_BYTES) is None:
-        return {}
+        return {}, {}
     try:
         doc, why = safe_json.loads(A._read_file(path, MAX_FAILS_BYTES).decode('utf-8', 'replace'))
     except OSError:
-        return {}
-    said = None if why or not isinstance(doc, dict) or doc.get('schema') != 1 or doc.get('tool') != L.tool_print() else doc.get('failed')
-    if not isinstance(said, dict):
-        return {}
-    return {s: n for s, n in list(said.items())[:MAX_FAILS] if A.SHA.fullmatch(s) and type(n) is int and 1 <= n <= STRIKES}
+        return {}, {}
+    told = None if why or not isinstance(doc, dict) or doc.get('schema') != 1 or doc.get('tool') != L.tool_print() else doc.get('failed')
+    if not isinstance(told, dict):
+        return {}, {}
+    counts = {s: n for s, n in list(told.items())[:MAX_FAILS] if A.SHA.fullmatch(s) and type(n) is int and 1 <= n <= STRIKES}
+    why = doc.get('reasons') if isinstance(doc.get('reasons'), dict) else {}
+    return counts, {s: r for s, r in why.items() if s in counts and r in REASONS}
+
+
+def fails(data):
+    """{ sha256: n } of the PDFs that the CURRENT readers could not take, each WITH its reason (the failure and its reason live and die together); {} for another fingerprint of the readers or a file that is not
+    exactly this one. A failure written down without a reason (the old format) is « not tried yet »: it is not here, the chart is read once more (the ergonomist, 20 Dec 2026)."""
+    counts, why = _fails_doc(data)
+    return {s: n for s, n in counts.items() if s in why}
+
+
+def fail_reasons(data):
+    """{ sha256: reason } of the failures of `fails`: a closed word of frame/lib/pdf_cause.js, never a text of a reader."""
+    return _fails_doc(data)[1]
+
+
+def _write_fails(data, counts, why):
+    """The file of the failures, from `counts` and `why` (the last MAX_FAILS; the reasons of those only: past the bound both are forgotten, the chart is tried again at its next request)."""
+    kept = dict(list(counts.items())[-MAX_FAILS:])
+    _write(data, FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': kept, 'reasons': {s: r for s, r in why.items() if s in kept}}, MAX_FAILS_BYTES)
 
 
 def _witness(data, originals):
@@ -713,16 +755,23 @@ def note(data, originals, got, again=None):
                 return
         except Exception:  # noqa: BLE001  (no proof that the reader works: nothing is counted)
             return
+    reason = reason_in(got.get('counts'))
+    gone = {s for s in originals if not os.path.lexists(originals[s])}      # an original that is gone is no failure of its chart: nothing is written down, the next listing has not the chart any more
+    skipped = {code for _source, code, _n in got.get('counts', ())} & {'source-too-large', 'source-unreadable'}      # the pass did not reach the PDF, or the folder is the fault: no chart is accused
     with _LOCK:
-        known = fails(data)
-        new = dict(known)
+        known, why = _fails_doc(data)
+        new, told = dict(known), dict(why)
         for sha in sorted(originals)[:MAX_FAILS]:
             if sha in read:
                 new.pop(sha, None)
+                told.pop(sha, None)
+            elif sha in gone or skipped or reason in AGAIN:      # taken again: a reading too long, or a pass that did not reach the PDF, writes nothing down against it
+                continue
             else:
-                new[sha] = min(new.get(sha, 0) + 1, STRIKES)
-        if new != known:
-            _write(data, FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': dict(list(new.items())[-MAX_FAILS:])}, MAX_FAILS_BYTES)
+                new[sha] = min(new.get(sha, 0) + 1 if sha in told else 1, STRIKES)      # a failure of an old format (no reason) starts again: « not tried yet »
+                told[sha] = reason
+        if (new, told) != (known, why):
+            _write_fails(data, new, told)
 
 
 def unread_files(data, today):
@@ -730,6 +779,7 @@ def unread_files(data, today):
     `why`, a closed list: `reading` (a read of the clicks is queued or under way), `no-library` (the last read found no PDF library), `failed` (the same PDF failed STRIKES times), `unread` (a file that came another
     way than a click, or whose failure was forgotten at the restart). A chart read by older readers is NOT here: it is read and served, counted `stale`, and read again when it is opened again. No path, no file name."""
     man, root = L.read_manifest(data), os.path.realpath(data)
+    told = fail_reasons(data)
     gone = {s for s, n in fails(data).items() if n >= STRIKES}
     waiting = _QUEUE['thread'] is not None
     wanted = set(unread(data, today)) if waiting else set()
@@ -745,8 +795,8 @@ def unread_files(data, today):
             cut += 1
             continue
         line = {'icao': icao, 'kind': kind, 'cycle': rel.split('/')[1], 'why': why}
-        if why == 'failed' and _REASON.get(f['sha256']) in REASONS:
-            line['reason'] = _REASON[f['sha256']]      # a closed word of frame/lib/pdf_cause.js, never a text of a reader
+        if why == 'failed' and told.get(f['sha256']) in REASONS:
+            line['reason'] = told[f['sha256']]      # a closed word of frame/lib/pdf_cause.js, never a text of a reader, written with the failure
         out.append(line)
     return out, cut
 

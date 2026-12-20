@@ -10450,7 +10450,7 @@ def k1989(c):
         K._LAST['cause'] = 'no-library'
         c.eq(lines(), [('IAC', 'no-library'), ('SID', 'no-library'), ('VAC', 'no-library')], 'the last read found no PDF library: the charts say it (kept in memory only)', what='no-library')
         K._LAST.clear()
-        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {h['AD-2.LFZZ.pdf']: K.STRIKES}}, K.MAX_FAILS_BYTES)
+        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {h['AD-2.LFZZ.pdf']: K.STRIKES}, 'reasons': {h['AD-2.LFZZ.pdf']: 'unreadable'}}, K.MAX_FAILS_BYTES)
         man = {'schema': 1, 'tool': L.tool_print(), 'files': {}, 'read': {}}
         c.eq(lines(), [('IAC', 'unread'), ('SID', 'unread'), ('VAC', 'unread')], 'a failure noted for a file that the manifest does not know is not applied to another file', what='failed unknown')
         A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o if s != h['AD-2.LFZZ.pdf']}, 'geometry': {}, 'counts': []}, auto=lambda o, cancelled: ({}, []))
@@ -10644,7 +10644,6 @@ def k2019(c):
     L = _local()
     V = _vac_child()
     K._LAST.clear()
-    K._REASON.clear()
     K._QUEUE['thread'] = None
     d = Data()
     web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
@@ -10705,11 +10704,11 @@ def k2019(c):
         K._QUEUE['thread'] = None
         for _ in range(K.STRIKES):
             K.add(d.root, reader, auto, again=sha)
-            K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {sha: min(K.STRIKES, len(asked))}}, K.MAX_FAILS_BYTES)
+            K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {sha: min(K.STRIKES, len(asked))}, 'reasons': {sha: 'unreadable'}}, K.MAX_FAILS_BYTES)
         got = K.add(d.root, reader, auto, again=sha)
         c.eq((got['ok'], got['failed'], got.get('reason')), (True, 1, 'unreadable'), 'a chart that fails says its reason in the answer: a closed word of pdf_cause.js', what='reason')
         line = [x for x in K.state(d.root, '2026-12-14')['unread'] if x['kind'] == 'VAC']
-        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {sha: K.STRIKES}}, K.MAX_FAILS_BYTES)
+        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {sha: K.STRIKES}, 'reasons': {sha: 'unreadable'}}, K.MAX_FAILS_BYTES)
         K._save(d.root, {'vac/2026-11-26/AD-2.LFXB.pdf'}, {})
         man = L.read_manifest(d.root)
         man['read'].pop(sha)
@@ -11299,7 +11298,7 @@ def k2145(c):
             return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {}, 'counts': []}
         auto = lambda o, cancelled: ({}, [])
         A.build(d.root, reader=lambda o, cancelled: {'native': {}, 'pages': {s: 1 for s in o if s != vac}, 'geometry': {}, 'counts': []}, auto=auto)
-        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {vac: K.STRIKES}}, K.MAX_FAILS_BYTES)
+        K._write(d.root, K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {vac: K.STRIKES}, 'reasons': {vac: 'unreadable'}}, K.MAX_FAILS_BYTES)
         K._save(d.root, set(), {})
         c.eq(K.fails(d.root).get(vac), K.STRIKES, 'the premise: the chart failed STRIKES times with these readers', what='premise')
         got = K.add(d.root, reader, auto, again=vac, forgive=False)
@@ -12396,3 +12395,105 @@ def k2204(c):
     c.eq((r['unknown'], r['bad']['cycle'], r['bad']['outdated']), ({'url': 'https://x/a.pdf', 'cycle': None, 'outdated': False}, None, False), 'an unknown cycle, or one that is not a date: null, never outdated', what='cycle')
     c.eq((r['fallback'], r['stale']['chart'], r['stale']['outdated']), ({'url': 'https://x/d.pdf', 'cycle': '2026-11-26', 'outdated': False, 'chart': False}, False, True), 'the fallback says `chart: false` (red before: nothing said it)', what='fallback')
     c.eq(['chart' in x for x in r['odd']], [False] * 6, 'only the boolean `false` sets the field: any other value, absent included, is a chart', what='closed')
+
+
+@case('K2206', 'A failed reading always carries a closed reason, written WITH the failure, and not every failure is written down (the ergonomist, 20 Dec 2026, Q3 lines 3 to 5 and (a), (b)): the reason of a pass is that of the FIRST step that blocked, '
+      'in the order of the pass (a pass that says no code: `unreadable`); it is written beside the failure, in both lists, and read back with no memory of the launcher (a restart keeps it); a failure of the old format, without a reason, is '
+      '« not tried yet »: read once more, never « unknown reason »; a reading too long is taken again and written down against nothing; an original removed during the pass, or a pass that did not reach the PDF, accuse no chart; '
+      'past the bound the failure and its reason are forgotten together', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 20 Dec 2026 (Q3): lines 3, 4, 5 of the table; (a) the reason is written with the failure and read back; (b) the failure and its reason live and die together. Invented PDFs, stand-in readers')
+def k2206(c):
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_keep as K
+    day = '2026-12-17'
+    # the reason of a pass: the first step that blocked, in the order of the pass; no code: unreadable; every reason is of the closed list
+    code = lambda *cs: K.reason_in([('local', x, 1) for x in cs])  # noqa: E731
+    c.eq([code('auto-invalid', 'native-unreadable'), code('auto-invalid'), code('auto-timeout', 'auto-unreadable'), code('native-timeout', 'auto-invalid'), code(), code('original-mismatch', 'source-too-large')],
+         ['unreadable', 'output', 'unreadable', 'timeout', 'unreadable', 'unreadable'], 'several codes: the reason of the step that blocked FIRST (native, then automatic); none, or only codes that accuse no PDF: `unreadable` (red before: several codes said nothing)', what='order')
+    c.eq(sorted(set(K.REASON_OF.values()) - set(K.REASONS)), [], 'every reason a failure can carry is of the closed list of frame/lib/pdf_cause.js', what='closed')
+    tmp = Path(tempfile.mkdtemp(prefix='sog-k2206-'))
+    try:
+        data = tmp / 'data'
+        rels = ('eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf', 'vac/2026-11-26/AD-2.LFZY.pdf')
+        for rel in rels:
+            (data / 'local' / rel).parent.mkdir(parents=True, exist_ok=True)
+            (data / 'local' / rel).write_bytes(b'%PDF-1.4 ' + rel.encode())
+        K._save(str(data), list(rels), {})
+        _rows, files = L.scan(str(data), day, L.read_manifest(str(data)), A.Counts())
+        good, b1, b2 = (files[r]['sha256'] for r in rels)
+        L.write_manifest(str(data), {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {good: {'pages': 1, 'boxes': {}, 'native': {}}}})      # one chart is read: the witness that the readers work
+        path = {b1: str(data / 'local' / rels[1]), b2: str(data / 'local' / rels[2])}
+        none = lambda *cs: {'pages': {}, 'counts': [('native', x, 1) for x in cs]}  # noqa: E731
+        well = lambda w: {'pages': {s: 1 for s in w}}  # noqa: E731
+        # (a) the failures of two passes, with their reason, are on the disk: no memory is needed to read them back
+        K.note(str(data), {b1: path[b1]}, none('native-unreadable'), well)
+        K.note(str(data), {b1: path[b1]}, none('native-unreadable'), well)
+        doc = json.loads((data / 'local' / 'charts' / 'unread-failed.json').read_text(encoding='utf-8'))
+        c.eq((doc['failed'], doc['reasons']), ({b1: K.STRIKES}, {b1: 'unreadable'}), 'the file of the failures keeps the reason beside the count', what='written')
+        c.eq((K.fails(str(data)), K.fail_reasons(str(data))), ({b1: K.STRIKES}, {b1: 'unreadable'}), 'read back from the disk alone (red before: the reason was in the memory of the launcher)', what='read back')
+        line = [x for x in K.unread_files(str(data), day)[0] if x['why'] == 'failed']
+        c.eq([x.get('reason') for x in line], ['unreadable'], 'the line of the chart says its reason after a restart: no `unknown reason`', what='line')
+        # (a) an old format, a failure with no reason, is « not tried yet »: not in `fails`, the chart is read once more; the new failure writes the reason
+        K._write(str(data), K.FAILS, {'schema': 1, 'tool': L.tool_print(), 'failed': {b1: K.STRIKES}}, K.MAX_FAILS_BYTES)
+        c.eq((K.fails(str(data)), [x['why'] for x in K.unread_files(str(data), day)[0] if 'LFZZ' in x['icao']]), ({}, ['unread']), 'an old failure, without a reason: not tried yet (red before: failed, reason unknown)', what='old format')
+        K.note(str(data), {b1: path[b1]}, none('native-unreadable'), well)
+        c.eq((K.fails(str(data)), K.fail_reasons(str(data))), ({b1: 1}, {b1: 'unreadable'}), 'read once more: it starts again from one failure, WITH its reason', what='restart')
+        # a reading too long is taken again: nothing is written down against the PDF, whatever the pass counted before
+        K._forgive(str(data), {b1})
+        K.note(str(data), {b1: path[b1]}, none('native-timeout'), well)
+        c.eq((K.fails(str(data)), K.fail_reasons(str(data))), ({}, {}), 'a reading too long writes nothing down: taken again, a loaded workstation accuses no chart', what='timeout')
+        # an original removed during the pass, a pass that did not reach the PDF: no chart is accused
+        gone = str(data / 'local' / 'vac' / '2026-11-26' / 'removed.pdf')
+        K.note(str(data), {b1: gone}, none('original-mismatch'), well)
+        K.note(str(data), {b1: path[b1]}, none('source-too-large'), well)
+        K.note(str(data), {b1: path[b1]}, none('source-unreadable'), well)
+        c.eq((K.fails(str(data)), K.fail_reasons(str(data))), ({}, {}), 'an original that is gone, a pass that did not reach the PDF, a folder that failed: no failure, no `path`, no « unreadable PDF »', what='no accusation')
+        # (b) the failure and its reason are forgotten together: by a gesture, and past the bound
+        K.note(str(data), {b1: path[b1], b2: path[b2]}, none('native-unreadable'), well)
+        K._forgive(str(data), {b1})
+        c.eq((K.fails(str(data)), K.fail_reasons(str(data))), ({b2: 1}, {b2: 'unreadable'}), 'a gesture forgets the failure and its reason together', what='forgive')
+        bound, K.MAX_FAILS = K.MAX_FAILS, 1
+        try:
+            K.note(str(data), {b1: path[b1], b2: path[b2]}, none('native-unreadable'), well)
+        finally:
+            K.MAX_FAILS = bound
+        doc = json.loads((data / 'local' / 'charts' / 'unread-failed.json').read_text(encoding='utf-8'))      # the file itself, not what the reader keeps of it
+        c.eq((len(doc['failed']), set(doc['reasons']) <= set(doc['failed'])), (1, True), 'past the bound: the oldest failures are forgotten with their reasons, never a reason alone', what='bound')
+        # the reading of the clicks (`add`): the result and the list of the clicks, with the same rules; the failure of the list holds its reason in the same value
+        clicks = ('vac/2026-11-26/AD-2.LFZZ.pdf', 'vac/2026-11-26/AD-2.LFZY.pdf')
+
+        def reading(counts, remove=False):
+            K._save(str(data), list(clicks), {})
+            (data / 'local' / rels[0]).unlink(missing_ok=True)      # only the two charts of the clicks are on the disk
+            for rel in clicks:
+                (data / 'local' / rel).write_bytes(b'%PDF-1.4 ' + rel.encode())
+
+            def reader(originals, cancelled):
+                for p in originals.values() if remove else ():
+                    os.remove(p)
+                return {'pages': {}, 'native': {}, 'geometry': {}, 'counts': counts}
+            got = K.add(str(data), reader, lambda vacs, cancelled: ({}, []))
+            return got, K._doc(str(data))[1], len(K.unread(str(data), day))
+        tool = L.tool_print()
+        got, listed, left = reading([('native', 'native-unreadable', 1), ('local', 'auto-invalid', 1)])
+        c.eq((got['failed'], got['reason'], sorted(set(listed.values())), left), (2, 'unreadable', [K.marked(tool, 'unreadable')], 0), 'several codes: the reason of the first step, written in the list WITH the failure', what='add several')
+        got, listed, left = reading([])
+        c.eq((got['failed'], got['reason'], sorted(set(listed.values())), left), (2, 'unreadable', [K.marked(tool, 'unreadable')], 0), 'a failure that no reader explains carries the default word, never none (red before: no reason)', what='add no code')
+        c.eq([K.failure_reason({'a' * 64: tool}, 'a' * 64, tool), K.failure_reason({'a' * 64: K.marked(tool, 'output')}, 'a' * 64, tool), K.failure_reason({'a' * 64: K.marked('other', 'output')}, 'a' * 64, tool),
+              K.failure_reason({'a' * 64: tool + '/anything'}, 'a' * 64, tool)], [None, 'output', None, None], 'a value of the old format, of other readers or with a word outside the list says nothing: the chart is read again', what='value')
+        got, listed, left = reading([('native', 'native-timeout', 2)])
+        c.eq((got['failed'], got['reason'], listed, left), (2, 'timeout', {}, 2), 'a reading too long says its word and is written down against nothing: both charts stay to be read', what='add timeout')
+        got, listed, left = reading([('native', 'source-too-large', 1)])
+        c.eq((got, listed, left), ({'ok': True, 'added': 0, 'failed': 0}, {}, 2), 'a pass that did not reach the PDF: no failure, nothing said, the charts stay « not read yet »', what='add too large')
+        got, listed, left = reading([('native', 'original-mismatch', 2)], remove=True)
+        c.eq((got, listed), ({'ok': True, 'added': 0, 'failed': 0}, {}), 'originals removed during the pass: no failure, no « file refused », no « unreadable PDF »', what='add removed')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
