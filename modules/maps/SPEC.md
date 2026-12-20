@@ -161,7 +161,11 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     **no drawing code of the Map writes through `ctx.canvas`** (width, height, style, `getContext`), else the mute round would
     touch the real canvas; the day one needs to, the mute context exposes a canvas of its own (Securisation, audit line 110) —
     lists every request `pl.ask(req)` and every
-    symbol reservation `pl.add(rect, rank)`; the pass then places them in the order of `rankOf` (stable inside a rank: the order
+    symbol reservation `pl.add(rect, rank)` — first of all, **the buttons that float over the Map** (the right column of the frame's
+    overlay `.f-ov-btn`, the controls of the map library `.maplibregl-ctrl`, read from the page at each full drawing, `draw.js`
+    `controlBoxes`, 3 px of air), reserved by `keepOut` without a rank, so at the head of the list: no label of the Map is ever placed
+    under a button, it takes another free place or stays silent (the ergonomist, 20 Dec 2026, K2116; a button is fixed on the
+    screen, the pass is common to all the labels); the pass then places them in the order of `rankOf` (stable inside a rank: the order
     in which the layers asked), each taking its first free candidate or none; the painting round replays the drawing, each
     request finding its decision by layer, key and occurrence (a request the first round did not see, its code having taken
     another path, takes a place still free without moving anything). Rules of the pass:

@@ -472,6 +472,24 @@ const viewPlacer = (pl, mx, my) => !pl || !(mx || my) ? pl : {
   free: r => pl.free(moved(r, mx, my, -1)),
   take: r => pl.take(moved(r, mx, my, -1))
 };
+/** Les boutons qui flottent sur la Carte (la colonne de la couche de superposition du cadre, les contrôles de la bibliothèque de carte), en px de la vue (la boîte de
+ *  la Carte), élargis de CTL_AIR : réservés dans la passe avant toute étiquette (l'ergonome, 20 déc. 2026, K2116 : « arrivée » à moitié sous le bouton plein écran).
+ *  Lus du DOM à chaque dessin complet : la colonne suit la feuille et le plein écran. */
+const CTL_AIR = 3;
+
+function controlBoxes() {
+  const m = S.mapEl?.getBoundingClientRect();
+  if (!m || !(m.width > 0)) return [];
+  return [...document.querySelectorAll('.f-overlay:not([hidden]) .f-ov-btn'), ...S.mapEl.querySelectorAll('.maplibregl-ctrl')]
+    .map(e => e.getBoundingClientRect())
+    .filter(r => r.width > 0 && r.height > 0 && r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom)
+    .map(r => ({
+      x0: r.left - m.left - CTL_AIR,
+      y0: r.top - m.top - CTL_AIR,
+      x1: r.right - m.left + CTL_AIR,
+      y1: r.bottom - m.top + CTL_AIR
+    }));
+}
 /** Emprise d'une vue élargie de sa part de débordement de chaque côté (le canvas). */
 const widen = (b, fx, fy) => ({
   w: b.w - (b.e - b.w) * fx,
@@ -839,10 +857,15 @@ function draw() {
     toC); // SOG-0381 : la bande des périmètres tenus, sous les objets de la carte (plus légère que la route)
   onCanvas();
   S.trkLab = []; // les places des étiquettes des tracés VFR de CE dessin (vfr.js vfrTags) : rien d'un dessin précédent
+  S.ctlBoxes = controlBoxes(); // les boutons flottants de CE dessin (px de la vue) : leur place réservée avant toute étiquette
   const got0 = MapsRender.draw(ctx, {
     toC: toCs,
     W: CW,
     H: CH,
+    keepOut: pl => {
+      const v = viewPlacer(pl, mx, my);
+      for (const b of S.ctlBoxes) v.add(b);
+    },
     view: {
       W,
       H

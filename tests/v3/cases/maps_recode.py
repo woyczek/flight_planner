@@ -15406,7 +15406,8 @@ _RWYVEC_JS = """async (setup) => { const P = CanvasRenderingContext2D.prototype,
   for (const w of W) { const o = W.find(x => x.name === opp(w.name)), dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l,
       L = o ? Math.hypot(o.a.x - w.a.x, o.a.y - w.a.y) : 400, t = q => (q[0] - w.a.x) * ux + (q[1] - w.a.y) * uy, d = q => Math.abs((q[1] - w.a.y) * ux - (q[0] - w.a.x) * uy);
     const mine = R.s.filter(k => k.p.length === 2 && k.p.every(q => d(q) < 1.5 && t(q) < L / 2) && Math.hypot(k.p[1][0] - k.p[0][0], k.p[1][1] - k.p[0][1]) < 30);
-    out[w.name] = { n: mine.length, on: mine.filter(k => k.p.some(q => t(q) > -2)).length, t: mine.map(k => k.p.map(q => Math.round(t(q)))) } }
+    out[w.name] = { n: mine.length, on: mine.filter(k => k.p.some(q => t(q) > -2)).length, t: mine.map(k => k.p.map(q => Math.round(t(q)))),
+      under: (S.ctlBoxes || []).some(b => w.a.x > b.x0 && w.a.x < b.x1 && w.a.y > b.y0 && w.a.y < b.y1) } }
   return { rw: out, texts: R.t.filter(x => x.length <= 3) } }"""
 
 
@@ -15433,7 +15434,8 @@ def d429(c):
         v = r['rw'].get(n, {})
         c.eq(v.get('n'), 2, f'runway {n}: its vector is drawn (edge and ink)', what=str(v))
         c.eq(v.get('on'), 0, f'runway {n}: no stroke of its vector over the runway — beyond it, behind its number (red before: from the threshold into the runway)', what=str(v))
-        c.ok(n in r['texts'], str(r['texts']), f'the number {n} is written')
+        # a threshold under a floating button: its number yields to the button (K2116, the ergonomist, 20 Dec 2026), never painted under it
+        c.ok(n in r['texts'] or v.get('under'), str([r['texts'], v]), f'the number {n} is written (or its threshold is under a floating button: silent)')
     c.shot(f'D429_threshold_ifr_{c.width}.png')
     _ground_at(c, 14, 1500, (lon0, lat0))   # one step out: both ends of the runway and their arrows in the frame, for the ergonomist
     c.shot(f'D429_threshold_ifr_z14_{c.width}.png')
@@ -21068,6 +21070,36 @@ def k2115(c):
          'VFR view: the departure of the flight is shown even not pinned — its circuits drawn; the box of the points unticked: still drawn (each layer its own box); '
          'its own box unticked: not drawn', what='VFR view')
     c.check_errors()
+
+
+# the buttons that float over the Map (the column of the frame's overlay, the controls of the map library), in px of the view (the box of the Map)
+_K2116_CTL = """() => { const m = window.__mp.S.mapEl.getBoundingClientRect();
+  return [...document.querySelectorAll('.f-overlay:not([hidden]) .f-ov-btn'), ...window.__mp.S.mapEl.querySelectorAll('.maplibregl-ctrl')]
+    .map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0 && r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom)
+    .map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top].map(v => Math.round(v))) }"""
+
+
+@case('K2116', 'The buttons that float over the Map (the right column: edit, centre, lists, map, move, search, full screen; the controls of the map library) are '
+      'reserved in THE collision pass before every label of the Map: a label yields to a button — it takes another free place or stays silent, never under a button',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist, 20 Dec 2026 (after K2115: the label « arrivée » of the helicopter circuit half under the full-screen button): « lot à part » — a button is '
+           'fixed on the screen, the pass is common to all the labels of the Map, so the reservation is in the pass, for all of them')
+def k2116(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND})
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
+    c.wait(1200)
+    ctl = c.js(_K2116_CTL)
+    c.ok(len(ctl) >= 5, str(ctl), 'the floating buttons are on the Map (the right column)', what='buttons')
+    o = c.js(_K2115_ORDER)
+    hit = lambda a, b: a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+    c.eq([[l['t'], b] for l in o['lab'] for b in ctl if hit(l['r'], b)], [], 'no label of a track under a floating button (red before: « arrivée » under the '
+         'full-screen button)', what=str([o['lab'], ctl]))
+    # the reservation is in the pass, for every label: the pass knows the boxes of the buttons
+    got = c.js("() => (window.__mp.S.ctlBoxes || []).length")
+    c.eq(got, len(ctl), 'every button reserved in the pass of this drawing', what=str(got))
+    c.shot(f'K2116_boutons_{c.width}.png')
 
 
 @case('K2059', 'The « Cartes » section of the aerodrome card keeps the row of the VAC when the VAC has a second sheet (the plan under its map, `drawing: plan`, '
