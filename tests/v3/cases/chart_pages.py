@@ -4967,7 +4967,7 @@ def k1778(c):
             c.eq(ask(key(1, verdict='bad')), {'ok': False, 'reason': 'busy'}, 'a second writer is refused: busy', what='busy')
         finally:
             CV._WRITE.release()
-        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES]), 'the verb creates no other file', what='no other file')
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES, CV.chart_lock.NAME]), 'the verb creates no other file than the lock of the charts (taken by every gesture that writes: tools/chart_lock.py)', what='no other file')
     finally:
         d.tmp.cleanup()
     c.eq(('base', 'charts-verdict') in RJ.READ_ONLY or ('base', 'charts-verdict') in RJ.PARALLEL, False, 'a verdict writes: it is neither a read-only nor a parallel verb (it waits for a build and takes the place)', what='not parallel')
@@ -5165,7 +5165,7 @@ def k1803(c):
         text = out.decode()
         c.eq([k for k in ('"at"', '\\\\', ':/', d.root, '.pdf', 'secret_name', 'titleFrom', 'verdictAt', 'token') if k in text], [], 'the file holds no instant, no path, no file name, no token', what='leaks')
         c.eq(out, D.body_of(D.parse(out)['entries']), 'canonical: read and written again gives the same bytes', what='canonical')
-        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES, D.NAME]), 'the verb creates no other file', what='files')
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES, D.NAME, CV.chart_lock.NAME]), 'the verb creates no other file than the lock of the charts (taken by every gesture that writes: tools/chart_lock.py)', what='files')
         c.eq(ask({'action': 'deliver'}), {'ok': False, 'reason': 'nothing'}, 'a second export with nothing new: nothing', what='nothing')
         cs = cards()
         c.eq((cs[K(1)]['delivery'], cs[K(5)]['withdrawal'], cs[K(1)].get('deliveredBehind')), ('exported', 'exported', True), 'the cards say « in the export, not yet in the suite »', what='exported')
@@ -5669,8 +5669,9 @@ def k1831(c):
         c.eq(post(d.root, {'action': 'undo', 'token': rm[1]['token']})[1]['card']['status'], 'nogrid', 'its undo: the same', what='undo')
         c.eq((jb.cur.data['state'], jb.cur.cancel_at, 'seen' in held), ('running', None, False), 'the background reading was neither cancelled, nor replaced, nor finished by the gestures', what='job untouched')
         gate.set()
-        # only verdicts.json and the calage judged were written under data/local/charts/
-        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES]), 'the channel wrote the verdicts and the calage judged only: neither the chart file nor the file of local sources, no other file', what='one file')
+        jb.cur.thread.join(10)      # the background reading is over before the case goes on (it writes its result under data/local/ when it ends)
+        # only verdicts.json and the calage judged were written under data/local/charts/ (and the lock of the charts, taken by every gesture that writes)
+        c.eq(sorted(os.listdir(os.path.join(d.root, *A.FOLDER))), sorted([A.NAME, CV.NAME, CV.CALAGES, CV.chart_lock.NAME]), 'the channel wrote the verdicts and the calage judged only: neither the chart file nor the file of local sources, no other file than the lock of the charts', what='one file')
         # two gestures at once, on the same file: both written, one after the other, never half a file
         out = []
         pages = [p for p, k in cards().items() if k['status'] in ('pending', 'verified', 'refused')][:2]
@@ -11767,5 +11768,66 @@ def k2178(c):
         c.eq((answer, len(merged or [])), (None, n), 'the pass of the bound number of charts is written', what='written')
         # the bound is LOCK_WAIT_S, not a third of it: the worst case (measured 2.89 s on 22 MB) only has to never turn a writer that comes in into `busy`; the ordinary case, the one the pilot lives, is K2177 (0.12 s, a third)
         c.ok(spans and max(spans) <= CL.LOCK_WAIT_S, f'{max(spans or [0.0]):.2f} s, file of {size} bytes', 'the worst case holds the lock at most as long as the wait of a writer that comes in', what='worst')
+    finally:
+        d.close()
+
+
+@case('K2179', 'The words of the owner and the end of the whole pass do not lose one another (20 Dec 2026, the single writer, fourth step): a gesture that writes a verdict or a track word takes `_WRITE` and THEN the lock of the charts (this order only), so that it waits for the section of the end of a pass and the pass waits for it; '
+      'and the end of the pass reads the words of the owner AGAIN under the lock: a page that the new reading lost and that a word given while the pass derived judges is kept as it was, where it would have been dropped (control: without the word it is dropped)', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026): charts_verdict._WRITE before chart_lock, never the reverse; the pass never takes _WRITE; a verdict given in the window of the pass is not lost; invented charts")
+def k2179(c):
+    A = _mod()
+    import chart_commit as CC
+    import chart_lock as CL
+    import charts_verdict as CV
+    L = _local()
+    d = Data()
+    try:
+        # 1. the place of a gesture: _WRITE then the lock of the charts; both given back
+        _batch_state(A, d, 1, 'k2179-folder')      # the folder of the charts exists (a gesture without it takes no lock: nothing to write)
+        place = CV.Section(d.root)
+        place.enter()
+        c.ok(CV._WRITE.locked() and CL.depth() == 1, (CV._WRITE.locked(), CL.depth()), 'the gesture holds `_WRITE` and the lock of the charts', what='held')
+        place.leave()
+        c.ok(not CV._WRITE.locked() and CL.depth() == 0, (CV._WRITE.locked(), CL.depth()), 'and gives both back', what='freed')
+        held, free = threading.Event(), threading.Event()
+
+        def holder():
+            with CL.hold(d.root):
+                held.set()
+                free.wait(0.6)
+        t = threading.Thread(target=holder, daemon=True)
+        t.start()
+        c.ok(held.wait(10), '', 'the end of a pass holds the lock of the charts')
+        t0 = time.monotonic()
+        place = CV.Section(d.root)
+        place.enter()
+        waited = time.monotonic() - t0
+        place.leave()
+        t.join(10)
+        c.ok(waited >= 0.4, f'{waited:.2f} s', 'the gesture WAITED for the section of the pass', what='waits')
+        # 2. the words of the owner are read again under the lock
+        letters = 'AB'
+        info = lambda: {'present': True, 'entries': 2, 'kept_stale': 0, 'retired': 0, 'refused': False}
+        for verdict in (None, 'not-a-map'):
+            shas, pages, man0 = _batch_state(A, d, 2, 'k2179')
+            for f in (A.NAME, CV.NAME):
+                try:
+                    os.remove(os.path.join(d.root, *A.FOLDER, f))
+                except OSError:
+                    pass
+            d.write_bytes(A.FOLDER + (A.NAME,), A.serialise(document(A, pages)))
+            b = CC.Batch(d.root, L.read_manifest(d.root))
+            b.previous({'pages': pages})
+            lost = pages[1]      # the new reading lost this page
+            if verdict:
+                key = A.key_of(lost)
+                CV._write(d.root, {key: {'sha256': lost['sha256'], 'page': lost['page'], 'icao': lost['aerodrome'], 'print': sha('print'), 'verdict': verdict, 'at': '2026-12-20T09:00:00Z'}})      # given while the pass derives
+            mine = {**man0, 'files': dict(list(man0['files'].items())[:1]), 'read': {shas[0]: man0['read'][shas[0]]}}
+            answer, merged = b.finish(document(A, pages[:1]), mine, A.Counts(), info(), listed=lambda s: True)
+            got = sorted(e['title'] for e in A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())['pages'])
+            c.eq((answer, got), (None, sorted(e['title'] for e in (pages if verdict else pages[:1]))),
+                 'the page that the owner judged meanwhile is kept' if verdict else 'control: without a word the page that the reading lost is dropped', what=verdict or 'control')
     finally:
         d.close()

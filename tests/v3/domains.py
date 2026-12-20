@@ -475,6 +475,8 @@ RULES = [
     ('frame/aerodb/chart_pages.js', ['K1704'], 'AeroDB.pdfReady: the reading of the PDF of this launcher (pdf/status, read-only), said on the Map only when the launcher says it'),
     ('frame/aerodb/sources.js', ['K2165'], 'The sites contacted without a gesture, told to the pilot in four languages from the same closed list as the launcher'),
     ('tools/chart_commit.py', ['K2170', 'K2171', 'K2173', 'K2175', 'K2176', 'K2177'], 'The writer of the clicks and the whole pass write into the state of now under the one lock of the charts; the manifest of the local sources from the state of now, under the one lock of the charts'),
+    ('tools/charts_verdict.py', ['K2179'], 'A gesture that writes a verdict takes the lock of the charts after its own; the end of the whole pass reads the words of the owner again under it'),
+    ('tools/charts_tracks.py', ['K2179'], 'The tracks word goes through the same place as the verdicts'),
     ('tools/chart_lock.py', ['K2176'], 'A checkpoint of the whole pass gives way while a writer waits for the lock'),
     ('tools/aero_charts.py', ['K2175', 'K2177', 'K2178'], 'The end of the whole pass (its worst case measured at the bound of 50 000 charts) is merged into the state of now, under the lock of the charts (the click read during the pass is still there)'),
     ('tools/chart_lock.py', ['K2167', 'K2168', 'K2169'], 'The lock of the state of the charts: re-entrant, a safe file, let go by the system when the process dies'),

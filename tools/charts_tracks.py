@@ -113,8 +113,11 @@ def run(job, args, ctx):
     """{ ok: True, card } | { ok: False, reason } with reason `busy` | `unavailable` | `unknown` (no such page among the CURRENT pages of a VAC of this aerodrome, or a withdrawal of nothing) |
     `too-many` | `too-large` | `bad-file` | `unwritable` | `unreadable` (the file of the tracks cannot be read: it is not written over). The card is the page as the queue now says it."""
     data = ctx['data']
-    if not CV._WRITE.acquire(timeout=CV.WAIT_S):
-        return {'ok': False, 'reason': 'busy'}
+    place = CV.Section(data)
+    try:
+        place.enter()
+    except CV.chart_lock.LockRefused as e:
+        return CV.section_refusal(e)
     try:
         try:
             doc, _st = CV._loaded(data, job.cancelled)
@@ -151,7 +154,7 @@ def run(job, args, ctx):
             return {'ok': False, 'reason': why}
         return {'ok': True, 'card': CV._card(data, doc, key)}
     finally:
-        CV._WRITE.release()
+        place.leave()
 
 
 # ---- the export and the delivered file (slice B) -------------------------------------------------------------------------------------------------------------------------------------------------------------

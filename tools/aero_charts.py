@@ -1188,7 +1188,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                       'local': {'present': bool(lfiles), 'files': len(lfiles), 'entries': len(local), 'listed': len(L.listing(data, _stamp(now)[:10], Counts()))},
                       'previous': pinfo},
            'refused': counts.listing(), 'pages': pages}
-    answer, merged = batch.finish(doc, lman_out, counts, pinfo, cancelled, shield)      # under the lock of the charts: what this pass derived, merged into the state of NOW (tools/chart_commit.py)
+    answer, merged = batch.finish(doc, lman_out, counts, pinfo, cancelled, shield, lambda s: s in lpaths or s in held_shas)      # under the lock of the charts: what this pass derived, merged into the state of NOW (tools/chart_commit.py)
     if answer is not None:
         return {**answer, 'kept': len(lread)} if answer.get('cancelled') else answer
     if not merged:

@@ -27,6 +27,7 @@ import time
 import aero_chart_local as L
 import aero_charts as A
 import chart_lock
+import charts_verdict
 
 CHECKPOINT_MIN_S = 20.0      # between two checkpoints of a whole pass: the manifest is written whole each time, a long pass must not hold the lock every few seconds (Sécurisation, condition D1)
 CHECKPOINT_WAIT_S = 0.25      # a checkpoint is a convenience: it does not wait for the place, it is skipped (the next one, or the end, writes)
@@ -107,20 +108,20 @@ class Batch:
             note['why'] = e.reason
             return False
 
-    def finish(self, doc, mine, counts, pinfo, cancelled=None, shield=None):
-        """The end of a pass. `doc`: the chart file it derived (its `pages` may be empty: nothing to list), `mine`: the manifest it derived, `counts` and `pinfo`: its counters of the pages that the bound retires. -> (answer, pages): `answer` None when
+    def finish(self, doc, mine, counts, pinfo, cancelled=None, shield=None, listed=None):
+        """The end of a pass. `doc`: the chart file it derived (its `pages` may be empty: nothing to list), `mine`: the manifest it derived, `counts` and `pinfo`: its counters of the pages that the bound retires, `listed(sha256)`: is the PDF still listed by this pass (the words of the owner are read again under the lock for the pages it lost). -> (answer, pages): `answer` None when
         everything is written (and `pages` is what the file holds), else the closed answer of the pass (`busy`, `disk`, `aside-full`, `invalid-output`, a stop) with `pages` None."""
         shield = shield or contextlib.nullcontext
         for attempt in range(FINISH_TRIES):
             try:
                 with chart_lock.hold(self.data):
-                    return self._finish(doc, mine, counts, pinfo, cancelled, shield)
+                    return self._finish(doc, mine, counts, pinfo, cancelled, shield, listed)
             except chart_lock.LockRefused as e:
                 if e.reason != 'busy' or attempt == FINISH_TRIES - 1 or (cancelled is not None and cancelled()):
                     return {'ok': False, 'reason': e.reason}, None
         return {'ok': False, 'reason': 'busy'}, None
 
-    def _finish(self, doc, mine, counts, pinfo, cancelled, shield):
+    def _finish(self, doc, mine, counts, pinfo, cancelled, shield, listed):
         data = self.data
         folder = os.path.join(data, *A.FOLDER)
         target = os.path.join(folder, A.NAME)
@@ -137,6 +138,8 @@ class Batch:
             key = A.key_of(e)
             if key[0] in moved or key not in self.base or self.base[key] != json.dumps(e, sort_keys=True):      # recorded, read again or changed by another writer since the pass read the file: as it is there
                 pages[key] = e
+        if listed is not None and theirs:      # the words of the owner as they are NOW (a gesture that came while the pass derived): a page they judge is kept as it was, as the pass did with the words it read at its start
+            charts_verdict.keep_judged(data, theirs, pages, listed)
         merged = sorted(pages.values(), key=A.order_of)
         raw = None
         if merged:

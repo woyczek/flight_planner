@@ -26,6 +26,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import aero_charts as AC
+import chart_lock
 
 NAME = 'verdicts.json'
 SCHEMA = 1
@@ -46,6 +47,47 @@ FRAME_KEYS = {'frame', 'box', 'corners'}
 
 WAIT_S = 1.0      # how long a gesture waits for the one writer (another gesture, a few milliseconds) and for the chart file when a reader holds it a moment: never refused for a job, `busy` only past this
 _WRITE = threading.Lock()
+
+
+def _under(data):
+    return AC._under(data, AC.FOLDER)
+
+
+class Section:
+    """The place of a gesture that writes a verdict: `_WRITE` (the one writer of the verdicts) and THEN the lock of the charts (`chart_lock`), in this order and never the other (`chart_commit.Batch.finish` takes the lock of the charts and never `_WRITE`).
+    With it the read of the chart file and the write of the owner's word are one section against the end of a whole pass: a word given while the pass derives is read by it before it writes, or after it has written (20 Dec 2026). `enter` raises
+    `chart_lock.LockRefused` (`busy`, `disk`); `leave` gives both back, in the reverse order."""
+
+    def __init__(self, data):
+        self.data = data
+        self.lock = None
+
+    def enter(self):
+        if not _WRITE.acquire(timeout=WAIT_S):
+            raise chart_lock.LockRefused('busy')
+        try:
+            if os.path.isdir(_under(self.data)):      # no folder of the charts: nothing to write (the gesture says `unavailable`), and nothing is created for a lock
+                self.lock = chart_lock.hold(self.data)
+                self.lock.__enter__()
+        except BaseException:
+            self.lock = None
+            _WRITE.release()
+            raise
+
+    def leave(self):
+        try:
+            if self.lock is not None:
+                self.lock.__exit__(None, None, None)
+        finally:
+            self.lock = None
+            _WRITE.release()
+
+
+def section_refusal(e):
+    """The closed reason of a gesture whose place was not given: `busy`, or `unwritable` for a lock file that cannot be opened."""
+    return {'ok': False, 'reason': 'busy' if e.reason == 'busy' else 'unwritable'}
+
+
 _UNDO = collections.OrderedDict()      # token -> (key, the entry before, the entry set): memory only
 
 
@@ -513,8 +555,11 @@ def run(job, args, ctx):
     if args['action'].startswith('tracks-'):      # its own file, the same writer: tools/charts_tracks.py
         import charts_tracks
         return charts_tracks.run(job, args, ctx)
-    if not _WRITE.acquire(timeout=WAIT_S):
-        return {'ok': False, 'reason': 'busy'}
+    place = Section(data)
+    try:
+        place.enter()
+    except chart_lock.LockRefused as e:
+        return section_refusal(e)
     try:
         try:
             doc, _st = _loaded(data, job.cancelled)
@@ -582,4 +627,4 @@ def run(job, args, ctx):
             out['token'] = token
         return out
     finally:
-        _WRITE.release()
+        place.leave()
