@@ -34497,6 +34497,7 @@ def k2160(c):
         return
     P._AUTO.clear()
     P._AUTO_RUN[0] = None
+    P._AUTO_STARTS[0] = 0
     clock = {'t': 100.0}
     keep = P._now
     P._now = lambda: clock['t']
@@ -34556,3 +34557,61 @@ def k2160(c):
         P._now = keep
         P._AUTO.clear()
         P._AUTO_RUN[0] = None
+        P._AUTO_STARTS[0] = 0
+
+
+@case('K2161', 'The reads of the procedures started without a gesture have a CEILING for the whole session of the launcher and are CLAIMED atomically (Sécurisation, 20 Dec 2026, conditions (b) and (c) for the commit of BUGS): `auto_reason(data, icao, cycle)` says the closed word of the refusal — `auto-limit` once `AUTO_LIMIT` (200) automatic reads have STARTED, `auto-refused` for the other conditions of K2160 — and `None` when allowed; '
+      '`auto_claim` checks and marks « in progress » in ONE step under a lock (eight requests at the same moment for eight terrains: exactly one is claimed), `auto_release` gives the mark back when the job does not start; the count is the launcher\'s memory, never the body; a gesture counts for none; a read that the launcher yields and resumes counts each departure', 'K',
+      tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="Sécurisation (20 Dec 2026): a page that loops over a list of codes must not hammer the SIA (no ceiling = the 500 terrains of the memory are not a bound of requests); the check and the mark in the same critical section; invented terrains")
+def k2161(c):
+    import importlib
+    import tempfile
+    import threading
+    _reader_modules()
+    P = importlib.import_module('regen.proc')
+    c.ok(all(hasattr(P, n) for n in ('auto_reason', 'auto_claim', 'auto_release', 'AUTO_LIMIT', '_AUTO_STARTS')), 'regen.proc declares auto_reason, auto_claim, auto_release, AUTO_LIMIT', 'the ceiling and the claim', what='declared')
+    if not hasattr(P, 'auto_claim'):
+        return
+
+    class Job:
+        def __init__(self, auto):
+            self.auto = auto
+
+        def cancelled(self):
+            return False
+    cyc = '2026-11-26'
+    P._AUTO.clear()
+    P._AUTO_RUN[0] = None
+    P._AUTO_STARTS[0] = 0
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            c.eq((P.AUTO_LIMIT, P.auto_reason(d, 'LFZZ', cyc), P.auto_reason(d, 'EGAA', cyc), P.auto_reason(d, 'lfzz', cyc), type(P.auto_allowed(d, 'LFZZ', cyc)).__name__), (200, None, 'auto-refused', 'auto-refused', 'bool'), 'allowed: nothing; the other conditions: `auto-refused`; `auto_allowed` is the same answer as a boolean', what='reason')
+            c.eq((P.auto_claim(d, 'LFZZ', cyc), P.auto_claim(d, 'LFZY', cyc), P.auto_claim(d, 'LFZZ', cyc)), (None, 'auto-refused', 'auto-refused'), 'the first claim marks the read in progress: no other terrain, and not the same one again, until it is released', what='claim')
+            P.auto_release(d, 'LFZY', cyc)
+            c.eq(P.auto_claim(d, 'LFZY', cyc), 'auto-refused', 'releasing ANOTHER terrain gives nothing back', what='release other')
+            P.auto_release(d, 'LFZZ', cyc)
+            c.eq(P.auto_claim(d, 'LFZY', cyc), None, 'released: the other terrain can be claimed', what='release')
+            P.auto_release(d, 'LFZY', cyc)
+            hits = []
+            gate = threading.Barrier(8)
+
+            def knock(n):
+                gate.wait()
+                hits.append(P.auto_claim(d, f'LFZ{n}', cyc))
+            ts = [threading.Thread(target=knock, args=(n,)) for n in 'ABCDEFGH']
+            [t.start() for t in ts]
+            [t.join() for t in ts]
+            c.eq(sorted(map(str, hits)), ['None'] + ['auto-refused'] * 7, 'eight requests at the same moment: exactly ONE claim (the check and the mark are one step)', what='race')
+            P._AUTO_RUN[0] = None
+            P._AUTO_STARTS[0] = P.AUTO_LIMIT - 1
+            run = P._noting(lambda job, args, ctx: {'ok': False, 'reason': 'cancelled'}, lambda data: cyc)
+            run(Job(False), {'icao': 'LFZP'}, {'data': d})
+            c.eq((P._AUTO_STARTS[0], P.auto_reason(d, 'LFZQ', cyc)), (P.AUTO_LIMIT - 1, None), 'a gesture counts for no departure of the ceiling', what='gesture')
+            run(Job(True), {'icao': 'LFZP'}, {'data': d})
+            c.eq((P._AUTO_STARTS[0], P.auto_reason(d, 'LFZQ', cyc), P.auto_allowed(d, 'LFZQ', cyc), P.auto_claim(d, 'LFZQ', cyc)), (P.AUTO_LIMIT, 'auto-limit', False, 'auto-limit'), 'the 200th departure closes the session: `auto-limit`, nothing is claimed (a read cancelled or yielded counts, it did start)', what='limit')
+            c.eq(P._AUTO_RUN[0], None, 'and no mark is left behind', what='no mark')
+    finally:
+        P._AUTO.clear()
+        P._AUTO_RUN[0] = None
+        P._AUTO_STARTS[0] = 0

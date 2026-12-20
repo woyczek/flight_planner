@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 
@@ -568,6 +569,9 @@ def _with_vac_index(fn):
 AUTO_FAILS = 2          # le premier essai et un seul de plus
 AUTO_RUN_TTL = 45 * 60      # une lecture d'office « en cours » qu'aucune fin n'a effacée est oubliée après ce temps : un peu plus que la durée d'un terrain (proc_sia.RECEIVE_SECONDS_MAX, 30 min)
 AUTO_MEMORY = 500       # terrains gardés en mémoire (le plus ancien s'en va)
+AUTO_LIMIT = 200        # départs de lectures d'office dans une session du lanceur (Sécurisation : un pilote touche quelques dizaines de terrains ; la mémoire de 500 terrains n'est pas une borne de demandes)
+_AUTO_STARTS = [0]      # les départs d'office de la session (une lecture cédée puis reprise compte chaque départ)
+_LOCK = threading.Lock()
 _AUTO = {}              # (dossier de données, cycle, OACI) -> { held: bool, fails: int }
 _AUTO_RUN = [None]      # ((clé), horloge) de la lecture d'office en cours
 _now = time.monotonic
@@ -578,20 +582,48 @@ def _auto_key(data, icao, cycle):
     return (os.path.realpath(data), cycle or proc_ead.lib_cycle(data), icao)
 
 
-def auto_allowed(data, icao, cycle=None):
-    """Vrai si une lecture d'office de ce terrain peut partir (booléen strict ; le lanceur n'en lit rien de plus que sa mémoire)."""
+def auto_reason(data, icao, cycle=None):
+    """None si une lecture d'office de ce terrain peut partir ; sinon le mot FERMÉ du refus : `auto-limit` (AUTO_LIMIT départs d'office dans cette session du lanceur : un bug de page qui parcourt une liste ne martèle pas le SIA ; le compte est celui du lanceur, jamais du
+    corps) ou `auto-refused` (les autres conditions). Mémoire seule : aucun réseau, aucun disque."""
     import proc_sia
     try:
         if not (isinstance(data, str) and data and isinstance(icao, str) and re.fullmatch(r'[A-Z0-9]{4}', icao) and proc_sia.region_of(icao)):
-            return False
+            return 'auto-refused'
         key = _auto_key(data, icao, cycle)
     except (OSError, ValueError, TypeError):
-        return False
+        return 'auto-refused'
+    if _AUTO_STARTS[0] >= AUTO_LIMIT:
+        return 'auto-limit'
     run = _AUTO_RUN[0]
     if run and _now() - run[1] < AUTO_RUN_TTL:      # une lecture d'office tourne : un seul terrain à la fois
-        return False
+        return 'auto-refused'
     st = _AUTO.get(key) or {}
-    return not st.get('held') and st.get('fails', 0) < AUTO_FAILS
+    return 'auto-refused' if st.get('held') or st.get('fails', 0) >= AUTO_FAILS else None
+
+
+def auto_allowed(data, icao, cycle=None):
+    """Vrai si une lecture d'office de ce terrain peut partir (booléen strict : auto_reason est None)."""
+    return auto_reason(data, icao, cycle) is None
+
+
+def auto_claim(data, icao, cycle=None):
+    """Juge ET marque « en cours » en UNE étape, sous un verrou (huit demandes au même instant : une seule est prise) : None si la lecture est prise, sinon le mot de refus d'auto_reason. La marque est celle de `_noting` ; `auto_release` la rend quand le travail ne part pas."""
+    with _LOCK:
+        why = auto_reason(data, icao, cycle)
+        if why is None:
+            _AUTO_RUN[0] = (_auto_key(data, icao, cycle), _now())
+        return why
+
+
+def auto_release(data, icao, cycle=None):
+    """Rend la marque de `auto_claim` (le travail n'a pas démarré) ; la marque d'un autre terrain n'est jamais touchée."""
+    with _LOCK:
+        try:
+            key = _auto_key(data, icao, cycle)
+        except (OSError, ValueError, TypeError):
+            return
+        if _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
+            _AUTO_RUN[0] = None
 
 
 def _auto_note(key, res, cancelled):
@@ -620,7 +652,9 @@ def _noting(fn, cycle_of=None):
             return fn(job, args, ctx)
         auto = getattr(job, 'auto', False) is True
         if auto:
-            _AUTO_RUN[0] = (key, _now())
+            with _LOCK:
+                _AUTO_RUN[0] = (key, _now())
+                _AUTO_STARTS[0] += 1
         res = None
         try:
             res = fn(job, args, ctx)
