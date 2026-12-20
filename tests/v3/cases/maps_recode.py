@@ -1162,11 +1162,14 @@ def d48(c):
     c.eq(sw, ['var(--sog-ok)', 'var(--sog-warn)', 'var(--sog-err)'], 'the swatches carry the three colours of the design', what='swatches')
     # the card of a pinned aerodrome
     c.js(_COV_PIN, ['LFAD', 47.28, -1.25])
-    c.until("(w) => ((document.querySelector('.mp-ad-cov') || {}).textContent || '').includes(w)", _COV_TEXTS['held'][lang], timeout=8000,
-            what='the coverage line, with the reason from the frame catalogue')
+    c.until("(w) => ((document.querySelector('.mp-ad-cov') || {}).textContent || '').includes(w)", 'SID 3', timeout=8000,
+            what='the coverage line')
     t = norm(c.text('.mp-ad-cov'))
-    for part in (norm(tx(M, 'green', c.lang, after='covLevel: {')), _COV_TEXTS['held'][lang], norm(row(c, 'procStale')), 'SID 3 · STAR 2 · APP 5'):
+    for part in (norm(tx(M, 'green', c.lang, after='covLevel: {')), norm(row(c, 'procStale')), 'SID 3 · STAR 2 · APP 5'):
         c.ok(part in t, t, f'the card says "{part}"')
+    # LFRN (the ergonomist, 20 Dec 2026): the reason `held` of the catalogue says what the green level says — never both (red before: « Procédures : détenues ·
+    # Procédures détenues »)
+    c.ok(_COV_TEXTS['held'][lang] not in t, t, 'the reason « held » is not said beside the green level', what='no twin')
     c.ok('⌛' not in t, t, 'and never the hourglass, which reads « calculation in progress » (SOG-0602)')
     c.eq(c.attr('.mp-ad-cov', 'data-level'), 'green', 'the line carries its level', what='data-level')
     c.eq(c.js("() => document.querySelector('.mp-ad-cov .mp-cov-dot').style.background"), 'var(--sog-ok)', 'the pin of the line is green', what='dot')
@@ -17248,6 +17251,148 @@ def _d431_card(c, o):
     c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=app]').scrollIntoView({ block: 'start' }); return true }")
     c.wait(300)
     return c.js(_D431_ROWS)
+
+
+# LFRN, the user's report of 20 Dec 2026 (the ergonomist: « une carte ouverte sert tout de suite »): the shape AeroDB measured on the workstation, on an invented
+# LFXA — four approach charts of the eAIP folder, each ONE page titled by its file name (titleFrom 'file'), current, of the cycle in force, calibrated; the coded
+# records name a chart through chartFor: « RNP RWY 28 » (two records) its own chart; « ILS RWY 28 » (one record, its coding page a numbered DATA page) no chart
+# (two charts of runway 28 carry « ILS »: chartFor never guesses) and falls back on the DATA page; the other charts come by chartOnly, each with the key of its
+# calibrated page
+_K2198_SET = r"""async ([o]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/eaip/Cartes/LFXA/', C = '2026-11-26';
+  S.ctx = { ...S.ctx, launcherState: () => 'up' };
+  if (!window.AeroDBChartUnread) await import('/frame/aerodb/chart_unread.js');
+  if (!window.AeroDBChartPages) await import('/frame/aerodb/chart_pages.js');
+  const stems = ['AD_2_LFXA_IAC_RWY28_RNP', 'AD_2_LFXA_IAC_RWY28_FNA_ILS_LOC', 'AD_2_LFXA_IAC_RWY28_INA_ILS_LOC_VOR', 'AD_2_LFXA_IAC_RWY28_FNA_VOR'],
+    sha = i => String(i + 1).repeat(64),
+    page = (t, i) => ({ sha256: sha(i), page: 1, aerodrome: 'LFXA', genres: ['IAC'], title: t, titleFrom: 'file', genreFrom: 'published', state: 'current', cycle: C,
+      bytes: 60000, georef: o.geo, tried: 2 }),
+    rec = (name, n) => ({ id: `LFXA.APP.${name.replace(/\W+/g, '')}.28.${n}`, kind: 'APP', name, runways: ['RW28'] }),
+    rnp = [rec('RNP RWY 28', 1), rec('RNP RWY 28', 2)], ils = rec('ILS RWY 28', 1);
+  A.chartUrl = async (p, q) => { const u = rnp.some(r => r.id === p.id) ? U + stems[0] + '.pdf' : p.id === ils.id ? U + 'AD_2_LFXA_DATA_01.pdf' : null;
+    // the ILS record: chartFor names no chart (two IAC of the runway carry ILS), the address is the DATA page of its coding table — AeroDB 0b59e5e70b says so
+    return u && q?.detail === true ? { url: u, cycle: C, outdated: false, ...(p.id === ils.id ? { chart: false } : {}) } : u };
+  // o.click: the chart INA ILS LOC VOR not yet on this workstation (no page, no key) until the pilot opens it — the launcher keeps it and reads it
+  const here = i => !o.click || i !== 2 || !!window.__k2220Read;
+  A.chartPages = async icao => icao !== 'LFXA' ? { state: 'paired' } : { state: 'ok', built: '2026-12-20T08:00:00Z', pages: stems.map(page).filter((p, i) => here(i)),
+    procedures: Object.fromEntries(rnp.map(r => [r.id, { pages: [{ sha256: sha(0), page: 1, by: ['chart'] }], overlay: { sha256: sha(0), page: 1 } }])) };
+  A.procedures = async icao => icao === 'LFXA' ? [...rnp, ils].map(r => ({ ...r })) : [];
+  A.chartOnly = async icao => icao !== 'LFXA' ? [] : [['ILS LOC RWY 28', 1], ['INA ILS LOC VOR RWY 28', 2], ['VOR RWY 28', 3]].map(([name, i]) => ({ name, runway: 'RW28',
+    url: U + stems[i] + '.pdf', ...(here(i) ? { overlay: { sha256: sha(i), page: 1 } } : {}) }));
+  // the read ends only when the case says so (window.__k2220Read): a reading longer than the watch
+  if (o.click) A.openChart = url => { window.__k2220Opened = url; return Promise.resolve({ via: 'launcher', kept: 'reading' }) };
+  // window.__k2220Unread: what AeroDB says after a reload of the page while the launcher still reads the chart — kept, not yet read (unreadAt)
+  A.chartsLocal = async () => ({ state: 'ok', vac: 3, aerodromes: { LFXA: 'read' }, reading: false, readersOld: false,
+    unreadAt: window.__k2220Unread && !window.__k2220Read ? { LFXA: [stems[2]] } : {}, cycle: C, outdated: false });
+  A.chartReadCause = async icao => icao !== 'LFXA' ? null : 'read';
+  A.calageState = g => window.AeroDBChartPages.calageState(g);
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+
+
+@case('K2198', 'LFRN (the user, 20 Dec 2026: « absente de ce poste » on approach charts that the workstation keeps, reads and calibrates): every approach chart of '
+      'the eAIP folder that the index carries calibrated offers « Superposer » on its row, whether a record names it or it comes as a chart only, and no row says it '
+      'is absent; a row is named by its words (« Approche RNP RWY 28 »), never by the file name of its chart (« AD_2_LFXA_IAC_RWY28_RNP »)', 'K',
+      tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 20 Dec 2026, through the relay: « chaque ligne offre « Superposer », et aucune ne dit une cause d\'absence » ; « le nom brut en première '
+           'ligne : REFUSÉ, il s\'écrit par la même fonction que ses voisines ». The shape: AeroDB\'s facts measured on LFRN (7 IAC, titleFrom file, cycle 2026-11-26, '
+           'calibrated, bytes, frame bl; chartFor: RNP → its chart, ILS → null, the coding page marked `chart: false`, AeroDB 0b59e5e70b; chartsOnly: each with its '
+           'overlay). Invented aerodrome and answers')
+def k2198(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_K2198_SET, [{'geo': _D431_GEO}])
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card of LFXA and its approaches')
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", timeout=5000, what='the fold « Approches » open')
+    c.wait(300)
+    m = c.js(_D431_ROWS)
+    # the record ILS RWY 28, whose chart AeroDB does not name (`chart: false`: the address is its coding page): no row — the list is a list of CHARTS, its two
+    # candidate charts are on their own rows (the ergonomist, 20 Dec 2026, (a); red before: « Approche ILS RWY 28 · Carte IAC absente de ce poste … »)
+    c.eq(m['app'], [['Approche RNP RWY 28', 'Superposer', None], ['Approche ILS LOC RWY 28', 'Superposer', None],
+                    ['Approche INA ILS LOC VOR RWY 28', 'Superposer', None], ['Approche VOR RWY 28', 'Superposer', None]],
+         'every calibrated chart offers « Superposer », none is said absent, the record is named by its words, no row for a record without its chart', what='rows')
+    c.ok('absente de ce poste' not in m['all'], m['all'][:300], 'no row of a chart kept here says it is absent', what='no absent')
+    if c.lang == 'fr':
+        c.shot(f'K2198_approches_{c.width}.png')
+    c.check_errors()
+
+
+_K2220_ROW = r"""() => { const li = [...document.querySelectorAll('[data-ad-charts] details[data-sub=app] li[data-chart-kind]')]
+    .find(l => (l.querySelector('.mp-fl-t')?.textContent || '').startsWith('Approche INA ILS LOC VOR')), T = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : null;
+  return li ? { why: li.querySelector('[data-chart-why]')?.dataset.chartWhy || null, kept: li.querySelector('[data-chart-kept]')?.dataset.chartKept || null,
+    lay: !!li.querySelector('[data-lay]'), text: T(li) } : null }"""
+
+
+@case('K2220', 'LFRN (the user, 20 Dec 2026, his click on « Approche INA ILS LOC VOR RWY 28 »): a chart that exists ONLY as a chart (chartOnly, no record), not yet on '
+      'this workstation, opened from its row — without reopening the card, its row says « gardée sur ce poste, calage en cours », then « Superposer » once the '
+      'launcher has read and calibrated it', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The ergonomist, 20 Dec 2026: « que fait la ligne à ce moment-là, sans rouvrir la fiche ? Elle doit passer à « gardée sur ce poste, lecture en cours », '
+           'puis à « Superposer » ou à sa cause … quel cas le tient pour une IAC par le vrai chemin ; si aucun, c\'est le cas rouge suivant ». K1782 holds it for the '
+           'row of a record, not for a chart only. Invented aerodrome and answers, the shape of LFRN (AeroDB\'s facts)')
+def k2220(c):
+    f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
+    c.js("() => { delete window.__k2220Read; delete window.__k2220Opened; return true }")
+    c.js(_K2198_SET, [{'geo': _D431_GEO, 'click': True}])
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card of LFXA and its approaches')
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", timeout=5000, what='the fold « Approches » open')
+    c.wait(300)
+    c.eq({k: v for k, v in (c.js(_K2220_ROW) or {}).items() if k != 'text'}, {'why': 'absent', 'kept': None, 'lay': False}, 'before: not on this workstation',
+         what='before')
+    c.js("() => { [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].find(l => (l.querySelector('.mp-fl-t')?.textContent || '')"
+         ".startsWith('Approche INA ILS LOC VOR')).querySelector('a.mp-fl-open').click(); return true }")
+    c.until("() => !!window.__k2220Opened", timeout=5000, what='the chart opened through the launcher')
+    c.until("() => !!document.querySelector('[data-ad-charts] [data-chart-kept=reading]')", timeout=5000, what='the row after the gesture, without reopening the card')
+    got = c.js(_K2220_ROW)
+    c.eq([got['why'], got['kept'], got['lay']], [None, 'reading', False], 'right after: « gardée sur ce poste, calage en cours »', what='reading')
+    c.ok(got['text'].endswith('gardée sur ce poste, calage en cours'), got['text'], 'the word of an IAC being read: « calage en cours » (a SID or a STAR: '
+         '« lecture en cours »)', what='the word')
+    # the reading lasts (the general rereading of all the charts, the ergonomist): the watch of the row has no end while the Map is the same — three rereads of
+    # the index later, the row still says it is kept and being read, never « absente » nor « pas encore sur ce poste »
+    c.wait(9500)
+    got = c.js(_K2220_ROW)
+    c.eq([got['why'], got['kept'], got['lay']], [None, 'reading', False], 'a long reading: still « gardée sur ce poste, calage en cours »', what='long')
+    # the card closed and reopened: the same state (the answer of the launcher kept by the session)
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card reopened')
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", timeout=5000, what='the fold open again')
+    c.wait(300)
+    got = c.js(_K2220_ROW)
+    c.eq([got['why'], got['kept'], got['lay']], [None, 'reading', False], 'the card reopened: still « calage en cours »', what='reopened')
+    # what a reload of the page knows: no answer of the launcher in the session, AeroDB lists the chart kept and not yet read (unreadAt) — the same state
+    c.js("() => { window.__k2220Unread = true; const S = window.__mp.S; S.chKept = new Map(); S.adCharts = null; return true }")  # a reload: nothing of the session kept
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_D388_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card read again')
+    c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
+    c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", timeout=5000, what='the fold open, third time')
+    c.wait(300)
+    got = c.js(_K2220_ROW)
+    c.eq([got['why'], got['kept'], got['lay']], [None, 'reading', False], 'without the answer of the click (a reload): AeroDB says it is kept, not yet read — '
+         '« calage en cours », never « absente »', what='after reload')
+    # the launcher ends: « Superposer », without another gesture
+    c.js("() => { window.__k2220Read = true; return true }")
+    c.until(r"""() => { const li = [...document.querySelectorAll('[data-ad-charts] details[data-sub=app] li[data-chart-kind]')].find(l => (l.querySelector('.mp-fl-t')?.textContent || '')
+              .startsWith('Approche INA ILS LOC VOR')); return !!li?.querySelector('[data-lay]') }""", timeout=20000, what='« Superposer » once read')
+    got = c.js(_K2220_ROW)
+    c.eq([got['why'], got['kept'], got['lay']], [None, None, True], 'once read and calibrated: « Superposer »', what='laid')
+    c.check_errors()
 
 
 @case('D431', 'SOG-0843, the approaches calibrated by their graduations (AeroDB 046645c3bc): every calibrated approach chart has its row and its « Superposer » (a chart-only one '

@@ -147,7 +147,8 @@ const up = v => String(v || '').trim().toUpperCase();
 const icaoOk = k => isCode(k); // une hélistation (cinq signes) a ses plis comme un terrain
 const urlOf = v => typeof v === 'string' && SAFE.test(v) ? v : null;
 /** La réponse d'AeroDB lue dans ses bornes : { url, cycle, outdated } ou null. Une chaîne (une base d'avant { detail }) : l'adresse, sans cycle ; un cycle
- *  hors de la forme AAAA-MM-JJ est absent ; « périmé » seulement pour true strict. */
+ *  hors de la forme AAAA-MM-JJ est absent ; « périmé » seulement pour true strict. `chart: false` (AeroDB 0b59e5e70b, strict) : the address is NOT a chart —
+ *  the coding page of a record whose chart AeroDB does not name (two charts fit, never guessed); kept so that the record makes no chart row. */
 export function detailOf(v) {
   if (typeof v === 'string') return urlOf(v) ? {
     url: v,
@@ -158,7 +159,10 @@ export function detailOf(v) {
   return url ? {
     url,
     cycle: typeof v.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.cycle) ? v.cycle : null,
-    outdated: v.outdated === true
+    outdated: v.outdated === true,
+    ...(v.chart === false ? {
+      chart: false
+    } : {})
   } : null;
 }
 /** L'état des cartes du poste (AeroDB.chartsLocal), demandé une fois par lecture du bloc ; null pour un AeroDB sans lui ou un échec. */
@@ -208,12 +212,15 @@ function plan() {
 
 /** Le titre d'une ligne d'après l'index des pages (AeroDB.chartPages lu sur ce poste) : celui de la seule page courante de la fiche (une procédure) ou de
  *  la sorte (VAC, ADC, GMC, APDC) ; null sinon (aucune, plusieurs titres, l'index absent ou refusé). SOG-0851 (l'ergonome, 09/12) : un titre de la forme
- *  EXACTE « AD-2.<OACI> » de son terrain (le nom du fichier de l'atlas VAC) n'est pas un titre : il est ignoré, la ligne garde les mots de la sorte. */
+ *  EXACTE « AD-2.<OACI> » de son terrain (le nom du fichier de l'atlas VAC) n'est pas un titre : il est ignoré, la ligne garde les mots de la sorte.
+ *  A title taken from the FILE name (titleFrom 'file', a chart of the eAIP folder: « AD_2_LFRN_IAC_RWY28_RNP ») is no title either (LFRN, the ergonomist,
+ *  20 Dec 2026: the row is written by the same function as its neighbours, « Approche RNP RWY 28 »); the rule of vachTitle. */
 export function indexTitle(read, kind, rec) {
   if (read?.state !== 'ok' || !Array.isArray(read.pages)) return null;
   const linked = rec?.id ? (read.procedures?.[rec.id]?.pages || []).map(l => read.pages.find(p => p.sha256 === l.sha256 && p.page === l
       .page)) : read.pages.filter(p => Array.isArray(p.genres) && p.genres.includes(kind)),
-    titles = [...new Set(linked.filter(p => p && p.state === 'current' && typeof p.title === 'string' && p.title.trim() && p.title
+    titles = [...new Set(linked.filter(p => p && p.state === 'current' && p.titleFrom !== 'file' && typeof p.title === 'string' && p.title
+      .trim() && p.title
       .trim() !==
       `AD-2.${p.aerodrome}`).map(p => p.title.trim()))];
   return titles.length === 1 ? titles[0] : null;
@@ -287,7 +294,9 @@ async function procRows(A, icao, kind, recs, pages, seen, asked = ask) {
     by = new Map();
   recs.forEach((rec, i) => {
     const d = got[i];
-    if (!d || seen.has(d.url)) return;
+    // a record whose chart is not named (chart: false) has no chart row: the list is a list of CHARTS — its candidate charts are on their own rows, a
+    // coding page never shows under a chart title (LFRN « ILS RWY 28 · absente », the ergonomist, 20 Dec 2026, (a))
+    if (!d || d.chart === false || seen.has(d.url)) return;
     if (!by.has(d.url)) by.set(d.url, {
       d,
       recs: []
@@ -439,7 +448,7 @@ export async function foldData(A, side, icao, p, localP) {
     seen = new Set();
   for (const kind of ORDER[side]) {
     const got = found[kind],
-      url = got?.url;
+      url = got?.chart === false ? null : got?.url; // the chosen record whose chart is not named: no chart row either (procRows)
     if (!url || seen.has(url)) continue;
     seen.add(url);
     const rec = ['SID', 'STAR', 'APP'].includes(kind) ? p.recs[kind] : null;
@@ -945,8 +954,9 @@ export function watchIndex(icao, done, base = null) {
 /** Le terrain d'une section en attente (watchIndex) : rien à lire encore, une lecture qui tourne, ou une carte que le lanceur lit. */
 export const waiting = d => !!d && (d.unread || d.reading || termRows(d).some(r => keptOf(r) === 'reading'));
 
-/** SOG-0903 lot 2 : le lanceur lit et cale la carte en tâche de fond. Sa page paraît alors dans l'index de SON terrain (son titre est le nom publié du fichier) : on le relit toutes les 3 s,
- *  2 minutes au plus (une lecture du lanceur, pas un rattrapage du DOM), puis le bloc est relu et « Superposer » offert s'il y a un calage, sinon la ligne dit « pas encore calée ». */
+/** SOG-0903 lot 2 : le lanceur lit et cale la carte en tâche de fond. Sa page paraît alors dans l'index de SON terrain (son titre est le nom publié du fichier) : on le relit toutes les 3 s
+ *  les deux premières minutes, puis toutes les 30 s, SANS FIN tant que la Carte est la même (une lecture peut durer : la relecture générale des cartes ; une carte
+ *  gardée ne redevient jamais « absente » : l'ergonome, 20 déc. 2026, K2220) (une lecture du lanceur, pas un rattrapage du DOM), puis le bloc est relu et « Superposer » offert s'il y a un calage, sinon la ligne dit « pas encore calée ». */
 async function awaitRead(me, A, url, done, at = '') {
   // le terrain de la ligne (data-icao) ; à défaut celui du nom d'une VAC (AD-2.<OACI>) — la phrase a : une carte d'approche ne porte pas ce nom, et sans terrain l'attente
   // s'arrêtait aussitôt sur « calée à la prochaine mise à jour », alors que le lanceur la lisait

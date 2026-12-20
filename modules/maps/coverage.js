@@ -193,7 +193,9 @@ export function covCard(icao) {
     parts = [];
   // lisible à la demande (sia, ead) : la source rejoint le niveau, une seule ligne (covOnDemand) ; sans le catalogue du cadre, le niveau seul, comme avant
   const ask = e.level === 'orange' && T?.[e.reason] && TX.covOnDemand[e.reason];
-  if (T?.[e.reason] && !ask) parts.push(tt(T[e.reason]));
+  // the reason `held` says what the green level already says (« Procédures : détenues · Procédures détenues », LFRN, the ergonomist, 20 Dec 2026: a twin
+  // refused): the level alone says it
+  if (T?.[e.reason] && !ask && e.reason !== 'held') parts.push(tt(T[e.reason]));
   if (e.outdated) parts.push(tt(TX.procStale)); // le mot, jamais « ⌛ » (SOG-0602)
   // lu en partie (V3 § 10.26) : ce qui manque, puis les procédures détenues comme pour un terrain vert
   const part = e.reason === 'partial' ? e.partial || {} : null;
