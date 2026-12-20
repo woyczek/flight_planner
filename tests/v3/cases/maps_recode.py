@@ -20512,21 +20512,24 @@ _bench_trk = lambda i, page, seg, nature, phase, types, **k: dict({'id': f'LFXA:
                                                                    'heightFt': None, 'nature': nature}, **k)
 _BENCH_HELI = [[-0.700, 46.376], [-0.684, 46.376], [-0.684, 46.384], [-0.700, 46.384], [-0.700, 46.376]]
 _BENCH_HROUTE = [[-0.620, 46.360], [-0.650, 46.372], [-0.684, 46.380]]
-_BENCH_C23R = _bench_loop('23R', '05L', -1.0)   # right-hand circuit of 23R: north-west of the pair, the same ground as the left-hand of 05L
+# right-hand circuit of 23R, north-west of the pair: on a VAC it is also the left-hand circuit of 05L, ONE drawing (the ergonomist, G: two tracks of one page
+# within a stroke's width are not a real case)
+_BENCH_C23R = _bench_loop('23R', '05L', -1.0)
 _BENCH_TRACKS = [
     _bench_trk('C1', 1, _BENCH_C23R, 'circuit', 'arrival', ['powered-aircraft'], runways=['23R'], hand='MD', altitudeFt=1100, heightFt=1000),
-    _bench_trk('C2', 1, _bench_loop('05L', '23R', 1.0), 'circuit', 'arrival', ['powered-aircraft'], runways=['05L'], hand='MG', altitudeFt=1100, heightFt=1000),
     _bench_trk('C3', 1, _bench_loop('05R', '23L', -1.2), 'circuit', 'arrival', ['powered-aircraft'], runways=['05R'], hand='MD', altitudeFt=1100, heightFt=1000),
-    _bench_trk('C4', 1, _bench_loop('14', '32', 0.9), 'circuit', 'arrival', ['ulm'], runways=['14'], hand='MG', altitudeFt=800, heightFt=700),
+    # the ULM circuit of 32: runway 14 keeps the hand of its VAC line without a circuit (a hand arrow alone, the tight view on a threshold)
+    _bench_trk('C4', 1, _bench_loop('32', '14', -0.9), 'circuit', 'arrival', ['ulm'], runways=['32'], hand='MD', altitudeFt=800, heightFt=700),
     _bench_trk('G1', 1, [[-0.770, 46.404], [-0.745, 46.404], [-0.745, 46.418], [-0.770, 46.418], [-0.770, 46.404]], 'circuit', 'unknown', ['glider']),
     _bench_trk('H1', 1, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
     _bench_trk('R1', 1, [[-0.780, 46.440], [-0.745, 46.418], [-0.720, 46.405]], 'report_route', 'arrival', ['all'], closed=False),
     _bench_trk('R2', 1, [[-0.680, 46.450], [-0.690, 46.425], [-0.700, 46.410]], 'report_route', 'arrival', ['all'], closed=False),
     _bench_trk('R3', 1, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False),
     _bench_trk('D1', 1, [[-0.7175, 46.3905], [-0.740, 46.375], [-0.780, 46.365]], 'report_route', 'departure', ['all'], closed=False, runways=['23R']),
-    # the VACH: the same helicopter tracks, as the VAC carries them (V3: two tracks on the same path)
-    _bench_trk('H1', 2, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
-    _bench_trk('R3', 2, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False)]
+]
+# the VACH carries the same helicopter tracks as the VAC: the bench by page (`twins`) shows them; AeroDB serves them once (K2183), the variant judged
+_BENCH_TWINS = [_bench_trk('H1', 2, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
+                _bench_trk('R3', 2, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False)]
 _BENCH_SEQ = {'points': [{'code': 'NA', 'lat': 46.440, 'lon': -0.780, 'role': 'reporting_point'}, {'code': 'NB', 'lat': 46.450, 'lon': -0.680, 'role': 'reporting_point'},
                          {'code': 'NC', 'lat': 46.360, 'lon': -0.620, 'role': 'reporting_point'}],
               'routes': [{'codes': ['NA', 'NB'], 'pages': [1]},
@@ -20546,10 +20549,11 @@ _BENCH_RUNWAYS = """async (rw) => { const S = window.__mp.S, A = S.ctx.aerodb, l
   (await import('/modules/maps/draw.js')).schedule(); return true }"""
 
 
-def _bench_dense(c):
-    """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run)."""
-    _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS}, 'runways': ['05', '23'], 'arrive': True,
-              'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('23L', 'mg', ['MG']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
+def _bench_dense(c, twins=False):
+    """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run). The VAC: a hand for each runway but 23L (its threshold vector
+    stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once."""
+    _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS + (_BENCH_TWINS if twins else [])}, 'runways': ['05', '23'], 'arrive': True,
+              'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
               'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV}})
     c.js(_BENCH_RUNWAYS, {k: list(v) for k, v in _BENCH_RWY.items()})
     if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
@@ -20558,11 +20562,18 @@ def _bench_dense(c):
     c.wait(1500)
 
 
-def _bench_shots(c, name, zooms=((10, 'large'), (12, 'moyen'), (13.5, 'serre'))):
-    """The dense bench at three zooms (large, medium, tight), the card down, the bench's notes removed: `<name>_<zoom>_<width>.png`."""
-    c.js("() => { window.__mp.S.sh?.set?.('default', true); return true }")
-    for z, label in zooms:
-        c.js("z => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.70, 46.40], zoom: z }); return true }", z)
+_BENCH_CENTRE = [-0.70, 46.40]
+_BENCH_SILL = [-0.7020, 46.4085]   # between the threshold 23R (number, head of its circuit), 23L (a vector, no hand) and 14 (a hand arrow, no circuit)
+_BENCH_ZOOMS = ((10, 'large', _BENCH_CENTRE), (12, 'moyen', _BENCH_CENTRE), (13.5, 'serre', _BENCH_CENTRE), (14, 'seuil', _BENCH_SILL))
+
+
+def _bench_shots(c, name, zooms=_BENCH_ZOOMS):
+    """The dense bench at three zooms (large, medium, tight) round the aerodrome, then tight on a threshold; the card down to its handle at 390 (the map
+    whole), down at 1280; the bench's notes removed: `<name>_<zoom>_<width>.png`."""
+    c.js("w => { window.__mp.S.sh?.set?.(w < 600 ? 'collapsed' : 'default', true); return true }", c.width)
+    for z, label, at in zooms:
+        c.js("([z, at]) => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: at, zoom: z }); return true }",
+             [z, at])
         c.wait(1500)
         c.shot(f'{name}_{label}_{c.width}.png')
 
