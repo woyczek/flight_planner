@@ -4703,17 +4703,21 @@ def i63(c):
     c.eq(got['gMore'], ['1 autre : affinez le filtre', '2 autres : affinez le filtre'], 'the ground list: « 1 autre : affinez le filtre » / « 2 autres : … »', what='gMore at 1 and 2')
 
 
-# The rule of maintainability (SOG-0678, the ergonomist), first commit. The files of V3 code (frame/, modules/, tools/: .js and .py; not the text tables
-# `texts.js`, the generated bundles, the test pages `test/`, the mock-ups `maquette/`; V2 is frozen and out of the rule) that are over 3 000 lines have a CEILING, their
-# size on 26 Nov 2026. The ceiling is READ here, never recomputed from the file: a commit that makes a file grow past it is red; it goes down with the file
-# (a refactoring commit lowers it in the same commit) and never goes up. The extraction itself is a commit of its own (:recycle:, no change of behaviour); each owner
-# chooses where to cut. The files already between 1 500 and 3 000 lines are listed by name (BIG_OLD) and may not pass 3 000: any other file stays under 1 500.
+# The rule of maintainability (SOG-0678, the ergonomist), first commit; its measure changed on 20 Dec 2026 (decision D1 of the ergonomist, on the words of the user:
+# « une limite en lignes est une mauvaise limite. Du code clair, c'est du code aéré »). What is counted is the CODE: a line that holds at least one character that
+# is neither blank nor comment (a Python docstring is a comment). A blank line or a comment line costs nothing, so airing the code and saying why it is written
+# never brings a file nearer its ceiling, and squeezing it never gains room: the only way down is to take a named block out of the file (`code_lines` below).
+# The files of V3 code (frame/, modules/, tools/: .js and .py; not the text tables `texts.js`, the generated bundles, the test pages `test/`, the mock-ups `maquette/`;
+# V2 is frozen and out of the rule) that are over 3 000 lines of code have a CEILING, their count at the day the measure changed. The ceiling is READ here, never
+# recomputed from the file: a commit that makes a file grow past it is red; it goes down with the file (a refactoring commit lowers it in the same commit) and never
+# goes up. The extraction itself is a commit of its own (:recycle:, no change of behaviour); each owner chooses where to cut. The files already between 1 500 and
+# 3 000 lines of code are listed by name (BIG_OLD) and may not pass 3 000: any other file stays under 1 500.
 CODE_CEILING = {
-    'modules/fuel/module.js': 11121,
-    'frame/app.js': 6810,
-    'modules/missions/editor_view.js': 5673,
-    'tools/launch.py': 4833,
-    'frame/aerodb/aerodb.js': 3987,
+    'modules/fuel/module.js': 9671,
+    'frame/app.js': 5836,
+    'modules/missions/editor_view.js': 4552,
+    'tools/launch.py': 3598,
+    'frame/aerodb/aerodb.js': 3426,
 }
 CODE_BIG_OLD = {
     'modules/missions/module.js', 'modules/missions/editor.js', 'modules/fuel/procedures.js', 'frame/store/frame_data.js', 'frame/aerodb/catalogue.js',
@@ -4721,11 +4725,97 @@ CODE_BIG_OLD = {
     'modules/maps/lib/vertical_profile.js', 'modules/data/countries.js', 'tools/data_sync.py', 'modules/maps/lib/aero_symbols.js', 'modules/missions/drawers.js',
     'tools/proc_sia.py', 'frame/help/recette.js',
 }
-CODE_SLACK = 100        # a ceiling may stay this far above its file: below that, it is lowered with the file
+CODE_SLACK = 100        # a ceiling may stay this far above its file, in lines of code: below that, it is lowered with the file
 
 
-@case('I65', 'Maintainability (SOG-0678): no file of V3 code (frame/, modules/, tools/: .js, .py) goes over its ceiling — the five files over 3 000 lines are recorded at their size of 26 Nov 2026 and only go down, the 17 files between 1 500 and 3 000 lines may not pass 3 000, no new file passes 1 500 (the text tables texts.js, the generated bundles, test/ and maquette/ are out of the rule; V2 is frozen)', 'I', static=True,
-      rule="SOG-0678 (the ergonomist, 26 Nov 2026; the first commit of the rule of maintainability): a file of 11 000 lines is read by nobody and rewritten by one session at a time; the ceiling is what the repository says, a commit does not make a file bigger than the day before; an extraction is a commit of its own")
+def _js_code_lines(text):
+    """The numbers (0-based) of the lines of a JavaScript text that hold code: a character that is not blank and not in a comment.
+
+    One pass over the characters, which knows the four places a `//` or a `/*` is NOT a comment: a quoted string, a template literal (every line of it is code: it
+    is text the page shows), a regular expression literal (told from a division by what comes before it) and a comment already open."""
+    code, i, n, line = set(), 0, len(text), 0
+    prev = ''                                   # the last significant character before the cursor, to tell a regular expression from a division
+    while i < n:
+        ch = text[i]
+        if ch == '\n':
+            line += 1
+            i += 1
+        elif ch in ' \t\r':
+            i += 1
+        elif text.startswith('//', i):
+            while i < n and text[i] != '\n':
+                i += 1
+        elif text.startswith('/*', i):
+            end = text.find('*/', i + 2)
+            end = n if end < 0 else end + 2
+            line += text.count('\n', i, end)
+            i = end
+        elif ch in '\'"':
+            j = i + 1
+            while j < n and text[j] != ch and text[j] != '\n':
+                j += 2 if text[j] == '\\' else 1
+            code.add(line)
+            i, prev = j + 1, ch
+        elif ch == '`':
+            j, depth = i + 1, 0
+            while j < n and (text[j] != '`' or depth):
+                if text[j] == '\\':
+                    j += 1
+                elif text.startswith('${', j):
+                    depth += 1
+                    j += 1
+                elif text[j] == '}' and depth:
+                    depth -= 1
+                elif text[j] == '\n':
+                    code.add(line)
+                    line += 1
+                j += 1
+            code.add(line)
+            i, prev = j + 1, '`'
+        elif ch == '/' and (prev == '' or prev in '(,=:[!&|?{};+-*%<>~^' or re.search(r'(?:return|typeof|case|in|of|else|do|void|delete|throw|new)$', text[max(0, i - 8):i].rstrip())):
+            j, in_class = i + 1, False
+            while j < n and text[j] != '\n' and (text[j] != '/' or in_class):
+                if text[j] == '\\':
+                    j += 1
+                elif text[j] == '[':
+                    in_class = True
+                elif text[j] == ']':
+                    in_class = False
+                j += 1
+            code.add(line)
+            i, prev = j + 1, '/'
+        else:
+            code.add(line)
+            i, prev = i + 1, ch
+    return code
+
+
+def _py_code_lines(text):
+    """The numbers (0-based) of the lines of a Python text that hold code: a token that is not a comment, and not part of a docstring (a lone string statement)."""
+    import ast, io, tokenize
+    try:
+        doc = set()
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                doc.update(range(node.lineno - 1, node.end_lineno))
+        skip = {tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER}
+        code = set()
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type not in skip:
+                code.update(range(tok.start[0] - 1, tok.end[0]))
+        return code - doc
+    except (SyntaxError, tokenize.TokenError, IndentationError):
+        return {k for k, ln in enumerate(text.splitlines()) if ln.strip() and not ln.strip().startswith('#')}
+
+
+def code_lines(path, text=None):
+    """How many lines of code a file of V3 holds (blank lines and comments are not counted), by the one measure of the rule I65."""
+    text = path.read_text(encoding='utf-8', errors='replace') if text is None else text
+    return len(_js_code_lines(text) if path.suffix == '.js' else _py_code_lines(text))
+
+
+@case('I65', 'Maintainability (SOG-0678, measure of 20 Dec 2026): no file of V3 code (frame/, modules/, tools/: .js, .py) goes over its ceiling, counted in LINES OF CODE (no blank line, no comment) — the five files over 3 000 lines of code are recorded at their count of 20 Dec 2026 and only go down, the 17 files between 1 500 and 3 000 may not pass 3 000, no new file passes 1 500 (the text tables texts.js, the generated bundles, test/ and maquette/ are out of the rule; V2 is frozen)', 'I', static=True,
+      rule="SOG-0678 (the ergonomist, 26 Nov 2026), measure changed by decision D1 of 20 Dec 2026 on the words of the user (« une limite en lignes est une mauvaise limite. Du code clair, c'est du code aéré ; code lisible, beautifier, pas obfuscify »): the ceiling says « this file does too many things », not « too many lines »; blank lines and comments are free so the code can be aired and explained, and a file is never brought under its ceiling by squeezing — only by taking a named block out of it, in a commit of its own")
 def i65(c):
     skip_dirs = {'test', 'maquette', 'build', '__pycache__', 'node_modules'}
     sizes = {}
@@ -4734,16 +4824,16 @@ def i65(c):
             rel = f.relative_to(c.root).as_posix()
             if f.suffix not in ('.js', '.py') or not f.is_file() or skip_dirs & set(rel.split('/')[:-1]) or f.name == 'texts.js' or 'bundle' in f.name:
                 continue
-            sizes[rel] = len(f.read_text(encoding='utf-8', errors='replace').splitlines())
+            sizes[rel] = code_lines(f)
     c.ok(len(sizes) > 100 and all(k in sizes for k in CODE_CEILING), len(sizes), 'the files of V3 code are found, the five recorded ones among them')
     over = {k: (sizes[k], v) for k, v in CODE_CEILING.items() if sizes[k] > v}
     c.eq(over, {}, 'no file is over its ceiling (a commit never makes the biggest files bigger)', what='over the ceiling')
     loose = {k: (sizes[k], v) for k, v in CODE_CEILING.items() if v - sizes[k] > CODE_SLACK}
-    c.eq(loose, {}, f'a ceiling stays within {CODE_SLACK} lines of its file: the file went down, the ceiling goes down with it (tests/v3/cases/repo.py CODE_CEILING)', what='ceiling too high')
+    c.eq(loose, {}, f'a ceiling stays within {CODE_SLACK} lines of code of its file: the file went down, the ceiling goes down with it (tests/v3/cases/repo.py CODE_CEILING)', what='ceiling too high')
     big_new = {k: n for k, n in sizes.items() if k not in CODE_CEILING and k not in CODE_BIG_OLD and n > 1500}
-    c.eq(big_new, {}, 'no NEW file of code over 1 500 lines (cut it before it grows: one file, one job)', what='new big file')
+    c.eq(big_new, {}, 'no NEW file of code over 1 500 lines of code (take a named block out before it grows: one file, one job)', what='new big file')
     swollen = {k: n for k, n in sizes.items() if k in CODE_BIG_OLD and n > 3000}
-    c.eq(swollen, {}, 'the files between 1 500 and 3 000 lines do not pass 3 000 (over that, they get a ceiling of their own: ask the ergonomist)', what='old files over 3 000')
+    c.eq(swollen, {}, 'the files between 1 500 and 3 000 lines of code do not pass 3 000 (over that, they get a ceiling of their own: ask the ergonomist)', what='old files over 3 000')
     c.ok(all(k in sizes for k in CODE_BIG_OLD), [k for k in CODE_BIG_OLD if k not in sizes], 'the files listed as « between 1 500 and 3 000 » exist (a file renamed or cut leaves the list)')
     # a ceiling never goes up: compared with the same table at the tip of the shared branch, when it can be read
     import subprocess

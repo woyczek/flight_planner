@@ -1231,6 +1231,23 @@ host: it is shown in a **document of its own**, never in the page of the suite, 
 How a module follows it is written in its own SPEC. The floating notes of the frame (`AppFramework.notify`) are the frame's own
 case: how a new note enters today and what it moves is in `frame/DECISIONS.md` (18 Dec 2026).
 
+### 3.x The size of a file of code: lines of code, a ceiling per file (case I65)
+
+**The rule.** A file of V3 code (`frame/`, `modules/`, `tools/`: `.js` and `.py`; not the text tables `texts.js`, the generated bundles, `test/`, `maquette/`) is
+measured in **lines of code**: a line that holds at least one character that is neither blank nor comment (a Python docstring is a comment; a line of a template
+literal is code). The thresholds are the same as before: the five files over 3 000 lines of code have a ceiling of their own, recorded in
+`tests/v3/cases/repo.py` (`CODE_CEILING`, counted on 20 Dec 2026) that only goes down; the 17 files between 1 500 and 3 000 (`CODE_BIG_OLD`) may not pass 3 000; no
+other file passes 1 500.
+
+**Why.** The user, 20 Dec 2026: a limit in lines is a bad limit; clear code is aired code, not dense code in few lines; the code must be readable by a human
+(« beautifier, pas obfuscifier »). Counting every line pushed to squeeze: blank lines between functions and comments that say why were the first to go. Counting
+code only makes airing and explaining free, and squeezing gains nothing. The ceiling says « this file does too many things », not « too many lines ».
+
+**How a file gets back under its ceiling.** By taking a **named block** out of it — one responsibility, with its name, in a neighbouring file — in a commit of its
+own that moves and changes no behaviour (readable as a move, the cases green before and after; Security reads it when `tools/` or the launcher is touched). Never by
+packing the code or the comments. The file must win room, not end at ceiling − 1. A ceiling is lowered in the same commit as its file (more than 100 lines of code
+above the file is red) and never raised.
+
 ## 4. To come in the frame
 
 Usage levels, a language choice, designs taken from V2, the backend transports.
