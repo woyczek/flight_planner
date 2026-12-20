@@ -3068,11 +3068,11 @@ _D427_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace_
   return { done, centre: px(50, 60), edge: px(50, 61), off: px(50, 70), arrow: px(100, 60), colour: P.traceColor(o.aircraft, o.dark), dashes: [...dashes] } }"""
 
 
-@case('D427', 'The painter of VFR traces: one style of a trace for the Map and Maintenance › Cartes — reviewed a solid line, a schema (extraction file) thin and pale, not reviewed a HOLLOW '
-      'line (the family’s colour around, the background inside) and its arrows in outline; the colour says the family', 'D', tags=('maps',), screens=False,
+@case('D427', 'The painter of VFR traces: one style of a trace for the Map and Maintenance › Cartes — a solid line, reviewed or not (the state is no longer drawn: the '
+      'ergonomist, 19 Dec 2026, A1 and A5), a schema (a straight line between points) thin and pale; the colour says the family', 'D', tags=('maps',), screens=False,
       designs=('standard',), night=False,
       rule='the ergonomist, 14 Dec 2026 (Maintenance › Cartes): modules/maps/lib/trace_paint.js paint(ctx, toC, trace, { state, theme }), '
-      'pure, three states reviewed | unreviewed | schema; the grammar of the VAC as ONE set of tables (family → colour, role → dash; fixed black / white at night, rotary green solid: the dash says « alternative » only, the user 14 Dec 2026), « non relu » = hollow line; a refused trace is never painted '
+      'pure, three states reviewed | unreviewed | schema; the grammar of the VAC as ONE set of tables (family → colour, departure → violet; fixed black / white at night, rotary green solid: the dash says « alternative » only, the user 14 Dec 2026); a refused trace is never painted '
       '(left aside by the caller); INTEGRATION.md § 7 quater')
 def d427(c):
     c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
@@ -3088,9 +3088,8 @@ def d427(c):
     old = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'xml', 'arrows': 'branch', 'bg': white, 'dark': False})
     c.eq(old['done'], False, 'the old state « xml » is no longer known: renamed « schema »', what='xml')
     u = c.js(_D427_PAINT, {'aircraft': 'fixed', 'state': 'unreviewed', 'arrows': 'branch', 'bg': white, 'dark': False})
-    c.ok(near(u['centre'], [255, 255, 255]) and near(u['edge'], hexc('#111111')), str(u),
-         'not reviewed: HOLLOW — the background colour in the middle of the line, the aircraft’s colour on its edges')
-    c.ok(u['arrow'] != r['arrow'], str([u['arrow'], r['arrow']]), 'not reviewed: the arrow in outline, not full (its middle is the background)')
+    c.ok(near(u['centre'], hexc('#111111')) and u['arrow'] == r['arrow'], str([u, r]),
+         'not reviewed: drawn like the reviewed line — solid black, its arrow full (red before: hollow, the background in the middle)')
     n = c.js(_D427_PAINT, {'aircraft': 'rotary', 'state': 'reviewed', 'arrows': [], 'bg': '#1b1f24', 'dark': True})
     c.eq([n['colour'], n['dashes']], ['#81c784', ['']], 'rotary wing at night: green, SOLID (the user, 14 Dec 2026: « le tiret est toujours alternatif » — '
          'red before: dashes 7-5)', what='rotary')
@@ -3116,7 +3115,7 @@ _D428_SEQ = {'points': [{'code': 'NA', 'lat': 46.418, 'lon': -0.745, 'role': 're
              'analysis': {}}
 
 
-@case('D428', 'The VFR sequences go through the painter of traces: a line read by the analysis is HOLLOW (« non relu »), a straight line between two reporting '
+@case('D428', 'The VFR sequences go through the painter of traces: a line read by the analysis is thin and solid (« à vérifier » said by the tag), a straight line between two reporting '
       'points without a line read is a « schema » (thin, solid, pale), never the teal dashes of before; the author\'s reviewed routes win, never both',
       'D', tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='the ergonomist, 14 Dec 2026 (the user: « c\'est pareil pour les tracés entre points de reports obligatoires »): the sequences use the painter and its '
@@ -3130,17 +3129,18 @@ def d428(c):
     c.ok(not [x for x in st if x['ss'].lower() == teal and x['d'] in ('10,4', '6,4')], str(st[:12]), 'no teal dashes any more (they said the reliability, which the legend forbids)')
     c.ok([x for x in st if x['lw'] == 1 and x['a'] == 0.55 and x['ss'] == '#111111' and x['d'] == ''], str(st[:12]),
          'NA → NB, no line read: the straight line in « schema » — 1 px, solid, black at 55 %')
-    hollow = [x['lw'] for x in st if x['a'] == 1 and x['d'] == '' and ((x['ss'] == '#111111' and x['lw'] == 3.8) or (x['ss'].lower() == bg and x['lw'] in (6.4, 1.2)))]
-    c.ok(sorted(set(hollow)) == [1.2, 3.8, 6.4], str(st[:12]), 'NB → NC, the line read by the analysis: HOLLOW (edge 6.4, black 3.8, core of the background 1.2)')
+    read = [x['lw'] for x in st if x['a'] == 1 and x['d'] == '' and ((x['ss'] == '#111111' and x['lw'] == 1.2) or (x['ss'].lower() == bg and x['lw'] in (3.8, 1.2)))]
+    c.ok(sorted(set(read)) == [1.2, 3.8], str(st[:12]), 'NB → NC, the line read by the analysis: thin and SOLID (edge 3.8, black 1.2, no core of the background: '
+         'the ergonomist, 19 Dec 2026, A1 and A3)')
     _d418_shots(c, 'D428_sequences')
     seg = [[[-0.745, 46.418], [-0.705, 46.418]]]   # NA → NB, in the frame of the capture (zoom 12: about 5 800 px a degree)
     relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:report_route:p1:R1', 'kind': 'report_route', 'aircraft': 'fixed', 'runways': [],
                                                                         'hand': None, 'altitudeFt': None, 'heightFt': None, 'page': 1, 'segments': seg, 'arrows': []}]}
     _d418(c, {'compiled': _D428_SEQ, 'relu': relu})
     st = c.js(_D428_STROKES)['strokes']
-    c.ok(not [x for x in st if x['lw'] in (1, 3.8) and x['ss'] == '#111111'], str(st[:12]),
-         'the author reviewed the routes of the aerodrome: the sequences read are not drawn (reviewed wins, never both)')
-    c.ok([x for x in st if x['lw'] == 1.8 and x['ss'] == '#111111' and x['a'] == 1], str(st[:12]), 'the reviewed route is drawn, solid')
+    thin = [x for x in st if x['lw'] == 1.2 and x['ss'] == '#111111' and x['a'] == 1]
+    c.ok(not [x for x in st if x['lw'] == 1 and x['ss'] == '#111111'] and len(thin) == 1, str(st[:12]),
+         'the author reviewed the routes of the aerodrome: the sequences read are not drawn (reviewed wins, never both), the reviewed route is, thin and solid')
     c.check_errors()
 
 
@@ -18250,7 +18250,7 @@ def k1846(c):
     c.eq(k['looks'], ['check', 'candidate'], 'the painter names its two styles (red before: no TRACE_LOOKS)', what='looks')
     c.ok(k['done'] and k['centre'] == mag and k['runs'] == 1 and k['thick'] >= 3, str(k), '« check »: a solid magenta line, at least 3 px thick')
     m = c.js(_K1848_PAINT, {'look': None, 'ink': '#111111'})
-    c.ok(m['centre'] == '#111111' and m['thick'] <= 3 and m['runs'] == 1, str(m), 'no style: the Map\'s line, black and thinner (2.4 px)')
+    c.ok(m['centre'] == '#111111' and m['thick'] <= 4 and m['runs'] == 1, str(m), 'no style: the Map\'s line, black and thinner (2.4 px, its traffic circuit)')
     c.ok(k['thick'] > m['thick'], str([k['thick'], m['thick']]), '« check » is thicker than the Map\'s line')
     u = c.js(_K1848_PAINT, {'look': 'nope', 'ink': '#111111'})
     c.eq([u['centre'], u['thick'], u['runs']], [m['centre'], m['thick'], m['runs']], 'an unknown style name is the Map\'s style, never an error', what='unknown')
@@ -18783,9 +18783,10 @@ _K1895_STATE = r"""async ([preset, on]) => { const S = window.__mp.S, L = await 
 
 @case('K1895', 'SOG-0946 (1): the box « Points de report VFR » of Couches commands the reporting points AND the sequences between them everywhere — the pinned aerodrome '
       'as the layer: unticked, neither is drawn (and none is taken), the card lists the points with the grey line « Non dessinés sur la carte : cochez « Points de report '
-      'VFR » dans Couches. »; the circuits follow the VFR view, never the box', 'K', tags=('maps',), designs=('standard',), night=False,
+      'VFR » dans Couches. »; the circuits follow the points exactly (the ergonomist, 20 Dec 2026): drawn where they are, not where they are not', 'K', tags=('maps',), designs=('standard',), night=False,
       rule='RBR, 17 Dec 2026 (SIG-6b25eee908): « les points de report vfr sont affichés … clic sur couches, la case n’est pas cochée »; the ergonomist, 18 Dec 2026: A with a '
-           'bound — one state, one place; circuits and hand arrows follow the view (§ 16); never a silent cut')
+           'bound — one state, one place; never a silent cut. The ergonomist, 20 Dec 2026: « là où les points de report du terrain sont dessinés, le tour de piste l\'est '
+           'aussi ; là où ils ne le sont pas, il ne l\'est pas. Pas une seconde règle d\'affichage » (was: the circuits follow the VFR view, never the box)')
 def k1895(c):
     c.open('maps?view=-1.4,46.7,-0.6,47.3', docs=fdocs(flight()) + [['cache/maps/ui.json', {'preset': 'ifr', 'layers': {}}, 'cache']], flight=False, airfields=True,
            wait=False, aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 47.0, 'lon': -1.0, 'elev': 120, 'hardLen': 2800, 'public': True}],
@@ -18806,14 +18807,14 @@ def k1895(c):
          'IFR, unticked: nothing of the VFR drawn, no tag on the map, the card says it (red before: the points and the circuit drawn)',
          what=str(a))
     c.shot(f'K1895_standard_{c.width}_fr_ifr_decochee.png')
-    # ticked: the points and the route; the circuit stays the VFR view's
+    # ticked: the points, the route and the circuit of the pinned aerodrome, as in the VFR view
     b = c.js(_K1895_STATE, ['ifr', True])
-    c.eq(b, {'points': 2, 'circuits': 2, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'IFR, ticked: the points and the route (one sub-path, edge and ink); no circuit outside the VFR view',
-         what=str(b))
-    # the VFR view, unticked: the circuit alone
+    c.eq(b, {'points': 2, 'circuits': 4, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'IFR, ticked: the points, the route and the circuit (each one sub-path, '
+         'edge and ink): drawn where the points are (red before: no circuit outside the VFR view)', what=str(b))
+    # the VFR view, unticked: no point, so no circuit either
     d = c.js(_K1895_STATE, ['vfr', False])
-    c.eq(d, {'points': 0, 'circuits': 2, 'tags': ['VFR, relu'], 'line': line, 'box': False},
-         'VFR, unticked: the circuit alone, the points and the route not drawn; the tag says what is drawn (the reviewed circuit)', what=str(d))
+    c.eq(d, {'points': 0, 'circuits': 0, 'tags': [], 'line': line, 'box': False},
+         'VFR, unticked: neither the points nor the circuit (red before: the circuit alone); no tag', what=str(d))
     # the VFR view, ticked: today's drawing
     e = c.js(_K1895_STATE, ['vfr', True])
     c.eq(e, {'points': 2, 'circuits': 4, 'tags': ['VFR, à vérifier'], 'line': None, 'box': True}, 'VFR, ticked: the drawing of today (points, route, circuit)', what=str(e))
@@ -19018,7 +19019,7 @@ def _k1924(c, o):
     return [x[0] for x in lines], warn, strokes, tags
 
 
-@case('K1924', 'SOG-0957: the tracks the reader found on a VAC, not reviewed, are drawn on the Map in the VFR view — hollow (« non relu »), in the general ink, no hand — '
+@case('K1924', 'SOG-0957: the tracks the reader found on a VAC, not reviewed, are drawn on the Map where the reporting points of the aerodrome are — solid, « à vérifier » said by the tag — '
       'under the sequences, with « VFR, à vérifier » and the existing sentence of the card; ONE source per aerodrome: a reviewed track wins (the found ones absent), the found ones win over the '
       'extraction file; nothing served: nothing drawn, nothing said of them', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='The ergonomist, 18 Dec 2026 (LFRN: « on n\'a pas les tracés »; the tracks of Maintenance were the reader\'s, not reviewed): « la Carte le dessine en trait creux, '
@@ -19046,8 +19047,8 @@ def k1924(c):
          'a reviewed track wins: drawn solid, the found tracks not even asked, not drawn; the tag « VFR, relu »', what='reviewed wins')
     _d418_shots(c, 'K1924_reviewed')
     kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND, 'preset': 'auto'})
-    c.eq([kinds, strokes], [['found', 'alt'], [0, 0]], 'outside the VFR view: not drawn (they follow the view, as the circuits); the card still says them, as the hands '
-         'read (K2113)', what='IFR view')
+    c.eq([kinds, strokes], [['found', 'alt'], [0, 0]], 'outside the VFR view, the box « Points de report VFR » unticked there by default: no point, so no track (the '
+         'ergonomist, 20 Dec 2026: the rule of the points, K2115 with the box ticked); the card says them (K2113)', what='IFR view')
     for none in ({'state': 'none'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'ok', 'traces': [{'id': 'x', 'page': 1, 'sha256': _K1924_SHA,
                                                                                                            'segments': [[[-0.7, 46.39]]]}]}):
         kinds, warn, strokes, tags = _k1924(c, {'found': none})
@@ -19696,18 +19697,21 @@ def k1921(c):
 
 
 # SOG-0960 (the ergonomist, 18 Dec 2026): the verdict of the pilot on the found tracks is PER PAGE (AeroDB: a page judged good serves its tracks `judged: 'good'`, a page
-# judged wrong serves none). Each stroke of the painter by its width: 2.4 = a solid line (« relu »), 4.4 = the wide line of a hollow one (lib/trace_paint.js, a circuit)
-_K1968_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), n = { solid: 0, hollow: 0 };
-  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.solid++;
-    if (Math.abs(o.lineWidth - 4.4) < 0.01) n.hollow++ } }, set: (o, k, v) => (o[k] = v, true) });
+# judged wrong serves none). The state is no longer drawn (the ergonomist, 19 Dec 2026, A5): each stroke of the painter by its width — 2.4 = a circuit (thick), 1.2 = an
+# itinerary or a departure (thin) (lib/trace_paint.js THICK, THIN) — and the states the legend is told (S.lgVfrNow 'state:reviewed' | 'state:unreviewed')
+_K1968_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S, was = S.lgVfrNow, n = { thick: 0, thin: 0, states: [] };
+  S.lgVfrNow = new Set();
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.thick++;
+    if (Math.abs(o.lineWidth - 1.2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
+  n.states = [...S.lgVfrNow].filter(k => k.startsWith('state:')).map(k => k.slice(6)).sort(); S.lgVfrNow = was;
   return n }"""
 _K1968_GOOD = {'id': 'LFXA:p1:1', 'page': 1, 'sha256': _K1924_SHA, 'judged': 'good', 'segments': [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]]}
 _K1968_TODO = {'id': 'LFXA:p2:1', 'page': 2, 'sha256': _K1924_SHA, 'segments': [[[-0.70, 46.39], [-0.69, 46.40]]]}
 
 
-@case('K1968', 'SOG-0960: the verdict on the found tracks is per page — the tracks of a page judged good are drawn SOLID, those of a page not judged hollow, both on the '
-      'same aerodrome, each in its state (a gesture of validation never removes information); « VFR, à vérifier » as soon as one not judged is shown, « VFR, relu » '
+@case('K1968', 'SOG-0960: the verdict on the found tracks is per page — the tracks of a page judged good and those of a page not judged are BOTH drawn on the '
+      'same aerodrome, each in its state, said by the legend (relu, à vérifier) and the tag since the state is no longer drawn (a gesture of validation never removes information); « VFR, à vérifier » as soon as one not judged is shown, « VFR, relu » '
       'when all those shown are judged good', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='The ergonomist, 18 Dec 2026 (SOG-0960): « page jugée bonne : plein ; non jugée : creux ; jugée fausse : rien ; même terrain, une page bonne et une non jugée : '
            'les DEUX, chacun dans son état — un geste de validation ne retire jamais d\'information ; les tracés trouvés ne cèdent qu\'aux tracés relus de l\'outil de '
@@ -19716,12 +19720,12 @@ def k1968(c):
     mixed = {'state': 'ok', 'traces': [_K1968_GOOD, _K1968_TODO]}
     kinds, warn, strokes, tags = _k1924(c, {'found': mixed})
     n = c.js(_K1968_DRAW, 'LFXA')
-    c.eq([n['solid'], n['hollow']], [1, 1], 'a page judged good and one not judged: BOTH drawn, the good one solid, the other hollow (red before: both hollow)',
+    c.eq([n['thick'], n['states']], [2, ['reviewed', 'unreviewed']], 'a page judged good and one not judged: BOTH drawn, each in its state for the legend',
          what='mixed')
     c.eq(tags, ['VFR, à vérifier'], 'one track not judged is shown: « VFR, à vérifier »', what='mixed tag')
     kinds, warn, strokes, tags = _k1924(c, {'found': {'state': 'ok', 'traces': [_K1968_GOOD]}})
     n = c.js(_K1968_DRAW, 'LFXA')
-    c.eq([n['solid'], n['hollow']], [1, 0], 'all judged good: solid', what='good')
+    c.eq([n['thick'], n['states']], [1, ['reviewed']], 'all judged good: drawn, « relu » only', what='good')
     c.eq(tags, ['VFR, relu'], 'all those shown judged good: « VFR, relu » (red before: « VFR, à vérifier »)', what='good tag')
     c.ok(not any(w.startswith('Tracés extraits') for w in warn), str(warn), 'the card no longer says « à vérifier » of them', what='good sentence')
     # a reviewed trace of the tracing tool still wins over the found ones, judged or not (the only source they give way to)
@@ -19868,14 +19872,14 @@ _K2005_PANEL = """() => { const L = window.__mp.S.layersEl, keys = [...L.querySe
   ul = L.querySelector('[data-circ-lg]');
   const painted = cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true; return false };
   return { after: keys[keys.indexOf('vrp') + 1] || null, checked: box ? box.checked : null, name: box ? box.closest('label').textContent.trim() : null,
-    shown: !!ul && !ul.hidden, lines: ul ? [...ul.querySelectorAll('li')].map(li => [li.dataset.lg, li.textContent.trim(), painted(li.querySelector('canvas'))]) : [],
+    shown: !!ul && !ul.hidden, lines: ul ? [...ul.querySelectorAll('li')].map(li => [li.dataset.lg, li.textContent.replace(/[\\u00a0\\u202f]/g, ' ').trim(), [...li.querySelectorAll('canvas')].map(painted)]) : [],
     row: (() => { if (!box || !ul || ul.hidden) return null; const lb = box.closest('label').getBoundingClientRect(), set = box.closest('label').parentElement.getBoundingClientRect(),
       v = L.querySelector('input[data-layer=vrp]').closest('label').getBoundingClientRect(), u = ul.getBoundingClientRect();
       return { full: lb.width > set.width * .9, below: lb.top >= v.bottom - 1, under: u.top >= lb.bottom - 1, indent: Math.round(ul.querySelector('li i').getBoundingClientRect().left - lb.left) } })() } }"""
 
 
 @case('K2005', 'The VFR tracks are said where the pilot lights them: a box « Tours de piste VFR » right under « Points de report VFR », checked by default, that rules the '
-      'circuits AND the hands; under it, one line per state DRAWN, a swatch painted by the common painter then its name (relu, à vérifier); unchecked: neither stroke nor '
+      'circuits AND the hands; under it, one line per mark DRAWN, a swatch painted by the common painter then its name (19 Dec 2026, B); unchecked: neither stroke nor '
       'hand, and the tag of the Map no longer speaks of them', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='The ergonomist, 18 Dec 2026 (SOG-0960, the fact « plein = relu, creux = à vérifier : un code muet »): (b) a box under « Points de report VFR », same behaviour; '
            'the three lines with a swatch, only the states drawn; the words « Tracé VFR relu », « Tracé VFR lu sur la carte VAC, à vérifier », « Itinéraire VFR, tracé '
@@ -19892,10 +19896,13 @@ def k2005(c):
     c.eq([p['after'], p['checked'], p['name']], ['circ', True, 'Tours de piste VFR'], 'right under « Points de report VFR », checked by default', what=str(p))
     got = {k: [t, on] for k, t, on in p['lines']}
     c.eq(p['shown'], True, 'the legend is shown: tracks are drawn', what='legend shown')
-    c.eq(got.get('reviewed'), ['Tracé VFR relu', True], 'the solid track of the page judged good: its line, its swatch painted', what=str(p['lines']))
-    c.eq(got.get('unreviewed'), ['Tracé VFR lu sur la carte VAC, à vérifier', True], 'the hollow track of the page not judged: its line, its swatch painted',
+    c.eq(got.get('circuit'), ['Tour de piste', [True]], 'the thick circuits drawn: their line, its swatch painted', what=str(p['lines']))
+    c.eq(got.get('reviewed'), ['Relu sur la carte VAC', []], 'the track of the page judged good: « relu », no swatch (the state is not drawn)', what=str(p['lines']))
+    c.eq(got.get('toCheck'), ['À vérifier : lu sur la carte VAC, pas encore relu', []], 'the track of the page not judged: « à vérifier », no swatch',
          what=str(p['lines']))
-    c.eq([k for k, _, _ in p['lines']], [k for k in ('reviewed', 'unreviewed', 'route') if k in got], 'in the order relu, à vérifier, droite', what='order')
+    c.eq((got.get('inks') or [''])[0].split(' ; ')[0], 'Noir : avions', 'the ink drawn named, black first', what=str(p['lines']))
+    c.eq([k for k, _, _ in p['lines']], [k for k in ('circuit', 'itinerary', 'route', 'inks', 'types', 'toCheck', 'reviewed') if k in got],
+         'in the order of the ergonomist (19 Dec 2026, B)', what='order')
     # the ergonomist, 18 Dec 2026: the box takes the whole row (both columns), under « Points de report VFR », its swatches indented under it (red before: right column)
     r = p['row'] or {}
     c.eq([r.get('full'), r.get('below'), r.get('under'), (r.get('indent') or 0) >= 20], [True, True, True, True], 'the whole row, its legend indented under it', what=str(r))
@@ -19907,7 +19914,7 @@ def k2005(c):
     c.tap('input[data-layer=circ]')
     c.wait(600)
     st = c.js(_K1968_DRAW, 'LFXA')
-    c.eq([st['solid'], st['hollow']], [0, 0], 'unchecked: the found tracks are not drawn', what=str(st))
+    c.eq([st['thick'], st['thin']], [0, 0], 'unchecked: the found tracks are not drawn', what=str(st))
     c.eq(_arrows(c)['list'], [], 'unchecked: no hand either', what='hand off')
     c.js(_DCT_HOOK)
     c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
@@ -19915,9 +19922,10 @@ def k2005(c):
     tags = c.js("() => [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))]")
     c.ok(not any('relu' in t or 'vérifier' in t for t in tags) or got.get('route'), str(tags), 'the tag no longer speaks of the circuits (unless a sequence is drawn)', what='tag')
     q = c.js(_K2005_PANEL)
-    c.ok(all(k == 'route' for k, _, _ in q['lines']), str(q['lines']), 'the legend says only what is still drawn', what='legend off')
+    c.ok(all(k in ('route', 'itinerary', 'inks', 'toCheck') for k, _, _ in q['lines']), str(q['lines']), 'the legend says only what is still drawn (the sequences)',
+         what='legend off')
     drawn = c.js("""() => { const o = window.__mp.S.lgVfrNow; return o ? [...o] : null }""")
-    c.ok(drawn is not None and 'reviewed' not in drawn, str(drawn), 'no reviewed track drawn any more', what='drawn')
+    c.ok(drawn is not None and 'state:reviewed' not in drawn and 'circuit' not in drawn, str(drawn), 'no circuit drawn any more', what='drawn')
     c.check_errors()
 
 
@@ -20008,7 +20016,7 @@ def k2009(c):
          'no track, the cause « launcher »)', what=str(got))
     c.ok('page' in st['asked'] and 'candidates' in st['asked'], str(st['asked']), 'asked of the test launcher: the pages, then the tracks found', what='asked')
     strokes = c.js(_K1968_DRAW, 'LFXA')
-    c.ok(strokes['hollow'] > 0 and strokes['solid'] == 0, str(strokes), 'drawn, hollow (« à vérifier »: its page is not judged)', what='drawn')
+    c.ok(strokes['thick'] > 0 and strokes['states'] == ['unreviewed'], str(strokes), 'drawn, « à vérifier » (its page is not judged)', what='drawn')
     c.eq([x for x in c.js(_D418_LINES) if x[0] == 'found-cause'], [], 'the card says no cause of the found tracks', what='card')
     c.check_errors()
 
@@ -20064,7 +20072,7 @@ def k2111(c):
          'fix of AeroDB: pages [1], sheets [1])', what=str(got))
     c.ok(st['asked'].count('candidates') >= 2, str(st['asked']), 'the tracks of each page asked', what='asked')
     strokes = c.js(_K1968_DRAW, 'LFXA')
-    c.ok(strokes['hollow'] > 0, str(strokes), 'drawn', what='drawn')
+    c.ok(strokes['thick'] > 0, str(strokes), 'drawn', what='drawn')
     c.check_errors()
 
 
@@ -20127,7 +20135,7 @@ _K2007_C3 = {'id': 'LFXA:p1:C3', 'page': 1, 'sha256': _K1924_SHA, 'segments': [[
              'phase': 'departure', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all', 'closed': None, 'altitudeFt': None, 'heightFt': None}
 # what the painter does with each found track: the inks of its strokes, the words written on it, the arrow heads (closePath after the stroke of the track)
 _K2007_PAINT = """async (icao) => { const C = await import('/modules/maps/circuits.js'), out = { inks: [], words: [], heads: 0 };
-  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 4.4].some(w => Math.abs(o.lineWidth - w) < .01)) out.inks.push(o.strokeStyle);
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 1.2].some(w => Math.abs(o.lineWidth - w) < .01)) out.inks.push(o.strokeStyle);
     if (k === 'fillText') out.words.push(a[0]); if (k === 'closePath') out.heads++ }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
   const f = C.foundOf(icao).map(t => [t.id, t.hand, t.end, t.phase, t.family, [t.segments[0][0].lon, t.segments[0][0].lat]]);
@@ -20152,9 +20160,9 @@ def _k2007_vac(on23, on05):
     return v
 
 
-@case('K2007', 'maps.16: the hand the reader read ON a found track is drawn at the END of that track, in the state of its stroke (hollow « à vérifier » until its page '
-      'is judged good), its direction taken from the hand, never guessed; « arrivée » or « départ » written only when the reader gives it; « all » in the aircraft ink, '
-      'helicopters only in theirs; one hand, one place: no second arrow at the end of the runway when `onTrace` says the hand is on a track the Map draws',
+@case('K2007', 'maps.16: the hand the reader read ON a found track is drawn at the END of that track, solid like its stroke (the state is said by the tag, the '
+      'ergonomist 19 Dec 2026, A5), its direction taken from the hand, never guessed; « arrivée » or « départ » written only when the reader gives it; « all » in the aircraft ink, '
+      'helicopters only in theirs, a departure violet; one hand, one place: no second arrow at the end of the runway when `onTrace` says the hand is on a track the Map draws',
       'K', tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='The ergonomist, 19 Dec 2026 (maps.16, the user: « vac = le tracé du tdp avec les mains sur la carte, on ne l\'a pas »): « la flèche au bout du tracé, quand '
            'le lecteur donne exactement une main ; pas de flèche de bout de piste quand onTrace est vrai ; « all » dessiné pour toutes les familles, à l\'encre des '
@@ -20171,7 +20179,8 @@ def k2007(c):
     c.eq(got.get('LFXA:p2:C2'), ['left', True, None, 'rotary', [-0.7822, 46.3831]],
          'C2, hand MG on points given counter-clockwise: kept as given, an arrow; phase unknown: no role; helicopters only: their ink', what='C2')
     c.eq(got.get('LFXA:p1:C3'), ['right', False, 'departure', 'fixed', [-0.70, 46.39]], 'C3, a straight line: no direction to say, no arrow', what='C3')
-    c.eq(p['inks'], ['#111111', '#2e7d32'], 'two inks only: the aircraft one (« all ») and the helicopter one, no third colour', what='inks')
+    c.eq(p['inks'], ['#111111', '#2e7d32', '#7b1fa2'], 'the aircraft ink (« all »), the helicopter one, and VIOLET for the departure C3 whatever its wing (the ergonomist, '
+         '19 Dec 2026, A2; red before: black)', what='inks')
     c.eq(sorted(p['words']), ['arrivée', 'départ'], 'the role words given by the reader only; none for the phase unknown', what='words')
     c.eq(p['heads'], 2, 'two arrow heads: C1 and C2 (C3 has none)', what='heads')
     c.eq(_arrows(c)['list'], [['05', 'left', 'vac']], 'one hand, one place: the hand MD of 23 is on C1, drawn: no arrow at the end of 23 (red before: both); 05 keeps '
@@ -20180,9 +20189,9 @@ def k2007(c):
     # the track that carries the hand is not drawn (its page judged wrong: not served): the hand comes back at the end of the runway
     _k1924(c, {'found': {'state': 'ok', 'traces': [_K2007_C2, _K2007_C3]}, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, [])})
     c.eq(_arrows(c)['list'], [['05', 'left', 'vac'], ['23', 'right', 'vac']], 'C1 not served: the hand of 23 back at the end of its runway, never lost', what='not drawn')
-    # outside the VFR view: no track drawn, the hands at the ends of the runways are those of the VAC
+    # outside the VFR view, the box « Points de report VFR » unticked there by default: no point, so no track nor arrow on a track (the rule of the points, K2115)
     _k1924(c, {'found': found, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, []), 'preset': 'auto'})
-    c.eq(c.js(_K2007_PAINT, 'LFXA')['heads'], 0, 'IFR view: no track, no arrow on a track', what='IFR view')
+    c.eq(c.js(_K2007_PAINT, 'LFXA')['heads'], 0, 'IFR view, the points not drawn: no track, no arrow on a track', what='IFR view')
     # the REAL path (the ergonomist, 19 Dec 2026: « K2007 passe par le vrai chemin »): the real vacFound, the test launcher, a track found with ONE hand read
     from cases import chart_pages as CP
     meta = dict(CP._MAPS16_META, runways=['23'], hands=['MD'], phase='arrival', aircraftTypes=['all'], aircraftScope='default-all')
@@ -20211,8 +20220,8 @@ def k2007(c):
     # the arrow head WHOLE and clear of the cartouche of the number (the ergonomist, 18 Dec 2026: « le trait va jusqu'au seuil, sous le cartouche ; la pointe recule
     # le long du tracé, juste assez pour être entière et dégagée — une distance d'écran ») : the triangles of the frame, the black cartouches, the stroke of the track
     g = c.js(_K2007_HEAD)
-    trk = [s for s in g['st'] if s['c'] == '#111111' and abs(s['w'] - 4.4) < .01 and len(s['p']) >= 4]
-    c.ok(trk, str(g['st'][:6]), 'the hollow stroke of the track drawn', what='track')
+    trk = [s for s in g['st'] if s['c'] == '#111111' and abs(s['w'] - 2.4) < .01 and len(s['p']) >= 4]
+    c.ok(trk, str(g['st'][:6]), 'the thick solid stroke of the circuit drawn', what='track')
     q = trk[-1]['p']
     box = [b for b in g['boxes'] if abs(b[0] + b[2] / 2 - q[-1][0]) < 40 and abs(b[1] + 8 - q[-1][1]) < 40]
     c.ok(box, str(g['boxes']), 'the cartouche « 23 » at the end of the track (the place the number keeps)', what='cartouche')
@@ -20335,15 +20344,15 @@ def k2103(c):
     c.ok('relu sur la VAC' in lines[0][1] and 'main droite' in lines[0][1], lines[0][1], 'its line: « relu sur la VAC », its hand as reviewed', what='reviewed line')
     c.ok(strokes > 0, str(strokes), 'the reviewed circuit drawn', what='reviewed drawn')
     c.eq(c.js("() => window.__d418.jobs"), [], 'nothing asked of the launcher: the extraction file is not read (red before: vfr/circuits)', what='no job, reviewed')
-    # the pilot's verdict: a page judged good, its tracks solid; a page not judged, hollow; the file deposited, never asked
+    # the pilot's verdict: a page judged good, « relu »; a page not judged, « à vérifier »; the file deposited, never asked
     _d418(c, {'compiled': _D418_COMPILED, 'found': {'state': 'ok', 'traces': [_K1968_GOOD, _K1968_TODO]}, 'xml': _D418_XML('left'), 'runways': ['05', '23']})
     st = c.js(_K1968_DRAW, 'LFXA')
-    c.ok(st['solid'] > 0 and st['hollow'] > 0, str(st), 'the page judged good drawn solid, the page not judged hollow: the verdict stays read', what='verdict drawn')
+    c.ok(st['thick'] == 2 and st['states'] == ['reviewed', 'unreviewed'], str(st), 'both pages drawn, each in its state: the verdict stays read', what='verdict drawn')
     c.eq(c.js("() => window.__d418.jobs"), [], 'nothing asked of the launcher with the found tracks either', what='no job, found')
     c.tap('[data-mp="layers"]')
     c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
     q = c.js(_K2005_PANEL)
-    c.eq([k for k, _, _ in q['lines']], ['reviewed', 'unreviewed'], 'the legend: the solid and the hollow drawn, no schematic tour', what=str(q['lines']))
+    c.eq([k for k, _, _ in q['lines']], ['circuit', 'inks', 'toCheck', 'reviewed'], 'the legend: the circuit, its ink, both states; no schematic tour', what=str(q['lines']))
     c.check_errors()
 
 
@@ -20369,7 +20378,7 @@ def k2011(c):
          what=str(got))
     c.ok('traces' in st['asked'], str(st['asked']), 'asked of the test launcher: the reviewed traces', what='asked')
     strokes = c.js(_K1968_DRAW.replace("icao, true)", "icao, false)"), 'LFXA')   # a reviewed trace is drawn at the turn of the sequences (under = false)
-    c.ok(strokes['solid'] > 0 and strokes['hollow'] == 0, str(strokes), 'drawn SOLID, the stroke of a reviewed trace', what='drawn')
+    c.ok(strokes['thick'] > 0 and strokes['states'] == ['reviewed'], str(strokes), 'drawn, a thick circuit, « relu »', what='drawn')
     lines = c.js(_D418_LINES)
     c.ok(any(x[0] == 'read' for x in lines), str(lines), 'the card says the circuit reviewed on the VAC', what='card')
     _d418_shots(c, 'K2011_relu')
@@ -20880,6 +20889,134 @@ def k2114(c):
                 proc.wait(10)
             except Exception:
                 proc.kill()
+
+
+# K2115: the rendering of the VFR tracks on the Map (the ergonomist, 19-20 Dec 2026, A1-A5, B): invented found tracks of LFXA, one per mark
+_K2115_TRK = lambda i, page, sha, seg, phase, types, **k: dict({'id': f'LFXA:p{page}:{i}', 'page': page, 'sha256': sha * 64, 'segments': [seg], 'hand': None,
+                                                                 'runways': [], 'phase': phase, 'aircraftTypes': types, 'aircraftScope': 'explicit', 'closed': True,
+                                                                 'altitudeFt': None, 'heightFt': None}, **k)
+_K2115_FOUND = {'state': 'ok', 'traces': [
+    # an aeroplane arrival circuit of runway 23 (downwind 1 km NW, base, final to the threshold), its cote read
+    _K2115_TRK('A1', 1, 'a', [[-0.7257, 46.3969], [-0.6859, 46.4208], [-0.6774, 46.4140], [-0.6872, 46.4081]], 'arrival', ['powered-aircraft'], altitudeFt=1500, heightFt=1000),
+    # the helicopter circuit of the VACH (south-east), its departure (south-west), and a glider circuit (west), its phase not read
+    _K2115_TRK('H1', 1, 'e', [[-0.690, 46.380], [-0.672, 46.380], [-0.672, 46.390], [-0.690, 46.390], [-0.690, 46.380]], 'arrival', ['helicopter']),
+    _K2115_TRK('H2', 1, 'e', [[-0.700, 46.398], [-0.716, 46.386], [-0.738, 46.381]], 'departure', ['helicopter'], closed=False),
+    _K2115_TRK('G1', 1, 'a', [[-0.760, 46.404], [-0.738, 46.404], [-0.738, 46.416], [-0.760, 46.416], [-0.760, 46.404]], 'unknown', ['glider'])]}
+# every stroke of the circuits of LFXA (ink, width), the dashes asked, the words written on them
+_K2115_PAINT = """async (icao) => { const C = await import('/modules/maps/circuits.js'), out = { st: [], dashes: [], words: [] };
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 1.2].some(w => Math.abs(o.lineWidth - w) < .01)) out.st.push([o.strokeStyle, o.lineWidth]);
+    if (k === 'setLineDash') out.dashes.push(a[0].join(',')); if (k === 'fillText') out.words.push(a[0]) }, set: (o, k, v) => (o[k] = v, true) });
+  // 20 000 px a degree: every branch long enough to carry its label (trace_paint.js MIN_BRANCH)
+  C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 20000, y: (48 - la) * 20000 }), icao, true);
+  return { st: [...new Set(out.st.map(s => s.join(' ')))].sort(), dashes: [...new Set(out.dashes)], words: out.words.sort() } }"""
+# the strokes of the circuits as the Map draws them, through drawVfr (the aerodromes shown: vfrShown) — the thick ones (2.4 px), with LFXA pinned or not
+_K2115_SHOWN = """async ([pin, vrp]) => { const V = await import('/modules/maps/vfr.js'), L = await import('/modules/maps/layers.js'), S = window.__mp.S,
+    cv = document.createElement('canvas'), keep = S.vfrPin;
+  L.setLayer('vrp', vrp); await new Promise(r => setTimeout(r, 300));
+  if (!pin) S.vfrPin = null;
+  cv.width = 800; cv.height = 600; const ctx = cv.getContext('2d'), st = ctx.stroke.bind(ctx); let n = 0;
+  ctx.stroke = (...a) => (Math.abs(ctx.lineWidth - 2.4) < .01 && n++, st(...a));
+  V.drawVfr(ctx, (la, lo) => ({ x: (lo + 1) * 1000, y: (47 - la) * 1000 }));
+  S.vfrPin = keep; return n }"""
+_K2115_GEO = {'origin': 'manual', 'method': 'invented', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 600, 400],
+              'corners': [[-0.78, 46.37], [-0.64, 46.37], [-0.64, 46.43], [-0.78, 46.43]]}
+
+
+def _k2115_pdf(title):
+    """An invented one-page chart, 600 x 400 points: a pale sheet, its runway 05/23 and its title — nothing else (no script, the fonts of the reader)."""
+    content = (b'0.96 0.94 0.86 rg 0 0 600 400 re f\n0.2 g 6 w 1 J 252 167 m 360 274 l S\n'
+               b'BT /F1 16 Tf 0 g 20 370 Td (' + title.encode('latin-1') + b') Tj ET\n')
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            b'<< /Length %d >>\nstream\n' % len(content) + content + b'endstream', b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    out, offs = bytearray(b'%PDF-1.7\n'), []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b'%d 0 obj\n' % i + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)
+    return bytes(out)
+
+
+# the VAC and the VACH of LFXA on the workstation, both calibrated (the same invented corners), their originals answered from the case
+_K2115_CHARTS = r"""([pdfs]) => { const A = window.__mp.S.ctx.aerodb, U = 'https://charts.invalid/LFXA/';
+  A.chartUrl = async (p, q) => { const u = p?.icao === 'LFXA' && ['VAC', 'VACH'].includes(p.kind) ? U + p.kind + '.pdf' : null;
+    return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartOriginal = async sha => { const b = atob(pdfs[sha[0]]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return { ok: true, bytes: u.buffer } };
+  return true }"""
+
+
+@case('K2115', 'The rendering of the VFR tracks on the Map: every track SOLID; black the aeroplanes, green the helicopters, VIOLET a departure whatever its wing; THICK a '
+      'traffic circuit, THIN an itinerary and a departure; one label « rôle · type · cote » (« départ · voilure tournante », « planeur »); the state no longer drawn '
+      '(the tag says it); the legend under « Tours de piste VFR » names what is on screen, at most seven lines; the circuits drawn exactly where the reporting points '
+      'of the aerodrome are (the pinned aerodrome outside the VFR view too)', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist, 19 Dec 2026 (A1-A5, B: « plein pour tout tracé, le tiret = variante ; noir avions, vert hélicoptères, violet départs ; épais le tour de piste, '
+           'fin l\'itinéraire ; le type écrit sur le trait ; l\'état dans l\'étiquette du terrain ; une légende de sept lignes au plus ») and 20 Dec 2026 (« la règle du '
+           'dessin est exactement celle des points de report … pas une seconde règle d\'affichage »). Invented aerodrome, VAC, VACH and tracks')
+def k2115(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    import base64
+    pages = {'state': 'ok', 'built': '2026-12-20T08:00:00Z', 'pages': [
+        {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'AD-2.LFXA', 'state': 'current', 'cycle': '2026-11-26', 'bytes': 1000, 'georef': _K2115_GEO},
+        {'sha256': 'e' * 64, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VACH'], 'title': 'LFXA — HÉLISTATION INVENTÉE', 'titleFrom': 'page', 'state': 'current',
+         'cycle': '2026-11-26', 'bytes': 1000, 'georef': _K2115_GEO}]}
+    _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND, 'pages': pages})
+    p = c.js(_K2115_PAINT, 'LFXA')
+    c.eq(p['st'], ['#111111 2.4', '#2e7d32 2.4', '#7b1fa2 1.2'], 'the aeroplane and glider circuits thick black, the helicopter circuit thick green, the helicopter departure '
+         'thin VIOLET (red before: hollow strokes 2.4 / 4.4, the departure green)', what='inks and widths')
+    c.eq(p['dashes'], [''], 'every stroke solid: no dash (the dash says « variante » only, none read)', what='solid')
+    c.eq(p['words'], ['arrivée', 'arrivée · 1500 ft (1000)', 'départ · voilure tournante', 'planeur'], 'one label each, rôle · type · cote — the violet of the departure '
+         'no longer says the wing: « voilure tournante » is written; the glider written on its track (red before: « départ », no « planeur »)', what='labels')
+    # the tag says the state (A5)
+    c.js(_DCT_HOOK)
+    c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1200)
+    c.eq(sorted({t for t in c.js("() => window.__tx") if re.match(r'^(VAC|VFR), ', t)}), ['VFR, à vérifier'], 'the state in the tag of the aerodrome: « VFR, à vérifier »',
+         what='tag')
+    # the legend (B): only what is on screen, in its order, at most seven lines
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl.querySelector('[data-circ-lg]:not([hidden]) li')", timeout=4000, what='the legend of the tracks drawn')
+    c.wait(400)
+    q = c.js(_K2005_PANEL)
+    # the straight line NA → NB gives way to the found tracks drawn (SOG-0957: never two drawings of one line), so no line « droite » here
+    c.eq([[k, t] for k, t, _ in q['lines']], [
+        ['circuit', 'Tour de piste'], ['itinerary', 'Itinéraire VFR'], ['inks', 'Noir : avions ; vert : hélicoptères ; violet : départ'],
+        ['types', 'Planeur : écrit sur le trait'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
+         'five lines, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
+    c.eq([sw for _, _, sw in q['lines']], [[True], [True], [True, True, True], [], []], 'a swatch painted by the common painter for each mark drawn, three for the '
+         'inks; none for the words and the state', what='swatches')
+    c.js("() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.scrollIntoView({ block: 'center' }); return true }")
+    c.wait(400)
+    c.shot(f'K2115_legende_{c.width}.png')
+    c.tap('[data-mp="layers"]')
+    c.wait(400)
+    # the bare background, then the VAC and the VACH laid under the tracks
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
+    c.wait(1200)
+    c.shot(f'K2115_fond_nu_{c.width}.png')
+    c.js(_K2115_CHARTS, [{'a': base64.b64encode(_k2115_pdf('LFXA - VAC INVENTEE')).decode(), 'e': base64.b64encode(_k2115_pdf('LFXA - VACH INVENTEE')).decode()}])
+    c.js("async () => { const S = window.__mp.S; S.adCharts = null; S.adChartsUp = null; (await import('/modules/maps/vfr.js')).refreshAdCard(); return true }")
+    for kind in ('VAC', 'VACH'):
+        b = f"document.querySelector('[data-ad-charts] li[data-chart-kind={kind}] [data-lay]')"
+        c.until(f"() => !!{b}", timeout=8000, what=f'« Superposer » of the {kind}')
+        c.js(f"() => {{ {b}.click(); return true }}")
+        c.until("() => !!window.__mp.S.map.getSource('sog-chart-laid')", timeout=15000, what=f'the {kind} laid')
+        c.js("() => { window.__mp.S.sh?.set?.('default', true); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); "
+             "window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
+        c.wait(1500)
+        c.shot(f'K2115_{kind.lower()}_posee_{c.width}.png')
+    # the rule of the reporting points: outside the VFR view, the aerodrome pinned is shown — with the box « Points de report VFR » ticked its circuits are drawn;
+    # unticked, or not pinned (not shown), neither its points nor its circuits
+    _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND, 'preset': 'auto'})
+    c.eq([c.js(_K2115_SHOWN, [True, True]) > 0, c.js(_K2115_SHOWN, [False, True]), c.js(_K2115_SHOWN, [True, False])], [True, 0, 0],
+         'IFR view: pinned and the box ticked, drawn with its points (red before: not drawn); not pinned, or the box unticked, neither', what='IFR view')
+    _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND})
+    c.eq([c.js(_K2115_SHOWN, [False, True]) > 0, c.js(_K2115_SHOWN, [True, False])], [True, 0], 'VFR view: the departure of the flight is shown even not pinned — its '
+         'circuits drawn, as its points; the box of the points unticked: neither (red before: the circuits alone)', what='VFR view')
+    c.check_errors()
 
 
 @case('K2059', 'The « Cartes » section of the aerodrome card keeps the row of the VAC when the VAC has a second sheet (the plan under its map, `drawing: plan`, '

@@ -81,15 +81,19 @@ export function setHtml(el, html) {
 /** Texte traduit d'une ligne [fr, en, de, es] (ctx.t), avec ses valeurs. */
 export const tt = (row, v) => S.ctx.t(row, v);
 /** La case « Points de report VFR » de Couches (SOG-0946, l'ergonome, 18/12) : elle commande les points de report ET les séquences entre eux, partout —
- *  la couche générale, le terrain survolé, l'épinglé, le départ et l'arrivée en vue VFR. Les tours de piste et les flèches de main suivent la vue VFR,
- *  pas cette case. Sans profil lu : cochée (le dessin d'avant). */
+ *  la couche générale, le terrain survolé, l'épinglé, le départ et l'arrivée en vue VFR. Les tours de piste et les flèches de main sont dessinés sur ces mêmes
+ *  terrains (l'ergonome, 20 déc. 2026), selon leur case « Tours de piste VFR » (circOn), pas celle-ci. Sans profil lu : cochée (le dessin d'avant). */
 export const vrpOn = () => S?.profile?.elements?.vrpPoints !== false;
 /** La case « Tours de piste VFR » (l'ergonome, 18 déc. 2026) : les traits des tours de piste et les mains ; comme « Points de report VFR », cochée d'origine. */
 export const circOn = () => S?.profile?.elements?.vfrCircuits !== false;
+/** Le tour de piste d'un terrain montré (traits trouvés et relus, mains) est-il dessiné ? La règle des points de report, exactement (l'ergonome, 20 déc. 2026 : « là où
+ *  les points de report du terrain sont dessinés, le tour de piste l'est aussi ; là où ils ne le sont pas, il ne l'est pas. Pas une seconde règle d'affichage ») :
+ *  sur les terrains montrés (vfr.js vfrShown), la case « Points de report VFR » cochée — et la sienne, « Tours de piste VFR », qui l'éteint seul. */
+export const circDrawn = () => vrpOn() && circOn();
 /** Les vues VFR de la Carte : la famille des modes VFR (ses seuils de zoom, layers.js), et pour le contenu VFR d'un terrain (SOG-0959, l'ergonome, 18 déc. 2026 :
  *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
 export const VFR_MODES = Object.freeze(['vfr', 'topo']);
-/** La vue est-elle une vue VFR (VFR_MODES) ? LE test des tours de piste, des flèches de main, du départ et de l'arrivée montrés et de la mention de la VAC. */
+/** La vue est-elle une vue VFR (VFR_MODES) ? LE test du départ et de l'arrivée montrés (les tours de piste et les mains suivent, l'ergonome, 20 déc. 2026) et de la mention de la VAC. */
 /** Un vol qui a une partie VFR (route.rules, la lettre que Carburant écrit : V, Y ou Z) ; un vol écrit sans elle : non. */
 export const vfrFlight = () => /^[VYZ]$/.test(String(S?.route?.flight?.route?.rules ?? ''));
 /** Le mode que la vue dessine : le choix du pilote ; « auto » devient « vfr » pour un vol qui a une partie VFR (l'ergonome, 18 déc. 2026, alpha 7 : un vol Y finit en VFR,

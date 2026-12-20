@@ -5,29 +5,31 @@
 //   import { paint } from './lib/trace_paint.js';
 //
 // La grammaire des VAC (l'utilisateur, 14 déc. 2026 : « circuit dessiné, trait plein noir. circuit « alternatif » non préférentiel : pointillé noir. […] un tracé
-// -.-.-.- pour les remorqueurs ou autre catégorie. vert : helicoptères. violet : départs. ») : la COULEUR dit la famille (ou le départ), le TIRET dit le rôle (ou la
-// catégorie), le CREUX ne dit que « non relu ». Ses correspondances sont les tables ci-dessous, et nulle part ailleurs ; une entrée n'y entre qu'avec la donnée qui
-// la porte (aujourd'hui `aircraft` : 'fixed' | 'rotary', et `kind` : 'circuit' | un cheminement ; ni rôle, ni départ, ni autre famille ne sont encore lus).
+// -.-.-.- pour les remorqueurs ou autre catégorie. vert : helicoptères. violet : départs. ») : la COULEUR dit la famille (ou le départ), le TIRET dit le rôle.
+// Ses correspondances sont les tables ci-dessous, et nulle part ailleurs ; une entrée n'y entre qu'avec la donnée qui la porte (aujourd'hui `aircraft` : 'fixed' |
+// 'rotary', `kind` : 'circuit' | un itinéraire, `phase` : 'departure' ; la variante n'est pas encore lue : aucun tiret).
 // La table, fixée par l'utilisateur (14 déc. 2026 : « le tiret est toujours alternatif. s'il y a un tiret vert, il y a un trait plein vert aussi. oui, l'helicoptère est
 // vert. parfois violet pour le tracé des départs s'il y en a un. ») : COULEUR noir par défaut, vert l'hélicoptère, violet le départ (hélicoptère compris) ; TIRET
-// « alternatif » et rien d'autre, quelle que soit la couleur (plein = circuit normal) ; trait-point les remorqueurs ou une autre catégorie ; CREUX « non relu ».
-// L'ÉTAT dit d'où vient le tracé :
-//   'reviewed'   relu par une personne : trait plein, liseré du fond ;
-//   'unreviewed' lu par le lecteur, pas encore relu : trait CREUX (large à la couleur de la famille, cœur à la couleur du fond), flèches en contour ;
-//   'schema'     un schéma, pas un tracé lu : le tour du fichier d'extraction, la droite entre deux points de report d'une séquence sans tracé lu — trait plein
-//                FIN (1 px) à la couleur de la famille, à 55 %, sans liseré (l'ergonome, 14 déc. 2026 : ni tiret, pris par « alternatif », ni creux, pris par
-//                « non relu »).
-// « Creux » ne dit que « non relu » : rien d'autre dans ce peintre n'est dessiné en contour.
+// « alternatif » et rien d'autre, quelle que soit la couleur (plein = circuit normal).
+// LE RENDU DE LA CARTE (l'ergonome, 19-20 déc. 2026, A1-A5) : un trait PLEIN pour tout tracé (le tiret ne dira que « variante », quand le lecteur la donnera) ; la
+// COULEUR dit la voilure — noir les avions, vert les hélicoptères — et VIOLET le départ, quelle que soit la voilure ; l'ÉPAISSEUR dit la nature — ÉPAIS le tour de piste,
+// FIN l'itinéraire, et le départ (fin, plein, violet) ; le type (planeur…) est ÉCRIT sur le trait, dans l'étiquette « rôle · type · cote ». L'état (relu, à vérifier) n'est
+// plus dessiné : l'étiquette du terrain le dit (« VFR, relu », « VFR, à vérifier », le plus prudent l'emporte), et la légende.
+// L'ÉTAT reste un paramètre :
+//   'reviewed', 'unreviewed'  peints pareils (plus de creux sur la Carte ; un style nommé de Maintenance › Cartes garde son motif) ;
+//   'schema'     un schéma, pas un tracé lu : la droite entre deux points de report d'une séquence sans tracé lu — trait plein FIN (1 px) à la couleur de la famille,
+//                à 55 %, sans liseré (l'ergonome, 14 déc. 2026).
 
 /** Famille → couleur [jour, nuit] : noir (blanc la nuit) pour le circuit, vert pour les hélicoptères ; une famille inconnue prend celle du circuit. */
 const FAMILY_INK = {
   fixed: ['#111111', '#f2f2f2'],
   rotary: ['#2e7d32', '#81c784']
 };
-/** Rôle → tiret : plein pour le circuit normal (et le cheminement) ; le tiret n'entrera qu'avec un rôle « alternatif » lu. */
-const ROLE_DASH = {
-  circuit: []
-};
+/** Le départ, quelle que soit la voilure (l'ergonome, 19 déc. 2026 : « violet pour les départs », la grammaire des VAC) [jour, nuit]. */
+const DEPARTURE_INK = ['#7b1fa2', '#ce93d8'];
+/** L'épaisseur (px) : ÉPAIS le tour de piste, FIN l'itinéraire et le départ (l'ergonome, 19 déc. 2026, A3). */
+const THICK = 2.4, // plus fin que le style « check » de Maintenance › Cartes (3,5 px), qui reste le plus épais à l'œil (K1848)
+  THIN = 1.2;
 /** Les styles nommés d'un appelant qui n'est pas la Carte : { ink: [jour, nuit], width, pattern? } remplacent l'encre de la famille et l'épaisseur du trait ; le liseré
  *  du fond et le dessin des états restent ceux du peintre. L'appelant passe un NOM, jamais une couleur (la règle du 14 déc. 2026 : aucun style de tracé hors d'ici).
  *  La page de vérification des cartes (Maintenance › Cartes) peint sur une planche, un papier clair à l'encre noire : des teintes qu'aucune planche ni aucun autre
@@ -56,10 +58,11 @@ const MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni é
 
 /** La couleur d'une famille ('fixed' | 'rotary') sur un fond clair ou sombre. */
 export const traceColor = (aircraft, dark) => (FAMILY_INK[aircraft] || FAMILY_INK.fixed)[dark ? 1 : 0];
-/** Le tiret d'un tracé : celui de son rôle, sinon plein (la famille ne donne jamais de tiret : elle dit la couleur). */
-const traceDash = role => ROLE_DASH[role] || [];
+/** L'encre d'un tracé : violet pour un départ (`phase: 'departure'`), sinon celle de sa famille. */
+export const traceInk = (trace, dark) => trace?.phase === 'departure' ? DEPARTURE_INK[dark ? 1 : 0] : traceColor(trace?.aircraft, dark);
+/** L'épaisseur d'un tracé de la Carte : épais le tour de piste, fin l'itinéraire et le départ. */
+const traceWidth = trace => trace.kind === 'circuit' && trace.phase !== 'departure' ? THICK : THIN;
 
-/** Une pointe de flèche en (x, y) dans la direction `ang` (radians, repère du canevas), pleine ou en contour. */
 /** L'ergonome, 18 déc. 2026 (K2007) : la pointe 'end' recule le long du dernier sous-chemin q (px de la vue), d'une distance d'ÉCRAN, juste assez pour que
  *  sa pointe entière (un disque de HEAD_R autour de son point) ne touche aucun des rectangles `clear` (les cartouches des numéros de piste, élargis de
  *  CLEAR_AIR) — comme sur une VAC, la flèche sur la branche et non au bout ; le TRAIT, lui, va jusqu'au bout. Rend { x, y, ang } ; sans place libre sur
@@ -96,7 +99,8 @@ function headAt(q, clear) {
   return end;
 }
 
-function head(ctx, x, y, ang, hollow) {
+/** Une pointe de flèche pleine en (x, y) dans la direction `ang` (radians, repère du canevas). */
+function head(ctx, x, y, ang) {
   const c = Math.cos(ang),
     s = Math.sin(ang);
   ctx.beginPath();
@@ -104,10 +108,7 @@ function head(ctx, x, y, ang, hollow) {
   ctx.lineTo(x - 5 * c + 5 * s, y - 5 * s - 5 * c);
   ctx.lineTo(x - 5 * c - 5 * s, y - 5 * s + 5 * c);
   ctx.closePath();
-  if (hollow) {
-    ctx.fill(); // le fond d'abord (fillStyle = fond), puis le contour
-    ctx.stroke();
-  } else ctx.fill();
+  ctx.fill();
 }
 
 /** Le style d'un SOMMET de tracé (un point posé sur le dessin : intermediate_waypoint, origine 'manual' ou de l'analyse — ni point de report, ni nom de
@@ -148,7 +149,8 @@ export function paintVertex(ctx, x, y, look, opts = {}) {
   return true;
 }
 
-/** Peindre UN tracé. trace : { aircraft: 'fixed' | 'rotary', kind: 'circuit' | autre (un cheminement : trait plus fin), segments: [[{ lat, lon }, …], …]
+/** Peindre UN tracé. trace : { aircraft: 'fixed' | 'rotary', kind: 'circuit' | autre (un itinéraire : trait fin), phase: 'departure' (violet, fin) | autre,
+ *  segments: [[{ lat, lon }, …], …]
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
  *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du
  *  dernier sous-chemin : un sens unique), label: texte ou null (posé au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' |
@@ -164,20 +166,13 @@ export function paint(ctx, toC, trace, {
   const lk = Object.prototype.hasOwnProperty.call(LOOKS, look) ? LOOKS[look] : null;
   if (!ctx || !trace || !Array.isArray(trace.segments) || !STATES.has(state)) return false;
   const bg = theme.bg || '#ffffff',
-    col = lk ? lk.ink[theme.dark ? 1 : 0] : traceColor(trace.aircraft, !!theme.dark),
+    col = lk ? lk.ink[theme.dark ? 1 : 0] : traceInk(trace, !!theme.dark),
     dots = lk?.pattern === 'dots',
-    dash = dots ? [0, 0] : traceDash(trace
-      .kind), // les points : un tiret de longueur nulle à bout rond (son pas, plus bas, suit l'épaisseur)
-    hollow = state === 'unreviewed' && !dots,
     schema = state === 'schema',
-    w = schema ? 1 : lk ? lk.width : trace.kind === 'circuit' ? 2.4 : 1.8, // un schéma reste fin (1 px), même sous un style nommé
-    // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait ; creux : le liseré, le trait large, le cœur du fond
+    w = schema ? 1 : lk ? lk.width : traceWidth(trace), // un schéma reste fin (1 px), même sous un style nommé
+    // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait
     strokes = schema ? [
       [w, col]
-    ] : hollow ? [
-      [w + 4.6, bg],
-      [w + 2, col],
-      [w - .6, bg]
     ] : [
       [w + 2.6, bg],
       [w, col]
@@ -198,7 +193,8 @@ export function paint(ctx, toC, trace, {
     strokes.forEach(([lw, ink], i) => {
       ctx.strokeStyle = ink;
       ctx.lineWidth = lw;
-      ctx.setLineDash(!(i || schema) ? [] : dots ? [0, lw * 2.2] : dash); // le liseré du fond est continu sous les tirets et les points
+      ctx.setLineDash(!(i || schema) ? [] : dots ? [0, lw * 2.2] :
+    []); // le liseré du fond est continu sous les points ; un trait plein, sinon
       ctx.beginPath();
       q.forEach((p, j) => j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.stroke();
@@ -219,16 +215,16 @@ export function paint(ctx, toC, trace, {
       if (!longest || len > longest.len) longest = br;
     }
   }
-  // les flèches de sens : celles de l'auteur, sinon une par branche ; en contour pour un tracé non relu
-  ctx.fillStyle = hollow ? bg : col;
+  // les flèches de sens : celles de l'auteur, sinon une par branche
+  ctx.fillStyle = col;
   ctx.strokeStyle = col;
   ctx.lineWidth = 1.4;
   if (trace.arrows === 'branch') {
-    for (const b of branches) head(ctx, b.mx, b.my, b.ang, hollow);
+    for (const b of branches) head(ctx, b.mx, b.my, b.ang);
   } else if (trace.arrows === 'end') {
     if (tail) {
       const h = headAt(tail, clear);
-      head(ctx, h.x, h.y, h.ang, hollow);
+      head(ctx, h.x, h.y, h.ang);
     }
   } else {
     for (const a of Array.isArray(trace.arrows) ? trace.arrows : []) {
@@ -236,7 +232,7 @@ export function paint(ctx, toC, trace, {
         r = a.az * Math.PI / 180,
         k = toC(a.lat + .0005 * Math.cos(r), a.lon + .0005 * Math.sin(r) / Math.max(.2, Math.cos(a.lat * Math.PI / 180))),
         ang = Math.atan2(k.y - p.y, k.x - p.x);
-      if (Number.isFinite(ang)) head(ctx, p.x, p.y, ang, hollow);
+      if (Number.isFinite(ang)) head(ctx, p.x, p.y, ang);
     }
   }
   if (trace.label && longest) { // l'altitude (ou la hauteur) du tour sur sa branche la plus longue, jamais inventée
@@ -253,10 +249,14 @@ export function paint(ctx, toC, trace, {
   return drawn;
 }
 /** La pastille de légende d'un style : un bout de tracé peint par paint lui-même dans le rectangle (x, y, w, h) du canevas — le motif, pas un carré de couleur.
- *  look : un nom de TRACE_LOOKS ; opts : { state, theme } comme paint. Rend vrai si quelque chose est peint. */
+ *  look : un nom de TRACE_LOOKS ; opts : { state, theme } comme paint, et { aircraft, kind, phase } du tracé montré (la légende de la Carte : épais, fin, noir, vert,
+ *  violet). Rend vrai si quelque chose est peint. */
 export function traceSwatch(ctx, x, y, w, h, look, {
   state = 'reviewed',
-  theme = {}
+  theme = {},
+  aircraft = 'fixed',
+  kind = 'circuit',
+  phase = null
 } = {}) {
   if (!(w > 8) || !(h > 0)) return false;
   const m = y + h / 2;
@@ -264,8 +264,9 @@ export function traceSwatch(ctx, x, y, w, h, look, {
     x: lon,
     y: lat
   }), {
-    aircraft: 'fixed',
-    kind: 'circuit',
+    aircraft,
+    kind,
+    phase,
     segments: [
       [{
         lat: m,

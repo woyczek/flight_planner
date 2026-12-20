@@ -863,13 +863,24 @@ export const TX = {
   ],
   // couche « Procédures » (V3_SPECIFICATION § 10.22) : légende (une ligne par niveau), ligne de la carte du terrain (le niveau, puis la
   // raison d'AeroCatalogue.COVERAGE quand le catalogue du cadre la donne, « périmé », et les procédures détenues)
-  // la légende des tracés VFR, sous « Tours de piste VFR » (l'ergonome, 18 déc. 2026) : une ligne par état DESSINÉ sur la Carte
+  // la légende des tracés VFR, sous « Tours de piste VFR » (l'ergonome, 19 déc. 2026, B) : au plus sept lignes, chacune seulement quand sa marque est à l'écran —
+  // l'épais, le fin, la droite d'un itinéraire non lu, les encres (une ligne, les parties présentes), les types écrits sur le trait, l'état (« à vérifier », « relu »)
   lgVfr: {
-    reviewed: ['Tracé VFR relu', 'VFR track, reviewed', 'VFR-Strecke, geprüft', 'Trazado VFR revisado'],
-    unreviewed: ['Tracé VFR lu sur la carte VAC, à vérifier', 'VFR track read on the VAC chart, to be checked',
-      'VFR-Strecke von der VAC-Karte gelesen, zu prüfen',
-      'Trazado VFR leído en la carta VAC, por verificar'
+    circuit: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
+    itinerary: ['Itinéraire VFR', 'VFR route', 'VFR-Route', 'Itinerario VFR'],
+    // les encres, une partie par encre dessinée, jointes en une phrase (la première lettre en capitale)
+    inks: {
+      fixed: ['noir : avions', 'black: aeroplanes', 'schwarz: Flugzeuge', 'negro: aviones'],
+      rotary: ['vert : hélicoptères', 'green: helicopters', 'grün: Hubschrauber', 'verde: helicópteros'],
+      departure: ['violet : départ', 'purple: departure', 'violett: Abflug', 'violeta: salida']
+    },
+    inkSep: [' ; ', '; ', '; ', '; '],
+    // {t} : les types présents, « Planeur »
+    types: ['{t} : écrit sur le trait', '{t}: written on the track', '{t}: auf der Strecke geschrieben', '{t}: escrito sobre el trazado'],
+    toCheck: ['À vérifier : lu sur la carte VAC, pas encore relu', 'To be checked: read on the VAC chart, not yet reviewed',
+      'Zu prüfen: von der VAC-Karte gelesen, noch nicht geprüft', 'Por verificar: leído en la carta VAC, aún no revisado'
     ],
+    reviewed: ['Relu sur la carte VAC', 'Reviewed on the VAC chart', 'Auf der VAC-Karte geprüft', 'Revisado en la carta VAC'],
     route: ['Itinéraire VFR, tracé non lu : droite entre les points de report',
       'VFR route, track not read: straight line between the reporting points',
       'VFR-Route, Strecke nicht gelesen: Gerade zwischen den Meldepunkten',
@@ -1504,6 +1515,8 @@ export const TX = {
   circuitLeft: ['gauche', 'left', 'Linksrunde', 'izquierda'],
   circuitRight: ['droite', 'right', 'Rechtsrunde', 'derecha'],
   circuitRotary: ['voilure tournante', 'rotary wing', 'Drehflügler', 'ala rotatoria'],
+  // le type écrit sur le trait d'un tracé (l'ergonome, 19 déc. 2026, A4) : le seul que le lecteur lise aujourd'hui
+  traceGlider: ['planeur', 'glider', 'Segelflugzeug', 'planeador'],
   // SOG-0917 (lot 3) : le tour de piste ÉCRIT dans la fiche AD 4 d'un terrain bosnien (AeroDB, circuitText) : un côté publié n'est JAMAIS une main ; une ligne de faits (vocabulaire fermé), la source
   // dite avec l'amendement de la PAGE lue, un pli « Texte publié » portant la phrase telle qu'imprimée (en anglais, jamais traduite)
   circuitTextHead: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],

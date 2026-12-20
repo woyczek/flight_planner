@@ -15,7 +15,7 @@ import {
   nmTxt,
   vrpOn,
   vfrView,
-  circOn
+  circDrawn
 } from './state.js';
 import {
   unwrapLons
@@ -288,9 +288,10 @@ const reportOf = v => (v?.points || []).filter(p => !p.role || p.role === 'repor
 function vacTone(icao, v, map = false) {
   if (v === undefined) return ''; // la compilation n'est pas encore lue : on ne dit rien plutôt qu'« relu » un instant, puis « à vérifier »
   // map : l'étiquette de la CARTE, sur ce que la carte dessine (SOG-0946, l'ergonome, 18/12) — points et séquences selon la case « Points de report VFR »,
-  // tours de piste et mains en vue VFR ; rien de dessiné, rien à dire. La fiche, elle, liste tout : sa ligne garde la règle entière
+  // tours de piste et mains selon « Tours de piste VFR », là où les points de report le sont (l'ergonome, 20 déc. 2026) ; rien de dessiné, rien à dire. La fiche, elle,
+  // liste tout : sa ligne garde la règle entière
   const pts = !map || vrpOn(),
-    circ = !map || vfrView() && circOn(); // « Tours de piste VFR » éteinte : l'étiquette ne parle plus des tours ni des mains
+    circ = !map || circDrawn(); // « Tours de piste VFR » éteinte : l'étiquette ne parle plus des tours ni des mains
   if (!pts && !circ) return '';
   // SOG-0855 (l'ergonome, 14 déc. 2026) : UNE règle sur TOUS les éléments VFR dessinés du terrain (points, séquences, tracés, mains) — au moins un élément automatique non validé :
   // « à vérifier » ; sinon tous relus par un humain : « relu » ; sinon (des mains d'une époque validée du lecteur, seules ou avec du relu) : rien. Les mains dessinées sont celles de
@@ -618,7 +619,8 @@ export function vfrVrpIds() {
  *  indiquant la main du TDP, et/ou tracé. pas la peine de rajouter une flèche si on a un sens de tdp ») ; leur numéro l'est. */
 export function vfrHandRunways(toC) {
   const out = new Set();
-  if (!vfrView()) return out;
+  if (!circDrawn())
+    return out; // les mains suivent la règle des points de report (l'ergonome, 20 déc. 2026) : les terrains montrés, la case « Tours de piste VFR »
   for (const icao of vfrShown())
     for (const h of handArrows(icao, toC)) out.add(`${icao}|${h.runway}`);
   return out;
@@ -633,7 +635,7 @@ function vfrShown() {
   }
   return out;
 }
-/** Surbrillance des terrains montrés : séquences par le peintre de tracés (le tracé lu par l'analyse en trait creux, « non relu » ; sans tracé lu, la droite
+/** Surbrillance des terrains montrés : séquences par le peintre de tracés (le tracé lu par l'analyse en trait plein et fin, « à vérifier » dit par l'étiquette ; sans tracé lu, la droite
  *  entre les points de report en « schéma » ; aucune quand l'auteur a relu les itinéraires du terrain : le relu l'emporte, jamais les deux), sommets manuels en petits points,
  *  points de report cerclés et nommés (avions en noir, hélicoptères en vert ; usage restreint : cercle tireté),
  *  « VAC, à vérifier » près du terrain quand un élément extrait est montré, « VAC, relu » quand seuls des tracés relus le sont (vacTone). */
@@ -668,8 +670,8 @@ function drawVfrAds(ctx, toC, ads) {
       // (l'ergonome, 14 déc. 2026, la règle des tours de piste : relu, sinon lu, sinon schéma)
       const reviewed = tracesOf(icao).some(t => t.kind === 'report_route'),
         // SOG-0957 (l'ergonome, 18 déc. 2026) : jamais deux dessins du même trait — la droite « schéma » d'une séquence cède devant les tracés trouvés du terrain quand
-        // ils sont dessinés (vue VFR, aucun tracé relu)
-        foundDrawn = vfrView() && !tracesOf(icao).length && foundOf(icao).length > 0,
+        // ils sont dessinés (« Tours de piste VFR » cochée, aucun tracé relu)
+        foundDrawn = circDrawn() && !tracesOf(icao).length && foundOf(icao).length > 0,
         theme = {
           bg: S.theme.bg,
           dark: !!S.theme.dark
@@ -691,7 +693,8 @@ function drawVfrAds(ctx, toC, ads) {
           if (q) runs[runs.length - 1].push(q);
           else if (runs[runs.length - 1].length) runs.push([]);
         }
-        S.lgVfrNow.add(read ? 'unreviewed' : 'route');
+        // la légende (circLegendSync) : un itinéraire lu, fin, noir, à vérifier ; sans tracé lu, la droite entre les points de report
+        for (const k of read ? ['itinerary', 'ink:fixed', 'state:unreviewed'] : ['route']) S.lgVfrNow.add(k);
         paint(ctx, toC, {
           aircraft: 'fixed', // une séquence ne porte pas encore de famille : noir, la couleur par défaut de la table
           kind: 'route',
@@ -712,9 +715,9 @@ function drawVfrAds(ctx, toC, ads) {
       }
     }
     drawCircuits(ctx, toC, icao); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
-    if (vfrView() && circOn()) drawHandArrows(ctx, toC,
+    if (circDrawn()) drawHandArrows(ctx, toC,
       icao
-    ); // SOG-0958 : le test de vue ici, le peintre n'en a plus (Cartes l'appelle avec ses pistes) ; SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), à l'encre de sa famille (SOG-0957)
+    ); // SOG-0958 : le test ici, le peintre n'en a plus (Cartes l'appelle avec ses pistes) ; la règle des points de report (l'ergonome, 20 déc. 2026) ; SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), à l'encre de sa famille (SOG-0957)
     ctx.font = '700 11px Arial,sans-serif';
     ctx.textBaseline = 'middle';
     for (const p of vrpOn() ? pts : []) {
@@ -786,28 +789,59 @@ export function vfrTags(ctx, toC, pl) {
 }
 
 /** La légende des tracés VFR sous la case « Tours de piste VFR » (l'ergonome, 18 déc. 2026 : le pilote apprend un trait là où il l'allume ; la forme de la légende de
- *  Maintenance › Cartes, un échantillon peint par le peintre commun puis le nom) : une ligne par état DESSINÉ sur la Carte à ce tour (« ne dit que ce qui est dessiné »),
- *  dans l'ordre relu, à vérifier, droite entre points de report ; rien de dessiné : la liste est cachée. Écrite seulement quand elle change. */
-const LG_ORDER = ['reviewed', 'unreviewed', 'route']; // plus de tour schématique (plus d'extracteur, 19 déc. 2026)
+ *  Maintenance › Cartes, un échantillon peint par le peintre commun puis le nom). Sa règle (l'ergonome, 19 déc. 2026, B) : due dès qu'un tracé est dessiné, au plus sept
+ *  lignes, chacune seulement quand sa marque est à l'écran à ce tour (S.lgVfrNow, rempli par drawCircuits et drawVfr), dans cet ordre — [épais] « Tour de piste » ;
+ *  [fin] « Itinéraire VFR » ; [droite] l'itinéraire non lu ; [les encres présentes] « Noir : avions ; vert : hélicoptères ; violet : départ » ; « Planeur : écrit sur le
+ *  trait » ; « À vérifier : lu sur la carte VAC, pas encore relu » ; « Relu sur la carte VAC ». Les deux dernières n'ont pas d'échantillon : l'état n'est plus dessiné,
+ *  l'étiquette du terrain le dit. Rien de dessiné : la liste est cachée. Écrite seulement quand elle change. */
+const LG_INKS = ['fixed', 'rotary', 'departure'];
 export function circLegendSync() {
   const ul = S?.layersEl?.querySelector('[data-circ-lg]');
   if (!ul) return;
-  const on = LG_ORDER.filter(k => S.lgVfrNow?.has(k)),
-    key = `${on.join(',')}|${S.ctx.lang?.() || ''}|${S.theme?.dark ? 1 : 0}`;
+  const has = k => !!S.lgVfrNow?.has(k),
+    inks = LG_INKS.filter(k => has(`ink:${k}`)),
+    sw = (k, o) => `<canvas data-swatch="${k}" data-sw='${esc(JSON.stringify(o))}'></canvas>`,
+    cap = s => s.charAt(0).toUpperCase() + s.slice(1),
+    rows = [
+      has('circuit') && ['circuit', sw('circuit', {}), tt(TX.lgVfr.circuit)],
+      has('itinerary') && ['itinerary', sw('itinerary', {
+        kind: 'route'
+      }), tt(TX.lgVfr.itinerary)],
+      has('route') && ['route', sw('route', {
+        kind: 'route',
+        state: 'schema'
+      }), tt(TX.lgVfr.route)],
+      inks.length && ['inks', inks.map(k => sw(`ink-${k}`, {
+        kind: 'route',
+        aircraft: k === 'rotary' ? 'rotary' : 'fixed',
+        phase: k === 'departure' ? 'departure' : null
+      })).join(''), cap(inks.map(k => tt(TX.lgVfr.inks[k])).join(tt(TX.lgVfr.inkSep)))],
+      has('type:glider') && ['types', '', tt(TX.lgVfr.types, {
+        t: cap(tt(TX.traceGlider))
+      })],
+      has('state:unreviewed') && ['toCheck', '', tt(TX.lgVfr.toCheck)],
+      has('state:reviewed') && ['reviewed', '', tt(TX.lgVfr.reviewed)]
+    ].filter(Boolean),
+    key = `${rows.map(r => r[2]).join('|')}|${S.theme?.dark ? 1 : 0}`;
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
-  ul.hidden = !on.length;
-  ul.innerHTML = on.map(k => `<li data-lg="${k}"><i aria-hidden="true"><canvas data-swatch="${k}"></canvas></i><span>${esc(tt(TX.lgVfr[k]))}</span></li>`).join('');
+  ul.hidden = !rows.length;
+  ul.innerHTML = rows.map(([k, s, t]) => `<li data-lg="${k}"><i aria-hidden="true">${s}</i><span>${esc(t)}</span></li>`).join('');
   const dpr = window.devicePixelRatio || 1,
-    w = 28,
     h = 12;
   for (const cv of ul.querySelectorAll('canvas[data-swatch]')) {
+    const o = JSON.parse(cv.dataset.sw),
+      w = cv.dataset.swatch.startsWith('ink-') ? 16 : 28; // trois encres côte à côte tiennent dans la place d'un échantillon
     cv.width = w * dpr;
     cv.height = h * dpr;
+    cv.style.width = `${w}px`;
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     traceSwatch(ctx, 0, 0, w, h, null, {
-      state: cv.dataset.swatch === 'route' ? 'schema' : cv.dataset.swatch,
+      state: o.state || 'reviewed',
+      kind: o.kind || 'circuit',
+      aircraft: o.aircraft || 'fixed',
+      phase: o.phase || null,
       theme: {
         bg: S.theme?.bg,
         dark: !!S.theme?.dark

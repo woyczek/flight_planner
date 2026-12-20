@@ -13,8 +13,7 @@ import {
   esc,
   tt,
   vrpOn,
-  vfrView,
-  circOn
+  circDrawn
 } from './state.js';
 import {
   TX
@@ -238,6 +237,12 @@ const RWY_RE = /^(0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
 /** La cote d'un tracé trouvé sur la carte, en un mot (l'ergonome, 19 déc. 2026) : « 1100 ft (1000) », l'altitude seule « 1100 ft », la hauteur seule « (1000 ft) » ; rien de lu : null. */
 export const foundCote = t => t.altitudeFt && t.heightFt ? `${t.altitudeFt} ft (${t.heightFt})` : t.altitudeFt ? `${t.altitudeFt} ft` : t.heightFt ?
   `(${t.heightFt} ft)` : null;
+/** L'étiquette d'un tracé sur la Carte (l'ergonome, 19 déc. 2026, A4) : UNE, dans l'ordre rôle · type · cote, un élément absent se tait — le rôle toujours écrit quand le
+ *  lecteur le donne (« départ », « arrivée ») ; le type : « voilure tournante » pour un départ d'hélicoptère (le violet du départ ne dit plus la voilure), « planeur » ;
+ *  puis la cote. null sans rien. t : { phase, family | aircraft, glider } ; cote : un texte ou ''. */
+export const traceLabel = (t, cote) => [t.phase === 'departure' ? tt(TX.ptDep) : t.phase === 'arrival' ? tt(TX.ptArr) : '',
+  t.phase === 'departure' && (t.family || t.aircraft) === 'rotary' ? tt(TX.circuitRotary) : '', t.glider ? tt(TX.traceGlider) : '', cote
+].filter(Boolean).join(' · ') || null;
 export function foundSanitize(r) {
   const state = typeof r?.state === 'string' ? clean(r.state, 16) : 'unavailable',
     items = [];
@@ -268,6 +273,9 @@ export function foundSanitize(r) {
         phase: ['departure', 'arrival'].includes(t.phase) ? t.phase : null, // « mixed », « unknown » : aucun mot de rôle
         family: Array.isArray(t.aircraftTypes) && t.aircraftTypes.length === 1 && t.aircraftTypes[0] === 'helicopter' ? 'rotary' :
           'fixed',
+        // le type ÉCRIT sur le trait (l'ergonome, 19 déc. 2026, A4) : le planeur, le seul que le lecteur lise aujourd'hui (AeroDB, chart_candidates.js : all, glider,
+        // helicopter, powered-aircraft) ; ni ULM ni remorqueur ne sont lus
+        glider: Array.isArray(t.aircraftTypes) && t.aircraftTypes.includes('glider'),
         // SOG-0960 (l'ergonome, 18 déc. 2026) : le verdict du pilote est PAR PAGE — une page jugée bonne sert ses tracés `judged: 'good'` (AeroDB, chart_candidates.js), une
         // page jugée fausse n'en sert aucun ; une autre valeur : non jugé
         good: t.judged === 'good',
@@ -756,13 +764,13 @@ const ARROW = 22,
 export function handArrows(icao, toC, runways = null, given = null) {
   const own = Array.isArray(runways);
   if (given && !own) return []; // hors de la Carte, aucune piste à soi : aucune flèche
-  if (!given && !circOn()) return []; // sur la Carte, la case « Tours de piste VFR » éteinte : aucune main (l'ergonome, 18 déc. 2026)
+  if (!given && !circDrawn()) return []; // sur la Carte, la case « Tours de piste VFR » éteinte : aucune main (l'ergonome, 18 déc. 2026)
   if (!own) loadRunways(icao);
   const V = given ? givenVerdict(given) : circuitVerdict(icao, true),
     hands = new Map(),
     // maps.16 « une main, un lieu » (l'ergonome, 19 déc. 2026) : une main que la VAC porte SUR un tracé (onTrace) que la Carte dessine avec sa flèche au bout n'a pas de
     // seconde flèche au bout de la piste ; un tracé non dessiné (une page jugée fausse, un tracé relu qui l'emporte) la laisse au bout de la piste
-    onTrace = new Set(!given && V.draw === 'found' && vfrView() ? V.found.filter(t => t.end).map(t => `${t.page}|${t.id}|${t.hand}`) : []);
+    onTrace = new Set(!given && V.draw === 'found' && circDrawn() ? V.found.filter(t => t.end).map(t => `${t.page}|${t.id}|${t.hand}`) : []);
   for (const t of V.read)
     for (const r of t.runways || [])
       if (t.kind === 'circuit' && (t.hand === 'left' || t.hand === 'right') && !hands.has(r)) hands.set(r, {
@@ -950,25 +958,37 @@ export function drawCircuits(ctx, toC, icao, under = false) {
       bg: S.theme?.bg,
       dark: !!S.theme?.dark
     };
-  // SOG-0946 (l'ergonome, 18/12) : un tour de piste se dessine en vue VFR seulement (§ 16) ; un itinéraire entre points de report suit la case « Points de
-  // report VFR » (vrpOn)
-  // la case « Tours de piste VFR » (circOn, l'ergonome, 18 déc. 2026) commande les traits des tours, comme « Points de report VFR » les itinéraires
-  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : vfrView() && circOn(),
-    lg = st => S.lgVfrNow?.add(st); // la légende des tracés VFR : l'état dessiné (vfr.js circLegendSync)
+  // L'ergonome, 20 déc. 2026 (« c'est comme les points de report », son mot du 18/12) : le tour de piste se dessine EXACTEMENT là où les points de report du terrain le
+  // sont — l'appelant ne passe que les terrains montrés (vfr.js vfrShown : l'aperçu, l'épinglé, le départ et l'arrivée en vue VFR), la case « Points de report VFR »
+  // cochée (state.js circDrawn) ; plus de seconde règle de vue. La case « Tours de piste VFR » éteint les traits des tours seuls ; « Points de report VFR » (vrpOn) les itinéraires
+  const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : circDrawn(),
+    // la légende des tracés VFR (vfr.js circLegendSync) : ce que CE tracé met à l'écran — son épaisseur, son encre, son type écrit, son état
+    lg = (t, state) => {
+      const L = S.lgVfrNow;
+      if (!L) return;
+      L.add(t.kind === 'circuit' && t.phase !== 'departure' ? 'circuit' : t.phase === 'departure' ? '' : 'itinerary');
+      L.add(`ink:${t.phase === 'departure' ? 'departure' : t.aircraft === 'rotary' ? 'rotary' : 'fixed'}`);
+      if (t.glider) L.add('type:glider');
+      L.add(`state:${state}`);
+      L.delete('');
+    };
   // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d’autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste dessus, même état creux (l'ergonome, 18 déc. 2026 :
   // le trié l'emporte ; aucun identifiant commun n'est servi, AeroDB, 18 déc. 2026 — la limite est écrite dans la SPEC, § 16)
   if (under !== (V.draw === 'found')) return;
   if (V.draw === 'read') { // le relu l'emporte sur les trouvés : jamais les deux
     for (const t of V.read.filter(shown)) {
-      const v = t.altitude || t.height;
-      lg('reviewed');
-      paint(ctx, toC, {
-        aircraft: t.aircraft,
-        kind: t.kind,
-        segments: t.segments,
-        arrows: t.arrows,
-        label: t.kind === 'circuit' && v ? `${v.ft} ${v.ref}` : null
-      }, {
+      const v = t.altitude || t.height,
+        tr = {
+          aircraft: t.aircraft,
+          kind: t.kind,
+          segments: t.segments,
+          arrows: t.arrows,
+          label: traceLabel({
+            aircraft: t.aircraft
+          }, t.kind === 'circuit' && v ? `${v.ft} ${v.ref}` : '')
+        };
+      lg(tr, 'reviewed');
+      paint(ctx, toC, tr, {
         state: 'reviewed',
         theme
       });
@@ -980,19 +1000,19 @@ export function drawCircuits(ctx, toC, icao, under = false) {
   // verdict est PAR PAGE — les tracés d'une page jugée bonne PLEINS (« relu »), ceux d'une page non jugée creux, chacun dans son état sur le même terrain (un geste de
   // validation ne retire jamais d'information) ; une page jugée fausse : rien (AeroDB ne la sert pas)
   if (V.draw === 'found') {
-    for (const t of vfrView() && circOn() ? V.found : []) {
-      lg(t.good ? 'reviewed' : 'unreviewed');
-      // maps.16 : la main du lecteur, une flèche au bout du tracé, dans l'état de son trait (creux : « à vérifier », pleine sur une page jugée bonne) ; le mot de rôle
-      // (« arrivée », « départ ») seulement quand le lecteur le donne
-      paint(ctx, toC, {
+    for (const t of circDrawn() ? V.found : []) {
+      // maps.16 : la main du lecteur, une flèche au bout du tracé ; le trait PLEIN quel que soit l'état (A1, A5 : l'étiquette du terrain dit « à vérifier »)
+      const tr = {
         aircraft: t.family,
-        kind: 'circuit',
+        kind: 'circuit', // AeroDB ne sert pas la nature : un tracé trouvé est un tour de piste (épais), un départ fin (closed dit la forme du trait, pas la nature)
+        phase: t.phase,
+        glider: t.glider,
         segments: t.segments,
         arrows: t.end ? 'end' : [],
-        // UNE étiquette (l'ergonome, 19 déc. 2026), dans l'ordre rôle · cote, un élément absent se tait : « arrivée · 1100 ft (1000) »
-        label: [t.phase ? tt(t.phase === 'departure' ? TX.ptDep : TX.ptArr) : '', foundCote(t) || ''].filter(Boolean).join(' · ') ||
-          null
-      }, {
+        label: traceLabel(t, foundCote(t) || '')
+      };
+      lg(tr, t.good ? 'reviewed' : 'unreviewed');
+      paint(ctx, toC, tr, {
         state: t.good ? 'reviewed' : 'unreviewed',
         theme,
         clear: S.rwClear // l'ergonome, 18 déc. 2026 : la pointe recule, entière et dégagée des numéros de piste (draw.js)
