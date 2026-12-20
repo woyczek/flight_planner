@@ -951,6 +951,21 @@
     return url ? [url, p.cycle] : null;
   }
 
+  /** Le détail d'une adresse de carte (`chartUrl(proc, { detail: true })`) : { url, cycle, outdated } ; `cycle` : « AAAA-MM-JJ » ou null (inconnu), `outdated` : antérieur au cycle en vigueur `current`.
+   *  `chart: false` SEULEMENT quand `isChart` est `false` : l'adresse est le repli (la page source de la fiche, la page DATA de sa table de codage), pas une carte ; absent sinon (K2203). */
+  function detail(url, c, isChart, current) {
+    const cycle = typeof c === 'string' && CYCLE.test(c) ? c : null;
+
+    return {
+      url,
+      cycle,
+      outdated: !!cycle && cycle < current,
+      ...(isChart === false ? {
+        chart: false
+      } : {})
+    };
+  }
+
   /** SOG-0909 (i) : UN seul lien de VAC (ou de VACH), celui du cycle EN VIGUEUR, SEULEMENT pour une carte CONNUE d'un cycle plus ancien (`url` de l'atlas, `c` son cycle) :
    *  [adresse, cycle] ou null (pas l'atlas, cycle inconnu ou déjà en vigueur, pas un terrain du SIA d'après `cat.siaRegionOf`) — une ligne promet une carte, un terrain sans carte connue n'en a pas. */
   function inForce(url, c, icao, cycle, cat) {
@@ -1488,6 +1503,7 @@
     CHECK,
     vacOf,
     inForce,
+    detail,
     calageState,
     chartOverlay,
     charted,

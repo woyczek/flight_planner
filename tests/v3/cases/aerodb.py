@@ -34956,3 +34956,36 @@ def k2169(c):
                 p.wait(30)
             for s in (p.stdout, p.stderr):
                 s.close()
+
+
+@case('K2203', 'chartUrl(proc, { detail: true }) says `chart: false` when the address is NOT a chart (the ergonomist, 20 Dec 2026, the line « ILS RWY 28 » of a LFRN sheet whose `chartFor` designates no chart): the fallback to the DATA page of the coding table '
+      '(the source page of the sheet) carries `chart: false`; every other address, which is a chart, has no such field; without `detail` the answer is the address alone, as before', 'K', tags=('aerodb',), phone=False,
+      rule='The ergonomist, 20 Dec 2026 (Features, LFRN): « ni deviner, ni montrer la page de codage sous un titre de carte » ; the closed field is set ONLY on the fallback, so that the caller cannot take a source page for a chart; invented aerodrome files')
+def k2203(c):
+    import json
+    import types
+    shim = types.SimpleNamespace(root=ROOT)
+    P, fx, rows = _eaip(shim)
+    names = _eaip_names(shim, 'LFPO', 'AD_2_LFPO_DATA_*')
+    charts = ['ADC_01', 'IAC_RWY20_FNA_RNP', 'SID_RWY20-24-25_RNAV_OLZOM_MONOT_DORDI', 'SID_RWY20_RNAV_SOUTH_INSTR_01', 'SID_RWY20_RNAV_SOUTH_INSTR_02']
+    files = [n + '.pdf' for n in names] + [f'AD_2_LFPO_{n}.pdf' for n in charts]
+    vac = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFPO.pdf'
+    doc = P.build_aerodrome('LFPO', files, lambda n: rows(n.replace('.pdf', '')), P.eaip_url('2026-10-29'), '2026-10-29', None, vac, None)
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async (doc) => {
+      const day = Date.parse('2026-11-06T12:00:00Z');
+      const files = { 'proc/manual/LFPO.json': doc };
+      const db = AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, now: () => day });
+      const all = await db.procedures('LFPO', { doubt: true });
+      const find = (kind, name, rw) => all.find(p => p.kind === kind && p.name === name && p.runways.includes(rw));
+      const ask = async (kind, name, rw) => { const p = find(kind, name, rw); return p ? [await db.chartUrl(p, { detail: true }), await db.chartUrl(p)] : 'NO PROCEDURE'; };
+      return { rnp20: await ask('APP', 'RNP RWY 20', '20'), olzom20: await ask('SID', 'OLZOM 2Y', '20'), okasi20: await ask('SID', 'OKASI 2Y', '20'),
+        rwy: [await db.chartUrl({ icao: 'LFPO', kind: 'RWY', id: 'LFPO.RWY.20', name: 'RWY 20', runways: ['20'] }, { detail: true })],
+        unknown: [await db.chartUrl({ icao: 'LFPO', kind: 'SID', id: 'LFPO.SID.NOPE.RW20', name: 'NOPE 1A', runways: ['20'] }, { detail: true })] };
+    }""", doc)
+    base = P.eaip_url('2026-10-29') + '/html/eAIP/Cartes/LFPO/'
+    chart, data = base + 'AD_2_LFPO_IAC_RWY20_FNA_RNP.pdf', base + 'AD_2_LFPO_DATA_SID_RWY20_RNAV_CODE_03.pdf'
+    c.eq((r['rnp20'][0]['url'], 'chart' in r['rnp20'][0], r['rnp20'][1]), (chart, False, chart), 'a chart that chartFor designates: no `chart` field, and without detail the address alone', what='chart')
+    c.eq(('chart' in r['olzom20'][0], r['olzom20'][0]['url'].endswith('OLZOM_MONOT_DORDI.pdf')), (False, True), 'a SID whose chart is designated: no `chart` field', what='sid')
+    c.eq((r['okasi20'][0]['url'], r['okasi20'][0].get('chart'), r['okasi20'][1]), (data, False, data), 'the chart is not designated (the SOUTH_INSTR charts do not say which SID they carry): the DATA page, said `chart: false`; without detail the address alone, as before', what='fallback')
+    c.eq(('chart' in r['rwy'][0], r['unknown']), (False, [None]), 'the runway chart carries no such field; an unknown procedure is still null', what='others')

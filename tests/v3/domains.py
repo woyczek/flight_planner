@@ -482,6 +482,8 @@ RULES = [
     ('frame/aerodb/chart_state.js', ['K2189'], 'approachSummary takes the list of chartOnly the caller has just read: one question to the charts per display'),
     ('tools/charts_queue.py', ['K2201'], 'A page set aside or read with no calage keeps the box of its page, the closed cause `no-frame` for a page read with no frame'),
     ('tools/charts_verdict.py', ['K2201'], 'The card that answers a verdict carries the frames of the file of local sources, like the queue'),
+    ('frame/aerodb/chart_pages.js', ['K2204'], 'The detail of the address of a chart is composed here: `chart: false` only on the fallback'),
+    ('frame/aerodb/aerodb.js', ['K2203'], 'chartUrl in detail says `chart: false` when the address is the source page of the sheet and not a chart'),
     ('frame/aerodb/chart_candidates.js', ['K2200', 'K2188'], 'A track goes with its drawing: one that lies in the frame of a plan or crosses it is placed by the calage of the plan (up to one smaller side beyond an edge), one entirely outside by the page, a doubtful one is not served, a plan with no calage serves none'),
     ('frame/aerodb/chart_candidates.js', ['K2180'], 'The nature of a track found (circuit, report_route, helicopter_route) is derived once from the signs of the reader: a circuit only on a positive sign, never every track'),
     ('tools/chart_commit.py', ['K2170', 'K2171', 'K2173', 'K2175', 'K2176', 'K2177'], 'The writer of the clicks and the whole pass write into the state of now under the one lock of the charts; the manifest of the local sources from the state of now, under the one lock of the charts'),

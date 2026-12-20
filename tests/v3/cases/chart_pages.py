@@ -12383,3 +12383,16 @@ def k2201(c):
         c.eq((u['ok'], cards()), (True, before), 'the verdict removed: every card is what it was', what='undo')
     finally:
         d.tmp.cleanup()
+
+
+@case('K2204', 'The detail of the address of a chart (`chartUrl(proc, { detail: true })`, composed by chart_pages.js `detail`): { url, cycle, outdated }, and `chart: false` ONLY when the address is the fallback (the source page of the sheet, not a chart); '
+      'absent for a chart, whatever the other fields; a cycle that is not a date is null', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='The ergonomist, 20 Dec 2026 (Features, LFRN): a source page is never shown under the title of a chart; the closed field is set on the fallback only; invented values')
+def k2204(c):
+    r = _cp_run(c, "const D=CP.detail;return {chart:D('https://x/a.pdf','2026-10-29',true,'2026-11-26'),unknown:D('https://x/a.pdf',undefined,undefined,'2026-11-26'),"
+                   "fallback:D('https://x/d.pdf','2026-11-26',false,'2026-11-26'),stale:D('https://x/d.pdf','2026-10-29',false,'2026-11-26'),"
+                   "odd:['chart','1','true',0,null,{}].map(v=>D('https://x/a.pdf','2026-10-29',v,'2026-11-26')),bad:D('https://x/a.pdf','29 Oct 2026',true,'2026-11-26')};")
+    c.eq(r['chart'], {'url': 'https://x/a.pdf', 'cycle': '2026-10-29', 'outdated': True}, 'a chart: no `chart` field, the cycle and `outdated` as before', what='chart')
+    c.eq((r['unknown'], r['bad']['cycle'], r['bad']['outdated']), ({'url': 'https://x/a.pdf', 'cycle': None, 'outdated': False}, None, False), 'an unknown cycle, or one that is not a date: null, never outdated', what='cycle')
+    c.eq((r['fallback'], r['stale']['chart'], r['stale']['outdated']), ({'url': 'https://x/d.pdf', 'cycle': '2026-11-26', 'outdated': False, 'chart': False}, False, True), 'the fallback says `chart: false` (red before: nothing said it)', what='fallback')
+    c.eq(['chart' in x for x in r['odd']], [False] * 6, 'only the boolean `false` sets the field: any other value, absent included, is a chart', what='closed')
