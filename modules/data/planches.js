@@ -240,7 +240,7 @@ function drawList() {
     row = (c, cls = '') => {
       const k = M.keyOf(c),
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
-        word = M.wordOf(c, t, TXP);
+        word = M.wordOf(V.reread.view(c), t, TXP);
       return `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${word ? `<span class="pl-w">${esc(word)}</span>` : ''}</button>`;
     };
   put($('[data-groups]'), list.length ? list.map(g => {
@@ -331,7 +331,7 @@ function drawSide() {
     noPlace = !c.georef && !!c.box && !startPlace(c),
     offered = M.gesturesOf(c).filter(g => !((noBox || noPlace) && g === 'byHand')),
     // le bloc ne parle d'un calage à la main que si son bouton est dessiné
-    fact = M.factOf(c, t, TXP, lang(), V.ship?.wasOf(c), offered.includes('byHand')),
+    fact = M.factOf(V.reread.view(c), t, TXP, lang(), V.ship?.wasOf(c), offered.includes('byHand')),
     gestures = offered.map(g => gestureButton({
       g,
       label: label[g],
@@ -709,8 +709,8 @@ async function showPlate(keepView = false) {
   if (V !== me || r.stale || cardOf(me.key) !== c) return;
   me.plate = r;
   me.reread.draw();
-  // une page dont la lecture n'a pas gardé la boîte : elle est relue à l'ouverture (AeroDB.chartsRetry({ sha256 })), une fois ; un échec attend « Réessayer »
-  if (r.noBox && !Array.isArray(c.box) && await me.reread.read(c)) return;
+  // une page sans boîte est relue à l'ouverture (AeroDB.chartsRetry({ sha256 })), une fois ; un échec attend « Réessayer ». `no-frame` : le PDF a été lu et n'a pas de cadre pour cette page, relire n'y changerait rien
+  if (r.noBox && c.cause !== 'no-frame' && !Array.isArray(c.box) && await me.reread.read(c)) return;
   await loadTraces();
 }
 

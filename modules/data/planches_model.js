@@ -179,7 +179,8 @@ const causeOf = c => c.cause === 'contradicted' && isPlan(c) ? 'contradicted-pla
 export function wordOf(c, t, T) {
   if (WITHDRAWALS.includes(c.withdrawal)) return t(T.withdrawWord[c.withdrawal]);
   if (shipped(c)) return t(T.delivery[c.delivery]);
-  if (c.status === 'uncalibrated') return T.causesShort[causeOf(c)] ? t(T.causesShort[causeOf(c)]) : '';
+  if (c.status === 'uncalibrated') return c.readFailed ? t(T.readFailedWord) : T.causesShort[causeOf(c)] ? t(T.causesShort[causeOf(c)]) :
+    '';
   if (c.status === 'reissued') return t(T.wordReissued);
   if (c.status === 'not-a-map') return t(T.wordNotMap);
   if (c.status === 'nogrid') return '';
@@ -276,8 +277,9 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
   if (c.status === 'uncalibrated') {
     // deux états normaux, en gris : « no-auto » (un genre sans calage automatique : SID, STAR, ADC, APDC, GMC) et une page sans aucune cause (pas
     // lue sur ce poste) ; une lecture qui a échoué sur une page qui devait se caler (graduations, cadre) reste une erreur, en rouge
-    tone = !c.cause || c.cause === 'no-auto' ? 'mute' : 'err';
-    const why = t(T.causes[causeOf(c)] || T.causes.unreadable),
+    tone = (!c.cause || c.cause === 'no-auto') && !c.readFailed ? 'mute' : 'err';
+    // `readFailed` : la relecture de cette page a échoué pendant cette visite (planches_reread.js) : l'état est l'échec, jamais « pas lue »
+    const why = c.readFailed ? t(T.readFailedWhy) : t(T.causes[causeOf(c)] || T.causes.unreadable),
       tried = c.cause === 'no-points' || c.cause === 'no-auto' ? null : triedOf(
         c); // `no-points` : la base n'a aucun point du terrain, rien n'a été essayé
     // les points nommés essayés aussi : UNE phrase pour les deux essais (« trop peu » : leur nombre et celui qu'il en faut ; « trop rapprochés »)
@@ -289,8 +291,6 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
       why
     });
     sub.push(t(T.notOverlaid));
-    if (!c.cause) sub.push(t(T
-      .readGo)); // une page sans cause n'a pas été lue sur ce poste : le geste qui la lit ({go} : le lien, posé par l'écran)
   } else if (c.status === 'nogrid') text = t(hand ? T.nogrid : T.nogridBare);
   else if (c.status === 'not-a-map') text = t(T.notMap);
   else if (c.status === 'refused') {

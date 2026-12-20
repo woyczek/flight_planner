@@ -1149,7 +1149,7 @@ def l1419(c):
              f'the short line of the queue says {short[c.lang]!r}')
 
 
-@case('L1421', 'Cartes: no chart read on this computer, and a page with no cause, say the gesture that reads them — « Lire les cartes » in Données › Procédures, the path being a LINK to ?app=maintenance#data?source=charts (its address checked, not its opening), in four languages',
+@case('L1421', 'Cartes: no chart read on this computer says where to open one (a link to the Map); a page with no cause carries NO sentence that sends the pilot to « Lire les cartes » in Données › Procédures (the ergonomist, 20 Dec 2026), in four languages',
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist’s words of 16 Dec 2026: the path is a link to the panel, not a parenthesis')
 def l1421(c):
@@ -1163,7 +1163,7 @@ def l1421(c):
     c.eq(c.js("document.querySelector('[data-planches] .pl-state a').getAttribute('href')"), '?app=pilot#maps', 'the link opens the Map')
     _shot(c, 'L1421_poste_sans_carte')
     c.eq(c.count('[data-planches] [data-go-charts]'), 0, 'a chart that is opened is read at once: no sentence sends the pilot to « Lire les cartes »')
-    # a page with no cause: the gesture is the second line of its block
+    # a page with no cause: no sentence sends the pilot to « Lire les cartes » (the ergonomist, 20 Dec 2026: the exit of a page is its own gesture, « Réessayer » after a failure)
     cs = cards()
     for x in cs:
         if x['sha256'] == SHA['star']:
@@ -1171,9 +1171,9 @@ def l1421(c):
     _open(c, cards=cs)
     c.tap('[data-planches] [data-chip=uncalibrated]')
     c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
-    c.until("!!document.querySelector('[data-planches] .pl-fact a[data-go-charts]')", what='the block of a page with no cause carries the gesture')
-    c.eq(c.js("document.querySelector('[data-planches] .pl-fact a').getAttribute('href')"), '?app=maintenance#data?source=charts', 'its link has the same address')
-    c.eq(c.text('[data-planches] .pl-fact a'), go, 'and the same path')
+    c.until("!!document.querySelector('[data-planches] .pl-fact')", what='the block of a page with no cause')
+    c.eq(c.count('[data-planches] .pl-fact a'), 0, 'the block of a page with no cause carries no link to « Données › Procédures »')
+    c.ok(go not in c.text('[data-planches] [data-side]') and 'Lire les cartes' not in c.text('[data-planches] [data-side]'), c.text('[data-planches] [data-side]'), 'and no sentence that sends the pilot there')
 
 
 def _seen(c, expr, what, timeout=30000):
@@ -1364,9 +1364,7 @@ def l1423(c):
     found = re.search(r"go: \['(Lire les cartes)', '([^']*)', '([^']*)', '([^']*)'\]", data)
     c.ok(found is not None, 'go: [...] not found in modules/data/texts.js', 'the gesture of Données, with its four names')
     mine = (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8')
-    block = re.search(r"  readGo: \[(.*?)\],\n", mine, re.S).group(1)
-    for name in found.groups():
-        c.ok(name in block, name, f'the name « {name} » is the one of Données')
+    c.ok('readGo' not in mine, 'readGo', 'no screen of Cartes sends the pilot to « Lire les cartes » (a clicked chart is read at the click; the exit of a failure is « Réessayer »)')
     maps = (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8')
     theirs = re.search(r"adChReading: \[(.*?)\]", maps, re.S)
     if not theirs:
@@ -2854,7 +2852,8 @@ def l1441(c):
             c.tap('[data-planches] [data-groups] [data-key]:has-text("livré")')
             _seen(c, "document.querySelector('[data-planches] [data-side] .pl-fact span')", what='the block of the delivered chart')
             c.eq([c.js("() => !!document.querySelector('[data-planches] [data-gesture=byHand]')"), c.js("() => [...document.querySelectorAll('[data-planches] [data-side] .pl-fact span')].map(x => x.textContent)")],
-                 [False, ['Verdict livré avec la suite\u202f: ce n’est pas un plan.']], 'no « Caler à la main » drawn: the block does not speak of calibrating by hand')
+                 [True, ['Verdict livré avec la suite\u202f: ce n’est pas un plan. Si vous la calez vous-même, votre calage passe devant.']],
+                 'the page set aside has its frame (AeroDB serves it whatever the verdict, 20 Dec 2026): it is drawn as before, « Caler à la main » is offered and the block says it')
             _shot(c, 'L1441_livre')
         finally:
             proc.terminate()
@@ -3794,3 +3793,203 @@ def k2064(c):
     screen = (ROOT / 'modules' / 'data' / 'planches.js').read_text(encoding='utf-8')
     c.ok('retryKept(me.ctx.aerodb);' in screen and not re.search(r'\bauto\s*:', screen), 'planches.js', 'the gesture of the list sends no option (no `auto:` in the screen)')
     c.check_errors()
+
+
+@case('K2065', 'Cartes: a page SET ASIDE (« pas un plan ») keeps its frame like any page (AeroDB serves it whatever the verdict): it is shown as before the verdict, with « Retirer ce verdict », and opening it reads NOTHING; a page with no frame and no cause (a PDF the launcher never read) is read once; a page that says `no-frame` is not read again — its zone says the cause, « Passer » is the only gesture, never « raison inconnue »',
+      'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 20 Dec 2026 (three refusals): the verdict of a page never takes its drawing away, a closed cause is said once and everywhere, never « raison inconnue »')
+def k2065(c):
+    # the words exist already: the cause `no-frame` of the closed list, under the state « Non calée »
+    unmeasured = {'fr': 'Non calée\u202f: le cadre de la carte n’a pas été trouvé.', 'en': 'Not calibrated: the chart frame was not found.',
+                  'de': 'Nicht kalibriert: der Kartenrahmen wurde nicht gefunden.', 'es': 'Sin calibrar: no se ha encontrado el marco de la carta.'}[c.lang]
+    old_words = re.compile({'fr': 'pas lue|pas été lue|Lancez|échouée', 'en': 'not read|not been read|Run “|failed', 'de': 'nicht gelesen|Starten Sie „|fehlgeschlagen', 'es': 'no leída|no se ha leído|Inicie «|fallida'}[c.lang])
+    reading = {'fr': 'Lecture des cartes', 'en': 'Reading the charts', 'de': 'Karten werden gelesen', 'es': 'Leyendo las cartas'}[c.lang]
+    unknown = re.compile({'fr': 'inconnue', 'en': 'unknown', 'de': 'unbekannt', 'es': 'desconocid'}[c.lang])
+    cs = cards()
+    # the real shape of a page set aside: no calibration, and its frame (the page of the chart, served for any status)
+    cs.append(card('aside', 'LFXD', 'VAC', 'not-a-map', None, name='Plan d’aire', verdict='not-a-map', source='local', delivery='todo', georef=None))
+    for x in cs:
+        if x['sha256'] == SHA['star']:
+            x.pop('box', None)
+            x['cause'] = 'no-frame'      # the PDF was read, this page has no frame in it
+    zone = '[data-planches] [data-msg]'
+    aside_key = f'[data-planches] [data-key="{SHA["aside"]}:1:LFXD"]'
+    # 1. the page set aside is DRAWN: the verdict is a state of the page, not the end of its drawing
+    _open(c, cards=cs, ship=True, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
+    c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line, on the computer that delivers')
+    c.tap('[data-planches] [data-chip=verified]')
+    c.tap(aside_key)
+    c.wait(2500)
+    c.eq(c.js('(window.__pl.retried || []).length'), 0, 'opening a page set aside reads NOTHING')
+    root = c.text('[data-planches]')
+    c.ok(reading not in root and not unknown.search(root), root[:200], 'no « Lecture des cartes… » and no « raison inconnue » anywhere on the page')
+    c.ok(not c.js("!!document.querySelector('[data-planches] [data-msg]:not([hidden])')"), 'hidden', 'the zone of the drawing says nothing: the drawing is there')
+    c.eq(c.count('[data-planches] [data-again-retry]'), 0, 'no « Réessayer »: nothing failed')
+    c.eq(c.count('[data-planches] [data-gesture=withdraw]'), 1, '« Retirer ce verdict » is offered')
+    _shot(c, 'K2065_ecartee')
+    # 2. a page that says `no-frame` has no frame: the PDF was read (K2064: a page with no cause is read once when opened), nothing to read again
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.tap(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+    c.until(f"document.querySelector('[data-planches] [data-msg]')?.textContent === {json.dumps(unmeasured)}", what='a page read and without a frame says its cause of the closed list: no-frame', timeout=15000)
+    c.wait(1500)
+    c.eq(c.js('window.__pl.retried || []'), [], 'a page that says its cause is not read again')
+    root = c.text('[data-planches]')
+    c.ok(not unknown.search(root), root[:200], 'never « raison inconnue »')
+    c.eq(c.count('[data-planches] [data-again-retry]'), 0, 'no « Réessayer »: nothing failed')
+    c.ok(c.js("(() => { const n = document.querySelector('[data-planches] [data-gesture=notAMap]'); return (!n || n.disabled) && !document.querySelector('[data-planches] [data-gesture=pass]').disabled })()"), 'off/on', 'no verdict on a page that is not seen, « Passer » stays lit')
+    c.eq(c.count('[data-planches] [data-gesture=byHand]'), 0, 'no « Caler à la main » without a frame')
+    # ONE state, ONE word: the block, the line and the zone say the same cause, and none of the words of the old state survives
+    c.eq(c.text('[data-planches] .pl-fact strong'), unmeasured, 'the block of state says the cause of the zone')
+    row = c.text(f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]')
+    c.ok(not old_words.search(row) and not old_words.search(c.text('[data-planches] .pl-fact')) and 'Lire les cartes' not in root, row, 'no « pas lue », no « lecture échouée », no « Lancez Lire les cartes » next to it')
+    _shot(c, 'K2065_sans_cadre')
+    c.check_errors()
+
+
+def _pdf_pages(n, title):
+    """A PDF of `n` pages (420 x 595 points), each drawn like a chart with its page number: the pages of ONE file, one sha256."""
+    objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [' + ' '.join(f'{3 + i} 0 R' for i in range(n)) + f'] /Count {n} >>']
+    for i in range(n):
+        objs.append(f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 595] /Contents {3 + n + i} 0 R /Resources << /Font << /F1 {3 + 2 * n} 0 R >> >> >>')
+    for i in range(n):
+        stream = (f'1 1 0.97 rg 0 0 420 595 re f 0 0 0 RG 1.5 w {BOX[0]} {BOX[1]} {BOX[2] - BOX[0]} {BOX[3] - BOX[1]} re S 6 w 130 290 m 290 320 l S '
+                  f'0 0 0 rg BT /F1 16 Tf 34 534 Td ({title} PAGE {i + 1}) Tj ET')
+        objs.append(f'<< /Length {len(stream)} >>\nstream\n{stream}\nendstream')
+    objs.append('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+    out, offsets = '%PDF-1.4\n', []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f'{i} 0 obj\n{body}\nendobj\n'
+    xref = len(out)
+    out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n' + ''.join(f'{o:010d} 00000 n \n' for o in offsets)
+    out += f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'
+    return out.encode('latin-1')
+
+
+@case('K2066', 'Cartes: against the REAL launcher, a verdict on ONE page of a file (« pas un plan ») changes no other page of it, and the page itself stays shown: the three pages of one VAC file, whose geometry the launcher knows or not (then opening a page reads the WHOLE file, once), the verdict on the second, then each page is opened — no « lecture échouée », no « raison inconnue » at any step',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 20 Dec 2026: the failure of a page never touches another page; a verdict never prevents a page from being shown, its own included')
+def k2066(c):
+    # What this bench showed on the tree BEFORE AeroDB served the frame of a page set aside (20 Dec 2026, run on essai bc047576e0): the verdict answers with a card WITHOUT frame and a page set aside never had one in the
+    # queue, so the judged page, opened again, asked the read of its file; the launcher read it (`ok`), the page stayed without frame, the second ask of the visit was recorded as « lecture échouée, raison inconnue ».
+    # The unit of that read is the FILE, not the page: `charts-build { again: <sha256> }` replaces EVERY page of the PDF in the chart file (chart_keep.add, `again & set(done)`; the pages of the sibling re-derived,
+    # their titles changed in the bench) and the failures of the automatic read are counted per PDF (`fails(data)[sha256]`, STRIKES), so a page that cannot have a frame asks, for all the pages of its file, a read
+    # that cannot give it. Siblings were not shown failing in the bench (a valid PDF); they are re-derived, and they would carry a failure of the file. With the frame served, nothing asks that read.
+    if c.width < 1000:
+        return
+    import hashlib
+    import os
+    import sys
+    from pathlib import Path
+    from lib import ROOT
+    import tempfile
+    import json
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import Data, document, entry, raw, _mod
+    A = _mod()
+    import aero_chart_local as L
+    from lib import aero_docs
+    bad = re.compile('échouée|inconnue|Lancez')
+    vac = _pdf_pages(3, 'LFXA VAC')
+    sha = hashlib.sha256(vac).hexdigest()
+    titles = {1: 'Approche à vue', 2: 'Approche à vue (hélistation)', 3: 'Approche à vue, page 3'}
+    keyof = lambda pg: f'[data-planches] [data-key="{sha}:{pg}:LFXA"]'
+    log, wrong = [], []
+
+    def check(ok, what):
+        """A step that must hold: said at the end with the whole log, so that one failure does not hide the next ones."""
+        if not ok:
+            wrong.append(what)
+
+    def snap(tag):
+        """What the screen says of the page opened: the zone of the drawing, the block of state, the lines, and whether a forbidden word is anywhere."""
+        v = c.js("""(() => { const t = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : null;
+          return { zone: t(document.querySelector('[data-planches] [data-msg]:not([hidden])')), fact: t(document.querySelector('[data-planches] .pl-fact strong')),
+                   rows: [...document.querySelectorAll('[data-planches] [data-key]')].map(r => t(r)), root: t(document.querySelector('[data-planches]')) } })()""")
+        log.append(f"{tag}: zone={v['zone']!r} fact={v['fact']!r} rows={v['rows']}")
+        if bad.search(v['root'] or ''):
+            wrong.append(f'{tag}: a forbidden word is on the screen')
+        return v
+
+    for known in (True, False):
+        pages = [entry(A, sha256=sha, page=n, aerodrome='LFXA', genres=['VAC'], title=titles[n], titleFrom='page', genreFrom='review', georef=None, bytes=len(vac)) for n in (1, 2, 3)]
+        pages.sort(key=lambda e: (e['aerodrome'], e['sha256'], e['page']))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            data.mkdir()
+            d = Data()
+            d.root = str(data)
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(raw(A, document(A, pages)))
+            d.write_bytes(A.REVIEW + ('sources', sha + '.pdf'), vac)
+            geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+            if known:      # the launcher read the file: it knows the geometry of its three pages (the manifest of local sources)
+                L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha, 'size': 1000, 'mtime': 1}},
+                                          'read': {sha: {'pages': 3, 'boxes': {'1': geom, '2': geom, '3': geom}, 'native': {}}}})
+                manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
+                manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
+            else:      # the file is on the disk of the sources, known by the launcher (its hash is in the file of local sources) and never read: no geometry, opening a page asks the read of the WHOLE file
+                d.write_bytes(('local', 'eaip', '2026-11-26', 'AD_2_LFXA_VAC.pdf'), vac)
+                st = os.stat(Path(os.path.realpath(d.root)).joinpath('local', 'eaip', '2026-11-26', 'AD_2_LFXA_VAC.pdf'))
+                L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'read': {},
+                                          'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha, 'size': st.st_size, 'mtime': st.st_mtime_ns}}})
+            airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]
+            for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
+                if policy == 'reference':
+                    d.write_json(tuple(path.split('/')), value)
+            proc, port = _trial_launcher(data)
+            tag = 'known' if known else 'unknown'
+            try:
+                c.base = f'http://127.0.0.1:{port}'
+                c.page.on('response', lambda r: log.append(f'  [{tag}] {r.url.split("/", 3)[-1][:40]} -> {r.text()[:420]}') if '__setup/regen/job?id' in r.url and 'charts-build' in r.text() else None)
+                c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+                c.page.wait_for_timeout(6000)
+                _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the queue served by the real launcher is drawn')
+                c.settle()
+                c.tap('[data-planches] [data-chip=uncalibrated]')
+                c.settle()
+                for pg in (1, 2, 3):
+                    c.tap(keyof(pg))
+                    c.page.wait_for_timeout(5000)
+                    snap(f'{tag} before:{pg}')
+                c.tap(keyof(2))
+                c.page.wait_for_timeout(3000)
+                lit = c.js("!!document.querySelector('[data-planches] [data-gesture=notAMap]:not([disabled])')")
+                check(lit, f'{tag}: the page is seen, « Ce n’est pas un plan » is lit')
+                if not lit:
+                    continue      # no verdict can be given on a page that is not seen: the rest of the steps has nothing to say
+                c.tap('[data-planches] [data-gesture=notAMap]')
+                c.page.wait_for_timeout(5000)
+                v = snap(f'{tag} after-verdict')
+                check(len(v['rows']) == 2, f'{tag}: the judged page leaves the list, the two others stay')
+                for pg in (1, 3):
+                    c.tap(keyof(pg))
+                    c.page.wait_for_timeout(4000)
+                    v = snap(f'{tag} after:{pg}')
+                    check(v['zone'] is None, f'{tag}: page {pg} of the same file is still drawn, nothing failed')
+                c.tap('[data-planches] [data-chip=verified]')
+                c.settle()
+                c.tap(keyof(2))
+                c.page.wait_for_timeout(4000)
+                v = snap(f'{tag} judged')
+                check(v['zone'] is None, f'{tag}: the page judged is shown with its drawing, as before its verdict')
+                check(c.js("!!document.querySelector('[data-planches] [data-gesture=withdraw]:not([disabled])')"), f'{tag}: « Retirer ce verdict » is offered')
+                # the page judged was read again when opened (old code): the pages of its file must still be drawn
+                c.tap('[data-planches] [data-chip=uncalibrated]')
+                c.settle()
+                for pg in (1, 3):
+                    c.tap(keyof(pg))
+                    c.page.wait_for_timeout(4000)
+                    v = snap(f'{tag} after-judged:{pg}')
+                    check(v['zone'] is None, f'{tag}: page {pg} of the same file is still drawn after the judged page was opened')
+                _shot(c, f'K2066_{tag}')
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(10)
+                except Exception:
+                    proc.kill()
+                log.append(f'  [{tag}] launcher: ' + (Path(td) / 'launcher.log').read_text(encoding='utf-8', errors='replace')[-1200:].replace('\n', ' | '))
+    c.ok(not wrong, '\n'.join(log), '; '.join(wrong) or 'never « lecture échouée », « raison inconnue » or « Lancez »')

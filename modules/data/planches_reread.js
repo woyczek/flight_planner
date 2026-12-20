@@ -7,7 +7,7 @@
 // n'attend jamais le lanceur (occupé : `busy` tout de suite, dit sans être mémorisé : la carte est redemandée à sa prochaine ouverture, aucune minuterie) et ne prend aucune place des gestes ;
 // « Réessayer » est un geste : il n'envoie jamais la clé, attend son tour et le dit.
 //
-// API : createReread(me, h) → { text(c), dimmed(c), draw(), read(c, manual), reset() } ; `me` : l'état de l'écran monté (key, plate, off, ctx) ;
+// API : createReread(me, h) → { text(c), dimmed(c), draw(), read(c, manual), reset(), view(c) } ; `me` : l'état de l'écran monté (key, plate, off, ctx) ;
 //   `h` : { current(), card(key), redraw(), reload(), node(), t, TXP, M } — l'écran garde son état, ce module garde celui de la relecture.
 import {
   keptState
@@ -35,7 +35,13 @@ export function createReread(me, h) {
 
   /** Le texte de la relecture de la carte `c` : la lecture, l'attente d'un lanceur pris, ou l'échec avec sa cause ; '' quand elle ne concerne pas cette carte. */
   function text(c) {
-    if (!again || again.key !== M.keyOf(c)) return '';
+    if (!again || again.key !== M.keyOf(c)) {
+      // une page lue sans cadre (`no-frame`) : sa cause, celle du bloc d'état, dite dans la zone du dessin
+      const noFrame = c.cause === 'no-frame' && !Array.isArray(c.box);
+      return noFrame ? M.fill(t(TXP.uncalibrated), {
+        why: t(TXP.causes['no-frame'])
+      }) : '';
+    }
     if (again.busy) return t(TXP.kept.busy);
     if (again.failed) {
       const st = keptState({
@@ -62,7 +68,7 @@ export function createReread(me, h) {
     const words = text(c);
     msg.textContent = words;
     msg.hidden = !words;
-    if (words && (again.failed || again.busy)) { // la cause et sa sortie ensemble, visibles dans la zone du dessin
+    if (words && (again?.failed || again?.busy)) { // la cause et sa sortie ensemble, visibles dans la zone du dessin
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'f-btn';
@@ -149,11 +155,18 @@ export function createReread(me, h) {
     draw();
     return false;
   }
+  /** La carte `c` telle que l'écran la dit : une page sans cause dont la relecture a échoué porte `readFailed` (l'état est alors l'échec, partout) ; toute autre carte est rendue
+   *  telle quelle. Une copie : la carte de la file n'est jamais changée. */
+  const view = c => c.status === 'uncalibrated' && !c.cause && failed.has(M.keyOf(c)) ? {
+    ...c,
+    readFailed: true
+  } : c;
   return {
     text,
     dimmed,
     draw,
     read,
-    reset
+    reset,
+    view
   };
 }

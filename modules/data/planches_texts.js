@@ -669,9 +669,9 @@ export const TXP = {
     'Lectura de las cartas de este equipo en curso.'
   ],
   goProcedures: ['Données › Procédures', 'Data › Procedures', 'Daten › Verfahren', 'Datos › Procedimientos'],
-  readGo: ['Lancez « Lire les cartes » dans {go}.', 'Run “Read the charts” in {go}.', 'Starten Sie „Karten lesen“ in {go}.',
-    'Inicie «Leer las cartas» en {go}.'
-  ],
+  // une page dont la lecture a échoué : UN état, un mot (la phrase de la zone du dessin, celle de la ligne et celle du bloc disent « lecture échouée ») ; la cause est dite dans la zone du dessin
+  readFailedWord: ['lecture échouée', 'reading failed', 'Lesen fehlgeschlagen', 'lectura fallida'],
+  readFailedWhy: ['lecture échouée', 'reading failed', 'Lesen fehlgeschlagen', 'lectura fallida'],
   busy: ['Le lanceur fait un autre travail. La liste des cartes se lira ensuite.',
     'The launcher is doing another job. The chart list will be read afterwards.',
     'Der Launcher erledigt gerade eine andere Aufgabe. Die Kartenliste wird danach gelesen.',
