@@ -46,6 +46,7 @@ COPIES = ('local', 'charts', 'copies.json')      # { schema, copies: { rel: [sha
 MAX_COPIES_BYTES = 4 * 1024 * 1024
 NO_ROOM = 'no-room'
 RETRY = 5
+BUSY_MAX_S = 3600      # the longest cumulative wait of the thread behind a `busy` of the lock of the charts (another process holding it for good: two launchers on the same data): beyond, ONE failure, as for the other firm causes; a click asks again (Sécurisation, 20 Dec 2026)
 SLOW = 30           # seconds between two asks once the place has been held for a minute (Sécurisation, 19 Dec 2026: a wait of several minutes does not read the manifest every 5 s)
 PASSING = ('busy', 'too-soon', 'yielded')      # the refusals of the launcher that are only « not now »: the thread waits (as for a start held for the update of the suite: `no job starts now`); any other (`code-changed`, invalid arguments) does not pass by itself, the thread ends
 _LOCK = threading.Lock()          # one copy at a time, and the list of the copies with it
@@ -798,12 +799,13 @@ def queue(data, jobs, sleep=time.sleep):
 
 def _run(data, jobs, sleep):
     builds = waits = 0
+    busy_s = 0
     try:
         while True:
             left = bool(unread(data))
             with _STATE:
                 if _QUEUE['again']:      # a new click: its chart has its own tries
-                    _QUEUE['again'], builds, waits = False, 0, 0
+                    _QUEUE['again'], builds, waits, busy_s = False, 0, 0, 0
                 if not left or builds >= BUILDS or waits >= WAITS:
                     _QUEUE['thread'] = None
                     return
@@ -820,7 +822,12 @@ def _run(data, jobs, sleep):
                 sleep(2)
             if (seen.get('result') or {}).get('reason') == 'busy':      # the lock of the charts was held by another writer for ten seconds (`chart_lock`): only « not now », asked again with the same wait as any other, never at every step, and not counted as a try
                 builds, waits = builds - 1, waits + 1
-                sleep(RETRY if waits * RETRY <= 60 else SLOW)
+                nap = RETRY if waits * RETRY <= 60 else SLOW
+                busy_s += nap
+                if busy_s > BUSY_MAX_S:      # held for good by something else: one failure, not a job every 30 s for ever
+                    builds = BUILDS
+                else:
+                    sleep(nap)
             elif (seen.get('result') or {}).get('reason') in ('read-failed', 'chart-file-kept', 'aside-full', 'disk'):
                 builds = BUILDS      # asking again would fail the same way (a file the reader refuses stays so until it is mended): ONE failure, not one per try; a new click asks again
     except Exception:  # noqa: BLE001  (a background convenience: « Lire les cartes » of the Data screen remains)

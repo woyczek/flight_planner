@@ -11487,6 +11487,19 @@ def k2174(c):
             K.unread = real
             K._QUEUE['thread'] = None
         c.eq((len(calls), naps[:12], set(naps[13:])), (81, [5] * 12, {30}), 'eighty refusals `busy` in a row (more than the three tries): the thread asks again every 5 s for the first minute, then every 30 s, and ends when nothing is left to read', what='busy')
+        # held for good by another process (two launchers on the same data): the cumulative wait is bounded, then ONE failure, as for the other firm causes
+        calls.clear()
+        naps.clear()
+        K.unread = lambda data, today=None: ['vac/2026-11-26/AD-2.LFXB.pdf']
+        Jobs.view = lambda self, id_: {'state': 'done', 'result': {'ok': False, 'reason': 'busy'}}
+        K._QUEUE['thread'] = None
+        try:
+            K._run(d.root, lambda: Jobs(), naps.append)
+        finally:
+            K.unread = real
+            K._QUEUE['thread'] = None
+        c.ok(K.BUSY_MAX_S - 30 <= sum(naps) <= K.BUSY_MAX_S, sum(naps), 'a lock held for good: the thread gives up after the bound (an hour of waits), it does not start a job every 30 s for ever', what='bound')
+        c.ok(len(calls) == len(naps) + 1, (len(calls), len(naps)), 'the last ask is the one that ends it: no more', what='ends')
     finally:
         d.close()
 
@@ -11710,4 +11723,48 @@ def k2177(c):
         c.eq((open(path, 'rb').read(), open(os.path.join(d.root, *L.MANIFEST), 'rb').read()), before, 'and nothing was written: the chart file and the manifest are as they were', what='untouched')
     finally:
         CL.LOCK_WAIT_S, CC.FINISH_TRIES = real
+        d.close()
+
+
+@case('K2178', 'The worst case of the critical section of the whole pass, measured near the bounds (Sécurisation, remark b, 20 Dec 2026): a chart file of MAX_ENTRIES pages with the longest titles and a manifest of as many charts, merged and written under the lock, holds it at most LOCK_WAIT_S (the wait of a writer that comes in): '
+      'what the lock costs at the very bound is known, not guessed (the bound of the ordinary case is K2177)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026): the same measure on a file near MAX_FILE to bound the worst case; invented charts")
+def k2178(c):
+    A = _mod()
+    import chart_commit as CC
+    import chart_lock as CL
+    L = _local()
+    d = Data()
+    try:
+        n = A.MAX_ENTRIES
+        shas, pages, man0 = _batch_state(A, d, n, 'k2178')
+        for e in pages:
+            e['title'] = ('Carte très détaillée ' * 20)[:A.MAX_TITLE]
+        d.write_bytes(A.FOLDER + (A.NAME,), A.serialise(document(A, pages)))
+        size = os.path.getsize(os.path.join(d.root, *A.FOLDER, A.NAME))
+        c.ok(size > A.MAX_FILE // 4, size, 'the premise: the chart file is large', what='premise')
+        spans, hold_real = [], CL.hold
+
+        class Timed:
+            def __init__(self, *a, **k):
+                self.inner = hold_real(*a, **k)
+
+            def __enter__(self):
+                r = self.inner.__enter__()
+                self.t0 = time.perf_counter()
+                return r
+
+            def __exit__(self, *e):
+                spans.append(time.perf_counter() - self.t0)
+                return self.inner.__exit__(*e)
+        b = CC.Batch(d.root, L.read_manifest(d.root))
+        b.previous(A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read()))
+        CL.hold = Timed
+        try:
+            answer, merged = b.finish(document(A, pages), man0, A.Counts(), {'present': True, 'entries': n, 'kept_stale': 0, 'retired': 0, 'refused': False})
+        finally:
+            CL.hold = hold_real
+        c.eq((answer, len(merged or [])), (None, n), 'the pass of the bound number of charts is written', what='written')
+        c.ok(spans and max(spans) <= CL.LOCK_WAIT_S, f'{max(spans or [0.0]):.2f} s, file of {size} bytes', 'the worst case holds the lock at most as long as the wait of a writer that comes in', what='worst')
+    finally:
         d.close()
