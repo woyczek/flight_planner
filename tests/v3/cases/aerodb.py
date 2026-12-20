@@ -34480,3 +34480,79 @@ def k2149(c):
         c.eq(got(b'x' * (piece * 100), 59.0), ('ReceiveRefused', 'too-long', 177.0), 'a server that gives a piece every 59 s is stopped at the third piece — 120 s after the request, not after hours', what='drip')
     finally:
         S.outbound.urlopen, S.time_now, S.RECEIVE_FILE_SECONDS = keep
+
+
+@case('K2160', 'A read of the procedures that the page starts WITHOUT a gesture (`auto`, the opening of a card: the user, 20 Dec 2026) is allowed by the launcher under the conditions of the verb (`tools/regen/proc.py auto_allowed(data, icao, cycle)`, all in memory, strict boolean): a terrain of the SIA only (never EAD, never a code of another State, never a code out of form), '
+      'ONE request per terrain and per cycle (a terrain read, or with no tables, asks nothing more), a failure replayed ONCE per session of the launcher, ONE terrain at a time (a read in progress forbids the others; a read that died is forgotten after a while), and a read YIELDED to a gesture or cancelled is not a failure: it can start again. '
+      'Another data folder, another cycle: another memory; nothing is written on the disk', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="the ergonomist (20 Dec 2026) and Sécurisation's grid: « une demande par terrain et par cycle ; un terrain détenu ne redemande rien ; un échec ne se rejoue qu'une fois par session ; un seul terrain à la fois » ; invented terrains, no network")
+def k2160(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    _reader_modules()
+    P = importlib.import_module('regen.proc')
+    c.ok(hasattr(P, 'auto_allowed') and hasattr(P, '_AUTO'), 'regen.proc declares auto_allowed', 'the conditions of the automatic read', what='declared')
+    if not hasattr(P, 'auto_allowed'):
+        return
+    P._AUTO.clear()
+    P._AUTO_RUN[0] = None
+    clock = {'t': 100.0}
+    keep = P._now
+    P._now = lambda: clock['t']
+
+    class Job:
+        def __init__(self, auto, cancelled=False):
+            self.auto, self._cancelled = auto, cancelled
+
+        def cancelled(self):
+            return self._cancelled
+    c1, c2 = '2026-11-26', '2026-12-24'
+    try:
+        with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+            ok = lambda icao, data=d1, cycle=c1: P.auto_allowed(data, icao, cycle)
+            c.eq([ok('LFZZ'), ok('LFZY'), type(ok('LFZZ')).__name__], [True, True, 'bool'], 'a terrain of the SIA is allowed at first; the answer is a strict boolean', what='first')
+            c.eq([ok('EGAA'), ok('EIDW'), ok('KDEN'), ok('lfzz'), ok('LFZZZ'), ok(''), ok(None), P.auto_allowed(None, 'LFZZ', c1), P.auto_allowed(d1, 'LFZZ', c1) is True], [False] * 8 + [True], 'never another State (EAD, the UK package), never a code out of form, never a folder that is not a string', what='sia only')
+            seen = {}
+
+            def read(result):
+                def fn(job, args, ctx):
+                    seen['other'] = P.auto_allowed(d1, 'LFZR', c1)
+                    seen['same'] = P.auto_allowed(d1, args['icao'], c1)
+                    if isinstance(result, BaseException):
+                        raise result
+                    return result
+                return fn
+
+            def play(icao, result, auto=True, data=d1, cycle=c1, job=None):
+                run = P._noting(read(result), lambda d: cycle)
+                try:
+                    run(job or Job(auto), {'icao': icao}, {'data': data})
+                except BaseException:
+                    pass
+            play('LFZZ', {'ok': True, 'icao': 'LFZZ'})
+            c.eq((seen['other'], seen['same']), (False, False), 'while an automatic read runs, no other terrain (and not the same one) is allowed: ONE terrain at a time', what='one at a time')
+            c.eq([ok('LFZZ'), ok('LFZY'), P._AUTO_RUN[0]], [False, True, None], 'a terrain that was read asks nothing more for this cycle; the others can; the run is over', what='held')
+            c.eq([ok('LFZZ', cycle=c2), ok('LFZZ', data=d2)], [True, True], 'the next cycle, or another data folder, is another memory', what='cycle')
+            play('LFZY', {'ok': False, 'reason': 'failed', 'message': 'x'})
+            play('LFZY', {'ok': False, 'reason': 'cancelled'})
+            play('LFZY', {'ok': False, 'reason': 'yielded'})
+            c.eq(ok('LFZY'), True, 'a failure is replayed once: after the first one the terrain is still allowed; a read cancelled or yielded to a gesture is NOT a failure (it can resume)', what='replay once')
+            play('LFZY', {'ok': False, 'reason': 'failed', 'message': 'x'})
+            c.eq(ok('LFZY'), False, 'the second failure closes it for this session of the launcher', what='second failure')
+            play('LFZX', {'ok': False, 'reason': 'no-tables'})
+            c.eq(ok('LFZX'), False, 'a terrain whose page lists no table asks nothing more: its answer will not change', what='no tables')
+            play('LFZW', RuntimeError('boom'))
+            c.eq((ok('LFZW'), P._AUTO_RUN[0]), (True, None), 'a read that raises is one failure and leaves no run behind', what='exception')
+            P._AUTO_RUN[0] = ((str(Path(d1).resolve()), c1, 'LFZV'), clock['t'])
+            c.eq(ok('LFZU'), False, 'a read in progress forbids the others …', what='busy')
+            clock['t'] += P.AUTO_RUN_TTL + 1
+            c.eq(ok('LFZU'), True, '… until it is forgotten (a read that died without ending): a bound in time', what='stale')
+            P._AUTO_RUN[0] = None
+            play('LFZT', {'ok': True}, auto=False)
+            c.eq((ok('LFZT'), seen['other']), (False, True), 'a read started by a gesture also holds the terrain, and takes no place in the one-at-a-time rule (the channel is the gestures\')', what='gesture')
+            c.eq(sorted(p.name for p in Path(d1).iterdir()), [], 'all in memory: nothing written in the data folder', what='nothing written')
+    finally:
+        P._now = keep
+        P._AUTO.clear()
+        P._AUTO_RUN[0] = None

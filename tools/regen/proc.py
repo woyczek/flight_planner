@@ -562,7 +562,78 @@ def _with_vac_index(fn):
     return run
 
 
-VERBS[('proc', 'eaip-fetch')] = (_with_vac_index(VERBS[('proc', 'eaip-fetch')][0]), VERBS[('proc', 'eaip-fetch')][1])
+# --------------------------------------------------------------------------------- la lecture d'office (l'ouverture d'une fiche : l'utilisateur, 20 déc. 2026)
+# La page peut lancer `proc/eaip-fetch` SANS geste (`auto: true` dans le corps du POST, tools/regen_jobs.py AUTO_OK) : la lecture cède alors la place à tout geste et reprend seule. Les CONDITIONS du verbe sont ici, tout en mémoire du lanceur
+# (jamais le réseau ni le disque) : un terrain du SIA seulement (jamais EAD), UNE demande par terrain et par cycle, un échec rejoué UNE fois par session du lanceur, UN terrain à la fois ; une lecture cédée à un geste ou annulée n'est pas un échec.
+AUTO_FAILS = 2          # le premier essai et un seul de plus
+AUTO_RUN_TTL = 45 * 60      # une lecture d'office « en cours » qu'aucune fin n'a effacée est oubliée après ce temps : un peu plus que la durée d'un terrain (proc_sia.RECEIVE_SECONDS_MAX, 30 min)
+AUTO_MEMORY = 500       # terrains gardés en mémoire (le plus ancien s'en va)
+_AUTO = {}              # (dossier de données, cycle, OACI) -> { held: bool, fails: int }
+_AUTO_RUN = [None]      # ((clé), horloge) de la lecture d'office en cours
+_now = time.monotonic
+
+
+def _auto_key(data, icao, cycle):
+    import proc_ead
+    return (os.path.realpath(data), cycle or proc_ead.lib_cycle(data), icao)
+
+
+def auto_allowed(data, icao, cycle=None):
+    """Vrai si une lecture d'office de ce terrain peut partir (booléen strict ; le lanceur n'en lit rien de plus que sa mémoire)."""
+    import proc_sia
+    try:
+        if not (isinstance(data, str) and data and isinstance(icao, str) and re.fullmatch(r'[A-Z0-9]{4}', icao) and proc_sia.region_of(icao)):
+            return False
+        key = _auto_key(data, icao, cycle)
+    except (OSError, ValueError, TypeError):
+        return False
+    run = _AUTO_RUN[0]
+    if run and _now() - run[1] < AUTO_RUN_TTL:      # une lecture d'office tourne : un seul terrain à la fois
+        return False
+    st = _AUTO.get(key) or {}
+    return not st.get('held') and st.get('fails', 0) < AUTO_FAILS
+
+
+def _auto_note(key, res, cancelled):
+    """Ce que la fin d'une lecture dit du terrain : lu (rien de plus à demander), sans table ou sans compte (la réponse ne changera pas : fermé), cédée ou annulée (rien : elle peut reprendre), sinon UN échec."""
+    if cancelled or isinstance(res, dict) and res.get('reason') in ('cancelled', 'yielded', 'merge-pending'):
+        return
+    st = _AUTO.pop(key, None) or {'held': False, 'fails': 0}
+    if isinstance(res, dict) and res.get('ok') is True:
+        st['held'] = True
+    elif isinstance(res, dict) and res.get('reason') in ('no-tables', 'no-credentials'):
+        st['fails'] = AUTO_FAILS
+    else:
+        st['fails'] += 1
+    _AUTO[key] = st
+    while len(_AUTO) > AUTO_MEMORY:
+        _AUTO.pop(next(iter(_AUTO)))
+
+
+def _noting(fn, cycle_of=None):
+    """Le travail `fn` (job, args, ctx), avec la mémoire de la lecture d'office : une lecture lancée d'office (`job.auto`) est « en cours » le temps qu'elle tourne, et toute lecture de ce verbe note sa fin."""
+    def run(job, args, ctx):
+        try:
+            import proc_ead
+            key = _auto_key(ctx['data'], args['icao'], (cycle_of or proc_ead.lib_cycle)(ctx['data']))
+        except (OSError, ValueError, TypeError, KeyError):
+            return fn(job, args, ctx)
+        auto = getattr(job, 'auto', False) is True
+        if auto:
+            _AUTO_RUN[0] = (key, _now())
+        res = None
+        try:
+            res = fn(job, args, ctx)
+            return res
+        finally:
+            if auto and _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
+                _AUTO_RUN[0] = None
+            _auto_note(key, res, bool(getattr(job, 'cancelled', lambda: False)()))
+    run.__name__ = fn.__name__
+    return run
+
+
+VERBS[('proc', 'eaip-fetch')] = (_noting(_with_vac_index(VERBS[('proc', 'eaip-fetch')][0])), VERBS[('proc', 'eaip-fetch')][1])
 
 
 # ---------------------------------------------------------------------------------------------------- l'outre-mer du SIA (SOG-0054)
