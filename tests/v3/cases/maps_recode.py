@@ -15935,12 +15935,15 @@ _D425_RULE = ('SOG-0855, the three states of an epoch of the reader (the ergonom
       '« non lu »; the three issues of the tag', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, rule=_D425_RULE)
 def d425(c):
     lines, arrows, tags = _d425(c, 18)
-    c.eq([lines, arrows, tags], [[['vac', 'Tour de piste : 05 main gauche · 23 main gauche (lecture en cours, à vérifier sur la VAC)']], [['05', 'left', 'vac'], ['23', 'left', 'vac']], ['VFR, à vérifier']],
-         'epoch 18, readable not validated: the hand on the card with its warning, its arrow, the tag « VFR, à vérifier » (red before: « Tour de piste non lu pour ce terrain. '
-         'Consultez la VAC. », no arrow — the launcher said not-read)', what='epoch 18')
+    # no cote read with the hands: the line of the altitude, « Consultez la VAC. » once for the aerodrome — on it, the line of the hands does not say it (K2113, the
+    # ergonomist, 20 Dec 2026)
+    c.eq([lines, arrows, tags], [[['vac', 'Tour de piste : 05 main gauche · 23 main gauche (lecture en cours, à vérifier sur la VAC)'], ['alt', 'Altitude du tour de piste non lue. Consultez la VAC.']],
+                                 [['05', 'left', 'vac'], ['23', 'left', 'vac']], ['VFR, à vérifier']],
+         'epoch 18, readable not validated: the hand on the card with its warning, then the altitude not read, its arrow, the tag « VFR, à vérifier » (red before: « Tour de '
+         'piste non lu pour ce terrain. Consultez la VAC. », no arrow — the launcher said not-read)', what='epoch 18')
     _d418_shots(c, 'D425_epoch18')
     lines, arrows, tags = _d425(c, 9)
-    c.eq([lines, arrows, tags], [[['vac', 'Tour de piste : 05 main gauche · 23 main gauche']], [['05', 'left', 'vac'], ['23', 'left', 'vac']], []],
+    c.eq([lines, arrows, tags], [[['vac', 'Tour de piste : 05 main gauche · 23 main gauche'], ['alt', 'Altitude du tour de piste non lue. Consultez la VAC.']], [['05', 'left', 'vac'], ['23', 'left', 'vac']], []],
          'epoch 9, validated: the hands without a reserve (red on the page before: the reserve « lecture en cours » on every epoch), its arrow, NO tag (a validated reader is reliable, no human reviewed this aerodrome)', what='epoch 9')
     seg = [[[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]]
     relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:circuit:p1:C1', 'kind': 'circuit', 'aircraft': 'fixed', 'runways': ['23'],
