@@ -11597,7 +11597,7 @@ _L169_KEYS = """(legacy) => {
   return [...document.querySelector('[data-module=data]').querySelectorAll(legacy)].map(d => [keyOf(d), d.getAttribute('data-fold')]);
 }"""
 _L169_KEYS_WANT = sorted(['group:proc', 'group:vfr', 'group:aircraft', 'group:weather', 'group:sources', 'bdetail', 'covtable', 'inventory', 'journal', 'mycov', 'packs',
-                          'moreverbs', 'todo', 'corr', 'lc:later', 'lc:change', 'lc:unread', 'lc:registry', 'lc:tours', 'pack:iles', 'packfold:c:ouest', 'packfold:c:amerique'])
+                          'moreverbs', 'todo', 'corr', 'lc:later', 'lc:change', 'lc:unread', 'lc:registry', 'pack:iles', 'packfold:c:ouest', 'packfold:c:amerique'])
 _L169_SELS = {'group:weather': 'details.f-group[data-group=weather]', 'group:proc': 'details.f-group[data-group=proc]', 'journal': 'details[data-journal]',
               'bdetail': 'details[data-base-detail]', 'packs': 'details[data-packs-fold]', 'mycov': 'details[data-my-coverage]', 'moreverbs': 'details[data-verbs-more]',
               'todo': 'details[data-todo]', 'corr': 'details[data-corr-fold]', 'lc:later': 'details[data-lc-fold=later]', 'pack:iles': 'details[data-pack-theme=iles]',
