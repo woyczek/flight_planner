@@ -555,11 +555,20 @@ const TX = {
   // un plan impossible : les propositions de repli du moteur, à part (AeroDB 9a7f1dde3), jamais dites contrôlées
   // SOG-0224 : l'objet « propositions en cours » dit son âge, se dit périmé, se ferme
   rAge: ['Calculé à {t}', 'Computed at {t}', 'Berechnet um {t}', 'Calculado a las {t}'],
-  rStale: ['Périmé (calculé à {t}) : nouvel AIRAC, base changée, ou routes NAT d’un autre jour',
-    'Stale (computed at {t}): new AIRAC, database changed, or NAT tracks of another day',
-    'Veraltet (berechnet um {t}): neuer AIRAC, Datenbank geändert oder NAT-Tracks eines anderen Tages',
-    'Caducado (calculado a las {t}): nuevo AIRAC, base cambiada o rutas NAT de otro día'
-  ],
+  // the ONE cause that played (RA.staleCause; the ergonomist, 21 Dec 2026): the former sentence cut in its three parts, no new word — it listed the three
+  // causes whatever the one; a procedure read since the computation (procStale) is a change of the base
+  rStale: {
+    base: ['Périmé (calculé à {t}) : base changée', 'Stale (computed at {t}): database changed',
+      'Veraltet (berechnet um {t}): Datenbank geändert',
+      'Caducado (calculado a las {t}): base cambiada'
+    ],
+    nat: ['Périmé (calculé à {t}) : routes NAT d’un autre jour', 'Stale (computed at {t}): NAT tracks of another day',
+      'Veraltet (berechnet um {t}): NAT-Tracks eines anderen Tages', 'Caducado (calculado a las {t}): rutas NAT de otro día'
+    ],
+    airac: ['Périmé (calculé à {t}) : nouvel AIRAC', 'Stale (computed at {t}): new AIRAC', 'Veraltet (berechnet um {t}): neuer AIRAC',
+      'Caducado (calculado a las {t}): nuevo AIRAC'
+    ]
+  },
   rRecompute: ['Recalculer', 'Compute again', 'Neu berechnen', 'Recalcular'],
   // SOG-0389 (b) : un vol sans niveau — le moteur calcule à son niveau par défaut ; dit en tête de la route, avec le chemin du champ Niveau
   rNoLevel: ['Niveau non donné : route calculée à FL{fl} par défaut', 'Level not given: route computed at FL{fl} by default',
@@ -6407,9 +6416,12 @@ async function proposalsAge() {
   if (!R?.computed_at) return;
   const now = await baseStamp();
   if (gone(s) || S.ralts !== R) return;
-  const stale = RA.isStale(R, now) || !!R.procStale; // SOG-0548 : une procédure lue depuis le calcul (routeReadDone)
-  if (stale !== !!R.stale) {
+  // `now` is the stamp of the base (baseStamp), in the place of `stamp`; the cause is said (route_wait.js headHtml)
+  const why = RA.staleCause(R, now) || (R.procStale ? 'base' : null), // SOG-0548 : une procédure lue depuis le calcul (routeReadDone)
+    stale = !!why;
+  if (stale !== !!R.stale || why !== (R.staleWhy || null)) {
     R.stale = stale;
+    R.staleWhy = why;
     routeAltsDraw();
   }
 }
@@ -6873,12 +6885,18 @@ async function routeReadDone(k) {
   // (SOG-0572 : « Recalculer », jamais un calcul tout seul)
   if (h.any && !h.part && s.noProcSaid?.has(k)) {
     s.noProcSaid.delete(k);
-    if (R?.list?.length) R.procStale = R.stale = true;
+    if (R?.list?.length) {
+      R.procStale = R.stale = true;
+      R.staleWhy = 'base';
+    }
   }
   noProcPaint();
   if (R?.list?.some(a => (a.reasons?.violates || []).some(r => r.code === 'connector_limit' && String(r.values?.ad || '')
       .toUpperCase() === k &&
-      h[r.values?.end === 'dep' ? 'SID' : 'STAR']))) R.procStale = R.stale = true;
+      h[r.values?.end === 'dep' ? 'SID' : 'STAR']))) {
+    R.procStale = R.stale = true;
+    R.staleWhy = 'base';
+  }
   if (R?.list?.length && !s.routeBusy) routeAltsDraw(); // SOG-0638 (F238) : jamais pendant un calcul
 }
 /** SOG-0532 (3) : le mot du verdict sur la ligne d'un itinéraire qui n'enfreint rien de connu — « conforme à ce que nous savons lire »

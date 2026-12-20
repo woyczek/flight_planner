@@ -70,7 +70,8 @@ const ghost = (h, k) => `<div data-rghost="${k}" style="grid-area:1/1;visibility
 // does nothing is refused, wherever it is: the ergonomist, 21 Dec 2026, a paired device)
 export function headHtml(A, at, tt, W, can = true) {
   const btn = (act, w) => `<button type="button" class="fu-linkbtn" data-do="${act}">${esc(tt(w))}</button>`,
-    state = `<span>${esc(tt(A.stale ? W.rStale : A.cache?.hit ? W.rCache : W.rAge, { t: at }))}</span>${A.stale && can ? btn('rcompute', W.rRecompute) : ''}`,
+    // the one cause that played (A.staleWhy, staleCause), the base when it is not said (a result marked stale elsewhere)
+    state = `<span>${esc(tt(A.stale ? W.rStale[A.staleWhy] || W.rStale.base : A.cache?.hit ? W.rCache : W.rAge, { t: at }))}</span>${A.stale && can ? btn('rcompute', W.rRecompute) : ''}`,
     time = timeHtml([RTM.TX.rTimeLauncher, RTM.TX.rTimeDraw, RTM.TX.rTimeMap, RTM.TX.rTimeCheck].map(r => tt(r, {
       t: '88,8',
       p: '88,8'

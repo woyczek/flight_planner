@@ -5878,6 +5878,11 @@ def f215(c):
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-rage][data-stale]')", timeout=12000, what='« Périmé » said')
     c.eq(c.count(f'{FUEL} [data-altlist] [data-alt]'), 3, 'a stale list is not erased', what='routes')
+    # the ONE cause that played: computed in January, the same base, no NAT — « nouvel AIRAC » alone (the ergonomist, 21 Dec 2026; red before: « nouvel
+    # AIRAC, base changée, ou routes NAT d’un autre jour », the three causes whatever the one)
+    said = norm(c.text(f'{FUEL} [data-rage] [data-rstate]') or '')
+    want = {'fr': ': nouvel AIRAC', 'en': ': new AIRAC', 'de': ': neuer AIRAC', 'es': ': nuevo AIRAC'}[c.lang]
+    c.ok(said.endswith(norm(want)) and ',' not in said.split(':')[-1], said, 'the cause said is the AIRAC, alone', what='one cause')
     # the launcher still down (a paired device: no route engine there): the sentence, NO « Recalculer » — it would do nothing (the ergonomist, 21 Dec 2026:
     # « un bouton qui ne fait rien est refusé, où qu'il soit »; red before: the button drawn whatever the engine)
     c.wait(4500)   # RE.available answered (false) by then: the head drawn again would carry the button
