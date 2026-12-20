@@ -368,14 +368,6 @@ QUIET_S = 120    # secondes sans signe de vie avant qu'un travail soit dit silen
 # écran quitté) et la lecture est arrêtée (cancel) ; si elle ne s'arrête pas dans READ_GRACE_S, ou si elle ne donne plus signe de vie (« stuck », « gone »), le lanceur la libère et la place revient (comme release_job, de lui-même).
 READ_ORPHAN_S = 120
 READ_GRACE_S = 30
-# La réponse d'une QUESTION (un verbe de PARALLEL) rendue dans la réponse de son POST, quand la page la demande (`answer: true`, le booléen) : la page n'a plus à la relever (GET job?id).
-# ANSWER_WAIT_S : la plus longue question relevée sur la boucle du pilote (ouverture d'un vol, fiche du terrain de départ, 19 déc. 2026) est base/charts `local`, 1 434 ms sous la charge de
-# l'ouverture ; les autres sous 0,7 s (status 665, circuits 468, candidates 422, page 398). Au-delà, l'identifiant seul, comme avant, et la page relève : c'est le repli. C'est aussi le plus
-# long temps où un fil du lanceur est tenu par la connexion d'une question (ce poste seulement : la route refuse le réseau local).
-# ANSWER_MAX : au plus trois réponses attendues à la fois ; le navigateur n'ouvre que six connexions par hôte, trois restent libres pour tout le reste de la page. La quatrième : l'identifiant seul.
-ANSWER_WAIT_S = 1.5
-ANSWER_MAX = 3
-ANSWER_STEP_S = 0.005      # le pas de l'attente de la fin (5 ms : rien devant les 100 à 200 ms du relevé qu'elle remplace)
 STALE_S = 300    # secondes sans signe de vie avant qu'il soit dit « ne répond plus » : le lanceur peut alors le libérer (Jobs.release_job)
 # délai minimal entre deux départs d'un même verbe, en secondes : chaque jeu exporte le sien (tools/regen/<jeu>.py, MIN_GAP ; load_verbs les réunit ici) ; celui d'EAD Basic
 # (30 s, tools/regen/proc.py) fait partie de ses conditions : un terrain par geste, jamais en masse (EAD_BASIC.md § 1)
@@ -501,8 +493,6 @@ class Jobs:
         self.resume_quiet = dict(RESUME_QUIET_S if resume_quiet_s is None else resume_quiet_s)
         self.auto_resume = auto_resume      # faux : les essais appellent resume_tick à la main
         self.yield_wait_s = YIELD_WAIT_S if yield_wait_s is None else yield_wait_s
-        self.answer_wait_s = ANSWER_WAIT_S      # la borne de l'attente d'une question rendue dans son POST (answer)
-        self.answering = threading.BoundedSemaphore(ANSWER_MAX)      # les réponses attendues en même temps : ANSWER_MAX au plus
         self.shield_wait_s = YIELD_SHIELD_WAIT_S if shield_wait_s is None else shield_wait_s
         self.queue = []      # les demandes cédées à un geste, à reprendre : { key, args, author, tries, born, origin } ; au plus RESUME_MAX, une par (verbe, arguments) ; perdue à l'arrêt du lanceur
         self.ceded = collections.OrderedDict()      # identifiant du travail cédé → { queued, resumedAs?, gaveUp? } : ce que la page qui le suivait lit (view) pour aller au travail repris
@@ -1038,30 +1028,6 @@ class Jobs:
                 return {**(v if v and v.get('id') == id_ else {'id': id_, 'state': 'cancelled', 'yielded': True, 'cut_by': 'yield', 'result': {'ok': False, 'reason': 'yielded'}}), **c}
             return v if v and v.get('id') == id_ else {'ok': False, 'status': 410, 'message': 'no such job'}
         return {'job': v}
-
-    def answer(self, res):
-        """La réponse d'une QUESTION dans celle de son POST : `res` est ce que start a rendu ({ ok: True, job }). Pour une clé de PARALLEL seulement (à côté, _start_read, ou seule sur la place),
-        attend sa fin au plus answer_wait_s et rend { ok, job, view } : `view` est EXACTEMENT ce que GET job?id rend (Jobs.view, qui compte ce suivi : la lecture n'est pas jugée abandonnée).
-        Sinon (un travail, une question plus longue que la borne, ANSWER_MAX réponses déjà attendues) : `res` tel quel, et la page relève comme avant."""
-        jid = res.get('job') if isinstance(res, dict) and res.get('ok') is True else None
-        if not isinstance(jid, str):
-            return res
-        with self.lock:
-            j = self.reads.get(jid) or (self.cur if self.cur is not None and self.cur.id == jid else None)
-        if j is None or (j.data.get('set'), j.data.get('verb')) not in PARALLEL:
-            return res
-        if not self.answering.acquire(blocking=False):
-            return res
-        try:
-            end = time.monotonic() + self.answer_wait_s
-            while (j.data['state'] == 'running' or not j.data.get('ended')) and time.monotonic() < end:      # `ended` : posé après le résultat, la vue est complète
-                time.sleep(ANSWER_STEP_S)
-        finally:
-            self.answering.release()
-        if j.data['state'] == 'running' or not j.data.get('ended'):
-            return res
-        v = self.view(jid)
-        return {**res, 'view': v} if isinstance(v, dict) and v.get('id') == jid and v.get('state') not in (None, 'running') else res
 
     def cancel(self, id_, by='pilot', author=''):
         with self.lock:

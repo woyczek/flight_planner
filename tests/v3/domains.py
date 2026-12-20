@@ -510,6 +510,7 @@ RULES = [
     ('shared/sia_base.js', ['K', 'I'], 'the base builders (V2 page, Worker path, per-zone build of the launcher) and their aerodb cases'),
     ('shared/mission_registry.js', ['K219', 'K220', 'K221', 'K222', 'K223', 'K224', 'K225', 'I'], "the V2 mission registry: its index of old numbers, the re-reading of a renumbered folder, the opening that never ends silently (K219, K220, K221) and the missions the browser keeps (K222, K223), the received files of a batch (K224)"),
     ('tools/regen_jobs.py', ['I8', 'K408', 'K1461', 'K1462', 'K1470', 'K1471', 'K1472', 'K1473', 'K1474', 'K1475', 'K1476', 'K1477', 'L250', 'D372', 'A250', 'I', 'K1548', 'K1660', 'K1661', 'K1662', 'K1663', 'K1664', 'K1665', 'K1666', 'K1667', 'K1870', 'K1871', 'K1999'], "the launcher's jobs base (Data module): the lanes (SOG-0841: the reads beside a long job)"),
+    ('tools/regen_answer.py', ['K2080', 'K2081'], "the launcher: the answer of a QUESTION inside the response of its POST (answer: true), bounded"),
     ('tools/regen/aircraft.py', ['K1460', 'K1462'], 'SOG-0841: the bound of the fleet file; aircraft/status is one of the reads beside a long job'),
     ('tools/vfr_circuits.py', ['K1463', 'K1464', 'K1462', 'K469', 'K', 'I'], 'SOG-0841: the bound of the compiled file that vfr/circuits opens at each mount of the Map'),
     ('tools/vfr_import.py', ['K142', 'K242', 'K1582', 'I18', 'I'], 'SOG-0863: the VFR points matched with the base of the cycle of the chart, the parserVersion written'),

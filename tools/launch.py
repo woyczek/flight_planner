@@ -43,7 +43,7 @@ import base_upload  # envoi d'un fichier choisi à la main : reconnu par son con
 import safe_json, aero_index  # le chargement borné d'un JSON non fiable ; la base aéronautique indexée en mémoire pour aerodb (où est un identifiant, l'index léger)
 import xplane_net  # le dossier d'X-Plane de l'utilisateur et le réseau de repli local (SOG-0474 suite, Q-0108)
 import personal_use  # la coche « usage personnel » tenue par le lanceur (data/local/personal_use.json, SOG-0238)
-import regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste
+import regen_answer, regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste ; regen_answer : la réponse d'une question dans son POST
 import jobs_view, lock_watch  # SOG-0916 : la liste des « Travaux du lanceur » et les verrous qui disent qui attend
 import weather_keep  # SOG-0525 (3) : le synoptique monde (GFS) tenu à jour par le lanceur (un fil, plancher et attente gardés dans data/local)
 from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OACI « (FPL-…) » du dernier vol IVAO / VATSIM (pur, sorti du lanceur pour son plafond)
@@ -1753,8 +1753,8 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             v = regen().release_job(str(a.get('id') or '')[:40], jobs_view.trigram(a.get('author')))
         else:
             v = regen().start(a.get('set'), a.get('verb'), a.get('args'), a.get('author') or '', page_auto=a.get('auto') is True, why=a.get('why'), screen=a.get('screen'))      # `auto: true` (le booléen, ce corps seulement) : la liste fermée AUTO_OK, ignoré ailleurs (SOG-0841, tools/regen_jobs.py)
-            if a.get('answer') is True and v.get('ok') is True:      # la réponse d'une QUESTION dans ce POST (le booléen, ce corps seulement ; Jobs.answer : PARALLEL seul, borné), sinon l'identifiant comme avant
-                v = regen().answer(v)
+            if a.get('answer') is True and v.get('ok') is True:      # la réponse d'une QUESTION dans ce POST (le booléen, ce corps seulement ; tools/regen_answer.py : PARALLEL seul, borné), sinon l'identifiant comme avant
+                v = regen_answer.answer(regen(), v)
         return self._json(v, v.get('status', 200) if v.get('ok') is False else 200)
 
     @route('GET', '/__setup/personal', public='poste')

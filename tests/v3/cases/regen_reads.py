@@ -4564,30 +4564,31 @@ def _answer_lanes(td):
     return J, J.Jobs(registry, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False), gate
 
 
-@case('K2080', "A QUESTION of the launcher (a verb of PARALLEL) can be answered inside the response of its POST (Jobs.answer): alone on the place or beside a work, its end is waited for at most ANSWER_WAIT_S "
+@case('K2080', "A QUESTION of the launcher (a verb of PARALLEL) can be answered inside the response of its POST (tools/regen_answer.py, answer): alone on the place or beside a work, its end is waited for at most ANSWER_WAIT_S "
       "and `view` is EXACTLY what GET job?id gives (Jobs.view, which counts as the page still following it); a work is never waited for; a question longer than the bound, or one beyond ANSWER_MAX "
       "answers waited for at once, gets its id alone, as before (the page polls: the fallback)", 'K', static=True, tags=('launcher',),
       rule="the user (19 Dec 2026, through the ergonomist): « le lanceur semble ne pas accepter les lots, et attend une question à la fois. Ne peut-on pas trouver un système pour récupérer les lots ? » ; "
            "Optimisation's measure (aerodrome card LFRS, 10 questions per opening: 103 ms median between the end of a question and the page knowing it, 32 to 34 requests on regen/job) ; "
            "the ergonomist's bounds: questions only, one form of answer read by the same reader, the poll stays the fallback, the bound written with its reason ; BUGS: the question alone on the place too, "
-           "the sweep of abandoned reads sees the answer as a follow-up")
+           "the sweep of abandoned reads sees the answer as a follow-up ; the relay (20 Dec 2026, I65): out of tools/regen_jobs.py, at its ceiling")
 def k2080(c):
-    J, _ = _imports()
-    c.eq((J.ANSWER_WAIT_S, J.ANSWER_MAX), (1.5, 3), 'the bound of the wait (the longest question measured on the loop of the pilot, base/charts local, 1 434 ms) and the count of answers waited for at once (three of the six connections of the browser to the launcher)', what='bounds')
+    _imports()
+    import regen_answer as A
+    c.eq((A.ANSWER_WAIT_S, A.ANSWER_MAX), (1.5, 3), 'the bound of the wait (the longest question measured on the loop of the pilot, base/charts local, 1 434 ms) and the count of answers waited for at once (three of the six connections of the browser to the launcher)', what='bounds')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
         J, jobs, gate = _answer_lanes(td)
         try:
             res = jobs.start('base', 'status', {}, author='TST')
             j = jobs.cur
             j.polled = 0.0
-            a = jobs.answer(res)
+            a = A.answer(jobs, res)
             c.eq((a.get('ok'), a.get('job'), (a.get('view') or {}).get('state'), (a.get('view') or {}).get('result')), (True, res.get('job'), 'done', {'ok': True, 'n': 1}),
                  'a question that started alone (it took the place) is answered in its POST: its id, and its view done with its result', what='alone')
             c.eq(a.get('view'), jobs.view(res['job']), 'the view is exactly the one GET job?id gives (the same function, Jobs.view)', what='same view')
             c.ok(j.polled > 0, j.polled, 'taking the answer counts as the page following the question (the sweep never judges it abandoned)', what='followed')
             w = jobs.start('vfr', 'fetch', {}, author='TST')
             jobs.cur.thread.join(5)
-            c.eq(jobs.answer(w), w, 'a work (not a verb of PARALLEL) is never waited for nor answered: its id alone, as before', what='work')
+            c.eq(A.answer(jobs, w), w, 'a work (not a verb of PARALLEL) is never waited for nor answered: its id alone, as before', what='work')
         finally:
             gate.set()
             _ended(jobs.cur, *jobs.reads.values())
@@ -4596,29 +4597,29 @@ def k2080(c):
         try:
             jobs.start('route', 'compute', {}, author='TST')
             q = jobs.start('base', 'status', {}, author='TST')
-            a = jobs.answer(q)
+            a = A.answer(jobs, q)
             c.eq((q['job'] in jobs.reads, (a.get('view') or {}).get('state'), (a.get('view') or {}).get('result')), (True, 'done', {'ok': True, 'n': 1}),
                  'a question beside a work that holds the place (a read of its own) is answered in its POST', what='beside')
             c.eq(a.get('view'), jobs.view(q['job']), 'beside too, the view is the one GET job?id gives', what='same view beside')
             jobs.answer_wait_s = 0.1
             s = jobs.start('pdf', 'status', {}, author='TST')
             t0 = time.monotonic()
-            a = jobs.answer(s)
+            a = A.answer(jobs, s)
             ms = (time.monotonic() - t0) * 1000
             c.ok('view' not in a and a.get('job') == s['job'] and ms < 300, f'{a} after {ms:.0f} ms', 'a question longer than the bound: its id alone once the bound is reached, and the page polls it (fallback)', what='bound')
             jobs.reads[s['job']].thread.join(5)
             c.eq(jobs.view(s['job']).get('result'), {'ok': True, 'n': 2}, 'the poll then gets its answer, as before', what='fallback')
             jobs.answer_wait_s = 1.5
-            taken = [jobs.answering.acquire(blocking=False) for _ in range(J.ANSWER_MAX)]
+            taken = [A.slots(jobs).acquire(blocking=False) for _ in range(A.ANSWER_MAX)]
             try:
                 q2 = jobs.start('base', 'status', {}, author='TST')
                 t0 = time.monotonic()
-                a = jobs.answer(q2)
+                a = A.answer(jobs, q2)
                 ms = (time.monotonic() - t0) * 1000
             finally:
                 for t in taken:
                     if t:
-                        jobs.answering.release()
+                        A.slots(jobs).release()
             c.ok(all(taken) and 'view' not in a and ms < 50, f'{taken} {a} after {ms:.0f} ms', f'beyond ANSWER_MAX answers waited for at once, the next question gets its id alone, at once', what='count')
         finally:
             gate.set()
