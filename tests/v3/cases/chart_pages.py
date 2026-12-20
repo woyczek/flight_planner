@@ -740,6 +740,11 @@ class _Job:
         return self.stop
 
 
+def _traces_width():
+    import aero_traces
+    return aero_traces.track_width()
+
+
 def _verbs():
     tools = str(ROOT / 'tools')
     if tools not in sys.path:
@@ -6268,7 +6273,7 @@ def k1845(c):
         c.eq(state(ask()), ('not-computed', 0), 'the geometry of the page was not read: the tracks cannot be placed', what='no geometry')
         geometry(0)
         r = ask()
-        c.eq(r, {'ok': True, 'state': 'ok', 'traces': [{'id': found['id'], 'segments': [[[10, 580], [30, 560]]]}]}, 'the points of the page, from its bottom left', what='ok')
+        c.eq(r, {'ok': True, 'state': 'ok', 'traces': [{'id': found['id'], 'segments': [[[10, 580], [30, 560]]]}], 'trackWidthPt': T.track_width()}, 'the points of the page, from its bottom left, with the width of the stroke of a track read in the reader', what='ok')
         geometry(90)
         put(base([found], size=(600, 400)))
         c.eq(ask()['traces'][0]['segments'], [[[20, 10], [40, 30]]], 'a turned page: the points follow its turn', what='rotate')
@@ -7008,7 +7013,7 @@ def k1855(c):
         g = {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 0}
         d.write_json(L.MANIFEST, {'schema': 1, 'tool': '', 'files': {}, 'read': {s: {'pages': 2, 'boxes': {'1': g, '2': g}, 'native': {}}}})
         ask = lambda n: read(_Job(), {'action': 'candidates', 'sha256': s, 'page': n}, {'data': d.root})  # noqa: E731
-        c.eq(ask(1), {'ok': True, 'state': 'ok', 'traces': [{'id': 'LFZZ:VAC:auto-p1-C1', 'segments': [[[10, 580], [30, 560]]], 'meta': _MAPS16_NONE}]}, 'what the reader of this workstation kept', what='served')
+        c.eq(ask(1), {'ok': True, 'state': 'ok', 'traces': [{'id': 'LFZZ:VAC:auto-p1-C1', 'segments': [[[10, 580], [30, 560]]], 'meta': _MAPS16_NONE}], 'trackWidthPt': _traces_width()}, 'what the reader of this workstation kept, with the width of the stroke of a track', what='served')
         c.eq(ask(2)['state'], 'not-computed', 'a page whose tracks are not kept: never « none »', what='not kept')
         d.write_json(A.REVIEW + ('base', 'LFZZ.json'), {'vac': {'charts': {'VAC': {'status': 'reviewed_selection', 'source': {'sha256': s}, 'pages': []}}}})
         c.eq(ask(1)['state'], 'none', 'a reviewed chart has no unreviewed track', what='reviewed')
@@ -10294,7 +10299,7 @@ def k2127(c):
     answers = {'a': [{'id': 'v1', 'segments': [circuit], 'meta': meta('21', 'MD', 'powered-aircraft')}],
                'b': [{'id': 'h1', 'segments': [near], 'meta': meta('21', 'MD', 'helicopter')}, {'id': 'h2', 'segments': [other], 'meta': meta('03', 'MG', 'helicopter')}]}
     script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
-              "const ans=" + json.dumps(answers) + ";const run=async pages=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:ans[b.args.sha256[0]]};"
+              "const ans=" + json.dumps(answers) + ";const run=async pages=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:ans[b.args.sha256[0]],trackWidthPt:1.52};"
               "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.id).sort()};};"
               "const V=" + json.dumps(vac) + ",H=" + json.dumps(vach) + ";(async()=>{process.stdout.write(JSON.stringify({both:await run([V,H]),novac:await run([{...V,georef:null},H])}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -10322,7 +10327,7 @@ def k2128(c):
     def answers(vh, hh):
         return {'a': [{'id': 'v1', 'segments': [circuit], 'meta': meta('21', 'MD', 'powered-aircraft', vh)}], 'b': [{'id': 'h1', 'segments': [near], 'meta': meta('21', 'MD', 'helicopter', hh)}]}
     script = ("global.window={};require(process.argv[1]);require(process.argv[2]);require(process.argv[3]);const CP=window.AeroDBChartPages,C=window.AeroDBChartCandidates;"
-              "const run=async(pages,ans)=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:ans[b.args.sha256[0]]};"
+              "const run=async(pages,ans)=>{const job=async b=>b.args.action==='page'?{ok:true,present:true,built:'2026-12-19T10:00:00Z',pages}:{ok:true,state:'ok',traces:ans[b.args.sha256[0]],trackWidthPt:1.52};"
               "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.id).sort()};};"
               "const V=" + json.dumps(vac) + ",H=" + json.dumps(vach) + ";(async()=>{const A=" + json.dumps({'differ': answers(1000, 500), 'same': answers(1000, 1000), 'unread': answers(1000, None)}) + ";process.stdout.write(JSON.stringify({differ:await run([V,H],A.differ),same:await run([V,H],A.same),unread:await run([V,H],A.unread)}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -11887,56 +11892,107 @@ def k2180(c):
 
 
 @case('K2183', 'A track of the VACH with no hand and no runway (an itinerary) that coincides in BOTH directions with a track of the VAC is not served: the copy of the VAC stays (the ergonomist, 20 Dec 2026, LFRS: the same '
-      'drawing served twice, one copy by each chart). The bound is the one of the recall of the VACH: it is the sum of the residuals of the two calages, with no factor, between a floor of 60 m and a ceiling of 300 m; a neighbour beyond it, a partial track (the same extent in both directions), '
-      'another phase or another nature, two cotes that contradict each other, a track with a hand: kept; a cote on one side only: the twin goes and nothing is carried over', 'K', tags=('chart-pages', 'aerodb'), static=True,
-      rule='The ergonomist, 20 Dec 2026 (the double black lines of LFRS: the VAC and the VACH of the aerodrome carry the same drawing, none of its tracks with a hand nor a runway so that the recall never took them out): '
-           '« un tracé de la VACH sans main ni piste qui coïncide dans les deux sens avec un tracé de la VAC n\'est pas servi; la borne suit le calage et ne dépasse jamais 300 m; un tracé partiel n\'est pas un jumeau ». Invented charts')
+      'drawing served twice, one copy by each chart). The bound is the PRECISION OF THE DRAWING: two widths of the stroke of a track (`trackWidthPt`, read ONCE in the reader of the user and served with the tracks) turned into metres by the scale of the '
+      'coarser page of the two, plus the residuals of the two calages (their sum, no factor), never over 300 m, with no floor in metres; a neighbour beyond it, a partial track (the same extent in both directions), another phase or another nature, '
+      'two cotes that contradict each other, a track with a hand: kept; a cote on one side only: the twin goes and nothing is carried over; no width served: nothing is retired by the stroke', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='The ergonomist, 20 Dec 2026 (the double black lines of LFRS: the VAC and the VACH of the aerodrome carry the same drawing, none of its tracks with a hand nor a runway so that the recall never took them out; measured in millimetres of '
+           'paper the two copies of a page are a stroke or two apart, the copies of the other page several millimetres, the same vector): « la borne vaut deux largeurs de trait, par l\'échelle de la page la moins fine, plus les écarts de calage; le '
+           'plafond de 300 m reste, le plancher en mètres disparaît; la constante est lue dans le lecteur, jamais recopiée ». Invented charts')
 def k2183(c):
     import shutil
     import subprocess
     node = shutil.which('node')
     if not node:
         c.skip('node is not here')
-    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;"
-              "const geo=(dx,dy,res)=>({origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,100,200],...(res?{residual:res}:{}),"
-              "corners:[[1+dx,48+dy],[2+dx,48+dy],[2+dx,49+dy],[1+dx,49+dy]]});"
+    # ONE source: the width is read in the reader of the user, served by `aero_traces`, and the page takes it from the answer
+    import aero_traces as T
+    source = (ROOT / 'tools' / 'report-vfr' / 'vac_trace_geometry.py').read_text(encoding='utf-8')
+    m = re.search(r'^TRACK_WIDTH_MAX=([0-9.]+)$', source, re.M)
+    c.ok(m is not None, '', 'the width is a constant of the reader (the premise)')
+    T._WIDTH[0] = False
+    c.eq(T.track_width(), float(m.group(1)), 'the width served is the constant of the reader, read there (never copied: no number of it in `aero_traces.py` nor in the page)', what='source')
+    geometry = {'media': [0.0, 0.0, 400.0, 600.0], 'crop': [0.0, 0.0, 400.0, 600.0], 'rotate': 0}
+    served = T._served([('LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], None)], (400.0, 600.0), geometry)
+    c.eq((served['state'], served.get('trackWidthPt')), ('ok', T.track_width()), 'an answer with tracks carries the width of the stroke, read in the reader', what='served')
+    c.eq(sorted(T._served([], (400.0, 600.0), geometry)), ['ok', 'state', 'traces'], 'an answer with none carries no width', what='served none')
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, 'report-vfr'))
+        geo_file = os.path.join(tmp, 'report-vfr', 'vac_trace_geometry.py')
+        marker = os.path.join(tmp, 'ran')
+        real_tools, T.A.TOOLS = T.A.TOOLS, tmp
+
+        def width(text):
+            open(geo_file, 'w').write(text)
+            T._WIDTH[0] = False
+            return T.track_width()
+        try:
+            c.eq(width('TRACK_WIDTH_MIN=1.0\nTRACK_WIDTH_MAX=3.5\n'), 3.5, 'if the constant of the reader changes, the width served follows', what='follows')
+            c.eq(width('import os\nopen(%r, "w").write("x")\nTRACK_WIDTH_MAX = 4  # a comment\n' % marker), 4.0, 'the file is read as TEXT: its line is taken with `ast.literal_eval`', what='text')
+            c.eq((os.path.exists(marker), os.path.exists(os.path.join(tmp, 'report-vfr', '__pycache__'))), (False, False), 'nothing of the file was run, imported or compiled: no side effect, no `__pycache__` beside it', what='not run')
+            c.eq([width('TRACK_WIDTH_MAX="x"\n'), width('TRACK_WIDTH_MAX=[1.5]\n'), width('TRACK_WIDTH_MAX=0\n'), width('TRACK_WIDTH_MAX=21\n'), width('TRACK_WIDTH_MAX=True\n'), width('TRACK_WIDTH_MAX=__import__("os")\n'),
+                  width('raise NameError("x")\n'), width('TRACK_WIDTH_MAX=\n'), width('')], [None] * 9, 'a value that is not a number from 0 to 20, a call, a file that would raise (NameError), a line that is not there: none, never an error', what='junk')
+            T._WIDTH[0] = False
+            os.remove(geo_file)
+            c.eq(T.track_width(), None, 'no file: none', what='no file')
+            bare = T._served([('LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], None)], (400.0, 600.0), {'media': [0.0, 0.0, 400.0, 600.0], 'crop': [0.0, 0.0, 400.0, 600.0], 'rotate': 0})
+            c.eq((bare['state'], 'trackWidthPt' in bare), ('ok', False), 'the answer of the tracks comes out all the same, without the width', what='answer without')
+        finally:
+            T.A.TOOLS = real_tools
+            T._WIDTH[0] = False
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const W=%s;"
+              "const COS=Math.cos(48*Math.PI/180);"
+              # a page calage: `mpp` metres per point, the chart moved `dN` metres north, residual `res` points
+              "const geo=(mpp,dN,res)=>({origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,100,200],...(res?{residual:res}:{}),"
+              "corners:[[1,48+dN/111320],[1+mpp*100/(111320*COS),48+dN/111320],[1+mpp*100/(111320*COS),48+dN/111320+mpp*200/111320],[1,48+dN/111320+mpp*200/111320]]});"
               "const meta=o=>({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:false,altitudeFt:null,heightFt:null,...o});"
-              "const LONG=[[10,20],[30,40],[50,60],[70,80],[90,100]],HALF=LONG.slice(0,3);"
-              "const run=async(vac,vach,shift,res)=>{const pages=[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:geo(0,0,res)},{sha256:'b'.repeat(64),page:1,state:'current',genres:['VACH'],georef:geo(shift[0],shift[1],res)}];"
-              "const ANS={a:vac,b:vach};const job=async b=>{const l=ANS[b.args.sha256[0]];return {ok:true,state:l.length?'ok':'none',traces:l.map(([id,pts,m])=>({id,segments:[pts],meta:m}))}};"
+              "const LONG=[[10,100],[30,100],[50,100],[70,100],[90,100]],HALF=LONG.slice(0,3),SC=(pts,k)=>pts.map(([x,y])=>[x*k,y*k]);"
+              "const run=async(vac,vach,o)=>{o={mppVac:100,mppVach:100,dN:110,res:0,width:W,...o};"
+              "const pages=[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:geo(o.mppVac,0,o.res)},{sha256:'b'.repeat(64),page:1,state:'current',genres:['VACH'],georef:geo(o.mppVach,o.dN,o.res)}];"
+              "const ANS={a:vac,b:vach};const job=async b=>{const l=ANS[b.args.sha256[0]];return {ok:true,state:l.length?'ok':'none',traces:l.map(([id,pts,m])=>({id,segments:[pts],meta:m})),...(l.length&&o.width?{trackWidthPt:o.width}:{})}};"
               "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages})},'LFZZ');return (r.traces||[]).map(t=>t.sha256[0]+':'+t.id)};"
-              "const near=[-0.0009,0.0008],far=[0.02,0],T=(id,pts,m)=>[id,pts,meta(m||{})];"
+              "const T=(id,pts,m)=>[id,pts,meta(m||{})];"
               "(async()=>{const o={};"
-              "o.twin=await run([T('t',LONG)],[T('t',LONG)],near,0.2);"
-              "o.far=await run([T('t',LONG)],[T('t',LONG)],far,0.2);"
-              "o.uncalibrated=await run([T('t',LONG)],[T('t',LONG)],near,0);"
-              "o.sumShort=await run([T('t',LONG)],[T('t',LONG)],near,0.06);"
-              "o.sumLong=await run([T('t',LONG)],[T('t',LONG)],near,0.08);"
-              "o.partialVach=await run([T('t',LONG)],[T('t',HALF)],near,0.2);"
-              "o.partialVac=await run([T('t',HALF)],[T('t',LONG)],near,0.2);"
-              "o.phase=await run([T('t',LONG)],[T('t',LONG,{phase:'arrival'})],near,0.2);"
-              "o.nature=await run([T('t',LONG)],[T('t',LONG,{aircraftTypes:['helicopter']})],near,0.2);"
-              "o.contradict=await run([T('t',LONG,{altitudeFt:1100,heightFt:1000})],[T('t',LONG,{altitudeFt:1500,heightFt:1000})],near,0.2);"
-              "o.oneSide=await run([T('t',LONG,{altitudeFt:1100,heightFt:1000})],[T('t',LONG)],near,0.2);"
-              "o.hand=await run([T('t',LONG)],[T('t',LONG,{hands:['MG']})],near,0.2);"
-              "o.alone=await run([],[T('t',LONG)],near,0.2);"
-              "o.two=await run([T('t',LONG),T('u',[[10,150],[40,160],[70,150]])],[T('t',LONG),T('v',[[10,10],[20,12],[30,10]])],near,0.2);"
-              "o.tour=await run([T('t',LONG,{hands:['MG'],runways:['09']})],[T('t',LONG,{hands:['MG'],runways:['09']})],near,0.2);"
-              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+              "o.twin=await run([T('t',LONG)],[T('t',LONG)],{});"                                          # 110 m apart on a page of 100 m a point: two strokes are 300 m (the ceiling)
+              "o.ceiling=await run([T('t',LONG)],[T('t',LONG)],{dN:340});"                                  # beyond 300 m: two drawings
+              "o.far=await run([T('t',LONG)],[T('t',LONG)],{dN:1500});"
+              "o.fineKept=await run([T('t',LONG)],[T('t',LONG)],{mppVac:28,mppVach:28,dN:110});"            # a page of 28 m a point: two strokes are 85 m, 110 m is another drawing
+              "o.fineTwin=await run([T('t',LONG)],[T('t',LONG)],{mppVac:28,mppVach:28,dN:60});"
+              "o.coarser=await run([T('t',LONG)],[T('t',SC(LONG,0.28))],{mppVac:28,mppVach:100,dN:110});"      # the scale of the COARSER page of the two (the same drawing: 28 m a point against 100 m a point)
+              "o.coarser2=await run([T('t',SC(LONG,0.28))],[T('t',LONG)],{mppVac:100,mppVach:28,dN:110});"
+              "o.thin=await run([T('t',LONG)],[T('t',LONG)],{mppVac:28,mppVach:28,dN:60,width:0.5});"      # the bound follows the width served: 0.5 point = 28 m
+              "o.none=await run([T('t',LONG)],[T('t',LONG)],{width:0,dN:20});"                              # no width served: only the residuals of the calages
+              "o.slackShort=await run([T('t',LONG)],[T('t',LONG)],{mppVac:28,mppVach:28,dN:100,res:0});"   # 85 m < 100 m
+              "o.slackLong=await run([T('t',LONG)],[T('t',LONG)],{mppVac:28,mppVach:28,dN:100,res:0.5});"  # + 2 x 14 m = 113 m > 100 m: the SUM of the residuals, no factor
+              "o.slackOver=await run([T('t',LONG)],[T('t',LONG)],{mppVac:28,mppVach:28,dN:120,res:0.5});"   # 113 m < 120 m: three times the larger residual (127 m) would take it
+              "o.partialVach=await run([T('t',LONG)],[T('t',HALF)],{dN:20});"
+              "o.partialVac=await run([T('t',HALF)],[T('t',LONG)],{dN:20});"
+              "o.phase=await run([T('t',LONG)],[T('t',LONG,{phase:'arrival'})],{dN:20});"
+              "o.nature=await run([T('t',LONG)],[T('t',LONG,{aircraftTypes:['helicopter']})],{dN:20});"
+              "o.contradict=await run([T('t',LONG,{altitudeFt:1100,heightFt:1000})],[T('t',LONG,{altitudeFt:1500,heightFt:1000})],{dN:20});"
+              "o.oneSide=await run([T('t',LONG,{altitudeFt:1100,heightFt:1000})],[T('t',LONG)],{dN:20});"
+              "o.hand=await run([T('t',LONG)],[T('t',LONG,{hands:['MG']})],{dN:20});"
+              "o.alone=await run([],[T('t',LONG)],{dN:20});"
+              "o.two=await run([T('t',LONG),T('u',[[10,150],[40,150],[70,150]])],[T('t',LONG),T('v',[[10,10],[20,10],[30,10]])],{dN:20});"
+              "o.tour=await run([T('t',LONG,{hands:['MG'],runways:['09']})],[T('t',LONG,{hands:['MG'],runways:['09']})],{dN:20});"
+              "const w=C.accept?C.accept:null;"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});") % json.dumps(float(m.group(1)))
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     got = json.loads(run.stdout)
-    both = ['a:t', 'b:t']
-    c.eq(got['twin'], ['a:t'], 'the same drawing read on the VAC and on the VACH, placed about a hundred metres apart (across the line) by the two calages: one copy, the one of the VAC (red before: both)', what='twin')
-    c.eq((got['far'], got['uncalibrated']), (both, both), 'a neighbour beyond the bound (a kilometre apart) is kept; with no residual in the calages the bound is its smallest, 60 m: about a hundred metres is a neighbour, the bound follows the calage', what='bound')
-    c.eq((got['sumShort'], got['sumLong']), (both, ['a:t']), 'the bound is the SUM of the two residuals, no factor: two placements about a hundred metres apart are no twin under a sum a little shorter, and are one under a sum a little longer (red with a factor of three: the short one would go too)', what='sum')
+    both, one = ['a:t', 'b:t'], ['a:t']
+    c.eq(got['twin'], one, 'the same drawing read on the VAC and on the VACH, placed 110 m apart by the two calages on pages of 100 m a point (two strokes are about 300 m): one copy, the one of the VAC (red before: both)', what='twin')
+    c.eq((got['ceiling'], got['far']), (both, both), 'beyond the ceiling of 300 m, and a neighbour a kilometre and a half away: two drawings, kept', what='ceiling')
+    c.eq((got['fineKept'], got['fineTwin']), (both, one), 'on a page of 28 m a point two strokes are 85 m: 110 m apart is another drawing (kept), 60 m is the same one (the page 2 of LFRS, the same vector, stays out; no floor in metres)', what='fine page')
+    c.eq((got['coarser'], got['coarser2']), (one, one), 'the scale is the one of the COARSER page of the two, whichever chart is the coarser', what='coarser')
+    c.eq((got['thin'], got['none']), (both, both), 'the bound follows the width served (half a point: 28 m, 60 m is another drawing); no width served: only the residuals of the calages, nothing is retired by the stroke', what='width')
+    c.eq((got['slackShort'], got['slackLong']), (both, one), 'the residuals of the two calages are ADDED, their sum with no factor: 85 m is short of 100 m apart, 85 + 14 + 14 is enough (red with a floor in metres or with a factor of three on the larger)', what='sum')
+    c.eq(got['slackOver'], both, 'and the sum is the whole of it: 120 m apart is beyond 85 + 14 + 14, kept (red with three times the larger residual: 127 m would take it)', what='sum, no factor')
     c.eq((got['partialVach'], got['partialVac']), (both, both), 'a partial track is no twin, whichever chart holds the whole (the same extent in both directions)', what='partial')
     c.eq((got['phase'], got['nature']), (both, both), 'another phase, another nature (a helicopter itinerary against an itinerary): no twin', what='phase and nature')
-    c.eq((got['contradict'], got['oneSide']), (both, ['a:t']), 'two cotes that contradict each other: no twin; a cote on one side only: the twin goes, nothing is carried over (the copy of the VAC keeps its own)', what='cotes')
+    c.eq((got['contradict'], got['oneSide']), (both, one), 'two cotes that contradict each other: no twin; a cote on one side only: the twin goes, nothing is carried over (the copy of the VAC keeps its own)', what='cotes')
     c.eq((got['hand'], got['alone']), (both, ['b:t']), 'a track of the VACH with a hand is not an itinerary of this rule (kept); a track of the VACH with nothing to coincide with is kept', what='kept')
     c.eq(got['two'], ['a:t', 'a:u', 'b:v'], 'two tracks each side: the twin goes, the neighbour of the VAC and the track of the VACH that has no twin stay', what='two')
-    c.eq(got['tour'], ['a:t'], 'control: a circuit with its hand and its runway on both charts is still recalled (the rule of 19 Dec 2026)', what='tour')
-
+    c.eq(got['tour'], one, 'control: a circuit with its hand and its runway on both charts is still recalled (the rule of 19 Dec 2026), by the same bound', what='tour')
 
 @case('K2186', 'The analysis of the file of pages is kept by the FINGERPRINT OF ITS CONTENT (the ergonomist, 19 Dec 2026, rank 1 of 20 Dec: « la mémoire de l\'analyse par empreinte »): a reader that arrives after the end of an analysis and sees the SAME bytes takes the document that was kept '
       '(one parse for two questions); never the stat of the file (a file replaced from outside with the same size and the same date is read again and gives ITS content, never the old one), a file that is no longer valid is refused and never served from the memory, '

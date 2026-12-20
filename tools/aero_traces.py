@@ -21,6 +21,7 @@ What is kept, and what never is:
   · Bounds (an untrusted batch): 64 traces per page, 32 segments per trace, 2 000 vertices per trace, 16 arrows per trace, finite numbers, longitude +-180, latitude +-90. A trace over a bound is
     dropped whole (`trace-too-large`), never cut.
 Standard library only."""
+import ast
 import json
 import math
 import os
@@ -478,6 +479,27 @@ def _batch_points(f):
     return [[v.get('pdfXY') if isinstance(v, dict) else None for v in s['vertices']] for s in segs]
 
 
+_WIDTH = [False]         # the width of the track of the reader, read once: [False] = not read yet, [None] = not readable
+
+
+def track_width():
+    """`TRACK_WIDTH_MAX` of the reader of the suite (`tools/report-vfr/vac_trace_geometry.py`, in points PDF): the widest stroke that the reader takes for a track. ONE source, read there AS TEXT
+    (the line `TRACK_WIDTH_MAX=<number>` is taken by `ast.literal_eval`: nothing of the file is run, imported or compiled, so no `__pycache__` is written beside it) and never copied here or in the
+    page; None when the file or the line is not there or is not a number from 0 to 20 (the page then retires nothing by the width of the stroke)."""
+    if _WIDTH[0] is False:
+        _WIDTH[0] = None
+        try:
+            with open(os.path.join(A.TOOLS, 'report-vfr', 'vac_trace_geometry.py'), 'r', encoding='utf-8') as f:
+                text = f.read(1 << 20)
+            line = re.search(r'^TRACK_WIDTH_MAX\s*=\s*([^\s#]+)\s*(?:#.*)?$', text, re.M)
+            width = ast.literal_eval(line.group(1)) if line else None
+            if type(width) in (int, float) and 0 < width <= 20:
+                _WIDTH[0] = float(width)
+        except Exception:      # a file that is not there or not readable, a value that is not a literal: none, never an error in the answer of the tracks
+            _WIDTH[0] = None
+    return _WIDTH[0]
+
+
 def _served(found, size, geometry):
     """The answer for the candidates [(id, segments, meta)] of one page read at `size`: 'not-computed' when that page is not this page, 'none' when there are none. `meta` is what the reader of this workstation read about the track
     (maps.16, revalidated when the file was read) and is served as `meta`; None (a track of the author's batch, which keeps nothing of it here): no `meta` key, nothing is said that was not read."""
@@ -493,7 +515,9 @@ def _served(found, size, geometry):
             left -= n
     if found and not traces:
         return {'ok': False, 'reason': 'unreadable'}
-    return {'ok': True, 'state': 'ok' if traces else 'none', 'traces': traces}
+    width = track_width()
+
+    return {'ok': True, 'state': 'ok' if traces else 'none', 'traces': traces, **({'trackWidthPt': width} if traces and width else {})}
 
 
 def candidates(data, sha256, page, cancelled=None):

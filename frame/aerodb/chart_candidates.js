@@ -16,6 +16,8 @@
     META_FEET = 60000,
     sorted = (v, allowed, most) => Array.isArray(v) && v.length <= most && v.every(x => allowed.includes(x)) && v.every((x, i) => i ===
       0 || v[i - 1] < x),
+    widthOk = w => typeof w === 'number' && Number.isFinite(w) && w > 0 && w <=
+    20, // la largeur du trait des tracés du lecteur, en points PDF, servie avec les tracés (une seule source : le lecteur)
     feet = n => n === null || Number.isInteger(n) && n >= 0 && n <= META_FEET,
     metaOk = m => keys(m, META_KEYS) && Array.isArray(m.runways) && m.runways.length <= 8 && m.runways.every((r, i) => typeof r ===
       'string' && META_RUNWAY.test(r) && (i === 0 || m.runways[i - 1] < r)) &&
@@ -48,7 +50,8 @@
     if (res.ok === false) return {
       state: res.reason === 'busy' || res.busy === true ? 'busy' : 'unavailable'
     };
-    if (!keys(res, ['ok', 'state', 'traces']) || res.ok !== true || !['ok', 'none', 'not-computed'].includes(res.state) || !Array.isArray(
+    if (!(keys(res, ['ok', 'state', 'traces']) || keys(res, ['ok', 'state', 'traces', 'trackWidthPt']) && res.state === 'ok' && widthOk(
+        res.trackWidthPt)) || res.ok !== true || !['ok', 'none', 'not-computed'].includes(res.state) || !Array.isArray(
         res.traces) || res.traces.length > MAX_TRACES || (res
         .state === 'ok') !== res.traces.length > 0) return bad;
     let n = 0;
@@ -61,6 +64,9 @@
     }
     return res.state === 'ok' ? {
       state: 'ok',
+      ...(res.trackWidthPt ? {
+        trackWidthPt: res.trackWidthPt
+      } : {}),
       traces: res.traces.map(t => ({
         id: t.id,
         state: 'unreviewed',
@@ -129,20 +135,20 @@
   // Le rappel d'une VACH (SOG-0961, l'utilisateur, 19 déc. 2026 : « la double carte HVAC / VAC donne deux tracés ») : la carte des hélistations reproduit parfois le tour de piste AVION de la VAC du
   // même terrain. Une source par voilure : le tour avion vient de la VAC, la VACH n'apporte que ses propres tracés. Un tracé de VACH est le RAPPEL d'un tracé de la VAC (non servi à la Carte ; la
   // fiche de Maintenance montre les deux cartes) quand, tous trois : une piste en commun ; la MÊME main, connue des deux côtés (une main absente d'un côté ne décide rien : on garde) ; des cotes (altitude, hauteur) qui ne se contredisent pas (deux cotes lues et différentes : un autre tour sur le même dessin, on garde) ; la géométrie
-  // placée coïncide dans les DEUX sens (distance moyenne des sommets d'un tracé à l'autre) sous une borne tenue de l'écart de calage des deux cartes. La VAC non lue, non calée ou jugée fausse
+  // placée coïncide dans les DEUX sens (distance moyenne des sommets d'un tracé à l'autre) sous la borne de `coincide` (la précision du dessin). La VAC non lue, non calée ou jugée fausse
   // n'a aucun tracé ici : rien n'est retiré. Aucune voilure n'est déduite du genre du fichier : seule la coïncidence retire un tracé.
   // Un tracé de la VACH sans main ni piste (un itinéraire, que la VAC porte aussi : la carte des hélistations reprend le dessin) est le jumeau d'un tracé de la VAC quand les deux sont
   // de même phase et de même nature, sans cotes qui se contredisent, et coïncident dans les deux sens : la copie de la VAC reste, aucune cote n'est reportée.
   const M_DEG = 111320, // mètres par degré de latitude (la longitude suit le cosinus de la latitude)
-    RECALL_MIN_M = 60, // un calage « perfectible » met deux dessins du même circuit à quelques dizaines de mètres, jamais à zéro
     RECALL_MAX_M =
     300, // au-delà, ce sont deux circuits (deux pistes voisines, deux mains) : le plafond garde le rappel d'avaler un vrai tracé d'hélicoptère
-    slackM = g => {
+    STROKES = 2, // largeurs de trait : voir l'en-tête de `coincide`
+    perPoint = g => { // mètres sur le terrain pour UN point PDF de la page, par son calage
       const [a, b] = g.corners,
         w = Math.abs(g.box[2] - g.box[0]) || 1;
-      return (Number.isFinite(g.residual) ? g.residual : 0) * Math.hypot((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) *
-        M_DEG / w;
+      return Math.hypot((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * M_DEG / w;
     },
+    slackM = g => (Number.isFinite(g.residual) ? g.residual : 0) * perPoint(g),
     flat = (t, lat) => t.segments.map(s => s.map(([x, y]) => [x * M_DEG * Math.cos(lat * Math.PI / 180), y * M_DEG])),
     toLine = (q, a, b) => {
       const dx = b[0] - a[0],
@@ -159,13 +165,15 @@
     };
 
   // Deux tracés placés sont le MÊME dessin quand leur distance moyenne est sous la borne DANS LES DEUX SENS : la même étendue, un tracé partiel n'est pas un jumeau.
-  // La borne est la SOMME des écarts de calage des deux cartes (en mètres, sans facteur : chaque carte place un point à son écart près, deux placements du même point diffèrent
-  // au plus de la somme des deux), tenue entre RECALL_MIN_M et RECALL_MAX_M. Le plancher porte ce que l'écart ne mesure pas : il dit l'ajustement du quadrillage, pas l'erreur de
-  // placement du dessin, et deux placements du même dessin diffèrent bien plus que cet écart. PROVISOIRE, sans raison mesurée : 60 m n'est pas une mesure, et en
-  // attendant la règle de l'ergonome (la précision du dessin, pas des mètres) des doubles restent servis. Le plafond sépare deux dessins.
+  // La borne est la PRÉCISION DU DESSIN, en mètres : chaque carte place l'axe d'un même trait à une largeur de trait près (la largeur est celle que le lecteur retient pour un tracé,
+  // `trackWidthPt`, lue dans le lecteur et servie avec les tracés), donc deux copies s'écartent au plus de DEUX largeurs ; deux tracés DISTINCTS d'une carte sont à plus d'une largeur
+  // l'un de l'autre, sans quoi ils seraient illisibles : le « deux » vient de là. Les points PDF deviennent des mètres par l'échelle de la page la moins fine des deux, et les écarts de
+  // calage (la somme des deux, sans facteur) s'y ajoutent. Sans largeur servie, il ne reste que les écarts de calage. Le plafond sépare deux dessins ; aucun plancher en mètres.
+  // Établie sur un terrain et deux pages : la contre-épreuve se fait sur un second terrain.
   const coincide = (t, o, v, ov) => {
     const lat = t.segments[0][0][1],
-      bound = Math.min(RECALL_MAX_M, Math.max(RECALL_MIN_M, slackM(o.g) + slackM(ov.g))),
+      width = Math.max(o.width || 0, ov.width || 0),
+      bound = Math.min(RECALL_MAX_M, STROKES * width * Math.max(perPoint(o.g), perPoint(ov.g)) + slackM(o.g) + slackM(ov.g)),
       mine = flat(t, lat),
       theirs = flat(v, lat);
 
@@ -344,7 +352,8 @@
         origin.push({
           vach: !p.genres.includes('VAC') && p.genres.includes('VACH'),
           plan: !!inPlan,
-          g
+          g,
+          width: res.trackWidthPt ?? 0
         });
         const sv = t.meta ? served(t.meta) : null,
           nature = await natureOf(sv, segments, runwaysOf);
