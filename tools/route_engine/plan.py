@@ -8,7 +8,6 @@ primary et chaque alternative sont les résultats de engine.assess : { ok, statu
 """
 import collections
 import datetime as dt
-import gc
 import hashlib
 import os
 import re
@@ -17,7 +16,7 @@ import time
 import json
 import threading
 
-from . import base_stamp, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, rad_geometry, recovery, view
+from . import base_stamp, collector, dct_limits, engine, fra, fra_floor, layered, level_rule, nat_layer, official, planning, rad_geometry, recovery, view
 
 FIELDS = {
     'proposals': bool, 'sections': bool, 'fl_basis': str, 'dep': str, 'arr': str, 'route': str, 'via': (list, str), 'fl': int, 'date': str, 'mode': str, 'radius': (int, float), 'dep_runway': str, 'arr_runway': str,
@@ -684,6 +683,7 @@ def bound_result(res):
 
 
 SOLVER_LOCK = threading.RLock()        # un seul calcul à la fois (RouteSim 4 : SOLVER_LOCK)
+COLLECTOR = collector.Collector(SOLVER_LOCK)      # le ramasse-miettes en pause pendant un calcul, son passage après la réponse (route_engine/collector.py)
 
 
 def retry_levels(request, fl):
@@ -721,15 +721,13 @@ def compute(request, data, rad_file, fra_file, stop=None):
             rad_geometry.SHARED = {}      # les espaces RAD lus une fois pour toute la demande, retirés à sa fin, sous le verrou (une seule demande à la fois)
             if hint:
                 fra.LEVEL_HINT = hint
-            collecting = gc.isenabled()      # le ramasse-miettes des cycles en pause le temps d'UN calcul : il parcourait sans cesse les graphes vivants (des
-            gc.disable()                     # millions d'arêtes) sans rien y trouver ; le calcul ne fait pas de cycles, sa mémoire est rendue à la fin comme avant
+            COLLECTOR.pause()      # le ramasse-miettes des cycles en pause le temps du calcul ; son passage vient après la réponse (route_engine/collector.py)
             outer_stop, engine.STOP = engine.STOP, stop if stop is not None else engine.STOP      # sous le verrou : l'arrêt de CETTE demande (un appel imbriqué sans `stop` garde celui de son appelant)
             try:
                 return bound_result(plan(request, data))
             finally:
                 engine.STOP = outer_stop
-                if collecting:
-                    gc.enable()
+                COLLECTOR.resume_later()
                 rad_geometry.SHARED = None
                 if hint:
                     fra.LEVEL_HINT = None
