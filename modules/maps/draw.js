@@ -83,7 +83,8 @@ import {
   drawVfr,
   vfrTags,
   vfrVrpIds,
-  vfrHandRunways
+  vfrHandRunways,
+  vfrStrokes
 } from './vfr.js';
 import {
   drawWinds
@@ -476,6 +477,8 @@ const viewPlacer = (pl, mx, my) => !pl || !(mx || my) ? pl : {
  *  la Carte), élargis de CTL_AIR : réservés dans la passe avant toute étiquette (l'ergonome, 20 déc. 2026, K2116 : « arrivée » à moitié sous le bouton plein écran).
  *  Lus du DOM à chaque dessin complet : la colonne suit la feuille et le plein écran. */
 const CTL_AIR = 3;
+/** Un trait de tracé VFR qui finit à moins de LANDS_PX (px) d'un seuil y arrive : il ne chasse pas le numéro de cette piste (numPlaces, w.avoid). */
+const LANDS_PX = 6;
 
 function controlBoxes() {
   const m = S.mapEl?.getBoundingClientRect();
@@ -817,7 +820,15 @@ function draw() {
     // la procédure consultée d'un terrain où rien ne s'écrit dans le vol (consult.js) : sur les procédures du vol, hors de tout calcul
     cs = mission || pick ? null : consultLayout(toC);
   consultChip();
-  for (const w of rwys) w.noVec = !!handRw?.has(`${w.icao}|${w.name}`);
+  const strokes = new Map();
+  for (const w of rwys) {
+    w.noVec = !!handRw?.has(`${w.icao}|${w.name}`);
+    // les traits des tracés VFR de son terrain : jamais sous son numéro (paint_aids.js numPlaces) — sauf le trait qui ARRIVE à ce seuil (une finale dans l'axe : le
+    // numéro reste à sa place, peint par-dessus, l'ergonome, 18 déc. 2026, K2007 « le 23 est à moitié caché » ; il ne se lit pas comme le nom d'un autre tracé)
+    if (!strokes.has(w.icao)) strokes.set(w.icao, mission || pick ? [] : vfrStrokes(toC, w.icao));
+    const at = p => Math.hypot(p.x - w.a.x, p.y - w.a.y) <= LANDS_PX;
+    w.avoid = strokes.get(w.icao).filter(s => !at(s.a) && !at(s.b));
+  }
   S.rwNow =
     rwys; // les vecteurs de seuil de CE dessin (px de la vue) : leur place réservée avant les étiquettes des tracés VFR (circuits.js reserveTraceArrows)
   if (S.tuneEl) got('tune')?.markTune(zReal, zv, (shown.n + shown.s) / 2, W, H);

@@ -165,7 +165,12 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     overlay `.f-ov-btn`, the controls of the map library `.maplibregl-ctrl`, read from the page at each full drawing, `draw.js`
     `controlBoxes`, 3 px of air), reserved by `keepOut` without a rank, so at the head of the list: no label of the Map is ever placed
     under a button, it takes another free place or stays silent (the ergonomist, 20 Dec 2026, K2116; a button is fixed on the
-    screen, the pass is common to all the labels); the pass then places them in the order of `rankOf` (stable inside a rank: the order
+    screen, the pass is common to all the labels). **A runway number stays against its threshold** (`paint_aids.js` `numPlaces`, the ergonomist, 20 Dec 2026 on the
+    capture of K2116: « 23 » slid onto the tip of a VFR route read as that track's name): three places only, each box touching the threshold (behind it in the axis, then
+    behind on either side, 2 px of air), none on a stroke of a VFR track drawn for its aerodrome (`w.avoid`, `circuits.js` `traceStrokes`) except a stroke that ends at this threshold (a final on the axis,
+    6 px: the number keeps its place over it, K2007); with none free the number is
+    not written (a missing number comes back when the map moves, a misplaced one misleads); the threshold vectors reserved before the track labels take the vector as
+    painted (head, wings, halo, 2 px), no longer padded by 7 px onto their own number's place; the pass then places them in the order of `rankOf` (stable inside a rank: the order
     in which the layers asked), each taking its first free candidate or none; the painting round replays the drawing, each
     request finding its decision by layer, key and occurrence (a request the first round did not see, its code having taken
     another path, takes a place still free without moving anything). Rules of the pass:

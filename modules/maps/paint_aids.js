@@ -84,7 +84,9 @@ export function arrowOf(toC, rw, list, magVar, col) {
  *  compris — pas la boîte plus étroite de l'ancien dessin, que le nom du terrain pouvait déborder ; d'abord en queue, derrière le seuil, puis plus loin derrière, puis de chaque côté : quand la
  *  première est prise, c'est tout le cartouche (fond et texte ensemble) qui se déplace à la suivante. Chaque place porte son centre (cx, cy). */
 export function numPlaces(ctx, w) {
-  // la deuxième place dans l'axe, plus loin derrière, est celle du vecteur quand il est tracé (vecFrom) : elle ne sert qu'à une piste sans vecteur
+  // l'ergonome, 20 déc. 2026 (K2116, « 23 » glissé sur la pointe d'un itinéraire VFR : « un numéro de piste n'a de sens que collé à son seuil ») : trois places, toutes CONTRE le
+  // seuil — dans l'axe derrière lui, puis de part et d'autre en arrière (la boîte touche le seuil à NUM_AIR près) ; plus de places plus loin (étaient 16 px plus loin dans l'axe et
+  // 30 px derrière sur les côtés). Aucune place sur le trait d'une autre chose (w.avoid : les segments des tracés VFR dessinés, draw.js) ; sans place libre, le numéro se tait
   const dx = w.b.x - w.a.x,
     dy = w.b.y - w.a.y,
     len = Math.hypot(dx, dy) || 1,
@@ -92,29 +94,65 @@ export function numPlaces(ctx, w) {
     uy = dy / len;
   ctx.font = '700 11px Arial,sans-serif';
   const bw = Math.max(16, ctx.measureText(w.name).width + 8),
-    side = bw / 2 + 11;
-  return [
-    [11, 0],
-    ...(w.noVec ? [
-      [27, 0]
-    ] : []),
-    [14, side],
-    [14, -side],
-    [30, side],
-    [30, -side]
-  ].map(([back, lat]) => {
-    const cx = w.a.x - ux * back - uy * lat,
-      cy = w.a.y - uy * back + ux * lat;
-    return {
-      x0: cx - bw / 2 - 1,
-      y0: cy - 9,
-      x1: cx + bw / 2 + 1,
-      y1: cy + 9,
+    hx = bw / 2 + 1,
+    hy = 9,
+    at = (cx, cy) => ({
+      x0: cx - hx,
+      y0: cy - hy,
+      x1: cx + hx,
+      y1: cy + hy,
       cx,
       cy,
       bw
+    }),
+    // le centre à distance t du seuil dans la direction (ex, ey) : la boîte touche le seuil (t le plus petit qui l'en sort), plus NUM_AIR
+    touch = (ex, ey) => {
+      const n = Math.hypot(ex, ey) || 1,
+        qx = ex / n,
+        qy = ey / n,
+        t = Math.min(Math.abs(qx) > 1e-6 ? hx / Math.abs(qx) : Infinity, Math.abs(qy) > 1e-6 ? hy / Math.abs(qy) : Infinity) + NUM_AIR;
+      return at(w.a.x + qx * t, w.a.y + qy * t);
     };
-  });
+  return [
+    at(w.a.x - ux * 11, w.a.y - uy * 11), // derrière le seuil, dans l'axe (la place de toujours ; vecFrom pose le vecteur derrière elle)
+    touch(-ux - uy, -uy + ux),
+    touch(-ux + uy, -uy - ux)
+  ].filter(r => !(w.avoid || []).some(s => segHits(s.a, s.b, r, STROKE_AIR)));
+}
+/** L'air entre la boîte d'un numéro et son seuil (px), sur les places de côté. */
+const NUM_AIR = 2;
+/** La demi-épaisseur d'un trait de tracé VFR et son air (px) : une place de numéro qui en approche plus est sur le trait. */
+const STROKE_AIR = 3;
+/** Le segment a-b passe-t-il dans la boîte r élargie de m ? (Liang-Barsky.) */
+function segHits(a, b, r, m) {
+  const x0 = r.x0 - m,
+    x1 = r.x1 + m,
+    y0 = r.y0 - m,
+    y1 = r.y1 + m,
+    dx = b.x - a.x,
+    dy = b.y - a.y;
+  let t0 = 0,
+    t1 = 1;
+  for (const [p, q] of [
+      [-dx, a.x - x0],
+      [dx, x1 - a.x],
+      [-dy, a.y - y0],
+      [dy, y1 - a.y]
+    ]) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return true;
 }
 /** Le cartouche d'un numéro de piste sur le contexte brut `raw` : blanc sur noir, liseré blanc, centré en (nx, ny), large de bw. */
 export function numSign(raw, name, nx, ny, bw) {

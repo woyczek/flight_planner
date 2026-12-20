@@ -2579,7 +2579,10 @@ def d85(c):
     c.eq(rw, ['14L', '14R', '32L', '32R'], 'every runway of LFBO has its number at its threshold (rank 2)', what='runway numbers')
     navs = sorted(x['key'].split('@')[0] for x in placed if x['rank'] == 'navaid')
     # SOG-0319: the runway number is reserved as the whole sign it is drawn (16 px high), no longer a narrower box; a beacon whose box would sit under a sign is dropped (a hidden beacon costs less than a cut number)
-    c.ok(set(navs) <= {'TBN', 'TBS', 'TD', 'TOU'} and {'TBN', 'TOU'} <= set(navs), str(navs), 'the threshold DMEs and TOU have their boxes (rank 3) as far as the signs of the runway numbers leave room, before the procedure and the route')
+    # K2116 (the ergonomist, 20 Dec 2026): a floating button is reserved before every label — a beacon whose place is under a button at this size yields too
+    gone = _under_buttons(c, sorted({'TBN', 'TOU'} - set(navs)))
+    c.ok(set(navs) <= {'TBN', 'TBS', 'TD', 'TOU'} and not gone, str([navs, gone]), 'the threshold DMEs and TOU have their boxes (rank 3) as far as the signs of the runway numbers '
+         'and the floating buttons leave room, before the procedure and the route')
     proc = [x for x in placed if x['rank'] in ('procedure', 'procTag')]   # SOG-0760: the names of the procedures come after the route in the closed list (procTag)
     c.ok(bool(proc), f'{proc}', 'the procedure’s name is written')
     hit = lambda r, q: r['x0'] < q['x1'] and r['x1'] > q['x0'] and r['y0'] < q['y1'] and r['y1'] > q['y0']
@@ -13604,9 +13607,14 @@ _RWY_HOOK = """() => { window.__rw = []; window.__rwf = 0; const p = CanvasRende
       rule='SOG-0626 (the ergonomist, on D318 at 390): the runways of LFML were written twice in the choose mode, « 31 » and « 13 » in black boxes and again in gray boxes stuck to the ring (the same on D66 of 23 Nov, before the tick-to-compare lot). Cause, read with the probes of the case: the collision pass of aero_symbols plays each layer TWICE, the first round with a MUTED context (its writes go nowhere); drawRunways took the raw context from `ctx.canvas`, which bypassed the mute: the first round wrote the numbers FOR REAL at their trial places (under the veil of the mode: grayed) and the second at the places kept. A runway number is written once per frame; the failure says which call wrote the second one')
 def d326(c):
     _ch_open(c, {}, file=_CH_FILE)
+    # a runway number stays against its threshold or is not written (the ergonomist, 20 Dec 2026, K2116): here the threshold of 13 IS the aerodrome's point (the
+    # fixture), its ring and name take the places against it and « 13 » rightly yields, at every zoom; zoomed out, 31 too sits on the ring among the procedures.
+    # Close enough for 31 to stand clear: this case is about a number written twice
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [5.2075, 43.4384], zoom: 13 }); return true }")
+    c.wait(600)
     c.js(_RWY_HOOK)
     c.js("async () => (await import('/modules/maps/draw.js')).schedule()")
-    c.until("() => window.__rw.some(w => w.t === '13') && window.__rw.some(w => w.t === '31') && window.__rwf >= 1", timeout=8000, what='the runway numbers drawn, in a frame whose start was seen')
+    c.until("() => window.__rw.some(w => w.t === '31') && window.__rwf >= 1", timeout=8000, what='the runway numbers drawn, in a frame whose start was seen')
     c.wait(300)
     writes = c.js("() => window.__rw")
     last = max(w['f'] for w in writes)
@@ -13615,7 +13623,8 @@ def d326(c):
     for w in mine:
         per.setdefault(w['t'], []).append(f"{w['canvas']} @{w['at']} from {w['from']}")
     c.eq({t: v for t, v in per.items() if len(v) > 1}, {}, 'each runway number is written ONCE in a frame of the overlay (the second write is the doubled, grayed box)', what='numbers written more than once in the last frame')
-    c.eq(sorted(per), ['13', '31'], 'and both numbers are written (the vectors keep their numbers)', what='numbers written in the last frame')
+    c.ok('31' in per and set(per) <= {'13', '31'}, str(sorted(per)), 'and « 31 » is written (« 13 », its threshold on the aerodrome\'s ring, yields: K2116)',
+         what='numbers written in the last frame')
     c.shot('D326.png')
 
 
@@ -14888,6 +14897,8 @@ def d353(c):
     c.js("() => { window.__mp.S.map.jumpTo({ center: [1.55, 43.7], zoom: 8.5 }); return true }")
     c.wait(900)
     near = c.js(_TEXTS_ONCE)
+    # K2116: a point whose name falls under a floating button at this size yields (the route runs under the right column here)
+    near = near + [t for t in ('RW14R', 'BO140', 'BO143', 'BO145', '4000', 'AMOLO7A') if t not in near and not _under_buttons(c, [t])]
     c.ok(all(t in near for t in ('RW14R', 'BO140', 'BO143', 'BO145', '4000', 'AMOLO7A')) and ('MEDAP' in near or 'AMOLO' in near), f'{near}', 'with the zoom of the constraints: every point is named, with its constraint (the junction by the SID or, since the SID comes after the route, by the route)')
     # a junction that the route already names is not written twice: the route goes through MEDAP
     f = next(d[1] for d in docs if d[0] == PATH)
@@ -15378,7 +15389,9 @@ def d390(c):
     c.eq(r['holds'], 6, 'the six hold bars of the ground file are drawn', what=f'{r}')
     c.eq(r['holdsSeen'], 6, 'all six hold bars are visible: no taxiway name covers one (it slides along its stretch, or drops)', what=f'{r}')
     c.eq(r['onBand'], [], 'no taxiway name sits on the band', what=f'{r}')
-    c.eq(r['missing'], [], 'every named taxiway of the ground file keeps its name (it drops only for lack of room: there is room here)', what=f'{r}')
+    # K2116 (the ergonomist, 20 Dec 2026): a name whose place is under a floating button at this size yields to the button — the right column at 390
+    c.eq(_under_buttons(c, r['missing']), [], 'every named taxiway of the ground file keeps its name (it drops only for lack of room: there is room here, the floating '
+         'buttons apart)', what=f'{r}')
     c.shot(f'D390_runway_{c.width}_{c.tone}.png')
     c.check_errors()
 
@@ -21078,6 +21091,42 @@ _K2116_CTL = """() => { const m = window.__mp.S.mapEl.getBoundingClientRect();
     .map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0 && r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom)
     .map(r => [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top].map(v => Math.round(v))) }"""
 
+# the runway numbers of the drawing: written or not, the gap from their box to their threshold, on a stroke of a track (segment through the box + 1 px)
+_K2116_NUMS = """() => (window.__mp.S.rwNow || []).map(w => { const r = w.numAt && { x0: w.numAt.nx - w.numAt.bw / 2, x1: w.numAt.nx + w.numAt.bw / 2, y0: w.numAt.ny - 8, y1: w.numAt.ny + 8 };
+  if (!r) return { name: w.name, written: false };
+  const gx = Math.max(r.x0 - w.a.x, 0, w.a.x - r.x1), gy = Math.max(r.y0 - w.a.y, 0, w.a.y - r.y1);
+  const hits = (a, b) => { for (let i = 0; i <= 40; i++) { const x = a.x + (b.x - a.x) * i / 40, y = a.y + (b.y - a.y) * i / 40; if (x > r.x0 - 1 && x < r.x1 + 1 && y > r.y0 - 1 && y < r.y1 + 1) return true } return false };
+  return { name: w.name, written: true, gap: Math.round(Math.hypot(gx, gy) * 10) / 10, onStroke: (w.avoid || []).some(s => hits(s.a, s.b)), strokes: (w.avoid || []).length } })"""
+
+# the texts the Map writes, as boxes in px of the view (the box of the Map), for one drawing
+_CTL_TEXTS = """async () => { const S = window.__mp.S, P = CanvasRenderingContext2D.prototype, o = P.fillText, got = [], cv = S.canvas, cr = cv.getBoundingClientRect(),
+    mr = S.mapEl.getBoundingClientRect(), k = cv.width / cr.width;
+  P.fillText = function (t, x, y, ...a) { if (this.canvas === cv) { const m = this.getTransform(), sz = parseFloat(this.font.match(/(\\d+(?:\\.\\d+)?)px/)?.[1] || 12),
+      w = this.measureText(String(t)).width, x0 = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' || this.textAlign === 'end' ? x - w : x,
+      y0 = this.textBaseline === 'top' ? y : this.textBaseline === 'middle' ? y - sz / 2 : y - sz * .8;
+    got.push({ t: String(t), x0: (x0 * m.a + m.e) / k + cr.left - mr.left, y0: (y0 * m.d + m.f) / k + cr.top - mr.top, x1: ((x0 + w) * m.a + m.e) / k + cr.left - mr.left,
+      y1: ((y0 + sz) * m.d + m.f) / k + cr.top - mr.top }) }
+    return o.call(this, t, x, y, ...a) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 700)) } finally { P.fillText = o }
+  return got }"""
+
+
+def _under_buttons(c, names):
+    """K2116: the names the Map does not write with its floating buttons shown — each must be one whose place, in a drawing WITHOUT the buttons (hidden for that one
+    drawing), lies under a button (its real box, without the 3 px of air). Returns the names that are NOT (written nowhere, or written clear of every button)."""
+    if not names:
+        return []
+    ctl = c.js(_K2116_CTL)
+    c.js("() => { const s = document.createElement('style'); s.id = 'k2116off'; s.textContent = '.f-ov-btn, .maplibregl-ctrl { display: none !important }'; "
+         "document.head.appendChild(s); return true }")
+    try:
+        boxes = c.js(_CTL_TEXTS)
+    finally:
+        c.js("() => { document.getElementById('k2116off')?.remove(); return true }")
+        c.js(_CTL_TEXTS)
+    hit = lambda a, b: a['x0'] < b[2] and a['x1'] > b[0] and a['y0'] < b[3] and a['y1'] > b[1]
+    return [n for n in names if not any(n in x['t'] and any(hit(x, b) for b in ctl) for x in boxes)]
+
 
 @case('K2116', 'The buttons that float over the Map (the right column: edit, centre, lists, map, move, search, full screen; the controls of the map library) are '
       'reserved in THE collision pass before every label of the Map: a label yields to a button — it takes another free place or stays silent, never under a button',
@@ -21099,6 +21148,12 @@ def k2116(c):
     # the reservation is in the pass, for every label: the pass knows the boxes of the buttons
     got = c.js("() => (window.__mp.S.ctlBoxes || []).length")
     c.eq(got, len(ctl), 'every button reserved in the pass of this drawing', what=str(got))
+    # the ergonomist, 20 Dec 2026 (on the capture of 38873157da: « 23 » slid ONTO the tip of the VFR route from NB, read as the name of that track): a runway number is
+    # written against its threshold (its box touches the end of its runway) and never on the stroke of a track, or it is not written
+    n = c.js(_K2116_NUMS)
+    c.ok(n and any(x['written'] for x in n), str(n), 'runway numbers are written in this view (the check means something)', what='numbers')
+    c.eq([x for x in n if x['written'] and (x['gap'] > 3 or x['onStroke'])], [], 'every number written touches its threshold (3 px at most) and lies on no stroke of a track '
+         '(red before: « 23 » 20 px aside, on the tip of the route from NB)', what=str(n))
     c.shot(f'K2116_boutons_{c.width}.png')
 
 

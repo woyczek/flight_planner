@@ -50,6 +50,7 @@ import {
   drawCircuits,
   askTraceLabels,
   reserveTraceArrows,
+  traceStrokes,
   drawHandArrows,
   handArrows,
   circuitVerdict,
@@ -620,6 +621,8 @@ export function vfrVrpIds() {
 /** Vue VFR : les pistes dont le sens du tour de piste est connu (une flèche de main y est dessinée, handArrows), « OACI|piste », pour
  *  les terrains montrés ; vide hors de la vue VFR. Leur vecteur de seuil n'est pas tracé (l'utilisateur, 14 déc. 2026 : « vue vfr, fleches
  *  indiquant la main du TDP, et/ou tracé. pas la peine de rajouter une flèche si on a un sens de tdp ») ; leur numéro l'est. */
+/** Les traits des tracés VFR dessinés d'un terrain montré (circuits.js traceStrokes), [] pour un autre : les places de son numéro de piste les évitent (draw.js). */
+export const vfrStrokes = (toC, icao) => vfrShown().has(icao) ? traceStrokes(toC, icao) : [];
 export function vfrHandRunways(toC) {
   const out = new Set();
   if (!circDrawn())

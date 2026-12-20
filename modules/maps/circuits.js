@@ -1064,6 +1064,23 @@ export function askTraceLabels(ctx, toC, icao, pl) {
     });
   }
 }
+/** Les traits des tracés VFR dessinés d'un terrain, en segments de la vue [{ a, b }] : un numéro de piste ne se pose jamais dessus (paint_aids.js numPlaces, w.avoid ;
+ *  l'ergonome, 20 déc. 2026, K2116). Les mêmes tracés que le dessin (mapTraces). */
+export function traceStrokes(toC, icao) {
+  const out = [];
+  for (const {
+      tr
+    }
+    of mapTraces(icao))
+    for (const sg of tr.segments || []) {
+      const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+      for (let i = 1; i < q.length; i++) out.push({
+        a: q[i - 1],
+        b: q[i]
+      });
+    }
+  return out;
+}
 /** Les flèches d'un terrain montré, réservées dans LA passe AVANT les étiquettes des tracés (vfr.js vfrTags ; l'ergonome, 20 déc. 2026 : « la main est l'information
  *  première du tour de piste : les flèches des mains sont des boîtes réservées dans la passe, comme les cartouches ; une étiquette cède devant une flèche, jamais
  *  l'inverse ») : chaque vecteur de seuil de ses pistes (S.rwNow, draw.js ; paint_aids.js vecFrom : la flèche verte de la piste de départ choisie en est un), chaque
@@ -1080,8 +1097,22 @@ export function reserveTraceArrows(ctx, toC, icao, pl) {
   ctx.save();
   ctx.font = '700 11px Arial,sans-serif';
   for (const w of (S.rwNow || []).filter(w => w.icao === icao && !w.noVec)) {
-    const v = vecFrom(w, Math.max(16, ctx.measureText(w.name).width + 8));
-    boxes.push(box([v.head, v.tail], 7));
+    // le vecteur tel qu'il est peint (paint_aids.js paintRunways : la pointe et ses ailes, le liseré), 2 px d'air : la boîte ne mord plus sur la place du numéro de SA piste,
+    // juste devant la pointe (élargie de 7 px, elle la prenait : « 23 » chassé de son seuil, K2116)
+    const v = vecFrom(w, Math.max(16, ctx.measureText(w.name).width + 8)),
+      h = 5 + (w.lw || 2),
+      base = {
+        x: v.head.x - v.ux * h,
+        y: v.head.y - v.uy * h
+      },
+      wing = h * .55 + 1.5;
+    boxes.push(box([v.head, v.tail, {
+      x: base.x - v.uy * wing,
+      y: base.y + v.ux * wing
+    }, {
+      x: base.x + v.uy * wing,
+      y: base.y - v.ux * wing
+    }], 2));
   }
   ctx.restore();
   for (const a of handArrows(icao, toC)) boxes.push(box([a.s, a.c, a.e], 7));
