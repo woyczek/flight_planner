@@ -135,6 +135,8 @@ function modeProfile(mode = viewMode(), levelFt = S.route.levelFt) {
       elements: {
         ...p.elements,
         navaids: true,
+        // no ILS in the VFR view (the ergonomist, 20 Dec 2026, V2): a VFR pilot does not fly it; the ILS of the flight stays told in « Aides radio »
+        navIls: false,
         graticule: true, // le cadre gradué en latitude et longitude (SOG-0300 T3 : « sur vfr topo, il faut les degrés »)
         vfrDensity: true,
         zoneCeil: p.elements?.zoneCeil || '19500'
@@ -178,7 +180,8 @@ function modeProfile(mode = viewMode(), levelFt = S.route.levelFt) {
         ...p.elements,
         zoneFloor: '',
         zoneCeil: '',
-        adState: true
+        adState: true,
+        navIls: true // the ILS at every level, like R / D / P and the RTBA (the ergonomist, 20 Dec 2026, V2)
       }
     };
   }

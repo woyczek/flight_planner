@@ -20549,12 +20549,12 @@ _BENCH_RUNWAYS = """async (rw) => { const S = window.__mp.S, A = S.ctx.aerodb, l
   (await import('/modules/maps/draw.js')).schedule(); return true }"""
 
 
-def _bench_dense(c, twins=False):
+def _bench_dense(c, twins=False, docs=()):
     """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run). The VAC: a hand for each runway but 23L (its threshold vector
     stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once."""
     _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS + (_BENCH_TWINS if twins else [])}, 'runways': ['05', '23'], 'arrive': True,
               'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
-              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV}})
+              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV}, 'docs': list(docs)})
     c.js(_BENCH_RUNWAYS, {k: list(v) for k, v in _BENCH_RWY.items()})
     if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
         c.page.set_viewport_size({'width': 1280, 'height': 900})
@@ -20589,6 +20589,63 @@ def k2193(c):
         return
     _bench_dense(c)
     _bench_shots(c, 'K2193_banc')
+    c.check_errors()
+
+
+# what the Map paints at a zoom of the dense bench: the texts of the ILS XAI and the beacons placed, [kind, id]
+_K2194_AT = """async z => { const S = window.__mp.S, m = window.__mpMap, P = CanvasRenderingContext2D.prototype;
+  if (!P.__k2194) { P.__k2194 = 1; const f = P.fillText; P.fillText = function (t) { window.__k2194?.push(String(t)); return f.apply(this, arguments) } }
+  window.__k2194 = []; m.jumpTo({ center: [-0.70, 46.40], zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500));
+  return { ils: [...new Set(window.__k2194)].filter(t => /ILS|LFXA 23R/.test(t)).sort(),
+    navs: [...new Set((S.navHits || []).map(h => h.n || h).map(n => `${n.kind} ${n.id}`))].sort() } }"""
+
+
+def _bench_mode(c, mode):
+    """The Map of the bench in another mode, by its button (the modes panel), the bench's notes removed (they would cover the panel at 390)."""
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.tap('[data-mp="mode"]')
+    c.until("window.__t.shown(document.getElementById('mp-mode-opts'))", what='the modes panel opens')
+    c.tap(f'.mp-choice[data-mode="{mode}"]')
+    c.wait(800)
+
+
+@case('K2194', 'V2, the ILS by view (the ergonomist, 20 Dec 2026): never in the VFR view — neither its symbol nor its texts « ILS 23R (D) XAI 110.30 », « LFXA 23R » '
+      '(« Aides radio » tells the ILS of the flight) — nor the DME paired with it (the same ident, at the same aerodrome: drawn only with its ILS, in every view); '
+      'the VOR and the NDB stay. Low IFR and the military flight (CAM, at every level) draw the ILS and its DME; High IFR draws neither. Auto follows the level '
+      'of the flight (Low under FL195). The dense bench in Low IFR shot for the ergonomist\'s eye: K2194_ifrbas_<zoom>_<width>.png',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, V2: « navIls à faux dans le profil VFR » ; « un DME apparié à un ILS n\'est dessiné que si son ILS l\'est ; il suit '
+           'navIls » ; path (1), her go through the relay: « navIls vrai dans le profil bas, faux dans le profil haut ; CAM vrai à tous les niveaux ; Auto selon '
+           'le niveau ; VFR sans ; le DME suit »')
+def k2194(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    mid, tight = (c.js(_K2194_AT, z) for z in (10, 13.5))
+    c.eq([mid['ils'], tight['ils']], [[], []], 'no text of the ILS in the VFR view')
+    c.eq([n for n in mid['navs'] + tight['navs'] if n.split()[0] in ('ILS', 'DME')], [], 'neither the ILS XAI nor its paired DME XAI placed')
+    c.eq([n in mid['navs'] for n in ('NDB XN', 'VOR XAV')], [True, True], 'the other beacons stay')
+    ils = lambda r: [n for n in r['navs'] if n.split()[0] in ('ILS', 'DME')]
+    seen = {}
+    for mode in ('low', 'high', 'cam'):
+        _bench_mode(c, mode)
+        seen[mode] = ils(c.js(_K2194_AT, 12))
+        if mode == 'low':
+            _bench_shots(c, 'K2194_ifrbas', zooms=_BENCH_ZOOMS[1:])
+    c.eq(seen, {'low': ['DME XAI', 'ILS XAI'], 'high': [], 'cam': ['DME XAI', 'ILS XAI']}, 'the ILS and its DME: Low IFR and CAM, never High IFR')
+    c.check_errors()
+
+
+@case('K2195', 'V2: a profile of the studio that draws the ILS (airline/map_profiles.json, the VFR view with navIls true) draws the ILS XAI and its paired DME '
+      'XAI together — the DME follows its ILS (the ergonomist, 20 Dec 2026)', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, V2: « un cas : profil du studio avec navIls vrai → ILS et son DME dessinés ensemble »')
+def k2195(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, docs=[['airline/map_profiles.json', {'by': 'maps', 'profiles': {'vfr': {'elements': {'navIls': True}}}}, 'document']])
+    near = c.js(_K2194_AT, 12)
+    c.eq([n for n in near['navs'] if n.split()[0] in ('ILS', 'DME')], ['DME XAI', 'ILS XAI'], 'the ILS and its DME, together')
     c.check_errors()
 
 

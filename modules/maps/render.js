@@ -408,6 +408,8 @@
         zoneCeil: low ? '19500' : '',
         aerodromes: true,
         navaids: true,
+        // the ILS and its paired DME under FL195 only (the ergonomist, 20 Dec 2026, V2): Low IFR, Auto at a low level; High IFR without
+        navIls: low,
         mora: true,
         // hiérarchie de la carte du vol (px CSS à l'échelle 1) : libellés de la route 12-13, terrains et balises 10,
         // espaces 9, MORA 12 (sans fond), canevas 8 ; bandes des espaces plus claires pour laisser la route devant
@@ -676,8 +678,12 @@
       adOk = a => (a.type === 'HP' ? on(profile, 'adHeli') : a.type === 'LS' || (!a.hardLen && !a.water) ? on(profile, 'adStrip') : a
         .state ? on(profile, 'adState') : a.public ? on(profile, 'adPublic') : on(profile, 'adRestricted')) && (ctl === 'all' || (ctl ===
         'ctl') === !!a.controlled),
+      // a DME paired with an ILS (the same ident, at the same aerodrome) is drawn only with its ILS (the ergonomist, 20 Dec 2026, V2: « un DME
+      // orphelin de son ILS est une incohérence, pas une information ») — one rule for every view, `navIls`, no key of its own
+      ilsDme = ilsDmeOf(data.navaids),
       navOk = n => n.kind === 'ILS' ? on(profile, 'navIls') : n.kind === 'NDB' ? on(profile, 'navNdb') : n.kind === 'DME' ? on(profile,
-        'navDme') : n.kind === 'TACAN' || n.tacan ? on(profile, 'navTacan') : on(profile, 'navVor');
+        'navDme') && (!ilsDme(n) || on(profile, 'navIls')) : n.kind === 'TACAN' || n.tacan ? on(profile, 'navTacan') : on(profile,
+        'navVor');
     const pxDeg = toC(c.lat, c.lon + 1).x - toC(c.lat, c.lon).x,
       ads0 = ad ? (data.aerodromes || []).filter(adOk) : [],
       keptCodes = new Set(kept.map(adCode)),
@@ -694,7 +700,11 @@
       rz = +look?.runwayZoom || 11;
     const got = A().drawPoints(ctx, {
       aerodromes: cov ? coverPins(ads, toC, W, H, coverZoom != null && zoomOf(pxDeg) >= coverZoom, cov) : ads,
-      navaids: nv ? (data.navaids || []).filter(navOk) : [],
+      // a paired DME marked `ils` (the AeroDB base does not mark it): it takes its place after its ILS (aero_symbols.js NAV_RANK)
+      navaids: nv ? (data.navaids || []).filter(navOk).map(n => n.kind === 'DME' && !n.ils && ilsDme(n) ? {
+        ...n,
+        ils: true
+      } : n) : [],
       obstacles: []
     }, toC, {
       W,
@@ -1457,6 +1467,15 @@
       T = null;
       MV = null;
     }
+  }
+
+  /** Is a DME paired with an ILS? Marked so by the AIXM reader (`ils`), or carrying the ident of an ILS with a DME (`dme`) within
+   *  PAIR_DEG of it — the same aerodrome (the AeroDB base does not mark the pairing). → (dme) => boolean. */
+  const PAIR_DEG = .08;
+
+  function ilsDmeOf(navaids) {
+    const ils = (navaids || []).filter(n => n?.kind === 'ILS' && n.dme && n.id);
+    return n => !!n.ils || ils.some(i => i.id === n.id && Math.abs(i.lat - n.lat) < PAIR_DEG && Math.abs(i.lon - n.lon) < PAIR_DEG * 1.5);
   }
 
   function drawFrame(ctx, {
