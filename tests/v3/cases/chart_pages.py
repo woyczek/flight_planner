@@ -12656,3 +12656,115 @@ def k2184(c):
     c.eq([cotes([row(1500, None), row(2500, None)]), cotes([row(None, 900), row(None, 800)]), cotes([row(1100, 1000), row(1500, 900)])], [(None, None)] * 3,
          'two different readings of one kind: no choice is made, none is served', what='two readings')
     c.eq([cotes([row(90000, -3)]), cotes([row(True, None)]), cotes([row(1.5, None)]), cotes([]), cotes(None), cotes([None, 'x'])], [(None, None)] * 6, 'out of bounds, not whole, nothing: none', what='bounds')
+
+
+@case('K2202', 'The ATTRIBUTE `sight` of a VAC page (the ergonomist, 20 Dec 2026, the user: « le tracé du tour est repéré dans la VAC du tour »): the child of the reader reads from the text it already has whether the page is the chart of '
+      'the circuit (« ATTERRISSAGE A VUE » / « VISUAL LANDING », a whole line, accents, case and spaces neutralised, wherever the header is in the extracted text); both families on a page, or any other text on the line, '
+      'say nothing; the value goes through three closed validations (child, check_auto, the entry of the page), never as a text, whatever the size of the page text; on the page, a track found without hand or runway on a '
+      'page « landing » is of the circuit family, on a page without the attribute it is an itinerary as before', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='The ergonomist, 20 Dec 2026: page « atterrissage à vue » → its tracks are the circuit family; a page without attribute: today\'s behaviour; the attribute is a LABEL, never a ground for a calage, a verdict, a delivery or an export; '
+           'Sécurisation: bounded recognition, ambiguity = absent, three closed validations, a case per layer, the header never written. Invented texts')
+def k2202(c):
+    import shutil
+    import subprocess
+    import time
+    import pdf_vac_child as C
+    A, L = _mod(), _local()
+    # 1. the child: the header as published, wherever the extracted text puts it
+    sight = C.sight_of
+    c.eq([sight('LFZZ VAC\nATTERRISSAGE A VUE\n12 DEC'), sight('x\n  Atterrissage   à   VUE \ny'), sight('VISUAL LANDING'), sight('a\nvisual  landing\n'), sight('Z' * 50 + '\r\nATTERRISSAGE À VUE\r\n')],
+         ['landing'] * 5, 'the header is found on ANY line, with accents, case and spaces neutralised (the header is at the top right of the page: its place in the extracted text is not the first line)', what='header')
+    c.eq([sight(''), sight('CIRCUIT'), sight('ATTERRISSAGE A VUE 27'), sight('Piste: atterrissage a vue'), sight('ATTERRISSAGE\nA VUE'), sight('ATTERRISSAGE A VUEX'), sight(None), sight(12), sight(b'VISUAL LANDING')],
+         [None] * 9, 'a line that has more than the header, a header cut by the extraction, a text that is not one: nothing (never a search inside a sentence)', what='not a header')
+    c.eq([sight('ATTERRISSAGE A VUE\nAPPROCHE A VUE'), sight('VISUAL APPROACH\nVISUAL LANDING'), sight('APPROCHE A VUE'), sight('VISUAL APPROACH')], [None] * 4,
+         'both families on a page say nothing, and the approach form is not emitted (no published header of it is known): never the first found', what='ambiguous')
+    c.eq(sight('x' * 5_000 + '\n' + 'ATTERRISSAGE A VUE'), 'landing', 'a header after a long line is found: the line is compared as a whole, not cut', what='long before')
+    c.eq(sight('A' * 200 + 'ATTERRISSAGE A VUE'), None, 'a line longer than the bound is a sentence, never a header', what='long line')
+    # bounded: the worst-case text costs a pass, whatever its size (no pattern: equality of folded lines)
+    worst = ('ATTERRISSAGE A VU ' * 8 + '\n') * 400_000 + ' ' * 3_000_000
+    t0 = time.perf_counter()
+    got = [sight(worst), sight('é' * 10_000_000), sight('\n' * 5_000_000 + 'ATTERRISSAGE A VUE'), sight('ATTERRISSAGE A VUE\n' * 1_000_000)]
+    spent = time.perf_counter() - t0
+    c.eq(got, [None, None, None, 'landing'], 'a huge text and the worst-case texts: bounded (the first characters, the first lines), a header inside the bound is read, one beyond it is not', what='bounded')
+    c.ok(spent < 3.0, f'{spent:.2f}s', 'the worst-case texts are read in a pass, with a ceiling of time', what='time')
+    # 2. check_auto (the child's answer, revalidated): the exact keys, the closed value
+    page = {'page': 1, 'size': [420, 595], 'cal': None}
+    L.check_auto([{**page, 'sight': 'landing'}])
+    L.check_auto([page])
+    refused = []
+    for bad in ('approach', 'Landing', '', 'x' * 10_000_000, True, 1, ['landing'], {'landing': 1}, None, b'landing'):
+        try:
+            L.check_auto([{**page, 'sight': bad}])
+            refused.append(False)
+        except A.Refused:
+            refused.append(True)
+    c.eq(refused, [True] * 10, 'a value of the attribute outside the closed list (another word, another case, an empty one, a huge string, a bool, a number, a list, a table, none, bytes) refuses the page', what='check_auto')
+    try:
+        L.check_auto([{**page, 'sight': 'landing', 'text': 'ATTERRISSAGE A VUE'}])
+        c.ok(False, 'text', 'a key more (the text itself) is refused', what='extra key')
+    except A.Refused:
+        pass
+    # the answer of the child, as a text: a value that is not the closed word, or a text too large, is a page refused cleanly (like `scale`), never truncated
+    doc = {'size': [420, 595], 'cal': None}
+    ok = L.auto_of(json.dumps({**doc, 'sight': 'landing'}), 1)
+    c.eq((ok.get('sight'), L.auto_of(json.dumps(doc), 1).get('sight', 'absent'), 'ATTERRISSAGE' in json.dumps(ok)), ('landing', 'absent', False), 'the page gets the closed word, a page without the attribute stays valid (the pages already read), the header is nowhere in the page', what='auto_of')
+    # end to end, through the real stages: the child's answer for a page that has the text, the revalidation, the entry of the index; the header is written NOWHERE (nor in the answer, nor in the entry)
+    hv = 'b' * 64
+    for header, want in (('LFZZ VAC\nATTERRISSAGE A VUE\n12 DEC', 'landing'), ('ATTERRISSAGE A VUE\nAPPROCHE A VUE', None), ('x' * 10_000_000 + '\nATTERRISSAGE A VUE', None)):
+        answer = C.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'text': header, 'calibration': None})
+        page = L.auto_of(answer, 1)
+        row = L.entries([(hv, 'LFZZ', 'VAC', 'VAC', 'x.pdf', '2026-12-18')], {hv: {'pages': 1, 'auto': [page]}}, {})[0]
+        A.check_entry(row)
+        c.eq((page.get('sight'), row.get('sight'), 'ATTERRISSAGE' in answer + json.dumps(page) + json.dumps(row), len(answer) < 500), (want, want, False, True),
+             'the closed word reaches the entry of the index (or nothing), never the text of the page, whatever its size', what='end to end')
+    for text in (json.dumps({**doc, 'sight': 'x' * 10_000_000}), json.dumps({**doc, 'sight': 'approach'}), json.dumps({**doc, 'sight': ['landing']}), json.dumps({**doc, 'sight': True})):
+        try:
+            L.auto_of(text, 1)
+            c.ok(False, text[:60], 'a value outside the list, of any type or size, refuses the WHOLE page cleanly (never truncated, never kept)', what='auto_of refused')
+        except ValueError:
+            pass
+    # 3. the entry of the page: the index entry holds the label, a value outside the list is refused, and the label is NOT in the print of a page (a verdict never depends on it)
+    sha = 'a' * 64
+    entry = {'sha256': sha, 'page': 1, 'aerodrome': 'LFZZ', 'genres': ['VAC'], 'title': 'VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None}
+    A.check_entry({**entry, 'sight': 'landing'})
+    refused = []
+    for bad in ('approach', 'x' * 10_000_000, True, ['landing'], None):
+        try:
+            A.check_entry({**entry, 'sight': bad})
+            refused.append(False)
+        except A.Refused:
+            refused.append(True)
+    c.eq(refused, [True] * 5, 'the entry of the page refuses a value outside the list (the third closed validation)', what='entry')
+    import charts_verdict as V
+    c.eq(V.print_of({**entry, 'sight': 'landing'}), V.print_of(entry), 'the attribute is not part of the print of a page: no verdict, calage or delivery depends on it', what='print')
+    # 4. the page reads the label (a closed copy) and the nature of a track found takes it as a sign
+    pages = ("const good={sha256:'" + sha + "',page:1,aerodrome:'LFPG',genres:['VAC'],title:'VAC',titleFrom:'file',genreFrom:'published',state:'current',georef:null};"
+             "const one=e=>CP.accept({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages:[e]},'LFPG');"
+             "const bad=['approach','x'.repeat(5000),true,['landing'],null,1];"
+             "return {good:one({...good,sight:'landing'}).pages,absent:one(good).pages,"
+             "bad:bad.map(v=>one({...good,sight:v}).state+one({...good,sight:v}).skipped),"
+             "iac:one({...good,genres:['IAC'],sight:'landing'}),vach:one({...good,genres:['VACH'],sight:'landing'}).pages};")
+    r = _cp_run(c, pages)
+    c.eq((r['good'][0].get('sight'), 'sight' in r['absent'][0], r['bad'], r['iac'].get('skipped'), r['vach'][0].get('sight')), ('landing', False, ['ok1'] * 6, 1, 'landing'),
+         'the page keeps the closed word on a VAC, a page without it stays valid, a value outside the list or on a page that is neither a VAC nor a VACH is a refused entry', what='page entry')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;"
+              "const PAGE={origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,100,200],corners:[[1,48],[1.01,48],[1.01,48.01],[1,48.01]]};"
+              "const meta=o=>({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:false,altitudeFt:null,heightFt:null,...o});"
+              "const T={a:[[[10,10],[40,40],[70,20]]],b:[[[10,100],[40,140],[70,120]]],c:[[[10,150],[40,180],[70,170]]],d:[[[80,10],[90,40]]]};"
+              "const M={a:meta({}),b:meta({aircraftTypes:['helicopter'],aircraftScope:'explicit'}),c:meta({hands:['MD']}),d:meta({})};"
+              "const run=async(genres,sight)=>{const p={sha256:'a'.repeat(64),page:1,state:'current',genres,georef:PAGE,...(sight?{sight}:{})};"
+              "const job=async()=>({ok:true,state:'ok',traces:Object.entries(T).map(([id,s])=>({id,segments:s,meta:M[id]})),trackWidthPt:1.5});"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages:[p]})},'LFZZ');"
+              "return Object.fromEntries((r.traces||[]).map(t=>[t.id,t.nature]))};"
+              "(async()=>{const o={};o.landing=await run(['VAC'],'landing');o.none=await run(['VAC']);o.vach=await run(['VACH'],'landing');"
+              "process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    c.eq(got['landing'], {'a': 'circuit', 'b': 'helicopter_route', 'c': 'circuit', 'd': 'circuit'},
+         'on a page « landing », a track without hand or runway is of the circuit family (red before: an itinerary), the signs of the track refine inside (a helicopter alone stays a helicopter route)', what='landing')
+    c.eq(got['none'], {'a': 'report_route', 'b': 'helicopter_route', 'c': 'circuit', 'd': 'report_route'}, 'a page without the attribute: today\'s behaviour, nothing moved', what='none')
+    c.eq(got['vach'], got['none'], 'the attribute is read on a VAC only: a VACH page keeps today\'s behaviour', what='vach')

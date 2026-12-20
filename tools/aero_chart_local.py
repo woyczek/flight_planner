@@ -350,9 +350,11 @@ def check_auto(pages):
         raise A.Refused('bad-shape')
     seen = set()
     for p in pages:
-        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch', 'scale', 'plan'))
+        A._exact(p, ('page', 'size', 'cal'), ('circuits', 'epoch', 'scale', 'sight', 'plan'))
         if 'scale' in p:
             A._int(p['scale'], iac_graticule.SCALE_RANGE[0], iac_graticule.SCALE_RANGE[1])
+        if 'sight' in p and (type(p['sight']) is not str or p['sight'] not in A.SIGHTS):      # the attribute of the page: a closed label, nothing else
+            raise A.Refused('bad-value')
         if 'circuits' in p:
             check_circuits(p['circuits'])
         if 'plan' in p:
@@ -896,7 +898,7 @@ def auto_of(text, number, sha=None):
     if not isinstance(text, str) or len(text) > MAX_TEXT + MAX_TRACK_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale', 'tracks', 'plan'}:
+    if why or not isinstance(doc, dict) or not {'size', 'cal'} <= set(doc) <= {'size', 'cal', 'circuits', 'scale', 'sight', 'tracks', 'plan'}:
         raise ValueError('page')
     if len(text) > MAX_TEXT and len(json.dumps({k: v for k, v in doc.items() if k != 'tracks'})) > MAX_TEXT:      # the tracks alone may pass the bound of a page
         raise ValueError('page')
@@ -904,6 +906,8 @@ def auto_of(text, number, sha=None):
     rec = {'page': number, 'size': doc['size'], 'cal': None}
     if doc.get('scale') is not None:      # the scale printed on the page, read by the child (iac_graticule.printed_scale): revalidated by check_auto below
         rec['scale'] = doc['scale']
+    if doc.get('sight') is not None:      # the attribute of the page (a label), read by the child from the text it already had: revalidated by check_auto below, never a text
+        rec['sight'] = doc['sight']
     plan = doc.get('plan')      # the runway strips of the plan sheet, read by the child (tools/vac_plan_facts.py): revalidated by check_auto below
     circuits = doc.get('circuits')
     if circuits is not None:
@@ -1339,6 +1343,8 @@ def entries(rows, read, frames, runways=None, whys=None):
             a = auto.get(page)
             if a and a.get('scale') is not None:
                 e['scale'] = a['scale']      # printed on the page: a fact of the page, with or without a calage
+            if a and a.get('sight') is not None:
+                e['sight'] = a['sight']      # which chart the page is: a label of the page, with or without a calage
             if a and a['cal']:
                 e['georef'] = {'origin': 'automatic', 'method': 'automatic_points_fit' if a.get('by') == 'points' else 'automatic_graticule_fit', 'datum': 'WGS84'}
                 if 'residual' in a['cal']:

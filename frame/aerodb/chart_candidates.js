@@ -216,6 +216,10 @@
   // Le lecteur ne dit pas la nature, il donne des signes. « circuit » ne sort que sur un signe positif : une main (exactement une), une piste rattachée,
   // ou une boucle fermée AUTOUR de la piste. `closed` seul ne dit rien : le lecteur le met vrai pour toute géométrie complète, une route comprise.
   // Tout le reste est un itinéraire, jamais « inconnu » : `helicopter_route` pour une voilure tournante seule, `report_route` sinon.
+  // L'ATTRIBUT de la carte où le tracé est trouvé passe AVANT le défaut (l'ergonome, 20 déc. 2026, le mot de l'utilisateur : « le tracé du tour est repéré dans la VAC du tour ; les points de report sont dans la VAC
+  // plus large ») : sur une page `sight: 'landing'` (« atterrissage à vue », la carte du tour, d'une VAC et non d'une VACH), un tracé sans voilure tournante seule est de la famille du tour (`circuit`), même sans main
+  // ni piste lue ; les signes du tracé précisent à l'intérieur (la voilure tournante seule reste `helicopter_route`). Une page sans attribut : comme avant. L'attribut n'est qu'une ÉTIQUETTE lue de l'en-tête de
+  // la page (tools/pdf_vac_child.py) : rien de ce qui juge, cale, livre ou exporte ne s'y appuie, il ne fait que nommer.
 
   // « Autour de la piste » : un tour se vole à environ un mille nautique (1 852 m) de l'axe et sa forme est publiée à quelques dizaines de mètres près.
   // Un tour qui n'entoure pas l'axe en passe donc à moins de 2 km.
@@ -268,10 +272,12 @@
 
   // sv : ce que le lecteur a lu (`served`), null d'une réponse sans lecture. rows : la lecture des pistes du terrain, demandée
   // seulement quand la boucle est le seul signe qui reste possible.
-  const natureOf = async (sv, segments, rows) => {
+  const natureOf = async (sv, segments, rows, sight) => {
     if (sv?.hand || sv?.runways.length || sv?.closed === true && around(segments, await rows())) return 'circuit';
 
-    return sv?.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter' ? 'helicopter_route' : 'report_route';
+    if (sv?.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter') return 'helicopter_route';
+
+    return sight === 'landing' ? 'circuit' : 'report_route';
   };
 
   // LE REGROUPEMENT des morceaux d'un même trait interrompu (l'ergonome, 20 déc. 2026, un tour de piste que le lecteur rend en plusieurs tracés) : des morceaux dont les extrémités SE FONT FACE
@@ -518,7 +524,7 @@
           width: res.trackWidthPt ?? 0
         });
         const sv = t.meta ? served(t.meta) : null,
-          nature = await natureOf(sv, segments, runwaysOf);
+          nature = await natureOf(sv, segments, runwaysOf, p.genres.includes('VAC') ? p.sight : undefined);
         traces.push({
           id: t.id,
           page: p.page,

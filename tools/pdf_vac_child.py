@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +20,17 @@ from pdf_child import _setup  # noqa: E402
 
 AUTO_PAGES = 20
 MAX_SCALE_TEXT = 200_000      # characters of a page searched for a printed scale
+# The ATTRIBUTE of a VAC page, `sight` (the ergonomist, 20 Dec 2026, the user: « le tracé du tour est repéré dans la VAC du tour, les points de report dans la VAC plus large ») : which of the two published
+# charts the page is, read ONCE from the text the reader of the VAC has already extracted (the PDF is not opened again, nothing changes in the author's reader). A LABEL for the display and for the
+# nature of the tracks found on the page, nothing else: a hostile PDF chooses its value, so nothing that judges, calibrates, delivers or exports may rest on it. Closed: a value of SIGHT_FORMS that is
+# EMITTED (SIGHT_EMITTED), or nothing. The forms are the headers as published, compared as WHOLE LINES after one normalisation (NFKC, accents removed, case folded, spaces folded): equality, never a
+# pattern, so a text built for the worst case costs one pass. « ATTERRISSAGE A VUE » then « Visual landing »: the heliport VAC of LFRS, read by the relay on the user's capture. The forms of « approche à vue »
+# are NOT published as read yet: they are listed only to say AMBIGUOUS (both families on a page = nothing, never « the first found »), and the value `approach` is not emitted until a real header is known.
+SIGHT_FORMS = {'landing': ('atterrissage a vue', 'visual landing'), 'approach': ('approche a vue', 'visual approach')}
+SIGHT_EMITTED = ('landing',)
+SIGHT_TEXT = 100_000      # characters of the page text examined (the header is at the top right of the page: its place in the extracted text is not known, so not the first line only)
+SIGHT_LINES = 800         # lines examined
+SIGHT_LINE = 120          # characters of a line that can be a header: a longer line is a sentence, never one
 KEEP = ('longitude', 'latitude', 'residualPdfPt')
 # SOG-0855 (a): the attributes of the published final turns that `automatic_seed` reads per page (bdd6cd9ba, `circuitReading`): ONLY the runway and the hand of each row and the reason
 # the page was left unread, in closed forms; the source coordinates, the identifiers and the paths of the tool are dropped here, the parent revalidates the rest
@@ -76,6 +88,27 @@ def page_scale(p):
         return None
 
 
+def _fold(line):
+    """A line of text in the one normal form that the headers are compared in (NFKC, accents removed, case folded, spaces folded)."""
+    s = unicodedata.normalize('NFKD', unicodedata.normalize('NFKC', line))
+    return ' '.join(''.join(c for c in s if not unicodedata.combining(c)).casefold().split())
+
+
+def sight_of(text):
+    """'landing' when the text of the page has, as a WHOLE LINE, the header of the chart of the circuit (SIGHT_FORMS) and no other family's; None otherwise, and None when both families are there (ambiguous: never
+    the first found). Bounded: SIGHT_TEXT characters, SIGHT_LINES lines of at most SIGHT_LINE characters, compared by equality. Never returns, logs or keeps any text."""
+    if not isinstance(text, str):
+        return None
+    found = set()
+    for line in text[:SIGHT_TEXT].split('\n')[:SIGHT_LINES]:
+        if 0 < len(line.strip()) <= SIGHT_LINE:
+            s = _fold(line)
+            for family, forms in SIGHT_FORMS.items():
+                if s in forms:
+                    found.add(family)
+    return next(iter(found)) if len(found) == 1 and next(iter(found)) in SIGHT_EMITTED else None
+
+
 def page_text(p, reading=None):
     cal = p.get('calibration') if isinstance(p, dict) else None
     out = {'size': [p.get('widthPt'), p.get('heightPt')] if isinstance(p, dict) else None, 'cal': {k: cal.get(k) for k in KEEP} if isinstance(cal, dict) else None}
@@ -84,6 +117,9 @@ def page_text(p, reading=None):
     scale = page_scale(p)
     if scale is not None:
         out['scale'] = scale      # printed on the page: only the starting size of a hand calage
+    sight = sight_of(p.get('text') if isinstance(p, dict) else None)
+    if sight is not None:
+        out['sight'] = sight      # which chart the page is (a label: nothing is calibrated, judged or delivered by it)
     circuits = circuits_of(p, reading)
     if circuits is not None:
         out['circuits'] = circuits

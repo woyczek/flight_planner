@@ -223,8 +223,13 @@ def union_genres(a, b):
     return [g for g in GENRES if g in s] or ['OTHER']
 
 
+SIGHTS = ('landing',)      # the attribute of a VAC page (`sight`, tools/pdf_vac_child.py SIGHT_EMITTED): a closed LABEL read from the header of the page, for the display and the nature of the tracks, never a ground to judge, calibrate, deliver or export; NOT part of the print of a page
+
+
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'drawing', 'drawingBox', 'dropped', 'droppedWhy', 'tried'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'sight', 'drawing', 'drawingBox', 'dropped', 'droppedWhy', 'tried'))
+    if 'sight' in e and (type(e['sight']) is not str or e['sight'] not in SIGHTS):
+        raise Refused('bad-value')
     if 'scale' in e:                     # the scale printed on the page: a fact, the starting size of a hand calage (500 to 2 000 000)
         _int(e['scale'], 500, 2_000_000)
     if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
@@ -876,6 +881,8 @@ def merge(catalogue, review, native, counts, local=()):
             a['cycle'] = e['cycle']
         if 'scale' in e and 'scale' not in a:
             a['scale'] = e['scale']
+        if 'sight' in e and 'sight' not in a:
+            a['sight'] = e['sight']
         if a['georef'] is None and e['georef'] is not None and 'confirmed' in e:
             a['confirmed'] = e['confirmed']      # it goes with the calage it was measured on, never with another one
             if 'facts' in e:
