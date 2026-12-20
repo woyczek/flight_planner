@@ -4,7 +4,8 @@
 
 import * as MCH from '../fuel/mission_chip.js'; // SOG-0617 : la puce « Mission <ID> », un seul composant avec Carburant
 import {
-  colOf
+  colOf,
+  procSwatch
 } from './procs.js';
 import {
   S,
@@ -337,6 +338,41 @@ function missionLegend(sw) {
   for (const r of roles) rows.push([sw('diamond', S.theme?.fg), esc(r)]);
   return rows;
 }
+/** Le groupe « Procédures » de la légende (l'ergonome, 20 déc. 2026, table validée ; alpha 7, « Légende obligatoire ») : son titre, puis une ligne par marque que la Carte
+ *  DESSINE dans la vue (S.lgProc, procs.js procMarks, à chaque dessin) — le trait plein des procédures du vol, les tiretés, l'approche interrompue, le vecteur de seuil
+ *  d'une piste choisie, celui d'une autre — puis les contraintes du profil (lgCons) ; six lignes au plus. Les échantillons sont des canevas peints par les peintres de la
+ *  Carte (paintLegend, procs.js procSwatch). Rien sans marque dessinée. */
+function procLegend(sw) {
+  const on = S.lgProc || new Set(),
+    cap = s => s.charAt(0).toUpperCase() + s.slice(1),
+    cv = k => `<canvas class="mp-lg-sw" data-lgproc="${k}" aria-hidden="true"></canvas>`,
+    rows = [
+      ['solid', `${tt(TX.chFam.sid)} · ${tt(TX.chFam.star)} · ${tt(TX.chFam.app)}`],
+      ['dash', tt(TX.lgProcDash)],
+      ['missed', cap(tt(TX.procMissed))],
+      ['rwChosen', tt(TX.lgRwChosen)],
+      ['rwOther', tt(TX.lgRwOther)]
+    ].filter(([k]) => on.has(k)).map(([k, t]) => [cv(k), esc(t)]);
+  if (S.lgCons) rows.push([sw('cons', colOf('app')), esc(tt(TX.lgCons))]);
+  return rows.length ? [
+    ['', `<b>${esc(tt(TX.gToProcs))}</b>`], ...rows
+  ] : [];
+}
+/** Peindre les échantillons des procédures de la légende écrite (procLegend) : chacun par le peintre de sa marque. */
+function paintLegend() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const cv of S.legendEl?.querySelectorAll('canvas[data-lgproc]') || []) {
+    const w = 26,
+      h = 12;
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    cv.style.width = `${w}px`;
+    cv.style.height = `${h}px`;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    procSwatch(ctx, w, h, cv.dataset.lgproc);
+  }
+}
 /** Les lignes de la légende hors lecture partielle. */
 function legendOf(view) {
   const sw = (k, c = '') => `<i class="mp-lg-sw mp-lg-${k}" style="--c:${c}"></i>`,
@@ -357,8 +393,7 @@ function legendOf(view) {
     tt(TX.lgZone))}`]);
   if (d.marks) rows.push([sw('vdash', S.theme?.fg), esc(tt(TX.lgPoints))]);
   if (S.lgFixes) rows.push([sw('tri', S.theme?.fg), esc(tt(TX.lgFixes))]);
-  if (S.lgCons) rows.push([sw('cons', colOf('app')), esc(tt(TX.lgCons))]);
-  return rows.concat(cov);
+  return rows.concat(procLegend(sw), cov);
 }
 /** Puce « i » et panneau de légende : la puce est toujours là, désactivée tant que le dessin n'a pas de légende ; le panneau
  *  couvre le dessin ; écrits seulement s'ils changent. */
@@ -374,7 +409,7 @@ export function legendSync() {
   chipName(S.legendBtn, tt(TX.legend));
   setPressed(S.legendBtn, on);
   show(S.legendEl, on);
-  setHtml(S.legendEl, html);
+  if (setHtml(S.legendEl, html)) paintLegend();
 }
 
 // ---------------------------------------------------------------- en-tête et contenus

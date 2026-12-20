@@ -985,7 +985,6 @@ export function runwayArrows(toC, zoom) {
   const f = S.route?.flight,
     v = f ? proceduresOf(f) : null,
     r = f?.route || {},
-    P = S.procs || {},
     out = [];
   for (const [side, icao] of [
       ['dep', r.dep || r.points?.[0]?.id],
@@ -993,7 +992,9 @@ export function runwayArrows(toC, zoom) {
     ]) {
     const list = S.runways?.get(String(icao || '').toUpperCase()) || [],
       chosen = rwNo(v?.[side]?.rwy),
-      col = colOf(side === 'dep' ? 'sid' : P.app ? 'app' : 'star');
+      // la piste choisie du vol à l'encre de la ROUTE, départ comme arrivée (l'ergonome, 20 déc. 2026 : « ce qui est au vol est à l'encre de la route », comme ses procédures,
+      // SOG-0569 ; était l'encre de sa procédure : le vert des SID contre le vert des hélicoptères) ; une piste non choisie reste grise
+      col = flightCol();
     for (const rw of list) {
       const on = !!chosen && rwNo(rw.id) === chosen,
         a = arrowOf(toC, rw, list, magVarOf(icao), on ? col : S.theme.muted);
@@ -1019,6 +1020,75 @@ export function runwayArrows(toC, zoom) {
     }
   }
   return out;
+}
+/** Les marques de procédures que CE dessin met dans la vue (W × H, px de la vue) : 'solid' (une procédure du vol, trait plein), 'dash' (tiretés : transition, guidage
+ *  radar, direct, une fiche en doute), 'missed' (l'approche interrompue, pointillé gris), 'rwChosen' (le vecteur de seuil d'une piste choisie), 'rwOther' (celui d'une
+ *  autre piste) — la légende ne dit que ce qui est dessiné (l'ergonome, 20 déc. 2026, sheet_view.js legendOf). L : la mise en page (layout), rwys : runwayArrows. */
+export function procMarks(L, rwys, W, H) {
+  const out = new Set(),
+    seen = pts => pts.some(p => p && p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) || (() => {
+      const xs = pts.map(p => p.x),
+        ys = pts.map(p => p.y);
+      return Math.min(...xs) <= W && Math.max(...xs) >= 0 && Math.min(...ys) <= H && Math.max(...ys) >= 0;
+    })();
+  for (const s of L?.segs || [])
+    if (seen([s.a, s.b])) out.add(s.dot ? 'missed' : s.dash ? 'dash' : 'solid');
+  for (const w of rwys || []) {
+    if (w.noVec) continue;
+    const v = vecFrom(w);
+    if (seen([v.head, v.tail])) out.add(w.lw > 2.5 ? 'rwChosen' : 'rwOther');
+  }
+  return out;
+}
+/** L'échantillon d'une marque de procédure (procMarks) sur un canevas de légende w × h, peint par LES peintres de la Carte : draw (un tronçon de procédure) et
+ *  paintRunways (un vecteur de seuil, sans son numéro). */
+export function procSwatch(ctx, w, h, kind) {
+  if (kind === 'rwChosen' || kind === 'rwOther') {
+    const lw = kind === 'rwChosen' ? 3.5 : 2,
+      a = {
+        x: 0,
+        y: h / 2
+      },
+      arrow = {
+        a,
+        b: {
+          x: a.x + 24,
+          y: a.y
+        },
+        name: '',
+        col: kind === 'rwChosen' ? flightCol() : S.theme.muted,
+        lw,
+        num: false
+      },
+      v = vecFrom(arrow);
+    ctx.save();
+    ctx.translate(2 - v.tail.x, 0); // le vecteur entier dans l'échantillon, sa pointe à droite
+    paintRunways(ctx, [arrow], null, {
+      bg: S.theme.bg
+    });
+    ctx.restore();
+    return;
+  }
+  const flight = flightCol(),
+    missCol = S.theme.muted || flight;
+  draw(ctx, {
+    segs: [{
+      a: {
+        x: 3,
+        y: h / 2
+      },
+      b: {
+        x: w - 3,
+        y: h / 2
+      },
+      dash: kind !== 'solid',
+      dot: kind === 'missed',
+      col: kind === 'missed' ? missCol : flight
+    }],
+    dots: [],
+    flight,
+    missCol
+  });
 }
 /** Les pistes d'un terrain pour la liste du sol : [{ name }] des fiches de S.runways (lues avec le vol) qui ont une position, sans dépendre
  *  des vecteurs de seuil dessinés ni du zoom. */

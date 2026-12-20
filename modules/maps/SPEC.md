@@ -528,7 +528,8 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
     **true** bearing — `runwayAxis` of `frame/lib/wind.js`, the one rule shared with Fuel: the record's `true`, else threshold to
     opposite threshold, else `qfu` + the aerodrome's `magVar`, else the number × 10 + `magVar` —, a small head at its end, the
     designator at its tail, behind the threshold (never on the vector); the runway of
-    `route.procedures` bold in its side's hue (SID; approach, else STAR), the others thin and muted. Only from the airline's
+    `route.procedures` bold in the **route's ink** (`flightCol`), departure as arrival, like the flight's procedures (the ergonomist, 20 Dec 2026; was the hue of its
+  procedure, `colOf`, the SID green against the helicopters' green; case K2117), the others thin and muted. Only from the airline's
     `runwayZoom` (`airline/map_profiles.json`, integer 8 to 16, 11 by default; read once with the profiles, `readSettings`, which
     holds the only default; redrawn on the watch of that file), compared with the real zoom of the view (`MapsRender.zoomOf`);
     below it nothing is drawn. The tuning page's `procRwy` threshold is gone. From the same zoom, every aerodrome drawn (`S.adHits`
@@ -1191,6 +1192,11 @@ to its size. A new content replaces the open one; opening the airspaces list rel
   the drawing code: for the profile `geo.drawn` of `vertical_profile.js` (planned path, TOC / TOD, relief or MORA, the
   airspace types crossed with their colours, route points) plus what the sheet adds (airway points); for the cut
   atmosphere's `sectionLegend()` (§ 9); the aerodrome procedures layer adds one row per level while it is shown (§ 6.11). One column; the expanded sheet shows it whole, the default sheet scrolls it.
+  **The group « Procédures »** (the ergonomist, 20 Dec 2026, table validated; case K2117): its title (`gToProcs`), then one row per procedure mark the Map DRAWS in the
+  view, as `procs.js` `procMarks(L, rwys, W, H)` reads it at each drawing (`S.lgProc`; the legend rewritten when the set changes): « SID · STAR · Approche » (the solid
+  line, route ink), « Tiretés : transition, guidage radar, direct » (`lgProcDash`), « Approche interrompue » (`procMissed`, grey dots), « Flèche au seuil : piste
+  choisie » (`lgRwChosen`), « Flèche au seuil : autre piste » (`lgRwOther`), then the profile's constraints (`lgCons`); « à vérifier » is written on the trace, not here.
+  Each sample is a canvas painted by the Map's own painters (`procSwatch`: `draw` for a leg, `paintRunways` for a vector, never a CSS look-alike).
 
 ### 7.4 Contents API
 

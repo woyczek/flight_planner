@@ -21157,6 +21157,69 @@ def k2116(c):
     c.shot(f'K2116_boutons_{c.width}.png')
 
 
+# the legend of the sheet, as written: [text of each line, its sample painted (a canvas with ink), or None for a line without a canvas]
+_K2117_LEGEND = """() => [...window.__mp.S.legendEl.querySelectorAll('li')].map(li => { const cv = li.querySelector('canvas');
+  let ink = null; if (cv) { const g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height).data; ink = false; for (let i = 3; i < d.length; i += 4) if (d[i] > 100) { ink = true; break } }
+  return [li.textContent.replace(/[\\u00a0\\u202f]/g, ' ').trim(), ink] })"""
+
+
+@case('K2117', 'The group « Procédures » of the legend (the ergonomist, 20 Dec 2026, table validated): a title, then ONE line per mark the Map draws in the view — '
+      '« SID · STAR · Approche » (the solid line, ink of the route), « Tiretés : transition, guidage radar, direct », « Approche interrompue » (grey dots), « Flèche au '
+      'seuil : piste choisie », « Flèche au seuil : autre piste » — then the constraints of the profile; each sample a canvas painted by the painters of the Map; a mark '
+      'not drawn has no line; the threshold vector of a chosen runway in the ink of the route, departure as arrival', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=True, langs4=False,
+      rule='The ergonomist, 20 Dec 2026: « Légende obligatoire » (alpha 7, the user) — a mark drawn without a line of legend is missing; « ce qui est au vol est à l\'encre '
+           'de la route » (SOG-0569): the vector of the chosen runway no longer in the ink of its procedure (the green of the SIDs against the green of the helicopters). '
+           'Invented aerodrome LFZX, invented procedures')
+def k2117(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    from fixtures.procedures import PROC_CYCLE, pt, rec, file
+    star = rec('LFZX', 'STAR', 'ZX9A', ['18'], [pt(1, 'ZX000', 46.285, 2.95, phase='trans'), pt(2, 'ZX001', 46.27, 2.96, {'type': 'min', 'ft': 5000}),
+                                                 pt(3, 'ZX002', 46.25, 2.975, {'type': 'at', 'ft': 3000})])
+    app = rec('LFZX', 'APP', 'R18', ['18'], [pt(1, 'ZX002', 46.25, 2.975, {'type': 'at', 'ft': 3000}, leg='IF'), pt(2, 'RW18', 46.215, 3.0),
+                                             pt(3, 'ZX009', 46.20, 3.02, phase='missed')])
+    runways = [{'id': '18', 'lat': 46.215, 'lon': 3.0, 'elev': 200, 'qfu': 180}, {'id': '36', 'lat': 46.195, 'lon': 3.0, 'elev': 200, 'qfu': 360}]
+    f = flight(route={'text': 'LFRS LFZX', 'dep': 'LFRS', 'arr': 'LFZX',
+                      'points': [{'id': 'LFRS', 'lat': 47.15, 'lon': -1.61}, {'id': 'LFZX', 'lat': 46.2, 'lon': 3.01}],
+                      'procedures': {'dep': {}, 'arr': {'rwy': '18', 'star': star['id'], 'app': app['id']}, 'by': 'fuel', 'at': '2026-12-20T09:00:00Z'}})
+    c.open('maps?view=2.88,46.13,3.10,46.35', docs=fdocs(f) + [[f'proc/{PROC_CYCLE}/LFZX.json', file('LFZX', [star, app], runways), 'reference']],
+           flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    hook_map(c)
+    c.until("() => !!(window.__mp.S && window.__mp.S.procs && window.__mp.S.procs.app && window.__mp.S.route.path.some(p => p.origin === 'missed'))", timeout=12000,
+            what='the chosen STAR and approach are read, the missed approach in the path')
+    c.js("() => { window.__mp.S.runways = new Map([['LFZX', [{ id: '18', lat: 46.215, lon: 3.0, qfu: 180 }, { id: '36', lat: 46.195, lon: 3.0, qfu: 360 }]]]); return true }")
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [2.985, 46.24], zoom: 11.2 }); return true }")
+    c.wait(1200)
+    # the vector of the chosen runway in the ink of the route, the other grey
+    v = c.js("""async () => { const P = await import('/modules/maps/procs.js'), m = window.__mpMap, S = window.__mp.S,
+      W = P.runwayArrows((la, lo) => { const q = m.project([lo, la]); return { x: q.x, y: q.y } }, 20);
+      return { route: MapsRender.palette(!!S.theme?.dark).route, muted: S.theme.muted, rw: W.filter(w => w.icao === 'LFZX').map(w => [w.name, w.col]).sort() } }""")
+    c.eq(v['rw'], [['18', v['route']], ['36', v['muted']]], 'the chosen runway 18 in the ink of the route (red before: the ink of its procedure, the approach blue), '
+         'the runway 36 not chosen grey', what=str(v))
+    c.eq(sorted(c.js("() => [...(window.__mp.S.lgProc || [])]")), ['dash', 'missed', 'rwChosen', 'rwOther', 'solid'], 'the five marks drawn in this view',
+         what='marks')
+    c.tap('[data-legend]')
+    c.until("() => !window.__mp.S.legendEl.hidden", timeout=4000, what='the legend open')
+    c.wait(300)
+    g = c.js(_K2117_LEGEND)
+    i = [t for t, _ in g].index('Procédures') if 'Procédures' in [t for t, _ in g] else -1
+    c.ok(i >= 0, str(g), 'the group « Procédures » in the legend (red before: no line for the procedures nor the threshold vectors)', what='group')
+    grp = g[i:i + 7]
+    c.eq([t for t, _ in grp[:6]], ['Procédures', 'SID · STAR · Approche', 'Tiretés : transition, guidage radar, direct', 'Approche interrompue',
+                                   'Flèche au seuil : piste choisie', 'Flèche au seuil : autre piste'], 'the title then one line per mark, in the order of the table', what=str(grp))
+    c.eq([k for _, k in grp[1:6]], [True] * 5, 'each sample a canvas painted by the painter of its mark', what=str(grp))
+    c.shot(f'K2117_legende_procedures_{c.width}.png')
+    # a view without the procedures nor the runways: no line of a mark not drawn
+    c.js("() => { window.__mpMap.jumpTo({ center: [0.5, 47.5], zoom: 9 }); return true }")
+    c.wait(1500)
+    g2 = c.js(_K2117_LEGEND)
+    c.eq([t for t, _ in g2 if t in ('SID · STAR · Approche', 'Tiretés : transition, guidage radar, direct', 'Approche interrompue', 'Flèche au seuil : piste choisie',
+                                    'Flèche au seuil : autre piste')], [], 'the marks out of the view: their lines gone', what=str(g2))
+
+
 @case('K2059', 'The « Cartes » section of the aerodrome card keeps the row of the VAC when the VAC has a second sheet (the plan under its map, `drawing: plan`, '
       'not calibrated): the pilot keeps the link that opens the VAC', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
       rule='The ergonomist, 19 Dec 2026 (on the capture of K2056): the section and the row of the VAC missing between the circuit line and « Procédures » — the '

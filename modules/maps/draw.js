@@ -96,7 +96,11 @@ import {
   paintRunwayBands
 } from './ground.js';
 import {
+  legendSync
+} from './sheet_view.js'; // la légende de la feuille : le groupe « Procédures » suit les marques de chaque dessin
+import {
   layout as procLayout,
+  procMarks,
   draw as drawProcs,
   drawLabels as drawProcLabels,
   runwayArrows,
@@ -828,6 +832,14 @@ function draw() {
     if (!strokes.has(w.icao)) strokes.set(w.icao, mission || pick ? [] : vfrStrokes(toC, w.icao));
     const at = p => Math.hypot(p.x - w.a.x, p.y - w.a.y) <= LANDS_PX;
     w.avoid = strokes.get(w.icao).filter(s => !at(s.a) && !at(s.b));
+  }
+  // la légende ne dit que ce qui est dessiné : les marques de procédures de CE dessin (le groupe « Procédures », sheet_view.js procLegend), réécrite si elles changent
+  const lgp = procMarks(procs, rwys, W, H),
+    lgk = [...lgp].sort().join();
+  if (lgk !== S.lgProcKey) {
+    S.lgProc = lgp;
+    S.lgProcKey = lgk;
+    legendSync();
   }
   S.rwNow =
     rwys; // les vecteurs de seuil de CE dessin (px de la vue) : leur place réservée avant les étiquettes des tracés VFR (circuits.js reserveTraceArrows)

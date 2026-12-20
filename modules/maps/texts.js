@@ -622,6 +622,18 @@ export const TX = {
     'Verfahrensbeschränkungen: Pfeil nach oben = mindestens, nach unten = höchstens, Punkt = genau, Balken = zwischen zwei Höhen',
     'Restricciones de los procedimientos: flecha arriba = como mínimo, abajo = como máximo, punto = exactamente, barra = entre dos altitudes'
   ],
+  // le groupe « Procédures » de la légende (l'ergonome, 20 déc. 2026, table validée) : le titre est gToProcs, le trait plein dit chFam (SID · STAR · Approche),
+  // l'approche interrompue procMissed (sa majuscule posée par la légende) ; trois lignes à elles, « guidage radar » repris de CR, « direct » de « Direct vers… »
+  lgProcDash: ['Tiretés : transition, guidage radar, direct', 'Dashes: transition, radar vectoring, direct',
+    'Gestrichelt: Übergang, Radarführung, direkt',
+    'Discontinuas: transición, guiado radar, directo'
+  ],
+  lgRwChosen: ['Flèche au seuil : piste choisie', 'Threshold arrow: chosen runway', 'Pfeil an der Schwelle: gewählte Piste',
+    'Flecha en el umbral: pista elegida'
+  ],
+  lgRwOther: ['Flèche au seuil : autre piste', 'Threshold arrow: other runway', 'Pfeil an der Schwelle: andere Piste',
+    'Flecha en el umbral: otra pista'
+  ],
   // procédures choisies (V3_SPECIFICATION § 10.20) : état de la source ajouté au libellé du tracé, carte du terrain
   procDoubt: ['à vérifier', 'to be checked', 'zu prüfen', 'por verificar'],
   // l'approche interrompue (le seul mot, partout : SOG-0569), écrite sur son tracé quand la carte est assez proche (avec les noms de points)
