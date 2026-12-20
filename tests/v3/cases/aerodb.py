@@ -34855,6 +34855,26 @@ def k2167(c):
             c.ok(out.get('late', ('?', 0))[0] == 'taken', out.get('late'), 'a thread that waits long enough takes it when the owner lets go', what='taken')
             c.eq(CL.depth(), 0, 'nothing is held at the end', what='end')
             c.eq(sorted(CL.REASONS), ['busy', 'disk'], 'the refusals are a closed list', what='reasons')
+            # an interruption (Ctrl-C) right after the lock is ours: the descriptor, its folder and the depth went together, so everything is given back and the next hold is not blocked by our own descriptor
+            class Interrupting(dict):
+                def update(self, *a, **k):
+                    super().update(*a, **k)
+                    raise KeyboardInterrupt
+            real_held = CL._HELD
+            CL._HELD = Interrupting(real_held)
+            try:
+                try:
+                    with CL.hold(td):
+                        pass
+                except KeyboardInterrupt:
+                    pass
+            finally:
+                CL._HELD = real_held
+            c.eq((CL.depth(), CL._HELD['fd'], CL._HELD['depth']), (0, None, 0), 'interrupted right after the lock was taken: everything is given back', what='interrupted')
+            t = time.monotonic()
+            with CL.hold(td, wait=1):
+                pass
+            c.ok(time.monotonic() - t < 0.5, round(time.monotonic() - t, 2), 'and the next hold takes it at once (our own descriptor does not block it)', what='next')
     finally:
         CL._try_system = real
 

@@ -144,6 +144,7 @@ class hold:
         end = time.monotonic() + self.wait
         if not _RLOCK.acquire(timeout=max(0.0, self.wait)):
             raise LockRefused('busy')
+        before = _HELD['depth']
         try:
             key = os.path.normcase(os.path.realpath(self.data))
             if _HELD['depth'] == 0:
@@ -156,13 +157,18 @@ class hold:
                 except BaseException:
                     os.close(fd)
                     raise
-                _HELD.update(fd=fd, path=key)
+                _HELD.update(fd=fd, path=key, depth=1)      # ONE statement: the descriptor, its folder and the depth go together (an interruption never leaves a locked descriptor without a depth)
             elif _HELD['path'] != key:
                 raise LockRefused('disk')       # a second folder inside the section of the first: nothing here does that
-            _HELD['depth'] += 1
+            else:
+                _HELD['depth'] += 1
             self.taken = True
         except BaseException:
-            _RLOCK.release()
+            if _HELD['depth'] > before:         # interrupted after the lock was ours (the depth went up): give it back as `__exit__` would
+                self.taken = True
+                self.__exit__()
+            else:
+                _RLOCK.release()
             raise
         return self
 
