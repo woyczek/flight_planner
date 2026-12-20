@@ -25,6 +25,8 @@ import aero_chart_local as L
 import aero_charts as A
 import aero_cycles
 import chart_cache
+import chart_commit
+import chart_lock
 import safe_json
 
 HOST = 'www.sia.aviation-civile.gouv.fr'
@@ -529,9 +531,13 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
         if s in paths and s in read:
             read[s] = {**read[s], 'auto': pages, 'circuitReading': L.epoch_of(pages) or 0}
     done = {s: read[s] for s in paths if s in read}
-    appended = not done or _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done), note)      # False: the pages were refused, the reads stay (below)
-    merged = {**man['read'], **read}      # the reads of older readers that this pass did not read again stay as they were, served and counted « stale »
-    written = L.write_manifest(data, {'schema': 1, 'tool': man['tool'] if older else tool, 'files': {**man['files'], **mine}, 'read': {s: merged[s] for s in sorted(merged)}, **({'stopped': True} if man.get('stopped') else {})}, note)
+    delta = {s: r for s, r in read.items() if man['read'].get(s) != r}      # what this pass READ or completed: the reads of older readers that it did not read again, and everything another writer wrote since the start, stay as they are in the file
+    try:
+        with chart_lock.hold(data):      # ONE lock for the chart file and the manifest (20 Dec 2026): both are written from the state of NOW, never from the copy taken at the start of a long reading
+            appended = not done or _append(data, [r for r in rows if r[0] in done], done, got, counts, now, sum(1 for r in mine if r not in man['files']), again & set(done), note)      # False: the pages were refused, the reads stay (below)
+            written = chart_commit.update_manifest(data, mine, delta, tool, note)
+    except chart_lock.LockRefused as e:      # `busy`: another writer holds it for more than ten seconds; nothing is written, the next pass reads again
+        return {'ok': False, 'reason': e.reason}
     if not written:      # the reads could not be kept: said (a disk error, or the third refusal of the file), never an « ok »
         return {'ok': False, 'reason': note['why'] or 'disk', **({'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if note['why'] == 'aside-full' else {})}
     if not appended:      # the reads are kept in the file of local sources (valid, read back); the chart file is left as it is; the next pass derives the pages again from them (`unlisted`)

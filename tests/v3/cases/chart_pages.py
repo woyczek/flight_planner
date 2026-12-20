@@ -11304,3 +11304,100 @@ def k2145(c):
         K._QUEUE['thread'] = None
         K._LAST.clear()
         d.close()
+
+
+@case('K2170', 'The writer of the clicks (`chart_keep.add`) writes the manifest of the local sources from the state of NOW, not from the copy taken when it started (20 Dec 2026, the single writer, first step; Sécurisation: « la carte lue pendant la passe générale est effacée à la fin »): '
+      'a record that ANOTHER writer put in the manifest while a long reading was running is still there when the reading ends, with the reads and the files of the reading itself added; a record it does not bring is never erased; the lock is the one of the charts (`chart_lock`): a second process that holds it makes the write `busy` and nothing is written', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (20 Dec 2026): one writer, the state of now, no « last to write wins » without saying so; invented charts and readers, the other writer is played inside the reader of the case (the long reading)")
+def k2170(c):
+    _mod()
+    import chart_keep as K
+    L = _local()
+    d = Data()
+    other = 'b' * 64
+    cal_box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    for root, cycle, name in (('vac', '2026-11-26', 'AD-2.LFZZ.pdf'),):
+        folder = Path(d.root) / 'local' / root / cycle
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(b'%PDF-1.4 invented ' + name.encode())
+
+    def reader(originals, cancelled):
+        # the long reading: ANOTHER writer (a click on another chart, the checkpoint of a pass) puts its record in the manifest meanwhile
+        man = L.read_manifest(d.root)
+        man['files']['eaip/2026-11-26/AD_2_LFXA_VAC.pdf'] = {'sha256': other, 'size': 9, 'mtime': 1}
+        man['read'][other] = {'pages': 1, 'boxes': {}, 'native': {}}
+        c.ok(L.write_manifest(d.root, man), 'the other writer wrote', 'premise', what='other writes')
+        return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): cal_box for s in originals}, 'counts': []}
+
+    try:
+        K._WANT.clear()
+        got = K.add(d.root, reader, lambda vacs, cancelled: ({}, []), again=True)
+        c.eq((got.get('ok'), got.get('added')), (True, 1), 'the reading of the chart succeeded', what='add')
+        man = L.read_manifest(d.root)
+        c.ok(other in man['read'] and 'eaip/2026-11-26/AD_2_LFXA_VAC.pdf' in man['files'], sorted(man['files']), 'the record of the other writer is STILL THERE after the reading (red before: erased by the copy of the start)', what='kept')
+        mine = [s for s in man['read'] if s != other]
+        c.eq((len(mine), 'vac/2026-11-26/AD-2.LFZZ.pdf' in man['files']), (1, True), 'and the chart that this reading made is there too, with its file', what='mine')
+    finally:
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        d.close()
+
+
+@case('K2171', '`chart_commit.update_manifest` brings files and reads to the manifest AS IT IS NOW, under the lock of the charts: a key it brings replaces the same key, a key it does not bring stays, the `stopped` mark stays, the print of the file stays when the file holds reads of older readers; '
+      'held by ANOTHER PROCESS the write is `busy` after its wait and the file is not touched', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the single writer (20 Dec 2026): apply the apport to the current state; busy = nothing written; the manifest functions of aero_chart_local are called as they are")
+def k2171(c):
+    _mod()
+    import chart_commit as CC
+    import chart_lock as CL
+    L = _local()
+    import subprocess
+    import sys
+    import threading
+    d = Data()
+    tp = L.tool_print()
+    old_tp = '0' * 64
+    f1, f2, f3 = 'eaip/2026-11-26/AD_2_LFXA_VAC.pdf', 'eaip/2026-11-26/AD_2_LFXB_VAC.pdf', 'eaip/2026-11-26/AD_2_LFXC_VAC.pdf'
+    s1, s2, s3 = 'a' * 64, 'b' * 64, 'c' * 64
+    rec = lambda n: {'pages': n, 'boxes': {}, 'native': {}}
+    fil = lambda s: {'sha256': s, 'size': 7, 'mtime': 2}
+    try:
+        L.write_manifest(d.root, {'schema': 1, 'tool': old_tp, 'files': {f1: fil(s1), f2: fil(s2)}, 'read': {s1: rec(1), s2: rec(1)}, 'stopped': True})
+        note = {}
+        c.ok(CC.update_manifest(d.root, {f3: fil(s3)}, {s3: rec(3), s1: rec(2)}, tp, note), note, 'brought', what='written')
+        man = L.read_manifest(d.root)
+        c.eq((sorted(man['files']), sorted(man['read'])), (sorted([f1, f2, f3]), sorted([s1, s2, s3])), 'the key that is brought is added, the keys that are not brought stay', what='keys')
+        c.eq((man['read'][s1]['pages'], man['read'][s2]['pages'], man['read'][s3]['pages']), (2, 1, 3), 'a key that is brought REPLACES the same key, the others are as they were', what='replace')
+        c.eq((man.get('stopped'), man['tool']), (True, old_tp), 'the `stopped` mark and the print of the file (older readers) stay', what='marks')
+        L.write_manifest(d.root, {'schema': 1, 'tool': old_tp, 'files': {f1: fil(s1)}, 'read': {}})
+        CC.update_manifest(d.root, {}, {s1: rec(1)}, tp, {})
+        c.eq(L.read_manifest(d.root)['tool'], tp, 'a file with no read of older readers takes the print of the writer', what='print')
+        # held by another process: busy, nothing written
+        before = (Path(d.root) / 'local' / 'charts' / 'local-sources.json').read_bytes()
+        child = ('import sys, time\nsys.path.insert(0, sys.argv[1])\nimport chart_lock as CL\n'
+                 'with CL.hold(sys.argv[2]):\n    print("held", flush=True)\n    time.sleep(120)\n')
+        p = subprocess.Popen([sys.executable, '-I', '-c', child, str(ROOT / 'tools'), d.root], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            line = []
+            r = threading.Thread(target=lambda: line.append(p.stdout.readline()), daemon=True)
+            r.start()
+            r.join(30)
+            c.eq([x.strip() for x in line[:1]], [b'held'], 'the other process holds the lock', what='held')
+            note = {}
+            real = CL.LOCK_WAIT_S
+            CL.LOCK_WAIT_S = 0.3
+            try:
+                done = CC.update_manifest(d.root, {f3: fil(s3)}, {s3: rec(3)}, tp, note)
+            finally:
+                CL.LOCK_WAIT_S = real
+            c.eq((done, note.get('why')), (False, 'busy'), 'held by another process: `busy`', what='busy')
+            c.eq((Path(d.root) / 'local' / 'charts' / 'local-sources.json').read_bytes(), before, 'and the file is not touched', what='untouched')
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(30)
+            for x in (p.stdout, p.stderr):
+                x.close()
+    finally:
+        d.close()

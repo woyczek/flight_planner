@@ -4683,3 +4683,24 @@ def k2099(c):
     ours = lambda files: [r for r in pd.check_package(files, tracked) if 'chart_flight' in r or 'aero_charts' in r]
     c.eq(ours({**src, 'tools/chart_flight.py': b'X = 1\n'}), [], 'with the module, a package of aero_charts.py has no « hors liste » and no « import absent »', what='complete')
     c.eq(sorted(r.split(' → ')[-1] for r in ours(src) if r.startswith('import absent')), ['tools/chart_flight.py'], 'aero_charts.py shipped without it is refused « import absent »', what='refused')
+
+
+@case('K2172', "the delivery list carries tools/chart_lock.py and tools/chart_commit.py (tools/publish_dist.py, TOOLS), the two modules tools/chart_keep.py imports for the single writer of the charts: a package that holds chart_keep.py without them is refused « import absent », with them it is complete",
+      'K', static=True, tags=('delivery', 'aerodb'),
+      rule="AeroDB (20 Dec 2026, the single writer): same hole as chart_flight.py (K2099, I107, K2049); BUGS gave the word to add the two files in the commit that creates each")
+def k2172(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        pd = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    mods = ('chart_lock', 'chart_commit')
+    for m in mods:
+        c.ok(pd.listed(f'tools/{m}.py', pd.named_tools()), '', f'tools/{m}.py is in the delivery list')
+    tracked = pd.named_tools() | {f'tools/{m}.py' for m in mods} | {'tools/chart_keep.py'}
+    src = {'tools/chart_keep.py': b'import chart_lock\nimport chart_commit\n'}
+    ours = lambda files: [r for r in pd.check_package(files, tracked) if 'chart_' in r]
+    full = {**src, **{f'tools/{m}.py': b'X = 1\n' for m in mods}}
+    c.eq(ours(full), [], 'with the two modules, a package of chart_keep.py has no « hors liste » and no « import absent »', what='complete')
+    c.eq(sorted(r.split(' → ')[-1] for r in ours(src) if r.startswith('import absent')), ['tools/chart_commit.py', 'tools/chart_lock.py'], 'chart_keep.py shipped without them is refused « import absent »', what='refused')
