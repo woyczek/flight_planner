@@ -1562,7 +1562,7 @@ export const TX = {
   circuitTextFold: ['Texte publié', 'Published text', 'Veröffentlichter Text', 'Texto publicado'],
   circuitTextPage: ['page {p}, amendement {a}', 'page {p}, amendment {a}', 'Seite {p}, Änderung {a}', 'página {p}, enmienda {a}'],
   // SOG-0889 (a) : les tracés relus de l'auteur sur la VAC de ce poste (AeroDB, vacTraces) : la source est dite sur la ligne
-  circuitReadHand: ['Tour de piste : main {h} (tracé relu sur la VAC)', 'Traffic circuit: {h}-hand (track reviewed on the VAC)',
+  circuitReadHand: ['Tour de piste\u202f: main {h} (tracé relu sur la VAC)', 'Traffic circuit: {h}-hand (track reviewed on the VAC)',
     'Platzrunde: {h} (auf der VAC geprüfter Verlauf)', 'Circuito de tránsito: mano {h} (trazado revisado en la VAC)'
   ],
   circuitReadNoHand: ['Tour de piste tracé (relu sur la VAC) : main non lue, consultez la VAC',
@@ -1571,12 +1571,30 @@ export const TX = {
     'Circuito de tránsito trazado (revisado en la VAC): mano no leída, consulte la VAC'
   ],
   // les tracés TROUVÉS par le lecteur (l'ergonome, 19 déc. 2026) : le modèle de la ligne d'un tracé relu, « lu » au lieu de « relu » ; sans main lue, pas de « main non lue »
-  circuitFoundHand: ['Tour de piste : main {h} (tracé lu sur la VAC)', 'Traffic circuit: {h}-hand (track read on the VAC)',
+  circuitFoundHand: ['Tour de piste\u202f: main {h} (tracé lu sur la VAC)', 'Traffic circuit: {h}-hand (track read on the VAC)',
     'Platzrunde: {h} (auf der VAC gelesener Verlauf)', 'Circuito de tránsito: mano {h} (trazado leído en la VAC)'
   ],
   circuitFoundNoHand: ['Tour de piste tracé (lu sur la VAC)', 'Traffic circuit drawn (read on the VAC)',
     'Platzrunde eingezeichnet (auf der VAC gelesen)',
     'Circuito de tránsito trazado (leído en la VAC)'
+  ],
+  // the ergonomist, 20 Dec 2026 (F): an itinerary the reader found is said as one, with the « lu » of a found circuit (the words of a reviewed one otherwise);
+  // the lines with nothing of their own are written once per sort, the number before them when there are several (plural.js)
+  circuitFoundNoHandN: ['{n} tours de piste tracés (lus sur la VAC)', '{n} traffic circuits drawn (read on the VAC)',
+    '{n} Platzrunden eingezeichnet (auf der VAC gelesen)', '{n} circuitos de tránsito trazados (leídos en la VAC)'
+  ],
+  circuitFoundRoute: ['Itinéraire VFR tracé (lu sur la VAC)', 'VFR route drawn (read on the VAC)',
+    'VFR-Strecke eingezeichnet (auf der VAC gelesen)',
+    'Ruta VFR trazada (leída en la VAC)'
+  ],
+  circuitFoundRouteN: ['{n} itinéraires VFR tracés (lus sur la VAC)', '{n} VFR routes drawn (read on the VAC)',
+    '{n} VFR-Strecken eingezeichnet (auf der VAC gelesen)', '{n} rutas VFR trazadas (leídas en la VAC)'
+  ],
+  circuitFoundHeli: ['Itinéraire hélicoptère tracé (lu sur la VAC)', 'Helicopter route drawn (read on the VAC)',
+    'Hubschrauberstrecke eingezeichnet (auf der VAC gelesen)', 'Ruta de helicópteros trazada (leída en la VAC)'
+  ],
+  circuitFoundHeliN: ['{n} itinéraires hélicoptère tracés (lus sur la VAC)', '{n} helicopter routes drawn (read on the VAC)',
+    '{n} Hubschrauberstrecken eingezeichnet (auf der VAC gelesen)', '{n} rutas de helicópteros trazadas (leídas en la VAC)'
   ],
   // une fois par terrain, quand un tour est montré sans aucune cote connue ; « Consultez la VAC » en lien (circuitVacCheck, la fin exacte)
   circuitAltUnread: ['Altitude du tour de piste non lue. Consultez la VAC.', 'Traffic circuit altitude not read. Check the VAC.',

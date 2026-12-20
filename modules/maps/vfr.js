@@ -780,7 +780,10 @@ export function vfrTags(ctx, toC, pl) {
   S.trkLab = [];
   // les flèches d'abord (mains, pointes des tracés) : leurs boîtes réservées, une étiquette leur cède (l'ergonome, 20 déc. 2026)
   S.trkArrows = [...vfrShown()].flatMap(icao => reserveTraceArrows(ctx, toC, icao, pl)); // gardées pour le cas K2115
-  for (const icao of vfrShown()) askTraceLabels(ctx, toC, icao, pl);
+  for (const icao of vfrShown()) {
+    const ad = adPos(icao); // the aerodrome: a label is measured from its runway, else from it (circuits.js traceAxis)
+    askTraceLabels(ctx, toC, icao, pl, ad ? toC(ad.lat, ad.lon) : null);
+  }
   for (const icao of vfrShown()) {
     const v = vfrOf(icao),
       tone = vacTone(icao, v, true),

@@ -20337,9 +20337,9 @@ def k2113(c):
     c.eq(sorted(w for w in p['words'] if w not in ('05', '23')), sorted(['arrivée · 1100 ft (1000)', '(500 ft)', 'départ']),
          'ONE tag per track, role · cote, an absent element silent: both values, the height alone, the role alone (red before: « arrivée », nothing, « départ »)', what='tags')
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
-    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · altitude 1100 ft · hauteur 1000 ft'],
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · altitude 1100 ft · hauteur 1000 ft · arrivée'],
                  ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante'],
-                 ['found', 'Tour de piste tracé (lu sur la VAC)']],
+                 ['found', 'Tour de piste tracé (lu sur la VAC) · départ']],
          'one line per found track, the model of a reviewed track with « lu »; each track of runway 23 keeps ITS cote; a cote is known: no « non lue » line', what='card')
     # no cote read on any track, the hands of the VAC shown: the line « non lue » once for the aerodrome (two tracks, two runways: still once)
     _k1924(c, {'found': {'state': 'ok', 'traces': [dict(_K2113_T1, altitudeFt=None, heightFt=None), dict(_K2113_T2, runways=['05'], heightFt=None)]},
@@ -20376,15 +20376,15 @@ def k2118(c):
     c.eq(sorted(w for w in p['words'] if w not in ('05', '23')), sorted(['arrivée', '(500 ft)', 'départ']),
          'no impossible cote on the Map: the role alone (red before: « arrivée · 79 ft (7700) », « départ · 2000 ft (1000) »)', what='tags')
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
-    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · Consultez la VAC.'],
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · arrivée · Consultez la VAC.'],
                  ['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante'],
-                 ['found', 'Tour de piste tracé (lu sur la VAC)']],
+                 ['found', 'Tour de piste tracé (lu sur la VAC) · départ']],
          'no impossible cote in the card; the first line with one ends with « Consultez la VAC. », once for the aerodrome (red before: « altitude 79 ft · hauteur '
          '7700 ft », « altitude 2000 ft · hauteur 1000 ft »)', what='card')
     # the impossible cote the only one read: it was read, so never « non lue »; « Consultez la VAC. » said once
     _k1924(c, {'found': {'state': 'ok', 'traces': [_K2118_T1]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
     lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
-    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · Consultez la VAC.']],
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · arrivée · Consultez la VAC.']],
          'the only cote read is impossible: its line says « Consultez la VAC. », no line « non lue » (red before: the cote said)', what='alone')
     c.check_errors()
 
@@ -20515,21 +20515,23 @@ _BENCH_HROUTE = [[-0.620, 46.360], [-0.650, 46.372], [-0.684, 46.380]]
 # right-hand circuit of 23R, north-west of the pair: on a VAC it is also the left-hand circuit of 05L, ONE drawing (the ergonomist, G: two tracks of one page
 # within a stroke's width are not a real case)
 _BENCH_C23R = _bench_loop('23R', '05L', -1.0)
+# the phases as the reader gives them (the ergonomist, 20 Dec 2026): « arrival » only where the word is READ on the chart (one itinerary, R1), the departure
+# by its purple ink (D1); every other track: unknown
 _BENCH_TRACKS = [
-    _bench_trk('C1', 1, _BENCH_C23R, 'circuit', 'arrival', ['powered-aircraft'], runways=['23R'], hand='MD', altitudeFt=1100, heightFt=1000),
-    _bench_trk('C3', 1, _bench_loop('05R', '23L', -1.2), 'circuit', 'arrival', ['powered-aircraft'], runways=['05R'], hand='MD', altitudeFt=1100, heightFt=1000),
-    # the ULM circuit of 32: runway 14 keeps the hand of its VAC line without a circuit (a hand arrow alone, the tight view on a threshold)
-    _bench_trk('C4', 1, _bench_loop('32', '14', -0.9), 'circuit', 'arrival', ['ulm'], runways=['32'], hand='MD', altitudeFt=800, heightFt=700),
+    _bench_trk('C1', 1, _BENCH_C23R, 'circuit', 'unknown', ['powered-aircraft'], runways=['23R'], hand='MD', altitudeFt=1100, heightFt=1000),
+    _bench_trk('C3', 1, _bench_loop('05R', '23L', -1.2), 'circuit', 'unknown', ['powered-aircraft'], runways=['05R'], hand='MD', altitudeFt=1100, heightFt=1000),
+    # the circuit of 32 (no ULM: the reader reads no such type): runway 14 keeps the hand of its VAC line without a circuit (a hand arrow alone, the tight view on a threshold)
+    _bench_trk('C4', 1, _bench_loop('32', '14', -0.9), 'circuit', 'unknown', ['powered-aircraft'], runways=['32'], hand='MD', altitudeFt=800, heightFt=700),
     _bench_trk('G1', 1, [[-0.770, 46.404], [-0.745, 46.404], [-0.745, 46.418], [-0.770, 46.418], [-0.770, 46.404]], 'circuit', 'unknown', ['glider']),
-    _bench_trk('H1', 1, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
+    _bench_trk('H1', 1, _BENCH_HELI, 'circuit', 'unknown', ['helicopter'], altitudeFt=700, heightFt=600),
     _bench_trk('R1', 1, [[-0.780, 46.440], [-0.745, 46.418], [-0.720, 46.405]], 'report_route', 'arrival', ['all'], closed=False),
-    _bench_trk('R2', 1, [[-0.680, 46.450], [-0.690, 46.425], [-0.700, 46.410]], 'report_route', 'arrival', ['all'], closed=False),
-    _bench_trk('R3', 1, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False),
+    _bench_trk('R2', 1, [[-0.680, 46.450], [-0.690, 46.425], [-0.700, 46.410]], 'report_route', 'unknown', ['all'], closed=False),
+    _bench_trk('R3', 1, _BENCH_HROUTE, 'helicopter_route', 'unknown', ['helicopter'], closed=False),
     _bench_trk('D1', 1, [[-0.7175, 46.3905], [-0.740, 46.375], [-0.780, 46.365]], 'report_route', 'departure', ['all'], closed=False, runways=['23R']),
 ]
 # the VACH carries the same helicopter tracks as the VAC: the bench by page (`twins`) shows them; AeroDB serves them once (K2183), the variant judged
-_BENCH_TWINS = [_bench_trk('H1', 2, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
-                _bench_trk('R3', 2, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False)]
+_BENCH_TWINS = [_bench_trk('H1', 2, _BENCH_HELI, 'circuit', 'unknown', ['helicopter'], altitudeFt=700, heightFt=600),
+                _bench_trk('R3', 2, _BENCH_HROUTE, 'helicopter_route', 'unknown', ['helicopter'], closed=False)]
 _BENCH_SEQ = {'points': [{'code': 'NA', 'lat': 46.440, 'lon': -0.780, 'role': 'reporting_point'}, {'code': 'NB', 'lat': 46.450, 'lon': -0.680, 'role': 'reporting_point'},
                          {'code': 'NC', 'lat': 46.360, 'lon': -0.620, 'role': 'reporting_point'}],
               'routes': [{'codes': ['NA', 'NB'], 'pages': [1]},
@@ -20646,6 +20648,81 @@ def k2195(c):
     _bench_dense(c, docs=[['airline/map_profiles.json', {'by': 'maps', 'profiles': {'vfr': {'elements': {'navIls': True}}}}, 'document']])
     near = c.js(_K2194_AT, 12)
     c.eq([n for n in near['navs'] if n.split()[0] in ('ILS', 'DME')], ['DME XAI', 'ILS XAI'], 'the ILS and its DME, together')
+    c.check_errors()
+
+
+# B: where the label of a circuit stands — for each closed circuit, its label (the one nearest the circuit) is OUTSIDE it (its centre not within the circuit's
+# polygon: never stacked at the centre of the aerodrome) and ON its track (its box within 12 px of one of the circuit's branches)
+_K2197_SIDE = """async (circuits) => { const m = window.__mpMap, S = window.__mp.S, P = ([lo, la]) => m.project([lo, la]);
+  (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500));
+  const seg = (x, y, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a.x - t * dx, y - a.y - t * dy) };
+  return circuits.map(([text, pts]) => { const q = pts.map(P), inside = (x, y) => { let k = false;
+      for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i].y > y) !== (q[j].y > y) && x < (q[j].x - q[i].x) * (y - q[i].y) / (q[j].y - q[i].y) + q[i].x) k = !k;
+      return k };
+    const near = l => { const c = [[l.r.x0, l.r.y0], [l.r.x1, l.r.y0], [l.r.x0, l.r.y1], [l.r.x1, l.r.y1], [(l.r.x0 + l.r.x1) / 2, (l.r.y0 + l.r.y1) / 2]];
+      return Math.min(...c.flatMap(([x, y]) => q.slice(1).map((b, i) => seg(x, y, q[i], b)))) };
+    const l = (S.trkLab || []).filter(x => x.text === text).sort((u, v) => near(u) - near(v))[0];
+    return l ? [!inside((l.r.x0 + l.r.x1) / 2, (l.r.y0 + l.r.y1) / 2), near(l) <= 12] : null }) }"""
+
+
+@case('K2197', 'A, B, F on the dense bench (the ergonomist, 20 Dec 2026): the label of a circuit stands on ITS downwind, outside (never stacked at the centre); '
+      'the card writes what the reader READ and nothing more — the role only when read (« · arrivée » on R1, « · départ » on D1, nothing on a phase unknown), '
+      'an itinerary said as one (« Itinéraire VFR tracé (lu sur la VAC) », « Itinéraire hélicoptère tracé (lu sur la VAC) »), the lines that say exactly the same '
+      'thing written once with their number (the VAC and VACH twins, before AeroDB serves them once: « 2 itinéraires hélicoptère tracés (lus sur la VAC) »)',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026: (A, corrected) « l\'étiquette = [rôle LU ·] [type ·] cote ; on écrit ce que le lecteur a lu, jamais plus » ; (B) « au '
+           'milieu de la vent arrière, côté extérieur ; sinon la branche suivante ; sinon silence » ; (F) « une ligne dit ce qui la distingue ; même sorte, même '
+           'piste, même cote, même rôle lu, même type : une seule ligne, le nombre devant ». Invented aerodrome and answers')
+def k2197(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, twins=True)
+    lines = [x[1] for x in c.js(_D418_LINES) if x[0] == 'found']
+    c.eq(lines, ['Tour de piste : main droite (tracé lu sur la VAC) · piste 23R · altitude 1100 ft · hauteur 1000 ft',
+                 'Tour de piste : main droite (tracé lu sur la VAC) · piste 05R · altitude 1100 ft · hauteur 1000 ft',
+                 'Tour de piste : main droite (tracé lu sur la VAC) · piste 32 · altitude 800 ft · hauteur 700 ft',
+                 'Tour de piste tracé (lu sur la VAC) · planeur',
+                 '2 tours de piste tracés (lus sur la VAC) · altitude 700 ft · hauteur 600 ft · voilure tournante',
+                 'Itinéraire VFR tracé (lu sur la VAC) · arrivée',
+                 'Itinéraire VFR tracé (lu sur la VAC)',
+                 '2 itinéraires hélicoptère tracés (lus sur la VAC)',
+                 'Itinéraire VFR tracé (lu sur la VAC) · piste 23R · départ'],
+         'the card: the role only when read, an itinerary said as one, twins written once with their number (red before: « Tour de piste tracé » for every '
+         'itinerary, each twin on its own line)', what='card')
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.70, 46.40], zoom: 12 }); return true }")
+    out = c.js(_K2197_SIDE, [['1100 ft (1000)', _BENCH_C23R], ['800 ft (700)', _bench_loop('32', '14', -0.9)]])
+    c.eq(out, [[True, True], [True, True]], 'the label of the circuits of 23R and 32: outside the circuit, on its track (red before: above or below the '
+         'longest branch, inside the circuit as often as outside)', what='side')
+    c.check_errors()
+
+
+# F amended (the ergonomist, 20 Dec 2026, the page attribute coming at AeroDB): a circuit read with its hand, runway and cote, and three bare pieces of the same line
+# (nothing read: no hand, runway, cote, role or type) — as the reader gives LFRN's page of the circuit
+_K2199_PIECE = lambda i, seg: {'id': f'LFXA:p1:P{i}', 'page': 1, 'sha256': _K1924_SHA, 'segments': [seg], 'runways': [], 'phase': 'unknown', 'aircraftTypes': ['all'],
+                               'aircraftScope': 'default-all', 'closed': None, 'altitudeFt': None, 'heightFt': None, 'nature': 'circuit'}
+
+
+@case('K2199', 'F amended (the ergonomist, 20 Dec 2026): the bare pieces of a circuit\'s line are no circuits — drawn as the circuit, without a label; on the card '
+      'they make no line of their own when another circuit line of the aerodrome says something read, and never « {n} tours de piste tracés »', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, through the relay: « les tracés nus de la famille du tour d\'un terrain font UNE ligne, au singulier … quel que soit leur '
+           'nombre ; si le terrain a déjà une ligne de tour qui porte quelque chose de lu, la ligne nue se tait » ; « attendu : une seule ligne de tour sur la fiche, '
+           'quatre tracés sur la Carte, une seule étiquette ». Invented aerodrome and answers')
+def k2199(c):
+    if c.lang != 'fr':
+        return
+    pieces = [_K2199_PIECE(i, seg) for i, seg in enumerate(([[-0.72, 46.38], [-0.70, 46.37]], [[-0.69, 46.37], [-0.67, 46.38]], [[-0.66, 46.39], [-0.66, 46.41]]), 1)]
+    _k1924(c, {'found': {'state': 'ok', 'traces': [dict(_K2113_T1, nature='circuit'), *pieces]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    p = c.js(_K2007_PAINT, 'LFXA')
+    lines = [x for x in c.js(_D418_LINES) if x[0] == 'found']
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · altitude 1100 ft · hauteur 1000 ft · arrivée']],
+         'one circuit line: the bare pieces say nothing beside the circuit read (red before: « 3 tours de piste tracés (lus sur la VAC) »)', what='card')
+    c.eq([len(p['found']), sorted(w for w in p['words'] if w not in ('05', '23'))], [4, ['arrivée · 1100 ft (1000)']],
+         'four tracks drawn, one label (the circuit read)', what='map')
+    # the bare pieces alone: ONE line in the singular, whatever their number
+    _k1924(c, {'found': {'state': 'ok', 'traces': pieces}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    c.eq([x[1] for x in c.js(_D418_LINES) if x[0] == 'found'], ['Tour de piste tracé (lu sur la VAC)'], 'the bare pieces alone: one line, singular', what='alone')
     c.check_errors()
 
 

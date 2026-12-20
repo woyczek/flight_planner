@@ -303,11 +303,17 @@ export function paint(ctx, toC, trace, {
   ctx.restore();
   return drawn;
 }
-/** L'étiquette d'un tracé de la Carte (l'ergonome, 20 déc. 2026 : « la cote doit se lire ») : ses places candidates, demandées à la passe de collision de la Carte
- *  (jamais une seconde passe) — au-dessus puis au-dessous du milieu de la branche la plus longue, puis à son tiers et à ses deux tiers, puis de même sur les deux
- *  branches suivantes. ctx mesure le texte (sa police posée ici). Rend { anchor, boxes } (rectangles en px avec cx, cy), ou null sans branche assez longue. */
 export const LABEL_FONT = '700 11px Arial,sans-serif';
-export function labelPlaces(ctx, toC, trace, text) {
+
+/** The places of the label of a track of the Map, asked of the Map's collision pass (never a second pass): on ITS track, at the middle of
+ *  the downwind leg — the branch parallel to the runway, the farthest from it — on the outer side, where the altitude of the circuit is
+ *  flown; no room: the middle of the next branch, then the thirds of the branches, still outside; none: the label is silent (the card says the cote). The ergonomist,
+ *  20 Dec 2026 (B): « jamais empilée au centre du terrain ». `axis`: { x, y, ux, uy } the runway's line in px (ux, uy null: the
+ *  direction of the longest branch, through the aerodrome), null: the longest branch itself. ctx measures the text (its font set here).
+ *  → { anchor, boxes } (rectangles in px with cx, cy, the preferred first), or null without a long enough branch. */
+const PARALLEL = .9; // |cos| of the angle between a branch and the runway: a branch within about 25° of it is parallel
+const LABEL_AIR = 6; // px between the stroke and the label
+export function labelPlaces(ctx, toC, trace, text, axis = null) {
   if (!ctx || !text || !Array.isArray(trace?.segments)) return null;
   const br = [];
   for (const sg of trace.segments) {
@@ -315,42 +321,63 @@ export function labelPlaces(ctx, toC, trace, text) {
     for (let i = 1; i < q.length; i++) {
       const len = Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y);
       if (len > MIN_BRANCH) br.push({
-        a: q[i - 1],
-        b: q[i],
+        ux: (q[i].x - q[i - 1].x) / len,
+        uy: (q[i].y - q[i - 1].y) / len,
+        mx: (q[i].x + q[i - 1].x) / 2,
+        my: (q[i].y + q[i - 1].y) / 2,
         len
       });
     }
   }
   if (!br.length) return null;
-  br.sort((u, v) => v.len - u.len);
+  const long = br.reduce((m, b) => b.len > m.len ? b : m),
+    ax = {
+      x: axis?.x ?? long.mx,
+      y: axis?.y ?? long.my,
+      ux: axis?.ux ?? long.ux,
+      uy: axis?.uy ?? long.uy
+    },
+    side = b => (b.mx - ax.x) * -ax.uy + (b.my - ax.y) * ax.ux, // signed distance of the middle of a branch from the axis
+    par = b => Math.abs(b.ux * ax.ux + b.uy * ax.uy) >= PARALLEL;
+
+  // the downwind first: the parallel branches, the farthest from the axis first; then the others, the farthest first
+  const order = [...br].sort((u, v) => (par(v) - par(u)) || Math.abs(side(v)) - Math.abs(side(u)));
   ctx.save();
   ctx.font = LABEL_FONT;
   const w = Math.ceil(ctx.measureText(text).width) + 6,
     h = 15;
   ctx.restore();
-  const boxes = [];
-  for (const {
-      a,
-      b
+  // the middle of each branch in that order, then its thirds (a branch partly off the screen or crossed): always outside — the normal of a
+  // branch turned away from the middle of the track (weighted by length), so that the upwind on the runway's axis and the crosswind, too,
+  // put their label outside the circuit, never inside it
+  const total = br.reduce((t, b) => t + b.len, 0),
+    gx = br.reduce((t, b) => t + b.mx * b.len, 0) / total,
+    gy = br.reduce((t, b) => t + b.my * b.len, 0) / total;
+  const at = (b, t) => {
+    let nx = -b.uy,
+      ny = b.ux;
+    if (nx * (b.mx - gx) + ny * (b.my - gy) < 0) {
+      nx = -nx;
+      ny = -ny;
     }
-    of br.slice(0, 3))
-    for (const t of [.5, 1 / 3, 2 / 3]) {
-      const x = a.x + (b.x - a.x) * t,
-        y = a.y + (b.y - a.y) * t;
-      for (const cy of [y - 11, y + 11]) boxes.push({
-        x0: x - w / 2,
-        x1: x + w / 2,
-        y0: cy - h / 2,
-        y1: cy + h / 2,
-        cx: x,
-        cy
-      });
-    }
-  const m = br[0];
+    const d = LABEL_AIR + (Math.abs(nx) * w + Math.abs(ny) * h) / 2,
+      cx = b.mx + b.ux * b.len * (t - .5) + nx * d,
+      cy = b.my + b.uy * b.len * (t - .5) + ny * d;
+    return {
+      x0: cx - w / 2,
+      x1: cx + w / 2,
+      y0: cy - h / 2,
+      y1: cy + h / 2,
+      cx,
+      cy
+    };
+  };
+  const first = order.slice(0, 6),
+    boxes = [...first.map(b => at(b, .5)), ...first.flatMap(b => [at(b, 1 / 3), at(b, 2 / 3)])];
   return {
     anchor: {
-      x: (m.a.x + m.b.x) / 2,
-      y: (m.a.y + m.b.y) / 2
+      x: order[0].mx,
+      y: order[0].my
     },
     boxes
   };
