@@ -571,14 +571,16 @@ def k1447(c):
         A.build(d.root)
         snap0 = tree(d.root)
         A._ANALYSIS.acquire()
+        wait, A.ANALYSIS_WAIT = A.ANALYSIS_WAIT, 0.05
         try:
             t0 = time.perf_counter()
             answers = (A.status(d.root), A.pages(d.root, 'EGAA'))
             waited = time.perf_counter() - t0
         finally:
+            A.ANALYSIS_WAIT = wait
             A._ANALYSIS.release()
         c.eq((answers, tree(d.root) == snap0), (({'ok': False, 'reason': 'busy'}, {'ok': False, 'reason': 'busy'}), True), 'while an analysis holds the lock, a reading is told « busy » and writes nothing', what='busy')
-        c.le(waited, 0.5, 'and it does not wait for the lock', what='no wait')
+        c.le(waited, 0.5, 'and it waits for the lock only up to its bound (K2140 : it waits its turn)', what='bounded wait')
         os.remove(os.path.join(d.root, *A.FOLDER, A.NAME))
         os.remove(os.path.join(d.root, *A.CATALOGUE))
         _tasks_catalogue(A, d, ['one'])
@@ -1750,9 +1752,11 @@ def k1509(c):
             for h in held:
                 h and A._ORIGINALS.release()
         A._ANALYSIS.acquire()
+        wait, A.ANALYSIS_WAIT = A.ANALYSIS_WAIT, 0.05
         try:
-            c.eq(get(S['ok'])[0], 'busy', 'the file of pages being read by another reader: « busy »', what='lock')
+            c.eq(get(S['ok'])[0], 'busy', 'the file of pages being read by another reader for longer than the bound: « busy »', what='lock')
         finally:
+            A.ANALYSIS_WAIT = wait
             A._ANALYSIS.release()
         c.eq((tree(d.root), _dirs(d.root)), (before, dirs), 'the tree of data/ is the same before and after (nothing written, no folder made)', what='tree')
         c.ok(set(A.ORIGINAL_CODES) == {'bad-sha', 'bad-page', 'unknown', 'not-on-disk', 'linked', 'too-large', 'not-pdf', 'hash-mismatch', 'busy'}, sorted(A.ORIGINAL_CODES),
@@ -3813,9 +3817,11 @@ def k1613(c):
         open(path, 'wb').write(good)
         c.eq(T.review_state(d.root)['ok'], True, 'the file as written is read again', what='restored')
         A._ANALYSIS.acquire()
+        wait, A.ANALYSIS_WAIT = A.ANALYSIS_WAIT, 0.05
         try:
             c.eq(T.review_state(d.root), {'ok': False, 'reason': 'busy'}, 'one analysis at a time: a reader that is told busy says busy, never zero', what='busy')
         finally:
+            A.ANALYSIS_WAIT = wait
             A._ANALYSIS.release()
         from regen import base_charts as BC
         c.eq([BC.check_read({'action': 'review'}), BC.check_read({'action': 'review', 'icao': 'LFAA'}), BC.check_read({'action': 'review', 'x': 1})], [{'action': 'review'}, None, None],
@@ -11029,3 +11035,149 @@ def k2033(c):
     c.eq((o['fast']['max'], o['slow']['max']), (4, 4), 'at most four questions at once (the four children of the pool), and they ARE asked together', what='parallel')
     c.eq((o['fast']['asked'], o['fast']['state'], o['fast']['seen']['pages']), ([str(i) for i in range(1, 9)], 'ok', 10), 'eight pages asked, in the order of the pages; the answer says the ten pages it saw', what='asked')
     c.eq((o['busy']['state'], o['busy']['ids']), ('busy', []), 'a page that the launcher keeps answering busy (asked again, one by one) makes the answer busy: never an ok without it (K2126)', what='busy')
+
+@case('K2140', 'Chart pages: a reader of the file of pages that meets another reader at work WAITS its turn (a bounded time, `ANALYSIS_WAIT`) and is told « busy » only beyond it: the Map asks the file several times at once (pages, tracks, circuits, found), each read takes about a tenth of a second under one lock, '
+      'and a refusal at once made the answer random; the lock held for a third of a second: the reading answers, never « busy »; held beyond the bound: « busy » after about the bound, nothing written', 'K',
+      tags=('chart-pages', 'aerodb'), static=True, rule='the ergonomist (19 Dec 2026, writer design § 13): single-flight first, a bounded wait, `busy` only beyond, the cause said on screen; invented values')
+def k2140(c):
+    import threading
+    import time
+    A = _mod()
+    d = Data()
+    saved = A.ANALYSIS_WAIT
+    try:
+        _tasks_catalogue(A, d, ['one'])
+        A.build(d.root)
+        snap = tree(d.root)
+        A.ANALYSIS_WAIT = 5.0
+        A._ANALYSIS.acquire()
+        threading.Timer(0.3, A._ANALYSIS.release).start()
+        t0 = time.perf_counter()
+        late = A.pages(d.root, 'EGAA')
+        waited = time.perf_counter() - t0
+        c.eq((late.get('ok'), late.get('present'), late.get('reason')), (True, True, None), 'the lock held for a third of a second: the reader waits and answers, it is not told « busy »', what='waits')
+        c.ok(0.2 <= waited <= 3.0, waited, 'waited', 'and it waited for that lock, no more than needed', what='time')
+        A.ANALYSIS_WAIT = 0.2
+        A._ANALYSIS.acquire()
+        try:
+            t0 = time.perf_counter()
+            answers = (A.status(d.root), A.pages(d.root, 'EGAA'))
+            waited = time.perf_counter() - t0
+        finally:
+            A._ANALYSIS.release()
+        c.eq(answers, ({'ok': False, 'reason': 'busy'}, {'ok': False, 'reason': 'busy'}), 'held beyond the bound: « busy », never zero and never a hang', what='busy')
+        c.ok(0.3 <= waited <= 2.0, waited, 'bounded', 'after about the bound (two readers, 0.2 s each), not before and not much later', what='bound')
+        c.eq(tree(d.root), snap, 'nothing is written by a reader that waited or that gave up', what='tree')
+    finally:
+        A.ANALYSIS_WAIT = saved
+        d.close()
+
+@case('K2141', 'Chart pages: three readers of the file of pages that ask at the same moment (the opening of a flight asks the departure, the arrival and the alternate together) get ONE analysis between them: none is told « busy », all three answer, the file is parsed once; a reader that comes after the end of the analysis reads the file again (nothing is kept) '
+      'and a file replaced between two readers is read again by the second (another modification time)', 'K',
+      tags=('chart-pages', 'aerodb'), static=True, rule='the ergonomist (19 Dec 2026, measured by Optimisation): a question that arrives during an analysis WAITS for it and shares its result; `busy` only beyond the bound; invented values')
+def k2141(c):
+    import threading
+    import time
+    A = _mod()
+    d = Data()
+    real = A.parse
+    count = []
+
+    def slow(raw, cancelled=None):
+        count.append(1)
+        time.sleep(0.15)
+        return real(raw, cancelled)
+    try:
+        _tasks_catalogue(A, d, ['one'])
+        A.build(d.root)
+        A.parse = slow
+        out = [None] * 3
+        gate = threading.Barrier(3)
+
+        def ask(i):
+            gate.wait()
+            out[i] = A.pages(d.root, 'EGAA')
+        ths = [threading.Thread(target=ask, args=(i,)) for i in range(3)]
+        [t.start() for t in ths]
+        [t.join() for t in ths]
+        c.eq([(o.get('ok'), o.get('present'), o.get('reason')) for o in out], [(True, True, None)] * 3, 'three readers at once: all three answer, none is told « busy »', what='three')
+        c.eq(len(count), 1, 'and the file was parsed once between them', what='one analysis')
+        c.ok(out[0] == out[1] == out[2], out, 'same', 'the same answer for the three', what='same')
+        A.pages(d.root, 'EGAA')
+        c.eq(len(count), 2, 'a reader that comes after the end of the analysis reads the file again (nothing is kept)', what='no memory')
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        old = os.stat(path)
+        threading.Timer(0.05, lambda: os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 10 ** 9))).start()
+        n0 = len(count)
+        first = threading.Thread(target=lambda: A.pages(d.root, 'EGAA'))
+        first.start()
+        time.sleep(0.1)
+        A.pages(d.root, 'EGAA')
+        first.join()
+        c.eq(len(count) - n0, 2, 'a file that changed (its modification time) while a reader was at work is read again by the next one', what='changed')
+        c.eq(A._ANALYSIS.acquire(blocking=False), True, 'the lock is free at the end', what='free')
+        A._ANALYSIS.release()
+    finally:
+        A.parse = real
+        d.close()
+
+
+@case('K2142', 'Chart pages: what the readers of the file share (`chart_flight.Flight`): the result of the analysis that a reader WAITED for, only when it saw the same file; an analysis that fails is never shared (each waiting reader tries for itself); a lock that stays taken beyond the bound gives `BUSY` and reads nothing; '
+      'the result is dropped as soon as nobody waits for it (nothing is kept between two quiet readers)', 'K',
+      tags=('chart-pages', 'aerodb'), static=True, rule='the ergonomist (19 Dec 2026): single-flight, bounded wait, no memory; invented values')
+def k2142(c):
+    import threading
+    import time
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import chart_flight as F
+    lock = threading.Lock()
+    f = F.Flight()
+    calls = []
+
+    def analyse(v='r', slow=0.0, boom=False):
+        def run():
+            calls.append(v)
+            time.sleep(slow)
+            if boom:
+                raise ValueError('x')
+            return v
+        return run
+
+    def together(n, key, fn):
+        res, gate = [None] * n, threading.Barrier(n)
+
+        def go(i):
+            gate.wait()
+            try:
+                res[i] = f.run(lock, 2.0, key, fn)
+            except ValueError:
+                res[i] = 'raised'
+        ts = [threading.Thread(target=go, args=(i,)) for i in range(n)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        return res
+    c.eq((together(3, 'k', analyse('a', 0.1)), len(calls)), (['a'] * 3, 1), 'three at once, the same file: one analysis, three results', what='shared')
+    calls.clear()
+    c.eq((f.run(lock, 1.0, 'k', analyse('b')), f.run(lock, 1.0, 'k', analyse('c')), calls, f._done), ('b', 'c', ['b', 'c'], None), 'two quiet readers one after the other: two analyses, nothing kept', what='quiet')
+    calls.clear()
+    r = [None, None]
+    t = threading.Thread(target=lambda: r.__setitem__(0, f.run(lock, 2.0, 'k1', analyse('x', 0.15))))
+    t.start()
+    time.sleep(0.05)
+    r[1] = f.run(lock, 2.0, 'k2', analyse('y'))
+    t.join()
+    c.eq((r, calls), (['x', 'y'], ['x', 'y']), 'a reader that saw ANOTHER file (another key) when it arrived reads it itself', what='other key')
+    calls.clear()
+    c.eq((together(2, 'k', analyse('z', 0.1, True)), len(calls)), (['raised', 'raised'], 2), 'an analysis that fails is not shared: the waiting reader tries for itself (and meets its own failure)', what='failure')
+    lock.acquire()
+    try:
+        t0 = time.perf_counter()
+        r = f.run(lock, 0.2, 'k', analyse('never'))
+        waited = time.perf_counter() - t0
+    finally:
+        lock.release()
+    c.eq((r is F.Flight.BUSY, 'never' in calls), (True, False), 'the lock taken beyond the bound: BUSY, nothing read', what='busy')
+    c.ok(0.15 <= waited <= 2.0, waited, 'bounded', 'after about the bound', what='bound')
+    c.eq(lock.acquire(blocking=False), True, 'the lock is free at the end', what='free')
+    lock.release()
+

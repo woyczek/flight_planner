@@ -26,6 +26,7 @@ import tempfile
 import threading
 import time
 
+import chart_flight      # the readers that arrive during an analysis wait for it and take its result (K2140, K2141)
 import safe_json      # the common strict reader of the untrusted JSON files (K469: no guard of its own around a json.load in tools/)
 import aero_charts_plan as PLAN      # the second sheet of a VAC, the plan (SOG-0947)
 from aero_charts_plan import DRAWINGS, key_of, order_of      # noqa: F401  (read from here by the verdicts, the export and the queue)
@@ -95,6 +96,8 @@ BAD = re.compile('[\x00-\x1f\x7f-\x9f‎‏‪-‮⁦-⁩\ud800-\udfff]')      #
 REPARSE = 0x400                        # FILE_ATTRIBUTE_REPARSE_POINT (junctions included)
 
 _ANALYSIS = threading.Lock()           # one analysis at a time around the reading of the file
+ANALYSIS_WAIT = 1.5                      # seconds a reader waits for its turn: three times the longest analysis seen under load (0.2 to 0.5 s)
+FLIGHT = chart_flight.Flight()
 
 
 class Refused(ValueError):
@@ -1421,13 +1424,10 @@ def _load(data, cancelled=None):
         return None, None
     if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & REPARSE or st.st_size > MAX_FILE:
         raise Refused('too-large' if st.st_size > MAX_FILE else 'bad-file')
-    if not _ANALYSIS.acquire(blocking=False):          # one analysis at a time: a second reader does not wait behind a long one, it is told « busy »
+    doc = FLIGHT.run(_ANALYSIS, ANALYSIS_WAIT, (path, st.st_size, st.st_mtime_ns, getattr(st, 'st_ino', 0)), lambda: parse(_read_file(path, MAX_FILE), cancelled))
+    if doc is FLIGHT.BUSY:                             # one analysis at a time: a reader waits its turn (bounded), « busy » only beyond; one that waited takes the result
         raise Refused('busy')
-    try:
-        raw = _read_file(path, MAX_FILE)
-        return parse(raw, cancelled), st
-    finally:
-        _ANALYSIS.release()
+    return doc, st
 
 
 def _outdated(data, inputs):
