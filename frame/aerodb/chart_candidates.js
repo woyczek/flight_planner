@@ -120,15 +120,17 @@
     ICAO = /^[A-Z0-9]{4,5}$/;
 
   /** Un point de la page (espace utilisateur PDF, cadre 'bl') en [lon, lat] par les quatre coins du calage ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) : interpolation bilinéaire ; null hors de la terre. */
-  function geo(g, [x, y]) {
+  function geo(g, [x, y], reach) {
     const [x0, y0, x1, y1] = g.box,
       u = (x - x0) / (x1 - x0),
       v = (y - y0) / (y1 - y0),
+      eu = reach === undefined ? 0.05 : reach / Math.abs(x1 - x0),
+      ev = reach === undefined ? 0.05 : reach / Math.abs(y1 - y0),
       [a, b, c, d] = g.corners,
       at = i => (1 - u) * (1 - v) * a[i] + u * (1 - v) * b[i] + u * v * c[i] + (1 - u) * v * d[i],
       p = [Math.round(at(0) * 1e6) / 1e6, Math.round(at(1) * 1e6) / 1e6];
-    // hors du cadre du calage de plus de 5 % de sa boîte : le calage ne dit rien de ce point (une extrapolation lointaine poserait le tracé à des degrés du terrain)
-    return p.every(Number.isFinite) && u >= -0.05 && u <= 1.05 && v >= -0.05 && v <= 1.05 && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <=
+    // hors du cadre du calage de plus de `reach` points (par défaut 5 % de sa boîte) : le calage ne dit rien de ce point (une extrapolation lointaine poserait le tracé à des degrés du terrain)
+    return p.every(Number.isFinite) && u >= -eu && u <= 1 + eu && v >= -ev && v <= 1 + ev && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <=
       90 ? p : null;
   }
 
@@ -272,6 +274,29 @@
     return sv?.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter' ? 'helicopter_route' : 'report_route';
   };
 
+  // À QUEL DESSIN appartient un tracé d'une page qui porte l'encart d'un plan (`drawingBox`) : au plan ('plan'), à la page ('page') ou à aucun des deux avec certitude (null : non servi).
+  // Le dessin du plan se trace à SON échelle et déborde parfois de son cadre (un tour de piste monte au-dessus de l'encart) : un tracé appartient au plan quand il y est ENTIER ou qu'il le TRAVERSE
+  // (des sommets dedans et dehors d'un même trait). La raison du passage : sous l'encart la page est masquée, donc un trait de la PAGE ne traverse pas le cadre d'un seul tenant. Un trait
+  // entièrement dehors est à la page. Un tracé dont un trait est entièrement dedans et un autre entièrement dehors, sans trait qui traverse, n'est ni l'un ni l'autre avec certitude : null.
+  // Un tracé qui traverse emporte ses autres traits : ils sont du même dessin.
+  const drawingOf = (segments, box) => {
+    if (!box) return 'page';
+    const kinds = segments.map(s => {
+      const n = s.filter(([x, y]) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]).length;
+
+      return n === s.length ? 'in' : n ? 'cross' : 'out';
+    });
+
+    if (kinds.includes('cross')) return 'plan';
+
+    return kinds.includes('in') ? kinds.includes('out') ? null : 'plan' : 'page';
+  };
+
+  // Le débord toléré du calage d'un plan : UNE FOIS son plus petit côté, au-delà de chaque bord. Un calage linéaire posé sur la piste porte au-delà de ses appuis, l'erreur croît avec la distance ;
+  // au-delà d'un cadre entier d'extrapolation il ne garantit plus rien. La borne est le côté court, une fraction du cadre et non un nombre ajusté, et vaut pour tout plan.
+  // Établie sur un terrain ; la contre-épreuve se fait sur un second. (La page garde ses 5 % : un tracé de la page ne déborde pas de sa carte.)
+  const planReach = g => Math.min(Math.abs(g.box[2] - g.box[0]), Math.abs(g.box[3] - g.box[1]));
+
   /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]], + ce que le lecteur a lu (maps.16) : hand (UNE seule, sinon null), runways, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
    *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre, ou de plus de 5 % de la boîte du calage, est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
   async function found(job, api, icao) {
@@ -329,11 +354,16 @@
       if (res.state === 'refused') return res;
       if (res.state !== 'ok') continue;
       for (const t of res.traces) {
-        const box = plan?.drawingBox,
-          inPlan = box && t.segments.every(s => s.every(([x, y]) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3])),
+        const owner = drawingOf(t.segments, plan?.drawingBox),
+          inPlan = owner === 'plan',
           g = inPlan ? plan.georef : p.georef;
         seen.traces++;
-        if (inPlan && !placed(g)) {
+        if (owner === null) { // ni le plan ni la page avec certitude : jamais posé par les deux calages
+          seen.outside++;
+          continue;
+        }
+        if (inPlan && !placed(
+            g)) { // un plan sans calage ne sert pas ses tracés, ni par le plan ni par la page, ceux qui en débordent compris
           seen.unplaced++;
           if (!uncalibrated.some(u => u.sha256 === p.sha256 && u.page === p.page)) uncalibrated.push({
             sha256: p.sha256,
@@ -342,7 +372,7 @@
           });
           continue;
         }
-        const segments = placed(g) ? t.segments.map(s => s.map(pt => geo(g, pt))) : [
+        const segments = placed(g) ? t.segments.map(s => s.map(pt => geo(g, pt, inPlan ? planReach(g) : undefined))) : [
             [null]
           ],
           lost = segments.some(s => s.includes(null));

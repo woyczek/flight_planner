@@ -7840,7 +7840,7 @@ def k1917(c):
 
 
 @case('K1952', 'The tracks found on a VAC are placed by the calage of the PLAN SHEET when they stand inside the frame of the plan (SOG-0947 / SOG-0957): a page is served if its own calage OR the calage of its plan (the row `drawing: plan` of the same sha256 and page, '
-      'current, with corners and box) exists; a track goes through the calage of the page when ALL its points stand in it, else through the one of the plan when all its points stand in the plan frame, else it is `outside`; a track placed by a plan '
+      'current, with corners and box) exists; a track goes through the calage of the PLAN when it lies in the plan frame or CROSSES it (K2188: the drawing of a plan overflows its inset), else through the one of the page; a plan with no calage serves none of its tracks; a track placed by a plan '
       'carries `drawing: plan`, the others no such key; `seen` has six closed whole numbers, `plan` counting the tracks placed by a plan (they are in `traces`, never in `outside`); a plan with no calage places nothing; the verdict « tracks wrong » of the page holds for its plan', 'K',
       tags=('chart-pages',), static=True,
       rule='The user: « on doit voir le tracé TDP sans avoir besoin d\'afficher la carte VAC, c\'est un tracé obligatoire sur la carte principale » (18 Dec 2026); the ergonomist: even a plan calibrated by hand')
@@ -7867,13 +7867,13 @@ def k1952(c):
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     got = json.loads(run.stdout)
     ok = got['ok']
-    c.eq([(t['sha256'][0], t['id'], t.get('drawing')) for t in ok['traces']], [('a', 'map', None), ('a', 'tdp', 'plan'), ('b', 'tdp', 'plan'), ('c', 'map', None), ('e', 'map', None), ('e', 'tdp', 'plan'), ('e', 'both', None)],
+    c.eq([(t['sha256'][0], t['id'], t.get('drawing')) for t in ok['traces']], [('a', 'map', None), ('a', 'tdp', 'plan'), ('a', 'both', 'plan'), ('b', 'tdp', 'plan'), ('b', 'both', 'plan'), ('c', 'map', None), ('e', 'map', None), ('e', 'tdp', 'plan'), ('e', 'both', 'plan')],
          'page a (a calage of the page AND of its plan): the track of the map frame by the page, the track of the plan frame by the plan; page b (the page has NO calage, its plan has one): only the plan\'s track; page c (a plan with no calage): the page\'s track only, '
-         'the track of the plan frame is NOT placed; page e (the frame of the page covers the plan frame): a track ENTIRELY in the plan frame is placed by the plan, the one that leaves it by the page; a track with a point in each frame is placed by nobody where the page does not cover both', what='placed')
+         'the track of the plan frame is NOT placed; page e (the frame of the page covers the plan frame): a track ENTIRELY in the plan frame is placed by the plan, and so is the one that LEAVES it (it crosses the frame: the drawing of the plan overflows, K2188); the plan, not the page, places a track that crosses', what='placed')
     c.eq(sorted(ok['traces'][1]), ['drawing', 'id', 'nature', 'page', 'segments', 'sha256'], 'a track placed by the plan says so (`drawing: plan`); one placed by the page carries no such key', what='fields')
     c.eq(ok['traces'][1]['segments'], [[[1.11, 48.511111], [1.15, 48.588889]]], 'the corners of the PLAN calage: (10, 10) in a box 100 x 90 at the bottom of the page', what='coordinates')
-    c.eq(ok['seen'], {'pages': 5, 'calibrated': 4, 'judgedBad': 1, 'traces': 12, 'outside': 4, 'plan': 3, 'unplaced': 1}, 'seven closed whole numbers: the pages (5), those with a calage of the page or of the plan and not judged wrong (4), judged wrong (1), the tracks read (12), thrown (4: the track in both frames '
-         'three times, the track of the map of the page with no calage), the tracks placed by a plan (3, counted in `traces`, never in `outside`), the tracks of a plan frame whose plan has NO calage (1: `unplaced`, never `outside`)', what='seen')
+    c.eq(ok['seen'], {'pages': 5, 'calibrated': 4, 'judgedBad': 1, 'traces': 12, 'outside': 1, 'plan': 6, 'unplaced': 2}, 'seven closed whole numbers: the pages (5), those with a calage of the page or of the plan and not judged wrong (4), judged wrong (1), the tracks read (12), thrown (1: the track of the map of the page with no calage), '
+         'the tracks placed by a plan (6, counted in `traces`, never in `outside`: the ones in the frame and the ones that cross it), the tracks of a plan frame whose plan has NO calage (2, the one in the frame and the one that crosses it: `unplaced`, never `outside`)', what='seen')
     c.eq(ok['uncalibrated'], [{'sha256': s3, 'page': 1, 'drawing': 'plan'}], 'the sheet that holds the tracks that could not be placed is named (`uncalibrated`, the identity of the PLAN sheet, once): the screen says « plan not calibrated » for THAT sheet', what='uncalibrated')
     c.eq(got['asked'], ['a1', 'b1', 'c1', 'e1'], 'each page is asked ONCE for its tracks, whatever its sheets; the page judged wrong (and so its plan) is not asked', what='asked')
 
@@ -12198,3 +12198,51 @@ def k2185(c):
         K._LAST.clear()
         D.ROOT, D.position = saved, real_position
         d.close()
+
+
+@case('K2188', 'The drawing of the plan of an aerodrome overflows the frame of its inset, and the track goes with its DRAWING (the ergonomist, 20 Dec 2026, the circuits of a plan that climb above the inset: they were placed by the calage of the PAGE, at another scale, '
+      'kilometres from the aerodrome): on a page that carries the inset of a plan, a track that lies ENTIRELY in the frame of the plan, or that CROSSES it (vertices inside and outside of one stroke), is placed by the calage of the PLAN, '
+      'the one calage and never the two; a track entirely outside is placed by the calage of the page; a track that crosses beyond one smaller side of the frame outside every edge is not served (counted « outside »: the word that exists), '
+      'a track with one stroke entirely inside and another entirely outside and none that crosses is not served (neither drawing for sure); a crossing track takes its other strokes with it; '
+      'a plan with no calage serves none of its tracks, those that overflow it included, neither by the plan nor by the page (the circuit of an aerodrome whose plan is not calibrated), while a track of the page is still served by the page',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="The ergonomist, 20 Dec 2026: « un tracé qui traverse le cadre d'un plan, ou qui y est entier, est au plan ; sous l'encart la page est masquée ; la borne du débord est le plus petit côté du cadre ; un plan sans calage ne sert pas ses tracés, ni par le plan ni par la page »")
+def k2188(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const COS=Math.cos(48*Math.PI/180);"
+              # a calage of a box in points: `mpp` metres a point, its lower left corner at (lon0, lat0)
+              "const G=(box,lon0,lat0,mpp)=>{const w=box[2]-box[0],h=box[3]-box[1],dl=mpp*w/(111320*COS),dt=mpp*h/111320;"
+              "return {origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box,corners:[[lon0,lat0],[lon0+dl,lat0],[lon0+dl,lat0+dt],[lon0,lat0+dt]]}};"
+              "const at=(g,[x,y])=>{const [x0,y0,x1,y1]=g.box,u=(x-x0)/(x1-x0),v=(y-y0)/(y1-y0),[a,,c]=g.corners;"
+              "return [Math.round((a[0]+u*(c[0]-a[0]))*1e6)/1e6,Math.round((a[1]+v*(c[1]-a[1]))*1e6)/1e6]};"
+              "const PAGE=G([0,0,100,200],1,48,100),PLAN=G([10,10,60,50],1.5,48.5,20),BOX=[10,10,60,50];"
+              "const meta=o=>({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:false,altitudeFt:null,heightFt:null,...o});"
+              "const TR={"
+              "inside:[[[20,20],[30,25],[40,30]]],"
+              "cross:[[[20,20],[30,40],[35,70],[40,85]]],"                       # climbs 35 points above the frame, which is 40 high and 50 wide: within one smaller side (40)
+              "page:[[[70,100],[90,120]]],"
+              "far:[[[20,20],[30,40],[35,95]]],"                                   # 45 points above the frame: beyond the smaller side
+              "mixed:[[[20,20],[30,25]],[[70,100],[90,120]]],"                     # one stroke in, another out, none crossing
+              "carry:[[[20,20],[30,40],[35,60]],[[40,60],[50,70]]]};"                # a crossing stroke and a stroke outside: the same drawing
+              "const run=async plan=>{const base={sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC']};"
+              "const pages=[{...base,georef:PAGE},{...base,drawing:'plan',drawingBox:BOX,georef:plan}];"
+              "const job=async b=>({ok:true,state:'ok',traces:Object.entries(TR).map(([id,s])=>({id,segments:s,meta:meta({})})),trackWidthPt:1.5});"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages})},'LFZZ');"
+              "const by=t=>{const pts=TR[t.id].flat(),mine=t.segments.flat();"
+              "const is=g=>mine.length===pts.length&&mine.every((q,i)=>{const e=at(g,pts[i]);return q[0]===e[0]&&q[1]===e[1]});"
+              "return is(PLAN)?'plan':is(PAGE)?'page':'other'};"
+              "return {state:r.state,by:Object.fromEntries((r.traces||[]).map(t=>[t.id,by(t)])),outside:r.seen&&r.seen.outside,unplaced:r.seen&&r.seen.unplaced,uncal:r.uncalibrated&&r.uncalibrated.length}};"
+              "(async()=>{const o={};o.placed=await run(PLAN);o.bare=await run(null);process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    c.eq(got['placed']['by'], {'inside': 'plan', 'cross': 'plan', 'page': 'page', 'carry': 'plan'},
+         'the track that lies in the frame of the plan and the one that crosses it (up to one smaller side beyond an edge) are placed by the calage of the PLAN, the one entirely outside by the calage of the page, and the stroke that is outside goes with the stroke that crosses '
+         '(red before: the track that crosses was placed by the page); the track beyond the bound and the one with neither drawing for sure are not served', what='placed')
+    c.eq(got['placed']['outside'], 2, 'the two that are not served are counted « outside », the word that exists (« they leave the calibrated frame »)', what='outside')
+    c.eq((got['bare']['by'], got['bare']['unplaced'], got['bare']['uncal']), ({'page': 'page'}, 4, 1),
+         'a plan with no calage serves none of its tracks, neither by the plan nor by the page (red before: the one that crosses came out by the page); the track of the page is still served by the page; the page of the plan is listed once as « not calibrated »', what='no calage')
