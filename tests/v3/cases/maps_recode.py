@@ -15717,7 +15717,9 @@ def _d418(c, o):
           route === 'regen/job' && body.verb === 'circuits' ? { ok: true, state: 'done', result: o.xml || { ok: true, aerodromes: {} } } : { ok: false }) } };
       if (!o.real_vfr) A.vfrRoutes = async icao => icao === 'LFXA' ? o.compiled : null;   // real_vfr: the REAL vfrRoutes, reading sia/vfr/LFXA.json of the data (K2014)
       if (!o.real_relu) A.vacTraces = async icao => icao === 'LFXA' && o.relu ? o.relu : { state: 'none' };   // real_relu: the REAL vacTraces, through the test launcher (K2011)
-      if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? o.found : { state: 'none' };   // real_found: the REAL vacFound, through the test launcher (K2009)
+      // a track of the answer without `nature` is a circuit here (the benches were written when the Map drew every track found as a circuit, before R1): a bench that wants another
+      // nature, or none, says it (`nature: null` stays null); real_found: the REAL vacFound derives it from what the test launcher read (K2009, K2180)
+      if (!o.real_found) A.vacFound = async icao => icao === 'LFXA' && o.found ? (Array.isArray(o.found.traces) ? { ...o.found, traces: o.found.traces.map(t => ({ nature: 'circuit', ...t })) } : o.found) : { state: 'none' };
       window.__d425 = [];
       // D425: the real chart_pages.circuits (acceptCircuits revalidates) on the answer of the launcher; only the transport is replaced (the fake launcher of the
       // cases gives ONE job id to every base/charts read: the Map's « local » reads overwrite the « circuits » one)
@@ -21280,4 +21282,62 @@ def k2059(c):
     _d418(c, {'real_found': True, 'url': _K2051_URL, 'pages': pages, 'local': {'state': 'ok', 'vac': 3, 'aerodromes': {}, 'reading': False, 'unread': []}})
     got = c.js("() => [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.dataset.chartKind, li.querySelector('a.mp-fl-open')?.getAttribute('href')])")
     c.eq(got, [['VAC', _K2051_URL]], 'the row of the VAC and its link, the plan sheet beside its page', what='rows')
+    c.check_errors()
+
+
+# a track found, by what AeroDB SAYS it is (`nature`, R1): the strokes of drawCircuits for the answer `raw` with the boxes « Tours de piste VFR » and « Points de report VFR »
+# set to `circ` and `vrp` — [thick, thin] (2.4 px, 1.2 px), the trace drawn from the answer as the Map receives it (foundSanitize)
+_K2181_DRAW = """async ([raw, circ, vrp]) => { const C = await import('/modules/maps/circuits.js'), L = await import('/modules/maps/layers.js'), S = window.__mp.S, n = { thick: 0, thin: 0 };
+  L.setLayer('circ', circ); L.setLayer('vrp', vrp); await new Promise(r => setTimeout(r, 300));
+  S.found.set('LFXA', { ...S.found.get('LFXA'), ...C.foundSanitize(raw) });
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.thick++;
+    if (Math.abs(o.lineWidth - 1.2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
+  C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), 'LFXA', true);
+  return [n.thick > 0, n.thin > 0] }"""
+_K2181_SEG = [[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]
+
+
+def _k2181_raw(**k):
+    return {'state': 'ok', 'traces': [dict({'id': 'LFXA:p1:1', 'page': 1, 'sha256': _K1924_SHA, 'segments': [_K2181_SEG]}, **k)]}
+
+
+@case('K2181', 'The Map draws a track found by what AeroDB SAYS it is (`nature`, the ergonomist\'s rule R1, 20 Dec 2026): a `circuit` thick and under « Tours de piste VFR »; a '
+      '`report_route` and a `helicopter_route` thin and under « Points de report VFR », like the reviewed ones; a track whose nature is not told (absent, or outside the closed '
+      'list) never thick and never under the circuits box; a departure stays under the circuits box whatever its nature', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='The ergonomist, 20 Dec 2026 (the user\'s captures of LFRN and LFRS: every track found was drawn as a thick circuit, `kind: circuit` written by hand; « un tour de '
+           'piste seulement sur un signe positif, tout le reste est un itinéraire; nature inconnue: jamais épais »). Invented aerodrome and tracks')
+def k2181(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND})
+    draw = lambda raw, circ, vrp: c.js(_K2181_DRAW, [raw, circ, vrp])
+    circuit, route, heli, dep = (_k2181_raw(nature=n, **k) for n, k in (('circuit', {}), ('report_route', {}), ('helicopter_route', {}), ('report_route', {'phase': 'departure'})))
+    c.eq([draw(circuit, True, True), draw(circuit, True, False), draw(circuit, False, True), draw(circuit, False, False)],
+         [[True, False], [True, False], [False, False], [False, False]], 'a circuit: thick, drawn with its box and NOT with the box of the points (red before: every track found was a circuit)', what='circuit')
+    for raw, what in ((route, 'report_route'), (heli, 'helicopter_route')):
+        c.eq([draw(raw, True, True), draw(raw, True, False), draw(raw, False, True), draw(raw, False, False)], [[False, True], [False, False], [False, True], [False, False]],
+             what + ': thin, under « Points de report VFR » only (red before: thick, under the circuits box)', what=what)
+    for raw, what in ((_k2181_raw(), 'no nature'), (_k2181_raw(nature=None), 'nature null'), (_k2181_raw(nature='tour'), 'nature outside the list')):
+        c.eq([draw(raw, True, True), draw(raw, True, False), draw(raw, False, True)], [[False, True], [False, False], [False, True]],
+             what + ': never thick, never under the circuits box (red before: thick)', what=what)
+    c.eq([draw(dep, True, True), draw(dep, True, False), draw(dep, False, True)], [[False, True], [False, True], [False, False]],
+         'a departure (thin violet): under the circuits box, whatever its nature', what='departure')
+    c.check_errors()
+
+
+@case('K2182', 'The Map receives the nature of a track found in a closed list: `circuit`, `report_route`, `helicopter_route` as served; anything else, or nothing (an older answer), becomes '
+      '« not told » (null), never a circuit; the nature has no effect on the hand, the cote nor the verdict of the track', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='The ergonomist, 20 Dec 2026 (R1): « champ fermé, mêmes valeurs que les tracés relus; nature inconnue : jamais épais ». Invented answer')
+def k2182(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND})
+    got = c.js("""async (raw) => { const C = await import('/modules/maps/circuits.js');
+      return raw.map(n => { const t = C.foundSanitize({ state: 'ok', traces: [{ id: 'x', page: 1, segments: [[[-0.7, 46.4], [-0.6, 46.5]]], hand: 'MG', runways: ['23'], judged: 'good',
+        altitudeFt: 1100, heightFt: 1000, ...(n === undefined ? {} : { nature: n }) }] }).items[0];
+        return [t.nature, t.hand, t.good, t.altitudeFt, t.heightFt] }) }""", ['circuit', 'report_route', 'helicopter_route', 'tour', '', 5, None, 'Circuit', None])
+    c.eq([r[0] for r in got], ['circuit', 'report_route', 'helicopter_route', None, None, None, None, None, None], 'the three values served are kept; anything else is null', what='natures')
+    c.eq({tuple(r[1:]) for r in got}, {('left', True, 1100, 1000)}, 'the nature touches nothing else: the hand, the verdict and the cote are the same whatever it says', what='the rest')
     c.check_errors()

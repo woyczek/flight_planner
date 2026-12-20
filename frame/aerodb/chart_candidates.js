@@ -177,6 +177,68 @@
     });
   }
 
+  // La NATURE d'un tracé trouvé, aux valeurs des tracés relus : `circuit`, `report_route`, `helicopter_route`. Une seule dérivation, ici : le peintre ne la refait pas.
+  // Le lecteur ne dit pas la nature, il donne des signes. « circuit » ne sort que sur un signe positif : une main (exactement une), une piste rattachée,
+  // ou une boucle fermée AUTOUR de la piste. `closed` seul ne dit rien : le lecteur le met vrai pour toute géométrie complète, une route comprise.
+  // Tout le reste est un itinéraire, jamais « inconnu » : `helicopter_route` pour une voilure tournante seule, `report_route` sinon.
+
+  // « Autour de la piste » : un tour se vole à environ un mille nautique (1 852 m) de l'axe et sa forme est publiée à quelques dizaines de mètres près.
+  // Un tour qui n'entoure pas l'axe en passe donc à moins de 2 km.
+  const NEAR_M = 2000;
+
+  const recip = id => `${String((+id.slice(0, 2) + 17) % 36 + 1).padStart(2, '0')}${{ L: 'R', R: 'L', C: 'C' }[id.slice(2)] || ''}`;
+
+  // Le point est-il dans le polygone (tir de rayon), en mètres plats.
+  const inside = (q, poly) => {
+    let c = false;
+
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i],
+        [xj, yj] = poly[j];
+
+      if ((yi > q[1]) !== (yj > q[1]) && q[0] < (xj - xi) * (q[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+
+    return c;
+  };
+
+  // Les points d'une piste, en mètres plats : chaque seuil placé, et le milieu de l'axe quand ses deux seuils le sont.
+  // rows : [{ id, lat, lon }] d'aerodb.runways ; un seuil sans position est sans effet.
+  const runwayPoints = (rows, lat) => {
+    const at = new Map((Array.isArray(rows) ? rows : [])
+        .filter(r => typeof r?.id === 'string' && Number.isFinite(r.lat) && Number.isFinite(r.lon))
+        .map(r => [r.id, [r.lon, r.lat]])),
+      out = [...at.values()];
+
+    for (const [id, a] of at) {
+      const b = at.get(recip(id));
+
+      if (b && id < recip(id)) out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    }
+
+    return out.map(([x, y]) => [x * M_DEG * Math.cos(lat * Math.PI / 180), y * M_DEG]);
+  };
+
+  // Une boucle entoure la piste quand un de ses sous-chemins (trois points au moins, refermé) contient un point de la piste ou en passe à NEAR_M au plus.
+  const around = (segments, rows) => {
+    const lat = segments[0][0][1],
+      points = runwayPoints(rows, lat);
+
+    return points.length > 0 && flat({
+      segments
+    }, lat).some(s => s.length >= 3 && points.some(q => inside(q, s) || toLines(q, [
+      [...s, s[0]]
+    ]) <= NEAR_M));
+  };
+
+  // sv : ce que le lecteur a lu (`served`), null d'une réponse sans lecture. rows : la lecture des pistes du terrain, demandée
+  // seulement quand la boucle est le seul signe qui reste possible.
+  const natureOf = async (sv, segments, rows) => {
+    if (sv?.hand || sv?.runways.length || sv?.closed === true && around(segments, await rows())) return 'circuit';
+
+    return sv?.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter' ? 'helicopter_route' : 'report_route';
+  };
+
   /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]], + ce que le lecteur a lu (maps.16) : hand (UNE seule, sinon null), runways, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
    *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre, ou de plus de 5 % de la boîte du calage, est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
   async function found(job, api, icao) {
@@ -213,7 +275,11 @@
         plan: 0,
         unplaced: 0
       }; // pourquoi la réponse peut être vide, en entiers fermés : l'écran dit « aucun calage » ou « hors du cadre » au lieu de « rien trouvé »
-    const answers = [];
+    // Les pistes du terrain (api.runways), lues une fois et seulement si une boucle fermée est le seul signe d'un tracé ; sans lecture : aucune.
+    let rwRows = null;
+
+    const runwaysOf = async () => rwRows ||= await Promise.resolve(api.runways?.(icao)).then(r => Array.isArray(r) ? r : [], () => []),
+      answers = [];
     for (let i = 0; i < pages.length; i += TOGETHER) answers.push(...await Promise.all(pages.slice(i, i + TOGETHER).map(p => read(job, p
       .sha256, p.page, true))));
     // le lanceur n'analyse qu'une page à la fois et refuse les autres sans attendre (`busy`) : les pages refusées sont redemandées UNE PAR UNE, RETRIES fois au plus ; une page encore refusée
@@ -255,10 +321,13 @@
           plan: !!inPlan,
           g
         });
+        const sv = t.meta ? served(t.meta) : null,
+          nature = await natureOf(sv, segments, runwaysOf);
         traces.push({
           id: t.id,
           page: p.page,
           sha256: p.sha256,
+          nature,
           segments,
           ...(inPlan ? {
             drawing: 'plan'
@@ -266,7 +335,7 @@
           ...(p.tracks === 'good' ? {
             judged: 'good'
           } : {}),
-          ...(t.meta ? served(t.meta) : {})
+          ...(sv || {})
         });
       }
     }

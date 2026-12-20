@@ -7826,7 +7826,7 @@ def k1917(c):
     ok = got['ok']
     c.eq((ok['state'], [(t['id'], t['page'], t['sha256']) for t in ok['traces']]), ('ok', [('t1', 1, s1), ('t3', 1, s1), ('t1', 1, 'f' * 64), ('t3', 1, 'f' * 64)]), 'the current calibrated pages of a VAC / VACH (the VACH page had none here): their tracks, the ones that leave the earth or the frame of the calage (a point beyond 5 % of the box) dropped whole', what='traces')
     c.eq(ok['traces'][0]['segments'], [[[1.0, 48.0], [2.0, 49.0], [1.5, 48.5]]], 'the corners of the calage: (0, 0) → (1, 48), (100, 200) → (2, 49), the middle → the middle', what='coordinates')
-    c.eq(sorted(ok['traces'][0]), ['id', 'page', 'segments', 'sha256'], 'a track found carries no kind, no hand, no aircraft: nothing is guessed', what='fields')
+    c.eq(sorted(ok['traces'][0]), ['id', 'nature', 'page', 'segments', 'sha256'], 'a track found read without any sign carries its nature (K2180: an itinerary) and no hand, no aircraft: nothing else is guessed', what='fields')
     c.eq(got['asked'], ['a1', 'd1', 'f1'], 'only the current calibrated pages of a VAC are asked of the launcher; a page whose tracks the pilot judged wrong is not (SOG-0960)', what='asked')
     c.eq([(t['sha256'][0], t.get('judged')) for t in ok['traces']], [('a', None), ('a', None), ('f', 'good'), ('f', 'good')], 'the tracks of a page judged right come marked `judged: good`, the others carry no mark', what='judged')
     c.eq(ok['seen'], {'pages': 5, 'calibrated': 3, 'judgedBad': 1, 'traces': 8, 'outside': 4, 'plan': 0, 'unplaced': 0}, 'the answer says WHY it can be empty, in closed whole numbers: the current VAC pages (5), those with a calage and not judged wrong (3), those judged wrong (1), the tracks read (8), the tracks thrown for a point outside the frame of the calage (4)', what='seen')
@@ -7865,7 +7865,7 @@ def k1952(c):
     c.eq([(t['sha256'][0], t['id'], t.get('drawing')) for t in ok['traces']], [('a', 'map', None), ('a', 'tdp', 'plan'), ('b', 'tdp', 'plan'), ('c', 'map', None), ('e', 'map', None), ('e', 'tdp', 'plan'), ('e', 'both', None)],
          'page a (a calage of the page AND of its plan): the track of the map frame by the page, the track of the plan frame by the plan; page b (the page has NO calage, its plan has one): only the plan\'s track; page c (a plan with no calage): the page\'s track only, '
          'the track of the plan frame is NOT placed; page e (the frame of the page covers the plan frame): a track ENTIRELY in the plan frame is placed by the plan, the one that leaves it by the page; a track with a point in each frame is placed by nobody where the page does not cover both', what='placed')
-    c.eq(sorted(ok['traces'][1]), ['drawing', 'id', 'page', 'segments', 'sha256'], 'a track placed by the plan says so (`drawing: plan`); one placed by the page carries no such key', what='fields')
+    c.eq(sorted(ok['traces'][1]), ['drawing', 'id', 'nature', 'page', 'segments', 'sha256'], 'a track placed by the plan says so (`drawing: plan`); one placed by the page carries no such key', what='fields')
     c.eq(ok['traces'][1]['segments'], [[[1.11, 48.511111], [1.15, 48.588889]]], 'the corners of the PLAN calage: (10, 10) in a box 100 x 90 at the bottom of the page', what='coordinates')
     c.eq(ok['seen'], {'pages': 5, 'calibrated': 4, 'judgedBad': 1, 'traces': 12, 'outside': 4, 'plan': 3, 'unplaced': 1}, 'seven closed whole numbers: the pages (5), those with a calage of the page or of the plan and not judged wrong (4), judged wrong (1), the tracks read (12), thrown (4: the track in both frames '
          'three times, the track of the map of the page with no calage), the tracks placed by a plan (3, counted in `traces`, never in `outside`), the tracks of a plan frame whose plan has NO calage (1: `unplaced`, never `outside`)', what='seen')
@@ -9063,7 +9063,7 @@ def k1973(c):
          {'hand': 'MG', 'runways': ['07'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000, 'judged': 'good', 'page': 1}, 'a track with one hand: the hand, and what was read', what='one')
     c.eq((by[('a', 'two')]['hand'], by[('a', 'zero')]['hand'], by[('a', 'zero')]['phase'], by[('a', 'zero')]['closed'], by[('a', 'zero')]['altitudeFt'], by[('a', 'zero')]['aircraftTypes']), (None, None, 'unknown', None, None, []),
          'two hands: no hand (never a choice); none read: `unknown`, null, empty', what='two zero')
-    c.eq((sorted(by[('a', 'plain')]), 'judged' in by[('b', 'one')], by[('b', 'one')]['sha256'][0]), (['id', 'judged', 'page', 'segments', 'sha256'], False, 'b'), 'a track with no meta keeps its old fields; a page not judged has no `judged` (the hand is « to check »), and the page and the file are there for the Map to know', what='plain')
+    c.eq((sorted(by[('a', 'plain')]), 'judged' in by[('b', 'one')], by[('b', 'one')]['sha256'][0]), (['id', 'judged', 'nature', 'page', 'segments', 'sha256'], False, 'b'), 'a track with no meta keeps its old fields, and the nature of an itinerary (K2180); a page not judged has no `judged` (the hand is « to check »), and the page and the file are there for the Map to know', what='plain')
     c.eq(got['bad'], {'state': 'refused', 'reason': 'bad-shape'}, 'one value out of its list refuses the whole answer', what='bad')
     c.eq(sorted(got['planches']['traces'][0]), ['arrows', 'id', 'kind', 'segments', 'state'], '« Planches » never gets the meta', what='planches')
 
@@ -11831,3 +11831,52 @@ def k2179(c):
                  'the page that the owner judged meanwhile is kept' if verdict else 'control: without a word the page that the reading lost is dropped', what=verdict or 'control')
     finally:
         d.close()
+
+
+@case('K2180', 'The NATURE of a track found on a VAC is served, in the closed values of the reviewed tracks (`circuit`, `report_route`, `helicopter_route`), by ONE derivation in `found()` (the ergonomist, 20 Dec 2026, R1): « circuit » only on a POSITIVE sign '
+      'read by the reader (exactly one hand, a runway attached, or a CLOSED loop around the runway); `closed` alone says nothing; everything else is an itinerary, `helicopter_route` for a rotary wing alone and `report_route` otherwise; a track without any reading '
+      'is an itinerary, never a circuit and never unknown; the runways of the aerodrome are asked once, and only when a closed loop is the only possible sign; a launcher that cannot give them leaves the loop without that sign', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule='The ergonomist (20 Dec 2026): « tour de piste seulement sur un signe positif ; tout le reste est un itinéraire » — before, the Map drew EVERY track found as a thick circuit (`kind: circuit` written by hand); invented aerodrome, runway 09/27')
+def k2180(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    sha = 'a' * 64
+    geo = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'frame': 'bl', 'box': [0, 0, 100, 200], 'corners': [[1.0, 48.0], [2.0, 48.0], [2.0, 49.0], [1.0, 49.0]]}
+    pages = [{'sha256': sha, 'page': 1, 'state': 'current', 'genres': ['VAC'], 'georef': geo}]
+    # the runway 09 / 27 of the invented aerodrome: thresholds at lon 1.50 and 1.52, lat 48.50 (page units x = (lon - 1) * 100, y = (lat - 48) * 200); the middle of the axis is (51, 100)
+    runways = [{'id': '09', 'lat': 48.5, 'lon': 1.5}, {'id': '27', 'lat': 48.5, 'lon': 1.52}, {'id': '18', 'lat': None, 'lon': None}]
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGES=" + json.dumps(pages) + ";"
+              "const meta=o=>({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:null,altitudeFt:null,heightFt:null,...o});"
+              "const sq=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]];"
+              "const T=[['hand',[[0,0],[10,10]],meta({hands:['MG']})],['runway',[[0,0],[10,10]],meta({runways:['09']})],['loop-around',sq(41,90,20,20),meta({closed:true})],"
+              "['loop-beside',sq(45,103,12,3),meta({closed:true})],['loop-far',sq(10,10,10,10),meta({closed:true})],['open',[[0,0],[10,10],[20,5]],meta({closed:false})],['unknown',[[0,0],[10,10]],meta({})],"
+              "['heli',[[0,0],[10,10]],meta({aircraftTypes:['helicopter']})],['heli-hand',[[0,0],[10,10]],meta({aircraftTypes:['helicopter'],hands:['MD']})],['heli-loop',sq(41,90,20,20),meta({aircraftTypes:['helicopter'],closed:true})],"
+              "['glider',[[0,0],[10,10]],meta({aircraftTypes:['glider']})],['two-hands',[[0,0],[10,10]],meta({hands:['MD','MG']})],['bare',[[0,0],[10,10]],null]];"
+              "const job=sel=>async()=>({ok:true,state:'ok',traces:T.filter(t=>sel.includes(t[0])).map(([id,pts,m])=>m?{id,segments:[pts],meta:m}:{id,segments:[pts]})});"
+              "const all=T.map(t=>t[0]);const nat=r=>Object.fromEntries((r.traces||[]).map(t=>[t.id,t.nature]));"
+              "(async()=>{const o={};let asked=0;"
+              "const api={chartPages:async()=>({state:'ok',pages:PAGES}),runways:async i=>{asked++;return {x:RW}.x}};"
+              "const RW=" + json.dumps(runways) + ";"
+              "o.full=nat(await C.found(job(all),api,'LFZZ'));o.askedFull=asked;"
+              "asked=0;o.noLoop=nat(await C.found(job(['hand','runway','open','heli','bare']),api,'LFZZ'));o.askedNoLoop=asked;"
+              "asked=0;o.loopOnly=nat(await C.found(job(['loop-around','loop-beside','loop-far']),api,'LFZZ'));o.askedLoop=asked;"
+              "o.noApi=nat(await C.found(job(['loop-around','hand','heli']),{chartPages:async()=>({state:'ok',pages:PAGES})},'LFZZ'));"
+              "o.throws=nat(await C.found(job(['loop-around','hand']),{chartPages:async()=>({state:'ok',pages:PAGES}),runways:async()=>{throw new Error('x')}},'LFZZ'));"
+              "o.junk=nat(await C.found(job(['loop-around']),{chartPages:async()=>({state:'ok',pages:PAGES}),runways:async()=>'not a list'},'LFZZ'));"
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    c.eq(got['full'], {'hand': 'circuit', 'runway': 'circuit', 'loop-around': 'circuit', 'loop-beside': 'circuit', 'loop-far': 'report_route', 'open': 'report_route', 'unknown': 'report_route', 'heli': 'helicopter_route',
+                       'heli-hand': 'circuit', 'heli-loop': 'circuit', 'glider': 'report_route', 'two-hands': 'report_route', 'bare': 'report_route'},
+         'a hand, a runway attached, a closed loop that holds the axis of the runway or passes within 2 km of it: circuit (a rotary wing too); a closed loop far from the runway, an open trace, a trace read with no sign, a glider, a choice between two hands, a trace with no reading at all: '
+         'report_route; a rotary wing alone with no sign: helicopter_route', what='natures')
+    c.eq((got['askedNoLoop'], got['noLoop']), (0, {'hand': 'circuit', 'runway': 'circuit', 'open': 'report_route', 'heli': 'helicopter_route', 'bare': 'report_route'}), 'no closed loop is the only possible sign: the runways of the aerodrome are not even asked', what='not asked')
+    c.eq(got['askedFull'], 1, 'the runways are asked ONCE for the answer, however many loops there are', what='asked once')
+    c.eq(got['loopOnly'], {'loop-around': 'circuit', 'loop-beside': 'circuit', 'loop-far': 'report_route'}, 'a closed loop is a circuit only AROUND the runway: `closed` alone says nothing (the reader sets it for any complete geometry)', what='loop only')
+    c.eq((got['noApi'], got['throws'], got['junk']), ({'loop-around': 'report_route', 'hand': 'circuit', 'heli': 'helicopter_route'}, {'loop-around': 'report_route', 'hand': 'circuit'}, {'loop-around': 'report_route'}),
+         'without the runways (no reading, a failed one, a wrong shape) a closed loop has no sign: an itinerary, never a guessed circuit; the other signs stand', what='no runways')

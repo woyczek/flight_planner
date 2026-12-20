@@ -54,6 +54,9 @@ const num = (v, lo, hi) => Number.isFinite(+v) && +v >= lo && +v <= hi,
   clean = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
 const numT = (v, lo, hi) => typeof v === 'number' && num(v, lo,
   hi); // une vraie valeur numérique : null, '', [] et true passeraient pour 0 par Number.isFinite(+v)
+/** Les natures d'un tracé, fermées : celles des tracés relus (le champ `kind`) et celles que `vacFound` sert (le champ `nature`, AeroDB chart_candidates.js). */
+const NATURES = ['circuit', 'report_route', 'helicopter_route'];
+
 /** SOG-0889 (a) : la réponse d'aerodb.vacTraces(), nettoyée (AeroDB l'a déjà revalidée : ici une seconde garde, la Carte ne dessine jamais ce qu'elle n'a pas borné) :
  *  { state, items: [{ id, kind, aircraft, runways, hand: 'left' | 'right' | '', altitude: { ft, ref: 'AMSL' } | null, height: { ft, ref: 'AAL' } | null, segments: [[{ lat, lon }]],
  *  arrows: [{ lat, lon, az }] }] } ; hors de `ok` ou sans tracé utilisable : aucun item. */
@@ -62,7 +65,7 @@ export function tracesSanitize(r) {
     items = [];
   if (r && typeof r === 'object' && r.state === 'ok' && Array.isArray(r.traces)) {
     for (const t of r.traces.slice(0, 64)) {
-      if (!['circuit', 'report_route', 'helicopter_route'].includes(t?.kind) || !Array.isArray(t.segments)) continue;
+      if (!NATURES.includes(t?.kind) || !Array.isArray(t.segments)) continue;
       if (t.chart === 'VACH')
         continue; // SOG-0843 (l'ergonome, 14 déc.) : aucun tracé n'est tiré d'une carte d'hélistation (AeroDB n'en lit pas ; la Carte non plus)
       let n = 0;
@@ -303,6 +306,8 @@ export function foundSanitize(r, elevFt = null) {
       items.push({
         id: clean(t.id, 96),
         page: Number.isInteger(t.page) && t.page >= 1 && t.page <= 999 ? t.page : null,
+        // ce que le tracé EST, servi par AeroDB : une valeur hors de la liste ou absente (une réponse plus ancienne) vaut « inconnue », jamais un tour
+        nature: NATURES.includes(t.nature) ? t.nature : null,
         segments: ordered || segments,
         hand,
         end: !!ordered, // la flèche au bout du tracé : la main donnée ET un sens qui se lit sur le tracé
@@ -989,6 +994,10 @@ export function circuitEvents() {
 }
 /** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon les tracés trouvés ; jamais la
  *  VAC lue (elle ne donne pas de tracé, ses mains sont des flèches) ni la main réglementaire (aucun rectangle inventé), ni un tour schématique (plus d'extracteur, 19 déc. 2026). */
+/** La case d'un tracé trouvé, la même règle que celle des relus : un itinéraire (ou une nature inconnue) obéit aux « Points de report VFR », un tour de piste aux
+ *  « Tours de piste VFR » ; le départ reste sous les tours, quelle que soit sa nature. */
+const foundShown = t => t.nature === 'circuit' || t.phase === 'departure' ? circDrawn() : vrpOn();
+
 /** Les tracés que la Carte dessine pour un terrain montré, chacun { tr, state, clear } (tr : le tracé du peintre, son étiquette « rôle · type · cote » comprise) —
  *  UNE liste pour les traits (drawCircuits) et pour leurs étiquettes (askTraceLabels). L'ergonome, 20 déc. 2026 (« c'est comme les points de report », son mot du 18/12) :
  *  les mêmes TERRAINS que les points de report (l'appelant ne passe que les terrains montrés, vfr.js vfrShown : l'aperçu, l'épinglé, le départ et l'arrivée en vue VFR),
@@ -1016,11 +1025,11 @@ function mapTraces(icao, V = circuitVerdict(icao, true)) {
   // SOG-0957, SOG-0960 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu ; le verdict PAR PAGE (une page jugée bonne « relu », une page
   // non jugée « à vérifier », une page jugée fausse : rien, AeroDB ne la sert pas) ; le trait PLEIN quel que soit l'état (A1, A5 : l'étiquette du terrain le dit) ;
   // maps.16 : la main du lecteur, une flèche au bout du tracé
-  if (V.draw === 'found') return (circDrawn() ? V.found : []).map(t => ({
+  if (V.draw === 'found') return V.found.filter(foundShown).map(t => ({
     tr: {
       id: t.id,
       aircraft: t.family,
-      kind: 'circuit', // AeroDB ne sert pas la nature : un tracé trouvé est un tour de piste (épais), un départ fin (closed dit la forme du trait, pas la nature)
+      kind: t.nature, // la nature servie par AeroDB ; inconnue (null) : jamais le trait épais d'un tour
       phase: t.phase,
       glider: t.glider,
       segments: t.segments,
