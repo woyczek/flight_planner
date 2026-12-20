@@ -6119,7 +6119,7 @@ function routeAltsDraw() {
     return;
   }
   // SOG-0372 (b) : des propositions par des routes NAT d'un autre jour retirées : dit, avec « Recalculer »
-  const dropped = A.natDropped ? `<p class="f-row f-warn fu-rage" data-natdropped><span>${esc(tt(TX.natDropped, { d: A.natDropped.d }))}</span><button type="button" class="fu-linkbtn" data-do="rcompute">${esc(tt(TX.rRecompute))}</button></p>` : '';
+  const dropped = A.natDropped ? `<p class="f-row f-warn fu-rage" data-natdropped><span>${esc(tt(TX.natDropped, { d: A.natDropped.d }))}</span>${S.routeEngine === true ? `<button type="button" class="fu-linkbtn" data-do="rcompute">${esc(tt(TX.rRecompute))}</button>` : ''}</p>` : '';
   if (dropped && !A.list?.length) {
     box.innerHTML = dropped;
     return;
@@ -6197,7 +6197,8 @@ function routeAltsDraw() {
   // SOG-0224 : l'âge du calcul toujours dit, « périmé » au changement d'AIRAC, à la base changée ou, par les NAT, le lendemain (frame/lib/route_alts.js) (avec « Recalculer », jamais effacé), et
   // « Fermer les propositions »
   const at = A.computed_at ? hhmmLocal(A.computed_at) : '',
-    head = at ? RW.headHtml(A, at, tt, TX) : // § 3.14 : trois rangées fixes, l'état, le complément, « Fermer » (route_wait.js)
+    head = at ? RW.headHtml(A, at, tt, TX, S.routeEngine === true) :
+    // § 3.14 : trois rangées fixes, l'état, le complément, « Fermer » (route_wait.js)
     A.list.length ? `<p class="f-row fu-rage" data-rage><button type="button" class="fu-linkbtn" data-do="rclose">${esc(tt(TX.rClose))}</button></p>` : '';
   // SOG-0532 (l'ergonome, 20/11) : la ligne « Contrôle de simulation : … » est retirée — ses comptes, ceux de tout le calcul, doublaient
   // et contredisaient les groupes des verdicts ; « Seul Eurocontrol valide un plan. » se dit une fois au-dessus de la liste (SOG-0552)
@@ -6956,9 +6957,10 @@ function staleDraw(C) {
   const x = routeStale(C);
   setLine('rkept', CS.keptItem(x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow), TX.rCheck)); // SOG-0771
   // SOG-0572 (l'ergonome) : l'état de la ROUTE, dit sous la liste avec le seul « Recalculer » de l'étape, ou le niveau seul
-  setLine('rstale', saidHtml('reserve', x && `<span data-rstaletext>${esc(tt(x.levelOnly ? TX.fplStaleLevel : TX.fplStale, x))}</span>`, {
+  // « Recalculer » only where the route engine answers (a paired device: the sentence, no button — the ergonomist, 21 Dec 2026)
+  setLine('rstale', saidHtml('reserve', x && `<span data-rstaletext>${esc(tt(x.levelOnly ? TX.fplStaleLevel : TX.fplStale, x))}</span>`, S.routeEngine === true ? {
     gesture: gesture(tt(TX.rRecompute), 'rcompute')
-  }));
+  } : {}));
 }
 /** « Auto » (SOG-0056) : le niveau suit le devis (level.auto) ; le prochain dessin choisit le niveau (refresh → levelAuto). */
 function levelAutoOn() {
@@ -9947,6 +9949,9 @@ export async function mount(el, ctx) {
     S.body?.querySelector('[data-reng]')?.toggleAttribute('hidden', !on);
     // SOG-0322 : dit, sans le lanceur ; SOG-0924 (l'ergonome) : la cause des deux boutons, sous eux, hors de la boîte des lignes
     S.body?.querySelector('[data-rengnone]')?.toggleAttribute('hidden', on);
+    // the « Recalculer » of a kept result and of a route taken follow the answer (drawn before it, without the button)
+    if (on && S.ralts) routeAltsDraw();
+    if (on && S.C) staleDraw(S.C);
   });
   // dessins à la largeur de l'écran ; SOG-0750 : seulement quand la LARGEUR change (un contenu qui grandit ne redessine pas tout ; la
   // première observation, celle de la largeur déjà dessinée, non plus : F369)

@@ -5841,7 +5841,8 @@ def k2221(c):
 
 @case('F215', 'Route step, the proposals in progress survive (SOG-0224, schema 2 of route_alts.json): compute, open the detail of the second, '
       'leave Fuel and come back, reload — the list and the open detail are there WITHOUT the launcher, with « Calculé à … »; « Fermer les '
-      'propositions » ends them; another aircraft ends them; another AIRAC « périmé » with « Recalculer », never erased', 'F', tags=('fuel',),
+      'propositions » ends them; another aircraft ends them; another AIRAC « périmé » with « Recalculer » where the route engine answers, without it '
+      'where it does not (a paired device), never erased', 'F', tags=('fuel',),
       designs=('standard',), screens=False, langs4=False,
       rule='SOG-0224 refused on 13 Nov (« je voulais pouvoir choisir et conserver le détail […] on regarde quelles sont les contraintes de faire '
       'survive au changement de page, et on code »); the ergonomist\'s specification (16 h 31) and answers (16 h 53: schema 2, '
@@ -5877,6 +5878,15 @@ def f215(c):
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-rage][data-stale]')", timeout=12000, what='« Périmé » said')
     c.eq(c.count(f'{FUEL} [data-altlist] [data-alt]'), 3, 'a stale list is not erased', what='routes')
+    # the launcher still down (a paired device: no route engine there): the sentence, NO « Recalculer » — it would do nothing (the ergonomist, 21 Dec 2026:
+    # « un bouton qui ne fait rien est refusé, où qu'il soit »; red before: the button drawn whatever the engine)
+    c.wait(4500)   # RE.available answered (false) by then: the head drawn again would carry the button
+    c.eq(c.count(f'{FUEL} [data-rage] [data-do="rcompute"]'), 0, 'no route engine here: « Périmé » said, no « Recalculer »', what='no engine')
+    # the launcher back: « Recalculer » offered
+    st['down'] = False
+    c.open('fuel', docs=proc_docs() + proc_flight(None) + [['cache/fuel/route_alts.json', old, 'cache']], airfields=True)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-rage][data-stale] [data-do=rcompute]')", timeout=12000, what='the engine here: with « Recalculer »')
     c.eq(c.count(f'{FUEL} [data-rage] [data-do="rcompute"]'), 1, 'with « Recalculer »', what='recompute')
     # « Fermer les propositions » ends them: the list and the document emptied
     c.tap(f'{FUEL} [data-do="rclose"]')

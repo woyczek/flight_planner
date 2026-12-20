@@ -66,9 +66,11 @@ export const timeHtml = (texts, label) => TL.typedLines([{
 /** Un contenu de l'autre état, caché dans la même case de grille que le contenu montré : il donne sa hauteur à la rangée. */
 const ghost = (h, k) => `<div data-rghost="${k}" style="grid-area:1/1;visibility:hidden" aria-hidden="true" inert>${h}</div>`;
 
-export function headHtml(A, at, tt, W) {
+// can: the route engine of the launcher answers here (RE.available) — without it, « Recalculer » would do nothing: not drawn, the sentence stays (a button that
+// does nothing is refused, wherever it is: the ergonomist, 21 Dec 2026, a paired device)
+export function headHtml(A, at, tt, W, can = true) {
   const btn = (act, w) => `<button type="button" class="fu-linkbtn" data-do="${act}">${esc(tt(w))}</button>`,
-    state = `<span>${esc(tt(A.stale ? W.rStale : A.cache?.hit ? W.rCache : W.rAge, { t: at }))}</span>${A.stale ? btn('rcompute', W.rRecompute) : ''}`,
+    state = `<span>${esc(tt(A.stale ? W.rStale : A.cache?.hit ? W.rCache : W.rAge, { t: at }))}</span>${A.stale && can ? btn('rcompute', W.rRecompute) : ''}`,
     time = timeHtml([RTM.TX.rTimeLauncher, RTM.TX.rTimeDraw, RTM.TX.rTimeMap, RTM.TX.rTimeCheck].map(r => tt(r, {
       t: '88,8',
       p: '88,8'
