@@ -86,7 +86,7 @@ def _read_eaip(env):
     except (OSError, ValueError, AttributeError, TypeError):      # base illisible : les points en route sont placés à la lecture
         resolve = None
     env.say(f'{env.icao}: eAIP du SIA' + (f' ({region})' if region != 'FRANCE' else '') + f', cycle {cycle}')
-    doc = proc_sia.read_aerodrome(eaip, env.icao, cache, resolve, env.say, step=env.step, cycle=cycle)
+    doc = proc_sia.read_aerodrome(eaip, env.icao, cache, resolve, env.say, step=env.step, cycle=cycle, hosts=proc_sia.SIA_HOSTS)   # la liste fermée des hôtes, pour un geste comme pour une lecture d'office (Sécurisation, 20 déc. 2026)
     if doc is None:
         return {'ok': False, 'reason': 'no-tables'}
     dropped = [d.get('reason') or 'name' for d in doc.pop('dropped', [])]      # vraiment retirées (build_aerodrome) : un bloc sans titre qui répète une procédure nommée

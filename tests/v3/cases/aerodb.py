@@ -34624,3 +34624,126 @@ def k2161(c):
         P._AUTO.clear()
         P._AUTO_RUN[0] = None
         P._AUTO_STARTS[0] = 0
+
+
+@case('K2162', 'The page asks for the procedures of a terrain WITHOUT a gesture only for the SIA and only as `auto: true` (the user, 20 Dec 2026, « ainsi que ses procédures »; `frame/aerodb/proc_source.js`, used by `aerodb.fetchProcedures(icao, { auto })`): the choice of the source and the body of the request are ONE place; `auto` is closed (`true` or absent: anything else is refused `auto-refused`, no request), '
+      'an automatic read is refused `auto-refused` for any source but the eAIP of the SIA (never EAD Basic, never the UK package, whatever the code), the body carries `auto: true` only then (a gesture never carries it), the other answers of the choice are those of before (a State that nobody reads: `no-tables` with its names and `lnm`)', 'K',
+      tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="the ergonomist (20 Dec 2026) and Sécurisation's grid: « jamais EAD en auto » ; the sources of the choice are those of K23, K22 and K89; invented codes and states, no network")
+def k2162(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = (
+        "global.window={};require(process.argv[1]);const P=window.AeroDBProcSource;const no=(reason,more={})=>({ok:false,reason,...more});"
+        "const launcher={info:()=>({lnm:['x']})};const api=EAD=>({sources:async()=>({EAD_STATES:EAD})});"
+        "const EAD={EI:{outcome:'read',names:['Irlande','Ireland','Irland','Irlanda']},EE:{outcome:'images'}};window.AeroCatalogue={siaRegionOf:k=>k.startsWith('NT')?'PAC-P':null};"
+        "(async()=>{const out={};const pick=(k,want,auto)=>P.pick(k,want,auto,api(EAD),launcher,no);"
+        "out.sia=[await pick('LFZZ',undefined,undefined),await pick('LFZZ',undefined,true),await pick('NTAA',undefined,true)];"
+        "out.bad=[];for(const a of [false,1,'true',null,{}]) out.bad.push(await pick('LFZZ',undefined,a));"
+        "out.ead=[await pick('EIAA',undefined,undefined),await pick('EIAA',undefined,true)];out.uk=[await pick('EGAA','ukpkg',undefined),await pick('EGAA','ukpkg',true),await pick('EGAA',undefined,true)];"
+        "out.none=[await pick('EEAA',undefined,undefined),await pick('EEAA',undefined,true),await pick('KDEN',undefined,undefined)];"
+        "out.req=[P.request('LFZZ','eaip',true),P.request('LFZZ','eaip',undefined),P.request('EIAA','ead',undefined),P.request('EGAA','ukpkg',undefined)];"
+        "process.stdout.write(JSON.stringify(out));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'proc_source.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq(o['sia'], [{'source': 'eaip'}, {'source': 'eaip'}, {'source': 'eaip'}], 'a terrain of the SIA (France, overseas) is read from the eAIP, by a gesture or with `auto`', what='sia')
+    c.eq(o['bad'], [{'out': {'ok': False, 'reason': 'auto-refused'}}] * 5, '`auto` is closed: `false`, `1`, `\'true\'`, `null`, an object are refused, nothing is asked', what='closed')
+    c.eq(o['ead'], [{'source': 'ead'}, {'out': {'ok': False, 'reason': 'auto-refused'}}], 'EAD Basic by a gesture only: with `auto` it is refused (never an automatic read of the EAD)', what='ead')
+    c.eq(o['uk'], [{'source': 'ukpkg'}, {'out': {'ok': False, 'reason': 'auto-refused'}}, {'out': {'ok': False, 'reason': 'no-tables', 'outcome': None, 'state': None, 'lnm': True}}], 'the UK package by a gesture only; a UK code without the package asked is a State read by nobody here (`no-tables`)', what='uk')
+    c.eq([x['out']['reason'] for x in o['none']], ['no-tables'] * 3, 'a State that nobody reads is `no-tables` first, with or without `auto`', what='no tables')
+    c.eq(o['none'][0]['out']['outcome'], 'images', 'the outcome of the State is kept in the answer', what='outcome')
+    c.eq(o['req'], [{'set': 'proc', 'verb': 'eaip-fetch', 'auto': True, 'args': {'icao': 'LFZZ'}}, {'set': 'proc', 'verb': 'eaip-fetch', 'args': {'icao': 'LFZZ'}}, {'set': 'proc', 'verb': 'ead-fetch', 'args': {'icao': 'EIAA'}}, {'set': 'proc', 'verb': 'ukpkg-fetch', 'args': {'icao': 'EGAA'}}],
+         'the body of the request: `auto: true` only for an automatic read of the eAIP; a gesture never carries the key', what='request')
+
+
+@case('K2163', 'The page carries `auto` from `AeroDB.fetchProcedures(icao, { auto })` to the launcher and says back the two closed words that the launcher refuses with (`auto-refused`, `auto-limit`: the 409 of `proc/eaip-fetch`, K2161), the SAME words as the launcher\'s; an automatic read starts no ground read after it; '
+      'the module that chooses the source is loaded by `aerodb.js` and is listed with the cases that play it (a source file read by no case would be a blind spot)', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="the ergonomist (20 Dec 2026) and Sécurisation's grid: the words of the refusal are the launcher's, the key is carried by one place (K2162); nothing else is asked without a gesture")
+def k2163(c):
+    import re as _re
+    js = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    py = (ROOT / 'tools' / 'regen' / 'proc.py').read_text(encoding='utf-8')
+    c.ok(_re.search(r"async fetchProcedures\(icao, \{[^}]*\bauto,[^}]*\} = \{\}\)", js) is not None, 'fetchProcedures takes `auto`', 'the option of the opening of a card', what='option')
+    c.ok("loadOwn('proc_source.js', 'AeroDBProcSource'" in js.replace('\n', ' ').replace('  ', ' ') or _re.search(r"loadOwn\(\s*'proc_source\.js',\s*'AeroDBProcSource'", js) is not None, 'aerodb.js loads proc_source.js', 'the choice of the source', what='loaded')
+    c.ok('P.request(k, source, auto)' in js and 'P.pick(k, want, auto, api, launcher, no)' in js, 'the choice and the body come from proc_source.js, with `auto`', 'one place builds the body (K2162)', what='one place')
+    words_js = sorted(set(_re.findall(r"r\.reason === '(auto-[a-z]+)'", js)))
+    words_py = sorted(set(_re.findall(r"return '(auto-[a-z]+)'", py)))
+    c.eq((words_js, words_py), (['auto-limit', 'auto-refused'], ['auto-limit', 'auto-refused']), 'the page maps the two words that `regen.proc.auto_reason` gives, no other', what='words')
+    c.ok(_re.search(r"ground !== false && auto !== true\)\s*readGroundAfter", js) is not None, 'an automatic read launches no ground read after it', 'no other network job without a gesture', what='no ground')
+
+
+@case('K2164', 'A read of the procedures started WITHOUT a gesture contacts only the host of the closed list `proc_sia.SIA_HOSTS` (Sécurisation, 20 Dec 2026, rule 1 and 6 of the grid): `read_aerodrome(…, hosts=SIA_HOSTS)` refuses with the closed cause `host-refused` BEFORE any request an address whose host is not listed, or that is not https, '
+      '— the page of the aerodrome, a chart, the HEAD of the VAC; a stub server of another host is never contacted (zero calls); the listed host works as before; `regen.proc._read_eaip` passes the list for every read (a gesture too)', 'K',
+      tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="Sécurisation (20 Dec 2026): « le SEUL hôte SIA déjà reconnu, liste fermée dans le code ; https seul ; un hôte non listé jamais contacté » ; stub host, no network")
+def k2164(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    from urllib.parse import urlparse
+    S = _sia_module()
+    c.ok(hasattr(S, 'SIA_HOSTS'), 'proc_sia declares SIA_HOSTS', 'the closed list of the hosts contacted without a gesture', what='declared')
+    if not hasattr(S, 'SIA_HOSTS'):
+        return
+    c.eq(tuple(S.SIA_HOSTS), ('www.sia.aviation-civile.gouv.fr',), 'one host: the SIA\'s', what='list')
+    F, rows, file = _fr_iac_fixture('LFZI')
+    page = f'<a href="Cartes/LFZI/{file}">chart</a>'.encode()
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        return page if url.endswith('.html') else b'%PDF fixture'
+
+    def read(eaip, **kw):
+        calls.clear()
+        with tempfile.TemporaryDirectory() as td, patch.object(S, 'all_pages_rows', return_value=[rows]), patch.object(S, 'iac_pages_rows', return_value=[rows]):
+            try:
+                S.read_aerodrome(eaip, 'LFZI', Path(td), say=lambda *a: None, get=get, **kw)
+                return 'read', len(calls)
+            except OSError as e:
+                return type(e).__name__, getattr(e, 'cause', None), len(calls)
+    ok = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/FRANCE/AIRAC-2026-11-26'
+    c.eq(read(ok, hosts=S.SIA_HOSTS, vac_exists=lambda u: False), ('read', 2), 'the listed host is read (the page and the chart)', what='listed')
+    c.eq(read('https://example.org/AIRAC-2026-11-26', hosts=S.SIA_HOSTS, vac_exists=lambda u: False), ('ReceiveRefused', 'host-refused', 0), 'another host: refused before any request, zero calls', what='other host')
+    c.eq(read(ok.replace('https://', 'http://'), hosts=S.SIA_HOSTS, vac_exists=lambda u: False), ('ReceiveRefused', 'host-refused', 0), 'not https: refused, zero calls', what='http')
+    c.eq(read(ok.replace('www.sia.', 'www.sia.evil.'), hosts=S.SIA_HOSTS, vac_exists=lambda u: False), ('ReceiveRefused', 'host-refused', 0), 'a host that only RESEMBLES the listed one is not listed', what='lookalike')
+    c.eq(read('https://example.org/AIRAC-2026-11-26', vac_exists=lambda u: False), ('read', 2), 'with no list (a gesture, the tests with a stub) the read is as before', what='no list')
+    P = importlib.import_module('regen.proc')
+    src = (ROOT / 'tools' / 'regen' / 'proc.py').read_text(encoding='utf-8')
+    c.ok('hosts=proc_sia.SIA_HOSTS' in src, 'the read of the eAIP passes the closed list, for a gesture as for an automatic read', 'one line in `_read_eaip`', what='wired')
+    calls_src = [src[m.start():m.start() + 420] for m in re.finditer(r'proc_sia\.read_aerodrome\(', src)]
+    c.ok(calls_src and all('get=' in w or 'hosts=' in w for w in calls_src), 'every read of an aerodrome of the launcher either passes the closed list or reads the disk only (`get=` the cache-only access): no caller of the reception without a list that can reach the network', 'the paths of `regen/proc.py`', what='callers')
+    c.ok(urlparse(S.eaip_url('2026-11-26')).hostname in S.SIA_HOSTS and urlparse(S.region_eaip('2026-11-26', 'FRANCE')).hostname in S.SIA_HOSTS, 'the folder of the eAIP that the launcher computes is on the listed host', 'the address comes from the code, never from a page', what='own address')
+    del P
+
+
+@case('K2165', 'The sites that the suite contacts WITHOUT a gesture are told to the pilot, in four languages, from the SAME list as the code (Sécurisation, 20 Dec 2026, rule 6): `AeroSourcesScreen.AUTO_HOSTS` (the screen « Sources et licences ») is the list of `proc_sia.SIA_HOSTS`, each of the four texts names every host of the list and no other host, '
+      'says that EAD Basic is never read without a gesture, and a host in one list only is red (the text, the screen\'s list, the launcher\'s list)', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
+      rule="Sécurisation (20 Dec 2026): « le texte au pilote (4 langues) et la liste du code changent dans le MÊME commit ; un cas compare les deux listes » ; the text is rendered, not read from the source")
+def k2165(c):
+    import shutil
+    import subprocess
+    S = _sia_module()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.document={currentScript:{src:'https://x/frame/aerodb/sources.js'}};global.window={FrameEsc:s=>s};require(process.argv[1]);const X=window.AeroSourcesScreen;"
+              "const hosts=X.AUTO_HOSTS;const texts=X.T.auto||[];const out={hosts,n:texts.length,texts:texts.map(t=>t.replace('{h}',(hosts||[]).join(', ')))};process.stdout.write(JSON.stringify(out));")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'sources.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq(sorted(o['hosts'] or []), sorted(getattr(S, 'SIA_HOSTS', ())), 'the screen lists the hosts of the launcher\'s list, no more, no fewer', what='lists')
+    c.eq(o['n'], 4, 'the text is written in the four languages (fr, en, de, es)', what='four')
+    rx = re.compile(r'(?:[a-z0-9-]+\.)+(?:fr|com|int|org|net|eu)\b')
+    for lang, text in zip(('fr', 'en', 'de', 'es'), o['texts']):
+        c.eq((all(h in text for h in o['hosts']), sorted(set(rx.findall(text.replace('www.', 'www ')))) and [h for h in rx.findall(text) if h not in o['hosts'] and not any(h in x for x in o['hosts'])]), (True, []), f'{lang}: the text names every listed host and no other', what=lang)
+        c.ok('EAD' in text, text, f'{lang}: the text says that EAD Basic is not read without a gesture', what=f'ead {lang}')

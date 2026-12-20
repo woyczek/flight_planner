@@ -31,6 +31,13 @@
       'Gültiger AIRAC-Zyklus: {c} (seit {d}); nächster: {n} ({e}).',
       'Ciclo AIRAC vigente: {c} (desde el {d}); siguiente: {n} (el {e}).'
     ],
+    // 20 déc. 2026 (Sécurisation, règle 6) : les sites contactés SANS geste, dits au pilote ; {h} = AUTO_HOSTS, la même liste que tools/proc_sia.SIA_HOSTS (cas K2165 : un hôte dans l'une seulement = rouge)
+    auto: [
+      'Sans geste de votre part, l’ouverture de la fiche d’un terrain peut lire ses procédures publiées par le SIA, depuis {h} seulement : un terrain à la fois, au plus une lecture réussie par terrain et par cycle ; un échec est retenté une fois. EAD Basic n’est jamais lu sans geste.',
+      'Without a gesture from you, opening an aerodrome card may read its procedures published by the SIA, from {h} only: one aerodrome at a time, at most one successful read per aerodrome and per cycle; a failure is retried once. EAD Basic is never read without a gesture.',
+      'Ohne Ihr Zutun kann das Öffnen der Platzkarte die vom SIA veröffentlichten Verfahren des Platzes lesen, ausschließlich von {h}: ein Platz nach dem anderen, höchstens eine erfolgreiche Lesung je Platz und Zyklus; ein Fehlschlag wird einmal wiederholt. EAD Basic wird nie ohne Ihr Zutun gelesen.',
+      'Sin un gesto suyo, abrir la ficha de un aeródromo puede leer sus procedimientos publicados por el SIA, solo desde {h}: un aeródromo a la vez, como máximo una lectura correcta por aeródromo y ciclo; un fallo se reintenta una vez. EAD Basic nunca se lee sin un gesto.'
+    ],
     used: ['Utilisée', 'Used', 'Genutzt', 'Utilizada'],
     candidate: ['Candidate', 'Candidate', 'In Erwägung', 'Candidata'],
     abandoned: ['Abandonnée', 'Set aside', 'Zurückgestellt', 'Descartada'],
@@ -53,6 +60,7 @@
       'Abrir {s} en una pestaña nueva'
     ]
   };
+  const AUTO_HOSTS = ['www.sia.aviation-civile.gouv.fr']; // les hôtes contactés sans geste : la liste de tools/proc_sia.SIA_HOSTS
   const GROUP = {
     used: 'groupUsed',
     candidate: 'groupCandidate',
@@ -112,12 +120,14 @@
     box.innerHTML = `<p><a data-src-back href="#settings">${esc(t(T.back))}</a></p><h1>${esc(t(T.title))}</h1>
       <p class="f-muted">${esc(t(T.intro))}</p>
       <p data-cycle>${esc(t(T.cycle, { c: cyc.id, d: day(cyc.date), n: cyc.next.id, e: day(cyc.next.date) }))}</p>
+      <p class="f-muted" data-auto>${esc(t(T.auto, { h: AUTO_HOSTS.join(', ') }))}</p>
       ${S.ORDER.map(st => (list => list.length ? `<div class="f-card" data-group="${st}"><h2>${esc(t(T[GROUP[st]]))}</h2>
         <ul class="src-list">${list.map(row).join('')}</ul></div>` : '')(S.SOURCES.filter(s => s.status === st))).join('')}`;
   }
   window.AeroSourcesScreen = {
     screen,
-    T
+    T,
+    AUTO_HOSTS
   };
   (window.SogScreens ||= {}).sources = window.AeroSourcesScreen;
 })();

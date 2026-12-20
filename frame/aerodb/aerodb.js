@@ -588,7 +588,8 @@
       // SOG-0438 (contrat de V3 Frame, SOG-0432 c) : un travail libéré par le lanceur revient annulé, raison « released » : ces verbes écrivent, rien n'est relancé — « à relire »
       if (r.state === 'cancelled' && r.result?.reason === 'released') return no('released');
       if (res?.ok !== true) { // un travail annulé trop tard pour l'être (fichiers déjà installés) vaut sa réussite
-        if (r.status === 409) return no('busy');
+        if (r.status === 409) return no(r.reason === 'auto-refused' || r.reason === 'auto-limit' ? r.reason :
+          'busy'); // la lecture d'office refusée par le lanceur (K2161) : son mot fermé
         if (r.status === 429 || r.reason === 'too-soon') return no('too-soon', { // EAD Basic : 30 s entre deux lectures
           wait: Number.isFinite(r.wait) ? r.wait : null
         });
@@ -2533,6 +2534,7 @@
         onProgress,
         signal,
         ground,
+        auto,
         source: want
       } = {}) {
         const k = String(icao || '').trim().toUpperCase();
@@ -2545,11 +2547,12 @@
         // enregistrée avant le premier await : un second appel du même instant trouve la lecture en cours
         const run = (async () => {
           const P = await loadOwn('proc_source.js',
-            'AeroDBProcSource'); // le choix de la source et le corps de la demande (proc_source.js)
-          const pick = await P.pick(k, want, api, launcher, no);
+            'AeroDBProcSource'
+          ); // le choix de la source et le corps de la demande : `auto` (la lecture d'office de l'ouverture d'une fiche) n'y vaut que pour l'eAIP du SIA
+          const pick = await P.pick(k, want, auto, api, launcher, no);
           if (pick.out) return pick.out;
           const source = pick.source;
-          const r = await launcher.job('regen/job', P.request(k, source), {
+          const r = await launcher.job('regen/job', P.request(k, source, auto), {
             onProgress: st => {
               try {
                 onProgress?.({
@@ -2570,7 +2573,8 @@
         try {
           const out = await run;
           // SOG-0135 : si l'on décolle ou se pose, on doit rouler : le sol est lu à la suite des procédures (un seul geste), sans attendre pour rendre la réponse et sans qu'un échec la change
-          if (out?.ok === true && ground !== false) readGroundAfter(k);
+          if (out?.ok === true && ground !== false && auto !== true) readGroundAfter(
+            k); // une lecture d'office ne lance pas la couche sol : un autre travail réseau sans geste
           return out;
         } finally {
           eadBusy.delete(k);

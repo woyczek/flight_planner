@@ -22,7 +22,7 @@ import re
 import sys
 import time
 import urllib.request
-from urllib.parse import quote
+from urllib.parse import urlparse, quote
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -1410,11 +1410,12 @@ RECEIVE_PDF_MAX = 64 * 1024 * 1024        # une table de codage, une page DATA, 
 RECEIVE_TERRAIN_MAX = 256 * 1024 * 1024   # tout ce qu'UN terrain reçoit : quatre fois le plus gros fichier permis ; les tables d'un terrain se comptent en centaines de Ko, ce plafond n'est jamais touché par une lecture saine
 RECEIVE_FILES_MAX = 300                   # fichiers demandés pour UN terrain : eaip_fr_package.MAX_DATA (200 tables ; le plus chargé d'un cycle en a 98) + 64 cartes finales (procedure_files) + les pages et la demande de la VAC
 RECEIVE_FILE_SECONDS = 120                # durée d'UN fichier, de la demande au dernier octet (Sécurisation) : le délai de 60 s de urlopen est par opération de socket, pas pour le fichier — un serveur qui livre un octet toutes les 59 s tiendrait un fil des heures sous 64 Mio
+SIA_HOSTS = ('www.sia.aviation-civile.gouv.fr',)  # la liste FERMÉE des hôtes que la lecture des procédures contacte (Sécurisation, 20 déc. 2026) : écrite ici, jamais lue d'un fichier, d'une réponse ni d'un champ de page ; l'écran « Sources » (frame/aerodb/sources.js AUTO_HOSTS) dit la même au pilote (cas K2165)
 RECEIVE_SECONDS_MAX = 30 * 60             # durée totale d'UN terrain : le geste dure « quelques minutes » (INTEGRATION), 60 s au plus par demande ; une demi-heure est le signe d'un serveur qui s'éternise, pas d'une lecture
 
 
 class ReceiveRefused(OSError):
-    """Une réception refusée : `cause` est un mot d'une liste fermée (`file-too-big`, `terrain-too-big`, `too-many-files`, `too-long`) ; le texte ne porte ni adresse ni chemin."""
+    """Une réception refusée : `cause` est un mot d'une liste fermée (`file-too-big`, `terrain-too-big`, `too-many-files`, `too-long`, `host-refused`) ; le texte ne porte ni adresse ni chemin."""
 
     def __init__(self, cause, text):
         super().__init__(f'reception refused ({cause}): {text}')
@@ -1451,13 +1452,21 @@ class Reception:
     """Ce que le lanceur reçoit pour UN terrain : enveloppe de `get(url)` qui compte les fichiers demandés, les octets reçus et le temps, et refuse AVANT d'aller plus loin au-delà des bornes du terrain (RECEIVE_*, lues au départ du terrain). Un fichier pris
     du disque n'est pas une demande (`disk`). `line` : la ligne UNIQUE du journal, sans adresse, chemin ni nom de fichier."""
 
-    def __init__(self, get):
-        self.get, self.t0 = get, time_now()
+    def __init__(self, get, hosts=None):
+        self.get, self.t0, self.hosts = get, time_now(), hosts
         self.files, self.terrain, self.seconds = RECEIVE_FILES_MAX, RECEIVE_TERRAIN_MAX, RECEIVE_SECONDS_MAX
         self.asked = self.disk = self.bytes = 0
 
-    def ask(self):
-        """Une demande va partir (un fichier, ou la demande de la VAC) : les bornes de nombre et de durée."""
+    def ask(self, url=None):
+        """Une demande va partir (un fichier, ou la demande de la VAC) : l'hôte de la liste fermée (https, l'hôte EXACT : un nom qui y ressemble n'y est pas), puis les bornes de nombre et de durée."""
+        if self.hosts is not None:
+            try:
+                u = urlparse(str(url or ''))
+                listed = u.scheme == 'https' and u.hostname in self.hosts and not (u.username or u.password) and u.port in (None, 443)
+            except ValueError:                      # un port qui n'en est pas un
+                listed = False
+            if not listed:
+                raise ReceiveRefused('host-refused', 'an address outside the closed list of the hosts of the SIA')
         if self.asked >= self.files:
             raise ReceiveRefused('too-many-files', f'more than {self.files} files for one aerodrome')
         if time_now() - self.t0 > self.seconds:
@@ -1465,7 +1474,7 @@ class Reception:
         self.asked += 1
 
     def __call__(self, url):
-        self.ask()
+        self.ask(url)
         body = self.get(url)
         self.bytes += len(body)
         if self.bytes > self.terrain:
@@ -1742,9 +1751,9 @@ def download_aerodrome(eaip, icao, cache, get=None):
     return {'fetched': fetched, 'unchanged': unchanged, 'tables': any(CODE_PAGE.match(f) for f in files)}
 
 
-def read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, step=None, get=None, vac_exists=None, cycle=None):
+def read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, step=None, get=None, vac_exists=None, cycle=None, hosts=None):
     """Read one aerodrome from SIA AD 2 (see `_read_aerodrome`) with the bounds of its reception (RECEIVE_*) and ONE line of the journal that says what was received — also when the reading is refused or fails."""
-    rec = Reception(get or fetch)
+    rec = Reception(get or fetch, hosts)           # `hosts` : la liste fermée (SIA_HOSTS), donnée par le lanceur ; sans liste, comme avant
     try:
         return _read_aerodrome(eaip, icao, cache, resolve, say, rows_dir, step, rec, vac_exists, cycle)
     finally:
@@ -1778,7 +1787,7 @@ def _read_aerodrome(eaip, icao, cache, resolve=None, say=print, rows_dir=None, s
     get.disk += local
     page = page.decode('utf-8', 'replace')
     if vac_exists is None:                               # la page lue du disque : la VAC aussi, jamais une demande ; demandée (HEAD) seulement quand la page l'a été
-        vac_exists = (lambda url: vac_local(cache, icao)) if local else (lambda url: vac_local(cache, icao) or (get.ask(), url_exists(url))[1])
+        vac_exists = (lambda url: vac_local(cache, icao)) if local else (lambda url: vac_local(cache, icao) or (get.ask(url), url_exists(url))[1])
     skipped = []
     files = pdf_names(icao, page, skipped)
     for n in skipped:
