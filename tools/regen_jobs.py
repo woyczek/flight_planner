@@ -247,6 +247,7 @@ class Job:
         self.thread = None        # le fil qui exécute le verbe (Jobs.start)
         self.weight = None        # le poids de son résultat, compté une fois, fini (Jobs._keep_read)
         self.procs = []           # les processus que le verbe a lancés et déclarés (track) : un travail libéré les arrête
+        self.lane = False         # la lecture d'UNE carte de la voie rapide (tools/regen_fast.py) : ses places à elle, jamais comptée dans MAX_READS
         self.released = False     # libéré par le lanceur (Jobs.release_job) : ce que le fil abandonné écrira ensuite est perdu
         self.cancel_at = None     # l'heure de la demande d'arrêt, si elle a été faite
         self.auto = False         # lancé par le lanceur lui-même (le gardien du synoptique) ou par une page SANS geste du pilote (AUTO_OK) : il cède la place (Jobs._yield_auto)
@@ -558,9 +559,9 @@ class Jobs:
         """SOG-0384 : une lecture pure part à côté du travail en cours (et des autres lectures), sans tenir la place : un fil à elle, son identifiant, ni le fichier du dernier travail, ni le journal persistant, ni le délai minimal."""
         job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
         with self.lock:
-            running = sum(1 for r in self.reads.values() if r.data['state'] == 'running')
+            running = sum(1 for r in self.reads.values() if r.data['state'] == 'running' and not r.lane)      # les lectures de carte de la voie rapide ont leurs places (regen_fast) : elles ne comptent pas contre celles des questions
             if running >= self.MAX_READS:
-                oldest = min((r for r in self.reads.values() if r.data['state'] == 'running'), key=lambda r: r.data['started'])      # SOG-0432 : la plus ancienne des lectures qui tiennent les places : son âge, ses signes de vie (la page dit « la plus ancienne tourne depuis n s »)
+                oldest = min((r for r in self.reads.values() if r.data['state'] == 'running' and not r.lane), key=lambda r: r.data['started'])      # SOG-0432 : la plus ancienne des lectures qui tiennent les places : son âge, ses signes de vie (la page dit « la plus ancienne tourne depuis n s »)
                 return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', **({'job': self.cur.id, 'running': self._summary(self.cur)} if self.cur and self.cur.data['state'] == 'running' else {}), 'reads': running, 'max_reads': self.MAX_READS, 'oldest_read': self._summary(oldest)}      # le refus habituel « occupé », avec le travail qui tient la place
             self._keep_read(job)
         job.thread = threading.Thread(target=self._run_read, args=(job, fn, a), daemon=True)

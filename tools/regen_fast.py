@@ -78,6 +78,7 @@ class Lane:
             if len(self.waiting) >= WAITING_MAX or r > GESTURE and sum(1 for e in self.waiting if e['rank'] > GESTURE) >= AUTO_MAX:
                 return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'waiting': len(self.waiting), 'max_waiting': WAITING_MAX}
             job = regen_jobs.Job(*key, a, clean=lambda t: regen_jobs.clean_error(t, jobs.ctx), author=author, why=why, screen=screen)
+            job.lane = True      # elle a ses places (PLACES, WAITING_MAX) : les questions de Jobs._start_read (MAX_READS) ne la comptent pas
             self.seq += 1
             e = {'job': job, 'fn': fn, 'a': a, 'rank': r, 'seq': self.seq, 'again': again}
             self.waiting.append(e)

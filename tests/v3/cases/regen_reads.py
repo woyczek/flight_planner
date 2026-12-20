@@ -4998,3 +4998,39 @@ def k2153(c):
             P._AUTO_RUN[0] = None
             _ended(jobs.cur, *jobs.reads.values())
 
+
+@case('K2154', "the reads of ONE chart of the fast channel have their own places and are not counted against the QUESTIONS (MAX_READS = 6, tools/regen_jobs.py _start_read): two charts being read and four waiting (the sheet of an aerodrome asks for one), beside the background read of every chart, and the six questions of the opening (status, page, circuits, local…) all start; the seventh is told « busy », as before",
+      'K', static=True, tags=('launcher', 'charts'),
+      rule="Sécurisation (20 Dec 2026, on a565a6a4dd): « 2 places + 4 auto = 6 : à l'ouverture d'une fiche les questions partent en busy »")
+def k2154(c):
+    J, _ = _imports()
+    J.load_verbs()
+    check_build = J.REGISTRY[('base', 'charts-build')][1]
+    gate = threading.Event()
+
+    def build(job, a, ctx):
+        end = time.monotonic() + 10
+        while not (gate.is_set() or job.cancelled()) and time.monotonic() < end:
+            time.sleep(0.01)
+        return {'ok': True}
+    quick = lambda job, a, ctx: {'ok': True}
+    ok = lambda a: a if isinstance(a, dict) else None
+    sha = lambda ch: ch * 64
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (build, check_build), ('base', 'status'): (lambda job, a, ctx: (gate.wait(10), {'ok': True})[1], ok)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        try:
+            full = jobs.start('base', 'charts-build', {}, auto=True, page_auto=True)
+            c.eq(full.get('ok'), True, 'the background read of every chart holds the place', what='full')
+            asked = [jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch)}) for ch in 'ab'] + [jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), 'auto': True}) for ch in 'cdef']
+            c.eq([r.get('ok') for r in asked], [True] * 6, 'two charts are read and four wait (the sheet): six reads of the fast channel', what='six')
+            qs = [jobs.start('base', 'status', {'n': n}, author='TST') for n in range(J.Jobs.MAX_READS + 1)]
+            c.eq([r.get('ok') for r in qs], [True] * J.Jobs.MAX_READS + [False], 'the questions are NOT counted with them: MAX_READS of them start beside, the next is told « busy »', what='questions')
+            c.eq(qs[-1].get('reason'), 'busy', 'with the reason « busy »', what='reason')
+        finally:
+            gate.set()
+            time.sleep(0.3)
+            _ended(jobs.cur, *jobs.reads.values())
+
