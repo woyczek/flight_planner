@@ -11440,15 +11440,15 @@ def k266(c):
             p = data / 'local' / 'route-cache' / (kk + '.json')
             p.parent.mkdir(parents=True, exist_ok=True)
             seen = []
-            for label, body in (('garbage', b'not json'), ('array', b'[1,2]'), ('other key', json.dumps({'version': 1, 'key': 'x', 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': 1}}).encode()),
-                                ('other signature', json.dumps({'version': 1, 'key': kk, 'sig': 'OLD', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': 1}}).encode()),
-                                ('not ok', json.dumps({'version': 1, 'key': kk, 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': False, 'evil': 1}}).encode()),
+            for label, body in (('garbage', b'not json'), ('array', b'[1,2]'), ('other key', json.dumps({'version': RC.VERSION, 'key': 'x', 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': 1}}).encode()),
+                                ('other signature', json.dumps({'version': RC.VERSION, 'key': kk, 'sig': 'OLD', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': 1}}).encode()),
+                                ('not ok', json.dumps({'version': RC.VERSION, 'key': kk, 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': False, 'evil': 1}}).encode()),
                                 ('too big', b'{"a":"' + b'x' * (RC.MAX_BYTES + 10) + b'"}'),
                                 ('very nested (audit 205)', b'[' * 200000 + b']' * 200000),
-                                ('deeper than a result is', json.dumps({'version': 1, 'key': kk, 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': 1, 'deep': json.loads('[' * 40 + ']' * 40)}}).encode()),
-                                ('NaN (audit 205)', json.dumps({'version': 1, 'key': kk, 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': float('nan')}}).encode()),
-                                ('Infinity', b'{"version":1,"key":"' + kk.encode() + b'","sig":"S2","computedAt":"a","until":null,"result":{"ok":true,"evil":-Infinity}}'),
-                                ('1e999', b'{"version":1,"key":"' + kk.encode() + b'","sig":"S2","computedAt":"a","until":null,"result":{"ok":true,"evil":1e999}}')):
+                                ('deeper than a result is', json.dumps({'version': RC.VERSION, 'key': kk, 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': 1, 'deep': json.loads('[' * 40 + ']' * 40)}}).encode()),
+                                ('NaN (audit 205)', json.dumps({'version': RC.VERSION, 'key': kk, 'sig': 'S2', 'computedAt': 'a', 'until': None, 'result': {'ok': True, 'evil': float('nan')}}).encode()),
+                                ('Infinity', b'{"version":' + str(RC.VERSION).encode() + b',"key":"' + kk.encode() + b'","sig":"S2","computedAt":"a","until":null,"result":{"ok":true,"evil":-Infinity}}'),
+                                ('1e999', b'{"version":' + str(RC.VERSION).encode() + b',"key":"' + kk.encode() + b'","sig":"S2","computedAt":"a","until":null,"result":{"ok":true,"evil":1e999}}')):
                 p.write_bytes(body)
                 n = len(calls)
                 r = R.compute(job(), dict(ok), ctx)

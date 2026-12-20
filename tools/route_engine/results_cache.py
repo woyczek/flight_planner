@@ -8,6 +8,11 @@ Ce qui le périme : (1) un fichier de la base qui change (sia/base, proc, la cou
 procédure relue, un classeur importé, un nouveau message NAT) ; (2) le code du moteur qui change (un lanceur mis à jour ne rend pas un résultat de l'ancien code) ; (3) une route PAR LES NAT : la fin du jour UTC du calcul
 (les tracks changent chaque jour : `until`). Rien d'autre : pas de durée fixe. Un résultat qui n'est pas `ok` n'est jamais gardé.
 
+La fenêtre (route_engine/clock.py) : quand le calcul dit `window: { from, until }` (le même résultat pour tout départ dans [from, until[),
+l'entrée est rangée SANS la minute de la demande (free_key) avec `from` et `until` ; elle n'est servie qu'à un départ demandé dans
+[from, until[ et tant que l'heure du poste est avant `until`. Sans fenêtre (inconnue, ou une demande sans heure), la clé garde tous les
+champs, la minute comprise, comme avant (lookup, keep).
+
 Où : data/local/route-cache/<empreinte de la demande>.json (le dossier local du poste : jamais synchronisé ni publié), 64 fichiers au plus (les plus anciens partent), 4 Mo au plus chacun, écriture atomique. Un fichier de ce
 dossier est une entrée non fiable : taille bornée, JSON seulement, version, clé, empreinte et échéance vérifiées, sinon ignoré (le calcul est refait). Bibliothèque standard."""
 import datetime as dt
@@ -19,7 +24,7 @@ import re
 
 import safe_json
 
-VERSION = 1
+VERSION = 2                        # 2 : la fenêtre ; une entrée de la version 1 (sans fenêtre) n'est jamais relue
 ENABLED = True                    # les essais du CONTEXTE (K238) le coupent : sans cela le second appel ne demanderait même pas le contexte
 MAX_FILES = 64
 MAX_BYTES = 4_000_000
@@ -76,6 +81,65 @@ def key(args):
     return hashlib.sha256(json.dumps(args, sort_keys=True, separators=(',', ':'), ensure_ascii=True, default=str).encode()).hexdigest()
 
 
+def free_key(args):
+    """L'empreinte d'une demande SANS sa date, dans un espace à part (`window`) : jamais celle d'une demande sans fenêtre."""
+    return key({**{k: v for k, v in args.items() if k != 'date'}, 'window': True})
+
+
+def instant_of(args):
+    """L'instant de départ de la demande (datetime naïf UTC), ou None quand elle ne donne pas d'heure (une date seule, rien)."""
+    text = args.get('date') if isinstance(args, dict) else None
+    if not isinstance(text, str) or len(text) <= 10:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(text.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return t.astimezone(dt.timezone.utc).replace(tzinfo=None) if t.tzinfo else t
+
+
+def _instant(text):
+    """Un instant écrit par ce module (« AAAA-MM-JJTHH:MM:SSZ ») en datetime naïf UTC, ou None."""
+    try:
+        return dt.datetime.strptime(text, '%Y-%m-%dT%H:%M:%SZ') if isinstance(text, str) else None
+    except ValueError:
+        return None
+
+
+def lookup(data, args, sig, now=None):
+    """(résultat, méta) gardé pour cette demande, ou None : d'abord l'entrée à fenêtre (sans la minute), servie seulement si le départ
+    demandé est dans [from, until[ ; sinon l'entrée de la demande entière (avec la minute). Une demande illisible : None (calculée)."""
+    try:
+        whole = key(args)
+        free = free_key(args)
+    except (TypeError, ValueError):
+        return None
+    at = instant_of(args)
+    if at is not None:
+        hit = load(data, free, sig, now, at=at)
+        if hit:
+            return hit
+    return load(data, whole, sig, now)
+
+
+def keep(data, args, sig, res, now=None):
+    """Garde un résultat `ok` : sous free_key avec sa fenêtre quand le calcul la dit pour CE départ, sinon sous la clé entière ;
+    rend la méta de store (ou None). La fenêtre : `window` de la forme de l'écran (view.to_view), `plan.window` de celle du moteur."""
+    if not isinstance(res, dict):
+        return None
+    at, w = instant_of(args), res.get('window') or (res.get('plan') if isinstance(res.get('plan'), dict) else {}).get('window')      # l'écran, ou le moteur
+    start, end = (_instant(w.get('from')), _instant(w.get('until'))) if isinstance(w, dict) else (None, None)
+    try:
+        if at is not None and start == at and end is not None and end > at:
+            now = now or dt.datetime.now(dt.timezone.utc)
+            nat = until_of(res, now)
+            until = min(_iso(end.replace(tzinfo=dt.timezone.utc)), nat) if nat else _iso(end.replace(tzinfo=dt.timezone.utc))
+            return store(data, free_key(args), sig, res, now, until=until, start=_iso(start.replace(tzinfo=dt.timezone.utc)))
+        return store(data, key(args), sig, res, now)
+    except (TypeError, ValueError):
+        return None
+
+
 def uses_nat(res):
     """Le résultat passe-t-il par une route NAT ? (une alternative ou un tronçon marqué `nat`)"""
     if not isinstance(res, dict):
@@ -112,8 +176,9 @@ def _sound(doc):
     return True
 
 
-def load(data, k, sig, now=None, kind=None):
-    """(résultat, { computedAt, until }) gardé pour cette demande, ou None : fichier absent, trop gros, illisible, d'une autre version, d'une autre empreinte, échu."""
+def load(data, k, sig, now=None, kind=None, at=None):
+    """(résultat, { computedAt, until }) gardé pour cette demande, ou None : fichier absent, trop gros, illisible, d'une autre version, d'une autre empreinte, échu.
+    Une entrée à fenêtre (`from`) n'est servie qu'à un départ `at` dans [from, until[ ; jamais sans `at`."""
     if not ENABLED:
         return None
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -123,14 +188,18 @@ def load(data, k, sig, now=None, kind=None):
         return None
     if not _sound(doc) or not isinstance(doc, dict) or doc.get('version') != VERSION or doc.get('key') != k or doc.get('sig') != sig or not isinstance(doc.get('result'), dict) or doc['result'].get('ok') is not True:
         return None
-    at, until = doc.get('computedAt'), doc.get('until')
-    if not isinstance(at, str) or (until is not None and (not isinstance(until, str) or until <= _iso(now))):
+    computed, until, start = doc.get('computedAt'), doc.get('until'), doc.get('from')
+    if not isinstance(computed, str) or (until is not None and (not isinstance(until, str) or until <= _iso(now))):
         return None
+    if start is not None:      # une entrée à fenêtre : le départ demandé doit être dedans
+        lo, hi = _instant(start), _instant(until)
+        if at is None or lo is None or hi is None or not lo <= at < hi:
+            return None
     try:
         os.utime(path)                                   # le plus récemment utilisé reste
     except OSError:
         pass
-    return doc['result'], {'computedAt': at, 'until': until}
+    return doc['result'], {'computedAt': computed, 'until': until, **({'from': start} if start is not None else {})}
 
 
 def day_end(now=None):
@@ -139,12 +208,13 @@ def day_end(now=None):
     return _iso((now + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0))
 
 
-def store(data, k, sig, res, now=None, until=None, kind=None):
-    """Garde un résultat `ok` ; rend { computedAt, until } (rien d'écrit pour un échec, un résultat trop gros ou un dossier non inscriptible)."""
+def store(data, k, sig, res, now=None, until=None, kind=None, start=None):
+    """Garde un résultat `ok` ; rend { computedAt, until } (rien d'écrit pour un échec, un résultat trop gros ou un dossier non inscriptible).
+    `start` : le début de la fenêtre d'une entrée sans la minute (keep) ; écrit `from`."""
     now = now or dt.datetime.now(dt.timezone.utc)
     if not ENABLED or not isinstance(res, dict) or res.get('ok') is not True:
         return None
-    meta = {'computedAt': _iso(now), 'until': until if until is not None else until_of(res, now)}
+    meta = {'computedAt': _iso(now), 'until': until if until is not None else until_of(res, now), **({'from': start} if start else {})}
     try:
         raw = json.dumps({'version': VERSION, 'key': k, 'sig': sig, **meta, 'result': res}, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf-8')
         if len(raw) > limits(kind)[1]:

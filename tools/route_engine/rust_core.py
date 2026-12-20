@@ -25,6 +25,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import clock      # l'horloge du calcul : la fenêtre du résultat (route_engine/clock.py)
+
 ROOT = Path(__file__).resolve().parent.parent / 'route_core'
 SOURCES = (ROOT / 'src' / 'core.rs', ROOT / 'src' / 'fra.rs', ROOT / 'py' / 'src' / 'lib.rs')      # dans l'ordre de py/build.rs
 FILE = {'win32': 'route_core_native.dll', 'darwin': 'libroute_core_native.dylib'}.get(sys.platform, 'libroute_core_native.so')
@@ -270,6 +272,8 @@ def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
         fra._neigh = None
         _drop('error', f'panne pendant le graphe de route libre : {type(x).__name__}: {x}'[:300])
         return NotImplemented
+    # le module juge les heures des lignes sans le dire : la fenêtre du résultat est inconnue (étape 1 de la fenêtre ; l'étape 2 la fera dire)
+    clock.unknown('route libre jugée par le cœur Rust')
     records, nodes = fra.records, nav.nodes
     for i in admitted:
         nodes[states[i]] = nodes[records[i]['key']]

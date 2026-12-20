@@ -17,6 +17,8 @@ import re
 
 import safe_json
 
+from . import clock      # l'horloge du calcul : la validité horaire d'une track jugée y dit quand elle change
+
 MAX_BYTES = 2_000_000
 MAX_TRACKS = 60
 MAX_POINTS = 40
@@ -83,6 +85,10 @@ def check(meta, fl, east, eta=None):
     if eta is not None and (kept or not meta.get('stale')):      # un message PÉRIMÉ (d'un jour passé) est utilisé et dit périmé (règle du 13/11, K237) : ses heures ne sont pas contrôlées
         a, b = _date(meta.get('from')), _date(meta.get('to'))
         t = eta if eta.tzinfo else eta.replace(tzinfo=dt.timezone.utc)      # la validité d'une route NAT s'entend à l'heure de PASSAGE de l'entrée (décision de l'ergonomie, 16 nov.) : l'heure estimée à l'entrée est dans la fenêtre
+        if not (a and b):
+            clock.unknown(f'route NAT {tid} : sans heure de début ou de fin')      # sa fenêtre n'est pas dite : on ne devine pas sa fin
+        else:
+            clock.slack(min([x - t for x in (a, b) if x > t], default=dt.timedelta(days=1)))      # le verdict tient jusqu'au début ou à la fin
         if (a and t < a) or (b and t > b):
             window = ' de ' + a.strftime('%H%M') + 'Z' if a else ''
             window += (' à ' + b.strftime('%H%M') + 'Z') if b else ''

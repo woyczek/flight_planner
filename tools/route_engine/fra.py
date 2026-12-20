@@ -4,6 +4,7 @@ The workbooks do not provide area polygons or NPZ geometry; links remain candida
 """
 import array,collections,datetime as dt,gzip,heapq,json,math,re
 from pathlib import Path
+from . import clock      # l'horloge du calcul : chaque horaire jugé y dit quand il change d'état
 from . import geo,rust_core      # SOG-0468 (3) ; le cœur Rust : le graphe de route libre quand le module est compilé sur le poste
 CORRIDOR_EXCESS_NM=250   # SOG-0161 : détour maximal d'un point FRA par rapport à un tronçon dep → passages → arr (recherche « normale »)
 LEVEL_HINT=None   # SOG-0587 : l'ensemble des niveaux du CLIC en cours (posé par plan.levels, rendu à None à sa fin) : les voisins de route libre de chaque point sont calculés UNE fois pour tous ces niveaux, la sélection est refaite par niveau ; None : le niveau seul
@@ -41,7 +42,10 @@ def limit(text):
 def time_ok(value,when):
     if value=='H24':return True
     m=re.fullmatch(r'(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)',value)
-    if not m:return False
+    if not m:
+        # un horaire non lu (« 22:30 - 04:00 (21:30 - 03:00) ») écarte sa ligne à TOUTE heure : ce verdict ne dépend pas de l'instant
+        return False
+    clock.slack(clock.window_slack(m[0],(when,)))      # le verdict tient tant qu'aucune borne de l'horaire n'est franchie
     a=int(m[1])*60+int(m[2]);b=int(m[3])*60+int(m[4]); t=when.hour*60+when.minute
     return a<=t<b if a<b else t>=a or t<b
 
@@ -127,16 +131,19 @@ class Fra:
         ckey=(dep,arr,tuple(via),when.isoformat(timespec='minutes'),bool(steps),density,lvls)
         ctx=self._neigh[1] if self._neigh and self._neigh[0]==ckey and type(self._neigh[1]) is dict else None      # un contexte du cœur Rust (rust_core.fra_graph) n'est pas le sien
         if ctx is None:      # SOG-0587 : les points admissibles à l'UN des niveaux (la boîte, le couloir, l'heure et les remarques ne dépendent pas du niveau), dans l'ordre de la liste ; leurs voisins sont calculés UNE fois (`near`), pour tous les niveaux
-            members=[]
-            for r in self.records:
-                p=nav.nodes[r['key']]
-                if r['lower'] is None or r['upper'] is None or not self.time_ok_row(r,when) or not (latlo<=p['lat']<=lathi and lonlo<=p['lon']<=lonhi) or not in_corridor(p):continue
-                if not admissible_any(r['lower'],r['upper'],lvls,steps):continue
-                members.append(dict(r,state=r['key']+'|FRA|'+r['area']+'|'+str(r['row']),_tr=tr(p),_i=len(members)))      # SOG-0468 (2) : `_tr` = les positions en radians du point, faites une fois (le dictionnaire reste local à ce graphe : les arêtes n'en reprennent que des valeurs)
-            areas=collections.defaultdict(list)
-            for r in members:areas[r['area']].append(r)
-            ctx=dict(members=members,areas=areas,cells={},cand={},near={})
+            with clock.record() as horizon:      # les heures des lignes jugées ici : gardées avec le contexte, rejouées à sa reprise
+                members=[]
+                for r in self.records:
+                    p=nav.nodes[r['key']]
+                    if r['lower'] is None or r['upper'] is None or not self.time_ok_row(r,when) or not (latlo<=p['lat']<=lathi and lonlo<=p['lon']<=lonhi) or not in_corridor(p):continue
+                    if not admissible_any(r['lower'],r['upper'],lvls,steps):continue
+                    members.append(dict(r,state=r['key']+'|FRA|'+r['area']+'|'+str(r['row']),_tr=tr(p),_i=len(members)))      # SOG-0468 (2) : `_tr` = les positions en radians du point, faites une fois (le dictionnaire reste local à ce graphe : les arêtes n'en reprennent que des valeurs)
+                areas=collections.defaultdict(list)
+                for r in members:areas[r['area']].append(r)
+                ctx=dict(members=members,areas=areas,cells={},cand={},near={})
+                ctx['horizon']=horizon
             if len(lvls)>1:self._neigh=(ckey,ctx);self.neigh_from=self.near_pairs
+        else:clock.replay(ctx.get('horizon'))
         floor_ft=fl*100
         for r in ctx['members']:
             if not (r['lower']<=floor_ft and (steps or floor_ft<=r['upper'])):continue      # admissible à CE niveau (la condition de `eligible`)
