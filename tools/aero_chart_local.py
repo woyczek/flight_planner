@@ -1117,11 +1117,13 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):
                 return ('stop', 'auto-unavailable')
-            return None if e.reason == 'cancelled' else ('count', 'auto-unreadable')
+            return None if e.reason == 'cancelled' else ('count', 'auto-timeout' if e.reason == 'timeout' else 'auto-unreadable')      # a reading too LONG is said as such: it is taken again, a PDF unreadable is not
         except (OSError, ValueError):
             return ('count', 'auto-unreadable')
         if isinstance(res, dict) and res.get('error') == 'cancelled':
             return None
+        if isinstance(res, dict) and res.get('error') == 'timeout':
+            return ('count', 'auto-timeout')
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
             return ('count', 'auto-unreadable')
         pages, bad, tracks = [], 0, {}
@@ -1277,11 +1279,13 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):
                 return ('stop', 'auto-unavailable')
-            return None if e.reason == 'cancelled' else ('count', 'auto-unreadable')
+            return None if e.reason == 'cancelled' else ('count', 'auto-timeout' if e.reason == 'timeout' else 'auto-unreadable')      # a reading too LONG is said as such: it is taken again, a PDF unreadable is not
         except (OSError, ValueError):
             return ('count', 'auto-unreadable')
         if isinstance(res, dict) and res.get('error') == 'cancelled':
             return None
+        if isinstance(res, dict) and res.get('error') == 'timeout':
+            return ('count', 'auto-timeout')
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
             return ('count', 'auto-unreadable')
         pages, bad = [], 0

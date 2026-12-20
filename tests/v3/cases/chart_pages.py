@@ -1031,7 +1031,7 @@ def k1452(c):
         c.eq((r['native'], r['pages'], r['counts'], len(g.calls)), ({}, {}, [('native', 'native-unavailable', 1)], 1), 'a missing PDF library: said once, nothing else is read', what='unavailable')
         c.eq(sorted(os.listdir(os.path.join(d.root, 'local', 'upload'))), [], 'and the copy is removed', what='removed after a failure')
         # the child answers badly
-        for bad in ({'error': 'failed'}, {'error': 'timeout'}, {'pages': 0, 'texts': []}, {'pages': True, 'texts': []}, {'pages': 3, 'texts': 'x'}, 'x'):
+        for bad in ({'error': 'failed'}, {'pages': 0, 'texts': []}, {'pages': True, 'texts': []}, {'pages': 3, 'texts': 'x'}, 'x'):
             with _Guard(pdf_guard, [bad]):
                 r = N.read(d.root, {good: paths[good]})
             c.eq((r['native'], r['pages'], r['counts']), ({}, {}, [('native', 'native-unreadable', 1)]), 'a failed or malformed answer: unreadable, no record, no page count ' + str(bad)[:30], what='bad answer')
@@ -12768,3 +12768,38 @@ def k2202(c):
          'on a page « landing », a track without hand or runway is of the circuit family (red before: an itinerary), the signs of the track refine inside (a helicopter alone stays a helicopter route)', what='landing')
     c.eq(got['none'], {'a': 'report_route', 'b': 'helicopter_route', 'c': 'circuit', 'd': 'report_route'}, 'a page without the attribute: today\'s behaviour, nothing moved', what='none')
     c.eq(got['vach'], got['none'], 'the attribute is read on a VAC only: a VACH page keeps today\'s behaviour', what='vach')
+
+
+@case('K2205', 'A reading that is too LONG is counted `native-timeout` / `auto-timeout`, apart from `native-unreadable` / `auto-unreadable` (the ergonomist, 20 Dec 2026, « lecture trop longue se reprend, PDF illisible ne se reprend pas »: during a general '
+      'reread the workstation is loaded and « unreadable PDF » would accuse the chart wrongly): the guard that raises `timeout` or answers `{error: timeout}` gives the new code in both readers; any other failure keeps its code; '
+      'both codes are counted as unread charts', 'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 20 Dec 2026 (A2): two lines of counting in the readers, delivered with the one general reread, never alone. A stand-in of the guard, an invented blank PDF')
+def k2205(c):
+    import pdf_guard
+    A, L, N = _mod(), _local(), _native()
+    d = Data()
+    try:
+        body = _blank_pdf(2, 'vac')
+        s = hashlib.sha256(body).hexdigest()
+        d.write_bytes(('o', 'AD-2.LFZZ.pdf'), body)
+        path = os.path.join(d.root, 'o', 'AD-2.LFZZ.pdf')
+        real = pdf_guard.require
+        pdf_guard.require = lambda purpose, versions_of=None: None
+        out = {}
+        try:
+            for tag, answers, raises in (('raised', [], pdf_guard.PdfError('timeout', 'too long')), ('answered', [{'error': 'timeout'}], None), ('failed', [{'error': 'failed'}], None), ('output', [{'error': 'output'}], None)):
+                with _Guard(pdf_guard, answers * 2, raises=raises):      # one answer for each reader
+                    out[tag] = (N.read(d.root, {s: path})['counts'], L.auto_read(d.root, {s: path})[1])
+        finally:
+            pdf_guard.require = real
+        timeout = ([('native', 'native-timeout', 1)], [('local', 'auto-timeout', 1)])
+        c.eq((out['raised'], out['answered']), (timeout, timeout), 'a guard that raises `timeout` or answers it: the reading is counted too long, by both readers (red before: unreadable)', what='timeout')
+        unread = ([('native', 'native-unreadable', 1)], [('local', 'auto-unreadable', 1)])
+        c.eq((out['failed'], out['output']), (unread, unread), 'any other failure keeps its code: unreadable', what='unreadable')
+        counts = A.Counts()
+        counts.add('native', 'native-timeout')
+        counts.add('local', 'auto-timeout')
+        counts.add('native', 'native-unreadable')
+        c.eq(counts.failed(), 3, 'a reading too long is a chart that a reader tried and could not read, like the others', what='unread')
+    finally:
+        d.close()

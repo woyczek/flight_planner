@@ -57,9 +57,9 @@ REVIEW_FAMILIES = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')
 SOURCES = ('catalogue', 'review', 'local', 'native', 'previous')
 CODES = ('not-stored', 'bad-sha', 'bad-icao', 'bad-row', 'bad-page', 'title-too-long', 'title-bad-char', 'georef-conflict', 'georef-unknown-origin',
          'native-invalid', 'native-unreadable', 'native-unavailable', 'original-mismatch', 'duplicate-page', 'source-too-large', 'source-unreadable', 'retired-bound',
-         'auto-unavailable', 'auto-unreadable', 'auto-invalid')
+         'auto-unavailable', 'auto-unreadable', 'auto-invalid', 'native-timeout', 'auto-timeout')
 
-UNREAD_CODES = ('native-unreadable', 'auto-unreadable')      # one count per PDF that a reader could not read (the pass goes on with the others)
+UNREAD_CODES = ('native-unreadable', 'auto-unreadable', 'native-timeout', 'auto-timeout')      # one count per PDF that a reader could not read (the pass goes on with the others)
 MAX_FAILED = 100000
 MAX_FILE = 32 * 1024 * 1024            # the bound that commands (the bound of one PDF original in the suite)
 MAX_ENTRIES = 50000

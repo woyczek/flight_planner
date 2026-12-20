@@ -202,11 +202,13 @@ def read(data, originals, cancelled=None, versions_of=None, child=None, progress
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):          # the library, or its bounds file: nothing else can be read
                 return ('stop', 'native-unavailable')
-            return None if e.reason == 'cancelled' else ('count', 'native-unreadable')
+            return None if e.reason == 'cancelled' else ('count', 'native-timeout' if e.reason == 'timeout' else 'native-unreadable')      # a reading too LONG is said as such: it is taken again, a PDF unreadable is not
         except (OSError, ValueError):
             return ('count', 'native-unreadable')
         if isinstance(res, dict) and res.get('error') == 'cancelled':
             return None
+        if isinstance(res, dict) and res.get('error') == 'timeout':
+            return ('count', 'native-timeout')
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= MAX_PAGES_OF or not isinstance(res.get('texts'), list):
             return ('count', 'native-unreadable')
         found, boxes = [], []
