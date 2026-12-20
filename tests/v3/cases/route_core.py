@@ -856,7 +856,9 @@ def k2083(c):
             clock.unknown('an invented rule with no known end')
         elif state['rule']:
             rad_flight.clock_active(state['rule'], t, t)
-        return {'primary': {'ok': False, 'error': 'an invented computation'}, 'alternatives': []}
+        made = clock.now().isoformat(timespec='minutes') + 'Z'      # the engine writes the departure in the route and in its report
+        return {'primary': {'ok': False, 'error': 'an invented computation', 'date': made, 'report': f'FL270 · {made} · Distance du tracé : 1 NM'},
+                'alternatives': []}
     # the real _compute_fresh: the answer goes through the screen's form (view.to_view) or the engine's ({ plan }), as on the launcher
     saved = (G['_compute_fresh'], G['_book'], RC.signature, plan.check_request, plan.plan, plan.bound_result)
     G['_book'] = lambda rad_file: (rad_file, state['no_rad'])
@@ -871,6 +873,7 @@ def k2083(c):
                 n = len(calls)
                 form = {'dep': 'LFRS', 'arr': 'LFML', 'fl': 270} if engine else {'action': 'compute', 'adep': 'LFRS', 'adest': 'LFML', 'fl': 270}
                 r = compute(regen_jobs.Job('route', 'compute', {}), {**form, 'date': date, **more}, ctx)
+                state['last'] = r
                 return ('computed' if len(calls) > n else 'served') if r.get('ok') else r
 
             year = datetime.datetime.now(datetime.timezone.utc).year + 1      # a flight planned next year: the deadline of the entry is never already past
@@ -879,6 +882,14 @@ def k2083(c):
             opens = [ask(day + '09:58'), ask(day + '09:59'), ask(day + '09:58'), ask(day + '10:00'), ask(day + '09:57')]
             c.eq(opens, ['computed', 'served', 'served', 'computed', 'computed'], 'a rule not applied that opens in 2 min: the next minute is served, the '
                  'minute it opens is computed again, an earlier departure is computed', what='not-applied')
+            hours = []
+            for engine_form in (False, True):      # computed at 09:58, served at 09:59, the end of its window: every hour of the answer is the one asked
+                ask(day + '09:58', engine=engine_form, fl=280)
+                ask(day + '09:59', engine=engine_form, fl=280)
+                text = json.dumps({k: v for k, v in state['last'].items() if k != 'cache'}, ensure_ascii=False)
+                hours.append(('09:58' in text, text.count('09:59') >= 2))
+            c.eq(hours, [(False, True), (False, True)], 'a result served at the end of its window says the hour asked, never the hour it was computed '
+                 'for (the request, the route, its report, the window), in the screen\'s form and in the engine\'s', what='hour-asked')
             engine = [ask(day + '09:58', engine=True), ask(day + '09:59', engine=True), ask(day + '10:00', engine=True)]
             c.eq(engine, ['computed', 'served', 'computed'], 'the same through the engine\'s form ({ plan: { window } })', what='engine-form')
             state['rule'] = '08:00-10:30'      # applied at 10:28, it closes 2 min later
@@ -958,6 +969,8 @@ DATE_READS = [
     ('rad_flight.py', 'd=dt.date(moment.year,month,31)', 'summer_time: the dates of the clock change, told to the clock'),
     ('results_cache.py', "text = args.get('date') if isinstance(args, dict) else None", 'the cache, outside the computation: the departure asked'),
     ('results_cache.py', 'now = now or dt.datetime.now(dt.timezone.utc)', 'the cache, outside the computation: the workstation time for the deadline'),
+    ('results_cache.py', '`request.date` (la demande telle qu', 'a docstring'),
+    ('results_cache.py', "v['date'] = args.get('date')", 'restamp: a served result says the departure ASKED (the request as written)'),
     ('results_cache.py', "if not args.get('date'):      # sans date", 'a request with no date: kept for the day only'),
     ('results_cache.py', 'now.astimezone(dt.timezone.utc).date() + dt.timedelta(days=1)', 'a request with no date is kept until the end of the workstation\'s day'),
     ('rust_core.py', '_state.update(cause=cause, when=int(time.time() * 1000))', 'the time of a fallback of the module, for the diagnostic')]
