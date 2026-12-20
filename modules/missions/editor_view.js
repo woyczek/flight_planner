@@ -1247,6 +1247,21 @@ const GESTES = {
   state: () => state()
 };
 
+/** Les vues sorties de l'atelier, dans l'ordre où elles prennent la main : chacune dit le champ (KEY, data-k) et les gestes (DOES,
+ *  data-do) qu'elle joue, et reçoit GESTES. edInput et edClick leur rendent la main avant leurs propres cas ; un bloc qui sort de ce
+ *  fichier y prend sa ligne. */
+const VUES = [FV, SV];
+
+/** La vue sortie qui joue la saisie de champ `k`, ou undefined. */
+function vueDuChamp(k) {
+  return VUES.find(v => v.KEY === k);
+}
+
+/** La vue sortie qui joue le geste `what`, ou undefined. */
+function vueDuGeste(what) {
+  return VUES.find(v => v.DOES.includes(what));
+}
+
 /** Vrai sur un module large (la fiche à côté de la carte) : à l'ouverture, le premier groupe de la fiche est déplié ; sur un module
  *  étroit (un téléphone) tous les groupes sont repliés et disent leur contenu en une ligne (l'ergonome, 17 nov.). */
 const edWide = s => (s.el?.clientWidth || 0) >= 850;
@@ -4242,9 +4257,10 @@ export function edHtml(s) {
  *  redessine l'écran (la famille propose son identifiant suivant et sa série à une mission neuve ou dupliquée). */
 export function edInput(s, ev) {
   const e = s.ed,
-    k = ev.target?.dataset?.k;
+    k = ev.target?.dataset?.k,
+    vue = vueDuChamp(k);
+  if (vue) return vue.input(s, ev, GESTES); // une vue sortie (le Déroulé, le Squelette) joue ses propres saisies
   if (k === 'eddr') return e.veil ? undefined : edDrawerInput(s, ev); // la fiche d'un tiroir (jamais dans l'atelier voilé)
-  if (k === 'edsk') return SV.input(s, ev, GESTES); // SOG-0664 : un réglage du squelette — « Ce qui sera posé » suit
   if (k === 'edrefseek') { // « Chercher un repère » : le texte est gardé ; Entrée (un « change » le champ encore en main) cherche
     e.refSeek = String(ev.target.value ?? '').slice(0, 40);
     if (e.seekRows) { // le texte a changé : les candidats de l'ancien ne se proposent plus
@@ -4274,7 +4290,6 @@ export function edInput(s, ev) {
     return draw(s);
   }
   if (k === 'edtr') return edTrialInput(s, ev); // le volet de l'essai des clés
-  if (k === 'edflow') return FV.input(s, ev, GESTES); // SOG-0620 : la fiche d'un événement du déroulé
   if (k === 'edrisk') { // un risque : le champ retouché en place, la ligne redessinée à « OK »
     const row = e.risks?.[+ev.target.dataset.i],
       f = ev.target.dataset.f;
@@ -4769,7 +4784,8 @@ export function edClick(s, b) {
     line = r?.lines.find(x => x.idx === idx);
   // SOG-0459 : dans l'atelier voilé, rien d'un tiroir ni de l'essai ne joue — même d'une page forgée
   if (s.ed?.veil && VEILED_OFF.has(b.dataset.do)) return;
-  if (FV.act(s, b, GESTES)) return; // SOG-0620 : les gestes du déroulé (une ligne, « ＋ Événement », « Retirer cet événement »)
+  const vue = vueDuGeste(b.dataset.do);
+  if (vue) return vue.act(s, b, GESTES); // une vue sortie (le Déroulé, le Squelette) joue ses propres gestes
   switch (b.dataset.do) {
     case 'edcreate':
       return edOpen(s, 'new');
@@ -5116,9 +5132,6 @@ export function edClick(s, b) {
       (e.mapUndo ||= createUndo(20)).push(edMapSnap(e));
       return edMapBack(s, e, snap);
     }
-    case 'edskelpose': // SOG-0664 : « Poser le squelette »
-    case 'edskelpass': // SOG-0664 : « Passer »
-      return SV.act(s, b, GESTES);
     case 'edstep':
       if (!ED.OPEN.includes(b.dataset.step) && !(b.dataset.step === 'skel' && SV.on(s.ed, GESTES))) return;
       // un groupe touché se déplie ; déjà déplié, il se replie (un seul à la fois)

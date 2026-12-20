@@ -16,7 +16,8 @@
 // (`event_id`) ; editor_flow.js toDrawer / toEvent font le calcul, ici l'état de la séance (e.flow, e.drawers, e.sel) et « Annuler le geste ».
 //
 // API : flowHtml(s, h) → le bloc (une chaîne) ; input(s, ev, h) → une saisie ou un choix de la fiche (data-k="edflow") ; act(s, b, h) → vrai
-//   quand le geste est celui du déroulé (edflowsel, edflowadd, edflowdel).
+//   quand le geste est celui du déroulé ; KEY et DOES : le champ (data-k) et les gestes (data-do) que le bloc joue — la chaîne de
+//   l'atelier (VUES de editor_view.js) lui rend la main sur eux.
 import * as ED from './editor.js';
 import * as EF from './editor_flow.js';
 import {
@@ -28,6 +29,10 @@ import {
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 const esc = globalThis.FrameEsc;
+
+/** Le champ (data-k) des saisies du bloc, et les gestes (data-do) qu'il joue : l'atelier lui rend la main sur eux. */
+export const KEY = 'edflow';
+export const DOES = ['edflowsel', 'edflowadd', 'edflowdel', 'edflowrdv'];
 
 /** Les règles du bloc, posées avec lui (le bloc se redessine : un seul <style>). Les teintes sont celles de la maquette. */
 const STYLE = `<style>
@@ -366,7 +371,7 @@ export function input(s, ev, h) {
 export function act(s, b, h) {
   const e = s.ed,
     what = b.dataset.do;
-  if (!['edflowsel', 'edflowadd', 'edflowdel', 'edflowrdv'].includes(what)) return false;
+  if (!DOES.includes(what)) return false;
   if (!e.flow) e.flow = EF.read(e.base);
   const n = Number(b.dataset.n);
   if (what === 'edflowsel') {

@@ -10,7 +10,8 @@
 // API : STYLE (les règles du groupe, posées dans celles de l'atelier) ; durSelect(s, k, cur, attrs) → la liste de la durée estimée (le
 //   Cadre et le squelette : la même) ; on(e, h, doc) → le squelette est offert ; html(s, h) → le groupe (une chaîne) ; input(s, ev, h) → un
 //   réglage (data-k="edsk") ; act(s, b, h) → un geste du squelette (edskelpose, edskelpass) ; noteCheck(s, h) → la
-//   note part à la première retouche (après chaque dessin et à chaque rafraîchissement).
+//   note part à la première retouche (après chaque dessin et à chaque rafraîchissement) ; KEY et DOES : le champ (data-k) et
+//   les gestes (data-do) que le groupe joue — la chaîne de l'atelier (VUES de editor_view.js) lui rend la main sur eux.
 import * as ED from './editor.js';
 import * as FV from './editor_flow_view.js'; // les mots du déroulé (flowT) : « Ce qui sera posé » les dit comme le déroulé les montrera
 import * as SK from './skeleton.js';
@@ -20,6 +21,10 @@ import {
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 const esc = globalThis.FrameEsc;
+
+/** Le champ (data-k) des réglages du groupe, et les gestes (data-do) qu'il joue : l'atelier lui rend la main sur eux. */
+export const KEY = 'edsk';
+export const DOES = ['edskelpose', 'edskelpass'];
 
 /** Les règles du groupe (la maquette du 04/12), posées dans le <style> de l'atelier. */
 export const STYLE = `[data-module="missions"] .ms-skel{display:flex;flex-direction:column;gap:10px}
