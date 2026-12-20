@@ -31,6 +31,8 @@ REPARSE = 0x400                          # Windows: a link, a junction, a mount 
 REASONS = ('busy', 'disk')               # the CLOSED list of what a refusal says
 
 _RLOCK = threading.RLock()
+_WAITING = {'n': 0}      # the writers that wait for the lock right now (the checkpoints of a long pass give way to them)
+_COUNT = threading.Lock()
 _HELD = {'depth': 0, 'fd': None, 'path': None}      # touched only by the thread that holds _RLOCK
 
 
@@ -141,6 +143,15 @@ class hold:
         self.taken = False
 
     def __enter__(self):
+        with _COUNT:
+            _WAITING['n'] += 1
+        try:
+            return self._take()
+        finally:
+            with _COUNT:
+                _WAITING['n'] -= 1
+
+    def _take(self):
         end = time.monotonic() + self.wait
         if not _RLOCK.acquire(timeout=max(0.0, self.wait)):
             raise LockRefused('busy')
@@ -184,6 +195,12 @@ class hold:
             self.taken = False
             _RLOCK.release()
         return False
+
+
+def waiting():
+    """True when a writer waits for the lock right now (one that is taking it this very moment counts): the work that can wait (a checkpoint) gives way."""
+    with _COUNT:
+        return _WAITING['n'] > 0
 
 
 def depth():

@@ -1038,12 +1038,14 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     a long reading loses a minute of it, not the whole; a point refused by the shield (a cession under way) is not written, the stop writes it."""
     import contextlib
     import aero_chart_local as L
+    import chart_commit
     shield = shield or contextlib.nullcontext
     data = os.path.realpath(data)
     counts = Counts()
     manifest = read_manifest(data)
     frames, geometry = {}, {}
     lman, tool = L.read_manifest(data), L.tool_print()
+    batch = chart_commit.Batch(data, lman)      # the state this pass started from: what it writes at its end is merged into the state of then (chart_commit)
     known = lman['read'] if lman['tool'] == tool else {}
     lrows, lfiles = L.scan(data, _stamp(now)[:10], lman, counts)
     lpaths = {r[0]: r[4] for r in lrows}
@@ -1072,9 +1074,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                         cur[s] = {**cur[s], 'iac': v}
             if cancelled is not None and cancelled():
                 return
-            with shield():
-                cur = {**held_reads, **cur}
-                L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: cur[s] for s in sorted(cur)}, 'stopped': True})
+            batch.checkpoint(mfiles, {**held_reads, **cur}, tool, shield)
         except (Cancelled, OSError, ValueError, KeyError, TypeError):
             return
     try:
@@ -1146,7 +1146,7 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
         # left as it was (no half-built file).
         if lread:
             reads = {**held_reads, **lread}
-            L.write_manifest(data, {'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: reads[s] for s in sorted(reads)}, 'stopped': True})
+            batch.manifest({'schema': 1, 'tool': tool, 'files': mfiles, 'read': {s: reads[s] for s in sorted(reads)}, 'stopped': True})
         return {'ok': False, 'cancelled': True, 'kept': len(lread), 'failed': counts.failed()}
     lframes = {}
     local = framed(L.entries(lrows, lread, lframes, L.runway_ends(data, lrows)), lframes, geometry)
@@ -1159,8 +1159,9 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     try:
         previous = _previous(folder, pinfo) if os.path.isdir(folder) else None
     except HeldIndex as e:
-        L.write_manifest(data, lman_out)      # the reads are kept; the third refusal of a file (`AsideFull`) writes and erases nothing else, and is told with a closed code
+        batch.manifest(lman_out)      # the reads are kept; the third refusal of a file (`AsideFull`) writes and erases nothing else, and is told with a closed code
         return {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': L.ASIDE_LIMIT} if isinstance(e, L.AsideFull) else {'ok': False, 'reason': 'disk'} if isinstance(e, L.AsideDisk) else {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
+    batch.previous(previous)      # the chart file as this pass read it: what another writer changes after this is taken as it is there
     derived = merge(catalogue, framed(review, frames, geometry), native, counts, local)
     if previous:      # what the owner judged survives a new reading of the same PDF
         import charts_verdict
@@ -1180,19 +1181,6 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
     pages = current + old
     pages.sort(key=order_of)
     sized(data, pages, manifest, lpaths)
-    if not pages:
-        try:
-            with shield():
-                L.write_manifest(data, lman_out)
-                try:
-                    if os.path.isfile(os.path.join(folder, NAME)):
-                        os.remove(os.path.join(folder, NAME))      # nothing to list: no file (the derived file only)
-                except OSError:
-                    pass
-        except Cancelled:
-            L.write_manifest(data, {**lman_out, 'stopped': True})
-            return {'ok': False, 'cancelled': True, 'kept': len(lread)}
-        return {'ok': True, 'present': False, 'entries': 0, 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none'), 'refused': counts.listing()}
     doc = {'schema': SCHEMA, 'built': _stamp(now), 'builder': BUILDER, 'nativeReadPages': NATIVE_READ_PAGES,
            'inputs': {'catalogue': {k: cinfo.get(k, 0) if k != 'present' else bool(cinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')},
                       'review': {**{k: rinfo.get(k, 0) if k != 'present' else bool(rinfo.get('present')) for k in ('present', 'entries', 'size', 'mtime')}, **({'bases': rinfo['bases']} if rinfo.get('bases') else {})},
@@ -1200,43 +1188,13 @@ def build(data, now=None, cancelled=None, native=None, pages_of=None, reader=Non
                       'local': {'present': bool(lfiles), 'files': len(lfiles), 'entries': len(local), 'listed': len(L.listing(data, _stamp(now)[:10], Counts()))},
                       'previous': pinfo},
            'refused': counts.listing(), 'pages': pages}
-    raw = serialise(doc)
-    while len(raw) > MAX_FILE and old:                 # the bytes bound commands: the stale pages go first, from the end
-        drop = max(1, len(old) // 4)
-        counts.add('previous', 'retired-bound', drop)
-        old = old[:-drop]
-        pages = sorted(current + old, key=order_of)
-        pinfo['kept_stale'] = len(old)
-        doc['pages'], doc['refused'] = pages, counts.listing()
-        raw = serialise(doc)
-    try:
-        parse(raw, cancelled)                          # the builder never writes what the reader would refuse
-    except Cancelled:
-        return {'ok': False, 'cancelled': True}
-    except Refused as r:
-        return {'ok': False, 'reason': 'invalid-output', 'code': r.code}
-    os.makedirs(folder, exist_ok=True)
-    temp = None
-    try:
-        with shield():      # the writes of the end of the pass are not cut by a gesture; refused on entry when the place was asked for already (Cancelled)
-            fd, temp = tempfile.mkstemp(prefix='.pages-', suffix='.tmp', dir=folder)
-            with os.fdopen(fd, 'wb') as f:
-                f.write(raw)
-                f.flush()
-                os.fsync(f.fileno())
-            if not _replace(temp, os.path.join(folder, NAME), cancelled):
-                return {'ok': False, 'reason': 'busy', 'message': 'the file is held open: the previous one is kept'}
-            L.write_manifest(data, lman_out)
-            L.prune_tracks(data, lman_out['read'])
-    except Cancelled:
-        L.write_manifest(data, {**lman_out, 'stopped': True})      # the reads are kept as at a stop (not under the shield: it would refuse), the chart file is left as it was
-        return {'ok': False, 'cancelled': True, 'kept': len(lread)}
-    finally:
-        try:
-            if temp is not None:
-                os.remove(temp)
-        except OSError:
-            pass
+    answer, merged = batch.finish(doc, lman_out, counts, pinfo, cancelled, shield)      # under the lock of the charts: what this pass derived, merged into the state of NOW (tools/chart_commit.py)
+    if answer is not None:
+        return {**answer, 'kept': len(lread)} if answer.get('cancelled') else answer
+    if not merged:
+        return {'ok': True, 'present': False, 'entries': 0, 'previous': 'refused' if pinfo['refused'] else ('read' if previous else 'none'), 'refused': counts.listing()}
+    pages = merged
+    old = [e for e in pages if e.get('state') == 'stale']
     genres = {g: sum(1 for e in pages if g in e['genres']) for g in GENRES}
     georef = {o: sum(1 for e in pages if e['georef'] and e['georef']['origin'] == o) for o in ORIGINS}
     georef['none'] = sum(1 for e in pages if e['georef'] is None)

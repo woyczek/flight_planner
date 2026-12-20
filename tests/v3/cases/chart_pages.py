@@ -29,6 +29,7 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -11487,4 +11488,226 @@ def k2174(c):
             K._QUEUE['thread'] = None
         c.eq((len(calls), naps[:12], set(naps[13:])), (81, [5] * 12, {30}), 'eighty refusals `busy` in a row (more than the three tries): the thread asks again every 5 s for the first minute, then every 30 s, and ends when nothing is left to read', what='busy')
     finally:
+        d.close()
+
+
+@case('K2175', 'The two writers of the charts do not lose one another (the user, 19 Dec 2026; the single writer, 20 Dec 2026): while the whole pass (the real `aero_charts.build`) is inside its reading, a VAC clicked and read by the real `chart_keep.add` has its pages in the chart file and its read in the manifest; '
+      'at the end of the pass they are STILL there (the pass writes the merge of what it derived and of the state of then, under the lock of the charts); the verdict-like change of a page of the file made during the pass is kept as it is; a chart of the pass that nobody touched is as the pass derived it', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user (19 Dec 2026): a click on a VAC is read at once and its page is still there after the end of the batch; the ergonomist (20 Dec 2026): a three-way merge at the end of the batch, what comes from the hand of the user wins; invented charts and readers")
+def k2175(c):
+    _mod()
+    import aero_charts as A
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    d = Data()
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    names = {'LFZZ': 'AD-2.LFZZ.pdf', 'LFXB': 'AD-2.LFXB.pdf', 'LFXC': 'AD-2.LFXC.pdf'}
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    entered, gate = threading.Event(), threading.Event()
+
+    def put(icao):
+        folder = Path(d.root) / 'local' / 'vac' / '2026-11-26'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / names[icao]).write_bytes(b'%PDF-1.4 invented ' + names[icao].encode())
+
+    def reader(originals, cancelled, save=None):
+        return {'native': {}, 'pages': {s: 2 if Path(p).name == names['LFXB'] else 1 for s, p in originals.items()}, 'geometry': {(s, n): box for s, p in originals.items() for n in ((1, 2) if Path(p).name == names['LFXB'] else (1,))}, 'counts': []}
+
+    def slow(originals, cancelled, save=None):      # the reader of the BATCH: it stays in its reading until the case lets it go
+        entered.set()
+        gate.wait(20)
+        return reader(originals, cancelled)
+
+    def auto(vacs, cancelled, save=None):
+        out = {}
+        for s, p in vacs.items():
+            n, icao = (2, 'LFXB') if Path(p).name == names['LFXB'] else (1, 'LFXC' if Path(p).name == names['LFXC'] else 'LFZZ')
+            rows = []
+            for page in range(1, n + 1):
+                r = V.circuits_of({'circuits': [_circuit_row('05', 'MG', page, s, id=f'{icao}:05:MG:auto-p{page}')] if page == n else []}, 1)
+                r['rows'] = [{**x, 'sha256': s, 'page': page} for x in r['rows']]
+                rows.append({'page': page, 'size': [420.0, 595.0], 'cal': cal, 'circuits': r})
+            out[s] = rows
+        return out, []
+    built = {}
+    pages = lambda: sorted((e['aerodrome'], e['page'], e['georef'] is not None) for e in A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())['pages'])
+    try:
+        K._WANT.clear()
+        d.write_json(('proc', '2026-11-26', 'LFZZ.json'), {'charts': {}})
+        put('LFZZ')
+        c.eq(K.add(d.root, reader, auto, again=True).get('ok'), True, 'the first chart of the workstation is read: the chart file and the manifest are made', what='first')
+        man = L.read_manifest(d.root)
+        man['tool'] = 'a' * 64      # the readers changed: the batch has something to read
+        with open(os.path.join(d.root, *L.MANIFEST), 'w', encoding='utf-8') as f:
+            f.write(json.dumps(man))
+        t = threading.Thread(target=lambda: built.update(A.build(d.root, cancelled=lambda: False, reader=slow, auto=auto) or {}), daemon=True)
+        t.start()
+        c.ok(entered.wait(10), '', 'the background build is inside its reading (the premise of the case)')
+        put('LFXB')      # the click: the chart appears on the disk after the batch listed the disk, and is read at once
+        r = K.add(d.root, reader, auto, again=True)
+        c.eq(r.get('ok'), True, 'the VAC clicked during the batch is read at once', what='click read')
+        c.eq([p for p in pages() if p[0] == 'LFXB'], [('LFXB', 1, True), ('LFXB', 2, True)], 'its two pages are in the chart file, with their calage, BEFORE the end of the batch', what='before')
+        # a page of the file changed by the hand of the user during the batch (a calage that the author removed): the batch takes the file as it is there
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        doc = A.parse(open(path, 'rb').read())
+        for e in doc['pages']:
+            if e['aerodrome'] == 'LFXB' and e['page'] == 2:
+                e['title'] = 'Carte réglée par la main'
+        open(path, 'wb').write(A.serialise(doc))
+        gate.set()
+        t.join(30)
+        c.ok(not t.is_alive() and built.get('ok'), built, 'the batch ends', what='ended')
+        c.eq([p for p in pages() if p[0] == 'LFXB'], [('LFXB', 1, True), ('LFXB', 2, True)], 'the two pages of the VAC are STILL in the chart file after the end of the batch (red before: the batch wrote the file from the snapshot of its start)', what='after: pages')
+        after = A.parse(open(path, 'rb').read())
+        c.eq([e['title'] for e in after['pages'] if e['aerodrome'] == 'LFXB' and e['page'] == 2], ['Carte réglée par la main'], 'the page that the user changed during the batch is as the user left it', what='hand')
+        c.ok(any(e['aerodrome'] == 'LFZZ' for e in after['pages']), '', 'the chart of the batch itself is in the file', what='mine')
+        st = L.read_manifest(d.root)
+        c.eq((sorted(Path(r).name for r in st['files']), len(st['read']), st['tool']), ([names['LFXB'], names['LFZZ']], 2, L.tool_print()), 'the manifest holds both charts, read, under the print of today (red before: the click was erased)', what='after: manifest')
+        c.eq(st.get('stopped'), None, 'and no mark « stopped »: the pass was complete', what='complete')
+    finally:
+        gate.set()
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        d.close()
+
+
+def _batch_state(A, d, n, tag):
+    """The state of a workstation with `n` charts read: the chart file (n pages) and the manifest (n files, n reads)."""
+    L = _local()
+    shas = [sha(f'{tag}-{i}') for i in range(n)]
+    letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    pages = sorted((entry(A, sha256=shas[i], aerodrome='LF' + letters[i % 26] + letters[(i // 26) % 26], title='Carte %d' % i) for i in range(n)), key=A.PLAN.order_of)
+    d.write_bytes(A.FOLDER + (A.NAME,), A.serialise(document(A, pages)))
+    files = {f'eaip/2026-11-26/AD_2_K{i:04d}_VAC.pdf': {'sha256': shas[i], 'size': 9, 'mtime': 1} for i in range(n)}
+    man = {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {s: {'pages': 1, 'boxes': {}, 'native': {}} for s in shas}}
+    L.write_manifest(d.root, man)
+    return shas, pages, man
+
+
+@case('K2176', 'The checkpoints of the whole pass write into the state of NOW, are spaced and give way (Sécurisation, condition D1, 20 Dec 2026): a record that a click put in the manifest between two checkpoints is never erased by the next one nor by the end of the pass; a checkpoint younger than CHECKPOINT_MIN_S is skipped; '
+      'one is skipped too while a writer waits for the lock; the end of a COMPLETE pass clears the mark `stopped` and removes only what the pass knew (a record of its start that is gone from the disk), never a record that appeared during the pass', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026): checkpoints spaced, a waiting gesture is given the place; the batch removes only what it knows and only at the end of a complete batch; invented charts")
+def k2176(c):
+    A = _mod()
+    import chart_commit as CC
+    import chart_lock as CL
+    L = _local()
+    d = Data()
+    try:
+        shas, pages, man0 = _batch_state(A, d, 3, 'k2176')
+        files0 = dict(man0['files'])
+        gone = sorted(files0)[0]      # a chart of the start that has left the disk: the pass knows it, and removes it at its end
+        tp = L.tool_print()
+        rec = lambda n: {'pages': n, 'boxes': {}, 'native': {}}
+        newf = lambda i: (f'eaip/2026-11-26/AD_2_N{i}_VAC.pdf', {'sha256': sha(f'n{i}'), 'size': 5, 'mtime': 3})
+        b = CC.Batch(d.root, L.read_manifest(d.root))
+        (rel_a, rec_a), (rel_c, rec_c) = newf(1), newf(3)
+        c.ok(b.checkpoint({rel_a: rec_a}, {rec_a['sha256']: rec(1)}, tp, contextlib.nullcontext), '', 'the first checkpoint is written', what='first')
+        c.eq(L.read_manifest(d.root).get('stopped'), True, 'with the mark `stopped`', what='mark')
+        c.eq(b.checkpoint({rel_c: rec_c}, {rec_c['sha256']: rec(1)}, tp, contextlib.nullcontext), False, 'a second one at once is skipped (spaced)', what='spaced')
+        b.last = -1e9
+        CL._WAITING['n'] += 1
+        try:
+            c.eq(b.checkpoint({rel_c: rec_c}, {rec_c['sha256']: rec(1)}, tp, contextlib.nullcontext), False, 'a checkpoint gives way while a writer waits for the lock', what='gives way')
+        finally:
+            CL._WAITING['n'] -= 1
+        # a click puts its record between the checkpoints
+        rel_b, rec_b = newf(2)
+        c.ok(CC.update_manifest(d.root, {rel_b: rec_b}, {rec_b['sha256']: rec(2)}, tp, {}), '', 'the click is written', what='click')
+        b.last = -1e9
+        c.ok(b.checkpoint({rel_c: rec_c}, {rec_c['sha256']: rec(1)}, tp, contextlib.nullcontext), '', 'the next checkpoint is written', what='next')
+        man = L.read_manifest(d.root)
+        c.ok(rec_b['sha256'] in man['read'] and rel_b in man['files'], sorted(man['files']), 'and the record of the click is still there (add-only)', what='click kept')
+        # the end of the pass: it derived the three charts of its start, minus the one that has left the disk, plus its own checkpoints
+        mine_files = {rel: v for rel, v in files0.items() if rel != gone}
+        mine_files.update({rel_a: rec_a, rel_c: rec_c})
+        mine_read = {v['sha256']: rec(1) for v in mine_files.values()}
+        mine = {'schema': 1, 'tool': tp, 'files': mine_files, 'read': {k: mine_read[k] for k in sorted(mine_read)}}
+        doc = document(A, [e for e in pages if e['sha256'] != files0[gone]['sha256']])
+        b.previous({'pages': pages})
+        answer, merged = b.finish(doc, mine, A.Counts(), {'present': True, 'entries': 3, 'kept_stale': 0, 'retired': 0, 'refused': False})
+        c.eq(answer, None, 'the end of the pass is written', what='finish')
+        man = L.read_manifest(d.root)
+        c.eq((man.get('stopped'), gone in man['files'], rel_b in man['files'], rec_b['sha256'] in man['read'], rel_a in man['files'], rel_c in man['files']), (None, False, True, True, True, True),
+             'complete: no mark `stopped`; the chart that left the disk (known at the start) is removed; the click that appeared during the pass is kept; the pass\'s own are there', what='end')
+        c.eq(sorted(e['title'] for e in A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())['pages']), sorted(e['title'] for e in doc['pages']), 'the chart file is what the pass derived (nothing foreign in it to keep)', what='pages')
+    finally:
+        d.close()
+
+
+@case('K2177', 'The end of the whole pass waits for the place instead of giving up its reads (20 Dec 2026): a lock held by another writer for less than FINISH_TRIES waits lets the pass write; held longer, the answer is `busy` and nothing is written (the chart file and the manifest are as they were); '
+      'and its critical section is MEASURED on 2 400 synthetic charts: at most a third of the wait of the lock (Sécurisation, D1/D2: before the pass takes the lock for its merge)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026): a measure, not a comment; the reads of a long pass are in memory only; invented charts")
+def k2177(c):
+    A = _mod()
+    import chart_commit as CC
+    import chart_lock as CL
+    L = _local()
+    d = Data()
+    real = (CL.LOCK_WAIT_S, CC.FINISH_TRIES)
+    try:
+        shas, pages, man0 = _batch_state(A, d, 2400, 'k2177')
+        tp = L.tool_print()
+        info = lambda: {'present': True, 'entries': 2400, 'kept_stale': 0, 'retired': 0, 'refused': False}
+        path = os.path.join(d.root, *A.FOLDER, A.NAME)
+        before = (open(path, 'rb').read(), open(os.path.join(d.root, *L.MANIFEST), 'rb').read())
+        # 1. the whole pass derived the same 2 400 charts again: its section is measured
+        spans, hold_real = [], CL.hold
+
+        class Timed:
+            def __init__(self, *a, **k):
+                self.inner = hold_real(*a, **k)
+
+            def __enter__(self):
+                r = self.inner.__enter__()
+                self.t0 = time.perf_counter()
+                return r
+
+            def __exit__(self, *e):
+                spans.append(time.perf_counter() - self.t0)
+                return self.inner.__exit__(*e)
+        b = CC.Batch(d.root, L.read_manifest(d.root))
+        b.previous({'pages': pages})
+        CL.hold = Timed
+        try:
+            answer, merged = b.finish(document(A, pages), man0, A.Counts(), info())
+        finally:
+            CL.hold = hold_real
+        c.eq((answer, len(merged or [])), (None, 2400), 'the pass of 2 400 charts is written', what='written')
+        c.ok(spans and max(spans) <= CL.LOCK_WAIT_S / 3, f'{max(spans or [0.0]):.2f} s > {CL.LOCK_WAIT_S / 3:.2f} s', 'its critical section lasts at most a third of the wait of the lock', what='bound')
+        # 2. a lock held for a while by another writer of this process: the pass waits, then writes
+        CL.LOCK_WAIT_S, CC.FINISH_TRIES = 0.3, 4
+        held, free = threading.Event(), threading.Event()
+
+        def holder(seconds):
+            with CL.hold(d.root):
+                held.set()
+                free.wait(seconds)
+        t = threading.Thread(target=holder, args=(0.5,), daemon=True)
+        t.start()
+        c.ok(held.wait(10), '', 'another writer holds the lock')
+        b = CC.Batch(d.root, L.read_manifest(d.root))
+        b.previous({'pages': pages})
+        answer, merged = b.finish(document(A, pages[:5]), {**man0, 'files': dict(list(man0['files'].items())[:5]), 'read': {s: man0['read'][s] for s in shas[:5]}}, A.Counts(), info())
+        t.join(10)
+        c.eq((answer, len(merged or [])), (None, 5), 'held 0.5 s against a wait of 0.3 s: the pass waited (second try) and wrote', what='waited')
+        # 3. held for good: busy, nothing written
+        before = (open(path, 'rb').read(), open(os.path.join(d.root, *L.MANIFEST), 'rb').read())
+        held.clear()
+        free.clear()
+        t = threading.Thread(target=holder, args=(5,), daemon=True)
+        t.start()
+        c.ok(held.wait(10), '', 'the other writer holds the lock again')
+        CC.FINISH_TRIES = 2
+        b = CC.Batch(d.root, L.read_manifest(d.root))
+        answer, merged = b.finish(document(A, pages[:1]), man0, A.Counts(), info())
+        free.set()
+        t.join(10)
+        c.eq((answer, merged), ({'ok': False, 'reason': 'busy'}, None), 'held longer than all its tries: `busy`', what='busy')
+        c.eq((open(path, 'rb').read(), open(os.path.join(d.root, *L.MANIFEST), 'rb').read()), before, 'and nothing was written: the chart file and the manifest are as they were', what='untouched')
+    finally:
+        CL.LOCK_WAIT_S, CC.FINISH_TRIES = real
         d.close()
