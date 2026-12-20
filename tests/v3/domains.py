@@ -474,6 +474,7 @@ RULES = [
     ('tools/source_atlas.py', ['K1706'], 'SOG-0843: a refused preview gives a closed code, never the text of a child'),
     ('frame/aerodb/chart_pages.js', ['K1704'], 'AeroDB.pdfReady: the reading of the PDF of this launcher (pdf/status, read-only), said on the Map only when the launcher says it'),
     ('frame/aerodb/sources.js', ['K2165'], 'The sites contacted without a gesture, told to the pilot in four languages from the same closed list as the launcher'),
+    ('tools/chart_lock.py', ['K2167', 'K2168', 'K2169'], 'The lock of the state of the charts: re-entrant, a safe file, let go by the system when the process dies'),
     ('tools/chart_keep.py', ['K2166'], 'The automatic read of a VAC contacts no site (no network module in the files of the job)'),
     ('tools/proc_sia.py', ['K2164'], 'The closed list of hosts of the reception of the SIA (SIA_HOSTS)'),
     ('frame/aerodb/proc_source.js', ['K22', 'K23', 'K89', 'K382', 'K1366', 'K110', 'K2162', 'K2163'], 'The source of a read of the procedures on request (the SIA eAIP, the UK package, EAD Basic or nothing) and the body of its request, moved out of aerodb.js'),

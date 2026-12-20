@@ -34779,3 +34779,195 @@ def k2166(c):
         src = (ROOT / 'tools' / f).read_text(encoding='utf-8')
         found = sorted({m.group(0).strip() for m in pat.finditer(src)})
         c.eq(found, [], f'{f}: no network module', what=f)
+
+
+def _chart_lock():
+    import importlib
+    import sys
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    return importlib.import_module('chart_lock')
+
+
+@case('K2167', 'The lock of the state of the charts is RE-ENTRANT and never waits for itself (D3 of the security session, the single writer, 20 Dec 2026; `tools/chart_lock.py`): a depth counter of the owner thread, the lock of the system taken ONCE at depth 0 and let go at depth 0 in a `finally` (an exception inside lets it go too); '
+      'a writer called inside the section of another (a verdict inside the section of a batch) waits for nothing and raises nothing; ANOTHER thread waits and gets `busy` after its wait, then takes it when the owner lets go; the lock never reads nor writes the files it protects', 'K',
+      tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation D3 (19 Dec 2026): « compteur de profondeur du thread propriétaire ; le verrou système n'est pris qu'à la profondeur 0 et relâché à la profondeur 0, dans un finally ; un verdict appelé sous le verrou du lot ne reprend pas le verrou de fichier ; cas : aucune attente, aucune erreur »")
+def k2167(c):
+    import tempfile
+    import threading
+    import time
+    CL = _chart_lock()
+    tries = []
+    real = CL._try_system
+
+    def counted(fd):
+        tries.append(fd)
+        return real(fd)
+    CL._try_system = counted
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            c.eq(CL.depth(), 0, 'nothing is held at the start', what='start')
+            t0 = time.monotonic()
+            with CL.hold(td):
+                with CL.hold(td):
+                    with CL.hold(td):
+                        c.eq(CL.depth(), 3, 'three nested holds of one thread: depth 3', what='depth')
+                    c.eq(CL.depth(), 2, 'one let go: depth 2, the lock still held', what='depth 2')
+            c.eq((len(tries), CL.depth(), CL._HELD['fd'], round(time.monotonic() - t0) < 2), (1, 0, None, True), 'the lock of the system was taken ONCE, nothing waited, everything is let go at depth 0', what='once')
+            try:                                         # an exception inside lets the lock go (the `finally`)
+                with CL.hold(td):
+                    with CL.hold(td):
+                        raise RuntimeError('inside')
+            except RuntimeError:
+                pass
+            c.eq((CL.depth(), CL._HELD['fd']), (0, None), 'an exception inside the section lets everything go', what='exception')
+            with CL.hold(td, wait=0.5):
+                pass                                     # and the next one takes it at once
+            # another thread: waits, gets `busy`, then takes it
+            inside, free, out = threading.Event(), threading.Event(), {}
+
+            def owner():
+                with CL.hold(td):
+                    inside.set()
+                    free.wait(10)
+
+            def other(wait, key):
+                t = time.monotonic()
+                try:
+                    with CL.hold(td, wait=wait):
+                        out[key] = ('taken', time.monotonic() - t)
+                except CL.LockRefused as e:
+                    out[key] = (e.reason, time.monotonic() - t)
+            th = threading.Thread(target=owner, daemon=True)
+            th.start()
+            c.ok(inside.wait(10), 'the owner thread holds the lock', 'the thread did not start', what='owner')
+            w = threading.Thread(target=other, args=(0.2, 'busy'), daemon=True)
+            w.start()
+            w.join(5)
+            c.ok(out.get('busy', ('?', 0))[0] == 'busy' and 0.15 <= out['busy'][1] < 3, out.get('busy'), 'another thread: `busy` after its wait, not before and not for ever', what='busy')
+            late = threading.Thread(target=other, args=(8, 'late'), daemon=True)
+            late.start()
+            time.sleep(0.3)
+            free.set()
+            late.join(10)
+            th.join(10)
+            c.ok(out.get('late', ('?', 0))[0] == 'taken', out.get('late'), 'a thread that waits long enough takes it when the owner lets go', what='taken')
+            c.eq(CL.depth(), 0, 'nothing is held at the end', what='end')
+            c.eq(sorted(CL.REASONS), ['busy', 'disk'], 'the refusals are a closed list', what='reasons')
+    finally:
+        CL._try_system = real
+
+
+@case('K2168', 'The file of the lock of the charts is safe (D4 of the security session, 20 Dec 2026): `data/local/charts/.charts.lock`, opened WITHOUT truncation and never written (empty after use); BEFORE the opening the folders from `data/` are real folders (a link or a Windows reparse point, a folder that is a file: `disk`, nothing created) '
+      'and the file itself is absent or an ordinary file (a folder, a link or a reparse point: `disk`); it is never served (`launch.hidden`: `data/local/`, a name that starts with a dot); the module imports only the standard library (no reader)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation D4 (19 Dec 2026): « avant ouverture _chain_ok du dossier, lstat = absent ou fichier ordinaire (jamais lien ni dossier) ; ouverture sans troncature ni écriture ; hors ALLOW, hors archive, hors dépôt des données, hors HTTP » ; links are not possible here: the lstat of a link is a stub")
+def k2168(c):
+    import ast
+    import os
+    import stat
+    import tempfile
+    CL = _chart_lock()
+    import launch as L
+    with tempfile.TemporaryDirectory() as td:
+        with CL.hold(td):
+            pass
+        path = os.path.join(td, 'local', 'charts', '.charts.lock')
+        c.eq((os.path.isfile(path), os.path.getsize(path)), (True, 0), 'the lock file is an ordinary EMPTY file after use', what='empty')
+        with open(path, 'wb') as f:
+            f.write(b'kept')
+        with CL.hold(td):
+            pass
+        c.eq(open(path, 'rb').read(), b'kept', 'an existing file is not truncated nor written', what='untouched')
+    c.ok(L.hidden(['data', 'local', 'charts', '.charts.lock']), 'the lock file is not served', 'launch.hidden', what='hidden')
+
+    class Fake:
+        def __init__(self, mode, attrs):
+            self.st_mode, self.st_file_attributes, self.st_size = mode, attrs, 0
+
+    def refused(prep, stub=None):
+        with tempfile.TemporaryDirectory() as td:
+            prep(td)
+            real = os.lstat
+            if stub:
+                def lstat(p, *a, **k):
+                    got = stub(os.path.basename(str(p)))
+                    return got if got is not None else real(p, *a, **k)
+                os.lstat = lstat
+            try:
+                try:
+                    with CL.hold(td, wait=0.2):
+                        return 'taken', None
+                except CL.LockRefused as e:
+                    return e.reason, os.path.isfile(os.path.join(td, 'local', 'charts', '.charts.lock'))
+            finally:
+                os.lstat = real
+
+    def folder(td):
+        os.makedirs(os.path.join(td, 'local', 'charts'))
+
+    def charts_is_a_file(td):
+        os.makedirs(os.path.join(td, 'local'))
+        open(os.path.join(td, 'local', 'charts'), 'wb').close()
+
+    def lock_is_a_folder(td):
+        os.makedirs(os.path.join(td, 'local', 'charts', '.charts.lock'))
+    c.eq(refused(charts_is_a_file), ('disk', False), 'a pages folder that is a file: `disk`, no lock file', what='file as folder')
+    c.eq(refused(lock_is_a_folder), ('disk', False), 'a lock file that is a folder: `disk`', what='folder as lock')
+    c.eq(refused(folder, lambda n: Fake(stat.S_IFDIR | 0o755, 0x400) if n == 'charts' else None), ('disk', False), 'a pages folder that is a reparse point or a link: `disk`, no lock file', what='reparse folder')
+    c.eq(refused(folder, lambda n: Fake(stat.S_IFREG | 0o600, 0x400) if n == '.charts.lock' else None), ('disk', False), 'a lock file that is a reparse point or a link: `disk`', what='reparse lock')
+    src = (ROOT / 'tools' / 'chart_lock.py').read_text(encoding='utf-8')
+    names = {a.name.split('.')[0] for n in ast.walk(ast.parse(src)) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in (n.names if isinstance(n, ast.Import) else [ast.alias(name=n.module or '')])}
+    c.eq(sorted(names - {'errno', 'os', 'stat', 'threading', 'time', 'msvcrt', 'fcntl'}), [], 'the module imports the standard library only: no reader', what='imports')
+
+
+@case('K2169', 'The lock of the charts is let go by the system when the PROCESS dies (D5 of the security session, 20 Dec 2026): a second process holds it, so this one gets `busy` after its wait and writes nothing; the second process is killed in the middle of its section (a half-written temporary file beside the real one), '
+      'and this process takes the lock AT ONCE (no orphan lock to break, no age to wait), the real file being intact', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation D5 (19 Dec 2026): « un processus tué en pleine section critique, un second prend le verrou aussitôt, aucun fichier à moitié écrit » ; the child is this case's own process, killed by its handle")
+def k2169(c):
+    import os
+    import subprocess
+    import sys
+    import tempfile
+    import threading
+    import time
+    CL = _chart_lock()
+    with tempfile.TemporaryDirectory() as td:
+        folder = os.path.join(td, 'local', 'charts')
+        os.makedirs(folder)
+        with open(os.path.join(folder, 'pages.json'), 'wb') as f:
+            f.write(b'{"pages": []}')
+        child = ('import sys, time, os\nsys.path.insert(0, sys.argv[1])\nimport chart_lock as CL\n'
+                 'with CL.hold(sys.argv[2]):\n'
+                 '    open(os.path.join(sys.argv[2], "local", "charts", "pages.json.tmp"), "wb").write(b\'{"pages": [{"half"\')\n'
+                 '    print("held", flush=True)\n    time.sleep(120)\n')
+        p = subprocess.Popen([sys.executable, '-I', '-c', child, str(ROOT / 'tools'), td], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            line = []
+            reader = threading.Thread(target=lambda: line.append(p.stdout.readline()), daemon=True)
+            reader.start()
+            reader.join(30)
+            c.eq([x.strip() for x in line[:1]], [b'held'], 'the second process holds the lock', what='child holds')
+            t0 = time.monotonic()
+            try:
+                with CL.hold(td, wait=0.4):
+                    got = 'taken'
+            except CL.LockRefused as e:
+                got = e.reason
+            c.ok(got == 'busy' and 0.3 <= time.monotonic() - t0 < 5, (got, round(time.monotonic() - t0, 2)), 'held by another process: `busy` after the wait', what='busy')
+            p.kill()
+            p.wait(30)
+            t1 = time.monotonic()
+            try:
+                with CL.hold(td, wait=5):
+                    got = 'taken'
+            except CL.LockRefused as e:
+                got = e.reason
+            c.ok(got == 'taken' and time.monotonic() - t1 < 2, (got, round(time.monotonic() - t1, 2)), 'the process is dead: the lock is taken AT ONCE', what='takeover')
+            c.eq(open(os.path.join(folder, 'pages.json'), 'rb').read(), b'{"pages": []}', 'the real file is intact (the half-written one was beside it)', what='intact')
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(30)
+            for s in (p.stdout, p.stderr):
+                s.close()
