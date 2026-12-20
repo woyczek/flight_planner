@@ -19345,10 +19345,11 @@ _K1962_PAINT = """async ([icao, rw, preset]) => { const C = await import('/modul
   const was = S.preset; S.preset = preset; let n = 0;
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'quadraticCurveTo') n++ }, set: (o, k, v) => (o[k] = v, true) });
   try { C.drawHandArrows(ctx, toC, icao, rw) } finally { S.preset = was } return n }"""
-_K1962_VFR = """async (preset) => { const S = window.__mp.S, V = await import('/modules/maps/vfr.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
-  const was = S.preset; S.preset = preset; let n = 0;
+# the curves drawVfr paints in the VFR view, the box « Tours de piste VFR » ticked or not (its default per view is K2115's: unticked in IFR)
+_K1962_VFR = """async (circ) => { const S = window.__mp.S, V = await import('/modules/maps/vfr.js'), m = window.__mpMap, toC = (la, lo) => { const p = m.project([lo, la]); return { x: p.x, y: p.y } };
+  const was = S.preset, el = S.profile.elements; S.preset = 'vfr'; S.profile.elements = { ...el, vrpPoints: true, vfrCircuits: circ }; let n = 0;
   const ctx = new Proxy({}, { get: (o, k) => k === 'measureText' ? () => ({ width: 10 }) : k in o ? o[k] : (...a) => { if (k === 'quadraticCurveTo') n++ }, set: (o, k, v) => (o[k] = v, true) });
-  try { V.drawVfr(ctx, toC) } finally { S.preset = was } return n }"""
+  try { V.drawVfr(ctx, toC) } finally { S.preset = was; S.profile.elements = el } return n }"""
 
 
 @case('K1962', 'SOG-0958: the hand painter takes the runways its caller draws — another screen than the Map (Maintenance › Cartes) passes its own thresholds, without the '
@@ -19369,8 +19370,9 @@ def k1962(c):
     c.eq(c.js(_K1962_PAINT, ['LFXA', _K1962_RW, 'auto']), 4, 'the painter in another view than VFR: it paints (two arrows, two passes each); the view is the caller\'s',
          what='no view test')
     c.js("() => { const S = window.__mp.S; S.runways = new Map(S.runways).set('LFXA', %s); return true }" % json.dumps(_K1962_RW))
-    vfr, auto = c.js(_K1962_VFR, 'vfr'), c.js(_K1962_VFR, 'auto')
-    c.eq(vfr - auto, 4, f'drawVfr keeps the test: the two arrows in the VFR view, none in auto ({vfr} curves against {auto})', what='drawVfr')
+    # the test of drawVfr is the box « Tours de piste VFR » since 39fe15031e (the ergonomist, 20 Dec 2026: « la règle des points de report », its default per view, K2115)
+    on, off = c.js(_K1962_VFR, True), c.js(_K1962_VFR, False)
+    c.eq(on - off, 4, f'drawVfr keeps the test: the two arrows with « Tours de piste VFR » ticked, none unticked ({on} curves against {off})', what='drawVfr')
     c.check_errors()
 
 
