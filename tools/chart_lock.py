@@ -1,10 +1,10 @@
-"""The lock of the state of the charts (20 Dec 2026, AeroDB; the design of the single writer, conditions D3, D4, D5 of the security session): ONE lock for everything that is written in `data/local/charts/`
+"""The lock of the state of the charts (20 Dec 2026, AeroDB; the design of the single writer, conditions D3, D4, D5 of the security session): ONE lock for everything that is written in the folder of the charts (`FOLDER`)
 (the file of the pages, the manifest of the local sources, the verdicts), taken by `hold(data)`.
 
     with chart_lock.hold(data):          # raises LockRefused('busy' | 'disk'), nothing else
         ... read the current state, merge, replace the files, read the output ...
 
-- Two layers. The process: a `threading.RLock` (our threads). The system: a lock of the OPERATING SYSTEM on `data/local/charts/.charts.lock` (`msvcrt.locking` on Windows, `fcntl.flock` elsewhere), never
+- Two layers. The process: a `threading.RLock` (our threads). The system: a lock of the OPERATING SYSTEM on the lock file `.charts.lock` of the folder of the charts (`msvcrt.locking` on Windows, `fcntl.flock` elsewhere), never
   « the file exists »: the system lets it go when the process dies, so there is no orphan lock to break and no age to reason about (D5).
 - It is re-entrant (D3): a depth counter of the owner thread; the system lock is taken at depth 0 and let go at depth 0, in a `finally`. A writer called under the lock of another (a verdict called
   inside the section of a batch) takes nothing again and waits for nothing.
