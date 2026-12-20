@@ -12227,12 +12227,14 @@ def k2188(c):
               "page:[[[70,100],[90,120]]],"
               "far:[[[20,20],[30,40],[35,95]]],"                                   # 45 points above the frame: beyond the smaller side
               "mixed:[[[20,20],[30,25]],[[70,100],[90,120]]],"                     # one stroke in, another out, none crossing
-              "carry:[[[20,20],[30,40],[35,60]],[[40,60],[50,70]]]};"                # a crossing stroke and a stroke outside: the same drawing
+              "carry:[[[20,20],[30,40],[35,60]],[[40,60],[50,70]]],"                # a crossing stroke and a stroke outside: the same drawing
+              "g1:[[[30,20],[30,40],[30,60]]],"                                      # a crossing piece and, 4 points further on the same line, a piece entirely outside: they FACE each other, so they are one track and follow the one that crosses
+              "g2:[[[30,64],[30,85]]]};"
               "const run=async plan=>{const base={sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC']};"
               "const pages=[{...base,georef:PAGE},{...base,drawing:'plan',drawingBox:BOX,georef:plan}];"
               "const job=async b=>({ok:true,state:'ok',traces:Object.entries(TR).map(([id,s])=>({id,segments:s,meta:meta({})})),trackWidthPt:1.5});"
               "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages})},'LFZZ');"
-              "const by=t=>{const pts=TR[t.id].flat(),mine=t.segments.flat();"
+              "const by=t=>{const pts=(t.id==='g1'?['g1','g2']:[t.id]).flatMap(i=>TR[i].flat()),mine=t.segments.flat();"
               "const is=g=>mine.length===pts.length&&mine.every((q,i)=>{const e=at(g,pts[i]);return q[0]===e[0]&&q[1]===e[1]});"
               "return is(PLAN)?'plan':is(PAGE)?'page':'other'};"
               "return {state:r.state,by:Object.fromEntries((r.traces||[]).map(t=>[t.id,by(t)])),outside:r.seen&&r.seen.outside,unplaced:r.seen&&r.seen.unplaced,uncal:r.uncalibrated&&r.uncalibrated.length}};"
@@ -12240,11 +12242,11 @@ def k2188(c):
     run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
     got = json.loads(run.stdout)
-    c.eq(got['placed']['by'], {'inside': 'plan', 'cross': 'plan', 'page': 'page', 'carry': 'plan'},
+    c.eq(got['placed']['by'], {'inside': 'plan', 'cross': 'plan', 'page': 'page', 'carry': 'plan', 'g1': 'plan'},
          'the track that lies in the frame of the plan and the one that crosses it (up to one smaller side beyond an edge) are placed by the calage of the PLAN, the one entirely outside by the calage of the page, and the stroke that is outside goes with the stroke that crosses '
-         '(red before: the track that crosses was placed by the page); the track beyond the bound and the one with neither drawing for sure are not served', what='placed')
+         '(red before: the track that crosses was placed by the page), and so does a piece entirely outside that FACES a crossing piece (K2200: they are one track); the track beyond the bound and the one with neither drawing for sure are not served', what='placed')
     c.eq(got['placed']['outside'], 2, 'the two that are not served are counted « outside », the word that exists (« they leave the calibrated frame »)', what='outside')
-    c.eq((got['bare']['by'], got['bare']['unplaced'], got['bare']['uncal']), ({'page': 'page'}, 4, 1),
+    c.eq((got['bare']['by'], got['bare']['unplaced'], got['bare']['uncal']), ({'page': 'page'}, 5, 1),
          'a plan with no calage serves none of its tracks, neither by the plan nor by the page (red before: the one that crosses came out by the page); the track of the page is still served by the page; the page of the plan is listed once as « not calibrated »', what='no calage')
 
 
@@ -12276,3 +12278,54 @@ def k2189(c):
     c.eq(got['given'], [same, 0], 'with the list the caller has just read: the same summary and NOT ONE question to the charts (red before: asked again)', what='given')
     c.eq(got['empty'], [{**same, 'chartOnly': 0}, 0], 'an empty list read is a list: nothing is asked, none of them counted', what='empty')
     c.eq((got['bad'], got['badItem']), ([same, 1], [same, 1]), 'a value that is not a list of objects is ignored: the question is asked, the count is the real one', what='ignored')
+
+
+@case('K2200', 'The pieces of ONE interrupted stroke are served as ONE track with several strokes (the ergonomist, 20 Dec 2026, a circuit that the reader returns in pieces): pieces whose ends FACE each other (ends within 11.3 points of paper, about 4 mm, AND in the extension of each other: the direction of each piece and the vector between the ends are within an angle COMPUTED from the cut and the stroke width read in the reader '
+      '(atan(2 widths / cut), never written), the direction read on a chord of the same length) are one track whose `segments` are the pieces as read, NO stroke drawn across the cut; the hand, the runway and the heights read on one piece hold for the group and the nature is derived on the group; '
+      'three aligned pieces are one; two neighbours that do not align stay two; a cut longer than 4 mm stays two; contradictory hands, runways, phases or heights stay two; a piece shorter than the chord has no direction and joins nothing; '
+      'two neighbouring parallel strokes offset sideways stay two; no stroke width served: nothing is joined; every end serves once; `seen.joined` counts the tracks absorbed (absent = 0)', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="The ergonomist, 20 Dec 2026: un REGROUPEMENT et pas un recollage ; extrémités proches ET directions alignées ; la borne de coupure en mm de papier, avec sa raison ; des mains ou des pistes contradictoires ne se regroupent pas")
+def k2200(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const WID=1.5;"
+              "const PAGE={origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,200,200],corners:[[1,48],[1.2,48],[1.2,48.2],[1,48.2]]};"
+              "const meta=o=>({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:false,altitudeFt:null,heightFt:null,...o});"
+              "const run=async (list,w)=>{const wd=w===undefined?WID:w;const job=async()=>({ok:true,state:'ok',traces:list.map(([id,s,m])=>({id,segments:s,meta:meta(m||{})})),...(wd?{trackWidthPt:wd}:{})});"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages:[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:PAGE}]})},'LFZZ');"
+              "return {traces:(r.traces||[]).map(t=>[t.id,t.segments.length,t.nature,t.hand,t.runways.join('+'),t.altitudeFt]),segs:(r.traces||[]).map(t=>t.segments.map(s=>s.length)),joined:r.seen&&r.seen.joined}};"
+              "const L=(x0,x1,y)=>[[x0,y],[x1,y]];"
+              "(async()=>{const o={};"
+              "o.three=await run([['a',[L(10,40,100)]],['b',[L(45,75,100)],{hands:['MD'],runways:['09'],altitudeFt:1100}],['c',[L(80,110,100)],{heightFt:1000}]]);"
+              "o.notAligned=await run([['d',[L(10,40,50)]],['e',[[[44,52],[44,82]]]]]);"
+              "o.far=await run([['f',[L(10,40,150)]],['g',[L(56,86,150)]]]);"
+              "o.near=await run([['f',[L(10,40,150)]],['g',[L(50,80,150)]]]);"
+              "o.hands=await run([['h',[L(10,40,20)],{hands:['MD']}],['i',[L(45,75,20)],{hands:['MG']}]]);"
+              "o.runways=await run([['h',[L(10,40,20)],{runways:['09']}],['i',[L(45,75,20)],{runways:['27']}]]);"
+              "o.phase=await run([['h',[L(10,40,20)],{phase:'arrival'}],['i',[L(45,75,20)],{phase:'departure'}]]);"
+              "o.heights=await run([['h',[L(10,40,20)],{altitudeFt:1100}],['i',[L(45,75,20)],{altitudeFt:1500}]]);"
+              "o.short=await run([['j',[L(10,16,180)]],['k',[L(20,50,180)]]]);"
+              "o.back=await run([['l',[[[40,30],[10,30]]]],['m',[L(45,75,30)]]]);"             # drawn in the other direction: the same stroke
+              "o.oneEnd=await run([['p',[L(10,40,10)]],['q',[L(44,74,10)]],['r',[L(44,74,10.5)]]]);"  # two candidates for one end: only the nearest, the other stays alone
+              "o.none=await run([['s',[L(10,40,60)]],['t',[L(10,40,90)]]]);"
+              "o.side=await run([['u',[L(10,40,60)]],['v',[[[42,66],[72,66]]]]]);"                  # two neighbouring parallel strokes, the ends 6.3 points apart, offset sideways: not in the extension
+              "o.tilt=await run([['x',[L(10,40,110)]],['y',[[[45,111],[75,111]]]]]);"                 # a slight offset (11 degrees between the vector and the pieces): joined at the width of 1.5, not at 0.5
+              "o.tiltThin=await run([['x',[L(10,40,110)]],['y',[[[45,111],[75,111]]]]],0.5);"
+              "o.noWidth=await run([['a',[L(10,40,100)]],['b',[L(45,75,100)]]],0);"
+              "process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    c.eq((got['three']['traces'], got['three']['segs'], got['three']['joined']), ([['a', 3, 'circuit', 'MD', '09', 1100]], [[2, 2, 2]], 2),
+         'three aligned pieces are ONE track of three strokes, as read (no stroke across a cut); the hand, the runway and the height read on a piece hold for the group, the nature (circuit) is derived on the group, the height of the third piece is not lost (red before: three tracks)', what='three')
+    c.eq(got['near']['traces'][0][:2], ['f', 2], 'a cut of 10 points (3.5 mm of paper) is one stroke', what='near')
+    c.eq(got['tilt']['traces'][0][:2], ['x', 2], 'the angle follows the width read in the reader: a slight offset (11 degrees) is one stroke at 1.5 points of width (an angle of 15 degrees) (red with a fixed angle below it), and not at 0.5 (5 degrees)', what='tilt')
+    for k, why in (('notAligned', 'two neighbours whose directions do not align'), ('far', 'a cut of 16 points (5.6 mm of paper), longer than a label'), ('hands', 'two hands that contradict each other'), ('runways', 'two runways in common with none'),
+                   ('side', 'two neighbouring parallel strokes, ends within the cut, offset sideways (not in the extension of each other)'), ('noWidth', 'no stroke width served: the angle cannot be computed'), ('tiltThin', 'a thin stroke (0.5 point: an angle of 5 degrees) does not take a slight offset'), ('phase', 'a departure and an arrival'), ('heights', 'two heights that differ'), ('short', 'a piece shorter than the chord has no direction'), ('none', 'two parallel strokes')):
+        c.eq([t[1] for t in got[k]['traces']], [1, 1], why + ': stay two tracks', what=k)
+        c.eq(got[k].get('joined'), None, 'nothing joined: `seen.joined` is absent', what=k + ' count')
+    c.eq(got['back']['traces'][0][:2], ['l', 2], 'a piece drawn in the other direction is the same stroke: the ends face', what='back')
+    c.eq([t[:2] for t in got['oneEnd']['traces']], [['p', 2], ['r', 1]], 'an end serves once: of two pieces that face the same end, the NEAREST joins, the other stays alone', what='one end')

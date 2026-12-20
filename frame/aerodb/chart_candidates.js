@@ -274,6 +274,135 @@
     return sv?.aircraftTypes.length === 1 && sv.aircraftTypes[0] === 'helicopter' ? 'helicopter_route' : 'report_route';
   };
 
+  // LE REGROUPEMENT des morceaux d'un même trait interrompu (l'ergonome, 20 déc. 2026, un tour de piste que le lecteur rend en plusieurs tracés) : des morceaux dont les extrémités SE FONT FACE
+  // sont servis en UN tracé à plusieurs traits (`segments`). AUCUN trait n'est inventé à travers une coupure : les traits restent tels que lus. La main, la piste et les cotes lues sur un morceau
+  // valent pour le groupe, la nature se dérive sur le groupe (après). Des mains, des pistes, des cotes ou des phases qui se contredisent ne se regroupent pas.
+  // « Se font face » : les extrémités sont à moins de CUT_PT l'une de l'autre ET dans le PROLONGEMENT l'une de l'autre : la direction de chaque morceau et le vecteur qui va d'une extrémité à l'autre
+  // sont dans l'angle (deux traits parallèles voisins, décalés de côté, ne se font pas face).
+  // CUT_PT, en points de papier (environ 4 mm) : ce qui interrompt un trait d'un tour est une étiquette ou un symbole (deux ou trois chiffres en petit corps) ; une coupure plus longue est un autre
+  // trait. La direction d'une extrémité se lit sur une corde de la MÊME longueur (un dernier segment minuscule n'oriente rien) ; un morceau plus court que la corde n'a pas de direction et ne se regroupe pas.
+  // L'angle est CALCULÉ, jamais écrit : la position d'un sommet n'est connue qu'à une largeur de trait près, chacune des deux extrémités ; sur une corde de CUT_PT la direction l'est donc à
+  // atan(2 largeurs / corde) près. La largeur est celle que le lecteur de la suite retient pour un tracé (`trackWidthPt`, servie avec les tracés comme pour les jumeaux) ; sans largeur servie,
+  // l'angle ne peut pas être calculé et rien n'est regroupé.
+  // Établi sur un terrain et une paire de morceaux : la contre-épreuve se fait sur un second.
+  const CUT_PT = 11.3;
+
+  // L'extrémité d'un morceau : { at, out } où `out` est la direction (unité) qui SORT du morceau, lue sur une corde de CUT_PT ; null si le morceau est plus court que la corde.
+  const endOf = (seg, last) => {
+    const pts = last ? [...seg].reverse() : seg,
+      at = pts[0];
+
+    for (const q of pts.slice(1)) {
+      const d = Math.hypot(at[0] - q[0], at[1] - q[1]);
+
+      if (d >= CUT_PT) return {
+        at,
+        out: [(at[0] - q[0]) / d, (at[1] - q[1]) / d]
+      };
+    }
+
+    return null;
+  };
+
+  const facing = (a, b, cos) => {
+    const gx = b.at[0] - a.at[0],
+      gy = b.at[1] - a.at[1],
+      gap = Math.hypot(gx, gy),
+      dot = (u, v) => u[0] * v[0] + u[1] * v[1];
+
+    if (gap > CUT_PT) return null;
+
+    // deux extrémités qui se touchent : seules les directions décident (l'une sort où l'autre entre)
+    const ok = gap < 1e-6 ? dot(a.out, b.out) <= -cos : dot(a.out, [gx / gap, gy / gap]) >= cos && dot(b.out, [-gx / gap, -gy / gap]) >=
+      cos;
+
+    return ok ? gap : null;
+  };
+
+  const sameSet = (u, v) => u.length === v.length && u.every((x, i) => x === v[i]);
+
+  // Ce que le lecteur a lu de deux morceaux se contredit-il ? (une valeur absente d'un côté ne contredit rien)
+  const conflict = (a, b) => !!a && !!b && (
+    a.hands.length > 0 && b.hands.length > 0 && !sameSet(a.hands, b.hands) ||
+    a.runways.length > 0 && b.runways.length > 0 && !a.runways.some(r => b.runways.includes(r)) ||
+    a.phase !== 'unknown' && b.phase !== 'unknown' && a.phase !== b.phase ||
+    Number.isInteger(a.altitudeFt) && Number.isInteger(b.altitudeFt) && a.altitudeFt !== b.altitudeFt ||
+    Number.isInteger(a.heightFt) && Number.isInteger(b.heightFt) && a.heightFt !== b.heightFt);
+
+  const union = (u, v) => [...new Set([...u, ...v])].sort();
+
+  const joinMeta = (a, b) => !a || !b ? a || b : {
+    runways: union(a.runways, b.runways),
+    hands: union(a.hands, b.hands),
+    phase: a.phase !== 'unknown' ? a.phase : b.phase,
+    aircraftTypes: union(a.aircraftTypes, b.aircraftTypes),
+    aircraftScope: a.aircraftScope === 'explicit' || b.aircraftScope === 'explicit' ? 'explicit' : 'default-all',
+    closed: a.closed === true || b.closed === true ? true : a.closed === null && b.closed === null ? null : false,
+    altitudeFt: a.altitudeFt ?? b.altitudeFt,
+    heightFt: a.heightFt ?? b.heightFt
+  };
+
+  /** Les tracés d'une page, les morceaux qui se font face regroupés : { traces, joined (le nombre de tracés absorbés) }. Chaque extrémité sert une seule fois, les plus proches d'abord. */
+  function group(traces, width) {
+    if (!widthOk(width)) return {
+      traces,
+      joined: 0
+    };
+
+    const cos = Math.cos(Math.atan(2 * width / CUT_PT)),
+      root = traces.map((t, i) => i),
+      meta = traces.map(t => t.meta || null),
+      find = i => root[i] === i ? i : root[i] = find(root[i]),
+      ends = traces.flatMap((t, i) => t.segments.flatMap((seg, k) => [false, true].map(last => ({
+        i,
+        k,
+        last,
+        ...endOf(seg, last)
+      })))).filter(e => e.at),
+      pairs = [];
+
+    for (let x = 0; x < ends.length; x++)
+      for (let y = x + 1; y < ends.length; y++) {
+        const gap = ends[x].i === ends[y].i ? null : facing(ends[x], ends[y], cos);
+
+        if (gap !== null) pairs.push([gap, x, y]);
+      }
+
+    const used = new Set();
+
+    for (const [, x, y] of pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])) {
+      const a = find(ends[x].i),
+        b = find(ends[y].i);
+
+      if (used.has(x) || used.has(y) || a === b || conflict(meta[a], meta[b])) continue;
+
+      used.add(x).add(y);
+      root[Math.max(a, b)] = Math.min(a, b);
+      meta[Math.min(a, b)] = joinMeta(meta[a], meta[b]);
+    }
+
+    const out = [];
+
+    traces.forEach((t, i) => {
+      if (find(i) !== i) return;
+
+      const members = traces.filter((_, j) => find(j) === i);
+
+      out.push(members.length === 1 ? t : {
+        ...t,
+        segments: members.flatMap(m => m.segments),
+        ...(meta[i] ? {
+          meta: meta[i]
+        } : {})
+      });
+    });
+
+    return {
+      traces: out,
+      joined: traces.length - out.length
+    };
+  }
+
   // À QUEL DESSIN appartient un tracé d'une page qui porte l'encart d'un plan (`drawingBox`) : au plan ('plan'), à la page ('page') ou à aucun des deux avec certitude (null : non servi).
   // Le dessin du plan se trace à SON échelle et déborde parfois de son cadre (un tour de piste monte au-dessus de l'encart) : un tracé appartient au plan quand il y est ENTIER ou qu'il le TRAVERSE
   // (des sommets dedans et dehors d'un même trait). La raison du passage : sous l'encart la page est masquée, donc un trait de la PAGE ne traverse pas le cadre d'un seul tenant. Un trait
@@ -353,7 +482,10 @@
         plan = planOf(p);
       if (res.state === 'refused') return res;
       if (res.state !== 'ok') continue;
-      for (const t of res.traces) {
+      const joined = group(res.traces, res
+        .trackWidthPt); // les morceaux d'un même trait interrompu sont UN tracé, avant le dessin et la nature
+      seen.joined = (seen.joined || 0) + joined.joined;
+      for (const t of joined.traces) {
         const owner = drawingOf(t.segments, plan?.drawingBox),
           inPlan = owner === 'plan',
           g = inPlan ? plan.georef : p.georef;
@@ -403,6 +535,7 @@
         });
       }
     }
+    if (!seen.joined) delete seen.joined; // absent = 0 : les réponses sans regroupement gardent leurs entiers
     const kept = recall(traces, origin);
     if (kept.length < traces.length) seen.recall = traces.length - kept
       .length; // absent = 0 : les réponses sans rappel gardent leurs entiers
