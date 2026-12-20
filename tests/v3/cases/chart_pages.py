@@ -12567,7 +12567,10 @@ def k2207(c):
         K.add(str(data), reader, auto, again=sha, forgive=False)
         mode['codes'] = [('auto', 'auto-unavailable', 1)]
         K.add(str(data), reader, auto, again=sha, forgive=False)
-        c.eq(K.fails(str(data)), {}, 'a reading too long and a missing library are no failure of the PDF', what='transient')
+        for code in ('original-mismatch', 'source-too-large', 'source-unreadable'):      # the same rule as the native pass (K2206): a pass that did not reach the PDF, or whose original is gone, accuses no chart
+            mode['codes'] = [('auto', code, 1)]
+            K.add(str(data), reader, auto, again=sha, forgive=False)
+        c.eq(K.fails(str(data)), {}, 'a reading too long, a missing library, a vanished original and a pass that did not reach the PDF are no failure of the PDF', what='transient')
     finally:
         K._WANT.clear()
         K._LAST.clear()      # the missing library of the last step is the memory of this process: it must not reach the next case

@@ -541,7 +541,7 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
             partial_auto = asked[0] or {}
             codes = {code for _source, code, _n in (asked[1] if len(asked) > 1 else ())}
             no_library = 'auto-unavailable' in codes      # the PDF library of the VAC reader is missing: said, the chart stays to be read again
-            if not no_library and 'auto-timeout' not in codes:      # a PDF the native reader read and the automatic one did NOT (it failed, not « too long »: that one is taken again): `unreadable` page by page
+            if not no_library and not codes & {'auto-timeout', 'original-mismatch', 'source-too-large', 'source-unreadable'}:      # a PDF the native reader read and the automatic one did NOT (it failed, not « too long »: that one is taken again): `unreadable` page by page
                 dead = {s for s in vacs if s not in partial_auto}
         todo = A.iac_todo(data, rows, read) if iac is not None else {}
         if todo:
@@ -614,7 +614,7 @@ def strike_auto(data, tool, dead, healthy):
         final = {s for s in dead if new[s] >= STRIKES}
         opened, said = _doc(data)
         if final and opened is not None:
-            _save(data, opened, {**said, **{s: marked(tool, 'unreadable') for s in final}})      # the list of the clicks does not offer it to the next pass
+            _save(data, opened, dict(list({**said, **{s: marked(tool, 'unreadable') for s in final}}.items())[-MAX_FAILS:]))      # the list of the clicks does not offer it to the next pass
     return final
 
 
