@@ -5034,3 +5034,100 @@ def k2154(c):
             time.sleep(0.3)
             _ended(jobs.cur, *jobs.reads.values())
 
+
+@case('K2155', "the two writers of the charts do not lose one another: while the background build of the whole (the real aero_charts.build) is inside its reading, a VAC clicked and read by the real chart_keep.add is read and has its pages in the chart file; the build ends and its pages are STILL in the chart file and its read is STILL in the file of local sources, with its calage; today the build writes the whole chart file and the whole manifest from the snapshot of its start, and the VAC read meanwhile is not in them",
+      'K', static=True, tags=('launcher', 'charts', 'chart-pages'),
+      rule="the user (19 Dec 2026): a click on a VAC is read at once and its page is still there after the end of the batch; the ergonomist's rule, points 4 and 6: one writer of the shared files, a three-way merge at the end of the batch against the snapshot of its start (the diagnosis of BUGS, 19 Dec: retain() and original() lean on the scan of the start of the batch)")
+def k2155(c):
+    import os
+    from cases.chart_pages import Data, _circuit_row, _local, _mod, _vac_child
+    _mod()
+    import aero_charts as A
+    import chart_cache as C
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    d = Data()
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026'
+    atlas = lambda icao: f'{web}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.{icao}.pdf'
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    cache = Path(d.root) / 'cache'
+    cache.mkdir()
+    cached = lambda u: cache / (C.key(*C.split(u)) + '.pdf')
+    for u in (atlas('LFZZ'), atlas('LFXB')):
+        cached(u).write_bytes(b'%PDF-1.4 invented ' + u[-24:].encode())
+    asked, entered, gate = [], threading.Event(), threading.Event()
+
+    def reader(originals, cancelled, save=None):
+        asked.append(sorted(Path(p).name for p in originals.values()))
+        pages = {s: 2 if Path(p).name == 'AD-2.LFXB.pdf' else 1 for s, p in originals.items()}
+        return {'native': {}, 'pages': pages, 'geometry': {}, 'counts': []}
+
+    def slow(originals, cancelled, save=None):      # the reader of the BATCH: it stays in its reading until the case lets it go
+        entered.set()
+        gate.wait(20)
+        return reader(originals, cancelled)
+
+    def auto(vacs, cancelled, save=None):
+        out = {}
+        for s, p in vacs.items():
+            n, icao = (2, 'LFXB') if Path(p).name == 'AD-2.LFXB.pdf' else (1, 'LFZZ')
+            rows = []
+            for page in range(1, n + 1):
+                r = V.circuits_of({'circuits': [_circuit_row('05', 'MG', page, s, id=f'{icao}:05:MG:auto-p{page}')] if page == n else []}, 1)
+                r['rows'] = [{**x, 'sha256': s, 'page': page} for x in r['rows']]
+                rows.append({'page': page, 'size': [420.0, 595.0], 'cal': cal, 'circuits': r})
+            out[s] = rows
+        return out, []
+
+    class Jobs:
+        """What chart_keep.after asks: the case reads the chart itself, by the real chart_keep.add, when it wants."""
+        def start(self, set_, verb, args, **kw):
+            return {'ok': True, 'job': 'j1'}
+
+        def view(self, id_):
+            return {'id': id_, 'state': 'done'}
+
+    class H:
+        client_address = ('127.0.0.1', 1)
+        headers = {'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'invented'}
+        _lan = _relay = staticmethod(lambda: False)
+        _local_host = _allowed = staticmethod(lambda: True)
+        answered = []
+
+        def _json(self, obj, status=200):
+            self.answered.append(obj.get('kept'))
+    h, jobs = H(), Jobs()
+    idle = lambda: next((True for _ in range(300) if K._QUEUE['thread'] is None or time.sleep(0.02)), False)
+
+    def put(url):      # a click: the chart is placed under data/local/ and asked for; the case reads it itself
+        C.post(h, json.dumps({'url': url}).encode(), str(cache), local=lambda u: K.locate(d.root, u), then=K.after(d.root, lambda: jobs))
+        idle()
+    manifest = lambda: json.loads(open(os.path.join(d.root, *L.MANIFEST), 'rb').read())
+    pages = lambda: sorted((e['aerodrome'], e['page'], e['georef'] is not None) for e in A.parse(open(os.path.join(d.root, *A.FOLDER, A.NAME), 'rb').read())['pages'])
+    built = {}
+    try:
+        d.write_json(('proc', '2026-11-26', 'LFZZ.json'), {'charts': {}})
+        put(atlas('LFZZ'))
+        c.eq(K.add(d.root, reader, auto).get('ok'), True, 'the first chart of the workstation is read: the chart file and the file of local sources are made', what='first')
+        man = manifest()
+        man['tool'] = 'a' * 64      # the readers changed: the batch has something to read
+        with open(os.path.join(d.root, *L.MANIFEST), 'w', encoding='utf-8') as f:
+            f.write(json.dumps(man))
+        t = threading.Thread(target=lambda: built.update(A.build(d.root, cancelled=lambda: False, reader=slow, auto=auto) or {}), daemon=True)
+        t.start()
+        c.ok(entered.wait(10), '', 'the background build is inside its reading (the premise of the case)')
+        asked.clear()
+        put(atlas('LFXB'))
+        r = K.add(d.root, reader, auto)      # the click is read while the batch is in its reading
+        c.eq((r.get('ok'), sorted(set(sum(asked, [])))), (True, ['AD-2.LFXB.pdf']), 'the VAC clicked during the batch is read at once, alone', what='click read')
+        c.eq([p for p in pages() if p[0] == 'LFXB'], [('LFXB', 1, True), ('LFXB', 2, True)], 'its two pages are in the chart file, with their calage, BEFORE the end of the batch', what='before')
+        gate.set()
+        t.join(20)
+        c.ok(not t.is_alive() and built.get('ok'), built, 'the batch ends')
+        c.eq([p for p in pages() if p[0] == 'LFXB'], [('LFXB', 1, True), ('LFXB', 2, True)], 'the two pages of the VAC are STILL in the chart file after the end of the batch (red before: the batch wrote the file from the snapshot of its start)', what='after: pages')
+        st = L.state(d.root, '2026-12-14')
+        c.eq((st['read'], st['calibrated']), (2, 2), 'and its read is STILL in the file of local sources, counted read and calibrated (red before: it is read again, the batch having written its own list)', what='after: manifest')
+    finally:
+        gate.set()
+        d.close()
