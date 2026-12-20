@@ -34611,6 +34611,15 @@ def k2161(c):
             run(Job(True), {'icao': 'LFZP'}, {'data': d})
             c.eq((P._AUTO_STARTS[0], P.auto_reason(d, 'LFZQ', cyc), P.auto_allowed(d, 'LFZQ', cyc), P.auto_claim(d, 'LFZQ', cyc)), (P.AUTO_LIMIT, 'auto-limit', False, 'auto-limit'), 'the 200th departure closes the session: `auto-limit`, nothing is claimed (a read cancelled or yielded counts, it did start)', what='limit')
             c.eq(P._AUTO_RUN[0], None, 'and no mark is left behind', what='no mark')
+            P._AUTO_STARTS[0] = 0
+            marks = []
+            noted = P._auto_note
+            P._auto_note = lambda key, res, cancelled: (marks.append(P._AUTO_RUN[0] is not None), noted(key, res, cancelled))[1]
+            try:
+                P._noting(lambda job, args, ctx: {'ok': True}, lambda data: cyc)(Job(True), {'icao': 'LFZO'}, {'data': d})
+            finally:
+                P._auto_note = noted
+            c.eq((marks, P._AUTO_RUN[0], P.auto_reason(d, 'LFZO', cyc)), ([True], None, 'auto-refused'), 'the state of the terrain is written BEFORE the mark « in progress » is erased (same lock): a claim of the same terrain never sees a blank state between the two', what='order')
     finally:
         P._AUTO.clear()
         P._AUTO_RUN[0] = None

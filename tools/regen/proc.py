@@ -660,9 +660,10 @@ def _noting(fn, cycle_of=None):
             res = fn(job, args, ctx)
             return res
         finally:
-            if auto and _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
-                _AUTO_RUN[0] = None
-            _auto_note(key, res, bool(getattr(job, 'cancelled', lambda: False)()))
+            with _LOCK:      # l'état du terrain est écrit AVANT que la marque « en cours » soit effacée, sous le même verrou : une prise du même terrain ne voit jamais un état vierge entre les deux
+                _auto_note(key, res, bool(getattr(job, 'cancelled', lambda: False)()))
+                if auto and _AUTO_RUN[0] and _AUTO_RUN[0][0] == key:
+                    _AUTO_RUN[0] = None
     run.__name__ = fn.__name__
     return run
 
