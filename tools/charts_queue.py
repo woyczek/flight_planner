@@ -83,14 +83,21 @@ def cause_of(e, kind):
     return NO_AUTO if not why and kind in L.NO_AUTO_KINDS else None
 
 
-def boxes_of(data):
-    """{ (sha256, page): [x0, y0, x1, y1] }: the visible page (the CropBox cut to the MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept, read of the file of local sources (validated as a whole:
-    one bad record, none of it is trusted). The geometry is read for the first three pages of a PDF only (the limit of the native reader): a later page of a long PDF has none."""
-    out = {}
+def geometry_of(data):
+    """(boxes, read) from ONE reading of the file of local sources (validated as a whole: one bad record, none of it is trusted). `boxes`: { (sha256, page): [x0, y0, x1, y1] }, the visible page (the CropBox cut to the
+    MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept. `read`: the hashes of the PDFs that kept the geometry of AT LEAST one page: a page of those with no box has NO FRAME
+    (`no-frame`); a PDF read by older readers, with no box at all, is simply not read yet (the page is read again when it is opened) and says nothing."""
+    boxes, read = {}, set()
     for sha, r in L.read_manifest(data)['read'].items():
         for n, g in r['boxes'].items():
-            out[(sha, int(n))] = [round(float(x), 4) for x in g['crop']]
-    return out
+            boxes[(sha, int(n))] = [round(float(x), 4) for x in g['crop']]
+            read.add(sha)
+    return boxes, read
+
+
+def boxes_of(data):
+    """{ (sha256, page): [x0, y0, x1, y1] }: the boxes of `geometry_of`."""
+    return geometry_of(data)[0]
 
 
 MAX_TRACK_READS = 300      # the files of found tracks read to build ONE queue: past it, no `edition` word is said (never an error)
@@ -104,7 +111,7 @@ def found_tracks(ctx, sha, page):
     return bool((cache[sha].get(page) or {}).get('tracks'))
 
 
-def card(e, v=None, extra=None, ctx=None, boxes=None):
+def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
     """The card of ONE index entry (already validated by aero_charts.check_entry), `v` the verdict that applies to it (tools/charts_verdict.py `applies`) or None: only the closed fields, never a path or a file name."""
     if ctx is not None:      # the verdicts read once (tools/charts_delivery.py `context`): the owner's own, the delivered ones, the export
         v, extra = D.fields(e, ctx)
@@ -178,10 +185,13 @@ def card(e, v=None, extra=None, ctx=None, boxes=None):
                     out.pop(k, None)
                 g = v['georef']
                 out.update({'method': method_of(g), 'georef': {k: g[k] for k in ('frame', 'box', 'corners')}, 'box': g['box']})
-    if out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and 'drawingBox' in e:
-        out['box'] = e['drawingBox']      # the plan not calibrated: ITS frame, so that the owner can lay it by hand
-    elif boxes and out['georef'] is None and out['status'] in ('uncalibrated', 'nogrid') and (e['sha256'], e['page']) in boxes:
-        out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
+    if out['georef'] is None:      # the frame of a page is the page's own, whatever the owner's verdict on it (20 Dec 2026): a page set aside (`not-a-map`) keeps it, to be shown with « Retirer ce verdict »
+        if 'drawingBox' in e:
+            out['box'] = e['drawingBox']      # the plan not calibrated: ITS frame, so that the owner can lay it by hand
+        elif boxes and (e['sha256'], e['page']) in boxes:
+            out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
+        elif read is not None and e['sha256'] in read and out['status'] in ('uncalibrated', 'nogrid') and 'cause' not in out:
+            out['cause'] = 'no-frame'      # a page of a PDF whose geometry the launcher read, with no frame for it: its own closed cause, never an unknown reason (the screen offers « Passer » only)
     out.update(extra or {})
     return out
 
@@ -199,7 +209,7 @@ def queue(data, cancelled=None):
         return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
     if doc is None:
         return {'ok': True, 'present': False}
-    boxes = boxes_of(data)
+    boxes, read = geometry_of(data)
     ctx = D.context(data)      # the owner's verdicts and the delivered ones (untrusted files: revalidated, an invalid entry is counted, never served)
     ctx['tracksElsewhere'] = CT.elsewhere(CT.read_delivered()['entries'])      # the words of the tracks that the suite delivers, by aerodrome and page (the cause `edition`)
     cards, size, stale, cut = [], 0, 0, 0
@@ -207,7 +217,7 @@ def queue(data, cancelled=None):
         if e['state'] != 'current':
             stale += 1
             continue
-        c = card(e, ctx=ctx, boxes=boxes)
+        c = card(e, ctx=ctx, boxes=boxes, read=read)
         n = len(json.dumps(c, ensure_ascii=False, separators=(',', ':')).encode('utf-8')) + 1
         if cut or size + n > MAX_ANSWER:
             cut += 1

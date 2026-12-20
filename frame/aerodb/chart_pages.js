@@ -1053,8 +1053,8 @@
     if (own(c, 'cause') && (!Q_CAUSES.includes(c.cause) || Q_JUDGED.includes(c.status) || c.status === 'not-a-map' || c.cause ===
         'no-auto' && c.status !== 'uncalibrated'))
       return null; // `no-auto` : une page sans calage seulement (jamais « nogrid », dont la cause est no-frame)
-    if (own(c, 'box') && (!boxOk(c.box) || c.georef === null && c.status !== 'uncalibrated' && c.status !== 'nogrid'))
-      return null; // sans calage, la boîte est la page entière (repère « bl », en points), pour la poser à la main
+    if (own(c, 'box') && !boxOk(c.box))
+      return null; // sans calage, la boîte est la page entière (repère « bl », en points), pour la poser à la main ; elle ne dépend jamais du verdict (une page écartée la garde)
     if (Q_JUDGED.includes(c.status) ? !own(c, 'method') || c.georef === null : own(c, 'method') || c.georef !== null || own(c,
         'controlled') || own(c,
         'points')) return null;

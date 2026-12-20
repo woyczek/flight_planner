@@ -5444,7 +5444,7 @@ def k1807(c):
 
 
 @case('K1808', 'A page with no calage carries the box of its whole page in the queue (SOG-0903, « Caler à la main » of the page Cartes): the visible page in points, the frame bl, where the readers kept its geometry (the first three pages of a PDF); a calage '
-      'without a frame is not served as a pending card; the page accepts a box on a card with no calage, only on an uncalibrated or no-grid one', 'K', static=True,
+      'without a frame is not served as a pending card; the page accepts a box on any card with no calage (a page set aside keeps its frame: K2201)', 'K', static=True,
       rule='the relay (15 Dec 2026): « Caler à la main » lays the sheet at the centre of the field at the scale of its box: a page with no calage needs the box of its page, served by the launcher (no pdf.js on the page); Sécurisation reads it')
 def k1808(c):
     A = _mod()
@@ -5485,8 +5485,8 @@ def k1808(c):
     r = _cp_run(c, body)
     c.eq((r['ok'], r['without']), ('ok', 'ok'), 'the answer of the launcher is accepted by the page, with the boxes and without them', what='accepted')
     c.eq([b for b in r['boxes'] if b[0] in (2, 3)], [[2, [10.0, 20.0, 585.0, 832.0]], [3, [10.0, 20.0, 585.0, 832.0]]], 'the box of a page with no calage reaches the page unchanged', what='read')
-    c.eq((r['notamap'], r['notamapNoBox'], r['inverted'], r['pendingNoGeoref'], r['nogrid']), (['ok', 0, 1], ['ok', 1, 0], ['ok', 0, 1], ['ok', 0, 1], [10.0, 20.0, 585.0, 832.0]),
-         'a box is read on a card with no calage only when the card is uncalibrated or no-grid and the box is a real rectangle; a pending card with no calage is dropped', what='rules')
+    c.eq((r['notamap'], r['notamapNoBox'], r['inverted'], r['pendingNoGeoref'], r['nogrid']), (['ok', 1, 0], ['ok', 1, 0], ['ok', 0, 1], ['ok', 0, 1], [10.0, 20.0, 585.0, 832.0]),
+         'a box is read on a card with no calage whatever its status (a page set aside keeps its frame, 20 Dec 2026) when it is a real rectangle; a pending card with no calage is dropped', what='rules')
 
 
 @case('K1809', 'The geometry of EVERY page of a chart PDF is read, not the first three only (SOG-0903, « Caler à la main » of a page beyond the third of its PDF): the child and the chart file read forty pages, the file of local sources keeps the box of any '
@@ -12329,3 +12329,57 @@ def k2200(c):
         c.eq(got[k].get('joined'), None, 'nothing joined: `seen.joined` is absent', what=k + ' count')
     c.eq(got['back']['traces'][0][:2], ['l', 2], 'a piece drawn in the other direction is the same stroke: the ends face', what='back')
     c.eq([t[:2] for t in got['oneEnd']['traces']], [['p', 2], ['r', 1]], 'an end serves once: of two pieces that face the same end, the NEAREST joins, the other stays alone', what='one end')
+
+
+@case('K2201', 'The frame of a page does not depend on its verdict or on its calage (the ergonomist, 20 Dec 2026, « une page écartée s\'affiche avec Retirer ce verdict », « une page lue sans calage s\'affiche avec Caler à la main »; the cause of the « lecture échouée, '
+      'raison inconnue » of Maintenance › Cartes): through the REAL verbs (`base/charts` queue, `base/charts-verdict`) on an invented chart file and an invented file of local sources, a page with no calage carries the box of its page whatever the owner said '
+      '(a page judged `not-a-map` keeps it, the page accepts that card), a page read with NO frame in the file of local sources and no other cause says `no-frame` (the closed list, never an unknown reason), a cause already said is kept, and a verdict on ONE page '
+      'changes no other card', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule='the ergonomist (20 Dec 2026): « le cadre de TOUTE page est servi, pris dans le manifeste du lanceur ; il ne dépend jamais du verdict ni du calage » ; two red cases on the real launcher (a: a set-aside page shows with its state and « Retirer ce verdict »; b: a page read with no '
+           'calage shows with « Caler à la main », « Ce n\'est pas un plan » and « Passer » lit); `tools/charts_queue.py` changes: Sécurisation reads it')
+def k2201(c):
+    A = _mod()
+    RJ = _verbs()
+    import aero_chart_local as L
+    import charts_verdict as CV
+    CV._UNDO.clear()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    read, _ = RJ.REGISTRY[('base', 'charts')]
+    d = Data()
+    try:
+        pages = _queue_pages(A) + [entry(A, **{'sha256': sha('queue'), 'page': 8, 'aerodrome': 'LFXA', 'genres': ['VACH'], 'title': 'VACH 8', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None}),
+                                               entry(A, **{'sha256': sha('older'), 'page': 9, 'aerodrome': 'LFXA', 'genres': ['VACH'], 'title': 'VACH 9', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None})]
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        crop = [10.0, 20.0, 585.0, 832.0]
+        geom = {'media': [0.0, 0.0, 595.0, 842.0], 'crop': crop, 'rotate': 0}
+        # the launcher read the geometry of pages 2, 3, 4 and 5 of the PDF; page 7 (a cause already said) and page 8 (none) have none; another PDF was read by older readers, with no box at all (it is read again when opened)
+        L.write_manifest(d.root, {'schema': 1, 'tool': '', 'files': {'eaip/2026-11-26/AD_2_LFXA_SID.pdf': {'sha256': sha('queue'), 'size': 1000, 'mtime': 1}, 'eaip/2026-11-26/AD_2_LFXA_VACH.pdf': {'sha256': sha('older'), 'size': 900, 'mtime': 1}},
+                                  'read': {sha('queue'): {'pages': 8, 'boxes': {str(n): geom for n in (2, 3, 4, 5)}, 'native': {}}, sha('older'): {'pages': 9, 'boxes': {}, 'native': {}}}})
+        cards = lambda: {k['page']: k for k in read(_Job(), {'action': 'queue'}, {'data': d.root})['cards']}  # noqa: E731
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        before = cards()
+        c.eq({p: (k['status'], k.get('box'), k.get('cause')) for p, k in before.items() if p in (2, 3, 4, 5, 7, 8)},
+             {2: ('nogrid', crop, 'no-frame'), 3: ('uncalibrated', crop, 'skewed-graduations'), 4: ('uncalibrated', crop, 'few-graduations'), 5: ('uncalibrated', crop, None),
+              7: ('uncalibrated', None, 'contradicted'), 8: ('uncalibrated', None, 'no-frame')}, 'a page with no calage: its box where the geometry was read; a page with none and no cause says `no-frame`, one with a cause keeps it', what='before')
+        c.eq((before[9]['status'], before[9].get('box'), before[9].get('cause')), ('uncalibrated', None, None), 'a page of a PDF that kept no geometry at all (older readers) says nothing: it is read again, it is not « without a frame »', what='older')
+        # (a) the owner sets a page aside: its card keeps the frame, and no other card moves
+        r = ask({'action': 'set', 'sha256': sha('queue'), 'page': 3, 'icao': 'LFXA', 'print': before[3]['print'], 'verdict': 'not-a-map'})
+        after = cards()
+        c.eq((r['ok'], r['card']['status'], r['card']['georef'], r['card']['box'], 'cause' in r['card'], 'method' in r['card']), (True, 'not-a-map', None, crop, False, False),
+             'a page set aside (not-a-map): no calage, no method, no cause, and STILL its frame, to be shown with « Retirer ce verdict »', what='set aside')
+        c.eq({p: k for p, k in after.items() if p != 3}, {p: k for p, k in before.items() if p != 3}, 'a verdict on one page changes no other card (the failure or the verdict of a page never touches another)', what='others')
+        # the page accepts the cards: the set-aside page is served, with its box, like the others
+        body = ("const q=" + json.dumps({'ok': True, 'present': True, 'built': read(_Job(), {'action': 'queue'}, {'data': d.root})['built'], 'cards': list(after.values()), 'stale': 1, 'truncated': 0, 'verdictsDropped': 0,
+                                      'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}) + ";const a=CP.acceptQueue(q);"
+                "return {state:a.state,dropped:a.cardsDropped,boxes:a.cards.map(x=>[x.page,x.status,x.box||null,x.cause||null])};")
+        got = _cp_run(c, body)
+        c.eq((got['state'], got['dropped']), ('ok', 0), 'the page accepts every card, the set-aside one included', what='accepted')
+        c.eq([b for b in got['boxes'] if b[0] in (2, 3, 4, 5, 7, 8)],
+             [[2, 'nogrid', crop, 'no-frame'], [3, 'not-a-map', crop, None], [4, 'uncalibrated', crop, 'few-graduations'], [5, 'uncalibrated', crop, None], [7, 'uncalibrated', None, 'contradicted'], [8, 'uncalibrated', None, 'no-frame']],
+             'the frame of the set-aside page and of the pages with no calage reaches the screen; the page with none says `no-frame`', what='shown')
+        # undone: the card is what it was
+        u = ask({'action': 'undo', 'token': r['token']})
+        c.eq((u['ok'], cards()), (True, before), 'the verdict removed: every card is what it was', what='undo')
+    finally:
+        d.tmp.cleanup()

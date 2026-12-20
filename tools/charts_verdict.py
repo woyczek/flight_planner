@@ -437,7 +437,8 @@ def _card(data, doc, key):
     import charts_delivery as D
     import charts_queue
     e = next((x for x in doc['pages'] if AC.key_of(x) == key and x['state'] == 'current'), None)
-    return charts_queue.card(e, ctx=D.context(data)) if e else None
+    boxes, read = charts_queue.geometry_of(data) if e else (None, None)
+    return charts_queue.card(e, ctx=D.context(data), boxes=boxes, read=read) if e else None      # with the frames of the file of local sources: the card that answers a verdict carries the box of its page like the queue's (20 Dec 2026), the page replaces its card by this one
 
 
 def _now():
