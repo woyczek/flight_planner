@@ -118,8 +118,38 @@ def lookup(data, args, sig, now=None):
     if at is not None:
         hit = load(data, free, sig, now, at=at, windowed=True)
         if hit:
-            return hit
+            return restamp(hit[0], args, _instant(hit[1].get('from')), at), hit[1]
     return load(data, whole, sig, now)
+
+
+def restamp(res, args, made, at):
+    """Un résultat servi à un autre instant de sa fenêtre porte l'heure DEMANDÉE, jamais celle de son calcul (l'ergonome, 20/12) :
+    `request.date` (la demande telle qu'écrite), `date` de chaque route et sa ligne du compte rendu (« · 2026-12-20T14:20Z · »,
+    engine.report), `window.from`. Les autres heures absolues d'un résultat ne suivent pas le départ (validité d'une route NAT,
+    horaires des règles, cycles) ; celles des vols par sections n'arrivent jamais ici (leur fenêtre est inconnue)."""
+    if made is None or made == at:
+        return res
+    old, new = made.strftime('%Y-%m-%dT%H:%MZ'), at.strftime('%Y-%m-%dT%H:%MZ')
+    stack = [res]
+    while stack:
+        d = stack.pop()
+        if isinstance(d, list):
+            stack.extend(d)
+            continue
+        if not isinstance(d, dict):
+            continue
+        for k, v in d.items():
+            if k == 'request' and isinstance(v, dict) and 'date' in v:
+                v['date'] = args.get('date')
+            elif k == 'date' and v == old:
+                d[k] = new
+            elif k == 'report' and isinstance(v, str):
+                d[k] = v.replace(f' · {old} · ', f' · {new} · ')
+            elif k == 'window' and isinstance(v, dict) and 'from' in v:
+                v['from'] = _iso(at.replace(tzinfo=dt.timezone.utc))
+            if isinstance(v, (dict, list)):
+                stack.append(v)
+    return res
 
 
 def keep(data, args, sig, res, now=None):
