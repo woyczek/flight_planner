@@ -1403,7 +1403,7 @@ def k1762(c):
             c.eq(got, want, f'{what}: the launcher starts and keeps {"only the good values" if want else "nothing"}', what=what)
 
 
-@case('K1763', 'The reading of the charts is judged on its NORMALISED arguments: the page may mark it `auto` only with no argument (the form { kept: true } is an ordinary job that no gesture makes cede)',
+@case('K1763', 'The reading of the charts is judged on its NORMALISED arguments: the page may mark it `auto` only with no argument (the form { kept: true } is the read of one chart: the fast channel, never the place)',
       'K', static=True, tags=('launcher',),
       rule='SOG-0929 (lot 4; the closed list of SOG-0841): AUTO_OK holds base/charts-build, auto_allowed is true for {} only')
 def k1763(c):
@@ -1414,9 +1414,9 @@ def k1763(c):
                  'auto_allowed: only with no argument', what='auto_allowed')
             c.eq(('base', 'charts-build') in J.AUTO_OK and ('base', 'charts-build') in J.BACKGROUND, True, 'in AUTO_OK and in BACKGROUND', what='lists')
             jobs.start('base', 'charts-build', {'kept': True}, author='TST', page_auto=True)
-            kj = jobs.cur
+            c.eq(jobs.cur, None, 'the { kept: true } form, even marked auto by the page, is the read of ONE chart: it runs in the fast channel (tools/regen_fast.py) and does not hold the place', what='kept form place')
             g = jobs.start('gesture', 'run', {}, author='TST')
-            c.eq((g.get('ok'), g.get('status'), g.get('reason')), (False, 409, 'busy'), 'the { kept: true } form, even marked auto by the page, is an ordinary job: a gesture is refused 409 as before, it is not ceded', what='kept form')
+            c.eq((g.get('ok'), g.get('status'), g.get('reason')), (True, None, None), 'so a gesture is neither refused nor does it make it cede (it is no job of the place)', what='kept form')
         finally:
             gate.set()
 
@@ -3891,7 +3891,7 @@ def _put_cards(V, data, cycle, names):
 def _read_ended(jobs, author='TST'):
     """A chart reading (the click of a VAC starts it) that ends: the launcher then looks for the aerodromes whose VFR points are to build."""
     r = jobs.start('base', 'charts-build', {'kept': True}, author=author)
-    jobs.cur.thread.join(5)
+    (jobs.reads.get(r.get('job')) or jobs.cur).thread.join(5)      # the read of ONE chart runs in the fast channel (tools/regen_fast.py), a job of the reads, whose thread also ends with the follow-up
     return r
 
 
@@ -4736,3 +4736,174 @@ def k2156(c):
                 got.append(('refused', e.args[0]))
         c.eq(got, [('refused', 'unrecognised')] * 3, 'the upload refuses the XML of the extractor, whatever its name', what='upload')
 
+
+
+def _lane_until(test, seconds):
+    """True as soon as `test()` is, within `seconds` (polled)."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if test():
+            return True
+        time.sleep(0.02)
+    return bool(test())
+
+
+@case('K2150', "the fast channel (the structure, no duration): while the background read of every chart runs, the read of a click starts AND ends, two gestures on a chart run TOGETHER on reserved places the batch never takes, a third waits (never more than two at once) and starts when one ends, and the batch is neither stopped nor given way nor put back in the queue (the real Jobs.start and the real chart_keep.queue, the verbs invented); today the click is refused « busy » for as long as the batch runs and is read after its end",
+      'K', static=True, tags=('launcher', 'charts'),
+      rule="the user (19 Dec 2026): « le traitement batch reste, mais un canal rapide parallèle existe » ; the ergonomist (19 Dec 2026): two gestures at a time on places reserved to them, beyond that a queue in the order of arrival, « Réessayer » no longer makes the batch give way; today Jobs.start has one place and a side lane for the route only, and chart_keep asks with auto=True (a work started without a gesture is told « busy »)")
+def k2150(c):
+    J, _ = _imports()
+    import chart_keep as CK
+    seen, gate, clicked = {'full': 0, 'kept': 0, 'active': 0, 'most': 0}, threading.Event(), threading.Event()
+    lock, hold, started = threading.Lock(), {}, {}
+
+    def full(job, a, ctx):      # the background read: it runs until the case lets it go, and says if it was asked to stop
+        seen['full'] += 1
+        while not job.cancelled() and not gate.is_set():
+            time.sleep(0.005)
+        return {'ok': not job.cancelled()}
+
+    def kept(job, a, ctx):
+        mark = a.get('again') if isinstance(a.get('again'), str) else ''
+        with lock:
+            seen['kept'] += 1
+            seen['active'] += 1
+            seen['most'] = max(seen['most'], seen['active'])
+            started[mark] = started.get(mark) or threading.Event()
+            started[mark].set()
+            wait = hold.setdefault(mark, threading.Event()) if mark else None
+        try:
+            if wait is not None:
+                wait.wait(10)
+            return {'ok': True}
+        finally:
+            with lock:
+                seen['active'] -= 1
+            clicked.set()
+    ok = lambda a: a if isinstance(a, dict) else None
+    real_unread, real_state = CK.unread, dict(CK._QUEUE)
+    shas = ['a' * 64, 'b' * 64, 'c' * 64]
+
+    def ask(jobs, sha, box):      # a gesture on ONE chart, as the page asks it (asked again while it is told « not now »)
+        end = time.monotonic() + 12
+        while time.monotonic() < end:
+            r = jobs.start('base', 'charts-build', {'kept': True, 'again': sha}, auto=True)
+            if r.get('ok'):
+                box[sha] = r
+                return
+            time.sleep(0.01)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (lambda job, a, ctx: kept(job, a, ctx) if a.get('kept') else full(job, a, ctx), ok)},
+                      ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        CK.unread = lambda d, today=None: [] if clicked.is_set() or gate.is_set() else ['vac/LFXX/chart.pdf']
+        box, threads = {}, []
+        try:
+            r = jobs.start('base', 'charts-build', {}, auto=True, page_auto=True)
+            c.eq(r.get('ok'), True, 'the background read of every chart starts, as the page and the resume start it', what='full started')
+            CK._QUEUE.update({'thread': None, 'again': False})
+            CK.queue(data, lambda: jobs, sleep=lambda s: time.sleep(0.01))      # a click: one launcher job { kept: true }, asked again while it is refused « not now »
+            c.ok(clicked.wait(3), seen, 'the read of a click starts and ENDS within 3 s, while the background read still runs')
+            full_view = jobs.view(r['job'])
+            c.eq((seen['kept'], gate.is_set(), full_view.get('state'), full_view.get('yielded', False), len(jobs.queue)), (1, False, 'running', False, 0),
+                 'the click was read once; the background read is still running, was not asked to give way and was not put back in the queue', what='the batch goes on')
+            for sha in shas:      # three gestures on three charts, one after the other, each held by the case
+                th = threading.Thread(target=ask, args=(jobs, sha, box), daemon=True)
+                th.start()
+                threads.append(th)
+                time.sleep(0.1)
+            both = all(started.get(s) is not None and started[s].wait(3) for s in shas[:2])
+            c.ok(both, sorted(started), 'two gestures on a chart run TOGETHER beside the background read, on places it does not take')
+            time.sleep(0.4)
+            c.eq((seen['most'], started.get(shas[2]) is not None and started[shas[2]].is_set()), (2, False), 'a third waits: never more than two gestures at once, and it has not started', what='the third waits')
+            hold.setdefault(shas[0], threading.Event()).set()      # the first gesture ends
+            c.ok(_lane_until(lambda: started.get(shas[2]) is not None and started[shas[2]].is_set(), 5), sorted(started), 'the third starts when one of the two ends')
+            full_view = jobs.view(r['job'])
+            c.eq((seen['most'], full_view.get('state'), full_view.get('yielded', False), len(jobs.queue)), (2, 'running', False, 0),
+                 'never more than two at once, and the background read neither stopped nor gave way meanwhile', what='the batch goes on, 2')
+        finally:
+            gate.set()
+            clicked.set()
+            for ev in hold.values():
+                ev.set()
+            for th in threads:
+                th.join(5)
+            th = CK._QUEUE.get('thread')
+            if th is not None:
+                th.join(5)
+            CK.unread = real_unread
+            CK._QUEUE.update(real_state)
+            _ended(jobs.cur, jobs.side, *jobs.reads.values())
+
+
+@case('K2151', "the sheet of an aerodrome reads ITS chart in the fast channel with the hint `auto` (tools/regen/base_charts.py check_build, tools/regen_fast.py): `auto: true` is taken only WITH `again: <sha256>` (alone, beside `again: true`, `false`, \"true\", 1: refused); such a read waits BEHIND every gesture, and a gesture that arrives passes in front of it; a gesture for the same chart takes the waiting request over IN PLACE (same job, the arguments of the gesture, no `auto`); never more than AUTO_MAX such reads wait (then « busy » at once); an auto read forgets no failure (`forgive: false`)",
+      'K', static=True, tags=('launcher', 'charts'),
+      rule="the user (20 Dec 2026): « Oui, ainsi que ses procédures » (the VAC read when the sheet opens); the ergonomist: the hint only LOWERS the rank, behind every gesture, a gesture place only; any other value gains no rank; the class « gesture » never comes from the page (G3); a failed chart stays failed until a gesture")
+def k2151(c):
+    J, _ = _imports()
+    import regen_fast as F
+    J.load_verbs()
+    check = J.REGISTRY[('base', 'charts-build')][1]
+    sha = lambda ch: ch * 64
+    good = check({'kept': True, 'again': sha('a'), 'auto': True})
+    c.eq(good, {'kept': True, 'again': sha('a'), 'auto': True}, 'auto with the address of ONE chart is taken, as true', what='accepted')
+    bad = [{'kept': True, 'auto': True}, {'kept': True, 'again': True, 'auto': True}, {'kept': True, 'again': sha('a'), 'auto': False}, {'kept': True, 'again': sha('a'), 'auto': 'true'},
+           {'kept': True, 'again': sha('a'), 'auto': 1}, {'kept': True, 'again': 'zz', 'auto': True}, {'again': sha('a'), 'auto': True}]
+    c.eq([check(a) for a in bad], [None] * len(bad), 'alone, beside again: true, false, a string, a number, a bad address, without kept: refused (400), no rank gained', what='refused')
+    c.eq(check({'kept': True, 'again': sha('a')}), {'kept': True, 'again': sha('a')}, 'a gesture is unchanged: no key `auto`', what='gesture')
+    order, hold, lock, seen = [], {}, threading.Lock(), {}
+
+    def fn(job, a, ctx):
+        mark = a['again']
+        with lock:
+            order.append((mark[0], bool(a.get('auto'))))
+            ev = hold.setdefault(mark[0], threading.Event())
+        ev.wait(10)
+        return {'ok': True}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (fn, check)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        go = lambda ch, **extra: jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), **extra})
+        try:
+            for ch in 'ab':      # two gestures take the two places
+                c.eq(go(ch).get('ok'), True, 'a gesture takes a place', what=f'place {ch}')
+            time.sleep(0.2)
+            r_c = go('c', auto=True)      # a read of the sheet waits behind them
+            r_d = go('d')      # a gesture arrives after it
+            time.sleep(0.2)
+            c.eq((r_c.get('ok'), r_d.get('ok'), [m for m, _ in order]), (True, True, ['a', 'b']), 'both wait: only the two gestures run', what='waiting')
+            r_c2 = go('c')      # a gesture for the same chart takes the waiting auto request over
+            c.eq(r_c2.get('job'), r_c.get('job'), 'a gesture for the same chart takes the waiting auto read over: the same job', what='same job')
+            c.eq(jobs.view(r_c['job']).get('args'), {'kept': True, 'again': sha('c')}, 'with the arguments of the gesture: no `auto` any more', what='args')
+            r_e = go('e', auto=True)
+            r_c3 = go('c', auto=True)      # an auto read of a chart already waiting joins it: never a second read
+            c.eq(r_c3.get('job'), r_c.get('job'), 'an auto read of a chart that already waits is the same job', what='join')
+            hold['a'].set()
+            time.sleep(0.5)
+            c.eq([m for m, _ in order], ['a', 'b', 'd'], 'a place free: the gesture that arrived LAST passes in front of the auto read (`d`, not `e`)', what='gesture first')
+            hold['b'].set()
+            time.sleep(0.5)
+            c.eq(order[3:], [('c', False)], 'the next free place: the gesture that took `c` over (it counts as arrived NOW, after `d`), with no `auto`; `e` (auto) still waits', what='then c')
+            hold.setdefault('d', threading.Event()).set()
+            time.sleep(0.5)
+            c.eq(order[4:], [('e', True)], 'then the auto read, in its turn', what='then the auto')
+            for ch in 'cde':
+                hold.setdefault(ch, threading.Event()).set()
+            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties', what='empty')
+            for ch in 'ab':      # two gestures hold the two places again (their events are re-armed)
+                hold[ch] = threading.Event()
+            held = [go(ch) for ch in 'ab']
+            c.eq([r.get('ok') for r in held], [True, True], 'two gestures take the places again', what='again')
+            autos = [go(ch, auto=True) for ch in '1234']
+            c.eq([r.get('ok') for r in autos], [True] * F.AUTO_MAX, f'at most {F.AUTO_MAX} auto reads wait', what='auto max')
+            over = go('5', auto=True)
+            c.eq((over.get('ok'), over.get('reason'), over.get('status')), (False, 'busy', 409), 'the next one is told « busy » at once, without waiting', what='busy')
+            c.eq(go('5').get('ok'), True, 'a gesture still waits in the queue when only the auto reads are at the bound', what='gesture waits')
+        finally:
+            for ev in list(hold.values()):
+                ev.set()
+            for ch in 'abcdef12345':
+                hold.setdefault(ch, threading.Event()).set()
+            time.sleep(0.5)

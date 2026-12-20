@@ -7,8 +7,7 @@ Socle commun à toutes les opérations de régénération (lot D0 ; les verbes d
     n'est un chemin, une adresse ou une commande ;
   * annulation demandée (Job.cancelled) : la fonction la regarde entre ses étapes ;
   * l'état du poste (state()) : sorties locales (fichiers, octets, plus récent, cycles), caches des sources téléchargées,
-    commits de sortie pas encore poussés, pypdf importable, place libre, identifiants EAD présents (oui / non, jamais les
-    valeurs).
+    commits de sortie pas encore poussés, pypdf importable, place libre, identifiants EAD présents (oui / non, jamais les valeurs).
 Routes (tools/launch.py, ce poste seulement : refusées à un appareil du réseau local) : GET /__setup/regen/state,
 POST /__setup/regen/job { set, verb, args } → { job }, GET /__setup/regen/job[?id=], POST /__setup/regen/job/cancel { id }.
 """
@@ -675,6 +674,8 @@ class Jobs:
         with self.lock:
             procs = self._sweep()      # SOG-0432 : les lectures que plus personne ne suit ou qui ne répondent plus rendent leur place avant que celle-ci soit comptée
         self._kill(procs)
+        import regen_fast
+        if regen_fast.takes(key, a): return regen_fast.submit(self, key, fn, a, author, why, screen, auto)      # la lecture d'UNE carte (base/charts-build { kept }) : sa voie, ses places, jamais celle du lanceur
         if key in PARALLEL:
             with self.lock:
                 held, running = self.held, bool(self.cur and self.cur.data['state'] == 'running')
@@ -1223,8 +1224,7 @@ def ead_configured(secrets):
     return bool(user and password)
 
 
-# environnement d'un sous-processus d'un travail (script d'un jeu, git) : ce qu'il faut pour tourner et passer un proxy, jamais
-# le reste du lanceur (EAD_USER, EAD_PASSWORD, jetons… : un script tiers n'a pas à les voir)
+# environnement d'un sous-processus d'un travail (script d'un jeu, git) : ce qu'il faut pour tourner et passer un proxy, jamais le reste du lanceur (EAD_USER, EAD_PASSWORD, jetons… : un script tiers n'a pas à les voir)
 CHILD_KEEP = {k.upper() for k in ('PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE',
                                   'APPDATA', 'LOCALAPPDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'LC_ALL', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',
                                   # dossiers et description du système, sans secret : un navigateur sans fenêtre (base/build) en a besoin
