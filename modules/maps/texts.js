@@ -1545,6 +1545,18 @@ export const TX = {
     'Platzrunde eingezeichnet (auf der VAC geprüft): Richtung nicht gelesen, sehen Sie in der VAC nach',
     'Circuito de tránsito trazado (revisado en la VAC): mano no leída, consulte la VAC'
   ],
+  // les tracés TROUVÉS par le lecteur (l'ergonome, 19 déc. 2026) : le modèle de la ligne d'un tracé relu, « lu » au lieu de « relu » ; sans main lue, pas de « main non lue »
+  circuitFoundHand: ['Tour de piste : main {h} (tracé lu sur la VAC)', 'Traffic circuit: {h}-hand (track read on the VAC)',
+    'Platzrunde: {h} (auf der VAC gelesener Verlauf)', 'Circuito de tránsito: mano {h} (trazado leído en la VAC)'
+  ],
+  circuitFoundNoHand: ['Tour de piste tracé (lu sur la VAC)', 'Traffic circuit drawn (read on the VAC)',
+    'Platzrunde eingezeichnet (auf der VAC gelesen)',
+    'Circuito de tránsito trazado (leído en la VAC)'
+  ],
+  // une fois par terrain, quand un tour est montré sans aucune cote connue ; « Consultez la VAC » en lien (circuitVacCheck, la fin exacte)
+  circuitAltUnread: ['Altitude du tour de piste non lue. Consultez la VAC.', 'Traffic circuit altitude not read. Check the VAC.',
+    'Höhe der Platzrunde nicht gelesen. Sehen Sie in der VAC nach.', 'Altitud del circuito de tránsito no leída. Consulte la VAC.'
+  ],
   circuitReadRoute: ['Itinéraire VFR tracé (relu sur la VAC)', 'VFR route drawn (reviewed on the VAC)',
     'VFR-Strecke eingezeichnet (auf der VAC geprüft)', 'Ruta VFR trazada (revisada en la VAC)'
   ],

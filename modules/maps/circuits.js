@@ -233,6 +233,11 @@ export const tracesOf = icao => {
  *  calées seulement, en [lon, lat] par le calage de la page), nettoyés — une entrée non fiable : { state, items: [{ id, segments: [[{ lat, lon }, …], …] }] }. Ni genre,
  *  ni piste, ni main, ni avion : le lecteur n'en donne pas, ils sont tous dessinés pareils. Les bornes sont celles du contrat (256 tracés, 512 sous-chemins par tracé,
  *  20 000 points par tracé) ; un sous-chemin abîmé est laissé de côté, jamais « réparé ». */
+const RWY_RE = /^(0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
+  ftOf = v => Number.isInteger(v) && v >= 1 && v <= 99999 ? v : null;
+/** La cote d'un tracé trouvé sur la carte, en un mot (l'ergonome, 19 déc. 2026) : « 1100 ft (1000) », l'altitude seule « 1100 ft », la hauteur seule « (1000 ft) » ; rien de lu : null. */
+export const foundCote = t => t.altitudeFt && t.heightFt ? `${t.altitudeFt} ft (${t.heightFt})` : t.altitudeFt ? `${t.altitudeFt} ft` : t.heightFt ?
+  `(${t.heightFt} ft)` : null;
 export function foundSanitize(r) {
   const state = typeof r?.state === 'string' ? clean(r.state, 16) : 'unavailable',
     items = [];
@@ -265,7 +270,12 @@ export function foundSanitize(r) {
           'fixed',
         // SOG-0960 (l'ergonome, 18 déc. 2026) : le verdict du pilote est PAR PAGE — une page jugée bonne sert ses tracés `judged: 'good'` (AeroDB, chart_candidates.js), une
         // page jugée fausse n'en sert aucun ; une autre valeur : non jugé
-        good: t.judged === 'good'
+        good: t.judged === 'good',
+        // la cote lue par le lecteur (l'ergonome, 19 déc. 2026) : la piste, l'altitude et la hauteur, chacune SEULEMENT quand il la donne, entière et dans ses bornes ;
+        // jamais la valeur d'un autre tracé (deux tracés de la même piste gardent chacun la sienne)
+        runways: (Array.isArray(t.runways) ? t.runways.slice(0, 4) : []).filter(r => typeof r === 'string' && RWY_RE.test(r)),
+        altitudeFt: ftOf(t.altitudeFt),
+        heightFt: ftOf(t.heightFt)
       });
     }
   // `seen` (AeroDB 3d73ae1667) : pourquoi la réponse peut être vide, cinq entiers fermés — gardé seulement entier et cohérent, sinon aucun (la fiche ne dit alors rien)
@@ -631,12 +641,12 @@ export function circuitsForget(icao) {
 }
 /** Une ligne du tour de piste dont la fin « Consultez la VAC. » est le LIEN qui ouvre la VAC par le lanceur (le geste du titre de la VAC dans « Cartes » : gardée, lue, calée ;
  *  ad_charts.js le délègue à openTap) ; le texte nu sans adresse. */
-function vacOpenLine(key, why, url, icao) {
+function vacOpenLine(key, why, url, icao, circ = 'unread') {
   const text = tt(key),
     check = tt(TX.circuitVacCheck),
     go = check.replace(/\.$/, '');
   const body = url && text.endsWith(check) ? `${esc(text.slice(0, -check.length))}<a class="mp-fl-open" href="${esc(url)}" data-icao="${esc(icao)}" data-circuit-open target="_blank" rel="noopener noreferrer">${esc(go)}</a>.` : esc(text);
-  return `<p class="mp-vfr-circ" data-circuit="unread" data-circuit-why="${why}">${body}</p>`;
+  return `<p class="mp-vfr-circ" data-circuit="${circ}" data-circuit-why="${why}">${body}</p>`;
 }
 /** LFRN, état (3) (l'ergonome, 19 déc. 2026) : la VAC gardée et non lue — lecture échouée, bibliothèque PDF absente, ou pas encore lue : « Tour de piste non lu pour ce
  *  terrain. », puis l'état de keptState (Cartes, kept_charts.js : la même phrase sur les trois écrans), sa cause et son geste (« Réessayer », « Lire cette carte » : le travail
@@ -979,7 +989,9 @@ export function drawCircuits(ctx, toC, icao, under = false) {
         kind: 'circuit',
         segments: t.segments,
         arrows: t.end ? 'end' : [],
-        label: t.phase ? tt(t.phase === 'departure' ? TX.ptDep : TX.ptArr) : null
+        // UNE étiquette (l'ergonome, 19 déc. 2026), dans l'ordre rôle · cote, un élément absent se tait : « arrivée · 1100 ft (1000) »
+        label: [t.phase ? tt(t.phase === 'departure' ? TX.ptDep : TX.ptArr) : '', foundCote(t) || ''].filter(Boolean).join(' · ') ||
+          null
       }, {
         state: t.good ? 'reviewed' : 'unreviewed',
         theme,
@@ -1001,12 +1013,39 @@ function readLines(items) {
   }
   return [...lines].join('');
 }
+/** Les lignes de la fiche pour les tracés TROUVÉS (l'ergonome, 19 déc. 2026) : le modèle exact de la ligne d'un tracé relu (mêmes champs, même ordre), « lu » au lieu de
+ *  « relu » ; la main et la piste seulement si le lecteur les donne ; l'altitude et la hauteur lues, en pieds, sans référence ; « voilure tournante » pour un tracé vert ;
+ *  « à vérifier » n'est pas répété (l'étiquette du terrain le dit). Une ligne par tracé, les lignes identiques une seule fois. */
+function foundLines(items) {
+  const lines = new Set();
+  for (const t of items.slice(0, 16)) {
+    const head = t.hand ? tt(TX.circuitFoundHand, {
+      h: t.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
+    }) : tt(TX.circuitFoundNoHand);
+    lines.add(`<p class="mp-vfr-circ" data-circuit="found">${esc(head)}${t.runways.length ? ` · ${esc(tt(TX.circuitRunways, { r: t.runways.join(', ') }))}` : ''}${t.altitudeFt ? ` · ${esc(tt(TX.circuitAlt, { a: `${t.altitudeFt} ft` }))}` : ''}${t.heightFt ? ` · ${esc(tt(TX.circuitHeight, { a: `${t.heightFt} ft` }))}` : ''}${t.family === 'rotary' ? ` · ${esc(tt(TX.circuitRotary))}` : ''}</p>`);
+  }
+  return [...lines].join('');
+}
+/** « Altitude du tour de piste non lue. Consultez la VAC. » (l'ergonome, 19 déc. 2026) : UNE fois par terrain, quand un tour de piste y est montré (des mains lues ou un tracé)
+ *  et qu'aucune cote ne lui est connue (ni d'un tracé relu, ni d'un tracé trouvé) ; jamais une fois par piste, jamais sous la main réglementaire (aucune carte à consulter). */
+function altUnreadLine(icao, V, said) {
+  const circ = V.read.filter(t => t.kind === 'circuit');
+  if (!circ.length && !V.found.length && !V.vac.length) return '';
+  if (circ.some(t => t.altitude || t.height) || V.found.some(t => t.altitudeFt || t.heightFt)) return '';
+  // « Consultez la VAC. » une fois par terrain (l'ergonome, 20 déc. 2026) : déjà dit par une ligne au-dessus (les mains lues, une piste « non lu »), la phrase s'arrête avant
+  const check = tt(TX.circuitVacCheck),
+    alt = tt(TX.circuitAltUnread);
+  if (said.includes(esc(check.replace(/\.$/, ''))) && alt.endsWith(check))
+    return `<p class="mp-vfr-circ" data-circuit="alt">${esc(alt.slice(0, -check.length).trim())}</p>`;
+  return vacOpenLine(TX.circuitAltUnread, 'alt', loadVacDoc(icao)?.url, icao, 'alt');
+}
 /** La ligne du tour de piste dans le contenu du terrain, lue dans circuitVerdict (SOG-0855) : une ligne par source — les tracés relus, la VAC lue (les pistes qu'ils ne couvrent
  *  pas) ; sans rien de tout cela : la carte VAC du terrain (`vac`) n'est pas lue : la main gauche réglementaire si AeroDB dit qu'aucune carte n'existe, sinon rien ; lue : son
  *  état (« non lu », lue par un lecteur plus récent, gardée et non lue). Plus rien d'un fichier d'extraction (19 déc. 2026). */
 export function circuitLine(icao, vac) {
   // SOG-0957 : les tracés trouvés non dessinés disent pourquoi, sous les lignes du tour de piste (seulement sans tracé relu : la lecture n'est faite que dans ce cas)
-  return circuitLines(icao, vac) + foundCauseLine(icao);
+  const said = circuitLines(icao, vac);
+  return said + altUnreadLine(icao, circuitVerdict(icao, vac), said) + foundCauseLine(icao);
 }
 /** La place réservée de la ligne du tour de piste (vfr.js circSlot) quand sa ligne ne dit rien — ses lectures muettes passé leur délai, ou des réponses qui ne disent rien :
  *  la phrase existante « Tour de piste non lu pour ce terrain. Consultez la VAC. », la fin en lien sur la VAC quand son adresse est connue. Jamais une place vide (l'ergonome,
@@ -1025,7 +1064,8 @@ function circuitLines(icao, vac) {
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
   // SOG-0957 (l'ergonome, 18 déc. 2026) : des tracés trouvés par le lecteur (sans tracé relu) : la main lue de la VAC s'il y en a une, jamais « non lu » ; d'où viennent les
   // tracés, la phrase de la VAC le dit déjà (vfrLabel, « à vérifier ») : pas de seconde phrase
-  if (V.found.length) return V.vac.length ? vacLine(V.vac, V.validated) : '';
+  if (V.found.length) return (V.vac.length ? vacLine(V.vac, V.validated) : '') + foundLines(V
+    .found); // la ligne des mains par piste reste au-dessus
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
   // LFRN (l'ergonome, 19 déc. 2026) : la ligne est due dès que le lanceur répond, même sans la compilation VFR de la carte (vfrOf) ; sinon la VAC lue par un lecteur plus récent
   // se dit seule
