@@ -15701,9 +15701,13 @@ def _d418(c, o):
     # the runway chosen is one the bench draws (the ergonomist, 18 Dec 2026: « Départ : piste 32 » under a drawing of 05/23 made the eye judge on an inconsistency)
     rwy = '32' if not o.get('runways') or '32' in o['runways'] else o['runways'][0]
     f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy}, 'arr': {}})
+    if o.get('arrive'):   # the dense bench (V1): the flight ARRIVES at LFXA, its route drawn into it
+        back = f['route']['points'][1:][::-1] + [pts[0]]
+        f['route'] = dict(f['route'], dep=back[0]['id'], arr='LFXA', text=' '.join(p['id'] for p in back), points=back, procedures={'dep': {}, 'arr': {'rwy': rwy}})
     c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': o.get('preset', 'vfr'), 'layers': {}}, 'cache']] + list(o.get('docs', ())), flight=False, airfields=True, wait=False,
-           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
-                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+           airspaces=o.get('airspaces', ()),
+           aero_extra=dict({'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
+                            'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}}, **o.get('extra', {})))
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     hook_map(c)
@@ -20476,6 +20480,104 @@ def k2191(c):
     busy = [json.dumps({'sha256': _K2191_SHA[1], 'auto': True}, separators=(',', ':'))]
     c.eq([c.js(_K2191_DO, 'tap')['sent'], c.js(_K2191_DO, 'tap')['sent']], [busy, busy + busy], 'a new file of the VAC (a new cycle): asked; the launcher busy: asked '
          'again at the next touch, never by a timer', what='busy')
+    c.check_errors()
+
+
+# ---- V1, the DENSE bench (the ergonomist, 20 Dec 2026: « UN banc dense inventé, fait une fois et réemployé par tout lot qui dessine »): LFXA at the density
+# of a big aerodrome — a parallel pair 05L/23R, 05R/23L and a crossing 14/32; its VAC (page 1) and its VACH (page 2) carrying the same tracks; a dozen tracks
+# (aeroplane and helicopter circuits, itineraries, a departure, a glider); three reporting points linked; an ILS with its DME, a VOR, an NDB; a CTR; the
+# route of the flight arriving at LFXA. Invented: nothing of the author's workstation.
+_BENCH_RWY = {'05L': (46.3905, -0.7175), '23R': (46.4060, -0.6905), '05R': (46.3880, -0.7120), '23L': (46.4035, -0.6850),
+              '14': (46.4110, -0.7130), '32': (46.3900, -0.6900)}
+
+
+def _bench_loop(a, b, side_km, ext_km=1.0):
+    """A closed circuit round the runway a → b (thresholds of _BENCH_RWY): upwind beyond b, crosswind, downwind `side_km` aside (> 0: left of a → b), base,
+    final to a — [lon, lat] points of the painter."""
+    import math
+    (la0, lo0), (la1, lo1) = _BENCH_RWY[a], _BENCH_RWY[b]
+    kx = 76.7   # km per degree of longitude at 46.4° N
+    dx, dy = (lo1 - lo0) * kx, (la1 - la0) * 111.0
+    n = math.hypot(dx, dy)
+    ux, uy = dx / n, dy / n
+    px, py = -uy * side_km, ux * side_km
+    pt = lambda x, y: [round(lo0 + x / kx, 4), round(la0 + y / 111.0, 4)]
+    e0, e1 = -ext_km, n + ext_km
+    return [pt(ux * e0, uy * e0), pt(ux * e1, uy * e1), pt(ux * e1 + px, uy * e1 + py), pt(ux * e0 + px, uy * e0 + py), pt(ux * e0, uy * e0)]
+
+
+_bench_trk = lambda i, page, seg, nature, phase, types, **k: dict({'id': f'LFXA:p{page}:{i}', 'page': page, 'sha256': ('a' if page == 1 else 'e') * 64,
+                                                                   'segments': [seg], 'hand': None, 'runways': [], 'phase': phase, 'aircraftTypes': types,
+                                                                   'aircraftScope': 'explicit', 'closed': nature == 'circuit', 'altitudeFt': None,
+                                                                   'heightFt': None, 'nature': nature}, **k)
+_BENCH_HELI = [[-0.700, 46.376], [-0.684, 46.376], [-0.684, 46.384], [-0.700, 46.384], [-0.700, 46.376]]
+_BENCH_HROUTE = [[-0.620, 46.360], [-0.650, 46.372], [-0.684, 46.380]]
+_BENCH_C23R = _bench_loop('23R', '05L', -1.0)   # right-hand circuit of 23R: north-west of the pair, the same ground as the left-hand of 05L
+_BENCH_TRACKS = [
+    _bench_trk('C1', 1, _BENCH_C23R, 'circuit', 'arrival', ['powered-aircraft'], runways=['23R'], hand='MD', altitudeFt=1100, heightFt=1000),
+    _bench_trk('C2', 1, _bench_loop('05L', '23R', 1.0), 'circuit', 'arrival', ['powered-aircraft'], runways=['05L'], hand='MG', altitudeFt=1100, heightFt=1000),
+    _bench_trk('C3', 1, _bench_loop('05R', '23L', -1.2), 'circuit', 'arrival', ['powered-aircraft'], runways=['05R'], hand='MD', altitudeFt=1100, heightFt=1000),
+    _bench_trk('C4', 1, _bench_loop('14', '32', 0.9), 'circuit', 'arrival', ['ulm'], runways=['14'], hand='MG', altitudeFt=800, heightFt=700),
+    _bench_trk('G1', 1, [[-0.770, 46.404], [-0.745, 46.404], [-0.745, 46.418], [-0.770, 46.418], [-0.770, 46.404]], 'circuit', 'unknown', ['glider']),
+    _bench_trk('H1', 1, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
+    _bench_trk('R1', 1, [[-0.780, 46.440], [-0.745, 46.418], [-0.720, 46.405]], 'report_route', 'arrival', ['all'], closed=False),
+    _bench_trk('R2', 1, [[-0.680, 46.450], [-0.690, 46.425], [-0.700, 46.410]], 'report_route', 'arrival', ['all'], closed=False),
+    _bench_trk('R3', 1, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False),
+    _bench_trk('D1', 1, [[-0.7175, 46.3905], [-0.740, 46.375], [-0.780, 46.365]], 'report_route', 'departure', ['all'], closed=False, runways=['23R']),
+    # the VACH: the same helicopter tracks, as the VAC carries them (V3: two tracks on the same path)
+    _bench_trk('H1', 2, _BENCH_HELI, 'circuit', 'arrival', ['helicopter'], altitudeFt=700, heightFt=600),
+    _bench_trk('R3', 2, _BENCH_HROUTE, 'helicopter_route', 'arrival', ['helicopter'], closed=False)]
+_BENCH_SEQ = {'points': [{'code': 'NA', 'lat': 46.440, 'lon': -0.780, 'role': 'reporting_point'}, {'code': 'NB', 'lat': 46.450, 'lon': -0.680, 'role': 'reporting_point'},
+                         {'code': 'NC', 'lat': 46.360, 'lon': -0.620, 'role': 'reporting_point'}],
+              'routes': [{'codes': ['NA', 'NB'], 'pages': [1]},
+                         {'codes': ['NB', 'NC'], 'pages': [1], 'direction': 'forward', 'geometry': [[46.450, -0.680], [46.420, -0.630], [46.360, -0.620]]}],
+              'analysis': {}}
+_BENCH_NAV = [{'kind': 'ILS', 'id': 'XAI', 'name': 'LFXA 23R', 'freq': '110.30', 'ad': 'LFXA', 'rwy': '23R', 'bearing': 230, 'lat': 46.3895, 'lon': -0.7195, 'dme': True},
+              {'kind': 'DME', 'id': 'XAI', 'name': 'LFXA DME', 'channel': '40X', 'lat': 46.3990, 'lon': -0.7010},
+              {'kind': 'VOR', 'id': 'XAV', 'name': 'GRAND TERRAIN', 'freq': '113.70', 'lat': 46.430, 'lon': -0.600},
+              {'kind': 'NDB', 'id': 'XN', 'name': 'GRAND TERRAIN', 'freq': '350', 'lat': 46.370, 'lon': -0.780}]
+_BENCH_CTR = {'type': 'CTR', 'cls': 'D', 'name': 'GRAND TERRAIN CTR', 'lower': 'SFC', 'upper': '2000',
+              'rings': [[[46.33, -0.82], [46.33, -0.58], [46.47, -0.58], [46.47, -0.82], [46.33, -0.82]]]}
+# the runways of the bench, for AeroDB and for the Map (S.runways), forgotten caches, a new drawing
+_BENCH_RUNWAYS = """async (rw) => { const S = window.__mp.S, A = S.ctx.aerodb, list = Object.entries(rw).map(([id, [lat, lon]]) => ({ id, lat, lon, approx: false }));
+  A.runways = async icao => icao === 'LFXA' ? list : [];
+  S.runways = new Map(S.runways || []).set('LFXA', list);
+  for (const k of ['rwGeo', 'found', 'vacCirc', 'vacCircAt']) S[k]?.delete?.('LFXA');
+  (await import('/modules/maps/draw.js')).schedule(); return true }"""
+
+
+def _bench_dense(c):
+    """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run)."""
+    _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS}, 'runways': ['05', '23'], 'arrive': True,
+              'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('23L', 'mg', ['MG']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
+              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV}})
+    c.js(_BENCH_RUNWAYS, {k: list(v) for k, v in _BENCH_RWY.items()})
+    if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
+        c.page.set_viewport_size({'width': 1280, 'height': 900})
+        c.js("() => { window.__mpMap.resize(); return true }")
+    c.wait(1500)
+
+
+def _bench_shots(c, name, zooms=((10, 'large'), (12, 'moyen'), (13.5, 'serre'))):
+    """The dense bench at three zooms (large, medium, tight), the card down, the bench's notes removed: `<name>_<zoom>_<width>.png`."""
+    c.js("() => { window.__mp.S.sh?.set?.('default', true); return true }")
+    for z, label in zooms:
+        c.js("z => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.70, 46.40], zoom: z }); return true }", z)
+        c.wait(1500)
+        c.shot(f'{name}_{label}_{c.width}.png')
+
+
+@case('K2193', 'V1: the DENSE bench of the Map (the ergonomist, 20 Dec 2026), built once and reused by every lot that draws on the Map: an invented big aerodrome '
+      '(a parallel pair and a crossing runway, its VAC and VACH carrying the same tracks, a dozen tracks, three reporting points linked, an ILS and its DME, a VOR, '
+      'an NDB, a CTR, the route arriving), shot in the VFR view at three zooms for the EYE of the ergonomist — no automatic judgement of an overlap', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=True,
+      rule='The ergonomist, 20 Dec 2026, V1 (the user: « Il faut que tu fasses des contrôles visuels … Plus de tracés qui se superposent parce que personne n\'a '
+           'regardé »): « les cas gardent la logique, l\'œil juge la lisibilité ; aucun lot de dessin n\'est validé sur le terrain simple ». Invented aerodrome')
+def k2193(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    _bench_shots(c, 'K2193_banc')
     c.check_errors()
 
 
