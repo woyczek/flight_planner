@@ -430,7 +430,7 @@ RULES = [
     ('tools/aip_ground_names.py', ['K', 'I'], 'the named ground facts of the AD 2.8 pages and their aerodb cases'),
     ('tools/chart_catalogue.py', ['K', 'I'], 'the catalogue of the visual and surface charts and its aerodb cases'),
     ('tools/helistations.py', ['K1607'], 'SOG-0844 lot 1: the reader of the SIA list of heliports (a PDF read in the bounded child) and the derived file of the hospital heliports'),
-    ('tools/aero_charts.py', ['K2186', 'K2187'], 'The analysis of the file of pages is kept by the fingerprint of its content (one document, dropped by the writer)'),
+    ('tools/aero_charts.py', ['K2185', 'K2186', 'K2187'], 'The analysis of the file of pages is kept by the fingerprint of its content (one document, dropped by the writer)'),
     ('tools/aero_charts.py', ['K1809'], 'SOG-0903: NATIVE_READ_PAGES = 40, the pages whose geometry and native calage are read'),
     ('tools/pdf_geo_child.py', ['K1809'], 'SOG-0903: the child reads the first forty pages of a PDF'),
     ('tools/aero_chart_local.py', ['K1809'], 'SOG-0903: the keys of the boxes and of the native calages of the file of local sources go from 1..3 to 1..40'),

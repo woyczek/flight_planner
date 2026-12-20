@@ -12116,3 +12116,85 @@ def k2187(c):
     finally:
         A.forget_analysis()
         d.close()
+
+
+@case('K2185', 'A general reread of the charts (the readers changed: `tool_print`, the whole pass of the real `aero_charts.build`, every chart read again, with ANOTHER calage and other tracks) leaves what the owner decided where it was (the ergonomist, 20 Dec 2026, '
+      'condition of the change of `meta_of`): the verdicts file, the file of the calages judged and the file of the verdicts of the tracks are the same bytes; the card of the page is still judged « verified » with the calage that was JUDGED, not the new one, while a chart that nobody judged '
+      'takes the new calage (the reread did happen); the verdict of the tracks still marks the page; the files of the reviewed tracks of the author (the base under the review folder) are untouched; and the new reading is in the file of the local sources for both charts',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist (20 Dec 2026): « le cas de survie des verdicts, calages et tracés relus d'abord » before a change of a file of the readers that rereads every chart; invented charts")
+def k2185(c):
+    A = _mod()
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_tracks as CT
+    import charts_verdict as CV
+    import chart_keep as K
+    L = _local()
+    V = _vac_child()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    d = Data()
+    cal1 = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    cal2 = {'lon': [100.0, -1.4, 300.0, -0.9], 'lat': [100.0, 48.4, 500.0, 47.9], 'residual': 0.6}
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    names = {'LFZZ': 'AD-2.LFZZ.pdf', 'LFXC': 'AD-2.LFXC.pdf'}
+    read = {'cal': cal1}
+
+    def reader(originals, cancelled, save=None):
+        return {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): box for s in originals}, 'counts': []}
+
+    def auto(vacs, cancelled, save=None):
+        out = {}
+        for s, p in vacs.items():
+            icao = 'LFXC' if Path(p).name == names['LFXC'] else 'LFZZ'
+            r = V.circuits_of({'circuits': [_circuit_row('05', 'MG', 1, s, id=f'{icao}:05:MG:auto-p1')]}, 1)
+            r['rows'] = [{**x, 'sha256': s, 'page': 1} for x in r['rows']]
+            out[s] = [{'page': 1, 'size': [420.0, 595.0], 'cal': read['cal'], 'circuits': r}]
+        return out, []
+    try:
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        K._WANT.clear()
+        folder = Path(d.root) / 'local' / 'vac' / '2026-11-26'
+        folder.mkdir(parents=True, exist_ok=True)
+        for n in names.values():
+            (folder / n).write_bytes(b'%PDF-1.4 invented ' + n.encode())
+        base = Path(d.root) / Path(*A.REVIEW) / 'base'
+        base.mkdir(parents=True, exist_ok=True)
+        (base / 'LFZZ.json').write_bytes(b'{"invented": "the reviewed tracks of the author"}')
+        c.eq(K.add(d.root, reader, auto, again=True).get('ok'), True, 'the chart of the workstation is read', what='first read')
+        chart = os.path.join(d.root, *A.FOLDER)
+        page = lambda icao='LFZZ': [e for e in A.parse(open(os.path.join(chart, A.NAME), 'rb').read())['pages'] if e['aerodrome'] == icao and e['page'] == 1][0]
+        corners = lambda e: (e['georef'] or {}).get('corners')
+        first, first_other = corners(page()), corners(page('LFXC'))
+        card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
+        sha_ = page()['sha256']
+        c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'print': card['print'], 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the calage is judged « good »', what='verdict')
+        c.eq(CV.run(_Job(), CV.check({'action': 'tracks-set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the tracks of the page are judged « good »', what='tracks verdict')
+        owner = [CV.NAME, CV.CALAGES, CT.NAME]
+        before = {n: open(os.path.join(chart, n), 'rb').read() for n in owner}
+        c.eq([len(b) > 2 for b in before.values()], [True] * 3, 'the three files of the owner exist (the premise)', what='premise')
+        reviewed = (base / 'LFZZ.json').read_bytes()
+        # a general reread: the readers changed, and the new reading says ANOTHER calage
+        man = L.read_manifest(d.root)
+        man['tool'] = 'a' * 64
+        with open(os.path.join(d.root, *L.MANIFEST), 'w', encoding='utf-8') as f:
+            f.write(json.dumps(man))
+        read['cal'] = cal2
+        built = A.build(d.root, cancelled=lambda: False, reader=reader, auto=auto)
+        c.eq((bool(built and built.get('ok')), L.read_manifest(d.root)['tool']), (True, L.tool_print()), 'the whole pass ran to its end under the print of today', what='ran')
+        c.eq((corners(page('LFXC')) != first_other and corners(page('LFXC')) is not None, [x['cal']['lon'][1] for r in L.read_manifest(d.root)['read'].values() for x in r['auto']]), (True, [-1.4, -1.4]), 'the reread happened: the chart that nobody judged carries the NEW calage, and both are read again in the file of local sources (the premise)', what='reread')
+        c.eq({n: open(os.path.join(chart, n), 'rb').read() == before[n] for n in owner}, {n: True for n in owner}, 'the verdicts, the calages judged and the verdicts of the tracks are the same bytes', what='files')
+        card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
+        c.eq((card['status'], corners(card)), ('verified', first), 'the card is still judged with the calage that was JUDGED, not the new one', what='card')
+        rows = CV.overlay_pages(A.pages(d.root, 'LFZZ'), d.root)['pages']
+        c.eq([(r['page'], r.get('tracks'), r['georef']['corners'] == first) for r in rows if r['page'] == 1], [(1, 'good', True)], 'the page served marks its tracks judged « good » and carries the calage judged', what='served')
+        c.eq((base / 'LFZZ.json').read_bytes(), reviewed, 'the reviewed tracks of the author are untouched', what='reviewed')
+    finally:
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        D.ROOT, D.position = saved, real_position
+        d.close()
