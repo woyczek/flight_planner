@@ -19,7 +19,7 @@ class Collector:
     marche ; mis en pause par quelqu'un d'autre, il le reste. Un seul passage attend à la fois."""
 
     def __init__(self, lock, later_s=LATER_S):
-        self.lock = lock      # le verrou des calculs (plan.SOLVER_LOCK) : le passage le prend sans attendre, jamais pendant un calcul
+        self.lock = lock      # le verrou des calculs (plan.SOLVER_LOCK) : le passage le prend sans attendre (un fil qui ne part pas : sans lui)
         self.later_s = later_s
         self.paused = False
         self.timer = None
