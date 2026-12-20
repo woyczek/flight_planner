@@ -11373,6 +11373,13 @@ def k2171(c):
         L.write_manifest(d.root, {'schema': 1, 'tool': old_tp, 'files': {f1: fil(s1)}, 'read': {}})
         CC.update_manifest(d.root, {}, {s1: rec(1)}, tp, {})
         c.eq(L.read_manifest(d.root)['tool'], tp, 'a file with no read of older readers takes the print of the writer', what='print')
+        # the most recent identity of a path wins (Sécurisation, remark b): a file replaced and recorded meanwhile is not overwritten by the identity the reading started from
+        L.write_manifest(d.root, {'schema': 1, 'tool': tp, 'files': {f1: {'sha256': s2, 'size': 8, 'mtime': 9}}, 'read': {s2: rec(1)}})
+        CC.update_manifest(d.root, {f1: fil(s1)}, {s1: rec(1)}, tp, {})
+        man = L.read_manifest(d.root)
+        c.eq((man['files'][f1]['sha256'], man['files'][f1]['mtime']), (s2, 9), 'of two records of the same path the later one stays (mtime 9 against 2)', what='newest')
+        CC.update_manifest(d.root, {f1: {'sha256': s1, 'size': 8, 'mtime': 12}}, {s1: rec(1)}, tp, {})
+        c.eq(L.read_manifest(d.root)['files'][f1]['sha256'], s1, 'the one that is brought replaces when it is the later (or equal)', what='brought')
         # held by another process: busy, nothing written
         before = (Path(d.root) / 'local' / 'charts' / 'local-sources.json').read_bytes()
         child = ('import sys, time\nsys.path.insert(0, sys.argv[1])\nimport chart_lock as CL\n'
@@ -11399,5 +11406,85 @@ def k2171(c):
                 p.wait(30)
             for x in (p.stdout, p.stderr):
                 x.close()
+    finally:
+        d.close()
+
+
+@case('K2173', 'The critical section of the writer of the clicks, measured on 2 400 synthetic charts (Sécurisation, condition D1, 20 Dec 2026): from the moment `chart_keep.add` takes the lock of the charts to the moment it lets it go (the chart file read and written again, the manifest read and written again) it lasts at most a third of the wait of the lock (`LOCK_WAIT_S` / 3), '
+      'so that a second writer that waits for the place always gets it before its own wait ends; a measure, not a comment', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026, condition D1/D2): measure the section on 2 400 synthetic cards BEFORE the whole pass takes the lock for its merge; invented charts, the clock of the process")
+def k2173(c):
+    A = _mod()
+    import chart_keep as K
+    import chart_lock as CL
+    L = _local()
+    d = Data()
+    n = 2400
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    try:
+        K._WANT.clear()
+        shas = [sha(f'k2173-{i}') for i in range(n)]
+        pages = sorted((entry(A, sha256=shas[i], aerodrome='LF%s' % 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26] + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[(i // 26) % 26], title='Carte %d' % i) for i in range(n)), key=A.PLAN.order_of)
+        d.write_bytes(A.FOLDER + (A.NAME,), A.serialise(document(A, pages)))
+        files = {f'eaip/2026-11-26/AD_2_K{i:04d}_VAC.pdf': {'sha256': shas[i], 'size': 9, 'mtime': 1} for i in range(n)}
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {s: {'pages': 1, 'boxes': {}, 'native': {}} for s in shas}})
+        folder = Path(d.root) / 'local' / 'vac' / '2026-11-26'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'AD-2.LFZZ.pdf').write_bytes(b'%PDF-1.4 invented k2173')
+        spans = []
+        real = CL.hold
+
+        class Timed:
+            def __init__(self, *a, **k):
+                self.inner = real(*a, **k)
+
+            def __enter__(self):
+                r = self.inner.__enter__()
+                self.t0 = time.perf_counter()
+                return r
+
+            def __exit__(self, *e):
+                spans.append(time.perf_counter() - self.t0)
+                return self.inner.__exit__(*e)
+        CL.hold = Timed
+        try:
+            got = K.add(d.root, lambda originals, cancelled: {'native': {}, 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): box for s in originals}, 'counts': []}, lambda vacs, cancelled: ({}, []), again=True)
+        finally:
+            CL.hold = real
+        c.eq((got.get('ok'), got.get('added')), (True, 1), 'the click was written on a chart file of 2 400 pages and a manifest of 2 400 charts', what='added')
+        c.ok(spans, spans, 'the lock was taken', what='taken')
+        c.ok(max(spans or [99.0]) <= CL.LOCK_WAIT_S / 3, f'{max(spans or [0.0]):.2f} s > {CL.LOCK_WAIT_S / 3:.2f} s', 'the critical section lasts at most a third of the wait of the lock', what='bound')
+    finally:
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        d.close()
+
+
+@case('K2174', 'A write that the lock of the charts refused (`busy`, ten seconds held by another writer) is only « not now » for the thread that reads the charts opened (Sécurisation, 20 Dec 2026, remark c): it asks again with the wait of the other refusals (5 s, then 30 s after a minute), never at every step, and the refusal is not counted as one of its tries (a failure that does not pass by itself still ends it)',
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Sécurisation (20 Dec 2026): a simulated `busy` does not start the job again in a loop; invented data and jobs")
+def k2174(c):
+    _mod()
+    import chart_keep as K
+    d = Data()
+    try:
+        calls, naps = [], []
+
+        class Jobs:
+            def start(self, set_, verb, args, **kw):
+                calls.append(1)
+                return {'ok': True, 'job': 'j'}
+
+            def view(self, id_):
+                return {'state': 'done', 'result': {'ok': False, 'reason': 'busy'} if len(calls) <= 80 else {'ok': True}}
+        real = K.unread
+        K.unread = lambda data, today=None: ['vac/2026-11-26/AD-2.LFXB.pdf'] if len(calls) <= 80 else []
+        try:
+            K._QUEUE['thread'] = None
+            K._run(d.root, lambda: Jobs(), naps.append)
+        finally:
+            K.unread = real
+            K._QUEUE['thread'] = None
+        c.eq((len(calls), naps[:12], set(naps[13:])), (81, [5] * 12, {30}), 'eighty refusals `busy` in a row (more than the three tries): the thread asks again every 5 s for the first minute, then every 30 s, and ends when nothing is left to read', what='busy')
     finally:
         d.close()

@@ -11,7 +11,8 @@ and writes the whole through `aero_chart_local.write_manifest` (the ONE check of
 `aside-full`) and the guards are those of that function. A record it does not bring stays as it is. Never held during the reading of a PDF.
 
 The rule of conflict, written once for the writers of this module (the ergonomist, 20 Dec 2026): what comes from the hand of the user (verdicts, calages, relayed tracks) always wins over a reading, and the most recent reading
-of a chart wins over the older one; never « the last to write wins » without saying so. A writer that only ADDS (this one) cannot erase what another wrote.
+of a chart wins over the older one; never « the last to write wins » without saying so. A writer that only ADDS (this one) cannot erase what another wrote. For the FILES of the manifest (one per path) the most recent identity wins: of two records of the same path the one with the later `mtime` is kept (a file replaced on the disk and recorded by another writer during a long reading is not
+overwritten by the identity the reading started from); equal, the one that is brought.
 
 Standard library and the modules of the family only; imports no reader other than `aero_chart_local` (the manifest functions, which it calls as they are)."""
 import chart_lock
@@ -27,7 +28,8 @@ def update_manifest(data, files, read, tool, note=None):
             cur = L.read_manifest(data)
             older = bool(cur['read']) and cur['tool'] != tool      # some reads of the file are of older readers: the new ones carry their own print (`tool` of the record), the file keeps its own
             merged = {**cur['read'], **read}
-            doc = {'schema': 1, 'tool': cur['tool'] if older else tool, 'files': {**cur['files'], **files}, 'read': {s: merged[s] for s in sorted(merged)}, **({'stopped': True} if cur.get('stopped') else {})}
+            newer = {rel: v for rel, v in files.items() if rel not in cur['files'] or v['mtime'] >= cur['files'][rel]['mtime']}      # the most recent identity of a path wins
+            doc = {'schema': 1, 'tool': cur['tool'] if older else tool, 'files': {**cur['files'], **newer}, 'read': {s: merged[s] for s in sorted(merged)}, **({'stopped': True} if cur.get('stopped') else {})}
             return L.write_manifest(data, doc, note)
     except chart_lock.LockRefused as e:
         note['why'] = e.reason

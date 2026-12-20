@@ -818,7 +818,10 @@ def _run(data, jobs, sleep):
             builds += 1
             while (seen := jobs().view(r['job'])).get('state') == 'running':
                 sleep(2)
-            if (seen.get('result') or {}).get('reason') in ('read-failed', 'chart-file-kept', 'aside-full', 'disk'):
+            if (seen.get('result') or {}).get('reason') == 'busy':      # the lock of the charts was held by another writer for ten seconds (`chart_lock`): only « not now », asked again with the same wait as any other, never at every step, and not counted as a try
+                builds, waits = builds - 1, waits + 1
+                sleep(RETRY if waits * RETRY <= 60 else SLOW)
+            elif (seen.get('result') or {}).get('reason') in ('read-failed', 'chart-file-kept', 'aside-full', 'disk'):
                 builds = BUILDS      # asking again would fail the same way (a file the reader refuses stays so until it is mended): ONE failure, not one per try; a new click asks again
     except Exception:  # noqa: BLE001  (a background convenience: « Lire les cartes » of the Data screen remains)
         with _STATE:
