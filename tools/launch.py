@@ -3340,6 +3340,16 @@ def tree_job_start():
         return th
 
 
+def aero_index_start():
+    """Le fil du démarrage qui fait construire l'index des terrains du dossier SERVI (tools/aero_index.py) : la première page qui le demande le
+    trouve prêt, au lieu de « pas prêt » et d'une recherche zone par zone. Rien d'écrit (l'index est en mémoire) ; ne lève jamais : un index
+    qui ne se construit pas ne retarde ni n'arrête le lanceur, et ne se dit pas au démarrage."""
+    try:
+        aero_index.for_data(DATA).ensure()
+    except Exception:
+        pass
+
+
 BATCH_MAX = 5000  # changements par lot
 # fichiers que la page peut écrire dans data/ (une suppression : tout fichier de données) : texte et données, jamais une
 # page, une image vectorielle ni un XML, que le navigateur exécuterait servis de la même origine que /__setup/
@@ -4750,6 +4760,11 @@ def main():
     except Exception:
         pass
     tree_job_start()
+    # l'index des terrains se construit dès le démarrage, dans son propre fil, après l'écoute et l'adresse dites : le démarrage n'attend rien
+    try:
+        threading.Thread(target=aero_index_start, daemon=True, name='aero-index-start').start()
+    except Exception:
+        pass
     atexit.register(lambda: tree_save(force=True))
     if not a.data:
         # SOG-0525 (3) : le lanceur tient lui-même le synoptique monde (GFS) à jour — un départ au démarrage s'il est ancien, un par nouveau run, UNE tentative à la fin d'une attente qui grandit après un échec, un plancher de 30 min gardé dans data/local ; jamais sur une copie d'essai (--data) ; SOG_NO_WEATHER_AUTO=1 l'arrête
