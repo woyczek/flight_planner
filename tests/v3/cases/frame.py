@@ -22638,6 +22638,18 @@ def k2303(c):
     c.eq(c.count('[data-home] [data-adsug]:not([hidden])'), 0, 'and no list', what='no list')
 
 
+def _deck(c, three=True):
+    """The tutorial draws its deck at every render: with AeroDB's `reference` there are three cards, without it two. Sets (or removes) the reading of the airfield list on the
+    page as it is now, then draws the card again (back and forth, never past the last card), so a case does not depend on the head it runs on."""
+    c.js("SogFrame.aerodb.reference = " + ("{ ready: async () => ({}), preview: () => null, unreadable: () => false }" if three else "undefined"))
+    if c.count('[data-back]:not([disabled])'):
+        c.page.locator('[data-back]').click()
+        c.page.locator('[data-next]').click()
+    else:
+        c.page.locator('[data-next]').click()
+        c.page.locator('[data-back]').click()
+
+
 @case('K2304', 'First-start tutorial: a NEW device sees three cards, once; Skip is always there (Escape too); the language, the level, the trigram and the home airfield are set on its cards; the rank survives a reload; a used device never sees it', 'K',
       designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
       rule="21 Dec 2026 (the user: « avoir un tutoriel direct sur l'écran, avec la première explication »; the ergonomist's corrections 1-6): three cards « Carte n sur 3 », « Passer » always; card 1: the language at the TOP, three lines, « Régler la suite à ma main » (the ONE Level block); card 2: the trigram; card 3: the Home airfield block (the same as Settings › Identity) and « Préparer un vol »; the tutorial replaces the welcome card and the « Trigramme ? » pill.")
@@ -22650,9 +22662,7 @@ def k2304(c):
     fresh = dict(trigram='', level=None, tutorial=False, wait=False)
     c.open('fuel', **fresh)
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
-    c.js("SogFrame.aerodb.reference = { ready: async () => ({}), preview: () => null, unreadable: () => false }")   # AeroDB reads the list of airfields: card 3 is there
-    c.page.locator('[data-next]').click()   # the cards are drawn again with the deck of three
-    c.page.locator('[data-back]').click()
+    _deck(c)   # AeroDB reads the list of airfields: card 3 is there
     c.eq(norm(c.text('.f-tuto-card h2')), title, 'card 1 is the welcome', what='title')
     c.eq(norm(c.text('.f-tuto-step span')), step.format(i=1), 'the rank is told', what='step')
     c.eq(norm(c.text('[data-skip]')), skip, 'Skip is there from the first card', what='skip')
@@ -22683,6 +22693,7 @@ def k2304(c):
     # the rank survives a reload of the page
     c.page.reload(wait_until='load')
     c.until("!!document.querySelector('.f-tuto-step span')", timeout=20000, what='the tutorial after a reload')
+    _deck(c)
     c.eq(norm(c.text('.f-tuto-step span')), step.format(i=2), 'the rank survives a reload', what='rank kept')
     c.page.locator('[data-tuto-tri]').fill('tst')
     c.page.locator('[data-next]').click()
@@ -22712,6 +22723,7 @@ def k2305(c):
     c.page.locator('select[data-lang-select]').select_option(other)
     c.page.wait_for_load_state('load')
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial again after the reload')
+    _deck(c)
     # (the harness forces sogFrame:lang at every load: the choice is read in the key the V2 pages read, which it leaves alone)
     c.eq(c.js("localStorage.getItem('repositoryLanguageMode')"), other, 'the language chosen on card 1 is kept on the device', what='language kept')
     c.eq(norm(c.text('.f-tuto-step span')), {'fr': 'Carte 1 sur 3', 'en': 'Card 1 of 3', 'de': 'Karte 1 von 3', 'es': 'Tarjeta 1 de 3'}[c.lang], 'still card 1', what='rank')
@@ -22767,7 +22779,11 @@ def k2307(c):
 def k2308(c):
     c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    _deck(c, three=False)   # AeroDB does not read the list of airfields (before its lot A, or on an installation where it is not there)
     c.eq(c.js("document.querySelectorAll('.f-tuto-step i').length"), 2, 'two cards while AeroDB cannot read the list of airfields', what='two cards')
+    _deck(c)
+    c.eq(c.js("document.querySelectorAll('.f-tuto-step i').length"), 3, 'three cards as soon as it can', what='three cards')
+    _deck(c, three=False)
     c.page.locator('[data-next]').click()
     c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
     c.eq(norm(c.text('[data-next]')), 'Préparer un vol', 'the last card ends on « Préparer un vol »', what='last button')
