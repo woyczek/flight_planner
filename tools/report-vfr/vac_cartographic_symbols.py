@@ -42,7 +42,7 @@ def _circle(o):
 
 def _break(f):
     p=f['points'];w=f['strokeWidthPt']
-    if f['ink']!='black' or f['closed'] or len(p)!=10 or f['strokePattern'].get('array') or not 1.2<=w<=1.7:return None
+    if f['ink'] not in ('black','green','purple') or f['closed'] or len(p)!=10 or f['strokePattern'].get('array') or not 1.2<=w<=1.7:return None
     candidates=[]
     for reverse in (False,True):
         q=list(reversed(p)) if reverse else p;u=unit(q[0],q[-1]);v=unit(q[-2],q[-1]);first=unit(q[0],q[1])

@@ -26,6 +26,14 @@
       'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight'
     ], 8) && ['default-all', 'explicit'].includes(m.aircraftScope) && (m.closed === null || typeof m.closed === 'boolean') && feet(m
       .altitudeFt) && feet(m.heightFt),
+    referenceOk = (v, sha) => keys(v, ['target', 'position', 'sources', 'datum', 'requiresReview']) && typeof v.target === 'string' &&
+    /^[A-Z][A-Z0-9]{0,5}$/.test(v.target) &&
+    point(v.position) && Math.abs(v.position[0]) <= 180 && Math.abs(v.position[1]) <= 90 && v.datum === null && v.requiresReview ===
+    true &&
+    Array.isArray(v.sources) && v.sources.length > 0 && v.sources.length <= 32 && v.sources.every((s, i) => keys(s, ['sha256', 'page']) &&
+      SHA.test(s.sha256) &&
+      (sha === undefined || s.sha256 === sha) && Number.isInteger(s.page) && s.page >= 1 && s.page <= 2000 && !v.sources.slice(0, i).some(
+        q => q.sha256 === s.sha256 && q.page === s.page)),
     /** Ce que la Carte reçoit d'un tracé trouvé : la main SEULEMENT quand le lecteur en donne exactement UNE (jamais un choix entre deux), la phase `unknown` telle quelle, la famille `all` telle que lue (la Carte en décide). */
     served = m => ({
       hand: m.hands.length === 1 ? m.hands[0] : null,
@@ -58,7 +66,10 @@
         .state === 'ok') !== res.traces.length > 0) return bad;
     let n = 0;
     for (const t of res.traces) {
-      if (!(keys(t, ['id', 'segments']) || keys(t, ['id', 'segments', 'meta']) && metaOk(t.meta)) || typeof t.id !== 'string' || !t.id ||
+      if (!(keys(t, ['id', 'segments']) || keys(t, ['id', 'segments', 'meta']) && metaOk(t.meta) || keys(t, ['id', 'segments', 'meta',
+          'reference'
+        ]) && metaOk(t.meta) && referenceOk(t.reference) && Array.isArray(t.segments) && t.segments.length === 1 && Array.isArray(t
+          .segments[0]) && t.segments[0].length === 2) || typeof t.id !== 'string' || !t.id ||
         t.id.length > 96 || !Array.isArray(t.segments) || !t
         .segments.length || t.segments.length > MAX_SEGMENTS) return bad;
       for (const s of t.segments)
@@ -75,6 +86,9 @@
         kind: 'other',
         segments: t.segments,
         arrows: [],
+        ...(t.reference ? {
+          reference: t.reference
+        } : {}),
         ...(withMeta && t.meta ? {
           meta: t.meta
         } : {})
@@ -103,6 +117,10 @@
           page
         }
       }), withMeta);
+      if (res.state === 'ok' && res.traces.some(t => t.reference && !referenceOk(t.reference, sha256))) return {
+        state: 'refused',
+        reason: 'bad-reference-source'
+      };
       return ['ok', 'none', 'not-computed'].includes(res.state) || job.answer === undefined ? res : {
         ...res,
         answer: job.answer
@@ -376,7 +394,8 @@
 
     for (let x = 0; x < ends.length; x++)
       for (let y = x + 1; y < ends.length; y++) {
-        const gap = ends[x].i === ends[y].i ? null : facing(ends[x], ends[y], cos);
+        const gap = ends[x].i === ends[y].i || traces[ends[x].i].reference || traces[ends[y].i].reference ? null : facing(ends[x], ends[
+          y], cos);
 
         if (gap !== null) pairs.push([gap, x, y]);
       }
@@ -517,7 +536,9 @@
           });
           continue;
         }
-        const segments = placed(g) ? t.segments.map(s => s.map(pt => geo(g, pt, inPlan ? planReach(g) : undefined))) : [
+        const segments = placed(g) ? t.reference ? [
+            [geo(g, t.segments[0][0], inPlan ? planReach(g) : undefined), t.reference.position]
+          ] : t.segments.map(s => s.map(pt => geo(g, pt, inPlan ? planReach(g) : undefined))) : [
             [null]
           ],
           lost = segments.some(s => s.includes(null));
@@ -543,6 +564,9 @@
           } : {}),
           ...(p.tracks === 'good' ? {
             judged: 'good'
+          } : {}),
+          ...(t.reference ? {
+            reference: t.reference
           } : {}),
           ...(sv || {})
         });

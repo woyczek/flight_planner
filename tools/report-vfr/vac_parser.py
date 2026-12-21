@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp,reader_cache_key
 
-VERSION = '0.3.7'
+VERSION = '0.3.8'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 # les défauts ne nomment aucun poste (14 déc. 2026, avant les bêta-testeurs) : les cartes d'après sourceDirectory de config.json (jamais livré), sinon Documents/VAC ;
 # les sorties sous data/sia/ de la suite qui porte ce fichier

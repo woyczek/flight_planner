@@ -508,10 +508,13 @@ def _served(found, size, geometry):
     if not A._finite(list(size), 2) or abs(size[0] - drawn[0]) > 1 or abs(size[1] - drawn[1]) > 1:
         return {'ok': True, 'state': 'not-computed', 'traces': []}
     traces, left = [], MAX_PAGE_VERTICES
-    for fid, segs, meta in found[:MAX_CANDIDATES]:
+    for row in found[:MAX_CANDIDATES]:
+        fid,segs,meta=row[:3]
         t, n = _candidate(fid, segs, geometry, left)
         if t:
-            traces.append({**t, 'meta': dict(meta)} if meta is not None else t)
+            if meta is not None:t={**t,'meta':dict(meta)}
+            if len(row)==4:t['reference']=row[3]
+            traces.append(t)
             left -= n
     if found and not traces:
         return {'ok': False, 'reason': 'unreadable'}

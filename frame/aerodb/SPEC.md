@@ -5028,3 +5028,38 @@ own source observations and category; this transports evidence, not permission.
 A coincident VAC/VACH pair with contradictory trace-established categories is
 not a recall to discard; unqualified heading-only evidence is not promoted.
 No aerodrome name, VACH heading or test expectation supplies a missing category.
+
+
+#### VAC/VACH symbolic-point links through the Map
+
+A recognized reference zigzag is source metadata, never a drawn zigzag. The
+shared closed 10-vertex family accepts black, green and purple source ink on
+VAC or VACH, with its matching published arrow and unique circled target.
+The existing source-only resolver must find a unique published coordinate in
+the SAME original and prove agreement with the source axis. No nearby AeroDB
+point or previous reader result supplies the endpoint. Unresolved/conflicting
+references remain unread source facts and are not exported as lines.
+
+The compact track schema 2 retains its legacy three-item tuples and adds an
+optional fourth item for resolved references: reference exactly
+{target, position, sources, datum, requiresReview}. Target is A-Z then at most
+five A-Z/0-9 characters; position is finite [longitude,latitude] in terrestrial
+bounds; sources is 1..32 distinct {sha256,page} records of the SAME original,
+physical pages 1..2000. Datum stays null and requiresReview stays true. The
+native segment has exactly two points: the stem anchor and end, not the ten
+zigzag vertices. Up to 64 references fit within the existing combined 256-track,
+20000-vertex and per-page/PDF text budgets. Overflow drops the page's candidate
+transport whole, never clips a reference collection. Closed parent/client
+validators and the retained-file reader bind source hashes to the document.
+
+The child, retained side file, launcher candidates verb and AeroDB client all
+preserve this item. At Map assembly the current page/plan calibration places
+ONLY the native anchor; the separate published position supplies the endpoint,
+including off-sheet targets. No distant page-calibration extrapolation places
+that endpoint. A reference never participates in fragment joining or acquires a
+TDP runway/hand/cote. Its own green ink supplies helicopter/trace basis, purple
+supplies departure, otherwise category remains all; a VACH heading cannot decide
+its category. Bad-page verdicts and missing/ambiguous drawing calibration remain
+binding. The Map sanitizer and shared painter receive the final two-point
+segment, still an unreviewed candidate unless the page's existing verdict says
+otherwise. Ordinary track tuples and their source categories remain compatible.

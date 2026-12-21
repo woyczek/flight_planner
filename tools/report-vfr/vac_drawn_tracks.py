@@ -188,6 +188,14 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
             raise
         symbols=classify(fragments,arrows,cs,native,sha256=sha256,page=page,kind=kind,budget=budget)
     else:symbols={'references':[],'excluded':[],'stats':{'work':0}}
+    by_fragment={f['id']:f for f in fragments}
+    for r in symbols['references']:
+        f=by_fragment[r['source']['fragment']];r['source']['ink']=f['ink']
+        # A reference has no TDP runway/hand/cote. Only its own source ink
+        # establishes helicopter/departure here, never a VACH page heading.
+        green=f['ink']=='green'
+        r['metadata']={'aircraftTypes':['helicopter'] if green else ['all'],'aircraftScope':'explicit' if green else 'default-all','aircraftBasis':'trace' if green else 'none','phase':'departure' if f['ink']=='purple' else None,'hands':[],'runways':[],'altitudes':[]}
+
     excluded={s['fragment'] for s in symbols['excluded']}|{s['source']['fragment'] for s in symbols['references']}
     fragments=[f for f in fragments if f['id'] not in excluded]
     for f in fragments:objects.setdefault(f['id'].split(':')[0],set()).add(f['id'])

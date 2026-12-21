@@ -216,6 +216,17 @@ def tracks_of(p):
             if points > MAX_TRACK_POINTS:
                 return None
             out.append([str(f['id'])[:96], segments, meta_of(f)])
+        from chart_reference_facts import compact_link
+        model=p.get('traceModel',{});references=model.get('pointReferences',[]) if isinstance(model,dict) else []
+        if not isinstance(references,list) or len(references)>64:return None
+        for r in references:
+            link=compact_link(r)
+            if link is None:continue
+            stem=r.get('stem',{});start=stem.get('startPdf');end=stem.get('endPdf')
+            if any(not isinstance(q,list) or len(q)!=2 or any(type(v) not in (int,float) or not -10000<=v<=10000 for v in q) for q in (start,end)):return None
+            ident='ZZZZ:'+r['chartKind']+':'+r.get('id','')+'-'+r['source']['sha256'][:12]
+            if not 0<len(ident)<=96 or len(out)>=MAX_TRACKS or points+2>MAX_TRACK_POINTS:return None
+            out.append([ident,[[start,end]],meta_of({'metadata':r.get('metadata',{'aircraftTypes':['all']})}),link]);points+=2
         return json.dumps(out, allow_nan=False, separators=(',', ':'))
     except (KeyError, TypeError, ValueError, IndexError):
         return None

@@ -74,7 +74,7 @@ MAX_TEXT = 10_000
 # served too, and the answer says `validated: false` (the screen says « reading in progress, check on the VAC ») until the reference aerodromes are validated: validation removes the warning,
 # never gates the display; any OTHER epoch is a reader that this build does not know: the calage is kept, no hand, and the answer says `newer-reader`, never `not-read`.
 CIRCUIT_VALIDATED = (1, 8, 9)          # 1 (bdd6cd9ba), 8 (the readers re-delivered on 9 Dec 2026), 9 (6f5f1f02b): `circuit_rows`, the stage of the rows of a page, is the same in the three (SOG-0863)
-CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
+CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
 # 46: the same circuit rows; unqualified altitude/height order remains raw evidence, not a read cote.
 # 45: the same circuit rows, with trace/heading/none provenance for aircraft type; readable for review.
 # 44: source reference signs are separate from tracks; existing final-turn rows unchanged, readable for review.
@@ -990,14 +990,17 @@ def check_meta(m):
             and all(m[k] is None or (type(m[k]) is int and 0 <= m[k] <= META_FEET) for k in ('altitudeFt', 'heightFt')))
 
 
-def check_tracks(tracks):
+def check_tracks(tracks,sha256=None):
     """[[id, [[[u, v], …], …], meta], …] within the bounds of the child: True, or False for anything else (a track of two places, the form of before, is not kept)."""
     if not isinstance(tracks, list) or len(tracks) > 256:
         return False
     points = 0
     for t in tracks:
-        if not (isinstance(t, list) and len(t) == 3 and isinstance(t[0], str) and 0 < len(t[0]) <= 96 and isinstance(t[1], list) and len(t[1]) <= 512 and check_meta(t[2])):
+        if not (isinstance(t, list) and len(t) in (3,4) and isinstance(t[0], str) and 0 < len(t[0]) <= 96 and isinstance(t[1], list) and len(t[1]) <= 512 and check_meta(t[2])):
             return False
+        if len(t)==4:
+            from chart_reference_facts import check_link
+            if not check_link(t[3],sha256) or len(t[1])!=1 or not isinstance(t[1][0],list) or len(t[1][0])!=2:return False
         for s in t[1]:
             if not isinstance(s, list):
                 return False
@@ -1079,7 +1082,7 @@ def read_tracks(data, sha):
         out = {}
         for n, p in doc['pages'].items():
             A._exact(p, ('size', 'tracks'))
-            if not (n.isdigit() and 1 <= int(n) <= AUTO_PAGES) or not A._finite(p['size'], 2) or not check_tracks(p['tracks']):
+            if not (n.isdigit() and 1 <= int(n) <= AUTO_PAGES) or not A._finite(p['size'], 2) or not check_tracks(p['tracks'],sha):
                 return {}
             out[int(n)] = p
         return out

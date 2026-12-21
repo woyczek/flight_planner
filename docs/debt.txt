@@ -367,3 +367,4 @@ documentation | tools/aip/readers/annex_package.py | changed | Déclaration cand
 
 documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées | eAIP
 documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire | eAIP
+documentation | tools/pdf_vac_child.py | changed | Renvois VAC/VACH jusqu’au peintre de Carte : ancre de la planche et point publié séparés, doute et sources conservés | eAIP

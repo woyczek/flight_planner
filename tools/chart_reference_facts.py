@@ -64,3 +64,36 @@ def read(page,resources,*,sha256,number):
         return check(out)
     except ValueError as error:
         return unread(sha256,number,'source-bound' if 'bound' in str(error) or 'budget' in str(error) else 'source-unread')
+
+
+# Compact transport for resolved VAC/VACH references. Native zigzags stay facts;
+# only their stem anchor and the separately published endpoint reach the Map.
+def check_link(v,sha256=None):
+    if not isinstance(v,dict) or set(v)!={'target','position','sources','datum','requiresReview'} or not isinstance(v['target'],str) or not re.fullmatch('[A-Z][A-Z0-9]{0,5}',v['target']) or v['datum'] is not None or v['requiresReview'] is not True: return False
+    p=v['position'];sources=v['sources']
+    if not isinstance(p,list) or len(p)!=2 or any(type(n) not in (int,float) or not math.isfinite(n) for n in p) or not -180<=p[0]<=180 or not -90<=p[1]<=90 or not isinstance(sources,list) or not 1<=len(sources)<=32:return False
+    seen=set()
+    for r in sources:
+        if not isinstance(r,dict) or set(r)!={'sha256','page'} or not isinstance(r['sha256'],str) or not re.fullmatch('[a-f0-9]{64}',r['sha256']) or sha256 is not None and r['sha256']!=sha256 or type(r['page'])is not int or not 1<=r['page']<=2000:return False
+        key=(r['sha256'],r['page'])
+        if key in seen:return False
+        seen.add(key)
+    return True
+
+
+def compact_link(r):
+    if not isinstance(r,dict) or r.get('kind')!='point-reference' or r.get('chartKind') not in ('VAC','VACH'):return None
+    link=r.get('link');source=r.get('source',{});target=r.get('target')
+    if not isinstance(link,dict) or link.get('status')!='source-candidate' or link.get('requiresReview') is not True or link.get('datum') is not None or not isinstance(target,dict):return None
+    if any(v!='reference-georeferencing-review' for v in r.get('unread',[])):return None
+    positions=link.get('positions')
+    if not isinstance(positions,list) or len(positions)!=2 or positions[1]!=target.get('publishedPosition') or link.get('source',{}).get('sha256')!=source.get('sha256') or link.get('source',{}).get('page')!=source.get('page'):return None
+    if not isinstance(link.get('targetSources'),list) or not 1<=len(link['targetSources'])<=32:return None
+    sources=[]
+    for s in link['targetSources']:
+        if not isinstance(s,dict):return None
+        item={'sha256':s.get('sha256'),'page':s.get('page')}
+        if item not in sources:sources.append(item)
+        if len(sources)>32:return None
+    result={'target':target.get('id'),'position':positions[1],'sources':sources,'datum':None,'requiresReview':True}
+    return result if check_link(result,source.get('sha256')) else None
