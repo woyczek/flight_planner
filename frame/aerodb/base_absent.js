@@ -9,6 +9,11 @@
       'Keine Luftfahrtbasis auf diesem Rechner.',
       'Ninguna base aeronáutica en este equipo.'
     ],
+    // la même situation dans le bloc complet (`baseAbsent({ home })` : Carburant, la Carte, Réglages), selon la phrase décidée par l'ergonome le 21 déc. 2026 : rien n'est cassé, il manque un geste ;
+    // Données (appel sans options) garde « here » tant que ses cas (data.py, frame.py, maps_recode.py) ne sont pas alignés par leurs propriétaires
+    notBuilt: ['Base aéronautique pas encore construite sur ce poste.', 'Aeronautical base not built yet on this computer.',
+      'Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.', 'Base aeronáutica aún no construida en este equipo.'
+    ],
     // ailleurs (site, appli, appareil appairé) : dite sans geste
     elsewhere: ['Aucune base aéronautique : elle se construit sur un poste avec le lanceur.',
       'No aeronautical base: it is built on a computer with the launcher.',
@@ -56,10 +61,10 @@
       'Se actualiza en un equipo con el lanzador.'
     ],
     button: ['Mettre à jour ma base', 'Update my base', 'Meine Basis aktualisieren', 'Actualizar mi base'],
-    sites: (c, s) => [`Les données de ${c[0]} sont téléchargées depuis ${s[0]}, puis la base est construite. Rien n'est envoyé.`,
-      `The data of ${c[1]} is downloaded from ${s[1]}, then the base is built. Nothing is sent.`,
+    sites: (c, s) => [`Les données de ${c[0]} seront téléchargées depuis ${s[0]}, puis la base sera construite. Rien n'est envoyé.`,
+      `The data of ${c[1]} will be downloaded from ${s[1]}, then the base will be built. Nothing is sent.`,
       `Die Daten für ${c[2]} werden von ${s[2]} heruntergeladen, danach wird die Basis aufgebaut. Es wird nichts gesendet.`,
-      `Los datos de ${c[3]} se descargan desde ${s[3]} y luego se construye la base. No se envía nada.`
+      `Los datos de ${c[3]} se descargarán desde ${s[3]} y luego se construirá la base. No se envía nada.`
     ],
     nSites: n => [`${n} sites`, `${n} sites`, `${n} Sites`, `${n} sitios`],
     nCountries: n => [`${n} pays`, `${n} countries`, `${n} Länder`, `${n} países`],
@@ -150,7 +155,8 @@
         label: i.label,
         state: i.steps?.download?.state,
         cycle: i.steps?.download?.cycle || '',
-        file: (i.hand?.expected || [])[0] || '',
+        file: String((i.hand?.expected || [])[0] || '').replace(/\*/g,
+          '…'), // le motif du lanceur (XML_SIA_*.xml) se lit « XML_SIA_….xml » : les points de suspension, jamais l'étoile
         link: i.hand?.link || ''
       })).filter(x => x.state === 'late' || x.state === 'waiting');
     let sites = null;
@@ -260,7 +266,7 @@
       ?.zone) : null;
     if (!zone) return {
       state: 'absent',
-      text: TEXT.here,
+      text: TEXT.notBuilt,
       action: {
         label: HOME,
         href: HOME_HREF
@@ -270,7 +276,7 @@
       state: 'absent',
       ...await plan(api, launcher, info, {
         ids: [zone],
-        head: [TEXT.here],
+        head: [TEXT.notBuilt],
         ead: false,
         rows: [{
           z: zone
@@ -304,7 +310,8 @@
       },
       idle = () => draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', W.button) + sitesLine(a.sites) : '') + (a.extras || []).map(
         extra).join(''));
-    let ctl = null;
+    let ctl = null,
+      lost = false;
     // The state of the base, true after a job: `aerodb:basestate` on window, detail.state = 'ok' (a base of the cycle in force) | 'stale' | 'absent' (the card that asked reads again).
     const announce = state => window.dispatchEvent?.(new CustomEvent('aerodb:basestate', {
       detail: {
@@ -330,16 +337,19 @@
           signal: ctl.signal,
           onProgress: st => {
             if (ctl.signal.aborted) return;
+            // le travail n'existe plus (son processus a disparu) ou a fini en erreur : la phrase d'échec et « Réessayer », jamais l'écran de construction
+            if (st?.alive === 'gone' || st?.state === 'error' || st?.state === 'failed') return lost = true, failed(st);
             if (st?.alive === 'stuck') return draw(`<p data-state="stuck">${esc(tt(W.stuck(Math.round((st.silent || 0) / 60))))}</p>${outline('data-stop', W.stop)}`);
-            const p = Number.isInteger(st?.done) && Number.isInteger(st?.total) && st.total > 0 && st.unit === 'zones' ? [Math
-              .min(st.done + 1, st.total), st.total
-            ] : null;
+            // `done` du lanceur = les pays TERMINÉS (« 1 zones sur 3 ») : dit tel quel, jamais « le pays en cours » deviné ; rien de terminé : la phrase sans compte
+            const p = Number.isInteger(st?.done) && Number.isInteger(st?.total) && st.total > 0 && st.done > 0 && st.done <=
+              st.total && st.unit === 'zones' ? [st.done, st.total] : null;
             draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
           }
         });
       } catch {
         end = null;
       }
+      if (lost && end?.state !== 'done') return; // l'écran d'échec est déjà dit
       if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
       if (end?.cancelled || end?.state === 'cancelled')
         return idle(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant

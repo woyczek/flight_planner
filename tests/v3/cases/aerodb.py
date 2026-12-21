@@ -35700,6 +35700,8 @@ def k2290(c):
     }""")
     c.eq(r['legacyAbsent']['action'], {'label': 'Construire une base', 'href': '?app=maintenance#data?base=build'}, 'without options nothing changes: the gesture of Données', what='legacy')
     c.eq(r['legacyOld'], None, 'without options an old base is still « a base exists »: null (Données, the Map, Settings read it so)', what='legacy old')
+    c.eq((r['legacyAbsent']['text'], r['noHome']['text'], r['home']['text']), ('Aucune base aéronautique sur ce poste.', 'Base aéronautique pas encore construite sur ce poste.', 'Base aéronautique pas encore construite sur ce poste.'),
+         'the full block says « Base aéronautique pas encore construite sur ce poste. » (the ergonomist, 21 Dec: nothing is broken, a gesture is missing); the call without options (Données) keeps its former sentence until its cases are aligned', what='absent sentence')
     c.eq((r['noHome']['state'], r['noHome']['action']), ('absent', {'label': 'Indiquer mon terrain habituel', 'href': '#settings?card=identity&field=home'}), 'no home: the gesture leads to Settings › Identity, never to Données', what='no home')
     c.eq((r['home']['state'], r['home']['canUpdate'], r['home']['ids'], r['home']['ead'], r['home']['hosts']),
          ('absent', True, ['fr'], False, ['s3.openaip.net', 'www.sia.aviation-civile.gouv.fr']), 'a known home: update the base of its country, `ead: false`, the sites of the update', what='home')
@@ -35726,7 +35728,7 @@ def k2290(c):
 def k2291(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("async () => {" + _base_block_scene() + """
-      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/\\s+/g, ' ').trim()).join(' ');
+      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/[ \\t\\r\\n]+/g, ' ').trim()).join(' ');      // ASCII blanks only: `\\s` of JS also folds the thin no-break space U+202F that the sentences carry
       const cls = (box, sel) => [...box.querySelectorAll(sel)].map(e => e.className);
       const paint = async (o, opts = { home: '' }) => { const s = scene(o); await s.db.baseAbsent(); const a = await s.db.baseAbsent(opts), box = document.createElement('div'); document.body.append(box);
         window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); return { s, a, box }; };
@@ -35736,13 +35738,16 @@ def k2291(c):
       out.homeJob = x.s.jobs.filter(j => j.verb === 'update').map(j => JSON.stringify([j.verb, j.args, j.why]));
       // a stale base: progress, stop
       let gate, signal;
-      x = await paint({ fr: old, be: old, coverage: ['fr', 'be'], items: [auto()], onJob: (b, o) => new Promise(res => { signal = o.signal; o.onProgress({ done: 0, total: 3, unit: 'zones', alive: 'alive' }); gate = res;
+      x = await paint({ fr: old, be: old, coverage: ['fr', 'be'], items: [auto()], onJob: (b, o) => new Promise(res => { signal = o.signal; o.onProgress({ done: 1, total: 3, unit: 'zones', alive: 'alive' }); gate = res;
         o.signal.addEventListener('abort', () => res({ ok: false, cancelled: true, job: 'j' })); }) });
       out.staleBtn = cls(x.box, '[data-update]'); out.staleSites = (x.box.querySelector('[data-sites]') || document.createElement('i')).textContent;
       x.box.querySelector('[data-update]').click(); await wait(30);
       out.building = txt(x.box); out.stopCls = cls(x.box, '[data-stop]'); out.updateArgs = JSON.stringify(x.s.jobs.filter(j => j.verb === 'update').map(j => j.args));
       x.box.querySelector('[data-stop]').click(); await wait(30);
       out.stopped = txt(x.box); out.stoppedAborted = signal.aborted; out.retryCls = cls(x.box, '[data-update]');
+      // nothing finished yet: the sentence without a count; `done` is the countries FINISHED (the launcher: « 1 zones sur 3 »), never a guessed « current » one
+      x = await paint({ fr: old, items: [auto()], onJob: (b, o) => new Promise(() => { o.onProgress({ done: 0, total: 3, unit: 'zones', alive: 'alive' }); }) });
+      x.box.querySelector('[data-update]').click(); await wait(30); out.building0 = txt(x.box);
       // silent
       x = await paint({ fr: old, items: [auto()], onJob: (b, o) => new Promise(() => { o.onProgress({ done: 1, total: 3, unit: 'zones', alive: 'stuck', silent: 600 }); }) });
       x.box.querySelector('[data-update]').click(); await wait(30); out.stuck = txt(x.box);
@@ -35752,6 +35757,9 @@ def k2291(c):
       // gone: no word about a process
       x = await paint({ fr: old, items: [auto()], onJob: async () => ({ state: 'error', alive: 'gone', result: { ok: false } }) });
       x.box.querySelector('[data-update]').click(); await wait(60); out.gone = txt(x.box);
+      // the job that is GONE told by its progress (not by its end): the failure screen at once, never the screen of the build
+      x = await paint({ fr: old, items: [auto()], onJob: (b, o) => new Promise(() => { o.onProgress({ done: 1, total: 3, unit: 'zones', alive: 'gone' }); }) });
+      x.box.querySelector('[data-update]').click(); await wait(40); out.goneProgress = [txt(x.box), cls(x.box, 'button')];
       // the launcher older than its files: no button
       x = await paint({ fr: old, items: [auto()], onJob: async () => ({ status: 409, reason: 'code-changed' }) });
       x.box.querySelector('[data-update]').click(); await wait(60); out.codeChanged = txt(x.box); out.codeButtons = x.box.querySelectorAll('button, a').length;
@@ -35781,16 +35789,18 @@ def k2291(c):
     c.eq(r['homeJob'], ['["update",{"zones":["fr"],"fetch":true,"ead":false},"update-data"]'], 'the home\'s country is updated with `ead: false`', what='home job')
     c.eq(r['updateArgs'], '[{"zones":["fr","be"],"fetch":true}]', 'the countries of the station are updated, the EAD left to its default', what='stale job')
     c.eq(r['staleBtn'], ['f-btn primary'], 'full button', what='stale button')
-    c.ok('Belgique' in r['staleSites'] and r['staleSites'].endswith('Rien n\'est envoyé.'), r['staleSites'], 'the sites line names the countries and says nothing is sent')
+    c.ok(' seront téléchargées depuis ' in r['staleSites'] and ', puis la base sera construite.' in r['staleSites'] and 'Belgique' in r['staleSites'] and r['staleSites'].endswith('Rien n\'est envoyé.'), r['staleSites'], 'the sites line names the countries and says nothing is sent')
     c.eq(r['building'], 'Base aéronautique en construction\u202f: 1 pays sur 3… Arrêter', 'the progress is told when the job knows it, with the stop button', what='progress')
+    c.eq(r['building0'], 'Base aéronautique en construction… Arrêter', 'nothing finished yet: no count (« 0 pays sur 3 » is never said)', what='progress 0')
     c.eq(r['stopCls'], ['f-btn'], '« Arrêter » is in outline (it stops)', what='stop outline')
     c.ok(r['stoppedAborted'], r['stoppedAborted'], 'the stop aborts the job (the frame asks the launcher to cancel it)')
     c.eq((r['stopBack'], r['noCycle']), ([True, 1, 0], 'Base aéronautique à jour.'), 'a job stopped by the pilot says nothing and announces nothing: the block falls back on its former state, the update button back; a base with no cycle to tell: « Base aéronautique à jour. », no number invented', what='stop, no cycle')
     c.ok(r['stuck'].startswith('La construction de la base ne répond plus depuis 10 min.'), r['stuck'], 'a silent job: « La construction de la base ne répond plus depuis 10 min. »')
     c.eq(r['failed'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a failure: ONE sentence and a retry', what='failed')
+    c.eq(r['goneProgress'], ['La mise à jour de la base n’a pas abouti. Réessayer', ['f-btn primary']], 'a job that says `gone` while it runs: the failure sentence and « Réessayer » at once (the ergonomist KY_10), never « 2 pays sur 3… » nor « Arrêter »', what='gone progress')
     c.eq(r['gone'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a job whose process is gone says the same, never « son processus a disparu »', what='gone')
     c.eq((r['codeChanged'], r['codeButtons']), ('Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.', 0), 'a launcher older than its files: the sentence, no button', what='code changed')
-    c.ok("est resté au cycle" in r['hand'] and 'XML_SIA_*.xml sur la page de l\'éditeur.' in r['hand'] and 'le 2612 est en vigueur' not in r['hand'].split('SIA France')[1], r['hand'], 'a source done by hand: its file, no repeated sentence')
+    c.ok("est resté au cycle" in r['hand'] and 'XML_SIA_….xml sur la page de l\'éditeur.' in r['hand'] and 'le 2612 est en vigueur' not in r['hand'].split('SIA France')[1], r['hand'], 'a source done by hand: its file, no repeated sentence')
     c.eq(r['handLink'], ['f-btn'], '« Ouvrir la page de l\'éditeur » leaves the app: outline', what='hand link')
     c.eq(r['pickBtn'], ['f-btn primary'], '« Prendre le fichier téléchargé » makes the base advance: full', what='pickup')
     c.eq((r['okEvent'], r['okButtons']), (['ok'], 0), 'a build that succeeds tells the page `aerodb:basestate` (ok), and the block no longer offers to update', what='event ok')
