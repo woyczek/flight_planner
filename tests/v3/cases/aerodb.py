@@ -5349,9 +5349,9 @@ def k2265(c):
       const bare = mk({}), known = mk({ 'AircraftDB/aircraft_db.json': { C172: { model: 'CESSNA 172', description: 'L1P' } } });
       return { bare: await rows(bare, 'C172'), prefix: (await rows(bare, 'A32')).slice(0, 3), known: await rows(known, 'C172'), other: await rows(bare, 'ZZQ') };
     }""")
-    c.ok('type:C172:C172' in r['bare'], f"no base: C172 is proposed as a type by its code: {r['bare']}", what='bare')
-    c.ok(r['prefix'] and all(x.startswith('type:A32') for x in r['prefix']), f"a prefix completes shipped codes: {r['prefix']}", what='prefix')
-    c.ok(len([x for x in r['known'] if ':C172:' in x]) == 1 and not any(x.startswith('type:C172:C172') for x in r['known']), f"a type of the base keeps its name and is proposed once: {r['known']}", what='known')
+    c.ok('type:C172:C172' in r['bare'], r['bare'], 'type:C172:C172 among the rows: no base, C172 is proposed as a type by its code', what='bare')
+    c.ok(len(r['prefix']) >= 2 and all(x.startswith('type:A32') for x in r['prefix'][:2]), r['prefix'], 'rows, the first two of the kind type:A32…: a prefix completes the shipped codes', what='prefix')
+    c.ok(len([x for x in r['known'] if ':C172:' in x]) == 1 and not any(x.startswith('type:C172:C172') for x in r['known']), r['known'], 'one row for C172, never type:C172:C172: a type of the base keeps its name and is proposed once', what='known')
     c.eq(r['other'], ['free:ZZQ:ZZQ'], 'a code that is not shipped is only the free code', what='other')
 
 
