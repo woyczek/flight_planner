@@ -336,10 +336,10 @@ documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Points 
 
 documentation | docs/technique/EAIP_THAILAND_REUSE.md | new | Extension Annex partagée : déclaration thaïlandaise candidate, limites inconnues et contrôles avant intégration
 
-documentation | tools/report-vfr/vac_auto.py | changed | Renvois de points et symboles VAC, epoch 44 : distribuer les deux aides, revoir transport et affichage sans zigzag ; LFSB reste en dette | lecteurs eAIP
+documentation | tools/report-vfr/vac_auto.py | changed | Renvois de points et symboles VAC, epoch 44 : distribuer les deux aides, revoir transport et affichage sans zigzag ; LFSB reste en dette (lecteurs eAIP)
 
-documentation | tools/chart_reference_facts.py | new | Détecteur de renvois commun aux plans IAC SID STAR et VAC VACH relues ; faits source non tracés, bornés et validés, epoch automatique 44 et lecteur relu 0.3.4 | lecteurs eAIP
+documentation | tools/chart_reference_facts.py | new | Détecteur de renvois commun aux plans IAC SID STAR et VAC VACH relues ; faits source non tracés, bornés et validés, epoch automatique 44 et lecteur relu 0.3.4 (lecteurs eAIP)
 
-documentation | tools/proc_pdf.py | changed | Titres de procédures superposés : preuve native et regroupement des quatre SID LFRN 28 ; cinq SID de la 10 préservées, estampille proc_sia 3 | lecteurs eAIP
+documentation | tools/proc_pdf.py | changed | Titres de procédures superposés : preuve native et regroupement des quatre SID LFRN 28 ; cinq SID de la 10 préservées, estampille proc_sia 3 (lecteurs eAIP)
 
-documentation | tools/aip/readers/annex_package.py | changed | Variante partagée édition datée et NM prouvé dans l’en-tête ; candidat Malaisie 542 points et 263 tronçons, intégration et audit encore ouverts | lecteurs eAIP
+documentation | tools/aip/readers/annex_package.py | changed | Variante partagée édition datée et NM prouvé dans l’en-tête ; candidat Malaisie 542 points et 263 tronçons, intégration et audit encore ouverts (lecteurs eAIP)
