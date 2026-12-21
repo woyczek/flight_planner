@@ -267,6 +267,7 @@
     icon: 'plane',
     tint: 'var(--sog-ok)',
     tintIcon: true,
+    level: 2, // niveau Courant : la compagnie n'est pas au premier niveau (21 déc. 2026, l'ergonome)
     welcome: false,
     modules: [{
       id: 'missions',
@@ -392,14 +393,11 @@
   const LEGACY = {
     id: 'legacy',
     scripts: ['legacy.js?v=0'],
-    level: 1,
+    level: 3, // niveau Complet : l'entrée ET l'écran (21 déc. 2026)
     label: ['Anciennes pages (V2)', 'Old pages (V2)', 'Alte Seiten (V2)', 'Páginas antiguas (V2)']
   };
-  for (const a of Object.values(APPS)) a.screens = [...(a.screens || []), {
-    id: LEGACY.id,
-    scripts: LEGACY.scripts,
-    level: LEGACY.level
-  }];
+  // LEGACY est lui-même une entrée d'écran de service (id, scripts, niveau) : la même, partagée
+  for (const a of Object.values(APPS)) a.screens = [...(a.screens || []), LEGACY];
   const APP = (() => {
     const id = new URLSearchParams(location.search).get('app') || '';
     return Object.hasOwn(APPS, id) ? APPS[id] : APPS.pilot;
@@ -2767,7 +2765,7 @@
       go: baseState === 'loading' ? '' : 'card:access'
     });
     const s = lastStatus;
-    if (s) items.push({
+    if (s && !quietSync(s)) items.push({
       k: 'data',
       text: dataLine(s),
       limitN: s.rateLimit ? s.rateLimit.secs : undefined,
@@ -3343,6 +3341,9 @@
     return [state, s.newer > 0 ? `${label} · ${t(T.sync.newer)}` : label];
   }
 
+  /** Rien à dire de la synchronisation : l'appareil est seul (cet appareil, ou un data/ de lanceur sans dépôt) et le niveau est Découverte (« rien de la synchronisation au premier niveau »). */
+  const quietSync = s => level < 2 && syncState(s)[0] === 'local';
+
   function stateLine(s) {
     if (s.rateLimit) return ['syncing', t(T.sync.limited, {
       who: s.rateLimit.who,
@@ -3439,6 +3440,7 @@
     lastSyncState = key;
     const b = $('fSync');
     b.dataset.state = state;
+    b.hidden = quietSync(s) && !W; // Découverte, appareil seul : rien à dire de la synchronisation (21 déc. 2026)
     window.FrameSyncKind.dot(b, state);
     b.title = title + heldNote;
     b.setAttribute('aria-label', label);
@@ -4070,14 +4072,14 @@
     const ul = $('fMenu'),
       list = visibleModules(),
       links = (APP.links || []).filter(l => (l.level ?? 1) <= level && (!l.launcher || (launcherHere && !launcherHere.lan))),
-      key = lang() + list.map(m => m.id).join(',') + '|' + links.map(l => l.id).join(',') + '|legacy';
+      key = lang() + list.map(m => m.id).join(',') + '|' + links.map(l => l.id).join(',') + (level >= LEGACY.level ? '|legacy' : '');
     if (key !== menuKey || !ul.children.length) {
       menuKey = key;
       // liens de l'application (écran du cadre « #… » ou page de la suite, dans le même onglet) après ses modules
       ul.innerHTML = list.map(m => `<li><a href="#${esc(m.id)}${m.query ? `?${esc(m.query)}` : ''}" data-id="${esc(m.id)}" data-menu-view="${esc(new URLSearchParams(m.query || '').get('view') || '')}" data-landmark="${esc(m.id)}" title="${esc(t(m.label))}">${icon(m.icon)}<span class="f-nav-lab">${esc(t(m.label))}</span></a></li>`).join('') +
         links.map(l => `<li><a href="${esc(l.href.startsWith('#') ? l.href : new URL(l.href, location.href).href)}" data-link="${esc(l.id)}"${l.module ? ` data-id="${esc(l.module)}" data-menu-view="${esc(l.view)}"` : ''} data-landmark="settings" title="${esc(t(l.label))}">${icon(l.icon)}<span class="f-nav-lab">${esc(t(l.label))}</span></a></li>`).join('') +
-        // les pages de la V2 : toujours la dernière entrée, séparée par un filet, teinte atténuée (frame.css .f-legacy)
-        `<li class="f-legacy"><a href="#legacy" data-link="legacy" data-landmark="settings" title="${esc(t(LEGACY.label))}">${icon('file')}<span class="f-nav-lab">${esc(t(LEGACY.label))}</span></a></li>`;
+        // les pages de la V2 : au niveau Complet, la dernière entrée, séparée par un filet, teinte atténuée (frame.css .f-legacy)
+        (level < LEGACY.level ? '' : `<li class="f-legacy"><a href="#legacy" data-link="legacy" data-landmark="settings" title="${esc(t(LEGACY.label))}">${icon('file')}<span class="f-nav-lab">${esc(t(LEGACY.label))}</span></a></li>`);
     }
     // une seule entrée marquée, comme dans la barre : le lien de l'écran du cadre ouvert (Administration, Aide), ou le module
     const scr = shownScreen(active, screen) ? screenBase(screen) : '',
@@ -4304,7 +4306,7 @@
         return `<button type="button" class="f-tabpop-row" data-app="${esc(p.id)}"${cur ? ' aria-current="page"' : ''}${off ? ' disabled' : ''}><span class="f-app-ico${p.id === 'company' && appLogoUrl() ? ' f-has-logo' : ''}" style="color:${esc(p.tint || 'currentColor')}">${appIconHtml(p)}</span><span>${esc(t(p.name))}${p.id === 'company' && airline.name ? `<small>${esc(airline.name)}</small>` : ''}${need}</span></button>`;
       }).join('') +
       // au téléphone, où la colonne n'est pas affichée, les pages de la V2 sont la dernière ligne de ce menu (SOG-0166)
-      `<button type="button" class="f-tabpop-row f-legacy" data-legacy>${icon('file')}<span>${esc(t(LEGACY.label))}</span></button>`;
+      (level < LEGACY.level ? '' : `<button type="button" class="f-tabpop-row f-legacy" data-legacy>${icon('file')}<span>${esc(t(LEGACY.label))}</span></button>`);
     openPop(a, $('fAppIco') || a, el, e => {
       if (e.target.closest('[data-legacy]')) {
         closeTabPop();

@@ -22471,3 +22471,58 @@ def k2134(c):
     tut = waited('device/tutorial.json', 'a device with a level chosen')
     c.eq(c.doc('device/level.json').get('level'), 3, 'a level chosen is never rewritten', what='level.json of a chosen level')
     c.ok(tut.get('legacy') is True, json.dumps(tut), 'a level chosen is a proof of use')
+
+
+@case('K2135', '« Old pages (V2) » is a Full-level entry: not in the column (screen) nor in the application menu (phone) below the Full level, and its screen answers « not offered at this level » there', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the user: « « anciennes pages » est au niveau complet »; the ergonomist, levels table): the entry AND the screen are Full. Until now the screen alone said no below the Full level and the entry was drawn at every level, a door to a closed room. An address #legacy typed below the Full level shows the sentence of the screens of a higher level (the same as any service screen).")
+def k2135(c):
+    def entry(level):
+        c.open('fuel', docs=[['device/level.json', {'level': level}, 'cache']])
+        if c.phone:
+            c.tap('#fApp')
+            c.until("!!document.querySelector('.f-tabpop')", what='the application menu')
+            return c.count('.f-tabpop .f-legacy')
+        return c.count('#fMenu li.f-legacy')
+
+    for level in (1, 2):
+        c.eq(entry(level), 0, f'no « Old pages » entry at level {level}', what=f'entry at level {level}')
+        c.open('legacy', docs=[['device/level.json', {'level': level}, 'cache']], wait=False)
+        c.until("!!document.querySelector('[data-screen-level=\"legacy\"]')", timeout=15000, what=f'the screen says it is not offered at level {level}')
+        c.eq(c.count('[data-screen=legacy] [data-group]'), 0, 'and lists no page', what=f'pages at level {level}')
+    c.eq(entry(3), 1, 'the entry is there at the Full level', what='entry at level 3')
+
+
+@case('K2136', 'Company is an Everyday application: greyed in the application switcher at the Discovery level with its level said under it, offered from the Everyday level', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist, levels table: « Compagnie → niveau 2 »): APPS.company.level = 2. Maintenance stays at Full here (its move to Everyday waits for the table of the Data module).")
+def k2136(c):
+    rows = "[...document.querySelectorAll('.f-tabpop.f-down [data-app]')].map(b => ({ id: b.dataset.app, off: b.disabled }))"
+    need = tx('frame/app.js', 'appNeeds', c.lang).split('{l}')[0]
+    for level, want in ((1, [('pilot', False), ('company', True), ('maintenance', True)]), (2, [('pilot', False), ('company', False), ('maintenance', True)])):
+        c.open('fuel', docs=[['device/level.json', {'level': level}, 'cache']])
+        c.tap('#fApp')
+        c.until("!!document.querySelector('.f-tabpop.f-down')", what='the list opens')
+        c.eq([(r['id'], r['off']) for r in c.js(rows)], want, f'the applications offered at level {level}', what=f'switcher at level {level}')
+        if level == 1:
+            c.ok(norm(c.js("document.querySelector('.f-tabpop.f-down [data-app=company] small').textContent")).startswith(norm(need)), '', 'the level is said under Company')
+
+
+@case('K2137', 'Nothing of the synchronisation at the Discovery level while the device is alone: no « On this device » chip in the header, no « Data » row in the status block; both come back from the Everyday level', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the user: « la synchro n'est pas censée être au premier niveau d'affichage. au second, voire au 3e »; the ergonomist): a device with no repository (state `local`) at level 1 has nothing to say, so the chip #fSync is hidden and the row `data` (« Données : sur cet appareil, rien à synchroniser · Transport : cet appareil ») is not drawn. A state worth saying (an error, a conflict, a pending send) is never hidden: only the quiet `local` one is.")
+def k2137(c):
+    def seen(level):
+        c.open('settings', docs=[['device/level.json', {'level': level}, 'cache']])
+        c.until("!!document.querySelector('[data-card=\"status\"]')", what='the status card')
+        c.wait(800)
+        return c.js("({ chip: !!document.querySelector('#fSync') && !document.querySelector('#fSync').hidden && document.querySelector('#fSync').getClientRects().length > 0, row: document.querySelectorAll('li[data-k=\"data\"]').length })")
+
+    one = seen(1)
+    # on a phone the chip is not in the header at any level (the status block carries the state): the chip is told on a screen only
+    c.eq(one['chip'], False, 'no chip at the Discovery level', what='chip at level 1')
+    c.eq(one['row'], 0, 'no data row at the Discovery level', what='data row at level 1')
+    two = seen(2)
+    if not c.phone:
+        c.eq(two['chip'], True, 'the chip is back at the Everyday level', what='chip at level 2')
+    c.eq(two['row'], 1, 'and the data row', what='data row at level 2')

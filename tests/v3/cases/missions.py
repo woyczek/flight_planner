@@ -18339,7 +18339,7 @@ _V2_ED_ABSENT = ['missing file 404: /data/data_tree.js', 'missing file 404: /Air
 def n306(c):
     ED_PATH = 'apps/cpco/mission_editor.html'
     label = 'Éditeur de missions'                     # frame/legacy.js, written here: the case fails while the label changes
-    c.open('missions', app='company', wait=False)
+    c.open('missions', app='company', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])   # the V2 door is a Full-level entry (21 Dec 2026)
     c.until("!!document.querySelector('#fView > *')", timeout=20000, what='the application « company » is drawn')
     if c.phone:
         c.tap('#fApp')

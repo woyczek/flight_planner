@@ -47,7 +47,7 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
     carries an attention: a warning or an error in one of its cards, or the card an amber line of the status block leads to; it is open and its
     title carries the amber dot. A group opened or closed by hand stays so when the screen is drawn again (for the page's life). A group with no
     card is not drawn. The place kept for the airline sheet (rule 22) is given back once the read is done with no airline chosen.
-  - At every level, the status block and the **cards of circumstance** (V2 settings found, configuration received,
+  - At every level, the status block (its **Data** row and the header's synchronisation chip excepted: below the Everyday level they say nothing while the device is alone, K2137, 21 Dec 2026: « la synchro n'est pas censée être au premier niveau d'affichage ») and the **cards of circumstance** (V2 settings found, configuration received,
     joining resume) come first, outside groups and outside the count; they go once dealt with.
   - A line of the status block that leads to a card opens that card's group first (listened to in the capture phase,
     before the frame brings the card under the header); so do "Diagnostics" of the Administration card, the

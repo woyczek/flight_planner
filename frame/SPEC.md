@@ -353,7 +353,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
 
 - **« Anciennes pages (V2) »** (10 Nov 2026, § 7.1 rule 23, SOG-0166): the last entry of the column of every application (a hairline above, a
   muted tint; on a phone the last row of the application menu), opening the frame screen `#legacy` (`frame/legacy.js`) that lists the V2
-  pages by group, each in a new tab. No V2 page is among the V3 entries.
+  pages by group, each in a new tab. No V2 page is among the V3 entries. **Full level only** (21 Dec 2026, the user: « anciennes pages est au niveau complet »): the entry (column and phone menu) AND the screen, `LEGACY.level = 3`; below it the entry is not drawn and `#legacy` says the sentence of the screens of a higher level (K2135).
 
 - An application lists its modules, one short **verb** each, seven at most. **Applications** (29 Oct 2026,
   `V3_SPECIFICATION.md` § 2): named sets of modules of the same frame (`APPS` in `frame/app.js`: rail, bottom bar,
@@ -364,7 +364,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     before the report, 1 Nov 2026); no Données in its rail; `#missions` here goes to Company (`APP.elsewhere`).
   - **Company** (`?app=company`, « Compagnie » ×4, 1 Nov 2026, the user: « the Missions module is the first, and for now
     only, module of the airline pilot »): Missions alone, in the column and the bar (a one-entry bar stays shown and
-    marked); the level of Missions; its manual `company.<lang>.md` (`intro-company`, the Missions chapter); its icon the
+    marked); **Everyday level** (`APPS.company.level = 2`, 21 Dec 2026, the ergonomist: the airline is not at the first level; greyed in the switcher with its level said under it below, K2136); its manual `company.<lang>.md` (`intro-company`, the Missions chapter); its icon the
     airline's logo (`airline/settings.json` › `logo`, a file of the data repository: png or webp, 512 KB at most — never svg,
     read by `FrameData.readBytes`, shown by a `blob:` address, fitted — contain, 28 px in the header, 48 px in the switcher,
     the browser tab too), else the plane tinted `--sog-ok`. « Préparer ce vol » (`#fuel?mission=<id>`) goes to Fuel in Pilot:
