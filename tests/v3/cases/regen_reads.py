@@ -4672,6 +4672,125 @@ def k2081(c):
                 proc.kill()
 
 
+@case('K2087', 'tools/launch.py builds the index of the aerodromes of the SERVED data folder (tools/aero_index.py) at its start, in a thread of its own: the call is AFTER the server listens and its address is '
+      'said (after tree_job_start()), in a daemon thread named aero-index-start, under a try that swallows everything, and the helper aero_index_start swallows any error of ensure() too; nothing is said '
+      'at the start (a good state is silent)', 'K', tags=('launcher', 'aerodb'), static=True,
+      rule="BUGS's written accord (21 Dec 2026, conditions 1 to 5): never before the listening nor the printed address, its own daemon thread, no lock of the launcher, a try that swallows all, DATA only; "
+           "Optimisation: the index was built at the FIRST question, so the first page after a start was told « not ready » and searched zone by zone")
+def k2087(c):
+    src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'aero_index_start'), None)
+    c.ok(fn is not None, '', 'the helper of the thread is a named function of launch.py', what='helper')
+    body = ast.unparse(fn) if fn else ''
+    c.ok(len(fn.body) == 2 and isinstance(fn.body[1], ast.Try) and 'aero_index.for_data(DATA).ensure()' in body and 'except Exception:' in body and 'say(' not in body,
+         body, 'the helper asks ensure() of the SERVED folder (DATA, so --data is kept) under a try that swallows everything, and says nothing', what='helper body')
+    main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'main')
+    lines = ast.unparse(main).split('\n')
+    at = lambda s: next((i for i, l in enumerate(lines) if s in l), -1)
+    start = at("threading.Thread(target=aero_index_start, daemon=True, name='aero-index-start').start()")
+    c.ok(start > at('tree_job_start()') > at("say(f'  {url}')") > at('Server((') >= 0 and start < at('srv.serve_forever()'), [start, at('tree_job_start()'), at("say(f'  {url}')"), at('Server((')],
+         'the thread starts after the server is created and the address said, after tree_job_start(), before serve_forever', what='place')
+    c.ok(lines[start - 1].strip() == 'try:' and lines[start + 1].strip() == 'except Exception:' and lines[start + 2].strip() == 'pass', lines[start - 1:start + 3],
+         'starting the thread is itself under a try that swallows everything (a thread that cannot start never stops the launcher)', what='start guarded')
+    c.eq(src.count('aero_index_start'), 2, 'one definition, one start: never called on the main thread', what='one call')
+
+
+@case('K2088', 'Through the REAL launcher (tools/launch.py on a free port, an invented base in a throw-away data folder): the index of the aerodromes is built at the start WITHOUT any question, by the thread '
+      'aero-index-start, for the served folder; an ensure() that raises changes nothing (the launcher listens and answers, keeps running, no traceback in its output); and the data folder holds the same '
+      'files with and without the start of the index (the index is in memory)', 'K', tags=('launcher', 'aerodb'), designs=('standard',), screens=False, night=False, langs4=False,
+      rule="BUGS's written accord (21 Dec 2026, conditions 4 and 5): a counter-test with an ensure() that raises, and the data folder unchanged; invented base")
+def k2088(c):
+    import http.client
+    import os
+    import socket
+    import subprocess
+    import time
+    wrapper = '''import sys, os, json, threading, runpy
+ROOT, MODE, LOG = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.argv = [os.path.join(ROOT, 'tools', 'launch.py')] + sys.argv[4:]
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import aero_index
+real_ensure, real_run, real_for = aero_index.AeroIndex.ensure, aero_index.AeroIndex._run, aero_index.for_data
+def note(**k):
+    with open(LOG, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(k) + chr(10))
+def ensure(self):
+    note(what='ensure', thread=threading.current_thread().name, base=self.base)
+    if MODE == 'raise':
+        raise RuntimeError('invented failure')
+    return real_ensure(self)
+def run(self, files, sig):
+    real_run(self, files, sig)
+    note(what='built', ready=self.where_map is not None)
+def for_data(d):
+    if MODE == 'off' and threading.current_thread().name == 'aero-index-start':
+        return type('Off', (), {'ensure': lambda self: None})()
+    return real_for(d)
+aero_index.AeroIndex.ensure, aero_index.AeroIndex._run, aero_index.for_data = ensure, run, for_data
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+    tmp = Path(tempfile.mkdtemp(prefix='k2088-'))
+
+    def base(data):
+        z = data / 'sia' / 'base' / 'qa' / '2026-11-26'
+        z.mkdir(parents=True)
+        (z / 'aerodromes.json').write_text(json.dumps({'schema': 2, 'zone': 'qa', 'cycle': '2026-11-26', 'kind': 'aerodromes', 'data': [{'icao': 'QQAA', 'name': 'TERRAIN INVENTE', 'lat': 47, 'lon': -1}]}), encoding='utf-8')
+        (z / 'aeroindex.json').write_text(json.dumps({'schema': 2, 'zone': 'qa', 'cycle': '2026-11-26', 'kind': 'aeroindex', 'data': {'fields': ['icao', 'name', 'lat', 'lon'], 'rows': [['QQAA', 'TERRAIN INVENTE', 47, -1]]}}), encoding='utf-8')
+
+    def launch(mode):
+        home = tmp / mode / 'home'
+        (home / 'Downloads').mkdir(parents=True)
+        data = tmp / mode / 'data'
+        base(data)
+        (tmp / mode / 'wrap.py').write_text(wrapper, encoding='utf-8')
+        log = tmp / mode / 'notes.jsonl'
+        s = socket.socket()
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+        s.close()
+        out = open(tmp / mode / 'launcher.log', 'w', encoding='utf-8')
+        p = subprocess.Popen([sys.executable, str(tmp / mode / 'wrap.py'), str(ROOT), mode, str(log), '--port', str(port), '--no-browser', '--no-sim', '--data', str(data)], stdout=out,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(tmp / mode), env={**os.environ, 'PYTHONUTF8': '1', 'USERPROFILE': str(home), 'HOME': str(home)})
+        status = None
+        for _ in range(80):
+            try:
+                h = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+                h.request('GET', '/__setup/status', headers={'X-SOG-Setup': '1'})
+                status = h.getresponse().status
+                break
+            except (OSError, ValueError):
+                time.sleep(0.5)
+        time.sleep(4)      # the index of one invented zone is built in well under a second; no aerodrome question is ever asked here
+        alive = p.poll() is None
+        try:
+            h = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+            h.request('GET', '/__setup/status', headers={'X-SOG-Setup': '1'})
+            again = h.getresponse().status
+        except OSError:
+            again = None
+        p.terminate()
+        p.wait(timeout=20)
+        out.close()
+        notes = [json.loads(x) for x in log.read_text(encoding='utf-8').splitlines()] if log.exists() else []
+        files = sorted(str(f.relative_to(data)).replace(os.sep, '/') for f in data.rglob('*') if f.is_file())
+        text = (tmp / mode / 'launcher.log').read_text(encoding='utf-8', errors='replace')
+        return {'status': status, 'alive': alive, 'again': again, 'notes': notes, 'files': files, 'traceback': 'Traceback' in text, 'data': str(data)}
+
+    try:
+        on, boom, off = launch('spy'), launch('raise'), launch('off')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq((on['status'], on['alive'], on['again']), (200, True, 200), 'the launcher starts and answers', what='starts')
+    first = [n for n in on['notes'] if n['what'] == 'ensure'][:1]
+    c.eq([(n['thread'], os.path.normcase(n['base'])) for n in first], [('aero-index-start', os.path.normcase(os.path.join(on['data'], 'sia', 'base')))],
+         'the first ensure() is the one of the start thread, for the SERVED folder (--data), before any question', what='at start')
+    c.ok(any(n['what'] == 'built' and n['ready'] for n in on['notes']), on['notes'], 'the index is built without any question (red before: built at the first question only)', what='built')
+    c.eq((boom['status'], boom['alive'], boom['again'], boom['traceback']), (200, True, 200, False), 'an ensure() that raises at the start: the launcher listens, answers, keeps running, and says nothing', what='raises')
+    c.ok(not any(n['what'] == 'built' for n in off['notes']), off['notes'], 'without the start thread, nothing is built (the witness of the comparison)', what='off')
+    c.eq(on['files'], off['files'], 'the data folder holds the same files with and without the start of the index: it writes nothing', what='nothing written')
+
+
 @case('K2099', "the delivery list carries tools/chart_flight.py (tools/publish_dist.py, TOOLS), the module tools/aero_charts.py imports for its lock with a bounded wait: a package that holds aero_charts.py WITH it has no « import absent » and no « hors liste », and one that holds aero_charts.py without it is refused « import absent »",
       'K', static=True, tags=('delivery', 'aerodb'),
       rule="AeroDB (20 Dec 2026, ac8fe13662): without that file an archive fails at the import of aero_charts; the same hole as banded_route_rows.py and the two AIP modules (I107, K2049)")
