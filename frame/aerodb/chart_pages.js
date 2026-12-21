@@ -1025,7 +1025,7 @@
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
-      'tracksNotApplied', 'tracksFound', 'control', 'dropped', 'droppedWhy', 'tried', 'positionUnchecked'
+      'tracksNotApplied', 'tracksFound', 'tracksPrint', 'tracksWas', 'tracksWhy', 'control', 'dropped', 'droppedWhy', 'tried', 'positionUnchecked'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1129,6 +1129,14 @@
       return null; // une autre édition de la carte : des tracés trouvés non jugés, un mot livré sous un autre fichier du même terrain et de la même page
     if (own(c, 'tracksFound') && (c.tracksFound !== true || own(c, 'drawing')))
       return null; // les tracés trouvés par le lecteur sur la page : seulement vrai (jamais faux), jamais sur la feuille d'un plan
+    // l'empreinte des tracés montrés (16 hex) : avec les tracés trouvés seulement ; le mot qui ne vaut plus pour eux (`tracksWas` : son verdict, `tracksWhy` : `changed` = d'autres tracés, `old` = un mot d'avant l'empreinte)
+    // vient des deux ensemble, jamais avec `tracks` (un mot qui s'applique) ni sans tracés trouvés
+    if (own(c, 'tracksPrint') && (!own(c, 'tracksFound') || typeof c.tracksPrint !== 'string' || !/^[0-9a-f]{16}$/.test(c.tracksPrint)))
+      return null;
+    if (own(c, 'tracksWas') !== own(c, 'tracksWhy') || own(c, 'tracksWas') && (!['good', 'bad'].includes(c.tracksWas) || !['changed',
+        'old'
+      ].includes(c.tracksWhy) || own(c, 'tracks') || !own(c, 'tracksPrint')))
+      return null;
     if (own(c, 'control') && (!['runway', 'scale'].includes(c.control) || c.method !== 'runway' || !own(c, 'residualPt')))
       return null; // ce qui a contrôlé le calage d'un plan : une seconde piste ou son échelle graphique
     if (own(c, 'notApplied') && (!Q_NOT_APPLIED.includes(c.notApplied) || own(c, 'verdict') || own(c, 'withdrawal') || c.notApplied ===
@@ -1405,11 +1413,12 @@
     chartWithdraw: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw', launcher),
     chartWithdrawUndo: (chartsJob, v, launcher) => withdrawing(chartsJob, v, 'withdraw-undo', launcher)
   };
-  /** SOG-0960 : le verdict du pilote sur les tracés trouvés d'une page, à part du calage : `chartTracks({ sha256, page, icao, verdict: 'good' | 'bad' })`, `chartTracksWithdraw({ sha256, page, icao })` : la carte relue ({ state: 'ok', card }), jamais de jeton. */
-  const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) ? refuse('bad-args') : send(chartsJob, {
+  /** SOG-0960 : le verdict du pilote sur les tracés trouvés d'une page, à part du calage : `chartTracks({ sha256, page, icao, verdict: 'good' | 'bad', print? })` (`print` : l'empreinte des tracés que l'écran montrait, 16 hex ; le lanceur refuse `changed` si ce ne sont plus ceux de la page), `chartTracksWithdraw({ sha256, page, icao })` : la carte relue ({ state: 'ok', card }), jamais de jeton. */
+  const withdrawing = async (chartsJob, v, action, launcher) => !plain(v) || action === 'tracks-set' && own(v, 'print') && (typeof v
+    .print !== 'string' || !/^[0-9a-f]{16}$/.test(v.print)) ? refuse('bad-args') : send(chartsJob, {
       action,
       ...Object.fromEntries(['sha256', 'page', 'icao'].concat(action.startsWith('tracks-') ? [] : ['drawing'], action ===
-        'tracks-set' ? ['verdict'] : []).filter(k => own(
+        'tracks-set' ? ['verdict', 'print'] : []).filter(k => own(
         v, k)).map(k => [k, v[k]]))
     }, action === 'withdraw' ? 'may' : true,
     launcher); // jeton : seulement au retrait d'un verdict jamais enregistré ; aucun pour le verdict des tracés (SOG-0960)

@@ -28,6 +28,7 @@ import re
 import stat
 import sys
 import threading
+import time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 if TOOLS not in sys.path:
@@ -132,39 +133,78 @@ _PRINTS_LOCK = threading.Lock()
 MAX_PRINTS = AC.MAX_ENTRIES      # a guard rail of memory, at least the PDFs an index can hold: never emptied in the middle of a build (a full memory only stops adding: slower, never another answer)
 
 
-def prints(data, sha, memo=None):
-    """`{ page: print }` of the pages of this PDF that hold tracks, as the reader kept them ({} without a file, or a file that `read_tracks` refuses). The file is read again only when its size, date or inode
-    changed since the last time (the signature is taken BEFORE the read: a write in between is seen at the next call). The same guard as `read_tracks` stands in front: a valid sha, the chain of folders.
-    `memo` (a dict that one build passes to every call) keeps the real root and the check of the chain: asked once per build, not once per PDF (the real path of a folder costs more than the whole lookup)."""
-    memo = {} if memo is None else memo
-    if 'root' not in memo:
-        memo['root'] = os.path.realpath(data)
-        memo['chain'] = AC._chain_ok(data, AC.FOLDER + L.TRACKS)
-    root = memo['root']
+_clock = time.monotonic      # the clock of the budget (a case puts its own: no sleep in a case)
+
+
+def look(root, data, sha, chain, may_read=True):
+    """`({ page: print }, read)`: the pages of this PDF on which the reader of this workstation found tracks, each with its print ({} when there is no file or it is refused), or `(None, False)` when the file must be read
+    and `may_read` is false; `read` says that a file was really read (a budget counts those). The ONE memory of what the files of tracks said: the queue (`tracksFound`) and the words of the tracks (`judged`) both ask
+    here, so that a file is read once for both. The guards are those of `L.read_tracks`, applied at EVERY ask, hit or not: a valid sha256, the folder chain without a link (`chain`), a real file (no link, no junction)
+    of at most MAX_TRACK_FILE bytes. The file is read again only when its size, date or inode changed; the signature kept is the one taken BEFORE the read (a write in between is seen by the next ask). At the limit the
+    answers of the OTHER roots go first, then this one is added all the same: nothing is emptied in the middle of a build."""
     key = (root, sha)
-    if not AC.SHA.fullmatch(sha) or not memo['chain']:
-        return {}
-    st = AC._lstat_file(os.path.join(root, *AC.FOLDER, *L.TRACKS, sha + '.json'), L.MAX_TRACK_FILE)
+    st = AC._lstat_file(os.path.join(root, *AC.FOLDER, *L.TRACKS, sha + '.json'), L.MAX_TRACK_FILE) if chain and AC.SHA.fullmatch(sha) else None
     if st is None:
         with _PRINTS_LOCK:
-            _PRINTS.pop(key, None)
-        return {}
+            _PRINTS.pop(key, None)      # the file is gone (or is no longer one): its answer goes with it
+        return {}, False
     sig = (st.st_size, st.st_mtime_ns, st.st_ino)
     with _PRINTS_LOCK:
         kept = _PRINTS.get(key)
     if kept is not None and kept[0] == sig:
-        return kept[1]
+        return kept[1], False
+    if not may_read:
+        return None, False
     got = {n: print_of(p) for n, p in L.read_tracks(data, sha).items() if p['tracks']}
     with _PRINTS_LOCK:
-        if len(_PRINTS) < MAX_PRINTS or key in _PRINTS:
-            _PRINTS[key] = (sig, got)
-    return got
+        if key not in _PRINTS and len(_PRINTS) >= MAX_PRINTS:
+            for k in [k for k in _PRINTS if k[0] != root]:
+                del _PRINTS[k]
+        _PRINTS[key] = (sig, got)
+    return got, True
 
 
-def judged(data, root=None):
+def ask(data, sha, state, clock=None):
+    """`{ page: print }` of this PDF for ONE build, or None when the file is not read YET (`state['tracksPending']` then holds it: the page never counts it as « without tracks »). `state` is the context of the
+    build (a dict): the root and the chain once per build, the answers asked (`tracksPrints`, `tracksAsked`), the deadline (`tracksDeadline`, None = no limit: the card that answers a verdict reads what it needs) and the
+    files read (`tracksReads`). The budget is looked at BETWEEN two files, and a build always reads at least ONE file that the memory does not know: every ask moves the memory forward, the loop of the screen ends."""
+    if 'tracksRoot' not in state:
+        state['tracksRoot'] = os.path.realpath(data)
+        state['tracksChain'] = AC._chain_ok(data, AC.FOLDER + L.TRACKS)      # the folders of the chain once per build, not once per PDF
+    memo = state.setdefault('tracksPrints', {})
+    state.setdefault('tracksAsked', set()).add(sha)
+    if sha not in memo:
+        end = state.get('tracksDeadline')
+        pages, read = look(state['tracksRoot'], data, sha, state['tracksChain'], end is None or (clock or state.get('tracksClock') or _clock)() < end or not state.get('tracksReads'))
+        state['tracksReads'] = state.get('tracksReads', 0) + read
+        if pages is None:
+            state.setdefault('tracksPending', set()).add(sha)
+            return None
+        memo[sha] = pages
+    return memo[sha]
+
+
+def forget_unasked(state):
+    """After a COMPLETE build: the answers of this root that the build did not ask for (a PDF that left the index) are forgotten, so that the memory does not follow an index that got thinner."""
+    root, asked = state.get('tracksRoot'), state.get('tracksAsked', set())
+    if root is None:
+        return
+    with _PRINTS_LOCK:
+        for key in [k for k in _PRINTS if k[0] == root and k[1] not in asked]:
+            del _PRINTS[key]
+
+
+def prints(data, sha, state=None):
+    """`{ page: print }` of this PDF (the gesture, the export and the cases: no budget, the file is read when the memory does not know it). `state`: the context of a build, to share its root and its chain."""
+    return ask(data, sha, {} if state is None else dict(state, tracksDeadline=None, tracksReads=0)) or {}
+
+
+def judged(data, root=None, state=None):
     """`{ (sha256, page): { verdict, why } }` of every word there is (the delivered ones, the owner's own): `why` None when the word APPLIES (its print is the current one), `changed` (another print, or no tracks
-    now) or `old` (no print: a word from before the print). A word that applies wins (the owner's first, then the delivered one); else the owner's word is said, else the delivered one."""
-    words, cache, memo = {}, {}, {}
+    now), `old` (no print: a word from before the print) or `pending` (the file of its PDF is not read yet: the budget of the build, `state`; the word is neither applied nor said « to judge », its PDF is in
+    `state['tracksPending']`). A word that applies wins (the owner's first, then the delivered one); else the owner's word is said, else the delivered one. Without `state`: no budget."""
+    words, cache = {}, {}
+    state = {} if state is None else state
     for key, x in read_delivered(root)['entries'].items():
         words.setdefault(key, []).append(x)
     for key, x in (load(data) or {}).items():
@@ -172,7 +212,10 @@ def judged(data, root=None):
     out = {}
     for key, rows in words.items():
         if key[0] not in cache:
-            cache[key[0]] = prints(data, key[0], memo)      # one file per PDF, whatever the number of its pages
+            cache[key[0]] = ask(data, key[0], state)      # one file per PDF, whatever the number of its pages
+        if cache[key[0]] is None:
+            out[key] = {'verdict': rows[0]['verdict'], 'why': 'pending'}
+            continue
         now = cache[key[0]].get(key[1])
         pick = None
         for x in rows:

@@ -13841,6 +13841,111 @@ def k2253(c):
                 n = len(calls)
                 T.prints(r1, s)
                 T.prints(r1, s)
-                c.eq((len(calls) - n, len(T._PRINTS)), (2, 0), 'a full memory only stops adding: every ask reads, the answer is the same', what='full')
+                c.eq((len(calls) - n, len(T._PRINTS)), (1, 1), 'a full memory is a mark of size, not a cut: the answers of the OTHER roots go, this one is added all the same (read once)', what='full')
     finally:
         T._PRINTS.clear()
+
+
+@case('K2268', 'The card of the queue carries what the tracks of its page say NOW, from the ONE memory of the files of tracks (`charts_tracks.ask`, shared with the words of the tracks): `tracksPrint` (16 hex) with `tracksFound`; a word '
+      'that does not apply says `tracksWas` (its verdict) and `tracksWhy` (`changed` | `old`), without `tracks`; a file is read ONCE for the cards and the words together; and under a nil budget (the first build of a '
+      'launcher) ONE file is read, the words whose file is not read yet are `pending` (neither applied nor said « to judge »: no `tracks`, no `tracksWas`, no `tracksFound`) and counted in `tracksPending`, the next builds finish', 'K',
+      tags=('chart-pages',), static=True,
+      rule='the ergonomist (21 Dec 2026): a verdict is worth the tracks it judged; the list path has no unbudgeted read: the prints go under the budget and the `tracksPending` of the queue of Cartes, with no memory of their own')
+def k2268(c):
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_tracks as T
+    from unittest import mock
+    A = _mod()
+    L = _local()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    names = ['ok', 'chg', 'old', 'bare', 'x1', 'x2', 'x3']
+    s = {n: sha('print-' + n) for n in names}
+    T._PRINTS.clear()
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda sha_: entry(A, **{'sha256': sha_, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000})
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, sorted([mk(x) for x in s.values()], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+        for n in names:
+            _tracks_kept(d.root, s[n], 1)
+        _tracks_kept(d.root, s['chg'], 1, shift=5.0)
+        now = {n: T.prints(d.root, s[n])[1] for n in names}
+        _tracks_kept(d.root, s['chg'], 1)
+        before = T.prints(d.root, s['chg'])[1]
+        _tracks_kept(d.root, s['chg'], 1, shift=5.0)
+        file = d.path(*A.FOLDER, T.NAME)
+        at = '2026-12-21T10:00:00Z'
+        rows = [{'sha256': s['ok'], 'page': 1, 'icao': 'LFXA', 'verdict': 'good', 'at': at, 'print': now['ok']}, {'sha256': s['chg'], 'page': 1, 'icao': 'LFXA', 'verdict': 'bad', 'at': at, 'print': before},
+                {'sha256': s['old'], 'page': 1, 'icao': 'LFXA', 'verdict': 'good', 'at': at}]      # the last one: a word from before the print
+        with open(file, 'wb') as f:
+            f.write(json.dumps({'schema': 2, 'tracks': rows}, sort_keys=True, separators=(',', ':')).encode())
+        cards = lambda r: {x['sha256']: x for x in r['cards']}  # noqa: E731
+        real = Q.L.read_tracks
+        reads = []
+        spy = lambda data, sha_: reads.append(sha_) or real(data, sha_)
+        T._PRINTS.clear()
+        with mock.patch.object(Q.L, 'read_tracks', spy), mock.patch.object(Q, '_clock', lambda: 100.0), mock.patch.object(Q, 'TRACK_BUDGET_S', 1e9):
+            full = Q.queue(d.root)      # the first build of a launcher is cold (one file); the next ones have the time
+            c.eq((len(reads), full.get('tracksPending')), (1, len(names) - 1), 'the first build is cold: ONE file read', what='first')
+            full = Q.queue(d.root)
+            got = cards(full)
+            c.eq((len(reads), sorted(reads) == sorted(s.values()), 'tracksPending' in full), (len(names), True, False), 'one read per file for the cards AND the words together (no memory of its own)', what='once')
+            c.eq({n: (got[s[n]].get('tracks'), got[s[n]].get('tracksFound'), got[s[n]].get('tracksPrint'), got[s[n]].get('tracksWas'), got[s[n]].get('tracksWhy')) for n in ('ok', 'chg', 'old', 'bare')},
+                 {'ok': ('good', True, now['ok'], None, None), 'chg': (None, True, now['chg'], 'bad', 'changed'), 'old': (None, True, now['old'], 'good', 'old'), 'bare': (None, True, now['bare'], None, None)},
+                 'applies: `tracks`; another print: `tracksWas` + `changed`; no print: `old`; no word: only the print', what='fields')
+            c.eq(all(len(x['tracksPrint']) == 16 for x in got.values()), True, 'the print is 16 hex, nothing else of the tracks leaves the launcher', what='shape')
+            # the first build of a launcher: nil budget, ONE file read, the words of the files not read yet wait
+            T._PRINTS.clear()
+            reads.clear()
+        with mock.patch.object(Q.L, 'read_tracks', spy), mock.patch.object(Q, '_clock', lambda: 100.0), mock.patch.object(Q, 'TRACK_BUDGET_S', 0):
+            cold = Q.queue(d.root)
+            cc = cards(cold)
+            c.eq((len(reads), cold.get('tracksPending')), (1, len(names) - 1), 'a cold build reads ONE file and counts the others', what='cold')
+            waiting = [n for n in ('ok', 'chg', 'old') if s[n] not in reads]
+            c.eq([(cc[s[n]].get('tracks'), cc[s[n]].get('tracksWas'), cc[s[n]].get('tracksFound')) for n in waiting], [(None, None, None)] * len(waiting), 'a word whose file is not read yet is neither applied nor said « to judge »', what='pending')
+            steps = []
+            for _ in range(len(names) + 2):
+                r = Q.queue(d.root)
+                steps.append(r.get('tracksPending', 0))
+                if not r.get('tracksPending'):
+                    break
+            c.eq((steps[-1], steps == sorted(steps, reverse=True), len(set(steps)) == len(steps)), (0, True, True), 'every build moves the memory forward by at least one file: the loop ends', what='loop')
+            c.eq(cards(r), got, 'the finished loop gives the same cards as the build that had the time', what='same')
+    finally:
+        T._PRINTS.clear()
+        D.ROOT = saved
+        d.close()
+
+
+@case('K2269', 'The reader of the frame keeps the three fields of the tracks that the card of the queue now carries (`tracksPrint`, 16 hex, with `tracksFound`; `tracksWas` good | bad with `tracksWhy` changed | old, both or neither, '
+      'never with `tracks`, never without the print) and drops the card for anything else; the gesture `chartTracks` takes an optional `print` (16 hex, for the verdict only; any other value is `bad-args`) and a refusal '
+      '`changed` of the launcher reaches the screen as it is', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (21 Dec 2026): a verdict is worth the tracks it judged: the screen says the print it showed, and what it says of a word that does not apply is closed')
+def k2269(c):
+    import shutil
+    if not shutil.which('node'):
+        c.skip('node is not here')
+    h = 'ab' * 8
+    base = {'sha256': sha('q'), 'page': 1, 'icao': 'LFZZ', 'kind': 'VAC', 'status': 'uncalibrated', 'georef': None, 'print': 'a' * 64, 'tracksFound': True, 'tracksPrint': h}
+    cases = {'print': base, 'was changed': {**base, 'tracksWas': 'bad', 'tracksWhy': 'changed'}, 'was old': {**base, 'tracksWas': 'good', 'tracksWhy': 'old'}, 'verdict applies': {**base, 'tracks': 'good'},
+             'print without found': {k: v for k, v in base.items() if k != 'tracksFound'}, 'print short': {**base, 'tracksPrint': 'abc'}, 'print upper': {**base, 'tracksPrint': 'AB' * 8}, 'print number': {**base, 'tracksPrint': 1},
+             'was alone': {**base, 'tracksWas': 'bad'}, 'why alone': {**base, 'tracksWhy': 'old'}, 'was without print': {k: v for k, v in {**base, 'tracksWas': 'bad', 'tracksWhy': 'old'}.items() if k != 'tracksPrint'},
+             'was a word': {**base, 'tracksWas': 'maybe', 'tracksWhy': 'old'}, 'why a word': {**base, 'tracksWas': 'bad', 'tracksWhy': 'pending'}, 'was with a verdict': {**base, 'tracks': 'good', 'tracksWas': 'bad', 'tracksWhy': 'changed'}}
+    answer = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': [base], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+    out = _cp_run(c, "const a=" + json.dumps(answer) + ",cs=" + json.dumps(cases) + ";return Object.fromEntries(Object.entries(cs).map(([k,x])=>{const r=CP.acceptQueue({...a,cards:[x]});const y=r.cards&&r.cards[0];return [k,[r.cards&&r.cards.length,y?[y.tracksPrint,y.tracksWas,y.tracksWhy]:null]];}));")
+    kept = {k: out[k] for k in ('print', 'was changed', 'was old', 'verdict applies')}
+    c.eq(kept, {'print': [1, [h, None, None]], 'was changed': [1, [h, 'bad', 'changed']], 'was old': [1, [h, 'good', 'old']], 'verdict applies': [1, [h, None, None]]}, 'the print, and a word that does not apply, are kept as they are', what='kept')
+    c.eq([k for k, v in out.items() if k not in kept and v[0] != 0], [], 'every other shape drops the card: no print without the tracks found, no half pair, no word out of the closed lists, no `tracksWas` beside an applied verdict', what='dropped')
+    sent = _cp_run(c, "const asked=[];const J=()=>async()=>async b=>{asked.push(b);return {ok:true,card:null};};const v={sha256:'a'.repeat(64),page:1,icao:'LFXA',verdict:'good'};const bad={ok:[],sent:[]};"
+                      "const tries={ok:{...v,print:'" + h + "'},none:v,short:{...v,print:'ab'},number:{...v,print:7},upper:{...v,print:'" + h.upper() + "'}};const got={};"
+                      "for(const [k,x] of Object.entries(tries)){const n=asked.length;const r=await CP.gestures.chartTracks(J(),x);got[k]=[r&&r.state,r&&r.reason,asked.length-n];}"
+                      "const w=await CP.gestures.chartTracksWithdraw(J(),{...v,print:'" + h + "'});got.withdraw=[w&&w.state,w&&w.reason];got.keys=Object.keys(asked[asked.length-1].args||asked[asked.length-1]).sort();"
+                      "const r2=await CP.gestures.chartTracks(async()=>async b=>({ok:false,reason:'changed'}),v);got.refused=[r2.state,r2.reason];got.args=asked.map(b=>(b.args||b).print);return got;")
+    c.eq({k: sent[k] for k in ('ok', 'none', 'short', 'number', 'upper', 'withdraw', 'refused', 'args', 'keys')},
+         {'ok': ['ok', None, 1], 'none': ['ok', None, 1], 'short': ['refused', 'bad-args', 0], 'number': ['refused', 'bad-args', 0], 'upper': ['refused', 'bad-args', 0], 'withdraw': ['ok', None], 'refused': ['refused', 'changed'], 'args': [h, None, None], 'keys': ['action', 'icao', 'page', 'sha256']},
+         'the print travels with the verdict, nothing else of it leaves the screen; a malformed one never reaches the launcher, and the withdrawal never carries one; the refusal `changed` comes back as it is', what='gesture')

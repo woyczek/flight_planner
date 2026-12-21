@@ -196,17 +196,19 @@ def position(e, corners, ctx, unknown_ok=False):
     return 'too-far'
 
 
-def context(data, root=None, known=None):
-    """Everything that decides a card, read ONCE: the owner's verdicts (`local`), the delivered ones, the export, the titles of the delivered ones (for `edition`)."""
+def context(data, root=None, known=None, deadline=None, clock=None):
+    """Everything that decides a card, read ONCE: the owner's verdicts (`local`), the delivered ones, the export, the titles of the delivered ones (for `edition`). `deadline` (an instant of `clock`): the files of
+    tracks that the memory does not know are read within it, the rest is `tracksPending` (the queue of the Maintenance page); None: no limit (the card that answers a verdict)."""
     known, deliv, exp = known or CV.load(data), read_delivered(root), read_export(data)
     titles = {}
     for (sha, page, *_drawing), d in deliv['entries'].items():
         if 'title' in d:
             titles.setdefault((d['icao'], d['title'], page), set()).add(sha)
     lost = {'verdicts': known.get('lost', []), 'export': exp.get('lost', []), 'delivered': deliv.get('lost', [])}
-    said = CT.judged(data, root)      # the words of the tracks, applied or not (the print of the word against the print of the page now)
-    return {'lost': lost, 'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
-            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'tracks': {k: v['verdict'] for k, v in said.items() if v['why'] is None}, 'tracksJudged': {k: v for k, v in said.items() if v['why']}, 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
+    state = {} if deadline is None else {'tracksDeadline': deadline, 'tracksClock': clock}
+    said = CT.judged(data, root, state)      # the words of the tracks, applied or not (the print of the word against the print of the page now)
+    return {**state, 'lost': lost, 'local': known['entries'], 'localDropped': known['dropped'], 'localRefused': known['refused'], 'delivered': deliv['entries'], 'deliveredDropped': deliv['dropped'],
+            'deliveredRefused': deliv['refused'], 'printVersion': deliv['printVersion'], 'data': data, 'arps': {}, 'far': set(), 'calages': CV.calages(data) or {}, 'tracks': {k: v['verdict'] for k, v in said.items() if v['why'] is None}, 'tracksJudged': {k: v for k, v in said.items() if v['why'] in ('changed', 'old')}, 'export': exp['entries'], 'exportDropped': exp['dropped'], 'exportRefused': exp['refused'], 'titles': titles}
 
 
 def canon(x):

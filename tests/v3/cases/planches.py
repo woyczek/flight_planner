@@ -4312,7 +4312,7 @@ def k2250(c):
                  [False, False, False], 'a page without tracks, a chart that is not a VAC and a plan sheet say nothing, never `false`', what='absent')
             c.eq(all(x.get('tracksFound') is True for x in cs.values() if 'tracksFound' in x), True, 'the field is true when it is there', what='never false')
             with open(T.suite_path(), 'wb') as f:
-                f.write(T.body_of({(made['v1'], 1): {'icao': 'LFXA', 'verdict': 'bad'}}))
+                f.write(T.body_of({(made['v1'], 1): {'icao': 'LFXA', 'verdict': 'bad', 'print': T.prints(d.root, made['v1'])[1]}}))      # a verdict applies to the tracks it judged: the print of the page now
             judged = one(made['v1'])
             c.eq((judged.get('tracks'), judged.get('tracksFound')), ('bad', True), 'the verdict does not take the field away: both are there', what='independent')
             # the launcher remembers the answer by the DATE of the file: a second build reads nothing, a file that changed is read again, a file that became a link says nothing
