@@ -5,6 +5,7 @@
 `text_of(html)` (the visible text, a line at each tag) and `rows_of(html)` are the two page readers of the family: the rows of the tables of a page as lists of cell texts (script, style and comments dropped; at most MAX_ROWS rows, MAX_CELLS cells a row, MAX_CELL signs a cell), by the standard parser, never a pattern on the page.
 """
 import os
+import hashlib
 import re
 import sys
 import zipfile
@@ -62,14 +63,25 @@ class Package:
         anchor = required[0]
         return sorted(n[:-len(anchor)] for n in self.names if n.endswith(anchor) and (n[:-len(anchor)] == '' or n[:-len(anchor)].endswith('/')) and all(n[:-len(anchor)] + r in self.names for r in required))      # a root is the top of the archive or a FOLDER (« evilcover.html » is not under the root « evil »)
 
-    def text(self, name, limit=None):
+    def body(self, name, limit=None):
         member = self.zip.getinfo(name)
         if member.file_size > (limit or MAX_MEMBER) or member.flag_bits & 1:
             raise Refusal('too-many-pages', 'a member of the package is too large or encrypted')
         try:
-            return self.zip.read(member).decode('utf-8', 'strict')      # the CRC is checked by zipfile; the name of the member is never an output
+            return self.zip.read(member)      # the CRC is checked by zipfile; the name of the member is never an output
         except (UnicodeDecodeError, zipfile.BadZipFile, RuntimeError):
             raise Refusal('bad-values', 'a member of the package is not readable text') from None
+
+    def text(self,name,limit=None):
+        try:return self.body(name,limit).decode('utf-8','strict')
+        except UnicodeDecodeError:raise Refusal('bad-values','a member of the package is not readable text') from None
+
+
+class MemberTexts(dict):
+    """Role texts plus private byte provenance; no extra role or filesystem path."""
+    def __init__(self):
+        super().__init__()
+        self.origins={}
 
 
 def read_members(path, profile):
@@ -82,16 +94,20 @@ def read_members(path, profile):
         roots = pkg.roots(flat)
         if len(roots) != 1:
             raise Refusal('not-enr', 'the package does not hold the members of the profile exactly once' if not roots else 'the members of the profile are found under more than one folder')
-        root, total, out = roots[0], 0, {}
+        root, total, out = roots[0], 0, MemberTexts()
         for role, value in spec.items():
-            texts = []
+            texts = [];origins=[]
             for name in ([value] if isinstance(value, str) else value):
-                text = pkg.text(root + name)
-                total += len(text)
+                body=pkg.body(root+name)
+                try:text=body.decode('utf-8','strict')
+                except UnicodeDecodeError:raise Refusal('bad-values','a member of the package is not readable text') from None
+                total += len(body)
+                origins.append({'sha256':hashlib.sha256(body).hexdigest(),'bytes':len(body)})
                 if total > MAX_TOTAL:
                     raise Refusal('too-many-pages', 'the members read are too large together')
                 texts.append(text)
             out[role] = texts[0] if isinstance(value, str) else texts
+            out.origins[role]=origins[0] if isinstance(value,str) else origins
         return out
 
 

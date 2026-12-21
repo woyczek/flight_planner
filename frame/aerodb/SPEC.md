@@ -5087,3 +5087,17 @@ the 12-degree gate. The source terminals, stroke padding, triangle vertices and
 reconstruction gap remain evidence. No nearest-path, label-name or airport rule
 closes a hole. Work/mask/output budgets and the 15 characteristic-position limit
 remain; owning automatic/reviewed versions rise together.
+
+
+### Original package member byte identity and aggregate budget
+
+The common package transport still returns the role-to-text dictionary. Its
+private origins attribute records each selected member's actual-byte SHA256 and
+size, before UTF-8 decoding. No member name becomes a path or public identity.
+A BOM belongs to identity; equal bytes under different names have equal hashes.
+The total selected-member limit is charged in bytes, not decoded characters.
+Malformed UTF-8 still refuses the member. Package.text keeps its decoded-string
+API; Package.body is the bounded original-byte transport. Readers remain pure
+and receive only supplied source text; this change adds no base or installation.
+Invented archives prove unchanged text semantics, byte identities, same-name
+changed content, and the exact aggregate threshold with one byte beyond.
