@@ -157,10 +157,11 @@ const UNCAL_LONG = {
     'la base de este equipo no contiene ningún punto nombrado de este aeródromo. Importe la zona del país en {data}'
   ],
   // la base aéronautique de ce poste n'est pas construite : sa propre cause, avec son issue (le bloc de la base), jamais une cause de lecture (AeroDB, 21 déc. 2026 ; ajoutée à la FIN)
-  'no-base': ['la base aéronautique de ce poste n’est pas encore construite : construisez-la, puis relancez la lecture',
-    'the aeronautical base of this computer is not built yet: build it, then run the reading again',
-    'die Luftfahrtbasis dieses Rechners ist noch nicht aufgebaut: Bauen Sie sie auf und starten Sie das Lesen erneut',
-    'la base aeronáutica de este equipo aún no está construida: constrúyala y vuelva a lanzar la lectura'
+  // la phrase est dite dans « Non calée : {cause}. » : un seul deux-points (le Relais, 21 déc. 2026) ; le point final est celui du gabarit
+  'no-base': ['la base aéronautique de ce poste n’est pas encore construite. Construisez-la, puis relancez la lecture',
+    'the aeronautical base of this computer is not built yet. Build it, then run the reading again',
+    'die Luftfahrtbasis dieses Rechners ist noch nicht aufgebaut. Bauen Sie sie auf und starten Sie das Lesen erneut',
+    'la base aeronáutica de este equipo aún no está construida. Constrúyala y vuelva a lanzar la lectura'
   ]
 };
 /** Gèle une table de rangs et chacun de ses rangs : aucun écran ne peut modifier un texte que les autres lisent. */

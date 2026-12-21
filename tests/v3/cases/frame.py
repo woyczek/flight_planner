@@ -22861,3 +22861,18 @@ def k2309(c):
     c.js(again)
     c.until("window.__ba.length >= 1", timeout=10000, what='AeroDB is asked again')
     c.eq(c.js("window.__ba.at(-1)"), {'home': ''}, 'without a home airfield: an empty string', what='home empty')
+
+
+@case('K2310', 'The cause « no-base » of an uncalibrated chart is said with ONE colon: the sentence of the long table is inserted in « Non calée : {cause}. », so it carries none of its own (four languages)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « Non calée : la base aéronautique de ce poste n'est pas encore construite. Construisez-la, puis relancez la lecture. »): two sentences, one colon.")
+def k2310(c):
+    src = (ROOT / 'frame' / 'lib' / 'kept_charts.js').read_text(encoding='utf-8')
+    body = src[src.index('const UNCAL_LONG = {'):]
+    body = body[:body.index('\n};')]
+    words = re.search(r"'no-base': \[((?:.|\n)*?)\n?  \]", body)
+    rows = re.findall(r"'([^']{8,})'", words.group(1))
+    c.eq(len(rows), 4, 'a text in each of the four languages', what='four texts')
+    c.ok(all(':' not in r and '\u202f' not in r for r in rows), rows, 'no colon in the cause: the template « Non calée : {why}. » brings the only one', what='no colon')
+    c.ok(rows[0].startswith('la base aéronautique de ce poste n’est pas encore construite. Construisez-la, puis relancez la lecture'), rows[0], 'the words of the ergonomist, in two sentences', what='fr words')
+
