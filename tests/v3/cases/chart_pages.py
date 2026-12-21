@@ -8042,6 +8042,14 @@ def k1918(c):
         d.close()
 
 
+
+def _tracks_kept(root, sha_, *pages, tid='TDP 1', shift=0.0):
+    """The reader kept ONE track on each of these pages of this PDF (a file of tracks of the workstation): what a verdict of the tracks judges, and what its print is made of.  moves the points: another read."""
+    L = _local()
+    meta = dict(_MAPS16_NONE)
+    L.write_tracks(root, sha_, [{'page': n, 'size': [420.0, 595.0]} for n in pages], {n: [[tid, [[[10.0 + shift, 20.0], [30.0 + shift, 40.0]]], meta]] for n in pages})
+
+
 @case('K1919', 'The pilot judges the tracks found on a page, apart from the calage (SOG-0960, slice A: the verdict, not the export): `base/charts-verdict { action: tracks-set | tracks-withdraw, sha256, page, icao, verdict: good | bad }`, '
       'one per page in a file of its own, on the atomic channel (never refused for a reading in the background); the card, the page verb and `vacFound` say it: good → drawn as reviewed, bad → not served; '
       'no verdict of the calage commands it and none is commanded by it, and a VAC edited again (another hash) inherits nothing', 'K', tags=('chart-pages',), static=True,
@@ -8079,6 +8087,7 @@ def k1919(c):
             with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
                 f.write(raw(A, document(A, sorted(rows, key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
         build(pages)
+        _tracks_kept(d.root, s, 1, 2)      # the reader kept tracks on both pages: the gesture judges what is there (a page without tracks has nothing to judge)
         ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
         shown = lambda icao='LFXA': {(p['sha256'], p['page']): p.get('tracks') for p in read(_Job(), {'action': 'page', 'icao': icao}, {'data': d.root})['pages']}  # noqa: E731
         c.eq(set(shown().values()), {None}, 'no verdict of the tracks: no mark anywhere', what='none')
@@ -8151,18 +8160,24 @@ def k1950(c):
         os.makedirs(d.path(*A.FOLDER), exist_ok=True)
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, pages)))
+        _tracks_kept(d.root, s, 1, 2)      # the tracks the reader kept: what the words judge, and what their print is made of
+        _tracks_kept(d.root, s2, 1)
+        pr = lambda sha_, page: T.prints(d.root, sha_)[page]
         ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
         tracks = lambda: {(p['sha256'], p['page']): p.get('tracks') for p in read(_Job(), {'action': 'page', 'icao': 'LFXA'}, {'data': d.root})['pages']}  # noqa: E731
         c.eq((T.EXPORT, T.suite_path()), ('chart_tracks.json', D.suite_path().replace('chart_verdicts.json', 'chart_tracks.json')), 'the name, the same under the folder of the charts and in the suite', what='names')
         # the form: canonical bytes, read back whole
         body = T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'good'}, (s2, 1): {'icao': 'LFXA', 'verdict': 'bad'}})
-        c.eq(json.loads(body), {'schema': 1, 'tracks': [row(*sorted([(s, 1, 'good'), (s2, 1, 'bad')], key=lambda x: x[0])[0]), row(*sorted([(s, 1, 'good'), (s2, 1, 'bad')], key=lambda x: x[0])[1])]}, 'sorted by (sha256, page), only the four fields', what='form')
+        c.eq(json.loads(body), {'schema': 2, 'tracks': [row(*sorted([(s, 1, 'good'), (s2, 1, 'bad')], key=lambda x: x[0])[0]), row(*sorted([(s, 1, 'good'), (s2, 1, 'bad')], key=lambda x: x[0])[1])]}, 'sorted by (sha256, page), the four fields (a word with no print: none)', what='form')
+        withp = T.parse(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'good', 'print': pr(s, 1)}}))
+        c.eq((withp['entries'], json.loads(T.body_of(withp['entries']))['tracks'][0].get('print')), ({(s, 1): {'icao': 'LFXA', 'verdict': 'good', 'print': pr(s, 1)}}, pr(s, 1)), 'a word carries its print through the file and back (schema 2); a print of schema 1 is not taken', what='print form')
+        c.eq(T.parse(json.dumps({'schema': 1, 'tracks': [{**row(s, 1, 'good'), 'print': pr(s, 1)}]}).encode())['dropped'], 1, 'schema 1 has no print: a row that carries one is left out and counted', what='print in 1')
         back = T.parse(body)
         c.eq((back['refused'], back['dropped'], sorted(back['entries'])), (None, 0, sorted([(s, 1), (s2, 1)])), 'read back whole', what='parse')
         bad = [row(s, 1, 'good'), {**row(s, 2, 'good'), 'at': 'x'}, row(s, 3, 'manual'), row(s, 0, 'good'), row('x', 1, 'good'), row(s, 4, 'good', 'lfxa'), row(s, 1, 'bad'), 'text', row(s2, 2, 'bad')]
         got = T.parse(json.dumps({'schema': 1, 'tracks': bad}).encode())
         c.eq((sorted(got['entries']), got['dropped']), ([(s, 1), (s2, 2)] if (s, 1) < (s2, 2) else [(s2, 2), (s, 1)], 7), 'a row that is not of the form, a key twice, a word of the calage: left out and counted; the first of a key stays', what='rows')
-        c.eq([T.parse(x)['refused'] for x in (b'not json', json.dumps({'schema': 2, 'tracks': []}).encode(), json.dumps({'schema': 1, 'tracks': [], 'x': 1}).encode(), json.dumps({'schema': 1}).encode(), b'')], ['unreadable'] * 5, 'not strict JSON of the schema: refused whole', what='refused')
+        c.eq([T.parse(x)['refused'] for x in (b'not json', json.dumps({'schema': 3, 'tracks': []}).encode(), json.dumps({'schema': 1, 'tracks': [], 'x': 1}).encode(), json.dumps({'schema': 1}).encode(), b'')], ['unreadable'] * 5, 'not strict JSON of the schema: refused whole', what='refused')
         with open(D.suite_path().replace('chart_verdicts.json', 'chart_tracks.json'), 'wb') as f:
             f.write(b'x' * (T.MAX_FILE_X + 1))
         c.eq((T.read_delivered()['refused'], T.of(d.root)), ('too-large', {}), 'too big: refused BEFORE the parse, and read as nothing delivered', what='too large')
@@ -8170,7 +8185,7 @@ def k1950(c):
         c.eq(T.read_delivered(), {'entries': {}, 'dropped': 0, 'refused': None}, 'absent: nothing delivered', what='absent')
         # a delivered word applies to the same sha256; the owner's own wins
         with open(T.suite_path(), 'wb') as f:
-            f.write(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'bad'}, (s2, 1): {'icao': 'LFXA', 'verdict': 'good'}, (s3, 1): {'icao': 'LFXA', 'verdict': 'bad'}}))
+            f.write(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'bad', 'print': pr(s, 1)}, (s2, 1): {'icao': 'LFXA', 'verdict': 'good', 'print': pr(s2, 1)}, (s3, 1): {'icao': 'LFXA', 'verdict': 'bad', 'print': '0' * 16}}))
         c.eq(tracks(), {(s, 1): 'bad', (s, 2): None, (s2, 1): 'good', (sha('iac'), 1): None}, 'delivered: the pages of the same hash say it; a hash that is not in the index (a reissued VAC) changes nothing', what='delivered')
         r = ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
         c.eq((r['ok'], r['card']['tracks'], tracks()[(s, 1)]), (True, 'good', 'good'), 'the owner\'s own word wins over the delivered one', what='own wins')
@@ -8191,6 +8206,7 @@ def k1950(c):
         # a word on a page that is no longer a current VAC page stays in the owner's file at the next write (rule B, 18 Dec 2026), and is not exported again
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, sorted([mk(s, 1), mk(sha('new'), 1)], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+        _tracks_kept(d.root, sha('new'), 1)
         ask({'action': 'tracks-set', 'sha256': sha('new'), 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
         c.eq(sorted(T.load(d.root)), sorted([(s, 1), (s, 2), (sha('new'), 1)]), 'the next write keeps the words of pages that are no longer current: no word of hand is lost', what='pruned')
         # a file that cannot be read is never exported over
@@ -8400,7 +8416,8 @@ def k1951(c):
         os.makedirs(d.path(*A.FOLDER), exist_ok=True)
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, pages)))
-        row = lambda sha_, icao='LFXA': {'icao': icao, 'verdict': 'bad'}  # noqa: E731
+        _tracks_kept(d.root, s, 1)
+        row = lambda sha_, icao='LFXA': {'icao': icao, 'verdict': 'bad', 'print': T.prints(d.root, sha_).get(1, '0' * 16)}  # noqa: E731
         def deliver(entries):
             with open(T.suite_path(), 'wb') as f:
                 f.write(T.body_of(entries))
@@ -8411,7 +8428,7 @@ def k1951(c):
         c.eq(got, {'toExport': 0, 'exported': 0, 'delivered': 7, 'notApplied': {'absent': 3, 'stale': 1, 'other': 2}},
              'the words of a hash that is not here (3), of a page no longer in force (1), of a page that is not a VAC page of that aerodrome (2: another aerodrome, a chart that is not a VAC): counted, never applied', what='counts')
         c.eq(set(got['notApplied']), {'absent', 'stale', 'other'}, 'the list is closed: three causes, always the three', what='closed')
-        c.eq(T.of(d.root).get((gone, 1)), 'bad', 'the word itself is read as ever: it applies to the key (sha256, page), and a page of that hash on another workstation says it', what='read')
+        c.eq((T.judged(d.root).get((gone, 1)), T.of(d.root).get((gone, 1))), ({'verdict': 'bad', 'why': 'changed'}, None), 'the word itself is read as ever, by the key (sha256, page): here it has no tracks to apply to (`changed`), a workstation that holds them says it', what='read')
     finally:
         D.ROOT = saved
         d.close()
@@ -8798,6 +8815,7 @@ def k1958(c):
         os.makedirs(d.path(*A.FOLDER), exist_ok=True)
         with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
             f.write(raw(A, document(A, [mk(1), mk(2)])))
+        _tracks_kept(d.root, s, 1, 2)
         ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
         count = lambda: D.delivery(d.root)['tracks']['toExport'] if 'tracks' in D.delivery(d.root) else 0  # noqa: E731
         export = d.path(*A.FOLDER, T.EXPORT)
@@ -8939,7 +8957,7 @@ def k1959(c):
         cs = cards()
         c.eq((cs[key].get('tracksNotApplied'), 'tracksNotApplied' in cs[('LFXB', sha('lone'), 'VAC')], 'tracksNotApplied' in cs[('LFXA', sha('iac'), 'IAC')]), ('edition', False, False), 'tracks found, none judged, a word delivered for the same aerodrome and page under another file: `edition`; another aerodrome, a chart that is not a VAC: nothing', what='edition')
         with open(T.suite_path(), 'wb') as f:
-            f.write(T.body_of({(s_new, 1): {'icao': 'LFXA', 'verdict': 'good'}}))
+            f.write(T.body_of({(s_new, 1): {'icao': 'LFXA', 'verdict': 'good', 'print': T.prints(d.root, s_new)[1]}}))
         cs = cards()
         c.eq(('tracksNotApplied' in cs[key], cs[key].get('tracks')), (False, 'good'), 'the word of THIS file applies: it is the card\'s own, no `edition`', what='applies')
         with open(T.suite_path(), 'wb') as f:
@@ -12513,6 +12531,7 @@ def k2185(c):
         card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
         sha_ = page()['sha256']
         c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'print': card['print'], 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the calage is judged « good »', what='verdict')
+        _tracks_kept(d.root, sha_, 1)      # the tracks the reader kept at the first read (the invented reader writes none itself)
         c.eq(CV.run(_Job(), CV.check({'action': 'tracks-set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the tracks of the page are judged « good »', what='tracks verdict')
         owner = [CV.NAME, CV.CALAGES, CT.NAME]
         before = {n: open(os.path.join(chart, n), 'rb').read() for n in owner}
@@ -12524,6 +12543,7 @@ def k2185(c):
         with open(os.path.join(d.root, *L.MANIFEST), 'w', encoding='utf-8') as f:
             f.write(json.dumps(man))
         read['cal'] = cal2
+        _tracks_kept(d.root, sha_, 1, shift=3.0)      # and the reread keeps OTHER tracks for the page
         built = A.build(d.root, cancelled=lambda: False, reader=reader, auto=auto)
         c.eq((bool(built and built.get('ok')), L.read_manifest(d.root)['tool']), (True, L.tool_print()), 'the whole pass ran to its end under the print of today', what='ran')
         c.eq((corners(page('LFXC')) != first_other and corners(page('LFXC')) is not None, [x['cal']['lon'][1] for r in L.read_manifest(d.root)['read'].values() for x in r['auto']]), (True, [-1.4, -1.4]), 'the reread happened: the chart that nobody judged carries the NEW calage, and both are read again in the file of local sources (the premise)', what='reread')
@@ -12531,7 +12551,7 @@ def k2185(c):
         card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
         c.eq((card['status'], corners(card)), ('verified', first), 'the card is still judged with the calage that was JUDGED, not the new one', what='card')
         rows = CV.overlay_pages(A.pages(d.root, 'LFZZ'), d.root)['pages']
-        c.eq([(r['page'], r.get('tracks'), r['georef']['corners'] == first) for r in rows if r['page'] == 1], [(1, 'good', True)], 'the page served marks its tracks judged « good » and carries the calage judged', what='served')
+        c.eq([(r['page'], r.get('tracks'), r['georef']['corners'] == first) for r in rows if r['page'] == 1], [(1, None, True)], 'the page served carries the calage judged and NO mark on its tracks: the tracks read again are not those that were judged (the word stays in the file, the page is to judge again)', what='served')
         c.eq((base / 'LFZZ.json').read_bytes(), reviewed, 'the reviewed tracks of the author are untouched', what='reviewed')
     finally:
         K._QUEUE['thread'] = None
@@ -13638,3 +13658,189 @@ def k2979(c):
     c.eq(run2.returncode, 0, run2.stderr[-600:], what='join runs')
     j = json.loads(run2.stdout)
     c.eq((j['same'], j['one'], j['later'], len(j['point']), len(j['role'])), ([['a', 2, ok]], [['a', 2, ok]], [['a', 2, ok]], 2, 2), 'two pieces of one stroke join with their route (one piece with the route and one without, whichever comes first: the route is kept); two pieces of two different routes (the point, or the role) stay two', what='join')
+
+
+@case('K2260', 'The PRINT of the tracks of a page (`charts_tracks.print_of`, the ergonomist 21 Dec 2026: « un verdict ne vaut que pour les tracés qu\'il a jugés »): 16 hexadecimal signs of the canonical form of the tracks '
+      'as the reader kept them: the same tracks give the same print whatever their order, a move of a tenth of a point or a float of another workstation does not change it, a track more or less, another point, another id, '
+      'another hand or any other thing the Map paints does', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (21 Dec 2026): « assez stable pour qu\'un arrondi ne fasse pas rejuger un poste, assez fine pour voir un tracé en plus ou en moins »; the points are rounded to half a point')
+def k2250(c):
+    import charts_tracks as T
+    meta = dict(_MAPS16_NONE)
+    seg = lambda dx=0.0, dy=0.0: [[[10.0 + dx, 20.0 + dy], [30.0 + dx, 40.0 + dy]]]
+    page = lambda *tracks: {'size': [420.0, 595.0], 'tracks': list(tracks)}
+    a, b = ['TDP 1', seg(), meta], ['TDP 2', seg(50.0), meta]
+    base = T.print_of(page(a, b))
+    c.eq((len(base), bool(T.PRINT.fullmatch(base))), (16, True), 'sixteen lowercase hexadecimal signs', what='form')
+    c.eq(T.print_of(page(b, a)), base, 'the order of the tracks is not read', what='order')
+    c.eq((T.print_of(page(['TDP 1', seg(0.1, -0.1), meta], b)), T.print_of(page(['TDP 1', seg(1e-9, 0.0), meta], b))), (base, base), 'a move of a tenth of a point, a float of another workstation: the same print', what='rounding')
+    c.eq(T.print_of({'size': [1.0, 2.0], 'tracks': [a, b]}), base, 'the size of the page is not in it (the same PDF has the same size)', what='size')
+    other = {
+        'a track more': T.print_of(page(a, b, ['TDP 3', seg(90.0), meta])), 'a track less': T.print_of(page(a)), 'a point moved by a point': T.print_of(page(['TDP 1', seg(1.0), meta], b)),
+        'another id': T.print_of(page(['TDP 9', seg(), meta], b)), 'another hand': T.print_of(page(['TDP 1', seg(), {**meta, 'hands': ['MG']}], b)), 'another runway': T.print_of(page(['TDP 1', seg(), {**meta, 'runways': ['05']}], b)),
+        'another altitude': T.print_of(page(['TDP 1', seg(), {**meta, 'altitudeFt': 1500}], b)), 'another phase': T.print_of(page(['TDP 1', seg(), {**meta, 'phase': 'circuit'}], b)),
+        'a segment more': T.print_of(page(['TDP 1', seg() + seg(5.0), meta], b))}
+    c.eq([k for k, v in other.items() if v == base], [], 'everything the Map paints, and a track more or less, changes it', what='changes')
+    c.eq(len(set(other.values())), len(other), 'and each change gives its own print', what='distinct')
+
+
+@case('K2261', 'A verdict of the tracks applies only to the tracks it judged (`charts_tracks.judged` / `of`): a word with the print of the page applies; the tracks read again with another print: the word STAYS in the file, '
+      'the same bytes, and says `changed` (the page is to judge again); a word with no print (every word before the print) says `old` and is never given the print of today; the owner\'s word that applies wins over a '
+      'delivered one, a word that does not apply never hides a delivered word that does; a delivered word applies on another workstation only with the same print', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (21 Dec 2026): « le verdict RESTE, lisible, jamais effacé ni réécrit, mais la page compte « À juger » »; no gesture puts the print of today on the old words')
+def k2251(c):
+    import charts_delivery as D
+    import charts_tracks as T
+    A = _mod()
+    RJ = _verbs()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    s, s2 = sha('judged'), sha('legacy')
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda sha_, page: entry(A, **{'sha256': sha_, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000})
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, sorted([mk(s, 1), mk(s2, 1)], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+        _tracks_kept(d.root, s, 1)
+        _tracks_kept(d.root, s2, 1)
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        file = d.path(*A.FOLDER, T.NAME)
+        say = lambda k: T.judged(d.root).get(k)
+        mark = lambda: {k: v for k, v in T.of(d.root).items()}
+        # a word of today: it carries the print of the tracks it judged
+        r = ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
+        now = T.prints(d.root, s)[1]
+        c.eq((r['ok'], T.load(d.root)[(s, 1)]['print'], say((s, 1)), mark()), (True, now, {'verdict': 'good', 'why': None}, {(s, 1): 'good'}), 'the word written carries the print of the tracks read; it applies', what='applies')
+        c.eq(json.loads(open(file, 'rb').read())['schema'], 2, 'the file of the owner is written in schema 2', what='schema')
+        # the tracks are read again, and are not the same
+        before = open(file, 'rb').read()
+        _tracks_kept(d.root, s, 1, shift=3.0)
+        c.eq((say((s, 1)), mark(), open(file, 'rb').read() == before), ({'verdict': 'good', 'why': 'changed'}, {}, True), 'another print: the word does not apply (`changed`), says nothing as a mark, and stays in the file: the same bytes', what='changed')
+        _tracks_kept(d.root, s, 1)
+        c.eq((say((s, 1)), mark()), ({'verdict': 'good', 'why': None}, {(s, 1): 'good'}), 'the same tracks again (the same print): the word applies again, nothing was lost', what='back')
+        os.remove(os.path.join(d.root, *A.FOLDER, 'tracks', s + '.json'))
+        c.eq((say((s, 1)), mark()), ({'verdict': 'good', 'why': 'changed'}, {}), 'no tracks kept any more for the page: `changed`, the word stays', what='gone')
+        _tracks_kept(d.root, s, 1)
+        # a word from before the print: schema 1, no print
+        legacy = {'schema': 1, 'tracks': [{'sha256': s2, 'page': 1, 'icao': 'LFXA', 'verdict': 'bad', 'at': '2026-12-18T10:00:00Z'}]}
+        raw_old = json.dumps(legacy, sort_keys=True, separators=(',', ':')).encode()
+        with open(file, 'wb') as f:
+            f.write(raw_old)
+        c.eq((T.load(d.root)[(s2, 1)], say((s2, 1)), mark()), ({'icao': 'LFXA', 'verdict': 'bad', 'at': '2026-12-18T10:00:00Z'}, {'verdict': 'bad', 'why': 'old'}, {}), 'a word with no print is read: `old`, no mark, and it takes no print of today', what='old')
+        c.eq(open(file, 'rb').read(), raw_old, 'nothing rewrote it', what='bytes')
+        r = ask({'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'})
+        got = json.loads(open(file, 'rb').read())
+        c.eq((r['ok'], got['schema'], {x['sha256']: ('print' in x) for x in got['tracks']}), (True, 2, {s: True, s2: False}), 'another gesture writes schema 2: the old word is carried over as it was, with NO print; the new one has its own', what='carried')
+        c.eq(say((s2, 1)), {'verdict': 'bad', 'why': 'old'}, 'and the old word is still `old`', what='still old')
+        r = ask({'action': 'tracks-set', 'sha256': s2, 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'})
+        c.eq((r['ok'], say((s2, 1))), (True, {'verdict': 'bad', 'why': None}), 'only a new word of the pilot replaces an old one (it takes the print of the tracks read then)', what='replaced')
+        # delivered words: the print goes with them
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'bad', 'print': '0' * 16}, (s2, 1): {'icao': 'LFXA', 'verdict': 'bad', 'print': T.prints(d.root, s2)[1]}}))
+        c.eq((say((s, 1)), say((s2, 1))), ({'verdict': 'good', 'why': None}, {'verdict': 'bad', 'why': None}), 'the owner\'s word that applies wins over the delivered one', what='owner wins')
+        _tracks_kept(d.root, s, 1, shift=3.0)
+        c.eq(say((s, 1)), {'verdict': 'good', 'why': 'changed'}, 'the owner\'s word does not apply and the delivered one (another print) does not either: the owner\'s is said', what='both off')
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'bad', 'print': T.prints(d.root, s)[1]}}))
+        c.eq((say((s, 1)), mark()[(s, 1)]), ({'verdict': 'bad', 'why': None}, 'bad'), 'the owner\'s word does not apply, the delivered one does (the same print here): it is the one that says', what='delivered applies')
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s, 1): {'icao': 'LFXA', 'verdict': 'bad'}}))
+        c.eq(say((s, 1))['why'], 'changed', 'a delivered word with no print never applies: here the owner\'s says (`changed`)', what='delivered old')
+        # an older launcher's file, a file of another schema: not taken
+        with open(file, 'wb') as f:
+            f.write(json.dumps({'schema': 3, 'tracks': []}).encode())
+        c.eq(T.rows_of(d.root), None, 'a schema that is not read is not taken (and never written over)', what='schema 3')
+    finally:
+        D.ROOT = saved
+        d.close()
+
+
+@case('K2262', 'The gesture of the tracks says the print the screen showed: `tracks-set` with `print` of the current tracks writes the word with the launcher\'s OWN print; with a print that is no longer the current one it is '
+      'refused `changed` and NOTHING is written; without `print` it takes the current one; on a page that holds no tracks now it is `unknown`; the argument is 16 lowercase hexadecimal signs or the gesture is refused', 'K',
+      tags=('chart-pages',), static=True,
+      rule='the ergonomist (21 Dec 2026): « le lanceur écrit SON empreinte, et refuse `changed` »; the refusal takes the sentence that exists « La carte a changé depuis sa lecture »')
+def k2252(c):
+    import charts_delivery as D
+    import charts_tracks as T
+    A = _mod()
+    RJ = _verbs()
+    run, check = RJ.REGISTRY[('base', 'charts-verdict')]
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = Data()
+    s, s0 = sha('seen'), sha('none')
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda sha_, page: entry(A, **{'sha256': sha_, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 1000})
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, sorted([mk(s, 1), mk(s0, 1)], key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+        _tracks_kept(d.root, s, 1)
+        good = {'action': 'tracks-set', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'}
+        shown = T.prints(d.root, s)[1]
+        c.eq([check({**good, 'print': p}) is not None for p in (shown, 'A' * 16, 'a' * 15, 'a' * 17, 5, None, '')], [True, False, False, False, False, False, False], 'the argument `print` is 16 lowercase hexadecimal signs, or the gesture is refused', what='args')
+        c.eq(check({'action': 'tracks-withdraw', 'sha256': s, 'page': 1, 'icao': 'LFXA', 'print': shown}), None, 'a withdrawal takes no print', what='withdraw')
+        ask = lambda a: run(_Job(), check(a), {'data': d.root})  # noqa: E731
+        file = d.path(*A.FOLDER, T.NAME)
+        _tracks_kept(d.root, s, 1, shift=3.0)      # the tracks were read again after the screen drew them
+        r = ask({**good, 'print': shown})
+        c.eq((r, os.path.exists(file)), ({'ok': False, 'reason': 'changed'}, False), 'a print that is not the current one: refused `changed`, nothing written (no file made)', what='changed')
+        now = T.prints(d.root, s)[1]
+        r = ask({**good, 'print': now})
+        c.eq((r['ok'], T.load(d.root)[(s, 1)]['print']), (True, now), 'the print the screen showed is the current one: written, with the launcher\'s own', what='written')
+        r = ask({**good, 'verdict': 'bad'})
+        c.eq((r['ok'], T.load(d.root)[(s, 1)]['print']), (True, now), 'no print in the request: the current one', what='no print')
+        c.eq(ask({**good, 'sha256': s0}), {'ok': False, 'reason': 'unknown'}, 'a page that holds no tracks now has nothing to judge: unknown', what='no tracks')
+        before = open(file, 'rb').read()
+        _tracks_kept(d.root, s, 1, shift=7.0)
+        c.eq((ask({**good, 'print': now})['reason'], open(file, 'rb').read() == before), ('changed', True), 'refused again after another read: the file is the same bytes', what='again')
+    finally:
+        D.ROOT = saved
+        d.close()
+
+
+@case('K2263', 'The prints are read ONCE per file of tracks and kept while the file does not change (`charts_tracks.prints`): two asks read it once; a new size, date or inode reads it again; a removed file drops its entry; two '
+      'roots never mix; a link or a file that the reader refuses says nothing; a full memory only stops adding (never another answer)', 'K', tags=('chart-pages',), static=True,
+      rule='the ergonomist (21 Dec 2026): the queue must not read a file per VAC at every build, nor at every verdict; the memory is the one of the date of the files')
+def k2253(c):
+    import charts_tracks as T
+    from unittest import mock
+    L = _local()
+    A = _mod()
+    r1, r2 = tempfile.mkdtemp(), tempfile.mkdtemp()
+    s = sha('mem')
+    calls = []
+    real = L.read_tracks
+    spy = lambda data, sha_: calls.append((data, sha_)) or real(data, sha_)
+    T._PRINTS.clear()
+    try:
+        with mock.patch.object(L, 'read_tracks', spy):
+            _tracks_kept(r1, s, 1, 2)
+            a = T.prints(r1, s)
+            b = T.prints(r1, s)
+            c.eq((sorted(a), a == b, len(calls)), ([1, 2], True, 1), 'two asks read the file once', what='once')
+            path = os.path.join(r1, *A.FOLDER, 'tracks', s + '.json')
+            _tracks_kept(r1, s, 1, 2, shift=3.0)
+            c.eq((T.prints(r1, s) == a, len(calls)), (False, 2), 'another file at the same place (the atomic replace changes the inode, the date, the size): read again, another print', what='changed')
+            _tracks_kept(r2, s, 1)
+            c.eq((sorted(T.prints(r2, s)), len(calls), len(T._PRINTS)), ([1], 3, 2), 'another root never reads the memory of this one', what='roots')
+            os.remove(path)
+            c.eq((T.prints(r1, s), (os.path.realpath(r1), s) in T._PRINTS), ({}, False), 'a removed file says nothing and drops its entry', what='removed')
+            c.eq(T.prints(r1, 'x' * 64), {}, 'a name that is no hash: nothing', what='bad name')
+            with open(path, 'wb') as f:
+                f.write(b'not json')
+            c.eq(T.prints(r1, s), {}, 'a file that the reader refuses: nothing', what='refused')
+            T._PRINTS.clear()
+            _tracks_kept(r1, s, 1)
+            with mock.patch.object(T, 'MAX_PRINTS', 0):
+                n = len(calls)
+                T.prints(r1, s)
+                T.prints(r1, s)
+                c.eq((len(calls) - n, len(T._PRINTS)), (2, 0), 'a full memory only stops adding: every ask reads, the answer is the same', what='full')
+    finally:
+        T._PRINTS.clear()

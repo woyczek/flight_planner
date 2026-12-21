@@ -15,29 +15,41 @@ The word of the owner on ONE page of ONE chart (the key: the SHA-256 of the whol
     verdict: 'withdrawn', was: good | bad, at }`. The next export drops a word of the previous export ONLY for such a trace; a word that the export holds and the workstation says nothing of (no trace, or a page that
     is no longer a current VAC page here) stays in it as it is, neither counted nor removed (K1863: no verdict is lost without a word). The trace judges no page: `of` never reads it.
   · writing: the one writer of tools/charts_verdict.py (the same lock, the same atomic replacement), on the atomic channel (tools/atomic_gestures.py): never refused for a reading in the background.
+  · the PRINT (21 Dec 2026, the ergonomist: « un verdict ne vaut que pour les tracés qu'il a jugés »): a word `good` | `bad` carries `print`, 16 lowercase hexadecimal signs, the print of the tracks of the
+    page that the launcher READ when it wrote the word (`print_of`: the canonical form of every track, the points rounded to half a point, everything the Map paints). A word applies only while the page's
+    current print is the same: else the word STAYS in the file, readable and never rewritten, and the page counts « to judge » (`judged`: `why` `changed`); a word with no print (every word before this) is read
+    the same way (`why` `old`) and is never given the print of today's tracks. The gesture says the print the screen showed: if it is no longer the current one the launcher refuses `changed` and writes nothing,
+    and the word it writes carries ITS OWN print. The two files are written in schema 2 (the owner's, the export); schema 1 is still read. An older launcher refuses a schema 2 file whole (never written over).
 Standard library only; the arguments are strict."""
+import hashlib
 import json
 import os
+import re
 import stat
 import sys
+import threading
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+import aero_chart_local as L
 import aero_charts as AC
 import charts_verdict as CV
 
 NAME = 'verdict_tracks.json'
 EXPORT = 'chart_tracks.json'      # the export (folder of the charts) and the delivered file (frame/aerodb/)
-SCHEMA = 1
+SCHEMA = 2      # the export and the delivered file, as written; READ_SCHEMAS are the forms that are read (1: no print)
+READ_SCHEMAS = (1, 2)
+OWN_SCHEMA = 2      # the owner's file: its own number (it shared the one of the calages before the print)
+PRINT = re.compile(r'[0-9a-f]{16}\Z')
 MAX_X = 20000
 MAX_FILE_X = 4 * 1024 * 1024
 VERDICTS = ('good', 'bad')
 MAX_FILE = 1024 * 1024
 MAX_ENTRIES = 20000
 VAC_GENRES = ('VAC', 'VACH')
-SET_KEYS = {'action', 'sha256', 'page', 'icao', 'verdict'}
+SET_KEYS = {'action', 'sha256', 'page', 'icao', 'verdict'}      # `print` (the print the screen showed) may be added: SET_KEYS | {'print'}
 PAGE_KEYS = {'action', 'sha256', 'page', 'icao'}
 
 
@@ -46,24 +58,26 @@ def check(a):
     if not isinstance(a, dict) or a.get('action') not in ('tracks-set', 'tracks-withdraw'):
         return None
     keys = SET_KEYS if a['action'] == 'tracks-set' else PAGE_KEYS
-    if set(a) != keys:
+    if set(a) != keys and not (a['action'] == 'tracks-set' and set(a) == keys | {'print'}):
+        return None
+    if 'print' in a and not (isinstance(a['print'], str) and PRINT.fullmatch(a['print'])):
         return None
     sha, page, icao = a['sha256'], a['page'], a['icao']
     if not (isinstance(sha, str) and AC.SHA.fullmatch(sha) and isinstance(icao, str) and AC.ICAO.fullmatch(icao) and type(page) is int and 1 <= page <= AC.MAX_PAGE):
         return None
     if 'verdict' in a and a['verdict'] not in VERDICTS:
         return None
-    return {k: a[k] for k in keys}
+    return {k: a[k] for k in a}
 
 
 def load(data):
-    """`{ (sha256, page): { icao, verdict, at } }`: the WORDS of the owner (`good` | `bad`); None when the file is not taken. The traces of the withdrawals are `rows_of`'s."""
+    """`{ (sha256, page): { icao, verdict, at, print? } }`: the WORDS of the owner (`good` | `bad`); None when the file is not taken. The traces of the withdrawals are `rows_of`'s."""
     rows = rows_of(data)
     return None if rows is None else {k: v for k, v in rows.items() if v['verdict'] in VERDICTS}
 
 
 def rows_of(data):
-    """`{ (sha256, page): { icao, verdict, at, was? } }` of the file: the words (`good` | `bad`) and the traces of withdrawals (`withdrawn`, with `was`); `{}` when there is none, None when the file is not taken (the
+    """`{ (sha256, page): { icao, verdict, at, print?, was? } }` of the file: the words (`good` | `bad`) and the traces of withdrawals (`withdrawn`, with `was`); `{}` when there is none, None when the file is not taken (the
     verdicts of the tracks then read as none, and it is never written over). A row that is not taken is left out. Never an exception, never a path."""
     path = os.path.join(AC._under(data, AC.FOLDER), NAME)
     try:
@@ -77,14 +91,16 @@ def rows_of(data):
             return None
         doc = AC._strict(AC._read_file(path, MAX_FILE), MAX_FILE)
         AC._exact(doc, ('schema', 'tracks'))
-        if doc['schema'] != CV.SCHEMA or not isinstance(doc['tracks'], list):
-            return None
+        if type(doc['schema']) is not int or doc['schema'] not in READ_SCHEMAS or not isinstance(doc['tracks'], list):
+            return None      # an older launcher meets schema 2 here: the file is not taken, and never written over
     except (AC.Refused, OSError):
         return None
     out = {}
     for x in doc['tracks'][:MAX_ENTRIES]:
         try:
-            AC._exact(x, ('sha256', 'page', 'icao', 'verdict', 'at'), ('was',))
+            AC._exact(x, ('sha256', 'page', 'icao', 'verdict', 'at'), ('was',) + (('print',) if doc['schema'] == 2 else ()))
+            if 'print' in x and (x['verdict'] not in VERDICTS or not isinstance(x['print'], str) or not PRINT.fullmatch(x['print'])):
+                continue
             AC._text(x['sha256'], AC.SHA, 64)
             AC._text(x['icao'], AC.ICAO, 5)
             AC._text(x['at'], CV.AT, 20)
@@ -93,25 +109,99 @@ def rows_of(data):
                 continue
         except AC.Refused:
             continue
-        out[(x['sha256'], x['page'])] = {'icao': x['icao'], 'verdict': x['verdict'], 'at': x['at'], **({'was': x['was']} if 'was' in x else {})}
+        out[(x['sha256'], x['page'])] = {'icao': x['icao'], 'verdict': x['verdict'], 'at': x['at'], **({'print': x['print']} if 'print' in x else {}), **({'was': x['was']} if 'was' in x else {})}
+    return out
+
+
+def print_of(page):
+    """The print of the tracks of ONE page as the reader kept them (`page` = { size, tracks }, already revalidated by `read_tracks`): 16 hexadecimal signs. The tracks are sorted by (id, first point); each is
+    its id, its segments in the order read, the points rounded to half a point (a rounding or a float of another workstation never makes a page to judge again; half a point is not seen on the screen) and
+    ALL of what the Map paints (the meta: runways, hands, phase, aircraft, scope, closed, altitude, height). The size of the page is not in it (the same PDF has the same size)."""
+    q = lambda v: int(round(v * 2))
+    rows = []
+    for tid, segments, meta in page['tracks']:
+        cut = [[[q(p[0]), q(p[1])] for p in s] for s in segments]
+        rows.append([tid, cut, meta])
+    rows.sort(key=lambda r: (r[0], r[1][0][0] if r[1] and r[1][0] else []))
+    raw = json.dumps(rows, ensure_ascii=True, separators=(',', ':'), sort_keys=True).encode('ascii')
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
+_PRINTS = {}      # (real root, sha256) -> (signature of the file, { page: print }): what a file of tracks said, kept while the file does not change (size, date, inode)
+_PRINTS_LOCK = threading.Lock()
+MAX_PRINTS = AC.MAX_ENTRIES      # a guard rail of memory, at least the PDFs an index can hold: never emptied in the middle of a build (a full memory only stops adding: slower, never another answer)
+
+
+def prints(data, sha, memo=None):
+    """`{ page: print }` of the pages of this PDF that hold tracks, as the reader kept them ({} without a file, or a file that `read_tracks` refuses). The file is read again only when its size, date or inode
+    changed since the last time (the signature is taken BEFORE the read: a write in between is seen at the next call). The same guard as `read_tracks` stands in front: a valid sha, the chain of folders.
+    `memo` (a dict that one build passes to every call) keeps the real root and the check of the chain: asked once per build, not once per PDF (the real path of a folder costs more than the whole lookup)."""
+    memo = {} if memo is None else memo
+    if 'root' not in memo:
+        memo['root'] = os.path.realpath(data)
+        memo['chain'] = AC._chain_ok(data, AC.FOLDER + L.TRACKS)
+    root = memo['root']
+    key = (root, sha)
+    if not AC.SHA.fullmatch(sha) or not memo['chain']:
+        return {}
+    st = AC._lstat_file(os.path.join(root, *AC.FOLDER, *L.TRACKS, sha + '.json'), L.MAX_TRACK_FILE)
+    if st is None:
+        with _PRINTS_LOCK:
+            _PRINTS.pop(key, None)
+        return {}
+    sig = (st.st_size, st.st_mtime_ns, st.st_ino)
+    with _PRINTS_LOCK:
+        kept = _PRINTS.get(key)
+    if kept is not None and kept[0] == sig:
+        return kept[1]
+    got = {n: print_of(p) for n, p in L.read_tracks(data, sha).items() if p['tracks']}
+    with _PRINTS_LOCK:
+        if len(_PRINTS) < MAX_PRINTS or key in _PRINTS:
+            _PRINTS[key] = (sig, got)
+    return got
+
+
+def judged(data, root=None):
+    """`{ (sha256, page): { verdict, why } }` of every word there is (the delivered ones, the owner's own): `why` None when the word APPLIES (its print is the current one), `changed` (another print, or no tracks
+    now) or `old` (no print: a word from before the print). A word that applies wins (the owner's first, then the delivered one); else the owner's word is said, else the delivered one."""
+    words, cache, memo = {}, {}, {}
+    for key, x in read_delivered(root)['entries'].items():
+        words.setdefault(key, []).append(x)
+    for key, x in (load(data) or {}).items():
+        words.setdefault(key, []).insert(0, x)
+    out = {}
+    for key, rows in words.items():
+        if key[0] not in cache:
+            cache[key[0]] = prints(data, key[0], memo)      # one file per PDF, whatever the number of its pages
+        now = cache[key[0]].get(key[1])
+        pick = None
+        for x in rows:
+            why = 'old' if 'print' not in x else None if x['print'] == now else 'changed'
+            if why is None:
+                pick = {'verdict': x['verdict'], 'why': None}
+                break
+            if pick is None:
+                pick = {'verdict': x['verdict'], 'why': why}
+        out[key] = pick
     return out
 
 
 def of(data, root=None):
-    """`{ (sha256, page): 'good' | 'bad' }`: what the cards and the pages say: the words delivered with the suite, then the owner's own over them; `{}` for a file that cannot be taken."""
-    out = {k: v['verdict'] for k, v in read_delivered(root)['entries'].items()}
-    out.update({k: v['verdict'] for k, v in (load(data) or {}).items()})
-    return out
+    """`{ (sha256, page): 'good' | 'bad' }`: what the cards and the pages say: the words that APPLY (the print of the word is the current print of the page), the owner's own over the delivered ones; the other
+    words are `judged`'s (`changed` | `old`) and say nothing here. `{}` for a file that cannot be taken."""
+    return {k: v['verdict'] for k, v in judged(data, root).items() if v['why'] is None}
 
 
 def _body(held):
-    rows = [{'sha256': s, 'page': n, 'icao': held[(s, n)]['icao'], 'verdict': held[(s, n)]['verdict'], 'at': held[(s, n)]['at'], **({'was': held[(s, n)]['was']} if 'was' in held[(s, n)] else {})} for s, n in sorted(held)]
-    return json.dumps({'schema': CV.SCHEMA, 'tracks': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    rows = [{'sha256': s, 'page': n, 'icao': held[(s, n)]['icao'], 'verdict': held[(s, n)]['verdict'], 'at': held[(s, n)]['at'], **({'print': held[(s, n)]['print']} if 'print' in held[(s, n)] else {}),
+             **({'was': held[(s, n)]['was']} if 'was' in held[(s, n)] else {})} for s, n in sorted(held)]
+    return json.dumps({'schema': OWN_SCHEMA, 'tracks': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
 def run(job, args, ctx):
     """{ ok: True, card } | { ok: False, reason } with reason `busy` | `unavailable` | `unknown` (no such page among the CURRENT pages of a VAC of this aerodrome, or a withdrawal of nothing) |
-    `too-many` | `too-large` | `bad-file` | `unwritable` | `unreadable` (the file of the tracks cannot be read: it is not written over). The card is the page as the queue now says it."""
+    `too-many` | `too-large` | `bad-file` | `unwritable` | `unreadable` (the file of the tracks cannot be read: it is not written over) | `changed` (a `tracks-set` that carries the print the screen showed, and the
+    tracks of the page are no longer those: nothing is written). A `tracks-set` on a page that holds no tracks now is `unknown`. The word written carries the launcher's OWN print. The card is the page as the queue now says it."""
     data = ctx['data']
     place = CV.Section(data)
     try:
@@ -144,7 +234,12 @@ def run(job, args, ctx):
             else:
                 del held[key]
         else:
-            held[key] = {'icao': args['icao'], 'verdict': args['verdict'], 'at': CV._now()}
+            now = prints(data, key[0]).get(key[1])
+            if now is None:      # no tracks kept for this page now: nothing to judge
+                return {'ok': False, 'reason': 'unknown'}
+            if 'print' in args and args['print'] != now:      # the tracks were read again between the screen and the click: the word would bless tracks nobody looked at
+                return {'ok': False, 'reason': 'changed'}
+            held[key] = {'icao': args['icao'], 'verdict': args['verdict'], 'at': CV._now(), 'print': now}
         for k in [k for k, v in held.items() if v['verdict'] == 'withdrawn' and (k in delivered or (not export['refused'] and k not in export['entries']))]:
             del held[k]      # a trace goes once the export no longer holds the word, or the suite delivers it. A WORD of a page that is no longer a current VAC page here (a build changes the hash) stays in the file as it is (ergonomist, 18 Dec 2026, the same rule B as for the export): cleaning the old editions will be a gesture of its own
         if len(held) > MAX_ENTRIES:
@@ -166,30 +261,31 @@ def suite_path(root=None):
 
 
 def body_of(entries):
-    """The canonical bytes of the file: `entries` = { (sha256, page): { icao, verdict } }."""
-    rows = [{'sha256': s, 'page': n, 'icao': entries[(s, n)]['icao'], 'verdict': entries[(s, n)]['verdict']} for s, n in sorted(entries)]
+    """The canonical bytes of the file: `entries` = { (sha256, page): { icao, verdict, print? } }."""
+    rows = [{'sha256': s, 'page': n, 'icao': entries[(s, n)]['icao'], 'verdict': entries[(s, n)]['verdict'], **({'print': entries[(s, n)]['print']} if 'print' in entries[(s, n)] else {})}
+            for s, n in sorted(entries)]
     return json.dumps({'schema': SCHEMA, 'tracks': rows}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
 
 
 def parse(raw):
-    """`{ entries: { (sha256, page): { icao, verdict } }, dropped, refused }` of the bytes of a file: never an exception. `refused`: `unreadable` (not strict JSON of our schema). A row that is not
+    """`{ entries: { (sha256, page): { icao, verdict, print? } }, dropped, refused }` of the bytes of a file: never an exception. `refused`: `unreadable` (not strict JSON of our schema). A row that is not
     taken, or a key already there, is left out and counted in `dropped`."""
     out = {'entries': {}, 'dropped': 0, 'refused': None}
     try:
         doc = AC._strict(raw, MAX_FILE_X)
         AC._exact(doc, ('schema', 'tracks'))
-        if type(doc['schema']) is not int or doc['schema'] != SCHEMA or not isinstance(doc['tracks'], list):
+        if type(doc['schema']) is not int or doc['schema'] not in READ_SCHEMAS or not isinstance(doc['tracks'], list):
             raise AC.Refused('bad-schema')
     except AC.Refused:
         out['refused'] = 'unreadable'
         return out
     for x in doc['tracks'][:MAX_X]:
         try:
-            AC._exact(x, ('sha256', 'page', 'icao', 'verdict'))
+            AC._exact(x, ('sha256', 'page', 'icao', 'verdict'), ('print',) if doc['schema'] == 2 else ())
             AC._text(x['sha256'], AC.SHA, 64)
             AC._text(x['icao'], AC.ICAO, 5)
             AC._int(x['page'], 1, AC.MAX_PAGE)
-            if x['verdict'] not in VERDICTS:
+            if x['verdict'] not in VERDICTS or 'print' in x and not (isinstance(x['print'], str) and PRINT.fullmatch(x['print'])):
                 raise AC.Refused('bad-value')
         except AC.Refused:
             out['dropped'] += 1
@@ -198,7 +294,7 @@ def parse(raw):
         if key in out['entries']:
             out['dropped'] += 1
         else:
-            out['entries'][key] = {'icao': x['icao'], 'verdict': x['verdict']}
+            out['entries'][key] = {'icao': x['icao'], 'verdict': x['verdict'], **({'print': x['print']} if 'print' in x else {})}
     out['dropped'] += max(0, len(doc['tracks']) - MAX_X)
     return out
 
@@ -255,7 +351,8 @@ def export_plan(data, pages, root=None):
     for key, x in mine.items():
         e = pages.get(key)
         if e is not None and e['aerodrome'] == x['icao'] and set(e['genres']) & set(VAC_GENRES):
-            final[key] = {'icao': x['icao'], 'verdict': x['verdict']}
+            if 'print' in x or 'print' not in final.get(key, {}):      # the owner's word wins, but a word with no print never takes the print of a delivered word away
+                final[key] = {'icao': x['icao'], 'verdict': x['verdict'], **({'print': x['print']} if 'print' in x else {})}
     for key, x in export['entries'].items():      # what the last export holds stays in it as it is, unless the workstation says something of it: delivered or given over it above, or taken back by a gesture (its trace). A word that this workstation does not know (another workstation, a file lost, a page no longer current here) is neither counted nor removed
         if key not in final and key not in traces:
             final[key] = x

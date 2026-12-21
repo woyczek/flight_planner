@@ -633,6 +633,8 @@ RULES = [
     ('frame/aerodb/chart_candidates.js', ['K2180'], 'The nature of a track found (circuit, report_route, helicopter_route) is derived once from the signs of the reader: a circuit only on a positive sign, never every track'),
     ('tools/chart_commit.py', ['K2170', 'K2171', 'K2173', 'K2175', 'K2176', 'K2177'], 'The writer of the clicks and the whole pass write into the state of now under the one lock of the charts; the manifest of the local sources from the state of now, under the one lock of the charts'),
     ('tools/charts_verdict.py', ['K2179'], 'A gesture that writes a verdict takes the lock of the charts after its own; the end of the whole pass reads the words of the owner again under it'),
+    ('tools/charts_tracks.py', ['K2260', 'K2261', 'K2262', 'K2263'], 'The print of the tracks of a page: a verdict applies only to the tracks it judged (`changed` / `old` stay in the file), the gesture refuses `changed`, the prints are read once per file'),
+    ('tools/charts_delivery.py', ['K2261'], 'The context says the words of the tracks that apply and those that do not'),
     ('tools/charts_tracks.py', ['K2179'], 'The tracks word goes through the same place as the verdicts'),
     ('tools/chart_lock.py', ['K2176'], 'A checkpoint of the whole pass gives way while a writer waits for the lock'),
     ('tools/aero_charts.py', ['K2175', 'K2177', 'K2178'], 'The end of the whole pass (its worst case measured at the bound of 50 000 charts) is merged into the state of now, under the lock of the charts (the click read during the pass is still there)'),
