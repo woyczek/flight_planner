@@ -39,6 +39,20 @@ export const TX = {
   auto: ['auto', 'auto', 'auto', 'auto'],
   updated: ['mise à jour {d}', 'updated {d}', 'aktualisiert {d}', 'actualizada {d}'],
   edit: ['Modifier', 'Edit', 'Bearbeiten', 'Editar'],
+  // une fiche d'exemple livrée avec la suite : son badge, sa ligne, la copie que fait « Modifier »
+  exampleBadge: ['exemple', 'example', 'Beispiel', 'ejemplo'],
+  exampleHint: ['Fiche d’exemple livrée : « Modifier » en fait votre fiche.',
+    'Example sheet shipped with the suite: « Edit » makes it your sheet.',
+    'Mitgeliefertes Beispieldatenblatt: « Bearbeiten » macht es zu Ihrem Datenblatt.',
+    'Ficha de ejemplo incluida: « Editar » la convierte en su ficha.'
+  ],
+  exampleCopied: ['Copie de l’exemple : c’est maintenant votre fiche {id}.', 'Copy of the example: it is now your sheet {id}.',
+    'Kopie des Beispiels: jetzt Ihr Datenblatt {id}.', 'Copia del ejemplo: ahora es su ficha {id}.'
+  ],
+  exampleCopyFail: ['L’exemple n’a pas pu être copié ({e}).', 'The example could not be copied ({e}).',
+    'Das Beispiel konnte nicht kopiert werden ({e}).',
+    'No se pudo copiar el ejemplo ({e}).'
+  ],
   back: ['← Fiches', '← Sheets', '← Datenblätter', '← Fichas'],
   save: ['Enregistrer', 'Save', 'Speichern', 'Guardar'],
   saved: ['Fiche enregistrée : elle partira à la prochaine synchronisation.', 'Sheet saved: it will leave at the next synchronisation.',

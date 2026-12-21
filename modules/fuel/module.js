@@ -1767,6 +1767,11 @@ const TX = {
     other: ['divers', 'other', 'Sonstiges', 'otros']
   },
   complete: ['complète', 'complete', 'vollständig', 'completa'],
+  // une fiche d'exemple livrée avec la suite (frame/aerodb/demo_sheets.json) : son badge et sa ligne, au lieu de « saisie »
+  exampleBadge: ['exemple', 'example', 'Beispiel', 'ejemplo'],
+  exampleShipped: ['exemple livré avec la suite', 'example shipped with the suite', 'mit der Suite geliefertes Beispiel',
+    'ejemplo incluido con la suite'
+  ],
   updated: ['mise à jour {d}', 'updated {d}', 'aktualisiert {d}', 'actualizada {d}'],
   useSheet: ['Utiliser', 'Use', 'Verwenden', 'Usar'],
 };
@@ -2840,6 +2845,8 @@ const STYLE = `
 /* le champ d'aéronef commun (alpha 7) : un champ, son appareil dit dessous, sa liste posée par-dessus ; le texte d'exemple en casse normale */
 [data-module="fuel"] .fu-acfield{position:relative;grid-template-columns:minmax(0,26em);margin-bottom:8px}
 [data-module="fuel"] .fu-acfield input::placeholder{text-transform:none}
+/* la liste dit « Aucun aéronef ne correspond. » : la ligne d'état sous le champ (« Aucun aéronef : cherchez-le. ») se tait le temps qu'elle est ouverte (l'ergonome, 21 déc. 2026) */
+[data-module="fuel"] .fu-acfield:has([data-acsug]:not([hidden]) [data-note="none"]) [data-acline]{visibility:hidden}
 [data-module="fuel"] .fu-svg{display:block;max-width:100%;height:auto;touch-action:manipulation}
 [data-module="fuel"] .fu-svg text{font-size:11px;fill:var(--sog-muted)}
 [data-module="fuel"] .fu-grid{stroke:var(--sog-chart-grid);stroke-width:1}
@@ -9379,8 +9386,10 @@ function renderSheets() {
       const p = F.normalize(structuredClone(r.sheet)),
         miss = F.sheetMissingFamilies(F.sheetMissingPaths(p)).map(f => tt(TX.missingFamily[f])),
         when = F.profileWhen(p);
-      return `<div class="f-item" data-id="${esc(p.id)}"><div><a href="${maintenanceLink(p.id)}"><b>${esc(p.name || p.id)}</b></a> <span class="f-muted">${esc(p.icao || '')} · ${esc(p.unit)}</span>${p.id === used ? ` <span class="f-badge" data-kind="ok" data-used>${esc(tt(TX.sheetUsed))}</span>` : ''}
-        <div class="f-muted">${esc(F.profileSourceText(p))} · ${esc(miss.length ? tt(TX.missing, { list: miss.join(', ') }) : tt(TX.complete))}${when ? ` · ${esc(tt(TX.updated, { d: new Date(when).toLocaleDateString(lang) }))}` : ''}</div></div>
+      // une fiche d'exemple livrée : son badge et « exemple livré » au lieu de sa source (jamais « saisie ») ; Maintenance › Fiches en fait une copie à soi
+      const ex = r.sheet?.example === true;
+      return `<div class="f-item" data-id="${esc(p.id)}"${ex ? ' data-example' : ''}><div><a href="${maintenanceLink(p.id)}"><b>${esc(p.name || p.id)}</b></a>${ex ? ` <span class="f-badge" data-badge="example">${esc(tt(TX.exampleBadge))}</span>` : ''} <span class="f-muted">${esc(p.icao || '')} · ${esc(p.unit)}</span>${p.id === used ? ` <span class="f-badge" data-kind="ok" data-used>${esc(tt(TX.sheetUsed))}</span>` : ''}
+        <div class="f-muted">${esc(ex ? tt(TX.exampleShipped) : F.profileSourceText(p))} · ${esc(miss.length ? tt(TX.missing, { list: miss.join(', ') }) : tt(TX.complete))}${when && !ex ? ` · ${esc(tt(TX.updated, { d: new Date(when).toLocaleDateString(lang) }))}` : ''}</div></div>
         <div class="f-row"><button type="button" data-do="use">${esc(tt(TX.useSheet))}</button><a class="f-btn" href="${maintenanceLink(p.id)}">${esc(tt(TX.editInMaint))}</a></div></div>`;
     },
     groups = sheetGroups(),

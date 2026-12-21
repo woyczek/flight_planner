@@ -74,7 +74,10 @@ export const SHEETS_STYLE = `[data-module="aircraft"] .ac-g3{--f-min:150px;align
 [data-module="aircraft"] [data-sheets] .f-list .f-item>div:first-child>:is(a,b,button):first-child{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 [data-module="aircraft"] [data-sheets] .f-list .f-item>.f-row{justify-content:flex-end}
 @container (max-width: 479px){[data-module="aircraft"] [data-sheets] .f-list .f-item>div:first-child{grid-column:1/-1} [data-module="aircraft"] [data-sheets] .f-list .f-item>.f-row{grid-column:1/3;grid-row:2} [data-module="aircraft"] [data-sheets] .f-list .f-item::after{grid-row:2}}
-[data-module="aircraft"] .ac-origin{display:block}`;
+[data-module="aircraft"] .ac-origin{display:block}
+/* « Nouvelle fiche » : la liste du champ prend sa place dans la carte et pousse « Créer la fiche » et « Annuler » au lieu de les couvrir (l'ergonome, 21 déc. 2026) */
+[data-module="aircraft"] [data-newsheet] .ac-sug{position:static;margin:.25rem 0}
+[data-module="aircraft"] [data-sheets] .f-badge[data-badge="example"]{margin-inline-start:.25rem}`;
 
 /** Échappe un texte pour le HTML. */
 const esc = globalThis.FrameEsc;
@@ -388,6 +391,10 @@ export function createSheetsView(host) {
       // SOG-0190 : le nom est le bouton (toute la ligne aussi), aucun bouton seul à droite ; « Créer la fiche » dit en clair sous le nom
       if (r.todo) return `<div class="f-item" data-type="${esc(r.todo.type)}"><div><button type="button" class="ac-sheetname" data-do="newfor" title="${esc(tt(TX.createSheet))}">${esc(st.A.label?.(r.todo.type) || r.todo.type)}</button>
         <div class="f-muted">${esc(tt(TX.coType, { n: r.todo.registrations.length }))} · ${esc(tt(TX.createSheet))}</div></div></div>`;
+      // une fiche d'exemple livrée (frame/aerodb/demo_sheets.json, lecture seule) : son badge, et « Modifier » en fait une copie à soi
+      // (aerodb sheets.copyExample) ; l'ergonome, 21 déc. 2026
+      if (r.sheet?.example === true) return `<div class="f-item" data-id="${esc(r.sheet.id)}" data-example><div><button type="button" class="ac-sheetname" data-do="copyex" title="${esc(tt(TX.edit))}">${esc(r.sheet.name || r.sheet.id)}</button> <span class="f-badge" data-badge="example">${esc(tt(TX.exampleBadge))}</span> <span class="f-muted">${esc(r.sheet.icao || '')}</span>
+        <div class="f-muted">${esc(tt(TX.exampleHint))}</div></div></div>`;
       const p = F.normalize(structuredClone(r.sheet)),
         miss = F.sheetMissingFamilies(F.sheetMissingPaths(p)).map(f => tt(TX.missingFamily[f])),
         when = F.profileWhen(p);
@@ -477,6 +484,17 @@ export function createSheetsView(host) {
       }
       case 'edit':
         return editor(id);
+      case 'copyex': { // « Modifier » sur un exemple : sa copie devient une fiche du poste, puis s'ouvre ; l'exemple s'efface devant elle
+        const made = await st.A?.sheets?.copyExample?.(id).catch(e => (ctx.notify(tt(TX.exampleCopyFail, {
+          e: e?.code || e?.message || e
+        }), 'warn'), null));
+        if (!made?.id || gone()) return;
+        await readSheets();
+        ctx.notify(tt(TX.exampleCopied, {
+          id: made.id
+        }), 'ok');
+        return editor(made.id);
+      }
       case 'back':
         drawList();
         return host.back?.();

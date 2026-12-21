@@ -189,6 +189,7 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   opens the aircraft search of aerodb (the Flight step's: sheets, fleet, reference), one row per sheet, the open one never (SOG-0073,
   M34); « Compléter (EUROCONTROL) », stamped `eurocontrol` (no case).
 - **New sheet**: « Nouvelle fiche » opens the common aircraft field (`frame/lib/aircraft_field.js`, the one of Fuel; the user, 21 Dec
+- **Example sheets** (the ergonomist, 21 Dec 2026): the sheets shipped with the suite (`frame/aerodb/demo_sheets.json`, `example: true`, read only) are listed with the badge « exemple » and the line « Fiche d’exemple livrée : « Modifier » en fait votre fiche. », never « saisie »; « Modifier » calls aerodb `sheets.copyExample(id)`: the copy, under the free id of its type, is a sheet of the station and opens in the editor; the example gives way to it. Fuel › Sheets says « exemple livré avec la suite ». The fleet step of « Créer une compagnie » never proposes them. Cases K2370, K2371.
   2026: « le même champ partout ») at the head of the list, never a bare box: types by code and by name, a proposal gives its type; a
   code absent from the list is taken with « Type absent de la liste : la fiche sera créée sous le code ZZZC. »; a text not shaped like a
   type code (two to four signs, a letter first) is refused, its line under the field and « Créer la fiche » greyed (K2367). « Créer la

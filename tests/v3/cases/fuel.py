@@ -17863,6 +17863,69 @@ def k2372(c):
     c.eq(c.js(f"document.querySelector('{gap} a[data-zonelink]').getAttribute('href')"), '?app=maintenance#data?zone=se', 'at Complet: the link to Données on the zone', what='Complet')
     c.check_errors()
 
+@case('K2370', 'Maintenance › Sheets, the example sheets shipped with the suite: each says « exemple » (never « saisie »), « Modifier » makes it a sheet of '
+      'the station that opens, and the example gives way to it', 'M', tags=('aircraft', 'fuel'), designs=('standard',), night=False,
+      rule="The ergonomist, 21 Dec 2026 (captures of 103947be55: the seven examples listed as « saisie », no badge): the badge « exemple », « Modifier » → "
+           "aerodb sheets.copyExample (frame/aerodb/registry.js, AeroDB ea640270d1), never a silent write; the example sheets of frame/aerodb/demo_sheets.json")
+def k2370(c):
+    c.open('aircraft?view=sheets', docs=[['device/level.json', {'level': 3}, 'cache']], wait=False, app='maintenance')
+    row = '[data-sheets] .f-item[data-id="A319-EXEMPLE"]'
+    c.until(f"!!document.querySelector('{row}')", timeout=15000, what='the example A319 is listed on a bare station')
+    norm = "s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
+    got = c.js(f"(() => {{ const n = {norm}, r = document.querySelector('{row}'); return [n(r.querySelector('[data-badge]')?.textContent), "
+               f"n(r.querySelector('div > .f-muted:last-child')?.textContent), /saisie/.test(r.textContent)]; }})()")
+    c.eq(got, ['exemple', 'Fiche d’exemple livrée : « Modifier » en fait votre fiche.', False],
+         'an example says « exemple » and what « Modifier » does, never « saisie » (red before: no badge, « saisie »)', what='example row')
+    c.eq(c.count('[data-sheets] .f-item[data-example]'), 7, 'the seven examples shipped are listed, each marked', what='examples')
+    c.shot(f'K2370_exemples_{c.width}.png')
+    # Fuel › Sheets (read only) says the same: the badge, « exemple livré avec la suite », never « saisie »
+    c.open('fuel?view=sheets', docs=[['device/level.json', {'level': 3}, 'cache']])
+    frow = '[data-module=fuel] .f-item[data-id="A319-EXEMPLE"]'
+    c.until(f"!!document.querySelector('{frow}')", timeout=10000, what='the example A319 in Fuel › Sheets')
+    got = c.js(f"(() => {{ const n = {norm}, r = document.querySelector('{frow}'); return [n(r.querySelector('[data-badge]')?.textContent), "
+               f"n(r.querySelector('div > .f-muted:last-child')?.textContent).split(' · ')[0], /saisie/.test(r.textContent)]; }})()")
+    c.eq(got, ['exemple', 'exemple livré avec la suite', False], 'Fuel › Sheets: the example is said so, never « saisie »', what='Fuel example row')
+    c.open('aircraft?view=sheets', docs=[['device/level.json', {'level': 3}, 'cache']], wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{row}')", timeout=15000, what='back in Maintenance › Sheets')
+    c.tap(f'{row} [data-do]')
+    d = c.until_doc('aircraft/sheets/A319.json', lambda d: d is not None, 'the copy is written as a sheet of the station', timeout=8000)
+    c.eq([d.get('id'), d.get('icao'), 'example' in d], ['A319', 'A319', False], 'the copy: the free id of its type, no mark of an example', what='copy')
+    c.until("!!document.querySelector('[data-sheets] [data-do=\"back\"]')", timeout=6000, what='the copy opens in the editor')
+    c.tap('[data-sheets] [data-do="back"]')
+    c.until("!!document.querySelector('[data-sheets] .f-item[data-id=\"A319\"]')", timeout=6000, what='the copy is in the list')
+    c.eq(c.count(row), 0, 'the example of the same type gives way to the sheet of the station', what='example after the copy')
+    c.check_errors()
+
+
+@case('K2371', 'The aircraft field: its list never covers the buttons of « Nouvelle fiche »; in Fuel, the status line under the field keeps quiet while '
+      'the list says « Aucun aéronef ne correspond. »', 'M', tags=('aircraft', 'fuel'), designs=('standard',), night=False,
+      rule="The ergonomist, 21 Dec 2026 (captures of 103947be55 at 390): the list of « Nouvelle fiche » covered « Créer la fiche » and « Annuler »; Fuel "
+           "said « Aucun aéronef : cherchez-le. » under the field and « Aucun aéronef ne correspond. » in the list at once; invented types (ZZZC, QQQX)")
+def k2371(c):
+    c.context.route('**/AircraftDB/aircraft_types.txt', lambda r: r.fulfill(status=200, content_type='text/plain', body='# invented\nZZZC\nC172\n'))
+    c.open('aircraft?view=sheets', docs=[['device/level.json', {'level': 3}, 'cache'], _K2366_TYPES], wait=False, app='maintenance')
+    c.until("!!document.querySelector('[data-sheets] [data-do=\"new\"]')", timeout=15000, what='« Nouvelle fiche »')
+    c.tap('[data-sheets] [data-do="new"]')
+    field = '[data-sheets] input[data-k="newac"]'
+    c.until(f"!!document.querySelector('{field}')", timeout=6000, what='the aircraft field')
+    c.page.locator(field).click()
+    c.page.keyboard.type('zzzw')
+    c.until("!!document.querySelector('[data-sheets] [data-acsug] [data-ac=\"type:ZZZC\"]')", timeout=8000, what='the list proposes ZZZC')
+    gap = c.js("(() => { const l = document.querySelector('[data-sheets] [data-acsug]').getBoundingClientRect(), "
+               "b = document.querySelector('[data-sheets] [data-do=\"newgo\"]').getBoundingClientRect(); return Math.round(b.top - l.bottom); })()")
+    c.ok(gap is not None and gap >= 0, f'button top - list bottom = {gap} px', 'the list opens above « Créer la fiche », never over it (red before: covered)')
+    c.shot(f'K2371_nouvelle_{c.width}.png')
+    # Fuel: nothing matches, the list says it; the status line under the field keeps quiet meanwhile
+    _k2366_open(c, 2)
+    _k2366_type(c, 'QQQX', 'QQQX typed')
+    c.until(f"!!document.querySelector('{FUEL} [data-acsug] [data-note=\"none\"]')", timeout=6000, what='the list says nothing matches')
+    c.eq(c.js(f"getComputedStyle(document.querySelector('{FUEL} [data-acline]')).visibility"), 'hidden',
+         'the status line under the field keeps quiet while the list says « Aucun aéronef ne correspond. »', what='status line')
+    c.key('Escape')
+    c.until(f"document.querySelector('{FUEL} [data-acsug]').hidden", timeout=4000, what='the list closes')
+    c.eq(c.js(f"getComputedStyle(document.querySelector('{FUEL} [data-acline]')).visibility"), 'visible', 'the list closed, the line is back', what='line back')
+    c.check_errors()
+
 
 @case('K2368', 'Fuel, « Proposer un dégagement » with no sheet to name: the line never shows a sentence with a hole (« Pas de fiche pour : … »)', 'F', tags=('fuel',), static=True,
       rule="The user, 21 Dec 2026 (essai eadf2b8de8: « Pas de fiche pour : dégagements proposés sans vérifier la piste. »); the ergonomist: a sentence with a hole is never shown — "
