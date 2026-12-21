@@ -22559,3 +22559,23 @@ def k2139(c):
     c.ok(norm(want[2]) in norm(got['row']), got['row'], 'the line of the status block says the same')
     old = {'fr': 'Repartir de zéro', 'en': 'Start again from scratch', 'de': 'von vorn beginnen', 'es': 'Empezar de cero'}[c.lang]
     c.ok(old.lower() not in norm(got['all']).lower(), '', f'« {old} » is no longer said on the screen')
+
+
+@case('K2300', 'At the Discovery level, a device that DOES send (a launcher that answers) still tells what waits: the status block carries the « Data » row « 1 write pending » and the chip says it (K2137 stays quiet only for a device that is alone)', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist, reading the captures of lot 2): the silence of the synchronisation at the Discovery level is the silence of a device that is ALONE (state `local`), not of a device that sends: as soon as there is something to send (state `pending`, `error`, `offline`, `conflicts`), the row of the status block and the chip come back at every level. Invented airports only (LFXA, LFXB), never a real route.")
+def k2300(c):
+    c.open('settings', docs=[['device/level.json', {'level': 1}, 'cache']], wait=False)
+    c.until("!!(window.FrameData && FrameData.launcher && document.getElementById('fSync') && document.querySelector('[data-card=\"status\"]'))", timeout=20000, what='the frame and its status block')
+    c.wait(1200)
+    c.eq(c.count('li[data-k=data]'), 0, 'alone: no data row at the Discovery level', what='row before')
+    c.context.route(re.compile(r'/__setup/changes'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': 'h1', 'tree': {}})))
+    c.js("""() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'TST' } });
+      window.__reg = FrameData.adapter({ id: 'missions', reads: ['missions/', 'pilot/'], writes: [{ prefix: 'missions/', merge: 'record' }] }) }""")
+    c.js("() => window.__reg.put('missions/LFXA-LFXB.json', { updated_at: '2026-12-21T10:00:00Z', n: 1 })")
+    c.until("!!document.querySelector('li[data-k=data]')", timeout=15000, what='the data row comes back once something waits')
+    row = norm(c.text('li[data-k=data]'))
+    c.ok('en attente' in row, row, 'the row says that a write waits')
+    if not c.phone:
+        c.ok('attente' in norm(c.text('#fSync .f-lbl')) or 'envoyer' in norm(c.text('#fSync .f-lbl')), c.text('#fSync .f-lbl'), 'the chip says it too')
+    c.shot(f'K2300_pending_{c.width}.png')
