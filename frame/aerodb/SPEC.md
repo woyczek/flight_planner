@@ -4923,3 +4923,23 @@ reviewed selections never promote heading/unknown evidence to trace evidence.
 No new aircraft colour or operational permission is selected by this field.
 The owning automatic and reviewed versions rise when this result changes;
 readable epochs remain reviewable, not validated merely by accepting metadata.
+
+
+#### Unqualified altitude/height pair order
+
+Both automatic drawn-track metadata and legacy unassigned circuit candidates
+use vac_track_metadata.pair_values. A pair needs explicit feet, positive bounded
+integer altitude/height (100000/50000 respectively) and a qualified numeric
+order. If height exceeds altitude, the two numeric fields stay None with
+altitude-height-order-unqualified. The complete source text and position are
+retained among observations, including the altitude evidence list; nothing is
+swapped, clamped or repaired from terrain/AeroDB/prior output. The compact
+PDF reducer also refuses to combine independent observations into such an
+unqualified pair, while the full reader retains each independent source fact.
+
+This is a doubt, not proof that the original is wrong: a below-sea-level site
+is possible and requires separate source qualification. Unknown units retain
+altitude-unit-unread; out-of-bound values retain altitude-value-unread. Valid
+pairs, equal values, geometry, hands and aircraft classification are unchanged.
+The shared helper has no independent cache/version; each owning reader raises
+its one version definition when this interpretation changes.

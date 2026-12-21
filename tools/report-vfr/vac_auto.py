@@ -493,7 +493,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=45
+CIRCUIT_READING=46
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -1384,7 +1384,9 @@ def extract_automatic(entry):
                 alt,hgt=map(int,m.groups())
                 if 100<=alt<=20000 and 50<=hgt<=10000:
                     feet=bool(re.search(r'ALT\s*/\s*HGT\s*[:=]\s*(?:FT|FEET)\b',p['text'],re.I))
-                    a['vac']['circuitCandidates'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'page':p['pdfPage'],'sha256':source['sha256'],'altitudeFt':alt if feet else None,'heightFt':hgt if feet else None,'runways':None,'hand':None,'sourceText':m[0],'status':'unassigned_candidate','unread':['numeric-label-role-unqualified']+([] if feet else ['altitude-unit-unread'])})
+                    from vac_track_metadata import pair_values
+                    altitude,height,unread=pair_values(alt,hgt,feet)
+                    a['vac']['circuitCandidates'].append({'chartKind':kind,'pdfPage':p['pdfPage'],'page':p['pdfPage'],'sha256':source['sha256'],'altitudeFt':altitude,'heightFt':height,'runways':None,'hand':None,'sourceText':m[0],'status':'unassigned_candidate','unread':['numeric-label-role-unqualified']+unread})
             if (p['calibration'] or any(m.get('calibration') for m in p.get('calibrations',[]))) and not p['traceModel'].get('detail'):
                 for f in p['features']:f['sourceSha256']=source['sha256']
                 pages.append({'pdfPage':p['pdfPage'],'widthPt':p['widthPt'],'heightPt':p['heightPt'],'calibration':p['calibration'],

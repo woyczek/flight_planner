@@ -89,6 +89,17 @@ def masks(captions,glyphs,fragments,budget):
     if len(out)>MAX_MASKS:raise ValueError('VAC mask count bound')
     return out
 
+def pair_values(altitude,height,feet):
+    """Unknown/unitless or unreconciled order stays source evidence, never a cote.
+    A below-sea-level site is possible: this is unqualified, not proof of error.
+    No terrain or previous output is consulted to repair the pair.
+    """
+    if type(altitude)is not int or type(height)is not int or not 0<altitude<=100000 or not 0<height<=50000:return None,None,['altitude-value-unread']
+    if feet is not True:return None,None,['altitude-unit-unread']
+    if height>altitude:return None,None,['altitude-height-order-unqualified']
+    return altitude,height,[]
+
+
 def observation(c,feet,keep_unknown=False):
     n=' '.join(normalized(c['text']).split());result={'text':c['text'],'source':{**c['source'],'box':c['box'],'wordIds':c['wordIds']},'aircraftTypes':[],'phase':None,'preferred':None,'altitudeFt':None,'heightFt':None,'altitudeReference':None,'heightReference':None,'unread':[]}
     neg=bool(NEGATION.search(n))
@@ -98,9 +109,9 @@ def observation(c,feet,keep_unknown=False):
     if re.search(r'NON[- ]+PREFER|NOT PREFER|NON[- ]+PREF|NOT RECOMMENDED',n):result['preferred']=False
     elif 'PREFER' in n:result['preferred']=True
     pair=PAIR.fullmatch(n);fl=FL.fullmatch(n);alt=ALT.fullmatch(n)
-    if pair and 0<int(pair[1])<=100000 and 0<int(pair[2])<=50000:
-        if feet:result.update(altitudeFt=int(pair[1]),heightFt=int(pair[2]))
-        else:result['unread'].append('altitude-unit-unread')
+    if pair:
+        altitude,height,unread=pair_values(int(pair[1]),int(pair[2]),feet)
+        result.update(altitudeFt=altitude,heightFt=height);result['unread'].extend(unread)
     elif fl:result.update(altitudeFt=int(fl[1])*100,altitudeReference='STD')
     elif alt and 0<int(alt[2])<=100000:
         unit=feet or alt[3]=='FT';height=alt[1]=='HGT' or alt[3] in ('ASFC','AGL','AAL')
@@ -155,6 +166,8 @@ def associate(points,captions,glyphs,ink,kind,text,budget):
                 typ={'fixed-wing':'powered-aircraft','rotorcraft':'helicopter','glider':'glider'}[s['aircraftKind']];types.add(typ);type_evidence.append({'kind':'pictogram','type':typ,'symbol':s['id'],'source':{'sha256':report['sha256'],'page':report['page']}})
     basis='trace' if types else 'none'
     unread=sorted({reason for o in observations for reason in o['unread']})
+    alts={o['altitudeFt'] for o in observations if o['altitudeFt'] is not None};heights={o['heightFt'] for o in observations if o['heightFt'] is not None}
+    if len(alts)==len(heights)==1 and next(iter(heights))>next(iter(alts)):unread.append('altitude-height-order-unqualified')
     if ink=='green':
         if types-{'helicopter'}:unread.append('aircraft-category-conflict')
         types={'helicopter'};basis='trace';type_evidence.append({'kind':'source-green-stroke'})
@@ -167,4 +180,4 @@ def associate(points,captions,glyphs,ink,kind,text,budget):
     if ink=='purple' and phases-{'departure'}:unread.append('phase-source-conflict')
     preferred={o['preferred'] for o in observations if o['preferred'] is not None}
     if len(preferred)>1:unread.append('preference-conflict')
-    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftBasis':basis,'aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or 'altitude-unit-unread' in o['unread']],'additionalIndications':observations,'unread':unread}
+    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftBasis':basis,'aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or any(r in o['unread'] for r in ('altitude-unit-unread','altitude-height-order-unqualified','altitude-value-unread'))],'additionalIndications':observations,'unread':unread}

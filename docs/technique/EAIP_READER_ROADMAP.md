@@ -1,5 +1,24 @@
 # eAIP reader roadmap and session handoff
 
+## VAC reader corrections before the next AWY extension
+
+Q-0410 provenance and Q-0411 unqualified altitude/height order are supplied as
+separate fixes, with end-to-end retained metadata and version changes. France
+VAC stays **2/4**: all twelve required reference AD and fourteen other original
+PDFs replay successfully, with unchanged geometry, counts, source hands and
+aircraftTypes/aircraftScope. [Per-AD table, checks and open gaps](VAC_READER_FIXES_CURRENT.md).
+Q-0389 is only partially resolved: both hands at LFLE/LFMI are present, several
+previously missing runways are read, but remaining suffix/category/preference
+and LFRS 03/LFMX bindings stay explicit. LFSB remains technical debt.
+
+Q-0385/Q-0388 fixes already present are referenced rather than recommitted.
+611 VAC tests and 21 Node assertions pass; no noreg/browser/install/push.
+Continue AWY reuse in other countries, then SID/STAR/APP; do not promote a
+procedure family merely because source charts were downloaded. Read origin/v3
+SPEC and fixture rules each iteration; originals local-first, pure readers,
+invented tests, final rebase and final-only commits.
+
+
 ## Latest AWY gain: Oman and Malaysia, shared readers
 
 - Oman: **1-I**, 272 points, 225 directed segments on 58 joined routes; 219 read
