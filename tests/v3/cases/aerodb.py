@@ -36093,3 +36093,81 @@ def k2297(c):
     c.eq(r['sites']['calls'], [{'verb': 'hosts', 'zones': ['fr'], 'ead': False}], '`sites` asks `base/hosts` for the zone alone, `ead: false`', what='sites call')
     c.eq((r['sitesAlready']['out'], r['sitesAlready']['calls'], r['sitesNone'], r['sitesThrew']), ([], [], [], []), '`sites`: nothing to download, no launcher, a throw: [] and no call', what='sites none')
     c.eq(r['sitesBad'], [{'name': 'ok.test'}, {'name': 'x' * 80}], '`sites`: the hosts are text, 80 characters at most (untrusted)', what='sites bad')
+
+
+@case('K2298', "no gesture that offers the data of a country leads to a screen closed to the device (the user's capture of 21 Dec 2026, « Cette page demande le niveau Complet », the ergonomist's decision): the block « no base » without options links to Data ONLY when the device is at the Complet level "
+      "(`device/level.json`, 3; an unreadable file keeps the old link) and otherwise says « Indiquer mon terrain habituel »; `baseAbsent({ zone })` (a gesture that DESIGNATES a country: a gap of zone in Fuel or the Map) is the block of the usual aerodrome IN PLACE for that zone alone: the sentence, « Ajouter {pays} », "
+      "the sites named BEFORE the gesture, and the click makes ONE `base/update` of that zone (`fetch`, `ead: false`) after adding the zone to the coverage, with the progress and « Arrêter » in the block; null for a zone the suite does not know or that is current; no launcher: the sentence says where it is done, no button",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026 (the user: « on a bien la possibilité d'ajouter les espaces aériens français, mais cf screenshot »; the ergonomist's decision, route 1): « Construire une base » leads to Data ONLY if Data is open at the level of the device; everywhere else the gesture is made IN PLACE, by the verb of the usual aerodrome, with the sites named before and the progress in the block")
+def k2298(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs, cy = '2026-10-29') => Object.fromEntries(kinds.map(k => [`sia/base/${z}/${cy}/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: cy, kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: cy, kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+        : k === 'aerodromes' ? { schema: 2, zone: z, cycle: cy, kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: cy, kind: k, data: [] }]));
+      const heldAt = cy => ({ ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]], cy), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: cy, prefixes: ['LF'], kb: {}, cells: {}, parts: {} } } } });
+      const old = heldAt('2026-10-29'), now = heldAt(AeroDB.airacCycles(1)[0]); // `old`: a cycle behind whatever today is; `now`: the cycle in force
+      const clone = v => JSON.parse(JSON.stringify(v));
+      const fake = (calls, o = {}) => ({
+        info: () => 'info' in o ? o.info : { host: '127.0.0.1', lan: false },
+        request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts'] } } : null,
+        current: async () => null,
+        job: async (route, body, opt) => {
+          calls.push({ verb: body.verb, zones: body.args?.zones, fetch: body.args?.fetch, ead: body.args?.ead });
+          if (body.verb === 'hosts') return { state: 'done', result: { hosts: ['sia.test'] } };
+          if (body.verb === 'cycle') return { state: 'done', result: { items: [] } };
+          opt?.onProgress?.({ state: 'running', done: 0, total: 1, unit: 'zones' });
+          return new Promise(() => {}); // the job goes on
+        }
+      });
+      const mk = (files, launcher, now = '2026-11-10T12:00:00Z') => {
+        const puts = [];
+        const db = AeroDB.create({ reader: { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
+          put: async (p, v) => { puts.push([p, clone(v)]); return { rev: 'w' }; } }, lnmperf: false, now: () => Date.parse(now), readWait: 200, airports: false, launcher });
+        return { db, puts };
+      };
+      const gesture = a => a && a.action ? a.action.href : a === null ? 'null' : 'no-action';
+      const legacy = async (files, o) => { const m = mk(files, fake([], o)); const a = await m.db.baseAbsent(); return gesture(a); };
+      const o = {};
+      o.lvl1 = await legacy({ 'device/level.json': { level: 1 } }); o.lvl2 = await legacy({ 'device/level.json': { level: 2 } }); o.lvl3 = await legacy({ 'device/level.json': { level: 3 } });
+      o.lvlNone = await legacy({}); o.lvlBad = await legacy({ 'device/level.json': { level: 'x' } }); o.lvlLan = await legacy({ 'device/level.json': { level: 1 } }, { info: { host: 'x', lan: true } });
+      // a gesture that designates a country, on a station with the launcher, at the Discovery level
+      const calls = [], m = mk({ 'device/level.json': { level: 1 } }, fake(calls));
+      const a = await m.db.baseAbsent({ zone: 'be' });
+      o.zoneName = m.db.zoneNames('be')[0];
+      o.zone = a && { state: a.state, ids: a.ids, ead: a.ead, canUpdate: a.canUpdate, text: a.text?.[0], label: a.label?.[0], sites: a.sites?.hosts };
+      const box = document.createElement('div'); document.body.appendChild(box);
+      const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+      await AeroDBBaseAbsent.paint(box, a, { tt: row => row[0], esc, api: m.db, launcher: fake(calls) });
+      o.before = { button: box.querySelector('[data-update]')?.textContent, sites: box.querySelector('[data-sites]')?.textContent, link: box.querySelector('a[href*="data"]')?.getAttribute('href') ?? null };
+      calls.length = 0;
+      box.querySelector('[data-update]').click();
+      await new Promise(r => setTimeout(r, 300));
+      o.click = { calls: calls.filter(x => x.verb === 'update'), puts: m.puts.map(([p, v]) => [p, v.zones]), state: box.querySelector('[data-state]')?.dataset.state, text: box.querySelector('[data-state]')?.textContent, stop: !!box.querySelector('[data-stop]') };
+      box.remove();
+      // none to offer: a zone the suite does not know, a zone already current; stale; no launcher / paired
+      o.unknown = (await m.db.baseAbsent({ zone: 'zz-nowhere' })) === null; o.badChars = (await m.db.baseAbsent({ zone: '../x' })) === null;
+      o.current = (await mk(now, fake([]), new Date().toISOString()).db.baseAbsent({ zone: 'fr' })) === null;
+      const st = await mk(old, fake([]), new Date().toISOString()).db.baseAbsent({ zone: 'fr' });
+      o.stale = st && { state: st.state, ids: st.ids, label: st.label?.[0], canUpdate: st.canUpdate };
+      const nl = await mk({}, null).db.baseAbsent({ zone: 'be' }), lan = await mk({}, fake([], { info: { host: 'x', lan: true } })).db.baseAbsent({ zone: 'be' });
+      o.noLauncher = [nl, lan].map(x => x && { state: x.state, canUpdate: x.canUpdate, text: x.text?.[0] });
+      return o;
+    }""")
+    data, home = '?app=maintenance#data?base=build', '#settings?card=identity&field=home'
+    c.eq((r['lvl1'], r['lvl2']), (home, home), 'a device below the Complet level: « Construire une base » does not lead to Data (closed to it): the gesture is « Indiquer mon terrain habituel »', what='below')
+    c.eq((r['lvl3'], r['lvlNone'], r['lvlBad']), (data, data, data), 'at the Complet level the link to Data stays; an unreadable level file (absent, not a number) keeps the old link', what='complet')
+    c.eq(r['lvlLan'], 'no-action', 'a paired device has no gesture at all (as before)', what='paired')
+    z = r['zone']
+    c.eq((z['state'], z['ids'], z['ead'], z['canUpdate']), ('absent', ['be'], False, True), '`baseAbsent({ zone })` on a station with the launcher: the zone alone, `ead: false`, the gesture available', what='zone block')
+    c.ok(r['zoneName'] in z['text'] and z['label'] == 'Ajouter ' + r['zoneName'] and z['sites'] == ['sia.test'], z, 'the sentence and the button name the country, and the sites are read BEFORE the gesture', what='zone words')
+    c.ok(r['before']['button'] == z['label'] and 'sia.test' in (r['before']['sites'] or '') and r['before']['link'] is None, r['before'], 'painted: the button « Ajouter {pays} », the sentence that names the sites, and NO link to Data (a closed screen)', what='painted')
+    k = r['click']
+    c.eq(k['calls'], [{'verb': 'update', 'zones': ['be'], 'fetch': True, 'ead': False}], 'the click: ONE `base/update` of that zone alone, `fetch`, `ead: false`', what='one call')
+    c.eq(k['puts'], [['cache/data/coverage.json', ['be']]], 'the zone is added to the coverage of the station BEFORE the job (added, once)', what='coverage')
+    c.ok(k['state'] == 'building' and k['stop'], k, 'the progress is in the block (the sentence of the build) with « Arrêter »', what='progress')
+    c.eq((r['unknown'], r['badChars'], r['current']), (True, True, True), 'a zone the suite does not know, a text that is not a zone, a zone already at the cycle in force: nothing to offer (null)', what='nothing')
+    c.eq((r['stale']['state'], r['stale']['ids'], r['stale']['canUpdate']), ('stale', ['fr'], True), 'a zone published at an older cycle: the block says stale and offers the update in place', what='stale')
+    c.ok(all(x and x['state'] == 'absent' and x['canUpdate'] is False and 'lanceur' in x['text'] for x in r['noLauncher']), r['noLauncher'], 'no launcher, or a paired device: the sentence says where it is done (a computer with the launcher), no button', what='no launcher')

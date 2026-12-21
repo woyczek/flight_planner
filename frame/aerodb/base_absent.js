@@ -28,7 +28,7 @@
   ];
   const NOTICE = ['fr', 'en', 'en', 'en'].map(l => HERE ? new URL(`../../docs/tutorial/installation.${l}.html`, HERE).href : `docs/tutorial/installation.${l}.html`);
   const BUILD = ['Construire une base', 'Build a base', 'Eine Basis aufbauen', 'Construir una base'];
-  // le geste : Données (application Maintenance, dont le niveau plancher l'ouvre quel que soit celui de l'appareil), le choix du pays montré
+  // le geste : Données (application Maintenance), le choix du pays montré — SEULEMENT si Données est ouvert au niveau de l'appareil (le 3, Complet : `dataClosed`) ; sinon le geste se fait sur place, ou c'est « Indiquer mon terrain habituel »
   const HREF = '?app=maintenance#data?base=build';
   // le geste d'un poste avec lanceur et SANS terrain habituel (l'ergonome, 21 déc. 2026) : Réglages › Identité, le champ « Terrain habituel » (adresse du cadre, K2308)
   const HOME_HREF = '#settings?card=identity&field=home';
@@ -56,6 +56,11 @@
       'Se actualiza en un equipo con el lanzador.'
     ],
     button: ['Mettre à jour ma base', 'Update my base', 'Meine Basis aktualisieren', 'Actualizar mi base'],
+    // le geste qui DÉSIGNE un pays (`baseAbsent({ zone })` : un trou de zone dans Carburant ou la Carte) : sur place, jamais un écran fermé à l'appareil
+    zoneMissing: c => [`Les données de ${c[0]} ne sont pas sur ce poste.`, `The data of ${c[1]} is not on this computer.`, `Die Daten von ${c[2]} sind nicht auf diesem Rechner.`,
+      `Los datos de ${c[3]} no están en este equipo.`
+    ],
+    add: c => [`Ajouter ${c[0]}`, `Add ${c[1]}`, `${c[2]} hinzufügen`, `Añadir ${c[3]}`],
     sites: (c, s) => [`Les données de ${c[0]} seront téléchargées depuis ${s[0]}, puis la base sera construite. Rien n'est envoyé.`,
       `The data of ${c[1]} will be downloaded from ${s[1]}, then the base will be built. Nothing is sent.`,
       `Die Daten für ${c[2]} werden von ${s[2]} heruntergeladen, danach wird die Basis aufgebaut. Es wird nichts gesendet.`,
@@ -223,7 +228,7 @@
    *  EN LIGNE (état noaccess, aucun lanceur et aucune base tenue en copie : rien ne peut être publié ici) : action « Comment installer la suite », href = [fr, en, en, en] (tt(href) comme le libellé), newTab.
    *  `opts` { home } : le BLOC COMPLET (Carburant ; `home` = le terrain habituel que l'appelant lit de l'Identité, '' sans) : des réponses avec `state` ('online' | 'absent' | 'stale'), et une base
    *  PÉRIMÉE ou incomplète répond au lieu de null ; sans `opts`, rien ne change (Données, la Carte, Réglages, le cadre : ils lisent « une base existe » dans null). */
-  window.AeroDBBaseAbsent = async (api, launcher, opts) => {
+  window.AeroDBBaseAbsent = async (api, launcher, opts, reader) => {
     const full = !!opts && typeof opts === 'object',
       home = full && typeof opts.home === 'string' ? opts.home.toUpperCase() : '',
       info = launcher?.info?.();
@@ -242,11 +247,15 @@
     };
     const pub = await api.publication().catch(() => null);
     if (!pub) return null;
+    if (full && typeof opts.zone === 'string' && opts.zone) return one(api, launcher, pub, info, reader, opts);
     if (Object.keys(pub.base || {}).some(z => z !== 'nat')) return full ? stale(api, launcher, pub, info) : null;
     const here = !!info && !info.lan;
     if (!full) return {
       text: here ? TEXT.here : TEXT.elsewhere,
-      action: here ? {
+      action: here ? await dataClosed(reader) ? {
+        label: HOME,
+        href: HOME_HREF
+      } : {
         label: BUILD,
         href: HREF
       } : null
@@ -303,7 +312,8 @@
       draw = html => {
         box.innerHTML = html;
       },
-      idle = () => draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', W.button) + sitesLine(a.sites) : '') + (a.extras || []).map(
+      idle = () => draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') + (a.extras ||
+      []).map(
         extra).join(''));
     let ctl = null,
       lost = false;
@@ -350,9 +360,9 @@
         return idle(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
       if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
       api.refresh?.();
-      const again = await window.AeroDBBaseAbsent(api, launcher, {
+      const again = await (a.again ? a.again() : window.AeroDBBaseAbsent(api, launcher, {
         home: ''
-      }).catch(() => null);
+      })).catch(() => null);
       announce(again ? again.state : 'ok');
       if (!again) return draw(`<p data-state="done">${esc(tt(W.done(await builtCycle(api))))}</p>`);
       if (again.state !== 'stale') return failed(end);
@@ -360,13 +370,13 @@
       idle();
     };
     box.onclick = e => {
-      if (e.target.closest('[data-update]')) run('update', {
+      if (e.target.closest('[data-update]')) Promise.resolve(a.before?.()).catch(() => {}).then(() => run('update', {
         zones: a.ids,
         fetch: true,
         ...(a.ead === false ? {
           ead: false
         } : {})
-      });
+      }));
       else if (e.target.closest('[data-pickup]')) run('pickup', {
         zones: a.ids,
         dry: false,
@@ -424,6 +434,54 @@
       zone: p.zone
     };
   }
+  /** Données est-il FERMÉ à cet appareil ? Vrai seulement quand `device/level.json` dit 1 (Découverte) ou 2 (Courant) : Données est du niveau 3 (Complet) ; un fichier illisible ne ferme rien (le lien d'avant). */
+  async function dataClosed(reader) {
+    const r = await Promise.resolve(reader?.read?.('device/level.json', {
+      policy: 'cache'
+    })).catch(() => null);
+    const v = r?.value?.level;
+    return Number.isInteger(v) && v < 3;
+  }
+  /** Le pays est ajouté à la couverture du poste (cache/data/coverage.json) : AJOUT seulement (l'accord de BUGS, 21 déc. 2026) : la liste du fichier telle qu'elle est (rien retiré, même une zone que cette
+   *  suite ne connaît pas), sinon les zones publiées ; une écriture qui échoue n'arrête rien. */
+  async function cover(api, reader, zone) {
+    const cov = await api.coverage().catch(() => null);
+    const file = cov?.stored ? await Promise.resolve(reader?.read?.('cache/data/coverage.json', {
+        policy: 'cache',
+        kept: true
+      })).catch(() => null) : null,
+      had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.ids;
+    if (cov && !cov.ids.includes(zone) && typeof reader?.put === 'function') await reader.put('cache/data/coverage.json', {
+      zones: [...had, zone],
+      updated_at: new Date().toISOString()
+    }).catch(() => {});
+  }
+  /** Le geste qui DÉSIGNE un pays (`baseAbsent({ zone })`, 21 déc. 2026, l'ergonome : « aucun geste qui propose les données d'un pays ne mène à un écran fermé ») : le même bloc que le terrain habituel, SUR PLACE,
+   *  pour cette zone seule (`ead: false`) : la phrase, les sites nommés avant le geste, « Ajouter {pays} », l'avancement et « Arrêter » dans le bloc. null : zone inconnue de la suite, ou déjà au cycle en vigueur. */
+  async function one(api, launcher, pub, info, reader, opts) {
+    const zone = opts.zone.toLowerCase(),
+      nm = /^[a-z0-9-]{1,24}$/.test(zone) ? api.zoneNames(zone) : [];
+    if (nm.length < 2) return null;
+    const inForce = window.AeroDB.airacCycles(1)[0],
+      cycle = newest(pub.base?.[zone]);
+    if (cycle && cycle >= inForce) return null;
+    const c = names([nm]);
+    return {
+      state: cycle ? 'stale' : 'absent',
+      ...await plan(api, launcher, info, {
+        ids: [zone],
+        head: [cycle ? W.stale(short(cycle), short(inForce)) : W.zoneMissing(c)],
+        ead: false,
+        rows: [{
+          z: zone
+        }]
+      }),
+      label: W.add(c),
+      before: () => cover(api, reader, zone),
+      again: () => window.AeroDBBaseAbsent(api, launcher, opts, reader)
+    };
+  }
+
   /** Le terrain habituel enregistré, son pays se construit sans bouton (l'utilisateur, 21 déc. 2026 : « la construction de ce pays se fait dès que c'est renseigné ») : la MÊME mise à jour que « Mettre à
    *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' } : 'started' : le travail est
    *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'launcher' :
@@ -438,17 +496,7 @@
       if (cur?.id) return {
         state: 'busy'
       };
-      const cov = await api.coverage().catch(() => null);
-      // AJOUT seulement (l'accord de BUGS, 21 déc. 2026) : la liste du fichier telle qu'elle est (rien retiré, même une zone que cette suite ne connaît pas), sinon les zones publiées
-      const file = cov?.stored ? await Promise.resolve(reader?.read?.('cache/data/coverage.json', {
-          policy: 'cache',
-          kept: true
-        })).catch(() => null) : null,
-        had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.ids;
-      if (cov && !cov.ids.includes(h.zone) && typeof reader?.put === 'function') await reader.put('cache/data/coverage.json', {
-        zones: [...had, h.zone],
-        updated_at: new Date().toISOString()
-      }).catch(() => {});
+      await cover(api, reader, h.zone);
       return await new Promise(res => {
         // le suivi reste ouvert tant que la page vit (l'arrêter ARRÊTERAIT le travail) ; la page rechargée le retrouve par la pastille des travaux
         Promise.resolve(launcher.job('regen/job', {

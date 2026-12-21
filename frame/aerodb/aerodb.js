@@ -2857,7 +2857,8 @@
         }
         return out;
       },
-      baseAbsent: opts => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent(api, launcher, opts)),
+      baseAbsent: opts => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent(api, launcher, opts,
+        reader)),
       /** Les pays que le poste définit pour sa base : { ids, stored }. LECTURE SEULE de `cache/data/coverage.json` (écrit par Données, accord de BUGS du 21 déc. 2026), lu comme une entrée non fiable :
        *  les zones que la suite connaît, une fois chacune, 60 au plus. Sans fichier, ou sans liste de zones : toutes les zones publiées (`stored: false`), jamais « aucune zone » ; une liste vide est une liste. */
       coverage: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent.covered(api, reader, zones,
