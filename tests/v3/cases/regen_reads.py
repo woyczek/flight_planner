@@ -5779,3 +5779,49 @@ def k2216(c):
         return re.findall(r'(?m)^(?:py -3 --version.*|if not defined PY python3? --version.*)$', text)
     c.eq(block('lancer.cmd'), block('installer_bibliotheques.cmd'), 'Windows: lancer.cmd and installer_bibliotheques.cmd search Python in the same order (py -3, python, python3)', what='windows search')
     c.eq(all('tools/find_python.sh' in (ROOT / f).read_text(encoding='utf-8') for f in ('lancer.sh', 'installer_bibliotheques.sh')), True, 'macOS and Linux: both scripts read the same search (tools/find_python.sh)', what='unix search')
+
+
+@case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
+      '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist (21 Dec 2026): « UN seul mécanisme : une table de niveaux dans modules/data/meta.js (le module, ses vues, ses chapitres) […] Tout ce qui publie, supprime, déplace ou engage reste à 3 » ; « Cas rouge d\'abord : Données dessiné à 2, et « Publier » n\'y est pas »')
+def k2217(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the table was not read')
+        return
+    script = r"""
+import { meta, LEVELS, SENSITIVE, viewLevel, chapterLevel, chapterShown } from './modules/data/meta.js';
+console.log(JSON.stringify({
+  level: meta.level, same: meta.levels === LEVELS,
+  views: LEVELS.views, chapters: LEVELS.chapters, sensitive: SENSITIVE,
+  absent: [viewLevel('nope'), chapterLevel('nope'), chapterLevel(undefined), viewLevel(undefined)],
+  shown: [chapterShown(2, 'publish'), chapterShown(3, 'publish'), chapterShown(2, 'map'), chapterShown('x', 'map'), chapterShown(1, 'map'), chapterShown(2, 'unknown')],
+  frozen: [Object.isFrozen(LEVELS), Object.isFrozen(LEVELS.views), Object.isFrozen(LEVELS.chapters)]
+}));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:300]}
+    c.ok('error' not in out, out.get('error'), 'meta.js is read by Node without any other file (literals and pure functions)')
+    if 'error' in out:
+        return
+    levels = list(out['views'].values()) + list(out['chapters'].values())
+    c.eq(sorted(set(levels)), [2, 3], 'every view and every chapter of the table is at level 2 or 3 (level 1 never opens Données: the gesture of a beginner is made in place)', what='levels')
+    c.eq((out['views'].get(''), out['views'].get('planches'), out['level']), (3, 2, 2), '« Données » is at 3, Maintenance › Cartes at 2, and meta.level is the lowest of the views', what='views')
+    c.eq((out['absent'], out['shown'], out['same'], out['frozen']), ([3, 3, 3, 3], [False, True, True, False, False, False], True, [True, True, True]),
+         'what is not in the table is at 3 (a view, a chapter, an undefined id); a level that is not a number reads as 1; the table is frozen and is the one that meta carries', what='absent')
+    expected = ['head-update-send', 'publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge', 'planches-ship', 'planches-author']
+    c.eq(sorted(out['sensitive']), sorted(expected), 'the closed list of the sensitive chapters (they publish, delete, move or commit) is the one decided on 21 Dec 2026: adding or removing one is a decision', what='sensitive list')
+    c.eq(sorted(k for k in expected if out['chapters'].get(k) != 3), [], 'each sensitive chapter is in the table, at 3', what='sensitive at 3')
+    src = (ROOT / 'modules/data/module.js').read_text(encoding='utf-8')
+    m = re.search(r'export async function mount\(el, ctx\) \{\s*(.*?)\n\}', src, re.S)
+    body = m.group(1) if m else ''
+    lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+    c.eq([ln for ln in lines[:3]],
+         ["const view = ctx.query?.view || '',", 'need = viewLevel(view);', 'if ((Number(ctx.level) || 1) < need) return lockedCard(el, ctx, need);'],
+         'mount() guards its view with ctx.level in its first statements, before anything else is read or drawn', what='guard')
+    texts = (ROOT / 'modules/data/texts.js').read_text(encoding='utf-8')
+    c.ok('locked: [' in texts and 'levelNames: [' in texts, None, 'the sentence of the closed card is written in the four languages, with the names of the levels')

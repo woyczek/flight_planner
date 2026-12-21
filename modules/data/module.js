@@ -2,7 +2,8 @@
 // le démontage, les gestionnaires d'événements (clic, changement, saisie, touche, aerodb) et l'opération qu'un clic désigne (opOf). Ne dessine rien et ne contient aucune règle : tout vient des
 // autres fichiers du module (état, écran, panneaux, carte, suivi, publication, chaîne), le calcul pur de model.js et les textes de texts.js.
 import {
-  meta
+  meta,
+  viewLevel
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
 import * as M from './model.js';
 import {
@@ -669,9 +670,18 @@ async function mountCharts(el, ctx) {
   return mod.mountPlanches(el, ctx);
 }
 
+/** Une vue plus haute que le niveau de l'appareil, ouverte par son adresse : une carte fermée, rien de la vue (21 déc. 2026 : le module monte dès le niveau de sa vue la plus basse,
+ *  chaque vue se garde ici). Le niveau et les mots sont écrits dans meta.js / texts.js ; aucun état de l'écran n'est posé. */
+function lockedCard(el, ctx, need) {
+  const name = TX.levelNames[Math.max(0, Math.min(2, need - 1))];
+  el.innerHTML = `<h1>${esc(ctx.t(TX.title))}</h1><p data-locked="${need}" role="status">${esc(ctx.t(TX.locked, { l: ctx.t(name) }))}</p>`;
+}
 /** Monte l'écran dans el : le titre, les écouteurs, le « ? » de l'aide, puis la lecture et le dessin. */
 export async function mount(el, ctx) {
-  if (ctx.query?.view === 'planches') return mountCharts(el, ctx);
+  const view = ctx.query?.view || '',
+    need = viewLevel(view);
+  if ((Number(ctx.level) || 1) < need) return lockedCard(el, ctx, need);
+  if (view === 'planches') return mountCharts(el, ctx);
   await loadSourcesIndex
     (); // SOG-0743 : les sources à profil (dépôt en PDF, main, couverture) viennent de l'index généré, lu avant toute lecture du lanceur
   setState({

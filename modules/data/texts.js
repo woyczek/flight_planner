@@ -12,6 +12,17 @@ export const TX = {
   // ce qui est dit à la place d'une date absente ou illisible : « ? », le mot déjà écrit par le registre, les changements et la carte ; dit par UN seul écrivain, state.js `dateWords`
   noDate: ['?', '?', '?', '?'],
   title: meta.title, // SOG-0728 : écrit dans meta.js, que le cadre lit sans ouvrir le module
+  // une vue plus haute que le niveau de l'appareil, ouverte par son adresse (#data) : le module ne la dessine pas (meta.js, LEVELS.views)
+  locked: ['Cette page demande le niveau {l} : changez de niveau dans Réglages.',
+    'This page needs the {l} level: change the level in Settings.',
+    'Diese Seite erfordert die Stufe {l}: Wechseln Sie die Stufe in den Einstellungen.',
+    'Esta página requiere el nivel {l}: cambie de nivel en Ajustes.'
+  ],
+  levelNames: [
+    ['Découverte', 'Discovery', 'Einstieg', 'Descubrimiento'],
+    ['Courant', 'Everyday', 'Alltag', 'Habitual'],
+    ['Complet', 'Full', 'Vollständig', 'Completo']
+  ],
   // en-tête : le cycle AIRAC en vigueur, le suivant, le lanceur
   cycleNow: ['Cycle AIRAC en vigueur', 'AIRAC cycle in force', 'Gültiger AIRAC-Zyklus', 'Ciclo AIRAC vigente'],
   cycleDates: ['du {a} au {b}', 'from {a} to {b}', 'vom {a} bis {b}', 'del {a} al {b}'],

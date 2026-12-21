@@ -18653,10 +18653,10 @@ def l289(c):
 
 @case('L286', "Données: the line « Tracés relus » under « Cartes du poste » (SOG-0889 (b), the ergonomist's words of 10 Dec 2026, four languages): three counts that exclude each other — reviewed, to review again (its VAC changed: the only count "
       "in the warning tint), not yet reviewed —, each written only when it is not zero; « 12 terrains. » when all is up to date; the link « Vérification des cartes » (the door of the author's tool) stuck under the line "
-      "(same paragraph, no margin) when this workstation holds a batch, opening the workbench on the first aerodrome to review when there is one; WITHOUT a batch (`present` false): no line, no sentence and no link at all (the ergonomist, 20 Dec 2026, who withdraws « TOUJOURS, y compris sans lot » of 10 Dec); the why and « Lire les cartes » when the review is newer than the last read of the charts (the count, or « relecture plus récente que… » without it, never "
+      "(same paragraph, no margin) when this workstation holds a batch, opening the workbench on the first aerodrome to review when there is one; WITHOUT a batch (`present` false): no line, no sentence and no link at all (the ergonomist, 21 Dec 2026, who withdraws « TOUJOURS, y compris sans lot » of 10 Dec); the why and « Lire les cartes » when the review is newer than the last read of the charts (the count, or « relecture plus récente que… » without it, never "
       "« récente » alone; never a second « Lire les cartes »); nothing when the launcher cannot say; no path of a menu in the sentence",
       'L', tags=('data',), langs4=True, designs=('standard',), screens=False, night=False,
-      rule="SOG-0889 (b), the ergonomist's « bon » of 10 Dec 2026 on the mock-up v2: « Tracés relus : 9 terrains · 2 à relire, leur VAC a changé · 1 pas encore relu. » ; sans lanceur, aucune ligne ; le lien se colle sous la ligne, sans marge de paragraphe ; 20 déc. 2026 : sans lot sur ce poste, ni ligne ni lien (la page vide que le lien ouvrait ne disait rien d'utile)")
+      rule="SOG-0889 (b), the ergonomist's « bon » of 10 Dec 2026 on the mock-up v2: « Tracés relus : 9 terrains · 2 à relire, leur VAC a changé · 1 pas encore relu. » ; sans lanceur, aucune ligne ; le lien se colle sous la ligne, sans marge de paragraphe ; 21 déc. 2026 : sans lot sur ce poste, ni ligne ni lien (la page vide que le lien ouvrait ne disait rien d'utile)")
 def l286(c):
     lang = c.lang
     _, cur, _, _ = _cycles()
@@ -18707,10 +18707,10 @@ def l286(c):
     st = _charts_open(c, _charts_state(10, 10, 3, cur.isoformat()))
     c.eq((c.count('[data-set-panel=proc] [data-review-text]'), c.count('[data-set-panel=proc] [data-review-link]')), (0, 0), 'the launcher cannot say (no answer): no line « Tracés relus » and no link, the line of the charts is unchanged', what='nothing without counts')
     for name, rv, _link, button in states:
-        link = True      # the door of the author's tool: drawn when the workstation holds a batch (the ergonomist, 20 Dec), on the first aerodrome to review when there is one
+        link = True      # the door of the author's tool: drawn when the workstation holds a batch (the ergonomist, 21 Dec), on the first aerodrome to review when there is one
         st['charts_review'] = rv
         c.js(_CHARTS_REREAD)
-        if not rv['present']:      # no batch on this workstation: the link would open an empty page, so there is neither the line nor the link (the ergonomist, 20 Dec 2026)
+        if not rv['present']:      # no batch on this workstation: the link would open an empty page, so there is neither the line nor the link (the ergonomist, 21 Dec 2026)
             c.until("document.querySelectorAll('[data-set-panel=proc] [data-review-text], [data-set-panel=proc] [data-review-link]').length === 0", timeout=6000, what=f'the state {name}: no line, no link')
             c.eq((c.count('[data-set-panel=proc] [data-review-text]'), c.count('[data-set-panel=proc] [data-review-link]'), c.count('[data-set-panel=proc] [data-charts-line] button')), (0, 0, 0),
                  f'the state « {name} »: no batch on this workstation, so neither the line « Tracés relus » nor its sentence nor the link, and no button of its own', what=f'{name}: nothing')

@@ -2,11 +2,65 @@
 // d'écriture, lanceur, hôtes. Des littéraux et des fonctions PURES : aucun import, aucun accès à window, document, au stockage ni au
 // réseau. module.js l'importe et la ré-exporte (frame/DECISIONS.md, SOG-0728).
 
+/** LA table des niveaux du module (21 déc. 2026, l'ergonome ; frame/lib/entry_level.js la lit pour les ENTRÉES du menu, le module pour ses CHAPITRES avec ctx.level).
+ *  `views` : le niveau de chaque entrée de Maintenance, par vue (« » : Données ; « planches » : Maintenance › Cartes, #data?view=planches).
+ *  `chapters` : le niveau de chaque chapitre que le module dessine ; un chapitre ABSENT de cette table vaut 3 (jamais « montré par défaut »).
+ *  Tout ce qui publie, supprime, déplace ou engage (« Je certifie… ») est à 3 ; « Données » reste à 3 tant que ses chapitres ne sont pas gardés un à un. */
+export const LEVELS = Object.freeze({
+  views: Object.freeze({
+    '': 3,
+    planches: 2
+  }),
+  chapters: Object.freeze({
+    head: 2, // la tête : cycle en vigueur, phrase d'état
+    'head-update-local': 2, // « Seulement la base » : prend et construit, n'envoie rien
+    'head-update-send': 3, // « Tout mettre à jour » : avec l'envoi au dépôt
+    map: 2,
+    todo: 2,
+    packs: 2,
+    'sheet-state': 2,
+    'sheet-update': 2,
+    'sheet-pickup': 2, // « Prendre le fichier téléchargé » : le lecteur borné protège, pas le menu
+    'sheet-cover': 2, // « Ajouter / Retirer ce pays » : la couverture du poste
+    publish: 3,
+    'fold-next': 3,
+    'fold-changes': 3,
+    'fold-unread': 3,
+    'fold-registry': 3,
+    certify: 3,
+    'sets-state': 2,
+    'sets-update': 3,
+    'charts-line': 2, // « Cartes du poste » et « Lire les cartes » : local, interruptible
+    'aircraft-publish': 3,
+    'detail-coverage': 3,
+    'detail-inventory': 3,
+    'detail-journal': 3,
+    purge: 3,
+    'upload-xplane': 3,
+    'planches-view': 2,
+    'planches-ship': 3,
+    'planches-author': 3
+  })
+});
+/** Les chapitres qui publient, suppriment, déplacent ou engagent : jamais sous 3 (le cas K… le tient). */
+export const SENSITIVE = Object.freeze(['head-update-send', 'publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge',
+  'planches-ship', 'planches-author'
+]);
+/** Le niveau d'une vue (la vue absente de la table : 3) ; `view` : « » ou le nom de la vue. */
+export const viewLevel = view => LEVELS.views[String(view ?? '')] ?? 3;
+/** Le niveau d'un chapitre (le chapitre absent de la table : 3). */
+export const chapterLevel = id => LEVELS.chapters[String(id ?? '')] ?? 3;
+/** Le chapitre `id` est-il montré au niveau `level` (un niveau illisible vaut 1) ? */
+export const chapterShown = (level, id) => (Number(level) || 1) >= chapterLevel(id);
+
 export const meta = {
   id: 'data',
   title: ['Données', 'Data', 'Daten', 'Datos'], // en-tête du téléphone (règle 16) ; texts.js (TX.title) le prend ici
   apps: ['pilot'],
-  level: 3,
+  level: Math.min(...Object.values(LEVELS
+    .views
+  )), // le plus bas des niveaux de vue : le module reste monté pour la vue la plus basse (Maintenance › Cartes) ; chaque vue plus haute se garde dans mount()
+  levels: LEVELS,
   // la construction de la base est un travail du lanceur (regen/job) ; regen/verbs : les opérations que ce lanceur connaît ; aucune lecture de data/ par le lanceur
   launcher: {
     // regen/job couvre aussi son annulation regen/job/cancel (cadre, f70eba426) ; sync-status : l'état de data/ avant la
