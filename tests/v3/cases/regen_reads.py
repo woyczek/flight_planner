@@ -2230,8 +2230,6 @@ def k1980(c):
                 fake.PdfReader = Reader
             c.eq(out, 'Lecture PDF impossible : PDF illisible.', 'an unreadable PDF is said by a fixed phrase, nothing of what the library wrote', what='closed reason')
             # the download: bounded BEFORE it is kept
-            import urllib.request
-
             class Big:
                 def __enter__(self):
                     return self
@@ -2241,17 +2239,21 @@ def k1980(c):
 
                 def read(self, n=-1):
                     return b'%PDF' + b'x' * (n - 4 if n > 4 else 0)
-            real_open = urllib.request.urlopen
-            urllib.request.urlopen = lambda *a, **k: Big()
+
+            class Opener:
+                def open(self, req, timeout=None):
+                    return Big()
+            real_net = adb._NET
+            adb._NET = (adb._net()[0], Opener())
             try:
                 try:
-                    adb.HttpClient(cache_path=None, min_delay=0, retries=0).download_file(['https://example.invalid/a.pdf'], os.path.join(td, 'big.pdf'))
+                    adb.HttpClient(cache_path=None, min_delay=0, retries=0).download_file(['https://cfapps.icao.int/a.pdf'], os.path.join(td, 'big.pdf'))
                     out = 'kept'
                 except RuntimeError as exc:
                     out = 'refused' if 'trop grande' in str(exc) else str(exc)
             finally:
-                urllib.request.urlopen = real_open
-            c.eq((out, os.path.exists(os.path.join(td, 'big.pdf'))), ('refused', False), 'a response over the bound is refused before anything is written (no host is contacted: the opener is a stub)', what='download bound')
+                adb._NET = real_net
+            c.eq((out, os.path.exists(os.path.join(td, 'big.pdf'))), ('refused', False), 'a response over the bound is refused before anything is written (no host is contacted: the opener of the door is a stub)', what='download bound')
         finally:
             if keep[0] is None:
                 sys.modules.pop('pypdf', None)
