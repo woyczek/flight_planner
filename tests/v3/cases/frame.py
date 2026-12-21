@@ -22794,3 +22794,26 @@ def k2306(c):
     c.until("document.querySelectorAll('.f-tuto').length === 0", what='Escape closes it')
     c.wait(500)
     c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'Escape marks it done', what='done')
+
+
+@case('K2307', 'Help: « Revoir le tutoriel » reopens the first-start cards without changing anything; the tutorials of the manual are ranged by level, the device\'s open', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist: « Revoir le tutoriel » in the help, « Les cartes du premier démarrage, dans l'ordre. Rien n'est supprimé ni changé. », tutorials ranged by level): the review marks nothing, writes nothing; the groups are the three levels, the device's level open.")
+def k2307(c):
+    review = {'fr': 'Revoir le tutoriel', 'en': 'Watch the tutorial again', 'de': 'Das Tutorial erneut ansehen', 'es': 'Volver a ver el tutorial'}[c.lang]
+    c.open('help', docs=[['device/level.json', {'level': 2}, 'cache']], wait=False)
+    c.until("!!document.querySelector('[data-start] [data-review-tutorial]')", timeout=20000, what='the manual with its start card')
+    c.eq(norm(c.text('[data-review-tutorial]')), review, 'the button is at the top of the start card', what='button')
+    c.eq(c.js("[...document.querySelectorAll('[data-start] [data-level-group]')].map(d => [d.dataset.levelGroup, d.open])"), [['1', False], ['2', True], ['3', False]], 'three groups, the level of the device (Everyday) open', what='groups')
+    before = [c.doc(p) for p in ('device/tutorial.json', 'device/level.json', 'device/identity.json')]
+    c.page.locator('[data-review-tutorial]').click()
+    c.until("!!document.querySelector('.f-tuto[data-tutorial=review] .f-tuto-card h2')", what='the tutorial reopens')
+    c.eq(c.text('[data-skip]') != '', True, 'closing is there', what='close')
+    c.page.locator('[data-next]').click()
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-home]')", timeout=15000, what='the third card')
+    c.page.locator('[data-skip]').click()
+    c.until("document.querySelectorAll('.f-tuto').length === 0", what='closed')
+    c.wait(500)
+    c.eq([c.doc(p) for p in ('device/tutorial.json', 'device/level.json', 'device/identity.json')], before, 'nothing is written, deleted or changed', what='untouched')
+    c.shot('k2307_help_review')

@@ -61,22 +61,23 @@ export const homeHtml = (t, esc, value) => `<div class="f-home" data-home>
   <p class="f-muted" data-home-hint>${esc(t(HOME_TX.hint))}</p>
   <p class="f-muted" data-home-says aria-live="polite"></p></div>`;
 
-/** La phrase « avant » d'un terrain connu, d'après AeroDB.reference.preview (synchrone) ; '' quand AeroDB ne dit rien (le champ ne promet rien). */
+/** La phrase « avant » d'un terrain connu, d'après AeroDB.reference.preview (synchrone ; null pour un terrain inconnu) ; '' quand AeroDB ne dit rien (le champ ne promet rien) :
+ *  pas de nom de pays, ou un pays sans zone au catalogue (`can` faux). */
 function saysFor(t, ref, code, sites) {
   const p = typeof ref?.preview === 'function' ? ref.preview(code) : null;
-  if (!p?.name) return '';
-  const c = t(p.name);
-  if (p.already) return t(HOME_TX.already, {
-    c
-  });
-  if (!p.can) return t(HOME_TX.elsewhere, {
-    c
-  });
-  return t(HOME_TX.willBuild, {
-    c,
-    s: sites?.length ? t(HOME_TX.from, {
+
+  if (!p?.name || !p.can) return '';
+
+  const c = t(p.name),
+    from = sites?.length ? t(HOME_TX.from, {
       s: sites.map(x => x.name).join(', ')
-    }) : ''
+    }) : '';
+
+  return p.already ? t(HOME_TX.already, {
+    c
+  }) : t(HOME_TX.willBuild, {
+    c,
+    s: from
   });
 }
 
@@ -146,15 +147,13 @@ export function mountHome(root, o) {
     el.removeAttribute('aria-invalid');
     last = v;
     await o.save(v);
-    // un terrain connu ajoute son pays aux pays du poste et le construit en fond, sans bouton
-    if (v && typeof ref()?.add === 'function') await Promise.resolve(ref().add(v)).catch(() => null);
-  }
+    // un terrain connu ajoute son pays aux pays du poste et le construit en fond, sans bouton ; sans lanceur sur cet appareil, la phrase dit où cela se fait
+    const r = v && typeof ref()?.add === 'function' ? await Promise.resolve(ref().add(v)).catch(() => null) : null,
+      p = r?.state === 'launcher' ? ref().preview?.(v) : null;
 
-  /** Liste illisible ET pas de base : le champ est éteint avec sa raison, une fois ; la carte se passe (le terrain habituel est facultatif). */
-  const off = ref()?.unreadable?.() === true;
-  if (off) {
-    input().disabled = true;
-    says().textContent = t(HOME_TX.unreadable);
+    if (p?.name && says() && code() === v) says().textContent = t(HOME_TX.elsewhere, {
+      c: t(p.name)
+    });
   }
 
   const on = [
@@ -169,10 +168,19 @@ export function mountHome(root, o) {
     ['pointerdown', ev => F.onPointerDown(ev)],
     ['click', ev => F.onClick(ev)]
   ];
-  if (!off)
-    for (const [n, f] of on) root.addEventListener(n, f);
+  for (const [n, f] of on) root.addEventListener(n, f);
   F.paint();
-  if (!off) say();
+  say();
+
+  // liste illisible ET pas de base (connu une fois la lecture d'AeroDB faite, `reference.ready()`) : le champ est éteint avec sa raison, une fois ; la carte se passe (le terrain
+  // habituel est facultatif)
+  Promise.resolve(ref()?.ready?.()).catch(() => null).then(() => {
+    if (gone || !root.isConnected || ref()?.unreadable?.() !== true) return;
+    for (const [n, f] of on) root.removeEventListener(n, f);
+    input().disabled = true;
+    says().textContent = t(HOME_TX.unreadable);
+  });
+
   return {
     stop() {
       gone = true;

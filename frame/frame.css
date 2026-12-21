@@ -812,6 +812,18 @@ html .f-head button.f-stale:focus-visible {
 .f-tuto-hand>div {
   padding: 0 12px 10px
 }
+/* le manuel : les tutoriels rangés par niveau, celui de l'appareil ouvert */
+.f-tgroup>summary {
+  min-height: var(--sog-touch, 44px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer
+}
+.f-tgroup>summary small {
+  margin-left: auto;
+  color: var(--sog-muted)
+}
 /* le pied reste sous les doigts, même quand la carte défile */
 .f-tuto-foot {
   position: sticky;

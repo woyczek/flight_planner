@@ -79,6 +79,14 @@
       'Sie treten einer Fluggesellschaft bei? Hier beginnen', '¿Se une a una aerolínea? Empiece aquí'
     ],
     start: ['Commencer par…', 'Start with…', 'Beginnen Sie mit…', 'Empiece por…'],
+    // « Revoir le tutoriel » (alpha 7) : les cartes du premier démarrage rouvertes ; rien n'est supprimé ni changé
+    review: ['Revoir le tutoriel', 'Watch the tutorial again', 'Das Tutorial erneut ansehen', 'Volver a ver el tutorial'],
+    reviewHint: ['Les cartes du premier démarrage, dans l’ordre. Rien n’est supprimé ni changé.',
+      'The first-start cards, in order. Nothing is deleted or changed.',
+      'Die Karten des ersten Starts, der Reihe nach. Nichts wird gelöscht oder geändert.',
+      'Las tarjetas del primer inicio, en orden. No se borra ni se cambia nada.'
+    ],
+    yourLevel: ['votre niveau', 'your level', 'Ihre Stufe', 'su nivel'],
     next: ['Tutoriel suivant : {t} →', 'Next tutorial: {t} →', 'Nächstes Tutorial: {t} →', 'Siguiente tutorial: {t} →'],
     // une page de docs/tutorial que l'aide ne peut pas lire : sa cause, et le fichier lisible hors ligne ({f})
     docOffline: [
@@ -107,16 +115,20 @@
   const DOCS = 'docs/tutorial/';
   const TUTORIALS = [{
     id: 'join-airline',
+    level: 2, // le niveau où l'on s'en sert : les tutoriels sont rangés par niveau dans le manuel
     title: ['Rejoindre la compagnie', 'Join the airline', 'Der Fluggesellschaft beitreten', 'Unirse a la aerolínea']
   }, {
     id: 'prepare-flight',
+    level: 1,
     title: ['Préparer un vol', 'Prepare a flight', 'Einen Flug vorbereiten', 'Preparar un vuelo']
   }, {
     id: 'write-report',
+    level: 1,
     title: ['Écrire un compte rendu', 'Write a report', 'Einen Bericht schreiben', 'Escribir un informe']
   }, {
     id: 'update',
     dir: DOCS, // lu sur place : docs/tutorial/update.<langue>.md (build_help.py le vérifie là)
+    level: 3,
     title: ['Mettre à jour la suite', 'Update the suite', 'Die Suite aktualisieren', 'Actualizar la suite']
   }];
   /** Pages de docs/tutorial que #help?t=<id> ouvre sans être dans la liste (build_help.py vérifie leurs fichiers fr et en). */
@@ -387,11 +399,11 @@
 
   /** Liste des tutoriels (liens #help?t=<id>), « (en anglais) » quand la langue de l'appli manque ; fromIndex : les langues
    *  viennent de l'index (chapters.json), aucun tutoriel n'est lu (la carte d'accueil, SOG-0729) ; first : seulement les tutoriels des premiers pas (pas ceux de docs/tutorial, comme « Mettre à jour »). */
-  async function tutorialList(c, fromIndex = false, first = false) {
+  async function tutorialList(c, fromIndex = false, first = false, level = 0) {
     if (c.tutorials === false) return ''; // les tutoriels sont ceux de Pilote : pas dans le manuel d'une autre application
     const idx = (await index(c))?.tutorials,
       known = fromIndex ? idx : null;
-    const items = await Promise.all(TUTORIALS.filter(x => !(first && x.dir)).map(async x => {
+    const items = await Promise.all(TUTORIALS.filter(x => !(first && x.dir) && (!level || x.level === level)).map(async x => {
       // une page de docs/tutorial n'est jamais lue pour être listée : ses langues viennent de l'index, et l'écran dit sa cause s'il ne peut pas la lire
       const langs = known?.[x.id] || (x.dir ? idx?.[x.id] : null),
         lang = langs && tutorialLangs(c).find(k => langs.includes(k)),
@@ -642,10 +654,17 @@
     view.replaceChildren(intro);
     intro.insertAdjacentHTML('afterbegin', `<div class="f-docbar"><p class="f-rm-link">${document.querySelector('meta[name="sog-absent"][content~="roadmap"]') ? '' : `<a href="#roadmap">${esc(c.t(T.roadmap))}<span class="f-rm-more">${esc(c.t(T.roadmapMore))}</span></a>`}</p>${reportBtn(c)}</div>`);
     // « Commencer par… » : les tutoriels, après le titre du manuel
-    const list = await tutorialList(c);
-    if (list)(intro.querySelector('h1 ~ p:not(.f-rm-link)') || intro.querySelector('h1') || intro.firstChild).insertAdjacentHTML(
+    // les tutoriels rangés par niveau (le niveau de l'appareil ouvert), et en tête « Revoir le tutoriel » : les cartes du premier démarrage, sans rien changer
+    const groups = c.tutorials === false ? '' : (await Promise.all([1, 2, 3].map(async n => {
+      const l = await tutorialList(c, false, false, n);
+      return l ? `<details class="f-tgroup" data-level-group="${n}"${n === (c.level?.() || 1) ? ' open' : ''}><summary><b>${esc(c.t(window.FrameLevelBlock.LEVELS[n - 1][0]))}</b>${n === (c.level?.() || 1) ? `<small>${esc(c.t(T.yourLevel))}</small>` : ''}</summary><ul>${l}</ul></details>` : '';
+    }))).join('');
+    if (groups)(intro.querySelector('h1 ~ p:not(.f-rm-link)') || intro.querySelector('h1') || intro.firstChild).insertAdjacentHTML(
       'afterend',
-      `<div class="f-card f-start" data-start><b>${esc(c.t(T.start))}</b><ul>${list}</ul></div>`);
+      `<div class="f-card f-start" data-start><b>${esc(c.t(T.start))}</b>${window.SogTutorial ? `<p data-review><button type="button" data-review-tutorial>${esc(c.t(T.review))}</button> <span class="f-muted">${esc(c.t(T.reviewHint))}</span></p>` : ''}${groups}</div>`);
+    view.querySelector('[data-review-tutorial]')?.addEventListener('click', () => window.SogTutorial.start(c, {
+      review: true
+    }));
     // en tête : « Toute l'aide », puis le sommaire de ce manuel ; le chapitre demandé vient au haut de l'écran plus bas
     intro.insertAdjacentHTML('beforebegin', `<p class="f-help-all"><a href="#help?all=1" data-help-all>${esc(c.t(T.all))}</a></p>${toc}`);
     view.append(...sections);
