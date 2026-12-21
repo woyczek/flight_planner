@@ -739,6 +739,93 @@ html .f-head button.f-stale:focus-visible {
   min-height: 1.2em;
   color: var(--sog-muted)
 }
+/* Le tutoriel du premier démarrage (frame/help/tutorial_start.js) : une carte à la fois, sous les doigts sur un téléphone (feuille du bas), centrée sur un écran large */
+.f-tuto {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--sog-veil);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center
+}
+.f-tuto-card {
+  width: min(480px, 100%);
+  max-height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--sog-surface);
+  box-shadow: var(--sog-shadow);
+  padding: 14px 16px 12px
+}
+@media (min-width: 760px) {
+  .f-tuto {
+    align-items: center
+  }
+  .f-tuto-card {
+    max-height: min(90dvh, 720px);
+    border-radius: var(--sog-radius);
+    padding: 20px 24px 16px
+  }
+}
+.f-tuto-step {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  font-size: var(--sog-size-s);
+  color: var(--sog-muted)
+}
+.f-tuto-step i {
+  width: 20px;
+  height: 4px;
+  background: var(--sog-border)
+}
+.f-tuto-step i[data-on] {
+  background: var(--sog-accent)
+}
+.f-tuto-step span {
+  margin-left: auto
+}
+.f-tuto-card h2 {
+  margin: 0 0 8px
+}
+.f-tuto-lines p {
+  margin: 0 0 6px
+}
+.f-tuto-hand {
+  margin: 8px 0;
+  border: 1px solid var(--sog-border)
+}
+.f-tuto-hand>summary {
+  min-height: var(--sog-touch, 44px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  cursor: pointer
+}
+.f-tuto-hand>summary small {
+  margin-left: auto;
+  color: var(--sog-muted)
+}
+.f-tuto-hand>div {
+  padding: 0 12px 10px
+}
+/* le pied reste sous les doigts, même quand la carte défile */
+.f-tuto-foot {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 4px;
+  margin-bottom: -12px;
+  background: var(--sog-surface)
+}
+.f-tuto-foot>span {
+  flex: 1
+}
 .f-levels {
   display: flex;
   flex-direction: column;

@@ -82,6 +82,20 @@
     return settled;
   }
 
+  /** Le tutoriel est fait (fini ou passé) : `done` est écrit dans device/tutorial.json, et la décision de la page n'attend plus de tutoriel. Une écriture refusée lève. */
+  async function finish(own) {
+    const mark = (await own.get(TUTORIAL)) || {};
+
+    if (!mark.done) await own.put(TUTORIAL, {
+      ...mark,
+      done: new Date().toISOString()
+    });
+
+    settled = Promise.resolve({
+      fresh: false
+    });
+  }
+
   /** Le niveau de l'appareil : celui qu'il a (choisi, ou écrit par la décision), sinon Découverte. `valid` : la fonction du cadre qui garde un niveau de 1 à 3. */
   async function level(own, valid) {
     await settle(own);
@@ -95,6 +109,7 @@
     NEW_LEVEL,
     USED_LEVEL,
     settle,
+    finish,
     level
   });
 })();

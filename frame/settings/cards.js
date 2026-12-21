@@ -70,8 +70,7 @@
         m: shows(n)
       }));
     // la langue de l'écran (SOG-0477) : le choix enregistré sur cet appareil ; « Automatique » = la langue du navigateur ; les noms des langues sont écrits dans leur langue
-    const saved = window.SogSettingsKit.savedLang(),
-      langBlock = `<h3>${esc(t(T.lang))}</h3><select class="f-select" data-lang-select aria-label="${esc(t(T.lang))}">${[['auto', t(T.langAuto), ''], ['fr', 'Français', 'fr'], ['en', 'English', 'en'], ['de', 'Deutsch', 'de'], ['es', 'Español', 'es']].map(([k, n, l]) => `<option value="${k}" data-lang-pick="${k}"${l ? ` lang="${l}"` : ''}${saved === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    const langBlock = `<h3>${esc(t(T.lang))}</h3>${window.FrameLang.select(t, esc, T.lang)}`;
     const sets = c.designs?.() || [];
     let design = '';
     if (sets.length) {

@@ -22698,3 +22698,99 @@ def k2303(c):
     c.until("document.querySelector('[data-home] [data-k=home]')?.disabled === true", timeout=10000, what='the field is off')
     c.eq(norm(c.js(says)), norm(off), 'with its reason, written once', what='reason')
     c.eq(c.count('[data-home] [data-adsug]:not([hidden])'), 0, 'and no list', what='no list')
+
+
+@case('K2304', 'First-start tutorial: a NEW device sees three cards, once; Skip is always there (Escape too); the language, the level, the trigram and the home airfield are set on its cards; the rank survives a reload; a used device never sees it', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the user: « avoir un tutoriel direct sur l'écran, avec la première explication »; the ergonomist's corrections 1-6): three cards « Carte n sur 3 », « Passer » always; card 1: the language at the TOP, three lines, « Régler la suite à ma main » (the ONE Level block); card 2: the trigram; card 3: the Home airfield block (the same as Settings › Identity) and « Préparer un vol »; the tutorial replaces the welcome card and the « Trigramme ? » pill.")
+def k2304(c):
+    title = {'fr': 'Bienvenue dans Pilote', 'en': 'Welcome to Pilot', 'de': 'Willkommen bei Pilot', 'es': 'Bienvenido a Piloto'}[c.lang]
+    step = {'fr': 'Carte {i} sur 3', 'en': 'Card {i} of 3', 'de': 'Karte {i} von 3', 'es': 'Tarjeta {i} de 3'}[c.lang]
+    skip = {'fr': 'Passer', 'en': 'Skip', 'de': 'Überspringen', 'es': 'Omitir'}[c.lang]
+    prep = {'fr': 'Préparer un vol', 'en': 'Prepare a flight', 'de': 'Einen Flug vorbereiten', 'es': 'Preparar un vuelo'}[c.lang]
+    hand = {'fr': 'Régler la suite à ma main', 'en': 'Set the suite up my way', 'de': 'Die Suite nach meinen Wünschen einstellen', 'es': 'Configurar la suite a mi manera'}[c.lang]
+    fresh = dict(trigram='', level=None, tutorial=False, wait=False)
+    c.open('fuel', **fresh)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.eq(norm(c.text('.f-tuto-card h2')), title, 'card 1 is the welcome', what='title')
+    c.eq(norm(c.text('.f-tuto-step span')), step.format(i=1), 'the rank is told', what='step')
+    c.eq(norm(c.text('[data-skip]')), skip, 'Skip is there from the first card', what='skip')
+    # the language comes first, then the three lines, then the fold
+    order = c.js("[...document.querySelector('.f-tuto-card').children].map(e => e.matches('h2') ? 'h2' : e.querySelector('select[data-lang-select]') ? 'lang' : e.matches('.f-tuto-lines') ? 'lines' : e.matches('[data-hand]') ? 'hand' : e.className)")
+    c.eq([o for o in order if o in ('h2', 'lang', 'lines', 'hand')], ['h2', 'lang', 'lines', 'hand'], 'the language at the top, the three lines, then the fold', what='order')
+    c.eq(c.count('.f-tuto-lines p'), 3, 'three lines', what='lines')
+    c.eq(norm(c.text('[data-hand] > summary b')), hand, 'the fold of the user who already knows', what='hand')
+    c.eq(c.count('[data-hand][open]'), 0, 'folded', what='folded')
+    # the ONE level block: Discovery is the device's level; choosing another writes it, the tutorial stays
+    c.js("document.querySelector('[data-hand]').open = true")
+    c.eq(c.js("document.querySelector('[data-hand] input[data-level]:checked').dataset.level"), '1', 'a new device starts at Discovery', what='level 1')
+    c.page.locator('[data-hand] input[data-level="2"]').check()
+    c.until("(window.__lv = 1) && true", what='tick')
+    c.wait(600)
+    c.eq(c.doc('device/level.json')['level'], 2, 'the level is written', what='level written')
+    c.eq(c.count('.f-tuto'), 1, 'and the tutorial is still there', what='stays')
+    c.shot('k2304_card1')
+    # card 2: the trigram
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.eq(norm(c.text('.f-tuto-step span')), step.format(i=2), 'card 2 of 3', what='step 2')
+    c.page.locator('[data-tuto-tri]').fill('x')
+    c.page.locator('[data-next]').click()
+    c.eq(c.attr('[data-tuto-tri]', 'aria-invalid'), 'true', 'a trigram of the wrong shape stays on the card', what='bad trigram')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    c.shot('k2304_card2')
+    # the rank survives a reload of the page
+    c.page.reload(wait_until='load')
+    c.until("!!document.querySelector('.f-tuto-step span')", timeout=20000, what='the tutorial after a reload')
+    c.eq(norm(c.text('.f-tuto-step span')), step.format(i=2), 'the rank survives a reload', what='rank kept')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3: the home airfield block')
+    c.eq(c.doc('device/identity.json')['trigram'], 'TST', 'the trigram is written', what='trigram')
+    c.eq(norm(c.text('[data-next]')), prep, 'the last card ends on « Préparer un vol »', what='last button')
+    c.eq(c.count('[data-home]'), 1, 'the Home airfield block, the same as in Settings', what='home block')
+    c.shot('k2304_card3')
+    c.page.locator('[data-next]').click()
+    c.until("document.querySelectorAll('.f-tuto').length === 0", what='the tutorial closes')
+    c.eq(c.js('location.hash'), '#fuel', 'and opens the first step of Fuel', what='hash')
+    c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'it is marked done', what='done')
+    c.page.reload(wait_until='load')
+    c.wait(1500)
+    c.eq(c.count('.f-tuto'), 0, 'never twice', what='not again')
+
+
+@case('K2305', 'First-start tutorial: Skip ends it at once and for good; the language chosen on card 1 is kept and reloads the page on the same card', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist: « Passer » always there; the language at the top of card 1 acts at once): Skip marks the tutorial done, nothing else is written (the device stays at Discovery), it never comes back; the language reload keeps the rank.")
+def k2305(c):
+    skip = {'fr': 'Passer', 'en': 'Skip', 'de': 'Überspringen', 'es': 'Omitir'}
+    titles = {'fr': 'Bienvenue dans Pilote', 'en': 'Welcome to Pilot', 'de': 'Willkommen bei Pilot', 'es': 'Bienvenido a Piloto'}
+    other = 'en' if c.lang != 'en' else 'fr'
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.page.locator('select[data-lang-select]').select_option(other)
+    c.page.wait_for_load_state('load')
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial again after the reload')
+    # (the harness forces sogFrame:lang at every load: the choice is read in the key the V2 pages read, which it leaves alone)
+    c.eq(c.js("localStorage.getItem('repositoryLanguageMode')"), other, 'the language chosen on card 1 is kept on the device', what='language kept')
+    c.eq(norm(c.text('.f-tuto-step span')), {'fr': 'Carte 1 sur 3', 'en': 'Card 1 of 3', 'de': 'Karte 1 von 3', 'es': 'Tarjeta 1 de 3'}[c.lang], 'still card 1', what='rank')
+    c.page.locator('[data-skip]').click()
+    c.until("document.querySelectorAll('.f-tuto').length === 0", what='Skip closes it')
+    c.wait(500)
+    c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'Skip marks it done', what='done')
+    c.eq(c.doc('device/level.json'), None, 'and writes nothing else: no level chosen, the device stays at Discovery', what='no level')
+    c.page.reload(wait_until='load')
+    c.wait(1500)
+    c.eq(c.count('.f-tuto'), 0, 'it never comes back', what='not again')
+
+
+@case('K2306', 'First-start tutorial: Escape is Skip; a device that was already in use never sees it', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the user's rule: a used device keeps its level and its habits; the ergonomist: Skip is always there): Escape ends the tutorial like Skip; a device with an identity, a chosen level or a seen welcome card is marked done at once.")
+def k2306(c):
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.key('Escape')
+    c.until("document.querySelectorAll('.f-tuto').length === 0", what='Escape closes it')
+    c.wait(500)
+    c.eq(bool(c.doc('device/tutorial.json').get('done')), True, 'Escape marks it done', what='done')

@@ -86,7 +86,6 @@
     ],
     // langue de l'écran (SOG-0477)
     lang: ['Langue', 'Language', 'Sprache', 'Idioma'],
-    langAuto: ['Automatique', 'Automatic', 'Automatisch', 'Automático'],
     // niveau d'usage
     level: ['Niveau', 'Level', 'Stufe', 'Nivel'],
     levelHint: ['Ce que l’appli vous montre ; un module caché reste joignable par son adresse.',

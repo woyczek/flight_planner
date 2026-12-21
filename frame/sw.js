@@ -42,7 +42,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'settings/launcher.js',
     'settings/where.js',
     'settings/access.js', 'settings/diagnostic.js', 'settings/space.js', 'settings/jobs.js', 'lib/jobs_view.js', 'lib/jobs_pill.js',
-    'lib/sync_kind.js', 'lib/level_block.js', 'lib/first_start.js', 'lib/cycle_line.js', 'lib/entry_level.js',
+    'lib/sync_kind.js', 'lib/lang_pref.js', 'lib/level_block.js', 'lib/first_start.js', 'lib/cycle_line.js', 'lib/entry_level.js',
     'settings/admin.js',
     'settings/groups.js', 'settings/cards.js',
     'settings/actions.js',
@@ -54,6 +54,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/geo.js', 'lib/mag_course.js', 'lib/launcher.js', 'lib/busy.js', 'lib/theme.js', 'lib/trail.js', 'lib/text.js', 'lib/fold.js',
     'lib/typed_lines.js',
     'lib/live_cadence.js',
+    'help/tutorial_start.js',
     'help/help.js', 'help/roadmap.js', 'help/roadmap.json', 'help/recette.js', 'help/recette.json', 'help/signaler.js',
     // l'aide (manuel, tutoriels) : seulement dans la langue de l'appli, demandée par la page (message « precache ») ;
     // les autres langues et les captures des tutoriels sont gardées à leur première lecture

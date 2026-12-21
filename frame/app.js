@@ -2074,6 +2074,9 @@
     // niveau choisi sur l'appareil (pour Pilote), jamais sous le plancher de l'application (Maintenance : Complet)
     deviceLevel = await window.FrameFirstStart.level(own, levelFrom); // neuf : Découverte, déjà passé : son niveau (lib/first_start.js)
     level = Math.max(deviceLevel, APP.level || 1);
+    // un appareil neuf voit le tutoriel une fois (la décision est celle de first_start.js, déjà prise ci-dessus)
+    window.FrameFirstStart.settle(own).then(s => s.fresh && APP.welcome !== false && need('help').then(() => window.SogTutorial?.start(
+      helpCtx())));
     applyDesign(await own.get('device/design.json'));
     liveGps = (await own.get('device/live.json'))?.gps === true;
     liveTrail = trailFrom(await own.get(TRAIL_DOC));
@@ -3744,7 +3747,7 @@
     'signaler'
   ].filter(id => !away(id)); // les écrans du cadre qui défilent comme une page (la recette : SOG-0167 ; Signaler : SOG-0316)
   const LAZY = {
-    help: ['lib/markdown.js?v=0', 'help/help.js?v=0'],
+    help: ['lib/markdown.js?v=0', 'help/help.js?v=0', 'help/tutorial_start.js?v=0'],
     roadmap: ['help/roadmap.js?v=0'],
     recette: ['help/recette.js?v=0'],
     signaler: ['help/signaler.js?v=0'],
@@ -5393,6 +5396,12 @@
     firstStepsCard: () => current?.id === 'fuel' ? aerodb?.baseAbsent?.().then(x => !!x, () => false) : Promise.resolve(false),
     design: () => design, // SOG-0924 : la carte d'accueil propose l'affichage (densité) une fois
     saveDesign,
+    // le tutoriel du premier démarrage (frame/help/tutorial_start.js) : relire l'appareil après une écriture, recharger la page (la langue), le niveau, l'identité, la base
+    reload: loadDevice,
+    reloadApp,
+    level: () => level,
+    identity: () => identity,
+    aerodb: () => aerodb,
     // « Toute l'aide » : le manuel de chaque application que l'appareil ouvre (son niveau), à son adresse
     apps: () => Object.values(APPS).filter(p => p === APP || (p.level || 1) <= deviceLevel).map(p => ({
       id: p.id,
