@@ -489,6 +489,64 @@ def k2351(c):
          ['ead', 'bad-field', None, 'unknown-field'], 'the refusal says the field and its reason; `ead: false` is not refused; a key outside the list is `unknown-field`', what='explain')
 
 
+@case('K2355', '`base/hosts { zones, personal?, ead? }` says, for each zone, the sites that « Mettre à jour » would contact — a READ (no network, nothing written, no library opened): the sources of `base/fetch` (a licence source only when declared), the EAD host only with `ead` true, an account declared and a source of the zone that takes the EAD first; the tables are `net_hosts`\'s (every download source has a site)',
+      'K', static=True, tags=('ead-update',),
+      rule='the ergonomist (21 Dec 2026, through the relay): the page says WHICH sites an update contacts before it does (« ce que vous allez contacter »), from the launcher, never from a copy; Sécurisation: a read, closed arguments, no network')
+def k2355(c):
+    _tools()
+    import socket
+    import regen_jobs
+    failed = [] if ('base', 'hosts') in regen_jobs.REGISTRY else regen_jobs.load_verbs()
+    c.ok(failed == [] and ('base', 'hosts') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verbs')
+    fn, check = regen_jobs.REGISTRY[('base', 'hosts')]
+    c.ok(('base', 'hosts') in regen_jobs.READ_ONLY and ('base', 'hosts') in regen_jobs.PARALLEL, 'a read: it goes beside a job that writes, like base/status', 'read only and parallel')
+    import net_hosts
+    from regen import base_sources
+    import aero_cycles
+    held = lambda s: 'fetch' not in (aero_cycles.PROFILES.get(s) or {}).get('intake', ['fetch'])      # a profile that is only a deposit (NAV Portugal: a zip, an ISO or a folder taken by hand) contacts no site
+    missing = [s for s, v in base_sources.SOURCES.items() if v['kind'] == 'download' and not held(s) and not net_hosts.BASE_SOURCES.get(s) and not (aero_cycles.PROFILES.get(s) or {}).get('host')]
+    c.eq(missing, [], 'every download source of base/fetch that goes to the network has a site, in `net_hosts.BASE_SOURCES` or as the host of its publisher profile (a source without one would be contacted unsaid)', what='every source has a site')
+
+    class Lib:
+        made = 0
+
+        def __call__(self, *a, **k):
+            Lib.made += 1
+            raise AssertionError('the library must not be opened')
+
+    def tree(top):
+        return sorted(str(p.relative_to(top)) for p in Path(top).rglob('*'))
+
+    def ask(args, td, secrets=True):
+        data, folder = env(td, secrets=secrets)
+        before = tree(td)
+        with patch.object(socket.socket, 'connect', side_effect=AssertionError('no network')), patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}):
+            out = fn(None, check(args), {'data': data, 'secrets': folder if secrets else None, 'ead_library': Lib()})
+        return out, before == tree(td)
+    zones = ['fr', 'cz', 'us', 'nat', 'es', 'is', 'lv']
+    rows = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        out, same = ask({'zones': zones}, td)
+        rows['default'] = ({z: v for z, v in out['zones'].items() if z in ('fr', 'cz', 'es', 'is', 'lv')}, out['hosts'], same)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        out, same = ask({'zones': zones, 'ead': False, 'personal': ['enaire', 'avians', 'lgs']}, td)
+        rows['personal'] = ({z: v for z, v in out['zones'].items() if z in ('cz', 'es', 'is', 'lv')}, out['hosts'], same)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        out, same = ask({'zones': ['cz']}, td, secrets=False)
+        rows['no account'] = (out['zones'], out['hosts'], same)
+    openaip, sia, ead = 's3.openaip.net', 'www.sia.aviation-civile.gouv.fr', 'www.ead.eurocontrol.int'
+    c.eq(rows['default'][0], {'fr': {'hosts': [openaip, sia], 'ead': False}, 'cz': {'hosts': [openaip, ead], 'ead': True}, 'es': {'hosts': [openaip], 'ead': False}, 'is': {'hosts': [openaip], 'ead': False}, 'lv': {'hosts': [openaip], 'ead': False}},
+         'by default (an account declared): France says the SIA site and openAIP; a zone that takes the EAD first says the EAD host; a licence source (ENAIRE, Avians, LGS) is not said while it is not declared', what='default')
+    c.eq(rows['personal'][0], {'cz': {'hosts': [openaip], 'ead': False}, 'es': {'hosts': ['aip.enaire.es', openaip], 'ead': False}, 'is': {'hosts': ['eaip.avians.is', 'eaip.isavia.is', openaip], 'ead': False}, 'lv': {'hosts': ['ais.lgs.lv', openaip], 'ead': False}},
+         '`ead: false`: no EAD host (account declared or not); a licence source declared in `personal` says its publisher sites, from its profile', what='ead false and personal')
+    c.eq([rows['no account'][0], ead in rows['default'][1], ead in rows['personal'][1], rows['no account'][1]], [{'cz': {'hosts': [openaip], 'ead': False}}, True, False, [openaip]], 'without an account declared the EAD host is not said, whatever `ead`; the union lists each host once, sorted', what='no account and union')
+    c.eq([rows['default'][2], rows['personal'][2], rows['no account'][2], Lib.made], [True, True, True, 0], 'nothing is written (the folder tree is the same), no library is opened, no socket connects', what='a read')
+    c.eq([check(a) is None for a in ({}, {'zones': []}, {'zones': ['zz']}, {'zones': ['cz'], 'ead': 'x'}, {'zones': ['cz'], 'fetch': True}, {'zones': ['cz'], 'personal': 'x'}, 'cz')], [True] * 7, 'closed arguments: zones (known, 1 to 60), personal, ead (a boolean) and nothing else — `fetch` is not a field here', what='check')
+    from regen import base_state
+    why = base_state.explain('hosts')
+    c.eq([why({'zones': ['cz'], 'ead': 'x'}).get('field'), why({'zones': ['cz'], 'fetch': True}).get('reason'), why({'zones': ['cz'], 'ead': False})], ['ead', 'unknown-field', None], 'the refusal names the field and its reason', what='explain')
+
+
 @case('K1052', 'EAD update (8): whatever the attempt of a source does — even an exception that is no refusal (the disk) — the attempt of the cycle is consumed (the stamp is written in a `finally`): the source is not tried again by the next update; the sub-phase stops and the rest is not tried',
       'K', static=True, tags=('ead-update',),
       rule='SOG-0772 (Sécurisation, remark (a), 1 Dec 2026): « dans ead_run.run, seule Refused est estampillée par source : une autre exception de install arrête la sous-phase SANS estampille, et la source serait retentée à la mise à jour suivante ; l\'estampille dans un finally »')

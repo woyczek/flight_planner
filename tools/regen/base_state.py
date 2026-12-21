@@ -526,8 +526,49 @@ def update(job, args, ctx):
 
 
 
+# ----------------------------------------------------------------------------------------------------------------------- base/hosts
+def check_hosts(a):
+    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], ead?: booléen (vrai par défaut) } et rien d'autre : les mêmes que « base/update » (sans `fetch`)."""
+    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'ead'} or not isinstance(a.get('ead', True), bool) or 'zones' not in a:
+        return None
+    c = check_status({k: a[k] for k in ('zones', 'personal') if k in a})
+    return None if c is None else {**c, 'ead': a.get('ead', True)}
+
+
+def _source_hosts(source, tables):
+    """Les sites d'une source qui se télécharge : sa ligne de `net_hosts.BASE_SOURCES` et, quand c'est un éditeur (un profil), le site (`host`, `hosts`) de son profil ; rien d'écrit ici."""
+    p = aero_cycles.PROFILES.get(source) or {}
+    return {*tables.get(source, ()), *[h for h in (p.get('host'), *p.get('hosts', [])) if h]}
+
+
+def hosts(job, args, ctx):
+    """Verbe base/hosts (LECTURE : aucun accès réseau, rien n'est écrit) : pour chaque zone, les sites que « Mettre à jour » contacterait, d'après les MÊMES règles que `base/fetch` (`sources_of`,
+    une source à licence seulement si elle est dans `personal`) et la sous-phase EAD (seulement avec `ead` vrai, un accès EAD déclaré et une source de la zone qui prend l'EAD en premier) —
+    `{ ok, zones: { <zone>: { hosts: [triés], ead: booléen } }, hosts: [union triée] }`. Les tables viennent de `net_hosts` (jamais recopiées ici)."""
+    import urllib.parse
+    import net_hosts
+    import proc_ead
+    from aip import ead_run, sources
+    S = _ns(('base', 'fetch'))
+    configured = bool(args.get('ead', True)) and bool(ctx.get('secrets')) and regen_jobs.ead_configured(ctx['secrets'])
+    profiles = sources.load() if configured else {}
+    ead_host = urllib.parse.urlsplit(proc_ead.HOST).hostname
+    personal = set(args.get('personal', []))
+    out = {}
+    for z in args['zones']:
+        found = set()
+        for s in S.sources_of(z):
+            if S.SOURCES[s]['kind'] == 'download' and (not S.SOURCES[s]['personal'] or s in personal):
+                found |= _source_hosts(s, net_hosts.BASE_SOURCES)
+        take = bool(ead_run.candidates(profiles, {z}))
+        if take:
+            found.add(ead_host)
+        out[z] = {'hosts': sorted(found), 'ead': take}
+    return {'ok': True, 'zones': out, 'hosts': sorted({h for v in out.values() for h in v['hosts']})}
+
+
 # ----------------------------------------------------------------------------------------------------------------------- la raison d'un refus d'arguments (400), dans ses mots (SOG-0144)
-ALLOWED = {'build': {'zones', 'personal'}, 'status': {'zones', 'personal'}, 'update': {'zones', 'personal', 'fetch', 'ead'}, 'fetch': {'zones', 'personal'}, 'purge': {'zones', 'what', 'dry'}, 'pickup': {'zones', 'dry', 'zips', 'personal', 'build'}}
+ALLOWED = {'build': {'zones', 'personal'}, 'status': {'zones', 'personal'}, 'update': {'zones', 'personal', 'fetch', 'ead'}, 'hosts': {'zones', 'personal', 'ead'}, 'fetch': {'zones', 'personal'}, 'purge': {'zones', 'what', 'dry'}, 'pickup': {'zones', 'dry', 'zips', 'personal', 'build'}}
 
 
 def explain(verb):
@@ -559,7 +600,7 @@ def explain(verb):
                     return {'reason': 'duplicate-zone', 'zone': z, 'message': f'zone given twice: {z}'}
                 seen.add(z)
         personal = a.get('personal', [])
-        if verb in ('build', 'status', 'update', 'fetch', 'pickup'):
+        if verb in ('build', 'status', 'update', 'fetch', 'pickup', 'hosts'):
             personal = personal or []
             if not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL:
                 return {'reason': 'bad-source', 'message': f'personal: a list of {aero_cycles.MAX_PERSONAL} sources at most'}
@@ -569,7 +610,7 @@ def explain(verb):
                     return {'reason': 'bad-source', 'source': str(p)[:20], 'message': f'source not admitted: {str(p)[:20]}'}
         if verb == 'update' and not isinstance(a.get('fetch', True), bool):
             return {'reason': 'bad-field', 'field': 'fetch', 'message': 'fetch: true or false'}
-        if verb == 'update' and not isinstance(a.get('ead', True), bool):
+        if verb in ('update', 'hosts') and not isinstance(a.get('ead', True), bool):
             return {'reason': 'bad-field', 'field': 'ead', 'message': 'ead: true or false'}
         if verb in ('purge', 'pickup') and not isinstance(a.get('dry', True), bool):
             return {'reason': 'bad-field', 'field': 'dry', 'message': 'dry: true or false'}
@@ -580,4 +621,4 @@ def explain(verb):
 
 
 EXPLAIN = {('base', v): explain(v) for v in ALLOWED}
-VERBS = {('base', 'status'): (status, check_status), ('base', 'update'): (update, check_update)}
+VERBS = {('base', 'status'): (status, check_status), ('base', 'update'): (update, check_update), ('base', 'hosts'): (hosts, check_hosts)}
