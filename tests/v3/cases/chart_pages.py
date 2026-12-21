@@ -12547,11 +12547,11 @@ def k2207(c):
         opening = lambda: K.add(str(data), reader, auto, again=sha, forgive=False)  # noqa: E731
         K._save(str(data), [rel], {})
         K._WANT.add(rel)
-        opening()
-        c.eq((len(asked), pages(), K.fails(str(data))), (1, [(1, None), (2, None)], {sha: 1}), 'the automatic reader failed once: the pages say nothing yet (one more try), the failure is counted with `unreadable`', what='first')
-        opening()
-        c.eq((len(asked), pages(), K.fails(str(data)), K.fail_reasons(str(data))), (2, [(1, 'unreadable'), (2, 'unreadable')], {sha: K.STRIKES}, {sha: 'unreadable'}),
-             'the second failure is the last: every page says `unreadable` (red before: no cause, the chart read again at every opening)', what='strikes')
+        first = opening()
+        c.eq((len(asked), pages(), K.fails(str(data)), 'unreadPages' in first), (1, [(1, None), (2, None)], {sha: 1}, False), 'the automatic reader failed once: the pages say nothing yet (one more try), the failure is counted with `unreadable`', what='first')
+        last = opening()
+        c.eq((len(asked), pages(), K.fails(str(data)), K.fail_reasons(str(data)), last.get('unreadPages')), (2, [(1, 'unreadable'), (2, 'unreadable')], {sha: K.STRIKES}, {sha: 'unreadable'}, 2),
+             'the second failure is the last: every page says `unreadable` and the job publishes how many (`unreadPages`, the pages of a chart read: 2); red before: no cause, the chart read again at every opening', what='strikes')
         for _ in range(3):
             c.eq(opening(), {'ok': True, 'added': 0, 'failed': 0}, 'a PDF at STRIKES is never read again by an opening: no reading, nothing added', what='stop')
         c.eq((len(asked), K.unread(str(data), day)), (2, []), 'the opened chart is not offered to the next pass of the clicks either', what='not offered')

@@ -598,7 +598,8 @@ def add(data, reader, auto, cancelled=None, now=None, iac=None, again=None, forg
                 opened, said = _doc(data)
                 if opened is not None:
                     _save(data, opened, dict(list({**said, **{s: marked(tool, reason) for s in noted}}.items())[-MAX_FAILS:]))
-    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': reason} if failed else {}), **({'aside': note['aside']} if note['aside'] else {})}      # `aside`: the files put aside by this job (closed names), said once by the frame
+    pages = sum(done[s]['pages'] for s in final if s in done and type(done[s].get('pages')) is int)      # the pages of a chart READ whose automatic reading failed STRIKES times: counted by the job, never by a subtraction (the end sentence of the job says them: « 2 pages non lues »)
+    return {'ok': True, 'added': len(done), 'failed': len(failed), **({'reason': reason} if failed else {}), **({'unreadPages': pages} if pages else {}), **({'aside': note['aside']} if note['aside'] else {})}      # `aside`: the files put aside by this job (closed names), said once by the frame
 
 
 def strike_auto(data, tool, dead, healthy):

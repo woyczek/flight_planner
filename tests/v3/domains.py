@@ -487,6 +487,7 @@ RULES = [
     ('frame/aerodb/chart_candidates.js', ['K2183'], 'The same itinerary read on the VAC and on the VACH is served once: the twin of the VACH (no hand, no runway, same extent under the bound of the recall) is not served'),
     ('frame/aerodb/chart_state.js', ['K2189'], 'approachSummary takes the list of chartOnly the caller has just read: one question to the charts per display'),
     ('frame/lib/pdf_cause.js', ['K2209'], 'REASON[`source-unreadable`]: the word of a reading that fails because a charts folder cannot be listed, four languages, no path'),
+    ('tools/chart_keep.py', ['K2207'], 'The result of the kept reading carries `unreadPages`, the pages written `unreadable` by the job (absent when none)'),
     ('tools/chart_keep.py', ['K2209'], 'A folder of the charts that cannot be listed fails the reading with the closed word `source-unreadable` (no chart accused, no path)'),
     ('tools/chart_keep.py', ['K2207'], 'A PDF the native reader read and the automatic reader failed on is tried STRIKES times, then every page says `unreadable` (pages file, queue, page and screen words together); a reading too long or a missing library blames no chart'),
     ('tools/chart_keep.py', ['K2206'], 'A failed reading carries a closed reason written WITH the failure (first step that blocked, default `unreadable`), kept on the disk; an old failure with no reason is read once more; a reading too long, a vanished original, a pass that did not reach the PDF are no failure'),
