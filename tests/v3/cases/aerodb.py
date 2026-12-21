@@ -6468,6 +6468,16 @@ def _norad_scene(td):
 def k1977(c):
     import os
     import tempfile
+    import datetime as _dt
+    import types
+    from route_engine import results_cache as _RC
+
+    class _Day(_dt.datetime):      # the clock of the results cache, frozen on the day of the departure (the case must not depend on the day it is played)
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 9, 11, 0, tzinfo=tz)
+    _real = _RC.dt
+    _RC.dt = types.SimpleNamespace(**{**{k: getattr(_dt, k) for k in dir(_dt) if not k.startswith('__')}, 'datetime': _Day})
     req = {'dep': 'LFPO', 'arr': 'EIDW', 'route': 'LFPO SITET KEPAD EIDW', 'fl': 90, 'date': '2026-11-09T12:00', 'enable_fra': False}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         RJ, data, ctx, add_rad = _norad_scene(td)
@@ -6493,6 +6503,7 @@ def k1977(c):
         c.eq((r3['noRad'], r3['cache']['hit']), (True, True), 'the RAD gone again: the result without control is the kept one, never the checked one', what='gone')
         src = (ROOT / 'tools' / 'regen' / 'route.py').read_text(encoding='utf-8')
         c.eq(src.count("'no-rad'"), 0, 'the reason `no-rad` is gone from the jobs of route.py (no refusal for want of a RAD book)', what='no refusal')
+    _RC.dt = _real
 
 
 @case('K1978', 'Route computation without a RAD book (SOG-0954): `route/levels` calculates every level without the RAD control (`noRad: true`, a key of its own, the levels kept one by one are those of the same state), `route/compute { action: parity }` answers (it never depended on the RAD)',
@@ -10167,8 +10178,8 @@ def k186(c):
     c.eq((r['expired']['present'], r['expired']['expired'], r['expired']['count'], r['expired']['current'], r['expired']['validUntil']), (True, True, 2, 0, '2026-11-10T19:00:00.000Z'), 'two days later: the routes are expired, 0 valid, until when they were', what='expired')
     c.eq((r['valid']['expired'], r['valid']['current'], r['valid']['from']), (False, 2, '2026-11-10T11:30:00.000Z'), 'inside their validity: not expired, both valid now', what='valid')
     c.eq((r['validEnsure'], r['callsAfterValid']), (False, 0), 'valid routes: natEnsure asks nothing', what='no call')
-    c.eq((r['ensure'], len(r['calls']), r['calls'][0]), ({'refreshed': True, 'ok': True, 'expired': False, 'count': 1, 'validUntil': '2026-11-12T19:00:00.000Z', 'second': False}, 1, '{"set":"base","verb":"update","auto":true,"args":{"zones":["nat"],"personal":[],"fetch":true}}'),
-         'expired: ONE job (two simultaneous calls share it), base/update on the nat zone (without force: `auto: true`, it cedes to a gesture, SOG-0841 lot 2, K1481), then the new routes are read', what='refresh')
+    c.eq((r['ensure'], len(r['calls']), r['calls'][0]), ({'refreshed': True, 'ok': True, 'expired': False, 'count': 1, 'validUntil': '2026-11-12T19:00:00.000Z', 'second': False}, 1, '{"set":"base","verb":"update","auto":true,"why":"screen-open","args":{"zones":["nat"],"personal":[],"fetch":true}}'),
+         'expired: ONE job (two simultaneous calls share it), base/update on the nat zone (without force: `auto: true` and its cause `why: screen-open`, it cedes to a gesture, SOG-0841 lot 2, K1481), then the new routes are read', what='refresh')
     c.eq((r['paired'], r['pairedCalls']), (False, 0), 'a paired workstation (not the launcher\'s own): nothing is asked', what='paired')
     c.eq(r['fail'], {'first': [True, False], 'second': False, 'third': True, 'calls': 2}, 'a failure is said (ok false); no new try within 5 minutes; after that, one more', what='failure')
     c.eq(r['busy'], {'refreshed': False, 'busy': True, 'running': {'set': 'base', 'verb': 'build'}, 'expired': True}, 'a busy launcher (409): not swallowed, not a failure: `busy` and `running` say which operation runs (the « operation in progress » card)', what='busy')
