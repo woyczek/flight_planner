@@ -797,8 +797,18 @@
     const est = await navigator.storage?.estimate?.().catch(() => null);
     if (dl) dl.innerHTML = `<dt>${esc(t(T.zones))}</dt><dd>${esc(zones)}</dd><dt>${esc(t(T.storage))}</dt><dd>${esc(est ? t(T.storageState, { u: bytes(est.usage, t, c.lang), q: bytes(est.quota, t, c.lang) }) : t(T.unknown))}</dd>`;
     const none = view.querySelector('[data-nobase]');
-    if (none) a?.baseAbsent?.().then(x => {
-      if (x) none.innerHTML =
+    // le bloc complet d'AeroDB (21 déc. 2026, l'ergonome) : `baseAbsent({ home })`, `home` = le terrain habituel de l'Identité ('' sans) ; sans terrain, le geste est « Indiquer mon terrain habituel »,
+    // avec un terrain « Mettre à jour ma base » (AeroDBBaseAbsent.paint dessine l'état « périmée » ou « à mettre à jour ») ; la phrase est la même qu'ailleurs
+    if (none) a?.baseAbsent?.({
+      home: typeof c.identity?.()?.home === 'string' ? c.identity().home : ''
+    }).then(x => {
+      if (x && (x.state === 'stale' || x.canUpdate) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(none, x, {
+        tt: t,
+        esc,
+        api: a.api || a,
+        launcher: c.launcher
+      });
+      else if (x) none.innerHTML =
         `<p class="f-warn">${esc(t(x.text))}</p>${x.action ? `<p data-build><a class="f-btn" href="${esc(t(x.action.href))}"${x.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(t(x.action.label))}</a></p>` : ''}<p class="f-muted">${esc(t(T.noBases))}</p>`;
     }).catch(() => {});
     paintZones(env);

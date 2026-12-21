@@ -385,7 +385,7 @@ RULES = [
     ('frame/lib/jobs_view.js', ['K1753', 'K2079', 'K2131', 'K2132', 'K2210', 'A607', 'A143'], 'the revalidated list of the jobs of the launcher: the pill, the end notes, the questions that stay silent'),
     ('frame/lib/*.js', FRAME_ALL + ['L'], 'frame library (dom.js and time.js are used by the Données module)'),
     ('frame/design/**', ['A', 'H', 'I', 'B2', 'B9'], 'designs and chrome (button look)'),
-    ('frame/settings/**', ['A8', 'A12', 'A19', 'A20', 'D5', 'I'], 'settings screen, its Status block and the keys of the device; aerodb warning on maps'),
+    ('frame/settings/**', ['A8', 'A12', 'A19', 'A20', 'D5', 'K2309', 'I'], 'settings screen, its Status block and the keys of the device; aerodb warning on maps'),
     ('frame/store/**', ['A12', 'A15', 'A19', 'A30', 'A33', 'I'], 'data layer: settings, access states, keys of the device'),
     ('frame/aerodb/**', ['A12', 'A20', 'D5', 'K', 'I'], 'settings screen; aerodb warning on maps; the aerodb benches; the Sources screen'),
     ('tests/v3/cases/aerodb.py', ['K'], 'the aerodb cases'),

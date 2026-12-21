@@ -22811,3 +22811,37 @@ def k2308(c):
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Identity card with the Home airfield field')
     c.wait(500)
     c.eq(c.js("document.activeElement?.dataset?.k"), 'home', 'the focus is on the Home airfield field', what='focus')
+
+
+@case('K2309', 'Settings: the « no base » block of the data card is the complete block of AeroDB: it is asked `baseAbsent({ home })` with the home airfield of the Identity (\'\' without), and a base to update is drawn by AeroDB (`AeroDBBaseAbsent.paint`), not by the Settings', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist: the block of AeroDB has its complete form `baseAbsent({ home })`; without a home airfield it offers « Indiquer mon terrain habituel », with one « Mettre à jour ma base »; Settings passes to that form with home = ctx.identity().home; the sentence is the same everywhere): the frame gives home, AeroDB decides.")
+def k2309(c):
+    status = {'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), lambda route: route.fulfill(status=200 if route.request.url.split('?')[0].endswith('/__setup/status') else 404, content_type='application/json',
+                                                                         body=json.dumps(status if route.request.url.split('?')[0].endswith('/__setup/status') else {})))
+    stub = """state => { window.__ba = []; window.AeroDBBaseAbsent = { paint: (box, a, o) => { box.dataset.painted = a.state + ':' + (typeof o.tt) + ':' + (typeof o.esc) } };
+      SogFrame.aerodb.baseAbsent = o => { window.__ba.push(o); return Promise.resolve(state === 'stale' ? { state: 'stale', canUpdate: true, text: ['T', 'T', 'T', 'T'], action: null } : { text: ['Aucune base', 'No base', 'Keine Basis', 'Sin base'], action: null }) } }"""
+    again = "document.querySelector('[data-card=\"identity\"] [data-act=\"identity\"]').click()"
+    # an identity with a home airfield: AeroDB is given it
+    c.open('settings', trigram='', docs=LEVEL3 + [['device/identity.json', {'trigram': 'ABC', 'home': 'LFRS'}, 'cache']], wait=False)
+    c.until("!!document.querySelector('[data-card=\"offline\"] [data-nobase]')", timeout=15000, what='the data card with its no-base box')
+    c.page.evaluate(f"({stub})('absent')")
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    c.js(again)
+    c.until("window.__ba.length >= 1", timeout=10000, what='AeroDB is asked for its block again')
+    c.eq(c.js("window.__ba.at(-1)"), {'home': 'LFRS'}, 'it is given the home airfield of the Identity', what='home given')
+    # a base to update: AeroDB draws it
+    c.page.evaluate(f"({stub})('stale')")
+    c.js(again)
+    c.until("document.querySelector('[data-nobase]')?.dataset.painted", timeout=10000, what='the base to update is drawn by AeroDB')
+    c.eq(c.js("document.querySelector('[data-nobase]').dataset.painted"), 'stale:function:function', 'with the translation and the escape of the frame', what='painted')
+    # no home airfield: an empty string, never undefined
+    c.open('settings', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('[data-card=\"offline\"] [data-nobase]')", timeout=15000, what='the data card again')
+    c.page.evaluate(f"({stub})('absent')")
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    c.js(again)
+    c.until("window.__ba.length >= 1", timeout=10000, what='AeroDB is asked again')
+    c.eq(c.js("window.__ba.at(-1)"), {'home': ''}, 'without a home airfield: an empty string', what='home empty')
