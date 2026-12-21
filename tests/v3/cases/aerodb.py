@@ -5351,7 +5351,8 @@ def k2265(c):
     }""")
     c.ok('type:C172:Cessna 172 Skyhawk (C172)' in r['bare'], r['bare'], 'type:C172:Cessna 172 Skyhawk (C172) among the rows: no base, C172 is proposed as a type, with its SHIPPED name (K2294)', what='bare')
     c.ok(len(r['prefix']) >= 2 and all(x.startswith('type:A32') for x in r['prefix'][:2]), r['prefix'], 'rows, the first two of the kind type:A32…: a prefix completes the shipped codes', what='prefix')
-    c.ok(len([x for x in r['known'] if x.startswith('type:C172:')]) == 1 and not any('Skyhawk' in x for x in r['known']), r['known'], 'one row for C172, never the shipped name: a type of the base keeps its name and is proposed once', what='known')
+    kinds = [x for x in r['known'] if x.startswith('type:')]   # the rows of kind `type` only: the example sheet shipped with the suite (demo_sheets.json) is one more row, of kind `sheet`, and has the word Skyhawk in its name
+    c.ok(len([x for x in kinds if x.startswith('type:C172:')]) == 1 and not any('Skyhawk' in x for x in kinds), r['known'], 'one row of kind type for C172, never the shipped name: a type of the base keeps its name and is proposed once', what='known')
     c.eq(r['other'], [], 'a code that is not shipped finds NOTHING: no free code any more (the ergonomist, 21 Dec: a code that does not exist is not kept; the field of Fuel carries « create the sheet »)', what='other')
 
 
