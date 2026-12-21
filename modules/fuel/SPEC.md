@@ -313,7 +313,9 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   fiche pour ce calcul », read by « Auto » (the fields the performance model refuses without, `FuelModel.perfGaps`) and by the quote (the cruise TAS and fuel flow).
   **The missing base comes first** (the ergonomist, 15 Dec 2026, lot B; F447): while `AeroDB.baseAbsent()` answers (`no_base.js`, kept in
   `S.noBase`), `missing` says `base` and `say` says nothing; the card at the top speaks alone: no « Aucune fiche » under the level decision,
-  no result bar. With a base, the sheet is the cause again (F443). The Sheets tab stays.
+  no result bar. With a base, the sheet is the cause again (F443). The Sheets tab stays. A base built from the card (AeroDB's job ends,
+  `aerodb:basestate` on window): Fuel reads `baseAbsent({ home })` again (`no_base.js` `watch`) and lets go of `S.noBase` without leaving the
+  screen; the card keeps what AeroDB wrote in it (the ergonomist, 21 Dec 2026; K2249).
   Under its button, the card carries the line « Vous rejoignez une compagnie ? Commencez ici » of the welcome card (the ergonomist, 15 Dec 2026:
   it is on the validated mock-up): text and gesture are the help's (`ctx.help.joinLink`, a promise that loads the help), laid as they are,
   once, in both states (online; launcher without a base). K1743.

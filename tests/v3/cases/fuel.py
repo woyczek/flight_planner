@@ -17507,3 +17507,29 @@ def k2100(c):
     c.eq(bad, [], 'no « pas » for a stage, no « tape » (red before: « cinq pas », « une tape sur lui »…)', what='old words')
     c.eq(['cinq étapes' in text, 'une étape à la fois' in text, 'roulage + délestage + contingence' in text], [True, True, True],
          'the words of the screen: « cinq étapes », « une étape à la fois », « roulage + délestage + contingence »', what='new words')
+
+
+@case('K2249', 'A base built from the card of Fuel, without leaving the screen: at the end of the job (AeroDB\'s `aerodb:basestate`, state ok), '
+      'Fuel reads the state of the base again and lets go of « no base »: the result bar and its gesture come back, and a departure typed then finds its name', 'F',
+      tags=('fuel',), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 21 Dec 2026 (AeroDB's lot C, a new station, a successful build from the card of Fuel): Fuel kept « no base » until the next entry, a false state; "
+           "on `aerodb:basestate` passed to ok, Fuel reads `baseAbsent({ home })` again and lets go of S.noBase; the words of the card are AeroDB's")
+def k2249(c):
+    # the answer of AeroDB.baseAbsent(), invented, switched by window.__absent (aerodb loads base_absent.js only when the function is not there)
+    c.context.add_init_script("""(() => { window.__absent = true; window.AeroDBBaseAbsent = async () => window.__absent ? {
+      text: ['Inventé : pas de base.', 'Invented: no base.', 'Erfunden: keine Basis.', 'Inventado: sin base.'], action: null } : null })()""")
+    # the base the job built, already in the store: only AeroDB's answer (invented) still says « no base » until the end of the job
+    c.open('fuel', aero=True, airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.settle()
+    c.until("!!document.querySelector('[data-module=fuel] [data-nobase] .f-card')", timeout=15000, what='the card at the top says there is no base')
+    c.wait(500)
+    bar = "() => { const b = document.querySelector('[data-module=fuel] [data-block=\"result\"]'); return !!b && !!(b.offsetWidth || b.offsetHeight) }"
+    c.eq(c.js(bar), False, 'no base: the result bar is not drawn (F447)', what='bar before')
+    # the job ends without error: AeroDB answers « a base exists » and announces it on window, the screen stays
+    c.js("() => { window.__absent = false; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }")
+    c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] a[data-nosheet-go]')", timeout=8000,
+            what='the bar « Aucune fiche… » and its gesture come back without leaving the screen (red before: « no base » kept until the next entry)')
+    c.eq([c.js(bar), c.js("() => location.hash.split('?')[0]")], [True, '#fuel'], 'the bar is drawn, on the same screen', what='bar after')
+    c.page.fill(f'{FUEL} input[data-k="dep"]', 'LFMT')
+    c.until(f"(document.querySelector('{FUEL} [data-adline=dep]')?.textContent || '').toLowerCase().includes('lfmt test')", timeout=8000, what='the departure typed finds its name in the base')
+    c.check_errors()

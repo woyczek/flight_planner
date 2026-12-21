@@ -3310,3 +3310,11 @@ network as parameter, the sentence turned so no elision is needed (« sur la pag
 stay as they are. The touched texts are in four languages. The manual gains « Déposer sur IVAO ou VATSIM » (`#fuel-networks`): it had
 no sentence on the two buttons, so none to remove. The real proof is the user's gesture after the push: no session opens VATSIM's page.
 - **21 Dec 2026 — module.js at its I65 ceiling: the names and locks of the mission's points in `mission_names.js`** (the rule of 20 Dec: a named block moved, nothing compacted; before the lot « périmé » of 24 Dec). No change of behaviour: placeName, missionNames, namesOf, locksOf, markLocks leave module.js unchanged, exported; keepLocks, which writes the route field, stays. meta.js files (I26).
+
+## A base built from the card: Fuel lets go of « no base » on the spot (21 Dec 2026)
+
+The ergonomist, on AeroDB's lot C (a new station, a successful build from the card of Fuel): Fuel kept `S.noBase` until the next entry,
+a false state — the result bar stayed hidden over a base that existed. AeroDB announces the end of a job started from the block
+(`aerodb:basestate` on window, `detail.state` ok / stale / absent, 44836dd77a); `no_base.js` `watch` reads `baseAbsent({ home })` again
+on it and gives the answer to Fuel, which sets `S.noBase` from it and refreshes. The card is not redrawn: it keeps AeroDB's « à jour »
+sentence. Case K2249 (red before: the bar never came back on the same screen).

@@ -3073,6 +3073,8 @@ function renderPlanBody() {
     <div class="f-card" data-block="fms"><h2>${esc(tt(TX.fmsTitle))}</h2><p class="f-muted">${esc(tt(TX.fmsHint))}</p><div class="f-row">${[['xp11', TX.fmsXp11], ['xp10', TX.fmsXp10], ['pln', TX.fmsPln]].map(([k, t]) => `<button type="button" data-do="fms" data-fms="${k}" disabled>${esc(tt(t))}</button>`).join('')}</div></div>`, true)}
   <div class="f-bar fu-result" data-block="result"><div class="fu-inst" data-inst hidden></div><div data-res aria-live="polite"></div></div>`;
   import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc)).then(a => a && S && (S.noBase = true, refresh())); // S nul : quitté
+  // la base construite depuis le bloc : relue à la fin du travail (watch), « pas de base » lâché sans quitter l'écran (K2249)
+  import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh()))));
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
     e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {

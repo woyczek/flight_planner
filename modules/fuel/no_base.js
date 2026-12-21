@@ -4,11 +4,16 @@
 // l'état « périmée », et « absente » avec un terrain connu, sont dessinés par `AeroDBBaseAbsent.paint` (mise à jour, avancement, arrêt, sources à la main) ; les autres, par la phrase et le geste.
 // Sous le bouton d'un état SANS base, la ligne « Vous rejoignez une compagnie ? Commencez ici » de la carte d'accueil (l'ergonome, 15 déc. 2026, lot B : elle est sur la maquette validée) :
 // texte et geste de l'aide (ctx.help.joinLink, rendus tout de suite ou une fois l'aide chargée), posés tels quels, une fois ; jamais sous une base périmée.
-export function card(ctx, body, tt, esc) {
+/** La réponse d'AeroDB pour ce poste : baseAbsent({ home }), home = le terrain habituel de l'Identité ('' sans). */
+function ask(ctx) {
   const id = typeof ctx.identity === 'function' ? ctx.identity() : ctx.identity;
   return Promise.resolve(ctx.aerodb?.baseAbsent?.({
     home: typeof id?.home === 'string' ? id.home : ''
-  })).then(a => {
+  }));
+}
+
+export function card(ctx, body, tt, esc) {
+  return ask(ctx).then(a => {
     const box = a && body?.querySelector('[data-nobase]');
     if (box) {
       const f = box.querySelector('.f-card') || box.appendChild(Object.assign(document.createElement('div'), {
@@ -27,4 +32,13 @@ export function card(ctx, body, tt, esc) {
     }
     return a && a.state !== 'stale' ? a : null;
   }).catch(() => null);
+}
+
+/** Le travail lancé depuis le bloc est fini (`aerodb:basestate` d'AeroDB, sur window : 'ok', 'stale' ou 'absent') : la base est relue
+ *  (baseAbsent({ home }), comme card, sans redessiner le bloc : il garde ce qu'AeroDB y a écrit) et `onState(réponse ou null)` la rend à
+ *  Carburant, qui lâche « pas de base » sans quitter l'écran (l'ergonome, 21 déc. 2026). Rend la fonction qui retire l'écouteur. */
+export function watch(ctx, onState) {
+  const h = () => ask(ctx).then(a => onState(a && a.state !== 'stale' ? a : null), () => {});
+  window.addEventListener('aerodb:basestate', h);
+  return () => window.removeEventListener('aerodb:basestate', h);
 }
