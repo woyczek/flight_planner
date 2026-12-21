@@ -23,7 +23,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 6
+READING = 7
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
@@ -52,6 +52,8 @@ def _layout(profile):
         raise Refusal('bad-values', 'unknown block separator grammar')
     if box.get('bandSeparator', 'space') not in ('space', 'slash'):
         raise Refusal('bad-values', 'unknown vertical separator grammar')
+    if box.get('distanceUnit','cell-nm') not in ('cell-nm','rnav-header-nm') or box.get('distanceUnit')=='rnav-header-nm' and box.get('routeLayout')!='grouped-annex':
+        raise Refusal('bad-values','closed distance-unit proof required')
     if box.get('routeLayout') == 'grouped-annex' and (box.get('headingRow') != 1 or box.get('inline') is not False or box.get('trueTracks') is not False or box.get('directionMode') != 'series-by-direction' or box.get('directionLabels') != ['F','B'] or box.get('directionColumns') != [4,5]):
         raise Refusal('bad-values', 'grouped physical columns differ')
     return box
@@ -70,7 +72,7 @@ def _direction(box):
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR of the profile, no-amendment when the date or the amendment is unreadable or of another year."""
     style = (profile.get('layout') or {}).get('coverStyle', 'full-year')
-    if style == 'scoped-short':
+    if style in ('scoped-short','dated-amendment'):
         from aip.scoped_annex import identify as scoped_identity
         return scoped_identity(members, profile)
     if style == 'full-year-parts':
@@ -165,8 +167,9 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
         from aip.scoped_annex import HEADING, point as scoped_point, cells as scoped_cells, MAX_NOTES, MAX_CONTEXT, MAX_SEGMENTS as SCOPED_SEGMENTS, header as scoped_header
     # A bare route name alone never decides the physical leg columns.
     has_rnav_header = False
+    distance_header=None;distance_header_count=0
     if budget is not None:
-        for header_row in table['rows']:
+        for header_index,header_row in enumerate(table['rows']):
             if header_row['deleted']:
                 continue
             header_values = cells(header_row)
@@ -174,6 +177,15 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
                     _ROW.search(header_row['attrs'].get('class') or '')[1] == str(box['headingRow']) and
                     header_values and ((HEADING if grouped else _HEADING).fullmatch(header_values[0]) or _BARE.fullmatch(header_values[0]))):
                 break
+            if grouped and box.get('distanceUnit')=='rnav-header-nm':
+                hv=[''.join(x.upper().split()) for x in header_values]
+                if (header_row['attrs'].get('class')=='Table-row-type-3' and hv and (hv[0] in ('{RNPTYPE}','(RNAV/RNPTYPE)') or len(hv)>2 and hv[2].startswith(('DIST','GREATCIRCLEDIST')))):
+                    distance_header_count+=1
+                    spans=[c['attrs'].get('rowspan','1') for c in header_row['cells']]
+                    following=table['rows'][header_index+1] if header_index+1<len(table['rows']) else None
+                    subhead=(following is not None and not following['deleted'] and following['attrs'].get('class')=='Table-row-type-3' and [''.join(v.split()) for v in cells(following)]==['↓↑','↓','↑'] and all(c['attrs'].get('rowspan','1')=='1' and c['attrs'].get('colspan','1')=='1' for c in following['cells']))
+                    shape=(len(header_row['cells'])==6 and (spans==['1']*6 or spans==['2','1','2','2','1','2'] and subhead) and all(c['attrs'].get('colspan','1')==str(span) for c,span in zip(header_row['cells'],(2,1,1,1,2,1))))
+                    distance_header={'rowIndex':header_index,'column':2,'text':header_values[2]} if distance_header_count==1 and shape and _grouped_rnav_header(header_row) else None
             has_rnav_header = has_rnav_header or _rnav_header(header_row) or grouped and _grouped_rnav_header(header_row)
     for row_index, row in enumerate(table['rows']):
         if row['deleted']:
@@ -181,6 +193,9 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
         v = scoped_cells(row) if grouped else cells(row)
         kind = _ROW.search(row['attrs'].get('class') or '')
         kind = int(kind[1]) if kind else None
+        if distance_header is not None and row_index>distance_header['rowIndex'] and kind==3:
+            hv=[''.join(x.upper().split()) for x in v]
+            if hv and (hv[0] in ('{RNPTYPE}','(RNAV/RNPTYPE)') or len(hv)>2 and hv[2].startswith(('DIST','GREATCIRCLEDIST'))):distance_header=None
         heading = (HEADING if grouped else _HEADING).fullmatch(v[0]) if v else None
         bare = _BARE.fullmatch(v[0]) if budget is not None and v else None
         if kind == box['headingRow'] and (heading or bare) and (not grouped or len(v) == 2):
@@ -225,13 +240,15 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
                 unread.append({'route': route, 'reason': 'unpaired-leg-row'})
                 prev = None
             pending = _metric_leg(row, v) if box.get('routeLayout') == 'metric-nine' else _conventional_leg(row, v, grouped=grouped) if conventional else _leg(v, box, direction)
+            column_distance=bool(grouped and not conventional and distance_header is not None and re.fullmatch(r'[0-9]{1,4}(?:[.][0-9]{1,2})?',v[2])) if len(v)>2 else False
             if grouped and not pending.get('unread'):
-                if not re.fullmatch(r'[0-9]{1,4}(?:[.][0-9]{1,2})? NM',v[2]):
+                if not column_distance and not re.fullmatch(r'[0-9]{1,4}(?:[.][0-9]{1,2})? NM',v[2]):
                     pending = {'unread':'grouped-distance-unit'}
                 elif not conventional and (len(v) != 7 or any(c['attrs'].get('rowspan','1') != '1' or c['attrs'].get('colspan','1') != ('2' if i == 0 else '1') for i,c in enumerate(row['cells']))):
                     pending = {'unread':'grouped-cell-shape'}
             if grouped and not pending.get('unread'):
                 pending['groupedSource'] = {'memberIndex': location[0] if location else None, 'tableIndex': location[1] if location else None, 'rowIndex': row_index, 'verticalBand': v[4 if conventional else 3], 'magneticTrack': v[1], 'routeHeading': route_title, 'routeAvailability': usage, 'tableRemarks': list(route_notes), 'verticalReference': 'unread'}
+                if column_distance:pending['groupedSource']['distanceUnit']={'unit':'NM','basis':'same-table-header','header':dict(distance_header),'rawDistance':v[2]}
                 pending['incomplete'].append('other-published-constraints')
         elif grouped and not route and len(v) == 1 and v[0].startswith('Route Remarks:'):
             if len(route_notes) >= MAX_NOTES or sum(map(len,route_notes)) + len(v[0]) > MAX_CONTEXT:

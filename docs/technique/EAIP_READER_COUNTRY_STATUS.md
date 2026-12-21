@@ -1,5 +1,28 @@
 # Reader completion ledger by country
 
+## Latest AWY extension: Malaysia, shared Annex reader
+
+Malaysia AWY/points moves to **1-I (author-readable, integration pending)**:
+542 points and 263 distinct directed segments on 101 joined route labels from
+the retained 3 November 2026 issue. All retained segments have readable limits
+and published direction. This is not national completeness: 194 unread events,
+217 unjoined events and three conflicting points remain explicit.
+
+[Original-byte replay, tests and gates](EAIP_MALAYSIA_REUSE.md). The reader is the
+same annex_package family, with closed dated-issue and header-unit settings; no
+country parser copy. Thirty-five old result/refusal comparisons are identical.
+Normal intake, country case binding and the generic audit remain open; the
+candidate is outside live sources. No active base or generated catalogue change.
+
+The companion LFRN source-title fix restores all four RWY28 SID and preserves
+the five RWY10 SID. [SID evidence](LFRN_SID_GROUPING.md). Continue inexpensive AWY
+reuse before SID/STAR/APP; LFSB stays technical debt. Macedonian originals are
+retained for layout qualification; SMATSA's current entry requires authentication,
+which is not bypassed. Retain sources under data/local and re-read origin/v3 SPEC
+before each writing iteration; invented tests, no noreg/browser/install/push,
+final rebase and final-only commits.
+
+
 ## LFRN SID grouping correction
 
 The shared source PDF adapter now proves and collapses exact overprinted titles.

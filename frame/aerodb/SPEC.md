@@ -4744,3 +4744,46 @@ its absence names the existing installer. No OCR, guessed glyph metrics, country
 or filename switch, cache of old parsed results or source edition from the clock
 is introduced. The producing French reader's source stamp is proc_sia.READER
 (version 3), defined once and incremented because grouping changes a result.
+
+
+### Dated Annex issues and explicit RNAV header units
+
+The shared annex_package family has an explicit coverStyle=dated-amendment for
+an AIP cover with one full effective date and a short-year AIP AMDT number. Up
+to eight occurrences of the SAME amendment are admitted; disagreement, missing
+identity or mixed years refuse. GEN 0.1 must have the exact issue date. Each
+other supplied member has one valid ISO effective/revision date no later than
+the issue, and the same complete-head DC.coverage/DC.publisher identity. This
+admits unchanged older document revisions within an explicitly supplied issue;
+it does not certify publication currency from a URL or the host clock. The
+original scoped-short branch retains its previous all-member date equality.
+
+This mode requires the supplied GEN 2.1 scope in layout.datumArea and its exact
+published WGS84 statement, under the GEN section. The statement's subject is
+'The published geographical coordinates', with a bounded optional numbered
+paragraph prefix and explicit FIR area; differing/unknown datum declarations
+refuse. No datum is inferred from coordinates or country. Scope/date metadata
+and source text limits remain those of scoped_annex; no new unbounded capture.
+
+For grouped-annex tables only, distanceUnit=rnav-header-nm may admit a bare
+numeric distance in an RNAV row when its SAME table has one unambiguous exact
+six-cell header BEFORE the first route: {RNP Type}, Initial Track MAG, Great
+Circle Dist (NM), Upper limit Lower limit, FL series, Controlling unit {Airspace
+class} Remarks. The raw header cells have colspans [2,1,1,1,2,1]; rowspans are
+all 1, or [2,1,2,2,1,2] with the immediate ordinary three-cell arrow subheader
+[down/up,down,up]. Unknown or duplicate/conflicting/late headers do not qualify.
+A later header in that family invalidates the proof for the rest of that table.
+The setting never supplies a unit to a conventional row, a KM cell, a malformed
+number or an interrupted point/leg sequence. Default cell-nm behaviour is kept.
+
+Each admitted bare distance retains groupedSource.distanceUnit {unit:'NM',
+basis:'same-table-header',header:{rowIndex,column,text},rawDistance}; column is
+the zero-based raw HTML CELL ordinal (2), not an expanded grid coordinate. Its
+member/table/row identity is the existing groupedSource location. The own printed
+distance and both valid endpoints must still agree within 2 percent or .25 NM.
+No alternate route, missing point, unit, true course, operational availability
+or aircraft permission is inferred. Other constraints remain raw/incomplete.
+All existing independent bounds and unread/conflict counters still apply. The
+single family epoch is annex_package.READING=7; old declarations retain their
+facts and refusals. Country declarations and their tests remain separate; no
+active country registration or normal intake is implied by author qualification.

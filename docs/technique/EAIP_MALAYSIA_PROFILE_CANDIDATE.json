@@ -1,0 +1,60 @@
+{
+  "id": "caam",
+  "zone": "my",
+  "country": "Malaysia",
+  "publisher": "Civil Aviation Authority of Malaysia",
+  "reader": "annex_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "caam_my_enr_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "html/WM-cover-en-MS.html",
+    "gen": "html/eAIP/WM-GEN-0.1-en-MS.html",
+    "datum": "html/eAIP/WM-GEN-2.1-en-MS.html",
+    "points": "html/eAIP/WM-ENR-4.4-en-MS.html",
+    "routes": [
+      "html/eAIP/WM-ENR-3.1-en-MS.html",
+      "html/eAIP/WM-ENR-3.3-en-MS.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.3"
+    ],
+    "bounds": [
+      -15,
+      25,
+      85,
+      140
+    ],
+    "headingRow": 1,
+    "inline": false,
+    "trueTracks": false,
+    "directionMode": "series-by-direction",
+    "directionLabels": [
+      "F",
+      "B"
+    ],
+    "directionColumns": [
+      4,
+      5
+    ],
+    "coverStyle": "dated-amendment",
+    "routeLayout": "grouped-annex",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "datumArea": "Kuala Lumpur FIR and Kota Kinabalu FIR",
+    "distanceUnit": "rnav-header-nm"
+  }
+}
