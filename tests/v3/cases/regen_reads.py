@@ -5909,6 +5909,17 @@ def k2216(c):
     c.eq(all('tools/find_python.sh' in (ROOT / f).read_text(encoding='utf-8') for f in ('lancer.sh', 'installer_bibliotheques.sh')), True, 'macOS and Linux: both scripts read the same search (tools/find_python.sh)', what='unix search')
 
 
+@case('K2358', 'AircraftDB/aircraft_types.txt holds only codes that exist (the user, 21 Dec 2026: « un code inexistant est écarté, sauf création volontaire »): B48F (SimBrief\'s own code for the 747-8, the real one is B748), BE6G (BE60), CONS (CONI), CRJ5 (CRJ7), E13L (SimBrief\'s own, the real one is E35L), E19L (E190) and EVAL (EV97, EVOT) are not in it, their real codes are, and no code is listed twice',
+      'K', static=True, tags=('data',),
+      rule='the user (21 Dec 2026): the types the suite proposes are real ICAO designators; the internal codes of SimBrief and the simulator are not proposed')
+def k2358(c):
+    lines = [ln.strip() for ln in (c.root / 'AircraftDB' / 'aircraft_types.txt').read_text(encoding='utf-8').splitlines()]
+    codes = [ln for ln in lines if ln and not ln.startswith('#')]
+    c.eq(sorted({k for k in ('B48F', 'BE6G', 'CONS', 'CRJ5', 'E13L', 'E19L', 'EVAL') if k in codes}), [], 'the codes that do not exist are not listed', what='absent')
+    c.eq(sorted({k for k in ('B748', 'BE60', 'CONI', 'CRJ7', 'E190', 'E35L', 'EV97', 'EVOT') if k not in codes}), [], 'their real codes are listed', what='real')
+    c.eq(sorted({k for k in codes if codes.count(k) > 1}), [], 'no code is listed twice', what='duplicates')
+
+
 @case('K2357', 'The static files of the charts (`data/local/charts/…`) and of the VAC sheets (`data/local/vac/…`) are never served: the launcher refuses them (`hidden()` on the path as written AND on the real path), whatever the way the path is spelled (case, dots, `..`, `//`, `%2e`), and a paired device of the local network or of the relay reaches the static server only through that refusal; a file outside `data/local/` is still served',
       'K', static=True, tags=('launcher', 'security'),
       rule='Sécurisation (21 Dec 2026, the second way to the charts: the static files): no chart route is open to the local network or to the relay, and no static path of the charts is either; the closed list of the hidden folders is hidden()')
