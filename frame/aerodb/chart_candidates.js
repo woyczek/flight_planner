@@ -11,7 +11,7 @@
       k)),
     point = p => Array.isArray(p) && p.length === 2 && p.every(n => Number.isFinite(n) && Math.abs(n) <= FAR),
     // maps.16 : ce que le lecteur de ce poste a LU d'un tracé (tools/aero_chart_local.py check_meta : mêmes listes fermées) ; une valeur hors liste refuse TOUTE la réponse
-    META_KEYS = ['runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'closed', 'altitudeFt', 'heightFt'],
+    META_KEYS = ['runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'aircraftBasis', 'closed', 'altitudeFt', 'heightFt'],
     META_RUNWAY = /^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
     META_FEET = 60000,
     sorted = (v, allowed, most) => Array.isArray(v) && v.length <= most && v.every(x => allowed.includes(x)) && v.every((x, i) => i ===
@@ -19,7 +19,8 @@
     widthOk = w => typeof w === 'number' && Number.isFinite(w) && w > 0 && w <=
     20, // la largeur du trait des tracés du lecteur, en points PDF, servie avec les tracés (une seule source : le lecteur)
     feet = n => n === null || Number.isInteger(n) && n >= 0 && n <= META_FEET,
-    metaOk = m => keys(m, META_KEYS) && Array.isArray(m.runways) && m.runways.length <= 8 && m.runways.every((r, i) => typeof r ===
+    metaOk = m => (keys(m, META_KEYS) && ['trace', 'heading', 'none'].includes(m.aircraftBasis) || keys(m, META_KEYS.filter(k => k !==
+      'aircraftBasis'))) && Array.isArray(m.runways) && m.runways.length <= 8 && m.runways.every((r, i) => typeof r ===
       'string' && META_RUNWAY.test(r) && (i === 0 || m.runways[i - 1] < r)) &&
     sorted(m.hands, ['MD', 'MG'], 2) && ['departure', 'arrival', 'mixed', 'unknown'].includes(m.phase) && sorted(m.aircraftTypes, ['all',
       'glider', 'helicopter', 'powered-aircraft'
@@ -32,6 +33,7 @@
       phase: m.phase,
       aircraftTypes: [...m.aircraftTypes],
       aircraftScope: m.aircraftScope,
+      aircraftBasis: m.aircraftBasis ?? 'none',
       closed: m.closed,
       altitudeFt: m.altitudeFt,
       heightFt: m.heightFt
@@ -343,6 +345,8 @@
     phase: a.phase !== 'unknown' ? a.phase : b.phase,
     aircraftTypes: union(a.aircraftTypes, b.aircraftTypes),
     aircraftScope: a.aircraftScope === 'explicit' || b.aircraftScope === 'explicit' ? 'explicit' : 'default-all',
+    aircraftBasis: a.aircraftBasis === 'trace' && b.aircraftBasis === 'trace' ? 'trace' : ['trace', 'heading'].includes(a
+      .aircraftBasis) && ['trace', 'heading'].includes(b.aircraftBasis) ? 'heading' : 'none',
     closed: a.closed === true || b.closed === true ? true : a.closed === null && b.closed === null ? null : false,
     altitudeFt: a.altitudeFt ?? b.altitudeFt,
     heightFt: a.heightFt ?? b.heightFt
@@ -432,7 +436,7 @@
   // Établie sur un terrain ; la contre-épreuve se fait sur un second. (La page garde ses 5 % : un tracé de la page ne déborde pas de sa carte.)
   const planReach = g => Math.min(Math.abs(g.box[2] - g.box[0]), Math.abs(g.box[3] - g.box[1]));
 
-  /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]], + ce que le lecteur a lu (maps.16) : hand (UNE seule, sinon null), runways, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
+  /** SOG-0957 : les tracés TROUVÉS par le lecteur sur les pages d'une VAC d'un terrain, pour la Carte : { state: 'ok', traces: [{ id, page, sha256, segments: [[[lon, lat]]], + ce que le lecteur a lu (maps.16) : hand (UNE seule, sinon null), runways, phase, aircraftTypes, aircraftScope, aircraftBasis, closed, altitudeFt, heightFt }] } | { state: 'none' | 'absent' | 'busy' | 'unavailable' | 'paired' | 'no-launcher' | 'refused' }.
    *  Seules les pages COURANTES d'une VAC (VAC ou VACH) AVEC un calage en vigueur sont demandées (8 au plus) : sans calage, rien n'est servi ; un tracé qui sort de la terre, ou de plus de 5 % de la boîte du calage, est jeté entier. Ni genre, ni main, ni avion : le lecteur ne les donne pas. `api.chartPages(icao)` : les pages de l'index. */
   async function found(job, api, icao) {
     if (typeof job === 'string') return {

@@ -153,7 +153,7 @@ def _legend_metadata(metadata,key,legend_types):
     if len(choices)==1:
         types=list(next(iter(choices)))
         if metadata['aircraftScope']=='explicit' and metadata['aircraftTypes']!=types:metadata['unread'].append('aircraft-category-conflict')
-        else:metadata.update(aircraftTypes=types,aircraftScope='explicit')
+        else:metadata.update(aircraftTypes=types,aircraftScope='explicit',aircraftBasis='trace')
         metadata['aircraftEvidence'].append({'kind':'source-stroke-legend','labels':[o for _,obs in assigned for o in obs]})
     else:metadata['unread'].append('stroke-legend-conflict')
 
@@ -219,7 +219,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
                 if entry['hand']!=q['hand'] or q['arrowRef'] not in entry['arrowRefs'] or entry['runways'] and entry['runways']!=[q['runway']] or metadata['aircraftScope']=='explicit' and metadata['aircraftTypes']!=['ultralight']:entry=None
                 else:
                     entry['runways']=[q['runway']];used_auxiliary.add(f['id'])
-                    metadata.update(aircraftTypes=['ultralight'],aircraftScope='explicit')
+                    metadata.update(aircraftTypes=['ultralight'],aircraftScope='explicit',aircraftBasis='trace')
                     metadata['aircraftEvidence'].append({'kind':'published-reserved-strip','source':q['source']})
                     metadata['runwayEvidence']=[{'kind':'published-reserved-strip','runway':q['runway'],'hand':q['hand'],'source':q['source'],'requiresReview':True}]
                     metadata['unread'].extend(['conditions-unread','runway-base-crosscheck-pending','complete-circuit-unqualified'])

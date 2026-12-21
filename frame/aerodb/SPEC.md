@@ -4903,3 +4903,23 @@ has separate ENR 4.4 remarks. New observations still pass through the same
 precision/conflict registry; a newly discovered conflict withdraws that point
 instead of silently selecting its old position. The single family epoch is 8.
 No direction, level, permission or FIR geometry is inferred from the qualifier.
+
+
+#### Aircraft-category provenance on VAC/VACH traces
+
+Each newly read trace/entry metadata record includes aircraftBasis, exactly
+trace, heading or none. Trace means a positioned category caption, pictogram,
+qualified stroke legend, reserved-strip indication or the source ink establishes
+the retained category. Heading means only the published VACH heading supplied
+it. None means no such basis was read; it also represents legacy records whose
+basis was not retained. Existing aircraftTypes and aircraftScope meanings stay
+unchanged. A header-derived helicopter is not represented as trace-established.
+Conflicting category evidence remains unread, never silently relabelled.
+
+The compact PDF child keeps this field, the retained-file validator checks its
+closed list and the page serves it unchanged. Exact legacy records without the
+field remain readable as basis none; malformed new fields refuse. Joins and
+reviewed selections never promote heading/unknown evidence to trace evidence.
+No new aircraft colour or operational permission is selected by this field.
+The owning automatic and reviewed versions rise when this result changes;
+readable epochs remain reviewable, not validated merely by accepting metadata.

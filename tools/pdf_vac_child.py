@@ -144,6 +144,7 @@ META_HANDS = ('MD', 'MG')
 META_PHASES = ('departure', 'arrival', 'mixed')
 META_TYPES = ('all', 'glider', 'helicopter', 'powered-aircraft')
 META_SCOPES = ('default-all', 'explicit')
+META_BASES = ('trace', 'heading', 'none')
 META_FEET = 60000
 MAX_META_RUNWAYS = 8
 
@@ -191,12 +192,13 @@ def _cotes(rows):
 
 
 def meta_of(f):
-    """What the reader read about the drawn track `f`, as the closed record of the kept file: { runways, hands, phase, aircraftTypes, aircraftScope, closed, altitudeFt, heightFt }."""
+    """What the reader read about the drawn track `f`, as the closed record of the kept file: { runways, hands, phase, aircraftTypes, aircraftScope, aircraftBasis, closed, altitudeFt, heightFt }."""
     m = f.get('metadata') if isinstance(f.get('metadata'), dict) else {}
     runways = sorted({r for r in m['runways'] if isinstance(r, str) and META_RUNWAY.fullmatch(r)}) if isinstance(m.get('runways'), list) else []
     altitude, height = _cotes(m.get('altitudes'))
     return {'runways': runways[:MAX_META_RUNWAYS], 'hands': _listed(m.get('hands'), META_HANDS), 'phase': m['phase'] if m.get('phase') in META_PHASES else 'unknown',
             'aircraftTypes': _listed(m.get('aircraftTypes'), META_TYPES), 'aircraftScope': m['aircraftScope'] if m.get('aircraftScope') in META_SCOPES else 'default-all',
+            'aircraftBasis': m['aircraftBasis'] if m.get('aircraftBasis') in META_BASES else 'none',
             'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': altitude, 'heightFt': height}
 
 

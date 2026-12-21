@@ -153,17 +153,18 @@ def associate(points,captions,glyphs,ink,kind,text,budget):
                 if hit:break
             if hit:
                 typ={'fixed-wing':'powered-aircraft','rotorcraft':'helicopter','glider':'glider'}[s['aircraftKind']];types.add(typ);type_evidence.append({'kind':'pictogram','type':typ,'symbol':s['id'],'source':{'sha256':report['sha256'],'page':report['page']}})
+    basis='trace' if types else 'none'
     unread=sorted({reason for o in observations for reason in o['unread']})
     if ink=='green':
         if types-{'helicopter'}:unread.append('aircraft-category-conflict')
-        types={'helicopter'};type_evidence.append({'kind':'source-green-stroke'})
+        types={'helicopter'};basis='trace';type_evidence.append({'kind':'source-green-stroke'})
     elif kind=='VACH' and not types:
         for c in captions:
             budget.charge()
             if c['box'][1]<150 and re.search(r'\b(?:HELIPORT|HELISTATION|HELICOPTERS?)\b',normalized(c['text'])):
-                types={'helicopter'};type_evidence.append({'kind':'published-vach-heading','source':c['source'],'box':c['box'],'text':c['text']});break
+                types={'helicopter'};basis='heading';type_evidence.append({'kind':'published-vach-heading','source':c['source'],'box':c['box'],'text':c['text']});break
     explicit=bool(types);phases={o['phase'] for o in observations if o['phase']};phase='departure' if ink=='purple' else next(iter(phases)) if len(phases)==1 else 'mixed' if phases else None
     if ink=='purple' and phases-{'departure'}:unread.append('phase-source-conflict')
     preferred={o['preferred'] for o in observations if o['preferred'] is not None}
     if len(preferred)>1:unread.append('preference-conflict')
-    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or 'altitude-unit-unread' in o['unread']],'additionalIndications':observations,'unread':unread}
+    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftBasis':basis,'aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or 'altitude-unit-unread' in o['unread']],'additionalIndications':observations,'unread':unread}

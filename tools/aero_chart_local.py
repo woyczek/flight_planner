@@ -74,7 +74,8 @@ MAX_TEXT = 10_000
 # served too, and the answer says `validated: false` (the screen says « reading in progress, check on the VAC ») until the reference aerodromes are validated: validation removes the warning,
 # never gates the display; any OTHER epoch is a reader that this build does not know: the calage is kept, no hand, and the answer says `newer-reader`, never `not-read`.
 CIRCUIT_VALIDATED = (1, 8, 9)          # 1 (bdd6cd9ba), 8 (the readers re-delivered on 9 Dec 2026), 9 (6f5f1f02b): `circuit_rows`, the stage of the rows of a page, is the same in the three (SOG-0863)
-CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
+CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44, 45)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
+# 45: the same circuit rows, with trace/heading/none provenance for aircraft type; readable for review.
 # 44: source reference signs are separate from tracks; existing final-turn rows unchanged, readable for review.
 CIRCUIT_UNDERSTOOD = CIRCUIT_VALIDATED + CIRCUIT_READABLE      # what is accepted, NEVER what is written: the manifest keeps the epoch the child returned (epoch_of); case K1583 is red on a new epoch
 CIRCUIT_FORM = 1                       # DECLARED DEBT (SOG-0855 lifts it): the `reading` of the answer to the page stays the form 1 that the page still compares to; the TRUE epoch of the child's read is the field `epoch` next to it. The `reading` of the answer to the page (`base/charts { action: 'circuits' }`, frame/aerodb/chart_pages.js): the form of the rows served, not the author's epoch (whose number moves with his product)
@@ -964,7 +965,8 @@ META_PHASES = ('departure', 'arrival', 'mixed', 'unknown')
 META_HANDS = ('MD', 'MG')
 META_TYPES = ('all', 'glider', 'helicopter', 'powered-aircraft')
 META_SCOPES = ('default-all', 'explicit')
-META_KEYS = ('runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'closed', 'altitudeFt', 'heightFt')      # what the child keeps of what the reader read about a track (pdf_vac_child.meta_of)
+META_BASES = ('trace', 'heading', 'none')
+META_KEYS = ('runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'aircraftBasis', 'closed', 'altitudeFt', 'heightFt')      # what the child keeps of what the reader read about a track (pdf_vac_child.meta_of)
 META_RUNWAY = re.compile(r'(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?')
 MAX_META_RUNWAYS = 8
 META_FEET = 60000
@@ -977,10 +979,11 @@ def _closed_list(v, allowed, most):
 
 def check_meta(m):
     """What the reader read about ONE track (maps.16), exactly `META_KEYS`, every value in its closed list or bound: True, or False for anything else."""
-    if not isinstance(m, dict) or tuple(sorted(m)) != tuple(sorted(META_KEYS)):
+    if not isinstance(m, dict) or set(m) not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}):
         return False
     rows = m['runways']
     return (isinstance(rows, list) and len(rows) <= MAX_META_RUNWAYS and all(isinstance(r, str) and META_RUNWAY.fullmatch(r) for r in rows) and rows == sorted(set(rows))
+            and m.get('aircraftBasis','none') in META_BASES
             and _closed_list(m['hands'], META_HANDS, 2) and m['phase'] in META_PHASES and _closed_list(m['aircraftTypes'], META_TYPES, 4) and m['aircraftScope'] in META_SCOPES
             and (m['closed'] is None or type(m['closed']) is bool)
             and all(m[k] is None or (type(m[k]) is int and 0 <= m[k] <= META_FEET) for k in ('altitudeFt', 'heightFt')))

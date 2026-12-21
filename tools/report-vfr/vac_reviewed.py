@@ -86,7 +86,9 @@ def refine_feature(feature,spec,model,cal,code,kind,page_no):
     feature['drawable']=True;feature['unread']=[] if reduced['withinTolerance'] else ['characteristic-approximation-over-tolerance']
     refs=set(spec['vectorRefs']);matched=[t for t in model.get('traces',[]) if {r.split(':')[0] for r in t['source']['fragments']}<=refs]
     types=sorted({typ for t in matched for typ in t['metadata']['aircraftTypes'] if typ!='all'})
-    feature['aircraftTypes']=types or ['all'];feature['metadata']={'aircraftTypes':feature['aircraftTypes'],'aircraftScope':'explicit' if types else 'default-all','sourceTraceMetadata':[copy.deepcopy(t['metadata']) for t in matched]}
+    bases={t['metadata'].get('aircraftBasis','none') for t in matched if any(v!='all' for v in t['metadata']['aircraftTypes'])}
+    basis='trace' if bases=={'trace'} else 'heading' if bases and bases<={'trace','heading'} else 'none'
+    feature['aircraftTypes']=types or ['all'];feature['metadata']={'aircraftTypes':feature['aircraftTypes'],'aircraftScope':'explicit' if types else 'default-all','aircraftBasis':basis,'sourceTraceMetadata':[copy.deepcopy(t['metadata']) for t in matched]}
     return feature
 
 
