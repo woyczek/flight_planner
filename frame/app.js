@@ -913,12 +913,6 @@
     back: ['Revenir à {m}', 'Back to {m}', 'Zurück zu {m}', 'Volver a {m}'],
     host: ['Lanceur de {h}', 'Launcher on {h}', 'Starter auf {h}', 'Lanzador de {h}'],
     who: ['Trigramme ?', 'Trigram?', 'Kürzel?', '¿Trigrama?'],
-    whoTitle: [
-      'Indiquez votre trigramme (Réglages › Identité) : jusque-là, vos documents restent sur cet appareil et rien n’est envoyé.',
-      'Set your trigram (Settings › Identity): until then, your documents stay on this device and nothing is sent.',
-      'Geben Sie Ihr Kürzel an (Einstellungen › Identität): bis dahin bleiben Ihre Dokumente auf diesem Gerät und nichts wird gesendet.',
-      'Indique su trigrama (Ajustes › Identidad): hasta entonces, sus documentos se quedan en este dispositivo y no se envía nada.'
-    ],
     anonAdopted: ['{n} document(s) écrit(s) sans trigramme repris sous {tri}.',
       '{n} document(s) written without a trigram taken over under {tri}.',
       '{n} ohne Kürzel geschriebene(s) Dokument(e) unter {tri} übernommen.',
@@ -2118,8 +2112,8 @@
     adoptAnon();
   }
   // ---------------------------------------------------------------- sans trigramme (frame/SPEC.md § 3.5)
-  // les modules écrivent alors sous pilot/ANON/, que la couche garde sur l'appareil ; la pastille « Trigramme ? » (et une
-  // notification, une fois par appareil) invite à le poser ; dès qu'il l'est, ces documents passent sous pilot/<TRI>/
+  // les modules écrivent alors sous pilot/ANON/, que la couche garde sur l'appareil ; la pastille « Trigramme ? » invite à le poser (plus de notification : 21 déc. 2026, l'ergonome, le
+  // tutoriel de premier démarrage le demande) ; dès qu'il l'est, ces documents passent sous pilot/<TRI>/
   const anonData = FD.adapter({
     id: 'frame-identity',
     reads: ['pilot/'],
@@ -2133,7 +2127,8 @@
   const trigramServes = () => !!FD.github.config?.() || anon || ((lastStatus?.pending || 0) > 0 && !lastStatus.noRepo);
   const seen = () => FD.cached('pilot/ANON/').then(l => l.length > 0 !== anon && (anon = !anon, paintWho()), () => 0);
   anonData.watch('pilot/ANON/', seen);
-  /** Pastille « Trigramme ? » (ouvre les Réglages) tant que l'identité n'en a pas ET que le trigramme sert ; notification la première fois. */
+  /** Pastille « Trigramme ? » tant que l'identité n'en a pas ET que le trigramme sert : un état à dire, qui ne se cache à aucun niveau. Elle mène, comme la ligne « Trigramme non réglé »
+   *  du bloc d'état, à la carte Identité, et dit la même phrase (celle de la ligne d'état fait foi). */
   function paintWho() {
     const b = $('fWho'),
       show = !identity.trigram && trigramServes();
@@ -2143,16 +2138,9 @@
     if (b.hidden === show) b.hidden = !show;
     if (!show) return;
     const html = `${Icons?.svg('alert') || ''}<span>${esc(t(T.who))}</span>`,
-      title = t(T.whoTitle);
+      title = t(T.info.who);
     if (b.innerHTML !== html) b.innerHTML = html;
     if (b.title !== title) b.title = title;
-    try {
-      if (localStorage.getItem('sogFrame:trigramAsked')) return;
-      localStorage.setItem('sogFrame:trigramAsked', '1');
-    } catch {
-      return; // stockage indisponible : la pastille suffit
-    }
-    notify(title, 'info');
   }
   let adopting = null;
   /** Documents de pilot/ANON/ (gardés sur l'appareil, ou venus d'un data/ d'avant la règle) repris sous pilot/<TRI>/
@@ -6303,7 +6291,7 @@
     };
     wide.addEventListener('change', onWidth);
     wideAuto.addEventListener('change', onWidth);
-    $('fWho').onclick = () => location.hash = '#settings';
+    $('fWho').onclick = () => location.hash = '#settings?card=identity';
     $('fUnsaved').onclick = () => memoryHeld.forEach((it, i) => notify(unsavedNote(it),
       'err', { // SOG-0607 : la phrase complète, une note par travail
         key: `unsaved-${i}`

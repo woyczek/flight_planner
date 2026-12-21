@@ -807,8 +807,9 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     that has none of these (the online site on a first visit, a workstation with its launcher and no remote repository)
     asks nothing: no pill, no notification, no dot on the gear; "Trigram not set" stays a calm line of the Status block,
     one tap from the field.
-  - When it serves: a header button "Trigram?" opens Settings, with the tooltip "until then, your documents stay on this
-    device and nothing is sent". A notification says the same once per device (`localStorage` `sogFrame:trigramAsked`).
+  - When it serves: a header button "Trigram?" opens the Identity card of Settings (`#settings?card=identity`, where the "Trigram not set" line of the Status block also leads), with
+    the tooltip of that line (the sentence of the Status block wins if the two ever differ). It is a state to tell, hidden at no level. No notification any more (21 Dec 2026: the
+    first-start tutorial asks for the trigram; `localStorage` `sogFrame:trigramAsked` is no longer written).
   - Once the trigram is set (on loading the device, and after each successful pass, which may have read a
     `pilot/ANON/` already in the repository), every document of `pilot/ANON/` moves to `pilot/<TRI>/`:
     - absent there: copied;

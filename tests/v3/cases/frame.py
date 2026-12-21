@@ -21105,7 +21105,7 @@ def k1742(c):
     c.check_errors()
 
 
-@case('K1743', 'The trigram is asked only when it serves — a blank device, online or a station with its launcher and no remote repository, asks nothing (no « Trigramme ? » pill, no note, no dot on the gear, the Status line stays calm and one tap from the field); a document filed under ANON or a remote repository set brings the pill, the note (once) and the dot; and the first-steps card does not stand beside « no base » (one card, one gesture)', 'K',
+@case('K1743', 'The trigram is asked only when it serves — a blank device, online or a station with its launcher and no remote repository, asks nothing (no « Trigramme ? » pill, no note, no dot on the gear, the Status line stays calm and one tap from the field); a document filed under ANON or a remote repository set brings the pill (it leads to the Identity card) and the dot, no note; and the first-steps card does not stand beside « no base » (one card, one gesture)', 'K',
       tags=('settings',), designs=('standard',), screens=False, night=False, langs4=True,
       rule='15 Dec 2026 (the ergonomist, lot B): the trigram is asked when a remote repository is set, a write waits or a first document is to be filed; one predicate (trigramServes, app.js) for the pill, the note and the dot of the gear')
 def k1743(c):
@@ -21165,8 +21165,13 @@ def k1743(c):
     c.open('fuel', trigram='', docs=[['pilot/ANON/current_flight.json', {'schema': 1, 'dep': 'LFPG', 'updated_at': '2026-12-15T09:00:00Z'}, 'document']])
     c.until("(() => { const w = document.getElementById('fWho'); return !!w && !w.hidden && getComputedStyle(w).display !== 'none' })()" if not c.phone else "document.getElementById('fDevice').hasAttribute('data-attn')",
             timeout=15000, what='a document to file: the pill (the dot of the gear on a phone) comes')
-    c.until("!!document.querySelector('#fNotes .f-note')", timeout=8000, what='the note asks for the trigram, once')
-    c.eq(c.js("localStorage.getItem('sogFrame:trigramAsked')"), '1', 'the note is spent for this device', what='once')
+    c.wait(1500)
+    c.eq([c.count('#fNotes .f-note'), c.js("localStorage.getItem('sogFrame:trigramAsked')")], [0, None], 'no note asks for the trigram (21 Dec 2026: the pill is the state, the tutorial asks), nothing is spent', what='no note')
+    if not c.phone:
+        status_sentence = tx('frame/app.js', 'who', c.lang, after='info: {')
+        c.eq(norm(c.js("document.getElementById('fWho').title")), norm(status_sentence), 'the pill says the sentence of the « Trigramme non réglé » line (that line wins)', what='pill title')
+        c.tap('#fWho')
+        c.until("location.hash === '#settings?card=identity'", what='the pill leads to the Identity card, as the line of the Status block does')
     c.eq(c.js("document.getElementById('fDevice').hasAttribute('data-attn')"), True, 'the gear carries the amber dot', what='dot')
     # 4. a remote repository set: the pill and the dot come at once
     c.open('fuel', trigram='', docs=_sg_repo(c))
