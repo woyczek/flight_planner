@@ -48,7 +48,7 @@ import socket
 import urllib.parse
 from pathlib import Path
 
-from lib import MAP_JS, ROOT, Fail, Skip, case, flight_docs, forget, norm, tx
+from lib import MAP_JS, ROOT, Fail, Skip, _SEED_JS, _seed, case, flight_docs, forget, norm, tx
 
 MODULES = ('fuel', 'maps', 'atmosphere', 'report', 'flightlog')
 TABS = [  # APP.tabs of frame/app.js: id, label in fr en de es, module the tab opens first
@@ -736,6 +736,9 @@ def a19(c):
         return ctx, page
 
     def settings(page):
+        # the weather key is an Everyday card and a device with no level chosen starts at Discovery (21 Dec 2026): the case sets what it needs, as a device that chose it would
+        page.goto(f'{c.base}/frame/manifest.webmanifest')
+        page.evaluate(_SEED_JS, [['device/level.json', {'level': 2}, 'cache']])
         page.goto(f'{c.base}/frame/index.html#settings', wait_until='load')
         page.wait_for_selector('[data-card="access"] [data-f="repo"]', state='attached')
         page.evaluate("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")   # cards in folded groups (SPEC 1)
@@ -22408,3 +22411,63 @@ def a619(c):
     for stem in ('installation', 'installation.mac-linux'):
         c.eq(steps[stem, 'fr'], steps[stem, 'en'], f'{stem}: the French and English pages have the same steps', what=f'{stem} parity')
         c.eq([p.replace('.fr.', '.').replace('.en.', '.') for p in pics[stem, 'fr']], [p.replace('.fr.', '.').replace('.en.', '.') for p in pics[stem, 'en']], f'{stem}: the same pictures, in the same order', what=f'{stem} pictures parity')
+
+
+@case('K2134', 'First start (alpha 7, frame/lib/first_start.js): a NEW device (no identity, no welcome card seen, no level chosen) starts at the Discovery level and is marked « first start » (device/tutorial.json); a device that was already used is marked passed and KEEPS the level it had, level.json written BEFORE anything else changes', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the user: « le niveau par défaut est censé être Découverte »; the ergonomist: only for a NEW device, one that already has an identity keeps its level): the decision « passed or new » is made BEFORE anything is written. Proofs of a used device: an identity, `welcomed` in device/help.json, a level chosen. A used device without a level chosen was at the old default (Everyday): level.json = 2 is WRITTEN once, so the change of default never moves it. A device that carries device/tutorial.json is never decided again (a trigram set later does not make it « legacy »).")
+def k2134(c):
+    def wipe():
+        c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+        c.page.evaluate("""async () => { localStorage.clear(); await new Promise(res => { const r = indexedDB.deleteDatabase('sogFrame'); r.onsuccess = r.onerror = r.onblocked = () => res() }) }""")
+
+    def waited(path, what):
+        got = None
+        for _ in range(80):
+            got = c.doc(path)
+            if got:
+                return got
+            c.page.wait_for_timeout(250)
+        raise Fail(f'{what}: {path} was never written', 'a document written by the frame')
+
+    def start(docs=(), erase=True):
+        # the harness's c.open seeds a level and a tutorial mark for every case (Essais, 21 Dec 2026); this case needs the device as it is when NOTHING was ever written
+        if erase:
+            wipe()
+        _seed(c.page, c.base, [list(d) for d in docs])
+        c.page.goto(f'{c.base}/frame/index.html#fuel', wait_until='load')
+        c.ready('fuel')
+
+    site = "document.querySelectorAll('#fNav a[data-id=\"website\"], .f-nav a[data-id=\"website\"], a[data-id=\"website\"]').length"
+
+    # 1. a NEW device: Discovery (the Website verb starts at Everyday), marked first start, nothing else decided for it
+    start()
+    tut = waited('device/tutorial.json', 'a new device')
+    c.ok(bool(tut.get('shown')) and not tut.get('done') and not tut.get('legacy'), json.dumps(tut), 'a new device is marked « shown », not done, not legacy')
+    c.eq(c.doc('device/level.json'), None, 'a new device has chosen no level: none is written for it', what='level.json of a new device')
+    c.eq(c.js(site), 0, 'at the Discovery level the Website verb (Everyday) is not offered', what='Website verb at Discovery')
+
+    # 2. the same device loaded again, now WITH a trigram: still new (tutorial.json decides), still Discovery
+    start([['device/identity.json', {'trigram': 'ABC'}, 'cache']], erase=False)
+    c.page.wait_for_timeout(1500)
+    c.eq(c.doc('device/tutorial.json').get('legacy'), None, 'a trigram set after the first start does not make the device « legacy »', what='tutorial.json after a trigram')
+    c.eq(c.doc('device/level.json'), None, 'and writes no level', what='level.json after a trigram')
+    c.eq(c.js(site), 0, 'the level stays Discovery', what='Website verb after a trigram')
+
+    # 3. a device that was ALREADY used (an identity, no level chosen): marked passed, level.json = 2 written, the Website verb still there
+    start([['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    tut = waited('device/tutorial.json', 'a used device (identity)')
+    lv = waited('device/level.json', 'a used device (identity)')
+    c.ok(bool(tut.get('done')) and tut.get('legacy') is True, json.dumps(tut), 'a used device is marked done and legacy')
+    c.eq(lv.get('level'), 2, 'a used device keeps the old default, written once', what='level.json of a used device')
+    c.eq(c.js(site), 1, 'it still has the Everyday verbs', what='Website verb of a used device')
+
+    # 4. used by the welcome card of the help (no identity): the same
+    start([['device/help.json', {'welcomed': '2026-12-01T10:00:00Z'}, 'cache']])
+    c.eq(waited('device/level.json', 'a device that saw the welcome card').get('level'), 2, 'the welcome card seen is a proof of use', what='level.json after the welcome card')
+
+    # 5. a level CHOSEN is kept as it is (Full stays Full) and the device is marked passed
+    start([['device/level.json', {'level': 3}, 'cache']])
+    tut = waited('device/tutorial.json', 'a device with a level chosen')
+    c.eq(c.doc('device/level.json').get('level'), 3, 'a level chosen is never rewritten', what='level.json of a chosen level')
+    c.ok(tut.get('legacy') is True, json.dumps(tut), 'a level chosen is a proof of use')

@@ -14,7 +14,7 @@
   //     utilisateurs » est coché dans device/usages.json, écrit par l'écran des réglages) ; sans lanceur : aucun usage d'échange coché → local seul, sinon GitHub s'il
   //     est réglé ;
   //   · identité (device/identity.json : trigramme, VID IVAO, CID VATSIM, identifiant SimBrief) passée aux modules en lecture seule, objet vide en son absence ;
-  //   · niveau d'usage (device/level.json, choisi dans les réglages : 1 découverte, 2 courant par défaut, 3 complet) : le menu ne montre que les modules dont
+  //   · niveau d'usage (device/level.json, choisi dans les réglages : 1 découverte, défaut d'un appareil neuf, 2 courant, 3 complet) : le menu ne montre que les modules dont
   //     meta.level est inférieur ou égal ; un module caché reste joignable par son adresse ;
   //   · hors ligne : service worker du cadre (frame/sw.js : le cadre et les modules gardés, nouvelle version proposée au rechargement), appels sortants des modules
   //     relayés par le lanceur s'il y en a un (ctx.net).
@@ -2068,7 +2068,7 @@
     paintWho();
     usages = (await own.get('device/usages.json')) || {};
     // niveau choisi sur l'appareil (pour Pilote), jamais sous le plancher de l'application (Maintenance : Complet)
-    deviceLevel = levelFrom((await own.get('device/level.json'))?.level);
+    deviceLevel = await window.FrameFirstStart.level(own, levelFrom); // neuf : Découverte, déjà passé : son niveau (lib/first_start.js)
     level = Math.max(deviceLevel, APP.level || 1);
     applyDesign(await own.get('device/design.json'));
     liveGps = (await own.get('device/live.json'))?.gps === true;
