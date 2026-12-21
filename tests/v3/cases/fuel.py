@@ -5906,6 +5906,52 @@ def f215(c):
 
 
 
+# K2222: AeroDB.status() answering `outdated` (AeroDB b927916162: true when the repository publishes nothing for the cycle in force) — window.__k2222Out
+_K2222_STATUS = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+  real = v && { ...v, create: (...a) => { const db = v.create(...a);
+    try { const st = db.status; db.status = async (...q) => ({ ...((await st.call(db, ...q)) || {}), outdated: window.__k2222Out ?? null }) } catch (e) {}
+    return db } } } }) })()"""
+
+
+@case('K2222', 'Route step, a kept result of another AIRAC while the repository publishes nothing for the cycle in force (AeroDB status().outdated): « Base d’un '
+      'cycle passé : le cycle en vigueur n’est pas encore publié. », in amber, without « Périmé (calculé à …) » and WITHOUT « Recalculer » (it would give the same '
+      'result back: the cache of the launcher changes only with the files of the base); « Calculer » stays; the cycle published: « Périmé (calculé à …) : nouvel '
+      'AIRAC » with « Recalculer »', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='The ergonomist, 21 Dec 2026, lot « périmé » (A), before the cycle of 24 Dec: « un bouton qui ne change rien est refusé » ; her sentence, true on every '
+           'device. An edge she accepts until lot 2, written here: on the workstation that BUILDS the base, between its build and its publication, status() still '
+           'says « not published » while the engine has the new cycle — an old result says (A) without « Recalculer », wrongly; « Calculer » gives the new result')
+def k2222(c):
+    c.page.add_init_script(_K2222_STATUS)
+    c.page.add_init_script("window.__k2222Out = true")
+    st = _route_launcher(c, ['route/compute'])
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", what='three routes')
+    doc = c.until_doc('cache/fuel/route_alts.json', lambda x: x and x.get('schema') == 2 and x.get('computed_at'), 'the object kept', timeout=8000)
+    old = dict(doc, computed_at='2026-01-01T08:00:00.000Z')   # another AIRAC, the same base, no NAT
+    c.open('fuel', docs=proc_docs() + proc_flight(None) + [['cache/fuel/route_alts.json', old, 'cache']], airfields=True)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-rage][data-stale]')", timeout=12000, what='the kept result said stale')
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden])')", timeout=10000, what='the route engine answers here')
+    c.wait(600)
+    said = norm(c.text(f'{FUEL} [data-rage] [data-rstate] > span') or '')
+    c.eq(said, norm('Base d’un cycle passé : le cycle en vigueur n’est pas encore publié.'), 'the cause is the base: the ergonomist\'s sentence, alone',
+         what='sentence')
+    c.ok('f-warn' in (c.attr(f'{FUEL} [data-rage]', 'class') or ''), c.attr(f'{FUEL} [data-rage]', 'class'), 'in amber', what='amber')
+    c.eq(c.count(f'{FUEL} [data-rage] [data-do="rcompute"]'), 0, 'no « Recalculer »: it would give the same result back', what='no recompute')
+    c.eq(c.count(f'{FUEL} [data-reng]:not([hidden]) [data-do="rcompute"]'), 1, '« Calculer » stays offered', what='compute')
+    # the cycle published (outdated false): the AIRAC said, « Recalculer » offered
+    c.page.add_init_script("window.__k2222Out = false")
+    c.open('fuel', docs=proc_docs() + proc_flight(None) + [['cache/fuel/route_alts.json', old, 'cache']], airfields=True)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-rage][data-stale] [data-do=rcompute]')", timeout=12000, what='published: « Recalculer »')
+    said = norm(c.text(f'{FUEL} [data-rage] [data-rstate] > span') or '')
+    c.ok(said.endswith(norm(': nouvel AIRAC')), said, 'published: « nouvel AIRAC », the route to compute again',
+         what='published')
+    c.check_errors()
+
+
 @case('F216', 'Route text: a NAT point written as in the NMS message — « 51/20 », « 5030/30 » — is a coordinate (north, west), its name kept as '
       'written; out of the North Atlantic bounds the slash keeps its old sense', 'F', tags=('fuel', 'maps'), designs=('standard',),
       screens=False, langs4=False,

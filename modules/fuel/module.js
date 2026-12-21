@@ -567,6 +567,13 @@ const TX = {
     ],
     airac: ['Périmé (calculé à {t}) : nouvel AIRAC', 'Stale (computed at {t}): new AIRAC', 'Veraltet (berechnet um {t}): neuer AIRAC',
       'Caducado (calculado a las {t}): nuevo AIRAC'
+    ],
+    // the cycle in force not published yet (status().outdated): the hour of the computation teaches nothing, the cause is the base; no gesture — there is
+    // nothing to do but wait (the ergonomist, 21 Dec 2026, (A))
+    unpublished: ['Base d’un cycle passé : le cycle en vigueur n’est pas encore publié.',
+      'Base of a past cycle: the cycle in force is not published yet.',
+      'Basis eines früheren Zyklus: Der gültige Zyklus ist noch nicht veröffentlicht.',
+      'Base de un ciclo pasado: el ciclo vigente aún no está publicado.'
     ]
   },
   rRecompute: ['Recalculer', 'Compute again', 'Neu berechnen', 'Recalcular'],
@@ -6405,7 +6412,17 @@ function answerOf(res, n = null) {
 /** SOG-0224 : le tampon de la base aéronautique (les cycles publiés de chaque zone, AeroDb.status) : changé, le calcul est périmé ; ''
  *  quand la base ne le dit pas. Un condensé court (FNV-1a), jamais la liste. */
 async function baseStamp() {
-  return RA.baseStampOf(await Promise.resolve().then(() => S?.ctx?.aerodb?.status?.()).catch(() => null));
+  return (await baseState()).stamp;
+}
+
+/** The state of the base as AeroDB says it (status()): its stamp, and `outdated` — true when the repository publishes nothing for the cycle in force (one rule,
+ *  the frame's AeroAirac.outdated, AeroDB b927916162; never computed here). The same answer on every device, a paired one included. */
+async function baseState() {
+  const st = await Promise.resolve().then(() => S?.ctx?.aerodb?.status?.()).catch(() => null);
+  return {
+    stamp: RA.baseStampOf(st),
+    outdated: st?.outdated === true
+  };
 }
 /** SOG-0224, règle de l'utilisateur (17 h 14, sur SOG-0296 : « un cache, qui périme uniquement au changement d'airac, ou s'il passe
  *  par les nats ») : périmé quand le cycle AIRAC a changé depuis le calcul, quand la base a changé (son tampon), ou, pour une route par
@@ -6414,10 +6431,16 @@ async function proposalsAge() {
   const s = S,
     R = S?.ralts;
   if (!R?.computed_at) return;
-  const now = await baseStamp();
+  const {
+    stamp: now,
+    outdated
+  } = await baseState();
   if (gone(s) || S.ralts !== R) return;
   // `now` is the stamp of the base (baseStamp), in the place of `stamp`; the cause is said (route_wait.js headHtml)
-  const why = RA.staleCause(R, now) || (R.procStale ? 'base' : null), // SOG-0548 : une procédure lue depuis le calcul (routeReadDone)
+  const cause = RA.staleCause(R, now) || (R.procStale ? 'base' : null), // SOG-0548 : une procédure lue depuis le calcul (routeReadDone)
+    // a new AIRAC that the repository has not published yet (A, the ergonomist, 21 Dec 2026): the base is stale, not the route — its own sentence, and no
+    // « Recalculer », which would give the same result back (the cache of the launcher changes only with the files of the base)
+    why = cause === 'airac' && outdated ? 'unpublished' : cause,
     stale = !!why;
   if (stale !== !!R.stale || why !== (R.staleWhy || null)) {
     R.stale = stale;
