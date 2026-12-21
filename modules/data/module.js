@@ -50,6 +50,9 @@ import {
   xplaneUseRoot
 } from './xplane.js';
 import {
+  monitorGesture
+} from './monitor.js'; // l'enregistreur de consommation (bloc de la carte X-Plane)
+import {
   addZone,
   journalWrite,
   load,
@@ -265,6 +268,10 @@ function onClick(e) {
   const xp = e.target.closest?.(
     '[data-act="xplane-save"], [data-act="xplane-clear"]'); // « Enregistrer » et « Effacer » du dossier d'X-Plane (xplane.js)
   if (xp) return xp.disabled ? undefined : xplaneGesture(xp.dataset.act);
+  const mg = e.target.closest?.(
+    '[data-act^="monitor-"]'
+  ); // « Installer le script », « Remplacer », « Laisser tel quel » de l'enregistreur de consommation (monitor.js) : un clic réel seulement
+  if (mg) return mg.disabled ? undefined : monitorGesture(mg.dataset.act, e.isTrusted);
   const xl = e.target.closest?.(
     '[data-act="xplane-use-root"], [data-act="xplane-certify"]'); // les liens des lignes du dossier d'X-Plane (SOG-0521 (1))
   if (xl) return xl.dataset.act === 'xplane-certify' ? xplaneCertify() : xplaneUseRoot();

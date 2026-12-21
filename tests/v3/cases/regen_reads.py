@@ -7036,6 +7036,97 @@ def k2353(c):
     c.ok(('stats', 'monitor') not in regen_jobs.READ_ONLY and ('stats', 'monitor') not in regen_jobs.PARALLEL, 'it writes a file: an ordinary job, one at a time', 'not a read')
 
 
+@case('K2356', 'Données › X-Plane card, the consumption recorder block (modules/data/monitor.js): each state of the closed status says its own sentence and shows or greys its button, without a path; every text is in four languages; only a REAL click acts; the page sends `{ action: install, replace? }` and nothing else; a refusal is the closed sentence of its code (never the launcher\'s text); nothing is read at level 1',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist (21 Dec 2026, through the relay): the states 1 to 5 and their words, « un état bon se tait » (no sentence for a good state, none about a junction root); Sécurisation: the replace button names the file and comes from an isTrusted click, no path in any sentence')
+def k2356(c):
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const M = await import('./modules/data/monitor.js');
+const { TXM } = await import('./modules/data/monitor_texts.js');
+const calls = [], notes = [];
+let answer = null;
+const mkS = (level, st) => ({
+  ctx: { launcher: { job: async (route, body) => { calls.push(body.args); return body.args.action === 'status' ? { state: 'done', result: { ok: true, version: '0.4.0', ...st } } : answer; } },
+    level, lang: () => 'fr', t: (row, v) => (Array.isArray(row) ? row[0] : String(row)).replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ''), notify: (t, k) => notes.push([t, k]) },
+  known: ['stats/monitor'], xp: { data: { configured: true }, build: { state: 'idle' } }, pub: {}, lane: null
+});
+const GOOD = { folder: 'set', xplane: 'ok', flywithlua: 'present', scripts: 'present', script: 'absent' };
+const out = {};
+// 1. the states
+const states = {
+  unset: { folder: 'unset', xplane: 'missing', flywithlua: 'absent', scripts: 'absent', script: 'absent' },
+  badFolder: { ...GOOD, xplane: 'not-xplane' }, link: { ...GOOD, scripts: 'link' }, noFwl: { ...GOOD, flywithlua: 'absent', scripts: 'absent' },
+  noScripts: { ...GOOD, scripts: 'absent' }, absent: GOOD, same: { ...GOOD, script: 'same' }, different: { ...GOOD, script: 'different' }, unreadable: { ...GOOD, script: 'unreadable' }
+};
+out.states = {};
+for (const [name, st] of Object.entries(states)) {
+  ST.setState(mkS(2, st));
+  await M.wantMonitor();
+  const html = M.monitorHtml(false);
+  out.states[name] = { view: /data-mon-state="(\w+)"/.exec(html)?.[1], buttons: [...html.matchAll(/<button[^>]*data-act="(monitor-[a-z]+)"([^>]*)>/g)].map(m => [m[1], / disabled/.test(m[2])]),
+    leak: /[{}\\]|[A-Za-z]:[\\/]|xxxxxxxx|FlyWithLua est là|trois étapes/i.test(html.replace(/xplane|flywithlua|simulators\/xplane\/flywithlua/gi, '')) };
+}
+// 2. every text is in four languages
+const leaves = (o, path = '') => Array.isArray(o) && typeof o[0] === 'string' ? [[path, o]] : Object.entries(o).flatMap(([k, v]) => leaves(v, path + '/' + k));
+out.langs = leaves(TXM).filter(([, a]) => a.length !== 4 || a.some(x => typeof x !== 'string' || x.length < 2)).map(([p]) => p);
+out.reasons = Object.keys(TXM.reason).sort();
+// 3. level 1: nothing read, nothing drawn
+calls.length = 0;
+ST.setState(mkS(1, GOOD));
+await M.wantMonitor();
+out.level1 = [calls.length, M.monitorHtml(false)];
+// 4. the gestures
+ST.setState(mkS(2, GOOD)); await M.wantMonitor(); calls.length = 0;
+await M.monitorGesture('monitor-install', false);
+out.untrusted = calls.length;
+answer = { state: 'done', result: { ok: true, state: 'installed' } };
+await M.monitorGesture('monitor-install', true);
+out.install = calls.filter(a => a.action === 'install');
+out.afterStatus = calls.at(-1).action;
+out.result = ST.S.mon.result;
+calls.length = 0;
+answer = { state: 'done', result: { ok: false, reason: 'write-failed' } };
+await M.monitorGesture('monitor-replace', true);
+out.replace = calls.filter(a => a.action === 'install');
+out.noteWrite = notes.at(-1);
+answer = { state: 'done', result: { ok: false, reason: 'C:\\Users\\x\\secret <b>' } };
+await M.monitorGesture('monitor-install', true);
+out.noteUnknown = notes.at(-1);
+answer = null;
+await M.monitorGesture('monitor-install', true);
+out.noteNull = notes.at(-1);
+// 5. an untrusted answer
+ST.setState({ ...mkS(2, { ...GOOD, script: '<img src=x>', flywithlua: 'weird', version: '1.2.3<script>' }) });
+await M.wantMonitor();
+out.hostile = M.monitorHtml(false).includes('<img') || M.monitorHtml(false).includes('<script');
+out.exp = { write: TXM.reason['write-failed'][0], failed: TXM.reason.failed[0] };
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-600:], 'the block runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    st = out['states']
+    c.eq({k: (v['view'], v['buttons'], v['leak']) for k, v in st.items()},
+         {'unset': ('unset', [['monitor-install', True]], False), 'badFolder': ('badFolder', [['monitor-install', True]], False), 'link': ('link', [['monitor-install', True]], False),
+          'noFwl': ('noFwl', [['monitor-install', True]], False), 'noScripts': ('noScripts', [['monitor-install', True]], False), 'absent': ('absent', [['monitor-install', False]], False),
+          'same': ('same', [], False), 'different': ('different', [['monitor-replace', False], ['monitor-keep', False]], False), 'unreadable': ('unreadable', [], False)},
+         'each state of the status draws its own block: the install button is greyed unless the script is absent and the folder ready, « same » has NO button, « different » offers « Remplacer » (naming the file) and « Laisser tel quel », no path, no « xxxxxxxx », no word for a good state', what='states')
+    c.eq([out['langs'], out['reasons']], [[], sorted(['no-folder', 'missing', 'not-xplane', 'unreadable', 'link', 'no-flywithlua', 'no-scripts', 'different', 'source-changed', 'write-failed', 'failed'])],
+         'every text is [fr, en, de, es] and the reasons are exactly the closed codes of the verb (plus « failed »)', what='four languages')
+    c.eq(out['level1'], [0, ''], 'at level 1 nothing is read and nothing is drawn (the chapter is at level 2)', what='level 1')
+    c.eq([out['untrusted'], out['install'], out['afterStatus'], out['result'], out['replace']], [0, [{'action': 'install'}], 'status', 'installed', [{'action': 'install', 'replace': True}]],
+         'a click that is not a real one does nothing; the page sends `{ action: install }` or `{ action: install, replace: true }` and nothing else, then reads the status again', what='gestures')
+    c.eq([out['noteWrite'], out['noteUnknown'], out['noteNull'], out['hostile']],
+         [[out['exp']['write'], 'err'], [out['exp']['failed'], 'err'], [out['exp']['failed'], 'err'], False],
+         'a refusal is the closed sentence of its code (« fermez X-Plane » for a write failure); an unknown code or no answer is « failed », never the launcher\'s text; an answer with values off the lists draws no markup', what='refusals')
+    src = (ROOT / 'modules' / 'data' / 'monitor.js').read_text(encoding='utf-8')
+    c.eq([re.findall(r'\bpath\b|xplane\.json|innerHTML', src.split('\n', 5)[5])], [[]], 'monitor.js never handles a path and writes no innerHTML', what='no path')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),
@@ -7997,7 +8088,7 @@ console.log(JSON.stringify({ chapters: LEVELS.chapters, sensitive: SENSITIVE,
             used.setdefault(m.group(1), []).append(p.name)
     c.eq(sorted(set(used) - set(out['chapters'])), [], 'every id that the module marks is a chapter of the table (a misspelt id would hide its chapter for ever)', what='ids in the table')
     # the chapters marked so far (rank 3, lot a): each lot adds its own to this list, never removes
-    marked = ['aircraft-corrections', 'aircraft-publish', 'certify', 'charts-cache', 'charts-line', 'detail-coverage', 'detail-inventory', 'detail-journal', 'fold-changes', 'fold-next', 'fold-registry', 'fold-unread', 'head', 'head-update-local', 'head-update-send', 'hydro-import', 'map', 'packs', 'planches-author', 'publish', 'purge', 'route-import', 'sets-update', 'sheet-publish', 'sheet-state', 'todo', 'xplane-folder']
+    marked = ['aircraft-corrections', 'aircraft-publish', 'certify', 'charts-cache', 'charts-line', 'detail-coverage', 'detail-inventory', 'detail-journal', 'fold-changes', 'fold-next', 'fold-registry', 'fold-unread', 'head', 'head-update-local', 'head-update-send', 'hydro-import', 'map', 'packs', 'planches-author', 'publish', 'purge', 'route-import', 'sets-update', 'sheet-publish', 'sheet-state', 'todo', 'xplane-folder', 'xplane-monitor']
     c.eq(sorted(set(marked) - set(used)), [], 'the chapters of the closed list are marked by the module', what='marked')
     c.eq(sorted(k for k in used if k in out['sensitive'] and out['chapters'].get(k) != 3), [], 'a sensitive chapter that the module marks is at 3', what='sensitive at 3')
     c.eq(sorted(k for k in marked if out['chapters'].get(k) is None), [], 'the closed list names chapters of the table only', what='closed list')

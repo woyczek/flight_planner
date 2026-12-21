@@ -402,7 +402,7 @@ READ_ONLY = {('base', 'ead-plan'), ('base', 'hosts'), ('base', 'status'), ('base
              ('vfr', 'status'), ('aircraft', 'status'), ('proc', 'status'), ('pdf', 'status'), ('base', 'charts'), ('scoop', 'zones'), ('base', 'space')}
 # SOG-0929 (AeroDB, base/charts-verdict) : une NOTE du pilote (un verdict sur une carte : un geste bref qui n'écrit que son propre fichier) est un travail ORDINAIRE pour la place — il la prend, il est refusé 409 pendant une construction (l'écriture est refusée pendant une régénération,
 # condition de Sécurisation) — mais il ne remplace pas « le dernier travail qui a écrit » (Jobs.work) ni l'entrée du journal des derniers résultats : l'écran Données dirait sinon que la dernière opération est un verdict. Liste FERMÉE, distincte de READ_ONLY (celle du client).
-NOTES = {('base', 'charts-verdict')}
+NOTES = {('base', 'charts-verdict'), ('stats', 'monitor')}      # + stats/monitor : un geste bref qui n'écrit que son script chez le pilote (hors de data/) ; son état se lit sans devenir « le dernier travail »
 # SOG-0206 : la page lit seule, en fond, la couche sol d'un terrain (ground/fetch, ~30 s) dès qu'elle a lu ses procédures ; le contrôle de route que le pilote lance à ce moment-là
 # était refusé (409 « a job is already running ») et l'écran disait « n'a pas répondu ». Un travail de SIDE (le calcul et le contrôle de route, qui ne font que lire la base et les
 # procédures) part donc à côté d'un travail de BACKGROUND (qui n'écrit que proc/ground/, jamais ce que le calcul lit) : un seul à côté à la fois, jamais à côté d'un autre travail.

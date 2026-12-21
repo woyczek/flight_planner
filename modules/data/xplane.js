@@ -26,6 +26,10 @@ import {
 import {
   renderBuild
 } from './panels.js';
+import {
+  monitorChapter,
+  monitorRefresh
+} from './monitor.js'; // l'enregistreur de consommation : le bloc sous le champ du dossier (chapitre xplane-monitor)
 
 /** La longueur la plus grande d'un chemin que la page envoie (le contrat du lanceur : 260 signes). */
 const MAX = 260;
@@ -158,6 +162,7 @@ export async function wantXplane() {
   x.data = xplaneOf(r); // SOG-0521 (1) : lu AVEC ou SANS la coche (sans elle, le lanceur ne dit rien de Custom Data ni de Resources)
   x.state = x.data ? 'ready' : 'none';
   renderBuild();
+  monitorRefresh(); // le dossier a pu changer : l'état du script est relu
 }
 /** La coche « personnel » a changé (ou un geste a fini) : la lecture est à refaire (le lanceur dit alors ce qu'il lit de plus ou de moins). */
 export function xplaneRefresh() {
@@ -264,7 +269,7 @@ export function xplaneRowHtml(busy, tickOffered = false) {
   return `<div class="d-xplane" data-xplane><p class="d-xp-title"><b>${esc(tt(TX.xp.title))}</b></p>
     <label>${esc(tt(TX.xp.field))}<input type="text" data-xplane-path maxlength="${MAX}" autocomplete="off" autocapitalize="off" spellcheck="false"${off}></label>
     <p class="d-verbs"><button type="button" class="primary" data-act="xplane-save"${off}>${esc(tt(TX.xp.save))}</button>${d.configured ? `<button type="button" data-act="xplane-clear"${off}>${esc(tt(TX.xp.clear))}</button>` : ''}</p>
-    ${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}</div>`;
+    ${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}${monitorChapter(busy)}</div>`;
 }
 /** « Utiliser celui du dossier d'X-Plane » : le réglage propre d'Output s'efface (le lanceur le refuse si le dossier d'X-Plane n'a pas d'Output) ; le dossier est relu. Un échec : une notification à phrase fixe. */
 export async function xplaneUseRoot() {
