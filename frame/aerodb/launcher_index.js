@@ -11,6 +11,9 @@
     /^[a-z0-9_-]{1,40}$/, // un nom de zone de la base (la réponse du lanceur est une entrée non fiable : rien d'autre n'en est gardé)
     WHERE_MS = 30e3, // une réponse « où est cet identifiant » gardée 30 s (une route en redemande les mêmes)
     LITE_MS = 60e3, // l'index léger de toutes les zones gardé une minute
+    // airfields : le lanceur construit son index à la PREMIÈRE question (une seconde environ) ; la file des cartes l’attend au plus 5,25 s
+    // avant de chercher ses terrains un à un (des dizaines de secondes)
+    READY_WAIT = [250, 500, 1000, 1500, 2000],
     MAX_IDENT = 12; // un identifiant plus long n'est pas un code (tools/aero_index.py MAX_IDENT)
 
   /** Les lignes d'un index léger ({ fields, rows }) en objets terrains { icao, id, name, lat, lon, …, lite: true }, la forme de aerodb.js
@@ -80,6 +83,38 @@
           e = b && (await published().catch(() => null))?.zones?.[id];
         return e && b.cycle === pickCycle(e.cycles || []) && Array.isArray(b.fields) && Array.isArray(b.rows) ? rows(b) : null;
       },
+
+      /** Les terrains des codes `codes` en UNE lecture de l'index léger (la file des cartes, chart_pages.js queueAirfields) : Map code →
+       *  terrain ({ icao, name, lat, lon, … }), par la règle de rowsFor (une zone au cycle que la page lit pour elle). Un code n'y est que
+       *  s'il est porté par UNE seule ligne de toutes les zones de l'index : porté deux fois, d'une zone d'un autre cycle, absent ou « pas
+       *  prêt » au-delà de READY_WAIT, il n'y est pas et le demandeur le cherche comme avant (coordsAll, dont l'ordre des zones tient) ;
+       *  une erreur aussi (queueAirfields la rattrape). */
+      async airfields(codes, published, pickCycle) {
+        const want = new Set(codes),
+          seen = new Map(),
+          pub = (await published().catch(() => null))?.zones;
+        let zs = await lite().catch(() => null);
+        for (const ms of READY_WAIT) { // « pas prêt » : redemandé, une attente bornée
+          if (zs) break;
+          await new Promise(r => setTimeout(r, ms));
+          zs = await lite().catch(() => null);
+        }
+        if (!zs || !pub) return new Map();
+        for (const [id, b] of Object.entries(zs)) {
+          const fi = Array.isArray(b?.fields) && Array.isArray(b.rows) ? b.fields.indexOf('icao') : -1;
+          if (fi < 0) continue;
+          const inForce = !!pub[id] && b.cycle === pickCycle(pub[id].cycles || []);
+          for (const r of b.rows) {
+            const k = Array.isArray(r) ? r[fi] : undefined;
+            if (want.has(k)) seen.set(k, seen.has(k) || !inForce ? null : rows({
+              fields: b.fields,
+              rows: [r]
+            })[0]);
+          }
+        }
+        return new Map([...seen].filter(([, a]) => a));
+      },
+
       /** Oublie les réponses gardées : la base publiée a changé. */
       drop() {
         whereMem.clear();

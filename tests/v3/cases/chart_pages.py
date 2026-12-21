@@ -11181,6 +11181,75 @@ def k2033(c):
     c.eq((o['fast']['asked'], o['fast']['state'], o['fast']['seen']['pages']), ([str(i) for i in range(1, 9)], 'ok', 10), 'eight pages asked, in the order of the pages; the answer says the ten pages it saw', what='asked')
     c.eq((o['busy']['state'], o['busy']['ids']), ('busy', []), 'a page that the launcher keeps answering busy (asked again, one by one) makes the answer busy: never an ok without it (K2126)', what='busy')
 
+@case('K2086', 'The aerodromes of the queue of the charts (Maintenance › Cartes) are read in ONE reading of the light index of the launcher, never one by one (Optimisation, 21 Dec 2026: several hundred aerodromes looked up one after '
+      'the other by `api.aerodromes`, tens of seconds on « Lecture des cartes… »): the answer is the one of the old path, code for code, for an aerodrome in one zone, an aerodrome in TWO zones of the index (the order '
+      'of coordsAll holds: asked as before), a zone whose light index is of another cycle than the one the page reads (asked as before), a code the index does not carry, an unknown code, and a launcher whose '
+      'index is « not ready » (waited for a bounded time: the launcher builds it at the first question, then as before); only the codes the index cannot settle are asked one by one', 'K', tags=('chart-pages', 'aerodb'), designs=('standard',), screens=False,
+      rule="AeroDB's conditions (21 Dec 2026): the rule of rowsFor (a zone at the cycle pickCycle picks), a code in more than one zone of the index is left to api.aerodromes, a code absent or « not ready » "
+           "too; same output, same order, same guards; red before: every code was asked to the launcher one by one; invented base and launcher")
+def k2086(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const day = Date.parse('2026-12-18T12:00:00Z'), cycle = '2026-11-26', old = '2026-10-29';
+      const kinds = ['meta', 'aerodromes', 'navaids', 'points', 'vrp', 'aeroindex'], fields = ['icao', 'name', 'lat', 'lon', 'hardLen', 'type'];
+      // three invented zones; QQDD is in two of them, under two names: only coordsAll's order says which one the page shows
+      const base = { qa: [['QQAA', 'TERRAIN A INVENTE', 47, -1, 1000, 'AD'], ['QQDD', 'DOUBLE PAR QA', 47.5, -1.5, 800, 'AD'], ['QQZZ', 'HORS INDEX DU LANCEUR', 47.7, -1.7, 700, 'AD']],
+        qb: [['QQDD', 'DOUBLE PAR QB', 48.5, -2.5, 800, 'AD'], ['QRBB', 'TERRAIN B INVENTE', 48, -2, 900, 'AD']],
+        qc: [['QSCC', 'NOM DU CYCLE LU', 46, 0, 1200, 'AD']] };
+      const prefixes = { qa: ['QQ'], qb: ['QR', 'QQ'], qc: ['QS'] };
+      const files = { 'sia/base/index.json': { schema: 2, kind: 'index', zones: {} } };
+      for (const [z, rows] of Object.entries(base)) {
+        for (const k of kinds) files[`sia/base/${z}/${cycle}/${k}.json`] = { schema: 2, zone: z, cycle, kind: k, parserVersion: 30, data: k === 'meta' ? {} : k === 'aeroindex' ? { fields, rows } : [] };
+        files['sia/base/index.json'].zones[z] = { cycle, prefixes: prefixes[z], kb: { aeroindex: 1 }, cells: { 47: [[-3, 1]] } };
+      }
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' + JSON.stringify(files[p]).length } : null,
+        list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      // the light index of the launcher: QQZZ left out (an older build of its index), zone qc of ANOTHER cycle with another name
+      const lite = { qa: { cycle, fields, rows: base.qa.filter(x => x[0] !== 'QQZZ') }, qb: { cycle, fields, rows: base.qb },
+        qc: { cycle: old, fields, rows: [['QSCC', 'NOM D UN AUTRE CYCLE', 45, 1, 1200, 'AD']] } };
+      const card = (icao, i) => ({ sha256: i.toString(16).padStart(64, '0'), page: 1, icao, kind: 'IAC', status: 'nogrid', georef: null, cause: 'no-frame' });
+      const codes = ['QSCC', 'QQAA', 'QQDD', 'QRBB', 'QQZZ', 'QXNO', 'QQAA'];
+      const answer = { ok: true, present: true, built: '2026-12-15T10:00:00Z', cards: codes.map(card), stale: 0, truncated: 0, verdictsDropped: 0, delivered: { entries: 0, dropped: 0, far: 0, refused: null } };
+      // ready: the index answers at once; late: « not ready » at the first question (the launcher builds its index then), ready after; never: never ready
+      const run = async mode => {
+        const asked = [];
+        let lites = 0;
+        const launcher = { info: () => ({ server: true, lan: false }),
+          job: async (route, body) => ({ ok: true, result: answer }),
+          request: async route => {
+            if (route.startsWith('aero/where')) {
+              const k = decodeURIComponent(route.split('ident=')[1] || '');
+              asked.push(k);
+              return { status: 200, body: { ok: true, ready: true, zones: Object.keys(base).filter(z => base[z].some(x => x[0] === k)) } };
+            }
+            asked.push('lite');
+            const ready = mode === 'ready' || (mode === 'late' && ++lites > 1);
+            return { status: 200, body: ready ? { ok: true, ready: true, zones: lite } : { ok: true, ready: false } };
+          } };
+        const db = AeroDB.create({ reader, launcher, lnmperf: false, airports: false, now: () => day });
+        const q = await db.chartQueue();
+        return { state: q.state, airfields: q.airfields, asked };
+      };
+      return { fresh: await run('ready'), late: await run('late'), notReady: await run('never') };
+    }""")
+    fresh, late, nr = r['fresh'], r['late'], r['notReady']
+    c.eq((fresh['state'], nr['state']), ('ok', 'ok'), 'the queue is read on both paths', what='ok')
+    c.eq([a['icao'] for a in fresh['airfields']], ['QQAA', 'QQDD', 'QQZZ', 'QRBB', 'QSCC', 'QXNO'], 'one line per code, in the order of the codes', what='order')
+    c.eq(fresh['airfields'], nr['airfields'], 'the light index gives, code for code, what the old path gives (api.aerodromes one by one, the launcher index « not ready »)', what='same answer')
+    named = {a['icao']: a.get('name') for a in fresh['airfields']}
+    c.eq((named['QQAA'], named['QSCC'], named.get('QXNO')), ('TERRAIN A INVENTE', 'NOM DU CYCLE LU', None),
+         'a zone of another cycle in the index is never read (the name of the cycle the page reads), an unknown code has no name', what='cycle rule')
+    c.eq(sorted(k for k in fresh['asked'] if k != 'lite'), ['QQDD', 'QQZZ', 'QSCC', 'QXNO'],
+         'only the codes the index cannot settle are asked one by one: in two zones (QQDD), of another cycle (QSCC), absent from the index (QQZZ), unknown (QXNO); '
+         'red before: every code was asked (QQAA and QRBB too)', what='asked one by one')
+    c.eq((late['airfields'] == fresh['airfields'], sorted(k for k in late['asked'] if k != 'lite'), late['asked'].count('lite') >= 2), (True, ['QQDD', 'QQZZ', 'QSCC', 'QXNO'], True),
+         'an index « not ready » at the first question (the launcher builds it then, about a second) is asked again within a bounded wait, and then read: no code more '
+         'asked one by one (red before the wait: every code was asked, the cold start of the launcher)', what='late index')
+    c.eq(sorted(set(k for k in nr['asked'] if k != 'lite')), ['QQAA', 'QQDD', 'QQZZ', 'QRBB', 'QSCC', 'QXNO'], 'an index never ready within the wait: every code is asked as before', what='not ready')
+    src = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('window.AeroDBChartPages.queue(j, api, o, aeroIx, published, pickCycle)' in src, '', 'the page hands the queue the index of the launcher and the cycle rule it reads with (aerodb.js, no line more)', what='wired')
+
+
 @case('K2140', 'Chart pages: a reader of the file of pages that meets another reader at work WAITS its turn (a bounded time, `ANALYSIS_WAIT`) and is told « busy » only beyond it: the Map asks the file several times at once (pages, tracks, circuits, found), each read takes about a tenth of a second under one lock, '
       'and a refusal at once made the answer random; the lock held for a third of a second: the reading answers, never « busy »; held beyond the bound: « busy » after about the bound, nothing written', 'K',
       tags=('chart-pages', 'aerodb'), static=True, rule='the ergonomist (19 Dec 2026, writer design § 13): single-flight first, a bounded wait, `busy` only beyond, the cause said on screen; invented values')

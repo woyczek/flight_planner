@@ -1396,14 +1396,17 @@
         v, k)).map(k => [k, v[k]]))
     }, action === 'withdraw' ? 'may' : true,
     launcher); // jeton : seulement au retrait d'un verdict jamais enregistré ; aucun pour le verdict des tracés (SOG-0960)
-  /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
-  async function queueAirfields(cards, named) {
+  /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position.
+   *  `known(codes)` : les terrains lus d'un coup dans l'index léger du lanceur (aerodb.js, launcher_index.js airfields : Map code →
+   *  terrain) ; `named` ne sert qu'aux codes qu'il ne porte pas (des centaines de terrains un à un : des dizaines de secondes). */
+  async function queueAirfields(cards, named, known) {
     const codes = [...new Set(cards.map(c => c.icao))].sort(),
+      held = typeof known === 'function' && codes.length ? await Promise.resolve().then(() => known(codes)).catch(() => null) : null,
       out = [];
     for (const icao of codes) {
       let a = null;
       try {
-        a = typeof named === 'function' ? await named(icao) : null;
+        a = held instanceof Map && held.has(icao) ? held.get(icao) : typeof named === 'function' ? await named(icao) : null;
       } catch {
         a = null;
       }
@@ -1449,11 +1452,16 @@
       };
     });
   }
-  /** La file : acceptQueue(la réponse du lanceur) puis les terrains (par `api.aerodromes`) ; `job` est le travail du lanceur de CE poste (ou ce qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read() de chart_pages.js. */
-  async function queue(job, api, o = {}) {
+  /** La file : acceptQueue(la réponse du lanceur) puis les terrains (l'index léger du lanceur, `index` : aerodb.js aeroIx, lu à la règle du
+   *  cycle de la page `published` / `pickCycle`, puis `api.aerodromes` pour le reste) ; `job` est le travail du lanceur de CE poste (ou ce
+   *  qui l'empêche : 'no-launcher', 'paired') ; un lanceur occupé est redemandé comme pour read() de chart_pages.js. */
+  async function queue(job, api, o = {}, index = null, published = null, pickCycle = null) {
     if (typeof job === 'string') return only(job);
     const tries = int(o.tries, 1, 8) ? o.tries : 4,
       wait = typeof o.wait === 'function' ? o.wait : ms => new Promise(r => setTimeout(r, ms));
+    // les terrains de la file : l'index léger du lanceur d'un coup (launcher_index.js airfields), à la règle du cycle que la page lit
+    const known = typeof index === 'function' ? codes => Promise.resolve(index()).then(ix => ix?.airfields(codes, published,
+      pickCycle)) : null;
     for (let i = 0; i < tries; i++) {
       let res;
       try {
@@ -1479,7 +1487,7 @@
         cards: await queueLinks(a.cards, api, o.links),
         airfields: await queueAirfields(a.cards, async icao => (await api.aerodromes({
           icao
-        }))[0])
+        }))[0], known)
       };
       if (a.state !== 'busy') return a;
       if (i < tries - 1) await wait(250 * 2 ** i);
