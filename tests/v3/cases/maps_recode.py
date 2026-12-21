@@ -22014,7 +22014,9 @@ def k2056(c):
             c.js(_STATE_JS)
             c.js("""async () => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao: 'LFXA', name: 'Grand Terrain Inventé', lat: 46.4, lon: -0.7 });
               return true }""")
-            _seen(c, "(f => !!f && f !== 'loading')(window.__mp.S.found?.get('LFXA'))", 'the answer of the real vacFound')
+            # under load the first answer may be « absent » (the base of the station not read yet): the case waits for the answer of the
+            # real vacFound, never a fixed time (BUGS, 21 Dec 2026: red once, `state 'absent'`); a lasting « absent » stays red after 30 s
+            _seen(c, "(f => !!f && f !== 'loading' && f.state !== 'absent')(window.__mp.S.found?.get('LFXA'))", 'the answer of the real vacFound', timeout=30000)
             f = c.js("() => { const f = window.__mp.S.found.get('LFXA'); return { state: f.state, n: f.items.length, seen: f.seen, uncalibrated: f.uncalibrated } }")
             c.eq([f['state'], f['n'], (f.get('seen') or {}).get('unplaced'), f.get('uncalibrated')], ['none', 0, 1, [{'sha256': s, 'page': 1, 'drawing': 'plan'}]],
                  'the real path: one track read, inside the plan, not placed; the sheet named', what=str(f))
