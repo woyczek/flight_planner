@@ -346,10 +346,10 @@ documentation | tools/aip/readers/annex_package.py | changed | Variante partagé
 documentation | docs/tutorial/installation.fr.md | changed | Les hôtes que le script des types d'aéronefs contacte (table fermée de tools/net_hosts.py) et son client honnête, sans navigateur ; à écrire avant l'alpha (session dédiée)
 documentation | docs/tutorial/installation.en.md | changed | The hosts that the aircraft-types script contacts (closed table of tools/net_hosts.py) and its honest client, no browser disguise; to be written before the alpha (dedicated session)
 documentation | frame/aerodb/airports.js | new | Aide du Terrain habituel : d'où vient la liste d'aérodromes livrée (OurAirports, domaine public), un code inconnu n'est pas gardé et aucun pays n'est lu d'un préfixe
-documentation | tools/aip/readers/annex_package.py | changed | Variante partagée édition datée et NM prouvé dans l’en-tête ; candidat Malaisie 542 points et 263 tronçons, intégration et audit encore ouverts | lecteurs eAIP
+documentation | tools/aip/readers/annex_package.py | changed | Variante partagée édition datée et NM prouvé dans l’en-tête ; candidat Malaisie 542 points et 263 tronçons, intégration et audit encore ouverts (lecteurs eAIP)
 
-documentation | tools/proc_ocr.py | changed | Contrôle PDFium commun avant rendu et comptage manuels, sans borne dupliquée | lecteurs eAIP
+documentation | tools/proc_ocr.py | changed | Contrôle PDFium commun avant rendu et comptage manuels, sans borne dupliquée (lecteurs eAIP)
 
-documentation | tools/aip/readers/detached_package.py | changed | Tables Annex numérotées partagées, qualification Oman, UNL distinct et compteurs de non-lecture | lecteurs eAIP
+documentation | tools/aip/readers/detached_package.py | changed | Tables Annex numérotées partagées, qualification Oman, UNL distinct et compteurs de non-lecture (lecteurs eAIP)
 
-documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé | lecteurs eAIP
+documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé (lecteurs eAIP)
