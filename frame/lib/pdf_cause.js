@@ -27,10 +27,10 @@ const CAUSE = {
 
 /** Le geste, le même pour « absente » et « trop ancienne ». « Trop récente » n'en a pas : le script remettrait la version trop récente (un site de paquets partagé ne se
  *  redescend pas : Sécurisation) ; sa phrase dit elle-même de mettre la suite à jour (l'ergonome, 14 déc. 2026). */
-const GESTURE = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
-  'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
-  'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann den Starter neu starten.',
-  'En el equipo del lanzador, ejecute installer_bibliotheques.cmd, en la carpeta de la suite, y reinicie el lanzador.'
+const GESTURE = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis réessayez.',
+  'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then try again.',
+  'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann erneut versuchen.',
+  'En el equipo del lanzador, ejecute installer_bibliotheques.cmd, en la carpeta de la suite, y vuelva a intentarlo.'
 ];
 
 /** Les raisons d'un aperçu impossible HORS des trois causes : un code fermé, une phrase fixe (jamais le texte d'un enfant). */

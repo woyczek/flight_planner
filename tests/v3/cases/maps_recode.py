@@ -16866,7 +16866,7 @@ _D417_CARD = r"""() => { const sec = document.querySelector('[data-ad-charts]'),
 _D417_LAYS = r"""() => [...document.querySelectorAll('[data-ad-charts] [data-lay]')].map(b => [b.dataset.lay, b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])"""
 
 
-PDF_GESTURE = 'Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.'
+PDF_GESTURE = 'Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis réessayez.'
 PDF_ABSENT = f'La lecture des PDF n’est pas installée sur ce lanceur. {PDF_GESTURE}'
 
 
@@ -21845,12 +21845,12 @@ def k2051(c):
 def k2053(c):
     W = {'fr': ('Tour de piste non lu pour ce terrain. VAC LFXA : lecture échouée, lecture trop longue.',
                 'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue. La lecture des PDF n’est pas installée sur ce lanceur. Sur le poste du lanceur, lancez '
-                'installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
+                'installer_bibliotheques.cmd, dans le dossier de la suite, puis réessayez.',
                 'Tour de piste non lu pour ce terrain. VAC LFXA : pas encore lue.',
                 'Tour de piste non lu pour ce terrain : VAC gardée sur ce poste, calage en cours.'),
          'en': ('Traffic circuit not read for this aerodrome. VAC LFXA: reading failed, reading took too long.',
                 'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet. PDF reading is not installed on this launcher. On the launcher’s workstation, run '
-                'installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
+                'installer_bibliotheques.cmd, in the suite folder, then try again.',
                 'Traffic circuit not read for this aerodrome. VAC LFXA: not read yet.',
                 'Traffic circuit not read for this aerodrome: VAC kept on this workstation, calibration under way.')}.get(c.lang)
     if W is None:

@@ -3122,10 +3122,10 @@ export const TX = {
       '{s}: der SIA hat die Karten dieses Zyklus noch nicht veröffentlicht', '{s}: el SIA aún no ha publicado las cartas de este ciclo'
     ],
     noPypdf: [
-      '{s} : pypdf manque — lancez installer_bibliotheques.cmd (Windows) ou installer_bibliotheques.sh, dans le dossier de la suite, puis relancez le lanceur',
-      '{s}: pypdf is missing — run installer_bibliotheques.cmd (Windows) or installer_bibliotheques.sh, in the folder of the suite, then restart the launcher',
-      '{s}: pypdf fehlt — starten Sie installer_bibliotheques.cmd (Windows) oder installer_bibliotheques.sh im Ordner der Suite und starten Sie dann den Starter neu',
-      '{s}: falta pypdf — ejecute installer_bibliotheques.cmd (Windows) o installer_bibliotheques.sh, en la carpeta de la suite, y reinicie el lanzador'
+      '{s} : pypdf manque — lancez installer_bibliotheques.cmd (Windows) ou installer_bibliotheques.sh, dans le dossier de la suite, puis réessayez',
+      '{s}: pypdf is missing — run installer_bibliotheques.cmd (Windows) or installer_bibliotheques.sh, in the folder of the suite, then try again',
+      '{s}: pypdf fehlt — starten Sie installer_bibliotheques.cmd (Windows) oder installer_bibliotheques.sh im Ordner der Suite und versuchen Sie es dann erneut',
+      '{s}: falta pypdf — ejecute installer_bibliotheques.cmd (Windows) o installer_bibliotheques.sh, en la carpeta de la suite, y vuelva a intentarlo'
     ],
     noCache: ['{s} : téléchargez d’abord les cartes de ce cycle', '{s}: download the charts of this cycle first',
       '{s}: laden Sie zuerst die Karten dieses Zyklus herunter', '{s}: descargue primero las cartas de este ciclo'
@@ -3177,16 +3177,16 @@ export const TX = {
     ],
     unknown: ['{n} : état inconnu', '{n}: unknown state', '{n}: Zustand unbekannt', '{n}: estado desconocido'],
     notReady: ['pas prête', 'not ready', 'nicht bereit', 'no está lista'],
-    fix: ['lancez {s}, dans le dossier de la suite, puis relancez le lanceur',
-      'run {s}, in the folder of the suite, then restart the launcher',
-      'starten Sie {s} im Ordner der Suite und starten Sie dann den Starter neu',
-      'ejecute {s}, en la carpeta de la suite, y reinicie el lanzador'
+    fix: ['lancez {s}, dans le dossier de la suite, puis réessayez',
+      'run {s}, in the folder of the suite, then try again',
+      'starten Sie {s} im Ordner der Suite und versuchen Sie es dann erneut',
+      'ejecute {s}, en la carpeta de la suite, y vuelva a intentarlo'
     ],
     fixAny: [
-      'lancez installer_bibliotheques.cmd (Windows) ou installer_bibliotheques.sh, dans le dossier de la suite, puis relancez le lanceur',
-      'run installer_bibliotheques.cmd (Windows) or installer_bibliotheques.sh, in the folder of the suite, then restart the launcher',
-      'starten Sie installer_bibliotheques.cmd (Windows) oder installer_bibliotheques.sh im Ordner der Suite und starten Sie dann den Starter neu',
-      'ejecute installer_bibliotheques.cmd (Windows) o installer_bibliotheques.sh, en la carpeta de la suite, y reinicie el lanzador'
+      'lancez installer_bibliotheques.cmd (Windows) ou installer_bibliotheques.sh, dans le dossier de la suite, puis réessayez',
+      'run installer_bibliotheques.cmd (Windows) or installer_bibliotheques.sh, in the folder of the suite, then try again',
+      'starten Sie installer_bibliotheques.cmd (Windows) oder installer_bibliotheques.sh im Ordner der Suite und versuchen Sie es dann erneut',
+      'ejecute installer_bibliotheques.cmd (Windows) o installer_bibliotheques.sh, en la carpeta de la suite, y vuelva a intentarlo'
     ],
     bounds: [
       'le fichier tools/requirements-optional.txt de la suite a été modifié et n’est plus lisible — remettez celui de la suite (une mise à jour le remet), puis relancez le lanceur',

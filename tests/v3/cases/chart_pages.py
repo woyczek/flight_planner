@@ -1227,10 +1227,10 @@ def k1706(c):
         out = subprocess.run([node, str(js), mod], capture_output=True, encoding='utf-8', timeout=60)
     c.ok(out.returncode == 0, out.stderr[:600], 'the module runs in node', what='node')
     got = json.loads(out.stdout)
-    gesture = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis relancez le lanceur.',
-               'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then restart the launcher.',
-               'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann den Starter neu starten.',
-               'En el equipo del lanzador, ejecute installer_bibliotheques.cmd, en la carpeta de la suite, y reinicie el lanzador.']
+    gesture = ['Sur le poste du lanceur, lancez installer_bibliotheques.cmd, dans le dossier de la suite, puis réessayez.',
+               'On the launcher’s workstation, run installer_bibliotheques.cmd, in the suite folder, then try again.',
+               'Auf dem Rechner des Starters installer_bibliotheques.cmd im Suite-Ordner ausführen, dann erneut versuchen.',
+               'En el equipo del lanzador, ejecute installer_bibliotheques.cmd, en la carpeta de la suite, y vuelva a intentarlo.']
     fr = {'absent': 'La lecture des PDF n’est pas installée sur ce lanceur.', 'old': 'La lecture des PDF de ce lanceur est trop ancienne.',
           'new': 'La lecture des PDF de ce lanceur est trop récente pour la suite : mettez la suite à jour. Si elle est à jour, cette version n’est pas encore vérifiée.'}
     # the ergonomist, 14 Dec 2026: a reading too recent has no line of gesture (Sécurisation never goes back a version of a shared site) — the sentence says what to do
