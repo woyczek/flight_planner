@@ -868,9 +868,9 @@
       // cycle : l'utilisateur reconstruisait en boucle une base restée en 2610, 1er nov. 2026)
       // la version de la suite, dernière ligne du bloc d'état : git describe et la date du commit
       version: ['SOG {v} · {d}', 'SOG {v} · {d}', 'SOG {v} · {d}', 'SOG {v} · {d}'],
-      // la ligne qui mène à « Repartir de zéro sur cet appareil » (Réglages › Appareil : SOG-0324)
-      reset: ['Quelque chose semble bizarre ? Repartir de zéro', 'Looks odd? Start again from scratch',
-        'Seltsam? Von vorn beginnen', '¿Algo raro? Empezar de cero'
+      // la ligne qui mène à « Vider les copies du dépôt » (Réglages › Appareil : SOG-0324)
+      reset: ['Quelque chose semble bizarre ? Vider les copies du dépôt', 'Looks odd? Empty the repository copies',
+        'Seltsam? Repository-Kopien leeren', '¿Algo raro? Vaciar las copias del repositorio'
       ],
       staleTag: ['Version ancienne · Recharger', 'Old version · Reload', 'Alte Version · Neu laden', 'Versión antigua · Recargar'],
       staleShort: ['Recharger', 'Reload', 'Neu laden', 'Recargar'],

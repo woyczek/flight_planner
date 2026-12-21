@@ -778,6 +778,8 @@ Read-only survey of the workstation's `data/` (E:\DEFA\data, shared by E:\DEFA a
 
 ## SOG-0324, « Repartir de zéro sur cet appareil » (13 Nov 2026)
 
+- **Renamed on 21 Dec 2026** (alpha 7, the ergonomist: two gestures, two names): the card, its button and the line of the status block say « Vider les copies du dépôt » / « Vider les copies » (four languages, K2139); effects and guards unchanged. « Repartir de zéro » / « Tout réinitialiser » is the name of the gesture that erases the whole device (lot « Tout réinitialiser »). What follows is the history under the name it had then.
+
 - The user (Q-0049): « sur l'état du poste, prévoir un bouton de purge pour recommencer ce qui semble bizarre »; the ergonomist's frame (accepted): nothing that the
   device alone carries may go (a waiting send, a draft, a setting), nor the compiled data; ONE gesture, ONE confirmation, the waiting sends offered first, figures
   before acting, no second « Purger ». Survey: nothing existed in Settings to empty the device; the base's « Purger » (Données) acts on the WORKSTATION; FrameData has

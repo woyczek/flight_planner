@@ -49,10 +49,10 @@
   // textes de l'écran et de ses cartes de l'appareil (les autres fichiers ajoutent les leurs)
   Object.assign(T, {
     title: FramePageWait.TITLES.settings, // la table du cadre : le titre est le même pendant l'attente (SOG-0893)
-    intro: ['Réglages de cet appareil, gardés ici seulement : ils décident comment les données sont échangées.',
-      'Settings of this device, kept here only: they decide how data are exchanged.',
-      'Einstellungen dieses Geräts, nur hier gespeichert: Sie bestimmen, wie Daten ausgetauscht werden.',
-      'Ajustes de este dispositivo, guardados solo aquí: deciden cómo se intercambian los datos.'
+    intro: ['Réglages de cet appareil, gardés ici seulement.',
+      'Settings of this device, kept here only.',
+      'Einstellungen dieses Geräts, nur hier gespeichert.',
+      'Ajustes de este dispositivo, guardados solo aquí.'
     ],
     // reprise V2
     v2: ['Réglages de la V2 trouvés', 'V2 settings found', 'V2-Einstellungen gefunden', 'Ajustes de la V2 encontrados'],
@@ -521,9 +521,9 @@
       'avwx.rest antwortet {s}: später erneut versuchen.',
       'avwx.rest responde {s}: vuelva a intentarlo más tarde.'
     ],
-    // « Repartir de zéro sur cet appareil » (SOG-0324) : ne vide que ce que l'appareil sait relire du dépôt, jamais ce qu'il est seul à porter
-    resetTitle: ['Repartir de zéro sur cet appareil', 'Start again from scratch on this device', 'Auf diesem Gerät von vorn beginnen',
-      'Empezar de cero en este dispositivo'
+    // « Vider les copies du dépôt » (SOG-0324, nommé ainsi le 21 déc. 2026 : « Repartir de zéro » est le nom du geste qui repart vraiment de zéro) : ne vide que ce que l'appareil sait relire du dépôt, jamais ce qu'il est seul à porter
+    resetTitle: ['Vider les copies du dépôt', 'Empty the repository copies', 'Repository-Kopien leeren',
+      'Vaciar las copias del repositorio'
     ],
     resetHint: [
       'En cas de doute : vide les copies des fichiers du dépôt que cet appareil sait relire (bases, références), puis les relit. Jamais vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons ni vos documents.',
@@ -531,7 +531,7 @@
       'Im Zweifel: leert die Kopien von Repository-Dateien, die dieses Gerät wieder lesen kann (Basen, Referenzen), und liest sie neu. Nie Ihre wartenden Sendungen, Ihr Profil (Trigramm, Zugang), Ihre Einstellungen, Entwürfe oder Dokumente.',
       'En caso de duda: vacía las copias de archivos del repositorio que este dispositivo puede volver a leer (bases, referencias) y las relee. Nunca sus envíos en espera, su perfil (trigrama, acceso), sus ajustes, sus borradores ni sus documentos.'
     ],
-    resetBtn: ['Repartir de zéro', 'Start again from scratch', 'Von vorn beginnen', 'Empezar de cero'],
+    resetBtn: ['Vider les copies', 'Empty the copies', 'Kopien leeren', 'Vaciar las copias'],
     resetAsk0: [
       '{n} copies relues du dépôt ({mb} Mo) seront vidées puis relues. Vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons et vos documents restent. Continuer ?',
       '{n} copies read from the repository ({mb} MB) will be emptied, then read again. Your waiting sends, profile (trigram, access), settings, drafts and documents stay. Continue?',

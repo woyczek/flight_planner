@@ -92,7 +92,7 @@
     }
     return `<div class="f-card" data-card="display"><h2>${esc(t(T.groups.display))}</h2>${levelBlock}${langBlock}${design}</div>`;
   };
-  /** Carte « Repartir de zéro sur cet appareil » (SOG-0324) : UN geste qui ne vide que les copies relisibles du dépôt ; les chiffres et la confirmation viennent au clic (actions.js). Vide sans le magasin du cadre. */
+  /** Carte « Vider les copies du dépôt » (SOG-0324) : UN geste qui ne vide que les copies relisibles du dépôt ; les chiffres et la confirmation viennent au clic (actions.js). Vide sans le magasin du cadre. */
   const reset = env => {
     const {
       t,

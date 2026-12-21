@@ -10385,7 +10385,7 @@ def a185(c):
     c.check_errors()
 
 
-@case('A186', 'Settings › Device: « Repartir de zéro sur cet appareil » empties only what the device can read again (the copies of the repository files, « reference »), says in figures what goes and what stays before it acts, asks once, and never touches what the device alone carries (the documents, the settings of the device, the writes waiting) (SOG-0324)',
+@case('A186', 'Settings › Device: « Vider les copies du dépôt » (ex « Repartir de zéro sur cet appareil ») empties only what the device can read again (the copies of the repository files, « reference »), says in figures what goes and what stays before it acts, asks once, and never touches what the device alone carries (the documents, the settings of the device, the writes waiting) (SOG-0324)',
       'A', langs4=True, designs=('standard',), screens=False, night=False,
       rule='SOG-0324 (the user: « sur l' + '’' + 'état du poste, prévoir un bouton de purge pour recommencer ce qui semble bizarre »; the ergonomist: nothing that the device alone carries may go, nor the compiled data; one gesture, one confirmation, no second « Purger »): FrameData.evict only ever removes `reference` copies that have no write waiting; the gesture lists them with FrameData.cached and reads again after')
 def a186(c):
@@ -10678,7 +10678,7 @@ def a199(c):
     c.shot(f'A199_sync_{c.width}_{c.lang}_delivered.png')
 
 
-@case('A187', 'Settings › État: ONE line leads to « Repartir de zéro sur cet appareil » (SOG-0324, the ergonomist 20 h 19: the user asked it « sur l’état du poste ») — the line is in the status block, one touch opens the group Device and brings the card into view; the gesture itself stays in Device',
+@case('A187', 'Settings › État: ONE line leads to « Vider les copies du dépôt » (SOG-0324, the ergonomist 20 h 19: the user asked it « sur l’état du poste ») — the line is in the status block, one touch opens the group Device and brings the card into view; the gesture itself stays in Device',
       'A', langs4=True, designs=('standard',), screens=True, night=False,
       rule='SOG-0324: the gesture lives in the folded group Device (nothing is added to the always-visible part but one line); the line « Quelque chose semble bizarre ? » leads to it like every other line of the status block (`data-go="card:reset"`)')
 def a187(c):
@@ -10694,7 +10694,7 @@ def a187(c):
     c.check_errors()
 
 
-@case('A188', 'Settings › Device: « Repartir de zéro » empties NOTHING when the device cannot read the repository files again — offline, or the read of the tree does not answer (audit 206 of Sécurisation, SOG-0324): the copies stay, the message says nothing was emptied',
+@case('A188', 'Settings › Device: « Vider les copies du dépôt » empties NOTHING when the device cannot read the repository files again — offline, or the read of the tree does not answer (audit 206 of Sécurisation, SOG-0324): the copies stay, the message says nothing was emptied',
       'A', langs4=True, designs=('standard',), screens=False, night=False,
       rule='Audit 206 on 182818739: with nothing waiting the gesture evicted every `reference` copy then started the re-read without waiting for it; without a network the device lost its bases until the network came back (a pilot in flight, a device without launcher). Now: offline, it is refused before the question; the pass (it also sends what waits) is the test of the network, and a pass that is not ok, has an error or a warning empties nothing')
 def a188(c):
@@ -17637,7 +17637,7 @@ def a483(c):
     c.check_errors()
 
 
-@case('A484', '« Start again from scratch »: the question and the help name what stays — the pending sends, the PROFILE (trigram, access), the settings, the drafts and the documents — in the four languages (SOG-0880)',
+@case('A484', '« Empty the repository copies »: the question and the help name what stays — the pending sends, the PROFILE (trigram, access), the settings, the drafts and the documents — in the four languages (SOG-0880)',
       'A', langs4=True, designs=('standard',), screens=False, night=False,
       rule="SOG-0880 (the ergonomist's words, 10 Dec 2026): « … seront vidées puis relues. Vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons et vos documents restent. Continuer ? »; the help text follows. The profile is kept by the gesture (A186: the documents of the device stay)")
 def a484(c):
@@ -17723,7 +17723,7 @@ def fake_github_rw(context, files):
     return st, release
 
 
-@case('A485', '« Start again from scratch » keeps what its sentence promises, PROVED on what stays: the profile (trigram, access), the waiting send (it goes first), the settings, one draft and the documents — and the repository copies are gone (SOG-0880)',
+@case('A485', '« Empty the repository copies » keeps what its sentence promises, PROVED on what stays: the profile (trigram, access), the waiting send (it goes first), the settings, one draft and the documents — and the repository copies are gone (SOG-0880)',
       'A', designs=('standard',), screens=False, night=False,
       rule="SOG-0880 (the ergonomist, 10 Dec 2026): « restent » is proved on what remains, not on the words (A484): a trigram, an access (repository, branch, token), ONE waiting send and ONE draft are laid down; after the gesture the four are still there, the settings and the documents too, and the copies of the repository are gone. A fake GitHub that reads and writes serves the first launch and takes the waiting send")
 def a485(c):
@@ -22540,3 +22540,22 @@ def k2138(c):
         if not c.phone:
             c.eq(c.js(rail), want, f'the rail of Maintenance at level {level}', what=f'rail at level {level}')
         c.eq(c.count('[data-module=aircraft]') > 0, True, 'the Sheets are mounted', what=f'aircraft at level {level}')
+
+
+@case('K2139', 'The gesture that empties the copies of the repository files is named for what it does, « Vider les copies du dépôt » (card, button, line of the status block), in the four languages; the old name « Repartir de zéro » is free for the gesture that does start over (alpha 7)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist, « Tout réinitialiser »: two gestures, two names): the existing gesture keeps its effects and its guards (only the `reference` copies, offline refusal, sends first) and takes the name that says them; « Tout réinitialiser » is the new one. Written in clear text here, never through tx().")
+def k2139(c):
+    want = {'fr': ('Vider les copies du dépôt', 'Vider les copies', 'Quelque chose semble bizarre ? Vider les copies du dépôt'),
+            'en': ('Empty the repository copies', 'Empty the copies', 'Looks odd? Empty the repository copies'),
+            'de': ('Repository-Kopien leeren', 'Kopien leeren', 'Seltsam? Repository-Kopien leeren'),
+            'es': ('Vaciar las copias del repositorio', 'Vaciar las copias', '¿Algo raro? Vaciar las copias del repositorio')}[c.lang]
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"reset\"]')", timeout=15000, what='the card')
+    got = c.js("""({ title: document.querySelector('[data-card="reset"] h2').textContent, btn: document.querySelector('[data-card="reset"] [data-act=resetDevice]').textContent,
+      row: (document.querySelector('li[data-k="reset"]') || {}).textContent || '', all: document.body.textContent })""")
+    c.eq(norm(got['title']), norm(want[0]), 'the card is named for what it does', what='card title')
+    c.eq(norm(got['btn']), norm(want[1]), 'and its button', what='button')
+    c.ok(norm(want[2]) in norm(got['row']), got['row'], 'the line of the status block says the same')
+    old = {'fr': 'Repartir de zéro', 'en': 'Start again from scratch', 'de': 'von vorn beginnen', 'es': 'Empezar de cero'}[c.lang]
+    c.ok(old.lower() not in norm(got['all']).lower(), '', f'« {old} » is no longer said on the screen')

@@ -372,7 +372,7 @@ RULES = [
     ('modules/missions/**', ['N', 'I'] + TITLED, 'the Missions module: list, choose, draw, prepare the flight in Fuel'),
     ('modules/aircraft/**', ['M', 'I'] + TITLED, 'the aircraft module of Maintenance: fleet, sheets, registry (V3 § 10.34 A2)'),
     ('modules/hello/**', ['A34', 'I'], 'the example module (ctx.consume)'),
-    ('frame/app.js', FRAME_ALL + ['L', 'M', 'K2075', 'K2135', 'K2136', 'K2137', 'K2138'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
+    ('frame/app.js', FRAME_ALL + ['L', 'M', 'K2075', 'K2135', 'K2136', 'K2137', 'K2138', 'K2139'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
     ('frame/frame.css', FRAME_ALL + ['K2071'], 'the frame reaches every screen; K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
     ('frame/index.html', FRAME_ALL, 'the frame reaches every screen'),
     ('frame/lib/jobs_pill.js', ['K1753', 'K2077', 'K2079', 'K2131'], 'the pill of the jobs of the launcher and the notes of their end (the aside note, the failure with its number)'),
