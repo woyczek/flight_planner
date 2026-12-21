@@ -269,8 +269,9 @@ def f7(c):
     c.page.fill(f'{FUEL} input[data-k="acsearch"]', 'C30J')
     c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
     c.quiet("(document.querySelector('[data-module=fuel] [data-acres]') || {}).innerHTML", quiet=300)   # the list is redrawn on the blur: a tap during it would be lost
-    c.until("!!document.querySelector('[data-module=fuel] [data-pick=\"free:C30J\"]')", what='the aircraft search offers the type C30J')
-    c.tap(f'{FUEL} [data-pick="free:C30J"]')
+    # C30J is a type of the shipped list (AircraftDB/aircraft_types.txt, fa8f1dec5d): a published type, no longer a free code
+    c.until("!!document.querySelector('[data-module=fuel] [data-pick=\"type:C30J\"]')", what='the aircraft search offers the type C30J')
+    c.tap(f'{FUEL} [data-pick="type:C30J"]')
     c.tap(f'{FUEL} button[data-step="1"]')
     c.page.fill(f'{FUEL} textarea[data-k="rtext"]', 'LFRS LUGEN NEPIX LFML')
     c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
@@ -1599,8 +1600,15 @@ NAMES_BASE = ([{'icao': f'LFQ{i}', 'name': f'Quarry Field {i}', 'lat': 44.0 + i 
 AD = 'frame/lib/ad_field.js'  # the field's texts: the shared block since SOG-0465 (modules/fuel/adnames.js is its wrapper)
 
 
+def no_shipped_list(c):
+    """The shipped list of aerodromes (frame/aerodb/airports_extract.json, real ones) cut from the search: since f329e7f12f it answers beside the base, and its real
+    aerodromes (LFQQ Lille…) come before the invented ones these benches judge the field on. The list has its own cases (AeroDB, K2288…)."""
+    c.context.route('**/frame/aerodb/airports_extract.json', lambda r: r.fulfill(status=404, body=''))
+
+
 def open_names(c, **kw):
-    """The planned flight (dep LFRS, arr LFML, altn LFMT) on the step Flight, with the invented aerodromes in the published base."""
+    """The planned flight (dep LFRS, arr LFML, altn LFMT) on the step Flight, with the invented aerodromes in the published base (the shipped list cut)."""
+    no_shipped_list(c)
     c.open('fuel', flight=True, airfields=True, aero_extra={'aerodromes': NAMES_BASE}, **kw)
     wait_quote(c)
     to_step(c, 0)
@@ -1729,6 +1737,14 @@ def f46(c):
     c.ok(c.js("[...document.querySelectorAll('[data-module=fuel] [data-adsug] [role=option]')].every(o => o.getBoundingClientRect().height >= 43.5)"), 'small', '44 px targets')
     c.tap(f'{FUEL} [data-adsug] [data-code="LFQ7"]')
     c.until("document.querySelector('[data-module=fuel] input[data-k=altn]').value === 'LFQ7'", what='the tap picks')
+    # a name longer than the screen (the train of 21 Dec 2026, the shipped list's real names: the page 49 px wider): one line cut by its ellipsis, nothing overflows
+    type_in(c, 'altn', 'toulz')
+    wait_sug(c, 'LFZT', 'the long name is proposed')
+    r = c.js("""(() => { const iw = innerWidth, o = document.querySelector('[data-module=fuel] [data-adsug] [data-code=LFZT] span');
+        return { sw: document.documentElement.scrollWidth, iw, cut: o.scrollWidth > o.clientWidth,
+                 wide: [...document.querySelectorAll('[data-module=fuel] [data-adsug] *')].filter(e => e.getBoundingClientRect().right > iw + 0.5).length } })()""")
+    c.eq([r['sw'] <= r['iw'], r['wide'], r['cut']], [True, 0, True], f'a long name: no overflow, its line cut by the ellipsis (red before: the list as wide as its longest name) {r}',
+         what='long name')
 
 
 @case('F47', 'Step Departure: the summary names both aerodromes in full, before and after the start', 'F', tags=('fuel', 'aerodb'),
@@ -3660,6 +3676,7 @@ _OPTS_JS = f"[...document.querySelectorAll('{FUEL} [data-adsug] [role=option]')]
       'names holding the letters; zones published and never opened, in the shapes aerodb reads (aeroindex of parser 25); invented values')
 def f121(c):
     docs = flight_docs() + _closed_zone_docs({'se': _SE, 'us': _US, 'no': _NO}, fr_extra=_FR_NOISE, major=[_TOWN])
+    no_shipped_list(c)   # the zones are invented: the real Skavsta (ESKN) of the shipped list would come before them
     c.open('fuel', docs=docs)
     wait_quote(c)
     to_step(c, 0)
