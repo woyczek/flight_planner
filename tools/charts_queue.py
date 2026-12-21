@@ -107,7 +107,9 @@ def boxes_of(data):
 # pages, 21 Dec 2026: 7 s the first time, 0.1 s after). The root is part of the key: two data folders (the cases, a second workstation tree) never mix their answers.
 _FOUND = {}
 _FOUND_LOCK = threading.Lock()
-MAX_FOUND = AC.MAX_ENTRIES      # a safeguard of MEMORY, never a cut of the answer: an index holds at most this many pages, so at the limit the answers of OTHER roots go first and nothing is emptied during a build
+# MAX_FOUND is a mark of size, not a cut: at the limit the answers of the OTHER roots go first, then the entry of this root is added all the same. The real bound of the memory is the size of the index (at most
+# MAX_ENTRIES pages) and the pruning of `_forget_unasked` after a COMPLETE build; the worst case is about 10 MB. Nothing is emptied during a build.
+MAX_FOUND = AC.MAX_ENTRIES
 TRACK_BUDGET_S = 0.5      # the time a queue build may spend reading files of tracks that the memory does not know yet: the rest is said (`tracksPending`) and read by the next build
 _clock = time.monotonic      # the clock of the budget (a case puts its own: no sleep in a case)
 
@@ -278,7 +280,11 @@ def queue(data, cancelled=None):
     boxes, read = geometry_of(data)
     ctx = D.context(data)      # the owner's verdicts and the delivered ones (untrusted files: revalidated, an invalid entry is counted, never served)
     ctx['tracksElsewhere'] = CT.elsewhere(CT.read_delivered()['entries'])      # the words of the tracks that the suite delivers, by aerodrome and page (the cause `edition`)
-    ctx['tracksDeadline'] = _clock() + TRACK_BUDGET_S      # the files of tracks that the memory does not know are read within this time; the rest is said (`tracksPending`)
+    # the files of tracks that the memory does not know are read within this time; the rest is said (`tracksPending`). While the memory of this root is EMPTY (the first build after the launcher starts) the
+    # budget is nil: ONE file is read (the progress is guaranteed) and the list comes at once, as it did before the field; the next builds have their budget.
+    with _FOUND_LOCK:
+        cold = not any(k[0] == os.path.realpath(data) for k in _FOUND)
+    ctx['tracksDeadline'] = _clock() + (0 if cold else TRACK_BUDGET_S)
     cards, size, stale, cut = [], 0, 0, 0
     for e in doc['pages']:
         if e['state'] != 'current':

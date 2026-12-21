@@ -4402,6 +4402,15 @@ def k2250(c):
                     break
             got = [x for x in cards().values() if x['icao'] == 'LFXE']
             c.eq((len(got), sum(1 for x in got if x.get('tracksFound') is True)), (305, 305), 'the 305 pages of VAC with tracks all say it: nothing is cut past 300 files', what='no bound')
+            # the FIRST build after the launcher starts (the memory of the root is empty) has no budget: ONE file is read and the list comes at once; the next build has its budget and reads the rest
+            Q._FOUND.clear()
+            real_clock = Q._clock
+            Q._clock = lambda: 100.0
+            try:
+                first, second = Q.queue(d.root), Q.queue(d.root)
+            finally:
+                Q._clock = real_clock
+            c.eq((first.get('tracksPending'), 'tracksPending' in second), (306, False), 'the first (cold) build reads ONE file and says the rest is pending; the next one reads the rest within its budget', what='cold')
             # the time budget (a clock of the case, no sleep): the PDFs the memory does not know are read until the budget is spent, ALWAYS at least ONE per build, in the order of the index, and the rest is SAID
             # (`tracksPending`, the PDFs whose file exists and is not read yet): no card claims anything for a PDF not read, and every build moves the memory forward by one at least
             Q._FOUND.clear()
@@ -4603,13 +4612,19 @@ def k2253(c):
     c.eq(c.js("document.querySelector('[data-planches] [data-tpending]').offsetHeight > 0"), True, 'the line is there and has its height', what='height')
     _shot(c, 'K2253_en_lecture')
     asks = asked()
+    top = lambda: c.js("Math.round(document.querySelector('[data-planches] [data-groups]').getBoundingClientRect().top)")
+    before_top = top()
     c.page.evaluate("window.__pl.release = 2")      # the last answer goes out: everything is read
-    c.until(f"{tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').hidden", timeout=20000, what='all read: the chips are on and the line is gone')
+    c.until(f"{tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').textContent === ''", timeout=20000, what='all read: the chips are on and the line is empty')
+    c.eq((top(), c.js("document.querySelector('[data-planches] [data-tpending]').offsetHeight >= 40")), (before_top, True),
+         'the zone of the line keeps its height when the reading ends: nothing moves under the finger that aims at a chart', what='zone kept')
     c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), ['2', '1', '0'], 'the three counts arrive together, and are right', what='counts')
     c.eq(c.js("window.__mark === document.querySelector('[data-planches] [data-groups]').firstElementChild && window.__marked === document.querySelector('[data-planches] [data-groups]').innerHTML"), True,
          'the repeated asks did not redraw the list', what='list')
     c.page.wait_for_timeout(900)
     c.eq(asked(), 3, 'when all is read, no ask is sent any more', what='stopped')
+    c.tap('[data-planches] [data-chips] [data-chip=verified]')      # the first gesture of the pilot that redraws the list closes the empty zone
+    c.eq(c.js("document.querySelector('[data-planches] [data-tpending]').hidden"), True, 'the first gesture of the pilot closes the empty zone (no permanent gap on a phone)', what='zone closed')
     _shot(c, 'K2253_tracés_en_lecture')
     c.check_errors()
 
@@ -4642,7 +4657,7 @@ def k2254(c):
     c.eq((asked(), c.js(f"{tch}.every(b => b.disabled)")), (stopped, True), 'once stopped, no ask is sent and the chips stay off', what='no more asks')
     c.page.evaluate("(() => { const s = window.__pl; s.qi = 0; s.queueSeq = [{ cards: s.cards }]; })()")
     c.tap('[data-planches] [data-tpending] [data-tretry]')
-    c.until(f"{tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').hidden", timeout=20000, what='« Réessayer » asks again: all read, the chips are on')
+    c.until(f"{tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').textContent === ''", timeout=20000, what='« Réessayer » asks again: all read, the chips are on')
     c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), ['2', '0', '0'], 'the three counts arrive together', what='counts')
     _shot(c, 'K2254_lecture_arretee')
     c.check_errors()
@@ -4669,8 +4684,9 @@ def k2255(c):
             tch = "[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')]"
             _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=60000, what='the list served by the real launcher is drawn')
             listed = time.monotonic() - t0
+            print(f'K2255 the list is drawn after {listed:.2f} s')
             seen = c.js(f"({{ off: {tch}.map(b => b.disabled), counts: {tch}.map(b => b.querySelector('small') !== null), line: (document.querySelector('[data-planches] [data-tpending]') || {{}}).textContent || '' }})")
-            _seen(c, f"{tch}.length === 3 && {tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').hidden", timeout=180000, what='all the tracks are read: the chips are on')
+            _seen(c, f"{tch}.length === 3 && {tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').textContent === ''", timeout=180000, what='all the tracks are read: the chips are on')
             counted = time.monotonic() - t0
             c.eq(seen['line'].startswith('Lecture des tracés'), True, f'at the cold start the list comes first and the line says the tracks are being read (the launcher had not read them all in its first answer): {seen}', what='cold')
             c.eq((seen['off'], seen['counts']), ([True, True, True], [False, False, False]), 'while it reads, the three chips are off and carry no count', what='waiting')

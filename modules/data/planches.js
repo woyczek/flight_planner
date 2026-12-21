@@ -247,8 +247,7 @@ function drawList() {
   put($('[data-chips]'), M.CHIPS.map(chip).join(''));
   // le second groupe : l'état des tracés trouvés, à part du calage ; un seul tour à la fois (une puce de l'un éteint l'autre : V.chip est unique)
   put($('[data-tchips]'), `<span class="pl-chips-label" aria-hidden="true">${esc(t(TXP.tracksChipsWord))}</span>${M.TRACK_CHIPS.map(chip).join('')}`);
-  put($('[data-tpending]'), V.pend ? pendingHtml() : '');
-  $('[data-tpending]').hidden = !V.pend;
+  drawLine();
   // « Suivante » sous « À vérifier » (le calage) et sous « À juger » (les tracés), chacune avec son mot
   $('[data-next]').hidden = V.chip !== 'pending' && V.chip !== 'tracks-todo';
   $('[data-next]').textContent = t(V.chip === 'tracks-todo' ? TXP.nextTrack : TXP.nextOne);
@@ -1201,6 +1200,7 @@ function onClick(e) {
   const b = e.target.closest('button');
   if (!b || b.disabled || !V.el.contains(b)) return;
   const d = b.dataset;
+  releaseLine();
   if (d.chip) {
     V.chip = d.chip;
     // entrer dans le tour des tracés coche leur calque (choisir la puce est le geste) ; en sortant il reste coché, rien n'est restauré
@@ -1318,6 +1318,20 @@ async function keptDo() {
     });
 }
 
+/** La zone de la ligne : elle est là tant que la lecture dure ; la lecture finie, elle GARDE sa hauteur (vide) jusqu'au premier geste du pilote (`releaseLine`) : rien ne bouge sous le doigt
+ *  qui vise une carte, et pas de vide permanent sur un téléphone. */
+function drawLine() {
+  put($('[data-tpending]'), V.pend ? pendingHtml() : '');
+  $('[data-tpending]').hidden = !V.pend && !V.hold;
+}
+
+/** Le premier geste du pilote (une puce, un filtre, une carte, un verdict, « Réessayer ») referme la zone vide de la ligne. */
+function releaseLine() {
+  if (!V.hold) return;
+  V.hold = false;
+  drawLine();
+}
+
 /** La ligne des tracés en cours de lecture : leur nombre (qui baisse à chaque réponse), ou, quand il ne baisse plus, la cause en teinte d'avertissement et « Réessayer ». */
 function pendingHtml() {
   const one = V.pend === 1,
@@ -1351,6 +1365,7 @@ async function askTracks(me, gen) {
       if (c && !c.drawing) c.tracksFound = true;
     }
     me.pend = 0;
+    me.hold = true; // la zone de la ligne reste jusqu'au premier geste du pilote
     return drawList();
   }
   me.flat = n < me.pend ? 0 : me.flat + 1;
@@ -1400,6 +1415,7 @@ async function load() {
   me.airfields = Array.isArray(r.airfields) ? r.airfields : [];
   // les tracés que le lanceur n'a pas fini de lire : les puces des tracés attendent (une carte sans `tracksFound` ne veut dire « sans tracés » que quand ce compte est absent)
   me.pend = Number.isInteger(r.tracksPending) ? r.tracksPending : 0;
+  me.hold = false;
   if (me.pend && M.isTrackChip(me.chip)) me.chip = 'pending';
   // des cartes écartées par le contrôle de la file (`cardsDropped`) : dit en une ligne, la file n'est jamais vide et muette
   if (Number.isInteger(r.cardsDropped) && r.cardsDropped > 0) note(M.fill(t(r.cardsDropped === 1 ? TXP.droppedOne : TXP.droppedMany), {
@@ -1554,6 +1570,7 @@ export async function mountPlanches(el, ctx) {
   el.addEventListener('input', e => {
     if (V !== me || !e.target.matches('[data-q]')) return;
     me.q = e.target.value;
+    releaseLine();
     reselect();
   }, opt);
   el.addEventListener('change', e => {
@@ -1566,6 +1583,7 @@ export async function mountPlanches(el, ctx) {
     }
     if (V !== me || !e.target.matches('[data-type]')) return;
     me.type = e.target.value;
+    releaseLine();
     reselect();
   }, opt);
   // le choix « De cette carte » | « Toutes » sous la case des procédures : la planche est repeinte, la légende garde sa place
