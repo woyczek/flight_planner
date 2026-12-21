@@ -35850,7 +35850,7 @@ def k2293(c):
         lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports });
       const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
       const bare = mk({}, mkRaw(rows)), held = mk(files, mkRaw(rows)), none = mk({}, false);
-      const pick = p => p && { lat: p.lat, lon: p.lon, name: p.name, kind: p.kind, listed: p.listed };
+      const pick = p => p && { lat: p.lat, lon: p.lon, name: p.name, kind: p.kind, listed: p.listed === true };
       return { c: pick(await bare.coords('lfxc')), heli: pick(await bare.coords('LFXH')), look: (await bare.lookup('LFXC')).state, lookPlace: pick((await bare.lookup('LFXC')).place), unknown: await bare.coords('LFXD'), lookUnknown: (await bare.lookup('LFXD')).state,
         base: pick(await held.coords('LFPG')), baseOnly: pick(await held.coords('LFXC')), near: await bare.coords('LFXC', { near: [48, -1.5] }), noList: await none.coords('LFXC'), noListLook: (await none.lookup('LFXC')).state, bad: await bare.coords(''),
         // the route reader of Fuel (frame/lib/route_model.js) asks coords(id, { near }) for every point: the capture « Points inconnus : LFRN, ENGM »
@@ -35860,7 +35860,7 @@ def k2293(c):
     c.eq(r['heli'], {'lat': 48.2, 'lon': -1.6, 'name': 'Heliport Rennet', 'kind': 'aerodrome', 'listed': True}, 'a helipad of the list too', what='helipad')
     c.eq((r['look'], r['lookPlace']['lat']), ('found', 48.1), '`lookup` (what the fields read) says `found`', what='lookup')
     c.eq((r['unknown'], r['lookUnknown']), (None, 'unavailable'), 'a code that neither the base nor the list knows stays unknown (no base on this station: « unavailable », never « absent »)', what='unknown')
-    c.eq(r['base'], {'lat': 49.01, 'lon': 2.55, 'name': 'PARIS CHARLES DE GAULLE', 'kind': 'aerodrome'}, 'a code of the base keeps the answer of the base: its name, no `listed`', what='base first')
+    c.eq(r['base'], {'lat': 49.01, 'lon': 2.55, 'name': 'PARIS CHARLES DE GAULLE', 'kind': 'aerodrome', 'listed': False}, 'a code of the base keeps the answer of the base: its name, no `listed`', what='base first')
     c.eq(r['baseOnly'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'a station WITH a base that does not hold the code: the list answers', what='base then list')
     c.eq(r['route'], {'n': 2, 'unresolved': []}, 'the route reader of Fuel on a station with no base: LFXC and LFXH (of the list) are two points, none « inconnu »', what='route')
     c.eq(r['near'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'with `near` (the reader of the route asks that way for every point: « Points inconnus : LFRN, ENGM ») the list answers too, when the base has nothing for the code', what='near')
@@ -35901,3 +35901,47 @@ def k2294(c):
     c.ok(len(r['airbus']) >= 10 and all(x.startswith('type:') and 'Airbus' in x for x in r['airbus']), r['airbus'], 'rows, all « type » rows named Airbus: « airbus » finds the Airbus types by their maker', what='airbus')
     c.ok(any(x.startswith('type:C172:Cessna 172 Skyhawk') for x in r['cess']) and all('Cessna' in x for x in r['cess']), r['cess'], 'rows, C172 among them, all named Cessna: « cess » finds the Cessnas', what='cess')
     c.eq([x for x in r['free'] if x.startswith('free:')], [], 'a code nobody holds finds nothing: no free code row', what='free')
+
+
+@case('K2295', "EVERY verb of position of AeroDB answers from the base THEN the shipped list of aerodromes, with `origin: 'list'` (the user, 21 Dec 2026, a blocking defect of the first access: with an empty base, « point d'arrivée inconnu », no trip, no map, no flight plan): "
+      "`aerodromes({ icao })` (the map, the procedures, the field), `find(text)` (the completion of the route field and of the aerodrome fields) and `coords` (K2293) on a station with no base, by invented codes of a list (LFXC, LFXD, LFXE); "
+      "the base keeps its code (one row, no `listed`); a code that neither knows stays unknown; the whole route LFXC → LFXD with the alternate LFXE is read by the real route reader with no unknown point",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026: the user's words (« la base minimale des points n'est jamais lue depuis le premier geste base vide : adep, adest, altn impossible ») and the order of the ergonomist: ONE place, every verb that resolves an aerodrome by its code or gives its position answers base THEN list")
+def k2295(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['LFXD', 'Dinard Essai', 'Dinardet', 'FR', 48.6, -2.1, 'AD', 'S'], ['LFXE', 'Evreux Test', 'Evrel', 'FR', 49.0, 1.2, 'AD', 'S'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD', 'L']];
+      const mkRaw = rs => ({ schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows: rs });
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+        : k === 'aerodromes' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const mk = (files, airports) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports });
+      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
+      const bare = mk({}, mkRaw(rows)), held = mk(files, mkRaw(rows)), none = mk({}, false);
+      const one = x => x && { icao: x.icao, name: x.name, lat: x.lat, lon: x.lon, listed: x.listed === true, origin: x.origin ?? null };
+      const row = x => x && { code: x.code, kind: x.kind, listed: x.listed === true, origin: x.origin ?? null };
+      const M = await import('/frame/lib/route_model.js');
+      const rt = async b => { const m = await M.routeModel('LFXC LFXD', { dep: 'LFXC', arr: 'LFXD', base: b }); const alt = await b.coords('LFXE'); return { n: (m.points || []).length, unresolved: m.unresolved || [], lat: (m.points || []).map(p => p.lat), alt: !!alt }; };
+      return {
+        ad: (await bare.aerodromes({ icao: 'LFXC' })).map(one), adBase: (await held.aerodromes({ icao: 'LFPG' })).map(one), adNone: await bare.aerodromes({ icao: 'LFXZ' }), adOff: await none.aerodromes({ icao: 'LFXC' }),
+        find: (await bare.find('LFXC', 10)).map(row), findName: (await bare.find('renneville', 10)).map(row), findPrefix: (await bare.find('LFX', 10)).map(x => x.code), findNone: await bare.find('ZZZZ', 10),
+        findHeld: (await held.find('LFPG', 10)).filter(x => x.code === 'LFPG').map(row), findHeldList: (await held.find('LFXE', 10)).map(row), findOff: await none.find('LFXC', 10),
+        label: (await bare.find('LFXD', 3))[0]?.label, route: await rt(bare), routeOff: await rt(none) };
+    }""")
+    L = {'icao': 'LFXC', 'name': 'Renneville Test Field', 'lat': 48.1, 'lon': -1.7, 'listed': True, 'origin': 'list'}
+    c.eq(r['ad'], [L], '`aerodromes({ icao })` on a station with no base: the aerodrome of the list, with its position, `listed` and `origin: list` (the map, the field, the procedures asked it and got nothing)', what='aerodromes')
+    c.eq(r['adBase'], [{'icao': 'LFPG', 'name': 'PARIS CHARLES DE GAULLE', 'lat': 49.01, 'lon': 2.55, 'listed': False, 'origin': None}], 'a code of the base keeps the item of the base (no `listed`, no `origin`)', what='aerodromes base')
+    c.eq((r['adNone'], r['adOff']), ([], []), 'a code that neither knows, and a list that cannot be read: empty, as before', what='aerodromes none')
+    c.eq(r['find'], [{'code': 'LFXC', 'kind': 'aerodrome', 'listed': True, 'origin': 'list'}], '`find(code)` on a station with no base: the aerodrome of the list (the completion of the route field found nothing)', what='find code')
+    c.eq(r['findName'], [{'code': 'LFXC', 'kind': 'aerodrome', 'listed': True, 'origin': 'list'}], '`find(name)`: the name of the aerodrome completes too', what='find name')
+    c.eq(r['findPrefix'], ['LFXC', 'LFXD', 'LFXE'], 'a prefix of the code: the aerodromes of the list that begin with it', what='find prefix')
+    c.eq((r['findNone'], r['findOff']), ([], []), 'a text that no aerodrome carries, and a list that cannot be read: nothing', what='find none')
+    c.eq(r['findHeld'], [{'code': 'LFPG', 'kind': 'aerodrome', 'listed': False, 'origin': None}], 'a station WITH a base: a code of the base is ONE row, the base\'s (the list does not repeat it)', what='find base once')
+    c.eq(r['findHeldList'], [{'code': 'LFXE', 'kind': 'aerodrome', 'listed': True, 'origin': 'list'}], 'a station with a base that does not hold the code: the list completes', what='find base then list')
+    c.eq(r['label'], 'LFXD — Dinard Essai', 'the label of a row of the list is « CODE — name » like the rows of the base', what='label')
+    c.eq(r['route'], {'n': 2, 'unresolved': [], 'lat': [48.1, 48.6], 'alt': True}, 'the real route reader: LFXC → LFXD with the alternate LFXE, no unknown point, the two positions of the list', what='route')
+    c.eq((r['routeOff']['n'], r['routeOff']['alt']), (0, False), 'with no list at all, the route is not resolved (as before: the base alone)', what='route off')

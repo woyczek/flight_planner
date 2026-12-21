@@ -1303,12 +1303,9 @@
         lists = listsOf(k, src),
         lk = lookups();
       let adP = null;
-      const adOf = () => adP ||= api.aerodromes({
-        icao: k
-      }).then(r => r[0] || null, () => null).then(ad => {
-        if (!ad) lk.missed = true;
-        return ad;
-      });
+      // la base seule (pas la liste d'aérodromes livrée : une procédure n'a pas de terrain de la liste)
+      const adOf = () => adP ||= api.coordsAll(k).then(r => r.find(x => x.kind === 'aerodrome')?.item || null, () => null).then(ad =>
+        ad || (lk.missed = true, null));
       procStats.merges++;
       const placed = await Promise.all(P.merge(lists.pub, lists.manual, lists.seen, lists.local, lists.lnm).map(rec => placeProc(k, P
         .withPhases(
@@ -2319,9 +2316,9 @@
       },
       /** Aérodromes de l'emprise de q, ou celui de q.icao (index léger quand il est publié : { icao, name, lat, lon,
        *  elev, bearing, magVar, lite }) ; q.lite : l'emprise aussi dans l'index léger (pas de type ni de piste en dur). */
-      aerodromes: async (q = {}) => q.icao ? (await api.coordsAll(q.icao)).filter(x => x.kind === 'aerodrome').map(x => x.item) :
-        pointsIn(
-          'aerodromes', q),
+      aerodromes: async (q = {}) => q.icao ? api.reference.aerodromes(q.icao, (await api.coordsAll(q.icao)).filter(x => x.kind ===
+        'aerodrome').map(x => x.item)) : pointsIn(
+        'aerodromes', q),
       navaids: q => pointsIn('navaids', q),
       points: q => pointsIn('points', q),
       vrp: q => pointsIn('vrp', q),
@@ -2960,6 +2957,8 @@
         },
         preview: icao => ref ? ref.preview(icao) : null,
         place: icao => refInit().then(r => r.ready().then(() => r.place(icao))).catch(() => null),
+        aerodromes: (icao, found) => refInit().then(r => r.ready().then(() => r.aerodromes(icao, found))).catch(() => found),
+        search: (text, n, rows) => refInit().then(r => r.search(text, n, rows)).catch(() => rows),
         unreadable: () => ref ? ref.unreadable() : false
       },
       /** Les pélicandromes d'un pays (SOG-0521) : `await aerodb.pelicandromes({ country?: 'fr', near?: { lat, lon, radius_nm? }, limit? })` →
@@ -3620,7 +3619,8 @@
           if (ranks[2].length >= n) break;
           if (fold(c.name).includes(q)) add('', c.name, c, 'city');
         }
-        return ranks.flat().slice(0, n);
+        return api.reference.search(text, n, ranks.flat().slice(0,
+          n)); // la liste d'aérodromes livrée complète la base (même rang de code exact)
       },
       /** Base des types (frame/aerodb/aircraft.js), lue à la première demande. */
       aircraft,

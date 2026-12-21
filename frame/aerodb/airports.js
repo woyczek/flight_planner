@@ -28,6 +28,9 @@
   /** A count of the provenance: a whole number, never negative. */
   const count = v => Number.isInteger(v) && v >= 0 && v < 1e9 ? v : 0;
 
+  /** A text folded to its letters and digits in capitals, accents removed (« Phénix » → PHENIX): the search compares folded texts. */
+  const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
   /** The provenance of the file, frozen, or null when it does not say where the data come from (a file without its provenance is refused). */
   function metaOf(raw) {
     const s = raw?.source;
@@ -148,6 +151,7 @@
       settled = false;
 
     /** The list, read once; a file absent or refused is asked again next time. */
+    let folded = null; // the list's names folded once (the search runs at every keystroke)
     const readList = () => listP ||= (async () => {
       const raw = env.raw === false ? null : env.raw || await fetchRaw(env
           .url), // `false`: a bench that wants no list at all (its invented base alone)
@@ -209,8 +213,65 @@
           lon: +a.lon,
           name: a.name || '',
           kind: 'aerodrome',
-          listed: true
+          listed: true,
+          origin: 'list'
         }) : null;
+      },
+      /** The aerodrome of a code as `AeroDB.aerodromes({ icao })` says it: the items the base found (`found`), else the row of the list, `{ icao, id, name, lat, lon, lite, listed, origin: 'list' }` (no altitude, no runway). */
+      aerodromes(icao, found = []) {
+        const p = found.length ? null : this.place(icao);
+        return p ? [{
+          icao: String(icao).trim().toUpperCase(),
+          id: String(icao).trim().toUpperCase(),
+          name: p.name,
+          lat: p.lat,
+          lon: p.lon,
+          lite: true,
+          listed: true,
+          origin: 'list'
+        }] : found;
+      },
+      /** The places that answer a text (`AeroDB.find`): the rows of the base (`rows`), then the aerodromes of the list whose code is not among them, ranked: the exact code first (before the
+       *  base), then the code that starts with the text, the name or the city that starts with it, the name that contains it (three signs at least); each `{ label, lat, lon, name, kind: 'aerodrome',
+       *  code, listed: true, origin: 'list' }`; `n` at most. The base alone when the list cannot be read. */
+      async search(text, n = 40, rows = []) {
+        const q = fold(text),
+          l = q.length >= 2 ? await readList() : null;
+        if (!l) return rows;
+        const have = new Set(rows.filter(x => x?.kind === 'aerodrome').map(x => fold(x.code))),
+          ranks = [
+            [],
+            [],
+            [],
+            [],
+            []
+          ];
+        folded ||= l.rows().map(a => ({
+          a,
+          f: fold(a.name),
+          c: fold(a.city)
+        }));
+        for (const {
+            a,
+            f,
+            c
+          }
+          of folded) {
+          if (have.has(a.icao)) continue;
+          const r = a.icao === q ? 0 : a.icao.startsWith(q) ? 1 : f.startsWith(q) || c.startsWith(q) ? 2 : q.length >= 3 && f.includes(
+            q) ? 3 : -1;
+          if (r >= 0 && ranks[r].length < n) ranks[r].push({
+            label: a.name ? `${a.icao} — ${a.name}` : a.icao,
+            lat: a.lat,
+            lon: a.lon,
+            name: a.name || a.icao,
+            kind: 'aerodrome',
+            code: a.icao,
+            listed: true,
+            origin: 'list'
+          });
+        }
+        return [...ranks[0], ...rows, ...ranks[1], ...ranks[2], ...ranks[3]].slice(0, n);
       },
       preview(icao) {
         const code = String(icao ?? '').trim().toUpperCase();
