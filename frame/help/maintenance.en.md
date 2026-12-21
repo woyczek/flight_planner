@@ -98,6 +98,8 @@ When « Construire » ends, or when a download (procedures, VAC, one aerodrome) 
 
 **The tracks found by the reader.** Under a VAC, “Tracks found by the reader, to judge” shows as round amber dots (the tint of “to check”) what the reader recognised in the drawing. They follow the chart: they show the reading, not the calibration. The “Tracks good” / “Tracks wrong” block judges them, independently of the calibration: judged good, they become the solid green line of the reviewed tracks; judged wrong, they become a red line struck across with small ticks. Red is reserved for “wrong”: a calibration judged wrong puts a dashed red frame around the chart, said by a line of the legend. The legend also says when the reader found none, or when they are not kept.
 
+**Going round the tracks again.** Under the calibration chips, the “Tracks” group (“To judge”, “Good”, “Wrong”) goes round the tracks found, apart from the calibration: a page is in both. Choosing “To judge” ticks the layer of the found tracks, puts “Tracks good” / “Tracks wrong” before the calibration and opens the next page when you judge one (“Next to judge” does the same). On a workstation with no local reader, “To judge” counts only the tracks read on this workstation.
+
 **The ground.** Under a ground chart (GMC, ADC, APDC), “Ground” shows the taxiways, aprons and holding points of OpenStreetMap, as the Map has read them on this computer. When it has not read them for the airfield yet, the line says so.
 
 **Export refused.** When unreadable or duplicate entries prevent the export from being saved, a block stays above the queue. It says, file by file, how many are at fault and on which charts. Your calibrations stay on this computer. “Save the export” tries again.

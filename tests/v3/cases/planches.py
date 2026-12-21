@@ -244,7 +244,7 @@ def _shot(c, name):
 
 
 _LIST = """() => { const r = document.querySelector('[data-planches]');
-  return { chips: [...r.querySelectorAll('[data-chip]')].map(b => b.dataset.chip + ':' + b.querySelector('small').textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+  return { chips: [...r.querySelectorAll('[data-chips] [data-chip]')].map(b => b.dataset.chip + ':' + b.querySelector('small').textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
     ads: [...r.querySelectorAll('.pl-ad')].map(h => h.textContent.trim().replace(/\\s+/g, ' ')),
     rows: [...r.querySelectorAll('[data-key] .pl-t')].map(e => e.textContent), words: [...r.querySelectorAll('[data-key] .pl-w')].map(e => e.textContent),
     folds: [...r.querySelectorAll('[data-nogrid]')].map(b => b.textContent.trim().replace(/^[▸▾]\\s*/, '')),
@@ -3996,6 +3996,47 @@ def k2066(c):
     c.ok(not wrong, '\n'.join(log), '; '.join(wrong) or 'never « lecture échouée », « raison inconnue » or « Lancez »')
 
 
+def _real_tracks_world(td):
+    """The world of the cases against the REAL launcher (invented): one calibrated VAC page of LFXA, a one-page PDF, the geometry the reader keeps, and the tracks it found on that page (the
+    reader of this workstation); returns (the data folder helper, the sha256 of the PDF). `td`: the folder that holds `data`."""
+    import hashlib
+    import json
+    import os
+    import sys
+    from pathlib import Path
+    from lib import ROOT, aero_docs
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import Data, document, entry, raw, _mod, _MAPS16_NONE
+    A = _mod()
+    import aero_chart_local as L
+    vac = _pdf_pages(1, 'LFXA VAC')
+    sha = hashlib.sha256(vac).hexdigest()
+    frame = [0, 0, 420, 595]
+    georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': frame,
+              'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+    pages = [entry(A, sha256=sha, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=georef, confirmed=3, bytes=len(vac))]
+    data = Path(td) / 'data'
+    data.mkdir()
+    d = Data()
+    d.root = str(data)
+    with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+        f.write(raw(A, document(A, pages)))
+    d.write_bytes(A.REVIEW + ('sources', sha + '.pdf'), vac)
+    geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha, 'size': 1000, 'mtime': 1}},
+                              'read': {sha: {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}})
+    manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
+    # the tracks the reader found on the page (kept by the reader of this workstation, read by « candidates »)
+    L.write_tracks(d.root, sha, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['LFXA:VAC:auto-p1-C1', [[[100.0, 200.0], [300.0, 320.0]]], dict(_MAPS16_NONE)]]})
+    airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]
+    for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
+        if policy == 'reference':
+            d.write_json(tuple(path.split('/')), value)
+    d.write_json(A.REVIEW + ('base', 'LFXA.json'), {'vac': {'charts': {}}})
+    return d, sha
+
+
 @case('K2067', 'Cartes: against the REAL launcher, the verdict on the found tracks (« Tracés bons ») while the launcher cannot take it at that instant — the lock of the charts held by a pass, then the chart file replaced by a build: the note says the cause of the launcher, the verdict is kept and sent again when the launcher is free (as the verdict of the calibration), never the bare « Le verdict n’a pas été enregistré. »',
       'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
       rule='the ergonomist, 21 Dec 2026 (the user: « Tracé bon/faux : ça semble ne servir à rien, ce n’est pas enregistré ? »): ONE way to refuse for the two verdicts (refusedVerdict); the rule of 16 Dec: a gesture on ONE object is never refused for a job of the background')
@@ -4019,38 +4060,15 @@ def k2067(c):
     import aero_chart_local as L
     import chart_lock
     from lib import aero_docs
-    vac = _pdf_pages(1, 'LFXA VAC')
-    sha = hashlib.sha256(vac).hexdigest()
-    frame = [0, 0, 420, 595]
-    georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': frame,
-              'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
     log, wrong = [], []
 
     def check(ok, what):
         """A step that must hold: said at the end with the whole log, so that one failure does not hide the next ones."""
         if not ok:
             wrong.append(what)
-    pages = [entry(A, sha256=sha, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=georef, confirmed=3, bytes=len(vac))]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        data = Path(td) / 'data'
-        data.mkdir()
-        d = Data()
-        d.root = str(data)
-        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
-            f.write(raw(A, document(A, pages)))
-        d.write_bytes(A.REVIEW + ('sources', sha + '.pdf'), vac)
-        geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
-        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha, 'size': 1000, 'mtime': 1}},
-                                  'read': {sha: {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}})
-        manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
-        manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
-        # the tracks the reader found on the page (kept by the reader of this workstation, read by « candidates »)
-        L.write_tracks(d.root, sha, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['LFXA:VAC:auto-p1-C1', [[[100.0, 200.0], [300.0, 320.0]]], dict(_MAPS16_NONE)]]})
-        airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]
-        for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
-            if policy == 'reference':
-                d.write_json(tuple(path.split('/')), value)
-        d.write_json(A.REVIEW + ('base', 'LFXA.json'), {'vac': {'charts': {}}})
+        d, sha = _real_tracks_world(td)
+        data = Path(d.root)
         proc, port = _trial_launcher(data)
         try:
             c.base = f'http://127.0.0.1:{port}'
@@ -4217,4 +4235,200 @@ def k2069(c):
     c.eq(r['magenta'], 0, 'no magenta anywhere', what='magenta')
     c.ok(r['frame'][1], str(r['frame']), 'the frame of the chart: the error red, drawn on the sheet’s edge')
     _shot(c, 'K2069_encres_d_etat')
+    c.check_errors()
+
+
+@case('K2250', 'The card of the queue says that tracks were FOUND on the page (`tracksFound: true`, present only when true, never false), so the page can count the tracks to judge: the producer '
+      '(tools/charts_queue.py) sets it for a VAC page whose reader file holds tracks for that page, whatever the verdict on them, and says nothing for a page without tracks, a plan sheet, a chart '
+      'that is not a VAC or a file read past the bound, reading each file once per queue; the reader of the frame (AeroDB chart_pages.js) keeps `true` and refuses the card for `false`, a word, or a plan',
+      'K', tags=('data', 'planches', 'chart-pages'), static=True,
+      rule='the ergonomist (21 Dec 2026): « À juger » must not lie by default: a new boolean of the queue; AeroDB’s closed form: absent unless true, never false, independent of `tracks` and `tracksNotApplied`')
+def k2250(c):
+    import tempfile
+    import shutil
+    from cases import chart_pages as CP
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_tracks as T
+    L = CP._local()
+    A = CP._mod()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = CP.Data()
+    made = {n: CP.sha(n) for n in ('v1', 'v2', 'iac', 'plan', 'none')}
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        mk = lambda s, page, **kw: CP.entry(A, **{'sha256': s, 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 100, **kw})
+        pages = sorted([mk(made['v1'], 1), mk(made['v1'], 2), mk(made['v2'], 1, aerodrome='LFXB'), mk(made['none'], 1, aerodrome='LFXC'), mk(made['iac'], 1, genres=['IAC']),
+                        mk(made['plan'], 1, aerodrome='LFXD', drawing='plan', drawingBox=[0, 0, 595, 421], georef={**CP._AUTO_GEOREF, 'box': [0, 0, 595, 421]})], key=lambda x: (x['aerodrome'], x['sha256'], x['page']))
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(CP.raw(A, CP.document(A, pages)))
+        cards = lambda: {(x['icao'], x['sha256'], x['kind'], x['page'], x.get('drawing')): x for x in (Q.queue(d.root).get('cards') or [])}
+        c.ok(bool(cards()), str({k: v for k, v in Q.queue(d.root).items() if k != 'cards'}), 'the queue is built', what='queue')
+        one = lambda s, p=1, icao='LFXA', kind='VAC', drawing=None: cards()[(icao, s, kind, p, drawing)]
+        c.eq(['tracksFound' in x for x in cards().values()], [False] * len(pages), 'no tracks file: no card says anything', what='none')
+        track = lambda: [['TDP 1', [[[10.0, 20.0], [30.0, 40.0]]], dict(CP._MAPS16_NONE)]]
+        size = [{'page': 1, 'size': [420.0, 595.0]}, {'page': 2, 'size': [420.0, 595.0]}]
+        reads = []
+        real = Q.L.read_tracks
+        Q.L.read_tracks = lambda data, s: (reads.append(s), real(data, s))[1]
+        try:
+            L.write_tracks(d.root, made['v1'], size, {1: track(), 2: track()})
+            L.write_tracks(d.root, made['v2'], size[:1], {1: track()})
+            L.write_tracks(d.root, made['iac'], size[:1], {1: track()})
+            L.write_tracks(d.root, made['plan'], size[:1], {1: track()})
+            reads.clear()
+            cs = cards()
+            c.eq(reads.count(made['v1']), 1, 'the file of a PDF is read ONCE per queue, whatever its pages (two pages here)', what='read once')
+            c.eq((one(made['v1'])['tracksFound'], one(made['v1'], 2)['tracksFound'], one(made['v2'], icao='LFXB')['tracksFound']), (True, True, True), 'a VAC page whose file holds tracks for it: `tracksFound`, true', what='found')
+            c.eq(['tracksFound' in cs[('LFXC', made['none'], 'VAC', 1, None)], 'tracksFound' in cs[('LFXA', made['iac'], 'IAC', 1, None)], 'tracksFound' in cs[('LFXD', made['plan'], 'VAC', 1, 'plan')]],
+                 [False, False, False], 'a page without tracks, a chart that is not a VAC and a plan sheet say nothing, never `false`', what='absent')
+            c.eq(all(x.get('tracksFound') is True for x in cs.values() if 'tracksFound' in x), True, 'the field is true when it is there', what='never false')
+            with open(T.suite_path(), 'wb') as f:
+                f.write(T.body_of({(made['v1'], 1): {'icao': 'LFXA', 'verdict': 'bad'}}))
+            judged = one(made['v1'])
+            c.eq((judged.get('tracks'), judged.get('tracksFound')), ('bad', True), 'the verdict does not take the field away: both are there', what='independent')
+            Q.MAX_TRACK_READS = 1
+            try:
+                past = [x for x in cards().values() if 'tracksFound' in x]
+            finally:
+                Q.MAX_TRACK_READS = 300
+            c.eq(len({x['sha256'] for x in past}), 1, 'past the bound of files read for one queue, a page says nothing (never an error, never false)', what='bound')
+        finally:
+            Q.L.read_tracks = real
+    finally:
+        D.ROOT = saved
+        d.close()
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    base = {'sha256': made['v1'], 'page': 1, 'icao': 'LFXA', 'kind': 'VAC', 'status': 'uncalibrated', 'georef': None, 'print': 'a' * 64}
+    cases = {'true': {**base, 'tracksFound': True}, 'true with a verdict': {**base, 'tracksFound': True, 'tracks': 'good'}, 'false': {**base, 'tracksFound': False}, 'a word': {**base, 'tracksFound': 'yes'},
+             'a number': {**base, 'tracksFound': 1}, 'on a plan': {**base, 'tracksFound': True, 'drawing': 'plan'}, 'none': base}
+    answer = {'ok': True, 'present': True, 'built': '2026-12-18T08:48:40Z', 'cards': [base], 'stale': 0, 'truncated': 0, 'verdictsDropped': 0, 'delivered': {'entries': 0, 'dropped': 0, 'far': 0, 'refused': None}}
+    out = CP._cp_run(c, "const a=" + json.dumps(answer) + ",cs=" + json.dumps(cases) + ";return Object.fromEntries(Object.entries(cs).map(([k,x])=>{const r=CP.acceptQueue({...a,cards:[x]});"
+                        "return [k,[r.cards&&r.cards.length,r.cards&&r.cards[0]?r.cards[0].tracksFound:null]];}));")
+    c.eq(out, {'true': [1, True], 'true with a verdict': [1, True], 'false': [0, None], 'a word': [0, None], 'a number': [0, None], 'on a plan': [0, None], 'none': [1, None]},
+         'the reader of the frame keeps `tracksFound: true` (with or without a verdict), and drops the card for false, a word, a number or a plan sheet', what='frame')
+
+
+@case('K2251', 'Cartes: the TOUR of the found tracks — a second group of chips « État des tracés » (À juger, Bons, Faux, counted from `tracksFound` and `tracks`, a page with no found tracks in none), apart from the '
+      'calibration chips (one pressed chip at a time), entering it ticks the layer of the found tracks and keeps it ticked, « Suivante à juger » only under « À juger », the block of the tracks BEFORE the '
+      'calibration block in the tour, a verdict on the tracks that takes the page out of its chip opens the next one (the rule of the calibration tour) and nothing advances outside the tour, '
+      'a verdict on the calibration does not move the page in the tour',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026 (the user: « comment refaire le tour sur les tracés, pour les vérifier ? calage != tracé »): the second group, one tour at a time, the advance as the calibration’s, '
+           'the layer ticked by the gesture, the tracks block first in the tour; never « relu » in this tour')
+def k2251(c):
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    cs = cards()
+    for one in cs:      # the VACs of the fixture: two with found tracks to judge, one judged good; the others (IAC, SID...) have none
+        if one['sha256'] in (SHA['vac'], SHA['vacb']):
+            one['tracksFound'] = True
+        if one['sha256'] == SHA['old']:
+            one['tracksFound'] = True
+            one['tracks'] = 'good'
+    _open(c, cards=cs, candidates=found)
+    chips = lambda g: c.js(f"[...document.querySelectorAll('[data-planches] [data-{g}] [data-chip]')].map(b => [b.dataset.chip, b.querySelector('small').textContent.trim(), b.getAttribute('aria-pressed')])")
+    words = {'fr': ['À juger', 'Bons', 'Faux', 'État des tracés', 'Suivante à juger'], 'en': ['To judge', 'Good', 'Wrong', 'Tracks status', 'Next to judge'],
+             'de': ['Zu beurteilen', 'Gut', 'Falsch', 'Status der Verläufe', 'Nächste zu beurteilen'], 'es': ['Por juzgar', 'Correctos', 'Erróneos', 'Estado de los trazados', 'Siguiente por juzgar']}[c.lang]
+    row = lambda one, ad: f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]'
+    cur = lambda: c.js("document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key || ''")
+    rows = lambda: c.js("[...document.querySelectorAll('[data-planches] [data-groups] [data-key]')].map(b => b.dataset.key)")
+    c.eq(chips('tchips'), [['tracks-todo', '2', 'false'], ['tracks-good', '1', 'false'], ['tracks-bad', '0', 'false']], 'the tracks chips are counted from `tracksFound` and `tracks`: a page with no found tracks is in none', what='counts')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip] span')].map(s => s.textContent)"), words[:3], 'the words of the three chips', what='words')
+    c.eq(c.js("document.querySelector('[data-planches] [data-tchips]').getAttribute('aria-label')"), words[3], 'the group is named « État des tracés » for the screen reader', what='group')
+    c.eq(c.js("(() => { const r = [...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')].map(e => Math.round(e.getBoundingClientRect().top)); return new Set(r).size })()"), 1, 'the tracks chips and their word stand on ONE line (the narrow list keeps its chips and its first chart on the screen)', what='one line')
+    c.eq(c.js("document.querySelector('[data-planches] [data-next]').hidden"), False, 'under « À vérifier » the next one is the calibration’s', what='next before')
+    # a page is open; the layer of the found tracks is put out: the gesture of the tour puts it back
+    c.tap(row('vac', 'LFXA'))
+    _plate_shown(c)
+    c.js(_PAINTER)
+    c.until("!!document.querySelector('[data-planches] [data-layer=unreviewed]:checked')", timeout=25000, what='the found tracks, ticked')
+    c.tap('[data-planches] input[data-layer=unreviewed]')
+    c.until("!document.querySelector('[data-planches] [data-layer=unreviewed]:checked')", what='unticked')
+    if c.width <= 760 and c.shown('[data-planches] [data-back]'):      # a phone: the chips are on the list
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-tchips] [data-chip=tracks-todo]')
+    c.until("!!document.querySelector('[data-planches] [data-layer=unreviewed]:checked')", what='the tour ticks the layer')
+    c.eq([chips('tchips')[0][2], [p for _, _, p in chips('chips')]], ['true', ['false'] * 5], 'one chip pressed at a time: the tour of the tracks turns the calibration chips off', what='exclusive')
+    c.eq(rows(), [f'{SHA["vacb"]}:1:LFXB', f'{SHA["vac"]}:1:LFXA'], 'the list is the pages with tracks to judge, by aerodrome (the departure of the flight first)', what='list')
+    c.eq(c.js("(() => { const n = document.querySelector('[data-planches] [data-next]'); return [n.hidden, n.textContent.trim()] })()"), [False, words[4]], 'the next one says « à juger »', what='next')
+    c.eq(c.js("(() => { const t = document.querySelector('[data-planches] [data-tracks-block]'), v = document.querySelector('[data-planches] [data-gesture=good]');"
+              " return !!(t && v && (t.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING)) })()"), True, 'in the tour the block of the tracks comes BEFORE the calibration block', what='order')
+    _shot(c, 'K2251_le_tour')
+    # a verdict on the calibration does not move the page: it stays where it is in the tour
+    c.tap(row('vac', 'LFXA'))
+    _plate_shown(c)
+    here = cur()
+    c.tap('[data-planches] [data-gesture=good]')
+    c.until("!!document.querySelector('[data-planches] [data-note], [data-sog-note]') || true", what='written')
+    c.settle()
+    c.eq([cur(), rows()], [here, [f'{SHA["vacb"]}:1:LFXB', f'{SHA["vac"]}:1:LFXA']], 'a calibration verdict in the tour of the tracks: the page stays open and in its chip', what='calage stays')
+    # the verdict on the tracks: the page leaves « À juger », the next one opens, the counts follow
+    c.until("!!document.querySelector('[data-planches] [data-tracks-block] [data-gesture=tracksGood]:not([disabled])')", timeout=25000, what='the block of the tracks')
+    c.tap('[data-planches] [data-tracks-block] [data-gesture=tracksGood]')
+    c.until("(window.__pl.trackWrites || []).length === 1", what='the write')
+    c.settle()
+    c.eq([cur(), rows(), [p[1] for p in chips('tchips')]], [f'{SHA["vacb"]}:1:LFXB', [f'{SHA["vacb"]}:1:LFXB'], ['1', '2', '0']], 'judged good: the page leaves « À juger », the next one opens, the counts follow', what='advance')
+    c.eq(c.js("document.querySelector('[data-planches] [data-tracks-block] [data-gesture=tracksBad]') !== null"), True, 'the block of the new page offers its two gestures', what='gestures')
+    c.tap('[data-planches] [data-tracks-block] [data-gesture=tracksBad]')
+    c.until("(window.__pl.trackWrites || []).length === 2", what='the second write')
+    c.settle()
+    c.eq([rows(), [p[1] for p in chips('tchips')]], [[], ['0', '2', '1']], 'the last page judged: nothing left to judge, the list is empty and says so, the counts are right', what='last')
+    c.eq(c.count('[data-planches] [data-empty-list]'), 1, 'an empty list says where the pages are (never mute)', what='empty')
+    # « Faux » and « Bons »: the pages, and outside the tour nothing advances
+    c.tap('[data-planches] [data-tchips] [data-chip=tracks-bad]')
+    c.until(f"!!document.querySelector('{row('vacb', 'LFXB')}')", what='the page judged wrong is under « Faux »')
+    c.tap('[data-planches] [data-chips] [data-chip=verified]')      # the calibration verdict of the tour made this page « Vérifiées »
+    c.eq([c.js("document.querySelector('[data-planches] [data-next]').hidden"), [p for _, _, p in chips('tchips')]], [True, ['false'] * 3], 'a calibration chip turns the tracks chips off (« Suivante » is « à vérifier » only)', what='back')
+    c.tap(row('vac', 'LFXA'))
+    _plate_shown(c)
+    c.until("!!document.querySelector('[data-planches] [data-tracks-block] [data-gesture=tracksWithdraw]')", timeout=25000, what='the page judged good')
+    here, before = cur(), rows()
+    c.tap('[data-planches] [data-tracks-block] [data-gesture=tracksWithdraw]')
+    c.until("(window.__pl.trackWrites || []).length === 3", what='the withdrawal')
+    c.settle()
+    c.eq([cur(), rows()], [here, before], 'outside the tour of the tracks a verdict on the tracks advances nothing', what='no advance')
+    c.eq([p[1] for p in chips('tchips')], ['1', '1', '1'], 'and the counts follow: withdrawn, the page is back under « À juger »', what='withdrawn')
+    c.check_errors()
+
+
+@case('K2252', 'Cartes: against the REAL launcher, the tour of the found tracks — the queue served by the launcher says `tracksFound` for the page whose reader file holds tracks, the chip « À juger » counts it, '
+      'entering the tour opens it with the block of the tracks, and « Tracés bons » written by the real launcher takes the page to « Bons » (no stub of AeroDB)',
+      'K', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026: the counts of the tour rest on the new field of the queue; the real path is proved without a stub, as for the verdict of the tracks (K2067)')
+def k2252(c):
+    if c.width < 1000:
+        return
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        d, sha = _real_tracks_world(td)
+        proc, port = _trial_launcher(Path(d.root))
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            c.page.wait_for_timeout(6000)
+            _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the queue served by the real launcher is drawn')
+            counts = "[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip] small')].map(s => s.textContent.trim()).join()"
+            _seen(c, f"{counts} === '1,0,0'", timeout=30000, what='the launcher says the page has found tracks: « À juger » counts it')
+            c.tap('[data-planches] [data-tchips] [data-chip=tracks-todo]')
+            c.tap(f'[data-planches] [data-key="{sha}:1:LFXA"]')
+            _seen(c, "document.querySelector('[data-planches] [data-tracks-block] [data-gesture=tracksGood]:not([disabled])')", timeout=40000, what='the block of the tracks, its gestures on')
+            c.eq(c.js("(() => { const t = document.querySelector('[data-planches] [data-tracks-block]'), v = document.querySelector('[data-planches] [data-gesture=good]');"
+                      " return !!(t && v && (t.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING)) })()"), True, 'in the tour the block of the tracks comes before the calibration block', what='order')
+            c.tap('[data-planches] [data-tracks-block] [data-gesture=tracksGood]')
+            _seen(c, f"{counts} === '0,1,0'", timeout=40000, what='the real launcher wrote the verdict: the page is under « Bons »')
+            c.eq(c.js("document.querySelectorAll('[data-planches] [data-groups] [data-key]').length"), 0, 'nothing is left to judge: the list of the tour is empty', what='empty')
+            _shot(c, 'K2252_le_tour_reel')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:      # noqa: BLE001
+                proc.kill()
     c.check_errors()

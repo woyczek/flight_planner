@@ -779,6 +779,18 @@ AeroDB (no `chartQueue`: versions mixed) the page says that it is newer than the
 to report it if the message stays; the help fold stays. Without a launcher of its own, it says where charts are checked; a queue without `chartVerdict` shows the charts with the writing gestures off and
 their cause written.
 
+**The tour of the found tracks** (ergonomist, 21 Dec 2026; the user: « comment refaire le tour sur les tracés, pour les vérifier ? calage != tracé »). A SECOND group of chips, « État des tracés »
+(`TRACK_CHIPS`: `tracks-todo` « À juger », `tracks-good` « Bons », `tracks-bad` « Faux »), under the calibration chips, on ONE line (the visible word is « Tracés »; the screen reader hears the name « État des tracés »: a second row of chips pushed the first chart of the queue off the 1280 × 800 screen, case L1444): the same list, the same groups by airfield, ONE tour at a time (`V.chip` is unique: choosing
+a chip of one group turns the other off). A page is under « Bons » / « Faux » by `card.tracks`, under « À juger » by `card.tracksFound === true` with no verdict (`trackChipOf`); a page with no found
+tracks, a page without a grid and the sheet of a plan are in none. `tracksFound` is a NEW boolean of the queue card (AeroDB’s closed form: present only when true, never `false`, independent of `tracks`; produced by
+`tools/charts_queue.py` from the file of the reader of this workstation, read once per queue, within the bound `MAX_TRACK_READS`; read by `frame/aerodb/chart_pages.js` `queueCard`, which refuses the card for any
+other value or on a plan sheet). **Limit, accepted by the ergonomist**: on a workstation with no local reader, « À juger » counts only the tracks read on this workstation (the tracks of the author’s batch are
+in a review file read per aerodrome, not by the queue). Entering the tour ticks the layer of the found tracks and it STAYS ticked on leaving (nothing hidden to restore); the sentence « Cochez « … » pour juger les
+tracés » comes back only if the pilot unticks it. In the tour: « Suivante à juger » (only under « À juger », as « Suivante à vérifier » only under « À vérifier »); the block of the tracks and its two gestures come BEFORE
+the calibration block (no scrolling at each page); a verdict on the tracks that takes the page out of its chip opens the next page (the rule of the calibration tour: the next one is computed before the write), « Annuler » puts the page back
+and selects it again; outside the tour (a calibration chip is chosen) a verdict on the tracks advances nothing; a verdict on the CALIBRATION in the tour does not move the page (it stays under its chip, its plate is read again).
+Never « relu » in this tour (« relu » is the word of the author’s batch, « jugé » the pilot’s). Cases K2250 (the field, producer and reader), K2251 (the tour, stubbed), K2252 (the tour against the real launcher).
+
 **What the screen does.** A queue at the left (chips « À vérifier · Non calées · Vérifiées · Refusées · Rééditées », type,
 airfield search, « Suivante à vérifier », charts grouped by airfield, the current flight's first, pages without a grid folded),
 the chart laid on the map at the right with the gestures « Calage bon », « Calage faux », « Caler à la main », « Passer »
@@ -808,7 +820,7 @@ the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. **T
 21 Dec 2026; the user: « calage faux, les tracés s'affichent en rouge. illogique, c'est le cadre qui devrait être rouge »): the painter has three named looks, whose inks are the tokens of
 the design — `check` (the reviewed tracks AND the found tracks judged good: ONE solid confidence line, `--sog-ok` green), `candidate` (the found tracks to judge: round dots in the warning amber, `--sog-warn`, the tint of « à vérifier » — the ergonomist refused a grey that gets lost on a chart full of grey and black ink) and `wrong` (the found tracks judged wrong: `--sog-err` red WITH the pattern `cross`, a solid line struck across by short ticks — never the colour alone). The found tracks
 keep their one row, whose words and swatch follow the verdict of the page (`legendFound` « …, à juger », `legendFoundGood` « …, jugés bons », `legendFoundBad` « …, jugés faux »); « relus » stays
-the word of the workshop's batch, « jugé » is the pilot's. A calibration judged wrong (`status` `refused`) puts a dashed red frame (`paintFrame`) around the plate, said by a legend line « Cadre de la planche : calage jugé faux » (`legendFrame`); a good one says nothing.
+the word of the workshop's batch, « jugé » is the pilot's. A calibration judged wrong (`status` `refused`) puts a dashed red frame (`paintFrame`) around the plate, said by a legend line « Cadre de la planche : calage refusé » (`legendFrame`: the state is called « Calage refusé » on this screen, one state one word); a good one says nothing.
 The painter's looks for the Map's own ink (FAMILY_INK, `traceColor`, `traceInk`) did not move. Cases K2069 (the inks and the frame), L1404, L1456. The vertices placed by hand take the painter's `vertexStyle('check')` (ink, ring, size).
 Cases L1404, L1442.
 **No runway threshold** (ergonomist, 16 Dec 2026): when `runways` answers and holds no positioned threshold, the legend keeps a row, off, with no gesture:

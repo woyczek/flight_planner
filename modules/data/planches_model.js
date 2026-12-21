@@ -7,6 +7,10 @@ import {
 
 /** Les puces de la file, dans l'ordre de l'écran. */
 export const CHIPS = ['pending', 'uncalibrated', 'verified', 'refused', 'reissued'];
+/** Le second groupe de puces, l'ÉTAT DES TRACÉS trouvés par le lecteur (le tour des tracés, à part du calage : une page est dans l'un et dans l'autre) : à juger, jugés bons, jugés faux. */
+export const TRACK_CHIPS = ['tracks-todo', 'tracks-good', 'tracks-bad'];
+/** Cette puce est-elle de l'état des tracés ? */
+export const isTrackChip = k => TRACK_CHIPS.includes(k);
 /** Les types du menu et les sortes de cartes qu'ils couvrent ('all' : toutes). */
 export const TYPES = {
   all: null,
@@ -74,13 +78,24 @@ export const idOf = c => ({
 /** La puce sous laquelle une carte se range : une page sans grille attend sous « À vérifier », une page écartée (« pas un plan ») est jugée. */
 export const chipOf = c => c.status === 'nogrid' ? 'pending' : c.status === 'not-a-map' ? 'verified' : c.status;
 
+/** La puce de l'état des tracés sous laquelle une carte se range, ou rien : le verdict sur ses tracés (`tracks`), sinon « à juger » quand la file dit que le lecteur en a trouvé (`tracksFound`).
+ *  Une page sans grille, ou la feuille d'un plan, n'a pas de tracés à juger ici. */
+export const trackChipOf = c => c.status === 'nogrid' || c.drawing ? null : c.tracks === 'good' ? 'tracks-good' : c.tracks === 'bad' ?
+  'tracks-bad' : c.tracksFound === true ? 'tracks-todo' : null;
+
+/** Une carte est-elle sous cette puce (de l'un ou de l'autre groupe) ? */
+const inChip = (c, chip) => isTrackChip(chip) ? trackChipOf(c) === chip : chipOf(c) === chip;
+
 /** Le nombre de cartes sous chaque puce, SELON LES FILTRES posés (le type, et le terrain cherché : `type`, `q`, `airfields`, comme `groups`) ; les pages sans
  *  grille ne sont pas « à vérifier » (elles ont leur ligne repliée). Sans filtre : le total de la file. */
 export function counts(cards, filters = {}) {
-  const n = Object.fromEntries(CHIPS.map(k => [k, 0])),
+  const n = Object.fromEntries([...CHIPS, ...TRACK_CHIPS].map(k => [k, 0])),
     pass = passes(filters);
-  for (const c of cards)
-    if (c.status !== 'nogrid' && Object.hasOwn(n, chipOf(c)) && pass(c)) n[chipOf(c)]++;
+  for (const c of cards) {
+    if (!pass(c)) continue;
+    if (c.status !== 'nogrid' && Object.hasOwn(n, chipOf(c))) n[chipOf(c)]++;
+    if (trackChipOf(c)) n[trackChipOf(c)]++;
+  }
   return n;
 }
 
@@ -118,7 +133,7 @@ export function groups(cards, {
     }),
     out = new Map();
   for (const c of cards) {
-    if (chipOf(c) !== chip || !pass(c)) continue;
+    if (!inChip(c, chip) || !pass(c)) continue;
     const name = names.get(c.icao) || '';
     let g = out.get(c.icao);
     if (!g) out.set(c.icao, g = {

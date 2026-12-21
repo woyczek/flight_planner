@@ -82,6 +82,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-list h2{margin:0 0 var(--sog-gap-s);font-size:1.15rem}
 [data-planches] .pl-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:var(--sog-gap-s)}
 [data-planches] .pl-chips button{min-height:var(--sog-touch);padding:0 8px;gap:8px;font-size:var(--sog-size-s)}
+[data-planches] .pl-chips .pl-chips-label{align-self:center;padding-right:4px;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-planches] .pl-chips button small{color:var(--sog-muted)}
 [data-planches] .pl-chips button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-planches] .pl-chips button[aria-pressed=true] small{color:inherit}
@@ -233,10 +234,14 @@ const canWrite = () => typeof V.ctx.aerodb?.chartVerdict === 'function';
  *  (la frappe et le focus restent). */
 function drawList() {
   const n = M.counts(V.cards, filters());
-  put($('[data-chips]'), M.CHIPS.map(k =>
-    `<button type="button" class="f-btn" data-chip="${k}" aria-pressed="${V.chip === k}"><span>${esc(t(TXP.chips[k]))}</span> <small>${M.num(n[k], lang(), 0)}</small></button>`
-  ).join(''));
-  $('[data-next]').hidden = V.chip !== 'pending';
+  const chip = k =>
+    `<button type="button" class="f-btn" data-chip="${k}" aria-pressed="${V.chip === k}"><span>${esc(t(TXP.chips[k]))}</span> <small>${M.num(n[k], lang(), 0)}</small></button>`;
+  put($('[data-chips]'), M.CHIPS.map(chip).join(''));
+  // le second groupe : l'état des tracés trouvés, à part du calage ; un seul tour à la fois (une puce de l'un éteint l'autre : V.chip est unique)
+  put($('[data-tchips]'), `<span class="pl-chips-label" aria-hidden="true">${esc(t(TXP.tracksChipsWord))}</span>${M.TRACK_CHIPS.map(chip).join('')}`);
+  // « Suivante » sous « À vérifier » (le calage) et sous « À juger » (les tracés), chacune avec son mot
+  $('[data-next]').hidden = V.chip !== 'pending' && V.chip !== 'tracks-todo';
+  $('[data-next]').textContent = t(V.chip === 'tracks-todo' ? TXP.nextTrack : TXP.nextOne);
   const list = grouped(),
     row = (c, cls = '') => {
       const k = M.keyOf(c),
@@ -264,7 +269,7 @@ function emptyList(n) {
   const q = V.q.trim(),
     mark = '\u0001',
     chipBtn = k => `<button type="button" class="pl-chiplink" data-chip="${k}">${esc(t(TXP.chips[k]))}</button>`,
-    others = M.CHIPS.filter(k => k !== V.chip && n[k] > 0),
+    others = [...M.CHIPS, ...M.TRACK_CHIPS].filter(k => k !== V.chip && n[k] > 0),
     row = q ? TXP.emptyQ : V.type !== 'all' ? TXP.emptyType : TXP.emptyAny;
   if (!others.length) return `<p class="pl-why">${esc(q ? M.fill(t(TXP.notInQueueNone), {
     a: q
@@ -343,14 +348,17 @@ function drawSide() {
       why
     })).concat(withdrawGesture(c)),
     tr = shown?.ok && shown.onMap ? V.traces : null,
-    legend = legendRows();
+    legend = legendRows(),
+    calage = verdictBlock({
+      aria: TXP.gestures,
+      buttons: gestures,
+      notes: [why && !(noBox && canWrite()) ? greyLine('why', why) : '', noPlace && !noBox && c.cause !== 'no-position' ? greyLine(
+        'noplace', t(TXP.noPosition)) : '']
+    }),
+    judging = `<div data-tracks-block>${tracksBlock(c, tr)}</div>`; // dans le tour des tracés, le bloc des tracés passe AVANT celui du calage : pas de défilement à chaque page
   put(side,
     `<div class="pl-fact${V.reread.dimmed(c) ? ' pl-dim' : ''}" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
-${verdictBlock({
-  aria: TXP.gestures,
-  buttons: gestures,
-  notes: [why && !(noBox && canWrite()) ? greyLine('why', why) : '', noPlace && !noBox && c.cause !== 'no-position' ? greyLine('noplace', t(TXP.noPosition)) : '']
-})}<div data-tracks-block>${tracksBlock(c, tr)}</div>${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
+${M.isTrackChip(V.chip) ? judging + calage : calage + judging}${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
   );
 }
 
@@ -894,7 +902,10 @@ async function tracksVerdict(kind, {
   const me = V,
     c = cardOf(key);
   if (!c || me.writing) return;
-  const was = c.tracks || null; // l'état d'avant : ce que l'annulation écrit
+  // `was` : l'état d'avant, ce que l'annulation écrit ; `tour` : le tour des tracés, où la page qui quitte sa puce passe la main à la suivante (comme le tour du calage) ; hors du tour rien n'avance
+  const was = c.tracks || null,
+    tour = M.isTrackChip(me.chip),
+    next = tour && !undo ? M.after(shownList(), key) : null;
   me.writing = true;
   drawSide();
   // `kind` nul : le retrait ; la sorte du verdict (SAID) dit aussi quoi envoyer
@@ -916,6 +927,15 @@ async function tracksVerdict(kind, {
     return refusedVerdict(me, r, c, sort, v);
   }
   landed(me, sort, r.card);
+  if (tour && !undo && M.trackChipOf(r.card) !== me.chip) await openNext(me, next);
+  if (tour && undo) {
+    me.key = ''; // l'annulation ramène la page sous sa puce d'avant : elle redevient la page choisie
+    me.plate = null;
+    await select(M.keyOf(r.card), {
+      open: me.detail
+    });
+  }
+  if (V !== me) return;
   if (undo) return note(M.fill(t(TXP.undone), {
     t: nameOf(r.card)
   }), 'info', {
@@ -971,17 +991,10 @@ async function verdict(kind, georef) {
   }
   replace(r.card);
   me.ship.refresh();
-  // tout verdict enregistré, le calage à la main compris, fait avancer : la carte quitte sa puce, la suivante s'ouvre
+  // tout verdict enregistré, le calage à la main compris, fait avancer : la carte quitte sa puce, la suivante s'ouvre ; dans le tour des tracés le calage ne change pas
+  // la puce de la carte : elle reste ouverte (son calage vient de changer, la planche est relue)
   if (kind === 'manual') endAdjust();
-  me.key = '';
-  if (next) await select(M.keyOf(next), {
-    open: me.detail
-  });
-  else {
-    me.detail = false;
-    draw();
-    $('.pl-root').removeAttribute('data-detail');
-  }
+  await openNext(me, M.isTrackChip(me.chip) ? r.card : next);
   if (V !== me) return;
   note(saidOf(kind, c), 'ok', {
     key: NOTE,
@@ -991,6 +1004,17 @@ async function verdict(kind, georef) {
       run: () => V === me && undo(r.token)
     }
   });
+}
+
+/** Ouvrir `next` (une carte, ou rien : le volet se ferme) après un verdict qui fait quitter sa puce à la carte. */
+async function openNext(me, next) {
+  me.key = '';
+  if (next) return select(M.keyOf(next), {
+    open: me.detail
+  });
+  me.detail = false;
+  draw();
+  $('.pl-root').removeAttribute('data-detail');
 }
 
 /** « Annuler » de la note : la carte revient à son état d'avant et redevient la carte choisie. */
@@ -1169,6 +1193,12 @@ function onClick(e) {
   const d = b.dataset;
   if (d.chip) {
     V.chip = d.chip;
+    // entrer dans le tour des tracés coche leur calque (choisir la puce est le geste) ; en sortant il reste coché, rien n'est restauré
+    if (M.isTrackChip(d.chip) && !shows('unreviewed')) {
+      setLayer('unreviewed', true);
+      V.pane?.aids(V.aids);
+      drawSide();
+    }
     return reselect();
   }
   if (d.key) return select(d.key);
@@ -1218,6 +1248,7 @@ function frame() {
 <section class="pl-list" aria-label="${esc(t(TXP.title))}"><h2>${esc(t(TXP.title))}</h2>
 <div class="pl-ship" data-ship hidden></div>
 <div class="pl-chips" data-chips role="group" aria-label="${esc(t(TXP.chipsLabel))}"></div>
+<div class="pl-chips" data-tchips role="group" aria-label="${esc(t(TXP.tracksChipsLabel))}"></div>
 <div class="pl-filters"><select data-type aria-label="${esc(t(TXP.typeLabel))}">${Object.keys(M.TYPES).map(k => `<option value="${k}"${V.type === k ? ' selected' : ''}>${esc(t(TXP.types[k]))}</option>`).join('')}</select><input type="search" data-q value="${esc(V.q)}" placeholder="${esc(t(TXP.search))}" aria-label="${esc(t(TXP.search))}" autocomplete="off" spellcheck="false"></div>
 <button type="button" class="f-btn pl-next" data-next>${esc(t(TXP.nextOne))}</button><div data-groups></div><div data-kept-wrap></div></section>
 <section class="pl-detail"><p class="pl-why" data-empty>${esc(t(TXP.none))}</p><div data-card>

@@ -12,9 +12,17 @@ export const TXP = {
     uncalibrated: ['Non calées', 'Not calibrated', 'Nicht kalibriert', 'Sin calibrar'],
     verified: ['Vérifiées', 'Checked', 'Geprüft', 'Comprobadas'],
     refused: ['Refusées', 'Refused', 'Abgelehnt', 'Rechazadas'],
-    reissued: ['Rééditées', 'Reissued', 'Neu aufgelegt', 'Reeditadas']
+    reissued: ['Rééditées', 'Reissued', 'Neu aufgelegt', 'Reeditadas'],
+    // le tour des tracés (second groupe) : « jugé » est le mot du pilote, jamais « relu » (celui du lot de l'atelier)
+    'tracks-todo': ['À juger', 'To judge', 'Zu beurteilen', 'Por juzgar'],
+    'tracks-good': ['Bons', 'Good', 'Gut', 'Correctos'],
+    'tracks-bad': ['Faux', 'Wrong', 'Falsch', 'Erróneos']
   },
   chipsLabel: ['État du calage', 'Calibration status', 'Kalibrierstatus', 'Estado de la calibración'],
+  tracksChipsLabel: ['État des tracés', 'Tracks status', 'Status der Verläufe', 'Estado de los trazados'],
+  // le mot visible du groupe (une seule ligne de puces dans la file étroite) ; son nom complet est celui du lecteur d'écran
+  tracksChipsWord: ['Tracés', 'Tracks', 'Verläufe', 'Trazados'],
+  nextTrack: ['Suivante à juger', 'Next to judge', 'Nächste zu beurteilen', 'Siguiente por juzgar'],
   types: {
     all: ['Tous les types', 'All types', 'Alle Typen', 'Todos los tipos'],
     vac: ['Approches à vue', 'Visual approaches', 'Sichtanflüge', 'Aproximaciones visuales'],
@@ -584,9 +592,9 @@ export const TXP = {
   legendVfr: ['Repères VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],
   // la flèche de la main du tour de piste lue sur la VAC (SOG-0958) : les mots de la Carte (« main du tour de piste », « circuit hand »)
   legendHands: ['Main du tour de piste', 'Circuit hand', 'Platzrundenrichtung', 'Mano del circuito'],
-  legendFrame: ['Cadre de la planche : calage jugé faux', 'Frame of the chart: calibration judged wrong',
-    'Rahmen des Blatts: Kalibrierung als falsch beurteilt',
-    'Marco de la carta: calibración juzgada errónea'
+  legendFrame: ['Cadre de la planche : calage refusé', 'Frame of the chart: calibration refused',
+    'Rahmen des Blatts: Kalibrierung abgelehnt',
+    'Marco de la carta: calibración rechazada'
   ],
   legendPlate: ['La planche, en transparence', 'The chart, see-through', 'Das Blatt, durchscheinend', 'La carta, transparente'],
   // la note après un verdict

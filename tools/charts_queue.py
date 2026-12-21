@@ -123,6 +123,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
         others = (ctx.get('tracksElsewhere') or {}).get((e['aerodrome'], e['page']))
         if others and e['sha256'] not in others and found_tracks(ctx, e['sha256'], e['page']):
             out['tracksNotApplied'] = 'edition'      # tracks found on this VAC, none judged, and the suite delivers a word of the same aerodrome and page under ANOTHER file: another edition of the chart (the same closed word as the calage's)
+    if ctx is not None and 'drawing' not in e and e['genres'][0] in CT.VAC_GENRES and found_tracks(ctx, e['sha256'], e['page']):
+        out['tracksFound'] = True      # the reader of this workstation found tracks on this page (SOG-0960): only when true, never false (a page without tracks, a plan sheet, a file past the bound say nothing); apart from the verdict
     runway, name = file_words(e)
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
     if 'drawing' in e:
