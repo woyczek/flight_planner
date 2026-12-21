@@ -422,7 +422,7 @@ def k1708(c):
     said = [w for w in doc['warnings'] if 'BOTH1' in w]
     c.eq(([w.split(': ', 1)[1] for w in said], sum('ONLY' in w for w in doc['warnings'])), (['conflicting positions for BOTH1; not placed'], 0),
          'two DATA pages disagree on BOTH1: the conflict is said once, naming the file; the other points raise nothing', what='across pages')
-    c.eq(P.READER['version'], 2, 'the reading changed: the version of the reader goes up, so that files read before are read again', what='version')
+    c.eq(P.READER['version'], 3, 'the reading changed: the version of the reader goes up (3 since the SID groups of superposed titles, 1913c703ee), so that files read before are read again', what='version')
 
 
 @case('K3', 'eAIP aerodrome file', 'K', static=True, rule='aerodb SPEC 5 quinquies: proc/<cycle>/<ICAO>.json at the common schema, status check')
