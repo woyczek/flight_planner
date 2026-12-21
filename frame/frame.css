@@ -693,6 +693,61 @@ html .f-head button.f-stale:focus-visible {
   margin: 2px 0 4px;
   font-size: .85rem
 }
+/* le bloc « Niveau » (frame/lib/level_block.js), des Réglages et du tutoriel : trois lignes, celle du niveau choisi ouverte avec sa phrase, les autres repliées avec la leur */
+.f-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px
+}
+.f-level {
+  border: 1px solid var(--sog-border);
+  background: var(--sog-surface)
+}
+.f-level>summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--sog-touch, 44px);
+  padding: 0 12px;
+  cursor: pointer;
+  list-style: none
+}
+.f-level>summary::-webkit-details-marker {
+  display: none
+}
+.f-level>summary::after {
+  content: "›";
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--sog-muted);
+  transition: transform .15s
+}
+.f-level[open]>summary::after {
+  transform: rotate(90deg)
+}
+.f-level-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--sog-touch, 44px);
+  cursor: pointer
+}
+.f-level:has(input:checked) {
+  border-color: var(--sog-accent);
+  background: color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface))
+}
+.f-level:has(input:checked) .f-level-pick {
+  font-weight: 600
+}
+.f-level:has(input:focus-visible) {
+  outline: 2px solid var(--sog-accent);
+  outline-offset: 2px
+}
+.f-level>p {
+  margin: 0;
+  padding: 0 12px 10px;
+  font-size: .85rem
+}
 /* la fréquence d'usage d'un groupe, à droite de son titre ; la ligne « Administration › » qui ouvre sa page (SOG-0320) */
 .f-ghint {
   flex: none !important;

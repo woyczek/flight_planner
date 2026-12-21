@@ -208,8 +208,7 @@ führt zur Liste zurück.
 **Ihre Identität.** Tippen Sie unter „Identität“ Ihr Kürzel und Ihre IVAO-VID, VATSIM-CID und SimBrief-ID, dann
 „Speichern“. Die Werkzeuge nutzen sie zum Vorausfüllen; mit mehreren Nutzern ist das Kürzel nötig.
 
-**Die Stufe.** „Stufe“ wählt, was das Menü zeigt: Einstieg, Alltag oder Vollständig, mit einem Tippen. Unter jeder Wahl
-sagt die Zeile „Menü:“, welche Werkzeuge sie zeigt; ein ausgeblendetes Werkzeug bleibt über seine Adresse erreichbar.
+**Die Stufe.** „Stufe“ wählt, was das Menü zeigt: Einstieg, Alltag oder Vollständig. Drei Zeilen: Die gewählte Stufe ist mit ihrem Satz geöffnet, die beiden anderen sind mit ihrem Satz eingeklappt (neben den Namen tippen, um ihn ohne Auswahl zu lesen); das runde Feld wählt. Am Satz der gewählten Stufe sagt der Tooltip „Menü:“, welche Werkzeuge sie zeigt; ein ausgeblendetes Werkzeug bleibt über seine Adresse erreichbar.
 
 **Die Sprache.** „Sprache“ wählt die Sprache der ganzen Suite: Automatisch (die des Browsers), Français, English, Deutsch oder Español. Die Wahl gilt für alle Bildschirme, und der Bildschirm lädt sofort neu. Sie gehört zu DIESER Adresse des Browsers: localhost und 127.0.0.1 sind zwei getrennte Bereiche, die jeweils ihre eigene Sprache behalten.
 

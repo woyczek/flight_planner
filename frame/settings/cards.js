@@ -65,9 +65,9 @@
       mods
     } = env;
     const shows = n => mods.filter(m => m.level <= n).map(m => t(m.label)).join(', ') || t(T.levelNone),
-      [name, desc] = T.levels[lvl - 1] || T.levels[0],
-      levelBlock = `<h3>${esc(t(T.level))}</h3><div class="f-pills" role="radiogroup" aria-label="${esc(t(T.level))}">${T.levels.map(([n], k) => `<label class="f-pill"><input type="radio" name="sogLevel" data-level="${k + 1}" ${lvl === k + 1 ? 'checked' : ''}><span>${esc(t(n))}</span></label>`).join('')}</div>
-        <p class="f-muted" data-level-says title="${esc(t(T.levelShows, { m: shows(lvl) }))}"><b>${esc(t(name))}</b> — ${esc(t(desc))}</p>`;
+      levelBlock = window.FrameLevelBlock.html(t, esc, T.level, lvl, n => t(T.levelShows, {
+        m: shows(n)
+      }));
     // la langue de l'écran (SOG-0477) : le choix enregistré sur cet appareil ; « Automatique » = la langue du navigateur ; les noms des langues sont écrits dans leur langue
     const saved = window.SogSettingsKit.savedLang(),
       langBlock = `<h3>${esc(t(T.lang))}</h3><select class="f-select" data-lang-select aria-label="${esc(t(T.lang))}">${[['auto', t(T.langAuto), ''], ['fr', 'Français', 'fr'], ['en', 'English', 'en'], ['de', 'Deutsch', 'de'], ['es', 'Español', 'es']].map(([k, n, l]) => `<option value="${k}" data-lang-pick="${k}"${l ? ` lang="${l}"` : ''}${saved === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;

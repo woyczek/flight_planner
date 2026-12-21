@@ -38,7 +38,7 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
   - **« Start again from scratch »** names what stays: the waiting sends, the **profile (trigram, access)**, the settings, the
     drafts and the documents (`resetAsk0`, `resetAsk1`, `resetHint`, four languages; case A484).
   - **Everyday and Full** (SOG-0320, 13 Nov 2026; the mockup `maquette/reglages_usage.html`, validated by the user): ranged **by frequency of
-    use**. ALWAYS VISIBLE, flat, after the status block: **Display** (ONE card of pills: usage level, appearance, tone; the previews behind a fold) and the device **airline** (Company; its sheet is one closed line). SOMETIMES, folded, each
+    use**. ALWAYS VISIBLE, flat, after the status block: **Display** (ONE card: the Level block of `frame/lib/level_block.js` — three lines, the chosen one open with its sentence, the others folded with theirs, one round box each, the same block as the tutorial's « Régler la suite à ma main » —, then the appearance and the tone in pills; the previews behind a fold) and the device **airline** (Company; its sheet is one closed line). SOMETIMES, folded, each
     title with its frequency on the right: **Data** (the data card — usages and access —, Offline data, Little Navmap sheets; « une fois par mois »), **Synchronisation**
     (« en cas de souci »), **Device** (Backup, Weather key, Computer access, « Vider les copies du dépôt », ex « Repartir de zéro »). IN A PAGE: **Administration** (Full only) is a row (`a.f-grow`)
     that opens `#settings?card=admin` — the Administration card and the IVAO application assistant, under « ← Réglages ». ONCE, folded, at the

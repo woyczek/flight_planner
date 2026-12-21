@@ -43,26 +43,7 @@
       'Kürzel: 2 bis 5 Buchstaben oder Ziffern.',
       'Trigrama: de 2 a 5 letras o cifras.'
     ],
-    levels: [
-      [
-        ['Découverte', 'Discovery', 'Einstieg', 'Descubrimiento'],
-        ['L’essentiel, pour commencer.', 'The essentials, to get started.',
-          'Das Wesentliche, für den Anfang.', 'Lo esencial, para empezar.'
-        ]
-      ],
-      [
-        ['Courant', 'Everyday', 'Alltag', 'Habitual'],
-        ['L’usage de tous les jours.', 'Day-to-day use.', 'Der tägliche Gebrauch.',
-          'El uso de todos los días.'
-        ]
-      ],
-      [
-        ['Complet', 'Full', 'Vollständig', 'Completo'],
-        ['Tout, outils avancés compris.', 'Everything, advanced tools included.',
-          'Alles, einschließlich der erweiterten Werkzeuge.', 'Todo, herramientas avanzadas incluidas.'
-        ]
-      ]
-    ],
+    levels: window.FrameLevelBlock.LEVELS, // les noms et les phrases des niveaux : frame/lib/level_block.js, une seule fois
     copyShown: ['Copie impossible ici : le texte est sélectionné, copiez-le vous-même.',
       'Cannot copy here: the text is selected, copy it yourself.',
       'Kopieren hier nicht möglich: Der Text ist markiert, kopieren Sie ihn selbst.',

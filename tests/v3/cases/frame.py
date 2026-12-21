@@ -10378,7 +10378,7 @@ def a185(c):
         c.ok(g['span'] is not None and g['span'] <= 1300, g, 'wide: the three blocks take no more than two screens')
     c.eq(c.count('[data-card="display"]'), 1, 'one « Affichage » card', what='display card')
     c.eq([c.count('[data-card="display"] [data-level]'), c.count('[data-card="display"] [data-design-pick]'), c.count('[data-card="display"] [data-tone-pick]')], [3, c.count('[data-card="display"] [data-design-pick]'), 3], 'three levels, the designs, three tones: all in it', what='display controls')
-    c.eq(c.js("[...document.querySelectorAll('[data-card=\"display\"] details')].map(d => [d.hasAttribute('data-previews'), d.open])"), [[True, False]], 'the previews are behind a closed fold', what='previews')
+    c.eq(c.js("[...document.querySelectorAll('[data-card=\"display\"] details:not(.f-level)')].map(d => [d.hasAttribute('data-previews'), d.open])"), [[True, False]], 'the previews are behind a closed fold', what='previews')
     c.eq(c.js("[...document.querySelectorAll('[data-card=\"display\"] select')].map(s => [s.hasAttribute('data-lang-select') ? 'language' : s.hasAttribute('data-design-select') ? 'appearance' : '?', Math.round(s.getBoundingClientRect().height)])"), [['language', 44], ['appearance', 44]],
          'the language and the appearance are two lists of ONE row each (18 buttons on four rows took the always-visible part past its bound in German): level and tone stay buttons', what='lists')
     ws = c.js("[...document.querySelectorAll('[data-card=\"display\"] select')].map(s => Math.round(s.getBoundingClientRect().width))")
@@ -22610,3 +22610,29 @@ def k2301(c):
     c.until("!!document.querySelector('#fView > *')", timeout=20000, what='Cartes by its address')
     c.wait(800)
     c.eq(c.count('[data-locked]'), 0, 'Cartes is not closed at the Everyday level', what='no locked card')
+
+
+@case('K2302', 'The Level block is ONE control: three lines, the chosen one open with its sentence, the two others folded with theirs (readable without choosing); choosing a line opens it, folds the old one and writes the level; the names and sentences in the four languages', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist, the mockup of the first start: « DEUX contrôles pour un choix [...] Un seul : trois lignes, celle du niveau choisi ouverte avec sa phrase, les deux autres repliées avec la leur. Et le même bloc dans les Réglages »): frame/lib/level_block.js draws it for the Settings card and for the tutorial; the names and sentences live there once. The choice is the round box of the line (input[data-level]); a folded line unfolds by a touch beside its name, without choosing.")
+def k2302(c):
+    names = {'fr': ['Découverte', 'Courant', 'Complet'], 'en': ['Discovery', 'Everyday', 'Full'], 'de': ['Einstieg', 'Alltag', 'Vollständig'], 'es': ['Descubrimiento', 'Habitual', 'Completo']}[c.lang]
+    says = {'fr': ['L’essentiel, pour commencer.', 'L’usage de tous les jours.', 'Tout, outils avancés compris.'],
+            'en': ['The essentials, to get started.', 'Day-to-day use.', 'Everything, advanced tools included.'],
+            'de': ['Das Wesentliche, für den Anfang.', 'Der tägliche Gebrauch.', 'Alles, einschließlich der erweiterten Werkzeuge.'],
+            'es': ['Lo esencial, para empezar.', 'El uso de todos los días.', 'Todo, herramientas avanzadas incluidas.']}[c.lang]
+    rows = "[...document.querySelectorAll('[data-card=\"display\"] .f-level')].map(d => [d.querySelector('summary span').textContent, d.open, d.querySelector('p').textContent])"
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"display\"] .f-level')", timeout=15000, what='the Level block')
+    got = c.js(rows)
+    c.eq([[norm(r[0]), r[1], norm(r[2])] for r in got], [[norm(names[k]), k == 1, norm(says[k])] for k in range(3)], 'three lines, the chosen one (Everyday) open, each with its sentence', what='lines')
+    c.eq(c.count('[data-card="display"] input[data-level]'), 3, 'one box per line, nothing else to choose with', what='boxes')
+    # a folded line unfolds beside its name, without choosing
+    c.js("() => { const s = document.querySelectorAll('[data-card=\"display\"] .f-level')[2].querySelector('summary'); const r = s.getBoundingClientRect(); s.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.right - 6, clientY: r.top + r.height / 2 })) }")
+    c.until("document.querySelectorAll('[data-card=\"display\"] .f-level')[2].open", what='the Full line unfolds on a touch beside its name')
+    c.eq(c.js("document.querySelector('[data-card=\"display\"] input[data-level=\"2\"]').checked"), True, 'unfolding does not choose', what='still Everyday')
+    # choosing the first line opens it, folds the others and writes the level
+    c.page.locator('[data-card="display"] input[data-level="1"]').check()
+    c.wait(500)
+    c.eq([r[1] for r in c.js(rows)], [True, False, False], 'choosing Discovery opens it and folds the others', what='open states')
+    c.eq(c.doc('device/level.json')['level'], 1, 'and the level is written', what='level.json')

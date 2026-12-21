@@ -810,8 +810,7 @@ aerolínea», por ejemplo) se muestra sola, sea cual sea el nivel; «← Ajustes
 **Su identidad.** En «Identidad», escriba su trigrama y sus identificadores VID IVAO, CID VATSIM y SimBrief, luego
 «Guardar». Las herramientas los usan para prerrellenar; con varios usuarios, el trigrama es necesario.
 
-**El nivel.** «Nivel» elige lo que muestra el menú: Descubrimiento, Habitual o Completo, con un toque. Bajo cada opción,
-la línea «Menú:» indica qué herramientas muestra; una herramienta oculta sigue accesible por su dirección.
+**El nivel.** «Nivel» elige lo que muestra el menú: Descubrimiento, Habitual o Completo. Tres líneas: la del nivel elegido está abierta con su frase, las otras dos plegadas con la suya (toque junto al nombre para leerla sin elegir); la casilla redonda elige. En la frase del nivel elegido, la información «Menú:» dice qué herramientas muestra; una herramienta oculta sigue accesible por su dirección.
 
 **El idioma.** «Idioma» elige el idioma de toda la suite: Automático (el del navegador), Français, English, Deutsch o Español. La elección se aplica a todas las pantallas y la pantalla se recarga enseguida. Es propia de ESTA dirección del navegador: localhost y 127.0.0.1 son dos espacios separados, cada uno con su propio idioma.
 

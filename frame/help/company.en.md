@@ -112,8 +112,7 @@ whatever the level; “← Settings” goes back to the list.
 **Your identity.** In “Identity”, type your trigram and your IVAO VID, VATSIM CID and SimBrief IDs, then “Save”. The
 tools use them to prefill; with several users, the trigram is needed.
 
-**The level.** “Level” chooses what the menu shows: Discovery, Everyday or Full, with one tap. Under each choice, the
-“Menu:” line says which tools it shows; a hidden tool stays reachable by its address.
+**The level.** “Level” chooses what the menu shows: Discovery, Everyday or Full. Three lines: the chosen level is open with its sentence, the two others are folded with theirs (touch beside the name to read one without choosing); the round box chooses. On the sentence of the chosen level, the “Menu:” tooltip says which tools it shows; a hidden tool stays reachable by its address.
 
 **The language.** “Language” chooses the language of the whole suite: Automatic (the browser’s), Français, English, Deutsch or Español. The choice applies to every screen and the screen reloads at once. It belongs to THIS address of the browser: localhost and 127.0.0.1 are two separate spaces, each keeping its own language.
 

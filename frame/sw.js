@@ -42,7 +42,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'settings/launcher.js',
     'settings/where.js',
     'settings/access.js', 'settings/diagnostic.js', 'settings/space.js', 'settings/jobs.js', 'lib/jobs_view.js', 'lib/jobs_pill.js',
-    'lib/sync_kind.js', 'lib/first_start.js', 'lib/cycle_line.js', 'lib/entry_level.js',
+    'lib/sync_kind.js', 'lib/level_block.js', 'lib/first_start.js', 'lib/cycle_line.js', 'lib/entry_level.js',
     'settings/admin.js',
     'settings/groups.js', 'settings/cards.js',
     'settings/actions.js',

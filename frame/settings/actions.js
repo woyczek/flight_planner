@@ -388,6 +388,7 @@
       if (typeof c.reloadApp === 'function') c.reloadApp('reload: language');
       else location.reload();
     }));
+    window.FrameLevelBlock.wire(view); // la ligne cochée s'ouvre, les autres se replient
     view.querySelectorAll('[data-level]').forEach(i => i.addEventListener('change', async () => {
       const n = +i.dataset.level;
       await c.own.put('device/level.json', {

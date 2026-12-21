@@ -794,8 +794,7 @@ le niveau ; « ← Réglages » ramène à la liste.
 **Votre identité.** Dans « Identité », tapez votre trigramme et vos identifiants VID IVAO, CID VATSIM et SimBrief, puis
 « Enregistrer ». Les outils s’en servent pour préremplir ; à plusieurs, le trigramme est nécessaire.
 
-**Le niveau.** « Niveau » choisit ce que le menu montre : Découverte, Courant ou Complet, d’un toucher. Sous chaque
-choix, la ligne « Menu : » dit quels outils il montre ; un outil caché reste joignable par son adresse.
+**Le niveau.** « Niveau » choisit ce que le menu montre : Découverte, Courant ou Complet. Trois lignes : celle du niveau choisi est ouverte avec sa phrase, les deux autres sont repliées avec la leur (touchez à côté du nom pour la lire sans choisir) ; la case ronde choisit. Au toucher sur la phrase du niveau choisi, l’infobulle « Menu : » dit quels outils il montre ; un outil caché reste joignable par son adresse.
 
 **La langue.** « Langue » choisit la langue de toute la suite : Automatique (celle du navigateur), Français, English, Deutsch ou Español. Le choix s’applique à tous les écrans et l’écran se recharge aussitôt. Il est propre à CETTE adresse du navigateur : localhost et 127.0.0.1 sont deux espaces séparés, qui gardent chacun leur langue.
 
