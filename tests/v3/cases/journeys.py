@@ -94,8 +94,8 @@ def j1(c):
     c.tap(f'{FUEL} [data-do="acopen"]')
     c.page.fill(f'{FUEL} input[data-k="acsearch"]', 'C30J')
     blur(c)
-    c.until("!!document.querySelector('[data-module=fuel] [data-pick=\"free:C30J\"]')", what='the aircraft search offers the type C30J')
-    c.tap(f'{FUEL} [data-pick="free:C30J"]')
+    c.until("!!document.querySelector('[data-module=fuel] [data-pick=\"type:C30J\"]')", what='the aircraft search offers the type C30J')
+    c.tap(f'{FUEL} [data-pick="type:C30J"]')
     c.until("(document.querySelector('[data-module=fuel] [data-acpanel]') || {}).className.includes('fu-hide')", what='the aircraft panel closes on a pick')
 
     c.step(P, 2, 'Route typed, resolved by the published base')

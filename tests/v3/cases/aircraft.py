@@ -1873,8 +1873,10 @@ def k2242(c):
     # a module whose level is not read yet is shown (frame/app.js visibleModules): the menu is judged once the frame has settled
     c.settle(quiet=800)
     c.eq(c.count(fleet), 1, 'the Fleet entry is listed at the Everyday level', what='Fleet at level 2')
-    # level 1: the Fleet stays out of the menu (one level per module, meta.level 2)
+    # level 1: Compagnie itself is an application of the Everyday level (APPS.company.level 2, f4176b7e51, the ergonomist 21 Dec 2026); a device
+    # at Découverte that opens it all the same gets its floor, the Everyday level — so the Fleet is listed (the level of the module, 2, is met)
     c.open('missions', app='company', wait=False, docs=[['device/level.json', {'level': 1}, 'cache']])
-    c.until(f"!!document.querySelector('nav a[data-id=\"missions\"]')", timeout=15000, what='the menu of Compagnie is drawn at level 1')
+    c.until(f"!!document.querySelector('nav a[data-id=\"missions\"]')", timeout=15000, what='the menu of Compagnie is drawn')
     c.settle(quiet=800)
-    c.eq(c.count(fleet), 0, 'no Fleet entry at the Discovery level', what='Fleet at level 1')
+    c.eq(c.count(fleet), 1, 'Compagnie opened from Découverte is at its floor, the Everyday level: the Fleet is there (red before f4176b7e51 would '
+         'have been 0: the case judged a level the application no longer has)', what='Fleet in Compagnie at its floor')
