@@ -17533,3 +17533,56 @@ def k2249(c):
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'LFMT')
     c.until(f"(document.querySelector('{FUEL} [data-adline=dep]')?.textContent || '').toLowerCase().includes('lfmt test')", timeout=8000, what='the departure typed finds its name in the base')
     c.check_errors()
+
+
+# K2365: the shipped list of aerodromes (frame/aerodb/airports_extract.json, schema 2) replaced by an INVENTED one; the base is empty
+_K2365_LIST = {'schema': 2, 'source': {'hosts': ['davidmegginson.github.io'], 'read': '2026-12-21', 'sha256': 'a' * 64, 'licence': 'public domain, unofficial source',
+                                       'counts': {'read': 3, 'kept': 3}},
+               'fields': ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'],
+               'rows': [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['LFXD', 'Dinard Essai', 'Dinardet', 'FR', 48.6, -2.1, 'AD', 'S'],
+                        ['LFXE', 'Evreux Test', 'Evrel', 'FR', 49.0, 1.2, 'AD', 'S']]}
+
+
+@case('K2365', 'A first user, a station with NO aeronautical base: the aerodromes of the shipped list carry the whole flight — Fuel names the three aerodromes (no « inconnu »), '
+      'the route has a distance, the quote is computed, the flight plan is written; the Map draws the route', 'F', tags=('fuel', 'aerodb', 'maps'), designs=('standard',),
+      rule="The user, 21 Dec 2026 (a blocking bug of a first user: an empty base, « point d'arrivée inconnu », no route, no map, no flight plan); AeroDB's stack 50d2f254bb, 31c2650363, "
+           "f10a04e229 (every verb of position answers from the base THEN the shipped list, origin 'list'); the ergonomist's page case: departure LFXC, arrival LFXD, alternate LFXE; "
+           "invented aerodromes and an invented sheet; red before: « inconnu » under the three fields, no distance, no quote")
+def k2365(c):
+    import json as _json
+    c.context.route('**/frame/aerodb/airports_extract.json', lambda r: r.fulfill(status=200, content_type='application/json', body=_json.dumps(_K2365_LIST)))
+    sheet = {'id': 'ZZ01', 'name': 'ZZ01', 'icao': 'ZZ01', 'usableFuel': 2000, 'cruise': {'tasKt': 141, 'fuelFlowPerHour': 650}}
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
+              'route': {'text': '', 'dep': '', 'arr': '', 'altn': ''}, 'level': {'ft': 5000}}
+    c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'],
+                         ['aircraft/sheets/ZZ01.json', sheet, 'document']])
+    # the pilot types the three aerodromes (the real path: the aerodrome field, then the route of the flight)
+    c.until(f"!!document.querySelector('{FUEL} input[data-k=altn]')", timeout=10000, what='step Flight')
+    for k, v in (('dep', 'LFXC'), ('arr', 'LFXD'), ('altn', 'LFXE')):
+        c.page.fill(f'{FUEL} input[data-k={k}]', v)
+    c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    names = "[...document.querySelectorAll('[data-module=fuel] .fu-adname')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+    c.until(f"{names}.every(t => t && t.length > 6)", timeout=15000, what='the three name lines are filled')
+    got = c.js(names)
+    c.eq([g.split(' — ')[0] for g in got], ['LFXC', 'LFXD', 'LFXE'], f'the three aerodromes are named by the shipped list, never « inconnu » {got}', what='names')
+    c.ok(all('Test' in g or 'Essai' in g for g in got), got, 'each line carries the name of the list (Renneville Test Field, Dinard Essai, Evreux Test)')
+    c.until("/\\d+ NM/.test(document.querySelector('[data-module=fuel] .fu-result')?.innerText || '') || !!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')",
+            timeout=15000, what='the route has a distance, the quote is computed (red before: « point d\'arrivée inconnu »)')
+    wait_quote(c)
+    c.wait(800)
+    c.shot(f'K2365_fuel_vol_{c.width}.png')   # step Flight, the quote computed: the names, the bar
+    d = c.until_doc('pilot/ABC/current_flight.json', lambda d: len(((d or {}).get('route') or {}).get('points') or []) >= 2, 'the flight carries the points of its route')
+    pts = d['route']['points']
+    c.eq([pts[0]['id'], pts[-1]['id'], round(pts[0]['lat'], 1), round(pts[-1]['lon'], 1)], ['LFXC', 'LFXD', 48.1, -2.1], 'the route goes from LFXC to LFXD, at the positions of the list', what='points')
+    # the flight plan (step 5): written, with the two aerodromes
+    c.tap(f'{FUEL} button[data-step="4"]')
+    c.until("/LFXC/.test(document.querySelector('[data-module=fuel] [data-fpltext]')?.textContent || '') && /LFXD/.test(document.querySelector('[data-module=fuel] [data-fpltext]')?.textContent || '')",
+            timeout=10000, what='the flight plan is written, from LFXC to LFXD')
+    c.shot(f'K2365_fuel_{c.width}.png')
+    # the Map: the route is drawn
+    c.open('maps', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    c.js("async () => { window.__mp = await import('/modules/maps/state.js'); return true }")
+    c.until("() => !!window.__mp.S.drawn && (window.__mp.S.route?.points || []).length >= 2", timeout=15000, what='the Map draws the route of the flight')
+    c.eq(c.js("() => window.__mp.S.route.points.map(p => p.id)").__getitem__(0), 'LFXC', 'the Map\'s route starts at LFXC', what='map route')
+    c.shot(f'K2365_maps_{c.width}.png')
+    c.check_errors()
