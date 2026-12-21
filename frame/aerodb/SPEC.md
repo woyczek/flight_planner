@@ -4817,3 +4817,62 @@ or opening its supplied PDF. The common gate owns the supported version range
 and fixed refusal sentence; this tool does not copy a minimum or continue after
 a refused gate. Accepted-library rendering and closure are unchanged. Metadata
 or dependency-presence diagnostics do not establish that a PDF was readable.
+
+
+#### Numbered alternating Annex tables without row classes
+
+The shared detached_package family accepts the closed tableStyle
+numbered-alternating with coverStyle indexed-short-year. The declaration fixes
+ENR 3.2, eight leg cells, own distance column 2, band column 3 and the two
+source series cells 4/5. It does not choose a country-dependent algorithm.
+The existing point registry, distance-concordance check, segment ceiling and
+direction application are reused. The single family reading version is 6.
+
+Supplied cover, GEN 0.1, GEN 2.1, ENR 4.4, route and edition-index originals
+are required. The cover and index must print the declared country and publisher.
+One complete cover AIRAC AMDT nn/yy selects exactly one index record with that
+number/year. Only the closed literal amdtData record syntax is read: source
+script is never executed. Its ISO UTC effective date and printed date label
+must agree and be valid; neither a URL, publication date nor the clock supplies
+the cycle. The complete bounded record list is checked, not a successful prefix.
+This binds the supplied issue metadata; it cannot certify that loose files
+acquired separately belong to a publisher archive. Ordinary intake and actual
+byte binding remain owner responsibilities before any installation.
+
+GEN datum section 3.1 must contain the complete unconditional published WGS84
+coordinate statement, ending before section 3.2. Contradictory/unsupported named
+datum evidence refuses. Each member must have its expected visible section.
+No point, threshold, edition or previous product is read from AeroDB.
+
+Every table must start with the closed physical header and its numeric row.
+Route headers have seven raw cells with colspans 2/1/1/1/2/1/1; point headers
+have four ordinary cells. A route title has its own nine-column-spanned cell.
+Each point/leg row has eight raw cells, its first spanning two columns. A point
+uses its own first-cell identifier and single complete position; the other
+structural cells are empty. The optional FIR Boundary qualifier is retained.
+A leg has its own explicit NM distance and two adjoining valid source points,
+agreeing within max(0.25 NM, 2 percent). Unknown rows/headings stop the active
+route and are counted, including rows encountered before a recognised title.
+Deleted AmdtDeletedAIRAC content is excluded, including inline deleted text;
+physical row indices do not collapse across deleted rows.
+
+Only complete ODD/EVEN plus up/down-arrow cells establish direction and series.
+Angles never establish permission. A supported explicit FL/FT band yields feet;
+AGL, a bare number, reversed/unsupported bands stay unknown. UNL remains a
+nullable numeric upper with explicit upperState unlimited, never an invented
+finite ceiling. The vertical reference stays unread. Raw cells, point remarks,
+member/table indices and physical from/leg/to row indices are kept in the
+declared numberedSource extra. Indices are zero-based HTML locations, never
+PDF pages. lowerState is read/unread; upperState read/unlimited/unread.
+Availability and other conditions stay incomplete even when direction is read.
+
+Return remains exactly points/segments/extra/stats with integer counters. Inputs
+are at most 63 route members, 8,000,000 characters AND UTF-8 bytes per member,
+64,000,000 bytes total. The index literal list is at most 65,536 characters
+and 64 records. Each raw cell has at most 4,096 data characters and 1,900
+fragments; overflow refuses before shared capture truncation. Context is at
+most 16,000 characters. Incremental retained segments and the complete finite
+JSON each stay within 16,000,000 characters; shared HTML/point/segment ceilings
+also apply. Invented positive/negative, source-position, exact-bound/next-value
+and disk-state-independence cases accompany this optional layout. No profile
+registration, fetch route, consumer or active base is installed by this adapter.

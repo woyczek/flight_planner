@@ -1,0 +1,52 @@
+{
+  "id": "oman",
+  "zone": "om",
+  "country": "Oman",
+  "publisher": "Civil Aviation Authority",
+  "reader": "detached_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "oman_om_enr_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "cover-en-GB.html",
+    "edition": "history-en-GB.html",
+    "gen": "eAIP/GEN-0.1-en-GB.html",
+    "datum": "eAIP/GEN-2.1-en-GB.html",
+    "points": "eAIP/ENR-4.4-en-GB.html",
+    "routes": [
+      "eAIP/ENR-3.2-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      0,
+      35,
+      45,
+      75
+    ],
+    "tableStyle": "numbered-alternating",
+    "coverStyle": "indexed-short-year",
+    "legColumns": 8,
+    "directionColumns": [
+      4,
+      5
+    ],
+    "distanceColumn": 2,
+    "bandColumn": 3,
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  }
+}

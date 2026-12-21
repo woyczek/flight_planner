@@ -88,7 +88,7 @@ TOOLS = (
 TOOLS_IN = {
     'aip': (
         '__init__.py banded_route_rows.py collection.py common.py compact_designator_cells.py ead_run.py ead_take.py html_tables.py native_columns.py package.py '
-        'package_fetch.py package_run.py paired_cover.py pdf_tables.py point_amendments.py point_context.py reader_table.py reading_json.py schema.py scoped_annex.py sets.py site_cache.py '
+        'package_fetch.py package_run.py numbered_annex.py paired_cover.py pdf_tables.py point_amendments.py point_context.py reader_table.py reading_json.py schema.py scoped_annex.py sets.py site_cache.py '
         'site_collection.py site_fetch.py sites.py sources.py spaced_point_cells.py '
     ),
     'aip/readers': (

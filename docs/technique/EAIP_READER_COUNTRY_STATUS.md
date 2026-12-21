@@ -1,5 +1,24 @@
 # Reader completion ledger by country
 
+## AWY expansion: Oman numbered-table reuse
+
+Oman AWY/points advances to **1-I (author reading; integration pending)** using
+the shared detached_package family: 272 points, 225 distinct segments on 58
+joined route labels from the retained 26 November 2026 issue. Direction is read
+on every segment; 219 lower limits are read, six bare lower values stay unknown,
+and 224 published UNL ceilings stay distinct from a finite altitude. This is
+not national completeness: 213 unread events remain counted.
+
+[Contract, source replay and integration gates](EAIP_OMAN_REUSE.md). The optional
+numbered-table adapter contains no country, host or filename dispatch. Thirty-five
+old/default comparisons remain exact; no active source or base changes. The
+generic audit is still red and case/ordinary-intake/byte-binding review remains
+open. SID/STAR/APP reuse follows AWY; no procedure-country stage is advanced by
+collecting an AD source. LFSB stays technical debt. Read current origin/v3 SPEC
+and fabricated-fixture rules before each iteration; local originals first, pure
+readers, no noreg/browser/install/push, final rebase and final-only commits.
+
+
 ## Latest AWY extension: Malaysia, shared Annex reader
 
 Malaysia AWY/points moves to **1-I (author-readable, integration pending)**:
