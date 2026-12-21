@@ -11232,8 +11232,24 @@ def d339(c):
     c.eq(r['signs'], [['LFMA', 'ok'], ['LFMB', 'warn'], ['LFMC', 'grey'], ['LFMD', 'ok'], ['LFME', 'warn']],
          'the sign of the list is the one painted: « ? » (grey) for the aerodrome whose weather is not read; no sign: the state; an unknown sign: the state', what=str(r))
     c.eq([x.replace(' ', ' ') for x in r['legend']], ['Dégagement proposé : adapté', 'Dégagement proposé : à vérifier', 'Dégagement proposé : non jugé'], 'the legend has the three signs, « non jugé » for « ? »', what=str(r))
-    p = c.js("() => { const S = window.__mp.S, t = S.altn.list[2], q = S.toC(t.lat, t.lon), r = S.box.getBoundingClientRect(); return [r.left + q.x, r.top + q.y] }")
-    c.page.mouse.click(p[0], p[1])
+    # the point of LFMC read on a still camera: the map at rest and the same point on two reads 300 ms apart — a camera still framing when the point is read
+    # sends the tap beside it (red under load only, the relay, 21 Dec 2026)
+    at = "() => { const S = window.__mp.S, m = S.map, t = S.altn.list[2], q = S.toC(t.lat, t.lon), r = S.box.getBoundingClientRect(); " \
+         "return [r.left + q.x, r.top + q.y, m.isMoving() || m.isZooming()] }"
+    p, q = c.js(at), None
+    for _ in range(30):
+        c.wait(300)
+        q = c.js(at)
+        if not p[2] and not q[2] and abs(p[0] - q[0]) + abs(p[1] - q[1]) < .5:
+            break
+        p = q
+    c.ok(not q[2] and abs(p[0] - q[0]) + abs(p[1] - q[1]) < .5, f'{p} {q}', 'the camera is still before the tap')
+    # what the tap will meet there, said if it fails: the proposed aerodromes as last drawn (S.altnHits, view px) and the arrival under the finger (endAt)
+    hit = c.js("async ([x, y]) => { const S = window.__mp.S, r = S.box.getBoundingClientRect(), V = await import('/modules/maps/vfr.js'), v = [x - r.left, y - r.top]; "
+               "return { at: v.map(Math.round), end: V.endAt(v[0], v[1])?.icao || null, hits: (S.altnHits || []).map(h => [h.icao, Math.round(h.x), Math.round(h.y)]) } }", [q[0], q[1]])
+    c.ok(hit['end'] is None and any(i == 'LFMC' and abs(x - hit['at'][0]) + abs(y - hit['at'][1]) < 20 for i, x, y in hit['hits']), str(hit),
+         'under the finger: LFMC among the proposed aerodromes as drawn, not the arrival', what='hit')
+    c.page.mouse.click(q[0], q[1])
     c.until("() => !!document.querySelector('.mp-altn-pick')", timeout=8000, what='the card of the aerodrome opens')
     c.ok('Non jugé' in c.js("() => document.querySelector('.mp-altn-pick').parentElement.textContent"), '', 'the card says « Non jugé » for the aerodrome of « ? »')
     c.shot(f'D339_{c.width}.png')
