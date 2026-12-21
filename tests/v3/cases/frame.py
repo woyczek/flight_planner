@@ -7409,6 +7409,7 @@ def a127(c):
             ['airline/index.json', {'schema': 1, 'airlines': [{'code': 'aaa', 'name': 'Alpha Air'}]}, 'document'],
             ['airline/aaa/settings.json', {'schema': 1, 'name': 'Alpha Air', 'networks': {'ivao': True}, 'kind': 'va'}, 'document'],
             ['airline/aaa/fleet.json', {'schema': 1, 'aircraft': []}, 'document']] + [[f'aircraft/sheets/{x["id"]}.json', x, 'document'] for x in sheets]
+    c.context.route('**/frame/aerodb/demo_sheets.json', lambda r: r.fulfill(status=404, body=''))   # the case counts the sheets STORED on the station: the delivered examples (aea5894c56) are another list
     c.open('settings?card=company', docs=docs)
     c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 2 && !!document.querySelector('[data-wizard]')", timeout=15000, what='the card and its stepper')
     c.js("document.querySelector('[data-airline-add]').open = true")
