@@ -332,6 +332,12 @@
       label: ['Fiches', 'Sheets', 'Datenblätter', 'Fichas'],
       icon: 'plane',
       query: 'view=sheets'
+    }, {
+      // Maintenance › Cartes : la vue « planches » du module Données, seule vue de Données au niveau Courant (meta.levels.views, 21 déc. 2026)
+      id: 'data',
+      label: ['Cartes', 'Charts', 'Karten', 'Cartas'],
+      icon: 'map',
+      query: 'view=planches'
     }],
     links: [{
       id: 'admin',
@@ -4003,7 +4009,7 @@
     return true;
   }
   /** Modules du menu au niveau de l'appareil (meta.level ≤ niveau) ; un module au niveau encore inconnu est montré. */
-  const visibleModules = () => APP.modules.filter(m => (moduleLevel[m.id] ?? 1) <= level);
+  const visibleModules = () => APP.modules.filter(m => FrameEntryLevel.of(m, moduleLevel) <= level);
   /** Niveau, vue fixe et titre de chaque module (SOG-0728 : lus dans `meta.js`, jamais `module.js`, importé à l'ouverture seulement), puis menu et barre
    *  redessinés ; meta illisible : niveau 1. `writes` : la règle de fusion est connue sans monter le module (SOG-0443 : écriture en attente après un rechargement). */
   async function readLevels() {
@@ -4012,7 +4018,8 @@
         const meta = await import(new URL(`modules/${m.id}/meta.js`, ROOT).href).then(x => x.meta || {}, e => Promise.reject(metaFailed.add(m
           .id) && e));
         FD.declareRules(meta.writes);
-        moduleLevel[m.id] = levelFrom(meta.level ?? 1);
+        // meta.levels.views : le niveau de chaque entrée du menu (lib/entry_level.js)
+        moduleLevel[m.id] = FrameEntryLevel.note(m.id, levelFrom(meta.level ?? 1), meta.levels);
         moduleFixed[m.id] = meta.fixed === true;
         if (Array.isArray(meta.title)) moduleTitle[m.id] = meta.title;
       } catch {
@@ -4109,7 +4116,7 @@
   const tabOf = id => APP.tabs.find(tb => tb.modules?.includes(id)) || null;
   /** Modules inscrits d'un onglet (un id inconnu est ignoré sans bruit) et, parmi eux, ceux du niveau de l'appareil. */
   const tabModules = tb => (tb.modules || []).filter(id => APP.modules.some(m => m.id === id));
-  const tabVisible = tb => tabModules(tb).filter(id => (moduleLevel[id] ?? 1) <= level);
+  const tabVisible = tb => tabModules(tb).filter(id => FrameEntryLevel.of(APP.modules.find(m => m.id === id), moduleLevel) <= level);
   /** Écran du cadre tel que la barre le nomme : l'appareil est l'écran des Réglages, la feuille de route s'ouvre de l'aide. */
   const screenBase = id => id === 'device' ? 'settings' : id === 'roadmap' || id === 'recette' || id === 'signaler' ? 'help' : id;
   /** Écran du cadre affiché ('' : un module) : celui qui couvre le module, ou celui routé seul (aide ouverte par son adresse,

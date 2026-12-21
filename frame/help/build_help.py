@@ -59,7 +59,8 @@ def app_modules():
     for m in re.finditer(r'\bAPPS\.(\w+) = \{(.*?)\n  \};', app, re.S):
         b = re.search(r'\bmodules:\s*\[\s*\{(.*?)\n\s*\}\]', m.group(2), re.S)
         if b:
-            out[m.group(1)] = re.findall(r"\bid:\s*'([\w-]+)'", b.group(1))
+            # un module peut avoir deux entrées de menu (Maintenance : Données et Cartes, deux vues du même module) : son chapitre une fois
+            out[m.group(1)] = list(dict.fromkeys(re.findall(r"\bid:\s*'([\w-]+)'", b.group(1))))
     if 'pilot' not in out:
         sys.exit('frame/app.js : APPS.pilot.modules introuvable')
     return out

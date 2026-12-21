@@ -1255,7 +1255,7 @@ def a36(c):
     c.until("!!document.querySelector('[data-module=data]')", timeout=15000, what='Maintenance mounts Données, without a launcher too')
     c.wait(800)
     c.eq(c.count('[data-welcome]'), 0, 'no welcome card of Pilot in Maintenance', what='welcome cards')
-    c.eq(c.js(rail), ['aircraft'], 'Maintenance without a launcher, a device with no level chosen (Discovery, raised to the application’s Everyday floor): the Sheets alone (§ 10.34 A2); Données, the Administration and the V2 pages wait for the Full level (21 Dec 2026, K2138)', what='rail')
+    c.eq(c.js(rail), ['aircraft', 'data'], 'Maintenance without a launcher, a device with no level chosen (Discovery, raised to the application’s Everyday floor): the Sheets and Cartes (the planches view of Données, K2301); Données itself, the Administration and the V2 pages wait for the Full level (21 Dec 2026, K2138)', what='rail')
     c.eq(c.js(tabs), ['aircraft'], 'the phone bar of Maintenance: its modules only, the ones of the device’s level (help and settings are « ? » and ⚙, 31 Oct 2026; Données waits for the Full level, 21 Dec 2026)', what='tabs')
     c.eq(c.js("[...document.querySelectorAll('[data-verb]')].filter(b => !b.disabled).map(b => b.dataset.verb)"), [], 'read only without a launcher: every action grey', what='enabled [data-verb]')
     c.ok(c.js('document.title').split(' — ')[0] in ('Maintenance', 'Wartung', 'Mantenimiento'), c.js('document.title'), 'the page is named after the application')
@@ -22528,12 +22528,12 @@ def k2137(c):
     c.eq(two['row'], 1, 'and the data row', what='data row at level 2')
 
 
-@case('K2138', 'Maintenance at the Everyday level: it opens on the Sheets of the aircraft (their module is Everyday since 875e89f36c), without Données, the Administration nor the V2 pages, which stay at the Full level; at the Full level the whole rail is there', 'K',
+@case('K2138', 'Maintenance at the Everyday level: it opens on the Sheets of the aircraft (their module is Everyday since 875e89f36c) and on Cartes (the planches view of Données, Everyday), without Données, the Administration nor the V2 pages, which stay at the Full level; at the Full level the whole rail is there', 'K',
       designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
-      rule="21 Dec 2026 (the user: « maintenance est au niveau 2 »; the ergonomist: the application at 2, no level per entry, no module cut): APPS.maintenance.level = 2. A module keeps its own meta.level: aircraft 2, data 3 (waiting for the ergonomist's choice on the table of the Data module).")
+      rule="21 Dec 2026 (the user: « maintenance est au niveau 2 »; the ergonomist: the application at 2, no level per entry, no module cut): APPS.maintenance.level = 2. A module keeps its own meta.level: aircraft 2; the Data module gives its table (meta.levels.views: « » 3, planches 2, ec4321a3f7) and the menu takes the level of each ENTRY (frame/lib/entry_level.js, K2301).")
 def k2138(c):
-    rail = "[...document.querySelectorAll('#fMenu li a')].map(a => a.getAttribute('data-id') || a.getAttribute('data-link')).filter(Boolean)"
-    for level, want in ((2, ['aircraft']), (3, ['data', 'aircraft', 'admin', 'legacy'])):
+    rail = "[...document.querySelectorAll('#fMenu li a')].map(a => a.dataset.id ? a.dataset.id + (a.dataset.menuView ? ':' + a.dataset.menuView : '') : a.dataset.link).filter(Boolean)"
+    for level, want in ((2, ['aircraft:sheets', 'data:planches']), (3, ['data', 'aircraft:sheets', 'data:planches', 'admin', 'legacy'])):
         c.open('aircraft?view=sheets', app='maintenance', docs=[['device/level.json', {'level': level}, 'cache']], wait=False)
         c.until("!!document.querySelector('#fView > *')", timeout=20000, what=f'Maintenance is drawn at level {level}')
         c.wait(600)
@@ -22579,3 +22579,22 @@ def k2300(c):
     if not c.phone:
         c.ok('attente' in norm(c.text('#fSync .f-lbl')) or 'envoyer' in norm(c.text('#fSync .f-lbl')), c.text('#fSync .f-lbl'), 'the chip says it too')
     c.shot(f'K2300_pending_{c.width}.png')
+
+
+@case('K2301', 'The level of a menu entry is the level of its VIEW: at the Everyday level the rail of Maintenance has Sheets and Cartes (data?view=planches), not Données (view « », Full level); Données opened by its address at that level is a closed card (data-locked), Cartes opens', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist, the table of the Data module by BUGS ec4321a3f7: meta.levels = { views: { '': 3, planches: 2 }, chapters }, meta.level derived = 2): the module is mounted from its lowest view, so the menu can no longer read meta.level alone: frame/lib/entry_level.js gives each entry the level of its view (a view absent from the table is 3). The frame's own table of Maintenance carries the Cartes entry. Without the entry level, Données would show at the Everyday level and open only a closed card.")
+def k2301(c):
+    rail = "[...document.querySelectorAll('#fMenu li a')].map(a => a.dataset.id ? a.dataset.id + (a.dataset.menuView ? ':' + a.dataset.menuView : '') : a.dataset.link).filter(Boolean)"
+    c.open('aircraft?view=sheets', app='maintenance', docs=[['device/level.json', {'level': 2}, 'cache']], wait=False)
+    c.until("!!document.querySelector('#fView > *')", timeout=20000, what='Maintenance is drawn at the Everyday level')
+    c.wait(600)
+    if not c.phone:
+        c.eq(c.js(rail), ['aircraft:sheets', 'data:planches'], 'the rail: the Sheets and Cartes, not Données', what='rail')
+    c.open('data', app='maintenance', docs=[['device/level.json', {'level': 2}, 'cache']], wait=False)
+    c.until("!!document.querySelector('[data-locked]')", timeout=20000, what='Données by its address: the closed card')
+    c.eq(c.attr('[data-locked]', 'data-locked'), '3', 'the card names the level it needs', what='needed level')
+    c.open('data?view=planches', app='maintenance', docs=[['device/level.json', {'level': 2}, 'cache']], wait=False)
+    c.until("!!document.querySelector('#fView > *')", timeout=20000, what='Cartes by its address')
+    c.wait(800)
+    c.eq(c.count('[data-locked]'), 0, 'Cartes is not closed at the Everyday level', what='no locked card')
