@@ -327,17 +327,17 @@
       label: ['Données', 'Data', 'Daten', 'Datos'],
       icon: 'database'
     }, {
+      // Maintenance › Cartes : la vue « planches » du module Données, rangée contre Données (l'ergonome, 21 déc. 2026) ; seule vue de Données au niveau Courant (meta.levels.views)
+      id: 'data',
+      label: ['Cartes', 'Charts', 'Karten', 'Cartas'],
+      icon: 'map',
+      query: 'view=planches'
+    }, {
       // les fiches de types de performances (V3 § 10.34, lot A2) ; la flotte est dans Compagnie (SOG-0231)
       id: 'aircraft',
       label: ['Fiches', 'Sheets', 'Datenblätter', 'Fichas'],
       icon: 'plane',
       query: 'view=sheets'
-    }, {
-      // Maintenance › Cartes : la vue « planches » du module Données, seule vue de Données au niveau Courant (meta.levels.views, 21 déc. 2026)
-      id: 'data',
-      label: ['Cartes', 'Charts', 'Karten', 'Cartas'],
-      icon: 'map',
-      query: 'view=planches'
     }],
     links: [{
       id: 'admin',
@@ -4116,7 +4116,7 @@
   const tabOf = id => APP.tabs.find(tb => tb.modules?.includes(id)) || null;
   /** Modules inscrits d'un onglet (un id inconnu est ignoré sans bruit) et, parmi eux, ceux du niveau de l'appareil. */
   const tabModules = tb => (tb.modules || []).filter(id => APP.modules.some(m => m.id === id));
-  const tabVisible = tb => tabModules(tb).filter(id => FrameEntryLevel.of(APP.modules.find(m => m.id === id), moduleLevel) <= level);
+  const tabVisible = tb => tabModules(tb).filter(id => FrameEntryLevel.first(id, APP.modules, moduleLevel, level));
   /** Écran du cadre tel que la barre le nomme : l'appareil est l'écran des Réglages, la feuille de route s'ouvre de l'aide. */
   const screenBase = id => id === 'device' ? 'settings' : id === 'roadmap' || id === 'recette' || id === 'signaler' ? 'help' : id;
   /** Écran du cadre affiché ('' : un module) : celui qui couvre le module, ou celui routé seul (aide ouverte par son adresse,
@@ -4135,7 +4135,7 @@
   /** Rangées du popover d'un onglet : ses modules visibles à ce niveau, chacun suivi de ses vues (tb.views), dans l'ordre :
    *  { module, view (id de la vue, absent pour le module), hash, label, icon }. */
   const tabRows = tb => tabVisible(tb).flatMap(id => {
-    const m = APP.modules.find(x => x.id === id);
+    const m = FrameEntryLevel.first(id, APP.modules, moduleLevel, level);
     return [{
       module: id,
       hash: `#${id}${m.query ? `?${m.query}` : ''}`,
@@ -4162,7 +4162,8 @@
     if (tb.screen) return `#${tb.screen}`;
     const vis = tabVisible(tb);
     const id = vis.includes(lastInTab[tb.id]) ? lastInTab[tb.id] : vis[0] || '',
-      q = APP.modules.find(m => m.id === id)?.query; // une entrée qui ouvre son module à une vue (SOG-0231)
+      // une entrée qui ouvre son module à une vue (SOG-0231), la première permise à ce niveau
+      q = FrameEntryLevel.first(id, APP.modules, moduleLevel, level)?.query;
     return `#${id}${q ? `?${q}` : ''}`;
   }
   /** Barre des onglets du niveau de l'appareil (redessinée seulement quand la liste ou la langue change), adresses et onglet
@@ -4170,7 +4171,7 @@
   function renderTabs(active) {
     const nav = $('fTabs'),
       list = APP.tabs.filter(tb => tb.screen || tabVisible(tb).length),
-      key = lang() + list.map(tb => tb.id).join(',');
+      key = lang() + list.map(tb => tb.id + FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level)).join(',');
     if (key !== tabsKey || !nav.children.length) {
       tabsKey = key;
       closeTabPop();
@@ -4178,7 +4179,7 @@
       // sur l'onglet choisi (la feuille de style montre l'une ou l'autre : la forme change, pas seulement la couleur)
       nav.setAttribute('aria-label', t(T.tabsNav));
       // aria-label et title : le nom de la case quand le libellé est caché (le rail du paysage n'a que des icônes)
-      nav.innerHTML = `<ul>${list.map(tb => `<li><a data-tab="${esc(tb.id)}" aria-label="${esc(t(tb.label))}" title="${esc(t(tb.label))}" data-landmark="${esc(tb.screen ? 'settings' : tabModules(tb)[0] || tb.modules[0])}"><span class="f-tab-ico">${icon(tb.icon)}${Icons?.svg(tb.icon, { filled: true }) || ''}</span><span class="f-tab-lbl">${esc(t(tb.label))}</span></a></li>`).join('')}</ul>`;
+      nav.innerHTML = `<ul>${list.map(tb => `<li><a data-tab="${esc(tb.id)}" aria-label="${esc(FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level))}" title="${esc(FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level))}" data-landmark="${esc(tb.screen ? 'settings' : tabModules(tb)[0] || tb.modules[0])}"><span class="f-tab-ico">${icon(tb.icon)}${Icons?.svg(tb.icon, { filled: true }) || ''}</span><span class="f-tab-lbl">${esc(FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level))}</span></a></li>`).join('')}</ul>`;
     }
     for (const a of nav.querySelectorAll('a')) {
       const tb = APP.tabs.find(x => x.id === a.dataset.tab),

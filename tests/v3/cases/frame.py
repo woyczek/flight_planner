@@ -1255,8 +1255,8 @@ def a36(c):
     c.until("!!document.querySelector('[data-module=data]')", timeout=15000, what='Maintenance mounts Données, without a launcher too')
     c.wait(800)
     c.eq(c.count('[data-welcome]'), 0, 'no welcome card of Pilot in Maintenance', what='welcome cards')
-    c.eq(c.js(rail), ['aircraft', 'data'], 'Maintenance without a launcher, a device with no level chosen (Discovery, raised to the application’s Everyday floor): the Sheets and Cartes (the planches view of Données, K2301); Données itself, the Administration and the V2 pages wait for the Full level (21 Dec 2026, K2138)', what='rail')
-    c.eq(c.js(tabs), ['aircraft'], 'the phone bar of Maintenance: its modules only, the ones of the device’s level (help and settings are « ? » and ⚙, 31 Oct 2026; Données waits for the Full level, 21 Dec 2026)', what='tabs')
+    c.eq(c.js(rail), ['data', 'aircraft'], 'Maintenance without a launcher, a device with no level chosen (Discovery, raised to the application’s Everyday floor): the Sheets and Cartes (the planches view of Données, K2301); Données itself, the Administration and the V2 pages wait for the Full level (21 Dec 2026, K2138)', what='rail')
+    c.eq(c.js(tabs), ['data', 'aircraft'], 'the phone bar of Maintenance: its modules only, the ones of the device’s level (help and settings are « ? » and ⚙, 31 Oct 2026; the Data tab is there for Cartes, its first entry the level opens, 21 Dec 2026, K2301)', what='tabs')
     c.eq(c.js("[...document.querySelectorAll('[data-verb]')].filter(b => !b.disabled).map(b => b.dataset.verb)"), [], 'read only without a launcher: every action grey', what='enabled [data-verb]')
     c.ok(c.js('document.title').split(' — ')[0] in ('Maintenance', 'Wartung', 'Mantenimiento'), c.js('document.title'), 'the page is named after the application')
     c.page.goto(f'{c.base}/frame/index.html?app=__proto__#fuel', wait_until='load')
@@ -22533,7 +22533,7 @@ def k2137(c):
       rule="21 Dec 2026 (the user: « maintenance est au niveau 2 »; the ergonomist: the application at 2, no level per entry, no module cut): APPS.maintenance.level = 2. A module keeps its own meta.level: aircraft 2; the Data module gives its table (meta.levels.views: « » 3, planches 2, ec4321a3f7) and the menu takes the level of each ENTRY (frame/lib/entry_level.js, K2301).")
 def k2138(c):
     rail = "[...document.querySelectorAll('#fMenu li a')].map(a => a.dataset.id ? a.dataset.id + (a.dataset.menuView ? ':' + a.dataset.menuView : '') : a.dataset.link).filter(Boolean)"
-    for level, want in ((2, ['aircraft:sheets', 'data:planches']), (3, ['data', 'aircraft:sheets', 'data:planches', 'admin', 'legacy'])):
+    for level, want in ((2, ['data:planches', 'aircraft:sheets']), (3, ['data', 'data:planches', 'aircraft:sheets', 'admin', 'legacy'])):
         c.open('aircraft?view=sheets', app='maintenance', docs=[['device/level.json', {'level': level}, 'cache']], wait=False)
         c.until("!!document.querySelector('#fView > *')", timeout=20000, what=f'Maintenance is drawn at level {level}')
         c.wait(600)
@@ -22590,7 +22590,10 @@ def k2301(c):
     c.until("!!document.querySelector('#fView > *')", timeout=20000, what='Maintenance is drawn at the Everyday level')
     c.wait(600)
     if not c.phone:
-        c.eq(c.js(rail), ['aircraft:sheets', 'data:planches'], 'the rail: the Sheets and Cartes, not Données', what='rail')
+        c.eq(c.js(rail), ['data:planches', 'aircraft:sheets'], 'the rail: Cartes then the Sheets (Cartes is against Données, which is Full), not Données', what='rail')
+    # the door of Cartes on a phone: the Data tab is there, named for what it opens, and opens it
+    bar = c.js("[...document.querySelectorAll('#fTabs a[data-tab]')].map(a => [a.dataset.tab, a.getAttribute('aria-label'), a.getAttribute('href')])")
+    c.eq([[b[0], norm(b[1]), b[2]] for b in bar], [['data', 'Cartes', '#data?view=planches'], ['aircraft', 'Fiches', '#aircraft?view=sheets']], 'the bar (phone): Cartes (the Data tab named for its first entry of the level) opens the planches view, then the Sheets', what='tab bar')
     c.open('data', app='maintenance', docs=[['device/level.json', {'level': 2}, 'cache']], wait=False)
     c.until("!!document.querySelector('[data-locked]')", timeout=20000, what='Données by its address: the closed card')
     c.eq(c.attr('[data-locked]', 'data-locked'), '3', 'the card names the level it needs', what='needed level')

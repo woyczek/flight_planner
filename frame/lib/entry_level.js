@@ -32,8 +32,26 @@
     return Math.max(own, Number.isInteger(level) && level >= 1 && level <= 3 ? level : 3);
   }
 
+  /** La première entrée du module `id` (dans la liste `entries`, celle du menu) permise au niveau `level` : c'est elle que porte l'onglet du téléphone et que son toucher ouvre ; null si aucune. */
+  function first(id, entries, moduleLevel, level) {
+    return entries.find(m => m.id === id && of(m, moduleLevel) <= level) || null;
+  }
+
+  /** Le nom de l'onglet `tab` d'une barre (`t` : la traduction du cadre) : le sien, sauf quand son module n'a qu'une entrée permise qui n'est pas son entrée par défaut (Maintenance au niveau
+   *  Courant : « Cartes » à la place de « Données ») ; elle porte alors SON nom, jamais celui d'une page fermée. */
+  function name(tab, t, entries, moduleLevel, level) {
+    const ids = tab.modules || [],
+      id = ids.length === 1 ? ids[0] : '',
+      def = entries.find(m => m.id === id),
+      now = id ? first(id, entries, moduleLevel, level) : null;
+
+    return t(now && def && now !== def ? now.label : tab.label);
+  }
+
   window.FrameEntryLevel = Object.freeze({
     note,
-    of
+    of,
+    first,
+    name
   });
 })();
