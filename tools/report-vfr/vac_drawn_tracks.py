@@ -158,8 +158,8 @@ def _legend_metadata(metadata,key,legend_types):
     else:metadata['unread'].append('stroke-legend-conflict')
 
 
-def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),reader_version,cycle=None,auxiliary=None):
-    nodes,chars=_preflight([tracks,words,glyphs,additional,turns,text]+([auxiliary] if auxiliary is not None else []))
+def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),reader_version,cycle=None,auxiliary=None,native=None):
+    nodes,chars=_preflight([tracks,words,glyphs,additional,turns,text]+([auxiliary] if auxiliary is not None else [])+([native] if native is not None else []))
     if not isinstance(sha256,str) or not re.fullmatch(r'[a-f0-9]{64}',sha256) or type(page)is not int or not 1<=page<=2000 or kind not in ('VAC','VACH') or type(reader_version)is not int or reader_version<1 or not isinstance(text,str) or len(text)>200000:raise ValueError('VAC drawn-track identity')
     if cycle is not None:
         from datetime import date
@@ -179,6 +179,17 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
             if (not isinstance(pair,dict) or not isinstance(pair.get('rows'),list) or len(pair['rows'])!=2 or len([r for r in pair['rows'] if isinstance(r,dict) and r.get('runway')==row['runway']])!=1 or not isinstance(pair.get('reservation'),dict) or pair['reservation'].get('aircraftType')!='ultralight' or row['runway'] not in pair['reservation'].get('runways',[]) or not isinstance(heading,dict) or not isinstance(heading.get('text'),str) or not re.fullmatch('[0-3][0-9]{2}[°º]',heading['text']) or not point(heading.get('pdfXY')) or not isinstance(drawing,dict) or not isinstance(drawing.get('curve'),dict) or drawing['curve'].get('fragment')!=row['fragment'] or not isinstance(drawing.get('arrow'),dict) or drawing['arrow'].get('objectRef')!=row['arrowRef']):raise ValueError('VAC auxiliary proof content')
             qualified[row['fragment']]=row
     budget=Budget();_glyphs(glyphs,sha256,page);fragments,arrows=_collect(tracks,additional,sha256,page,kind,budget);cs,rejected=captions(words,sha256,page,budget);source_fragment_count=len(fragments);source_sample_count=sum(len(f['points']) for f in fragments);objects={}
+    symbols=None
+    if native is not None:
+        try:
+            from vac_cartographic_symbols import classify
+        except ModuleNotFoundError as error:
+            if error.name=='vac_cartographic_symbols':raise ValueError('cartographic-symbol-reader-unavailable') from None
+            raise
+        symbols=classify(fragments,arrows,cs,native,sha256=sha256,page=page,kind=kind,budget=budget)
+    else:symbols={'references':[],'excluded':[],'stats':{'work':0}}
+    excluded={s['fragment'] for s in symbols['excluded']}|{s['source']['fragment'] for s in symbols['references']}
+    fragments=[f for f in fragments if f['id'] not in excluded]
     for f in fragments:objects.setdefault(f['id'].split(':')[0],set()).add(f['id'])
     legends=[];legend_types={};sample_ids=set()
     for i,f in enumerate(fragments):
@@ -227,6 +238,9 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
     fragments=remaining
     ms=masks(cs,glyphs,fragments,budget);paths,unresolved=chains(fragments,ms,budget)
     out={'schema':SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'cycle':cycle,'reader':{'name':'vac_auto','version':reader_version,'schema':SCHEMA},'traces':[],'entryIndications':pre_entries,'legends':legends,'unresolved':unresolved+unqualified_marks,'unread':[],'requiresReview':True,'stats':{'inputNodes':nodes,'inputCharacters':chars,'sourceFragments':source_fragment_count,'sourcePoints':source_sample_count,'sourceWords':len(words['words']),'unreadWords':len(rejected),'masks':len(ms),'traces':0,'entryIndications':0,'reconstructions':0,'work':0}}
+    if native is not None:
+        out['pointReferences']=symbols['references'];out['cartographicSymbols']=symbols['excluded'];out['stats']['cartographicChecks']=symbols['stats']['work']
+    if symbols['excluded']:out['unread'].append('cartographic-box-unqualified')
     out['unresolved'].extend(rejected)
     native_refusals=set()
     reports=[(ink,report) for ink,report in tracks.items()]+[(e['ink'],e['report']) for e in additional]

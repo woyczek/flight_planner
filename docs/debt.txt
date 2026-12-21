@@ -335,3 +335,5 @@ documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Gain des point
 documentation | docs/technique/EAIP_READER_COUNTRY_STATUS.md | changed | Points roumains à 1-I, voies et autres familles non promues, LFSB maintenu en dette
 
 documentation | docs/technique/EAIP_THAILAND_REUSE.md | new | Extension Annex partagée : déclaration thaïlandaise candidate, limites inconnues et contrôles avant intégration
+
+documentation | tools/report-vfr/vac_auto.py | changed | Renvois de points et symboles VAC, epoch 44 : distribuer les deux aides, revoir transport et affichage sans zigzag ; LFSB reste en dette | lecteurs eAIP

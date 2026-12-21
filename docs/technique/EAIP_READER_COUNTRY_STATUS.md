@@ -1,5 +1,26 @@
 # Reader completion ledger by country
 
+## Current priority: VAC source symbols, France
+
+France VAC remains **2/4**, with no claim of complete circuit coverage. Supported
+cartographic break arrows become source point references rather than zigzag
+flight geometry; supported thin dashed boxes with source X marks stay unqualified
+symbols, outside flown traces. LFRS references use coordinate rows from the SAME
+original, never AeroDB. Unknown datum and operational meaning remain unknown.
+
+[Contract, source replay and per-AD status](VAC_CARTOGRAPHIC_REFERENCES.md).
+The source-reader epoch is 44. Owner integration still needs distribution of
+vac_cartographic_symbols.py and vac_named_references.py, source fingerprint and
+epoch review, plus transport/rendering of pointReferences. No caller/active data
+is changed here. LFSB stays technical debt; other unsupported sign families and
+unread circuits remain open. After this user-prioritised correction, resume cheap
+shared-reader country expansion: AWY first, then SID/STAR/APP.
+
+Read current origin/v3 SPEC and fabricated-page rules before every new writing
+iteration; retain originals under data/local, pure deterministic readers, invented
+tests, no noreg/browser/install/push, final rebase and final-only commit.
+
+
 ## Latest extension: Thailand AWY/points through the shared Annex reader
 
 Thailand moves to **1-I** for AWY and points: **345 points, 570 distinct segments

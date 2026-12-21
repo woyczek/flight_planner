@@ -4594,3 +4594,66 @@ acquisition route, installation or consumer is implied by an author declaration.
 
 - **The calage of a plan is read with its `control`** (19 Dec 2026, case K2129; the ergonomist: « un champ que le lanceur se met à écrire part dans le même commit que son lecteur »). The launcher writes, on the calage of a PLAN, `method: automatic_runway_thresholds` with `control: 'runway' | 'scale'` (what controlled the fit) and the residual (`tools/aero_charts_plan.py` CONTROLS); `chart_pages.js` `georef()` now lists `control` and `AeroDBChartUnread.controlOk` accepts it on a plan only, from the closed list, with the method of the thresholds and a residual. K2129 also compares the keys, units, datums and causes of a calage between `tools/aero_charts.py` and the page.
 - **A reader of the file of pages waits its turn, and takes the result of the analysis it waited for** (19 Dec 2026, cases K2140 to K2143; the ergonomist, measured by Optimisation: opening a flight asks `pages` for the departure, the arrival and the alternate together). `aero_charts._load` read the file under ONE lock and told every other reader « busy » at once, so a reader met « busy » during the ~0.1 s of an analysis and asked again after 250, 500, 1000 ms. Now `tools/chart_flight.py` (`Flight.run`) lets a reader WAIT for the lock, at most `ANALYSIS_WAIT` = 1.5 s (three times the longest analysis seen under load, 0.2 to 0.5 s), and « busy » comes only beyond; a reader that waited takes the result of the analysis it waited for when it saw the same file when it arrived (path, size, modification time, file number): three readers at once, one parse. The SHARING keeps nothing: the shared result is dropped as soon as nobody waits (a reader that arrives after the end of an analysis reads the file again; since 20 Dec 2026 it takes the document kept by the fingerprint of the content, K2186, when the bytes are the same), an analysis that fails is never shared (each waiting reader then meets the failure itself: after the wait, a reader may be told « busy » instead of the closed refusal). The document is SHARED between those readers and is read-only: case K2143 lists the only functions of the readers that write into a name holding a page or the document, and fails on a new one. The readers do not change the answer they receive (they only read it); the memory by content fingerprint of the writer design comes after, if the click still takes more than 100 ms.
+
+
+### VAC/VACH cartographic references and non-flight boxes
+
+The automatic drawn-track reader classifies supported source symbols BEFORE
+joining flight fragments. Native commands are mandatory for this classification;
+a sampled curve alone is never enough. The reviewed-selection path keeps its
+existing behaviour. The automatic owner epoch is the single CIRCUIT_READING
+constant (44); source/schema/version stamps remain mandatory.
+
+A supported directional break is an open black solid source path: one move and
+nine straight segments, width 1.2..1.7 pt, monotonic shaft with six alternating
+teeth, total projected span 15..65 pt. Both paint directions are tested. The end
+shafts agree with the chord within 5 degrees. A unique associated filled dart
+must face that chord. A named target needs a unique printed code enclosed by a
+native four-cubic circular outline (radius 4..12 pt), within two radii of the dart.
+Concentric outline proofs of the SAME code and word box are one target; different
+word boxes/codes remain ambiguous. These rules describe a source-sign family,
+not every possible editorial zigzag. Unsupported shapes stay unqualified.
+
+Such a sign is NOT a flight zigzag. The page traceModel.pointReferences and
+vac.pointReferences retain {id,kind:'point-reference',drawable:false,chartKind,
+target,stem,source,requiresReview,unread}; source contains sha256, physical page,
+fragment, symbolPointsPdf and the native arrow proof. Target is null when
+unresolved; otherwise it carries the printed id, positioned label and enclosure
+proofs. Stem carries startPdf, endPdf, axisPdf and reversed. Source vertices remain
+proof and never enter the plotted trace collection.
+
+Coordinates may be read only from explicitly supplied text pages of the SAME
+original and chart kind, under a reporting-points heading and one unambiguous
+printed AD scope. Fixed DMS syntax, hemispheres and degree/minute/second ranges
+are validated; physical page and source row/span are retained. Every occurrence
+is retained: different coordinates for one code prevent resolution. No nearest
+point, previous output, AeroDB point, datum assumption or opposite-direction
+inference supplies a target. A unique coordinate and a valid source graticule
+may yield link {positions:[sourceStart,target],coordinateUnits:'published-degrees',
+datum:null,status:'source-candidate',source,targetSources,requiresReview:true}.
+The target must agree with the source axis within 15 degrees. Only TWO positions
+are supplied; no teeth and no artificial bend. This is a review candidate, not
+GeoJSON certified as WGS84, route permission or automatic map installation.
+Unknown datum/calibration/target and conflicting occurrences stay explicit.
+Independent maps use their own calibration; no page-wide calibration is borrowed.
+
+A separate supported box family is a thin black dashed closed straight rectangle
+(width .4...65 pt, dash 4/2 within .2 pt, sides 4..10 and 12..25 pt, aspect 1.5..4),
+with at least two aligned source X captions and no associated own arrow. It is
+removed only from flight candidates, retained as cartographicSymbols with
+role='cartographic-box-unqualified', drawable=false and source polygon/mark
+proofs. No runway closure, operational restriction or precise ground meaning is
+deduced. An arrow-associated rectangle is preserved for the ordinary reader.
+
+Symbol bounds are inclusive: 6,000 native objects, 250,000 commands, 256 circles,
+4,096 distinct code/word boxes, 64 references, 500,000 charged checks and 1,000,000
+compact JSON characters. The parent model budget still applies. Source point
+text bounds are 2,000 pages, 200,000 characters/page, 4,000,000 total, 4,096 point
+occurrences/unread events and 2,000,000 output characters; resolution is capped at
+64 references and 32 coincident proofs per target. Inputs remain unchanged;
+invalid/budgeted work is explicit, never a partial success. An unavailable helper
+is a page reading failure, not a whole-PDF import exception. Fabricated positive,
+negative, position, exact-limit/next and deterministic/no-base tests protect the
+contract. Distribution must include both helper modules and consumers must
+explicitly support the automatic epoch and new reference facts; source readers
+do not update consumer gates or create active data themselves.

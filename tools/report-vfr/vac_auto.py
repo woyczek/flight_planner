@@ -424,7 +424,7 @@ def drawn_features(model,cal,code,kind,page_no,map_id=None):
     return features
 
 
-def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,turns=(),auxiliary_context=None,auxiliary_objects=None,auxiliary_bounds=None):
+def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,turns=(),auxiliary_context=None,auxiliary_objects=None,auxiliary_bounds=None,classify_symbols=False):
     from vac_trace_capture import read as capture
     from vac_drawn_tracks import read as model_read
     parameters=dict(sha256=sha256,page=page,size=size,kind=kind,bounds=bounds,styles='published')
@@ -439,7 +439,7 @@ def drawn_model(native,records,text,words,glyphs,*,sha256,page,kind,size,bounds,
             if auxiliary_report['rows']:auxiliary=auxiliary_report
         except ValueError as error:
             auxiliary_report={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'rows':[],'unresolved':['auxiliary-source-unread'],'detail':str(error),'requiresReview':True}
-    model=model_read(tracks,words,glyphs,sha256=sha256,page=page,kind=kind,text=text,additional=extras,turns=turns,reader_version=CIRCUIT_READING,auxiliary=auxiliary)
+    model=model_read(tracks,words,glyphs,sha256=sha256,page=page,kind=kind,text=text,additional=extras,turns=turns,reader_version=CIRCUIT_READING,auxiliary=auxiliary,native=[{k:o.get(k) for k in ('ref','path','stroke','fill','linewidth','stroking_color','non_stroking_color')} for o in native] if classify_symbols else None)
     if auxiliary_report is not None:model['auxiliaryEntryEvidence']=auxiliary_report
     model['captureStats']=[{'ink':ink,'family':family,**report['captureStats']} for ink,report,family in [(ink,report,'standard') for ink,report in tracks.items()]+[(e['ink'],e['report'],e['family']) for e in extras]]
     for report in glyphs:
@@ -470,18 +470,18 @@ def map_panel_models(plan,native,records,words,text,*,sha256,page,kind,size,code
                 for detector in (gliders_read,aircraft_read):
                     try:glyphs.append(detector(scoped[panel['id']],sha256=sha256,page=page,**({'bounds':b} if detector is aircraft_read else {})))
                     except ValueError as error:glyphs.append({'sha256':sha256,'page':page,'symbols':[],'detail':str(error)})
-                model=drawn_model(scoped[panel['id']],local_records,local_text,local_words,glyphs,sha256=sha256,page=page,kind=kind,size=size,bounds=b)
+                model=drawn_model(scoped[panel['id']],local_records,local_text,local_words,glyphs,sha256=sha256,page=page,kind=kind,size=size,bounds=b,classify_symbols=True)
         except ValueError as error:model['detail']=str(error)
         if not heading.search(local_text):model['detail']='panel-layout-unread'
         model.update(mapId=panel['id'],mapBoundsPdf=b,layoutScope=layout_scope)
         if panel['reason']:model['unread'].append(panel['reason'])
-        for row in [*model['traces'],*model['entryIndications']]:
+        for row in [*model['traces'],*model['entryIndications'],*model.get('pointReferences',[]),*model.get('cartographicSymbols',[])]:
             row['mapId']=panel['id'];row['source']['mapId']=panel['id']
             if row.get('id'):row['id']=panel['id']+'-'+row['id']
         models.append(model);features.extend(drawn_features(model,panel['calibration'],code,kind,page,panel['id']))
-    traces=[t for m in models for t in m['traces']];entries=[t for m in models for t in m['entryIndications']]
+    traces=[t for m in models for t in m['traces']];entries=[t for m in models for t in m['entryIndications']];references=[t for m in models for t in m.get('pointReferences',[])]
     if len(traces)>250 or len(entries)>128 or sum(m['stats'].get('sourcePoints',0) for m in models)>60000:raise ValueError('multi-map page fact bound')
-    aggregate={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'cycle':None,'reader':{'name':'vac_auto','version':CIRCUIT_READING,'schema':1},'scope':'multi-map','traces':traces,'entryIndications':entries,'unresolved':scope['unread'],'unread':sorted({u for m in models for u in m['unread']}),'requiresReview':True,'stats':{'traces':len(traces),'entryIndications':len(entries),'maps':len(maps),'outsideOrAmbiguousObjects':scope['outsideOrAmbiguousObjects']}}
+    aggregate={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'cycle':None,'reader':{'name':'vac_auto','version':CIRCUIT_READING,'schema':1},'scope':'multi-map','traces':traces,'entryIndications':entries,'pointReferences':references,'unresolved':scope['unread'],'unread':sorted({u for m in models for u in m['unread']}),'requiresReview':True,'stats':{'traces':len(traces),'entryIndications':len(entries),'maps':len(maps),'outsideOrAmbiguousObjects':scope['outsideOrAmbiguousObjects']}}
     if all(m.get('detail') for m in models):aggregate['detail']='all-map-models-unread'
     if len(json.dumps([aggregate,models,features],ensure_ascii=False,allow_nan=False,separators=(',',':')))>8000000:raise ValueError('multi-map page output bound')
     return aggregate,models,features
@@ -493,7 +493,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=43
+CIRCUIT_READING=44
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -1276,7 +1276,7 @@ def automatic_seed(entry):
                 try:
                     if LANDING.search(text) or re.search(r'VISUAL\s+APPROACH|APPROCHE\s+[AÀ]\s+VUE',text,re.I):
                         if p.images:raise ValueError('page-image')
-                        trace_model=drawn_model(native,circuit_records,text,track_words,[glider_glyphs,glyphs],sha256=digest,page=n,kind=kind,size=[p.width,p.height],bounds=cal['mapBoundsPdf'] if cal else None,turns=circuit_read['circuits'],auxiliary_context=auxiliary_context if not multi_map else None,auxiliary_objects=native+[dict(o,ref='R'+str(i)) for i,o in enumerate(p.rects)],auxiliary_bounds=axis_bounds)
+                        trace_model=drawn_model(native,circuit_records,text,track_words,[glider_glyphs,glyphs],sha256=digest,page=n,kind=kind,size=[p.width,p.height],bounds=cal['mapBoundsPdf'] if cal else None,turns=circuit_read['circuits'],auxiliary_context=auxiliary_context if not multi_map else None,auxiliary_objects=native+[dict(o,ref='R'+str(i)) for i,o in enumerate(p.rects)],auxiliary_bounds=axis_bounds,classify_symbols=True)
                         if auxiliary_context_error:trace_model['unread'].append('auxiliary-context-unread');trace_model['auxiliaryContextDetail']=auxiliary_context_error
                         if track_words.get('detail'):trace_model['unread'].append('track-words-unread');trace_model['wordDetail']=track_words['detail']
                         encoded_size=len(json.dumps(trace_model,ensure_ascii=False,allow_nan=False,separators=(',',':')))
@@ -1305,10 +1305,24 @@ def automatic_seed(entry):
         metadata=source_metadata(source,texts)
         if metadata['sha256']!=digest:raise ValueError('VAC source changed during reading')
         audit['sources'][kind]['source']=metadata
+        source_reference_points=None
+        try:
+            from vac_named_references import read as read_reference_points, resolve as resolve_references
+            source_reference_points=read_reference_points(texts,sha256=digest,kind=kind)
+        except (ValueError,ModuleNotFoundError):pass
         for page_row in pages:
             model=page_row['traceModel'];model['cycle']=metadata['cycle']
+            for reference_model,reference_cal in ([(m,c['calibration']) for m,c in zip(page_row['mapModels'],page_row['calibrations'])] if page_row['mapModels'] else [(model,page_row['calibration'])]):
+                references=reference_model.get('pointReferences',[])
+                if references and source_reference_points is not None:
+                    try:reference_model['pointReferences']=resolve_references(references,source_reference_points,reference_cal,sha256=digest,page=page_row['pdfPage'],kind=kind)
+                    except ValueError:
+                        for ref in references:ref['unread'].append('reference-resolution-unread')
+                elif references:
+                    for ref in references:ref['unread'].append('reference-point-source-unread')
+            if page_row['mapModels']:model['pointReferences']=[r for m in page_row['mapModels'] for r in m.get('pointReferences',[])]
             for local_model in page_row['mapModels']:local_model['cycle']=metadata['cycle']
-            for row in [*model['traces'],*model['entryIndications']]:row['source']['cycle']=metadata['cycle']
+            for row in [*model['traces'],*model['entryIndications'],*model.get('pointReferences',[]),*model.get('cartographicSymbols',[])]:row['source']['cycle']=metadata['cycle']
             for f in page_row['features']:f['source']['cycle']=metadata['cycle']
         audit['sources'][kind]['circuitAssessment']=circuit_assessment(pages,expected_pages,native_pages,digest,metadata['cycle'])
         audit['sources'][kind]['runwayVerdicts']=circuit_runway_verdicts(pages,audit['sources'][kind]['circuitAssessment'])
@@ -1324,6 +1338,7 @@ def automatic_seed(entry):
     audit['vac']['pageFailures']=[failure for chart in audit['sources'].values() for failure in chart['pageFailures']]
     audit['vac']['traceModels']={kind:[p['traceModel'] for p in chart['pages']] for kind,chart in audit['sources'].items()}
     audit['vac']['entryIndications']=[row for models in audit['vac']['traceModels'].values() for model in models for row in model['entryIndications']]
+    audit['vac']['pointReferences']=[row for models in audit['vac']['traceModels'].values() for model in models for row in model.get('pointReferences',[])]
     audit['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,[x['source'] for x in audit['sources'].values()])
     return canonical(audit)
 
@@ -1382,6 +1397,7 @@ def extract_automatic(entry):
     a['vac']['quality']['unreadPages']=copy.deepcopy(audit['vac']['pageFailures'])
     a['vac']['traceModels']=copy.deepcopy(audit['vac']['traceModels'])
     a['vac']['entryIndications']=copy.deepcopy(audit['vac']['entryIndications'])
+    a['vac']['pointReferences']=copy.deepcopy(audit['vac']['pointReferences'])
     a['source']=a['vac']['sources'].get('VAC') or next(iter(a['vac']['sources'].values()))
     all_sources=[s for source in a['vac']['sources'].values() for s in [source,*source.get('supplements',[])]]
     a['readerStamp']=reader_stamp('vac_auto',CIRCUIT_READING,all_sources)
