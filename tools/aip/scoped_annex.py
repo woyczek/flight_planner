@@ -22,7 +22,8 @@ DATED_DATUM = re.compile(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,3} )?The published g
 DATUM = re.compile(r'(?:[0-9]{1,2}[.][0-9]{1,2} )?All published geographical coordinates in the ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of the World Geodetic System[-–—]1984 \(WGS-84\) geodetic reference datum[.]$', re.A)
 
 class Head(Metadata):
-    def __init__(self, source):
+    def __init__(self, source, *, blank_publisher=False):
+        self.blank_publisher=blank_publisher
         self.in_head = False
         self.head_seen = 0
         self.fields = {'DC.coverage': [], 'DC.publisher': []}
@@ -55,7 +56,7 @@ class Head(Metadata):
                 if self.field_counts[value['name']] > 8:
                     raise Refusal('bad-values', 'source identity metadata count bound')
                 content = value.get('content')
-                if not isinstance(content, str) or not 1 <= len(content) <= 120:
+                if not isinstance(content, str) or not (0 if self.blank_publisher and value['name']=='DC.publisher' else 1) <= len(content) <= 120:
                     raise Refusal('bad-values', 'source metadata value bound')
                 if rows and rows != [content]:
                     raise Refusal('bad-values', 'conflicting source identity metadata')

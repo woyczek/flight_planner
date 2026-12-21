@@ -23,7 +23,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 9
+READING = 10
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
@@ -46,7 +46,7 @@ def _layout(profile):
     if box.get('routeTitles')=='numeric-suffix' and box.get('routeLayout')!='mixed-enroute':raise Refusal('bad-values','numeric titles require mixed Annex layout')
     if not isinstance(box.get('bounds'), list) or len(box['bounds']) != 4 or not isinstance(box.get('headingRow'), int):
         raise Refusal('not-enr', 'the profile does not say the layout of the tables')
-    if box.get('routeLayout', 'rnav') not in ('rnav', 'mixed-enroute', 'metric-nine', 'grouped-annex'):
+    if box.get('routeLayout', 'rnav') not in ('rnav', 'mixed-enroute', 'metric-nine', 'grouped-annex', 'published-columns'):
         raise Refusal('bad-values', 'unknown Annex route layout')
     if box.get('routeLayout') == 'metric-nine' and (box.get('directionMode') != 'series-by-direction'
             or box.get('directionLabels') != ['F','B'] or box.get('directionColumns') != [6,7]):
@@ -74,6 +74,9 @@ def _direction(box):
 
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR of the profile, no-amendment when the date or the amendment is unreadable or of another year."""
+    if (profile.get('layout') or {}).get('routeLayout')=='published-columns':
+        from aip.published_columns import identify as identify_columns
+        return identify_columns(members,profile)
     style = (profile.get('layout') or {}).get('coverStyle', 'full-year')
     if style in ('scoped-short','dated-amendment'):
         from aip.scoped_annex import identify as scoped_identity
@@ -102,6 +105,9 @@ def read(members, profile):
 def _read(members, profile):
     """{ points, segments, extra, stats } of the package: the points of the ENR 4.4, then the legs of the routes, each leg joined to its two points and kept only if its printed distance agrees with them."""
     box = _layout(profile)
+    if box.get('routeLayout')=='published-columns':
+        from aip.published_columns import read as read_columns
+        return read_columns(members,profile)
     bounds, direction = box['bounds'], _direction(box)
     if box.get('routeLayout') == 'grouped-annex':
         identify(members, profile)

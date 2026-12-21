@@ -3683,7 +3683,7 @@ Every source remains original input, not a base or a previous interpreted result
 ### Shared Annex table source variants
 
 The annex_package family keeps exactly {points,segments,extra,stats}, with one
-READING=2 result epoch. The default coverStyle is full-year; gen-amendment uses
+READING result epoch, defined once in its owning module. The default coverStyle is full-year; gen-amendment uses
 the supplied full visible date and GEN metadata contract above. bandSeparator
 is the closed space/slash choice, default space. No country/host/file branch
 selects a variant. New cover/band variants, or an explicit datumRef, require a
@@ -4129,8 +4129,8 @@ not certify datum, operational runway hand, completeness or circuit absence.
 #### Block-separated fields in shared Annex packages
 
 The existing annex_package family accepts the closed boolean blockSeparators
-(default false). True uses the public detached_package.BlockTables source
-adapter: div/p boundaries supply whitespace inside the physical cell. It never
+(default false). True uses the common html_tables.BlockTables source
+adapter (also exposed by detached_package for compatibility): div/p boundaries supply whitespace inside the physical cell. It never
 repairs a coordinate digit, a broken identifier or a value from another cell.
 There is no country, publisher, host or filename branch. Default declarations
 keep their existing capture. An unsupported switch type refuses bad-values.
@@ -5089,15 +5089,99 @@ closes a hole. Work/mask/output budgets and the 15 characteristic-position limit
 remain; owning automatic/reviewed versions rise together.
 
 
-### Original package member byte identity and aggregate budget
+### Source-qualified published column HTML routes
 
-The common package transport still returns the role-to-text dictionary. Its
-private origins attribute records each selected member's actual-byte SHA256 and
-size, before UTF-8 decoding. No member name becomes a path or public identity.
-A BOM belongs to identity; equal bytes under different names have equal hashes.
-The total selected-member limit is charged in bytes, not decoded characters.
-Malformed UTF-8 still refuses the member. Package.text keeps its decoded-string
-API; Package.body is the bounded original-byte transport. Readers remain pure
-and receive only supplied source text; this change adds no base or installation.
-Invented archives prove unchanged text semantics, byte identities, same-name
-changed content, and the exact aggregate threshold with one byte beyond.
+The existing `annex_package` family accepts the opt-in
+`routeLayout: published-columns`. Its owning READING is the single result
+version. The pure input remains supplied original member texts and a validated
+profile; the result remains exactly `{points,segments,extra,stats}`. Default
+and previously declared variants keep their prior grammar. No country, host,
+filename, base, preceding product, clock or network selects a grammar.
+
+The declaration supplies `parts` (3.1/3.2/3.3), geographic `bounds`, integer
+`headingRow` (1 or 4), `publishedColumns` (7 and/or 10), and the five literal
+positive physical `pointSpans` (1..32). A complete same-table six-cell or
+nine-cell source header qualifies the leg's physical columns, their meanings
+and explicit spans; a succeeding ordinary arrow row owns F/B. Seven-cell
+max/min series headers also place their magnetic-track arrow pair in that
+subheader. No leg rowspan, shifted cell, unrecognized header or inferred arrow
+can qualify a leg. A header or route change cuts the preceding sequence.
+Unknown/intervening rows, malformed positions, missing own distances and
+unmatched distances are counted and never bridged.
+
+Distances require their own NM token except under the closed bilingual
+nine-cell header whose distance cell explicitly prints `Dist (NM)`. A numeric
+fraction such as `.6` is valid only in that qualified unit context (or with its
+own NM suffix). Several distances in one cell are unread, not split. Both
+adjoining source positions must agree with the distance within 2 percent or
+0.25 NM. Source headers, arrow rows, raw cells, note text, point-row ordinals,
+unit basis and member/table/row ordinals survive in `htmlSource`. Ordinals are
+zero-based DOM ordinals, not PDF pages. Magnetic tracks remain unread as true
+tracks. Literal RNAV/RNP integer requirements may supply `navSpec`; they never
+prove aircraft eligibility or operational availability.
+
+`coordinateFormat` is `compact` (default) or `symbol-dms`. The latter accepts
+explicit degree/minute/second symbols and hemispheres, including single-digit
+seconds and their printed fractional precision; the shared point kernel still
+validates every component. A same-cell auxiliary VOR/DME suffix is accepted
+only when it exactly repeats its separately printed auxiliary cell. Closed
+bearing/reference and boundary/RVSM annotations retain their source text; an
+unknown name is not trimmed into a point. Printed datum overrides that are
+unknown or contradict WGS84 refuse; neither a country nor coordinate magnitude
+supplies the datum.
+
+`datumOwner` is `dc-coverage` or `authority`. Both use one complete head ending
+within 65,536 characters, bounded metadata and equal coverage/publisher
+metadata across supplied members. The authority namespace additionally requires
+`sourceAuthority` as two uppercase letters matching every member. A publisher
+metadata value may be empty only in that namespace; its name must still be
+printed in GEN. Coverage must match the declared country, ignoring case only
+in that namespace. Every member has one valid effective/revision date no later
+than the issue. The first matching visible section heading establishes its
+part; later prose references to other sections do not change document identity.
+
+The default full-year cover requires one effective date and one distinct
+positive full-year AIP AMDT; up to eight identical amendment mentions are
+accepted, conflicts or an additional date refuse. `coverStyle: section-amendment` instead requires a country-bearing
+cover with one full effective date and the first requested route member with
+that exact effective date plus one positive EM.number and matching EM.year.
+The issue is never taken from a filename, URL or clock. An older unchanged
+GEN revision is allowed. `datumStatement: horizontal-table` requires the
+literal 2.1.3 HORIZONTAL REFERENCE SYSTEM heading and its immediately following
+bilingual WGS-84-unless-otherwise-stated row in the supplied GEN 2.1; another
+chapter, missing statement or named foreign datum does not qualify. Default
+paragraph datum qualification remains unchanged.
+
+Under a source header explicitly ordering maxima before minima, each odd/even
+cell may additionally print `FL upper FL lower`. These are inclusive directional
+`directionBands` in feet and source-read `levelDirections`. Reversed/unknown
+bands or unread series leave direction unknown; no compass bearing supplies a
+series. Source notes and noninterpreted operational conditions remain raw and
+incomplete. None of these facts certify route validity.
+
+Bounds are 64 supplied route members, 8,000,000 UTF-8 bytes per supplied text,
+64,000,000 in total; 100,000 route rows, 2,000 cell text parts (exclusive),
+8,192 normalized characters per cell, 64 table notes totaling at most 16,000
+characters, plus existing table/depth/point/segment limits. Retained points and
+segments are charged before retention; returned compact JSON is at most
+16,000,000 characters. Bounds refuse, never return a successful prefix.
+Invented cases cover the exact member, member-byte and cell bounds and one
+over; exact serialized-result threshold and one under; both orientations,
+positions, units, ownership and replay independence.
+
+#### Actual member bytes at the common package boundary
+
+`package.read_members` preserves its role-to-text dictionary interface and
+adds private `origins` attributes recording actual member-byte SHA256 and size.
+UTF-8 BOMs remain part of identity; same bytes under different member names
+have the same identity. Aggregate package accounting charges bytes, not decoded
+characters. No archive member name becomes a disk path or public identity.
+The ordinary Package.text API keeps its decoded-string result.
+
+For `published-columns`, the common converter requires that byte provenance,
+adds the route member's `sha256` to each `htmlSource`, and writes `readerStamp`
+with name/version/schema, the source-read issue cycle and role/index/source
+hash references. No PDF page is invented for HTML. Missing origins refuse
+conversion; decoded text is never re-encoded and presented as original-byte
+identity. Other package variants retain their existing conversion envelope.
+This is source evidence, not a new reader-owned base or installation path.

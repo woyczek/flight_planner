@@ -33,15 +33,7 @@ _BAND_ALT = re.compile(r'^(FL [0-9]{2,3}|[0-9]{3,5} ft ALT|UNL) (FL [0-9]{2,3}|[
 EXTRA = ('nm', 'incomplete', 'remarks')
 
 
-class BlockTables(Tables):
-    def handle_starttag(self, tag, attrs):
-        if tag in ('div', 'p'):
-            self.handle_data(' ')
-        super().handle_starttag(tag, attrs)
-    def handle_endtag(self, tag):
-        super().handle_endtag(tag)
-        if tag in ('div', 'p'):
-            self.handle_data(' ')
+from aip.html_tables import BlockTables
 
 
 def identify(members, profile):

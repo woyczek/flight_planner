@@ -147,7 +147,7 @@ No dedicated publisher reader is copied or renamed for this family.
 
 | Reader | Recognized form | Declaration settings | Not read or not established |
 | --- | --- | --- | --- |
-| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year, gen-amendment or full-year-parts; routeLayout rnav, mixed-enroute or metric-nine; bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
+| annex_package | ENR-table route headings, type-2 points and type-3 own distance/band/direction rows; separate or inline coordinates; source-qualified published seven/ten-column structures. | Existing physical columns, heading row, inline/trueTracks, directions; coverStyle full-year, gen-amendment or full-year-parts; routeLayout rnav, mixed-enroute, metric-nine or published-columns; the latter also declares pointSpans, publishedColumns, coordinateFormat and source identity/datum modes; bandSeparator space or slash; supplied GEN 2.1 datum for new variants. | Raw vertical notes retained with incomplete flag; no inferred magnetic tracks, eligibility or operational availability. Publisher package intake and registration are separate. |
 
 Users are derived from declarations by reader_reuse_usage.py. The Armenian
 proposal is deliberately outside that live list until normal intake is proved;
@@ -173,7 +173,7 @@ separate because its physical columns and coordinate appendix differ.
 
 | Reader | Recognized form | Declaration settings | Unread limits |
 | --- | --- | --- | --- |
-| annex_package | Existing type-1 RNAV headings, type-2 points and type-3 seven-cell legs; coordinates and following navaid reference separated by native div/p boundaries. | blockSeparators is a boolean, default false; existing headingRow/inline/trueTracks/direction columns and actual GEN originals remain explicit. Reuses public detached_package.BlockTables, no country parser copy. | Conventional ten-cell ENR 3.1 is outside this declaration; magnetic tracks, referenced conditions and operational availability are not interpreted. |
+| annex_package | Existing type-1 RNAV headings, type-2 points and type-3 seven-cell legs; coordinates and following navaid reference separated by native div/p boundaries. | blockSeparators is a boolean, default false; existing headingRow/inline/trueTracks/direction columns and actual GEN originals remain explicit. Reuses common html_tables.BlockTables (detached compatibility alias retained), no country parser copy. | Conventional ten-cell ENR 3.1 is outside this declaration; magnetic tracks, referenced conditions and operational availability are not interpreted. |
 
 Users and case scope still derive from declarations, never this table. The
 shared global-datum wording is a closed whole assertion, not a match on WGS84

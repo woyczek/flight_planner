@@ -1,5 +1,27 @@
 # Reader completion ledger by country
 
+
+## Current source coverage: shared HTML routes
+
+| Country/source | Stage | Delivered / to watch |
+| --- | --- | --- |
+| France HTML ENR 3.2/4.4 | 1-I | 337 joined routes, 1,261 confirmed segments, 246 U-name segments; candidate declaration and byte-source provenance. Six unread events, one distance mismatch, one multi-distance row remain. ENR 3.1 reference and ENR 3.3 VFR/context are retained, not falsely marked NIL/read. |
+| UK HTML ENR 3.2/3.3/4.4 | 1-I | 215 joined routes, 1,212 segments, explicit source series/max-min direction bands; retained October edition only. 13 unknown directions, other gaps retained. |
+| Kazakhstan | unchanged | No new unique route gain: existing ENR 3.1 already contains RNAV tables, repeated under ENR 3.2. Keep the existing declaration. |
+| Poland | 0 for this new HTML source | 137 route pages listed by the actual menu; L132 retained and matched structurally to IndSub. Common header-NM/minimum-FL/identity rules still needed; no country parser copy. |
+| Estonia HTML SID/STAR/IAC | existing 1-I | Replayed 8 originals through the existing reader: 26/18/31 coding tables; no new registration or national completeness claim. |
+
+`I` means author-readable, integration pending; these are source-family stages,
+not replacements for whole-country percentages. [Contract, proofs, declared
+settings and integration gates](EAIP_COMMON_HTML_REUSE.md).
+
+Resume France ENR source gaps, then cheap IndSub reuse (Poland) and matching
+SID/STAR/APP sources. LFSB stays technical debt. Read current origin/v3 SPEC
+before each writing iteration; pure readers, invented tests, local-first retained
+originals, no base/old-output dependency, no noreg/browser/active install/push.
+Rebase before delivery; commit only at final close-out. First registration and
+case allocation remain AeroDB/relay work, not an author-side silent integration.
+
 ## Current correction: published reference links and source-symbol interruptions
 
 France VAC stays **2/4**. Resolved same-original point references now travel

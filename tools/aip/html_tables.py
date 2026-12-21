@@ -98,6 +98,16 @@ class Tables(HTMLParser):
             self.cell['parts'].append(text)
 
 
+class BlockTables(Tables):
+    """The same bounded capture with explicit paragraph/division boundaries."""
+    def handle_starttag(self,tag,attrs):
+        if tag in ('div','p'):self.handle_data(' ')
+        super().handle_starttag(tag,attrs)
+    def handle_endtag(self,tag):
+        super().handle_endtag(tag)
+        if tag in ('div','p'):self.handle_data(' ')
+
+
 def cell_text(cell):
     """The text of a cell, white space reduced, cut to MAX_CELL signs."""
     return ' '.join(''.join(cell['parts']).split())[:MAX_CELL] if cell else ''

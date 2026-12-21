@@ -1,0 +1,61 @@
+{
+  "country": "United Kingdom",
+  "publisher": "NATS",
+  "layout": {
+    "parts": [
+      "3.2",
+      "3.3"
+    ],
+    "bounds": [
+      48,
+      63,
+      -12,
+      4
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      7
+    ],
+    "pointSpans": [
+      1,
+      1,
+      2,
+      3,
+      1
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  },
+  "id": "nats_eaip_html",
+  "zone": "gb",
+  "kind": "enr",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "intake": [
+    "deposit-package"
+  ],
+  "reader": "annex_package",
+  "file": "nats_eaip_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/EG-cover-en-GB.html",
+    "gen": "html/eAIP/EG-GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/EG-GEN-2.1-en-GB.html",
+    "points": "html/eAIP/EG-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/EG-ENR-3.2-en-GB.html",
+      "html/eAIP/EG-ENR-3.3-en-GB.html"
+    ]
+  }
+}

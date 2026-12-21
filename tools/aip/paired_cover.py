@@ -88,11 +88,16 @@ def datum(members, profile, issue):
         raise Refusal('bad-values', 'an explicit GEN 2.1 datum original is required')
     own = Metadata(members['gen'])
     reference = Metadata(source)
-    if (len(own.authority) != 1 or len(reference.authority) != 1
-            or not isinstance(own.authority[0], str) or not re.fullmatch(r'[A-Z]{2}', own.authority[0])
-            or own.authority != reference.authority or len(reference.values) != 1
-            or not isinstance(reference.values[0], str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}', reference.values[0])):
-        raise Refusal('not-enr', 'GEN datum authority or effective date is unknown')
+    ownership=box.get('datumOwner','authority')
+    if ownership=='dc-coverage':
+        from aip.scoped_annex import Head
+        own_head,ref_head=Head(members['gen']),Head(source)
+        valid_owner=(own_head.fields['DC.coverage']==[profile.get('country')] and len(own_head.fields['DC.publisher'])==1 and own_head.fields==ref_head.fields)
+    elif ownership=='authority':
+        valid_owner=(len(own.authority)==1 and len(reference.authority)==1 and isinstance(own.authority[0],str) and re.fullmatch(r'[A-Z]{2}',own.authority[0]) and own.authority==reference.authority)
+    else:raise Refusal('bad-values','closed datum ownership namespace required')
+    if (not valid_owner or len(reference.values)!=1 or not isinstance(reference.values[0],str) or not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}',reference.values[0])):
+        raise Refusal('not-enr','GEN datum authority or effective date is unknown')
     from datetime import date
     try:
         if date.fromisoformat(reference.values[0]) > date.fromisoformat(issue):
@@ -107,6 +112,7 @@ def datum(members, profile, issue):
     if not any(re.search(r'\bGEN 2[.]1\b', h['text']) for h in raw['headings']):
         raise Refusal('not-enr', 'the datum original is not GEN 2.1')
     supported = ('Published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System — 1984 (WGS-84).', 'Datum: WGS84', 'All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System–1984 (WGS-84) geodetic reference datum.', '3.1 The World Geodetic System – 1984 (WGS-84) is used as the horizontal reference system. Geographical coordinates, indicating latitude and longitude, are expressed in terms of WGS-84 geodetic reference datum.')
+    if ownership=='dc-coverage':supported+=('3.1 The geographical co-ordinates indicating Latitude and Longitude are expressed in terms of the World Geodetic System of 1984 (WGS84) geodetic reference datum.',)
     scope = profile.get('country')
     if isinstance(scope, str) and 1 <= len(scope) <= 80 and re.fullmatch(r'[A-Za-z][A-Za-z -]{0,79}', scope):
         supported += ('In the ' + scope + ' all published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System — 1984 (WGS-84) geodetic reference datum.',)
@@ -119,6 +125,21 @@ def datum(members, profile, issue):
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
+    statement=box.get('datumStatement','paragraph')
+    if statement not in ('paragraph','horizontal-table'):
+        raise Refusal('bad-values','closed datum statement layout required')
+    if statement=='horizontal-table':
+        found=False
+        for table in raw['tables']:
+            active=False
+            for row in table['rows']:
+                words=[c['text'] for c in row if c['text']]
+                if 'HORIZONTAL REFERENCE SYSTEM' in words and '2.1.3' in words:
+                    active=True
+                elif active:
+                    if words==['WGS-84 sauf mention contraire.','WGS-84 unless otherwise stated.']:
+                        found=True
+                    active=False
     if not found:
         raise Refusal('bad-values', 'WGS84 declaration not read in GEN 2.1')
 

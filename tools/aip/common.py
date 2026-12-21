@@ -4,6 +4,7 @@ A reader (`aip/readers/<family>.py`) only IDENTIFIES a document and READS its po
 """
 import datetime
 import json
+import re
 import os
 import sys
 
@@ -115,4 +116,24 @@ def convert_package(reader, profile, rule, members, deposit):
         raise Refusal('too-many-pages', 'the members of the package are too large')
     info = reader.identify(members, profile)
     eff, dep = dated(info, deposit)
-    return _finish(profile, rule, info, reader.read(members, profile), eff, dep, sum(1 if isinstance(x, str) else len(x) for x in members.values()))
+    got=reader.read(members,profile)
+    if (profile.get('layout') or {}).get('routeLayout')=='published-columns':
+        origins=getattr(members,'origins',None)
+        if not isinstance(origins,dict) or set(origins)!=set(members):
+            raise Refusal('bad-values','original member byte provenance required')
+        sources=[]
+        for role in sorted(origins):
+            values=origins[role] if isinstance(origins[role],list) else [origins[role]]
+            texts=members[role] if isinstance(members[role],list) else [members[role]]
+            if len(values)!=len(texts):raise Refusal('bad-values','member provenance count mismatch')
+            for index,source in enumerate(values):
+                if not isinstance(source,dict) or set(source)!={'sha256','bytes'} or not isinstance(source['sha256'],str) or not re.fullmatch(r'[0-9a-f]{64}',source['sha256']) or type(source['bytes'])is not int or not 1<=source['bytes']<=8*1024*1024:
+                    raise Refusal('bad-values','original member provenance invalid')
+                sources.append({'role':role,'index':index,'sha256':source['sha256']})
+        route_sources=origins['routes'] if isinstance(origins['routes'],list) else [origins['routes']]
+        for segment in got['segments']:
+            evidence=segment['htmlSource'];evidence['sha256']=route_sources[evidence['memberIndex']]['sha256']
+        result=_finish(profile,rule,info,got,eff,dep,sum(1 if isinstance(x,str) else len(x) for x in members.values()))
+        result[0]['readerStamp']={'name':reader.FAMILY,'version':reader.READING,'schema':1,'cycle':info['latest']['date'],'sources':sources}
+        return result
+    return _finish(profile, rule, info, got, eff, dep, sum(1 if isinstance(x, str) else len(x) for x in members.values()))

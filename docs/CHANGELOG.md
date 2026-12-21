@@ -61,6 +61,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Launcher jobs: the end phrase of a job that reads charts says the pages it left unread, last: « Base · Lire : terminé — 3 cartes lues, 12 non lues, 2 pages non lues. » (`result.unreadPages` of `base/charts-build { kept: true }`, a positive integer the job writes itself; absent when there is none; one page is singular, French 0 and 1 too; four languages; `frame/lib/jobs_view.js`, case K2132).
 - Preserve actual selected archive-member byte identities alongside role texts, including UTF-8 BOMs, and charge the aggregate package budget in bytes. Keep the existing decoded-text API and refuse invalid UTF-8.
 
+- Extend the shared Annex HTML reader with source-qualified seven/ten-column routes, bilingual header-owned NM, symbol-DMS coordinates and explicit directional max/min series. Supply France and UK candidate declarations with original-byte provenance, invented country tests and local original replays; preserve existing profiles and leave first AeroDB integration separate.
+
 - Reconstruct VAC/VACH track interruptions at qualified source triangles and measured aircraft footprints. Close the LFRS eastern helicopter gaps at the HE-area triangle and rotorcraft symbol with native evidence; preserve source fragments, hands and categories across the reference panel.
 
 - Carry resolved VAC/VACH reference links through the PDF child, retained candidates, launcher and Map painter. Keep source anchors separate from same-original published off-sheet endpoints, provenance and doubt; never draw the zigzag or borrow AeroDB coordinates. Green/purple references retain their own source role.
