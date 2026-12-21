@@ -2769,7 +2769,8 @@ const STYLE = `
 [data-module="fuel"] .fu-ads button.fu-adswap{position:relative;align-self:center;justify-self:center;width:24px;height:24px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--sog-muted);font-size:1.05em;line-height:1}
 [data-module="fuel"] .fu-ads button.fu-adswap::before{content:'';position:absolute;inset:-10px}
 [data-module="fuel"] .fu-ads button.fu-adswap:hover,[data-module="fuel"] .fu-ads button.fu-adswap:focus-visible{color:var(--sog-fg)}
-[data-module="fuel"] .fu-adname{display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--sog-size-s);color:var(--sog-muted)} /* hauteur réservée, même vide : rien ne bouge */
+/* la ligne sous un champ : le nom d'un terrain (.fu-adname, lue par les cas des terrains) ou l'appareil retenu (.fu-acname) */
+[data-module="fuel"] :is(.fu-adname,.fu-acname){display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--sog-size-s);color:var(--sog-muted)} /* hauteur réservée, même vide : rien ne bouge */
 [data-module="fuel"] .fu-adname[data-state="unknown"]{font-style:italic}
 /* SOG-0398 : la ligne du dégagement sous les terrains — un signe coloré, une phrase ; le détail des critères dans un pli */
 [data-module="fuel"] .fu-altnchk:empty{display:none}
@@ -2995,7 +2996,7 @@ function renderPlanBody() {
   ${sec(0, `<div data-nobase></div><div class="f-card" data-block="flight"><h2>${esc(tt(TX.stepNames[0]))}</h2>
       <!-- SOG-0131 (a) : l'aéronef en premier (rien ne se calcule sans lui) -->
       <div class="f-grid fu-acfield" data-block="aircraft">
-        <label class="f-field">${esc(tt(TX.aircraft))}<input data-k="ac" class="fu-code" value="${esc(acValue())}" placeholder="${esc(tt(TX.acSearch))}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-acsug"><small class="fu-adname" data-acline></small></label>
+        <label class="f-field">${esc(tt(TX.aircraft))}<input data-k="ac" class="fu-code" value="${esc(acValue())}" placeholder="${esc(tt(TX.acSearch))}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-acsug"><small class="fu-acname" data-acline></small></label>
         <div class="fu-sug" id="fu-acsug" data-acsug role="listbox" aria-label="${esc(tt(S.ACF?.texts.listLabel || TX.aircraft))}" hidden></div>
       </div>
       <div class="f-grid fu-ads">${[['dep', TX.dep], ['arr', TX.arr], ['altn', TX.altn]].map(([k, label]) => `${k === 'arr' ? `<button type="button" class="fu-adswap" data-do="adswap" title="${esc(tt(TX.adSwap))}" aria-label="${esc(tt(TX.adSwap))}">⇄</button>` : ''}<label class="f-field">${esc(tt(label))}<input data-k="${k}" value="${esc(r[k] ?? '')}" class="fu-code" autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-adsug"><small class="fu-adname" data-adline="${k}"></small></label>`).join('')}<div class="fu-sug" id="fu-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div></div>
