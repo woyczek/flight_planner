@@ -329,15 +329,18 @@ All the aircraft data in one place, read from every source and written in one pl
     - V2's `references/defa_reference.js` adds the registrations that are absent; bare numbers ("1", "110") are not
       registrations;
     - V2 `.js` files are read as their `let data = {…};` literal, never executed;
-  - **types**: the published ICAO base (aircraft.js);
-  - **free code**.
+  - **types**: the published ICAO base (aircraft.js); with no base on the station, the codes shipped with the suite
+    (`AircraftDB/aircraft_types.txt`) found by their code or by their SHIPPED NAME (`AircraftDB/aircraft_names.tsv`: « cess »,
+    « airbus »; a name marked « proposé » is a proposal to confirm, `nameProposed: true` on the row).
+  There is NO free code: a code nobody holds finds nothing (« Aucun aéronef ne correspond. »), and the gesture « create the
+  sheet ZZZC » is carried by the field of the module, not by the search.
   Mission aircraft come through the reference and the fleet only.
 - **Origin and date of every field**: `_fields: { path: { at, source } }`.
   - Sources: `edit`, `v2`, `lnmperf`, `chatgpt`, `eurocontrol`, `simbrief`, `ofp`, `import`, `fleet`, `reference`…
   - The newest wins. The losing values are kept in `_kept: { path: [{ value, at, source }] }` (five per field).
   - Rule of V2 kept: the fleet's base stays; callsigns are united.
 - **Search**, one for everything: `search(text, n)` returns, in this order, aircraft with a sheet of their own → type
-  sheets → fleet → reference → types (two letters at least) → free code (two to four letters or digits). With an empty
+  sheets → fleet → reference → types (two letters at least). With an empty
   text, the sheets then the fleet.
   - **One line per registration**: an aircraft's own sheet, its fleet entry and its reference entry make a single
     line; its fields are merged, the sheet first (`origin: { type, callsign, name, sheet }` says where each came from;

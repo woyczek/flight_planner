@@ -149,7 +149,8 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       check('search A400: sheet, fleet and type results, in order', srcs[0] === 'sheet' && srcs.includes('fleet') && srcs.includes(
           'type') &&
         srcs.indexOf('fleet') < srcs.indexOf('type'), a4.map(r => `${r.source} ${r.label}`));
-      check('free code offered last', (await A.search('ZZ9')).slice(-1)[0]?.kind === 'free', await A.search('ZZ9'));
+      check('no free code: a code nobody holds finds nothing (the field offers « create the sheet »)', !(await A.search('ZZ9')).some(
+        r => r.kind === 'free'), await A.search('ZZ9'));
       const ref = all.filter(r => r.source === 'reference');
       check('reference adds registrations, never bare numbers', ref.length > 0 && !ref.some(r => /^\d+$/.test(r.registration)), ref
         .slice(0,

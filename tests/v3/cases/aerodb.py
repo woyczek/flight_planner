@@ -5349,10 +5349,10 @@ def k2265(c):
       const bare = mk({}), known = mk({ 'AircraftDB/aircraft_db.json': { C172: { model: 'CESSNA 172', description: 'L1P' } } });
       return { bare: await rows(bare, 'C172'), prefix: (await rows(bare, 'A32')).slice(0, 3), known: await rows(known, 'C172'), other: await rows(bare, 'ZZQ') };
     }""")
-    c.ok('type:C172:C172' in r['bare'], r['bare'], 'type:C172:C172 among the rows: no base, C172 is proposed as a type by its code', what='bare')
+    c.ok('type:C172:Cessna 172 Skyhawk (C172)' in r['bare'], r['bare'], 'type:C172:Cessna 172 Skyhawk (C172) among the rows: no base, C172 is proposed as a type, with its SHIPPED name (K2294)', what='bare')
     c.ok(len(r['prefix']) >= 2 and all(x.startswith('type:A32') for x in r['prefix'][:2]), r['prefix'], 'rows, the first two of the kind type:A32…: a prefix completes the shipped codes', what='prefix')
-    c.ok(len([x for x in r['known'] if ':C172:' in x]) == 1 and not any(x.startswith('type:C172:C172') for x in r['known']), r['known'], 'one row for C172, never type:C172:C172: a type of the base keeps its name and is proposed once', what='known')
-    c.eq(r['other'], ['free:ZZQ:ZZQ'], 'a code that is not shipped is only the free code', what='other')
+    c.ok(len([x for x in r['known'] if ':C172:' in x]) == 1 and not any('Skyhawk' in x for x in r['known']), r['known'], 'one row for C172, never the shipped name: a type of the base keeps its name and is proposed once', what='known')
+    c.eq(r['other'], [], 'a code that is not shipped finds NOTHING: no free code any more (the ergonomist, 21 Dec: a code that does not exist is not kept; the field of Fuel carries « create the sheet »)', what='other')
 
 
 @case('K2266', "tools/build_airports_extract.py (the authoring tool of the aerodromes that ship with the suite; the user's word of 21 Dec, the host decision of the ergonomist, the five conditions of Sécurisation): runs only on an explicit "
@@ -35862,3 +35862,39 @@ def k2293(c):
     c.eq(r['baseOnly'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'a station WITH a base that does not hold the code: the list answers', what='base then list')
     c.eq(r['near'], None, 'with `near` (a route: the nearest homonym) the list is not asked: nothing changes', what='near')
     c.eq((r['noList'], r['noListLook'], r['bad']), (None, 'unavailable', None), 'a list that cannot be read, and an empty code: as before', what='no list')
+
+
+@case('K2294', "the aircraft registry on a station with NO types base finds the shipped types by their NAME (the user's priority for alpha 7, relayed 21 Dec: « a319 », « airbus », « cess » in the aircraft field of a bare station): "
+      "AircraftDB/aircraft_names.tsv is read as untrusted text (bounded, a bad row dropped, a name « proposé » flagged), the name is the label of a type of the shipped list, a code outside the list is never named, and a code nobody holds finds nothing (no free code)",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026: the user said YES to the 279 names (lot B) and the ergonomist retires the free code (rule of the user on codes that do not exist)")
+def k2294(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')
+    r = c.js("""async () => {
+      const A = window.AeroDBAircraft;
+      const tsv = ['# comment', 'ZZQ1\\tMakerone\\tModel One', 'ZZQ2\\tMakertwo\\tMakertwo Model Two\\tproposé', 'ZZQ3\\t\\tNo maker', 'zzq4\\tLower\\tCase', 'ZZQ1\\tAgain\\tDuplicate', 'X\\tToo\\tShort', 'ZZQ5\\t<b>Tag</b>\\tOdd<script>'].join('\\n');
+      const parsed = [...A.parseNames(tsv)].map(([k, v]) => `${k}|${v.maker}|${v.model}|${v.proposed}`);
+      const huge = A.parseNames('ZZQ6\\tM\\tN\\n'.repeat(20000)).size;
+      const cat = A.create({ db: {}, perf: {}, starter: ['ZZQ1', 'ZZQ2', 'ZZQ3', 'ZZQ9'], names: tsv });
+      const rows = q => cat.search(q).map(x => `${x.code}|${x.label}|${x.proposed ? 'P' : ''}`);
+      // the real shipped files, through the registry of a bare station
+      const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 });
+      const reg = await (await mk({}).aircraft());
+      const real = async q => (await reg.search(q, 40)).map(x => `${x.kind}:${x.type}:${x.label}${x.nameProposed ? ':P' : ''}`);
+      return { parsed, huge, byCode: rows('zzq1'), byMaker: rows('makertwo'), byWord: rows('model'), noName: rows('zzq9'), notShipped: rows('zzq4'),
+        a319: (await real('a319')).slice(0, 1), airbus: await real('airbus'), cess: await real('cess'), free: await real('zzq') };
+    }""")
+    c.eq(r['parsed'], ['ZZQ1|Makerone|Model One|false', 'ZZQ2|Makertwo|Makertwo Model Two|true', 'ZZQ4|Lower|Case|false', 'ZZQ5|bTag/b|Oddscript|false'],
+         'the rows read: code upper-cased, « proposé » flagged, a row without maker, a duplicate and a too short code dropped', what='parsed')
+    c.ok(all(not any(ch in x for ch in '<>') for x in r['parsed']), r['parsed'], 'no angle bracket survives the reading of an untrusted name', what='tags')
+    c.ok(r['huge'] == 1, r['huge'], 'a file of 20 000 rows is bounded (64 Ko, 2 000 rows) and a repeated code is kept once', what='huge')
+    c.eq(r['byCode'], ['ZZQ1|Makerone Model One (ZZQ1)|'], 'a shipped code is found by its code, labelled with its name', what='byCode')
+    c.eq(r['byMaker'], ['ZZQ2|Makertwo Model Two (ZZQ2)|P'], 'found by the maker, the maker is not said twice, a proposed name is flagged', what='byMaker')
+    c.eq(r['byWord'], ['ZZQ1|Makerone Model One (ZZQ1)|', 'ZZQ2|Makertwo Model Two (ZZQ2)|P'], 'found by a word of the model', what='byWord')
+    c.eq(r['noName'], ['ZZQ9|ZZQ9|'], 'a shipped code with no name is still found by its code, labelled by it', what='noName')
+    c.eq(r['notShipped'], [], 'a name for a code that is not in the shipped list is never used', what='notShipped')
+    c.eq(r['a319'], ['type:A319:Airbus A319 (A319)'], 'REAL files, bare station: « a319 » finds the A319 with its name', what='a319')
+    c.ok(len(r['airbus']) >= 10 and all(x.startswith('type:') and 'Airbus' in x for x in r['airbus']), r['airbus'], 'rows, all « type » rows named Airbus: « airbus » finds the Airbus types by their maker', what='airbus')
+    c.ok(any(x.startswith('type:C172:Cessna 172 Skyhawk') for x in r['cess']) and all('Cessna' in x for x in r['cess']), r['cess'], 'rows, C172 among them, all named Cessna: « cess » finds the Cessnas', what='cess')
+    c.eq([x for x in r['free'] if x.startswith('free:')], [], 'a code nobody holds finds nothing: no free code row', what='free')

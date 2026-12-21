@@ -110,7 +110,7 @@ const ac = await offline.aircraft();                 // { files, types, state, c
 
 ```js
 const A = await ctx.aerodb.aircraft();
-const hits = await A.search('A400', 20);            // sheets → fleet → reference → types → free code, with source
+const hits = await A.search('A400', 20);            // sheets → fleet → reference → types, with source
 const flight = { ...current, aircraft: A.aircraftOf(hits[0]) };  // { sheetId, type, registration, callsign, name, source }
 const s = await A.sheets.get(id);                   // with _fields (origin, date) and _kept
 await A.sheets.put({ ...s, cruise: { ...s.cruise, tasKt: 335 } }, { source: 'edit' });

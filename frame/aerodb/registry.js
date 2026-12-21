@@ -611,19 +611,11 @@
           type: t.code,
           registration: '',
           callsign: '',
-          name: t.label
+          name: t.label,
+          ...(t.proposed ? {
+            nameProposed: true
+          } : {})
         });
-      if (/^[A-Z0-9]{2,4}$/.test(q) && !out.some(r => r.kind === 'type' && r.type === q)) out.push({
-        kind: 'free',
-        source: 'free',
-        key: `free:${q}`,
-        label: q,
-        sheetId: '',
-        type: q,
-        registration: '',
-        callsign: '',
-        name: q
-      });
       return out.slice(0, n);
     }
 

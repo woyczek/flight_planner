@@ -165,11 +165,30 @@
     return /^\d/.test(rest) ? `${maker} ${rest}` : `${rest} — ${maker}`;
   }
 
+  /** Les noms des types livrés (AircraftDB/aircraft_names.tsv : code, constructeur, modèle, « proposé » ; # : commentaire) → Map code → { maker, model, proposed }.
+   *  Texte livré mais lu comme non fiable : borné (64 Ko, 2 000 lignes, 80 signes par champ), une ligne mal formée est écartée. */
+  function parseNames(text) {
+    const out = new Map(),
+      clean = s => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 80);
+    for (const line of String(text ?? '').slice(0, 65536).split(/\r?\n/, 2000)) {
+      if (!line || line.startsWith('#')) continue;
+      const [code, maker, model, flag] = line.split('\t').map(clean),
+        k = String(code || '').toUpperCase();
+      if (/^[A-Z0-9]{2,8}$/.test(k) && maker && model && !out.has(k)) out.set(k, {
+        maker,
+        model,
+        proposed: flag === 'proposé'
+      });
+    }
+    return out;
+  }
+
   function create({
     db = {},
     perf = {},
     fleet = [],
-    starter = [] // les codes livrés avec la suite (AircraftDB/aircraft_types.txt), proposés au rang « type » quand la base n'en a pas la fiche
+    starter = [], // les codes livrés avec la suite (AircraftDB/aircraft_types.txt), proposés au rang « type » quand la base n'en a pas la fiche
+    names = '' // leurs noms (AircraftDB/aircraft_names.tsv, texte) : « cess », « airbus » les trouvent sans base des types
   } = {}) {
     db ||= {};
     perf ||= {};
@@ -251,10 +270,19 @@
       return '';
     }
     /** Libellé « Nom d'usage (CODE) » d'un code ; le code seul s'il est inconnu. */
+    const given = parseNames(names),
+      // les codes : un tableau, ou le texte du fichier livré (un code par ligne, # : commentaire)
+      starterSet = new Set(typeof starter === 'string' ? starter.split(/\r?\n/).map(l => l.trim().toUpperCase()).filter(l =>
+        /^[A-Z0-9]{2,4}$/.test(l)) : starter),
+      /** Le nom livré d'un code de la liste livrée (« Cessna 172 Skyhawk ») ; '' sans nom. */
+      shipped = k => {
+        const d = starterSet.has(k) && given.get(k);
+        return d ? fold(d.model).startsWith(fold(d.maker)) ? d.model : `${d.maker} ${d.model}` : '';
+      };
     const label = code => {
       const r = record(code),
         k = canonical(code);
-      return r?.model ? `${displayName(r.model)} (${k})` : k;
+      return r?.model ? `${displayName(r.model)} (${k})` : shipped(k) ? `${shipped(k)} (${k})` : k;
     };
     /** Fiche de performances d'un code (rangée sous l'un de ses codes équivalents) ; null si aucune. */
     const perfOf = code => related(code).map(k => perf[k]).find(Boolean) || null;
@@ -383,11 +411,18 @@
       }
       for (const [a, b] of [...Object.entries(al), ...Object.entries(USAGE)])
         if (a.startsWith(q)) put(1, chase(b));
-      for (const k of starter)
-        if (k.startsWith(q) && !db[k] && !ranks.some(l => l.includes(k))) bare.push(k);
-      return [...ranks.flat(), ...bare].slice(0, n).map(code => ({
+      const
+        named = []; // un code livré dont le nom commence par le texte (« cess », « airbus ») : après ceux dont le code commence par lui
+      for (const k of starterSet)
+        if (!db[k] && !ranks.some(l => l.includes(k)))
+          if (k.startsWith(q)) bare.push(k);
+          else if (shipped(k) && modelStarts(shipped(k), q)) named.push(k);
+      return [...ranks.flat(), ...bare, ...named].slice(0, n).map(code => ({
         code,
-        label: label(code)
+        label: label(code),
+        ...(given.get(code)?.proposed && !db[code] ? {
+          proposed: true
+        } : {})
       }));
     }
     // SOG-0858 lot 1 : la longueur de piste minimale d'un type (pieds), d'où elle vient (code fermé). Ordre : la valeur saisie par le pilote, puis la
@@ -609,6 +644,7 @@
 
   window.AeroDBAircraft = {
     create,
+    parseNames,
     fold,
     displayName,
     USAGE,

@@ -1,0 +1,274 @@
+# Noms des types livrés avec la suite (AircraftDB/aircraft_types.txt) : code, constructeur, modèle, puis « proposé » si le nom est une proposition à confirmer ; séparés par une tabulation.
+# Rédigés par nous d'après l'usage courant, jamais recopiés de la liste de l'OACI ni d'EUROCONTROL (LICENSE.md § 4) ; sans réseau.
+# Un code sans nom (ligne absente) se complète par son seul code.
+A109	Leonardo	AW109
+A124	Antonov	An-124 Ruslan
+A139	Leonardo	AW139
+A20N	Airbus	A320neo
+A21N	Airbus	A321neo
+A225	Antonov	An-225 Mriya
+A306	Airbus	A300-600
+A30B	Airbus	A300B
+A30F	Airbus	A300-600F (cargo)
+A310	Airbus	A310
+A318	Airbus	A318
+A319	Airbus	A319
+A320	Airbus	A320
+A321	Airbus	A321
+A332	Airbus	A330-200
+A333	Airbus	A330-300
+A338	Airbus	A330-800neo
+A339	Airbus	A330-900neo
+A342	Airbus	A340-200
+A343	Airbus	A340-300
+A345	Airbus	A340-500
+A346	Airbus	A340-600
+A359	Airbus	A350-900
+A35K	Airbus	A350-1000
+A388	Airbus	A380-800
+A3ST	Airbus	A300-600ST Beluga
+A4M	Airbus	A400M Atlas
+AEST	Piper	PA-60 Aerostar
+ALOUETTE	Aérospatiale	Alouette II / III
+AN124	Antonov	An-124 Ruslan
+AN2	Antonov	An-2
+AN26	Antonov	An-26
+AS32	Airbus Helicopters	AS332 Super Puma
+AS50	Airbus Helicopters	AS350 Écureuil
+AS55	Airbus Helicopters	AS355 Écureuil 2
+AS65	Airbus Helicopters	AS365 Dauphin
+AT42	ATR	ATR 42
+AT43	ATR	ATR 42-300
+AT45	ATR	ATR 42-500
+AT46	ATR	ATR 42-600
+AT72	ATR	ATR 72
+AT73	ATR	ATR 72-200
+AT75	ATR	ATR 72-500
+AT76	ATR	ATR 72-600
+B06	Bell	206 JetRanger
+B190	Beechcraft	1900
+B350	Beechcraft	King Air 350
+B36T	Beechcraft	Bonanza 36 à turbine
+B38M	Boeing	737 MAX 8
+B461	BAe	146-100
+B462	BAe	146-200
+B463	BAe	146-300
+B58T	Beechcraft	58P Pressurized Baron
+B60T	Beechcraft	60 Royal Turbine Duke
+B703	Boeing	707-320
+B712	Boeing	717-200
+B721	Boeing	727-100
+B722	Boeing	727-200
+B732	Boeing	737-200
+B733	Boeing	737-300
+B734	Boeing	737-400
+B735	Boeing	737-500
+B736	Boeing	737-600
+B737	Boeing	737-700
+B738	Boeing	737-800
+B739	Boeing	737-900
+B742	Boeing	747-200
+B744	Boeing	747-400
+B748	Boeing	747-8
+B74F	Boeing	747 cargo
+B752	Boeing	757-200
+B753	Boeing	757-300
+B75F	Boeing	757-200F (cargo)
+B762	Boeing	767-200
+B763	Boeing	767-300
+B764	Boeing	767-400
+B76F	Boeing	767 cargo
+B772	Boeing	777-200
+B77F	Boeing	777 Freighter
+B77L	Boeing	777-200LR
+B77W	Boeing	777-300ER
+B788	Boeing	787-8 Dreamliner
+B789	Boeing	787-9 Dreamliner
+B78X	Boeing	787-10 Dreamliner
+BBJ1	Boeing	BBJ (737-700)
+BBJ2	Boeing	BBJ2 (737-800)
+BBJ3	Boeing	BBJ3 (737-900)
+BCS1	Airbus	A220-100
+BCS3	Airbus	A220-300
+BE20	Beechcraft	King Air 200
+BE24	Beechcraft	Sierra
+BE36	Beechcraft	Bonanza 36
+BE58	Beechcraft	Baron 58
+BE60	Beechcraft	Duke 60
+BE9L	Beechcraft	King Air 90
+BT36	Beechcraft	A36TC / B36TC Bonanza
+BN2P	Britten-Norman	BN-2 Islander
+C130	Lockheed	C-130 Hercules
+C150	Cessna	150
+C152	Cessna	152
+C160	Transall	C-160
+C17	Boeing	C-17 Globemaster III
+C172	Cessna	172 Skyhawk
+C177	Cessna	177 Cardinal
+C182	Cessna	182 Skylane
+C185	Cessna	185 Skywagon
+C206	Cessna	206 Stationair
+C208	Cessna	208 Caravan
+C210	Cessna	210 Centurion
+C212	CASA	C-212 Aviocar
+C25A	Cessna	Citation CJ2
+C25B	Cessna	Citation CJ3
+C25C	Cessna	Citation CJ4
+C295	Airbus	C295
+C30J	Lockheed	C-130J-30 Super Hercules
+C310	Cessna	310
+C337	Cessna	337 Skymaster
+C404	Cessna	404 Titan
+C414	Cessna	414 Chancellor
+C510	Cessna	Citation Mustang
+C525	Cessna	CitationJet CJ1
+C550	Cessna	Citation II
+C56X	Cessna	Citation Excel / XLS
+C680	Cessna	Citation Sovereign
+C700	Cessna	Citation Longitude
+C750	Cessna	Citation X
+C82R	Cessna	182RG
+C919	COMAC	C919
+CH47	Boeing	CH-47 Chinook
+CL2T	Canadair	CL-215T / CL-415
+CL30	Bombardier	Challenger 300
+CL35	Bombardier	Challenger 350
+CL60	Bombardier	Challenger 600
+CN35	CASA	CN-235
+CONI	Lockheed	Constellation
+CP10	Mudry	CAP 10
+CRJ2	Bombardier	CRJ-200
+CRJ7	Bombardier	CRJ-700
+CRJ9	Bombardier	CRJ-900
+CRJX	Bombardier	CRJ-1000
+D228	Dornier	Do 228
+DA20	Diamond	DA20
+DA40	Diamond	DA40
+DA42	Diamond	DA42 Twin Star
+DA62	Diamond	DA62
+DC10	McDonnell Douglas	DC-10
+DC3	Douglas	DC-3
+DC6	Douglas	DC-6
+DC85	Douglas	DC-8-50
+DC86	Douglas	DC-8-60
+DH8A	De Havilland Canada	Dash 8-100
+DH8B	De Havilland Canada	Dash 8-200
+DH8C	De Havilland Canada	Dash 8-300
+DH8D	De Havilland Canada	Dash 8 Q400
+DHC2	De Havilland Canada	DHC-2 Beaver
+DHC3	De Havilland Canada	DHC-3 Otter
+DHC5	De Havilland Canada	DHC-5 Buffalo
+DHC6	De Havilland Canada	DHC-6 Twin Otter
+DHC7	De Havilland Canada	DHC-7 Dash 7
+DR40	Robin	DR400
+DV20	Diamond	DV20 Katana
+E121	Embraer	EMB-121 Xingu
+E135	Embraer	ERJ-135
+E140	Embraer	ERJ-140
+E145	Embraer	ERJ-145
+E170	Embraer	E170
+E175	Embraer	E175
+E190	Embraer	E190
+E195	Embraer	E195
+E2	Northrop Grumman	E-2 Hawkeye
+E35L	Embraer	Legacy 600 / 650
+E3CF	Boeing	E-3 Sentry (AWACS)
+E50P	Embraer	Phenom 100
+E55P	Embraer	Phenom 300
+EA50	Eclipse	500
+EC20	Airbus Helicopters	EC120 Colibri
+EC25	Airbus Helicopters	EC225 Super Puma
+EC35	Airbus Helicopters	EC135
+EC45	Airbus Helicopters	EC145
+EPIC	Epic	LT
+EV97	Evektor	EV-97 EuroStar
+EVOT	Lancair	Evolution (turbine)
+F100	Fokker	100
+F16	General Dynamics	F-16 Fighting Falcon
+F27	Fokker	F27 Friendship
+F406	Reims-Cessna	F406 Caravan II
+F50	Fokker	50
+F70	Fokker	70
+FA50	Dassault	Falcon 50
+FA8X	Dassault	Falcon 8X
+GAZL	Aérospatiale	SA 341 Gazelle
+GLF4	Gulfstream	IV
+GLF6	Gulfstream	G650
+H160	Airbus Helicopters	H160
+H25B	Hawker	800
+H60	Sikorsky	H-60 Black Hawk
+HDJT	Honda	HondaJet
+IL76	Ilyushin	Il-76
+JS41	BAe	Jetstream 41
+KODI	Quest	Kodiak
+L101	Lockheed	L-1011 TriStar
+L410	Let	L-410 Turbolet
+L5	Stinson	L-5 Sentinel
+LJ25	Learjet	25
+LJ35	Learjet	35
+LJ45	Learjet	45
+M20P	Mooney	M20
+M600	Piper	M600
+MD11	McDonnell Douglas	MD-11
+MD1F	McDonnell Douglas	MD-11F (cargo)
+MD82	McDonnell Douglas	MD-82
+MD83	McDonnell Douglas	MD-83
+MD88	McDonnell Douglas	MD-88
+MD90	McDonnell Douglas	MD-90
+MI24	Mil	Mi-24
+MI8	Mil	Mi-8
+MIR2	Dassault	Mirage 2000
+MU2	Mitsubishi	MU-2
+NH90	NHIndustries	NH90
+P06T	Tecnam	P2006T
+P180	Piaggio	P.180 Avanti
+P212	Tecnam	P2012 Traveller
+P28A	Piper	PA-28 Cherokee
+P46T	Piper	PA-46 Meridian
+P51	North American	P-51 Mustang
+PA18	Piper	PA-18 Super Cub
+PA24	Piper	PA-24 Comanche
+PA28	Piper	PA-28 Cherokee
+PA31	Piper	PA-31 Navajo
+PA32	Piper	PA-32 Cherokee Six
+PA34	Piper	PA-34 Seneca
+PA38	Piper	PA-38 Tomahawk
+PA44	Piper	PA-44 Seminole
+PA46	Piper	PA-46 Malibu
+PC12	Pilatus	PC-12
+PC21	Pilatus	PC-21
+PC24	Pilatus	PC-24
+PC6	Pilatus	PC-6 Porter
+PC6T	Pilatus	PC-6 Turbo-Porter
+PUMA	Aérospatiale	SA 330 Puma
+Q9	General Atomics	MQ-9 Reaper
+R182	Cessna	R182 Skylane RG
+R22	Robinson	R22
+R44	Robinson	R44
+R66	Robinson	R66
+R722	Boeing	727-200 remotorisé
+RFAL	Dassault	Rafale
+RJ1H	Avro	RJ100
+RJ70	Avro	RJ70
+RJ85	Avro	RJ85
+RV10	Van's	RV-10
+S210	Sud Aviation	Caravelle
+S76	Sikorsky	S-76
+SA342	Aérospatiale	SA 342 Gazelle
+SF34	Saab	340
+SF50	Cirrus	Vision Jet
+SH33	Shorts	330
+SH36	Shorts	360
+SR22	Cirrus	SR22
+SR2T	Cirrus	SR22T
+STAR	Beechcraft	Starship
+SW4	Swearingen	Metro
+T134	Tupolev	Tu-134
+T154	Tupolev	Tu-154
+TBM7	Daher	TBM 700
+TBM8	Daher	TBM 850
+TBM9	Daher	TBM 900
+TIGR	Eurocopter	Tigre
+UH1	Bell	UH-1 Huey
+UH60	Sikorsky	UH-60 Black Hawk
+YS11	NAMC	YS-11
