@@ -613,8 +613,9 @@ def i10(c):
     # are answered by the relay's gate itself, outside the table (I13)
     c.eq(sorted(relay), sorted([('GET', '/__setup/status'), ('GET', '/__setup/changes'), ('POST', '/__setup/batch'), ('POST', '/__setup/sync'),
                                 ('POST', '/__setup/net'), ('POST', '/__setup/ivao/oauth/start'), ('POST', '/__setup/ivao/oauth/revoke'),
-                                ('GET', '/__setup/ivao/oauth'), ('GET', '/__relay/ivao/callback')]),
-         'the routes open to the relay: status, changes, batch, sync, net, the IVAO sign-in and its return', what='relay routes')
+                                ('GET', '/__setup/ivao/oauth'), ('GET', '/__relay/ivao/callback'),
+                                ('POST', '/__setup/devices/forget-me')]),
+         'the routes open to the relay: status, changes, batch, sync, net, the IVAO sign-in and its return, + la route par laquelle un appareil appairé s\'oublie', what='relay routes')
     # the local network's own set (« lan » without the relay), pinned the same way: one more or less is justified here
     c.eq(sorted(lan - relay), sorted([('GET', '/__setup/lnmperf'), ('GET', '/__setup/lnmperf-folder'), ('GET', '/__setup/sim/position')]),
          'the routes open to a paired device of the local network only: Little Navmap sheets, the simulator’s position', what='lan-only routes')
