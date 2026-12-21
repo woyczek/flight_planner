@@ -26,6 +26,7 @@
 //     createHref(code) facultatif : l'adresse de la création de la fiche d'un type (« Créer la fiche ZZZC ») ; sans elle, pas de geste
 //     typed(text)   facultatif : le texte laissé sans proposition exacte ; vrai s'il est gardé tel quel (« Nouvelle fiche » : un code
 //                   absent de la liste, ou un texte que l'écran refuse lui-même avec sa ligne) — sinon le champ reprend l'appareil retenu
+//     quietNone     facultatif : rien ne correspond, la liste ne s'ouvre pas (la ligne sous le champ de l'écran le dit déjà)
 //   }
 //   api = { onInput, onFocusIn, onKey, onFocusOut, onPointerDown, onClick, rows, texts, isPicking, stop }
 //   rows(text, n) : les propositions d'un texte, dans l'ordre, chacune { key, text, label, origin, hit } — la vue Fiches de Carburant
@@ -182,7 +183,9 @@ export function createAircraftField(host) {
       all = await rows(text);
     if (!list.live(seq) || stopped || gone()) return;
     shown.clear();
-    if (!all.length && upper(text)) return none(input, text);
+    // rien ne correspond : la liste le dit (et porte « Créer la fiche ») ; un écran dont la ligne sous le champ le dit déjà (host.quietNone,
+    // « Nouvelle fiche ») ne l'ouvre pas (l'ergonome, 21 déc. 2026)
+    if (!all.length && upper(text)) return host.quietNone ? list.close() : none(input, text);
     const top = all.slice(0, MAX_SUGGESTIONS);
     for (const r of top) shown.set(r.key, r);
     list.show(input, top.map(r => ({

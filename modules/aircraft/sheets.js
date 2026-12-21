@@ -157,12 +157,13 @@ export function createSheetsView(host) {
       st.newText = '';
       newLine();
     },
-    typed: () => true // le texte reste : sa ligne dit s'il sera pris
+    typed: () => true, // le texte reste : sa ligne dit s'il sera pris
+    quietNone: true // rien ne correspond : la ligne sous le champ le dit, la liste ne s'ouvre pas pour le répéter
   });
   st.stops.push(NF.stop);
   /** Le bloc « Nouvelle fiche » (HTML) : le champ, sa ligne, la liste, « Créer la fiche » (éteint tant que le code n'est pas pris). */
   const newBoxHtml = () => st.newOpen ? `<div class="f-card" data-newsheet style="position:relative">
-      <label class="f-field">${esc(tt(TX.typeCode))}<input data-k="newac" value="${esc(st.newText)}" autocomplete="off" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac-newsug"><small class="f-muted" data-newline aria-live="polite"></small></label>
+      <label class="f-field">${esc(tt(TX.typeCode))}<input data-k="newac" value="${esc(st.newText)}" placeholder="${esc(tt(TX.typeExample))}" autocomplete="off" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac-newsug"><small class="f-muted" data-newline aria-live="polite"></small></label>
       <div class="ac-sug" id="ac-newsug" data-acsug role="listbox" aria-label="${esc(tt(NF.texts.listLabel))}" hidden></div>
       <div class="f-row"><button type="button" class="primary" data-do="newgo" disabled>${esc(tt(TX.createSheet))}</button><button type="button" data-do="newcancel">${esc(tt(TX.cancel))}</button></div>
     </div>` : '';
@@ -182,7 +183,8 @@ export function createSheetsView(host) {
       const rows = await NF.rows(code).catch(() => []);
       if (seq !== st.newSeq || gone()) return;
       ok = true;
-      if (!rows.some(r => String(r.hit?.type || '').toUpperCase() === code)) line = tt(TX.typeAbsent, {
+      // la phrase ne se montre que si la liste n'a rien à proposer : tant qu'elle propose (« zzzw » → ZZZC), elle se tait (l'ergonome, 21 déc. 2026)
+      if (!rows.length) line = tt(TX.typeAbsent, {
         code
       });
     }

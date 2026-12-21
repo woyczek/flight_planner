@@ -164,6 +164,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- Maintenance › Sheets, « Nouvelle fiche »: the field is labelled « Type d’aéronef » (example « Code OACI ou nom »); « Type absent de la liste… » shows only when nothing is proposed, and the list no longer opens just to say that nothing matches.
 - Fuel and Maintenance › Sheets: one common aircraft field (fleet, sheets, then types by code and by name, seven at most); no « free code » line any more: when nothing matches, « Aucun aéronef ne correspond. » and, for a type-code shape, « Créer la fiche ZZZC » (greyed with its reason at Discovery); « Nouvelle fiche » uses the same field and says « Type absent de la liste… » before creating an unknown code.
 - Fuel: « Proposer un dégagement » never shows a sentence with a hole (« Pas de fiche pour : … ») when no sheet is chosen; Fuel says « Maintenance › Fiches » everywhere.
 - Aircraft: seven example performance sheets ship with the suite (A319, C172, DC3, DR40, EC45, S210, RFAL; read only, « exemple »): on a bare station, « a319 » in Fuel finds the A319 example and gives a quote.

@@ -60,7 +60,9 @@ export const TX = {
     'Ninguna otra ficha coincide.'
   ],
   pasted: ['texte collé', 'pasted text', 'eingefügter Text', 'texto pegado'],
-  typeCode: ['Code OACI du type', 'ICAO type code', 'ICAO-Typcode', 'Código OACI del tipo'],
+  typeCode: ['Type d’aéronef', 'Aircraft type', 'Luftfahrzeugtyp', 'Tipo de aeronave'],
+  // le texte d'exemple, comme le champ de terrain (frame/lib/home_field.js)
+  typeExample: ['Code OACI ou nom', 'ICAO code or name', 'ICAO-Code oder Name', 'Código OACI o nombre'],
   // « Nouvelle fiche » (l'ergonome, 21 déc. 2026) : un code absent de la liste est pris, dit avant de créer ; un texte sans forme de code est refusé
   typeAbsent: ['Type absent de la liste : la fiche sera créée sous le code {code}.',
     'Type not in the list: the sheet will be created under the code {code}.',

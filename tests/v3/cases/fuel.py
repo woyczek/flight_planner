@@ -17755,6 +17755,12 @@ def k2367(c):
     c.page.locator(field).click()
     c.page.keyboard.type('zzzw')
     c.until(f"({opts})().some(o => o.key === 'type:ZZZC')", timeout=8000, what='« zzzw » proposes ZZZC by its name')
+    # the ergonomist, 21 Dec 2026: the label and its example are those of the aerodrome field; the sentence of an absent code keeps quiet
+    # while the list proposes (red on 103947be55: « Code OACI du type », and « Type absent… ZZZW » under ZZZC)
+    c.eq(c.js("[document.querySelector('[data-newsheet] label.f-field')?.firstChild?.textContent.trim(), document.querySelector('" + field + "').placeholder]"),
+         ['Type d’aéronef', 'Code OACI ou nom'], 'the label and the example of the field', what='label')
+    c.settle(quiet=400)
+    c.eq(c.js(line), '', 'the list proposes: the sentence of an absent code keeps quiet', what='line while proposing')
     c.shot(f'K2367_nom_{c.width}.png')
     c.tap('[data-sheets] [data-acsug] [data-ac="type:ZZZC"]')
     c.until(f"document.querySelector('{field}').value === 'ZZZC'", timeout=6000, what='the pick gives its type')
@@ -17768,6 +17774,10 @@ def k2367(c):
     c.page.fill(field, 'QQQX')
     c.until(f"({line})() === 'Type absent de la liste : la fiche sera créée sous le code QQQX.'", timeout=6000, what='the sentence of an absent code')
     c.eq(c.js(go), False, 'an absent code is taken', what='absent')
+    # nothing matches: the line under the field says it, the list does not open to say « Aucun aéronef ne correspond. » again
+    c.settle(quiet=400)
+    c.eq(c.js("(() => { const b = document.querySelector('[data-sheets] [data-acsug]'); return !b || b.hidden || !b.textContent.trim(); })()"), True,
+         'nothing matches: no list under « Nouvelle fiche »', what='list on an absent code')
     c.shot(f'K2367_absent_{c.width}.png')
     c.key('Tab')
     c.eq(c.js(f"document.querySelector('{field}').value"), 'QQQX', 'left there, the field keeps the code', what='kept')
