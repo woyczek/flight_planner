@@ -3118,8 +3118,10 @@
       vacFound: icao => chartsJob().then(j => loadOwn('chart_candidates.js', 'AeroDBChartCandidates').then(C => C.found(j, api, icao))),
       /** SOG-0889 (b) : les comptes de la relecture de l'auteur, pour la ligne « Tracés relus » de Données (base/charts { action: 'review' }, lecture seule ; la forme : AeroDBChartPages.acceptReview) : { state: 'ok', … } | { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsReview: () => chartsJob().then(j => window.AeroDBChartPages.review(j)),
-      /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }. */
-      chartQueue: o => chartsJob().then(j => window.AeroDBChartPages.queue(j, api, o)), // o : { links: [codes OACI] } (SOG-0954)
+      /** La file des cartes à vérifier (SOG-0903 lot 2, chart_pages.js queue, base/charts { action: 'queue' }, lecture seule) : { state: 'ok', built, airfields, cards, stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' | 'refused' }.
+       *  o : { links: [codes OACI] } (SOG-0954) ; les terrains de la file, d'un coup dans l'index léger du lanceur (aeroIx), à la règle du
+       *  cycle de la page (published, pickCycle). */
+      chartQueue: o => chartsJob().then(j => window.AeroDBChartPages.queue(j, api, o, aeroIx, published, pickCycle)),
       pdfReady: () => chartsJob().then(j => window.AeroDBChartPages.pdfReady(j)),
       calageState: g => window.AeroDBChartPages?.calageState(g) ?? null,
       /** Les approches « cartes seulement » d'un terrain du SIA (SOG-0232 / SOG-0216) : les cartes IAC de `charts.items` du fichier du terrain qu'AUCUNE fiche d'approche (lue, en doute ou d'une autre source) ne porte :
