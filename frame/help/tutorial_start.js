@@ -156,6 +156,12 @@
       homeMount = H.mountHome(slot, {
         t: ctx.t,
         aerodb: ctx.aerodb?.(),
+        // un lanceur sert cet appareil (le poste), pas un appareil appairé : le cadre l'a détecté avant de dessiner le tutoriel (SOG-0603)
+        canBuild: () => {
+          const L = ctx.launcherInfo?.();
+
+          return !!L && !L.lan;
+        },
         value: slot.dataset.value,
         save: async code => {
           await ctx.own.put('device/identity.json', {

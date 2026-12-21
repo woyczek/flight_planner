@@ -9,7 +9,9 @@
 // raison (le terrain habituel est facultatif). Aucun pays n'est déduit d'un préfixe. Le vider ne retire aucun pays. Sans AeroDB.reference, rien n'est promis.
 //
 //   homeHtml(t, esc, value)       le dessin du bloc (champ, liste, phrase) ; `t` : la traduction du cadre, `esc` : l'échappement
-//   mountHome(root, o)            → { stop } ; o = { t, aerodb, value, save(code) → Promise, say? }
+//   mountHome(root, o)            → { stop } ; o = { t, aerodb, value, save(code) → Promise, canBuild?() }
+//                                 canBuild() : vrai quand un lanceur sert CET appareil (poste, pas un appareil appairé) : la phrase d'avant dit alors « téléchargées depuis … »,
+//                                 sinon « se préparent sur un poste avec le lanceur, pas sur cet appareil » : jamais une promesse que l'appareil ne tient pas
 //                                 save(code) écrit le terrain ('' pour le vider) ; refusé tant que le texte n'a pas la forme d'un code
 import {
   createAdField
@@ -65,8 +67,9 @@ export const homeHtml = (t, esc, value) => `<div class="f-home" data-home>
   <p class="f-muted" data-home-says aria-live="polite"></p></div>`;
 
 /** La phrase « avant » d'un terrain connu, d'après AeroDB.reference.preview (synchrone ; null pour un terrain inconnu) ; '' quand AeroDB ne dit rien (le champ ne promet rien) :
- *  pas de nom de pays, ou un pays sans zone au catalogue (`can` faux). */
-function saysFor(t, ref, code, sites) {
+ *  pas de nom de pays, ou un pays sans zone au catalogue (`can` faux). `build` : cet appareil peut construire (un lanceur le sert) ; sinon la phrase dit OÙ cela se fait, avant tout geste
+ *  (l'ergonome, 21 déc. 2026 : on ne promet pas « téléchargées » pour se dédire après l'enregistrement). */
+function saysFor(t, ref, code, sites, build) {
   const p = typeof ref?.preview === 'function' ? ref.preview(code) : null;
 
   if (!p?.name || !p.can) return '';
@@ -78,14 +81,20 @@ function saysFor(t, ref, code, sites) {
 
   return p.already ? t(HOME_TX.already, {
     c
+  }) : build === false ? t(HOME_TX.elsewhere, {
+    c
   }) : t(HOME_TX.willBuild, {
     c,
     s: from
   });
 }
 
+/** Le montage en cours de chaque nœud : une vue dessinée deux fois remonte le bloc sur le même nœud (les écoutes sont sur lui), le premier montage est défait avant. */
+const MOUNTED = new WeakMap();
+
 /** Branche le bloc posé dans `root` (par homeHtml). Un seul montage par bloc ; stop() défait les écoutes. */
 export function mountHome(root, o) {
+  MOUNTED.get(root)?.stop();
   const t = (row, v) => o.t(row, v),
     ref = () => o.aerodb?.reference,
     input = () => root.querySelector('[data-k="home"]'),
@@ -93,7 +102,10 @@ export function mountHome(root, o) {
     code = () => String(input()?.value || '').trim().toUpperCase();
   let last = String(o.value || '').toUpperCase(),
     gone = false,
-    off = false; // la liste est illisible et la base manque : le champ est éteint, la phrase d'avant n'écrit plus par-dessus la raison
+    off = false, // la liste est illisible et la base manque : le champ est éteint, la phrase d'avant n'écrit plus par-dessus la raison
+    said = '', // le terrain dont parle la phrase d'avant à l'écran ('' : aucune)
+    turn = 0; // le rang de la dernière demande de phrase : seule la dernière dessine (deux demandes en vol ne se croisent pas)
+  const build = () => typeof o.canBuild !== 'function' || o.canBuild() !== false;
   /** Un terrain de la liste livrée est CONNU même sans base sur cet appareil (ou quand la base du poste ne l'a pas) : le champ en demande d'abord la liste (`reference.preview`), puis
    *  la base. Sans cela, un appareil neuf (aucune base) ne pourrait choisir aucun terrain : « non vérifié : base indisponible ». */
   const lookup = async c => {
@@ -149,19 +161,31 @@ export function mountHome(root, o) {
    *  autres cas) ; les sites (asynchrones) la complètent. Une fois la réponse de la base connue. */
   async function say() {
     const c0 = code(),
-      el = says();
-    const draw = text => {
+      el = says(),
+      mine = ++turn;
+    const draw = (text, forCode) => {
+      if (forCode !== undefined) said = forCode;
       if (!off && el.textContent !== text) el.textContent = text;
     };
     if (!el) return;
-    if (!isIcao(c0)) return draw('');
+    if (!isIcao(c0)) return draw('', '');
     await F.known(c0);
-    if (gone || code() !== c0) return;
-    if (lineState() !== 'found') return draw('');
-    draw(saysFor(t, ref(), c0, null));
-    if (typeof ref()?.sites !== 'function') return;
-    const sites = await Promise.resolve(ref().sites(c0)).catch(() => []);
-    if (!gone && code() === c0) draw(saysFor(t, ref(), c0, sites));
+    if (gone || mine !== turn || code() !== c0) return;
+    const ls = lineState();
+
+    // la ligne du champ n'est pas encore dessinée pour ce code ('') : la phrase déjà dite pour lui reste (elle ne clignote pas) ; un état connu autre que « trouvé » l'efface
+    if (ls !== 'found') return ls === '' && said === c0 ? undefined : draw('', '');
+
+    const p = ref()?.preview?.(c0);
+
+    // déjà sur ce poste, ou un appareil que le lanceur ne sert pas : la phrase est complète tout de suite
+    if (p?.already || !build()) return void draw(saysFor(t, ref(), c0, null, build()), c0);
+    // un lanceur sert cet appareil : la phrase NOMME les sites (base/hosts) et n'est dessinée qu'UNE fois, quand ils sont connus ; sans réponse, la forme sans « depuis » (repli)
+    if (said !== c0) draw('', '');
+
+    const sites = typeof ref()?.sites === 'function' ? await Promise.resolve(ref().sites(c0)).catch(() => []) : [];
+
+    if (!gone && mine === turn && code() === c0) draw(saysFor(t, ref(), c0, sites, true), c0);
   }
 
   /** Le geste du pilote : un terrain choisi dans la liste, ou le champ quitté ou validé. Seul un terrain CONNU s'enregistre ; le vider est permis (il ne retire aucun pays). */
@@ -186,9 +210,13 @@ export function mountHome(root, o) {
     const r = v && typeof ref()?.add === 'function' ? await Promise.resolve(ref().add(v)).catch(() => null) : null,
       p = r?.state === 'launcher' ? ref().preview?.(v) : null;
 
-    if (p?.name && says() && code() === v) says().textContent = t(HOME_TX.elsewhere, {
-      c: t(p.name)
-    });
+    if (p?.name && says() && code() === v) {
+      const text = t(HOME_TX.elsewhere, {
+        c: t(p.name)
+      });
+
+      if (says().textContent !== text) says().textContent = text;
+    }
   }
 
   const on = [
@@ -217,11 +245,15 @@ export function mountHome(root, o) {
     says().textContent = t(HOME_TX.unreadable);
   });
 
-  return {
+  const mounted = {
     stop() {
       gone = true;
       for (const [n, f] of on) root.removeEventListener(n, f);
       F.stop();
+      if (MOUNTED.get(root) === mounted) MOUNTED.delete(root);
     }
   };
+
+  MOUNTED.set(root, mounted);
+  return mounted;
 }

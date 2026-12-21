@@ -806,7 +806,12 @@
         tt: t,
         esc,
         api: a.api || a,
-        launcher: c.launcher
+        // le lanceur comme un module le reçoit : info(), request(), et les travaux du poste (regen/job) quand il y en a
+        launcher: {
+          ...(c.jobs?.() || {}),
+          info: () => c.launcher?.() || null,
+          request: c.launcherRequest
+        }
       });
       else if (x) none.innerHTML =
         `<p class="f-warn">${esc(t(x.text))}</p>${x.action ? `<p data-build><a class="f-btn" href="${esc(t(x.action.href))}"${x.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(t(x.action.label))}</a></p>` : ''}<p class="f-muted">${esc(t(T.noBases))}</p>`;

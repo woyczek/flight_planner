@@ -400,6 +400,11 @@
         H.mountHome(slot, {
           t: c.t,
           aerodb: c.aerodb?.(),
+          canBuild: () => {
+            const L = c.launcher?.();
+
+            return !!L && !L.lan;
+          },
           value: slot.dataset.value,
           save: async code => {
             await c.own.put('device/identity.json', {

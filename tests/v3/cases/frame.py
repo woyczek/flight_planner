@@ -22592,6 +22592,7 @@ def k2303(c):
            'en': 'The list of airfields cannot be read on this installation: fill it in later in Settings › Identity.',
            'de': 'Die Liste der Flugplätze ist auf dieser Installation nicht lesbar: Tragen Sie ihn später unter Einstellungen › Identität ein.',
            'es': 'La lista de aeródromos no se puede leer en esta instalación: indíquelo más tarde en Ajustes › Identidad.'}[c.lang]
+    _serve_launcher(c, True)   # a launcher serves this device: the sentence BEFORE names the sites (without one it says where the data is prepared: K2311)
     c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
     c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")   # cards in folded groups (SPEC 1)
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
@@ -22651,6 +22652,7 @@ def k2303(c):
     c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the list knows it, the base does not')
     inp.press('Tab')
     c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFXC', what='a terrain of the delivered list is kept', timeout=8000)
+    c.until("window.__added.length === 1", timeout=8000, what='the country is started (after the write)')
     c.eq(c.js("window.__added"), ['LFXC'], 'and its country is started', what='added from the list')
     c.shot('k2303_identity_home')
     # no base answers on this device: the list, once read, says alone (a code it does not know does not exist); without a list read, « not checked », and nothing is kept
@@ -22837,7 +22839,7 @@ def k2309(c):
     c.context.unroute(re.compile(r'/__setup/'))
     c.context.route(re.compile(r'/__setup/'), lambda route: route.fulfill(status=200 if route.request.url.split('?')[0].endswith('/__setup/status') else 404, content_type='application/json',
                                                                          body=json.dumps(status if route.request.url.split('?')[0].endswith('/__setup/status') else {})))
-    stub = """state => { window.__ba = []; window.AeroDBBaseAbsent = { paint: (box, a, o) => { box.dataset.painted = a.state + ':' + (typeof o.tt) + ':' + (typeof o.esc) } };
+    stub = """state => { window.__ba = []; window.AeroDBBaseAbsent = { paint: (box, a, o) => { box.dataset.painted = a.state + ':' + (typeof o.tt) + ':' + (typeof o.esc) + ':' + (typeof o.launcher?.info) } };
       SogFrame.aerodb.baseAbsent = o => { window.__ba.push(o); return Promise.resolve(state === 'stale' ? { state: 'stale', canUpdate: true, text: ['T', 'T', 'T', 'T'], action: null } : { text: ['Aucune base', 'No base', 'Keine Basis', 'Sin base'], action: null }) } }"""
     again = "document.querySelector('[data-card=\"identity\"] [data-act=\"identity\"]').click()"
     # an identity with a home airfield: AeroDB is given it
@@ -22852,7 +22854,7 @@ def k2309(c):
     c.page.evaluate(f"({stub})('stale')")
     c.js(again)
     c.until("document.querySelector('[data-nobase]')?.dataset.painted", timeout=10000, what='the base to update is drawn by AeroDB')
-    c.eq(c.js("document.querySelector('[data-nobase]').dataset.painted"), 'stale:function:function', 'with the translation and the escape of the frame', what='painted')
+    c.eq(c.js("document.querySelector('[data-nobase]').dataset.painted"), 'stale:function:function:function', 'with the translation, the escape of the frame and a launcher object (info, as a module gets it)', what='painted')
     # no home airfield: an empty string, never undefined
     c.open('settings', docs=LEVEL3, wait=False)
     c.until("!!document.querySelector('[data-card=\"offline\"] [data-nobase]')", timeout=15000, what='the data card again')
@@ -22876,3 +22878,133 @@ def k2310(c):
     c.ok(all(':' not in r and '\u202f' not in r for r in rows), rows, 'no colon in the cause: the template « Non calée : {why}. » brings the only one', what='no colon')
     c.ok(rows[0].startswith('la base aéronautique de ce poste n’est pas encore construite. Construisez-la, puis relancez la lecture'), rows[0], 'the words of the ergonomist, in two sentences', what='fr words')
 
+
+def _serve_launcher(c, on):
+    """The fake launcher of the case answers /__setup/status (a workstation: not a paired device) or answers nothing (404)."""
+    status = {'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}
+
+    def route(r):
+        if on and r.request.url.split('?')[0].endswith('/__setup/status'):
+            return r.fulfill(status=200, content_type='application/json', body=json.dumps(status))
+        r.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), route)
+
+
+def _home_stub(c, sites):
+    """AeroDB.reference as the field reads it (the country of LFRS has a zone, not yet published) and a log of EVERY text the sentence under the field takes. `sites`: 'slow' (openAIP after
+    400 ms), 'fail' (the call is refused), 'none' (no such function)."""
+    s = {'slow': "sites: async () => { await new Promise(r => setTimeout(r, 400)); return [{ name: 'openAIP' }]; },",
+         'fail': "sites: async () => { throw new Error('no answer'); },", 'none': ''}[sites]
+    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { ready: async () => ({ list: true }), unreadable: () => false, " + s +
+         " preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: { name: 'Rennes', city: 'Rennes', lat: 48.07, lon: -1.73, kind: 'AD' } }),"
+         " add: async code => ({ state: 'launcher' }) };"
+         " window.__says = []; const el = document.querySelector('[data-home-says]'); new MutationObserver(() => window.__says.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); }")
+
+
+@case('K2311', 'Home airfield: the sentence BEFORE says what THIS device can do: no launcher serves it, the sentence says where the data is prepared (never « downloaded »); a launcher serves it, the sentence names the sites and is drawn ONCE, when they are known; sites that do not answer, the shorter form (Settings and the tutorial)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist: « une promesse fausse » — the card promised « téléchargées » without a launcher, then said « se préparent sur un poste » AFTER the save): the sentence under the field knows if the device can build (a launcher serves it and it is not a paired device); without a launcher the sentence of `elsewhere` is the one said BEFORE; with one the sites (base/hosts) are always named and the sentence is drawn once.")
+def k2311(c):
+    elsewhere = {'fr': 'Les données de France se préparent sur un poste avec le lanceur, pas sur cet appareil.',
+                 'en': 'The data of France is prepared on a workstation with the launcher, not on this device.',
+                 'de': 'Die Daten von Frankreich werden auf einem Rechner mit Starter vorbereitet, nicht auf diesem Gerät.',
+                 'es': 'Los datos de Francia se preparan en un equipo con el lanzador, no en este dispositivo.'}[c.lang]
+    downloaded = {'fr': 'téléchargées', 'en': 'downloaded', 'de': 'heruntergeladen', 'es': 'descargarán'}[c.lang]
+    says = "document.querySelector('[data-home-says]').textContent"
+    raw = []   # every text the sentence took, blanks included (for the message of a failure)
+
+    def pick(field):
+        """Type the airfield and read the sentence BEFORE any gesture (no Tab, no click); returns every text the sentence took."""
+        c.page.locator(field).fill('LFRS')
+        c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the airfield is known')
+        c.until("!!" + says, timeout=8000, what='the sentence is there')
+        c.wait(900)   # longer than the slow sites: a second drawing would show
+        raw.append(c.js("window.__says"))
+        return [x for x in c.js("window.__says") if x]
+
+    def settings(launcher, sites):
+        _serve_launcher(c, launcher)
+        c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']], launcher=None if launcher else 'none')
+        c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+        c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+        _home_stub(c, sites)
+        return pick('[data-card="identity"] [data-k="home"]')
+
+    def tutorial(launcher, sites):
+        _serve_launcher(c, launcher)
+        c.open('fuel', trigram='', level=None, tutorial=False, wait=False, launcher=None if launcher else 'none')
+        c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+        _deck(c)
+        # the rank of the card survives a reload (sessionStorage): a second open of the case may come back on card 3
+        for _ in range(3):
+            if c.count('[data-home-slot]'):   # card 3 (its block is mounted a moment later)
+                break
+            c.page.locator('[data-next]').click()
+            c.wait(300)
+        c.until("!!document.querySelector('[data-home] [data-k=\"home\"]')", timeout=10000, what='card 3')
+        _home_stub(c, sites)
+        return pick('.f-tuto-card [data-k="home"]')
+
+    # the tutorial first: it needs a device that has never been used (a Settings scenario seeds a level and a finished tutorial)
+    for surface, run in (('tutorial', tutorial), ('Settings', settings)):
+        # no launcher serves this device: where the data is prepared, said BEFORE, and never « downloaded »
+        seen = run(False, 'slow')
+        c.eq(seen, [elsewhere], f'{surface}: without a launcher the sentence says where it is prepared, once, before any gesture', what=f'{surface} no launcher')
+        # a launcher serves it: the sites are named, ONE drawing (never a first sentence without them, then a second)
+        seen = run(True, 'slow')
+        c.ok(len(seen) == 1 and 'openAIP' in seen[0] and downloaded in seen[0], [seen, raw[-1]], f'{surface}: with a launcher the sentence names the sites and is drawn ONCE', what=f'{surface} sites once')
+        # the sites do not answer: the shorter form, as a fallback, once
+        seen = run(True, 'fail')
+        c.ok(len(seen) == 1 and 'openAIP' not in seen[0] and downloaded in seen[0], [seen, raw[-1]], f'{surface}: the sites that do not answer give the form without « from », once', what=f'{surface} fallback')
+
+
+@case('K2312', 'Home airfield and level block: the list of suggestions has the width of the field (no cap), and each level line carries ONE chevron (the one of the frame, at the left)', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist, captures of L4): at 1280 the list was narrower than the field and the help text showed beside it; each line of the level block had two chevrons.")
+def k2312(c):
+    c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.page.locator('[data-card="identity"] [data-k="home"]').fill('LFR')
+    c.until("!!document.querySelector('[data-home] [data-adsug]:not([hidden]) .fu-sugitem')", timeout=8000, what='the list of suggestions is open')
+    w = c.js("(() => { const f = document.querySelector('[data-card=\"identity\"] [data-k=\"home\"]').getBoundingClientRect(), l = document.querySelector('[data-home] [data-adsug]').getBoundingClientRect(); return [Math.round(f.width), Math.round(l.width)]; })()")
+    c.ok(abs(w[0] - w[1]) <= 2, w, 'the list has the width of the field', what='list width')
+    # the level block: ONE chevron per line (the frame\'s, drawn before the summary); the old one at the right is gone
+    c.until("!!document.querySelector('[data-card=\"display\"] .f-level')", timeout=8000, what='the level block')
+    after = c.js("[...document.querySelectorAll('.f-level > summary')].map(s => getComputedStyle(s, '::after').content)")
+    before = c.js("[...document.querySelectorAll('.f-level > summary')].map(s => getComputedStyle(s, '::before').content)")
+    c.ok(len(after) == 3 and all(x in ('none', 'normal') for x in after) and all(x not in ('none', 'normal') for x in before), [after, before], 'one chevron per line, the frame\'s', what='one chevron')
+
+
+@case('K2313', 'Home airfield: a block mounted twice on the same node (a view drawn twice) is ONE block — the sites are asked once and the sentence is drawn once (a second mount used to blank and rewrite it)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (K2311 red in Spanish, one run in two): two mounts on the same slot kept both sets of listeners; each answered the typing, the second blanked what the first had written.")
+def k2313(c):
+    c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    got = c.js("""async () => {
+      const H = await import(new URL('frame/lib/home_field.js', window.SogSettingsKit.ROOT).href);
+      const slot = document.createElement('div');
+      document.body.append(slot);
+      let n = 0;
+      const place = { lat: 48.07, lon: -1.73, name: 'Rennes', city: 'Rennes', kind: 'AD' };
+      const A = { coords: async code => ({ ...place, icao: code }), lookup: async code => ({ state: 'found', place: { ...place, icao: code } }),
+        reference: { ready: async () => ({ list: true }), unreadable: () => false, add: async () => ({ state: 'launcher' }),
+          sites: async () => { n++; await new Promise(r => setTimeout(r, 100)); return [{ name: 'openAIP' }]; },
+          preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: place }) } };
+      const t = (row, v = {}) => (Array.isArray(row) ? row[0] : String(row)).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? '');
+      const mount = () => { slot.innerHTML = H.homeHtml(t, window.FrameEsc, ''); H.mountHome(slot, { t, aerodb: A, canBuild: () => true, value: '', save: async () => {} }); };
+      mount();
+      mount();
+      const says = slot.querySelector('[data-home-says]'), log = [];
+      new MutationObserver(() => log.push(says.textContent)).observe(says, { childList: true, characterData: true, subtree: true });
+      const input = slot.querySelector('[data-k="home"]');
+      input.value = 'LFRS';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 1200));
+      slot.remove();
+      return { n, log };
+    }""")
+    c.eq(got['n'], 1, 'the sites are asked once, not once per mount', what='sites asked')
+    c.ok(len(got['log']) >= 1 and '' not in got['log'][1:] and len(set(got['log'])) == 1, got, 'the sentence is drawn once and never blanked after', what='one drawing')
+    c.check_errors()

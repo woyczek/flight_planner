@@ -702,7 +702,6 @@ html .f-head button.f-stale:focus-visible {
   position: absolute;
   left: 0;
   right: 0;
-  max-width: 26em;
   z-index: 30;
   display: grid;
   margin: 0;
@@ -858,16 +857,6 @@ html .f-head button.f-stale:focus-visible {
 }
 .f-level>summary::-webkit-details-marker {
   display: none
-}
-.f-level>summary::after {
-  content: "›";
-  margin-left: auto;
-  padding-left: 12px;
-  color: var(--sog-muted);
-  transition: transform .15s
-}
-.f-level[open]>summary::after {
-  transform: rotate(90deg)
 }
 .f-level-pick {
   display: inline-flex;
