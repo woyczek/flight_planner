@@ -36047,7 +36047,7 @@ def k2297(c):
           put: async (p, v) => { puts.push([p, clone(v)]); return { rev: 'w' }; } }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
         return { db, puts };
       };
-      const arg = x => x && { verb: x.verb, zones: x.args?.zones, fetch: x.args?.fetch, ead: x.args?.ead, why: x.why };
+      const arg = x => x && Object.fromEntries(Object.entries({ verb: x.verb, zones: x.args?.zones, fetch: x.args?.fetch, ead: x.args?.ead, why: x.why }).filter(([, v]) => v !== undefined)); // only the keys the code sent (an undefined key reaches Python as None)
       const run = async (files, o, code, verb = 'add') => { const calls = [], m = mk(files, o === null ? null : fake(calls, o)); const out = await m.db.reference[verb](code); return { out, calls: calls.map(arg), puts: m.puts.map(([p, v]) => [p, v.zones]) }; };
       const o = {};
       o.started = await run({}, {}, 'LFXC');
