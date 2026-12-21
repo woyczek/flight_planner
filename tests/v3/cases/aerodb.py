@@ -36064,6 +36064,7 @@ def k2297(c):
       o.noVerb = await run({}, { verbs: ['base/hosts'] }, 'LFXC');
       o.unknown = (await run({}, {}, 'LFXZ')).out; o.noZone = (await run({}, {}, 'ZZXA')).out; o.empty = (await run({}, {}, '')).out; o.notText = (await run({}, {}, { a: 1 })).out;
       o.coverageKept = await run({ 'cache/data/coverage.json': { zones: ['fr', 'be'], updated_at: 'x' } }, {}, 'EBXA');
+      o.coverageUnknown = await run({ 'cache/data/coverage.json': { zones: ['fr', 'zz-unknown', 'fr'], updated_at: 'x' } }, {}, 'EBXA');
       o.sites = await run({}, {}, 'LFXC', 'sites');
       o.sitesAlready = await run(held, {}, 'LFXC', 'sites');
       o.sitesNone = (await run({}, null, 'LFXC', 'sites')).out;
@@ -36077,6 +36078,7 @@ def k2297(c):
     c.eq(r['startedLower'], {'state': 'started'}, 'the code is read in capitals', what='lower')
     c.eq(r['otherCountry'], {'out': {'state': 'started'}, 'calls': [dict(ask, zones=['be'])], 'puts': [['cache/data/coverage.json', ['fr', 'be']]]},
          'a country the station does not hold yet: the zone alone is asked, and it is ADDED to the countries already published', what='other country')
+    c.eq(r['coverageUnknown']['puts'], [['cache/data/coverage.json', ['fr', 'zz-unknown', 'fr', 'be']]], 'the coverage file is only ADDED to (BUGS\' accord): what it already lists is kept as it is, a zone this suite does not know included; the one written zone is a zone of the catalogue', what='coverage add only')
     c.eq(r['coverageKept']['puts'], [], 'a country the coverage file already lists is not written again', what='coverage kept')
     c.eq(r['already'], {'out': {'state': 'already'}, 'calls': [], 'puts': []}, 'a country already published here: `already`, no call, nothing written', what='already')
     for k, st in (('busy', 'busy'), ('refused', 'busy')):

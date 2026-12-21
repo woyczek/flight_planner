@@ -439,8 +439,14 @@
         state: 'busy'
       };
       const cov = await api.coverage().catch(() => null);
+      // AJOUT seulement (l'accord de BUGS, 21 déc. 2026) : la liste du fichier telle qu'elle est (rien retiré, même une zone que cette suite ne connaît pas), sinon les zones publiées
+      const file = cov?.stored ? await Promise.resolve(reader?.read?.('cache/data/coverage.json', {
+          policy: 'cache',
+          kept: true
+        })).catch(() => null) : null,
+        had = file && Array.isArray(file.value?.zones) ? file.value.zones.filter(z => typeof z === 'string') : cov?.ids;
       if (cov && !cov.ids.includes(h.zone) && typeof reader?.put === 'function') await reader.put('cache/data/coverage.json', {
-        zones: [...cov.ids, h.zone],
+        zones: [...had, h.zone],
         updated_at: new Date().toISOString()
       }).catch(() => {});
       return await new Promise(res => {
