@@ -141,10 +141,11 @@
           'SIA › Produits numériques en libre disposition › Données AIM › Données aéronautiques XML AIRAC <mm>/<aa> › « Ajouter au panier » (añadir a la cesta) y validar la cesta'
         ],
         verified: true,
-        gives: ['XML SIA + AIXM 4.5 : toute la base de la France (espaces, terrains, balises, points, voies, obstacles)',
-          'XML SIA + AIXM 4.5: the whole base of France (airspaces, aerodromes, navaids, points, airways, obstacles)',
-          'XML SIA + AIXM 4.5: die ganze Basis Frankreichs (Lufträume, Flugplätze, Funkfeuer, Punkte, Luftstraßen, Hindernisse)',
-          'XML SIA + AIXM 4.5: toda la base de Francia (espacios, aeródromos, radioayudas, puntos, aerovías, obstáculos)'
+        // ce que le fichier APPORTE, jamais son format (l'ergonome, 22 déc. 2026)
+        gives: ['Toute la base de la France : espaces, terrains, balises, points, voies, obstacles.',
+          'The whole base of France: airspaces, aerodromes, navaids, points, airways, obstacles.',
+          'Die ganze Basis Frankreichs: Lufträume, Flugplätze, Funkfeuer, Punkte, Luftstraßen, Hindernisse.',
+          'Toda la base de Francia: espacios, aeródromos, radioayudas, puntos, aerovías, obstáculos.'
         ]
       }]
     },

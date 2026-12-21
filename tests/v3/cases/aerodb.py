@@ -36210,8 +36210,26 @@ def k2299(c):
       out.restNone = rest((await built({ fr: old, items: [auto()] }, route)).box);
       const many = Array.from({ length: 6 }, (_, i) => ({ ...hand('missing', old), id: 'zz' + i, label: ['Z' + i, 'Z' + i, 'Z' + i, 'Z' + i] }));
       out.restMany = rest((await built({ fr: old, items: [auto(), ...many] }, route)).box);
+      // the level of the device: the RAD block shows at the Complet level (3) and when no level is known; below it (Data is closed) it says nothing
+      const lvl = n => s => { s.files['device/level.json'] = { level: n }; };
+      out.level = { l1: rest((await built({ fr: old, items: [auto()] }, lvl(1))).box).blocks, l2: rest((await built({ fr: old, items: [auto()] }, lvl(2))).box).blocks, l3: rest((await built({ fr: old, items: [auto()] }, lvl(3))).box).blocks,
+        l2sia: rest((await built({ fr: old, items: [auto(), hand('missing', old)] }, lvl(2))).box).blocks };
+      out.noMarks = /[<>]/.test((await built({ fr: old, items: [auto(), hand('missing', old)] })).box.textContent);
+      // « Prendre » with no file in Downloads is NOT a failure: the line, and the two buttons stay; a file found that the take could not read is a failure (Réessayer)
+      const nothing = { state: 'done', result: { ok: true, dry: false, taken: [], missing: [{ zone: 'fr', source: 'sia', expected: 'export_xml_bd_SIA_*.zip' }], failed: [], skipped: [] } };
+      x = await paint({ fr: old, items: [hand('missing', old)], onJob: async b => b.verb === 'pickup' ? nothing : { state: 'done', result: { ok: true } } });
+      x.box.querySelector('[data-pickup]').click(); await wait(40);
+      out.none = { text: norm(x.box.querySelector('[data-hand-none]') ? x.box.querySelector('[data-hand-none]').textContent : ''), failed: x.box.querySelectorAll('[data-state="failed"]').length, retry: [...x.box.querySelectorAll('button')].map(b => b.textContent),
+        link: x.box.querySelectorAll('[data-hand-link]').length, pick: x.box.querySelectorAll('[data-pickup]').length };
+      x.box.querySelector('[data-pickup]').click(); await wait(40); out.noneTwice = x.box.querySelectorAll('[data-hand-none]').length;
+      x = await paint({ fr: old, items: [hand('waiting', old)], onJob: async b => b.verb === 'pickup' ? { state: 'done', result: { ok: false, taken: [], missing: [], failed: [{ zone: 'fr', source: 'sia', error: 'unreadable' }], reason: 'failed' } } : { state: 'done', result: { ok: true } } });
+      x.box.querySelector('[data-pickup]').click(); await wait(40);
+      out.unread = { text: norm(x.box.textContent), none: x.box.querySelectorAll('[data-hand-none]').length, retry: [...x.box.querySelectorAll('button')].map(b => b.textContent) };
+      // the same file name in the list that follows a build
+      const afterBuild = await built({ fr: old, items: [auto(), hand('missing', old)] }, s => { s.files['device/level.json'] = { level: 3 }; });
+      out.cycleName = (afterBuild.box.querySelector('[data-hand-block="eurocontrol_rad"] [data-hand-file]') || {}).textContent;
       const W = window.AeroDBBaseAbsent.W, four = a => Array.isArray(a) && a.length === 4 && a.every(t => typeof t === 'string' && t.length > 3);
-      out.words = [four(W.handNew(['A', 'A', 'A', 'A'], 'f.zip')), four(W.file('f.zip')), four(W.rest), four(W.restMore(1)), four(W.restMore(3)), four(W.radNone)];
+      out.words = [four(W.handNew(['A', 'A', 'A', 'A'], 'f.zip')), four(W.file('f.zip')), four(W.rest), four(W.restMore(1)), four(W.restMore(3)), four(W.radNone), four(W.noFile('f.zip'))];
       out.distinct = new Set(W.handNew(['A', 'A', 'A', 'A'], 'f.zip')).size;
       return out;
     }""")
@@ -36220,7 +36238,7 @@ def k2299(c):
     for st in ('late', 'waiting', 'missing'):
         s = r[st]
         c.eq((s['link'], s['linkCls'], s['rel'], s['buttons'], s['order']), (page, 'f-btn', 'noopener noreferrer', 1, True), f'{st}: the link of the CATALOGUE (never the launcher home link), in outline, opened apart, BEFORE the one « prendre » button', what=f'{st} link')
-        c.ok(s['gives'] and 'voies' in s['gives'], s['gives'], f'{st}: what the file brings is said in the catalogue\'s words (the airways are named)')
+        c.eq(s['gives'], 'Toute la base de la France : espaces, terrains, balises, points, voies, obstacles.', f'{st}: what the file BRINGS, never its format', what=f'{st} gives')
     c.ok('XML_SIA_….xml' in r['late']['text'] and r['late']['kind'] == 'old', r['late'], 'late: the sentence names the file expected')
     c.eq((r['waiting']['kind'], r['waiting']['file']), ('waiting', 'Fichier attendu\u202f: XML_SIA_….xml'), 'waiting: the sentence of the waiting file, then the file expected on its own line', what='waiting file')
     c.ok(r['missing']['kind'] == 'new' and 'se prend à la main' in r['missing']['text'] and 'XML_SIA_….xml' in r['missing']['text'], r['missing'], 'never taken: « se prend à la main », the file named, the link and the button follow')
@@ -36233,10 +36251,20 @@ def k2299(c):
     c.eq(both['blocks'], ['sia', 'eurocontrol_rad'], 'what is still to take: the hand sources first, then the RAD', what='rest order')
     c.eq((both['sia']['link'], both['sia']['buttons'], both['sia']['order']), (page, 1, True), 'the SIA file after the build: its link, then « prendre »', what='rest sia')
     rad = both['rad']
-    c.eq((rad['kind'], rad['link'], rad['file'], rad['buttons']), ('rad', 'https://www.nm.eurocontrol.int/RAD/', 'Fichier attendu\u202f: RAD_<cycle>_v….xlsx', 0), 'the RAD: its page and its file, NO button (this block does not take it)', what='rest rad')
+    cyc = both['done'].split('cycle ')[1][:4]
+    c.eq((rad['kind'], rad['link'], rad['file'], rad['buttons']), ('rad', 'https://www.nm.eurocontrol.int/RAD/', f'Fichier attendu\u202f: RAD_{cyc}_v….xlsx', 0), 'the RAD: its page and its file, NO button (this block does not take it)', what='rest rad')
     c.ok(rad['text'] == "Le RAD d'EUROCONTROL n'est pas chargé." and rad['gives'] and 'RAD' in rad['gives'], rad, 'the RAD sentence names it, and says what it brings')
     c.eq((r['restSia']['blocks'], r['restRad']['blocks'], r['restNone']['blocks']), (['sia'], ['eurocontrol_rad'], []), 'a loaded RAD is not listed again; no hand source left: only the RAD; nothing left: nothing', what='rest sets')
     c.eq((r['restNone']['head'], r['restNone']['done'].startswith('Base aéronautique à jour'), r['restNone']['update']), (None, True, 0), 'nothing left to take: only the sentence of the base up to date', what='rest none')
     c.eq((len(r['restMany']['blocks']), r['restMany']['more']), (4, '… et 2 autres sources à la main.'), 'six hand sources left: four are shown, the rest counted', what='rest more')
-    c.eq(r['words'], [True] * 6, 'the new sentences exist in the four languages', what='four languages')
+    c.eq(rad['file'], f'Fichier attendu\u202f: RAD_{cyc}_v….xlsx', 'the RAD file names the cycle in force (« RAD_2612_v….xlsx »), never a « <cycle> » on the screen', what='rad file cycle')
+    c.eq(r['noMarks'], False, 'no « < » nor « > » anywhere on the screen after a build (no placeholder shown)', what='no marks')
+    c.eq(r['level'], {'l1': [], 'l2': [], 'l3': ['eurocontrol_rad'], 'l2sia': ['sia']}, 'the RAD block shows only at the Complet level (3); below it says nothing, the hand sources still say what is left', what='rad level')
+    n = r['none']
+    c.eq((n['text'], n['failed'], n['retry'], n['link'], n['pick']), ('Pas encore de fichier XML_SIA_….xml dans vos Téléchargements.', 0, ['Prendre le fichier téléchargé'], 1, 1), '« Prendre » with no file: the line, no failure, no « Réessayer », the link and the button stay', what='take with no file')
+    c.eq(r['noneTwice'], 1, 'a second « Prendre » with still no file: the line once, not twice', what='take twice')
+    u = r['unread']
+    c.ok('n’a pas abouti' in u['text'] and u['none'] == 0 and u['retry'] == ['Réessayer'], u, 'a file found that the take could not read is a failure: « Réessayer » (not the line of the missing file)')
+    c.eq(r['cycleName'], 'Fichier attendu\u202f: RAD_' + cyc + '_v….xlsx', 'the RAD file in the list after a build', what='cycle name')
+    c.eq(r['words'], [True] * 7, 'the new sentences exist in the four languages', what='four languages')
     c.eq(r['distinct'], 4, 'the four languages are four different sentences', what='distinct')

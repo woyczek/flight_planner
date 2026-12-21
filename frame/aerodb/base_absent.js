@@ -113,6 +113,8 @@
       `${lab(l, 2)} wird von Hand übernommen: Laden Sie seine Datei ${f} auf der Seite des Herausgebers herunter.`,
       `${lab(l, 3)} se toma a mano: descargue su archivo ${f} en la página del editor.`
     ],
+    // « Prendre » sans fichier n'est pas un échec (l'ergonome, 22 déc. 2026) : la ligne, et les deux boutons restent
+    noFile: f => [`Pas encore de fichier ${f} dans vos Téléchargements.`, `No file ${f} in your Downloads yet.`, `Noch keine Datei ${f} in Ihren Downloads.`, `Aún no hay un archivo ${f} en sus Descargas.`],
     file: f => [`Fichier attendu${NB}: ${f}`, `Expected file: ${f}`, `Erwartete Datei: ${f}`, `Archivo esperado: ${f}`],
     // ce qui reste une fois la base faite (les voies de France, le RAD) : dit à la fin de la mise à jour
     rest: ['Il reste à prendre à la main' + NB + ':', 'Still to take by hand:', 'Noch von Hand zu übernehmen:',
@@ -197,12 +199,15 @@
 
   /** L'adresse d'une page d'éditeur : https seulement (celle du catalogue, ou celle que le lanceur donne) ; '' sinon. */
   const httpsOf = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]{1,400}$/.test(u) ? u : '';
+  /** Un nom de fichier lisible à l'écran : aucun « <cycle> » ni « <date> » : le cycle en vigueur (« 2612 ») s'il est connu, sinon des points de suspension. */
+  const plain = (n, cyc) => String(n || '').replace(/<cycle>/g, cyc || '…').replace(/<[^>]*>/g, '…');
   const four = g => Array.isArray(g) && g.length === 4 && g.every(s => typeof s === 'string') ? g : null;
   /** Les sources à la main qui restent à prendre (base/cycle : état late, waiting ou missing) : ce que le lanceur dit (le fichier qu'il accepte, l'état) ET ce que le CATALOGUE dit de la page de l'éditeur
    *  pour le cycle en vigueur (le lien, ce que le fichier apporte) : jamais écrits ici (21 déc. 2026, l'utilisateur : « proposer le lien de téléchargement, puis prendre »). */
   async function handOf(api, items) {
     const cat = await Promise.resolve(api.sources?.()).catch(() => null),
-      inForce = window.AeroDB?.airacCycles?.(1)?.[0];
+      inForce = window.AeroDB?.airacCycles?.(1)?.[0],
+      cyc = inForce ? short(inForce) : '';
     return items.filter(i => i.regime === 'hand' && ['late', 'waiting', 'missing'].includes(i.steps?.download?.state)).map(i => {
       let st = null;
       try {
@@ -217,7 +222,8 @@
         state: i.steps.download.state,
         cycle: i.steps.download.cycle || '',
         // le motif du lanceur (export_xml_bd_SIA_*.zip) se lit « export_xml_bd_SIA_….zip » : les points de suspension, jamais l'étoile ; à défaut, le nom que dit le catalogue
-        file: String((i.hand?.expected || [])[0] || '').replace(/\*/g, '…') || (typeof f?.file === 'string' ? f.file : ''),
+        file: String((i.hand?.expected || [])[0] || '').replace(/\*/g, '…') || (typeof f?.file === 'string' ? plain(f.file, cyc) :
+          ''),
         link: httpsOf(st?.page?.url) || httpsOf(i.hand?.link),
         gives: four(f?.gives)
       };
@@ -236,8 +242,8 @@
       zones = new Set(a.ids || []),
       items = (cyc?.state === 'done' && Array.isArray(cyc.result?.items) ? cyc.result.items : []).filter(i => (i.zones || []).some(z =>
         zones.has(z))),
-      pub = a.here ? await api.publication().catch(() => null) : null,
-      cat = a.here && pub && !pub.route?.rad?.length ? await Promise.resolve(api.sources?.()).catch(() => null) : null;
+      pub = a.here && a.radShown ? await api.publication().catch(() => null) : null,
+      cat = a.here && a.radShown && pub && !pub.route?.rad?.length ? await Promise.resolve(api.sources?.()).catch(() => null) : null;
     let rad = null;
     try {
       const src = cat?.byId?.('eurocontrol_rad'),
@@ -245,7 +251,8 @@
         f = st?.files?.[0];
       if (src && f) rad = {
         link: httpsOf(st.page?.url),
-        file: typeof f.file === 'string' ? f.file : '',
+        file: typeof f.file === 'string' ? plain(f.file, window.AeroDB?.airacCycles?.(1)?.[0] ? short(window.AeroDB.airacCycles(1)[
+          0]) : '') : '',
         gives: four(f.gives)
       };
     } catch {
@@ -298,7 +305,7 @@
    *  EN LIGNE (état noaccess, aucun lanceur et aucune base tenue en copie : rien ne peut être publié ici) : action « Comment installer la suite », href = [fr, en, en, en] (tt(href) comme le libellé), newTab.
    *  `opts` { home } : le BLOC COMPLET (Carburant ; `home` = le terrain habituel que l'appelant lit de l'Identité, '' sans) : des réponses avec `state` ('online' | 'absent' | 'stale'), et une base
    *  PÉRIMÉE ou incomplète répond au lieu de null ; sans `opts`, rien ne change (Données, la Carte, Réglages, le cadre : ils lisent « une base existe » dans null). */
-  window.AeroDBBaseAbsent = async (api, launcher, opts, reader) => {
+  const answer = async (api, launcher, opts, reader) => {
     const full = !!opts && typeof opts === 'object',
       home = full && typeof opts.home === 'string' ? opts.home.toUpperCase() : '',
       info = launcher?.info?.();
@@ -358,6 +365,12 @@
       })
     };
   };
+  // Le bloc du RAD « à la main » ne se montre qu'au niveau Complet (l'ergonome, 22 déc. 2026) : sous ce niveau (Données fermé) il se tait ; un fichier de niveau illisible ne ferme rien
+  window.AeroDBBaseAbsent = async (...args) => {
+    const a = await answer(...args);
+    if (a && typeof a === 'object') a.radShown = !(await dataClosed(args[3]));
+    return a;
+  };
   window.AeroDBBaseAbsent.W = W;
 
   /** Dessine un état du bloc complet dans `box` ; le geste part du bouton (base/update), le bloc reste en place et dit l'état VRAI après. */
@@ -379,9 +392,11 @@
       // le lien de la page de l'éditeur TOUJOURS avant le bouton « prendre » ; le fichier attendu est dit (dans la phrase, ou sur sa ligne quand la phrase ne le nomme pas)
       link = x => x.link ? `<p><a class="f-btn" data-hand-link href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.handPage))}</a></p>` : '',
       gives = x => x.gives ? `<p class="f-muted" data-hand-gives>${esc(tt(x.gives))}</p>` : '',
-      extra = x => `<div data-hand-block="${esc(x.id)}">` + (x.state === 'waiting' ? `<p data-hand="waiting">${esc(tt(W.waiting(x.label)))}</p>${gives(x)}${link(x)}${x.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(x.file)))}</p>` : ''}` :
-        x.state === 'missing' ? `<p data-hand="new">${esc(tt(W.handNew(x.label, x.file || '…')))}</p>${gives(x)}${link(x)}` :
-        `<p data-hand="old">${esc(tt(W.handOld(x.label, short(x.cycle || a.inForce), x.file || '…')))}</p>${gives(x)}${link(x)}`) + full(`data-pickup="${esc(x.id)}"`, W.pickup) + '</div>',
+      // « Prendre » sans fichier : la ligne sous la phrase de la source, les deux boutons restent
+      noted = x => note?.id === x.id ? `<p class="f-muted" data-hand-none>${esc(tt(W.noFile(note.file)))}</p>` : '',
+      extra = x => `<div data-hand-block="${esc(x.id)}">` + (x.state === 'waiting' ? `<p data-hand="waiting">${esc(tt(W.waiting(x.label)))}</p>${noted(x)}${gives(x)}${link(x)}${x.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(x.file)))}</p>` : ''}` :
+        x.state === 'missing' ? `<p data-hand="new">${esc(tt(W.handNew(x.label, x.file || '…')))}</p>${noted(x)}${gives(x)}${link(x)}` :
+        `<p data-hand="old">${esc(tt(W.handOld(x.label, short(x.cycle || a.inForce), x.file || '…')))}</p>${noted(x)}${gives(x)}${link(x)}`) + full(`data-pickup="${esc(x.id)}"`, W.pickup) + '</div>',
       // une fois la base faite : ce qui reste à prendre à la main, les sources à la main (4 au plus) puis le RAD (sa page et son fichier : aucun bouton, ce bloc ne le prend pas)
       restHtml = r => {
         const shown = r.extras.slice(0, 4),
@@ -392,11 +407,25 @@
       draw = html => {
         box.innerHTML = html;
       },
-      idle = () => draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') + (a.extras ||
-      []).map(
-        extra).join(''));
+      idle = () => (view = idle, draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') + (
+        a.extras || []).map(
+        extra).join(''))),
+      // la dernière vue dessinée (l'état du bloc, ou la fin d'une construction) : « Prendre » sans fichier la redessine avec sa ligne
+      done = async () => {
+        const r = await remaining(api, launcher, a).catch(() => ({
+          extras: [],
+          rad: null
+        }));
+        view = () => draw(`<p data-state="done">${esc(tt(W.done(doneCycle)))}</p>` + restHtml(r));
+        known = r.extras;
+        view();
+      };
     let ctl = null,
-      lost = false;
+      lost = false,
+      note = null,
+      doneCycle = '',
+      known = [],
+      view = null;
     // The state of the base, true after a job: `aerodb:basestate` on window, detail.state = 'ok' (a base of the cycle in force) | 'stale' | 'absent' (the card that asked reads again).
     const announce = state => window.dispatchEvent?.(new CustomEvent('aerodb:basestate', {
       detail: {
@@ -408,8 +437,9 @@
       draw(`<p data-state="failed">${esc(tt(W.failed))}${why ? ' ' + esc(tt(W.causes[why])) : ''}</p>${full('data-update', W.retry)}`);
     };
     /** Lance un travail du lanceur (la mise à jour, ou la prise d'un fichier téléchargé), suit son avancement, puis dit l'état VRAI relu après. */
-    const run = async (verb, args) => {
+    const run = async (verb, args, hand) => {
       ctl = new AbortController();
+      note = null;
       draw(`<p data-state="building">${esc(tt(W.building(null)))}</p>` + (launcher.job ? outline('data-stop', W.stop) : ''));
       let end = null;
       try {
@@ -437,18 +467,26 @@
       if (lost && end?.state !== 'done') return; // l'écran d'échec est déjà dit
       if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
       if (end?.cancelled || end?.state === 'cancelled')
-        return idle(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
+        return view(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
       if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
       api.refresh?.();
+      // « Prendre » : aucun fichier au nom attendu dans Téléchargements (`missing`, rien de pris, rien d'échoué) n'est PAS un échec : la ligne, et les deux boutons restent
+      const r = end.result;
+      if (verb === 'pickup' && r && Array.isArray(r.missing) && r.missing.length && !(r.taken || []).length && !(r.failed || [])
+        .length) {
+        const x = [...(a.extras || []), ...known].find(e => e.id === hand);
+        if (x) return note = {
+          id: x.id,
+          file: x.file || '…'
+        }, view();
+      }
       const again = await (a.again ? a.again() : window.AeroDBBaseAbsent(api, launcher, {
         home: ''
       })).catch(() => null);
       announce(again ? again.state : 'ok');
-      if (!again) return draw(`<p data-state="done">${esc(tt(W.done(await builtCycle(api))))}</p>` + restHtml(await remaining(api, launcher, a).catch(() => ({
-        extras: [],
-        rad: null
-      }))));
+      if (!again) return doneCycle = await builtCycle(api), done();
       if (again.state !== 'stale') return failed(end);
+      again.radShown = a.radShown; // le niveau de l'appareil ne change pas avec une mise à jour
       a = again;
       idle();
     };
@@ -464,7 +502,7 @@
         zones: a.ids,
         dry: false,
         build: true
-      });
+      }, e.target.closest('[data-pickup]').dataset.pickup);
       else if (e.target.closest('[data-stop]') && ctl) {
         const b = e.target.closest('[data-stop]');
         b.disabled = true;
