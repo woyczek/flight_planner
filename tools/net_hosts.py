@@ -27,22 +27,26 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 MAX_HOPS = 3
 PUBLISHER = 'Sites d’éditeur (eAIP)'
 
-# the hosts that base/fetch contacts, host -> its usage (the pilot's words)
-BASE_FETCH = {
-    's3.openaip.net': 'Base aéronautique du pays',
-    'services6.arcgis.com': 'Base aéronautique du pays',
-    'aip.enaire.es': 'Base aéronautique du pays',
-    'nms.aim.faa.gov': 'Base aéronautique du pays',
-    'aip.dfs.de': 'Base aéronautique du pays',
-    'www.sia.aviation-civile.gouv.fr': 'Base aéronautique du pays',
-    'nfdc.faa.gov': 'Base aéronautique du pays',
-    'www.faa.gov': 'Base aéronautique du pays',
-    'www.airnav.ie': 'Base aéronautique du pays',
-    'eaip.avians.is': 'Base aéronautique du pays',
-    'eaip.isavia.is': 'Base aéronautique du pays',
-    'www.aidu.mod.uk': 'Base aéronautique du pays',
-    'www.navcanada.ca': 'Base aéronautique du pays',
+# the hosts that base/fetch contacts, KEYED BY THE SOURCE of tools/regen/base_sources.SOURCES that contacts them (a host is written ONCE, here); the sources that are only
+# a publisher profile (lgs, avinor, navpt, eans, fintraffic...) are not here: their sites are READ from `aip.sources.HOSTS` (`publishers()`). `base/hosts` of the launcher reads this
+# table to say, for the countries of the device, the sites that an update will contact; BASE_FETCH below is DERIVED from it.
+BASE_SOURCES = {
+    'openaip': ('s3.openaip.net',),
+    'enaire': ('aip.enaire.es',),
+    'airnav': ('www.airnav.ie',),
+    'faa': ('services6.arcgis.com', 'nfdc.faa.gov', 'www.faa.gov'),
+    'faaclass': ('services6.arcgis.com',),
+    'avians': ('eaip.avians.is', 'eaip.isavia.is'),
+    'ukmil': ('www.aidu.mod.uk',),
+    'enr51': ('www.sia.aviation-civile.gouv.fr',),
+    'dfs': ('aip.dfs.de',),
+    'navcan': ('www.navcanada.ca',),
+    'nat': ('nms.aim.faa.gov',),
 }
+BASE_USAGE = 'Base aéronautique du pays'
+# host -> usage, the union of the hosts of BASE_SOURCES (never written a second time); the SIA site serves the base of France AND the charts and procedures
+BASE_FETCH = {h: BASE_USAGE for hosts in BASE_SOURCES.values() for h in hosts}
+BASE_FETCH['www.sia.aviation-civile.gouv.fr'] = BASE_USAGE + ' ; cartes et procédures'
 
 # the hosts that AircraftDB/update_aircraft_db.py contacts (the base of the aircraft types), host -> usage
 AIRCRAFT_DB = {
@@ -59,7 +63,6 @@ AIRCRAFT_DB = {
 # the usage of the hosts of the launcher's other tables (launch.NET_HOSTS, chart_cache.HOSTS, proc_sia.SIA_HOSTS, vatspy.HOSTS), host -> usage: one place for the words
 USAGE = {
     **BASE_FETCH,
-    'www.sia.aviation-civile.gouv.fr': 'Cartes et procédures',      # also the base of France (BASE_FETCH): listed under its first usage
     'www.aurora.nats.co.uk': 'Cartes et procédures',
     'api.open-meteo.com': 'Météo',
     'aviationweather.gov': 'Météo',

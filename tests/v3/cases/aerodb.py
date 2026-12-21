@@ -35426,3 +35426,22 @@ def k2283(c):
     out = subprocess.run([sys.executable, str(ROOT / 'AircraftDB' / 'update_aircraft_db.py'), '--hosts'], capture_output=True, encoding='utf-8', timeout=60)
     rows = json.loads(out.stdout)
     c.eq((out.returncode, sorted(r['host'] for r in rows)), (0, sorted(U._net()[0].AIRCRAFT_DB)), '`--hosts` writes the table of the script (JSON) and stops: no network access', what='hosts')
+
+
+@case('K2284', 'tools/net_hosts.py, the hosts of base/fetch KEYED BY THEIR SOURCE: `BASE_SOURCES` { id of a source of base_sources.SOURCES: (exact hosts) } is the only place that writes them; `BASE_FETCH` (host -> usage) is DERIVED from it '
+      '(its hosts are exactly the union of the values, each with a usage); every host is one that `allowed` accepts; the sources that are only a publisher profile are not in it (their sites are READ from `aip.sources.HOSTS`); '
+      'the SIA site says both its usages', 'K', static=True,
+      rule='BUGS and the ergonomist (21 Dec 2026): one list, never a second one that diverges; base/hosts reads this table to name the sites that an update will contact')
+def k2284(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    N = importlib.import_module('net_hosts')
+    rows = N.BASE_SOURCES
+    c.ok(rows and all(isinstance(k, str) and re.fullmatch(r'[a-z0-9_]{2,20}', k) and isinstance(v, tuple) and v and all(isinstance(h, str) for h in v) for k, v in rows.items()), '', 'a source id (lowercase) maps to a non-empty tuple of hosts')
+    union = {h for v in rows.values() for h in v}
+    c.eq((sorted(N.BASE_FETCH), all(N.BASE_FETCH.values())), (sorted(union), True), 'BASE_FETCH is exactly the union of the hosts of BASE_SOURCES, each with a usage (derived, never written twice)', what='derived')
+    c.eq([h for h in union if not N.allowed({h: 'x'}, f'https://{h}/')], [], 'every host of the table is an exact https host that `allowed` accepts', what='allowed')
+    c.eq([(k, h) for k, v in rows.items() for h in v if v.count(h) > 1], [], 'no host is written twice inside one source', what='twice')
+    c.eq(sorted(set(rows) & {'lgs', 'avinor', 'navpt', 'eans', 'fintraffic', 'sia', 'nats', 'aimbe', 'dircam', 'xplane', 'mora'}), [], 'a source that is a publisher profile, a manual file, a PDF, a local or a computed one contacts nothing here', what='profiles')
+    c.eq(N.BASE_FETCH['www.sia.aviation-civile.gouv.fr'], 'Base aéronautique du pays ; cartes et procédures', 'the SIA site says both of its usages', what='sia')
+    c.eq(dict(N.listing([N.BASE_FETCH]))['www.sia.aviation-civile.gouv.fr'], N.BASE_FETCH['www.sia.aviation-civile.gouv.fr'], 'the listing of the table gives the same words', what='listing')
