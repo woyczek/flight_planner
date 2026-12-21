@@ -22,6 +22,16 @@ export const TX = {
   // un type sans fiche enregistrée (l'ergonome, 09/12 : « absente de la fiche » disait une fiche qui n'existe pas) ; français seul comme la phrase
   // voisine (altnNoLen), dette de traduction
   noSheet: ['Pas de fiche pour {type} : dégagements proposés sans vérifier la piste.'],
+  // sans nom à dire (aucun aéronef, ou un type sans code) : la phrase sans son trou (l'ergonome, 21 déc. 2026 : « une phrase à trou ne
+  // s'affiche jamais »)
+  noSheetBare: ['Pas de fiche : dégagements proposés sans vérifier la piste.', 'No sheet: alternates proposed without checking the runway.',
+    'Kein Datenblatt: Ausweichflugplätze ohne Pistenprüfung vorgeschlagen.', 'Sin ficha: alternativos propuestos sin verificar la pista.'
+  ],
+  noLenBare: ['Longueur de piste minimale absente de la fiche : dégagements proposés sans vérifier la piste.',
+    'No minimum runway length in the sheet: alternates proposed without checking the runway.',
+    'Keine Mindestpistenlänge im Datenblatt: Ausweichflugplätze ohne Pistenprüfung vorgeschlagen.',
+    'Sin longitud mínima de pista en la ficha: alternativos propuestos sin verificar la pista.'
+  ],
   // SOG-0872 : le lien d'un type sans fiche (les mots de Maintenance, « Créer la fiche » de sa liste des fiches)
   createSheet: ['Créer la fiche', 'Create the sheet', 'Datenblatt anlegen', 'Crear la ficha'],
   rwyOk: ['Piste : la plus longue piste {s} fait {l} ft ; il en faut {m} ft, {o}.',
@@ -63,6 +73,7 @@ export function noLenLine(sheet, A, h) {
     act = real ? `<a class="fu-linkbtn" data-fillsheet href="${h.esc(`${h.link(id)}&${field}`)}">${h.esc(h.tt(h.TX.altnFillSheet))}</a>` : type ?
     `<a class="fu-linkbtn" data-fillsheet data-newsheet="${h.esc(type)}" href="${h.esc(`${h.link('')}?new=${encodeURIComponent(type)}&${field}`)}">${h.esc(h.tt(TX.createSheet))}</a>` :
     '';
+  if (!name.trim()) return `<p class="fu-altnprop f-warn" data-altnnolen><span>${h.esc(h.tt(real ? TX.noLenBare : TX.noSheetBare))}</span> ${act}</p>`;
   // le nom du type d'un seul tenant (« C-130J » jamais coupé à son trait d'union)
   const [before, after = ''] = h.tt(real ? h.TX.altnNoLen : TX.noSheet, {
     type: '\u0000'

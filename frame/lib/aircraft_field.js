@@ -1,0 +1,302 @@
+// V3 cadre — le champ d'aéronef commun (alpha 7, l'ergonome, 21 déc. 2026 : « un champ commun d'aéronef sur suggest_list, sur la
+// recherche du registre, qui rende l'appareil entier ») : un champ où l'on tape un nom, un type, une immatriculation ou un indicatif,
+// et une liste de sept propositions au plus, posée par-dessus la page par suggest_list.js. Chaque ligne dit en gras ce que le champ
+// recevra (l'immatriculation, le type, le code), puis son type, son indicatif et son origine avec les mots déjà à l'écran (« dernier
+// choisi », « ma fiche », « flotte », « aéronef connu (journal) », « type publié »). Au-delà de sept, une dernière ligne qui ne se
+// choisit pas dit « {n} autres ». Aucun « code libre » (l'utilisateur, 21 déc. 2026 : « code oaci 4 lettres, si inexistant, on l'écarte ;
+// si inexistant, mais que geste volontaire (création de fiche, ou de flotte), on garde ») : rien ne correspond, la liste dit les mots
+// existants « Aucun aéronef ne correspond. » et, pour un texte en forme de code de type, le geste « Créer la fiche ZZZC » (Maintenance ›
+// Fiches, éteint avec sa raison à Découverte) quand l'écran le mène (host.createHref) ; rien n'entre dans le vol. Ni réseau ni stockage à lui : le registre vient du contexte que l'écran lui passe
+// (ctx.aerodb.aircraft), jamais d'une globale.
+//
+// Interface étroite (createAircraftField(host) → api) :
+//   host = {
+//     ctx,          contexte du montage (t, lang, aerodb)
+//     body(),       le corps de l'écran (null une fois démonté) ; il porte le champ [data-k="<key>"] dans un <label>, et UN élément
+//                   [data-acsug] (la liste) dans le conteneur positionné du champ
+//     gone(),       le montage a-t-il été démonté ou remplacé
+//     key,          la clé du champ ('ac')
+//     value(),      le texte du champ pour l'appareil retenu (immatriculation, sinon type, sinon nom ; '' sans appareil)
+//     pick(hit),    l'appareil choisi : une ligne du registre (search), ou la ligne { last: true } du dernier choisi
+//     clear(),      le champ laissé vide : l'appareil est retiré
+//     last(),       facultatif : le dernier appareil choisi { name, type, registration, callsign } ou null
+//     fleet(),      facultatif : la flotte de la compagnie courante [{ registration, type, callsign }] — en tête, tant que le registre
+//                   ne classe pas lui-même la flotte d'abord (lot d'AeroDB)
+//     idPrefix      facultatif : le préfixe des identifiants des propositions ('ac-sug')
+//     createHref(code) facultatif : l'adresse de la création de la fiche d'un type (« Créer la fiche ZZZC ») ; sans elle, pas de geste
+//     typed(text)   facultatif : le texte laissé sans proposition exacte ; vrai s'il est gardé tel quel (« Nouvelle fiche » : un code
+//                   absent de la liste, ou un texte que l'écran refuse lui-même avec sa ligne) — sinon le champ reprend l'appareil retenu
+//   }
+//   api = { onInput, onFocusIn, onKey, onFocusOut, onPointerDown, onClick, rows, texts, isPicking, stop }
+//   rows(text, n) : les propositions d'un texte, dans l'ordre, chacune { key, text, label, origin, hit } — la vue Fiches de Carburant
+//   les montre en liste, sans champ
+//
+// Règle du champ (celle du champ de terrain, l'ergonome) : vidé pendant la frappe, c'est une recherche ; laissé vide, l'appareil est
+// retiré ; laissé avec un texte non choisi, il est pris si UNE proposition porte exactement ce texte (immatriculation, type ou code
+// complet), sinon le champ reprend l'appareil retenu. Champ vide au focus : les entrées du pilote
+// seulement (le dernier choisi, la flotte, ses fiches) — rien sur un poste nu.
+import {
+  createSuggestList
+} from './suggest_list.js'; // la liste de propositions, commune à tous les champs qui proposent
+
+/** Les mots d'origine d'une proposition (ceux de Carburant ; « flotte » court : l'ergonome, 21 déc. 2026, la ligne tient à 390). */
+export const ORIGINS = Object.freeze({
+  last: ['dernier choisi', 'last chosen', 'zuletzt gewählt', 'último elegido'],
+  sheet: ['ma fiche', 'my sheet', 'mein Datenblatt', 'mi ficha'],
+  fleet: ['flotte', 'fleet', 'Flotte', 'flota'],
+  reference: ['aéronef connu (journal)', 'known aircraft (log)', 'bekanntes Luftfahrzeug (Flugbuch)', 'aeronave conocida (diario)'],
+  type: ['type publié', 'published type', 'veröffentlichter Typ', 'tipo publicado'],
+  // une fiche d'exemple livrée avec la suite (frame/aerodb/demo_sheets.json, lecture seule) : jamais « ma fiche »
+  example: ['exemple', 'example', 'Beispiel', 'ejemplo']
+});
+/** Un texte en forme de code de type OACI (Doc 8643 : deux à quatre signes, une lettre d'abord) : « ZZZC », « C30J », jamais « F-ZZZZ ». */
+export const TYPE_CODE = /^[A-Z][A-Z0-9]{1,3}$/;
+const TX = {
+  listLabel: ['Aéronefs proposés', 'Suggested aircraft', 'Vorgeschlagene Luftfahrzeuge', 'Aeronaves propuestas'],
+  more: ['{n} autres', '{n} more', '{n} weitere', '{n} más'],
+  // les mots existants de Maintenance (modules/aircraft, SOG-0269) et de la liste des fiches (« Créer la fiche »)
+  noHit: ['Aucun aéronef ne correspond.', 'No aircraft matches.', 'Kein Luftfahrzeug passt.', 'Ninguna aeronave coincide.'],
+  createSheet: ['Créer la fiche {code}', 'Create the sheet {code}', 'Datenblatt {code} anlegen', 'Crear la ficha {code}'],
+  where: ['Maintenance › Fiches', 'Maintenance › Sheets', 'Wartung › Datenblätter', 'Mantenimiento › Fichas'],
+  // la raison d'un geste éteint sous son niveau : les mots du cadre (frame/app.js, appNeeds et levelNames)
+  needs: ['Au niveau {l} (Réglages)', 'At the {l} level (Settings)', 'Auf der Stufe {l} (Einstellungen)', 'En el nivel {l} (Ajustes)'],
+  levelCourant: ['Courant', 'Everyday', 'Alltag', 'Habitual']
+};
+/** Le niveau où l'on crée une fiche (Maintenance › Fiches, modules/aircraft/meta.js : level 2). */
+const CREATE_LEVEL = 2;
+/** Nombre de propositions au plus (la règle du champ de terrain : sept). */
+const MAX_SUGGESTIONS = 7;
+/** Une immatriculation, un type ou un indicatif lisible (lettres, chiffres, espace, tiret ; douze signes au plus). */
+const SAFE = /^[A-Z0-9][A-Z0-9 -]{0,11}$/;
+/** Un texte en majuscules, sans espaces autour. */
+const upper = v => String(v ?? '').trim().toUpperCase();
+/** Un texte borné et sans caractère de commande (le registre lit des fichiers de data/ : entrée non fiable). */
+const clean = (v, n = 60) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+/** Le nom d'un type sans son code entre parenthèses (« Cessna 172 Skyhawk (C172) » → « Cessna 172 Skyhawk »). */
+const typeName = (label, code) => clean(label).replace(new RegExp(`\\s*\\(${code}\\)$`), '');
+
+/** Crée le champ d'aéronef d'un montage (voir l'en-tête). */
+export function createAircraftField(host) {
+  const {
+    ctx,
+    body,
+    gone,
+    key
+  } = host,
+  owns = el => !!el && el.matches?.(`input[data-k="${key}"]`) && !!body()?.contains(el),
+    tr = row => ctx.t(row),
+    shown = new Map(), // les propositions de la liste ouverte, par clé
+    list = createSuggestList({
+      body,
+      box: '[data-acsug]',
+      attr: 'ac',
+      idPrefix: host.idPrefix || 'ac-sug',
+      fields: () => [...(body()?.querySelectorAll(`input[data-k="${key}"]`) || [])],
+      owns,
+      write: (input, k) => {
+        const r = shown.get(k);
+        if (!r) return false;
+        if (r.create) { // « Créer la fiche ZZZC » : l'écran de création, rien n'entre dans le vol
+          location.assign(host.createHref(r.create));
+          return false;
+        }
+        input.value = r.text;
+        host.pick(r.hit);
+        return true;
+      }
+    });
+  let stopped = false;
+
+  /** Les mots d'origine d'une ligne du registre : toutes ses origines (une ligne fusionnée par immatriculation). */
+  const originOf = h => h?.example ? ['example'] : [...new Set((h.sources?.length > 1 ? h.sources : [h.source]).map(x => /^fleet/.test(x) ?
+    'fleet' : x))].filter(x => Object.hasOwn(ORIGINS, x));
+
+  /** Une proposition dite pour l'œil : en gras ce que le champ recevra, puis le reste de ce qu'on sait, puis l'origine. */
+  function rowOf(h, origin) {
+    const type = upper(h.type),
+      reg = upper(h.registration),
+      cs = upper(h.callsign),
+      text = h.kind === 'aircraft' ? reg || clean(h.name, 24) : h.kind === 'sheet' ? type || clean(h.name, 24) : type,
+      tail = h.kind === 'aircraft' ? [type, cs] : h.kind === 'sheet' ? [clean(h.name)] : h.kind === 'type' ? [typeName(h.label, type)] : [],
+      words = origin.map(o => tr(ORIGINS[o])).join(' + ');
+    return {
+      key: h.key,
+      text,
+      label: `— ${[...tail.filter(x => x && x !== text), words].filter(Boolean).join(' · ')}`,
+      origin,
+      hit: h
+    };
+  }
+
+  /** Les propositions d'un texte (voir l'en-tête), toutes, dans l'ordre : le dernier choisi (texte vide), la flotte de la compagnie,
+   *  puis le registre (fiches, flotte, référence, types ; jamais le code libre). Texte vide : les entrées du pilote seulement. */
+  async function rows(text = '', n = 30) {
+    const reg = await Promise.resolve().then(() => ctx.aerodb?.aircraft?.()).catch(() => null),
+      found = reg && typeof reg.search === 'function' ? await Promise.resolve().then(() => reg.search(text, n)).catch(() => []) : [],
+      q = upper(text),
+      out = [],
+      seen = new Set();
+    const put = (h, origin) => {
+      if (!h || seen.has(h.registration ? `reg:${upper(h.registration)}` : h.key)) return;
+      seen.add(h.registration ? `reg:${upper(h.registration)}` : h.key);
+      out.push(rowOf(h, origin));
+    };
+    const last = !q && host.last?.();
+    if (last && (last.name || last.registration || last.type)) put({
+      kind: last.registration ? 'aircraft' : 'type',
+      key: 'last',
+      last: true,
+      type: last.type,
+      registration: last.registration,
+      callsign: last.callsign,
+      name: last.name,
+      label: last.name
+    }, ['last']);
+    // § 10.38 : la flotte de la compagnie courante d'abord (la ligne du registre s'il connaît l'immatriculation, sinon une ligne faite
+    // de la flotte) — jusqu'à ce que le registre la classe lui-même
+    for (const a of host.fleet?.() || []) {
+      if (q && ![a.registration, a.type, a.callsign].some(v => upper(v).includes(q))) continue;
+      const h = (Array.isArray(found) ? found : []).find(x => upper(x.registration) === upper(a.registration)) || {
+        kind: 'aircraft',
+        source: 'fleet',
+        key: `co:${upper(a.registration)}`,
+        type: a.type,
+        registration: a.registration,
+        callsign: a.callsign,
+        name: a.type || a.registration
+      };
+      put(h, ['fleet']);
+    }
+    for (const h of Array.isArray(found) ? found : []) {
+      if (h?.kind === 'free') continue; // un code que rien ne connaît n'est jamais proposé (la règle de l'utilisateur, en-tête)
+      // texte vide : ses fiches et sa flotte, jamais la référence du journal ni un type publié
+      if (!q && !(h.kind === 'sheet' || (h.sources || [h.source]).some(x => x === 'sheet' || /^fleet/.test(x)))) continue;
+      put(h, originOf(h));
+    }
+    return out.filter(r => r.text && SAFE.test(upper(r.text)));
+  }
+
+  /** Dessine la liste du texte tapé : sept lignes au plus, puis « {n} autres » qui ne se choisit pas. */
+  async function suggest(input, text) {
+    const seq = list.ticket(),
+      all = await rows(text);
+    if (!list.live(seq) || stopped || gone()) return;
+    shown.clear();
+    if (!all.length && upper(text)) return none(input, text);
+    const top = all.slice(0, MAX_SUGGESTIONS);
+    for (const r of top) shown.set(r.key, r);
+    list.show(input, top.map(r => ({
+      value: r.key,
+      text: r.text,
+      label: r.label
+    })));
+    const box = body()?.querySelector('[data-acsug]'),
+      more = all.length - top.length;
+    if (!box || box.hidden || more <= 0) return;
+    // la ligne qui ne se choisit pas (option désactivée, sans data-ac : ni clic, ni clavier), comme la ligne d'état de suggest_list
+    const note = document.createElement('div');
+    note.setAttribute('role', 'option');
+    note.setAttribute('aria-disabled', 'true');
+    note.className = 'f-muted fu-sugnote';
+    note.dataset.note = 'more';
+    note.style.padding = '8px 12px';
+    note.textContent = tr(TX.more).replace('{n}', String(more));
+    box.append(note);
+    if (box.dataset.side === 'above') box.style.top = `${parseFloat(box.style.top) - note.offsetHeight}px`; // posée au-dessus : elle remonte
+  }
+
+  /** Rien ne correspond au texte : « Aucun aéronef ne correspond. », puis, pour un texte en forme de code de type et un écran qui
+   *  mène à la création, « Créer la fiche ZZZC — Maintenance › Fiches », éteint avec sa raison sous le niveau Courant. */
+  function none(input, text) {
+    const code = upper(text).replace(/\s+/g, ''),
+      can = typeof host.createHref === 'function' && TYPE_CODE.test(code),
+      on = can && (Number(ctx.level) || 1) >= CREATE_LEVEL,
+      why = tr(TX.needs).replace('{l}', tr(TX.levelCourant));
+    if (on) shown.set(`create:${code}`, {
+      create: code
+    });
+    // la ligne du geste, ou une ligne vide que la phrase remplace (la liste se pose alors comme pour une proposition)
+    list.show(input, [can ? {
+      value: `create:${code}`,
+      text: tr(TX.createSheet).replace('{code}', code),
+      label: `— ${on ? tr(TX.where) : why}`
+    } : {
+      value: '',
+      text: '',
+      label: ''
+    }]);
+    const box = body()?.querySelector('[data-acsug]');
+    if (!box || box.hidden) return;
+    const first = box.querySelector('[role="option"]');
+    if (!can) first?.remove();
+    else if (!on && first) { // éteint : ni clic ni clavier, sa raison écrite à la suite (un téléphone n'a pas d'infobulle)
+      first.disabled = true;
+      first.removeAttribute('data-ac');
+      first.setAttribute('aria-disabled', 'true');
+      first.dataset.locked = 'level';
+      const span = first.querySelector('span'); // la raison se lit en entier à 390 : la ligne passe à la ligne au lieu de se couper
+      if (span) span.style.whiteSpace = 'normal';
+    }
+    const note = document.createElement('div');
+    note.setAttribute('role', 'option');
+    note.setAttribute('aria-disabled', 'true');
+    note.className = 'f-muted fu-sugnote';
+    note.dataset.note = 'none';
+    note.style.padding = '8px 12px';
+    note.textContent = tr(TX.noHit);
+    const h0 = box.offsetHeight;
+    box.prepend(note);
+    if (box.dataset.side === 'above') box.style.top = `${parseFloat(box.style.top) - (box.offsetHeight - h0)}px`; // posée au-dessus : elle remonte
+  }
+
+  /** Frappe dans le champ : la liste suit (un choix de la liste ne la rouvre pas). */
+  function onInput(e) {
+    if (!owns(e?.target) || stopped || list.picking()) return;
+    suggest(e.target, e.target.value);
+  }
+
+  /** Le champ prend le focus vide : les entrées du pilote. */
+  function onFocusIn(e) {
+    if (!owns(e?.target) || stopped || e.target.value.trim()) return;
+    suggest(e.target, '');
+  }
+
+  /** Le champ perd le focus (pas vers la liste) : la règle du champ (voir l'en-tête). */
+  async function onFocusOut(e) {
+    const input = e?.target;
+    if (!owns(input) || stopped) return;
+    if (body()?.querySelector('[data-acsug]')?.contains(e.relatedTarget)) return;
+    list.onFocusOut(e);
+    const text = upper(input.value),
+      was = upper(host.value());
+    if (text === was) return;
+    if (!text) return host.clear();
+    const all = await rows(text),
+      exact = all.filter(r => upper(r.text) === text);
+    if (stopped || gone()) return;
+    if (exact.length === 1) {
+      input.value = exact[0].text;
+      return host.pick(exact[0].hit);
+    }
+    if (host.typed?.(input.value)) return; // l'écran garde le texte (« Nouvelle fiche ») et dit lui-même ce qu'il en fait
+    if (document.activeElement !== input) input.value = host.value(); // le pilote n'est pas revenu taper entre-temps
+  }
+
+  return {
+    onInput,
+    onFocusIn,
+    onKey: list.onKey,
+    onFocusOut,
+    onPointerDown: list.onPointerDown,
+    onClick: list.onClick,
+    rows,
+    texts: TX,
+    /** Vrai pendant qu'un choix de la liste est rendu au champ. */
+    isPicking: list.picking,
+    /** Le montage s'en va : plus aucune liste dessinée. */
+    stop: () => {
+      stopped = true;
+      list.close();
+    }
+  };
+}

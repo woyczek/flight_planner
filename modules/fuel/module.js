@@ -117,6 +117,10 @@ import {
   PROC_STYLE
 } from './procedures.js'; // la carte « Procédures » (choix, lecture, OFP) : voir l'interface en tête de ce fichier
 import {
+  createAircraftField,
+  ORIGINS
+} from '../../frame/lib/aircraft_field.js'; // alpha 7 (l'ergonome, 21 déc. 2026) : le champ d'aéronef commun
+import {
   createAdNames
 } from './adnames.js'; // le nom du terrain sous son code et la complétion des champs de l'étape Vol (§ 10.27)
 import {
@@ -167,7 +171,6 @@ const TX = {
     'Ficha, matrícula, indicativo o tipo'
   ],
   acChange: ['Changer d’aéronef', 'Change aircraft', 'Luftfahrzeug wechseln', 'Cambiar de aeronave'],
-  acChangeShort: ['Changer', 'Change', 'Wechseln', 'Cambiar'],
   loadingRefs: ['Chargement des aéronefs et des fiches…', 'Loading aircraft and sheets…',
     'Luftfahrzeuge und Datenblätter werden geladen…', 'Cargando aeronaves y fichas…'
   ],
@@ -190,24 +193,17 @@ const TX = {
     'Luftfahrzeugbasis nicht verfügbar (aerodb).',
     'Base de aeronaves no disponible (aerodb).'
   ],
-  origins: {
-    last: ['dernier choisi', 'last chosen', 'zuletzt gewählt', 'último elegido'],
-    sheet: ['ma fiche', 'my sheet', 'mein Datenblatt', 'mi ficha'],
-    fleet: ['flotte de la compagnie', 'airline fleet', 'Flotte der Fluggesellschaft', 'flota de la aerolínea'],
-    reference: ['aéronef connu (journal)', 'known aircraft (log)', 'bekanntes Luftfahrzeug (Flugbuch)', 'aeronave conocida (diario)'],
-    type: ['type publié', 'published type', 'veröffentlichter Typ', 'tipo publicado'],
-    free: ['code libre', 'free code', 'freier Code', 'código libre']
-  },
+  origins: ORIGINS, // les mots d'origine d'un aéronef, ceux du champ commun (frame/lib/aircraft_field.js)
   via: {
     own: ['sa fiche', 'its sheet', 'eigenes Datenblatt', 'su ficha'],
     type: ['fiche de son type', 'its type’s sheet', 'Datenblatt des Typs', 'ficha de su tipo'],
     estimate: ['estimation du type', 'type estimate', 'Typschätzung', 'estimación del tipo']
   },
   otherType: ['Autre type (code OACI)…', 'Other type (ICAO code)…', 'Anderer Typ (ICAO-Code)…', 'Otro tipo (código OACI)…'],
-  noSheet: ['Aucune fiche : créez-en une dans Maintenance › Aéronefs, ou choisissez un type (estimation).',
-    'No sheet: create one in Maintenance › Aircraft, or choose a type (estimate).',
-    'Kein Datenblatt: eines in Wartung › Luftfahrzeuge anlegen oder einen Typ wählen (Schätzung).',
-    'Ninguna ficha: cree una en Mantenimiento › Aeronaves o elija un tipo (estimación).'
+  noSheet: ['Aucune fiche : créez-en une dans Maintenance › Fiches, ou choisissez un type (estimation).',
+    'No sheet: create one in Maintenance › Sheets, or choose a type (estimate).',
+    'Kein Datenblatt: eines in Wartung › Datenblätter anlegen oder einen Typ wählen (Schätzung).',
+    'Ninguna ficha: cree una en Mantenimiento › Fichas o elija un tipo (estimación).'
   ],
   source: ['Croisière : {s}', 'Cruise: {s}', 'Reiseflug: {s}', 'Crucero: {s}'],
   approx: ['approché', 'approximate', 'ungefähr', 'aproximado'],
@@ -1748,10 +1744,10 @@ const TX = {
   // § 10.38 : la vue Fiches range d'abord les fiches des types de la flotte de la compagnie courante
   coSheets: ['Flotte de {a}', 'Fleet of {a}', 'Flotte von {a}', 'Flota de {a}'],
   otherSheets: ['Autres fiches ({n})', 'Other sheets ({n})', 'Weitere Datenblätter ({n})', 'Otras fichas ({n})'],
-  sheetsIntro: ['Fiches de la base partagée, lues ici ; elles se modifient dans Maintenance › Aéronefs.',
-    'Sheets of the shared database, read here; they are edited in Maintenance › Aircraft.',
-    'Datenblätter der gemeinsamen Datenbank, hier nur lesbar; bearbeitet wird in Wartung › Luftfahrzeuge.',
-    'Fichas de la base compartida, leídas aquí; se modifican en Mantenimiento › Aeronaves.'
+  sheetsIntro: ['Fiches de la base partagée, lues ici ; elles se modifient dans Maintenance › Fiches.',
+    'Sheets of the shared database, read here; they are edited in Maintenance › Sheets.',
+    'Datenblätter der gemeinsamen Datenbank, hier nur lesbar; bearbeitet wird in Wartung › Datenblätter.',
+    'Fichas de la base compartida, leídas aquí; se modifican en Mantenimiento › Fichas.'
   ],
   editInMaint: ['Modifier dans Maintenance', 'Edit in Maintenance', 'In der Wartung bearbeiten', 'Modificar en Mantenimiento'],
   createInMaint: ['Créer dans Maintenance', 'Create in Maintenance', 'In der Wartung anlegen', 'Crear en Mantenimiento'],
@@ -2220,7 +2216,7 @@ async function writeFlight(s) {
 }
 /** SOG-0282 : les actions qui ne changent pas le vol (voir, copier, ouvrir, déplier) ; tout autre bouton d'action touché est un geste. */
 const VIEW_DO = new Set(['showmap', 'onmap', 'wx', 'rtimecopy', 'fplcopy', 'fplivao', 'fplvatsim', 'fms', 'holdopen', 'procfold', 'mpane',
-  'mclose', 'rreview', 'rclose', 'acopen', 'rwyprob', 'natread', 'natreread', 'groundretry', 'procfetch', 'proclnm', 'procukpkg'
+  'mclose', 'rreview', 'rclose', 'rwyprob', 'natread', 'natreread', 'groundretry', 'procfetch', 'proclnm', 'procukpkg'
 ]);
 /** SOG-0282 : un geste du pilote dans l'écran (un évènement de confiance : jamais un évènement que la page envoie elle-même). */
 function pilotGesture(e) {
@@ -2839,17 +2835,9 @@ const STYLE = `
 [data-module="fuel"] .f-list[data-sheets] .f-item>.f-row{justify-content:flex-end}
 @container (max-width: 479px){[data-module="fuel"] .f-list[data-sheets] .f-item>div:first-child{grid-column:1/-1} [data-module="fuel"] .f-list[data-sheets] .f-item>.f-row{grid-column:1/3;grid-row:2} [data-module="fuel"] .f-list[data-sheets] .f-item::after{grid-row:2}}
 [data-module="fuel"] .fu-block{display:block}
-[data-module="fuel"] [data-acsel]{flex-wrap:wrap;row-gap:4px} /* la ligne passe à la ligne plutôt que de couper le nom (SOG-0060) */
-[data-module="fuel"] [data-acsel]>b{white-space:nowrap}
-[data-module="fuel"] [data-acsel] .f-muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* la ligne de l'appareil porte son geste dans son flux (SOG-0060, refus de recette : « le bouton de recherche est au bout du monde ») :
-   « Changer » suit le texte, rien n'est aligné seul à droite */
-/* dessiné à la taille du texte comme ⇄ (retouche de recette : « un bouton collé à du texte ne devrait pas dépasser autant de la ligne ») :
-   loupe + « Changer » sans cadre, teinte d'accent, 26 px de haut ; la cible de 44 px est un pseudo-élément */
-[data-module="fuel"] [data-acsel] button[data-do="acopen"]{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;height:26px;min-height:0;min-width:0;padding:0 2px;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--sog-accent);font:inherit;line-height:1}
-[data-module="fuel"] [data-acsel] button[data-do="acopen"]::before{content:'';position:absolute;inset:-9px -4px}
-[data-module="fuel"] [data-acsel] button[data-do="acopen"] svg{width:16px;height:16px;flex:none}
-[data-module="fuel"] [data-acsel] button[data-do="acopen"]:hover span,[data-module="fuel"] [data-acsel] button[data-do="acopen"]:focus-visible span{text-decoration:underline}
+/* le champ d'aéronef commun (alpha 7) : un champ, son appareil dit dessous, sa liste posée par-dessus ; le texte d'exemple en casse normale */
+[data-module="fuel"] .fu-acfield{position:relative;grid-template-columns:minmax(0,26em);margin-bottom:8px}
+[data-module="fuel"] .fu-acfield input::placeholder{text-transform:none}
 [data-module="fuel"] .fu-svg{display:block;max-width:100%;height:auto;touch-action:manipulation}
 [data-module="fuel"] .fu-svg text{font-size:11px;fill:var(--sog-muted)}
 [data-module="fuel"] .fu-grid{stroke:var(--sog-chart-grid);stroke-width:1}
@@ -3006,12 +2994,9 @@ function renderPlanBody() {
   <nav class="f-steps fu-steps" aria-label="${esc(tt(TX.stepsNav))}">${TX.stepNames.map((n, i) => `<button type="button" data-step="${i}"${step === i ? ' aria-current="step"' : ''} aria-label="${i + 1} ${esc(tt(n))}"><b>${i + 1}</b><span> ${esc(tt(n))}</span></button>`).join('')}</nav>
   ${sec(0, `<div data-nobase></div><div class="f-card" data-block="flight"><h2>${esc(tt(TX.stepNames[0]))}</h2>
       <!-- SOG-0131 (a) : l'aéronef en premier (rien ne se calcule sans lui) -->
-      <div data-block="aircraft">
-      <div class="f-row" data-acsel></div>
-      <div class="fu-hide" data-acpanel>
-        <label class="f-field"><input type="search" data-k="acsearch" placeholder="${esc(tt(TX.acSearch))}" aria-label="${esc(tt(TX.acSearch))}" autocomplete="off"></label>
-        <div class="f-list" data-acres></div>
-      </div>
+      <div class="f-grid fu-acfield" data-block="aircraft">
+        <label class="f-field">${esc(tt(TX.aircraft))}<input data-k="ac" class="fu-code" value="${esc(acValue())}" placeholder="${esc(tt(TX.acSearch))}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-acsug"><small class="fu-adname" data-acline></small></label>
+        <div class="fu-sug" id="fu-acsug" data-acsug role="listbox" aria-label="${esc(tt(S.ACF?.texts.listLabel || TX.aircraft))}" hidden></div>
       </div>
       <div class="f-grid fu-ads">${[['dep', TX.dep], ['arr', TX.arr], ['altn', TX.altn]].map(([k, label]) => `${k === 'arr' ? `<button type="button" class="fu-adswap" data-do="adswap" title="${esc(tt(TX.adSwap))}" aria-label="${esc(tt(TX.adSwap))}">⇄</button>` : ''}<label class="f-field">${esc(tt(label))}<input data-k="${k}" value="${esc(r[k] ?? '')}" class="fu-code" autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-adsug"><small class="fu-adname" data-adline="${k}"></small></label>`).join('')}<div class="fu-sug" id="fu-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div></div>
       <div class="fu-altnchk" data-altnchk aria-live="polite"></div>
@@ -3079,7 +3064,7 @@ function renderPlanBody() {
     e)); // SOG-0750 : un geste n'attend jamais
   S.body.onkeydown = e => {
     if (e.isTrusted) S.batch?.end();
-    if (S.AD.onKey(e) || S.RC.onKey(e)) return; // liste de terrains ou de route ouverte : ↑ ↓ Entrée Échap sont à elle
+    if (S.AD.onKey(e) || S.RC.onKey(e) || S.ACF.onKey(e)) return; // une liste ouverte : ↑ ↓ Entrée Échap sont à elle
     if (e.key !== 'Enter') return;
     if (e.target.dataset?.k === 'addpt') {
       e.preventDefault();
@@ -3092,7 +3077,8 @@ function renderPlanBody() {
   renderPts();
   rhumbWarn(S.flight.route); // Q-0019 : la ligne des directs trop longs au compas, dès le dessin
   renderRinfo();
-  S.body.onclick = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), S.AD.onClick(e) || S.RC.onClick(e) || onPlanClick(e));
+  S.body.onclick = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), S.AD.onClick(e) || S.RC.onClick(e) || S.ACF.onClick(e) ||
+    onPlanClick(e));
   S.AD.paint();
   S.P.reset(); // le corps est neuf : refresh dessine la carte des procédures
   refresh();
@@ -3127,8 +3113,8 @@ function onPlanInput(e) {
   if (k === 'direct') return; // SOG-0088 : le champ du direct ne touche pas le vol (« Préparer le direct » le lit)
   if (k === 'directresume') return S.direct && directPrepare(S.direct.to, null, +v); // le point où la route reprend
   switch (k) {
-    case 'acsearch':
-      return acResults(v);
+    case 'ac':
+      return S.ACF.onInput(e); // le champ d'aéronef : sa liste suit la frappe ; le choix passe par pickAircraft
     case 'dep':
     case 'arr':
     case 'altn': {
@@ -3596,9 +3582,6 @@ function onPlanClick(e) {
   }
   const pb = e.target.closest('[data-do^="pt"],[data-do="addpt"]');
   if (pb) return pointAction(pb.dataset.do, +pb.dataset.i);
-  const pk = e.target.closest('[data-pick]');
-  if (pk) return pickAircraft(pk.dataset.pick);
-  if (e.target.closest('[data-do="acopen"]')) return acOpen();
   if (e.target.closest('[data-do="acgo"]')) return acGo();
   if (e.target.closest('[data-do="rtimecopy"]')) return routeTimingCopy(); // SOG-0134
   if (e.target.closest('[data-do="rclose"]')) return proposalsEnd(); // SOG-0224 : « Fermer les propositions »
@@ -4318,57 +4301,36 @@ function ageHtml(t) {
 const AGE_OLD_S = 12 * 3600;
 
 // ---------------------------------------------------------------- choix de l'appareil (registre d'aerodb)
-/** Ouvre (ou referme) la recherche d'appareil sous la ligne de l'appareil retenu. */
-function acOpen() {
-  const panel = S.body.querySelector('[data-acpanel]');
-  panel.classList.toggle('fu-hide');
-  if (!panel.classList.contains('fu-hide')) {
-    panel.querySelector('input').focus();
-    acResults('');
-  }
-}
-/** Résultats de la recherche unique d'aerodb (fiches → flotte → référence → types → code libre), chacun avec son
- *  origine et, pour un appareil, la fiche qui le servira (la sienne, celle de son type, ou l'estimation). La dernière
- *  demande seule est dessinée. */
+/** La recherche d'appareil de la vue Fiches (SOG-0060 (b)) : les propositions du champ d'aéronef commun (le dernier choisi, la flotte,
+ *  le registre d'aerodb), toutes, en liste ; une ligne touchée prend l'appareil comme au pas Vol. La dernière demande seule est
+ *  dessinée. */
 async function acResults(text) {
   const box = S.body?.querySelector('[data-acres]');
   if (!box) return;
   if (!S.A?.search) return box.innerHTML = `<p class="f-muted">${esc(tt(TX.acNoRegistry))}</p>`;
   const s = S,
     seq = S.acSeq = (S.acSeq || 0) + 1,
-    found = await S.A.search(text, 30).catch(() => []);
+    rows = await S.ACF.rows(text, 30).catch(() => []);
   if (gone(s) || seq !== S.acSeq || !S.body) return;
-  // § 10.38 : les appareils de la flotte de la compagnie courante d'abord (la ligne d'aerodb s'il connaît l'immatriculation, sinon une
-  // ligne faite de la flotte : son type, la fiche de ce type s'il y en a une) ; flotte vide : la recherche comme avant
-  const upper = v => String(v || '').toUpperCase(), // pas « fold » : le nom du pli commun importé (fold.js)
-    q = upper(text).trim(),
-    canon = c => upper(S.A?.canonical?.(c) || c),
-    co = (S.coFleet?.aircraft || []).filter(a => !q || [a.registration, a.type, a.callsign].some(v => upper(v).includes(q))),
-    regs = new Set(co.map(a => a.registration)),
-    coHits = co.map(a => found.find(h => h.registration === a.registration) || {
-      kind: 'aircraft',
-      source: 'fleet',
-      key: `co:${a.registration}`,
-      label: [a.registration, a.type, a.callsign].filter(Boolean).join(' — '),
-      sheetId: S.sheets.find(x => canon(x.icao || x.type || x.id) === canon(a.type))?.id || '',
-      type: a.type,
-      registration: a.registration,
-      callsign: a.callsign,
-      name: a.type || a.registration
-    }),
-    hits = [...coHits, ...found.filter(h => !regs.has(h.registration))].slice(0, 30);
-  S.acHits = new Map(hits.map(h => [h.key, h]));
-  const last = !String(text || '').trim() && S.lastAc?.name ? S.lastAc : null; // recherche vide : le dernier choisi d'abord
-  box.innerHTML = (last ? `<button type="button" class="f-item" data-pick="last"><span>${esc([last.name, last.registration, last.callsign].filter(Boolean).join(' — '))}</span><span class="f-badge" data-kind="accent">${esc(tt(TX.origins.last))}</span></button>` : '') + hits.map(h => `<button type="button" class="f-item" data-pick="${esc(h.key)}"><span>${esc(h.label)}${h.kind === 'aircraft' && h.sheetVia ? `<small class="f-muted fu-block">${esc(tt(TX.via[h.sheetVia] || TX.via.estimate))}</small>` : ''}</span><span class="f-badge">${esc([...new Set((h.sources?.length > 1 ? h.sources : [h.source]).map(x => /^fleet/.test(x) ? 'fleet' : x))].map(x => tt(TX.origins[x] || TX.origins.free)).join(' + '))}</span></button>`).join(
-    ''); // ligne fusionnée (une par immatriculation) : toutes ses origines
+  S.acHits = new Map(rows.map(r => [r.key, r.hit]));
+  box.innerHTML = rows.map(r => `<button type="button" class="f-item" data-pick="${esc(r.key)}"><span><b>${esc(r.text)}</b> <span class="f-muted">${esc(r.label)}</span></span></button>`).join('');
 }
-/** Appareil retenu : le vol courant prend aircraftOf (fiche, type, immatriculation, indicatif, nom, origine). */
-function pickAircraft(key) {
-  const hit = key === 'last' ? null : S.acHits?.get(key);
-  if (!hit && !(key === 'last' && S.lastAc)) return;
-  S.flight.aircraft = hit ? S.A.aircraftOf(hit) : {
+/** Le texte du champ d'aéronef pour l'appareil retenu : son immatriculation, sinon son type, sinon son nom. */
+const acValue = () => (a => String(a.registration || a.type || a.name || ''))(S?.flight?.aircraft || {});
+/** Le champ d'aéronef laissé vide : l'appareil est retiré (la règle du champ de terrain), le vol enregistré, le devis refait. */
+function acClear() {
+  if (!S.flight.aircraft || !Object.keys(S.flight.aircraft).length) return;
+  S.flight.aircraft = {};
+  saveFlight();
+  refresh();
+}
+/** Appareil retenu : le vol courant prend aircraftOf (fiche, type, immatriculation, indicatif, nom, origine). `hit` : une ligne du
+ *  registre, ou { last: true } pour le dernier choisi. */
+function pickAircraft(hit) {
+  if (!hit || (hit.last && !S.lastAc)) return;
+  S.flight.aircraft = hit.last ? {
     ...S.lastAc
-  };
+  } : S.A.aircraftOf(hit);
   S.lastAc = {
     ...S.flight.aircraft
   };
@@ -4378,9 +4340,7 @@ function pickAircraft(key) {
   });
   S.manual = null;
   if (S.ralts?.ac !== undefined && S.ralts.ac !== acKey()) proposalsEnd(); // SOG-0224 : un autre aéronef finit les propositions
-  const panel = S.body.querySelector('[data-acpanel]'), // absent de la vue Fiches (sa recherche est redessinée par refresh)
-    field = S.body.querySelector('input[data-k="acsearch"]');
-  panel?.classList.add('fu-hide');
+  const field = S.body.querySelector('input[data-k="acsearch"]'); // la recherche de la vue Fiches, vidée
   if (field) field.value = '';
   saveFlight();
   refresh();
@@ -4396,23 +4356,30 @@ function acLineHtml() {
     text = [type, a.registration, est ? tt(TX.via.estimate) : ''].filter(Boolean).join(' · ');
   return text ? `<button type="button" class="fu-linkbtn fu-acline" data-do="acgo" title="${esc(tt(TX.acChange))}">${esc(text)}</button><span aria-hidden="true"> · </span>` : '';
 }
-/** La ligne de l'appareil touchée : le pas Vol, la recherche d'appareil ouverte, le focus dans son champ. */
+/** La ligne de l'appareil touchée : le pas Vol, le focus dans le champ d'aéronef. */
 function acGo() {
   goStep(0);
-  const panel = S.body?.querySelector('[data-acpanel]');
-  if (!panel) return;
-  if (panel.classList.contains('fu-hide')) acOpen();
-  else panel.querySelector('input')?.focus();
+  S.body?.querySelector('input[data-k="ac"]')?.focus();
 }
-/** Ligne de l'appareil retenu : nom, immatriculation, indicatif, type, badge d'origine, bouton de recherche. */
+/** Sous le champ d'aéronef, l'appareil retenu : son type et son indicatif (ce que le champ ne dit pas), son origine, la fiche qui sert
+ *  le devis (« sa fiche », « fiche de son type », « estimation du type ») ; « Aucun aéronef : cherchez-le. » sans appareil. Le champ
+ *  reprend l'appareil retenu quand il n'a pas le focus. */
 function acSelected() {
-  const box = S.body?.querySelector('[data-acsel]');
-  if (!box) return;
+  const line = S.body?.querySelector('[data-acline]'),
+    input = S.body?.querySelector('input[data-k="ac"]');
+  if (!line) return;
+  if (input && document.activeElement !== input) input.value = acValue();
   const a = S.flight.aircraft || {},
     sheet = S.C?.sheet,
-    origin = a.source || (a.sheetId ? 'sheet' : a.type ? 'free' : '');
-  box.innerHTML = `${sheet ? `<b>${esc(a.name || sheet.name || sheet.id)}</b><span class="f-muted">${esc([...new Set([a.registration, a.callsign, a.type || sheet.icao].filter(Boolean))].join(' · '))}</span>${origin ? `<span class="f-badge" data-kind="accent">${esc(tt(TX.origins[origin] || TX.origins.free))}</span>` : ''}` : `<span class="f-muted">${esc(tt(TX.acNone))}</span>`}
-    <button type="button" data-do="acopen" title="${esc(tt(TX.acChange))}">${svg('search')}<span>${esc(tt(TX.acChangeShort))}</span></button>`;
+    // une fiche d'exemple livrée : « exemple », jamais « ma fiche » ; un type gardé sans origine (un vol d'avant le champ commun) : aucun mot
+    origin = sheet?.example ? 'example' : a.source || (a.sheetId ? 'sheet' : ''),
+    up = v => String(v || '').toUpperCase(),
+    via = !sheet || !a.registration ? '' : String(sheet.id || '').startsWith('TYPE_') ? 'estimate' : up(sheet.registration) === up(a
+      .registration) ?
+    'own' : 'type';
+  line.textContent = sheet ? [...new Set([a.type || sheet.icao, a.callsign].filter(x => x && x !== acValue()))].concat(TX.origins[origin] ?
+    tt(TX
+      .origins[origin]) : [], via ? tt(TX.via[via]) : []).join(' · ') : tt(TX.acNone);
 }
 
 /** Le libellé de la date du vol : « Date du vol » et sa précision « (heure locale de l'appareil) » dans un span que le module étroit ne
@@ -9261,7 +9228,7 @@ function refresh(now = false) {
   if (!S?.body || S.view !== 'plan') return;
   if (S.refsPending || S.flightPending) {
     const res = S.body.querySelector('[data-block="result"]'),
-      ac = S.body.querySelector('[data-acsel]'),
+      ac = S.body.querySelector('[data-acline]'),
       text = tt(S.flightPending ? TX.loadingFlight : TX.loadingRefs);
     if (res) {
       res.dataset.loading = '';
@@ -9490,7 +9457,7 @@ function sheetGroups() {
 /** Geste de l'écran Fiches : « Utiliser » choisit cette fiche pour le vol (les liens vers Maintenance sont de simples liens). */
 function onSheetsClick(e) {
   const pk = e.target.closest('[data-pick]'); // une ligne de la recherche d'appareil (SOG-0060 (b)) : le même choix qu'au pas Vol
-  if (pk) return pickAircraft(pk.dataset.pick);
+  if (pk) return pickAircraft(S.acHits?.get(pk.dataset.pick));
   const b = e.target.closest('[data-do="use"]');
   if (!b) return;
   const raw = S.sheets.find(x => x.id === b.closest('[data-id]')?.dataset.id);
@@ -9716,6 +9683,22 @@ export async function mount(el, ctx) {
     gone: () => gone(self)
   });
   S.stops.push(S.AD.stop);
+  // le champ d'aéronef commun (frame/lib/aircraft_field.js) : le registre d'aerodb, le dernier choisi, la flotte de la compagnie
+  S.ACF = createAircraftField({
+    ctx,
+    body: () => S === self ? self.body : null,
+    gone: () => gone(self),
+    key: 'ac',
+    idPrefix: 'fu-acs',
+    value: () => S === self ? acValue() : '',
+    pick: h => S === self && pickAircraft(h),
+    clear: () => S === self && acClear(),
+    last: () => self.lastAc,
+    fleet: () => self.coFleet?.aircraft || [],
+    // « Créer la fiche ZZZC » (un type que rien ne connaît) : la création préremplie de Maintenance › Fiches (SOG-0872, new=<type>)
+    createHref: code => `?app=maintenance#aircraft?new=${encodeURIComponent(code)}`
+  });
+  S.stops.push(S.ACF.stop);
   S.batch = OB.createBatch({ // SOG-0750 (l'ergonome) : l'ouverture regroupe ses entrées tardives (dégagement, météo, route)
     expect: () => (r => [r.arr && r.altn ? 'altn' : '', ctx.net?.online?.() !== false && (r.dep || r.arr) ? 'wx' : '', (r.text || r
       .dep) && !r.manual ? 'route' : ''])(self.flight?.route || {}), // 'route' : la lecture du montage (resolveRoute, plus bas)
@@ -9875,13 +9858,16 @@ export async function mount(el, ctx) {
   window.addEventListener('maps-route-alts-drawn', S.onAltsDrawn);
   S.onCoThemes = () => themesLoad();
   window.addEventListener('frame-airline', S.onCoThemes);
+  S.body.addEventListener('focusin', e => S?.ACF?.onFocusIn(e)); // le champ d'aéronef vide : les entrées du pilote
   S.body.addEventListener('focusout', e => {
     const hits = S?.AD?.hitsFor(e.target?.dataset?.k) || 0; // avant que la liste se ferme
+    S?.ACF?.onFocusOut(e);
     S?.AD?.onFocusOut(e);
     S?.RC?.onFocusOut(e);
     revertAd(e.target, hits);
   });
   for (const type of ['pointerdown', 'mousedown']) S.body.addEventListener(type, e => {
+    S?.ACF?.onPointerDown(e);
     S?.AD?.onPointerDown(e);
     S?.RC?.onPointerDown(e);
   });

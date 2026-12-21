@@ -91,12 +91,11 @@ def j1(c):
     for k, v in (('dep', 'LFRS'), ('arr', 'LFML'), ('altn', 'LFMT'), ('fl', '270')):
         c.page.fill(f'{FUEL} input[data-k={k}]', v)
     blur(c)
-    c.tap(f'{FUEL} [data-do="acopen"]')
-    c.page.fill(f'{FUEL} input[data-k="acsearch"]', 'C30J')
-    blur(c)
-    c.until("!!document.querySelector('[data-module=fuel] [data-pick=\"type:C30J\"]')", what='the aircraft search offers the type C30J')
-    c.tap(f'{FUEL} [data-pick="type:C30J"]')
-    c.until("(document.querySelector('[data-module=fuel] [data-acpanel]') || {}).className.includes('fu-hide')", what='the aircraft panel closes on a pick')
+    c.page.locator(f'{FUEL} input[data-k="ac"]').click()   # the common aircraft field (alpha 7)
+    c.page.keyboard.type('C30J')
+    c.until("!!document.querySelector('[data-module=fuel] [data-acsug] [data-ac=\"type:C30J\"]')", what='the aircraft field offers the type C30J')
+    c.tap(f'{FUEL} [data-acsug] [data-ac="type:C30J"]')
+    c.until("!!document.querySelector('[data-module=fuel] [data-acsug]')?.hidden", what='the list closes on a pick')
 
     c.step(P, 2, 'Route typed, resolved by the published base')
     c.tap(step_btn(c, 1))

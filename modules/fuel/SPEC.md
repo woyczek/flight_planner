@@ -356,8 +356,12 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   flow by the text button « Changer » with the magnifier (SOG-0060 refused at acceptance: « au bout du monde »; nothing is aligned alone
   on the right; the line wraps rather than cutting the name; drawn at the size of the text like ⇄ — accent tint, no frame, ≤ 28 px high,
   a 44 px target by a pseudo-element —, since a button stuck to text must not stand out of the line; F122) that unfolds
-  one field and its results from `aircraft().search(text)` (sheets → fleet → reference → types → free code, each with its origin; an
-  aircraft shows the sheet that will serve it: its own, its type's, or the type estimate). Choosing writes `aircraft().aircraftOf(hit)`
+  one field and its results from `aircraft().search(text)` (sheets → fleet → reference → types, each with its origin; an
+  aircraft shows the sheet that will serve it: its own, its type's, or the type estimate). Since alpha 7 this is the common aircraft
+  field (`frame/lib/aircraft_field.js`, also in « Nouvelle fiche »): no « code libre » line (the user, 21 Dec 2026: an unknown code is
+  set aside unless a deliberate gesture creates it); when nothing matches, « Aucun aéronef ne correspond. » and, for a text shaped like a
+  type code, « Créer la fiche ZZZC — Maintenance › Fiches » (`?app=maintenance#aircraft?new=ZZZC`), greyed with « Au niveau Courant
+  (Réglages) » at Découverte; a registration shape gets no « Créer la fiche »; nothing enters the flight (K2366). Choosing writes `aircraft().aircraftOf(hit)`
   into the current flight. No default sheet: a flight without aircraft takes the last one chosen on the device
   (`cache/fuel/last_aircraft.json`), first in the empty search. The quote says the origin of its cruise flow (this flight's entry, the
   sheet's RPM table or cruise flow, Poll-Schumann, SimBrief, the type estimate) and whether it is approximate (no case).

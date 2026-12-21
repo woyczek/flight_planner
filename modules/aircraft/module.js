@@ -276,14 +276,17 @@ export async function mount(el, ctx) {
     keys: ['base'],
     idPrefix: 'ac-adsug'
   });
-  el.addEventListener('keydown', e => s.view === 'fleet' && (s.TS.onKey(e), s.AD.onKey(e)));
+  el.addEventListener('keydown', e => s.view === 'fleet' ? (s.TS.onKey(e), s.AD.onKey(e)) : s.sv.onKey(e));
+  el.addEventListener('focusin', e => s.view === 'sheets' && s.sv.onFocusIn(e)); // « Nouvelle fiche » : le champ vide propose
   el.addEventListener('focusout', e => {
     s.TS.onFocusOut(e);
     s.AD.onFocusOut(e);
+    s.sv.onFocusOut(e);
   });
   for (const type of ['pointerdown', 'mousedown']) el.addEventListener(type, e => {
     s.TS.onPointerDown(e);
     s.AD.onPointerDown(e);
+    s.sv.onPointerDown(e);
   });
   el.onclick = e => onClick(s, e);
   el.oninput = e => s.view === 'sheets' ? s.sv.onInput(e) : onInput(s, e);

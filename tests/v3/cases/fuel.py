@@ -265,13 +265,10 @@ def f7(c):
     c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
     c.until_doc('pilot/ABC/current_flight.json', lambda d: [(d.get('route') or {}).get(k) for k in ('dep', 'arr', 'altn')] == ['LFRS', 'LFML', 'LFMT'] and (d.get('level') or {}).get('ft') == 27000,
                 'the four fields are written in the flight')
-    c.tap(f'{FUEL} [data-do="acopen"]')
-    c.page.fill(f'{FUEL} input[data-k="acsearch"]', 'C30J')
-    c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
-    c.quiet("(document.querySelector('[data-module=fuel] [data-acres]') || {}).innerHTML", quiet=300)   # the list is redrawn on the blur: a tap during it would be lost
-    # C30J is a type of the shipped list (AircraftDB/aircraft_types.txt, fa8f1dec5d): a published type, no longer a free code
-    c.until("!!document.querySelector('[data-module=fuel] [data-pick=\"type:C30J\"]')", what='the aircraft search offers the type C30J')
-    c.tap(f'{FUEL} [data-pick="type:C30J"]')
+    c.page.locator(f'{FUEL} input[data-k="ac"]').click()   # the common aircraft field (alpha 7): typed, a proposal tapped
+    c.page.keyboard.type('C30J')
+    c.until("!!document.querySelector('[data-module=fuel] [data-acsug] [data-ac=\"type:C30J\"]')", what='the aircraft field offers the type C30J')
+    c.tap(f'{FUEL} [data-acsug] [data-ac="type:C30J"]')
     c.tap(f'{FUEL} button[data-step="1"]')
     c.page.fill(f'{FUEL} textarea[data-k="rtext"]', 'LFRS LUGEN NEPIX LFML')
     c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
@@ -2370,7 +2367,7 @@ def f84(c):
     c.until("() => { const b = document.querySelector('[data-module=fuel] [data-body]'); return !!b && !b.inert }", timeout=8000,
             what='the screen is free a few seconds later, though the synchronisation never answered')
     loading = norm(tx(F, 'loadingRefs', c.lang))
-    c.until("(w) => { const a = document.querySelector('[data-module=fuel] [data-acsel]'); return !!a && !!a.textContent.trim() && !a.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w) }",
+    c.until("(w) => { const a = document.querySelector('[data-module=fuel] [data-acline]'); return !!a && !!a.textContent.trim() && !a.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes(w) }",
             loading, timeout=15000, what='the aircraft registry that never comes ends the « loading » line (REFS_WAIT_MS)')
     to_step(c, 1)
     if not c.js("document.querySelector('[data-module=fuel] details[data-fold=pts]')?.open"):
@@ -2894,9 +2891,8 @@ def f101(c):
     want = norm(f"FA50 · F-GXXX · {tx(F, 'estimate', c.lang, after='via: {')}")
     c.eq(norm(c.text(line)), want, 'type, registration and the estimate said', what='aircraft line')
     c.tap(line)
-    c.until(f"window.__t.shown(document.querySelector('{FUEL} section.fu-step[data-s=\"0\"]')) && !document.querySelector('{FUEL} [data-acpanel]').classList.contains('fu-hide')",
-            what='the step Flight with the aircraft search open')
-    c.until(f"document.activeElement === document.querySelector('{FUEL} [data-k=acsearch]')", what='the search field has the focus')
+    c.until(f"window.__t.shown(document.querySelector('{FUEL} section.fu-step[data-s=\"0\"]'))", what='the step Flight')
+    c.until(f"document.activeElement === document.querySelector('{FUEL} input[data-k=ac]')", what='the aircraft field has the focus')
 
 
 @case('F102', 'The TAS of the RPM table rows is read like their flow: two rows framing the cruise rpm at the level\'s curve; else the sheet\'s cruise TAS',
@@ -3702,14 +3698,12 @@ def f121(c):
 _FLIGHT_ROW_JS = f"""(() => {{ const r = e => e ? e.getBoundingClientRect() : null, fl = document.querySelector('{FUEL} input[data-k="fl"]'),
     lv = fl.closest('.f-field'), dt = document.querySelector('{FUEL} input[data-k="wxdate"]').closest('.f-field'),
     au = document.querySelector('{FUEL} [data-do="levelauto"]'), help = document.querySelector('{FUEL} [data-lvlauto]'),
-    acb = document.querySelector('{FUEL} [data-acsel] [data-do="acopen"]'), prev = acb?.previousElementSibling;
+    acf = document.querySelector('{FUEL} input[data-k="ac"]'), acl = document.querySelector('{FUEL} [data-acline]');
   const card = dt.closest('.f-card'), pad = card ? parseFloat(getComputedStyle(card).paddingRight) || 0 : 0;
   return {{ dtRight: r(document.querySelector('{FUEL} input[data-k="wxdate"]')).right, cardIn: card ? r(card).right - pad : innerWidth, lvTop: r(lv).top, dtTop: r(dt).top, flIn: r(fl).top, dtIn: r(document.querySelector('{FUEL} input[data-k="wxdate"]')).top, autoTop: r(au).top, flTop: r(fl).top, autoLeft: r(au).left, flRight: r(fl).right,
     help: help.textContent.trim(), helpH: r(help).height, helpLines: help.scrollHeight > help.clientHeight + 1 || getComputedStyle(help).whiteSpace !== 'nowrap',
-    acLabel: (acb?.textContent || '').trim(), acGap: acb && prev ? r(acb).left - r(prev).right : null,
-    acH: acb ? r(acb).height : null, acFrame: acb ? [getComputedStyle(acb).borderTopWidth, getComputedStyle(acb).backgroundColor] : null,
-    acTarget: acb ? [parseFloat(getComputedStyle(acb, '::before').height) || 0, parseFloat(getComputedStyle(acb, '::before').width) || 0] : null,
-    acRightAlone: acb ? getComputedStyle(acb).marginLeft === 'auto' : null, sw: document.documentElement.scrollWidth, iw: innerWidth }} }})()"""
+    acField: acf ? [acf.value, Math.round(r(acf).height)] : null, acLine: (acl?.textContent || '').trim(),
+    acOld: !!document.querySelector('{FUEL} [data-do="acopen"], {FUEL} [data-acpanel]'), sw: document.documentElement.scrollWidth, iw: innerWidth }} }})()"""
 
 
 @case('F422', 'Step Flight, « Auto » greyed: its cause is written under the level row, on screen (a phone has no tooltip) — an aircraft chosen by its type with no sheet on this device: « Auto : il faut une fiche de l’aéronef (pas une estimation du type) »', 'F',
@@ -3733,7 +3727,7 @@ def f422(c):
     c.check_errors()
 
 
-@case('F122', 'Step Flight: Level and Flight date side by side on one top line, « Auto » in the row of the level field, one help line under it; the aircraft line carries « Changer » right after its text',
+@case('F122', 'Step Flight: Level and Flight date side by side on one top line, « Auto » in the row of the level field, one help line under it; the aircraft is the common field (alpha 7), its line under it',
       'F', tags=('fuel', 'layout'), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0056 and SOG-0060 refused at acceptance (user, 10 Nov: « mauvais placement du label, écran devenu brouillon »; « le bouton de '
       'recherche est au bout du monde (le seul à être aligné à droite) et on ne le voit pas ») — captures 390 and 1 280 looked at')
@@ -3756,11 +3750,10 @@ def f122(c):
         c.ok(m['dtRight'] <= m['cardIn'] + 0.5, m, f'{w} px: the date field stays inside the card')
         c.ok(abs(m['autoTop'] - m['flTop']) < 4 and m['autoLeft'] >= m['flRight'] - 1, m, f'{w} px: « Auto » in the row of the level field, on its right')
         c.ok(not m['helpLines'] and m['helpH'] < 26 and not m['help'].startswith('FL'), m, f'{w} px: one help line « auto · time » under the level')
-        c.ok(m['acLabel'] and m['acGap'] is not None and m['acGap'] < 16 and not m['acRightAlone'], m, f'{w} px: « Changer » follows the aircraft line, with a label')
-        # retouche (ergonomist, 10 Nov, the user's remark on ⇄ and « Ajouter »): drawn at the size of the text, no frame, a 44 px target
-        c.ok(m['acH'] <= 28 and m['acFrame'][0] in ('0px', '') and m['acFrame'][1] in ('rgba(0, 0, 0, 0)', 'transparent'), m,
-             f'{w} px: « Changer » drawn at the size of the text (≤ 28 px, no frame)')
-        c.ok(m['acTarget'][0] >= 44 and m['acTarget'][1] >= 44, m, f'{w} px: its target stays 44 px')
+        # alpha 7 (the ergonomist, 21 Dec 2026): the aircraft is the common field — its text the chosen aircraft, its line under it,
+        # a 44 px target; the old line and its « Changer » are gone
+        c.ok(m['acField'] and m['acField'][0] and m['acField'][1] >= 44 and m['acLine'] and not m['acOld'], m,
+             f'{w} px: the aircraft field holds the chosen aircraft, its line under it, no « Changer »')
         c.le(m['sw'], m['iw'], f'{w} px: no horizontal scroll', what='scrollWidth')
         c.shot(f'F122_{c.design}_{w}_{c.lang}.png')
 
@@ -17080,7 +17073,7 @@ def _f444_open(c, aircraft, sheet=None):
       'with a base and no sheet, the bar « Aucune fiche… » and its gesture come back (F443 unchanged)', 'F', tags=('fuel',),
       designs=('standard',), night=False,
       rule="The ergonomist's BON, 15 Dec 2026, lot B (first screen), through the relay: on a station without a base the bottom of Fuel said « Aucune fiche : créez-en une dans "
-           "Maintenance › Aéronefs… » with « Créer dans Maintenance », a second call on the first screen; the rule is in the common function « ce qui manque à ce calcul » "
+           "Maintenance › Fiches… » with « Créer dans Maintenance », a second call on the first screen; the rule is in the common function « ce qui manque à ce calcul » "
            "(sheet_gaps.js): the missing base is the FIRST cause, the card at the top says it (baseAbsent) and the bottom bar is not drawn; the sheet is the cause again once the base exists")
 def f447(c):
     # the answer of AeroDB.baseAbsent(), invented, switched by window.__absent (aerodb loads base_absent.js only when the function is not there)
@@ -17105,7 +17098,7 @@ def f447(c):
     c.until("!!document.querySelector('[data-module=fuel] [data-block=\"result\"] a[data-nosheet-go]')", timeout=15000, what='the bar and its gesture')
     r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'), bar = M.querySelector('[data-block="result"]');
       return { top: [...M.querySelectorAll('[data-nobase] p:not(:has([data-import]))')].map(p => n(p.textContent)), bar: !!(bar.offsetWidth || bar.offsetHeight), res: n(bar.querySelector('[data-res] span').textContent) } }""")
-    c.eq(r, {'top': [], 'bar': True, 'res': 'Aucune fiche : créez-en une dans Maintenance › Aéronefs, ou choisissez un type (estimation).'},
+    c.eq(r, {'top': [], 'bar': True, 'res': 'Aucune fiche : créez-en une dans Maintenance › Fiches, ou choisissez un type (estimation).'},
          'a base: no card at the top, the bar says « Aucune fiche… » again', what='base')
     c.check_errors()
 
@@ -17253,8 +17246,8 @@ def f446(c):
     c.eq([r['type'], r['sheet']], ['type', True], 'no sheet of one\'s own (a type estimate): « Auto » refused on both sides', what='no sheet')
 
 
-@case('F443', 'No sheet at all: « Aucune fiche : créez-en une dans Maintenance › Aéronefs… » carries the gesture « Créer dans Maintenance », under the level decision and in the '
-      'result bar; at the level « Courant » (Maintenance absent from the switcher) the gesture opens Maintenance › Aéronefs all the same', 'F', tags=('fuel',),
+@case('F443', 'No sheet at all: « Aucune fiche : créez-en une dans Maintenance › Fiches… » carries the gesture « Créer dans Maintenance », under the level decision and in the '
+      'result bar; at the level « Courant » (Maintenance absent from the switcher) the gesture opens Maintenance › Fiches all the same', 'F', tags=('fuel',),
       designs=('standard',), night=False,
       rule="The relay, 15 Dec 2026, for the alpha: « Pour un testeur au niveau Courant, Maintenance est grisée et la phrase n'a pas de lien … « Créer dans Maintenance » "
            "(TX.createInMaint, sans texte neuf) sous noSheet, aux deux endroits, avec un cas » — the existing gesture of the list of sheets, no new text")
@@ -17266,7 +17259,7 @@ def f443(c):
     r = c.js(r"""() => { const n = s => (s || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim(), M = document.querySelector('[data-module=fuel]'),
       d = M.querySelector('[data-dec]'), res = M.querySelector('[data-block="result"] > [data-res]'), a = d.querySelector('[data-nosheet-go] a'), b = res?.querySelector('a[data-nosheet-go]');
       return { dec: [n(d.querySelector('p').textContent), n(a.textContent), a.getAttribute('href')], res: res ? [n(res.querySelector('span').textContent), b && n(b.textContent), b && b.getAttribute('href')] : null } }""")
-    said = 'Aucune fiche : créez-en une dans Maintenance › Aéronefs, ou choisissez un type (estimation).'
+    said = 'Aucune fiche : créez-en une dans Maintenance › Fiches, ou choisissez un type (estimation).'
     c.eq(r, {'dec': [said, 'Créer dans Maintenance', '?app=maintenance#aircraft?view=sheets'], 'res': [said, 'Créer dans Maintenance', '?app=maintenance#aircraft?view=sheets']},
          'the sentence, then the gesture of the list of sheets with its words, to the Sheets view of Maintenance › Aéronefs (?view=sheets), at both places', what='gesture')
     c.js("() => { document.querySelector('[data-module=fuel] [data-dec]').scrollIntoView({ block: 'center' }); return true }")
@@ -17563,7 +17556,7 @@ def k2365(c):
     for k, v in (('dep', 'LFXC'), ('arr', 'LFXD'), ('altn', 'LFXE')):
         c.page.fill(f'{FUEL} input[data-k={k}]', v)
     c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
-    names = "[...document.querySelectorAll('[data-module=fuel] .fu-adname')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+    names = "[...document.querySelectorAll('[data-module=fuel] .fu-adname[data-adline]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
     c.until(f"{names}.every(t => t && t.length > 6)", timeout=15000, what='the three name lines are filled')
     got = c.js(names)
     c.eq([g.split(' — ')[0] for g in got], ['LFXC', 'LFXD', 'LFXE'], f'the three aerodromes are named by the shipped list, never « inconnu » {got}', what='names')
@@ -17621,5 +17614,181 @@ def k2369(c):
     wait_quote(c)
     txt = c.text(f'{FUEL} .fu-result') or ''
     c.ok('A319' in txt and ' kg' in txt, txt[:200], 'the quote of the A319 from LFXC to LFXD')
+    if c.js(f"!!document.querySelector('{FUEL} [data-acline]')"):            # the common field: the line under it says « exemple », never « ma fiche »
+        line = c.text(f'{FUEL} [data-acline]') or ''
+        c.ok('exemple' in line and 'ma fiche' not in line, line, 'the example sheet is said « exemple » under the field')
     c.shot(f'K2369_a319_{c.width}.png')
     c.check_errors()
+
+
+_ACF_OPTS = """() => [...document.querySelectorAll('[data-module=fuel] [data-acsug] [role=option]')].map(o => ({ key: o.dataset.ac || '', note: o.dataset.note || '',
+  text: o.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() }))"""
+
+
+@case('K2246', 'Step Flight: the aircraft is the common aircraft field — empty, it offers the pilot\'s own entries (the fleet, his sheets), typed, '
+      'seven proposals at most saying in bold what the field receives and their origin (« flotte », « ma fiche »); a pick fills the field '
+      'and says the aircraft under it; left with a text no proposal carries, it takes back the aircraft; an exact code is taken; left empty, '
+      'the aircraft is removed', 'F', tags=('fuel', 'aircraft'), designs=('standard',), screens=False,
+      rule='The ergonomist (21 Dec 2026, alpha 7, mockup v2 accepted): one common aircraft field on suggest_list, the existing origin words, '
+      'the rule of the aerodrome field; red before: the selected line and its « Changer » panel, no field')
+def k2246(c):
+    ec25 = {'id': 'EC25', 'name': 'EC25', 'icao': 'EC25', 'usableFuel': 2000, 'cruise': {'tasKt': 141, 'fuelFlowPerHour': 650}}
+    c.open('fuel', docs=[['aircraft/sheets/EC25.json', ec25, 'document']] + airline_docs())
+    set_airline(c, 'aaa')
+    c.settle()
+    field = f'{FUEL} input[data-k="ac"]'
+    c.until(f"!!document.querySelector('{field}')", timeout=10000, what='the aircraft field on step Flight')
+    words = c.js("async (lang) => { const M = await import('/frame/lib/aircraft_field.js'), i = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(lang));"
+                 " return { fleet: M.ORIGINS.fleet[i], sheet: M.ORIGINS.sheet[i], type: M.ORIGINS.type[i] } }", c.lang)
+    c.eq(words['fleet'], 'flotte', 'the short origin word of the fleet (the ergonomist: « flotte »)', what='fleet word')
+    # empty: the pilot's own entries, never a published type
+    c.page.locator(field).click()
+    c.until(f"({_ACF_OPTS})().some(o => o.key === 'co:F-AAAA' || o.text.startsWith('F-AAAA'))", timeout=8000, what='empty: the fleet\'s aircraft')
+    o = c.js(_ACF_OPTS)
+    c.ok(any(x['text'].startswith('F-AAAA') and words['fleet'] in x['text'] for x in o), o, 'F-AAAA, its origin « flotte »')
+    c.ok(any(x['text'].startswith('EC25') and words['sheet'] in x['text'] for x in o), o, 'EC25, « ma fiche »')
+    c.ok(not any(words['type'] in x['text'] for x in o), o, 'empty: no published type')
+    # typed: seven at most, the bold is what the field receives
+    c.page.keyboard.type('EC')
+    c.until(f"({_ACF_OPTS})().some(o => o.text.startsWith('F-AAAA'))", timeout=8000, what='« EC » keeps the fleet\'s EC25')
+    o = c.js(_ACF_OPTS)
+    picks = [x for x in o if x['key']]
+    c.ok(0 < len(picks) <= 7 and all(not x['key'] for x in o[len(picks):]), o, 'seven proposals at most, a note line last')
+    bold = c.js("[...document.querySelectorAll('[data-module=fuel] [data-acsug] [data-ac] b')].map(b => b.textContent)")
+    c.ok(bold and bold[0] == 'F-AAAA', bold, 'the bold is the registration the field receives')
+    c.tap(f"{FUEL} [data-acsug] [data-ac]:has(b:text-is('F-AAAA'))")
+    c.until(f"document.querySelector('{field}').value === 'F-AAAA'", what='the pick fills the field')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: ((d or {}).get('aircraft') or {}).get('registration') == 'F-AAAA', 'the flight takes F-AAAA')
+    c.until(f"(t => t.includes('EC25') && t.includes(w))(document.querySelector('{FUEL} [data-acline]')?.textContent || '')".replace('w)', f"{words['fleet']!r})"),
+            what='the line under the field: its type, its origin')
+    # a text no proposal carries: the field takes back the aircraft
+    c.page.locator(field).fill('ZQXW9')
+    c.key('Tab')
+    c.until(f"document.querySelector('{field}').value === 'F-AAAA'", timeout=8000, what='an unknown text: the field takes back F-AAAA')
+    # an exact code: taken
+    c.page.locator(field).fill('C30J')
+    c.key('Tab')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: ((d or {}).get('aircraft') or {}).get('type') == 'C30J'
+                and not ((d or {}).get('aircraft') or {}).get('registration'), 'the exact code C30J is taken')
+    # left empty: the aircraft is removed
+    c.page.locator(field).fill('')
+    c.key('Tab')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: not ((d or {}).get('aircraft') or {}), 'left empty: the aircraft is removed')
+    c.check_errors()
+
+
+# K2366: an INVENTED list of types (the base of the types of the station and the codes shipped with the suite): ZZZC is named « Zzzwing Trainer »
+_K2366_TYPES = ['AircraftDB/aircraft_db.json', {'ZZZC': {'description': 'L1P', 'model': 'Zzzwing Trainer'}, 'C172': {'description': 'L1P', 'model': 'Cessna 172'}}, 'document']
+
+
+def _k2366_open(c, level):
+    c.context.route('**/AircraftDB/aircraft_types.txt', lambda r: r.fulfill(status=200, content_type='text/plain', body='# invented\nZZZC\nC172\n'))
+    c.open('fuel', docs=[['device/level.json', {'level': level}, 'cache'], _K2366_TYPES])
+    c.settle()
+    c.until(f"!!document.querySelector('{FUEL} input[data-k=\"ac\"]')", timeout=10000, what='the aircraft field on step Flight')
+
+
+def _k2366_type(c, text, what):
+    field = f'{FUEL} input[data-k="ac"]'
+    c.page.fill(field, '')
+    c.page.locator(field).click()
+    c.page.keyboard.type(text)
+    c.quiet(f"JSON.stringify(({_ACF_OPTS})())", quiet=400)
+    o = c.js(_ACF_OPTS)
+    c.ok(o is not None, what, what)
+    return o
+
+
+@case('K2366', 'The common aircraft field, no « code libre »: a name finds its type (« zzzw » → ZZZC « Zzzwing Trainer »), « cess » the Cessna; nothing matches: « Aucun aéronef ne correspond. » '
+      'and, for a text shaped like a type code, « Créer la fiche QQQX — Maintenance › Fiches » (greyed with its reason at Découverte), never for a registration; nothing enters the flight', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',), screens=False,
+      rule="The user, 21 Dec 2026 (« cess » : the only line « CESS / code libre »; « code oaci 4 lettres, si inexistant, on l'écarte… sauf geste volontaire »); the ergonomist's form: "
+           "« Aucun aéronef ne correspond. » then « Créer la fiche ZZZC » only for a type-code shape, « Créer F-ZZZZ » for a registration (not this lot), greyed with its reason at Découverte; "
+           "invented types and codes; red before: the « code libre » line, no sentence, no gesture")
+def k2366(c):
+    _k2366_open(c, 2)
+    o = _k2366_type(c, 'zzzw', 'by name')
+    c.ok(any(x['key'] == 'type:ZZZC' and 'Zzzwing' in x['text'] for x in o), o, '« zzzw » (a word of the name, not of the code) proposes ZZZC « Zzzwing Trainer »')
+    o = _k2366_type(c, 'cess', 'cess')
+    c.ok(any(x['key'] == 'type:C172' for x in o), o, '« cess » proposes the Cessna 172 by its name')
+    c.ok(not any(x['key'].startswith('free:') or 'code libre' in x['text'] for x in o), o, 'no « code libre » line (red before: « CESS — code libre »)')
+    # nothing matches a type-code shape: the sentence, then the gesture
+    o = _k2366_type(c, 'QQQX', 'nothing matches')
+    c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.', 'Créer la fiche QQQX — Maintenance › Fiches'],
+         'the existing words, then the gesture that names the code', what='no match')
+    c.ok(not any(x['key'].startswith('free:') for x in o), o, 'no free code')
+    c.shot(f'K2366_inconnu_{c.width}.png')
+    # left there: nothing enters the flight, the field takes back its (empty) aircraft
+    c.key('Tab')
+    c.until(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value === ''", timeout=6000, what='left with QQQX: the field takes back its aircraft (none)')
+    c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('type'), 'QQQX in the flight', 'nothing enters the flight')
+    # a registration shape: the sentence only, never « Créer la fiche »
+    o = _k2366_type(c, 'F-ZZZZ', 'registration')
+    c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.'], 'a registration is not a type: no « Créer la fiche »', what='registration')
+    # the gesture leads to the creation of the sheet of the type, in Maintenance › Fiches
+    _k2366_type(c, 'QQQX', 'again')
+    c.tap(f'{FUEL} [data-acsug] [data-ac="create:QQQX"]')
+    c.until("location.search.includes('app=maintenance') && location.hash.startsWith('#aircraft')", timeout=10000, what='« Créer la fiche QQQX » opens Maintenance › Fiches')
+    # Découverte: the gesture is greyed, its reason written on the line (a phone has no tooltip)
+    _k2366_open(c, 1)
+    _k2366_type(c, 'QQQX', 'level 1')
+    g = c.js(f"(() => {{ const b = [...document.querySelectorAll('{FUEL} [data-acsug] button[role=option]')].find(x => x.textContent.includes('QQQX')); return b ? [b.disabled, b.hasAttribute('data-ac'), b.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] : null }})()")
+    c.eq(g, [True, False, 'Créer la fiche QQQX — Au niveau Courant (Réglages)'], 'at Découverte the gesture is greyed with its reason', what='level 1')
+    c.shot(f'K2366_decouverte_{c.width}.png')
+    c.check_errors()
+
+
+@case('K2367', '« Nouvelle fiche » (Maintenance › Fiches) is the common aircraft field: it proposes by name, a proposal gives its type; a code absent from the list is taken with its sentence; '
+      'a text that is not a type code is refused (its line, « Créer la fiche » greyed); the sheet created carries the code', 'M', tags=('aircraft',), designs=('standard',), screens=False,
+      rule="The user, 21 Dec 2026 (« fiches - nouvelle fiche » : pas de complétion. on avait pourtant dit « le même champ partout ») ; the ergonomist: no bare box, the same field; « Type absent "
+           "de la liste : la fiche sera créée sous le code ZZZC. »; invented types; red before: the bare box « Code OACI du type »")
+def k2367(c):
+    c.context.route('**/AircraftDB/aircraft_types.txt', lambda r: r.fulfill(status=200, content_type='text/plain', body='# invented\nZZZC\nC172\n'))
+    c.open('aircraft?view=sheets', docs=[['device/level.json', {'level': 3}, 'cache'], _K2366_TYPES], wait=False, app='maintenance')
+    c.until("!!document.querySelector('[data-sheets] [data-do=\"new\"]')", timeout=15000, what='the Sheets list and « Nouvelle fiche »')
+    c.tap('[data-sheets] [data-do="new"]')
+    field = '[data-sheets] input[data-k="newac"]'
+    c.until(f"!!document.querySelector('{field}')", timeout=6000, what='« Nouvelle fiche » opens the aircraft field (red before: a bare box)')
+    opts = "() => [...document.querySelectorAll('[data-sheets] [data-acsug] [role=option]')].map(o => ({ key: o.dataset.ac || '', text: o.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() }))"
+    line = f"() => (document.querySelector('[data-sheets] [data-newline]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
+    go = "() => document.querySelector('[data-sheets] [data-do=\"newgo\"]').disabled"
+    c.page.locator(field).click()
+    c.page.keyboard.type('zzzw')
+    c.until(f"({opts})().some(o => o.key === 'type:ZZZC')", timeout=8000, what='« zzzw » proposes ZZZC by its name')
+    c.shot(f'K2367_nom_{c.width}.png')
+    c.tap('[data-sheets] [data-acsug] [data-ac="type:ZZZC"]')
+    c.until(f"document.querySelector('{field}').value === 'ZZZC'", timeout=6000, what='the pick gives its type')
+    c.until(f"({go})() === false", timeout=6000, what='a type of the list: « Créer la fiche » is on')
+    c.eq(c.js(line), '', 'a type of the list: nothing to say', what='line known')
+    # not a type code: refused
+    c.page.fill(field, 'hello world')
+    c.until(f"({line})().startsWith('Pas un code de type')", timeout=6000, what='a text that is not a type code: its line')
+    c.eq(c.js(go), True, 'and « Créer la fiche » greyed', what='refused')
+    # a code absent from the list: taken, with its sentence
+    c.page.fill(field, 'QQQX')
+    c.until(f"({line})() === 'Type absent de la liste : la fiche sera créée sous le code QQQX.'", timeout=6000, what='the sentence of an absent code')
+    c.eq(c.js(go), False, 'an absent code is taken', what='absent')
+    c.shot(f'K2367_absent_{c.width}.png')
+    c.key('Tab')
+    c.eq(c.js(f"document.querySelector('{field}').value"), 'QQQX', 'left there, the field keeps the code', what='kept')
+    c.tap('[data-sheets] [data-do="newgo"]')
+    c.until("/OACI\\s*\\S*\\s*QQQX/.test(document.querySelector('[data-sheets]')?.innerText || '')", timeout=8000,
+            what='the sheet of QQQX is shown before it is written (its code)')
+    c.check_errors()
+
+
+@case('K2368', 'Fuel, « Proposer un dégagement » with no sheet to name: the line never shows a sentence with a hole (« Pas de fiche pour : … »)', 'F', tags=('fuel',), static=True,
+      rule="The user, 21 Dec 2026 (essai eadf2b8de8: « Pas de fiche pour : dégagements proposés sans vérifier la piste. »); the ergonomist: a sentence with a hole is never shown — "
+           "without a name, the sentence without its hole")
+def k2368(c):
+    import subprocess
+    js = ("import('" + (ROOT / 'modules/fuel/altn_nolen.js').as_uri() + "').then(N => { const h = { esc: s => String(s), tt: (r, v) => r[0].replace('{type}', v?.type ?? ''), "
+          "TX: { altnNoLen: ['Longueur de piste minimale absente de la fiche {type} : dégagements proposés sans vérifier la piste.'], altnFillSheet: ['Compléter la fiche'] }, link: id => '#aircraft?sheet=' + id };"
+          " const txt = s => s.replace(/<[^>]+>/g, '').replace(/\\0/g, '').replace(/\\s+/g, ' ').trim();"
+          " console.log(JSON.stringify([txt(N.noLenLine(null, null, h)), txt(N.noLenLine({ id: 'ZZ01', name: '' }, null, h)), txt(N.noLenLine({ id: 'TYPE_ZZZC', icao: 'ZZZC' }, null, h))])) })")
+    out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, encoding='utf-8', timeout=30)
+    r = __import__('json').loads(out.stdout.strip() or 'null')
+    c.ok(r is not None, out.stderr[-300:], 'the module runs in node')
+    c.eq(r[0], 'Pas de fiche : dégagements proposés sans vérifier la piste.', 'no sheet at all: the sentence without its hole (red before: « Pas de fiche pour : »)', what='null sheet')
+    c.eq(r[1], 'Longueur de piste minimale absente de la fiche ZZ01 : dégagements proposés sans vérifier la piste. Compléter la fiche', 'a sheet without a name: its code (its id) fills the sentence', what='nameless sheet')
+    c.eq(r[2], 'Pas de fiche pour ZZZC : dégagements proposés sans vérifier la piste. Créer la fiche', 'a type: its code in the sentence', what='type')

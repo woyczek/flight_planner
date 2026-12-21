@@ -188,8 +188,12 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   « Compléter depuis une autre fiche… », the empty fields only (M14): a button, one line, that names no other sheet until asked; it
   opens the aircraft search of aerodb (the Flight step's: sheets, fleet, reference), one row per sheet, the open one never (SOG-0073,
   M34); « Compléter (EUROCONTROL) », stamped `eurocontrol` (no case).
-- **New sheet**: « Nouvelle fiche » asks a code, written in capitals; « Créer la fiche » of a company type takes its code without asking;
-  a type the registry does not know is a sheet with that id, nothing more; then the review (M12).
+- **New sheet**: « Nouvelle fiche » opens the common aircraft field (`frame/lib/aircraft_field.js`, the one of Fuel; the user, 21 Dec
+  2026: « le même champ partout ») at the head of the list, never a bare box: types by code and by name, a proposal gives its type; a
+  code absent from the list is taken with « Type absent de la liste : la fiche sera créée sous le code ZZZC. »; a text not shaped like a
+  type code (two to four signs, a letter first) is refused, its line under the field and « Créer la fiche » greyed (K2367). « Créer la
+  fiche » of a company type takes its code without asking; a type the registry does not know is a sheet with that id, nothing more; then
+  the review (M12). Fuel's « Créer la fiche ZZZC » arrives here by `new=<type>`.
 - **Remove**: a question, then `sheets.remove(id)` (M11). **Export**: « Exporter .lnmperf » (refused with the empty fields Little
   Navmap needs) and « Exporter JSON », as downloads (no case).
 

@@ -61,6 +61,17 @@ export const TX = {
   ],
   pasted: ['texte collé', 'pasted text', 'eingefügter Text', 'texto pegado'],
   typeCode: ['Code OACI du type', 'ICAO type code', 'ICAO-Typcode', 'Código OACI del tipo'],
+  // « Nouvelle fiche » (l'ergonome, 21 déc. 2026) : un code absent de la liste est pris, dit avant de créer ; un texte sans forme de code est refusé
+  typeAbsent: ['Type absent de la liste : la fiche sera créée sous le code {code}.',
+    'Type not in the list: the sheet will be created under the code {code}.',
+    'Typ nicht in der Liste: das Datenblatt wird unter dem Code {code} angelegt.',
+    'Tipo ausente de la lista: la ficha se creará con el código {code}.'
+  ],
+  notTypeCode: ['Pas un code de type : deux à quatre lettres ou chiffres, une lettre d’abord.',
+    'Not a type code: two to four letters or digits, a letter first.',
+    'Kein Typcode: zwei bis vier Buchstaben oder Ziffern, zuerst ein Buchstabe.',
+    'No es un código de tipo: de dos a cuatro letras o cifras, primero una letra.'
+  ],
   gpt: ['ChatGPT', 'ChatGPT', 'ChatGPT', 'ChatGPT'],
   // un geste comme en V2 (SOG-0014) : la demande copiée ET ChatGPT ouvert dans un nouvel onglet ; retour par collage de la réponse
   gptPrompt: ['Compléter avec ChatGPT', 'Complete with ChatGPT', 'Mit ChatGPT vervollständigen', 'Completar con ChatGPT'],

@@ -427,15 +427,16 @@ def m11(c):
 # ---------------------------------------------------------------- the writes of the Fiches view that had no case (SPEC as a state, 30 Oct 2026)
 @case('M12', 'Sheets: a new sheet for a type the base does not know, and « Créer la fiche » for a company type; both through the review', 'M',
       tags=('aircraft',), designs=('standard',), screens=False, langs4=True,
-      rule='modules/aircraft SPEC 4: a new sheet takes the code asked (ctx.askText) or the company type, a type unknown to the base is a sheet of '
-      'that id and nothing more; nothing is written before « Appliquer »')
+      rule='modules/aircraft SPEC 4: a new sheet takes the code typed in the common aircraft field (« Nouvelle fiche », 21 Dec 2026: no bare box) or the '
+      'company type, a type unknown to the base is a sheet of that id and nothing more; nothing is written before « Appliquer »')
 def m12(c):
     open_sheets(c)
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-do=new]')", what='« Nouvelle fiche » is offered')
     c.tap(f'{M} {SHEETS} [data-do="new"]')
-    c.until("!!document.querySelector('.f-modal [data-in]')", what='the code is asked')
-    c.page.fill('.f-modal [data-in]', 'zz99')
-    c.tap('.f-modal [data-ok]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} input[data-k=\"newac\"]')", what='the code is asked in the aircraft field')
+    c.page.fill(f'{M} {SHEETS} input[data-k="newac"]', 'zz99')
+    c.until(f"document.querySelector('{M} {SHEETS} [data-do=newgo]').disabled === false", what='a code absent from the list is taken')
+    c.tap(f'{M} {SHEETS} [data-do="newgo"]')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", what='the new sheet is shown for review')
     c.eq(c.doc('aircraft/sheets/ZZ99.json'), None, 'nothing is written before « Appliquer »', what='file before apply')
     clear_notes(c)

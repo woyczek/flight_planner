@@ -12,7 +12,13 @@
 // Interface : createSheetsView(host), host = { ctx, body() (l'élément où dessiner, null une fois démonté ou si la vue n'est
 // pas affichée), gone() (vrai une fois démonté), back() (appelé au retour à la liste), changed() (appelé quand les fiches ou
 // les types de la flotte ont changé : le module republie sa ligne d'état) } → { load, render(id?), onClick, onInput, onChange,
-// counts, editing, stop }.
+// onKey, onFocusIn, onFocusOut, onPointerDown, counts, editing, stop }.
+//
+// « Nouvelle fiche » (l'utilisateur, 21 déc. 2026 : « pas de complétion. on avait pourtant dit « le même champ partout » ») : le champ
+// d'aéronef commun (frame/lib/aircraft_field.js), posé en tête de la liste, et non plus une boîte nue. Une proposition donne son type ;
+// un code absent de la liste est accepté avec sa phrase (« Type absent de la liste : la fiche sera créée sous le code ZZZC. ») ; un
+// texte sans forme de code est refusé, sa ligne sous le champ et « Créer la fiche » éteint. Une fois créée, la fiche porte le code :
+// le registre le connaît partout.
 import {
   copyText
 } from '../../frame/lib/clipboard.js'; // marche aussi en http (tablette servie par le poste)
@@ -30,6 +36,10 @@ import {
   FIELD_HINT,
   SRC_TX
 } from './sheets_texts.js';
+import {
+  createAircraftField,
+  TYPE_CODE
+} from '../../frame/lib/aircraft_field.js'; // le champ d'aéronef commun (« Nouvelle fiche »)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** SOG-0521 (1) : l'adresse du champ « Dossier d'X-Plane » de Données (il vient dans la vue, avec le focus) : le dossier Output du poste s'en déduit, il n'y a plus de second réglage ici. */
@@ -119,11 +129,69 @@ export function createSheetsView(host) {
       loaded: false,
       seq: 0,
       stops: [],
-      stopped: false
+      stopped: false,
+      newOpen: false, // « Nouvelle fiche » : le champ ouvert en tête de la liste
+      newText: '', // son texte (gardé quand la liste se redessine)
+      newCode: '', // le code de type que « Créer la fiche » prendra ('' : éteint)
+      newSeq: 0 // la dernière demande de la ligne du champ
     },
     body = () => st.stopped ? null : host.body(),
     /** Vrai si la vue est démontée : la suite d'une attente est abandonnée. */
     gone = () => st.stopped || host.gone();
+
+  /** « Nouvelle fiche » : le champ d'aéronef commun ; une proposition donne son type, un texte gardé est jugé par newLine. */
+  const NF = createAircraftField({
+    ctx,
+    body: () => body(),
+    gone,
+    key: 'newac',
+    idPrefix: 'ac-newsug',
+    value: () => st.newText,
+    pick: h => {
+      st.newText = String(h?.type || '').trim().toUpperCase();
+      const i = body()?.querySelector('input[data-k="newac"]');
+      if (i) i.value = st.newText;
+      newLine();
+    },
+    clear: () => {
+      st.newText = '';
+      newLine();
+    },
+    typed: () => true // le texte reste : sa ligne dit s'il sera pris
+  });
+  st.stops.push(NF.stop);
+  /** Le bloc « Nouvelle fiche » (HTML) : le champ, sa ligne, la liste, « Créer la fiche » (éteint tant que le code n'est pas pris). */
+  const newBoxHtml = () => st.newOpen ? `<div class="f-card" data-newsheet style="position:relative">
+      <label class="f-field">${esc(tt(TX.typeCode))}<input data-k="newac" value="${esc(st.newText)}" autocomplete="off" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ac-newsug"><small class="f-muted" data-newline aria-live="polite"></small></label>
+      <div class="ac-sug" id="ac-newsug" data-acsug role="listbox" aria-label="${esc(tt(NF.texts.listLabel))}" hidden></div>
+      <div class="f-row"><button type="button" class="primary" data-do="newgo" disabled>${esc(tt(TX.createSheet))}</button><button type="button" data-do="newcancel">${esc(tt(TX.cancel))}</button></div>
+    </div>` : '';
+  /** La ligne sous le champ et l'état de « Créer la fiche » d'après le texte du champ : vide, éteint ; sans forme de code, refusé ; un
+   *  type de la liste (ou d'une fiche), pris ; un code absent, pris avec sa phrase. La dernière demande seule est dessinée. */
+  async function newLine() {
+    const b = body(),
+      input = b?.querySelector('input[data-k="newac"]');
+    if (!input) return;
+    st.newText = input.value;
+    const code = input.value.trim().toUpperCase().replace(/\s+/g, ''),
+      seq = ++st.newSeq;
+    let line = '',
+      ok = false;
+    if (code && !TYPE_CODE.test(code)) line = tt(TX.notTypeCode);
+    else if (code) {
+      const rows = await NF.rows(code).catch(() => []);
+      if (seq !== st.newSeq || gone()) return;
+      ok = true;
+      if (!rows.some(r => String(r.hit?.type || '').toUpperCase() === code)) line = tt(TX.typeAbsent, {
+        code
+      });
+    }
+    st.newCode = ok ? code : '';
+    const l = b.querySelector('[data-newline]'),
+      go = b.querySelector('[data-do="newgo"]');
+    if (l) l.textContent = line;
+    if (go) go.disabled = !ok;
+  }
 
   /** Logique des fiches (lecture des formats, fusion, ChatGPT, .lnmperf) : celle d'aerodb (AeroDBSheets). */
   const SH = () => st.A?.lib || window.AeroDBSheets;
@@ -340,7 +408,7 @@ export function createSheetsView(host) {
       <button type="button" data-do="paste">${esc(tt(TX.paste))}</button>
       <button type="button" data-do="new">${esc(tt(TX.newSheet))}</button>
       <input type="file" data-file accept=".csv,.json,.lnmperf,.txt,.xml" multiple hidden>
-    </div>
+    </div>${newBoxHtml()}
     <div class="f-card ac-hide" data-pastebox><label class="f-field">${esc(tt(TX.pasteAsk))}<textarea data-k="pastetext" rows="6"></textarea></label>
       <button type="button" class="primary" data-do="pasteread">${esc(tt(TX.read))}</button></div>
     <label class="f-field"><span class="f-sr">${esc(tt(TX.search))}</span><input type="search" data-k="q" value="${esc(st.q)}" placeholder="${esc(tt(TX.search))}" autocomplete="off"></label>
@@ -350,6 +418,7 @@ export function createSheetsView(host) {
   // ---------------------------------------------------------------- gestes
   /** Gestes de l'écran Fiches (liste, éditeur, aperçu des changements). */
   async function onClick(e) {
+    if (NF.onClick(e)) return; // une proposition du champ de « Nouvelle fiche »
     const mk = e.target.closest?.('[data-origin]');
     if (mk && body()?.contains(
         mk)) { // la marque de provenance d'un champ (SOG-0057) : sa source dite d'une tape, le champ n'est pas pris
@@ -377,11 +446,31 @@ export function createSheetsView(host) {
         if (txt.trim()) await importText(txt, tt(TX.pasted));
         return;
       }
-      case 'new':
+      case 'new': { // « Nouvelle fiche » : le champ d'aéronef commun en tête de la liste (un second appui le referme)
+        st.newOpen = !st.newOpen;
+        st.newText = '';
+        st.newCode = '';
+        drawList();
+        const i = body()?.querySelector('input[data-k="newac"]');
+        if (i) {
+          i.focus();
+          newLine();
+        }
+        return;
+      }
+      case 'newcancel':
+        st.newOpen = false;
+        return drawList();
+      case 'newgo': { // le code pris par la ligne du champ (jamais un texte sans forme de code)
+        const code = st.newCode;
+        if (!code) return;
+        st.newOpen = false;
+        st.newText = '';
+        st.newCode = '';
+        return newFor(code);
+      }
       case 'newfor': { // « Créer la fiche » d'un type de la compagnie : son code, sans le demander
-        const code = (b.dataset.do === 'newfor' ? b.closest('[data-type]')?.dataset.type || '' : await ctx.askText(tt(TX.typeCode), {
-          value: ''
-        }) || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const code = (b.closest('[data-type]')?.dataset.type || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         return newFor(code);
       }
       case 'edit':
@@ -604,6 +693,7 @@ export function createSheetsView(host) {
   }
   /** Saisie : la recherche de la liste (les rangées seules sont redessinées, la frappe reste en place). */
   function onInput(e) {
+    if (e.target.dataset?.k === 'newac') return NF.onInput(e), newLine();
     if (e.target.dataset?.k === 'fillq') return fillResults(e.target.value);
     if (e.target.dataset?.k !== 'q' || !body()) return;
     st.q = e.target.value;
@@ -1334,6 +1424,11 @@ export function createSheetsView(host) {
     onClick,
     onInput,
     onChange,
+    // le champ de « Nouvelle fiche » : clavier, focus, appui sur la liste (les écouteurs du module)
+    onKey: e => NF.onKey(e),
+    onFocusIn: e => NF.onFocusIn(e),
+    onFocusOut: e => NF.onFocusOut(e),
+    onPointerDown: e => NF.onPointerDown(e),
     /** Nombre de fiches et de types de la compagnie sans fiche (la ligne d'état) ; ready faux tant que rien n'est lu. */
     counts: () => ({
       ready: st.loaded,
