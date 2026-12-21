@@ -4807,3 +4807,13 @@ All existing independent bounds and unread/conflict counters still apply. The
 single family epoch is annex_package.READING=7; old declarations retain their
 facts and refusals. Country declarations and their tests remain separate; no
 active country registration or normal intake is implied by author qualification.
+
+
+#### Native OCR dependency floor outside the launcher
+
+Every proc_ocr.render_page and proc_ocr.page_count call judges pypdfium2 with
+pdf_guard.check_library('pypdfium2', plain=True) before importing the renderer
+or opening its supplied PDF. The common gate owns the supported version range
+and fixed refusal sentence; this tool does not copy a minimum or continue after
+a refused gate. Accepted-library rendering and closure are unchanged. Metadata
+or dependency-presence diagnostics do not establish that a PDF was readable.

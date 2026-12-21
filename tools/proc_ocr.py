@@ -54,6 +54,8 @@ def render_page(path, page=0, dpi=300):
     """Image PIL d'une page de PDF rendue par pypdfium2 ; il manque : message clair (dépendance facultative des constructeurs de poste)."""
     if not 0 < dpi <= MAX_DPI:
         raise SystemExit(f'résolution refusée : {dpi} dpi (entre 1 et {MAX_DPI})')
+    from pdf_guard import check_library
+    check_library('pypdfium2', plain=True)
     try:
         import pypdfium2
     except ImportError:
@@ -220,6 +222,8 @@ def document_from_rows(icao, file, rows, cycle, state=None):
 
 def page_count(path):
     """Nombre de pages d'un PDF (pypdfium2)."""
+    from pdf_guard import check_library
+    check_library('pypdfium2', plain=True)
     try:
         import pypdfium2
     except ImportError:
