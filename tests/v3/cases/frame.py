@@ -23754,3 +23754,46 @@ def k2316(c):
     c.eq(got['failed'], {'state': 'forget-failed', 'log': ['close', 'clear']}, 'the station not reached: cleared, no reload, said', what='forget failed')
     c.eq(got['thrown'], {'state': 'forget-failed', 'log': ['close', 'clear']}, 'an error is a failure, never a reload', what='forget thrown')
     c.eq(got['blocked']['state'], 'blocked', 'a database that cannot be deleted: said, no reload', what='blocked')
+
+
+@case('K2317', 'Reset device: Settings › Device has the button « Tout réinitialiser » that opens a window which says what leaves and what stays; the red button does not take the focus when it opens and does nothing for a script click; Escape closes with nothing touched; offline it says so and offers nothing; a real click clears the device and the page restarts', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="Security and the ergonomist, 21 Dec 2026: a two-step gesture, the start on « Annuler », a real gesture of the person only, nothing touched when it refuses.")
+def k2317(c):
+    lang = c.lang
+    go = {'fr': 'Tout réinitialiser', 'en': 'Reset everything', 'de': 'Alles zurücksetzen', 'es': 'Restablecer todo'}[lang]
+    cancel = {'fr': 'Annuler', 'en': 'Cancel', 'de': 'Abbrechen', 'es': 'Cancelar'}[lang]
+    title = {'fr': 'Tout réinitialiser sur cet appareil ?', 'en': 'Reset everything on this device?', 'de': 'Alles auf diesem Gerät zurücksetzen?', 'es': '¿Restablecer todo en este dispositivo?'}[lang]
+    c.open('settings?card=reset', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"reset\"] [data-act=\"resetAll\"]')", timeout=15000, what='the button in the Device card')
+    c.eq(norm(c.text('[data-card="reset"] [data-act="resetAll"]')), norm(go), 'its word, in the language of the run', what='button')
+    c.js("localStorage.setItem('zzSentinel', '1')")
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window and its red button')
+    c.eq(norm(c.text('[data-device-reset] h2')), norm(title), 'the question', what='title')
+    c.eq(c.js("document.activeElement?.hasAttribute('data-no')"), True, 'the start is on « Annuler », not on the red button', what='focus')
+    c.eq(norm(c.text('[data-device-reset] [data-no]')), norm(cancel), 'Cancel', what='cancel word')
+    c.ok(c.count('[data-device-reset] li') >= 3, c.count('[data-device-reset] li'), 'what leaves is listed')
+    # a click made by a script is not a gesture of the person: nothing happens
+    c.js("document.querySelector('[data-device-reset] [data-go]').click()")
+    c.wait(600)
+    c.eq(c.js("localStorage.getItem('zzSentinel')"), '1', 'a script click clears nothing', what='script click')
+    c.eq(c.count('[data-device-reset] [data-go]'), 1, 'and the window stays', what='window stays')
+    # Escape: closed, nothing touched
+    c.page.keyboard.press('Escape')
+    c.until("!document.querySelector('[data-device-reset]')", timeout=5000, what='Escape closes the window')
+    c.eq(c.js("localStorage.getItem('zzSentinel')"), '1', 'Escape touches nothing', what='escape')
+    # offline: said, nothing offered
+    c.js("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })")
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-reset-note]')", timeout=10000, what='offline: the note')
+    c.eq(c.count('[data-device-reset] [data-go]'), 0, 'offline: the red button is not offered', what='offline no go')
+    c.page.keyboard.press('Escape')
+    c.js("delete navigator.onLine")
+    c.until("!document.querySelector('[data-device-reset]')", timeout=5000, what='closed again')
+    c.shot('k2317_window')
+    # a real click: the device is cleared (this origin is the suite\'s alone), the page restarts
+    c.tap('[data-card="reset"] [data-act="resetAll"]')
+    c.until("!!document.querySelector('[data-device-reset] [data-go]')", timeout=10000, what='the window again')
+    c.page.locator('[data-device-reset] [data-go]').click()
+    c.until("localStorage.getItem('zzSentinel') === null", timeout=15000, what='the device is cleared')

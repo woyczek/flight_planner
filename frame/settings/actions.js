@@ -302,6 +302,14 @@
         s: http[1]
       }) : m || '?', r?.ok ? 'ok' : m === 'offline' ? 'warn' : 'err');
     }
+    if (act === 'resetAll') {
+      // « Tout réinitialiser sur cet appareil » (alpha 7) : la fenêtre à deux temps (frame/lib/device_reset_view.js) ; ce qui s'efface est dans device_reset.js
+      const V = await import(new URL('frame/lib/device_reset_view.js', window.SogSettingsKit.ROOT).href).catch(() => null);
+      return V?.openReset({
+        ...c,
+        FD
+      });
+    }
     if (act === 'resetDevice') {
       // SOG-0324 : ne vide que les copies `reference` (relisibles du dépôt, sans écriture en attente : FrameData.evict) ; les chiffres d'abord, UNE confirmation, les envois en attente partent avant
       const copies = (await FD.cached('')).filter(d => d.policy === 'reference'),

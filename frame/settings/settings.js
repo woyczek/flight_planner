@@ -531,6 +531,16 @@
       'En caso de duda: vacía las copias de archivos del repositorio que este dispositivo puede volver a leer (bases, referencias) y las relee. Nunca sus envíos en espera, su perfil (trigrama, acceso), sus ajustes, sus borradores ni sus documentos.'
     ],
     resetBtn: ['Vider les copies', 'Empty the copies', 'Kopien leeren', 'Vaciar las copias'],
+    resetAllTitle: ['Tout réinitialiser sur cet appareil', 'Reset everything on this device', 'Alles auf diesem Gerät zurücksetzen',
+      'Restablecer todo en este dispositivo'
+    ],
+    resetAllHint: [
+      'Revenir comme au premier démarrage : votre profil, vos réglages, vos documents et les copies de cet appareil. Le poste n’est pas touché ; un appareil appairé devra l’être de nouveau.',
+      'Back to the first start: your profile, settings, documents and the copies of this device. The workstation is not touched; a paired device will have to be paired again.',
+      'Zurück zum ersten Start: Ihr Profil, Ihre Einstellungen, Ihre Dokumente und die Kopien dieses Geräts. Der Rechner wird nicht angetastet; ein gekoppeltes Gerät muss erneut gekoppelt werden.',
+      'Volver al primer inicio: su perfil, sus ajustes, sus documentos y las copias de este dispositivo. El equipo no se toca; un dispositivo emparejado tendrá que emparejarse de nuevo.'
+    ],
+    resetAllBtn: ['Tout réinitialiser', 'Reset everything', 'Alles zurücksetzen', 'Restablecer todo'],
     resetAsk0: [
       '{n} copies relues du dépôt ({mb} Mo) seront vidées puis relues. Vos envois en attente, votre profil (trigramme, accès), vos réglages, vos brouillons et vos documents restent. Continuer ?',
       '{n} copies read from the repository ({mb} MB) will be emptied, then read again. Your waiting sends, profile (trigram, access), settings, drafts and documents stay. Continue?',

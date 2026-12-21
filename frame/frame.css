@@ -2074,6 +2074,12 @@ html.f-land .f-notes-more {
   overflow: auto;
   overscroll-behavior: contain
 }
+/* le geste qui efface (« Tout réinitialiser ») : le rouge d'erreur du design, jamais un autre geste (frame/lib/device_reset_view.js, Réglages › Appareil) */
+button.f-danger {
+  background: var(--sog-err);
+  border-color: var(--sog-err);
+  color: var(--sog-on-status)
+}
 /* ⚙ de l'en-tête : la pastille de l'état de l'appli (V3_SPECIFICATION.md § 7.1 règle 14) ; verte quand quelque chose s'applique
    (vol en cours, CR à écrire), dessinée dans le bouton (les bords de l'en-tête rognent ce qui dépasse) */
 #fDevice {

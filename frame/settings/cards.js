@@ -102,7 +102,9 @@
     } = env;
     if (typeof FD?.cached !== 'function' || typeof FD?.evict !== 'function' || (lvl < 2 && focus !== 'reset')) return '';
     return `<div class="f-card" data-card="reset"><h2>${esc(t(T.resetTitle))}</h2><p class="f-muted">${esc(t(T.resetHint))}</p><p class="f-msg" data-msg></p>
-      <div class="f-row"><button type="button" data-act="resetDevice">${esc(t(T.resetBtn))}</button></div></div>`;
+      <div class="f-row"><button type="button" data-act="resetDevice">${esc(t(T.resetBtn))}</button></div>
+      <h3>${esc(t(T.resetAllTitle))}</h3><p class="f-muted">${esc(t(T.resetAllHint))}</p>
+      <div class="f-row"><button type="button" class="f-danger" data-act="resetAll">${esc(t(T.resetAllBtn))}</button></div></div>`;
   };
   /** Carte Sauvegarde (export / import des données de l'appareil) — SOG-0880 : sans échange coché, à TOUS les niveaux (le navigateur tient la seule copie) ; avec un échange, au niveau Complet seulement (les données sont aussi dans le dépôt). À Découverte : « Exporter » et « Importer (fusion) » seulement, « Remplacer par un fichier » (le seul qui écrase) à partir de Courant. */
   /** SOG-0884 : « {date} à {heure} » d'un instant, dans l'écriture de la langue (la note d'un remplacement et la liste des états gardés disent la même chose). */
