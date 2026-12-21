@@ -296,6 +296,22 @@ only way in.
 
 Every call is asynchronous except the aircraft base's methods once `aircraft()` resolved.
 
+### The reference aerodrome (`reference`, `airports.js`; the « Terrain habituel » of Settings, 21 Dec 2026)
+
+Which aerodrome is meant by a code, and of which country: two sources only, never a prefix.
+
+| Source | What it is | Reader |
+|---|---|---|
+| the list shipped with the suite | `frame/aerodb/airports_extract.json`, made ONCE by `tools/build_airports_extract.py` from OurAirports (public domain, unofficial source): code of four letters, name, city, country (ISO), position, kind (`AD` or `HP`); the provenance (host, date of the read, SHA-256 of the file read, licence) is written in the file | `frame/aerodb/airports.js` (`AeroDBAirports.parse`, `merge`) |
+| the base of THIS station | the aerodromes of the zones published here | `zoneRows` (the same light index as `suggest`) |
+
+- `await AeroDB.reference.ready()` → `{ list, count, base: 'all' | 'partial' | 'none', meta }`: reads the list once (a file refused or absent: `list: false`, asked again next time) and the codes of the base (reread when a zone changes). It never throws.
+- `AeroDB.reference.preview(code)` is SYNCHRONOUS (it reads what `ready` posed): `null` for a code neither source knows (no country is ever proposed from a prefix), else the frozen object `{ icao, known: true, origin: 'base' | 'list', airport: { name, city, lat, lon, kind }, country, zone, name: [fr, en, de, es] | null, already, can }`. The BASE wins by code; `zone` is the zone of the catalogue (`zones.js`) of the country, `null` when the catalogue has none (`can: false`); `already`: the zone is published on this station.
+- The reader treats the file as untrusted data: closed shape (schema 1, the seven fields in order, provenance with hosts, date, SHA-256, licence), at most 40 000 rows, every row checked again (code of four letters, country of two, position in range, kind), a repeated code dropped, a bad row dropped and counted, angle brackets and control characters replaced; it reads at most 4 MiB.
+- `AeroDBAirports.merge(base, list)`: the base rows, then the rows of the list whose code the base does not have; each row tagged `origin`; no duplicate.
+- `AeroDB.reference.unreadable()` is SYNCHRONOUS: true when `ready` answered and there is neither the list nor a base (the first-start field then says it cannot check); false before `ready`.
+- NOT here (later lots): `reference.add` (writes the coverage and starts the download; always `ead: false`), the sites named by `base/hosts`, the countries crossed by a route.
+
 ## 5 bis. Aircraft registry (`registry.js`, `sheets.js`)
 
 All the aircraft data in one place, read from every source and written in one place.

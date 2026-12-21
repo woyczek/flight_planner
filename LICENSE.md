@@ -1,7 +1,7 @@
 # Licences — X-Plane Web Suite (DEFA Virtual)
 
 Ce document dit sous quelle licence est publié le projet, et sous quelles licences ou conditions sont utilisés le code,
-les images et les données de tiers. Mis à jour le 6 octobre 2026.
+les images et les données de tiers. Mis à jour le 21 décembre 2026.
 
 ## 1. Le projet
 
@@ -55,6 +55,7 @@ Modules Python utilisés par certains outils, installés à part et non inclus :
 | Données | Source | Licence ou conditions | Crédit |
 |---|---|---|---|
 | Villes (`shared/carto/villes_geonames.csv`) | GeoNames — <https://www.geonames.org> | CC BY 4.0 | « GeoNames (geonames.org), CC BY 4.0 » |
+| Aérodromes livrés (`frame/aerodb/airports_extract.json`, fait une fois par `tools/build_airports_extract.py` : code OACI, nom, ville, pays, position, sorte) | OurAirports — <https://ourairports.com>, lu sur <https://davidmegginson.github.io/ourairports-data/> ; la date de la lecture et l'empreinte SHA-256 du fichier lu sont écrites dans le fichier | domaine public (source non officielle, sans garantie) | « OurAirports (ourairports.com), domaine public » |
 | Liste des codes de types (`AircraftDB/aircraft_types.txt`) | désignateurs OACI (Doc 8643) utilisés par la suite | codes seulement (faits), sans les données de l'OACI | — |
 | Exemples (`examples/references/`) | indicatifs publics, flotte fictive, structure de la flotte DEFA Virtual | celle du contenu (section 1) | — |
 

@@ -35445,3 +35445,95 @@ def k2284(c):
     c.eq(sorted(set(rows) & {'lgs', 'avinor', 'navpt', 'eans', 'fintraffic', 'sia', 'nats', 'aimbe', 'dircam', 'xplane', 'mora'}), [], 'a source that is a publisher profile, a manual file, a PDF, a local or a computed one contacts nothing here', what='profiles')
     c.eq(N.BASE_FETCH['www.sia.aviation-civile.gouv.fr'], 'Base aéronautique du pays ; cartes et procédures', 'the SIA site says both of its usages', what='sia')
     c.eq(dict(N.listing([N.BASE_FETCH]))['www.sia.aviation-civile.gouv.fr'], N.BASE_FETCH['www.sia.aviation-civile.gouv.fr'], 'the listing of the table gives the same words', what='listing')
+
+
+
+@case('K2286', "the aerodromes shipped with the suite and the reference aerodrome (the ergonomist, 21 Dec: « seul un terrain CONNU s'enregistre (liste livrée ou base), rien par préfixe »): `AeroDB.reference.ready()` reads the list once and says what it holds; "
+      "`preview(code)` is synchronous, normalises the code, answers null for a code that neither the list nor the station's base knows (never a country read from a prefix), the country and the zone of the catalogue for a code of the list "
+      "(zone null and `can: false` for a country the catalogue has no zone for), and the BASE wins by code (its name, its zone, `already`); a file of the wrong shape or without provenance is refused; the reader keeps one row per code and drops a bad row",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « seul un terrain CONNU s'enregistre (liste livrée ou base) ; preview() et add() ne voient donc jamais de code inconnu ; rien par préfixe »; the user: « oui. » to the tool)")
+def k2286(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 9, kept: 5 } };
+      const rows = [['LFRN', 'Rennes <b>Saint-Jacques</b>', 'Rennes', 'FR', 48.07, -1.73, 'AD'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD'], ['LFRN', 'second row of the same code', '', 'FR', 1, 1, 'AD'],
+        ['ZZZZ', 'Bad position', '', 'FR', 99, 1, 'AD'], ['SCRB', 'Rothera', 'Rothera', 'AQ', -67.5, -68.1, 'AD'], ['EBBR', 'Brussels', 'Brussels', 'BE', 50.9, 4.48, 'AD']];
+      const raw = { schema: 1, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], rows };
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const mk = (files, airports) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60, airports });
+      const bare = mk({}, raw), before = bare.reference.preview('LFRN'), ready = await bare.reference.ready(), again = await bare.reference.ready();
+      const pv = x => x && { icao: x.icao, origin: x.origin, country: x.country, zone: x.zone, name: x.name?.[1] ?? null, already: x.already, can: x.can, airport: x.airport.name, frozen: Object.isFrozen(x) };
+      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200], ['LFZZ', 'ONLY IN THE BASE', 45, 3, 100, 0, 0, 1000]]),
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
+      const held = mk(files, raw), heldReady = await held.reference.ready();
+      const bad = mk({}, { ...raw, schema: 2 }), noMeta = mk({}, { ...raw, source: null }), unrBefore = bad.reference.unreadable(), badReady = await bad.reference.ready(), noMetaReady = await noMeta.reference.ready();
+      const badHeld = mk(files, { ...raw, schema: 2 }); await badHeld.reference.ready();
+      const A = window.AeroDBAirports, parsed = A.parse(raw), merged = A.merge([{ icao: 'LFPG', name: 'base' }], [{ icao: 'LFPG', name: 'list' }, { icao: 'LFRN', name: 'list' }]);
+      return {
+        before, ready: { list: ready.list, count: ready.count, base: ready.base, hosts: ready.meta?.hosts, read: ready.meta?.read }, again: again.count,
+        lfrn: pv(bare.reference.preview('LFRN')), lower: pv(bare.reference.preview(' lfrn ')), unknown: [bare.reference.preview('ZZZZ'), bare.reference.preview('LFR'), bare.reference.preview('LF'), bare.reference.preview(''), bare.reference.preview(null), bare.reference.preview('LFRNX')],
+        aq: pv(bare.reference.preview('SCRB')), be: pv(bare.reference.preview('EBBR')),
+        held: { ready: { list: heldReady.list, base: heldReady.base }, lfpg: pv(held.reference.preview('LFPG')), lfzz: pv(held.reference.preview('LFZZ')), lfrn: pv(held.reference.preview('LFRN')), be: pv(held.reference.preview('EBBR')) },
+        badReady: [badReady.list, badReady.count, bad.reference.preview('LFRN')], unreadable: [unrBefore, bad.reference.unreadable(), bare.reference.unreadable(), held.reference.unreadable(), badHeld.reference.unreadable()], noMetaReady: [noMetaReady.list, noMeta.reference.preview('LFRN')],
+        parsed: { ok: parsed.ok, count: parsed.count, dropped: parsed.dropped, name: parsed.get('LFRN').name, second: parsed.get('LFRN').city, has: parsed.has('ZZZZ'), refused: [A.parse(null).reason, A.parse({ ...raw, fields: ['icao'] }).reason, A.parse({ ...raw, rows: 'x' }).reason] },
+        merged: merged.map(x => `${x.icao}:${x.name}:${x.origin}`) };
+    }""")
+    c.eq(r['before'], None, 'before `ready` the preview answers null (it reads what `ready` has posed)', what='before')
+    c.eq(r['ready'], {'list': True, 'count': 4, 'base': 'none', 'hosts': ['davidmegginson.github.io'], 'read': '2026-12-21'}, 'a station without base: the list is read, four valid aerodromes (one repeated code and one bad position dropped), the provenance is given', what='ready')
+    c.eq(r['again'], 4, 'asked twice: the same list (read once)', what='again')
+    c.eq(r['lfrn'], {'icao': 'LFRN', 'origin': 'list', 'country': 'FR', 'zone': 'fr', 'name': 'France (mainland and overseas)', 'already': False, 'can': True, 'airport': 'Rennes b Saint-Jacques /b', 'frozen': True},
+         'a code of the list: its country, its zone of the catalogue, the name of the zone in English, nothing held yet, the angle brackets of the name replaced, the answer frozen', what='lfrn')
+    c.eq(r['lower'], r['lfrn'], 'the code is normalised (spaces, case)', what='lower')
+    c.eq(r['unknown'], [None] * 6, 'a code that nobody knows, a prefix, an empty or a null code, five letters: null, never a country read from a prefix', what='unknown')
+    c.eq((r['aq']['zone'], r['aq']['can'], r['aq']['country']), (None, False, 'AQ'), 'a country the catalogue has no zone for: known, zone null, `can: false`', what='aq')
+    c.eq((r['be']['zone'], r['be']['already']), ('be', False), 'another country of the catalogue, not held', what='be')
+    c.eq(r['held']['ready'], {'list': True, 'base': 'all'}, 'a station with a zone published: the codes of the base are read', what='held-ready')
+    c.eq(r['held']['lfpg'], {'icao': 'LFPG', 'origin': 'base', 'country': 'FR', 'zone': 'fr', 'name': 'France (mainland and overseas)', 'already': True, 'can': True, 'airport': 'PARIS CHARLES DE GAULLE', 'frozen': True},
+         'a code of both: the BASE wins (its name, `origin: base`), the zone is held', what='lfpg')
+    c.eq((r['held']['lfzz']['origin'], r['held']['lfzz']['zone'], r['held']['lfzz']['airport']), ('base', 'fr', 'ONLY IN THE BASE'), 'a code of the base only is known (its zone is the zone that holds it)', what='lfzz')
+    c.eq((r['held']['lfrn']['origin'], r['held']['lfrn']['already']), ('list', True), 'a code of the list only: its country is held on this station', what='held-lfrn')
+    c.eq((r['held']['be']['already']), False, 'a country that is not published here is not held', what='held-be')
+    c.eq(r['badReady'], [False, 0, None], 'a file of the wrong schema is refused: no list, no preview', what='bad')
+    c.eq(r['unreadable'], [False, True, False, False, False], '`unreadable()`: false before `ready` answered; true when the list is refused AND the station has no base; false when the list is read, and false when a base is there', what='unreadable')
+    c.eq(r['noMetaReady'], [False, None], 'a file without its provenance is refused', what='no-meta')
+    c.eq(r['parsed'], {'ok': True, 'count': 4, 'dropped': 2, 'name': 'Rennes b Saint-Jacques /b', 'second': 'Rennes', 'has': False, 'refused': ['shape', 'shape', 'rows']},
+         'the reader: one row per code (the first stays), a bad row dropped and counted, angle brackets removed, the wrong shapes refused with their reason', what='parsed')
+    c.eq(r['merged'], ['LFPG:base:base', 'LFRN:list:list'], 'merge: the base wins by code, the list adds only the codes the base does not have, no duplicate', what='merged')
+
+
+@case('K2287', "the shipped extract of aerodromes (frame/aerodb/airports_extract.json, made once by tools/build_airports_extract.py on the user's word of 21 Dec): the file is what the reader accepts (closed shape, provenance with the host of the tool, a date, a SHA-256, "
+      "the licence the tool writes), under 2 MiB, one row per code, every row valid again (code of four letters, country of two, position in range, kind AD or HP), no replacement character, no markup; and LICENSE.md credits it",
+      'K', static=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « Au-delà de 2 Mo, tu ne poses rien » and the reader's conditions)")
+def k2287(c):
+    import importlib
+    import json
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    T = importlib.import_module('build_airports_extract')
+    p = ROOT / 'frame' / 'aerodb' / 'airports_extract.json'
+    raw = p.read_bytes()
+    c.ok(len(raw) <= 2 * 1024 * 1024, len(raw), 'bytes at most: the file stays under 2 MiB', what='size')
+    d = json.loads(raw.decode('utf-8'))
+    c.eq(d.get('schema'), 1, 'schema 1', what='schema')
+    c.eq(d.get('fields'), ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], 'the closed list of fields, in this order', what='fields')
+    s = d.get('source') or {}
+    c.ok(s.get('hosts') and all(h in T.HOSTS for h in s['hosts']), s.get('hosts'), 'hosts written in the file are among the two hosts of the tool', what='hosts')
+    c.ok(re.fullmatch(r'\d{4}-\d{2}-\d{2}', s.get('read', '')) is not None and re.fullmatch(r'[0-9a-f]{64}', s.get('sha256', '')) is not None, [s.get('read'), s.get('sha256')], 'a date of the read and a SHA-256 of the file read', what='provenance')
+    c.eq(s.get('licence'), T.LICENCE, 'the licence the tool writes', what='licence')
+    rows = d.get('rows') or []
+    c.eq(s.get('counts', {}).get('kept'), len(rows), 'the count of kept aerodromes is the number of rows', what='kept')
+    codes = [r[0] for r in rows]
+    c.eq(len(set(codes)), len(codes), 'one row per code', what='unique')
+    bad = [r for r in rows if len(r) != 7 or not re.fullmatch(r'[A-Z]{4}', r[0]) or not re.fullmatch(r'[A-Z]{2}', r[3]) or r[6] not in ('AD', 'HP')
+           or not (isinstance(r[4], float) and isinstance(r[5], float) and abs(r[4]) <= 90 and abs(r[5]) <= 180)]
+    c.eq(bad[:3], [], 'every row valid: code of four letters, country of two, kind AD or HP, a position in range', what='rows')
+    dirty = [r[0] for r in rows if '\ufffd' in r[1] + r[2] or re.search(r'[<>\x00-\x1f]', r[1] + r[2])]
+    c.eq(dirty[:3], [], 'no replacement character, no markup, no control character in a name', what='text')
+    lic = (ROOT / 'LICENSE.md').read_text(encoding='utf-8')
+    c.ok('airports_extract.json' in lic and 'OurAirports' in lic, None, 'LICENSE.md credits the extract and its source', what='credit')

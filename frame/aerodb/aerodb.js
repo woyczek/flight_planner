@@ -18,6 +18,7 @@
   // Service : status(), state() (loading, ready, noaccess, offline, unpublished, idle : sans lire), refresh(), ready(q),
   //   on('change' | 'state', fn), airspaces(q), aerodromes(q), navaids(q), points(q), airways(q), vrp(q),
   //   obstacles(q), mora(lat, lon), magVar(lat, lon), moraCells(q), aar(), nat(), natState(), natEnsure({ force }), aarTracks(), natTracks(), vfrRoutes(oaci), vfrIndex(), procedures(oaci, q), procedure(id), runways(oaci), procedureStats(), procedureIndex(), coverage(oaci), coverageByState(), procedureFromOfp(ofp), rememberOfp(ofp), cities(q),
+  //   reference : { ready(), preview(code), unreadable() } (le terrain de référence : la liste d'aérodromes livrée et la base du poste, § 5 de la SPEC),
   //   find(texte, n), coords(ident), pelicandromes({ country, near, limit }) (SOG-0521 : data/pelicandromes/<pays>.json, nettoyé et gelé),
   //   hydrosurfaces() (SOG-0846 : data/hydro/basulm.json, les hydrosurfaces BASULM nettoyées par basulm.js, gelées),
   //   hospitalHeliports() (SOG-0844 : data/helistations/fr.json, la liste du SIA reliée à la base par heli.js),
@@ -525,7 +526,9 @@
     true, // l'appareil a-t-il de quoi lire la base (lanceur, dépôt réglé) ? Sans cela, « non réglé » et non « non publiée »
     // borne d'une lecture de la base (ms) : passé ce délai, la lecture rend « rien » (illisible, redemandée ensuite), jamais
     // une promesse sans fin (31 oct. 2026 : une part lue sous charge pouvait rester pendante, aléa D86 / D87)
-    readWait = 10e3
+    readWait = 10e3,
+    // la liste d'aérodromes livrée, déjà lue (bancs et cas : un airports_extract.json inventé) ; sans elle, `reference` la lit à côté d'aerodb.js
+    airports = null
   } = {}) {
     // SOG-0413 : l'âge au-delà duquel les routes NAT sont relues, même valides (la source ne porte que le message en cours)
     const NAT_MAX_AGE_MS = 3600000;
@@ -2923,6 +2926,26 @@
         });
         return packsP;
       },
+      /** Le terrain de référence (« Terrain habituel », V3 § 10.46) : de quel terrain parle-t-on, et de quel pays. Deux sources seulement, jamais un préfixe : la liste d'aérodromes
+       *  livrée (OurAirports, domaine public : frame/aerodb/airports_extract.json, lue par frame/aerodb/airports.js) et les terrains de la base de CE poste ; la base gagne par code.
+       *  `await reference.ready()` → { list: bool (la liste est lue), count, base: 'all' | 'partial' | 'none' (les codes de la base lus), meta (la provenance : hôtes, date, empreinte,
+       *  licence) | null } ; ne lève jamais ; à attendre avant `preview`.
+       *  `reference.preview(code)` → SYNCHRONE : null si le code n'est connu ni de la liste ni de la base (aucun pays n'est alors proposé) ou si `ready` n'a pas répondu ; sinon l'objet gelé
+       *  { icao, known: true, origin: 'base' | 'list', airport: { name, city, lat, lon, kind }, country: 'FR' | null, zone: 'fr' | null (la zone du catalogue ; null si le pays n'en a pas),
+       *  name: [fr, en, de, es] | null (le nom de la zone), already (la zone est publiée sur ce poste), can (le pays a une zone) }.
+       *  `reference.unreadable()` → SYNCHRONE : vrai quand `ready` a répondu et qu'il n'y a ni la liste livrée ni aucune base : le champ ne peut rien vérifier et le dit. */
+      reference: {
+        ready: async () => (await (refP ||= loadOwn('airports.js', 'AeroDBAirports').then(A => ref = A.reference({
+          url: new URL('airports_extract.json', HERE).href,
+          raw: airports,
+          published: async () => (await published()) || {},
+          rows: zoneRows,
+          num,
+          zones
+        })))).ready(),
+        preview: icao => ref ? ref.preview(icao) : null,
+        unreadable: () => ref ? ref.unreadable() : false
+      },
       /** Les pélicandromes d'un pays (SOG-0521) : `await aerodb.pelicandromes({ country?: 'fr', near?: { lat, lon, radius_nm? }, limit? })` →
        *  { ok: true, country, datum, note, total, count, sites: [{ name, icao, category, lat, lon, cap, status, country, distanceNm? }] } ; `cap` : l'orientation de l'accostage, un entier de 0 à 359, `null` quand il est inconnu (facultatif, SOG-0521) ; lat / lon sont les
        *  POSITIONS DE CHARGEMENT vérifiées à la main (la `note` du fichier le dit : à montrer partout où elles le sont, jamais pour la navigation réelle) ;
@@ -3662,6 +3685,9 @@
       return Array.isArray(list) && !(z.split && z.lite && !z.parts.has('aeroindex:list')) ? list : late();
     };
     listeners.add(ev => ev?.zone && suggestIdx?.arrived(ev.zone)); // une zone arrivée : son échec est oublié
+    let refP = null, // le terrain de référence (airports.js, `reference` plus bas) : chargé à la première question
+      ref = null; // et posé ici, pour que `preview` reste synchrone
+    listeners.add(ev => ev?.zone && ref?.stale()); // la base a changé : ses codes sont relus à la question suivante
     const readGroundAfter = k => groundLib().then(g => g.readGroundAfter(k), () => {}), // frame/aerodb/ground.js
       fraLocal = {
         p: null,
