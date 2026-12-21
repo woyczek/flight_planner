@@ -5433,13 +5433,16 @@ def k2266(c):
         '9,LFXF,small_airport,Pays absent,45.0,5.0,1,EU,,FR-ARA,X,no,LFXF,,',
         '10,LFXG,balloonport,Ballons,45.0,5.0,1,EU,FR,FR-ARA,X,no,LFXG,,',
         '11,LFXI,small_airport,\u00c9toile "guillemets",45.0,5.0,1,EU,FR,FR-ARA,X,no,LFXI,,',
+        '12,LFXJ,seaplane_base,Base Test,45.3,5.4,5,EU,FR,FR-ARA,Lac,no,LFXJ,,',
+        '13,LFXK,large_airport,Grand Test,45.4,5.5,50,EU,FR,FR-ARA,Ville,yes,LFXK,,',
     ]
     data = (head + '\n'.join(rows) + '\n').encode('utf-8')
     got, n = T.extract(data)
-    c.eq([r[0] for r in got], ['EGXX', 'LFXA', 'LFXH'], 'only the open aerodromes with an ICAO code of four letters, sorted; the duplicate is the first kept', what='codes')
-    c.eq(got[1], ['LFXA', 'Petit Terrain', 'Quelquepart', 'FR', 45.1, 5.2, 'AD'], 'the extract keeps code, name, city, country, position, kind and nothing else', what='row')
+    c.eq([r[0] for r in got], ['EGXX', 'LFXA', 'LFXH', 'LFXJ', 'LFXK'], 'only the open aerodromes with an ICAO code of four letters, sorted; the duplicate is the first kept', what='codes')
+    c.eq(got[1], ['LFXA', 'Petit Terrain', 'Quelquepart', 'FR', 45.1, 5.2, 'AD', 'S'], 'the extract keeps code, name, city, country, position, kind, the size of the source in one letter, and nothing else', what='row')
+    c.eq([r[7] for r in got], ['M', 'S', 'H', 'W', 'L'], 'the size of the source is one letter: L large, M medium, S small, W seaplane base, H heliport', what='sizes')
     c.eq(got[2][6], 'HP', 'a heliport is « HP »', what='heliport')
-    c.eq(n, {'read': 11, 'kept': 3, 'bad': 3, 'refused': 2, 'closed': 2, 'duplicate': 1}, 'the counts say what was dropped and why', what='counts')
+    c.eq(n, {'read': 13, 'kept': 5, 'bad': 3, 'refused': 2, 'closed': 2, 'duplicate': 1}, 'the counts say what was dropped and why', what='counts')
     import datetime
     b = T.body_of(got, data, n, ('davidmegginson.github.io',), datetime.date(2026, 12, 21))
     c.eq((b['source']['hosts'], b['source']['licence'], b['source']['read'], len(b['source']['sha256'])),
@@ -5456,7 +5459,7 @@ def k2266(c):
         open(src, 'wb').write(data)
         c.eq(T.main(['--from-file', src, '--out', out], today=datetime.date(2026, 12, 21)), 0, 'a file given by the author: no network, one extract written', what='main')
         w = json.load(open(out, encoding='utf-8'))
-        c.eq((w['schema'], len(w['rows']), w['fields']), (1, 3, ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind']), 'the extract written has its fields and its rows', what='written')
+        c.eq((w['schema'], len(w['rows']), w['fields']), (2, 5, ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size']), 'the extract written has its fields and its rows', what='written')
         c.eq(sorted(os.listdir(d)), ['a.csv', 'out.json'], 'one atomic write: no temporary file left', what='atomic')
         os.remove(out)
         c.eq(T.main([], today=None), 2, 'without the explicit argument: nothing runs', what='no arg')
@@ -5522,12 +5525,15 @@ def k2270(c):
         c.eq(json.load(open(out, encoding='utf-8'))['source']['hosts'], ['ourairports.com'], 'the provenance writes the host really read, not the first of the list', what='provenance')
         # (5) --out never replaces something that is not an extract of this schema
         other = os.path.join(d, 'other.json')
-        for name, content in (('other.json', '{"x": 1}'), ('text.txt', 'not json'), ('empty.json', ''), ('old.json', json.dumps({'schema': 2, 'fields': T.FIELDS, 'rows': []})), ('fields.json', json.dumps({'schema': 1, 'fields': ['a'], 'rows': []}))):
+        for name, content in (('other.json', '{"x": 1}'), ('text.txt', 'not json'), ('empty.json', ''), ('future.json', json.dumps({'schema': 3, 'fields': T.FIELDS, 'rows': []})), ('fields.json', json.dumps({'schema': 1, 'fields': ['a'], 'rows': []}))):
             path = os.path.join(d, name)
             open(path, 'w', encoding='utf-8').write(content)
             rc = T.main(['--oui-je-lance', '--out', path], opener=Site(), today=datetime.date(2026, 12, 21))
             c.eq((rc, open(path, encoding='utf-8').read()), (2, content), f'`--out` refuses to replace {name}: it is not an extract of this schema', what=name)
         c.eq(T.main(['--oui-je-lance', '--out', out], opener=Site(), today=datetime.date(2026, 12, 22)), 0, 'an extract of this schema is replaced (a new run)', what='replace')
+        older = os.path.join(d, 'older.json')
+        open(older, 'w', encoding='utf-8').write(json.dumps({'schema': 1, 'fields': ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], 'rows': []}))
+        c.eq((T.main(['--oui-je-lance', '--out', older], opener=Site(), today=datetime.date(2026, 12, 22)), json.load(open(older, encoding='utf-8'))['schema']), (0, 2), 'the extract of the first schema (no size) is replaced by this one, once', what='older')
         c.eq(T.main(['--oui-je-lance', '--out', d], opener=Site()), 2, 'a folder is never replaced', what='folder')
         c.eq(sorted(f for f in os.listdir(d) if f.endswith('.tmp')), [], 'no temporary file is left behind a refusal', what='tmp')
 
@@ -35468,9 +35474,9 @@ def k2286(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async () => {
       const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 9, kept: 5 } };
-      const rows = [['LFRN', 'Rennes <b>Saint-Jacques</b>', 'Rennes', 'FR', 48.07, -1.73, 'AD'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD'], ['LFRN', 'second row of the same code', '', 'FR', 1, 1, 'AD'],
-        ['ZZZZ', 'Bad position', '', 'FR', 99, 1, 'AD'], ['SCRB', 'Rothera', 'Rothera', 'AQ', -67.5, -68.1, 'AD'], ['EBBR', 'Brussels', 'Brussels', 'BE', 50.9, 4.48, 'AD']];
-      const raw = { schema: 1, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], rows };
+      const rows = [['LFRN', 'Rennes <b>Saint-Jacques</b>', 'Rennes', 'FR', 48.07, -1.73, 'AD', 'M'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD', 'M'], ['LFRN', 'second row of the same code', '', 'FR', 1, 1, 'AD', 'M'],
+        ['ZZZZ', 'Bad position', '', 'FR', 99, 1, 'AD', 'M'], ['SCRB', 'Rothera', 'Rothera', 'AQ', -67.5, -68.1, 'AD', 'M'], ['EBBR', 'Brussels', 'Brussels', 'BE', 50.9, 4.48, 'AD', 'M']];
+      const raw = { schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
       const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
       const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
         : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
@@ -35481,8 +35487,8 @@ def k2286(c):
       const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200], ['LFZZ', 'ONLY\\u202e IN <b>THE</b> BASE', 45, 3, 100, 0, 0, 1000]]),
         'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
       const held = mk(files, raw), heldReady = await held.reference.ready();
-      const bad = mk({}, { ...raw, schema: 2 }), noMeta = mk({}, { ...raw, source: null }), unrBefore = bad.reference.unreadable(), badReady = await bad.reference.ready(), noMetaReady = await noMeta.reference.ready();
-      const badHeld = mk(files, { ...raw, schema: 2 }); await badHeld.reference.ready();
+      const bad = mk({}, { ...raw, schema: 3 }), noMeta = mk({}, { ...raw, source: null }), unrBefore = bad.reference.unreadable(), badReady = await bad.reference.ready(), noMetaReady = await noMeta.reference.ready();
+      const badHeld = mk(files, { ...raw, schema: 3 }); await badHeld.reference.ready();
       const A = window.AeroDBAirports, evil = A.reference({ raw, url: '', zones: window.AERODB_ZONES, num: v => typeof v === 'number', published: async () => ({ zones: JSON.parse('{"__proto__": {}}') }),
         rows: async () => [{ icao: 'ZZAA', name: 'x', lat: 1, lon: 1 }] });
       await evil.ready();
@@ -35493,7 +35499,7 @@ def k2286(c):
         aq: pv(bare.reference.preview('SCRB')), be: pv(bare.reference.preview('EBBR')),
         held: { ready: { list: heldReady.list, base: heldReady.base }, lfpg: pv(held.reference.preview('LFPG')), lfzz: pv(held.reference.preview('LFZZ')), lfrn: pv(held.reference.preview('LFRN')), be: pv(held.reference.preview('EBBR')) },
         badReady: [badReady.list, badReady.count, bad.reference.preview('LFRN')], unreadable: [unrBefore, bad.reference.unreadable(), bare.reference.unreadable(), held.reference.unreadable(), badHeld.reference.unreadable()], noMetaReady: [noMetaReady.list, noMeta.reference.preview('LFRN')],
-        parsed: { ok: parsed.ok, count: parsed.count, dropped: parsed.dropped, name: parsed.get('LFRN').name, second: parsed.get('LFRN').city, has: parsed.has('ZZZZ'), refused: [A.parse(null).reason, A.parse({ ...raw, fields: ['icao'] }).reason, A.parse({ ...raw, rows: 'x' }).reason] },
+        parsed: { ok: parsed.ok, count: parsed.count, dropped: parsed.dropped, name: parsed.get('LFRN').name, second: parsed.get('LFRN').city, has: parsed.has('ZZZZ'), sizes: A.parse({ ...raw, rows: [['LFXM', 'x', '', 'FR', 1, 1, 'AD', 'X'], ['LFXN', 'y', '', 'FR', 1, 1, 'HP', 'M'], ['LFXP', 'z', '', 'FR', 1, 1, 'AD', 'H'], ['LFXQ', 'w', '', 'FR', 1, 1, 'AD', 'L'], ['LFXR', 'v', '', 'FR', 1, 1, 'HP', 'H']] }).count, refused: [A.parse(null).reason, A.parse({ ...raw, fields: ['icao'] }).reason, A.parse({ ...raw, rows: 'x' }).reason] },
         proto: [e.zone, e.can, e.name], merged: merged.map(x => `${x.icao}:${x.name}:${x.origin}`) };
     }""")
     c.eq(r['before'], None, 'before `ready` the preview answers null (it reads what `ready` has posed)', what='before')
@@ -35514,8 +35520,8 @@ def k2286(c):
     c.eq(r['badReady'], [False, 0, None], 'a file of the wrong schema is refused: no list, no preview', what='bad')
     c.eq(r['unreadable'], [False, True, False, False, False], '`unreadable()`: false before `ready` answered; true when the list is refused AND the station has no base; false when the list is read, and false when a base is there', what='unreadable')
     c.eq(r['noMetaReady'], [False, None], 'a file without its provenance is refused', what='no-meta')
-    c.eq(r['parsed'], {'ok': True, 'count': 4, 'dropped': 2, 'name': 'Rennes b Saint-Jacques /b', 'second': 'Rennes', 'has': False, 'refused': ['shape', 'shape', 'rows']},
-         'the reader: one row per code (the first stays), a bad row dropped and counted, angle brackets removed, the wrong shapes refused with their reason', what='parsed')
+    c.eq(r['parsed'], {'ok': True, 'count': 4, 'dropped': 2, 'name': 'Rennes b Saint-Jacques /b', 'second': 'Rennes', 'has': False, 'sizes': 2, 'refused': ['shape', 'shape', 'rows']},
+         'the reader: one row per code (the first stays), a bad row dropped and counted, angle brackets removed, the wrong shapes refused with their reason, a size that is not one of the five letters or that does not go with the kind (a heliport is H, only a heliport is H) drops its row', what='parsed')
     c.eq(r['proto'], [None, False, None], 'a zone of the manifest named `__proto__` is no zone of the catalogue (an own-key test, not a lookup): zone null, `can: false`', what='proto')
     c.eq(r['merged'], ['LFPG:base:base', 'LFRN:list:list'], 'merge: the base wins by code, the list adds only the codes the base does not have, no duplicate', what='merged')
 
@@ -35535,8 +35541,8 @@ def k2287(c):
     raw = p.read_bytes()
     c.ok(len(raw) <= 2 * 1024 * 1024, len(raw), 'bytes at most: the file stays under 2 MiB', what='size')
     d = json.loads(raw.decode('utf-8'))
-    c.eq(d.get('schema'), 1, 'schema 1', what='schema')
-    c.eq(d.get('fields'), ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], 'the closed list of fields, in this order', what='fields')
+    c.eq(d.get('schema'), 2, 'schema 2', what='schema')
+    c.eq(d.get('fields'), ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], 'the closed list of fields, in this order', what='fields')
     s = d.get('source') or {}
     c.ok(s.get('hosts') and all(h in T.HOSTS for h in s['hosts']), s.get('hosts'), 'hosts written in the file are among the two hosts of the tool', what='hosts')
     c.ok(re.fullmatch(r'\d{4}-\d{2}-\d{2}', s.get('read', '')) is not None and re.fullmatch(r'[0-9a-f]{64}', s.get('sha256', '')) is not None, [s.get('read'), s.get('sha256')], 'a date of the read and a SHA-256 of the file read', what='provenance')
@@ -35545,7 +35551,7 @@ def k2287(c):
     c.eq(s.get('counts', {}).get('kept'), len(rows), 'the count of kept aerodromes is the number of rows', what='kept')
     codes = [r[0] for r in rows]
     c.eq(len(set(codes)), len(codes), 'one row per code', what='unique')
-    bad = [r for r in rows if len(r) != 7 or not re.fullmatch(r'[A-Z]{4}', r[0]) or not re.fullmatch(r'[A-Z]{2}', r[3]) or r[6] not in ('AD', 'HP')
+    bad = [r for r in rows if len(r) != 8 or not re.fullmatch(r'[A-Z]{4}', r[0]) or not re.fullmatch(r'[A-Z]{2}', r[3]) or r[6] not in ('AD', 'HP') or r[7] not in ('L', 'M', 'S', 'W', 'H') or (r[6] == 'HP') != (r[7] == 'H')
            or not (isinstance(r[4], float) and isinstance(r[5], float) and abs(r[4]) <= 90 and abs(r[5]) <= 180)]
     c.eq(bad[:3], [], 'every row valid: code of four letters, country of two, kind AD or HP, a position in range', what='rows')
     dirty = [r[0] for r in rows if '\ufffd' in r[1] + r[2] or re.search(r'[<>\x00-\x1f]', r[1] + r[2])]
@@ -35564,10 +35570,10 @@ def k2288(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async () => {
       const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
-      const many = Array.from({ length: 12 }, (_, i) => ['LFZ' + String.fromCharCode(65 + i), 'Plain of Renneville ' + (i + 1), 'Renneville', 'FR', 48 + i / 100, -1.7, 'AD']);
-      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD'], ['LFXD', 'Test Field', 'Stockholm', 'SE', 59.3, 18.0, 'AD'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD'],
-        ['LFXH', 'Heliport Rennet', 'Rennet', 'FR', 48.2, -1.6, 'HP'], ['LFXE', 'Field of Rennet', 'Rennet', 'FR', 48.3, -1.5, 'AD']];
-      const mkRaw = rs => ({ schema: 1, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], rows: rs });
+      const many = Array.from({ length: 12 }, (_, i) => ['LFZ' + String.fromCharCode(65 + i), 'Plain of Renneville ' + (i + 1), 'Renneville', 'FR', 48 + i / 100, -1.7, 'AD', i === 11 ? 'L' : 'S']);
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['LFXD', 'Test Field', 'Stockholm', 'SE', 59.3, 18.0, 'AD', 'S'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD', 'S'],
+        ['LFXH', 'Heliport Rennet', 'Rennet', 'FR', 48.2, -1.6, 'HP', 'H'], ['LFXE', 'Field of Rennet', 'Rennet', 'FR', 48.3, -1.5, 'AD', 'S']];
+      const mkRaw = rs => ({ schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows: rs });
       const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
       const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
         : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
@@ -35579,9 +35585,9 @@ def k2288(c):
       const held = mk(files, mkRaw(rows));
       return { renn: show(await bare.suggest('renn', { n: 3 })), code: show(await bare.suggest('lfxc')), city: show(await bare.suggest('stockh')), cap: (await bare.suggest('renneville')).length,
         capAll: (await bare.suggest('renneville', { n: 50 })).length, held: show(await held.suggest('lfpg')), heldName: (await held.suggest('lfpg'))[0]?.name, rennet: show(await bare.suggest('rennet')),
-        none: show(await bare.suggest('zzqx')), refused: show(await mk({}, { ...mkRaw(rows), schema: 2 }).suggest('renn')), item: await bare.suggest('lfxd') };
+        none: show(await bare.suggest('zzqx')), refused: show(await mk({}, { ...mkRaw(rows), schema: 3 }).suggest('renn')), item: await bare.suggest('lfxd') };
     }""")
-    c.eq(r['renn']['codes'], ['LFXC', 'LFXE', 'LFZA'], '« renn » with n = 3: the name that STARTS with it first, then the names with a word that does (aerodromes by name), no more than asked', what='renn')
+    c.eq(r['renn']['codes'], ['LFZL', 'LFXC', 'LFXE'], '« renn » with n = 3: the size of the source decides, whatever the place of the text (the large aerodrome, then the medium one, then the small ones by name), no more than asked', what='renn')
     c.eq(r['renn']['state'], 'empty', 'the station has no base: the state still says so (the loupe and the field tell the pilot the base is missing)', what='state')
     c.eq((r['code']['codes'], r['code']['origin']), (['LFXC'], ['list']), 'the code of an aerodrome of the list finds it, tagged as coming from the list', what='code')
     c.eq(r['city']['codes'], ['LFXD'], 'the CITY is searched too: « stockh » finds the aerodrome whose city is Stockholm', what='city')

@@ -8,11 +8,14 @@
   // The file is read as untrusted data (a data file may be replaced, and the pilot's station can serve its own): the shape is closed, every row is checked
   // again, a bad row is dropped and counted, never repaired.
   if (window.AeroDBAirports) return;
-  const FIELDS = ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'],
+  const FIELDS = ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'],
     MAX_ROWS = 40000, // the extract holds about 22 000 aerodromes: a file far above is not this file
     ICAO = /^[A-Z]{4}$/,
     COUNTRY = /^[A-Z]{2}$/,
     KINDS = new Set(['AD', 'HP']),
+    SIZES = new Set(['L', 'M', 'S', 'W',
+      'H'
+    ]), // the size of the source in one letter: large, medium, small, seaplane base, heliport (`H` goes with kind `HP` and only with it)
     DAY = /^\d{4}-\d{2}-\d{2}$/,
     HEX = /^[0-9a-f]{64}$/,
     HOST = /^[a-z0-9.-]{3,80}$/;
@@ -48,8 +51,9 @@
   /** One row of the file → its record, or null when the row is not valid (code, country, position and kind are checked again here). */
   function rowOf(r) {
     if (!Array.isArray(r) || r.length !== FIELDS.length) return null;
-    const [icao, name, city, country, lat, lon, kind] = r;
-    if (typeof icao !== 'string' || !ICAO.test(icao) || typeof country !== 'string' || !COUNTRY.test(country) || !KINDS.has(kind))
+    const [icao, name, city, country, lat, lon, kind, size] = r;
+    if (typeof icao !== 'string' || !ICAO.test(icao) || typeof country !== 'string' || !COUNTRY.test(country) || !KINDS.has(kind) || !
+      SIZES.has(size) || (kind === 'HP') !== (size === 'H'))
       return null;
     if (typeof lat !== 'number' || typeof lon !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
     return Object.freeze({
@@ -59,13 +63,14 @@
       country,
       lat,
       lon,
-      kind
+      kind,
+      size
     });
   }
 
   /** The file as it was read → the aerodromes by code. The first row of a code stays (a repeated code is dropped: no duplicate, ever). */
   function parse(raw) {
-    if (!raw || typeof raw !== 'object' || raw.schema !== 1 || !Array.isArray(raw.fields) || raw.fields.join() !== FIELDS.join()) return {
+    if (!raw || typeof raw !== 'object' || raw.schema !== 2 || !Array.isArray(raw.fields) || raw.fields.join() !== FIELDS.join()) return {
       ok: false,
       reason: 'shape'
     };

@@ -5,8 +5,8 @@ it and never contacts its two hosts. Only its RESULT, a data file of the reposit
 
 What it does, decided by the user and the ergonomist on 21 December 2026 (« oui pour la liste d'aérodromes livrée ») and written by the ergonomist as a host
 decision: the open data of OurAirports (public domain, an UNOFFICIAL source) is read ONCE by the author, who runs the tool or says to run it, and reduced to
-the aerodromes that are OPEN and have an ICAO code of four letters, small aerodromes and heliports included: code, name, city, country, position, kind. Nothing
-else of the source file is kept.
+the aerodromes that are OPEN and have an ICAO code of four letters, small aerodromes and heliports included: code, name, city, country, position, kind, and the size of the source in ONE letter (L large, M medium, S small, W seaplane
+base, H heliport: the search ranks the large ones first, ergonomist, 21 Dec 2026). Nothing else of the source file is kept.
 
 Network (Sécurisation, 21 Dec 2026): https only; a CLOSED list of exactly two hosts written below; a redirection is followed only to one of the two, in https, three
 hops at most; the honest User-Agent of the launcher (outbound.UA); one request at a time; no way round a refusal: a 403 or a 429 STOPS and says so with a fixed sentence.
@@ -53,14 +53,16 @@ MAX_ROWS = 200000
 MAX_FIELD = 400
 MAX_HOPS = 3
 TIMEOUT = 60
-SCHEMA = 1
+SCHEMA = 2      # 1: without the size (the extract of the first run, still replaced by this tool); 2: the size, one letter
+OLD_SCHEMA, OLD_FIELDS = 1, ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind']
 LICENCE = 'public domain, unofficial source'
 KINDS = {'large_airport': 'AD', 'medium_airport': 'AD', 'small_airport': 'AD', 'seaplane_base': 'AD', 'heliport': 'HP'}      # closed: closed, balloonport and others are left out
+SIZES = {'large_airport': 'L', 'medium_airport': 'M', 'small_airport': 'S', 'seaplane_base': 'W', 'heliport': 'H'}      # the size of the source in one letter, the same closed list as KINDS
 ICAO = re.compile(r'[A-Z]{4}\Z')
 COUNTRY = re.compile(r'[A-Z]{2}\Z')
 BAD = re.compile(r'[<>"`\\\x00-\x1f\x7f]')      # what a page could take for markup, and the control characters: the row is refused, not repaired
 NAME_MAX, CITY_MAX = 80, 60
-FIELDS = ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind']
+FIELDS = OLD_FIELDS + ['size']
 READ = ('type', 'gps_code', 'ident', 'latitude_deg', 'longitude_deg', 'iso_country', 'name', 'municipality')      # the only columns that are read: only they are bounded (an unread one, `keywords`, may be long)
 INVISIBLE = ('Cc', 'Cf', 'Co', 'Cs')      # control, format (U+202E, U+200B, U+FEFF...), private use, surrogate: never kept in a name or a city
 REFUSED = 'refused by the site of OurAirports'      # the fixed sentence of a 403 / 429: nothing of the answer is said
@@ -136,7 +138,7 @@ def number(v, lo, hi):
 
 
 def extract(data):
-    """`(rows, counts)` from the bytes of the file: rows sorted by code, one per ICAO code (the first kept), [code, name, city, country, lat, lon, kind]; counts says
+    """`(rows, counts)` from the bytes of the file: rows sorted by code, one per ICAO code (the first kept), [code, name, city, country, lat, lon, kind, size]; counts says
     what was read, kept and dropped (bad row, refused text, closed kind, duplicate). Raises Stop on a bound (lines, field length)."""
     text = io.TextIOWrapper(io.BytesIO(data), encoding='utf-8-sig', errors='replace', newline='')
     out, seen = {}, set()
@@ -176,7 +178,7 @@ def _rows(reader, out, seen, n):
             n['duplicate'] += 1
             continue
         seen.add(code)
-        out[code] = [code, name, city, country, round(lat, 5), round(lon, 5), kind]
+        out[code] = [code, name, city, country, round(lat, 5), round(lon, 5), kind, SIZES[row.get('type')]]
         n['kept'] += 1
     return [out[k] for k in sorted(out)], n
 
@@ -214,7 +216,7 @@ def is_extract(path):
         doc = json.loads(raw.decode('utf-8')) if len(raw) <= MAX_BYTES else None
     except (OSError, ValueError):
         return False
-    return isinstance(doc, dict) and doc.get('schema') == SCHEMA and doc.get('fields') == FIELDS and isinstance(doc.get('rows'), list)
+    return isinstance(doc, dict) and (doc.get('schema'), doc.get('fields')) in ((SCHEMA, FIELDS), (OLD_SCHEMA, OLD_FIELDS)) and isinstance(doc.get('rows'), list)
 
 
 def main(argv, opener=None, today=None):

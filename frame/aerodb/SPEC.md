@@ -302,7 +302,7 @@ Which aerodrome is meant by a code, and of which country: two sources only, neve
 
 | Source | What it is | Reader |
 |---|---|---|
-| the list shipped with the suite | `frame/aerodb/airports_extract.json`, made ONCE by `tools/build_airports_extract.py` from OurAirports (public domain, unofficial source): code of four letters, name, city, country (ISO), position, kind (`AD` or `HP`); the provenance (host, date of the read, SHA-256 of the file read, licence) is written in the file | `frame/aerodb/airports.js` (`AeroDBAirports.parse`, `merge`) |
+| the list shipped with the suite | `frame/aerodb/airports_extract.json`, made ONCE by `tools/build_airports_extract.py` from OurAirports (public domain, unofficial source): code of four letters, name, city, country (ISO), position, kind (`AD` or `HP`), the size of the source in one letter (`L` large, `M` medium, `S` small, `W` seaplane base, `H` heliport; `schema: 2`); the provenance (host, date of the read, SHA-256 of the file read, licence) is written in the file | `frame/aerodb/airports.js` (`AeroDBAirports.parse`, `merge`) |
 | the base of THIS station | the aerodromes of the zones published here | `zoneRows` (the same light index as `suggest`) |
 
 - `await AeroDB.reference.ready()` → `{ list, count, base: 'all' | 'partial' | 'none', meta }`: reads the list once (a file refused or absent: `list: false`, asked again next time) and the codes of the base (reread when a zone changes). It never throws.

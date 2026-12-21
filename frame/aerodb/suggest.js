@@ -33,6 +33,7 @@
       new Map(), // id → { at, late } : la zone n'a pas été lue la dernière fois (late : en retard, sa lecture continue ; sinon en échec)
       busy = new Map(), // id → la promesse de la lecture en cours
       queue = [];
+    const SIZE = 'LMSWH'; // la taille d'origine d'un terrain de la liste, du plus grand au plus petit (hydrobase, puis hélistation)
     let workers = 0,
       listP = null; // la liste d'aérodromes livrée, indexée une fois (airports.js) ; null tant qu'elle n'est pas lue
 
@@ -50,7 +51,8 @@
         lat: a.lat,
         lon: a.lon,
         country: a.country,
-        type: a.kind
+        type: a.kind,
+        sz: SIZE.indexOf(a.size)
       }));
     }, () => {
       listP = null;
@@ -195,12 +197,18 @@
           hardLen: 0,
           type: a.type,
           origin: 'list',
+          sz: a.sz,
           rank
         });
       }
-      const list = out.sort((a, b) => a.rank - b.rank || (a.type === 'AD' ? 0 : 1) - (b.type === 'AD' ? 0 : 1) || b.hardLen - a
+      // l'ordre : le code exact, le code qui commence par le texte ; puis, pour les terrains de la liste, la place du texte (nom, mot, contenu) ne compte plus : la taille d'origine (grand, moyen, petit, hydrobase), puis le nom ;
+      // un terrain de la base garde son rang et sa piste la plus longue
+      const key = a => a.origin === 'list' && a.rank >= 3 ? 3 : a.rank,
+        list = out.sort((a, b) => key(a) - key(b) || (a.type === 'AD' ? 0 : 1) - (b.type === 'AD' ? 0 : 1) || (a.origin === 'list' &&
+            b.origin === 'list' ? a.sz - b.sz : 0) || b.hardLen - a
           .hardLen || a.name.localeCompare(b.name))
         .slice(0, Math.max(1, Math.min(50, n)));
+      for (const x of list) delete x.sz; // la taille ne sert qu'à l'ordre : la proposition garde ses clés
       const t = now(),
         missing = ids.filter(id => !entries.has(id));
       list.state = !ids.length ? 'empty' : ids.some(id => busy.has(id)) || missing.some(id => held.get(id)?.late && t - held.get(id)
