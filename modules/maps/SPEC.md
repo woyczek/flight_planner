@@ -1790,7 +1790,9 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
 - **By zoom, and the painting order** (the ergonomist, 20 Dec 2026, C and D; cases K2223 to K2225). C: the circuits, their heads, the hand arrows and the labels of
   the tracks are drawn only from the zoom where the runway numbers are (`S.runwayZoom`, the existing threshold, the real zoom of the view: `state.js` `vfrNear`); below
   it the itineraries and the departure stay as thin strokes, without head nor label, with the reporting points and their links; below the threshold of the
-  reporting points (the profile's `vrp`, the effective zoom: `vfrVrpZoom`) no VFR element of the aerodrome is drawn. The zooms are those of the drawing (`S.vfrZoom`,
+  reporting points (the profile's `vrp`, the effective zoom: `vfrVrpZoom`) no VFR element of the aerodrome is drawn — in the GENERAL display: the aerodrome the
+  pilot pinned or hovers keeps there what it showed before C, its reporting points, their links and its itineraries in thin lines, under the box « Points de
+  report VFR » (the ergonomist, 21 Dec 2026, on D27; case K2229); never its circuits, heads, hand arrows nor labels. The zooms are those of the drawing (`S.vfrZoom`,
   set by `draw.js`); outside a drawing of the Map, drawn. The tag « VFR, à vérifier » / « VFR, relu » is placed only when a VFR element of THIS aerodrome is DRAWN in
   the view — a stroke, a hand arrow or a reporting point (`vfr.js` `vfrInView`). D: the lines of the tracks are painted under the aerodromes, the runways, the
   beacons and the route (`render.js` layer `under`, `drawVfr(…, 'strokes')`); their heads, the hand arrows and the reporting points after the route (`signs`,

@@ -20836,13 +20836,38 @@ def k2223(c):
         return
     _bench_dense(c)
     c.js(_MAP_PASS)
-    near, mid, far = (c.js(_K2223_AT, z) for z in (12, 10.5, 8.5))
+    near, mid = (c.js(_K2223_AT, z) for z in (12, 10.5))
+    # the general display under the threshold of the reporting points: LFXA neither pinned nor hovered (the pinned one keeps its points: K2229)
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); window.__mp.S.vfrPreview = null; return true }")
+    far = c.js(_K2223_AT, 8.5)
     c.ok(near['circuit'] and near['labels'] > 0 and near['heads'] > 0 and near['tag'], str(near), 'zoom 12: the circuits, their labels, their heads and '
          'the tag', what='near')
     c.eq(mid, {'circuit': False, 'itinerary': True, 'labels': 0, 'heads': 0, 'vrp': 3, 'tag': True}, 'zoom 10.5 (under the runway numbers): no circuit, no '
          'label, no head nor hand arrow; the itineraries thin, the three reporting points, the tag', what='under the runways')
     c.eq(far, {'circuit': False, 'itinerary': False, 'labels': 0, 'heads': 0, 'vrp': 0, 'tag': False}, 'zoom 8.5 (under the reporting points): nothing of '
          'the VFR layer, and no tag', what='under the reporting points')
+    c.check_errors()
+
+
+@case('K2229', 'C made precise (the ergonomist, 21 Dec 2026, on D27): the threshold of the reporting points rules the GENERAL display; an aerodrome the pilot '
+      'pinned keeps under it what it showed before C — its reporting points, their links and its itineraries in thin lines, and the tag — never its circuits, heads, '
+      'hand arrows nor labels (those stay under the threshold of the runway numbers, pinned or not); not pinned, nothing of the VFR', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « un terrain que le pilote a épinglé, ou qu’il survole, garde sous ce seuil ce qu’il montrait avant C : ses points de '
+           'report, et avec eux leurs liens et ses itinéraires en traits fins … Un cas rouge en plus, court : même vue sous le seuil, terrain épinglé → ses points '
+           'et leurs liens, aucun tour ; terrain non épinglé → rien de VFR ». Invented aerodrome')
+def k2229(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    pinned = c.js(_K2223_AT, 8.5)
+    c.eq(pinned, {'circuit': False, 'itinerary': True, 'labels': 0, 'heads': 0, 'vrp': 3, 'tag': True}, 'zoom 8.5, LFXA pinned: its three reporting points, '
+         'the links and itineraries thin, the tag; no circuit, no label, no head (red before: nothing drawn)', what='pinned')
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); window.__mp.S.vfrPreview = null; return true }")
+    loose = c.js(_K2223_AT, 8.5)
+    c.eq(loose, {'circuit': False, 'itinerary': False, 'labels': 0, 'heads': 0, 'vrp': 0, 'tag': False}, 'zoom 8.5, LFXA not pinned: nothing of the VFR',
+         what='not pinned')
     c.check_errors()
 
 

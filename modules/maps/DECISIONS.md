@@ -4265,6 +4265,10 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
   `signs` (the heads, hand arrows and reporting points, after the route); the texts of the layers under the route keep the place the pass gave them and are painted
   in a layer `texts` after `signs` (render.js `held`, `late`): a text is never crossed by a stroke, the name of LFBO no longer cut by the route. Rejected: one more
   pass of the placer for the texts (the cost of a second pass per frame, and two decisions for one label).
+- C made precise (21 Dec, on D27, red on the train in 390: LFQN pinned, its card listing five points, the map none — the effective zoom of the view, about 8.1,
+  under the threshold of the reporting points): the threshold rules the general display; the aerodrome pinned or hovered keeps its reporting points, links and
+  thin itineraries, as before C. Her C had been written without reading that the pinned aerodrome showed its points at every zoom; removing it in silence broke
+  two of her rules (what is shown never vanishes without a reason said; a card and a map that contradict each other read as a fault). Case K2229.
 - Accepted deviation (the ergonomist, 21 Dec): the route stays over the runway band; the runway numbers and the labels of the tracks still paint last.
 - The runway number: with no place off the strokes, its black box is painted over the stroke (her « la coupe » is worth it), instead of being silent (K2116 rule
   narrowed: the places off the strokes first).

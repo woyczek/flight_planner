@@ -685,8 +685,9 @@ export function drawVfr(ctx, toC, part = 'all') {
     }
   }
 }
-/** The reporting points of the compilation: their box (« Points de report VFR ») and, C (the ergonomist, 20 Dec 2026), their zoom. */
-const vrpDrawn = () => vrpOn() && vfrVrpZoom();
+/** The reporting points of the compilation of an aerodrome: their box (« Points de report VFR ») and, C (the ergonomist, 20 Dec 2026), their zoom — but for
+ *  the aerodrome pinned or hovered (state.js vfrVrpZoom, 21 Dec 2026). */
+const vrpDrawn = icao => vrpOn() && vfrVrpZoom(icao);
 
 /** The sequence lines of an aerodrome as drawVfrAds paints them: [{ r, read, runs }], `runs` in { lat, lon }. The reference point of the aerodrome (its code,
  *  « AD ») is never linked: a missing integration is not replaced by a line to its centre. None when the author reviewed its itineraries (the reviewed wins:
@@ -694,7 +695,7 @@ const vrpDrawn = () => vrpOn() && vfrVrpZoom();
  *  on the chart (SOG-0957, 18 Dec 2026: never two drawings of one link, never none; a found circuit or departure does not replace a link). */
 function seqLines(icao) {
   const v = vfrOf(icao);
-  if (!v || !vrpDrawn() || tracesOf(icao).some(t => t.kind === 'report_route')) return [];
+  if (!v || !vrpDrawn(icao) || tracesOf(icao).some(t => t.kind === 'report_route')) return [];
 
   const at = new Map(v.points.filter(p => p.role !== 'aerodrome_reference_point' && p.code !== 'AD').map(p => [p.code, p])),
     foundDrawn = !tracesOf(icao).length && foundOf(icao).some(t => t.nature !== 'circuit' && t.phase !== 'departure'),
@@ -741,7 +742,7 @@ function vfrInView(toC, icao, W, H) {
     cross = (a, b) => inside(a) || inside(b) || segHits(a, b, box, 0);
   if (traceStrokes(toC, icao).some(s => cross(s.a, s.b))) return true;
   if (handArrows(icao, toC).some(a => inside(a.s) || inside(a.e))) return true;
-  if (vrpDrawn() && reportPoints(icao).some(p => inside(toC(p.lat, p.lon)))) return true;
+  if (vrpDrawn(icao) && reportPoints(icao).some(p => inside(toC(p.lat, p.lon)))) return true;
   return seqLines(icao).some(({
     runs
   }) => runs.some(run => run.map(p => toC(p.lat, p.lon)).some((q, i, a) => i > 0 && cross(a[i - 1], q))));
@@ -787,7 +788,7 @@ function drawVfrAds(ctx, toC, ads, part) {
         });
       }
       // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences, par le peintre des tracés (son style de sommet)
-      for (const p of lines && vrpDrawn() ? v.points.filter(p => p.role === 'intermediate_waypoint') : []) {
+      for (const p of lines && vrpDrawn(icao) ? v.points.filter(p => p.role === 'intermediate_waypoint') : []) {
         const q = toC(+p.lat, +p.lon);
         paintVertex(ctx, q.x, q.y, null, {
           theme
@@ -801,7 +802,7 @@ function drawVfrAds(ctx, toC, ads, part) {
     ); // SOG-0958 : le test ici, le peintre n'en a plus (Cartes l'appelle avec ses pistes) ; la règle des points de report (l'ergonome, 20 déc. 2026) ; SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), à l'encre de sa famille (SOG-0957)
     ctx.font = '700 11px Arial,sans-serif';
     ctx.textBaseline = 'middle';
-    for (const p of vrpDrawn() ? pts : []) {
+    for (const p of vrpDrawn(icao) ? pts : []) {
       const q = toC(p.lat, p.lon),
         col = MapsRender.vrpColor(p.id),
         name = p.code; // sur la carte, le code court seul (lisibilité) ; le nom long est dans l'infobulle et dans le bloc de données
