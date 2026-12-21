@@ -486,7 +486,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
   `class="f-fixed"` on `<html>`: no page scroll (`html, body { height: 100%; overflow: hidden }`, the body `100dvh`), the
   header stays at the top, the view takes the grid row between the header and the bar (phone) or the bottom of the window
   (screen), without padding; the module's root `section.f-module` is `height: 100%; min-height: 0; display: flex;
-  flex-direction: column`. A fixed module gets neither the folded help panel nor the welcome card (no room; the "?" of the
+  flex-direction: column`. A fixed module gets no folded help panel (no room; the "?" of the
   header opens its chapter, on a phone as on a screen). A frame screen opened over it (Settings, help,
   conflicts) scrolls as a page. Without `fixed`, nothing changes. **Nothing sits between the header and the module**: no
   sub-tabs row, no padding, no margin (the module's top is `--f-head-h`, measured at 57 px in `maps` and `atmosphere`, 390 and
@@ -539,7 +539,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
   - **The "How to use" card has a ✕** (44 px, "Hide" ×4); dismissed, it stays hidden on the device, per module
     (`device/help.json`, `hidden: { <id>: true }`, cache policy), and comes back from the module's chapter in the help
     ("Show the first steps again", under the chapter title, shown only for a dismissed module; it clears the flag, unfolds the
-    card and returns to the module). The "Première fois ?" card keeps its own ✕ and its own state (`welcomed`).
+    card and returns to the module). (The "Première fois ?" welcome card is gone since 21 Dec 2026: the first start is the tutorial, frame/help/SPEC.md § 6a.)
   - **The "?" lands on the right paragraph.** `ctx.helpAnchor` (`frame/INTEGRATION.md` § 2) gives the anchor of the current
     screen or step; the address is `#help?m=<module>&a=<anchor>` (a link of the contents is `#help?a=…`: no highlight, the
     highlight is the mark of a contextual arrival). The paragraph is scrolled under the sticky header and highlighted 1.5 s
@@ -565,7 +565,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
   `settings/settings`), of the help (`lib/markdown`, `help/help`) and of the roadmap (`help/roadmap`) are not in
   `index.html`. The frame injects them, in order, the first time their screen opens (`need`).
   - A screen left while its scripts load draws nothing: the address is checked after loading.
-  - A module's help (its folded panel, the welcome card) loads after the module has mounted, never before.
+  - A module's help (its folded panel) loads after the module has mounted, never before.
   - `ctx.help.open()` opens the panel already drawn; `ctx.help.link()` is an address.
   - So the menu and the first module never wait for them. The service worker keeps them like the frame's other
     files, so they open offline.

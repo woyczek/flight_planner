@@ -455,8 +455,8 @@ Under the screen's introduction, the folded "How to use" panel of the Settings c
   (`frame/lib/qr.js`, below the link). The link carries the configuration without its how-to (rebuilt from the template
   at import), so the code stays small (about version 15).
 - **Import** (the one entry, 1 Nov 2026): "Join the airline…" at the top of the Access card (always: there is no separate "Import a configuration…"),
-  the link (`#settings?config=…`, or the QR code, which the phone's camera reads and which opens that link), and the welcome card of the first
-  opening (`#settings?join=1`; `#settings?import=1` opens the same screen). The assistant without a configuration (§ 7) offers, on one screen, a
+  the link (`#settings?config=…`, or the QR code, which the phone's camera reads and which opens that link), and card 3 of the first-start tutorial
+  (`#settings?join=1`; `#settings?import=1` opens the same screen). The assistant without a configuration (§ 7) offers, on one screen, a
   field to paste the link (the whole address, or only its `config=` value) and "Choose the file…". The file or link is read
   (256 KB at most, decompressed too) and checked: another schema, a missing trigram or an invalid field is refused with
   a message, nothing changed; only the known fields are kept. A valid one starts the assistant (§ 7).

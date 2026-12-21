@@ -9751,14 +9751,14 @@ def a149(c):
     c.check_errors()
 
 
-@case('A152', 'The « First time? Start with a short tutorial » card appears ONCE, on the first screen opened, then only in the help (SOG-0131)', 'A',
+@case('A152', 'No « First time? Start with a short tutorial » card above the first screen any more (21 Dec 2026: the first start is the tutorial); the tutorials stay in the help (was SOG-0131)', 'A',
       designs=('standard',), screens=True, night=False,
       rule='SOG-0131 (the user, answering the questionnaire: « oui, UNE seule fois »): the welcome card of Pilot (frame/help/help.js) is put on the first screen opened and never again on the next ones nor after a reload (it was shown on every module until it was closed or a tutorial opened); the tutorials stay at the top of the help')
 def a150(c):
     c.open('flightlog', flights=2, wait=False)
     c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the first screen')
-    c.until("!!document.querySelector('[data-welcome]')", timeout=15000, what='the welcome card on the first screen')
-    c.wait(800)                     # the « seen » mark is written
+    c.wait(1500)
+    c.eq(c.count('[data-welcome]'), 0, 'no welcome card on the first screen (the first start is the tutorial)', what='first screen')
     c.go('settings')
     c.go('fuel')
     c.wait(1500)
@@ -19698,7 +19698,7 @@ def a584(c):
     _bench(c, 'frame/lib/test/typed_lines.html', '__typedBench')
 
 
-@case('A585', "Display density (SOG-0924): « Espacement : Confortable · Compact » is a setting of the device (Settings card, welcome card), kept in device/design.json and its mirror; compact is tokens only (the finger target goes from 44 to 28 px, never under 24), above 760 px only; under 760 px the line is not drawn and nothing changes",
+@case('A585', "Display density (SOG-0924): « Espacement : Confortable · Compact » is a setting of the device (Settings card, tutorial fold), kept in device/design.json and its mirror; compact is tokens only (the finger target goes from 44 to 28 px, never under 24), above 760 px only; under 760 px the line is not drawn and nothing changes",
       'A', tags=('frame', 'settings'), designs=('standard',), screens=False, phone=True, night=False, langs4=True,
       rule="SOG-0924 (the ergonomist, the density lot of the frame): the density is chosen by the user, never detected; html[data-density=compact] is set by the boot line and by the frame; the tokens of frame/design/tokens.css do the rest, no module writes a branch « if compact »")
 def a585(c):
@@ -19740,18 +19740,6 @@ def a585(c):
     c.until("!document.documentElement.hasAttribute('data-density')", timeout=6000, what='the attribute goes')
     c.eq(touch(), '44px', 'comfortable: the finger is back to 44 px', what='touch back')
     c.eq(c.js("'density' in JSON.parse(localStorage.getItem('sogFrame:design') || '{}')"), False, 'comfortable is not written (the document stays as it was)', what='mirror clean')
-    # the welcome card: the line comes AFTER the tutorials list and chooses the same thing
-    c.open('flightlog', flights=2, wait=False)
-    c.until("!!document.querySelector('[data-welcome] [data-density-row]')", timeout=20000, what='the welcome card with its line')
-    c.eq(c.js("(w => { const r = w.querySelector('[data-density-row]'), n = r.previousElementSibling; return n.tagName + ':' + n.previousElementSibling.tagName + ':' + r.querySelectorAll('input').length })(document.querySelector('[data-welcome]'))"), 'P:UL:2',
-         'the line comes after the note that follows the list of the tutorials (« Tous deux » stays next to the list), two choices', what='welcome line')
-    W = lambda k, **kw: tx('frame/help/help.js', k, c.lang, **kw)
-    c.eq([norm(t) for t in c.js("[...document.querySelectorAll('[data-welcome] [data-density-row] > span, [data-welcome] [data-density-row] label')].map(e => e.textContent)")],
-         [norm(W('welcomeDensity') + ' :'), norm(W('comfort', after='    welcomeDensities: {')), norm(W('compact', after='    welcomeDensities: {'))],
-         'the words of the line, in the language of the run', what='words')
-    c.js("document.querySelector('[data-welcome] [data-density-pick=compact]').click()")
-    c.until("document.documentElement.getAttribute('data-density') === 'compact'", timeout=6000, what='chosen from the welcome card')
-    c.eq(c.count('[data-welcome]'), 1, 'choosing it does not close the card', what='card stays')
 
 
 @case('A582', 'The two test pages that wrote into the application\'s own storage no longer do (SOG-0840): the bench of the service worker works on a cache of its own « sog-frame-test-v… » and never deletes « sog-frame-v1 », the bench of the pilots\' tokens keeps its expiry marker under the key of its own database, never the application\'s « sogFrame:tokenExpiry »; sw.js takes a cache name only from the test family and a production service worker never deletes the test caches',
@@ -20156,56 +20144,6 @@ def a600(c):
     r = c.js(probe)
     c.ok('f-nt' not in r['inline'], r, 'without tiles under it, the pile is where the CSS puts it')
     c.check_errors()
-
-@case('A599', 'A note tells, once and at the computer only, that the compact spacing exists, with a gesture that opens Settings › Display: to the pilot who saw the welcome card before it did (SOG-0924, n° 11)',
-      'A', tags=('frame', 'help'), designs=('standard',), screens=True, phone=False, night=False, langs4=True,
-      rule='the user, 12 Dec 2026 (« bien sûr, tu peux y revenir »): the welcome card now offers the spacing (comfortable / compact), but a pilot who had already seen the card never learns it; one note, once, at the computer only (the row is not drawn under 761 px), through the frame\'s notifications. device/help.json: welcomed without densityNoted = a card seen before; the card, when put, writes densityNoted (its reader needs no note); the flag is written before the note')
-def a599(c):
-    NEWS = tx('frame/help/help.js', 'densityNews', c.lang)
-    SEEN = {'welcomed': '2026-10-01T00:00:00.000Z', 'updated_at': '2026-10-01T00:00:00.000Z'}
-    note = lambda: [n for n in c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent)") if NEWS in n.replace('\u00a0', ' ').replace('\u202f', ' ') or norm(NEWS) in norm(n)]
-    # a card seen before the spacing existed, at the computer: the note comes once
-    c.page.set_viewport_size({'width': 1280, 'height': 900})
-    c.open('flightlog', flights=2, docs=[['device/help.json', SEEN, 'cache']], wait=False)
-    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the first screen')
-    c.until_doc('device/help.json', lambda d: d and d.get('densityNoted'), what='the device keeps that the news was told')
-    c.eq(len(note()), 1, 'the note is shown once, with the right words')
-    c.eq(c.count('[data-welcome]'), 0, 'the welcome card is not put again (it was seen)')
-    # the note carries a gesture (the « action » of the notifications, as « Undo ») and stays until it is closed or used: it does not clear itself
-    LABEL = tx('frame/help/help.js', 'densityOpen', c.lang)
-    c.wait(7500)
-    c.eq(len(note()), 1, 'after seven seconds the note is still there (a note with a gesture does not clear itself)')
-    c.eq(norm(c.js("() => document.querySelector('#fNotes .f-note [data-act]')?.textContent || ''")), norm(LABEL), 'the gesture is « Open Settings › Display », in the language of the screen')
-    c.js("() => document.querySelector('#fNotes .f-note [data-act]').click()")
-    c.until("!!document.querySelector('[data-card=\"display\"]')", timeout=15000, what='Settings › Display opened by the gesture')
-    c.ok(c.js("() => location.hash").startswith('#settings') and c.count('[data-density-row]') >= 1, c.js("() => location.hash"), 'the gesture opens the Display card of the Settings, where the spacing is chosen')
-    c.eq(len(note()), 0, 'the note is gone with its gesture')
-    # not again: next screens, then a reload
-    c.go('settings')
-    c.go('fuel')
-    c.page.reload()
-    c.until("!!document.querySelector('[data-module=fuel]')", timeout=20000, what='the screen after a reload')
-    c.wait(1500)
-    c.eq(len(note()), 0, 'not on the next screens nor after a reload')
-    # a new pilot: the card carries the row, the note is useless (the flag is written with the card)
-    c.page.evaluate("() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const tx = r.result.transaction('docs', 'readwrite'); tx.objectStore('docs').delete('device/help.json'); tx.oncomplete = () => res(); }; })")
-    c.go('flightlog')                                              # not Fuel: with no base, Fuel's « no base » card is the first-steps card and the tutorials card waits (K1743)
-    c.page.reload()
-    c.until("!!document.querySelector('[data-welcome]')", timeout=20000, what='the welcome card of a new pilot')
-    c.until_doc('device/help.json', lambda d: d and d.get('welcomed') and d.get('densityNoted'), what='the card is seen and the news counted as told')
-    c.go('settings')
-    c.go('fuel')
-    c.wait(1500)
-    c.eq(len(note()), 0, 'a pilot who met the card with its spacing row gets no note')
-    # a phone: nothing is told nor written (the row is not drawn under 761 px): the note waits for a computer
-    c.page.set_viewport_size({'width': 390, 'height': 800})
-    c.open('flightlog', flights=2, docs=[['device/help.json', SEEN, 'cache']], wait=False)
-    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=20000, what='the first screen on a phone')
-    c.wait(2000)
-    c.eq(len(note()), 0, 'no note on a phone')
-    c.eq(bool((c.doc('device/help.json') or {}).get('densityNoted')), False, 'nothing is written on a phone: the note comes at the computer')
-    c.check_errors()
-
 
 @case('A601', 'The icon « table » of the suite (SOG-0928, frame/lib/icons.js): a frame with a header row in one piece, two rows and three columns under it; in the outline set only, on the 24 × 24 grid with the 2 px stroke and currentColor; it is not « list » (the icon of « Vols » in the bottom bar), and the other icons are untouched',
       'A', tags=('icons',), designs=('standard',), screens=False, night=False,
@@ -21297,7 +21235,7 @@ def k1745(c):
     c.check_errors()
 
 
-@case('K1746', 'The line « Joining an airline? Start here » of the welcome card is also given to a module (ctx.help.joinLink): the same text, the same address #settings?join=1, and a tap on it counts as the welcome seen (device/help.json welcomed), as on the welcome card; the welcome card keeps it', 'K',
+@case('K1746', 'The line « Joining an airline? Start here » is given to a module (ctx.help.joinLink): the same text, the same address #settings?join=1, and a tap on it counts as the welcome seen (device/help.json welcomed), as in card 3 of the tutorial', 'K',
       tags=('help',), designs=('standard',), screens=False, night=False, langs4=True,
       rule='15 Dec 2026 (the ergonomist, after reading the captures of the « no base » card): the line of the validated mock-up must not disappear when the first-steps card replaces the welcome card; one text, one gesture, written once in frame/help/help.js (SogHelp.joinLink) and handed to the modules by ctx.help.joinLink; the module draws it, the frame owns what it says and does')
 def k1746(c):
@@ -21310,7 +21248,7 @@ def k1746(c):
       return { tag: p.tagName, links: p.querySelectorAll('a').length, href: a.getAttribute('href'), text: a.textContent, want: SogHelp.T.welcomeImport[idx], before, puts, nav: location.hash } }""", idx)
     c.eq([r['tag'], r['links'], r['href'], r['text'] == r['want'] and len(r['text']) > 10], ['P', 1, '#settings?join=1', True], 'one paragraph with one link: the text of the welcome card in the language of the screen, towards the wizard « Join the company »', what='the line')
     c.eq([r['before'], [x[0] for x in r['puts']], 'welcomed' in r['puts'][0][1]], [0, ['device/help.json'], True], 'nothing is written until the tap; the tap notes the welcome as seen (device/help.json: welcomed), as on the welcome card', what='the gesture')
-    c.ok(c.js("() => typeof SogHelp.welcome === 'function' && SogHelp.welcome.toString().includes('joinLink(')"), '', 'the welcome card draws the same line (one text, one gesture)')
+    c.ok(c.js("() => typeof SogHelp.welcome === 'undefined'"), '', 'the welcome card is gone (21 Dec 2026): the line is given to the modules and drawn by card 3 of the tutorial')
     c.check_errors()
 
 

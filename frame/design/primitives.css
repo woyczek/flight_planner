@@ -1074,8 +1074,8 @@ html.f-land .f-ov-col {
 details[open]>summary [data-summary] {
   display: none
 }
-/* la ligne « Affichage : Confortable · Compact » (Réglages, carte d'accueil) : sous 761 px la densité est sans effet, la ligne n'est pas dessinée */
-.f-welcome [data-density-row] {
+/* la ligne « Espacement : Confortable · Compact » (Réglages, tutoriel) : sous 761 px la densité est sans effet, la ligne n'est pas dessinée */
+.f-tuto [data-density-row] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

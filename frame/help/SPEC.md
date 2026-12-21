@@ -44,7 +44,7 @@ decisions: [DECISIONS.md](DECISIONS.md); how a module gets its help: [INTEGRATIO
 - Drawn by the frame **after** the module's element when the module's chapter exists (and `meta.help` is not `false`);
   the module writes no code. Below the content, never above (30 Oct 2026, Simplification): the panel arrives after the
   module's first drawing, and above it pushed the whole page down — a tap just after the opening hit the wrong row (M2,
-  M3). The welcome card of the tutorials goes there too, before the panel. The header's « ? » stays the direct way in.
+  M3). (The welcome card of the tutorials that went there too is gone since 21 Dec 2026: the first start is the tutorial of § 6a.) The header's « ? » stays the direct way in.
 - A folded `<details>` card: its summary is the first section's title (at least 44 px high), its body the section's
   paragraphs, then "Read the whole chapter" → `#help?m=<id>`.
 - Open or folded is remembered per module on the device (`device/help.json`, cache policy).
@@ -185,14 +185,12 @@ decisions: [DECISIONS.md](DECISIONS.md); how a module gets its help: [INTEGRATIO
   trigram TST, no network ID; the script refuses another folder.
 - **Screen**: "← The manual", the tutorial (images at most 300 px wide, centred), then "Next tutorial: … →" and
   "← The manual". A language without its file shows the English one, marked "(in English)" in the lists.
-- **Reached** from the top of the manual (a "Start with…" card after its first paragraph, listing the tutorials) and
-  from the **welcome card** drawn by the frame above the first module opened on the device: "First time here? Start
-  with a short tutorial:", the tutorials, ✕, and "Joining an airline? Start here" (`#settings?join=1`, the assistant of
-  frame/settings/SPEC.md § 7). Closing it or opening a tutorial stores `welcomed` in
-  `device/help.json`; it never comes back on that device.
-  The "Joining an airline? Start here" line is one function (`SogHelp.joinLink`), drawn by the welcome card and handed to
-  the modules as `ctx.help.joinLink()` (a promise, it loads the help itself): the "no base" card of Fuel, which replaces the welcome card while no base exists,
-  puts it under its button (same text, same address, same gesture: a tap counts as the welcome seen).
+- **Reached** from the top of the manual (a "Start with…" card after its first paragraph, listing the tutorials by level, with « Revoir le tutoriel ») and from the
+  first-start tutorial of § 6a. There is no welcome card above the first module any more (21 Dec 2026, the user: the first explanation is the tutorial itself);
+  opening a tutorial still stores `welcomed` in `device/help.json` (the mark of a device that was used, read by `FrameFirstStart`).
+  The "Joining an airline? Start here" line is one function (`SogHelp.joinLink`), handed to the modules as `ctx.help.joinLink()` (a promise, it loads the help
+  itself) and drawn by card 3 of the tutorial: the "no base" card of Fuel puts it under its button (same text, same address, same gesture: a tap counts as the
+  tutorial's mark `welcomed`).
 - Offline: the English and French texts are in the frame's service worker list; the captures are kept at their first
   view.
 - **Pages read in place from `docs/tutorial/`** (19 Dec 2026, the user: « il faut probablement utiliser le lecteur MD de la v3 »; case K2070). One source per page, no copy in `frame/help/tutorial/`: the `.md` of `docs/tutorial/` is what the help reads (`DOCS` in `help.js`), the `.html` built from it stays the readable form before any launcher runs. `update` is in `TUTORIALS` with `dir: DOCS` (listed in the manual's « Start with… » card and in « All the help », last; not in the welcome card, which lists the first steps; never offered as « next tutorial »); `installation` and `installation.mac-linux` are in `DOC_PAGES`: `#help?t=<id>` opens them, no list does. The language is the suite's, then English, then French (nothing is written in an address). The « other language » links at the head of the page are not drawn (one language per screen), a link `<id>.<lang>.md` to a known page opens `#help?t=<id>` and `../MANUEL_UTILISATEUR.md` opens the manual; the images are those of `docs/tutorial/img/`. These pages are not in the offline list of the frame: when the launcher does not answer, or the site does not have the page, the screen says which (`data-tutorial-cause` = `offline` or `absent`) and, offline, names the `.html` file to open; a failed read is not kept. `build_help.py` checks their files (English and French, one title, images present) where they are.

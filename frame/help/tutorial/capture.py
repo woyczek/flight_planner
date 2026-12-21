@@ -166,7 +166,7 @@ const until = async (f, ms = 15000) => { const t = Date.now(); while (Date.now()
 const fire = e => { e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
 const set = (e, v) => { e.focus?.(); e.value = v; fire(e); e.blur?.(); };
 const btn = (txt, r = document) => r && $$('button', r).find(b => b.innerText.trim() === txt);
-const shut = () => { $('[data-welcome] [data-x]')?.click(); $$('#fNotes .f-note').forEach(n => n.remove()); };
+const shut = () => { $$('#fNotes .f-note').forEach(n => n.remove()); };
 """
 # libellés de l'écran utilisés pour trouver un bouton (lignes [fr, en, de, es] des modules)
 L = {

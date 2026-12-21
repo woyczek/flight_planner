@@ -1296,17 +1296,10 @@ html .f-head button.f-stale:focus-visible {
   border: 1px solid var(--sog-border);
   border-radius: var(--sog-radius-s)
 }
-.f-welcome .f-row {
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: nowrap
-}
-.f-welcome ul,
 .f-start ul {
   margin: 4px 0;
   padding-left: 1.2em
 }
-.f-welcome li a,
 .f-start li a {
   display: inline-flex;
   align-items: center;

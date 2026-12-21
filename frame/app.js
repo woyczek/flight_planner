@@ -3937,23 +3937,15 @@
       'signaler' ? SogSignaler.screen(box, helpCtx(), query) : SogRoadmap
       .screen(box, helpCtx(), query); // SOG-0410 : #signaler?sig=SIG-… (la fiche d'un signalement), #roadmap?fiche=SOG-nnnn (une fiche)
   }
-  /** Aide en page d'un module monté : panneau replié « Comment s'en servir » tiré de son chapitre (frame/help), et carte
-   *  d'accueil des tutoriels à la première ouverture ; chargés après le module, jamais avant, et posés SOUS lui (la carte
-   *  d'accueil d'abord, le panneau ensuite) : rien ne glisse après le premier dessin du module, une tape juste après
-   *  l'ouverture tombe où le pilote la voit (Simplification, 30 oct. 2026) ; le « ? » de l'en-tête reste l'accès direct. */
+  /** Aide en page d'un module monté : panneau replié « Comment s'en servir » tiré de son chapitre (frame/help) ; chargé après le module, jamais avant, et posé SOUS lui : rien ne glisse
+   *  après le premier dessin du module, une tape juste après l'ouverture tombe où le pilote la voit (Simplification, 30 oct. 2026) ; le « ? » de l'en-tête reste l'accès direct.
+   *  Plus de carte d'accueil des tutoriels (21 déc. 2026) : le premier démarrage est le tutoriel de frame/help/tutorial_start.js. */
   function moduleHelp(entry, meta, el, view, again = false) {
-    if (meta.fixed === true) return; // vue fixe sans défilement : ni panneau replié ni carte d'accueil (le ? ouvre le chapitre)
+    if (meta.fixed === true) return; // vue fixe sans défilement : pas de panneau replié (le ? ouvre le chapitre)
     need('help').then(() => {
       if (!el.isConnected) return;
       if (meta.help !== false && !(again && view.querySelector(`[data-help="${entry.id}"]`))) SogHelp.panel(entry.id, helpCtx()).then(p => p && el
-        .isConnected && !(again && view.querySelector(`[data-help="${entry.id}"]`)) && (view.querySelector(
-          ':scope > [data-welcome]') || el).after(p)).catch(e => console.warn('help', e));
-      // carte d'accueil des tutoriels : celle de Pilote, pas d'une autre application (APP.welcome: false)
-      if (APP.welcome !== false && !(again && view.querySelector(':scope > [data-welcome]'))) SogHelp.welcome?.(helpCtx()).then(w =>
-        w ? el.isConnected && (el.after(w), SogHelp.seen?.(
-          helpCtx())) : SogHelp.densityNews?.(helpCtx())).catch(e => console
-        .warn( // SOG-0924 : la carte déjà vue avant l'espacement : une note, une fois
-          'help', e));
+        .isConnected && !(again && view.querySelector(`[data-help="${entry.id}"]`)) && el.after(p)).catch(e => console.warn('help', e));
     }).catch(e => console.warn('help', e));
   }
   /** Fichiers de l'aide dans la langue de l'appli (manuel, tutoriels), gardés dès l'installation. */
@@ -5393,7 +5385,6 @@
     recData: recetteData(), // la recette d'un appareil sans lanceur : son fichier dans le dépôt (SOG-0357)
     app: APP.id, // le manuel de l'application affichée (frame/help/<app>.<langue>.md)
     tutorials: APP.welcome !== false, // les tutoriels sont ceux de Pilote
-    firstStepsCard: () => current?.id === 'fuel' ? aerodb?.baseAbsent?.().then(x => !!x, () => false) : Promise.resolve(false),
     design: () => design, // SOG-0924 : la carte d'accueil propose l'affichage (densité) une fois
     saveDesign,
     // le tutoriel du premier démarrage (frame/help/tutorial_start.js) : relire l'appareil après une écriture, recharger la page (la langue), le niveau, l'identité, la base

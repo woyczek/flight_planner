@@ -11,9 +11,8 @@
   //   · ctx.help d'un module : open(sujet) ouvre son panneau au paragraphe dont le sujet en gras commence ainsi ;
   //     link(id) rend l'adresse de son chapitre ;
   //   · tutoriels (frame/help/tutorial/<id>.<langue>.md, anglais d'abord) : écran #help?t=<id>, captures dans img/ ;
-  //     langue absente : l'anglais ; carte d'accueil à la première ouverture (welcome), jusqu'à sa fermeture ou à
-  //     l'ouverture d'un tutoriel (device/help.json, welcomed) ; elle mène aussi à l'assistant « Rejoindre la compagnie »
-  //     (#settings?join=1) ;
+  //     langue absente : l'anglais ; plus de carte d'accueil : le premier démarrage est le tutoriel de frame/help/tutorial_start.js (21 déc. 2026) ;
+  //     `welcomed` (device/help.json) reste la marque d'un tutoriel ouvert ou de la ligne « Rejoindre la compagnie » (#settings?join=1) ;
   //   · pages de docs/tutorial lues SUR PLACE (docs/tutorial/<id>.<langue>.md, une seule source avec leur .html lisible hors ligne ; DOCS, DOC_PAGES) : « update » est dans
   //     la liste des tutoriels, « installation » et « installation.mac-linux » n'y sont pas (#help?t=<id> les ouvre) ; les liens « autre langue » de la page ne sont pas
   //     rendus (une langue par écran), ses liens vers une autre page et vers le manuel ouvrent l'aide ; sans réponse, l'écran dit sa cause (jamais une page blanche).
@@ -52,24 +51,6 @@
       'La ayuda aún no está disponible en este dispositivo (¿sin conexión en la primera visita?).'
     ],
     manual: ['← Le manuel', '← The manual', '← Das Handbuch', '← El manual'],
-    welcome: ['Première fois ? Commencez par un tutoriel court :', 'First time here? Start with a short tutorial:',
-      'Zum ersten Mal hier? Beginnen Sie mit einem kurzen Tutorial:', '¿Primera vez? Empiece con un tutorial corto:'
-    ],
-    // SOG-0924 : la densité proposée une fois, au-dessus de 760 px seulement (la ligne se cache dessous : frame/design/primitives.css)
-    welcomeDensity: ['Espacement', 'Spacing', 'Abstand', 'Espaciado'],
-    welcomeDensities: {
-      comfort: ['Confortable', 'Comfortable', 'Komfortabel', 'Cómodo'],
-      compact: ['Compact', 'Compact', 'Kompakt', 'Compacto']
-    },
-    // SOG-0924 (n° 11) : la note, une seule fois, de celui qui avait déjà vu la carte d'accueil avant que l'espacement n'existe (ordinateur seulement)
-    densityNews: ['Nouveau : espacement compact.', 'New: compact spacing.', 'Neu: kompakter Abstand.', 'Novedad: espaciado compacto.'],
-    // le geste de la note (le geste « action » des notifications : le même que « Annuler ») : il ouvre la carte Affichage des Réglages, où est le choix
-    densityOpen: ['Ouvrir Réglages › Affichage', 'Open Settings › Display', 'Einstellungen › Anzeige öffnen',
-      'Abrir Ajustes › Visualización'
-    ],
-    welcomeLater: ['Tous deux restent dans l’aide (?), en tête du manuel.', 'Both stay in the help (?), at the top of the manual.',
-      'Beide bleiben in der Hilfe (?), am Anfang des Handbuchs.', 'Ambos quedan en la ayuda (?), al principio del manual.'
-    ],
     close: ['Fermer', 'Close', 'Schließen', 'Cerrar'],
     hide: ['Masquer', 'Hide', 'Ausblenden', 'Ocultar'],
     showAgain: ['Revoir les premiers pas', 'Show the first steps again', 'Erste Schritte erneut anzeigen',
@@ -414,47 +395,6 @@
     }));
     return items.join('');
   }
-  /** La carte d'accueil vient d'être posée sur un écran : elle ne reviendra pas sur les suivants (SOG-0131, « UNE seule fois, sur le premier écran ouvert, puis dans l'aide ») ; la carte
-   *  posée reste sous les yeux jusqu'à ce que l'écran change. */
-  async function seen(c) {
-    const s = (await c.own.get('device/help.json').catch(() => null)) || {};
-    if (s.welcomed) return;
-    await c.own.put('device/help.json', {
-      ...s,
-      welcomed: new Date().toISOString(),
-      densityNoted: new Date()
-        .toISOString(), // la carte porte la ligne « Espacement » : sa lectrice n'a pas besoin de la note (densityNews)
-      updated_at: new Date().toISOString()
-    }).catch(() => {});
-  }
-  /** SOG-0924 (n° 11) : une note, une seule fois, à l'ordinateur seulement, pour celui qui avait vu la carte d'accueil AVANT que l'espacement compact n'existe (device/help.json : welcomed sans
-   *  densityNoted). Qui a vu la carte depuis (densityNoted posé à sa pose), qui est déjà en compact, ou qui est sur un téléphone (la ligne n'y est pas dessinée : le réglage est sans effet) n'en a
-   *  pas ; un téléphone n'écrit rien, la note viendra à l'ordinateur. Le drapeau est écrit AVANT la note (une écriture qui échoue : pas de note, jamais deux). */
-  let newsTold = false;
-  async function densityNews(c) {
-    if (newsTold || !document.documentElement.classList.contains('f-desk')) return;
-    newsTold = true;
-    const s = (await c.own.get('device/help.json').catch(() => null)) || {};
-    if (!s.welcomed || s.densityNoted) return;
-    const ok = await c.own.put('device/help.json', {
-      ...s,
-      densityNoted: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    }).then(() => true, () => false);
-    if (ok && c.design?.()?.density !== 'compact') c.notify(c.t(T.densityNews), 'info', {
-      key: 'density-news',
-      action: { // sans délai (pas de ms) : la note reste jusqu'à sa fermeture ou à son geste
-        label: c.t(T.densityOpen),
-        run: () => void(location.hash = '#settings?card=display')
-      }
-    });
-  }
-  /** La ligne « Espacement : Confortable · Compact » de la carte d'accueil (SOG-0924) : deux boutons radio, le choix est appliqué et gardé aussitôt par le cadre (c.saveDesign) ; vide sans lui. */
-  const densityRow = c => {
-    if (typeof c.saveDesign !== 'function') return '';
-    const cur = c.design?.()?.density === 'compact' ? 'compact' : 'comfort';
-    return `<div data-density-row><span>${esc(c.t(T.welcomeDensity))} :</span><div class="f-pills" role="radiogroup" aria-label="${esc(c.t(T.welcomeDensity))}">${['comfort', 'compact'].map(k => `<label class="f-pill"><input type="radio" name="welcomeDensity" data-density-pick="${k}" ${cur === k ? 'checked' : ''}><span>${esc(c.t(T.welcomeDensities[k]))}</span></label>`).join('')}</div></div>`;
-  };
   /** La ligne « Vous rejoignez une compagnie ? Commencez ici » (lien vers l'assistant « Rejoindre la compagnie ») : celle de la carte d'accueil, qui la pose, et celle que ctx.help.joinLink() rend à un module dont la carte
    *  remplace l'accueil (la carte « base absente » de Carburant, 15 déc. 2026, l'ergonome) : un seul texte, un seul geste. Importer une configuration vaut ouverture : l'accueil ne revient plus (welcomed). */
   function joinLink(c) {
@@ -466,30 +406,6 @@
     a.onclick = () => welcomed(c);
     p.append(a);
     return p;
-  }
-  /** Carte d'accueil de la première ouverture : les tutoriels ; null une fois vue (posée une fois, fermée, ou un tutoriel ouvert). */
-  async function welcome(c) {
-    const s = (await c.own.get('device/help.json').catch(() => null)) || {};
-    if (s.welcomed) return null;
-    // tant que la base aéronautique manque, la carte « base absente » d'AeroDB est la carte des premiers pas (l'état du poste et UN geste) : pas deux cartes sur l'écran ; la carte d'accueil
-    // (les tutoriels) vient à la première base construite, son drapeau « welcomed » n'est pas touché (15 déc. 2026, l'ergonome)
-    if (await c.firstStepsCard?.().catch(() => false)) return null;
-    const list = await tutorialList(c, true, true);
-    if (!list) return null;
-    const d = document.createElement('div');
-    d.className = 'f-card f-welcome';
-    d.dataset.welcome = '';
-    d.innerHTML = `<div class="f-row"><b>${esc(c.t(T.welcome))}</b><button type="button" data-x aria-label="${esc(c.t(T.close))}">✕</button></div><ul>${list}</ul><p class="f-muted">${esc(c.t(T.welcomeLater))}</p>${densityRow(c)}`;
-    d.querySelector('[data-x]').onclick = () => {
-      d.remove();
-      welcomed(c);
-    };
-    d.querySelectorAll('[data-density-pick]').forEach(i => i.addEventListener('change', () => c.saveDesign({
-      ...(c.design?.() || {}),
-      density: i.dataset.densityPick
-    })));
-    d.append(joinLink(c));
-    return d;
   }
   /** Écran d'un tutoriel (#help?t=<id>) : « ← Le manuel », le texte et ses captures, puis le tutoriel suivant ; la
    *  carte d'accueil ne revient plus. */
@@ -695,10 +611,7 @@
     forModule,
     files,
     screen,
-    welcome,
     joinLink,
-    seen,
-    densityNews,
     split,
     howTo,
     T
