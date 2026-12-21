@@ -1499,7 +1499,7 @@ def icao_list(menu_html):
     return sorted(set(re.findall(r'FR-AD-2\.([A-Z]{4})-fr-FR\.html', menu_html)))
 
 
-READER = {'name': 'proc_sia', 'version': 2}
+READER = {'name': 'proc_sia', 'version': 3}
 """SOG-0864 : la version du lecteur des procédures de l'eAIP, définie ICI et nulle part ailleurs ; elle monte à chaque changement de RÉSULTAT (une table lue autrement, un point placé autrement, un champ
 de plus), jamais pour un changement de forme du code. Chaque fichier `proc/<cycle>/<OACI>.json` et chaque entrée de l'index la portent (`reader`) ; la garde « à jour » (regen/proc.py) la compare."""
 

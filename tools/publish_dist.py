@@ -78,7 +78,7 @@ TOOLS = (
     'pdf_vfr_glyphs_child.py pdf_vfr_vectors_child.py pdf_words_child.py personal_use.py pkg_build.py pkg_fetch.py pkg_lock.py pkg_plan.py pkg_wheel.py proc_appendix_positions.py proc_arc.py proc_cifp.py proc_ead.py '
     'proc_fr_iac.py proc_geometry.py proc_html_cells.py proc_iac_levels.py proc_iac_positions.py proc_ie_iac.py proc_ie_public.py proc_ils_rnav_segments.py '
     'proc_ils_segments_annex.py proc_inline_tab.py proc_it_es.py proc_layouts.py proc_local_corpus.py proc_manual.py proc_named_rnp.py '
-    'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_point_table.py proc_reader_contract.py proc_readers.py '
+    'proc_named_rnp_annex.py proc_national.py proc_native_grid.py proc_ocr.py proc_pdf.py proc_pdf_titles.py proc_point_table.py proc_reader_contract.py proc_readers.py '
     'proc_records.py proc_replay.py proc_rnp_metric_rows.py proc_rnp_star_rows.py proc_rowspan_html.py proc_se.py proc_serial_coding.py proc_serial_positions.py '
     'proc_serial_read.py proc_sia.py proc_uk_iac.py proc_uk_sid.py python_floor.py refusals.py regen_answer.py regen_auto.py regen_fast.py regen_policy.py regen_jobs.py registry_fr.py registry_models.py report_bridge.py '
     'requirements-optional.txt safe_json.py scope_rows.py scope_table.py sia_enr17.py sia_enr51.py sim_position.py skyguide_enr.py suite_update.py '

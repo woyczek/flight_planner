@@ -1,5 +1,17 @@
 # eAIP reader roadmap and session handoff
 
+## LFRN SID grouping correction
+
+The shared source PDF adapter now proves and collapses exact overprinted titles.
+Retained LFRN originals produce five SID for RWY10 and four for RWY28, with the
+correct exit fix and runway. RWY10 is unchanged; 21 other source-page results
+besides the corrected RWY28 are identical to the previous reader. France is not
+promoted to national completeness. [Proof and limits](LFRN_SID_GROUPING.md).
+The single producer stamp is proc_sia.READER=3. No active base is rewritten.
+AWY expansion through existing country-independent families resumes next;
+SID/STAR/APP follow. VAC corrections are outside this lot; LFSB stays debt.
+
+
 ## Current delivery: shared chart-reference detector
 
 The same source detector now runs in automatic and reviewed VAC/VACH reading,

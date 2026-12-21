@@ -4710,3 +4710,37 @@ and reader fingerprints include the new helpers; epoch 44 is readable, not a
 new certification of circuit completeness. Invented end-to-end child, manifest,
 legacy/calibration preservation, exact-limit/next and no-previous-base tests hold
 the contract. No active source installation or operational permission follows.
+
+
+### Exact overprinted procedure titles in source PDF text
+
+proc_pdf.rows_from_pdf preserves the ordinary extraction unless the SAME complete
+procedure designator (3..6 uppercase letters, a space, 1..2 digits and a letter)
+is printed repeatedly at the exact same row and column. The common subordinate
+proc_pdf_titles is country-independent; it reads supplied native fragments and
+source-word proof only, never a base or previous output. Its single version is
+proc_pdf_titles.READING. It does not derive a procedure name from its last fix.
+
+A repeated heading is normalised only when the SAME original/page, deduplicated
+at .01 PDF point, prints one unambiguous horizontal word group at that baseline,
+with the same complete title and column within .01 point. Every other fragment
+on that baseline must be a printed substring of that complete designator. This
+admits separately overpainted letter runs; it does not concatenate damaged names,
+choose between competing titles, drop a nearby constraint cell or move a title
+to the next leg. Missing/conflicting/source-orientation proof refuses that page
+through the existing unread-page path. The table parser receives the original
+body rows and one actual heading at its original source position. Published leg
+counts, constraints, route order, runway and geometry checks remain unchanged.
+The internal proof gives titles/removed-fragments/checks counters. Final source
+identity and physical page remain those of the parent's original PDF record.
+
+Inclusive bounds: 20,000 distinct ordered fragments, 8,192 source word groups,
+4,000,000 characters for each supplied text collection, 128 repeated headings,
+200,000 checked comparisons and 200,000 native source characters BEFORE native
+deduplication. No successful prefix is returned at a bound failure. Ordinary
+non-overprinted pages do not load the optional word decoder and remain unchanged.
+The optional pdfplumber dependency is needed only for this native-source proof;
+its absence names the existing installer. No OCR, guessed glyph metrics, country
+or filename switch, cache of old parsed results or source edition from the clock
+is introduced. The producing French reader's source stamp is proc_sia.READER
+(version 3), defined once and incremented because grouping changes a result.

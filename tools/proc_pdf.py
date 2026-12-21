@@ -101,6 +101,7 @@ def rows_from_pdf(path, page=0, reader=None):
     if reader is None:
         reader = pdf_reader(path)
     frags, fonts = [], set()
+    page_index=page
     page = reader.pages[page]
 
     def visit(text, cm, tm, fd, fs):
@@ -118,6 +119,28 @@ def rows_from_pdf(path, page=0, reader=None):
     page.extract_text(visitor_text=visit)
     # caractères de police illisibles (contrôle, zone privée): effacés
     frags = [(r, c, i, UNREADABLE.sub(' ', _glyphs(t[1]) if GLYPH.search(t[1]) else _unshift(t[1]) if (t[0] in fonts or _shifted(t[1])) else t[1])) for r, c, i, t in frags]
+    from proc_pdf_titles import anchors, read as read_titles, MAX_SOURCE_CHARS
+    title_anchors=anchors(frags)
+    if title_anchors:
+        # Only an exact repeated complete title triggers the optional source-word
+        # proof. Ordinary pages keep their existing fragments byte for byte.
+        try: import pdfplumber
+        except ImportError:
+            raise SystemExit('pdfplumber manque pour les titres superposes : lancez installer_bibliotheques.cmd (Windows) ou sh installer_bibliotheques.sh.') from None
+        if getattr(reader,'stream',None) is None:raise ValueError('title original stream missing')
+        with pdfplumber.open(reader.stream) as original:
+            source_page=original.pages[page_index]
+            if len(source_page.chars)>MAX_SOURCE_CHARS:raise ValueError('title source character bound')
+            native=source_page.dedupe_chars(tolerance=.01)
+            source_words=native.extract_words(x_tolerance=1,y_tolerance=.1,keep_blank_chars=True,return_chars=True)
+            words=[]
+            for w in source_words:
+                matrices=[c.get('matrix') for c in w['chars']]
+                if not matrices:raise ValueError('title source word without characters')
+                if matrices and isinstance(matrices[0],(list,tuple)) and len(matrices[0])==6 and not any(abs(-matrices[0][5]-a['row'])<=.01 for a in title_anchors):continue
+                if any(not isinstance(m,(list,tuple)) or len(m)!=6 or abs(m[1])>1e-8 or abs(m[2])>1e-8 or m[0]<=0 for m in matrices):raise ValueError('title source orientation unsupported')
+                words.append({'text':w['text'],'row':-matrices[0][5],'column':w['x0']})
+            frags=read_titles(frags,words)['fragments']
     rows = []
     for y, x, i, t in sorted(frags, key=lambda f: (f[0], f[1], f[2])):
         if rows and abs(rows[-1][0] - y) <= 2.5:
