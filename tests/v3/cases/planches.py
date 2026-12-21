@@ -1343,7 +1343,9 @@ def _tree(root):
     out = {}
     for base, _dirs, files in os.walk(root):
         for n in files:
-            if n not in ('launcher.log', 'frame_tree.json'):        # the launcher keeps its own list of the files of the suite
+            # the launcher keeps its own list of the files of the suite, and the mark of the installation it serves (tools/instance_mark.py: written in the served folder, never in the author's;
+            # only its NAME is excluded here, its content, whose 2nd line is a real path, is never read nor printed)
+            if n not in ('launcher.log', 'frame_tree.json', '.defa_instance'):
                 out[os.path.relpath(os.path.join(base, n), root)] = hashlib.sha256(open(os.path.join(base, n), 'rb').read()).hexdigest()
     return out
 
