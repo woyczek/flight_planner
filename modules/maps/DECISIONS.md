@@ -4272,3 +4272,15 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
 - Accepted deviation (the ergonomist, 21 Dec): the route stays over the runway band; the runway numbers and the labels of the tracks still paint last.
 - The runway number: with no place off the strokes, its black box is painted over the stroke (her « la coupe » is worth it), instead of being silent (K2116 rule
   narrowed: the places off the strokes first).
+
+## 21 December 2026 — The cote along its downwind, the circuits of another runway in grey (the ergonomist's B made precise and E; cases K2226 to K2228)
+
+- B: the cote « 1100 ft (1000) » of the 23R circuit was placed at the centre, under the name of LFXA, on the band 05R/23L: the label of the upwind leg (the leg of the
+  runway), outside the circuit, is ON the runway. Now a circuit of a runway is labelled along its downwind, then its side legs, never on the leg of the runway; and no
+  track label sits on a runway band. The bands were no part of the collision pass (painted behind, `paintRunwayBands`; the fact given to the ergonomist for the
+  DME XAI on the band 14/32): the pass now knows them as segments (`pl.band`, the test `segHits` — no tiling of boxes, the ergonomist's choice) and refuses them to
+  the requests marked `offBands`: the labels of the tracks and the boxes of the beacons; not the names of the aerodromes nor the runway numbers. One rule in the
+  placer, which the lot « paire ILS-DME » reuses. « Never under the name of the aerodrome » follows from it (the name sits on the runways); K2226 asserts it on
+  its own.
+- E: grey and not hidden — the ergonomist's word, the convention « autre piste » already drawn for the threshold vectors (the same muted ink), and the grey circuits
+  painted first. A runway is matched by number, the letter only when both have one. Rejected: hiding the other circuits (the pilot may be given another runway).

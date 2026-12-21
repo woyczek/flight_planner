@@ -158,6 +158,19 @@ export function segHits(a, b, r, m) {
   }
   return true;
 }
+
+/** The air (px) kept between a label and a runway band, beyond its half-width (its halo is 2 px on either side). */
+const BAND_AIR = 3;
+
+/** The runway bands drawn at this image, told to the collision pass (`pl.band`, aero_symbols.js pass): a request marked `offBands` (the labels of the VFR tracks,
+ *  the boxes of the beacons) never takes a place that comes within BAND_AIR of one (the ergonomist, 21 Dec 2026: B and the pair ILS-DME, ONE rule in the placer).
+ *  strips: [{ a, b, wpx }] in px of the view (ground_paint.js stripsOf); pl: the placer of the view (draw.js viewPlacer). */
+export function reserveBands(pl, strips) {
+  for (const st of strips || [])
+    if (st?.a && st?.b) pl?.band?.({
+      hits: r => segHits(st.a, st.b, r, (+st.wpx || 0) / 2 + BAND_AIR)
+    });
+}
 /** Le cartouche d'un numéro de piste sur le contexte brut `raw` : blanc sur noir, liseré blanc, centré en (nx, ny), large de bw. */
 export function numSign(raw, name, nx, ny, bw) {
   raw.fillStyle = '#000000';

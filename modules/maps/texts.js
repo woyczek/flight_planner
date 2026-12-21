@@ -887,6 +887,10 @@ export const TX = {
       departure: ['violet : départ', 'purple: departure', 'violett: Abflug', 'violeta: salida']
     },
     inkSep: [' ; ', '; ', '; ', '; '],
+    // E (the ergonomist, 21 Dec 2026): the circuits of another runway than the flight's, in the grey of « Flèche au seuil : autre piste »
+    other: ['Gris : tour d’une autre piste', 'Grey: circuit of another runway', 'Grau: Platzrunde einer anderen Piste',
+      'Gris: circuito de otra pista'
+    ],
     // {t} : les types présents, « Planeur »
     types: ['{t} : écrit sur le trait', '{t}: written on the track', '{t}: auf der Strecke geschrieben', '{t}: escrito sobre el trazado'],
     toCheck: ['À vérifier : lu sur la carte VAC, pas encore relu', 'To be checked: read on the VAC chart, not yet reviewed',

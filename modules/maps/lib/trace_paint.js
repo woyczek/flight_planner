@@ -58,8 +58,13 @@ const MIN_BRANCH = 24, // une branche plus courte (px) ne porte ni flèche ni é
 
 /** La couleur d'une famille ('fixed' | 'rotary') sur un fond clair ou sombre. */
 export const traceColor = (aircraft, dark) => (FAMILY_INK[aircraft] || FAMILY_INK.fixed)[dark ? 1 : 0];
-/** L'encre d'un tracé : violet pour un départ (`phase: 'departure'`), sinon celle de sa famille. */
-export const traceInk = (trace, dark) => trace?.phase === 'departure' ? DEPARTURE_INK[dark ? 1 : 0] : traceColor(trace?.aircraft, dark);
+/** The grey of a circuit of ANOTHER runway than the flight's (E, the ergonomist, 21 Dec 2026): the Map gives its own muted ink (`otherInk`, the ink
+ *  of the threshold vectors of the runways not chosen, K2117); this one only when it gives none. */
+const OTHER_INK = ['#8a9099', '#7d838c'];
+
+/** L'encre d'un tracé : gris pour un tour d'une autre piste que celle du vol (`other`, E), violet pour un départ (`phase: 'departure'`), sinon celle de sa famille. */
+export const traceInk = (trace, dark) => trace?.other ? trace.otherInk || OTHER_INK[dark ? 1 : 0] :
+  trace?.phase === 'departure' ? DEPARTURE_INK[dark ? 1 : 0] : traceColor(trace?.aircraft, dark);
 /** L'épaisseur d'un tracé de la Carte : épais le tour de piste, fin l'itinéraire et le départ. */
 const traceWidth = trace => trace.kind === 'circuit' && trace.phase !== 'departure' ? THICK : THIN;
 
@@ -314,11 +319,14 @@ export const LABEL_FONT = '700 11px Arial,sans-serif';
 /** The places of the label of a track of the Map, asked of the Map's collision pass (never a second pass): on ITS track, at the middle of
  *  the downwind leg — the branch parallel to the runway, the farthest from it — on the outer side, where the altitude of the circuit is
  *  flown; no room: the middle of the next branch, then the thirds of the branches, still outside; none: the label is silent (the card says the cote). The ergonomist,
- *  20 Dec 2026 (B): « jamais empilée au centre du terrain ». `axis`: { x, y, ux, uy } the runway's line in px (ux, uy null: the
+ *  20 Dec 2026 (B): « jamais empilée au centre du terrain ». A CIRCUIT measured from its runway (B made precise, 21 Dec 2026): along ITS downwind — the middle, else
+ *  elsewhere on that leg — then on the two side legs; never on the leg of the runway (a parallel branch nearer the axis than half the downwind's distance). Never on a
+ *  runway band: the Map's collision pass refuses those places (the request's `offBands`, circuits.js askTraceLabels). `axis`: { x, y, ux, uy } the runway's line in px (ux, uy null: the
  *  direction of the longest branch, through the aerodrome), null: the longest branch itself. ctx measures the text (its font set here).
  *  → { anchor, boxes } (rectangles in px with cx, cy, the preferred first), or null without a long enough branch. */
 const PARALLEL = .9; // |cos| of the angle between a branch and the runway: a branch within about 25° of it is parallel
 const LABEL_AIR = 6; // px between the stroke and the label
+const DOWNWIND_SHARE = .5; // a parallel branch at less than this share of the downwind's distance from the axis is the leg of the runway
 export function labelPlaces(ctx, toC, trace, text, axis = null) {
   if (!ctx || !text || !Array.isArray(trace?.segments)) return null;
   const br = [];
@@ -378,12 +386,31 @@ export function labelPlaces(ctx, toC, trace, text, axis = null) {
       cy
     };
   };
-  const first = order.slice(0, 6),
-    boxes = [...first.map(b => at(b, .5)), ...first.flatMap(b => [at(b, 1 / 3), at(b, 2 / 3)])];
+  // a circuit of a runway (B, 21 Dec 2026): its downwind (middle, then elsewhere along it), then its side legs; the leg of the runway never
+  const circuit = trace.kind === 'circuit' && trace.phase !== 'departure' && axis?.ux != null,
+    far = Math.max(0, ...br.filter(par).map(b => Math.abs(side(b)))),
+    downwind = br.filter(b => par(b) && far > 0 && Math.abs(side(b)) >= far * DOWNWIND_SHARE),
+    sides = br.filter(b => !par(b)).sort((u, v) => v.len - u.len);
+  let list;
+  if (circuit) {
+    downwind.sort((u, v) => Math.abs(side(v)) - Math.abs(side(u)) || v.len - u.len);
+    list = [...downwind.flatMap(b => [.5, 1 / 3, 2 / 3, .25, .75].map(t => [b, t])), ...sides.flatMap(b => [.5, 1 / 3, 2 / 3].map(t => [b,
+      t
+    ]))];
+  } else {
+    const first = order.slice(0, 6);
+    list = [...first.map(b => [b, .5]), ...first.flatMap(b => [
+      [b, 1 / 3],
+      [b, 2 / 3]
+    ])];
+  }
+  const boxes = list.map(([b, t]) => at(b, t));
+  if (!boxes.length) return null;
+  const lead = circuit ? downwind[0] || sides[0] || order[0] : order[0];
   return {
     anchor: {
-      x: order[0].mx,
-      y: order[0].my
+      x: lead.mx,
+      y: lead.my
     },
     boxes
   };

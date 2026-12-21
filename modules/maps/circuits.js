@@ -41,7 +41,8 @@ import {
   traceColor
 } from './lib/trace_paint.js';
 import {
-  vecFrom
+  vecFrom,
+  rwNo
 } from './paint_aids.js'; // le vecteur de seuil tel qu'il est dessiné : sa place réservée avant les étiquettes des tracés
 import {
   asideOf,
@@ -1081,7 +1082,35 @@ const foundShown = t => t.nature === 'circuit' || t.phase === 'departure' ? circ
  *  les mêmes TERRAINS que les points de report (l'appelant ne passe que les terrains montrés, vfr.js vfrShown : l'aperçu, l'épinglé, le départ et l'arrivée en vue VFR),
  *  plus de seconde règle de vue ; chaque couche obéit à SA case : « Tours de piste VFR » (circDrawn) les tours, « Points de report VFR » (vrpOn) les itinéraires relus. */
 function mapTraces(icao, V = circuitVerdict(icao, true)) {
-  return byZoom(icao, boxTraces(icao, V));
+  return byRunway(icao, byZoom(icao, boxTraces(icao, V)));
+}
+
+/** True when a runway of a track is the flight's runway `chosen` (both without « RW »): the same number, and the same letter when both have one —
+ *  « 05 » keeps 05L and 05R; 23R, the same band the other way, is another runway (E, the ergonomist, 21 Dec 2026). */
+const sameRunway = (chosen, id) => {
+  const a = /^(\d+)([A-Z]?)$/.exec(chosen),
+    b = /^(\d+)([A-Z]?)$/.exec(rwNo(id));
+  return !!a && !!b && +a[1] === +b[1] && (!a[2] || !b[2] || a[2] === b[2]);
+};
+
+/** E (the ergonomist, 21 Dec 2026): when the flight has a runway chosen at this aerodrome (flightRunway), each circuit of ANOTHER runway is drawn in grey — the
+ *  existing convention « autre piste » of the threshold vectors (K2117), the same muted ink — and under the circuits of the chosen runway; a track without a runway
+ *  (glider, helicopter, an itinerary) does not change. The legend says it (vfr.js circLegendSync, « Gris : tour d’une autre piste »). */
+function byRunway(icao, list) {
+  const chosen = flightRunway(String(icao || '').toUpperCase());
+  if (!chosen) return list;
+  const other = tr => isCircuit(tr) && (tr.runways || []).length > 0 && !tr.runways.some(id => sameRunway(chosen, id)),
+    marked = list.map(x => other(x.tr) ? {
+      ...x,
+      tr: {
+        ...x.tr,
+        other: true,
+        otherInk: S.theme?.muted || null
+      }
+    } : x);
+
+  // the grey ones first: painted under the circuits of the flight's runway
+  return [...marked.filter(x => x.tr.other), ...marked.filter(x => !x.tr.other)];
 }
 
 /** A circuit as the Map draws it: thick, the circuit of a runway — never a departure, whatever its nature. */
@@ -1164,6 +1193,7 @@ export function drawCircuits(ctx, toC, icao, under = false, part = 'all') {
       L.add(`${g}:ink:${t.phase === 'departure' ? 'departure' : t.aircraft === 'rotary' ? 'rotary' : 'fixed'}`);
       if (t.glider) L.add(`${g}:type:glider`);
       L.add(`${g}:state:${state}`);
+      if (t.other) L.add(`${g}:other`);
       L.delete(`${g}:`);
     };
   // les tracés trouvés (draw : found) sont peints DESSOUS, et rien d'autre à ce tour (under : drawVfr appelle avant les séquences) : une séquence lue qui en double un reste
@@ -1231,6 +1261,7 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
       layer: 'points',
       rank: 'runway',
       key: `trklab:${icao}:${tr.id}`,
+      offBands: true, // never on a runway band, whatever the runway (B, the ergonomist, 21 Dec 2026; the pass: aero_symbols.js)
       anchor: at.anchor,
       boxes: at.boxes,
       paint: r => (S.trkLab ||= []).push({

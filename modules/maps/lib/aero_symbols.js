@@ -495,6 +495,11 @@
    *  se taisent ; une demande dont le parent (req.parent, une clé) s'est tu se tait aussi. Au second tour, une demande retrouve sa décision par couche, clé et rang d'apparition ; une demande que le premier tour
    *  n'a pas vue (son code a pris un autre chemin) prend une place encore libre, sans rien déplacer. */
   function pass(ctx, run, rankOf) {
+    // the runway bands drawn at this image (pl.band({ hits(rect) }), the screen's test, paint_aids.js reserveBands): a request marked `offBands` (the labels of the
+    // tracks, the boxes of the beacons) never takes a place that one touches — the ergonomist, 21 Dec 2026: « un texte ne couvre jamais une bande »; the names of
+    // the aerodromes and the runway numbers are not concerned (their anchor is on the runway)
+    const bands = [],
+      off = (req, boxes) => req.offBands && bands.length ? boxes.filter(r => !bands.some(b => b.hits(r))) : boxes;
     const seen = [],
       id = (counts, req) => {
         const k = `${req.layer || ''}|${req.key || ''}`,
@@ -523,6 +528,10 @@
         });
         return true;
       },
+      band(b) {
+        if (typeof b?.hits === 'function') bands.push(b);
+        return true;
+      },
       free: () => true,
       take: () => true
     }, true);
@@ -541,7 +550,7 @@
       } = s;
       let got = null;
       if (!(req.key && won.has(req.key)) && !(req.parent && !won.get(req.parent))) {
-        got = boxes.find(r => pl.take(r)) || null;
+        got = off(req, boxes).find(r => pl.take(r)) || null;
         if (!got && req.force) {
           if (req.force === 'reserve') pl.add(boxes[0]);
           got = boxes[0];
@@ -562,12 +571,13 @@
         if (done.has(k)) {
           const d = done.get(k);
           got = d && (boxes.find(r => same(r, d)) || boxes.find(r => pl.take(r)));
-        } else got = boxes.find(r => pl.take(r)) || (req.force ? boxes[0] : null);
+        } else got = off(req, boxes).find(r => pl.take(r)) || (req.force ? boxes[0] : null);
         if (!got) return null;
         req.paint?.(got);
         return got;
       },
       add: () => true,
+      band: () => true,
       free: r => pl.free(r),
       take: r => pl.take(r)
     }, false);
@@ -1352,6 +1362,7 @@
       layer: 'points',
       rank: 'navaid',
       key: `${n.id}@${(+n.lat).toFixed(4)},${(+n.lon).toFixed(4)}`,
+      offBands: true, // a beacon's box never on a runway band (the ergonomist, 21 Dec 2026), the same rule as the labels of the tracks
       anchor: p,
       boxes: [at(xr, ya)],
       around: [at(xl, ya), at(xr, yb), at(xl, yb)], // les trois autres coins, quand la route traverse le premier (SPEC § 3)

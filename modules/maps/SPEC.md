@@ -1798,6 +1798,11 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
   beacons and the route (`render.js` layer `under`, `drawVfr(…, 'strokes')`); their heads, the hand arrows and the reporting points after the route (`signs`,
   `drawVfr(…, 'signs')`); every text after them (§ 3, the layer `texts`; the runway numbers and the labels of the tracks last, `draw.js`). The route stays over the
   runway band (the ergonomist, 21 Dec 2026: the pilot's first information; the numbers come back over everything).
+- **The circuits of another runway** (E, the ergonomist, 21 Dec 2026; case K2227): when the flight has a runway chosen at the aerodrome (departure or arrival, chosen
+  in Carburant, `circuits.js` `flightRunway`), each circuit of ANOTHER runway is drawn in grey — the muted ink of the threshold vectors not chosen (« Flèche au seuil :
+  autre piste », K2117), its label too — and under the circuits of the chosen runway (`byRunway`, `trace_paint.js` `traceInk` `other`). The same runway: the same
+  number, and the same letter when both have one (« 05 » keeps 05L and 05R; 23R, the same band the other way, is another runway). A track without a runway (glider,
+  helicopter, an itinerary) and the departure do not change. The legend under « Tours de piste VFR » says « Gris : tour d’une autre piste », a dot of that grey.
 - **The rendering of the VFR tracks on the Map** (the ergonomist, 19–20 Dec 2026, A1–A5; case K2115): every track SOLID (a dash will say « variante » only, when the reader
   gives it: none today); the INK says the wing — black the aeroplanes, green the helicopters — and VIOLET the departure, whatever the wing (`trace_paint.js` `traceInk`);
   the WIDTH says the kind — THICK the traffic circuit (2.4 px), THIN the itinerary (1.2 px; the named style « check » of Maintenance › Cartes, 3.5 px, stays the thickest to the eye, K1848) (a reviewed route, a sequence) and the departure (a found track is a circuit: AeroDB serves no kind, `closed` says the shape of the line, an open downwind-base-final is still a circuit); the type is
@@ -1815,7 +1820,13 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
   numbers): on ITS track, OUTSIDE it (the normal of a branch turned away from the middle of the track): the middle of the downwind first (the branches parallel
   to the runway, the farthest from its axis first — the axis drawn from both thresholds of the track's runway, `circuits.js` `traceAxis`, else the longest branch
   through the aerodrome), then the middles of the other branches, then their thirds; never stacked at the centre of the aerodrome (the ergonomist, 20 Dec 2026, B;
-  `trace_paint.js` `labelPlaces`, case K2197) — the ARROWS are reserved
+  `trace_paint.js` `labelPlaces`, case K2197). A CIRCUIT of a runway (B made precise, 21 Dec 2026, case K2226): along ITS downwind — the middle, else its thirds and
+  quarters — then the middles and thirds of its two side legs; never on the leg of the runway (a parallel branch nearer the axis than half the downwind's distance),
+  never on a runway band, whatever the runway, hence never under the name of the aerodrome; no place: silent, the card says the cote. **The runway bands in the
+  collision pass** (the ergonomist, 21 Dec 2026, ONE rule in the placer; cases K2226, K2228): the screen tells the pass the bands it draws (`paint_aids.js`
+  `reserveBands`, `pl.band({ hits })`, the segment test `segHits`, half the band's width + 3 px; the bands of `paintRunwayBands` and those of an aerodrome's own
+  ground); a request marked `offBands` — the labels of the VFR tracks (cotes, roles, types) and the boxes of the beacons — never takes a place that touches one
+  (`aero_symbols.js` `pass`); the names of the aerodromes and the runway numbers are not marked (their anchor is on the runway) — the ARROWS are reserved
   before them (`reserveTraceArrows`: the threshold vectors of the aerodrome's runways, `S.rwNow`, the hand arrows, the heads on the tracks, `arrowHeads`): a label
   yields to an arrow, never the reverse (the ergonomist, 20 Dec 2026: the hand is the first information of the circuit); painted OVER every stroke on a
   pale ground (`paintTraceLabels`, after `drawVfr`); no free place: the label yields, the card says the cote. The inks of the legend are three filled dots (`inkDot`). One source per wing (the VAC and the VACH): AeroDB 39f63dc17f does not serve a VACH recall of a track the VAC already gives.

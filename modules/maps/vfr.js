@@ -924,6 +924,12 @@ function legendRows(g) {
         aircraft: k === 'rotary' ? 'rotary' : 'fixed',
         phase: k === 'departure' ? 'departure' : null
       })).join(''), cap(inks.map(k => tt(TX.lgVfr.inks[k])).join(tt(TX.lgVfr.inkSep)))],
+      // E: the grey of a circuit of another runway, one dot of that ink (the ink the Map gives the threshold vectors not chosen)
+      has('other') && ['other', sw('ink-other', {
+        dot: true,
+        other: true,
+        otherInk: S.theme?.muted || null
+      }), tt(TX.lgVfr.other)],
       has('type:glider') && ['types', '', tt(TX.lgVfr.types, {
         t: cap(tt(TX.traceGlider))
       })],

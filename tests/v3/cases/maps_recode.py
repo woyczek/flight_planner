@@ -2597,9 +2597,11 @@ def d85(c):
         navs = sorted(x['key'].split('@')[0] for x in placed if x['rank'] == 'navaid')
     # SOG-0319: the runway number is reserved as the whole sign it is drawn (16 px high), no longer a narrower box; a beacon whose box would sit under a sign is dropped (a hidden beacon costs less than a cut number)
     # K2116 (the ergonomist, 20 Dec 2026): a floating button is reserved before every label — a beacon whose place is under a button at this size yields too
-    gone = _under_buttons(c, sorted({'TBN', 'TOU'} - set(navs)))
-    c.ok(set(navs) <= {'TBN', 'TBS', 'TD', 'TOU'} and not gone, str([navs, gone]), 'the threshold DMEs and TOU have their boxes (rank 3) as far as the signs of the runway numbers '
-         'and the floating buttons leave room, before the procedure and the route')
+    # the ergonomist, 21 Dec 2026 (B and the pair ILS-DME, ONE rule in the placer): no box of a beacon on a runway band — a beacon set between the close parallel bands
+    # of LFBO, every place of its box on one of them, yields too (TBN at 32R)
+    gone = _under_buttons(c, [n for n in sorted({'TBN', 'TOU'} - set(navs)) if n not in c.js(_D85_BANDED)])
+    c.ok(set(navs) <= {'TBN', 'TBS', 'TD', 'TOU'} and not gone, str([navs, gone]), 'the threshold DMEs and TOU have their boxes (rank 3) as far as the signs of the runway numbers, '
+         'the floating buttons and the runway bands leave room, before the procedure and the route')
     proc = [x for x in placed if x['rank'] in ('procedure', 'procTag')]   # SOG-0760: the names of the procedures come after the route in the closed list (procTag)
     c.ok(bool(proc), f'{proc}', 'the procedure’s name is written')
     hit = lambda r, q: r['x0'] < q['x1'] and r['x1'] > q['x0'] and r['y0'] < q['y1'] and r['y1'] > q['y0']
@@ -15717,7 +15719,9 @@ def _d418(c, o):
     pts = [{'id': 'LFXA', 'lat': 46.4, 'lon': -0.7}] + f['route']['points'][1:]
     # the runway chosen is one the bench draws (the ergonomist, 18 Dec 2026: « Départ : piste 32 » under a drawing of 05/23 made the eye judge on an inconsistency)
     rwy = '32' if not o.get('runways') or '32' in o['runways'] else o['runways'][0]
-    f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy}, 'arr': {}})
+    # `chosen`: None, no runway chosen for the flight (E, 21 Dec 2026: with one chosen, the circuits of another runway are grey — a case judging the inks has none)
+    rwy = o['chosen'] if 'chosen' in o else rwy
+    f['route'] = dict(f['route'], dep='LFXA', text='LFXA ' + f['route']['text'].split(' ', 1)[1], points=pts, procedures={'dep': {'rwy': rwy} if rwy else {}, 'arr': {}})
     if o.get('arrive'):   # the dense bench (V1): the flight ARRIVES at LFXA, its route drawn into it
         back = f['route']['points'][1:][::-1] + [pts[0]]
         f['route'] = dict(f['route'], dep=back[0]['id'], arr='LFXA', text=' '.join(p['id'] for p in back), points=back, procedures={'dep': {}, 'arr': {'rwy': rwy}})
@@ -20366,7 +20370,8 @@ def _k2007_vac(on23, on05):
 def k2007(c):
     on23 = [{'hand': 'MD', 'id': 'LFXA:p1:C1', 'page': 1}]
     found = {'state': 'ok', 'traces': [_K2007_C1, _K2007_C2, _K2007_C3]}
-    _k1924(c, {'found': found, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, [])})
+    # no runway chosen: the inks of the families judged here, none greyed as another runway's (E, K2227)
+    _k1924(c, {'found': found, 'runways': ['05', '23'], 'vac': _k2007_vac(on23, []), 'chosen': None})
     p = c.js(_K2007_PAINT, 'LFXA')
     got = {f[0]: f[1:] for f in p['found']}
     c.eq(got.get('LFXA:p1:C1'), ['right', True, 'arrival', 'fixed', [-0.7222, 46.4131]],
@@ -20398,7 +20403,8 @@ def k2007(c):
     # the runway, base 139°, final 229° on the axis to the threshold 23 (46.4081, -0.6872), in points of the page (x: lon -0.75..-0.65 over 595 pt, y: lat 46.43..46.37 over 842 pt)
     _k2009_launcher(c, _real_pages([[-0.75, 46.43], [-0.65, 46.43], [-0.65, 46.37], [-0.75, 46.37]]),
                     [{'id': 'R1', 'segments': [[[144.8, 464.1], [381.3, 129.5], [432.1, 224.6], [373.7, 307.3]]], 'meta': meta}])
-    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True})
+    # no runway chosen: the aircraft ink judged, not the grey of another runway (E, K2227)
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['05', '23'], 'real_found': True, 'chosen': None})
     c.until("() => { const f = window.__mp.S.found?.get('LFXA'); return !!f && f !== 'loading' }", timeout=8000, what='the answer of the real vacFound')
     p = c.js(_K2007_PAINT, 'LFXA')
     r = {f[0]: f[1:5] for f in p['found']}.get('R1')
@@ -20939,6 +20945,107 @@ def k2225(c):
     c.check_errors()
 
 
+# B made precise on the dense bench, one zoom: each track label placed (S.trkLab, the frame of the screen's hooks) against every runway band painted at that drawing
+# (S.rwBands, the same frame: the segment of the band within half its width + 1 px of the box); the boxes of the pass (window.__mapPass, the frame of the pass) of
+# the labels against the strip under the name of LFXA (its box, down 40 px), and of the beacons (rank navaid) against the bands, brought to the frame of the pass
+# by the offset of a runway number seen in both (its place in the pass, numAt in the view)
+_K2226_AT = """async z => { const S = window.__mp.S, m = window.__mpMap;
+  window.__mapPass = null; m.jumpTo({ center: [-0.70, 46.40], zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500));
+  const near = (a, b, r, d) => { for (let i = 0; i <= 200; i++) { const x = a.x + (b.x - a.x) * i / 200, y = a.y + (b.y - a.y) * i / 200;
+      if (x > r.x0 - d && x < r.x1 + d && y > r.y0 - d && y < r.y1 + d) return true } return false };
+  const bands = S.rwBands || [], labs = S.trkLab || [], pass = window.__mapPass || [], name = pass.find(x => x.key === 'LFXA' && x.r)?.r;
+  const under = name && { x0: name.x0, x1: name.x1, y0: name.y1, y1: name.y1 + 40 },
+    cross = (p, q) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
+  const twin = (S.rwNow || []).filter(w => w.numAt).map(w => [w.numAt, pass.find(x => x.key.startsWith(`rwy:${w.name}@`) && x.r)]).find(([, x]) => x),
+    dx = twin ? (twin[1].r.x0 + twin[1].r.x1) / 2 - twin[0].nx : NaN, dy = twin ? (twin[1].r.y0 + twin[1].r.y1) / 2 - twin[0].ny : NaN,
+    asked = pass.filter(x => x.rank === 'navaid'), navs = asked.filter(x => x.r), inView = r => ({ x0: r.x0 - dx, x1: r.x1 - dx, y0: r.y0 - dy, y1: r.y1 - dy });
+  return { bands: bands.length, labels: labs.map(l => l.text), navs: asked.map(x => x.key.split('@')[0] + (x.r ? '' : ' (silent)')),
+    navOnBand: navs.filter(x => bands.some(b => near(b.a, b.b, inView(x.r), b.wpx / 2 + 1))).map(x => x.key.split('@')[0]),
+    onBand: labs.filter(l => bands.some(b => near(b.a, b.b, l.r, b.wpx / 2 + 1))).map(l => l.text),
+    underName: name ? pass.filter(x => x.key.startsWith('trklab:LFXA:') && x.r && cross(x.r, under)).map(x => x.key) : null } }"""
+
+
+@case('K2226', 'B made precise on the dense bench (the ergonomist, 21 Dec 2026): the cote of a circuit stands along the downwind of ITS circuit, else its side legs; '
+      'never on the leg of the runway, never on a runway band, never under the name of the aerodrome; no place: silent (the card says it)', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026, on the captures of C+D (5ff0e0595b): « une cote « 1100 ft (1000) » est posée au CENTRE, sous le nom du terrain, sur la bande '
+           'de la piste 05R/23L. On ne sait pas de quel tour elle parle, et un texte couvre une bande » — « la cote se pose le long de la vent arrière de SON tour : au '
+           'milieu, sinon ailleurs sur cette même branche ; puis sur les deux branches latérales ; jamais sur la branche de la piste, jamais sur une bande de piste, '
+           'jamais sous le nom du terrain ; sans place : elle se tait ». Invented aerodrome')
+def k2226(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    for z in (12, 13.5):
+        got = c.js(_K2226_AT, z)
+        c.ok(got['bands'] >= 3 and any('ft' in t for t in got['labels']), str(got), f'zoom {z}: the bands of LFXA painted and a cote placed (the check means something)',
+             what=f'zoom {z}')
+        c.eq(got['onBand'], [], f'zoom {z}: no label of a track on a runway band (red before: « 1100 ft (1000) » on the band 05R/23L)', what=str(got))
+        c.eq(got['underName'], [], f'zoom {z}: no label of a track under the name of LFXA', what=str(got))
+        c.eq(got['navOnBand'], [], f'zoom {z}: no box of a beacon on a runway band', what=str(got))
+    c.check_errors()
+
+
+@case('K2228', 'The same rule for the boxes of the beacons (the ergonomist, 21 Dec 2026: ONE rule in the placer, for the labels of the tracks AND the boxes of the '
+      'beacons; not for the name of the aerodrome nor the runway numbers): on the dense bench, low IFR view (the ILS XAI and its DME drawn), no box of a beacon '
+      'touches a runway band', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, on the capture of V2: the box of the DME XAI painted on the band 14/32 was unreadable; 21 Dec 2026: « le test segment-contre-'
+           'boîte : oui, avec segHits, pas de pavage … il vaut pour les cartouches de balise et pour les étiquettes des tracés, sur toutes les pistes dessinées ». '
+           'Invented aerodrome')
+def k2228(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    _bench_mode(c, 'low')
+    for z in (12, 13.5):
+        got = c.js(_K2226_AT, z)
+        c.ok(got['bands'] >= 3 and any(n.startswith('XAI') for n in got['navs']), str(got), f'low IFR, zoom {z}: the bands painted and the beacons of LFXA asked (the check means something)',
+             what=f'low {z}')
+        c.eq(got['navOnBand'], [], f'low IFR, zoom {z}: no box of a beacon on a runway band (red before: the corner of the DME XAI on the band 14/32)', what=str(got))
+    c.check_errors()
+
+
+# E on the dense bench: the tracks as the Map lists them for their labels (askTraceLabels without a placer: each takes its first place, S.trkLab), the inks
+# of the strokes of the circuits (2.4 px) at one drawing, and the legend of « Tours de piste VFR »
+_K2227_AT = """async () => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js'), P = CanvasRenderingContext2D.prototype, o = P.stroke, inks = new Set();
+  S.trkLab = []; C.askTraceLabels(document.createElement('canvas').getContext('2d'), (la, lo) => ({ x: (lo + 1) * 4000, y: (47 - la) * 4000 }), 'LFXA', null);
+  const tracks = S.trkLab.map(l => [l.tr.id.split(':').pop(), (l.tr.runways || []).join(','), !!l.tr.other]).sort();
+  P.stroke = function () { if (this.canvas === S.canvas && Math.abs(this.lineWidth - 2.4) < .01) inks.add(String(this.strokeStyle).toLowerCase()); return o.apply(this, arguments) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500)) } finally { P.stroke = o }
+  const li = S.layersEl?.querySelector('[data-circ-lg] li[data-lg="other"]');
+  return { tracks, inks: [...inks].sort(), muted: String(S.theme?.muted || '').toLowerCase(),
+    legend: li ? [li.textContent.replace(/[\\u00a0\\u202f]/g, ' ').trim(), !!li.querySelector('canvas')] : null } }"""
+
+
+@case('K2227', 'E on the dense bench (the ergonomist, 21 Dec 2026): when the flight has a runway chosen at the aerodrome, the circuits of ANOTHER runway are grey — the '
+      'ink of « Flèche au seuil : autre piste » (K2117) — and the legend says « Gris : tour d’une autre piste »; « piste 05 » without a letter keeps 05R; 23R, the same '
+      'band the other way, is grey, so is 32; the glider, the helicopter and the departure do not change; without a chosen runway nothing is grey', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « Avec « Arrivée : piste 05 » choisie, cinq tours noirs se recouvrent et rien ne montre le sien. Quand le vol a une piste '
+           'choisie : les tours d’une AUTRE piste passent en gris (la convention existante « autre piste », K2117), légende « Gris : tour d’une autre piste ». « Piste 05 » '
+           'sans lettre garde 05L et 05R ; 23R, même bande mais autre sens, est grise. Les tracés sans piste (planeur, hélicoptère) ne changent pas. » Invented aerodrome')
+def k2227(c):
+    _bench_dense(c)
+    c.js("() => { window.__mpMap.jumpTo({ center: [-0.70, 46.40], zoom: 12 }); return true }")
+    c.wait(800)
+    a = c.js(_K2227_AT)
+    grey = sorted(t[0] for t in a['tracks'] if t[2])
+    c.eq(grey, ['C1', 'C4'], 'arrival on runway 05: the circuits of 23R (C1) and 32 (C4) are grey; 05R (C3), the glider G1, the helicopter H1 and the routes are not '
+         '(red before: none)', what=str(a['tracks']))
+    c.ok(a['muted'] and a['muted'] in a['inks'] and len(a['inks']) >= 2, str(a), 'the strokes of the circuits: the grey of the other runways (the muted ink of the '
+         'threshold vectors) and the ink of the circuit of 05R', what='inks')
+    c.eq(a['legend'], ['Gris : tour d’une autre piste', True], 'the legend under « Tours de piste VFR »: one line, a dot of that grey', what=str(a['legend']))
+    # without a chosen runway: nothing grey, no line
+    c.js("async () => { const S = window.__mp.S, f = S.route.flight; f.route = { ...f.route, procedures: { dep: {}, arr: {} } }; return true }")
+    b = c.js(_K2227_AT)
+    c.eq([t for t in b['tracks'] if t[2]], [], 'no runway chosen: no circuit grey', what=str(b['tracks']))
+    c.eq(b['legend'], None, 'and no line « Gris : … » in the legend', what=str(b['legend']))
+    c.check_errors()
+
+
 # B: where the label of a circuit stands — for each closed circuit, its label (the one nearest the circuit) is OUTSIDE it (its centre not within the circuit's
 # polygon: never stacked at the centre of the aerodrome) and ON its track (its box within 12 px of one of the circuit's branches)
 _K2197_SIDE = """async (circuits) => { const m = window.__mpMap, S = window.__mp.S, P = ([lo, la]) => m.project([lo, la]);
@@ -21022,13 +21129,14 @@ def k2199(c):
            'coupe que le tour »): « foundDrawn se calcule sur les ITINÉRAIRES trouvés ... Légende : chaque ligne sous le groupe qui a le nom de SA case ». '
            'Invented aerodrome and answers')
 def k2190(c):
-    _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1]}, 'runways': ['05', '23']})
+    # no runway chosen: the legend judged here has no line « Gris : tour d’une autre piste » (E, K2227)
+    _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1]}, 'runways': ['05', '23'], 'chosen': None})
     c.tap('[data-mp="layers"]')
     c.wait(800)
     c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'route', 'inks', 'toCheck'], 'circ': ['circuit', 'inks', 'toCheck']},
          'a circuit found: the straight line NA-NB stays, and the legend splits by box (red before: the line given way to the circuit, every line under the '
          'circuits)', what='circuit only')
-    _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1, _K2190_I1]}, 'runways': ['05', '23']})
+    _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1, _K2190_I1]}, 'runways': ['05', '23'], 'chosen': None})
     c.tap('[data-mp="layers"]')
     c.wait(800)
     c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'inks', 'toCheck'], 'circ': ['circuit', 'inks', 'toCheck']},
@@ -21810,6 +21918,13 @@ _CTL_TEXTS = """async () => { const S = window.__mp.S, P = CanvasRenderingContex
     return o.call(this, t, x, y, ...a) };
   try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 700)) } finally { P.fillText = o }
   return got }"""
+
+
+# the beacons drawn whose symbol lies within 14 px of a runway band painted at this drawing (S.navHits and S.rwBands, both in px of the view): every place of
+# their box (a corner of the symbol, 1.5 symbol sizes away) touches that band
+_D85_BANDED = """() => { const S = window.__mp.S, gap = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) /
+    (dx * dx + dy * dy || 1))); return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) };
+  return (S.navHits || []).filter(h => (S.rwBands || []).some(b => gap(h, b.a, b.b) - b.wpx / 2 < 14)).map(h => h.n?.id) }"""
 
 
 def _under_buttons(c, names):

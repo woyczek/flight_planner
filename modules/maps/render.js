@@ -1585,6 +1585,7 @@
           boxes: (req.boxes || []).filter(r => r && seen(r))
         }),
         add: (r, rank) => pl.add(r, rank),
+        band: b => pl.band?.(b), // the runway bands, to the pass (paint_aids.js reserveBands)
         free: r => pl.free(r),
         take: r => pl.take(r)
       };
@@ -1609,6 +1610,7 @@
           });
         },
         add: (r, rank) => pl.add(r, rank),
+        band: b => pl.band?.(b), // the runway bands, to the pass (paint_aids.js reserveBands)
         free: r => pl.free(r),
         take: r => pl.take(r)
       };
@@ -1634,6 +1636,7 @@
           paint: r => late.push(() => req.paint(r))
         }) : own.ask(req),
         add: (r, rank) => own.add(r, rank),
+        band: b => own.band?.(b),
         free: r => own.free(r),
         take: r => own.take(r)
       };

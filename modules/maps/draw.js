@@ -93,8 +93,12 @@ import {
   groundLayout,
   groundLight,
   groundBtnHide,
-  paintRunwayBands
+  paintRunwayBands,
+  runwayStrips
 } from './ground.js';
+import {
+  reserveBands
+} from './paint_aids.js'; // the runway bands told to the collision pass (B, 21 Dec 2026)
 import {
   legendSync
 } from './sheet_view.js'; // la légende de la feuille : le groupe « Procédures » suit les marques de chaque dessin
@@ -474,6 +478,9 @@ const viewPlacer = (pl, mx, my) => !pl || !(mx || my) ? pl : {
     return got && moved(got, mx, my);
   },
   add: (r, rank) => pl.add(moved(r, mx, my, -1), rank),
+  band: b => pl.band?.({
+    hits: r => b.hits(moved(r, mx, my)) // the box of the pass brought back to the view, where the band was measured
+  }),
   free: r => pl.free(moved(r, mx, my, -1)),
   take: r => pl.take(moved(r, mx, my, -1))
 };
@@ -946,6 +953,8 @@ function draw() {
     // SOG-0957 : la bande de chaque piste dont le numéro, le vecteur ou la flèche de main est dessiné, derrière ce qui est posé (ground.js paintRunwayBands)
     runways: rwys.length ? screen((c, pl) => {
       paintRunwayBands(c, toC, new Set([...rwys.map(w => w.icao), ...[...(handRw || [])].map(k => k.split('|')[0])]), gnd);
+      // no label of a track nor box of a beacon on a band (B, 21 Dec 2026; aero_symbols.js pass, offBands): these, and those an aerodrome's own ground paints
+      reserveBands(pl, [...(S.rwBands || []), ...runwayStrips(new Set((gnd?.shown || []).map(s => s.it.icao)), toC)]);
       drawRunways(c, rwys, pl);
     }) : null,
     // l'étiquette « VFR, à vérifier » d'un terrain, demandée à la passe de collision (jamais sur le nom du terrain)
