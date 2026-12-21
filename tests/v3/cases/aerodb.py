@@ -5341,7 +5341,7 @@ def k2264(c):
       'K', tags=('aerodb',), phone=True,
       rule="Relay, 21 Dec 2026 (the ergonomist: « sans base de types, le registre lit les 279 codes livrés au rang « types OACI » »)")
 def k2265(c):
-    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')   # the bench of the other cases of the registry: it loads aircraft.js (procedures.html does not: AeroDBAircraft is undefined there)
     r = c.js("""async () => {
       const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
         lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 });
