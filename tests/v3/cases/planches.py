@@ -502,7 +502,8 @@ def l1403(c):
     _plate_shown(c)
     c.js("window.__pl.refuse = 'busy'")
     c.tap('[data-planches] [data-gesture=good]')
-    c.until("/n’a pas été enregistré/.test(document.body.textContent)", what='the refusal is said')
+    # a launcher that is busy does not refuse for good: the verdict is HELD and sent again when it is free, said « En attente : … » (never « n’a pas été enregistré », which would be false)
+    c.until("/En attente\\s*:\\s*LFXA/.test(document.body.textContent) && !/n’a pas été enregistré/.test(document.body.textContent)", what='the held verdict is said, not refused')
     c.eq(c.attr('[data-planches] [data-key][aria-current=true]', 'data-key'), f'{SHA["vac"]}:1:LFXA', 'the chart stays')
     c.page.add_init_script("window.__plState = 1")
     c.js("window.__pl.queue = { state: 'absent' }; window.__pl.refuse = 'changed'")
@@ -2892,8 +2893,8 @@ def l1442(c):
     seen = "[...document.querySelectorAll('[data-planches] .%s')].filter(e => e.style.display !== 'none').length"
     c.until(f"{seen % 'pl-drawn'} === 1", what='the vertex placed by hand goes with the tracks')
     dot = "(() => { const d = document.querySelector('[data-planches] .pl-drawn'); return d && [getComputedStyle(d).borderTopColor, getComputedStyle(d.querySelector('span')).color] })()"
-    c.until(f"{dot}?.[0] === 'rgb(230, 0, 126)'", what='the vertex takes the look of the reviewed tracks')
-    c.eq(c.js(f'() => {dot}'), ['rgb(230, 0, 126)', 'rgb(230, 0, 126)'], 'its ring and its name, in the ink of the painter')
+    c.until(f"{dot}?.[0] === 'rgb(30, 125, 50)'", what='the vertex takes the look of the reviewed tracks (the green of what is judged good, since the colours of 21 Dec 2026; it was magenta)')
+    c.eq(c.js(f'() => {dot}'), ['rgb(30, 125, 50)', 'rgb(30, 125, 50)'], 'its ring and its name, in the ink of the painter')
     c.eq(c.js(f"() => {seen % 'pl-vfr'}"), 2, '« Repères VFR » keeps the published points only')
     c.tap('[data-planches] [data-layer=traces]')
     c.eq([c.js(f"() => {seen % 'pl-drawn'}"), c.js(f"() => {seen % 'pl-vfr'}")], [0, 2], 'the box of the tracks hides the vertex, not the published points')
@@ -2924,8 +2925,9 @@ def l1442(c):
     c.eq(c.js(f'() => {state % "procedures"}'), [[False, True]], 'off')
     if fr:
         said = c.js(f'() => {row % "procedures"}')
-        c.ok(said.startswith('Procédures du terrain\u202f: aucune lue pour ce terrain.') and 'Lire les cartes' in said, said, 'its cause and the gesture')
-    c.eq(c.count('[data-planches] [data-empty=procedures] a[data-go-charts]'), 1, 'the link to the place that reads the charts')
+        # the ergonomist, 20 Dec 2026: no sentence sends the pilot to « Lire les cartes » (a chart opened is read at the click); the row says the cause only
+        c.ok(said.startswith('Procédures du terrain\u202f: aucune lue pour ce terrain.') and 'Lire les cartes' not in said, said, 'its cause, and no sentence that sends to « Lire les cartes »')
+    c.eq(c.count('[data-planches] [data-empty=procedures] a[data-go-charts]'), 0, 'no link to « Lire les cartes »: the row says the cause only (the ergonomist, 20 Dec 2026)')
     c.eq(c.count('[data-planches] [data-layer=traces]'), 0, 'nothing is read from the drawing of an approach today: no line of tracks')
     c.settle()
     _shot(c, 'L1442_procedures_aucune')
