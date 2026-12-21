@@ -84,6 +84,9 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-chips button{min-height:var(--sog-touch);padding:0 8px;gap:8px;font-size:var(--sog-size-s)}
 [data-planches] .pl-chips .pl-chips-label{align-self:center;padding-right:4px;font-size:var(--sog-size-s);color:var(--sog-muted)}
 [data-planches] .pl-chips button small{color:var(--sog-muted)}
+[data-planches] .pl-tpending{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sog-gap-s);min-height:var(--sog-touch);margin:0 0 var(--sog-gap-s);font-size:var(--sog-size-s);color:var(--sog-muted)}
+[data-planches] .pl-tpending [data-stuck]{color:var(--sog-warn)}
+[data-planches] .pl-tpending[hidden]{display:none}
 [data-planches] .pl-chips button[aria-pressed=true]{background:var(--sog-accent);color:var(--sog-accent-ink,#fff)}
 [data-planches] .pl-chips button[aria-pressed=true] small{color:inherit}
 [data-planches] .pl-filters{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px;margin-bottom:6px}
@@ -205,6 +208,8 @@ const $ = sel => V.el.querySelector(sel);
 const note = (text, level = 'info', opts) => V.ctx.notify(text, level, opts);
 /** Le délai avant de redemander au lanceur occupé (celui de la file du cadre). */
 const ASK_AGAIN_MS = 5000;
+/** La pause entre deux demandes des tracés en cours de lecture : le lanceur y travaille un budget de 0,5 s par réponse, la pause ne sert qu'à laisser la main aux autres demandes (mesuré le 21/12 sur 361 cartes à froid : 250 ms → 8,8 s jusqu'aux comptes, 50 ms → 5,6 à 6,2 s). */
+const TRACKS_AGAIN_MS = 100;
 /** L'écriture dans le DOM, seulement si le contenu change (CLAUDE.md). */
 function put(node, html) {
   if (!node) return;
@@ -234,11 +239,16 @@ const canWrite = () => typeof V.ctx.aerodb?.chartVerdict === 'function';
  *  (la frappe et le focus restent). */
 function drawList() {
   const n = M.counts(V.cards, filters());
-  const chip = k =>
+  // tant que le lanceur lit les tracés (`V.pend` : les cartes pas encore lues) les trois puces des tracés sont éteintes et SANS compte : un compte partiel serait faux, une liste qui grossit sous la main
+  // aussi ; la ligne dessous est leur cause
+  const chip = k => M.isTrackChip(k) && V.pend ?
+    `<button type="button" class="f-btn" data-chip="${k}" aria-pressed="false" disabled aria-describedby="pl-tpending"><span>${esc(t(TXP.chips[k]))}</span></button>` :
     `<button type="button" class="f-btn" data-chip="${k}" aria-pressed="${V.chip === k}"><span>${esc(t(TXP.chips[k]))}</span> <small>${M.num(n[k], lang(), 0)}</small></button>`;
   put($('[data-chips]'), M.CHIPS.map(chip).join(''));
   // le second groupe : l'état des tracés trouvés, à part du calage ; un seul tour à la fois (une puce de l'un éteint l'autre : V.chip est unique)
   put($('[data-tchips]'), `<span class="pl-chips-label" aria-hidden="true">${esc(t(TXP.tracksChipsWord))}</span>${M.TRACK_CHIPS.map(chip).join('')}`);
+  put($('[data-tpending]'), V.pend ? pendingHtml() : '');
+  $('[data-tpending]').hidden = !V.pend;
   // « Suivante » sous « À vérifier » (le calage) et sous « À juger » (les tracés), chacune avec son mot
   $('[data-next]').hidden = V.chip !== 'pending' && V.chip !== 'tracks-todo';
   $('[data-next]').textContent = t(V.chip === 'tracks-todo' ? TXP.nextTrack : TXP.nextOne);
@@ -1214,6 +1224,7 @@ function onClick(e) {
     V.detail = false;
     return $('.pl-root').removeAttribute('data-detail');
   }
+  if ('tretry' in d) return watchTracks(V);
   if ('retry' in d) return load();
   if ('keptDo' in d) return keptDo();
   if ('againRetry' in d) {
@@ -1249,6 +1260,7 @@ function frame() {
 <div class="pl-ship" data-ship hidden></div>
 <div class="pl-chips" data-chips role="group" aria-label="${esc(t(TXP.chipsLabel))}"></div>
 <div class="pl-chips" data-tchips role="group" aria-label="${esc(t(TXP.tracksChipsLabel))}"></div>
+<p class="pl-tpending" id="pl-tpending" data-tpending hidden></p>
 <div class="pl-filters"><select data-type aria-label="${esc(t(TXP.typeLabel))}">${Object.keys(M.TYPES).map(k => `<option value="${k}"${V.type === k ? ' selected' : ''}>${esc(t(TXP.types[k]))}</option>`).join('')}</select><input type="search" data-q value="${esc(V.q)}" placeholder="${esc(t(TXP.search))}" aria-label="${esc(t(TXP.search))}" autocomplete="off" spellcheck="false"></div>
 <button type="button" class="f-btn pl-next" data-next>${esc(t(TXP.nextOne))}</button><div data-groups></div><div data-kept-wrap></div></section>
 <section class="pl-detail"><p class="pl-why" data-empty>${esc(t(TXP.none))}</p><div data-card>
@@ -1306,6 +1318,48 @@ async function keptDo() {
     });
 }
 
+/** La ligne des tracés en cours de lecture : leur nombre (qui baisse à chaque réponse), ou, quand il ne baisse plus, la cause en teinte d'avertissement et « Réessayer ». */
+function pendingHtml() {
+  const one = V.pend === 1,
+    text = M.fill(t(V.stuck ? (one ? TXP.tracksStuckOne : TXP.tracksStuckMany) : one ? TXP.tracksPendingOne : TXP.tracksPendingMany), {
+      n: M.num(V.pend, lang(), 0)
+    });
+  return `<span${V.stuck ? ' data-stuck' : ''}>${esc(text)}</span>${V.stuck ? `<button type="button" class="f-btn" data-tretry>${esc(t(TXP.retry))}</button>` : ''}`;
+}
+
+/** La redemande des tracés pendant que le lanceur les lit, un budget de temps par réponse : une seule suite à la fois (`gen`), la liste, la carte ouverte et le défilement ne sont pas touchés (seules les puces
+ *  et leur ligne se redessinent) ; le nombre baisse, ou deux réponses de suite sans baisse arrêtent la boucle et le disent. Elle s'arrête quand l'écran est quitté. */
+function watchTracks(me) {
+  clearTimeout(me.tw);
+  me.tgen = (me.tgen || 0) + 1;
+  me.stuck = false;
+  me.flat = 0;
+  if (V === me) drawList();
+  if (me.pend) me.tw = setTimeout(() => askTracks(me, me.tgen), TRACKS_AGAIN_MS);
+}
+async function askTracks(me, gen) {
+  if (V !== me || me.tgen !== gen || !me.pend) return;
+  const r = await Promise.resolve().then(() => me.ctx.aerodb.chartQueue()).catch(() => null);
+  if (V !== me || me.tgen !== gen) return;
+  // une réponse qui n'est pas « ok » ne fait pas baisser le compte : elle compte comme un pas sans progrès
+  const n = r?.state === 'ok' && Array.isArray(r.cards) ? (Number.isInteger(r.tracksPending) ? r.tracksPending : 0) : me.pend;
+  if (n === 0) {
+    // tout est lu : les trois comptes d'un coup ; seuls les faits « tracés trouvés » entrent (la liste, les verdicts déjà écrits et la carte ouverte restent tels quels)
+    for (const f of r.cards) {
+      if (f.tracksFound !== true) continue;
+      const c = cardOf(M.keyOf(f));
+      if (c && !c.drawing) c.tracksFound = true;
+    }
+    me.pend = 0;
+    return drawList();
+  }
+  me.flat = n < me.pend ? 0 : me.flat + 1;
+  me.pend = n;
+  me.stuck = me.flat >= 2;
+  drawList();
+  if (!me.stuck) me.tw = setTimeout(() => askTracks(me, gen), TRACKS_AGAIN_MS);
+}
+
 /** Lire la file (chartQueue) ; un état qui n'est pas « ok » est dit en clair, avec « Réessayer » quand cela peut changer. */
 async function load() {
   const me = V,
@@ -1344,6 +1398,9 @@ async function load() {
   }
   me.cards = r.cards;
   me.airfields = Array.isArray(r.airfields) ? r.airfields : [];
+  // les tracés que le lanceur n'a pas fini de lire : les puces des tracés attendent (une carte sans `tracksFound` ne veut dire « sans tracés » que quand ce compte est absent)
+  me.pend = Number.isInteger(r.tracksPending) ? r.tracksPending : 0;
+  if (me.pend && M.isTrackChip(me.chip)) me.chip = 'pending';
   // des cartes écartées par le contrôle de la file (`cardsDropped`) : dit en une ligne, la file n'est jamais vide et muette
   if (Number.isInteger(r.cardsDropped) && r.cardsDropped > 0) note(M.fill(t(r.cardsDropped === 1 ? TXP.droppedOne : TXP.droppedMany), {
     n: M.num(r.cardsDropped, lang(), 0)
@@ -1356,6 +1413,7 @@ async function load() {
     me.chip = ['pending', 'uncalibrated'].find(k => n[k] > 0) || 'pending';
   }
   if (!me.pane) frame();
+  watchTracks(me); // la redemande des tracés pas encore lus (rien à faire quand le lanceur les a tous lus)
   me.ship.refresh();
   me.kept = await readKept(A);
   if (V !== me) return;
@@ -1526,6 +1584,7 @@ export async function mountPlanches(el, ctx) {
 export function unmountPlanches() {
   if (!V) return;
   V.off.abort();
+  clearTimeout(V.tw); // la redemande des tracés s'arrête avec l'écran
   V.watch?.disconnect();
   V.pane?.destroy();
   V.ctx.dismissNote?.(NOTE);

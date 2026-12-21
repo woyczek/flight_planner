@@ -22,6 +22,22 @@ export const TXP = {
   tracksChipsLabel: ['État des tracés', 'Tracks status', 'Status der Verläufe', 'Estado de los trazados'],
   // le mot visible du groupe (une seule ligne de puces dans la file étroite) ; son nom complet est celui du lecteur d'écran
   tracksChipsWord: ['Tracés', 'Tracks', 'Verläufe', 'Trazados'],
+  // la lecture des tracés trouvés, pendant que le lanceur les lit (le nombre baisse à chaque réponse) ; la cause des trois puces éteintes, jamais un compte ni un zéro pendant l'attente
+  tracksPendingOne: ['Lecture des tracés : encore {n} carte.', 'Reading the tracks: {n} chart to go.',
+    'Verläufe werden gelesen: noch {n} Karte.', 'Leyendo los trazados: aún {n} carta.'
+  ],
+  tracksPendingMany: ['Lecture des tracés : encore {n} cartes.', 'Reading the tracks: {n} charts to go.',
+    'Verläufe werden gelesen: noch {n} Karten.', 'Leyendo los trazados: aún {n} cartas.'
+  ],
+  // le nombre ne baisse plus (deux réponses de suite) : l'écran ne redemande plus, « Réessayer » relance
+  tracksStuckOne: ['La lecture des tracés n’avance plus : encore {n} carte.', 'Reading the tracks is no longer moving: {n} chart to go.',
+    'Das Lesen der Verläufe kommt nicht mehr voran: noch {n} Karte.',
+    'La lectura de los trazados ya no avanza: aún {n} carta.'
+  ],
+  tracksStuckMany: ['La lecture des tracés n’avance plus : encore {n} cartes.',
+    'Reading the tracks is no longer moving: {n} charts to go.', 'Das Lesen der Verläufe kommt nicht mehr voran: noch {n} Karten.',
+    'La lectura de los trazados ya no avanza: aún {n} cartas.'
+  ],
   nextTrack: ['Suivante à juger', 'Next to judge', 'Nächste zu beurteilen', 'Siguiente por juzgar'],
   types: {
     all: ['Tous les types', 'All types', 'Alle Typen', 'Todos los tipos'],

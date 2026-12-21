@@ -1124,7 +1124,7 @@
       }
     };
   }
-  /** La réponse de { action: 'queue' } revalidée : { state: 'ok', built, cards, cardsDropped (les cartes mal formées écartées, comptées), stale, truncated } | { state: 'absent' | 'busy' | 'unavailable' } | { state: 'refused', reason }. */
+  /** La réponse de { action: 'queue' } revalidée : { state: 'ok', built, cards, cardsDropped (les cartes mal formées écartées, comptées), stale, truncated, tracksPending? (entier ≥ 1 : les PDF de VAC dont les tracés ne sont pas encore lus ; absent = tout est lu) } | { state: 'absent' | 'busy' | 'unavailable' } | { state: 'refused', reason }. */
   function acceptQueue(res) {
     if (!plain(res)) return only('unavailable');
     if (res.ok === false) {
@@ -1137,8 +1137,12 @@
     }
     if (res.ok !== true) return only('unavailable');
     if (res.present === false) return only('absent');
-    const bad = refuse('bad-shape');
-    if (res.present !== true || Object.keys(res).length !== 8 || !['built', 'cards', 'stale', 'truncated', 'verdictsDropped', 'delivered']
+    const bad = refuse('bad-shape'),
+      // `tracksPending` : clé OPTIONNELLE (la réponse d'un lanceur d'avant n'en a pas : 8 clés, 9 avec), entier ≥ 1 ; absente = tout est lu
+      pending = own(res, 'tracksPending');
+    if (res.present !== true || Object.keys(res).length !== 8 + pending || pending && !int(res.tracksPending, 1, 1e9) || !['built',
+        'cards', 'stale', 'truncated', 'verdictsDropped', 'delivered'
+      ]
       .every(k =>
         own(res, k)) || !int(res.verdictsDropped, 0, 1e9) || !plain(res.delivered) || Object.keys(res.delivered).length !== 4 || !int(res
         .delivered.far, 0, 1e9) || !int(res
@@ -1169,6 +1173,9 @@
       stale: res.stale,
       truncated: res.truncated,
       verdictsDropped: res.verdictsDropped,
+      ...(pending ? {
+        tracksPending: res.tracksPending
+      } : {}),
       delivered: {
         ...res.delivered
       }

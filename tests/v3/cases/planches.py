@@ -119,6 +119,10 @@ def _stub(cfg):
     // `links` (SOG-0954): the procedures the index ties to a page, for the airfields ASKED; without a table in the case, every procedure of the aid of its kind is tied
     const tied = c => cfg.links ? (cfg.links[key(c)] || []) : (((cfg.aids || {}).procs || {})[({ SID: 'SID', STAR: 'STAR', IAC: 'APP' })[c.kind]] || []).map(p => ({ id: p.id, by: ['name'] }));
     A.chartQueue = async o => { window.__pl = window.__pl || {}; (window.__pl.queueAsked = window.__pl.queueAsked || []).push(JSON.stringify(o || {}));
+      // a case may give the answers one after the other (`queueSeq`: { cards?, pending?, hold? } ; the last one repeats): `pending` is `tracksPending`, `hold` keeps that answer until the case puts `release` up to its rank
+      if (cfg.queueSeq && !(o && o.links)) { const i = Math.min(cfg.qi = (cfg.qi || 0) + 1, cfg.queueSeq.length) - 1, s = cfg.queueSeq[i];
+        if (s.hold) while ((cfg.release || 0) < i) await new Promise(r => setTimeout(r, 30));
+        return { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cardsDropped: 0, ...(s.pending ? { tracksPending: s.pending } : {}), cards: structuredClone(s.cards || cfg.cards) } }
       return cfg.queue ? cfg.queue : { state: 'ok', built: '2026-12-14T08:00:00Z', airfields: cfg.airfields, cardsDropped: cfg.dropped || 0,
         cards: structuredClone(cfg.cards).map(c => ((o || {}).links || []).includes(c.icao) ? { ...c, links: tied(c) } : c) } };
     cfg.reads = [];
@@ -3996,9 +4000,9 @@ def k2066(c):
     c.ok(not wrong, '\n'.join(log), '; '.join(wrong) or 'never « lecture échouée », « raison inconnue » or « Lancez »')
 
 
-def _real_tracks_world(td):
+def _real_tracks_world(td, extra=0):
     """The world of the cases against the REAL launcher (invented): one calibrated VAC page of LFXA, a one-page PDF, the geometry the reader keeps, and the tracks it found on that page (the
-    reader of this workstation); returns (the data folder helper, the sha256 of the PDF). `td`: the folder that holds `data`."""
+    reader of this workstation); returns (the data folder helper, the sha256 of the PDF). `td`: the folder that holds `data`; `extra`: more invented pages of the same VAC kind, each with a FAT file of tracks (the cold start of a big workstation)."""
     import hashlib
     import json
     import os
@@ -4015,6 +4019,9 @@ def _real_tracks_world(td):
     georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': frame,
               'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
     pages = [entry(A, sha256=sha, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=georef, confirmed=3, bytes=len(vac))]
+    more = [hashlib.sha256(b'invented page %d' % i).hexdigest() for i in range(extra)]
+    pages += [entry(A, sha256=s, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=georef, confirmed=3, bytes=len(vac)) for s in more]
+    pages.sort(key=lambda x: (x['aerodrome'], x['sha256'], x['page']))
     data = Path(td) / 'data'
     data.mkdir()
     d = Data()
@@ -4029,6 +4036,9 @@ def _real_tracks_world(td):
     manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
     # the tracks the reader found on the page (kept by the reader of this workstation, read by « candidates »)
     L.write_tracks(d.root, sha, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['LFXA:VAC:auto-p1-C1', [[[100.0, 200.0], [300.0, 320.0]]], dict(_MAPS16_NONE)]]})
+    fat = lambda k: [['LFXA:VAC:auto-p1-C%d' % c, [[[float(j) / 2, float((j * 7 + k) % 590)] for j in range(800)]], dict(_MAPS16_NONE)] for c in range(6)]
+    for k, s in enumerate(more):
+        L.write_tracks(d.root, s, [{'page': 1, 'size': [420.0, 595.0]}], {1: fat(k)})
     airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]
     for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
         if policy == 'reference':
@@ -4240,7 +4250,7 @@ def k2069(c):
 
 @case('K2250', 'The card of the queue says that tracks were FOUND on the page (`tracksFound: true`, present only when true, never false), so the page can count the tracks to judge: the producer '
       '(tools/charts_queue.py) sets it for a VAC page whose reader file holds tracks for that page, whatever the verdict on them, and says nothing for a page without tracks, a plan sheet, a chart '
-      'that is not a VAC or a file read past the bound, reading each file once per queue; the reader of the frame (AeroDB chart_pages.js) keeps `true` and refuses the card for `false`, a word, or a plan',
+      'that is not a VAC, reading each file once per queue and remembering the answer by the date of the file (no bound cuts the queue: the 305th page counts); the reader of the frame (AeroDB chart_pages.js) keeps `true` and refuses the card for `false`, a word, or a plan',
       'K', tags=('data', 'planches', 'chart-pages'), static=True,
       rule='the ergonomist (21 Dec 2026): « À juger » must not lie by default: a new boolean of the queue; AeroDB’s closed form: absent unless true, never false, independent of `tracks` and `tracksNotApplied`')
 def k2250(c):
@@ -4290,12 +4300,122 @@ def k2250(c):
                 f.write(T.body_of({(made['v1'], 1): {'icao': 'LFXA', 'verdict': 'bad'}}))
             judged = one(made['v1'])
             c.eq((judged.get('tracks'), judged.get('tracksFound')), ('bad', True), 'the verdict does not take the field away: both are there', what='independent')
-            Q.MAX_TRACK_READS = 1
+            # the launcher remembers the answer by the DATE of the file: a second build reads nothing, a file that changed is read again, a file that became a link says nothing
+            reads.clear()
+            cards()
+            c.eq(reads, [], 'a second build of the queue reads no file of tracks again (the memory of the launcher, by date and size)', what='memory')
+            L.write_tracks(d.root, made['v2'], size[:1], {1: track() + track()})
+            reads.clear()
+            c.eq(([x['tracksFound'] for x in cards().values() if x['sha256'] == made['v2']], reads), ([True], [made['v2']]), 'a file that changed is read again, and only that one', what='changed')
+            L.write_tracks(d.root, made['v2'], size[:1], {})
+            c.eq([x.get('tracksFound') for x in cards().values() if x['sha256'] == made['v2']], [None], 'a file now without tracks for the page: the card stops saying it', what='emptied')
+            link = os.path.join(os.path.realpath(d.root), *A.FOLDER, *L.TRACKS, made['v1'] + '.json')
+            moved = link + '.moved'
+            os.replace(link, moved)
             try:
-                past = [x for x in cards().values() if 'tracksFound' in x]
+                os.symlink(moved, link)
+            except (OSError, NotImplementedError):      # no right to make a link on this machine: the guard is the one of read_tracks, proved by its own cases
+                os.replace(moved, link)
+            else:
+                c.eq([x.get('tracksFound') for x in cards().values() if x['sha256'] == made['v1']], [None, None], 'a file replaced by a link says nothing, even when the memory has its answer', what='link')
+                os.remove(link)
+                os.replace(moved, link)
+            # the memory is the one of this PROCESS, by root and sha, by the signature of the file (size, date, inode), and it forgets what is gone
+            memo = lambda: {k for k in Q._FOUND if k[0] == os.path.realpath(d.root)}
+            cards()
+            c.eq((os.path.realpath(d.root), made['v1']) in Q._FOUND, True, 'the launcher remembers the PDF it read, under its own root', what='kept')
+            f2 = os.path.join(os.path.realpath(d.root), *A.FOLDER, *L.TRACKS, made['v2'] + '.json')
+            L.write_tracks(d.root, made['v2'], size[:1], {1: track()})
+            cards()
+            old = os.stat(f2)
+            twin = f2 + '.twin'
+            with open(f2, 'rb') as src, open(twin, 'wb') as dst:
+                dst.write(src.read())
+            os.utime(twin, ns=(old.st_atime_ns, old.st_mtime_ns))
+            os.replace(twin, f2)      # the same bytes, the same size, the same date: only the inode (the atomic replacement) tells
+            reads.clear()
+            cards()
+            c.eq(reads.count(made['v2']) if os.stat(f2).st_ino != old.st_ino else 1, 1, 'a file replaced atomically (same size, same date, another inode) is read again', what='inode')
+            os.remove(f2)
+            cards()
+            c.eq((os.path.realpath(d.root), made['v2']) in Q._FOUND, False, 'a file that is gone takes its answer out of the memory', what='gone')
+            # two roots never mix: another data folder holds a file of the SAME sha (other tracks); asking it reads ITS file and leaves the answer of this root where it was
+            other = tempfile.mkdtemp()
+            try:
+                other_d = CP.Data()
+                other_d.root = other
+                L.write_tracks(other, made['v1'], size[1:], {2: track()})
+                c.eq(Q._pages_found(os.path.realpath(other), other, made['v1'], True, True)[0], frozenset({2}), 'another root answers from ITS file', what='roots')
+                reads.clear()
+                cards()
+                c.eq(reads.count(made['v1']), 0, 'and the answer of this root is still in the memory: no file is read again for it', what='roots kept')
             finally:
-                Q.MAX_TRACK_READS = 300
-            c.eq(len({x['sha256'] for x in past}), 1, 'past the bound of files read for one queue, a page says nothing (never an error, never false)', what='bound')
+                shutil.rmtree(other, ignore_errors=True)
+                for k in [k for k in Q._FOUND if k[0] != os.path.realpath(d.root)]:
+                    del Q._FOUND[k]
+            # the signature is the one taken BEFORE the read: a file written during the read is seen again at the next build
+            f1 = os.path.join(os.path.realpath(d.root), *A.FOLDER, *L.TRACKS, made['v1'] + '.json')
+            Q._FOUND.pop((os.path.realpath(d.root), made['v1']), None)
+            held = Q.L.read_tracks
+
+            def racing(data, s):
+                got = held(data, s)
+                if s == made['v1']:
+                    L.write_tracks(d.root, made['v1'], size, {1: track() + track(), 2: track()})      # written while the reader was reading
+                return got
+            Q.L.read_tracks = racing
+            try:
+                cards()
+            finally:
+                Q.L.read_tracks = held
+            reads.clear()
+            cards()
+            c.eq(reads.count(made['v1']), 1, 'a file written during the read is read again by the next build (the signature kept is the one of BEFORE the read)', what='race')
+            real_max = Q.L.MAX_TRACK_FILE
+            Q.L.MAX_TRACK_FILE = 10
+            try:
+                c.eq([x.get('tracksFound') for x in cards().values() if x['sha256'] == made['v1']], [None, None], 'a file over the size limit says nothing, even when the memory has its answer', what='big')
+            finally:
+                Q.L.MAX_TRACK_FILE = real_max
+            doc, _st = Q.AC._load(d.root)
+            Q._FOUND.clear()
+            reads.clear()
+            Q.CV._card(d.root, doc, Q.AC.key_of(next(x for x in doc['pages'] if x['sha256'] == made['v1'] and x['page'] == 1)))
+            c.eq(reads, [made['v1']], 'the card that answers a verdict reads the ONE file of its page (no queue behind a verdict)', what='verdict card')
+            L.write_tracks(d.root, made['v2'], size[:1], {1: track()})
+            cards()
+            pruned = [k for k in memo() if k[1] == made['v2']]
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(CP.raw(A, CP.document(A, [x for x in pages if x['sha256'] != made['v2']])))
+            Q.queue(d.root)
+            c.eq((len(pruned), [k for k in memo() if k[1] == made['v2']]), (1, []), 'a complete build forgets the PDFs that left the index', what='prune')
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(CP.raw(A, CP.document(A, pages)))
+            # EVERY VAC of the workstation counts: the old bound (300 files per queue) silently left the pages past it out of « À juger »
+            many = [mk(CP.sha('many%d' % i), 1, aerodrome='LFXE') for i in range(305)]
+            with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+                f.write(CP.raw(A, CP.document(A, sorted(pages + many, key=lambda x: (x['aerodrome'], x['sha256'], x['page'])))))
+            for x in many:
+                L.write_tracks(d.root, x['sha256'], size[:1], {1: track()})
+            for _ in range(400):      # the builds that follow each other (the budget of time splits the reading): the loop ends, because every build reads at least one file
+                if 'tracksPending' not in Q.queue(d.root):
+                    break
+            got = [x for x in cards().values() if x['icao'] == 'LFXE']
+            c.eq((len(got), sum(1 for x in got if x.get('tracksFound') is True)), (305, 305), 'the 305 pages of VAC with tracks all say it: nothing is cut past 300 files', what='no bound')
+            # the time budget (a clock of the case, no sleep): the PDFs the memory does not know are read until the budget is spent, ALWAYS at least ONE per build, in the order of the index, and the rest is SAID
+            # (`tracksPending`, the PDFs whose file exists and is not read yet): no card claims anything for a PDF not read, and every build moves the memory forward by one at least
+            Q._FOUND.clear()
+            real_clock, real_budget = Q._clock, Q.TRACK_BUDGET_S
+            Q._clock = lambda: 100.0
+            Q.TRACK_BUDGET_S = -1
+            try:
+                steps = [Q.queue(d.root) for _ in range(3)]
+            finally:
+                Q._clock, Q.TRACK_BUDGET_S = real_clock, real_budget
+            c.eq([s.get('tracksPending') for s in steps], [306, 305, 304], 'with no time left, a build reads ONE file and says how many are left: 306, 305, 304 (the memory moves forward)', what='pending')
+            c.eq([sum(1 for x in s['cards'] if x.get('tracksFound')) for s in steps], [2, 3, 4], 'no card claims anything for a PDF not read yet: the pages found are the ones read (the two pages of the first PDF, then one more per build)', what='claims')
+            full = Q.queue(d.root)
+            c.eq(('tracksPending' in full, sum(1 for x in full['cards'] if x.get('tracksFound'))), (False, 308), 'the build that has its time reads the rest: nothing pending, every page found is there', what='settled')
         finally:
             Q.L.read_tracks = real
     finally:
@@ -4312,6 +4432,12 @@ def k2250(c):
                         "return [k,[r.cards&&r.cards.length,r.cards&&r.cards[0]?r.cards[0].tracksFound:null]];}));")
     c.eq(out, {'true': [1, True], 'true with a verdict': [1, True], 'false': [0, None], 'a word': [0, None], 'a number': [0, None], 'on a plan': [0, None], 'none': [1, None]},
          'the reader of the frame keeps `tracksFound: true` (with or without a verdict), and drops the card for false, a word, a number or a plan sheet', what='frame')
+    # the answer of the queue: `tracksPending` is an OPTIONAL key (an older launcher has none: 8 keys, 9 with), an integer >= 1; any other value refuses the answer as the other shapes
+    words = {'without': {}, 'valid': {'tracksPending': 7}, 'one': {'tracksPending': 1}, 'zero': {'tracksPending': 0}, 'minus': {'tracksPending': -1}, 'word': {'tracksPending': 'x'}, 'fraction': {'tracksPending': 1.5},
+             'false': {'tracksPending': False}}
+    got = CP._cp_run(c, "const a=" + json.dumps(answer) + ",ws=" + json.dumps(words) + ";return Object.fromEntries(Object.entries(ws).map(([k,x])=>{const r=CP.acceptQueue({...a,...x});return [k,[r.state,r.tracksPending===undefined?null:r.tracksPending]];}));")
+    c.eq(got, {'without': ['ok', None], 'valid': ['ok', 7], 'one': ['ok', 1], 'zero': ['refused', None], 'minus': ['refused', None], 'word': ['refused', None], 'fraction': ['refused', None], 'false': ['refused', None]},
+         'the reader of the frame takes the answer without `tracksPending` and with an integer from 1, and refuses 0, a negative, a word, a fraction and false', what='pending')
 
 
 @case('K2251', 'Cartes: the TOUR of the found tracks — a second group of chips « État des tracés » (À juger, Bons, Faux, counted from `tracksFound` and `tracks`, a page with no found tracks in none), apart from the '
@@ -4432,3 +4558,128 @@ def k2252(c):
             except Exception:      # noqa: BLE001
                 proc.kill()
     c.check_errors()
+
+@case('K2253', 'Cartes: while the launcher is still reading the found tracks (`tracksPending` on the answer of the queue) the three chips of the tracks are OFF and show NO count (never a zero, never a partial count), '
+      'one line under them says why and how many charts are left (« Lecture des tracés : encore 5 cartes. », « … 1 carte. »), the list, the open chart and the other chips are not redrawn by the repeated asks, '
+      'the three counts come together when all is read; two answers in a row that do not go down stop the asks and say it (« La lecture des tracés n’avance plus … » + « Réessayer », no ask is sent) and « Réessayer » asks again',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026: the cold first build of the queue must not make the tour of the calibration wait; chips off, no count, the cause said once, never « absent », never a zero while waiting')
+def k2253(c):
+    if c.width < 1000 and c.lang != 'fr':
+        return
+    NB = '\u202f'
+    words = {'fr': (f'Lecture des tracés{NB}: encore %d cartes.', f'Lecture des tracés{NB}: encore 1 carte.', f'La lecture des tracés n’avance plus{NB}: encore %d cartes.'),
+             'en': ('Reading the tracks: %d charts to go.', 'Reading the tracks: 1 chart to go.', 'Reading the tracks is no longer moving: %d charts to go.'),
+             'de': ('Verläufe werden gelesen: noch %d Karten.', 'Verläufe werden gelesen: noch 1 Karte.', 'Das Lesen der Verläufe kommt nicht mehr voran: noch %d Karten.'),
+             'es': ('Leyendo los trazados: aún %d cartas.', 'Leyendo los trazados: aún 1 carta.', 'La lectura de los trazados ya no avanza: aún %d cartas.')}[c.lang]
+    retry = {'fr': 'Réessayer', 'en': 'Try again', 'de': 'Erneut versuchen', 'es': 'Reintentar'}[c.lang]
+    partial, settled = cards(), cards()
+    for one in settled:
+        if one['sha256'] in (SHA['vac'], SHA['vacb']):
+            one['tracksFound'] = True
+        if one['sha256'] == SHA['old']:
+            one['tracksFound'] = True
+            one['tracks'] = 'good'
+    for one in partial:      # what the launcher said the first time: one PDF read and found, the others not read yet; a verdict on tracks is there whatever is read (the page is judged good already)
+        if one['sha256'] == SHA['vac']:
+            one['tracksFound'] = True
+        if one['sha256'] == SHA['old']:
+            one['tracks'] = 'good'
+    _open(c, cards=partial, queueSeq=[{'cards': partial, 'pending': 5}, {'cards': partial, 'pending': 1}, {'cards': settled, 'hold': True}])
+    tch = "[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')]"
+    line = lambda: c.js("(document.querySelector('[data-planches] [data-tpending]') || {}).textContent || ''")
+    shown = lambda: c.js("!document.querySelector('[data-planches] [data-tpending]').hidden")
+    asked = lambda: c.js('(window.__pl.qi || 0)')
+    c.until("(document.querySelector('[data-planches] [data-tpending]') || {}).textContent === ''  || (document.querySelector('[data-planches] [data-tpending]') || {}).textContent.length > 0", what='the line exists')
+    c.until(f"(window.__pl.qi || 0) >= 2 && document.querySelector('[data-planches] [data-tpending]').textContent.includes('1')", timeout=20000, what='the second answer is drawn (one chart left)')
+    c.eq(line(), words[1], 'one chart left: the singular, and the number is the one of the last answer', what='singular')
+    c.eq(c.js(f"{tch}.map(b => [b.dataset.chip, b.disabled, b.querySelector('small') === null, b.textContent.trim()])"),
+         [['tracks-todo', True, True, {'fr': 'À juger', 'en': 'To judge', 'de': 'Zu beurteilen', 'es': 'Por juzgar'}[c.lang]], ['tracks-good', True, True, {'fr': 'Bons', 'en': 'Good', 'de': 'Gut', 'es': 'Correctos'}[c.lang]],
+          ['tracks-bad', True, True, {'fr': 'Faux', 'en': 'Wrong', 'de': 'Falsch', 'es': 'Erróneos'}[c.lang]]],
+         'while the launcher reads: the three chips of the tracks are off and carry NO count (not even a zero)', what='off')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-chips] [data-chip]')].map(b => b.disabled)"), [False] * 5, 'the chips of the calibration stay on: the tour of the calibration does not wait', what='calage')
+    c.eq(c.js("document.querySelector('[data-planches] [data-tchips] [data-chip]').getAttribute('aria-describedby')"), 'pl-tpending', 'the line is the cause of the off chips (described by)', what='described')
+    c.js("window.__mark = document.querySelector('[data-planches] [data-groups]').firstElementChild; window.__marked = document.querySelector('[data-planches] [data-groups]').innerHTML")
+    c.eq(c.js("document.querySelector('[data-planches] [data-tpending]').offsetHeight > 0"), True, 'the line is there and has its height', what='height')
+    _shot(c, 'K2253_en_lecture')
+    asks = asked()
+    c.page.evaluate("window.__pl.release = 2")      # the last answer goes out: everything is read
+    c.until(f"{tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').hidden", timeout=20000, what='all read: the chips are on and the line is gone')
+    c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), ['2', '1', '0'], 'the three counts arrive together, and are right', what='counts')
+    c.eq(c.js("window.__mark === document.querySelector('[data-planches] [data-groups]').firstElementChild && window.__marked === document.querySelector('[data-planches] [data-groups]').innerHTML"), True,
+         'the repeated asks did not redraw the list', what='list')
+    c.page.wait_for_timeout(900)
+    c.eq(asked(), 3, 'when all is read, no ask is sent any more', what='stopped')
+    _shot(c, 'K2253_tracés_en_lecture')
+    c.check_errors()
+
+@case('K2254', 'Cartes: the count of the tracks still to read does not go down twice in a row — the asks stop (none is sent any more), the chips stay off, and the line says « La lecture des tracés n’avance plus : encore n cartes. » '
+      'with « Réessayer »; « Réessayer » asks again and, when the launcher has read all, the three counts come',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026: never an endless loop, never a silent wait; one cause, one way out')
+def k2254(c):
+    if c.width < 1000 and c.lang != 'fr':
+        return
+    NB = '\u202f'
+    stuck = {'fr': f'La lecture des tracés n’avance plus{NB}: encore 5 cartes.', 'en': 'Reading the tracks is no longer moving: 5 charts to go.',
+             'de': 'Das Lesen der Verläufe kommt nicht mehr voran: noch 5 Karten.', 'es': 'La lectura de los trazados ya no avanza: aún 5 cartas.'}[c.lang]
+    retry = {'fr': 'Réessayer', 'en': 'Try again', 'de': 'Erneut versuchen', 'es': 'Reintentar'}[c.lang]
+    cs = cards()
+    for one in cs:
+        if one['sha256'] in (SHA['vac'], SHA['vacb']):
+            one['tracksFound'] = True
+    _open(c, cards=cs, queueSeq=[{'cards': cs, 'pending': 5}])
+    tch = "[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')]"
+    line = lambda: c.js("(document.querySelector('[data-planches] [data-tpending]') || {}).textContent || ''")
+    asked = lambda: c.js('(window.__pl.qi || 0)')
+    c.until("!!document.querySelector('[data-planches] [data-tpending] [data-tretry]')", timeout=20000, what='the loop stops and offers « Réessayer »')
+    c.eq(line().replace(retry, ''), stuck, 'the loop says it no longer moves, with the number left', what='stuck')
+    c.eq(c.js("getComputedStyle(document.querySelector('[data-planches] [data-tpending] [data-stuck]')).color"), c.js("(() => { const p = document.createElement('i'); p.style.color = 'var(--sog-warn)'; document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v })()"),
+         'the sentence is in the warning tint', what='tint')
+    _shot(c, 'K2254_arretee')
+    stopped = asked()
+    c.page.wait_for_timeout(1200)
+    c.eq((asked(), c.js(f"{tch}.every(b => b.disabled)")), (stopped, True), 'once stopped, no ask is sent and the chips stay off', what='no more asks')
+    c.page.evaluate("(() => { const s = window.__pl; s.qi = 0; s.queueSeq = [{ cards: s.cards }]; })()")
+    c.tap('[data-planches] [data-tpending] [data-tretry]')
+    c.until(f"{tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').hidden", timeout=20000, what='« Réessayer » asks again: all read, the chips are on')
+    c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), ['2', '0', '0'], 'the three counts arrive together', what='counts')
+    _shot(c, 'K2254_lecture_arretee')
+    c.check_errors()
+
+@case('K2255', 'Cartes: against the REAL launcher, the COLD start of a big workstation (the launcher has just started, 360 invented VACs each with a fat file of tracks, the memory empty) — the list and the chips of the '
+      'calibration come at once, the three chips of the tracks wait (off, no count) while the launcher reads by turns, and when all is read the three counts are right: ALL the pages count, the 305th and the 360th too; '
+      'the times to the list and to the three counts are measured',
+      'K', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026: the tour of the calibration never waits for the tracks; no bound that cuts without a word; red before on the code that read 300 files and stopped')
+def k2255(c):
+    if c.width < 1000 or c.lang != 'fr':
+        return
+    import tempfile
+    import time
+    from pathlib import Path
+    total = 361
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        d, sha = _real_tracks_world(td, extra=total - 1)
+        proc, port = _trial_launcher(Path(d.root))
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            t0 = time.monotonic()
+            c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            tch = "[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')]"
+            _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=60000, what='the list served by the real launcher is drawn')
+            listed = time.monotonic() - t0
+            seen = c.js(f"({{ off: {tch}.map(b => b.disabled), counts: {tch}.map(b => b.querySelector('small') !== null), line: (document.querySelector('[data-planches] [data-tpending]') || {{}}).textContent || '' }})")
+            _seen(c, f"{tch}.length === 3 && {tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').hidden", timeout=180000, what='all the tracks are read: the chips are on')
+            counted = time.monotonic() - t0
+            c.eq(seen['line'].startswith('Lecture des tracés'), True, f'at the cold start the list comes first and the line says the tracks are being read (the launcher had not read them all in its first answer): {seen}', what='cold')
+            c.eq((seen['off'], seen['counts']), ([True, True, True], [False, False, False]), 'while it reads, the three chips are off and carry no count', what='waiting')
+            c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), [str(total), '0', '0'], 'every page of VAC counts under « À juger » (none is left out past 300 files)', what='all')
+            c.ok(listed < 8, f'cold start, {total} VACs: list after {listed:.1f} s, the three counts after {counted:.1f} s', 'the list of the calibration comes without waiting for the tracks')
+            print(f'K2255 cold start, {total} VACs: list after {listed:.1f} s, the three counts after {counted:.1f} s')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:      # noqa: BLE001
+                proc.kill()

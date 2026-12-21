@@ -12,11 +12,13 @@ reduced to the fields the page needs and to nothing else — never a path, never
   · `cause`, the closed list of the page: `few-graduations`, `no-position` (labels without a hemisphere letter and the aerodrome unknown to the base), `skewed-graduations` (the index says `not-aligned`), `no-frame`, `contradicted` (the published points refuse the calage), `no-auto` (a page with no calage of a kind for which no automatic calage is tried: SID, STAR, ADC, APDC, GMC, `aero_chart_local.NO_AUTO_KINDS`; a VAC or VACH with no calage has no cause);
   · a page `stale` (kept from an older build, its chart reissued) is COUNTED (`stale`) and not served: the « reissued » chip waits for the link to the new page;
   · the answer is bounded (MAX_ANSWER bytes once serialised, the rest counted in `truncated`).
-Nothing is written, nothing is read but the index file, no network, no PDF is opened. Standard library only; the file is untrusted data (aero_charts.parse revalidates every field)."""
+Nothing is written, nothing is read but the index file and the files of tracks that the reader of this workstation kept (each remembered by its signature), no network, no PDF is opened. Standard library only; the file is untrusted data (aero_charts.parse revalidates every field)."""
 import json
 import os
 import re
 import sys
+import threading
+import time
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 if TOOLS not in sys.path:
@@ -100,15 +102,77 @@ def boxes_of(data):
     return geometry_of(data)[0]
 
 
-MAX_TRACK_READS = 300      # the files of found tracks read to build ONE queue: past it, no `edition` word is said (never an error)
+# What the reader kept, remembered by THIS process (the launcher) for as long as its file does not change: { (real root of the data, sha256): (signature of the file, the pages that hold tracks) }.
+# Only the pages are kept (a few numbers per PDF, never a route nor a path), so that the queue covers EVERY VAC of the workstation without reading them all again at each build (measured at 1000
+# pages, 21 Dec 2026: 7 s the first time, 0.1 s after). The root is part of the key: two data folders (the cases, a second workstation tree) never mix their answers.
+_FOUND = {}
+_FOUND_LOCK = threading.Lock()
+MAX_FOUND = AC.MAX_ENTRIES      # a safeguard of MEMORY, never a cut of the answer: an index holds at most this many pages, so at the limit the answers of OTHER roots go first and nothing is emptied during a build
+TRACK_BUDGET_S = 0.5      # the time a queue build may spend reading files of tracks that the memory does not know yet: the rest is said (`tracksPending`) and read by the next build
+_clock = time.monotonic      # the clock of the budget (a case puts its own: no sleep in a case)
+
+
+def _signature(st):
+    """What says that a file of tracks is the one already read: its size, its date and its inode (an atomic replacement changes the inode; the date alone can repeat)."""
+    return (st.st_size, st.st_mtime_ns, st.st_ino)
+
+
+def _pages_found(root, data, sha, chain, may_read):
+    """(pages, read): the pages of this PDF on which the reader of this workstation found tracks (a frozenset, empty when there is no file or it is refused), or None when the file must be read and `may_read`
+    is false; `read` says that a file was really read (the budget counts those).
+    The guards are those of `L.read_tracks`, applied at EVERY build, hit or not: a valid sha256, the folder chain without a link (`chain`), a real file (no link, no junction) of at most MAX_TRACK_FILE
+    bytes. The file is read again only when its signature changed; the signature kept is the one taken BEFORE the read (a write in between is seen by the next build)."""
+    key = (root, sha)
+    st = AC._lstat_file(os.path.join(root, *AC.FOLDER, *L.TRACKS, sha + '.json'), L.MAX_TRACK_FILE) if chain and AC.SHA.fullmatch(sha) else None
+    if st is None:
+        with _FOUND_LOCK:
+            _FOUND.pop(key, None)      # the file is gone (or is no longer one): its answer goes with it
+        return frozenset(), False
+    sig = _signature(st)
+    with _FOUND_LOCK:
+        seen = _FOUND.get(key)
+    if seen and seen[0] == sig:
+        return seen[1], False
+    if not may_read:
+        return None, False
+    pages = frozenset(n for n, p in L.read_tracks(data, sha).items() if p.get('tracks'))
+    with _FOUND_LOCK:
+        if key not in _FOUND and len(_FOUND) >= MAX_FOUND:
+            for k in [k for k in _FOUND if k[0] != root]:
+                del _FOUND[k]
+        _FOUND[key] = (sig, pages)
+    return pages, True
 
 
 def found_tracks(ctx, sha, page):
-    """Whether the tracks of this PDF kept by the reader hold some on `page`: each file is read ONCE per queue (`ctx`), at most MAX_TRACK_READS of them."""
+    """Whether the tracks of this PDF kept by the reader hold some on `page`; False when they do not, and also when the PDF is not read YET (`ctx['tracksPending']` then holds it: the queue says so, the
+    page never counts it as « without tracks »). Within ONE build each PDF is asked once; across builds the launcher remembers the answer by the signature of the file. A context with no deadline
+    (the card that answers a verdict) reads what it needs."""
+    if 'tracksRoot' not in ctx:
+        ctx['tracksRoot'] = os.path.realpath(ctx['data'])
+        ctx['tracksChain'] = AC._chain_ok(ctx['data'], AC.FOLDER + L.TRACKS)      # the folders of the chain once per build, not once per PDF
     cache = ctx.setdefault('tracksRead', {})
+    ctx.setdefault('tracksAsked', set()).add(sha)
     if sha not in cache:
-        cache[sha] = L.read_tracks(ctx['data'], sha) if len(cache) < MAX_TRACK_READS else {}
-    return bool((cache[sha].get(page) or {}).get('tracks'))
+        end = ctx.get('tracksDeadline')
+        # the budget is looked at BETWEEN two files, and a build always reads at least ONE file that the memory does not know: every ask moves the memory forward, the screen's loop always ends
+        pages, read = _pages_found(ctx['tracksRoot'], ctx['data'], sha, ctx['tracksChain'], end is None or _clock() < end or not ctx.get('tracksReads'))
+        ctx['tracksReads'] = ctx.get('tracksReads', 0) + read
+        if pages is None:
+            ctx.setdefault('tracksPending', set()).add(sha)
+            return False
+        cache[sha] = pages
+    return page in cache[sha]
+
+
+def _forget_unasked(ctx):
+    """After a COMPLETE build: the answers of this root that the build did not ask for (a PDF that left the index) are forgotten, so that the memory does not follow an index that got thinner."""
+    root, asked = ctx.get('tracksRoot'), ctx.get('tracksAsked', set())
+    if root is None:
+        return
+    with _FOUND_LOCK:
+        for key in [k for k in _FOUND if k[0] == root and k[1] not in asked]:
+            del _FOUND[key]
 
 
 def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
@@ -124,7 +188,7 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
         if others and e['sha256'] not in others and found_tracks(ctx, e['sha256'], e['page']):
             out['tracksNotApplied'] = 'edition'      # tracks found on this VAC, none judged, and the suite delivers a word of the same aerodrome and page under ANOTHER file: another edition of the chart (the same closed word as the calage's)
     if ctx is not None and 'drawing' not in e and e['genres'][0] in CT.VAC_GENRES and found_tracks(ctx, e['sha256'], e['page']):
-        out['tracksFound'] = True      # the reader of this workstation found tracks on this page (SOG-0960): only when true, never false (a page without tracks, a plan sheet, a file past the bound say nothing); apart from the verdict
+        out['tracksFound'] = True      # the reader of this workstation found tracks on this page (SOG-0960): only when true, never false (a page without tracks, a plan sheet, a file the reader refuses say nothing; no bound cuts the queue); apart from the verdict
     runway, name = file_words(e)
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
     if 'drawing' in e:
@@ -214,6 +278,7 @@ def queue(data, cancelled=None):
     boxes, read = geometry_of(data)
     ctx = D.context(data)      # the owner's verdicts and the delivered ones (untrusted files: revalidated, an invalid entry is counted, never served)
     ctx['tracksElsewhere'] = CT.elsewhere(CT.read_delivered()['entries'])      # the words of the tracks that the suite delivers, by aerodrome and page (the cause `edition`)
+    ctx['tracksDeadline'] = _clock() + TRACK_BUDGET_S      # the files of tracks that the memory does not know are read within this time; the rest is said (`tracksPending`)
     cards, size, stale, cut = [], 0, 0, 0
     for e in doc['pages']:
         if e['state'] != 'current':
@@ -226,5 +291,7 @@ def queue(data, cancelled=None):
             continue
         size += n
         cards.append(c)
-    return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut, 'verdictsDropped': ctx['localDropped'],
+    _forget_unasked(ctx)
+    pending = {'tracksPending': len(ctx['tracksPending'])} if ctx.get('tracksPending') else {}      # present only when there is some: the PDFs of VAC whose tracks are not read yet (the page asks again)
+    return {'ok': True, 'present': True, 'built': doc['built'], 'cards': cards, 'stale': stale, 'truncated': cut, 'verdictsDropped': ctx['localDropped'], **pending,
             'delivered': {'entries': len(ctx['delivered']), 'dropped': ctx['deliveredDropped'], 'far': len(ctx['far']), 'refused': ctx['deliveredRefused']}}
