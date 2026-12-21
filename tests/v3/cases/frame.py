@@ -21833,9 +21833,9 @@ def k1754(c):
     c.check_errors()
 
 
-@case('A607', 'Maintenance: the rail has an entry « Cartes » after « Travaux du lanceur », with the launcher of the computer only (never from a paired device, never in the bar of the phone); it leads to #data?view=planches and is the only entry marked on that view, « Données » is not',
-      'A', langs4=True, designs=('standard',), screens=True, night=False, tags=('frame',),
-      rule='14 Dec 2026 (the session « V3 Cartes (Planches) » through the relay: the entry, its place, its address, its mark).')
+@case('A607', 'Maintenance: the rail has an entry « Cartes » right after « Données » (an entry of the module, the view planches), also from a paired device and never in the bar of the phone at the Full level; it leads to #data?view=planches and is the only entry marked on that view', 'A',
+      langs4=True, designs=('standard',), screens=True, night=False, tags=('frame',),
+      rule='14 Dec 2026, followed on 21 Dec 2026 (the ergonomist: « Cartes est une vue de la base, elle se range contre Données »): the entry is the one of the module, not a link of the launcher (a second « Cartes » made A143 red).')
 def a607(c):
     st = {'lan': False}
 
@@ -21846,27 +21846,28 @@ def a607(c):
     c.context.unroute(re.compile(r'/__setup/'))
     c.context.route(re.compile(r'/__setup/'), launcher)
     label = {'fr': 'Cartes', 'en': 'Charts', 'de': 'Karten', 'es': 'Cartas'}[c.lang]
+    ent = "() => [...document.querySelectorAll('#fMenu a[data-id=data]')].map(a => [a.dataset.menuView, a.getAttribute('href'), a.textContent.replace(/\\s+/g, ' ').trim()])"
     c.open('data', app='maintenance', docs=LEVEL3, wait=False)
-    c.until("!!document.querySelector('#fMenu a[data-link=charts]')", timeout=20000, what='the entry « Cartes » of the rail')
-    links = c.js("() => [...document.querySelectorAll('#fMenu a[data-link]')].map(a => a.dataset.link)")
-    c.eq(links[links.index('jobs') + 1], 'charts', 'right after the jobs of the launcher', what='place')
-    got = c.js("() => { const a = document.querySelector('#fMenu a[data-link=charts]'); return [a.getAttribute('href'), a.textContent.replace(/\\s+/g, ' ').trim()] }")
-    c.eq([got[0], norm(got[1])], ['#data?view=planches', norm(label)], 'its address, its name in the language of the run', what='entry')
+    c.until("!!document.querySelector('#fMenu a[data-id=data][data-menu-view=planches]')", timeout=20000, what='the entry « Cartes » of the rail')
+    got = c.js(ent)
+    c.eq([[g[0], g[1], norm(g[2])] for g in got][1], ['planches', '#data?view=planches', norm(label)], 'its address, its name in the language of the run', what='entry')
+    c.eq(c.js("() => [...document.querySelectorAll('#fMenu li a')].findIndex(a => a.dataset.menuView === 'planches') - [...document.querySelectorAll('#fMenu li a')].findIndex(a => a.dataset.id === 'data' && !a.dataset.menuView)"), 1, 'right after Données', what='place')
+    c.eq(c.count('#fMenu a[data-link=charts]'), 0, 'and the launcher\'s rail carries no second « Cartes »', what='no link')
     c.eq(c.count('#fTabs a[href*="planches"]'), 0, 'never in the bar of the phone', what='tabs')
-    marked = "() => [...document.querySelectorAll('#fMenu a[aria-current=page]')].map(a => a.dataset.link || a.dataset.id)"
+    marked = "() => [...document.querySelectorAll('#fMenu a[aria-current=page]')].map(a => (a.dataset.link || a.dataset.id) + ':' + (a.dataset.menuView || ''))"
     c.wait(600)
-    c.eq(c.js(marked), ['data'], 'on Données, Données alone is marked', what='data')
+    c.eq(c.js(marked), ['data:'], 'on Données, Données alone is marked', what='data')
     c.js("() => { location.hash = '#data?view=planches'; }")
-    c.until("!!document.querySelector('#fMenu a[data-link=charts][aria-current=page]')", timeout=8000, what='the mark on the view of the charts')
-    c.eq(c.js(marked), ['charts'], 'on that view, « Cartes » alone', what='charts')
+    c.until("!!document.querySelector('#fMenu a[data-menu-view=planches][aria-current=page]')", timeout=8000, what='the mark on the view of the charts')
+    c.eq(c.js(marked), ['data:planches'], 'on that view, « Cartes » alone', what='charts')
     c.js("() => { location.hash = '#data'; }")
-    c.until("!!document.querySelector('#fMenu a[data-id=data][aria-current=page]')", timeout=8000, what='back on Données')
-    c.eq(c.js(marked), ['data'], 'back: Données alone', what='back')
+    c.until("!!document.querySelector('#fMenu a[data-id=data][data-menu-view=\"\"][aria-current=page]')", timeout=8000, what='back on Données')
+    c.eq(c.js(marked), ['data:'], 'back: Données alone', what='back')
     st['lan'] = True
     c.open('data', app='maintenance', docs=LEVEL3, wait=False)
     c.until("document.querySelectorAll('#fMenu li').length > 1", timeout=20000, what='the rail, from a paired device')
     c.wait(1200)
-    c.eq(c.count('#fMenu a[data-link=charts]'), 0, 'from a paired device: no entry', what='paired')
+    c.eq(c.count('#fMenu a[data-id=data][data-menu-view=planches]'), 1, 'from a paired device: the entry is there (a view of the module, not a gesture of the launcher)', what='paired')
     c.check_errors()
 
 

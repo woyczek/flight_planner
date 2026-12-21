@@ -636,7 +636,7 @@
   }
   /** La phrase d'un refus 409 `forbidden` (la cause) ; '' si la cause n'est pas dans la liste. */
   const refusal = (cause, o) => has(CAUSE, cause) ? causeLine(cause, o) : '';
-  /** Les entrées du rail de Maintenance ajoutées au démarrage (APPS.maintenance.links, dans cet ordre). D'abord la carte « Travaux du lanceur » des Réglages, avec le lanceur du poste seulement. */
+  /** Les entrées du rail de Maintenance ajoutées au démarrage (APPS.maintenance.links, dans cet ordre). La carte « Travaux du lanceur » des Réglages, avec le lanceur du poste seulement (« Cartes » n'est plus ici : c'est une entrée du module Données, rangée contre lui, 21 déc. 2026). */
   const navLink = Object.freeze({
     id: 'jobs',
     href: '#settings?card=jobs',
@@ -645,19 +645,8 @@
     level: 3,
     launcher: true
   });
-  /** « Cartes » : la vue Planches du module Données, après les travaux ; avec le lanceur du poste seulement (ni appareil appairé, ni téléphone). */
-  const chartsLink = Object.freeze({
-    id: 'charts',
-    href: '#data?view=planches',
-    module: 'data',
-    view: 'planches',
-    label: ['Cartes', 'Charts', 'Karten', 'Cartas'],
-    icon: 'map',
-    level: 3,
-    launcher: true
-  });
   window.FrameJobsView = Object.freeze({
-    railLinks: Object.freeze([navLink, chartsLink]),
+    railLinks: Object.freeze([navLink]),
     accept,
     view,
     cutSay,
