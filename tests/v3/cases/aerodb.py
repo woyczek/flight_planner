@@ -36007,3 +36007,86 @@ def k2296(c):
     c.eq(r['fleet'], '', 'an aircraft of the fleet is never given an example sheet by its type (the estimate of the type: an empty sheet id)', what='fleet')
     c.eq(r['bad'], {'absent': [], 'big': [], 'schema': [], 'notJson': [], 'notList': [], 'noMark': [], 'ownId': [], 'dup': ['ZZQ1-EXEMPLE*']},
          'the shipped file is untrusted: absent, 64 KB over, a bad schema, not JSON, no list, no mark, an id of its own: nothing (and no error); a repeated id counts once', what='untrusted')
+
+
+@case('K2297', "the usual aerodrome STARTS the build of its country (the user, 21 Dec 2026: « la construction de ce pays (celui de l'ad) se fait dès que c'est renseigné »; the Relay's order after « seront téléchargées puis préparées en fond », a promise nothing kept): "
+      "`AeroDB.reference.add(icao)` on a station with a launcher asks ONE update of the country of THAT aerodrome only (`base/update`, `fetch`, `ead: false`, the zone alone), adds the country to the coverage of the station (cache/data/coverage.json, the format of Données) BEFORE, "
+      "and answers `started`; a country already published: `already`, no call; a job running or a 409: `busy`, no call or no second one; no launcher, a paired device, a launcher without the verb: `launcher`, no call; an aerodrome or a country the catalogue does not know: `error`; never an exception; "
+      "`reference.sites(icao)` names the hosts of `base/hosts` (`ead: false`, the zone alone), [] when there is nothing to download",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026, the user's rule « la construction de ce pays (celui de l'ad) se fait dès que c'est renseigné » (frame/lib/home_field.js calls `reference.add` and `reference.sites` when they exist; automatic for the country of the aerodrome only, sources with no account, on a station with the launcher)")
+def k2297(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['EBXA', 'Bruxelles Essai', 'Bruxelles', 'BE', 50.9, 4.5, 'AD', 'M'], ['ZZXA', 'Nowhere Essai', 'Nowhere', 'ZZ', 10, 10, 'AD', 'S']];
+      const raw = { schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+        : k === 'aerodromes' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const held = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, parts: {} } } } };
+      const clone = v => JSON.parse(JSON.stringify(v));
+      // a launcher of the case: what it was asked (`calls`), what it answers (`o`)
+      const fake = (calls, o = {}) => ({
+        info: () => 'info' in o ? o.info : { host: '127.0.0.1', lan: false },
+        request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: o.verbs || ['base/update', 'base/hosts'] } } : null,
+        current: async () => o.cur || null,
+        job: async (route, body, opt) => {
+          calls.push({ route, ...clone(body) });
+          if (o.throws) throw new Error('boom');
+          if (body.verb === 'hosts') return { state: 'done', result: { hosts: o.hosts || ['sia.test', 'other.test'] } };
+          if (o.reply) return o.reply;
+          opt?.onProgress?.({ state: 'running' });
+          return new Promise(() => {}); // the job goes on: the page follows it, the answer does not wait for it
+        }
+      });
+      const mk = (files, launcher) => {
+        const puts = [];
+        const db = AeroDB.create({ reader: { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
+          put: async (p, v) => { puts.push([p, clone(v)]); return { rev: 'w' }; } }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
+        return { db, puts };
+      };
+      const arg = x => x && { verb: x.verb, zones: x.args?.zones, fetch: x.args?.fetch, ead: x.args?.ead, why: x.why };
+      const run = async (files, o, code, verb = 'add') => { const calls = [], m = mk(files, o === null ? null : fake(calls, o)); const out = await m.db.reference[verb](code); return { out, calls: calls.map(arg), puts: m.puts.map(([p, v]) => [p, v.zones]) }; };
+      const o = {};
+      o.started = await run({}, {}, 'LFXC');
+      o.startedLower = (await run({}, {}, 'lfxc')).out;
+      o.otherCountry = await run(held, {}, 'EBXA');
+      o.already = await run(held, {}, 'LFXC');
+      o.busy = await run({}, { cur: { id: 'j1', state: 'running' } }, 'LFXC');
+      o.refused = await run({}, { reply: { ok: false, status: 409, running: { id: 'other' } } }, 'LFXC');
+      o.failed = await run({}, { reply: { ok: false, message: 'no job started' } }, 'LFXC');
+      o.threw = await run({}, { throws: true }, 'LFXC');
+      o.noLauncher = await run({}, null, 'LFXC');
+      o.paired = await run({}, { info: { host: 'x', lan: true } }, 'LFXC');
+      o.noInfo = await run({}, { info: null }, 'LFXC');
+      o.noVerb = await run({}, { verbs: ['base/hosts'] }, 'LFXC');
+      o.unknown = (await run({}, {}, 'LFXZ')).out; o.noZone = (await run({}, {}, 'ZZXA')).out; o.empty = (await run({}, {}, '')).out; o.notText = (await run({}, {}, { a: 1 })).out;
+      o.coverageKept = await run({ 'cache/data/coverage.json': { zones: ['fr', 'be'], updated_at: 'x' } }, {}, 'EBXA');
+      o.sites = await run({}, {}, 'LFXC', 'sites');
+      o.sitesAlready = await run(held, {}, 'LFXC', 'sites');
+      o.sitesNone = (await run({}, null, 'LFXC', 'sites')).out;
+      o.sitesThrew = (await run({}, { throws: true }, 'LFXC', 'sites')).out;
+      o.sitesBad = (await run({}, { hosts: ['ok.test', 5, '', { a: 1 }, 'x'.repeat(200)] }, 'LFXC', 'sites')).out;
+      return o;
+    }""")
+    ask = {'verb': 'update', 'zones': ['fr'], 'fetch': True, 'ead': False, 'why': 'update-data'}
+    c.eq(r['started'], {'out': {'state': 'started'}, 'calls': [ask], 'puts': [['cache/data/coverage.json', ['fr']]]},
+         'a known aerodrome (a station with no base, a launcher): ONE update asked for the country of THAT aerodrome only, `fetch`, `ead: false`; the coverage of the station gets the country first; the answer does not wait for the end of the job', what='started')
+    c.eq(r['startedLower'], {'state': 'started'}, 'the code is read in capitals', what='lower')
+    c.eq(r['otherCountry'], {'out': {'state': 'started'}, 'calls': [dict(ask, zones=['be'])], 'puts': [['cache/data/coverage.json', ['fr', 'be']]]},
+         'a country the station does not hold yet: the zone alone is asked, and it is ADDED to the countries already published', what='other country')
+    c.eq(r['coverageKept']['puts'], [], 'a country the coverage file already lists is not written again', what='coverage kept')
+    c.eq(r['already'], {'out': {'state': 'already'}, 'calls': [], 'puts': []}, 'a country already published here: `already`, no call, nothing written', what='already')
+    for k, st in (('busy', 'busy'), ('refused', 'busy')):
+        c.eq(r[k]['out'], {'state': st}, 'a job running (or a 409 of the launcher): `busy`', what=k)
+    c.eq(r['busy']['calls'], [], 'a job running: no second request', what='busy calls')
+    c.eq((r['failed']['out'], r['threw']['out']), ({'state': 'error'}, {'state': 'error'}), 'a launcher that answers « no job started » or throws: `error`, never an exception', what='failed')
+    for k in ('noLauncher', 'paired', 'noInfo', 'noVerb'):
+        c.eq(r[k], {'out': {'state': 'launcher'}, 'calls': [], 'puts': []}, 'no launcher, a paired device, no answer of the launcher or no `base/update` verb: `launcher`, no call, nothing written', what=k)
+    c.eq((r['unknown'], r['noZone'], r['empty'], r['notText']), ({'state': 'error'},) * 4, 'an aerodrome neither list knows, a country with no zone in the catalogue, an empty or non-text code: `error`', what='error')
+    c.eq(r['sites']['out'], [{'name': 'sia.test'}, {'name': 'other.test'}], '`sites`: the hosts that `base/hosts` names for the country of the aerodrome', what='sites')
+    c.eq(r['sites']['calls'], [{'verb': 'hosts', 'zones': ['fr'], 'ead': False}], '`sites` asks `base/hosts` for the zone alone, `ead: false`', what='sites call')
+    c.eq((r['sitesAlready']['out'], r['sitesAlready']['calls'], r['sitesNone'], r['sitesThrew']), ([], [], [], []), '`sites`: nothing to download, no launcher, a throw: [] and no call', what='sites none')
+    c.eq(r['sitesBad'], [{'name': 'ok.test'}, {'name': 'x' * 80}], '`sites`: the hosts are text, 80 characters at most (untrusted)', what='sites bad')

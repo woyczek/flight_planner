@@ -2947,7 +2947,10 @@
         place: icao => refInit().then(r => r.ready().then(() => r.place(icao))).catch(() => null),
         aerodromes: (icao, found) => refInit().then(r => r.ready().then(() => r.aerodromes(icao, found))).catch(() => found),
         search: (text, n, rows) => refInit().then(r => r.search(text, n, rows)).catch(() => rows),
-        unreadable: () => ref ? ref.unreadable() : false
+        unreadable: () => ref ? ref.unreadable() : false,
+        /** Le terrain habituel enregistré : son pays se construit sans bouton (base_absent.js `start`) → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' }, jamais d'exception ; `sites(icao)` → [{ name }] (base/hosts, ead: false). */
+        add: icao => homeOf('start', icao).then(r => r || ERROR),
+        sites: icao => homeOf('sites', icao).then(r => r || [])
       },
       /** Les pélicandromes d'un pays (SOG-0521) : `await aerodb.pelicandromes({ country?: 'fr', near?: { lat, lon, radius_nm? }, limit? })` →
        *  { ok: true, country, datum, note, total, count, sites: [{ name, icao, category, lat, lon, cap, status, country, distanceNm? }] } ; `cap` : l'orientation de l'accostage, un entier de 0 à 359, `null` quand il est inconnu (facultatif, SOG-0521) ; lat / lon sont les
@@ -3695,6 +3698,11 @@
     let refP = null, // le terrain de référence (airports.js, `reference` plus bas) : chargé à la première question
       ref = null; // et posé ici, pour que `preview` reste synchrone
     listeners.add(ev => ev?.zone && ref?.stale()); // la base a changé : ses codes sont relus à la question suivante
+    const ERROR = Object.freeze({
+        state: 'error'
+      }),
+      homeOf = (verb, icao) => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent[verb](api, launcher,
+        reader, icao)).catch(() => null); // le terrain habituel (base_absent.js)
     const refInit = () => refP ||= loadOwn('airports.js', 'AeroDBAirports').then(A => ref = A.reference({
       url: new URL('airports_extract.json', HERE).href,
       raw: airports,

@@ -397,4 +397,101 @@
       stored: false
     };
   };
+
+  /** Ce que le terrain habituel demande, SANS écran : le pays de CE terrain, le lanceur de CE poste, rien d'autre. `api`, `launcher`, `reader` : ceux d'aerodb.js. Jamais d'exception.
+   *  → { zone, p } : la zone du catalogue du terrain (`api.reference.preview`) ; `state` quand il n'y a rien à faire : 'error' (terrain ou pays inconnu), 'already' (la zone est publiée ici),
+   *  'launcher' (cet appareil n'a pas de lanceur qui le serve : ni lanceur, ni appareil appairé, ni verbe `base/update`). */
+  async function homeZone(api, launcher, code) {
+    await api.reference.ready();
+    const p = api.reference.preview(String(code || '').toUpperCase());
+    if (!p?.zone || !p.can) return {
+      state: 'error'
+    };
+    if (p.already) return {
+      state: 'already',
+      zone: p.zone
+    };
+    const info = launcher?.info?.();
+    if (!info || info.lan || typeof launcher.job !== 'function') return {
+      state: 'launcher',
+      zone: p.zone
+    };
+    const verbs = (await Promise.resolve(launcher.request?.('regen/verbs')).catch(() => null))?.body?.verbs;
+    return Array.isArray(verbs) && verbs.includes('base/update') ? {
+      zone: p.zone
+    } : {
+      state: 'launcher',
+      zone: p.zone
+    };
+  }
+  /** Le terrain habituel enregistré, son pays se construit sans bouton (l'utilisateur, 21 déc. 2026 : « la construction de ce pays se fait dès que c'est renseigné ») : la MÊME mise à jour que « Mettre à
+   *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'launcher' | 'error' } : 'started' : le travail est
+   *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'launcher' :
+   *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
+  window.AeroDBBaseAbsent.start = async (api, launcher, reader, code) => {
+    try {
+      const h = await homeZone(api, launcher, code);
+      if (h.state) return {
+        state: h.state
+      };
+      const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
+      if (cur?.id) return {
+        state: 'busy'
+      };
+      const cov = await api.coverage().catch(() => null);
+      if (cov && !cov.ids.includes(h.zone) && typeof reader?.put === 'function') await reader.put('cache/data/coverage.json', {
+        zones: [...cov.ids, h.zone],
+        updated_at: new Date().toISOString()
+      }).catch(() => {});
+      return await new Promise(res => {
+        // le suivi reste ouvert tant que la page vit (l'arrêter ARRÊTERAIT le travail) ; la page rechargée le retrouve par la pastille des travaux
+        Promise.resolve(launcher.job('regen/job', {
+          set: 'base',
+          verb: 'update',
+          args: {
+            zones: [h.zone],
+            fetch: true,
+            ead: false
+          },
+          why: 'update-data'
+        }, {
+          onProgress: () => res({
+            state: 'started'
+          })
+        })).then(end => res({
+          state: end?.status === 409 ? 'busy' : end?.offline || end?.refused ? 'launcher' : end?.ok === false && !end
+            .cancelled ? 'error' : 'started'
+        }), () => res({
+          state: 'error'
+        }));
+      });
+    } catch {
+      return {
+        state: 'error'
+      };
+    }
+  };
+  /** Les sites qui servent le pays de ce terrain ([{ name }], `base/hosts` avec `ead: false`, rien d'écrit, aucun réseau) : [] sans pays, sans lanceur, quand la zone est déjà publiée ou sur toute réponse illisible. */
+  window.AeroDBBaseAbsent.sites = async (api, launcher, reader, code) => {
+    try {
+      const h = await homeZone(api, launcher, code);
+      if (h.state) return [];
+      const res = await launcher.job('regen/job', {
+        set: 'base',
+        verb: 'hosts',
+        args: {
+          zones: [h.zone],
+          ead: false
+        }
+      }, {
+        onProgress: () => {}
+      });
+      const hosts = res?.state === 'done' && Array.isArray(res.result?.hosts) ? res.result.hosts : [];
+      return hosts.filter(n => typeof n === 'string' && n).slice(0, 12).map(n => ({
+        name: n.slice(0, 80)
+      }));
+    } catch {
+      return [];
+    }
+  };
 })();

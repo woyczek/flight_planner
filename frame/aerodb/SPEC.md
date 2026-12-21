@@ -312,7 +312,8 @@ Which aerodrome is meant by a code, and of which country: two sources only, neve
 - The reader treats the file as untrusted data: closed shape (schema 1, the seven fields in order, provenance with hosts, date, SHA-256, licence), at most 40 000 rows, every row checked again (code of four letters, country of two, position in range, kind), a repeated code dropped, a bad row dropped and counted, angle brackets and control characters replaced; it reads at most 4 MiB.
 - `AeroDBAirports.merge(base, list)`: the base rows, then the rows of the list whose code the base does not have; each row tagged `origin`; no duplicate.
 - `AeroDB.reference.unreadable()` is SYNCHRONOUS: true when `ready` answered and there is neither the list nor a base (the first-start field then says it cannot check); false before `ready`.
-- NOT here (later lots): `reference.add` (writes the coverage and starts the download; always `ead: false`), the sites named by `base/hosts`, the countries crossed by a route.
+- `await AeroDB.reference.add(icao)` → `{ state }`, never an exception: the usual aerodrome starts the build of ITS country, with no button (`base_absent.js` `start`): ONE `base/update` (`fetch: true`, `ead: false`, the zone alone) after adding the zone to `cache/data/coverage.json`. `state`: `started` (the job is under way; its progress is the jobs pill's), `already` (the zone is published here: no call), `busy` (a job runs, or the launcher answered 409), `launcher` (no launcher, a paired device, or no `base/update` verb), `error` (an aerodrome neither source knows, a country with no zone, an unreadable answer). `await AeroDB.reference.sites(icao)` → `[{ name }]`: the hosts `base/hosts` names for that zone (`ead: false`), text of 80 characters at most; `[]` when there is nothing to download or no launcher.
+- NOT here (later lots): the countries crossed by a route.
 
 ## 5 bis. Aircraft registry (`registry.js`, `sheets.js`)
 
