@@ -4693,7 +4693,7 @@ def mark_instance():
     données arrivent après le démarrage (jeu d'essai, dépôt, archive), sinon data/ et ses sous-dossiers restaient sans repère."""
     global INSTANCE_TOKEN
     token = INSTANCE_TOKEN = INSTANCE_TOKEN or secrets.token_hex(8)
-    instance_mark.write(ROOT, token)
+    instance_mark.write(ROOT, DATA, token)
     return token
 
 

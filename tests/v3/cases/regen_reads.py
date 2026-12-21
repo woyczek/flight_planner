@@ -5439,3 +5439,169 @@ def k2213(c):
         finally:
             gate.set()
             _ended(jobs.cur, jobs.side, *jobs.reads.values())
+
+
+@case('K2214', 'The bare installation of the trial launcher (`tools/launch_bare.py`, alpha 7, lot 1 of the first start): each call makes ONE new folder `defa-nu-AAAAMMJJ-HHMMSS` in the temporary folder (`data/` EMPTY, `profil/`, `navigateur/`, '
+      'and a witness file written by the tool), starts the trial launcher on it (`--no-sim --data --profile`) on a free port of 8101-8199 (a taken port, 8000 and 8001 are refused, never reused), '
+      'and says where the two disposable folders are; it deletes, empties and renames NOTHING without `--clean`, and `--clean` removes ONLY the folders it made (exact name, witness, a real folder directly under the temporary folder, '
+      'a link never followed: a folder holding one is left); the network stays CUT unless the user opens it by hand (`--net HOST`, `--net-tables`: the hosts of the closed tables of the launcher, listed in full before a typed « oui », refused without a real terminal); and under `--data` the launcher writes its mark `.defa_instance` in the served data folder ALONE, never in the root of the suite nor in its `data/`.',
+      'K', static=True, tags=('launcher',),
+      rule='the user (second hand, relay of 21 Dec 2026): « Je voudrais le tester, sur un profil nu, mais c\u2019est tr\u00e8s compliqu\u00e9. les cookies restent, les donn\u00e9es restent. J\u2019ai besoin d\u2019un mode quelconque, un script ou je ne sais quoi, pour tester. »; '
+           'the ergonomist (21 Dec 2026): a NEW empty data folder at each call, nothing deleted, emptied or renamed (neither defa-new, nor its data/, nor port 8000), no network more than the trial launcher, `--clean` only for what the tool made, '
+           'and `mark_instance` closed at the source: a trial launcher no longer writes in the data folder of the user')
+def k2214(c):
+    import http.client
+    import importlib
+    import os
+    import socket
+    import subprocess
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    L = importlib.import_module('launch')
+    B = importlib.import_module('launch_bare')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = Path(td)
+        # 1. the mark: without --data the root and its data/ carry it (as before); under --data the served folder ALONE
+        suite, other = td / 'suite', td / 'other'
+        for d in (suite / 'data' / 'missions', other / 'missions'):
+            d.mkdir(parents=True)
+        old = (L.ROOT, L.DATA, L.INSTANCE_TOKEN)
+        try:
+            L.ROOT, L.DATA, L.INSTANCE_TOKEN = str(suite), str(suite / 'data'), ''
+            L.mark_instance()
+            marks = lambda base: sorted(str(p.relative_to(base)).replace(chr(92), '/') for p in Path(base).rglob('.defa_instance'))
+            c.eq(marks(suite), ['.defa_instance', 'data/.defa_instance', 'data/missions/.defa_instance'], 'without --data: the root, data/ and its sub-folders carry the mark (unchanged)', what='plain')
+            before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in suite.rglob('.defa_instance')}
+            L.DATA, L.INSTANCE_TOKEN = str(other), ''
+            L.mark_instance()
+            after = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in suite.rglob('.defa_instance')}
+            c.eq(after == before, True, 'under --data: the root of the suite and its data/ are NOT written (bytes and time of every mark unchanged)', what='suite untouched')
+            c.eq(marks(other), ['.defa_instance', 'missions/.defa_instance'], 'under --data: the served folder carries the mark (itself and the sub-folders it has)', what='served')
+            c.eq((other / '.defa_instance').read_text(encoding='utf-8').split('\n')[1], os.path.realpath(other), 'its second line is the real path of the served folder', what='path')
+        finally:
+            L.ROOT, L.DATA, L.INSTANCE_TOKEN = old
+        # 2. the tool: ports, witness, report, --clean
+        base = td / 'tmp'
+        base.mkdir()
+        holder = socket.socket()
+        holder.bind(('127.0.0.1', 0))
+        taken = holder.getsockname()[1]
+        c.eq((B.pick_port(8000), B.pick_port(8001), B.pick_port(taken), B.pick_port(80)), (None, None, None, None), 'a port of the workstation launcher, a taken port, a privileged port: refused, never another one', what='refused')
+        holder.close()
+        c.eq((B.pick_port(taken), B.pick_port(0) in B.PORTS), (taken, True), 'a free port asked is taken as it is; without one, the first free of 8101-8199', what='ports')
+        c.eq(B.report(str(base)), 'Dossiers d\u2019essais pr\u00e9c\u00e9dents : aucun.', 'the report with no previous folder', what='report none')
+        one, two = Path(B.make(str(base))), Path(B.make(str(base)))
+        c.eq((one != two, sorted(p.name for p in one.iterdir()), [p.name for p in (one / 'data').iterdir()]), (True, ['.defa-nu-temoin', 'data', 'navigateur', 'profil'], []), 'each call makes a NEW folder with data/, profil/, navigateur/ and the witness; data/ is EMPTY', what='make')
+        (one / 'data' / 'a.txt').write_bytes(b'x' * 2048)
+        alike = base / 'defa-nu-20260101-000000'          # the exact name, no witness: not made by the tool
+        alike.mkdir()
+        (alike / 'keep.txt').write_text('mine', encoding='utf-8')
+        forged = base / 'defa-nu-20260101-000001'         # the witness of another signature
+        forged.mkdir()
+        (forged / B.WITNESS).write_text('something else\n', encoding='utf-8')
+        elsewhere = base / 'other-folder'                 # a witness, but not the name
+        elsewhere.mkdir()
+        (elsewhere / B.WITNESS).write_text(B.SIGNATURE + '\n', encoding='utf-8')
+        c.eq(sorted(os.path.basename(p) for p in B.own(str(base))), sorted([one.name, two.name]), 'the folders of the tool: exact name AND witness, nothing else', what='own')
+        said = B.report(str(base))
+        c.ok(said.startswith('Dossiers d\u2019essais pr\u00e9c\u00e9dents : 2, ') and str(base) in said and '--clean' in said, said, f'the report says how many, their size and the option ({said})')
+        real = B.linked
+        B.linked = lambda p: os.path.basename(p) == 'lien' or real(p)
+        try:
+            (two / 'navigateur' / 'lien').write_text('x', encoding='utf-8')
+            left = B.clean(str(base))
+        finally:
+            B.linked = real
+        c.eq((left, one.exists(), two.exists()), (1, False, True), 'the folder holding a link is LEFT, the other is removed', what='link')
+        c.eq(((alike / 'keep.txt').read_text(encoding='utf-8'), forged.exists(), elsewhere.exists()), ('mine', True, True), 'a folder with the exact name but no witness, a forged witness, a witness with another name: untouched', what='not made by the tool')
+        (two / 'navigateur' / 'lien').unlink()
+        c.eq((B.clean(str(base)), two.exists()), (0, False), 'without the link, the folder is removed', what='clean')
+        # 2b. the network: closed unless the user, at a terminal, opens exact hosts; the list comes from the tables of the launcher
+        every = B.table_hosts()
+        c.eq((every == sorted(set(every)), len(every) >= 10, all(h in every for h in ('www.simbrief.com', 'api.ivao.aero', 'www.sia.aviation-civile.gouv.fr', 'raw.githubusercontent.com'))), (True, True, True), 'the hosts of `--net-tables` come from the closed tables of the launcher (sorted, no duplicate)', what='tables')
+        import net_guard
+        c.eq(net_guard.hosts_of(every), every, 'every host of the tables is an exact host name (net_guard.hosts_of)', what='exact')
+        shown = '\n'.join(B.groups([], True))
+        c.eq(all(h in shown for h in every), True, 'the list shown before the « oui » says every host', what='listed')
+        per = []
+        for line in B.groups(['x.example.com'], True):
+            if line.startswith('  ') and not line.startswith('    '):
+                per.append(0)
+            else:
+                per[-1] += 1
+        c.eq(max(per) <= 7, True, 'at most seven lines of hosts per group', what='seven lines')
+        saved = B.TABLES
+        B.TABLES = saved + (('avians_eaip', 'HOSTS'),)
+        try:
+            c.eq('eaip.isavia.is' in B.table_hosts(), True, 'a table more is one line of TABLES', what='one line')
+        finally:
+            B.TABLES = saved
+        listing = sorted(os.listdir(base))
+        for extra in (['--net', 'www.simbrief.com'], ['--net-tables'], ['--net', '*.example.com']):
+            r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'launch_bare.py'), '--no-browser', *extra], capture_output=True, text=True, cwd=str(td), stdin=subprocess.DEVNULL, timeout=60,
+                               env={**os.environ, 'TEMP': str(base), 'TMP': str(base), 'TMPDIR': str(base), 'PYTHONIOENCODING': 'utf-8'})
+            c.eq((r.returncode, sorted(os.listdir(base)) == listing), (2, True), f'{extra}: refused without a real terminal (or an inexact host): exit 2, no folder, no launcher', what='net refused')
+        # 3. the tool end to end: the trial launcher on an EMPTY data folder, nothing written in the suite
+        marks_before = {p: (p.read_bytes(), p.stat().st_mtime_ns) if p.exists() else None for p in (ROOT / '.defa_instance', ROOT / 'data' / '.defa_instance')}
+        listing = sorted(os.listdir(base))
+        for bad in (8000, 8001, _hold(td)):
+            r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'launch_bare.py'), '--no-browser', '--port', str(bad)], capture_output=True, text=True, cwd=str(td), timeout=60,
+                               env={**os.environ, 'TEMP': str(base), 'TMP': str(base), 'TMPDIR': str(base)})
+            c.eq((r.returncode, sorted(os.listdir(base)) == listing), (2, True), f'a refused port ({bad}): exit 2, no folder made, nothing changed in the temporary folder', what='refuse')
+        out = td / 'tool.out'
+        env = {**os.environ, 'TEMP': str(base), 'TMP': str(base), 'TMPDIR': str(base)}
+        with open(out, 'wb') as fo:
+            tool = subprocess.Popen([sys.executable, str(ROOT / 'tools' / 'launch_bare.py'), '--no-browser'], stdout=fo, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(td), env=env)
+        pid = 0
+        try:
+            end = time.time() + 90
+            text = ''
+            while time.time() < end and tool.poll() is None and 'processus' not in text:
+                time.sleep(0.3)
+                text = out.read_text(encoding='utf-8', errors='replace')
+            m = re.search(r'processus (\d+)', text)
+            pid = int(m.group(1)) if m else 0
+            url = re.search(r'Installation nue : (http://127\.0\.0\.1:(\d+)/frame/)', text)
+            c.ok(bool(url and m), text[-600:], 'the tool says the address and the process of the trial launcher')
+            made = [Path(p) for p in B.own(str(base))]
+            c.eq(len(made), 1, 'one new folder for the call', what='one folder')
+            port = int(url.group(2))
+            c.ok(8101 <= port <= 8199, str(port), f'the port is in 8101-8199 ({port})')
+            c.ok(str(made[0]) in text, text[-600:], 'the line says where the disposable folders are')
+            c.ok('ne lance ni le gardien' in text, text[-600:], 'the tool says the limit of --data (no weather keeper, no data update)')
+            c.ok('Réseau coupé' in (made[0] / 'lanceur.log').read_text(encoding='utf-8', errors='replace'), '', 'the trial launcher says the network is cut (no host opened)')
+            def get(path):
+                h = http.client.HTTPConnection('127.0.0.1', port, timeout=30)
+                h.request('GET', path, headers={'Sec-Fetch-Site': 'same-origin'})
+                r = h.getresponse()
+                return r.status, r.read()
+            c.eq(get('/frame/')[0], 200, 'the page of the Pilot is served by the trial launcher', what='page')
+            c.eq(get('/data/data_tree.js')[0], 404, 'the data folder served is EMPTY: no data tree (first start)', what='empty')
+            st, raw = get('/data/.defa_instance')
+            c.eq((st, raw.decode('utf-8').split('\n')[1] == os.path.realpath(made[0] / 'data')), (200, True), 'the mark served under /data/ is the one of the disposable folder', what='mark served')
+            c.eq(tool.poll(), None, 'the tool keeps running (the window stays open)', what='running')
+        finally:
+            if pid:
+                try:
+                    os.kill(pid, 15)                  # the trial launcher this case started, by its process id
+                except OSError:
+                    pass
+            try:
+                tool.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                tool.kill()
+        marks_after = {p: (p.read_bytes(), p.stat().st_mtime_ns) if p.exists() else None for p in marks_before}
+        c.eq(marks_after == marks_before, True, 'the mark of the root of the suite and of its data/ are exactly as before the trial launcher', what='suite marks')
+
+
+_HELD = []
+
+
+def _hold(td):
+    """A port that stays taken for the rest of the case (the socket is kept)."""
+    import socket
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    _HELD.append(s)
+    return s.getsockname()[1]
