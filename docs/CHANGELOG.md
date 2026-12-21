@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Launcher: `base/update` takes `ead` (a boolean, true by default): with `ead: false` the EAD sub-phase is not called at all — no host that needs an account is contacted, credentials set or not — and the answer carries no `ead`; the downloads of the sources without an account and the build are unchanged; a value that is not a boolean is refused (`bad-field`, field `ead`). The home airfield and the proposed countries will take the sources without an account only; « Mettre à jour ma base » keeps the default (case K2351);
 - Cartes case L1420: the folder of the trial launcher holds the mark of the installation (`.defa_instance`, written in the SERVED data folder since the trial launcher no longer writes in the data of the suite); the tree check leaves that file out by its name, like `launcher.log` and `frame_tree.json`;
 - Staged readers (I80): `tools/instance_mark.py` (the `.defa_instance` mark moved out of the launcher) is declared in `frame/aerodb/reads.json` as a transport that names `sia_root` and opens no file of the base;
 - Données: the table of the levels of the module (`meta.levels`: views and chapters; what is not in it is at level 3; the sensitive chapters are held at 3 by case K2217); `meta.level` is derived from the views; a view higher than the device, opened by its address, draws a closed card instead of the screen; « Données » itself stays at level 3, « Cartes » is at 2; the dates of the last « Tracés relus » entries read 21 Dec 2026;

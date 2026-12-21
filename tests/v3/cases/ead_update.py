@@ -444,6 +444,51 @@ def k1050(c):
                 c.eq(('ead' in res, len(Lib.made)), (False, 1), 'without the downloads the sub-phase does not run (no new library)', what='without the downloads')
 
 
+@case('K2351', 'EAD update (K1050 follows): `base/update { ead: false }` contacts NO host that needs an account — the sub-phase of the EAD is not called (no library made, no plan, no `ead` in the answer) although the credentials are there — while the downloads of the sources WITHOUT an account and the build go on as before; the default and `ead: true` call it once (the spy sees it); a value that is not a boolean is a 400 (`bad-field`, field `ead`), a key outside the closed list is `unknown-field`',
+      'K', static=True, tags=('ead-update',),
+      rule='the ergonomist (21 Dec 2026, through the relay): « le terrain habituel et les pays proposés ne prennent QUE le sans-compte : jamais l\'EAD, identifiants posés ou non » ; « Mettre à jour ma base » garde sa règle (l\'EAD est contacté s\'il y a des identifiants)')
+def k2351(c):
+    _tools()
+    import regen_jobs
+    failed = [] if ('base', 'update') in regen_jobs.REGISTRY else regen_jobs.load_verbs()
+    c.ok(failed == [] and ('base', 'update') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verbs')
+    fn, check = regen_jobs.REGISTRY[('base', 'update')]
+
+    class Job:
+        data = {}
+
+        def step(self, *a):
+            pass
+
+        def log(self, *a):
+            pass
+
+        def cancelled(self):
+            return False
+    real_fetch, real_check = regen_jobs.REGISTRY[('base', 'fetch')]
+    quiet = types.FunctionType((lambda job, a, ctx: {'ok': True}).__code__, real_fetch.__globals__)      # the downloads do nothing here (no network)
+    stub = {('base', 'fetch'): (quiet, real_check)}
+    seen = {}
+    for label, extra in (('default', {}), ('ead true', {'ead': True}), ('ead false', {'ead': False})):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, secrets = env(td)
+            Lib = library({'LK_ENR_3_2_en.pdf': b'%PDF-1.4 invented LK'})
+            built = []
+            ctx = {'data': data, 'today': TODAY, 'secrets': secrets, 'downloads': lambda: [], 'ead_library': Lib, 'build': lambda job, a, ctx: built.append(a) or {'ok': True, 'built': [], 'failed': []}}
+            args = check({'zones': ['cz', 'sk'], 'personal': [], 'fetch': True, **extra})
+            with patch.dict(os.environ, {'EAD_USER': '', 'EAD_PASSWORD': ''}), patch.dict(regen_jobs.REGISTRY, stub), patch('base_upload.ead_install', new=fake_install({'anscr': 'LK_ENR_3_2_en.pdf', 'lps': 'LZ_ENR_3_2_en.pdf'})):
+                res = fn(Job(), args, ctx)
+            seen[label] = (len(Lib.made), 'ead' in res, res.get('ok'))
+    c.eq(seen, {'default': (1, True, True), 'ead true': (1, True, True), 'ead false': (0, False, True)},
+         'with the credentials set, the default and `ead: true` open the library once (the spy sees it) and answer under `ead`; `ead: false` opens NO library and answers without `ead`, the rest of the update (status, build) is the same', what='spy')
+    c.eq([check({'zones': ['cz'], 'ead': v}) is None for v in ('x', 1, 0, None, 'false', [])], [True] * 6, 'a value that is not a boolean is refused at the check (400)', what='check')
+    c.eq(check({'zones': ['cz'], 'ead': False})['ead'], False, 'the checked arguments carry `ead: false`', what='kept')
+    from regen import base_state
+    why = base_state.explain('update')
+    c.eq([why({'zones': ['cz'], 'ead': 'x'}).get('field'), why({'zones': ['cz'], 'ead': 'x'}).get('reason'), why({'zones': ['cz'], 'ead': False}), why({'zones': ['cz'], 'eadd': False}).get('reason')],
+         ['ead', 'bad-field', None, 'unknown-field'], 'the refusal says the field and its reason; `ead: false` is not refused; a key outside the list is `unknown-field`', what='explain')
+
+
 @case('K1052', 'EAD update (8): whatever the attempt of a source does — even an exception that is no refusal (the disk) — the attempt of the cycle is consumed (the stamp is written in a `finally`): the source is not tried again by the next update; the sub-phase stops and the rest is not tried',
       'K', static=True, tags=('ead-update',),
       rule='SOG-0772 (Sécurisation, remark (a), 1 Dec 2026): « dans ead_run.run, seule Refused est estampillée par source : une autre exception de install arrête la sous-phase SANS estampille, et la source serait retentée à la mise à jour suivante ; l\'estampille dans un finally »')

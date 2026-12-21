@@ -468,11 +468,12 @@ def status(job, args, ctx):
 
 # ----------------------------------------------------------------------------------------------------------------------- base/update
 def check_update(a):
-    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut) } et rien d'autre."""
-    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch'} or not isinstance(a.get('fetch', True), bool) or 'zones' not in a:
+    """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut), ead?: booléen (vrai par défaut) } et rien d'autre.
+    `ead: false` : la sous-phase EAD n'est PAS appelée (aucun hôte à compte contacté, identifiants posés ou non) : le téléchargement des sources SANS compte, la construction, rien d'autre."""
+    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch', 'ead'} or not isinstance(a.get('fetch', True), bool) or not isinstance(a.get('ead', True), bool) or 'zones' not in a:
         return None
     c = check_status({k: a[k] for k in ('zones', 'personal') if k in a})
-    return None if c is None else {**c, 'fetch': a.get('fetch', True)}
+    return None if c is None else {**c, 'fetch': a.get('fetch', True), 'ead': a.get('ead', True)}
 
 
 def update(job, args, ctx):
@@ -487,7 +488,7 @@ def update(job, args, ctx):
             res['fetched'] = {'ok': f.get('ok'), 'fetched': f.get('fetched', []), 'unchanged': f.get('unchanged', []), 'failed': f.get('failed', []), 'manual': f.get('manual', [])}
             if 'procedures' in f:      # DFS lot 3 : le travail des procédures de la zone de (base/fetch) : dit aussi dans le résultat de la mise à jour
                 res['fetched']['procedures'] = f['procedures']
-    if args['fetch'] and not job.cancelled():      # SOG-0772 : l'EAD dans « Mettre à jour » (le plan, les gardes et le résultat par pays : tools/aip/ead_run.py ; la sous-phase vit dans tools/regen/base_ead.py)
+    if args['fetch'] and args.get('ead', True) and not job.cancelled():      # SOG-0772 : l'EAD dans « Mettre à jour » (le plan, les gardes et le résultat par pays : tools/aip/ead_run.py ; la sous-phase vit dans tools/regen/base_ead.py)
         E = _ns(('base', 'ead'))
         if E is not None and hasattr(E, 'phase'):
             job.data['phase'] = 'ead'
@@ -526,7 +527,7 @@ def update(job, args, ctx):
 
 
 # ----------------------------------------------------------------------------------------------------------------------- la raison d'un refus d'arguments (400), dans ses mots (SOG-0144)
-ALLOWED = {'build': {'zones', 'personal'}, 'status': {'zones', 'personal'}, 'update': {'zones', 'personal', 'fetch'}, 'fetch': {'zones', 'personal'}, 'purge': {'zones', 'what', 'dry'}, 'pickup': {'zones', 'dry', 'zips', 'personal', 'build'}}
+ALLOWED = {'build': {'zones', 'personal'}, 'status': {'zones', 'personal'}, 'update': {'zones', 'personal', 'fetch', 'ead'}, 'fetch': {'zones', 'personal'}, 'purge': {'zones', 'what', 'dry'}, 'pickup': {'zones', 'dry', 'zips', 'personal', 'build'}}
 
 
 def explain(verb):
@@ -568,6 +569,8 @@ def explain(verb):
                     return {'reason': 'bad-source', 'source': str(p)[:20], 'message': f'source not admitted: {str(p)[:20]}'}
         if verb == 'update' and not isinstance(a.get('fetch', True), bool):
             return {'reason': 'bad-field', 'field': 'fetch', 'message': 'fetch: true or false'}
+        if verb == 'update' and not isinstance(a.get('ead', True), bool):
+            return {'reason': 'bad-field', 'field': 'ead', 'message': 'ead: true or false'}
         if verb in ('purge', 'pickup') and not isinstance(a.get('dry', True), bool):
             return {'reason': 'bad-field', 'field': 'dry', 'message': 'dry: true or false'}
         if verb == 'purge' and (not isinstance(a.get('what', ['sources']), list) or any(w not in ('sources', 'caches') for w in a.get('what', []))):
