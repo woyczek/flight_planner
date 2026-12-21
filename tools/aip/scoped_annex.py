@@ -184,6 +184,7 @@ def point(text, bounds):
     if len(positions) != 1 or positions[0].end() != len(text):
         return None
     text = re.sub(r'\( +([A-Z0-9]{2,6}) +\)',r'(\1)',text)
+    text = re.sub(r'^([A-Z][A-Z0-9]{1,5}) FIR BDRY(?= [0-9]{6})',r'\1 (FIR BDRY)',text)
     if len(re.findall(r'\([A-Z0-9]{2,6}\)',text)) > 1:
         return None
     return point_of(text,bounds)

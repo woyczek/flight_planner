@@ -1,5 +1,33 @@
 # eAIP reader roadmap and session handoff
 
+## Latest AWY gain: Oman and Malaysia, shared readers
+
+- Oman: **1-I**, 272 points, 225 directed segments on 58 joined routes; 219 read
+  lower limits, six lower units unknown, 224 explicitly unlimited ceilings.
+- Malaysia: remains **1-I**, now 541 points and **356 directed segments on 125
+  routes**: +93 segments, all 263 old segments retain distance/direction/limits.
+  Four position conflicts remain excluded (newly exposed DUBAX accounts for
+  the one fewer point); 54 unread and 82 unjoined events remain explicit.
+
+[Oman source proof and gates](EAIP_OMAN_REUSE.md); [Malaysia follow-up](EAIP_MALAYSIA_BOUNDARY_EXTENSION.md).
+The declarations remain candidates, not installed country coverage. Shared
+modules contain no country/host/filename dispatch. 187 family tests and 35
+exact old/default comparisons pass; generic audits remain red pending review.
+Procedures follow AWY; AD source collection is not procedure qualification.
+
+VAC: no reader change or real reference-panel replay in this lot. LFSB stays
+debt. Q-0385's existing bounded-work fix is rechecked (4 unit cases); Q-0388 is
+completed separately in proc_ocr (450 procedure unit tests pass). Q-0389,
+Q-0410 and Q-0411 remain open; the proposed Q-0410 correction is option A,
+aircraftBasis trace/heading/none, transported with the reader in one future
+reviewed fix. No implicit aircraft reclassification is added now.
+
+Continue inexpensive AWY declaration reuse, then qualify actual SID/STAR/APP
+coding structures. Read current origin/v3 SPEC before each writing iteration,
+keep originals local-first, invented tests, no noreg/browser/install/push, and
+rebase before final-only commits.
+
+
 ## AWY expansion: Oman numbered-table reuse
 
 Oman AWY/points advances to **1-I (author reading; integration pending)** using

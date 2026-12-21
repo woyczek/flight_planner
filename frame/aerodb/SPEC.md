@@ -4876,3 +4876,21 @@ JSON each stay within 16,000,000 characters; shared HTML/point/segment ceilings
 also apply. Invented positive/negative, source-position, exact-bound/next-value
 and disk-state-independence cases accompany this optional layout. No profile
 registration, fetch route, consumer or active base is installed by this adapter.
+
+
+#### Explicit unparenthesized FIR boundary qualifiers
+
+In grouped Annex point cells, a complete identifier followed by the exact
+source words FIR BDRY and one complete terminal coordinate pair has the same
+point meaning as the parenthesized qualifier. No arbitrary words, second
+identifier, extra position or trailing text are removed. A missing/invalid
+position stays unread and never bridges a route. Beacon-code handling and
+all source/datum/distance/budget checks remain unchanged.
+
+Grouped segment source evidence optionally retains pointQualifiers as a list
+of {id,text}, where text is exactly FIR BDRY and id is the adjoining published
+point. This keeps the qualifier even when the shared canonical point record
+has separate ENR 4.4 remarks. New observations still pass through the same
+precision/conflict registry; a newly discovered conflict withdraws that point
+instead of silently selecting its old position. The single family epoch is 8.
+No direction, level, permission or FIR geometry is inferred from the qualifier.

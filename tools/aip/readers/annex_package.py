@@ -23,7 +23,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 7
+READING = 8
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
@@ -222,6 +222,9 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
             if prev and pt and pending and not pending.get('unread'):
                 if prev['id'] != pt['id'] and abs(nm(prev, pt) - pending['nm']) <= max(.25, pending['nm'] * .02):
                     segment = dict(pending, route=route, a=prev, b=pt)
+                    if grouped:
+                        qualifiers=[{'id':p['id'],'text':'FIR BDRY'} for p in (prev,pt) if p.get('remarks')=='FIR BDRY']
+                        if qualifiers:segment['groupedSource']={**segment['groupedSource'],'pointQualifiers':qualifiers}
                     if budget is not None:
                         segment.setdefault('metricSource' if box.get('routeLayout') == 'metric-nine' else 'conventionalSource', None)
                         budget['used'] += len(json.dumps(segment, ensure_ascii=False, allow_nan=False, separators=(',', ':'))) + 1

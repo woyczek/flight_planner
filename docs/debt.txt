@@ -351,3 +351,5 @@ documentation | tools/aip/readers/annex_package.py | changed | Variante partagé
 documentation | tools/proc_ocr.py | changed | Contrôle PDFium commun avant rendu et comptage manuels, sans borne dupliquée | lecteurs eAIP
 
 documentation | tools/aip/readers/detached_package.py | changed | Tables Annex numérotées partagées, qualification Oman, UNL distinct et compteurs de non-lecture | lecteurs eAIP
+
+documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé | lecteurs eAIP
