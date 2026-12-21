@@ -14,11 +14,22 @@ conservée). Un nom de fichier est un nom seul qui répond au motif des journaux
 
 SOG-0894 : `stats/landings` { action, folder?, name? } (quatre actions : `status`, `set`, `clear`, `read`) — les fichiers d'ATTERRISSAGE du pilote (l'export CSV du greffon, format riche ou ancien : modules/stats/landings.js) dans un dossier FIXE de ce poste que le lanceur lit seul. Même forme que `stats/output` : un réglage à part (data/local/landings_folder.json,
 jamais versionné, jamais publié) ; sans réglage propre, le `Output` du dossier d'X-Plane déjà réglé (from: 'xplane') ; 200 noms au plus, un nom seul `[A-Za-z0-9_. -]{1,116}.csv` (jamais « .. », jamais un point en tête, jamais un journal FuelPhaseMonitor*), pas de lien ; `read` : le texte (64 Mo au plus) dans `_text`, jamais gardé ;
-`label` : les deux derniers noms du chemin, jamais le chemin entier."""
+`label` : les deux derniers noms du chemin, jamais le chemin entier.
+
+`stats/monitor` { action: 'status' } | { action: 'install', replace?: booléen } (ce poste seulement, décision de l'ergonome du 21 déc. 2026, relu par Sécurisation) : pose le script FlyWithLua de l'enregistreur de consommation
+(`simulators/xplane/flywithlua/FuelPhaseMonitor.lua`, `FPM` plus bas) dans `<X-Plane>/Resources/plugins/FlyWithLua/Scripts/`. Le chemin vient de `data/local/xplane.json` SEUL, revalidé à chaque appel ; la cible est composée
+ICI ; chaque niveau sous la racine est testé non-lien et non-jonction (la racine elle-même peut être une jonction : on travaille sur son chemin réel et le résultat porte `rootLink`) ; AUCUN dossier n'est créé ; la source est
+lue une fois et comparée à l'empreinte SHA-256 épinglée en code ET à celle de la provenance (`source-changed` au moindre désaccord) ; un temporaire exclusif (nom `.part`, suffixe aléatoire) est relu et comparé avant `os.replace` ; un
+fichier différent n'est écrasé qu'avec `replace: true`, l'ancien est gardé sous `FuelPhaseMonitor-<8 hex>.lua.old`. `status` : { ok, version, script ('absent' | 'same' | 'different' | 'unreadable'), folder ('unset' | 'set'),
+xplane ('ok' | 'missing' | 'not-xplane' | 'unreadable'), flywithlua, scripts ('present' | 'absent' | 'link'), rootLink? } ; `install` : { ok: true, state: 'installed' | 'already' | 'replaced' } ou { ok: false, reason: 'no-folder' |
+'missing' | 'not-xplane' | 'unreadable' | 'link' | 'no-flywithlua' | 'no-scripts' | 'different' | 'source-changed' | 'write-failed' } (+ rootLink). Codes fermés : jamais un chemin, jamais le texte d'une exception ; le journal ne garde que les codes."""
 import gzip
+import hashlib
 import json
 import os
 import re
+import secrets
+import stat
 import sys
 import time
 
@@ -33,6 +44,10 @@ SETTING = ('local', 'xp_output.json')
 # ÉPINGLÉE ICI, en code : le fichier de provenance (FuelPhaseMonitor.provenance.json) doit lui être égal ; une retouche du script change cette constante dans le même commit (K2352).
 FPM = {'name': 'FuelPhaseMonitor.lua', 'version': '0.4.0', 'bytes': 23050, 'sha256': '86d8da5910f637800e0f8c21af099d4155b69136c8c17e29d917eb10c7ef9607'}
 FPM_DIR = ('simulators', 'xplane', 'flywithlua')
+FPM_PROVENANCE = 'FuelPhaseMonitor.provenance.json'
+FPM_TARGET = ('Resources', 'plugins', 'FlyWithLua', 'Scripts')      # sous la racine d'X-Plane ; la cible = ce dossier + FPM['name'], COMPOSÉE ICI, jamais lue d'ailleurs
+FPM_MAX = 1 << 20                                                   # un script plus gros que 1 Mio n'est pas lu (ni la cible ni la source)
+REPARSE = 0x400                                                     # FILE_ATTRIBUTE_REPARSE_POINT : une jonction Windows n'est pas un lien pour S_ISLNK
 MAX_LANDINGS = 200
 LANDING_NAME = re.compile(r'^(?!\.)(?!FuelPhaseMonitor)[A-Za-z0-9_. -]{1,116}\.csv$')      # SOG-0894 : un nom seul ; « .. » refusé à part (voir _landing_name)
 LANDINGS_SETTING = ('local', 'landings_folder.json')
@@ -212,4 +227,190 @@ def landings(job, args, ctx):
     return _landings_status(data)
 
 
-VERBS = {('stats', 'output'): (output, check), ('stats', 'landings'): (landings, check_landings)}
+# ----------------------------------------------------------------------------------------------------------------------- stats/monitor : poser le script de l'enregistreur de consommation
+def check_monitor(a):
+    """Contrôle d'arguments de `stats/monitor` (→ 400 si None) : { action: 'status' } ou { action: 'install', replace?: booléen } et rien d'autre."""
+    if not isinstance(a, dict) or a.get('action') not in ('status', 'install'):
+        return None
+    if set(a) - ({'action'} | ({'replace'} if a['action'] == 'install' else set())) or not isinstance(a.get('replace', False), bool):
+        return None
+    return dict(a)
+
+
+def _level(path):
+    """'real' (un vrai dossier), 'absent' (rien là) ou 'link' (autre chose : lien, jonction ou point d'analyse Windows, fichier) : lstat, JAMAIS suivi (comme aero_charts._real_dir)."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return 'absent'
+    return 'real' if stat.S_ISDIR(st.st_mode) and not getattr(st, 'st_file_attributes', 0) & REPARSE else 'link'
+
+
+def _bounded(path):
+    """Les octets d'un fichier RÉGULIER (ni lien, ni point d'analyse) d'au plus FPM_MAX, lus UNE fois ; None sinon."""
+    try:
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode) or getattr(st, 'st_file_attributes', 0) & REPARSE or st.st_size > FPM_MAX:
+            return None
+        with open(path, 'rb') as f:
+            raw = f.read(FPM_MAX + 1)
+    except OSError:
+        return None
+    return raw if len(raw) <= FPM_MAX else None
+
+
+def _source(root_dir=None):
+    """Les octets du script livré, SEULEMENT s'ils sont ceux qu'épingle le code ET que dit la provenance ; None sinon (« source-changed »)."""
+    base = os.path.join(root_dir or os.path.dirname(TOOLS), *FPM_DIR)
+    raw = _bounded(os.path.join(base, FPM['name']))
+    meta = _bounded(os.path.join(base, FPM_PROVENANCE))
+    try:
+        said = json.loads(meta.decode('utf-8')) if meta is not None else None
+    except (ValueError, UnicodeDecodeError):
+        said = None
+    ok = raw is not None and len(raw) == FPM['bytes'] and hashlib.sha256(raw).hexdigest() == FPM['sha256'] and isinstance(said, dict) and said.get('sha256') == FPM['sha256']
+    return raw if ok else None
+
+
+def _scene(data):
+    """Où en est le dossier d'X-Plane : { folder ('unset' | 'set'), xplane ('ok' | 'missing' | 'not-xplane' | 'unreadable'), flywithlua, scripts ('present' | 'absent' | 'link'), rootLink? (la racine est une
+    jonction : on travaille sur son chemin réel), _dir (le dossier Scripts, jamais rendu) }. Le chemin vient de data/local/xplane.json SEUL, revalidé à CHAQUE appel."""
+    path = xplane_net.config_read(data)
+    out = {'folder': 'set' if path else 'unset', 'xplane': 'missing', 'flywithlua': 'absent', 'scripts': 'absent'}
+    if not path:
+        return out
+    why = xplane_net.path_problem(path)
+    if why == 'missing':
+        return out
+    if why not in ('', 'link'):
+        return {**out, 'xplane': 'unreadable'}
+    root = os.path.realpath(path) if why == 'link' else path
+    if why == 'link':
+        out['rootLink'] = True
+    if not xplane_net.looks_like_xplane(root) or not xplane_net._outside_suite(root, data):
+        return {**out, 'xplane': 'not-xplane'}
+    out['xplane'] = 'ok'
+    cur = root
+    for i, name in enumerate(FPM_TARGET):
+        cur = os.path.join(cur, name)
+        kind = _level(cur)
+        if kind != 'real':
+            out['flywithlua' if i < 3 else 'scripts'] = 'link' if kind == 'link' else 'absent'
+            return out
+        if i == 2:
+            out['flywithlua'] = 'present'
+    out['scripts'] = 'present'
+    out['_dir'] = cur
+    return out
+
+
+def _script_state(scene):
+    """'absent' | 'same' | 'different' | 'unreadable' : la cible, lue par lstat puis pour son empreinte seulement (des octets bornés)."""
+    target = os.path.join(scene['_dir'], FPM['name'])
+    try:
+        os.lstat(target)
+    except OSError:
+        return 'absent'
+    raw = _bounded(target)
+    return 'unreadable' if raw is None else 'same' if hashlib.sha256(raw).hexdigest() == FPM['sha256'] else 'different'
+
+
+def _monitor_status(data):
+    scene = _scene(data)
+    state = _script_state(scene) if scene.get('_dir') else 'absent'
+    return {'ok': True, 'version': FPM['version'], 'script': state, **{k: v for k, v in scene.items() if k != '_dir'}}
+
+
+def _refusal(scene, state, replace):
+    """Le code fermé qui empêche de poser le script, ou '' s'il n'y en a pas."""
+    if scene['folder'] == 'unset':
+        return 'no-folder'
+    if scene['xplane'] != 'ok':
+        return {'missing': 'missing', 'not-xplane': 'not-xplane'}.get(scene['xplane'], 'unreadable')
+    if 'link' in (scene['flywithlua'], scene['scripts']):
+        return 'link'
+    if scene['flywithlua'] != 'present':
+        return 'no-flywithlua'
+    if scene['scripts'] != 'present':
+        return 'no-scripts'
+    if state == 'unreadable':
+        return 'unreadable'
+    return 'different' if state == 'different' and not replace else ''
+
+
+def _put(scene, raw, replace_old):
+    """Écrit `raw` (les octets épinglés) à la cible : un temporaire EXCLUSIF (nom non .lua, suffixe aléatoire) dans le dossier Scripts, relu et comparé à l'empreinte, puis os.replace ; `replace_old` : les
+    octets de l'ancien fichier, mis de côté sous `FuelPhaseMonitor-<8 hex>.lua.old` avant (jamais écrasé : un .old de même contenu est gardé tel quel, un .old autre refuse). Rend '' ou un code ; ne supprime QUE son temporaire."""
+    folder = scene['_dir']
+    target = os.path.join(folder, FPM['name'])
+    tmp = os.path.join(folder, f"{FPM['name'][:-4]}.{secrets.token_hex(4)}.part")
+    made, moved = False, ''
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0), 0o644)
+        made = True
+        with os.fdopen(fd, 'wb') as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        back = _bounded(tmp)
+        if back is None or hashlib.sha256(back).hexdigest() != FPM['sha256']:
+            return 'write-failed'
+        if replace_old is not None:
+            old = os.path.join(folder, f"{FPM['name'][:-4]}-{hashlib.sha256(replace_old).hexdigest()[:8]}.lua.old")
+            if os.path.lexists(old):
+                kept = _bounded(old)
+                if kept != replace_old:
+                    return 'different'
+            else:
+                os.rename(target, old)
+                moved = old
+        os.replace(tmp, target)
+        made, moved = False, ''
+        final = _bounded(target)
+        return '' if final is not None and hashlib.sha256(final).hexdigest() == FPM['sha256'] else 'write-failed'
+    except OSError:
+        return 'write-failed'
+    finally:
+        if moved:      # le remplacement a échoué après la mise de côté : l'ancien fichier revient à sa place
+            try:
+                os.rename(moved, target)
+            except OSError:
+                pass
+        if made:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def monitor(job, args, ctx):
+    """`stats/monitor` : voir l'en-tête du fichier. Réponses en CODES FERMÉS, sans chemin ni texte d'exception ; le journal ne garde que les codes."""
+    data = ctx['data']
+    if args['action'] == 'status':
+        return _monitor_status(data)
+    replace = args.get('replace', False)
+    scene = _scene(data)
+    state = _script_state(scene) if scene.get('_dir') else 'absent'
+    why = _refusal(scene, state, replace)
+    root = {'rootLink': True} if scene.get('rootLink') else {}
+    if why:
+        job.log(f'monitor: {why}')
+        return {'ok': False, 'reason': why, **root}
+    if state == 'same':
+        job.log('monitor: already')
+        return {'ok': True, 'state': 'already', **root}
+    raw = _source()
+    if raw is None:
+        job.log('monitor: source-changed')
+        return {'ok': False, 'reason': 'source-changed', **root}
+    again = _scene(data)      # le dossier est relu juste avant d'écrire : une jonction posée entre-temps arrête tout
+    if again.get('_dir') != scene['_dir'] or _script_state(again) != state:
+        job.log('monitor: link')
+        return {'ok': False, 'reason': 'link', **root}
+    old = _bounded(os.path.join(scene['_dir'], FPM['name'])) if state == 'different' else None
+    why = _put(scene, raw, old)
+    job.log(f"monitor: {why or ('replaced' if old is not None else 'installed')}")
+    return {'ok': False, 'reason': why, **root} if why else {'ok': True, 'state': 'replaced' if old is not None else 'installed', **root}
+
+
+VERBS = {('stats', 'output'): (output, check), ('stats', 'landings'): (landings, check_landings), ('stats', 'monitor'): (monitor, check_monitor)}

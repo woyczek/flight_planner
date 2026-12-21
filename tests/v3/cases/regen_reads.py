@@ -17,6 +17,7 @@ import contextlib
 import datetime
 import importlib.util
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -26,6 +27,7 @@ import threading
 import time
 import types
 import urllib.parse
+import types
 from pathlib import Path
 
 from lib import ROOT, case, norm
@@ -6883,6 +6885,155 @@ def k2352(c):
     shown = (ROOT / 'modules' / 'report' / 'module.js').read_text(encoding='utf-8')
     line = next(x for x in shown.split('\n') if 'data-measflights' in x)
     c.ok('esc([f.registration,' in line and 'f.registration' not in line.replace('esc([f.registration,', ''), '', 'the report shows the registration only through esc()')
+
+
+@case('K2353', 'stats/monitor, on an invented X-Plane folder: `status` says the closed states, `install` places the pinned script (an exclusive temporary, read back, then replaced) and never creates a folder; a source touched by one byte, a link or junction at any level, a different file without `replace`, an `.old` of another content and a refused replacement write NOTHING; `replace` keeps the old file as `.old` and gives it back when the replacement fails; an identical target is `already` and nothing is renamed; the answers and the journal hold closed codes only, never a path',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='Sécurisation (21 Dec 2026) conditions (b) to (f), (i): the path from data/local/xplane.json alone, no link or junction at any level, no folder created, the temporary exclusive and read back, `replace` the only way to overwrite, closed codes without path; the five tests of (i)')
+def k2353(c):
+    import hashlib
+    import socket
+    import subprocess
+    from unittest.mock import patch
+    stats = _verbs('stats')
+    import xplane_net
+    pinned = ROOT.joinpath(*stats.FPM_DIR, stats.FPM['name']).read_bytes()
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    CODES = {'no-folder', 'missing', 'not-xplane', 'unreadable', 'link', 'no-flywithlua', 'no-scripts', 'different', 'source-changed', 'write-failed'}
+    KEYS = {'ok', 'reason', 'state', 'rootLink', 'version', 'script', 'folder', 'xplane', 'flywithlua', 'scripts'}
+
+    class Job:
+        lines = []
+
+        def log(self, t):
+            Job.lines.append(t)
+
+        def step(self, *a):
+            pass
+
+        def cancelled(self):
+            return False
+
+    def tree(top):
+        return sorted(str(q.relative_to(top)) for q in Path(top).rglob('*'))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, patch.object(socket.socket, 'connect', side_effect=AssertionError('no network')), \
+            patch.object(subprocess, 'Popen', side_effect=AssertionError('no process')):
+        top = Path(td)
+        data, xp = top / 'data', top / 'X-Plane 12'
+        scripts = xp / 'Resources' / 'plugins' / 'FlyWithLua' / 'Scripts'
+        (data / 'local').mkdir(parents=True)
+
+        def point(path):
+            (data / 'local' / 'xplane.json').write_text(json.dumps({'path': str(path)}), encoding='utf-8')
+
+        def ask(**a):
+            r = stats.monitor(Job(), stats.check_monitor(a), {'data': str(data)})
+            leaked = [v for v in r.values() if isinstance(v, str) and (td in v or str(ROOT) in v)]
+            c.eq([set(r) <= KEYS, leaked, r.get('reason', 'ok') in CODES | {'ok'}], [True, [], True], f'the answer holds closed keys and codes only, no path ({a})', what='closed answer')
+            return r
+        st = lambda: {k: v for k, v in ask(action='status').items() if k not in ('ok', 'version')}  # noqa: E731
+        want = lambda **k: {'folder': 'set', 'xplane': 'ok', 'flywithlua': 'present', 'scripts': 'present', 'script': 'absent', **k}  # noqa: E731
+        c.eq(st(), {'script': 'absent', 'folder': 'unset', 'xplane': 'missing', 'flywithlua': 'absent', 'scripts': 'absent'}, 'no folder set: the states are « unset » and nothing else', what='unset')
+        c.eq(ask(action='install'), {'ok': False, 'reason': 'no-folder'}, 'install with no folder set is refused by code', what='no folder')
+        point(xp)
+        c.eq([st()['xplane'], ask(action='install')['reason']], ['missing', 'missing'], 'a path that does not exist', what='missing')
+        xp.mkdir()
+        c.eq([st()['xplane'], ask(action='install')['reason']], ['not-xplane', 'not-xplane'], 'a folder that is not X-Plane (none of Output, Custom Data, Resources)', what='not xplane')
+        (xp / 'Resources').mkdir()
+        before = tree(top)
+        c.eq([st()['flywithlua'], ask(action='install')['reason'], tree(top) == before], ['absent', 'no-flywithlua', True], 'no FlyWithLua: refused, NO folder is created', what='no flywithlua')
+        (xp / 'Resources' / 'plugins' / 'FlyWithLua').mkdir(parents=True)
+        before = tree(top)
+        c.eq([st()['scripts'], ask(action='install')['reason'], tree(top) == before], ['absent', 'no-scripts', True], 'no Scripts folder: refused, none is created', what='no scripts')
+        scripts.mkdir()
+        c.eq(st(), want(), 'ready: the script is absent', what='ready')
+        got = ask(action='install')
+        left = sorted(q.name for q in scripts.iterdir())
+        c.eq([got, (scripts / 'FuelPhaseMonitor.lua').read_bytes() == pinned, left, st()['script']], [{'ok': True, 'state': 'installed'}, True, ['FuelPhaseMonitor.lua'], 'same'], 'installed: the pinned bytes, no temporary left, the state is « same »', what='installed')
+        c.eq([ask(action='install'), ask(action='install', replace=True), sorted(q.name for q in scripts.iterdir())], [{'ok': True, 'state': 'already'}] * 2 + [['FuelPhaseMonitor.lua']],
+             'an identical target is « already », with or without `replace`, and nothing is renamed or written (test 5)', what='already')
+        mine = b'-- the pilot changed this file\n'
+        (scripts / 'FuelPhaseMonitor.lua').write_bytes(mine)
+        keep = scripts / f'FuelPhaseMonitor-{sha(mine)[:8]}.lua.old'
+        c.eq([st()['script'], ask(action='install'), (scripts / 'FuelPhaseMonitor.lua').read_bytes() == mine, sorted(q.name for q in scripts.iterdir())], ['different', {'ok': False, 'reason': 'different'}, True, ['FuelPhaseMonitor.lua']],
+             'a different file without `replace`: refused, untouched', what='different')
+        keep.write_bytes(b'someone else')      # test 3: an `.old` of that name that is NOT the old file
+        c.eq([ask(action='install', replace=True), (scripts / 'FuelPhaseMonitor.lua').read_bytes() == mine, keep.read_bytes(), sorted(q.name for q in scripts.iterdir())],
+             [{'ok': False, 'reason': 'different'}, True, b'someone else', [keep.name, 'FuelPhaseMonitor.lua']], 'an `.old` already there with ANOTHER content: refused, nothing overwritten, no temporary left', what='old taken')
+        keep.write_bytes(mine)      # the same content: it is already kept, we go on
+        c.eq([ask(action='install', replace=True), (scripts / 'FuelPhaseMonitor.lua').read_bytes() == pinned, keep.read_bytes() == mine, sorted(q.name for q in scripts.iterdir())],
+             [{'ok': True, 'state': 'replaced'}, True, True, [keep.name, 'FuelPhaseMonitor.lua']], 'an `.old` of the SAME content is kept as it is and the replacement goes on', what='old same')
+        keep.unlink()
+        (scripts / 'FuelPhaseMonitor.lua').write_bytes(mine)
+        c.eq([ask(action='install', replace=True), keep.read_bytes() == mine, (scripts / 'FuelPhaseMonitor.lua').read_bytes() == pinned], [{'ok': True, 'state': 'replaced'}, True, True], '`replace`: the old file is kept as `.old` named by 8 hex of its SHA-256', what='replaced')
+        # test 2: a target that cannot be replaced (held open by the simulator): clean failure, the old file back in place, no `.old`, no temporary
+        keep.unlink()
+        (scripts / 'FuelPhaseMonitor.lua').write_bytes(mine)
+        with patch.object(stats.os, 'replace', side_effect=PermissionError('held open ' + td)):
+            r = ask(action='install', replace=True)
+        c.eq([r, (scripts / 'FuelPhaseMonitor.lua').read_bytes() == mine, sorted(q.name for q in scripts.iterdir())], [{'ok': False, 'reason': 'write-failed'}, True, ['FuelPhaseMonitor.lua']],
+             'a target held open: `write-failed`, no system message, the old file stays in place, nothing is left beside it (test 2)', what='held open')
+        (scripts / 'FuelPhaseMonitor.lua').unlink()
+        with patch.object(stats.os, 'replace', side_effect=PermissionError('x')):
+            c.eq([ask(action='install'), sorted(q.name for q in scripts.iterdir())], [{'ok': False, 'reason': 'write-failed'}, []], 'a first install that fails leaves no temporary', what='first fails')
+        # test 1: a source touched by one byte, or a provenance that disagrees: refused, nothing written
+        fake = top / 'suite'
+        shutil.copytree(ROOT / 'simulators', fake / 'simulators')
+        (fake / 'tools').mkdir()
+        lua = fake.joinpath(*stats.FPM_DIR, stats.FPM['name'])
+        lua.write_bytes(pinned[:-1] + bytes([pinned[-1] ^ 1]))
+        before = tree(top)
+        with patch.object(stats, 'TOOLS', str(fake / 'tools')):
+            r1 = ask(action='install')
+        c.eq([r1, tree(top) == before], [{'ok': False, 'reason': 'source-changed'}, True], 'a source changed by ONE byte is refused (`source-changed`), nothing is written (test 1)', what='source touched')
+        lua.write_bytes(pinned)
+        prov = fake.joinpath(*stats.FPM_DIR, stats.FPM_PROVENANCE)
+        prov.write_text(prov.read_text(encoding='utf-8').replace(stats.FPM['sha256'], '0' * 64), encoding='utf-8')
+        with patch.object(stats, 'TOOLS', str(fake / 'tools')):
+            r2 = ask(action='install')
+        c.eq([r2, tree(top) == before], [{'ok': False, 'reason': 'source-changed'}, True], 'a provenance file that disagrees with the pinned constant is refused too', what='provenance')
+        with patch.object(stats, 'TOOLS', str(fake / 'tools')):
+            lua.write_bytes(pinned)
+            prov.write_bytes(ROOT.joinpath(*stats.FPM_DIR, stats.FPM_PROVENANCE).read_bytes())
+            c.eq(ask(action='install'), {'ok': True, 'state': 'installed'}, 'the same suite copy with the right bytes installs', what='control')
+        (scripts / 'FuelPhaseMonitor.lua').unlink()
+        # test 4: a Scripts folder that is a junction or a link (a real one where this system allows it, and a reparse point read through lstat everywhere)
+        outside = top / 'elsewhere'
+        outside.mkdir()
+        scripts.rmdir()
+        made = False
+        if sys.platform != 'win32':      # a real symlink where the system allows it; on Windows a junction is told by the reparse point that lstat reports (no symlink right needed: WinError 1314)
+            try:
+                os.symlink(outside, scripts)
+                made = True
+            except OSError:
+                made = False
+        if not made:
+            scripts.mkdir()
+        real_lstat = os.lstat
+
+        def lstat(path, *a, **k):
+            r = real_lstat(path, *a, **k)
+            if os.path.normcase(str(path)) == os.path.normcase(str(scripts)) and not made:      # the reparse point of a junction (Windows), told by the same lstat the code reads
+                return types.SimpleNamespace(st_mode=r.st_mode, st_size=0, st_file_attributes=0x400)
+            return r
+        with patch.object(stats.os, 'lstat', lstat):
+            c.eq([st()['scripts'], ask(action='install'), sorted(q.name for q in outside.iterdir())], ['link', {'ok': False, 'reason': 'link'}, []], 'a Scripts folder that is a link or a junction is refused, and nothing is written behind it (test 4)', what='junction')
+        if made:
+            scripts.unlink()
+            scripts.mkdir()
+        # the root itself may be a junction: the work goes on its real path and the answer says it
+        with patch.object(xplane_net, 'path_problem', lambda p: 'link'):
+            r = ask(action='install')
+            c.eq([r, st()['rootLink'], (scripts / 'FuelPhaseMonitor.lua').read_bytes() == pinned], [{'ok': True, 'state': 'installed', 'rootLink': True}, True, True], 'a root that is a link is worked on by its real path, and said (`rootLink`)', what='root link')
+        c.eq([Job.lines and all(re.fullmatch(r'monitor: [a-z-]+', x) for x in Job.lines), [x for x in Job.lines if td in x]], [True, []], 'the journal holds closed codes only, never a path', what='journal')
+    c.eq([stats.check_monitor(a) for a in ({'action': 'status'}, {'action': 'install'}, {'action': 'install', 'replace': True})], [{'action': 'status'}, {'action': 'install'}, {'action': 'install', 'replace': True}], 'the closed arguments', what='args')
+    c.eq([stats.check_monitor(a) for a in ({}, {'action': 'x'}, {'action': 'status', 'replace': True}, {'action': 'install', 'replace': 1}, {'action': 'install', 'path': 'C:/x'}, 'install', None)], [None] * 7,
+         'anything else is refused at the check (400): another action, `replace` on a status or not a boolean, a path given by the page', what='refused args')
+    import regen_jobs
+    failed = [] if ('stats', 'monitor') in regen_jobs.REGISTRY else regen_jobs.load_verbs()
+    c.ok(failed == [] and ('stats', 'monitor') in regen_jobs.REGISTRY, str(failed), 'the launcher loads the verb')
+    c.ok(('stats', 'monitor') not in regen_jobs.READ_ONLY and ('stats', 'monitor') not in regen_jobs.PARALLEL, 'it writes a file: an ordinary job, one at a time', 'not a read')
 
 
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
