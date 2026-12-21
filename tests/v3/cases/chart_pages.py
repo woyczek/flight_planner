@@ -12612,6 +12612,13 @@ def k2209(c):
             L._names = names
         c.eq((got, asked, K.fails(str(data)), K.fail_reasons(str(data)), 'data' in json.dumps(got)), ({'ok': False, 'reason': 'source-unreadable'}, [], {}, {}, False),
              'the folder cannot be listed: the job fails with its closed word, no reader asked, no failure written, no path in the answer (red before: « ok, 0 », mute)', what='folder')
+        # the word on the screen (frame/lib/pdf_cause.js, written by the commit that follows the producer): four languages, no path, no drive letter, no separator, retried by the gesture of the line
+        import re
+        src = (c.root / 'frame' / 'lib' / 'pdf_cause.js').read_text(encoding='utf-8')
+        row = re.search(r"REASON\['source-unreadable'\] = \[(.*?)\];", src, re.S)
+        words = re.findall(r"'([^']+)'", row.group(1)) if row else []
+        c.eq((len(words), [w for w in words if re.search(r'[\\/]|\b[A-Za-z]:|\.\w{2,4}\b', w)], "NO_RETRY = ['chart-file-kept', 'manifest-refused']" in src, "LONG = {\n  'source-unreadable'" in src),
+             (4, [], True, False), 'the cause of the job has its four words, none with a path, a separator or a drive letter; « Réessayer » is offered (not in NO_RETRY); no long sentence', what='words')
     finally:
         K._WANT.clear()
         shutil.rmtree(tmp, ignore_errors=True)

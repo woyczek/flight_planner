@@ -62,6 +62,13 @@ REASON['manifest-refused'] = KEPT;
 // une page de carte écartée parce que son contenu est refusé (le code `refused-data` d'AeroDB, `setAside` de chart_pages.accept) : la raison courte de la ligne de la carte (« lecture échouée, données refusées »)
 // et la longue, la seconde ligne (reasonLong) ; « Réessayer » est offert (la relecture remplace les pages : pas dans NO_RETRY)
 REASON['refused-data'] = ['données refusées', 'data refused', 'Daten abgelehnt', 'datos rechazados'];
+// le dossier des cartes de ce poste ne se liste pas (`source-unreadable` d'AeroDB : une panne du poste, aucune carte accusée) :
+// la raison courte du travail ; « Réessayer » RESTE offert (la relance de « Cartes du poste » EST l'essai : pas dans NO_RETRY) ;
+// jamais le chemin du dossier ; pas de phrase longue
+REASON['source-unreadable'] = ['dossier des cartes inaccessible sur ce poste', 'charts folder not accessible on this workstation',
+  'Kartenordner auf diesem Rechner nicht zugänglich',
+  'carpeta de cartas inaccesible en este equipo'
+];
 const LONG = {
   'refused-data': ['Données de lecture refusées par la suite.', 'Reading data refused by the suite.',
     'Lesedaten von der Suite abgelehnt.', 'Datos de lectura rechazados por la suite.'
