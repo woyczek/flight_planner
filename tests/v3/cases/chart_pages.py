@@ -8976,8 +8976,8 @@ def k1970(c):
     c.eq((doc['breaks'], refused), (broken['breaks'], len(bad)), 'the reader of the child\'s answer takes the breaks and refuses every other shape (and a record without them)', what='revalidated')
 
 
-_MAPS16_META = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000}
-_MAPS16_NONE = {'runways': [], 'hands': [], 'phase': 'unknown', 'aircraftTypes': [], 'aircraftScope': 'default-all', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+_MAPS16_META = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'aircraftBasis': 'none', 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000}
+_MAPS16_NONE = {'runways': [], 'hands': [], 'phase': 'unknown', 'aircraftTypes': [], 'aircraftScope': 'default-all', 'aircraftBasis': 'none', 'closed': None, 'altitudeFt': None, 'heightFt': None}
 
 
 @case('K1971', 'The tracks the reader found carry what it READ about each of them (maps.16, 19 Dec 2026): the runways, the hands, the phase, the aircraft types and their scope, closed or not, the altitude and the height; the child keeps them in the third place of '
@@ -9010,7 +9010,7 @@ def k1971(c):
     c.eq(read(page({**reader, 'aircraftTypes': ['all'], 'aircraftScope': 'default-all'}))['aircraftTypes'], ['all'], 'the family `all` is served as the reader gave it (the Map decides what it means)', what='family')
     # the launcher: schema of the file, every value revalidated
     row = lambda meta: [['LFZZ:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], meta]]  # noqa: E731
-    bad = [{**_MAPS16_META, 'phase': 'arrival-ish'}, {**_MAPS16_META, 'hands': ['MX']}, {**_MAPS16_META, 'runways': ['07'] * 9}, {**_MAPS16_META, 'runways': ['ZZ']}, {**_MAPS16_META, 'aircraftTypes': ['jet']},
+    bad = [{**_MAPS16_META, 'phase': 'arrival-ish'}, {**_MAPS16_META, 'hands': ['MX']}, {**_MAPS16_META, 'runways': ['07'] * 9}, {**_MAPS16_META, 'runways': ['ZZ']}, {**_MAPS16_META, 'aircraftTypes': ['rocket']}, {**_MAPS16_META, 'aircraftBasis': 'x'},
            {**_MAPS16_META, 'aircraftScope': 'x'}, {**_MAPS16_META, 'closed': 1}, {**_MAPS16_META, 'altitudeFt': 70000}, {**_MAPS16_META, 'altitudeFt': True}, {**_MAPS16_META, 'extra': 1},
            {k: v for k, v in _MAPS16_META.items() if k != 'phase'}, 'x', None, {**_MAPS16_META, 'hands': ['MG', 'MG']}]
     c.eq((L.check_tracks(row(_MAPS16_META)), L.check_tracks(row(_MAPS16_NONE)), [L.check_tracks(row(m)) for m in bad], L.check_tracks([['a', [[[1, 2]]]]])), (True, True, [False] * len(bad), False),
