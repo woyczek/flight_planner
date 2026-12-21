@@ -18,6 +18,7 @@ import datetime
 import importlib.util
 import json
 import re
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -5710,3 +5711,71 @@ def k2215(c):
             D.FILE, D._devices['mtime'], L.RELAY.host, L.LAN['hosts'], L.say, L.regen = saved
         after = (real.stat().st_mtime_ns, real.stat().st_size) if real.exists() else None
         c.eq(after, before, 'the real file of the paired devices (tools/.devices.json) was not touched', what='real file')
+
+
+@case('K2216', 'A library of the reading of the PDFs installed AFTER the launcher started is found by the next child, without restarting the launcher, in each of the three places where the install script puts it (the user site: `--user`; the site of the virtual environment or of the system; the folder of the suite `.launcher/pylibs/pyXY` when the Python is managed by another tool), '
+      'because every reading and every reading of the state is a NEW `python -I` child that receives the folders of the packages computed at THAT moment (`pdf_guard._dirs()`); a place that `_dirs()` does not give (the user site when it is switched off, a folder aside) stays unseen; '
+      'and the script installs into the Python that the launcher runs (same search in lancer.* and installer_bibliotheques.*, `pip` called by `sys.executable`), so the sentence « puis relancez le lanceur » is not needed.',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist (21 Dec 2026): « les enfants tournent sous `python -I`, qui MASQUE le site utilisateur. Si install_libs.py installe avec `--user`, ou dans un autre Python que celui du lanceur, l\'enfant ne verra jamais la bibliothèque, relance ou pas » — the proof is made OFFLINE: a dummy package put where the script installs, the launcher already running, then a reading of the state; '
+           'until it is green the sentence stays as it is')
+def k2216(c):
+    import importlib
+    import site
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    pg, ol, il = importlib.import_module('pdf_guard'), importlib.import_module('optional_libs'), importlib.import_module('install_libs')
+    name = 'sogfakelib'
+
+    def put(folder):
+        folder = Path(folder)
+        (folder / name).mkdir(parents=True, exist_ok=True)
+        (folder / name / '__init__.py').write_text('VALUE = 1\n', encoding='utf-8')
+        info = folder / f'{name}-1.5.dist-info'
+        info.mkdir(exist_ok=True)
+        (info / 'METADATA').write_text(f'Metadata-Version: 2.1\nName: {name}\nVersion: 1.5\n', encoding='utf-8')
+
+    saved = (pg.MINIMA, pg.PURPOSES, pg.GROUPS, pg.BOUNDS_ERROR, ol.SUITE_LIBS, site.getusersitepackages, site.getsitepackages, site.ENABLE_USER_SITE, dict(pg._STATUS))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = Path(td)
+        user, system, suite, aside = td / 'user', td / 'system', td / 'suite', td / 'aside'
+        for d in (user, system, aside):
+            d.mkdir()
+        try:
+            pg.MINIMA, pg.PURPOSES, pg.GROUPS, pg.BOUNDS_ERROR = [(name, '1.0', None)], {k: (name,) for k in ('text', 'vectors', 'ocr')}, [], None
+            ol.SUITE_LIBS = str(suite)
+            site.getusersitepackages, site.getsitepackages, site.ENABLE_USER_SITE = (lambda: str(user)), (lambda: [str(system)]), True
+
+            def state():
+                pg._STATUS.update(at=0.0, value=None)      # the page asks again after the 5 seconds of the cache (STATUS_TTL)
+                st = pg.status()
+                return st['ready']['text'], st['cause']['text'], st['packages'][0]['state']
+            c.eq(state(), (False, 'absent', 'missing'), 'the launcher is running and the library is not there: the reading is not ready, the cause is « absent »', what='before')
+            c.ok(pg.STATUS_TTL <= 10, pg.STATUS_TTL, 'the cache of the state is a few seconds only')
+            for label, where in (('the user site (--user)', user), ('the site of the virtual environment or of the system', system), ('the folder of the suite (managed Python)', Path(ol.suite_libs_dir()))):
+                put(where)
+                c.eq(state(), (True, None, 'ok'), f'installed in {label} AFTER the start: the next reading of the state finds it, no restart', what=label)
+                shutil.rmtree(where)
+                where.mkdir(parents=True) if where in (user, system) else None
+                c.eq(state(), (False, 'absent', 'missing'), f'removed again from {label}: not ready again', what='gone ' + label)
+            put(aside)
+            c.eq(state(), (False, 'absent', 'missing'), 'a place that `_dirs()` does not give (a folder aside) stays unseen', what='aside')
+            put(user)
+            site.ENABLE_USER_SITE = False
+            c.eq(state(), (False, 'absent', 'missing'), 'with the user site switched off (-s, PYTHONNOUSERSITE) the child is not given it: the library of `--user` stays unseen', what='no user site')
+            site.ENABLE_USER_SITE = True
+            c.eq(state(), (True, None, 'ok'), 'with the user site on, it is found', what='user site on')
+        finally:
+            pg.MINIMA, pg.PURPOSES, pg.GROUPS, pg.BOUNDS_ERROR, ol.SUITE_LIBS, site.getusersitepackages, site.getsitepackages, site.ENABLE_USER_SITE = saved[:8]
+            pg._STATUS.update(saved[8])
+    # the place of the install and the Python: the command, then the scripts of the launcher
+    cmd_user, cmd_venv = il.pip_command(['x'], venv=False), il.pip_command(['x'], venv=True)
+    cmd_suite = il.pip_command(['x'], venv=False, target=ol.suite_libs_dir())
+    c.eq(('--user' in cmd_user, '--user' in cmd_venv, '--target' in cmd_suite, '--user' in cmd_suite), (True, False, True, False), 'the script installs with --user outside a virtual environment, in the environment inside one, in the folder of the suite when the Python is managed by another tool', what='pip command')
+    c.eq((cmd_user[0], cmd_venv[0]), (sys.executable, sys.executable), 'pip is called by the Python that runs the script', what='interpreter')
+    def block(path):
+        text = (ROOT / path).read_text(encoding='utf-8')
+        return re.findall(r'(?m)^(?:py -3 --version.*|if not defined PY python3? --version.*)$', text)
+    c.eq(block('lancer.cmd'), block('installer_bibliotheques.cmd'), 'Windows: lancer.cmd and installer_bibliotheques.cmd search Python in the same order (py -3, python, python3)', what='windows search')
+    c.eq(all('tools/find_python.sh' in (ROOT / f).read_text(encoding='utf-8') for f in ('lancer.sh', 'installer_bibliotheques.sh')), True, 'macOS and Linux: both scripts read the same search (tools/find_python.sh)', what='unix search')
