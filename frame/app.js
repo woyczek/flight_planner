@@ -2756,7 +2756,8 @@
       attn: trigramServes() // calme tant que le trigramme ne sert pas
     });
     items.push(...[unsentRow, JP()?.row(esc) || jobsRow].filter(Boolean));
-    items.push(...cycleItems()); // fin de cycle AIRAC de ce qui est publié (base, proc/)
+    // fin de cycle AIRAC de ce qui est publié (base, proc/)
+    items.push(...FrameCycle.items(publication, t, T.info, airacName, infoDate, cycleGo()));
     // la base aéronautique : « en cours de chargement » et « non publiée » ; « accès non réglé » n'est PAS une ligne de ce bloc (15 déc. 2026, l'ergonome : absent n'est pas échoué) : un appareil jamais réglé ne
     // demande rien, et l'écran qui a besoin de la base (Carburant, Carte, Données) dit lui-même qu'elle manque, une fois
     if (baseState && baseState !== 'noaccess') items.push({
@@ -5123,40 +5124,10 @@
       TE.recordTold();
     }
   }
-  /** Lignes de fin de cycle (SPEC du module Données § 6.3) : la base ou proc/ publiés pour un cycle plus ancien que celui en
-   *  vigueur (à reconstruire), ou le cycle qui se termine dans 3 jours sans rien de publié pour le suivant ; calculées au
-   *  moment du dessin. */
-  function cycleItems() {
-    if (!publication || !window.AeroDB?.airacCycles) return [];
-    const cur = AeroDB.airacCycles(1)[0],
-      next = new Date(Date.parse(`${cur}T00:00:00Z`) + 28 * 864e5).toISOString().slice(0, 10),
-      soon = Date.parse(`${next}T00:00:00Z`) - Date.now() <= 3 * 864e5,
-      // le module Données est dans l'application Maintenance : depuis une autre, la ligne y mène (même onglet)
-      go = launcherHere && !launcherHere.lan && level >= 3 ? APP.modules.some(m => m.id === 'data') ? '#data' : '?app=maintenance#data' :
-      '',
-      // cycles publiés : un objet { 'AAAA-MM-JJ': {...} } (aerodb, frame/aerodb/SPEC.md « For the Données module ») ou une liste
-      dates = x => Array.isArray(x) ? x : x && typeof x === 'object' ? Object.keys(x) : [],
-      newest = list => list.filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c)).sort().at(-1) || '',
-      sets = [
-        ['base', T.info.cycleBase, newest(Object.values(publication.base || {}).flatMap(z => dates(z?.cycles)))],
-        ['proc', T.info.cycleProc, newest(dates(publication.proc?.cycles))]
-      ];
-    return sets.filter(([, , c]) => c && (c < cur || soon && c < next)).map(([k, s, c]) => ({
-      k: `cycle-${k}`,
-      text: c < cur ? t(T.info.cycleOld, {
-        s: t(s),
-        c: airacName(c),
-        n: airacName(cur)
-      }) : t(T.info.cycleEnds, {
-        s: t(s),
-        c: airacName(cur),
-        d: infoDate(new Date(Date.parse(`${next}T00:00:00Z`) - 864e5).toISOString().slice(0, 10)),
-        n: airacName(next)
-      }),
-      go,
-      attn: true
-    }));
-  }
+  /** L'adresse où mène une ligne de fin de cycle : le module Données est dans l'application Maintenance ; depuis une autre, la ligne y mène (même onglet).
+   *  Les lignes elles-mêmes : frame/lib/cycle_line.js (sorti d'ici, 21 déc. 2026). */
+  const cycleGo = () => launcherHere && !launcherHere.lan && level >= 3 ? APP.modules.some(m => m.id === 'data') ? '#data' :
+    '?app=maintenance#data' : '';
 
   // ---------------------------------------------------------------- clés d'adresse consommées (ctx.consume, INTEGRATION § 6.1)
   const FRAME_KEYS = new Set(['with', 'from', 'pane']); // clés du cadre (vue double, retour, volet) : jamais retirées par un module

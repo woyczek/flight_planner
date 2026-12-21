@@ -356,6 +356,7 @@ RULES = [
     ('frame/lib/fms.js', ['F', 'I'], "flight plan writers for the simulators (X-Plane .fms, MSFS .pln): fuel's export buttons"),
     ('frame/lib/test/fms.html', ['F', 'I'], 'flight plan writers bench (F60)'),
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
+    ('frame/lib/cycle_line.js', FRAME_ALL, 'the end-of-cycle lines of the status block (moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/first_start.js', FRAME_ALL + ['K2134'], 'first start of a device (alpha 7): a NEW device starts at the Discovery level and carries device/tutorial.json; a used one keeps its level, written once'),
     ('frame/lib/theme.js', ['A409', 'I'], 'the theme of the frame, resolved once (SOG-0720): design, tone, auto, and the event when it changes'),
     ('frame/lib/busy.js', ['A404', 'A29', 'K1751', 'K2133', 'I'], 'the station is busy (SOG-0658): the sentence of a refusal and the request that waits'),
