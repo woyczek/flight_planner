@@ -3108,7 +3108,7 @@ def k1583(c):
          (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'newer-reader'}),
          'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « newer-reader », never an absence', what='other epoch')
     # three states of an epoch, through circuits() (14 Dec 2026): validated = hands without a reserve, readable = hands with `validated: false`, unknown = `newer-reader`
-    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43)), 'the validated epochs and the readable, not validated, ones', what='lists')
+    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44)), 'the validated epochs and the readable, not validated, ones', what='lists')
     c.eq((run('understood8')[2].get('validated'), run('understood')[2].get('validated')), (True, True), 'a validated epoch serves its hands without a reserve', what='validated')
     for epoch in L.CIRCUIT_READABLE:
         st, ncalls, circ = run(f'epoch{epoch}')
