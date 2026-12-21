@@ -9772,7 +9772,7 @@ _D387_HEAD = r"""() => { const sec = document.querySelector('.mp-follow [data-fo
     cause: T(sec?.querySelector('details[data-fold=dep] [data-cause=vac]')), kept: T(sec?.querySelector('details[data-fold=dep] li[data-chart-kind=VAC] [data-chart-kept]')) } }"""
 
 
-@case('D387', 'SOG-0851, SOG-0903 lot 2: « Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde. » per aerodrome, at the head of its own content (« ou téléchargez-les toutes dans Données » only when no VAC at all is on the workstation); gone as soon as its chart is opened; the VAC read and not calibrated says its cause alone', 'D',
+@case('D387', 'SOG-0851, SOG-0903 lot 2: « Carte VAC pas encore sur ce poste : ouvrez-la, le lanceur la garde. » per aerodrome, at the head of its own content (« ou téléchargez-les toutes dans Données » only when no VAC at all is on the workstation); gone as soon as its chart is opened; the VAC read and not calibrated says its cause alone', 'D',
       tags=('maps',), designs=('standard',), night=False, langs4=True,
       rule="SOG-0903 lot 2 (the ergonomist, 14 Dec: one state read per chart, the line at its right reach: per aerodrome; « ou téléchargez-les toutes dans Données » only if NO VAC is on the workstation; as soon as "
            "the chart is there the line goes and the line of the chart speaks; LFBG read without calage: the cause must be read there). Invented answers, never guessed")
@@ -17533,19 +17533,16 @@ def k2230(c):
             while time.time() < end and not c.js("() => window.__mp.S.chKept?.size > 0"):
                 c.page.wait_for_timeout(200)
             c.eq(c.js("() => [...(window.__mp.S.chKept || new Map())]"), [[urls[0], 'kept']], 'the launcher answered: kept, no reading announced', what='answer')
-            c.page.wait_for_timeout(500)
+            answered = time.time()
             got = c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28')
-            c.eq([got['why'], got['kept']], [None, 'kept'], 'kept: « gardée sur ce poste », never « pas encore sur ce poste » (red before: the cause « absent » '
-                 'stayed)', what=got['text'])
-            c.ok(got['text'].endswith('Approche INA ILS LOC VOR RWY 28gardée sur ce poste, non calée'), got['text'], 'the word of a click kept with no reading '
-                 'announced (the rule of 19 Dec, K2106): « gardée sur ce poste, non calée »', what='kept word')
-            # 4. the watch of the row reads the index: the state read, without reopening the card — the invented chart has no graduations, its cause
-            end = time.time() + 30
-            while time.time() < end and (c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28') or {}).get('why') in (None, 'absent'):
-                c.page.wait_for_timeout(500)
+            c.ok(got['why'] != 'absent', got['text'], 'kept: never « pas encore sur ce poste » again (red before: the cause « absent » stayed)', what='kept')
+            # 4. the watch of the row reads the index AT ONCE (the ergonomist, 21 Dec 2026, retouch of LFRN: today « gardée sur ce poste, non calée » for 3 s over a
+            # chart calibrated): the state read within 2 s of the answer, without reopening the card — the invented chart has no graduations, its cause
+            while time.time() < answered + 2 and (c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28') or {}).get('why') in (None, 'absent'):
+                c.page.wait_for_timeout(100)
             got = c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28')
-            c.ok(got['lay'] or got['why'] in ('failed', 'noauto', 'bad'), str(got), 'then the state read: « Superposer » or its cause, without reopening the card '
-                 '(red before: the watch compared with the index read at the click, already holding the chart — never a change)', what='read')
+            c.ok(got['lay'] or got['why'] in ('failed', 'noauto', 'bad'), str(got), 'the state read within 2 s of the answer: « Superposer » or its cause, without '
+                 'reopening the card (red before: the first look of the watch 3 s after the click)', what='read at once')
             c.eq([u for u in stub if u != urls[1]], [], 'nothing else asked of the host of the SIA', what='stub')
             c.eq(words, ['Approche VOR RWY 28pas encore sur ce poste', 'Cartes IAC pas encore sur ce poste\u202f: ouvrez-les, le lanceur les garde et les lit.'],
                  'the word of a chart not kept: « pas encore sur ce poste », on the row and at the foot (red before: « absente(s) de ce poste »)', what='the word')
@@ -18024,7 +18021,7 @@ def k1787(c):
 
 
 @case('K1788', 'A departure or arrival chart (SID, STAR) absent from this workstation says its cause of absence as an IAC, by the same mechanism (chartCause): « Carte SID '
-      'absente de ce poste : ouvrez-la, le lanceur la garde et la lit. », the gesture, « gardée sur ce poste, lecture en cours » (never « calage en cours »), then the TRUE '
+      'pas encore sur ce poste : ouvrez-la, le lanceur la garde et la lit. », the gesture, « gardée sur ce poste, lecture en cours » (never « calage en cours »), then the TRUE '
       'cause once read: « pas de calage automatique… »; never « Lire les cartes », even when an answer says old readers (AeroDB e7245973e0); two of '
       'them: the short cause, the sentence at the foot; « Cartes de départ et d’arrivée : pas encore superposables. » said nowhere, its key gone', 'K', tags=('maps',),
       designs=('standard',), night=False, screens=True, langs4=True,
@@ -20881,12 +20878,12 @@ _BENCH_RUNWAYS = """async (rw) => { const S = window.__mp.S, A = S.ctx.aerodb, l
   (await import('/modules/maps/draw.js')).schedule(); return true }"""
 
 
-def _bench_dense(c, twins=False, docs=()):
+def _bench_dense(c, twins=False, docs=(), nav=()):
     """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run). The VAC: a hand for each runway but 23L (its threshold vector
-    stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once."""
+    stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once; `nav`: beacons added to the bench's (K2237)."""
     _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS + (_BENCH_TWINS if twins else [])}, 'runways': ['05', '23'], 'arrive': True,
               'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
-              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV}, 'docs': list(docs)})
+              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV + list(nav)}, 'docs': list(docs)})
     c.js(_BENCH_RUNWAYS, {k: list(v) for k, v in _BENCH_RWY.items()})
     if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
         c.page.set_viewport_size({'width': 1280, 'height': 900})
@@ -21256,6 +21253,117 @@ def k2234(c):
          what=str(got['navs']))
     c.ok(any(r for k, r in got['navs'] if k in ('TBN', 'TBS', 'TD')), str(got['navs']), 'a threshold DME names itself on the Map (TBS, as before 37b9544d2a; TD '
          'and TBN yield to the runway numbers and bands, D85)', what='one DME named')
+    c.check_errors()
+
+
+# the order of paint of the last image: each text written (fillText) and each stroke of a procedure TRACE (procs.js trace, not its cartouches, which
+# the screen paints last on purpose) — the texts matching `re` painted after the last trace stroke, or not
+_K2235_AT = """async ([re, z, at]) => { const S = window.__mp.S, m = window.__mpMap, P = CanvasRenderingContext2D.prototype, ft = P.fillText, st = P.stroke, cr = P.clearRect,
+    log = [], rx = new RegExp(re);
+  if (z) m.jumpTo({ center: at, zoom: z });
+  P.fillText = function (t) { if (this.canvas === S.canvas) log.push(['t', String(t)]); return ft.apply(this, arguments) };
+  P.stroke = function () { if (this.canvas === S.canvas && /trace \\([^)]*procs\\.js/.test(new Error().stack)) log.push(['p']); return st.apply(this, arguments) };
+  P.clearRect = function () { if (this.canvas === S.canvas) log.push(['f']); return cr.apply(this, arguments) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500)) } finally { P.fillText = ft; P.stroke = st; P.clearRect = cr }
+  const f = log.map((e, k) => e[0] === 'f' ? k : -1).filter(k => k >= 0), last = log.slice(f.length ? f.at(-1) : 0), lp = last.map(e => e[0]).lastIndexOf('p');
+  return { traces: last.filter(e => e[0] === 'p').length, texts: last.map((e, k) => e[0] === 't' && rx.test(e[1]) ? [e[1], k > lp] : null).filter(Boolean) } }"""
+
+
+@case('K2235', 'A text is never crossed by a procedure (the ergonomist, 21 Dec 2026, on the capture of LFBO: « LFBO Toulouse Blagnac » read « FBO », its L under '
+      'the SID): at LFBO with the SID AMOLO 7A of 14R, the name of the aerodrome and the boxes of the beacons are painted AFTER the traces of the procedures',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « si une boîte est tout de même posée, elle est peinte APRÈS la route, comme les autres textes » — « un signe ne se peint '
+           'jamais sur un texte ». The fact: the held texts were painted before the layer of the screen\'s traces (the procedures). LFBO, real positions (D85)')
+def k2235(c):
+    if c.lang != 'fr':
+        return
+    c.open('maps?view=1.305,43.60,1.395,43.69', docs=_lfbo_docs(), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    _bench_mode(c, 'low')
+    c.wait(300)
+    got = c.js(_K2235_AT, ['Blagnac|^(VOR|DME|NDB|ILS) ', 0, None])
+    c.ok(got['traces'] > 0, str(got), 'the SID is drawn (the check means something)', what='traces')
+    c.ok(any('Blagnac' in t for t, _ in got['texts']), str(got), 'the name of LFBO is written (the check means something)', what='name')
+    c.eq([t for t, after in got['texts'] if not after], [], 'every text checked painted after the last stroke of the SID (red before: the name of LFBO painted before)',
+         what='after the SID')
+    c.check_errors()
+
+
+# the box of the ILS of the dense bench at zoom 12, then the flight's path made to cross it: two points of a procedure laid across the place it took
+# (a vertical line through its centre) — its box again, and the legs of the path that cut it (m.project: the coordinates of the pass)
+_K2236_AT = """async ([z, at]) => { const S = window.__mp.S, m = window.__mpMap, D = await import('/modules/maps/draw.js'), key = 'XAI@46.3888,-0.7205',
+    wait = () => new Promise(r => setTimeout(r, 1500)), box = () => (window.__mapPass || []).find(x => x.key === key)?.r || null,
+    cut = (a, b, r) => { for (let i = 0; i <= 200; i++) { const x = a.x + (b.x - a.x) * i / 200, y = a.y + (b.y - a.y) * i / 200; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true } return false },
+    legs = r => { const p = (S.route?.path || []).filter(q => Number.isFinite(+q?.lat) && Number.isFinite(+q?.lon)).map(q => m.project([+q.lon, +q.lat]));
+      return p.slice(1).filter((q, i) => cut(p[i], q, r)).length };
+  m.jumpTo({ center: at, zoom: z }); window.__mapPass = null; D.schedule(); await wait();
+  const first = box();
+  if (!first) return { first: null };
+  const cx = (first.x0 + first.x1) / 2, a = m.unproject([cx, first.y0 - 40]), b = m.unproject([cx, first.y1 + 40]),
+    path = S.route.path;
+  S.route.path = [{ id: 'K2236A', lat: a.lat, lon: a.lng, origin: 'sid' }, { id: 'K2236B', lat: b.lat, lon: b.lng, origin: 'sid' }, ...path];
+  window.__mapPass = null; D.schedule(); await wait();
+  const then = box(), R = r => r && [r.x0, r.y0, r.x1, r.y1].map(Math.round);
+  return { first: R(first), crossedFirst: legs(first), then: R(then), crossedThen: then ? legs(then) : null } }"""
+
+
+@case('K2236', 'A place the route crosses is not a place (the ergonomist, 21 Dec 2026: « ILS 14L (D) TG 108. » cut by the SID of LFBO): on the dense bench, low '
+      'IFR view, zoom 12, the flight\'s path made to cross the place the box of the ILS takes along its axis — the box takes the next one, crossed by no leg',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « une place que la route traverse n\'est pas une place : les places neuves le long de l\'axe passent le même essai de '
+           'croisement que les coins d\'une balise, et un tracé de procédure du vol (SID, STAR, approche) compte comme la route ». Invented aerodrome')
+def k2236(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    _bench_mode(c, 'low')
+    got = c.js(_K2236_AT, [12, [-0.711, 46.394]])
+    c.ok(got['first'] is not None, str(got), 'the box of the ILS placed at first (K2233; the check means something)', what='first')
+    c.eq(got['crossedFirst'], 1, 'the path now crosses the place it took (the check means something)', what='crossed')
+    c.ok(got['then'] is not None, str(got), 'the box of the ILS still placed, elsewhere', what='then')
+    c.eq(got['crossedThen'], 0, 'its new place crossed by no leg of the path (red before: it stayed under the procedure)', what='uncrossed')
+    c.check_errors()
+
+
+# the box of the DME of the dense bench (its ILS out of the view: the DME names itself) and the runway bands of the image, kept by a pass of its own around
+# the real one (pl.band and pl.ask of the muted turn): its own corner and the three others, each on a band or not, and the place it took
+_K2237_HOOK = """() => { const A = window.SiaAero; if (A.__k2237) return true; A.__k2237 = 1; const o = A.pass;
+  A.pass = function (ctx, run, rankOf) { const bands = [], asks = []; window.__k2237 = { bands, asks };
+    return o.call(this, ctx, (c, pl, first) => run(c, first ? new Proxy(pl, { get(t, k) { if (k === 'band') return b => (bands.push(b), t.band(b));
+      if (k === 'ask') return req => (asks.push(req), t.ask(req)); const v = t[k]; return typeof v === 'function' ? v.bind(t) : v } }) : pl, first), rankOf) };
+  return true }"""
+# an invented VOR just south of the runway 05L/23R of the bench, 130 m off its axis: its box, up and right of it, reaches the band
+_K2237_NAV = [{'kind': 'VOR', 'id': 'XB', 'name': 'GRAND TERRAIN SUD', 'freq': '114.20', 'lat': 46.3940, 'lon': -0.7094}]
+_K2237_AT = """async ([z, at]) => { const m = window.__mpMap; window.__mapPass = null; m.jumpTo({ center: at, zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500));
+  const { bands, asks } = window.__k2237, key = 'XB@46.3940,-0.7094', req = asks.findLast(q => q.key === key), got = (window.__mapPass || []).find(x => x.key === key),
+    on = r => bands.some(b => b.hits(r)), R = r => r && [r.x0, r.y0, r.x1, r.y1].map(Math.round);
+  return { ils: (window.__mp.S.navHits || []).some(h => h.n?.kind === 'ILS' && h.n.id === 'XAI'), asked: !!req, corners: req ? [req.boxes[0], ...(req.around || [])].map(r => r ? on(r) : null) : [],
+    placed: R(got?.r), onBand: !!got?.r && on(got.r) } }"""
+
+
+@case('K2237', 'A beacon box whose corner touches a band tries its three other corners (the ergonomist, 21 Dec 2026: « un seul mécanisme, deux raisons de quitter '
+      'le coin »): on the dense bench, low IFR view, the DME XAI (its ILS out of the view), its own corner on a runway band — it names itself at another corner',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « une boîte de balise dont le coin touche une bande essaie ses trois autres coins, ceux qui servent déjà au croisement de la '
+           'route. Sans place aux quatre coins, elle se tait. » Invented aerodrome')
+def k2237(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, nav=_K2237_NAV)
+    c.js(_MAP_PASS)
+    c.js(_K2237_HOOK)
+    _bench_mode(c, 'low')
+    got = c.js(_K2237_AT, [13.5, [-0.7094, 46.3940]])
+    c.eq(got['corners'][:1], [True], 'zoom 13.5: the own corner of the VOR XB on the band of 05L/23R (the check means something)', what=f'own corner {got}')
+    c.ok(any(x is False for x in got['corners'][1:]), str(got), 'zoom 13.5: one of its three other corners off the bands', what='a corner free')
+    c.ok(got['placed'] is not None, str(got), 'zoom 13.5: the VOR XB named at another corner (red before: silent, its own corner on the band)', what='placed')
+    c.eq(got['onBand'], False, 'zoom 13.5: its box on no band', what='off the band')
+    got = c.js(_K2237_AT, [13, [-0.7094, 46.3940]])
+    c.eq(got['corners'], [True] * 4, 'zoom 13: its four corners on a band (the check means something)', what=f'four corners {got}')
+    c.eq(got['placed'], None, 'zoom 13: no place at its four corners, it is silent', what='silent')
     c.check_errors()
 
 

@@ -951,8 +951,10 @@ export function watchIndex(icao, done, base = null) {
   S.chWatch.set(icao, w);
   (async () => {
     const first = base ?? await now();
+    // started against what the card shows (base, a click kept with no reading announced): the first look is at once — the index may already hold the chart
+    // read, and its row would say « gardée sur ce poste, non calée » for 3 s over a chart calibrated (the ergonomist, 21 Dec 2026, LFRN)
     for (let n = 0; n < WATCH_ALL && S === me; n++) {
-      await new Promise(ok => setTimeout(ok, n < WATCH_FAST ? 3000 : 30000));
+      await new Promise(ok => setTimeout(ok, n === 0 && base != null ? 0 : n < WATCH_FAST ? 3000 : 30000));
       if (S !== me || S.chWatch?.get(icao) !== w) return;
       if (await now() === first || S !== me) continue;
       S.chWatch.delete(icao);

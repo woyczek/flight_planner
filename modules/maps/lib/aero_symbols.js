@@ -498,8 +498,16 @@
     // the runway bands drawn at this image (pl.band({ hits(rect) }), the screen's test, paint_aids.js reserveBands): a request marked `offBands` (the labels of the
     // tracks, the boxes of the beacons) never takes a place that one touches — the ergonomist, 21 Dec 2026: « un texte ne couvre jamais une bande »; the names of
     // the aerodromes and the runway numbers are not concerned (their anchor is on the runway)
+    // the ergonomist, 21 Dec 2026 (the DME TG and TBN of LFBO silent at 13.5, their only corner on a band): a request whose own corner touches a band tries the
+    // other corners it keeps for the route (`around`) before its places along an ILS axis — one mechanism, two reasons to leave the corner; none free, silent
     const bands = [],
-      off = (req, boxes) => req.offBands && bands.length ? boxes.filter(r => !bands.some(b => b.hits(r))) : boxes;
+      onBand = r => bands.some(b => b.hits(r)),
+      off = (req, boxes) => {
+        if (!req.offBands || !bands.length) return boxes;
+        const lead = boxes.filter(r => !r.beyond),
+          more = lead[0] && onBand(lead[0]) ? (req.around || []).filter(Boolean) : [];
+        return [...lead, ...more, ...boxes.filter(r => r.beyond)].filter(r => !onBand(r));
+      };
     const seen = [],
       id = (counts, req) => {
         const k = `${req.layer || ''}|${req.key || ''}`,
@@ -570,7 +578,8 @@
         let got;
         if (done.has(k)) {
           const d = done.get(k);
-          got = d && (boxes.find(r => same(r, d)) || boxes.find(r => pl.take(r)));
+          // the place decided may be a corner kept for the route (off: a band on the own corner): looked for there too
+          got = d && ([...boxes, ...(req.around || []).filter(Boolean)].find(r => same(r, d)) || boxes.find(r => pl.take(r)));
         } else got = off(req, boxes).find(r => pl.take(r)) || (req.force ? boxes[0] : null);
         if (!got) return null;
         req.paint?.(got);

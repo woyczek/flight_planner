@@ -1580,9 +1580,10 @@
       seen = r => r.x1 > vx && r.x0 < W - vx && r.y1 > vy && r.y0 < H - vy,
       inView = pl => !(vx > 0 || vy > 0) ? pl : {
         // une demande dont toutes les places touchent la vue passe telle quelle (pas de copie : la passe est la part chère)
-        ask: req => (req.boxes || []).every(r => r && seen(r)) ? pl.ask(req) : pl.ask({
+        ask: req => (req.boxes || []).every(r => r && seen(r)) && (req.around || []).every(r => !r || seen(r)) ? pl.ask(req) : pl.ask({
           ...req,
-          boxes: (req.boxes || []).filter(r => r && seen(r))
+          boxes: (req.boxes || []).filter(r => r && seen(r)),
+          around: (req.around || []).filter(r => r && seen(r))
         }),
         add: (r, rank) => pl.add(r, rank),
         band: b => pl.band?.(b), // the runway bands, to the pass (paint_aids.js reserveBands)
@@ -1600,7 +1601,13 @@
       },
       offRoute = pl => rp.length < 2 ? pl : {
         ask: req => {
-          const bx = req.boxes || [];
+          // a place along an ILS axis that the route crosses is NOT a place (the ergonomist, 21 Dec 2026: « ILS 14L (D) TG 108. » under the SID of LFBO) — the
+          // path of the flight holds its procedures (SID, STAR, approach), so their traces count as the route
+          const bx = (req.boxes || []).filter(r => !(r?.beyond && crossed(r)));
+          if (bx.length < (req.boxes || []).length) req = {
+            ...req,
+            boxes: bx
+          };
           if (!bx[0] || !crossed(bx[0])) return pl.ask(req);
           // the places along an ILS axis (aero_symbols.js ilsBeyond) come after the corners kept for the route: they are its last resort
           const all = [...bx.filter(r => !r?.beyond), ...(req.around || []), ...bx.filter(r => r?.beyond)].filter(Boolean),
@@ -1854,6 +1861,11 @@
       // couches estompées (mode « choisir sur la carte », V3 § 10.30) : les cartouches des voies passent sous le voile avec le reste de
       // la Carte ; ce que l'écran dessine (traces, vecteurs, cartouches des procédures) reste au-dessus de toutes les étiquettes
       if (dim > 0) layers.splice(layers.findIndex(l => l.id === 'dim'), 0, ...layers.splice(layers.findIndex(l => l.id === 'airwayOver'),
+        1));
+      // D, all texts painted last (the ergonomist, 21 Dec 2026: « LFBO » and « ILS 14L (D) TG 108.9 » cut by the SID painted over them): the held texts come
+      // after the screen's traces (the procedures of the flight, at the level of the route) — except under the veil of « choisir sur la carte », where
+      // what the screen draws stays above every label of the Map
+      else layers.splice(layers.findIndex(l => l.id === 'screenTraces') + 1, 0, ...layers.splice(layers.findIndex(l => l.id === 'texts'),
         1));
       for (const l of layers) l.reserve?.();
       for (const l of layers)

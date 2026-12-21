@@ -4321,3 +4321,22 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
 - A paired DME gives up its box only to its ILS drawn in the same image (same ident within PAIR_DEG): LFBO's fixture marks TD, TBS, TBN paired without
   their ILS — they keep their boxes as before (K2234; TBS placed, TD and TBN yield as in D85). Asked by her: at LFBO (D85, Low IFR) no ILS label before
   nor after — the fixture holds no ILS; the DME boxes asked were 3 before 37b9544d2a, 0 with it, 3 again now.
+
+## 21 December 2026 — At LFBO: no text under a procedure, the place crossed is not a place, a beacon leaves a corner on a band (the ergonomist; cases K2235–K2237)
+
+- Asked, on the capture of LFBO with its real beacons (measured on the branch, nothing kept): « ILS 14L (D) TG 108. » cut by the SID, « LFBO Toulouse
+  Blagnac » read « FBO », and the DMEs TG and TBN silent at 13.5. The facts first, as she asked:
+  - the ILS label and the name: the ORDER OF PAINT. The held texts (`layered`, layer `texts`) were painted before the layer of the screen's traces
+    (`screenTraces`, the SID); the « L » was under the white edge and the purple line of the SID, not under the DME's square (traced stroke by stroke).
+    Fixed: `texts` comes after `screenTraces`, except under the veil of « choisir sur la carte » (what the screen draws stays above every label there).
+  - the crossing test was missing too, for the places along the axis: `offRoute` reordered a request only when its OWN corner was crossed, so a crossed
+    place along the axis stayed where it was. Fixed: such a place is dropped (`beyond` and crossed by a leg of the path); the path holds the flight's SID,
+    STAR and approach, so their traces count as the route.
+  - TG and TBN at 13.5: their four corners all touch a band (they stand between the parallel runways). The rule « try the three other corners » is now the
+    pass's (`off`: the own place on a band adds `around`), and at LFBO they stay silent by that rule; on the bench (K2237) an invented VOR leaves its corner.
+- After the fix, at LFBO zoom 12, 1280: the four ILS named, the four DMEs without a box (named by their ILS), every text after the SID — capture in her
+  folder, the beacons kept out of the repository (the bench is invented).
+- LFRN retouch: the watch started by a click kept with no reading looks at the index at once (it waited 3 s, the row said « non calée » over a chart
+  calibrated) — K2230 now asks the state within 2 s of the answer. The words « Carte VAC absente de ce poste » left in SPEC and in the labels of D387 and
+  K1788 now say « pas encore sur ce poste »; the dated entries and « original absent » keep theirs.
+- K2234 unchanged: at LFBO D85 TD and TBN still yield (their four corners are on a band or under a runway number).
