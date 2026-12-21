@@ -118,11 +118,24 @@ def chains(fragments,masks,budget):
             else:
                 if not 1<=gap<=MAX_GAP_PT:continue
                 u=unit(a['point'],b['point']);ca,cb=dot(a['outward'],u),-dot(b['outward'],u)
-                if min(ca,cb)<math.cos(math.radians(ANGLE_DEG)):continue
                 found=[]
                 for mask in masks:
                     budget.charge()
+                    if mask.get('ink',fragments[a['fragment']]['ink'])!=fragments[a['fragment']]['ink']:continue
+                    gate=ANGLE_DEG
+                    if min(ca,cb)<math.cos(math.radians(gate)):
+                        terminals=mask.get('source',{}).get('terminalsPdf')
+                        if mask['kind']!='aircraft-symbol-mask' or not isinstance(terminals,list) or len(terminals)!=2 or not all(point(v) for v in terminals):continue
+                        tail,nose=terminals;axis=unit(tail,nose);length=math.dist(tail,nose)
+                        if axis is None:continue
+                        def terminal_hit(p,tip,sign):
+                            delta=[p[k]-tip[k] for k in (0,1)]
+                            return 0<=sign*dot(delta,axis)<=.3*length and abs(cross(axis,delta))<=.75
+                        if not ((terminal_hit(a['point'],tail,-1) and terminal_hit(b['point'],nose,1)) or (terminal_hit(b['point'],tail,-1) and terminal_hit(a['point'],nose,1))):continue
+                        gate=25
+                        if min(ca,cb)<math.cos(math.radians(gate)):continue
                     if inside(a['point'],mask['box'],MASK_PAD_PT) and inside(b['point'],mask['box'],MASK_PAD_PT):found.append(mask)
+                if any(m['kind']!='source-triangle-mask' for m in found):found=[m for m in found if m['kind']!='source-triangle-mask']
                 if not found:continue
                 # Nested word/phrase boxes are one mask, not competing hypotheses.
                 found.sort(key=lambda m:((m['box'][2]-m['box'][0])*(m['box'][3]-m['box'][1]),m['id']))

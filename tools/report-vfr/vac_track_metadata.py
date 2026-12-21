@@ -77,7 +77,7 @@ def captions(report,sha,page,budget):
     if len(out)>MAX_CAPTIONS or any(len(c['text'])>MAX_CAPTION_CHARS for c in out):raise ValueError('VAC caption count or text bound')
     return out,rejected
 
-def masks(captions,glyphs,fragments,budget):
+def masks(captions,glyphs,fragments,budget,native=(),sha256=None,page=None):
     ends=[p for f in fragments if not f['closed'] for p in (f['points'][0],f['points'][-1])]
     out=[]
     def add(mask):
@@ -97,7 +97,23 @@ def masks(captions,glyphs,fragments,budget):
             if b is None:
                 a,z=symbol['tailPdf'],symbol['nosePdf'];b=[min(a[0],z[0])-2,min(a[1],z[1])-2,max(a[0],z[0])+2,max(a[1],z[1])+2]
             if not box(b):raise ValueError('VAC symbol mask position')
-            if hit(b):add({'id':'symbol-'+symbol['id'],'kind':'aircraft-symbol-mask','box':list(b),'wordIds':[],'text':symbol['aircraftKind'],'source':{'sha256':report['sha256'],'page':report['page'],'objectRef':symbol['id']}})
+            # Native glyph boxes enclose centre-lines; the published stroke has
+            # a half-width too. Use its measured width, never an extra gap guess.
+            widths=[s['linewidth'] for s in symbol.get('sourceShapes',[]) if isinstance(s,dict) and type(s.get('linewidth')) in (int,float) and math.isfinite(s['linewidth']) and 0<=s['linewidth']<=20]
+            pad=max(widths,default=0)/2
+            b=[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad]
+            if hit(b):add({'id':'symbol-'+symbol['id'],'kind':'aircraft-symbol-mask','box':list(b),'wordIds':[],'text':symbol['aircraftKind'],'source':{'sha256':report['sha256'],'page':report['page'],'objectRef':symbol['id'],'strokePadPdfPt':pad,'terminalsPdf':[symbol['tailPdf'],symbol['nosePdf']]}})
+    for obj in native:
+        budget.charge();path=obj.get('path',[])
+        if not obj.get('fill') or not isinstance(obj.get('ref'),str) or not re.fullmatch(r'[CL][0-9]{1,6}',obj['ref']) or not 3<=len(path)<=6 or any(not c or c[0] not in ('m','l','h') for c in path):continue
+        pts=[list(c[1]) for c in path if len(c)>1]
+        if pts and pts[-1]==pts[0]:pts.pop()
+        if len(pts)!=3 or any(not point(p) for p in pts) or min(math.dist(pts[i],pts[(i+1)%3]) for i in range(3))<2 or max(math.dist(pts[i],pts[(i+1)%3]) for i in range(3))>20:continue
+        if abs(cross([pts[1][k]-pts[0][k] for k in (0,1)],[pts[2][k]-pts[0][k] for k in (0,1)]))<2:continue
+        from vac_trace_geometry import _paint
+        ink=next((v for v in ('black','green','purple') if _paint(obj.get('non_stroking_color'),v)),None)
+        b=bbox(pts)
+        if ink and hit(b):add({'id':'triangle-'+obj['ref'],'kind':'source-triangle-mask','ink':ink,'box':b,'wordIds':[],'text':'','source':{'sha256':sha256,'page':page,'objectRef':obj['ref'],'pointsPdf':pts}})
     if len(out)>MAX_MASKS:raise ValueError('VAC mask count bound')
     return out
 

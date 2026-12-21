@@ -244,7 +244,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
         source={'sha256':sha256,'page':page,'cycle':cycle,'fragments':[f['id']],'ink':f['ink'],'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']}]}
         pre_entries.append({'kind':'entry-indication','drawable':False,**entry,'metadata':metadata,'chartKind':kind,'source':source})
     fragments=remaining
-    ms=masks(cs,glyphs,fragments,budget);paths,unresolved=chains(fragments,ms,budget)
+    ms=masks(cs,glyphs,fragments,budget,native=native or (),sha256=sha256,page=page);paths,unresolved=chains(fragments,ms,budget)
     out={'schema':SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'cycle':cycle,'reader':{'name':'vac_auto','version':reader_version,'schema':SCHEMA},'traces':[],'entryIndications':pre_entries,'legends':legends,'unresolved':unresolved+unqualified_marks,'unread':[],'requiresReview':True,'stats':{'inputNodes':nodes,'inputCharacters':chars,'sourceFragments':source_fragment_count,'sourcePoints':source_sample_count,'sourceWords':len(words['words']),'unreadWords':len(rejected),'masks':len(ms),'traces':0,'entryIndications':0,'reconstructions':0,'work':0}}
     if native is not None:
         out['pointReferences']=symbols['references'];out['cartographicSymbols']=symbols['excluded'];out['stats']['cartographicChecks']=symbols['stats']['work']

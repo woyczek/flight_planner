@@ -5063,3 +5063,27 @@ its category. Bad-page verdicts and missing/ambiguous drawing calibration remain
 binding. The Map sanitizer and shared painter receive the final two-point
 segment, still an unreviewed candidate unless the page's existing verdict says
 otherwise. Ordinary track tuples and their source categories remain compatible.
+
+
+#### VAC/VACH interruptions at native triangles and aircraft symbols
+
+A small filled source triangle can mask a genuine interrupted track without
+establishing a hand or flight direction. It has exactly three native vertices
+from a closed straight path of at most six commands, all sides 2..20 PDF pt,
+nonzero double area at least 2 square pt, and the same closed source ink as the
+track. Its native bounding box must contain both interrupted endpoints within
+the existing 2 pt padding. The existing unique-endpoint, identical-style,
+1..80 pt gap and 12-degree tangent gates remain; a competing branch stays doubt.
+An established word/aircraft mask takes precedence over an overlapping triangle,
+so the extra family cannot invalidate a previously qualified reconstruction.
+
+Aircraft footprint bounds include half the measured native source stroke width
+from their sourceShapes (finite 0..20 pt), not an invented enlarged footprint.
+For curved stubs whose sampled tangent falls outside 12 degrees, a glyph mask
+may use the existing 25-degree aircraft-alignment gate ONLY if opposite native
+nose/tail terminals prove the bridge: endpoints beyond opposite terminals at
+0..0.3 glyph lengths and at most 0.75 pt lateral deviation. All other masks keep
+the 12-degree gate. The source terminals, stroke padding, triangle vertices and
+reconstruction gap remain evidence. No nearest-path, label-name or airport rule
+closes a hole. Work/mask/output budgets and the 15 characteristic-position limit
+remain; owning automatic/reviewed versions rise together.

@@ -1,99 +1,89 @@
 # VAC/VACH reader fixes and original reference panel
 
-## Current correction: source cotes, automatic 47 / reviewed 0.3.7
+## Current delivery: published references and native-symbol interruptions
 
-The LFRS original, physical PDF page 2 (ATT 01), now yields **1100 (1000)** on
-its fixed-wing trace and **800 (700)** on its helicopter trace. Spot elevations
-95/79 do not form cotes. Repeated overprinted digits no longer create 80000 or
-7700. No ULM category is supplied for LFRS. ULM belongs to other source drawings
-and now survives the compact transport alongside every other supported category.
+Resolved reference facts now travel through compact PDF output, strict retained
+track validation, the launcher candidates response, AeroDB's found tracks, the
+Map sanitizer and the actual shared canvas painter. Native anchors use the
+current drawing calibration; off-sheet endpoints retain the SAME original's
+published coordinates. The zigzag is not painted. Unknown datum and review
+status remain explicit. No AeroDB coordinate or previous output feeds the reader.
 
-Native local text frames qualify horizontal/stacked pairs. Only a uniquely
-nearer path owns a read cote; competing paths retain positioned doubt. The
-separate explicit categories of two circuits prevent their later joining, and
-contradictory trace-established VAC/VACH categories prevent recall suppression.
-Curved entry-hand signs remain metadata, never drawable circuit geometry.
+The shared source-symbol family accepts matching black/green/purple references
+on VAC/VACH. A reference never borrows a TDP hand, runway or cote. Green/purple
+source roles are retained; a VACH heading cannot turn a black reference green.
 
-**26/26 retained original PDFs replay successfully.** Every source hash, physical
-page count, native/simplified trace point, calibrated feature vertex, calibrated
-placement, hand row, per-trace/per-entry category and geometry count is preserved.
-Seventeen cote-observation changes remove false combinations or qualify ownership;
-LFMI's shared 1500 (1400) remains positioned but unassigned on two competing paths.
-Thirty-eight mask-evidence changes reflect corrected native words/indices; their
-reconstructed endpoints, gap and angle remain identical. Graticule evidence word
-indices can shift after duplicate removal; their positions/calibration do not.
-No unknown source unit, category, datum or AIRAC cycle is filled from the base.
+**LFRS: all eight published links reach the Map painter**, targeting W1/W2/W3/W4,
+E1/E2/E3 and NE. The actual bounded production child also yields eight reference
+records on physical page 1. Its closed reference endpoint records retain source
+sha256/page; false-page verdicts, unqualified targets and missing calage stay
+binding. Invented VAC/VACH, green/purple, off-sheet, malformed/source-identity,
+64-reference and combined 256-track boundary pairs prove the new contract.
+Only LFRS supplies resolved real point-reference links in this retained panel;
+no universal publisher-layout coverage is claimed from those eight originals.
 
-Checks: **626 VAC Python unit methods**, **450 procedure unit methods**, **44
-category transport + 21 provenance Node assertions**, standalone Acorn AST equality,
-no noreg/browser. New fixtures are wholly invented, with exact limits and one-over,
-orientation/spot-elevation competition, overprints, ambiguity and two-category
-source circuits. Full private originals/replays and the reproducible comparison
-remain under data/local/reader-session/vac-cote-association/. Nothing is installed.
+The eastern LFRS helicopter path retains C656/C655/C654 as one drawn source
+chain, with native evidence for both gaps: the HE-area triangle (C657, 7.63 PDF
+pt) and the rotorcraft symbol (C637, 30.83 PDF pt). The latter uses the measured
+painted stroke bounds and opposite native glyph terminals on curved stubs.
+Neither sign supplies a hand or permission. Fixed-wing 1100 (1000) and helicopter
+800 (700) remain separate. No ULM category is introduced at LFRS.
 
-## Mandatory reference panel
+## Validation and mandatory reference panel
 
-All twelve rows below replayed successfully; geometry, hands and categories are
-unchanged by this correction. These are retained source indications, not a claim
-that every circuit is complete or operationally validated. Existing gaps follow.
+**26/26 originals replay successfully.** Every original source fragment is kept,
+all legacy hand rows and entry categories remain unchanged, and unrelated native
+geometry is identical. Qualified joins reduce the number of separate pieces;
+that reduction is not lost source geometry. New geometries retain the existing
+15-position limit and their measured approximation/review flags. Calibrated
+counts below are source placements, not operational validation/completeness.
 
-| AD | Physical pages read | Drawn traces / calibrated | Source hands read |
-| --- | ---: | ---: | --- |
-| LFRN | 7 | 14 / 14 | 10 MD; 14 MD; 28 MD; 32 MG |
-| LFRS | 8 | 12 / 12 | 21 MD |
-| LFST | 7 | 26 / 26 | 05 MD/MG; 23 MD/MG |
-| LFTW | 8 | 9 / 9 | 18 MD/MG; 36 MG |
-| LFPN | 12 | 21 / 21 | 07L MD; 07R MD; 25L MG; 25R MG |
-| LFBD | 8 | 20 / 20 | 05 MG; 11 MG; 23 MG; 29 MG |
-| LFLJ | 6 | 12 / 12 | 22 MD |
-| LFLC | 10 | 14 / 13 | 01 MD; 08 MG; 19 MG; 26 MD |
-| LFMI | 8 | 43 / 11 | 15 MD/MG; 33 MD/MG |
-| LFMD | 14 | 19 / 19 | 04 MD; 17 MG; 22 MG; 35 MD |
-| LFLE | 3 | 3 / 3 | 14 MD/MG; 32 MD/MG |
-| LFMX | 4 | 8 / 5 | none read |
+**639 VAC + 450 procedure Python methods**, **97 Node assertions** (32 reference
+transport/Map painter, 44 category transport, 21 category provenance), and standalone
+Acorn before/after format AST equality pass. No browser, GPU or noreg is run.
+Invented pages are the tests; real originals stay private under data/local.
 
-All twelve readings succeeded; no absence certificate or sole/preferred hand
-is produced from this table. Source AIRAC cycles remain unknown where the
-original did not establish them; the reader never borrows the workstation clock.
+| AD | Physical pages read | Source chains / calibrated features | Real reference links painted | Replay |
+| --- | ---: | ---: | ---: | --- |
+| LFRN | 7 | 14 / 14 | 0 | passed; source fragments/hands/categories kept |
+| LFRS | 8 | 10 / 10 | 8 | passed; source fragments/hands/categories kept |
+| LFST | 7 | 23 / 23 | 0 | passed; source fragments/hands/categories kept |
+| LFTW | 8 | 9 / 9 | 0 | passed; source fragments/hands/categories kept |
+| LFPN | 12 | 21 / 21 | 0 | passed; source fragments/hands/categories kept |
+| LFBD | 8 | 19 / 19 | 0 | passed; source fragments/hands/categories kept |
+| LFLJ | 6 | 9 / 9 | 0 | passed; source fragments/hands/categories kept |
+| LFLC | 10 | 14 / 13 | 0 | passed; source fragments/hands/categories kept |
+| LFMI | 8 | 41 / 9 | 0 | passed; source fragments/hands/categories kept |
+| LFMD | 14 | 19 / 19 | 0 | passed; source fragments/hands/categories kept |
+| LFLE | 3 | 3 / 3 | 0 | passed; source fragments/hands/categories kept |
+| LFMX | 4 | 8 / 5 | 0 | passed; source fragments/hands/categories kept |
 
-## Recipe status
+The extended replay includes LFRD, LFPB, LFMN, LFAO, LFAI, LFAT, LFAU, LFAW,
+LFBA, LFML, LFMT, and the retained LFBD/LFML/LFMT VACH originals. Source cycles
+stay unknown wherever the original did not establish them; none comes from the
+workstation clock. Source-only facts and unreviewed drawing are not a complete
+absence certificate or an operational circuit verdict.
 
-- Q-0385: classify-once fix already present in 08052934fa; four workload unit
-  cases are green. No duplicate fix.
-- Q-0388: VAC callers already guarded by 500cab3621 and OCR completed by
-  ed10e0c88. No duplicate opening/version path added.
-- Q-0389: refreshed, not closed wholesale. LFLE 14/32 and LFMI 15/33 now
-  retain BOTH hands. LFLE 14 MG has glider evidence; other category/preference
-  bindings remain partial. LFMI 15 MD has powered-aircraft evidence; its other
-  hand and preferred status stay unqualified. LFRN 10, LFPN 07R, LFLC 01/08/26
-  and LFMD 04/17/22 are now present. LFRN 14L/32R and LFLC 08L/26R suffixes,
-  LFRS 03 and LFMX hand binding still need source qualification. Never relabel
-  a generic strip or supply an expected hand by aerodrome name.
-- Q-0410: provenance fix supplied; heading-only evidence is distinguishable
-  without changing aircraftTypes or colours. Legacy records without provenance
-  are served with basis none, not guessed from aircraftScope.
-- Q-0411: numerical order guard plus the current native typography/ownership correction supplied in both automatic channels. A reversed numeric
-  pair is unqualified, not declared impossible globally: below-sea-level sites
-  exist. Raw source text/location remains, and no number is swapped/clamped.
+## Existing recipe limits and handover
 
-LFPB and LFMN were replayed as additional references. LFRD and all three
-retained VACH originals (LFBD/LFML/LFMT) were replayed too. LFSB remains
-technical debt and is not included in this replay. LFRS VACH was not locally
-available under the retained-source convention; this is not concealed as a
-successful VACH-specific replay. The order fix is exercised on its available
-VAC and on invented VACH pairs.
+- Q-0385: classify-once fix already present in 08052934fa; no duplicate fix.
+- Q-0388: VAC callers already guarded, OCR completed by ed10e0c88.
+- Q-0389 remains partial: source hands for LFLE 14/32 and LFMI 15/33 include both
+  hands; category/preference bindings remain incomplete. LFRN 14L/32R and LFLC
+  08L/26R suffixes, LFRS 03 and LFMX hand binding still need qualification.
+- Q-0410: aircraftBasis trace/heading/none remains transported.
+- Q-0411: source typography/unique cote ownership remain in force; no nearby
+  spot elevation or base height repairs a pair.
 
-## Checks and reproducibility
+LFRD's six source entries, including auxiliary ULM hands, are kept; its source
+trace still lacks a usable calibration. LFMN's original still yields no mapped
+trace in this proof. **LFSB remains technical debt**, excluded from the panel.
+LFRS VACH was not locally retained under this source convention; it is not
+claimed as a real VACH test. Positive VACH references are proved with invented
+sources, while three other real VACH PDFs preserve their source fragments.
 
-611 VAC unit tests, including six provenance and six pair methods, pass.
-Twenty-one standalone Node assertions exercise the real page API/transport
-without a browser. The formatted JS has the same Acorn AST before/after
-formatting. No noreg or Chromium ran.
-
-Private proof: data/local/reader-session/vac-fixes-current/comparison.json,
-before/panel.json and panel.json, with full per-original reader JSON alongside.
-A replay reads only original PDFs; these comparisons are audit tools writing
-only private evidence, never feeding a reader or writing an AeroDB product.
-
-No active data, operational permission, base crosscheck or complete circuit
-coverage is implied. France VAC remains stage 2/4.
+Private reproducible evidence: data/local/reader-session/vac-reference-map/
+contains the original replays, map payload preparation, source-fragment audit,
+actual production-child response and the source-to-Map-painter result. The
+batch installs nothing in the active base. The two fixes own automatic epochs
+48/49 and reviewed 0.3.8/0.3.9; both remain readable for review, not validated.

@@ -1,5 +1,20 @@
 # eAIP reader roadmap and session handoff
 
+## Current correction: published reference links and source-symbol interruptions
+
+France VAC stays **2/4**. Resolved same-original point references now travel
+through the child, kept file, launcher, AeroDB and Map painter: 8/8 real LFRS
+links reach their published endpoints. Invented VAC/VACH and green/purple cases
+prove shared intake, not a claim that every publisher layout is covered.
+LFRS eastern helicopter fragments C656/C655/C654 are joined at the native
+triangle and measured rotorcraft glyph footprint. No source fragment, hand or
+entry category is lost in 26 original replays; joins reduce fragment counts.
+[Mandatory AD table, limits and existing debts](VAC_READER_FIXES_CURRENT.md).
+Automatic epochs 48/49 and reviewed 0.3.8/0.3.9 remain reviewable, not validated.
+No active installation, browser or noreg. LFSB stays technical debt. Resume AWY
+reuse, then SID/STAR/APP, after this explicit Map correction.
+
+
 ## Current correction: source cotes and per-circuit categories
 
 France VAC remains **2/4**, with no new completeness or absence certificate.
