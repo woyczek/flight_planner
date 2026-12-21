@@ -12622,3 +12622,17 @@ def k2209(c):
     finally:
         K._WANT.clear()
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K2218', 'acceptLocal keeps the `failed` field of the launcher (the background reading that failed: `{ why, reason }`, codes only) when it is well formed, and IGNORES it when it is not, never refusing the whole answer for it '
+      '(BUGS, 21 Dec 2026: the line « Cartes du poste » never saw it, the closed object dropped it)', 'K', tags=('chart-pages',), static=True,
+      rule='BUGS SOG, 21 Dec 2026 (K2212): a field of the answer that the page reads is carried by acceptLocal; a value outside the closed forms is ignored; the answer stays accepted')
+def k2218(c):
+    body = ("const good={ok:true,onDisk:10,read:6,calibrated:3,stale:0,cycle:'2026-11-26',stopped:false,complete:false,aerodromes:{LFPG:'read'}};"
+            "const L=(x)=>CP.acceptLocal({...good,...x},'2026-11-26');const f=(v)=>{const r=L({failed:v});return [r.state,r.failed===undefined?null:r.failed]};"
+            "return {well:f({why:'readers-changed',reason:'source-unreadable'}), none:[L({}).state,'failed' in L({})],"
+            "bad:[f({why:'nope',reason:'unreadable'}),f({why:'other',reason:'Not A Code'}),f({why:'other',reason:'x'.repeat(61)}),f({why:'other'}),f({why:'other',reason:'timeout',extra:1}),f('text'),f(null),f([1,2]),f({why:'other',reason:5})]};")
+    r = _cp_run(c, body)
+    c.eq(r['well'], ['ok', {'why': 'readers-changed', 'reason': 'source-unreadable'}], 'a well formed `failed` is carried to the page (red before: dropped)', what='kept')
+    c.eq(r['none'], ['ok', False], 'no `failed` in the answer: none in the result', what='absent')
+    c.eq(r['bad'], [['ok', None]] * 9, 'a `failed` outside the closed forms (a why outside the list, a reason that is not a code, too long, a missing key, an extra key, a text, null, an array, a number) is ignored: the answer is still accepted', what='ignored')

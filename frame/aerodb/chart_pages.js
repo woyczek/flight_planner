@@ -405,6 +405,19 @@
     Array.isArray(t)).map(([k, t]) => [k, t.filter(x =>
     typeof x === 'string' && x.length <= 200).slice(0, 200)]));
 
+  /** Le champ `failed` de la réponse (base/charts { action: 'local' } : la lecture de fond qui a échoué, `{ why, reason }`, des CODES, jamais un texte) : gardé s'il est bien formé, IGNORÉ sinon : un ajout ne refuse jamais la réponse.
+   *  `why` : la liste fermée des raisons d'un travail (tools/jobs_view.py WHY). */
+  const WHYS = ['flight-plan', 'auto-level', 'keep-fresh', 'screen-open', 'update-data', 'build-base', 'import-files', 'check-state',
+      'report-issue', 'readers-changed', 'downloaded', 'vac-arrived', 'other'
+    ],
+    failedOf = f => plain(f) && Object.keys(f).length === 2 && own(f, 'why') && own(f, 'reason') && WHYS.includes(f.why) && typeof f
+    .reason === 'string' && /^[a-z0-9-]{1,60}$/.test(f.reason) ? {
+      failed: {
+        why: f.why,
+        reason: f.reason
+      }
+    } : {};
+
   function acceptLocal(res, inForce) {
     if (!plain(res) || res.ok !== true) return accept(res, '');
     const n = k => int(res[k], 0, 1e6) ? res[k] : -1,
@@ -431,6 +444,7 @@
       calibrated: cal,
       stale: old,
       ...(window.AeroDBChartUnread ? window.AeroDBChartUnread.of(res) : {}),
+      ...failedOf(res.failed),
       vac: own(res, 'vac') ? res.vac : null,
       ...(own(res, 'vacAt') ? {
         vacAt: res.vacAt.slice()
