@@ -22698,7 +22698,7 @@ def k2247(c):
     # (b) an invented code, absent from the list (checked: frame/aerodb/airports_extract.json) and from the base: the base is missing,
     # its gesture — never « Aucun lieu trouvé »
     got = ask('lfxc')
-    c.eq(got, {'n': 0, 'line': 'Base aéronautique pas encore construite sur ce poste. Construire une base', 'href': '?app=maintenance#data?base=build'},
+    c.eq(got, {'n': 0, 'line': 'Base aéronautique pas encore construite sur ce poste. Indiquer mon terrain habituel', 'href': '#settings?card=identity&field=home'},
          '« lfxc » without a base: the base is missing, its gesture — never « Aucun lieu trouvé »', what='blank base, unknown code')
     c.check_errors()
     # with the base read, a place that does not exist: « Aucun lieu trouvé » as before
@@ -22732,9 +22732,11 @@ def k2248(c):
     c.until("() => (document.querySelector('[data-module=maps] .mp-notes')?.textContent || '').trim().length > 0", timeout=10000, what='the notes of the sheet')
     c.settle(quiet=800)
     got = c.js("""() => { const n = document.querySelector('[data-module=maps] .mp-notes');
-      return { text: n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), href: n.querySelector('a[href*="base=build"]')?.getAttribute('href') || '' } }""")
-    c.ok('Base aéronautique pas encore construite sur ce poste.' in got['text'] and 'Construire une base' in got['text'], got, 'the sentence and the gesture of the absent base')
-    c.eq(got['href'], '?app=maintenance#data?base=build', 'the gesture opens Données to build the base', what='href')
+      return { text: n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), href: n.querySelector('[data-nobase] a')?.getAttribute('href') || '' } }""")
+    # the full block, the one of Fuel (AeroDB's lot C, the ergonomist 21 Dec 2026): no home aerodrome known, the gesture is to give it — « Construire une base » stays in Données alone
+    c.ok('Base aéronautique pas encore construite sur ce poste.' in got['text'] and 'Indiquer mon terrain habituel' in got['text'] and 'Construire une base' not in got['text'], got,
+         'the sentence and the gesture of the absent base, as in Fuel')
+    c.eq(got['href'], '#settings?card=identity&field=home', 'the gesture opens the home aerodrome in Settings › Identity', what='href')
     c.ok('non publiée' not in got['text'], got, 'never the twin line « Base aéronautique non publiée »')
     # its consequence on the Map stays, the Map's own line under the block, with no prefix and no button (the ergonomist, 21 Dec 2026:
     # a removed piece of information goes elsewhere)

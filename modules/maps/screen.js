@@ -323,6 +323,30 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
 export function writeNotes() {
   const html = [S.progHtml, S.warnHtml, S.softHtml, gapNote()].filter(Boolean).join('');
   setHtml(S.notesEl, html);
+  baseBox();
+}
+/** Le bloc de la base absente (S.baseAb, la réponse de baseAbsent({ home })) à sa place dans les notes : UN nœud gardé d'une écriture à
+ *  l'autre, redessiné seulement quand la réponse change ; une base ancienne ou un pays connu à construire : le dessin d'AeroDB (paint,
+ *  ses gestes et son avancement), sinon sa phrase et son geste. */
+function baseBox() {
+  const slot = S.notesEl?.querySelector('[data-nobase-slot]'),
+    ab = S.baseAb;
+  if (!slot || !ab) return;
+  const box = S.baseEl ||= Object.assign(document.createElement('div'), {
+      className: 'f-card'
+    }),
+    sig = JSON.stringify(ab);
+  box.dataset.nobase = '';
+  slot.replaceWith(box);
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  if ((ab.state === 'stale' || ab.canUpdate) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(box, ab, {
+    tt,
+    esc,
+    api: S.ctx.aerodb.api || S.ctx.aerodb,
+    launcher: S.ctx.launcher
+  });
+  else box.innerHTML = `<p>${esc(tt(ab.text))}</p>${ab.action ? `<p><a class="f-btn primary" href="${esc(tt(ab.action.href))}"${ab.action.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(tt(ab.action.label))}</a></p>` : ''}`;
 }
 /** Ligne de l'état de la base aéronautique « en lecture » (les zones lues entre parenthèses). */
 /** La lecture lente des zones (aerodb.readStatus, SOG-0349) : « Lecture de n zones… », puis « n zones n'ont pas pu être lues : nouvelle tentative dans s s » ; rien quand tout est lu. */
@@ -389,10 +413,16 @@ export async function status() {
         warn.push(`<p>${esc(tt(tx))} <button type="button" class="f-btn" data-go="settings">${esc(tt(noAccess ? TX.toAccess : TX.toSettings))}</button></p>`);
         noteOnce(noAccess ? 'noAccess' : 'offline', tt(tx));
       } else {
-        const ab = await Promise.resolve(a.baseAbsent?.()).catch(() => null);
+        // le bloc COMPLET, celui de Carburant (baseAbsent({ home }), l'ergonome, 21 déc. 2026 : mêmes phrase et geste ; « Construire une base »
+        // reste à Données seul) ; son nœud est gardé hors du HTML des notes (baseBox) : un travail lancé depuis le bloc survit à leur réécriture
+        const id = typeof S.ctx.identity === 'function' ? S.ctx.identity() : S.ctx.identity,
+          ab = await Promise.resolve(a.baseAbsent?.({
+            home: typeof id?.home === 'string' ? id.home : ''
+          })).catch(() => null);
         if (!S) return;
-        if (ab) {
-          warn.push(`<div class="f-card" data-nobase><p>${esc(tt(ab.text))}</p>${ab.action ? `<p><a class="f-btn primary" href="${esc(tt(ab.action.href))}"${ab.action.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(tt(ab.action.label))}</a></p>` : ''}</div>`);
+        S.baseAb = ab && ab.state !== 'stale' ? ab : null;
+        if (S.baseAb) {
+          warn.push('<div data-nobase-slot></div>');
           noteOnce('noBase', tt(ab.text));
           // sa conséquence ici, ligne propre de la Carte sous le bloc (l'ergonome, 21 déc. 2026 : info retirée, remise ailleurs)
           warn.push(`<p class="f-muted" data-routeonly>${esc(tt(TX.routeOnly))}</p>`);

@@ -221,7 +221,10 @@ function open() {
     if (!h.length) {
       // sans base sur ce poste : la phrase et le geste d'AeroDB (baseAbsent : les mêmes que Données et Carburant), jamais « Aucun lieu
       // trouvé », qui mentirait par omission ; la base lue : « Aucun lieu trouvé »
-      const a = h.state === 'empty' ? await Promise.resolve(S.ctx?.aerodb?.baseAbsent?.()).catch(() => null) : null;
+      const id = typeof S.ctx?.identity === 'function' ? S.ctx.identity() : S.ctx?.identity,
+        a = h.state === 'empty' ? await Promise.resolve(S.ctx?.aerodb?.baseAbsent?.({ // le bloc complet, comme Carburant et la Carte
+          home: typeof id?.home === 'string' ? id.home : ''
+        })).catch(() => null) : null;
       if (!S?.find.on || input.value.split(' — ')[0].trim() !== q)
         return; // la liste fermée a changé son ticket : le texte, toujours le même
       none.innerHTML = a ? `${esc(tt(a.text))}${a.action ? ` <a class="f-btn" href="${esc(tt(a.action.href))}"${a.action.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(tt(a.action.label))}</a>` : ''}` :

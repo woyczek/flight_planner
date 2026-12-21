@@ -4404,3 +4404,12 @@ texts.js is gone; A15 (frame.py) read it and now reads AeroDB's sentence. Cases 
 The ergonomist, at the pose of the common block (2b54acb36e), by the rule « a removed piece of information goes elsewhere »: « La
 carte ne montre que la route. » stays, as the Map's own line under the block, without the prefix « Base aéronautique non publiée »
 and without a button. The block says the state and the gesture; the Map says what it means here (texts.js `routeOnly`). K2248.
+
+## The Map's block is the full one of Fuel (21 Dec 2026)
+
+The ergonomist, on AeroDB's lot C: a twin of words remained — the Map asked `baseAbsent()` (« Construire une base », towards Données,
+closed at Découverte) while Fuel asks `baseAbsent({ home })`. The Map (its notes and its loupe) now asks the full form with the home
+aerodrome of the Identity: the same sentence and gesture as Fuel; only Données keeps « Construire une base ». A known country to build
+is drawn by AeroDB's `paint` (its buttons and its progress): the block is ONE node kept outside the HTML of the notes (`baseBox`, put back
+in its slot at each rewrite, redrawn only when the answer changes), so that a job started from it survives the notes being rewritten.
+Cases K2247 and K2248 (red before: « Construire une base »).
