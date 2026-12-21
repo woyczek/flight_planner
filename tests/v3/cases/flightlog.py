@@ -1606,3 +1606,32 @@ def k2244(c):
     line = c.js(_CO_LINE_JS)
     c.ok(not line['shown'] and 'default' not in line['text'], line, 'a saved report: no line naming « default »')
     c.check_errors()
+
+
+_RP_LABELS_JS = """() => [...document.querySelectorAll('[data-module=report] .rp-step[data-s="0"] .f-grid > .f-field')].filter(f => f.offsetParent)
+  .map(f => { const s = f.querySelector(':scope > span'), i = f.querySelector(':scope > input, :scope > select');
+    return { label: s.textContent.trim(), cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1,
+             lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight || '20')),
+             top: i ? Math.round(i.getBoundingClientRect().top) : null, ltop: Math.round(s.getBoundingClientRect().top) } })"""
+
+
+@case('K2245', 'Report at 390: the labels of the Flight step (and under « Plus de champs ») are never cut by an ellipsis — two lines at most; '
+      'the fields of a row stay aligned when one label takes two lines', 'G',
+      tags=('report',), designs=('standard',), screens=False, langs4=True,
+      rule='The ergonomist (21 Dec 2026): « Terrain d’atterrissage r… », « Indicatif plan de vol (7 … » cut at 390; on two lines, no new word')
+def k2245(c):
+    R = '[data-module="report"]'
+    c.open('report')
+    c.until(f"document.querySelectorAll('{R} .f-steps button').length === 3", timeout=15000, what='the report is drawn')
+    c.tap(f"{R} details.f-card:has(input[data-k=altn]) > summary")
+    c.until(f"!!document.querySelector('{R} input[data-k=altn]')?.closest('details')?.open", what='« Plus de champs » is open')
+    rows = c.js(_RP_LABELS_JS)
+    c.ok(len(rows) >= 12, len(rows), 'the fields of the step are measured')
+    c.eq([r['label'] for r in rows if r['cut']], [], 'no label cut (ellipsis or third line)', what='cut labels')
+    c.eq([r['label'] for r in rows if r['lines'] > 2], [], 'two lines at most', what='long labels')
+    # the fields side by side (their labels start on the same line of the grid) have their inputs at the same height
+    rows_of = {}
+    for r in rows:
+        rows_of.setdefault(r['ltop'], set()).add(r['top'])
+    c.eq({k: sorted(v) for k, v in rows_of.items() if len(v) > 1}, {}, 'the inputs of a row line up', what='misaligned rows')
+    c.check_errors()

@@ -29,7 +29,8 @@ what is missing is said in the Result step, never blocking.
   return bases, actual landing aerodrome, alternate. Then the **sources** (§ 6). The six aerodrome fields (departure, arrival, both
   bases, actual landing aerodrome, alternate) are the suite's shared aerodrome field (`frame/lib/ad_field.js`, alpha 7, the
   ergonomist 21 Dec 2026): completion by code, name, town or country, the name under the field, one list for the step; what is
-  written stays the text of the field, as before (K2243).
+  written stays the text of the field, as before (K2243). A label is never cut by an ellipsis: two lines at most, and the fields of
+  a row keep their inputs aligned (a field is label, input, name line on three rows shared by the grid, CSS subgrid; K2245).
 - **Mission**: family (the sixteen V2 families, each said **acronym first, then its long name**: « SAR · Récupération de personnel »,
   as the V2 wrote « SAR — … »; `vocab.js` `familyText` / `familyParts`, the one source also read by Missions; SOG-0179, G8; a new report takes the family of my last saved report, HEMS the
   first time), series (the family's, first one by default), mission identifier (optional), the common "Task / mission
