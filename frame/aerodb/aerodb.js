@@ -2860,7 +2860,24 @@
         }
         return out;
       },
-      baseAbsent: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent(api, launcher)),
+      baseAbsent: home => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent(api, launcher, home)),
+      /** Les pays que le poste définit pour sa base : { ids, stored }. LECTURE SEULE de `cache/data/coverage.json` (écrit par Données, accord de BUGS du 21 déc. 2026), lu comme une entrée non fiable :
+       *  les zones que la suite connaît, une fois chacune, 60 au plus. Sans fichier, ou sans liste de zones : toutes les zones publiées (`stored: false`), jamais « aucune zone » ; une liste vide est une liste. */
+      coverage: async () => {
+        const v = valueOf(await reader.read('cache/data/coverage.json', {
+          policy: 'cache',
+          kept: true
+        }).catch(() => null));
+        if (Array.isArray(v?.zones)) return {
+          ids: [...new Set(v.zones.filter(z => typeof z === 'string' && Object.hasOwn(zones, z)))].slice(0, 60),
+          stored: true
+        };
+        return {
+          ids: Object.keys((await api.publication().catch(() => null))?.base || {}).filter(z => z !== 'nat'),
+          stored: false
+        };
+      },
+      zoneNames: id => zones[id]?.n || [String(id).toUpperCase()],
       // ---- pour le module Données (lot D1, SPEC § 5 « For the Données module ») : ce qui est publié, les zones, le catalogue
       /** Ce qui est publié, SANS charger la base : la liste du lecteur, le manifeste, le meta.json de chaque cycle d'une zone,
        *  proc/<cycle>/index.json, sia/vfr/index.json et la liste d'AircraftDB/ seulement. { base: { zone: { cycles: { date: {
@@ -3925,7 +3942,7 @@
     }, {
       prefix: 'scoop/',
       policy: 'reference'
-    }, 'airline/', 'planner/', 'aircraft/', 'proc-seen/', 'cache/aerodb/'],
+    }, 'airline/', 'planner/', 'aircraft/', 'proc-seen/', 'cache/aerodb/', 'cache/data/coverage.json'],
     writes: [{
       prefix: 'cache/aerodb/',
       policy: 'cache' // manifeste des fichiers .lnmperf de ce poste

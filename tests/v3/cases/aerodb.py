@@ -35597,3 +35597,34 @@ def k2288(c):
     c.eq(r['none']['codes'], [], 'a text nobody knows: nothing', what='none')
     c.eq((r['refused']['codes'], r['refused']['state']), ([], 'empty'), 'a list that cannot be read changes nothing: a blank station answers empty, as before (K2264)', what='refused')
     c.eq(sorted(r['item'][0]), ['code', 'country', 'hardLen', 'lat', 'lon', 'name', 'origin', 'rank', 'type', 'zone'], 'the proposal keeps the form of the base ones, plus `origin`', what='shape')
+
+
+@case('K2289', "AeroDB.coverage() (the countries a station defines for its base; BUGS accord of 21 Dec 2026: `cache/data/coverage.json` { zones: [ids], updated_at }, written by Données, read here READ-ONLY as an untrusted file): "
+      "the file's zones that the suite knows, once each, 60 at most, the rest (texts that are not zones, `__proto__`, numbers, blanks) ignored; no file, or a file without a list of zones, is NOT « no zone » but « every published zone » "
+      "(`stored: false`); an empty list is a list (`stored: true`, no zone); nothing is ever written; the file is declared in the reads of aerodb",
+      'K', tags=('aerodb',), phone=True,
+      rule="BUGS, 21 Dec 2026: « SANS fichier (ou sans liste zones) : la couverture n'est PAS « aucune zone » — c'est « toutes les zones publiées » ; lis-le comme une entrée NON fiable »")
+def k2289(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], writes = [];
+      const zone = (z, cycle) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/${cycle}/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle, kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle, kind: k, data: { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], rows: [] } } : { schema: 2, zone: z, cycle, kind: k, data: [] }]));
+      const idx = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } }, be: { cycle: '2026-10-29', prefixes: ['EB'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } };
+      const base = { ...zone('fr', '2026-10-29'), ...zone('be', '2026-10-29'), 'sia/base/index.json': idx };
+      const mk = cov => { const files = cov === undefined ? base : { ...base, 'cache/data/coverage.json': cov };
+        const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {}, write: async (...a) => { writes.push(a[0]); return {}; } };
+        return AeroDB.create({ reader, lnmperf: false, airports: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 }); };
+      const zones = Array.from({ length: 70 }, (_, i) => 'z' + i);
+      return {
+        none: await mk().coverage(), list: await mk({ zones: ['fr', 'be', 'fr', ' ', 5, '__proto__', 'zz-unknown', null, 'be'], updated_at: 'x' }).coverage(), empty: await mk({ zones: [] }).coverage(),
+        noList: await mk({ updated_at: 'x' }).coverage(), notArray: await mk({ zones: 'fr' }).coverage(), text: await mk('not an object').coverage(), many: (await mk({ zones }).coverage()).ids.length,
+        writes, declared: JSON.stringify(AeroDB.declaration?.().reads || []).includes('cache/data/coverage.json')
+      };
+    }""")
+    c.eq(r['none'], {'ids': ['fr', 'be'], 'stored': False}, 'no file: every published zone (not « no zone »), `stored: false`', what='none')
+    c.eq(r['list'], {'ids': ['fr', 'be'], 'stored': True}, 'the zones of the file that the suite knows, once each, in the file order; blanks, numbers, null, `__proto__` and an unknown zone ignored', what='list')
+    c.eq(r['empty'], {'ids': [], 'stored': True}, 'an empty list is a list: no zone defined, `stored: true`', what='empty')
+    c.eq((r['noList'], r['notArray'], r['text']), ({'ids': ['fr', 'be'], 'stored': False},) * 3, 'a file without a list of zones (or with something else) is read as no file', what='no list')
+    c.eq(r['many'], 0, 'zones that the suite does not know are not counted, however many (60 at most)', what='bound')
+    c.eq(r['writes'], [], 'nothing is ever written by the reader of the coverage', what='read only')
