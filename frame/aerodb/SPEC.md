@@ -332,6 +332,7 @@ All the aircraft data in one place, read from every source and written in one pl
   - **types**: the published ICAO base (aircraft.js); with no base on the station, the codes shipped with the suite
     (`AircraftDB/aircraft_types.txt`) found by their code or by their SHIPPED NAME (`AircraftDB/aircraft_names.tsv`: « cess »,
     « airbus »; a name marked « proposé » is a proposal to confirm, `nameProposed: true` on the row).
+  The **example sheets** shipped with the suite (`frame/aerodb/demo_sheets.json`, `example: true`, id « TYPE-EXEMPLE ») come after the sheets of the station, only for a type no sheet of the station holds; read only (`put` and `remove` refuse them, `sheets.copyExample(id)` copies one into a sheet of one's own); a fleet aircraft is never given one by its type.
   There is NO free code: a code nobody holds finds nothing (« Aucun aéronef ne correspond. »), and the gesture « create the
   sheet ZZZC » is carried by the field of the module, not by the search.
   Mission aircraft come through the reference and the fleet only.

@@ -5351,7 +5351,7 @@ def k2265(c):
     }""")
     c.ok('type:C172:Cessna 172 Skyhawk (C172)' in r['bare'], r['bare'], 'type:C172:Cessna 172 Skyhawk (C172) among the rows: no base, C172 is proposed as a type, with its SHIPPED name (K2294)', what='bare')
     c.ok(len(r['prefix']) >= 2 and all(x.startswith('type:A32') for x in r['prefix'][:2]), r['prefix'], 'rows, the first two of the kind type:A32…: a prefix completes the shipped codes', what='prefix')
-    c.ok(len([x for x in r['known'] if ':C172:' in x]) == 1 and not any('Skyhawk' in x for x in r['known']), r['known'], 'one row for C172, never the shipped name: a type of the base keeps its name and is proposed once', what='known')
+    c.ok(len([x for x in r['known'] if x.startswith('type:C172:')]) == 1 and not any('Skyhawk' in x for x in r['known']), r['known'], 'one row for C172, never the shipped name: a type of the base keeps its name and is proposed once', what='known')
     c.eq(r['other'], [], 'a code that is not shipped finds NOTHING: no free code any more (the ergonomist, 21 Dec: a code that does not exist is not kept; the field of Fuel carries « create the sheet »)', what='other')
 
 
@@ -35884,9 +35884,9 @@ def k2294(c):
       const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
         lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 });
       const reg = await (await mk({}).aircraft());
-      const real = async q => (await reg.search(q, 40)).map(x => `${x.kind}:${x.type}:${x.label}${x.nameProposed ? ':P' : ''}`);
+      const real = async (q, all) => (await reg.search(q, 40)).filter(x => all || x.kind === 'type').map(x => `${x.kind}:${x.type}:${x.label}${x.nameProposed ? ':P' : ''}`);
       return { parsed, huge, byCode: rows('zzq1'), byMaker: rows('makertwo'), byWord: rows('model'), noName: rows('zzq9'), notShipped: rows('zzq4'),
-        a319: (await real('a319')).slice(0, 1), airbus: await real('airbus'), cess: await real('cess'), free: await real('zzq') };
+        a319: (await real('a319')).slice(0, 1), airbus: await real('airbus'), cess: await real('cess'), free: await real('zzq', true) };
     }""")
     c.eq(r['parsed'], ['ZZQ1|Makerone|Model One|false', 'ZZQ2|Makertwo|Makertwo Model Two|true', 'ZZQ4|Lower|Case|false', 'ZZQ5|bTag/b|Oddscript|false'],
          'the rows read: code upper-cased, « proposé » flagged, a row without maker, a duplicate and a too short code dropped', what='parsed')
@@ -35945,3 +35945,65 @@ def k2295(c):
     c.eq(r['label'], 'LFXD — Dinard Essai', 'the label of a row of the list is « CODE — name » like the rows of the base', what='label')
     c.eq(r['route'], {'n': 2, 'unresolved': [], 'lat': [48.1, 48.6], 'alt': True}, 'the real route reader: LFXC → LFXD with the alternate LFXE, no unknown point, the two positions of the list', what='route')
     c.eq((r['routeOff']['n'], r['routeOff']['alt']), (0, False), 'with no list at all, the route is not resolved (as before: the base alone)', what='route off')
+
+
+@case('K2296', "the example sheets SHIPPED with the suite (frame/aerodb/demo_sheets.json, the user's request: « A319 doit avoir un profil »): on a station with no sheet the registry offers them, marked `example`, read only; a sheet of the pilot of the SAME type wins "
+      "and hides the example; `put` and `remove` refuse an example; `copyExample` makes a sheet of one's own (a free id of the type, no `example`, written like any sheet) and the example gives way; an aircraft of the fleet is never given an example sheet by its type; "
+      "the shipped file is read as untrusted (absent, too big, a bad schema, a sheet without the mark or with an id of its own: nothing, never an error)",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026: the user's request through Features (« A319 doit avoir un profil »; seven sheets delivered with the suite, read only, marked « exemple », nothing written in data/, a sheet of the pilot of the same type wins; « Modifier » makes a copy)")
+def k2296(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')
+    r = c.js("""async () => {
+      const ex = (t, name) => ({ id: `${t}-EXEMPLE`, name, icao: t, type: t, example: true, cruise: { fuelFlowPerHour: 100, tasKt: 100 }, usableFuel: 500 });
+      const good = { schema: 1, sheets: [ex('ZZQ1', 'Exemple ZZQ1'), ex('ZZQ2', 'Exemple ZZQ2')] };
+      let cur = good;
+      const f0 = window.fetch;
+      window.fetch = (u, ...a) => /demo_sheets[.]json/.test(String(u)) ? Promise.resolve(cur === null ? new Response('', { status: 404 }) : new Response(typeof cur === 'string' ? cur : JSON.stringify(cur), { status: 200 })) : f0(u, ...a);
+      const clone = v => JSON.parse(JSON.stringify(v));
+      const mk = async (files, doc) => {
+        cur = doc;
+        const db = AeroDB.create({ reader: { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
+          put: async (p, v) => { files[p] = clone(v); return { rev: 'w' }; }, remove: async p => { delete files[p]; } }, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: false });
+        return db.aircraft();
+      };
+      const ids = async reg => (await reg.sheets.list()).map(s => s.id + (s.example ? '*' : '')).sort();
+      const out = {};
+      try {
+        let files = {};
+        let reg = await mk(files, good);
+        const rows = await reg.search('zzq1');
+        out.bare = { ids: await ids(reg), first: rows[0] && { kind: rows[0].kind, example: rows[0].example === true, sheetId: rows[0].sheetId }, quote: (await reg.sheets.get('ZZQ1-EXEMPLE'))?.cruise?.fuelFlowPerHour };
+        const err = async f => { try { await f(); return 'none'; } catch (e) { return e.code || e.message; } };
+        out.refused = { put: await err(() => reg.sheets.put(clone(good.sheets[0]))), putEdited: await err(() => reg.sheets.put({ ...clone(good.sheets[0]), example: undefined, name: 'Mine' })), remove: await err(() => reg.sheets.remove('ZZQ1-EXEMPLE')), written: Object.keys(files) };
+        out.copy = await (async () => { const s = await reg.sheets.copyExample('ZZQ2-EXEMPLE'); return { id: s.id, example: 'example' in s, name: s.name, ids: await ids(reg), file: Object.keys(files).filter(p => p.startsWith('aircraft/sheets/')) }; })();
+        out.copyAgain = await err(() => reg.sheets.copyExample('ZZQ2'));
+        out.copyUnknown = await err(() => reg.sheets.copyExample('NOPE'));
+        // a sheet of the pilot of the same type wins; removed, the example comes back
+        files = { 'aircraft/sheets/ZZQ1.json': { id: 'ZZQ1', name: 'Mine', icao: 'ZZQ1', type: 'ZZQ1', cruise: { fuelFlowPerHour: 50 } } };
+        reg = await mk(files, good);
+        out.wins = await ids(reg);
+        await reg.sheets.remove('ZZQ1');
+        out.back = await ids(reg);
+        // the fleet: an aircraft of the type is never given the example by its type
+        reg = await mk({ 'airline/fleet.json': { schema: 2, aircraft: [{ registration: 'FZZQA', type: 'ZZQ1' }] } }, good);
+        out.fleet = (await reg.resolve('FZZQA'))?.sheetId ?? null;
+        // the shipped file as untrusted data
+        const bad = {
+          absent: null, big: JSON.stringify({ schema: 1, sheets: [ex('ZZQ1', 'x'.repeat(70000))] }), schema: { schema: 2, sheets: [ex('ZZQ1', 'x')] }, notJson: '{nope', notList: { schema: 1, sheets: 'x' },
+          noMark: { schema: 1, sheets: [{ ...ex('ZZQ1', 'x'), example: false }] }, ownId: { schema: 1, sheets: [{ ...ex('ZZQ1', 'x'), id: 'ZZQ1' }, { ...ex('ZZQ1', 'x'), id: 'ZZQ1-MINE' }] },
+          dup: { schema: 1, sheets: [ex('ZZQ1', 'a'), ex('ZZQ1', 'b')] }
+        };
+        out.bad = {};
+        for (const [k, d] of Object.entries(bad)) out.bad[k] = await ids(await mk({}, d)).catch(e => 'threw ' + e.message);
+      } finally { window.fetch = f0; }
+      return out;
+    }""")
+    c.eq(r['bare'], {'ids': ['ZZQ1-EXEMPLE*', 'ZZQ2-EXEMPLE*'], 'first': {'kind': 'sheet', 'example': True, 'sheetId': 'ZZQ1-EXEMPLE'}, 'quote': 100}, 'a station with no sheet: the two shipped examples, marked `example`, the first row of the search is the example sheet, and it gives a quote (a flow)', what='bare')
+    c.eq(r['refused'], {'put': 'sheet-example', 'putEdited': 'sheet-example', 'remove': 'sheet-example', 'written': []}, '`put` of an example (as is or edited under its own id) and `remove` are refused; nothing is written', what='refused')
+    c.eq(r['copy'], {'id': 'ZZQ2', 'example': False, 'name': 'Exemple ZZQ2', 'ids': ['ZZQ1-EXEMPLE*', 'ZZQ2'], 'file': ['aircraft/sheets/ZZQ2.json']}, '`copyExample`: the sheet of one\'s own (the free id of the type, no `example`), written like any sheet, and the example of that type gives way', what='copy')
+    c.eq((r['copyAgain'], r['copyUnknown']), ('sheet-not-example', 'sheet-not-example'), 'what is not an example cannot be « copied »', what='copy refused')
+    c.eq((r['wins'], r['back']), (['ZZQ1', 'ZZQ2-EXEMPLE*'], ['ZZQ1-EXEMPLE*', 'ZZQ2-EXEMPLE*']), 'a sheet of the pilot of the same type wins and hides the example; removed, the example comes back', what='wins')
+    c.eq(r['fleet'], '', 'an aircraft of the fleet is never given an example sheet by its type (the estimate of the type: an empty sheet id)', what='fleet')
+    c.eq(r['bad'], {'absent': [], 'big': [], 'schema': [], 'notJson': [], 'notList': [], 'noMark': [], 'ownId': [], 'dup': ['ZZQ1-EXEMPLE*']},
+         'the shipped file is untrusted: absent, 64 KB over, a bad schema, not JSON, no list, no mark, an id of its own: nothing (and no error); a repeated id counts once', what='untrusted')

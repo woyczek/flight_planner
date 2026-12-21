@@ -17,6 +17,27 @@
   // API : window.AeroDBRegistry = { create({ reader, catalog, now, raw, fleetPath }) → registre, readAll(reader, { fleetPath }) (toutes les sources
   //   lues en parallèle, à passer en raw), fleetPathOf(dossier de la compagnie), cleanFleet(flotte lue), mergeSheets, stamp, whenOf, PATHS }.
   if (window.AeroDBRegistry) return;
+  const HERE = document.currentScript?.src || location
+    .href; // l'adresse de ce fichier : le fichier des fiches d'exemple livrées s'en déduit
+  // Les fiches d'exemple LIVRÉES avec la suite (demo_sheets.json : { schema: 1, sheets: [...] }), en lecture seule, marquées `example: true`, jamais écrites dans data/ : un poste nu a de quoi
+  // faire un devis (« a319 »). Fichier livré, lu comme une entrée non fiable : 64 Ko, schéma fermé, 16 fiches, `example === true` et un identifiant « TYPE-EXEMPLE » chacune, une autre est écartée.
+  const DEMO_FILE = 'demo_sheets.json',
+    DEMO_MAX = 65536,
+    DEMO_ID = /^[A-Z][A-Z0-9]{1,3}-EXEMPLE$/;
+  async function shippedDemo() {
+    try {
+      const r = await fetch(new URL(DEMO_FILE, HERE));
+      const t = r.ok ? await r.text() : '';
+      const d = t && t.length <= DEMO_MAX ? JSON.parse(t) : null;
+      if (d?.schema !== 1 || !Array.isArray(d.sheets)) return [];
+      const seen = new Set();
+      return d.sheets.slice(0, 16).filter(s => s && typeof s === 'object' && s.example === true && DEMO_ID.test(String(s.id)) && !seen
+        .has(s.id) && seen.add(s.id)).map(s => JSON.parse(JSON
+        .stringify(s)));
+    } catch {
+      return [];
+    }
+  }
   const PATHS = {
     sheets: 'aircraft/sheets/',
     fpdb: 'planner/flight_performance_database_merged.fpdb.json',
@@ -331,7 +352,8 @@
     raw = null, // promesse de readAll(reader) lancée d'avance (aerodb), sinon lue au premier load()
     fleetPath = PATHS.fleet, // le fichier de flotte de la compagnie courante (fleetPathOf) ; le même que celui de `raw`
     readWait = Infinity, // borne de chaque lecture (ms), comme readAll
-    onLate = null
+    onLate = null,
+    demo = null // les fiches d'exemple : null (le fichier livré), false (aucune), ou un tableau de fiches (un banc d'essai)
   } = {}) {
     // recherche des types du catalogue, prise avant qu'aerodb ne donne sa propre search au catalogue (sinon elle
     // s'appellerait elle-même)
@@ -340,6 +362,22 @@
       policy: path.startsWith('references/') ? 'reference' : 'document',
       wait: true
     }).catch(() => null);
+    let demoP = null; // le fichier des fiches d'exemple, lu une fois
+    /** Les fiches d'exemple parmi les fiches : une fiche d'exemple n'est là que si AUCUNE fiche du poste n'est de son type (celle du pilote gagne) ; relu après chaque écriture. */
+    function showExamples(map, examples) {
+      const canon = s => catalog?.canonical?.(typeOfSheet(s)) || typeOfSheet(s),
+        held = new Set([...map.values()].filter(x => !x.example).map(x => canon(x.sheet)));
+      for (const s of examples) {
+        const here = map.get(s.id);
+        if (held.has(canon(s))) {
+          if (here?.example) map.delete(s.id);
+        } else if (!here) map.set(s.id, {
+          sheet: annotate(JSON.parse(JSON.stringify(s))),
+          own: false,
+          example: true
+        });
+      }
+    }
     let loadP = null,
       rawP = raw || null; // lectures lancées d'avance par aerodb (readAll), prises par le premier load()
 
@@ -447,11 +485,14 @@
           if (!e.sources.includes('reference')) e.sources.push('reference');
           aircraft.set(reg, e);
         }
+        const examples = demo === false ? [] : Array.isArray(demo) ? demo : await (demoP ||= shippedDemo());
+        showExamples(sheets, examples);
         for (const x of sheets.values()) annotate(x.sheet);
         return {
           sheets,
           aircraft,
-          fpdb
+          fpdb,
+          examples
         };
       })();
     }
@@ -466,7 +507,8 @@
      *  immatriculation, puis n'importe laquelle, alias suivis ; via 'type'), sinon null (estimation). own : la fiche liée à
      *  l'appareil, même incomplète. */
     function sheetFor(state, e) {
-      const list = [...state.sheets.values()].map(x => x.sheet),
+      const list = [...state.sheets.values()].filter(x => !x.example).map(x => x
+          .sheet), // une fiche d'exemple ne sert que choisie, jamais « du type » d'un appareil
         schema2 = typeof e.sheetId === 'string',
         linked = schema2 && e.sheetId ? state.sheets.get(e.sheetId)?.sheet || null : null,
         mine = schema2 ? linked : list.find(s => e.registration && legacyReg(s) === e.registration) || null;
@@ -588,7 +630,10 @@
           type: catalog?.canonical?.(s.icao || s.type) || s.icao || s.type || '',
           registration: '',
           callsign: s.callsign || '',
-          name: s.name || s.id
+          name: s.name || s.id,
+          ...(s.example ? {
+            example: true
+          } : {})
         });
       }
       out.push(...withSheet, ...typeSheets);
@@ -650,6 +695,10 @@
           id = String(next.id),
           old = st.sheets.get(id)?.sheet || null,
           at = new Date(now()).toISOString();
+        // une fiche d'exemple livrée ne s'écrit jamais : « Modifier » en fait une copie à soi (copyExample)
+        if (next.example === true || st.sheets.get(id)?.example) throw Object.assign(new Error(`aerodb: sheet ${id} is an example (read only): copy it with copyExample`), {
+          code: 'sheet-example'
+        });
         // une fiche nouvelle : identifiant C30J ou C30J-VARIANTE de son type, libre ; une fiche existante garde le sien
         const bad = old ? '' : checkId(id, typeOfSheet({
           ...next,
@@ -674,14 +723,38 @@
           sheet: annotate(s),
           own: true
         });
+        showExamples(st.sheets, st.examples); // l'exemple du même type s'efface devant la fiche du pilote
         st.fpdb = doc;
         return s;
+      },
+      /** La copie à soi d'une fiche d'exemple : une fiche nouvelle du même type (l'identifiant libre du type), sans la marque d'exemple, écrite comme toute fiche du pilote ; celle d'exemple s'efface alors
+       *  devant elle. C'est le geste « Modifier » de l'écran des fiches sur un exemple, jamais une écriture silencieuse. Refuse ce qui n'est pas une fiche d'exemple. */
+      async copyExample(id) {
+        const st = await load(),
+          x = st.sheets.get(String(id));
+        if (!x?.example) throw Object.assign(new Error(`aerodb: ${id} is not an example sheet`), {
+          code: 'sheet-not-example'
+        });
+        const nid = await sheets.newId(typeOfSheet(x.sheet));
+        if (!nid) throw Object.assign(new Error(`aerodb: no sheet id for the type of ${id}`), {
+          code: 'sheet-id-type'
+        });
+        const copy = JSON.parse(JSON.stringify(x.sheet));
+        for (const k of ['example', '_fields', '_kept']) delete copy[k];
+        copy.id = nid;
+        delete copy.source;
+        return sheets.put(copy, {
+          source: 'edit'
+        });
       },
       /** Retire une fiche (son fichier et son entrée du fpdb). */
       async remove(id) {
         if (typeof reader.remove !== 'function') throw new Error('aerodb: the reader cannot write');
         const st = await load(),
           key = String(id);
+        if (st.sheets.get(key)?.example) throw Object.assign(new Error(`aerodb: sheet ${key} is an example (read only)`), {
+          code: 'sheet-example'
+        });
         if (st.sheets.get(key)?.own) await reader.remove(fileOf(key));
         if (st.fpdb?.profiles?.some(p => String(p?.id) === key)) {
           const doc = clone(st.fpdb);
@@ -690,6 +763,7 @@
           st.fpdb = doc;
         }
         st.sheets.delete(key);
+        showExamples(st.sheets, st.examples); // le pilote retire sa fiche : l'exemple de son type revient
       },
       fileOf,
       /** Identifiant d'une fiche nouvelle : '' s'il convient, sinon 'format', 'type' ou 'taken' (checkId). */

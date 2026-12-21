@@ -452,6 +452,7 @@ RULES = [
     ('tools/regen/base_charts.py', ['K1807'], 'SOG-0929 lot 4: the shield of the job and the points of resume given to the builder'),
     ('tools/regen/base_charts.py', ['K1776'], 'SOG-0903 lot 4: the progress of the readings of charts, rank of the kind read from one closed list, the count that never goes down'),
     ('frame/aerodb/chart_pages.js', ['K2218'], 'acceptLocal carries the `failed` field of the launcher when well formed and ignores it otherwise, never refusing the answer'),
+    ('frame/aerodb/registry.js', ['K2296'], 'the example sheets shipped with the suite (demo_sheets.json): read only, the pilot\'s sheet of the same type wins, put refused, copyExample'),
     ('frame/aerodb/aircraft.js', ['K2294', 'K2265'], 'the codes shipped with the suite (AircraftDB/aircraft_types.txt) are proposed at the « type » rank when the base of types has no record of them'),
     ('frame/aerodb/aerodb.js', ['K2219'], 'natEnsure without force posts why screen-open with auto: the automatic NAT update says its cause'),
     ('frame/aerodb/chart_pages.js', ['K1777', 'K1779'], 'SOG-0903 lot 4: the fourth cause of a chart not served yet, reading, from the state of the charts of the workstation and whether the reading runs'),
