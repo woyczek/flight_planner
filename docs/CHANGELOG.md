@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Settings › Company › « Créer une compagnie », fleet step: the list of sheets no longer offers the delivered example sheets (`example: true`, « A319-EXEMPLE »…); a company that wants one copies it first into a sheet of the station (the ergonomist, 21 Dec 2026; case K2318, red before / green after).
 - Données: `meta.js` exports `meta` and nothing else again (A412): the table of levels is `meta.levels` (and `meta.sensitive`), and the pure readers `viewLevel`, `chapterLevel` and `chapterShown` move to the new `modules/data/levels.js` (listed in `meta.files`); no change of behaviour.
 - Maintenance (alpha 7): the rail carries ONE « Cartes », the entry of the module Données (the view planches, right after Données); the link of the launcher (« Cartes » after « Travaux du lanceur », 14 Dec) is removed: it made two entries of the same label at the Full level (A143). A607 follows.
 - Home airfield (alpha 7): a block mounted twice on the same node (a Settings view drawn twice) is now ONE block — `mountHome` undoes the previous mount of that node first; before, both answered the typing and the second blanked and rewrote the sentence (K2311 in Spanish, one run in two; case K2313 new, red before / green after).

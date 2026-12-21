@@ -23010,3 +23010,29 @@ def k2313(c):
     c.eq(got['n'], 1, 'the sites are asked once, not once per mount', what='sites asked')
     c.ok(len(got['log']) >= 1 and '' not in got['log'][1:] and len(set(got['log'])) == 1, got, 'the sentence is drawn once and never blanked after', what='one drawing')
     c.check_errors()
+
+
+@case('K2318', 'Settings › Company › « Créer une compagnie », the fleet step: the sheets of the base that are DELIVERED EXAMPLES are never offered (a company that wants one copies it first into a sheet of the station); the delivered file is served as it is', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False,
+      rule="The ergonomist, 21 Dec 2026 (through Features): the list of the fleet step does not offer the examples of aea5894c56 (id « A319-EXEMPLE », `example: true`).")
+def k2318(c):
+    docs = [['device/level.json', {'level': 3}, 'cache'],
+            ['airline/index.json', {'schema': 1, 'airlines': [{'code': 'aaa', 'name': 'Alpha Air'}]}, 'document'],
+            ['airline/aaa/settings.json', {'schema': 1, 'name': 'Alpha Air', 'networks': {'ivao': True}, 'kind': 'va'}, 'document'],
+            ['airline/aaa/fleet.json', {'schema': 1, 'aircraft': []}, 'document'],
+            ['aircraft/sheets/A320.json', {'id': 'A320', 'name': 'A320', 'icao': 'A320', 'usableFuel': 18000, 'updated_at': '2026-10-26T10:00:00Z', 'cruise': {'tasKt': 450, 'fuelFlowPerHour': 2400}}, 'document']]
+    c.open('settings?card=company', docs=docs)
+    c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 2 && !!document.querySelector('[data-wizard]')", timeout=15000, what='the card and its stepper')
+    c.js("document.querySelector('[data-airline-add]').open = true")
+    c.page.fill('[data-wizard] [data-f="co-name"]', 'Rennes Motoculture')
+    for to in ('themes', 'fleet'):
+        c.tap('[data-act="companyNext"]')
+        c.until(f"document.querySelector('[data-wizard]').dataset.step === '{to}'", timeout=6000, what=f'the {to} step')
+    pane = '[data-step-pane=fleet]'
+    c.until(f"document.querySelectorAll('{pane} [data-wz-results] button').length >= 1", timeout=8000, what='the stored sheet is listed')
+    # the examples ARE in the registry (the delivered file is served as it is): the case would prove nothing without them
+    n = c.js("""async () => { const A = await window.SogFrame.aerodb.aircraft(); return (await A.sheets.list()).filter(x => x.example === true).length }""")
+    c.ok(n >= 1, n, 'the registry holds the delivered examples (the file is served as delivered)')
+    ids = c.js(f"[...document.querySelectorAll('{pane} [data-wz-results] button')].map(b => b.dataset.id)")
+    c.eq([i for i in ids if 'EXEMPLE' in i.upper() or 'EXAMPLE' in i.upper()], [], 'no example in the list of the fleet step', what='no example')
+    c.ok('A320' in ids, ids, 'the stored sheet stays')

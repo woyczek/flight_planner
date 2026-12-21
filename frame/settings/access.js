@@ -1048,7 +1048,9 @@
     let list = [];
     try {
       const A = await env.c.aerodb?.()?.aircraft?.();
-      list = (await A?.sheets?.list?.()) || [];
+      list = ((await A?.sheets?.list?.()) || []).filter(x => x?.example !==
+        true
+      ); // une fiche d'exemple livrée n'est jamais proposée à une compagnie : elle la copie d'abord en fiche du poste (l'ergonome, 21 déc. 2026)
     } catch {
       list = [];
     }
