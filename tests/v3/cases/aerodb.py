@@ -27399,9 +27399,12 @@ def k754(c):
         c.eq((shown.status, len(asked), asked[0][0] if asked else None, bool([n for n in sys.modules if n == 'pypdfium2'])), (200, 1, '_render_preview', False), 'a preview is drawn by the bounded child (proc_pdf.limited), never by a PDF library of the launcher\'s process', what='preview child')
     with tempfile.TemporaryDirectory() as td2:      # no batch built: the page SAYS so, in the language asked (the workbench never looks empty without a word)
         none = Path(td2) / 'chart-review'
-        fr, en, other = ask(none, '/'), ask(none, '/?lang=en'), ask(none, '/api/inventory')
-        c.eq((fr.status, 'Aucun lot de cartes' in fr.wfile.getvalue().decode(), en.status, 'No chart batch is built' in en.wfile.getvalue().decode(), other.status, none.exists()),
-             (200, True, 200, True, 404, False), 'no batch built: the page says it in four languages (French by default), every other path answers « not built », and nothing is created', what='empty state')
+        said = {k: ask(none, '/' if k == 'fr' else f'/?lang={k}') for k in ('fr', 'en', 'de', 'es')}, ask(none, '/api/inventory')
+        words = {'fr': 'Aucun lot de cartes à vérifier sur ce poste', 'en': 'No batch of charts to review on this workstation', 'de': 'Auf diesem Rechner gibt es keinen Kartenstapel zur Prüfung', 'es': 'No hay ningún lote de cartas por verificar en este puesto'}
+        pages = {k: r.wfile.getvalue().decode() for k, r in said[0].items()}
+        # the sentence of the ergonomist (20 Dec 2026): what the page is and what to do (close the tab), never a folder of the workstation
+        c.eq(([r.status for r in said[0].values()], [words[k] in pages[k] for k in words], [('data/' in p or 'chart-review' in p or '/local' in p) for p in pages.values()], said[1].status, none.exists()),
+             ([200] * 4, [True] * 4, [False] * 4, 404, False), 'no batch built: the page says it in four languages (French by default), without any folder path, every other path answers « not built », and nothing is created', what='empty state')
     from vac_server import clean_fields
     dirty = {'fields': [{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}, 'extra': '<img src=x>'}]}
     c.eq((clean_fields(dirty), [bool(x) for x in (clean_fields({'fields': []}),)]), ([{'id': 'x', 'chartKind': 'VAC', 'sourceSha256': 'a' * 64, 'values': {'hand': 'MG'}}], [False]), 'a correction field is rebuilt with its only keys: a key more in the file written is dropped (Sécurisation)', what='fields')

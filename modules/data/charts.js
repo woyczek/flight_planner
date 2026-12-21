@@ -218,13 +218,14 @@ function lineOf(st) {
 /** La ligne « Tracés relus » (SOG-0889 (b)) d'après les comptes lus (`rv`, la réponse de chartsReview) ; `chartsVerb` : le bouton que la ligne des cartes porte déjà (jamais deux « Lire les cartes »). Rien sans comptes lus.
  *  Trois comptes qui s'excluent, chacun écrit seulement s'il n'est pas nul ; seul « à relire » est en teinte d'avertissement ; « n relus depuis la dernière lecture des cartes » (ou, sans compte, « relecture plus récente que… » :
  *  jamais « récente » tout court) puis « Lire les cartes » quand la relecture est plus récente que la dernière lecture. Le lien « Vérification des cartes » (la porte de l'outil de l'auteur, pas un bouton d'action : l'ergonome, 10 déc.)
- *  est TOUJOURS collé sous la ligne (même paragraphe, sans marge) quand le lanceur est là, y compris sans lot ; il ouvre l'atelier sur le premier terrain à relire, sinon pas encore relu, s'il y en a un. */
+ *  est collé sous la ligne (même paragraphe, sans marge) quand ce poste a un lot ; SANS lot (`present` faux), rien n'est écrit, ni la ligne, ni la phrase, ni le lien (l'ergonome, 20 déc. 2026, qui retire son « TOUJOURS, y compris sans lot » du 10) ; il ouvre l'atelier sur le premier terrain à relire, sinon pas encore relu, s'il y en a un. */
 function reviewHtml(rv, chartsVerb) {
-  if (!rv) return '';
+  if (!rv?.present)
+    return ''; // sans lot sur ce poste, le lien ouvrirait une page vide : ni ligne, ni phrase, ni lien (l'ergonome, 20 déc. 2026)
   const T = TX.chartsReview,
     href = new URL(`../__setup/chart-review/?${rv.first ? `icao=${encodeURIComponent(rv.first)}&` : ''}lang=${lang()}`, location.href).href,
-    link = `<br><a href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-review-link>${esc(tt(T.link))}</a>`; // la porte de l'outil de l'auteur : toujours là avec le lanceur
-  if (!rv.present || rv.reviewed + rv.stale + rv.notYet === 0) return `<p data-review-text>${esc(tt(T.none))}${link}</p>`;
+    link = `<br><a href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-review-link>${esc(tt(T.link))}</a>`; // la porte de l'outil de l'auteur : là quand ce poste a un lot
+  if (rv.reviewed + rv.stale + rv.notYet === 0) return `<p data-review-text>${esc(tt(T.none))}${link}</p>`;
   const newer = rv.outdated && (rv.since === null || rv.since > 0),
     parts = [esc(tt(T.head, {
       k: rv.reviewed ? count('aerodrome', rv.reviewed) : tt(T.zero)

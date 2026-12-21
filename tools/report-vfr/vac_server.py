@@ -195,10 +195,10 @@ _MOUNTS={}
 _MOUNT_LOCK=threading.Lock()
 
 
-EMPTY=('Aucun lot de cartes n’est construit sur ce poste. Le lot se prépare avec l’outil de vérification des cartes de l’utilisateur et se range dans data/local/chart-review ; il n’y a rien à afficher tant qu’il n’existe pas.',
-       'No chart batch is built on this workstation. The batch is prepared with the user’s chart review tool and is kept in data/local/chart-review; there is nothing to show until it exists.',
-       'Auf diesem Rechner ist kein Kartenstapel erstellt. Der Stapel wird mit dem Kartenprüfwerkzeug des Benutzers vorbereitet und in data/local/chart-review abgelegt; bis dahin gibt es nichts anzuzeigen.',
-       'No hay ningún lote de cartas construido en este puesto. El lote se prepara con la herramienta de verificación de cartas del usuario y se guarda en data/local/chart-review; no hay nada que mostrar hasta que exista.')
+EMPTY=('Aucun lot de cartes à vérifier sur ce poste. Cet atelier relit un lot préparé à part, avec l’outil de vérification des cartes ; il n’y a rien à afficher tant que ce lot n’existe pas. Vous pouvez fermer cet onglet.',
+       'No batch of charts to review on this workstation. This workbench reviews a batch prepared separately, with the chart review tool; there is nothing to show until that batch exists. You can close this tab.',
+       'Auf diesem Rechner gibt es keinen Kartenstapel zur Prüfung. Diese Werkstatt geht einen separat mit dem Kartenprüfwerkzeug vorbereiteten Stapel noch einmal durch; solange dieser Stapel nicht existiert, gibt es nichts anzuzeigen. Sie können diesen Tab schließen.',
+       'No hay ningún lote de cartas por verificar en este puesto. Este taller vuelve a revisar un lote preparado aparte, con la herramienta de verificación de cartas; no hay nada que mostrar mientras ese lote no exista. Puede cerrar esta pestaña.')
 
 def empty_page(request):
     """The state of a workbench with no batch: a page that SAYS so, in the language of the page (`?lang=`, French by default); static text, nothing from a file."""
