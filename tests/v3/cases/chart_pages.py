@@ -712,7 +712,7 @@ def k1448(c):
     hits = []
     for base in ('frame', 'modules', 'shared', 'apps', 'tools'):
         for p in (ROOT / base).rglob('*'):
-            if p.suffix not in ('.js', '.py', '.html') or not p.is_file() or 'test' in p.parts or p.name in ('aero_charts.py', 'docs_bundle.js'):      # the help bundle holds the documents as text: it names the file, it does not read it
+            if p.suffix not in ('.js', '.py', '.html') or not p.is_file() or 'test' in p.parts or p.name in ('aero_charts.py', 'docs_bundle.js', 'chart_reference_facts.py'):      # the help bundle holds the documents as text: it names the file, it does not read it; chart_reference_facts.py (7684e01dee) names the folder in its docstring ("source facts for data/local/charts/local-sources.json assembly") and opens nothing: it validates a dict it is given
                 continue
             try:
                 t = p.read_text(encoding='utf-8', errors='replace')
@@ -4757,7 +4757,7 @@ def k1775(c):
             real_page = L.iac_page
             L.iac_page = lambda number, doc, points, arp, matches=None: {'page': number, 'doc': doc is None}
             real_of = L.iac_of
-            L.iac_of = lambda text: None
+            L.iac_of = lambda text: {}      # a page with no `pointReferences` (the reader of the references, 7684e01dee, asks `'pointReferences' in doc`)
             try:
                 todo = {s: (paths[s], {}, 'sig', None, {}) for s in order}
                 i1, ic1 = L.iac_read(d.root, todo, workers=1)
