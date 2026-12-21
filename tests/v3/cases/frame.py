@@ -526,6 +526,14 @@ def info_row(c, k):
     return None if row is None else norm(row)
 
 
+# the Map's « no base » is AeroDB's common block since 21 Dec 2026 (its own line « Base aéronautique non publiée » went): with an access set and away
+# from a launcher, AeroDB says the base is built on a computer with the launcher
+_NO_BASE = {'fr': 'Aucune base aéronautique : elle se construit sur un poste avec le lanceur.',
+            'en': 'No aeronautical base: it is built on a computer with the launcher.',
+            'de': 'Keine Luftfahrtbasis: Sie wird auf einem Rechner mit Starter erstellt.',
+            'es': 'Ninguna base aeronáutica: se construye en un equipo con el lanzador.'}
+
+
 @case('A15', 'Aerodb loading state', 'A', screens=False, designs=('standard',), night=False, langs4=True,
       rule='P5: three distinct states of the aeronautical base (frame/settings/DECISIONS.md, 24 Oct 2026, relais cloud)')
 def a15(c):
@@ -538,15 +546,15 @@ def a15(c):
     c.until("[...document.querySelectorAll('.mp-notes > *')].length > 0", what='the sheet has a note while the base is read')
     notes = base_notes(c)
     c.ok(any(n.startswith(pre('loading')) for n in notes), f'notes {notes!r}', 'one says the base is loading')
-    c.ok(not any(n.startswith(norm(tx(MAPS_M, 'noBase', c.lang))) or n.startswith(norm(tx(MAPS_M, 'noAccess', c.lang))) for n in notes),
+    c.ok(not any(n.startswith(norm(_NO_BASE[c.lang])) or n.startswith(norm(tx(MAPS_M, 'noAccess', c.lang))) for n in notes),
          f'notes {notes!r}', 'none says "not published" or "access not set" while the read is going on')
     c.eq(info_row(c, 'base'), norm(tx(FRAME, 'loading', c.lang, after='base: {')), 'the Status block says the same, in the language of the run', what='Status row')
-    c.ok(norm(tx(MAPS_M, 'noBase', c.lang)) not in [norm(n) for n in c.note_log()], 'a notification already says "not published"', 'no notification before the read ends')
+    c.ok(norm(_NO_BASE[c.lang]) not in [norm(n) for n in c.note_log()], 'a notification already says "not published"', 'no notification before the read ends')
     c.step('P5', 2, 'the read ends: the note is gone')
     release()
     # the base's three notes in the run's language, by their own texts: a loose pattern (« nicht ver ») also caught the
     # terrain note « Gelände nicht verfügbar … », which comes when the bench has no relief (A15's hazard, German only)
-    base3 = [pre('loading'), norm(tx(MAPS_M, 'noBase', c.lang)), norm(tx(MAPS_M, 'noAccess', c.lang))]
+    base3 = [pre('loading'), norm(_NO_BASE[c.lang]), norm(tx(MAPS_M, 'noAccess', c.lang))]
     c.until("""base3 => ![...document.querySelectorAll('.mp-notes > *')].some(e => {
                const t = e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(); return base3.some(b => t.startsWith(b)) })""", base3,
             timeout=10000, what='the loading note is replaced by nothing (the base is there)')

@@ -539,39 +539,50 @@ def sheet_body_checks(c):
     c.ok(g['notes']['shown'] and g['notes']['t'] >= g['strip']['b'] - 1, f'notes {g["notes"]}', 'expanded: the notes are shown under the text line')
 
 
+# AeroDB's sentence of the absent base (base_absent.js), written here by hand: the Map shows it, not a twin line of its own (the ergonomist, 21 Dec 2026)
+BASE_ELSEWHERE = ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.',
+                  'No aeronautical base: it is built on a computer with the launcher.',
+                  'Keine Luftfahrtbasis: Sie wird auf einem Rechner mit Starter erstellt.',
+                  'Ninguna base aeronáutica: se construye en un equipo con el lanzador.')
+BASE_LANGS = ('fr', 'en', 'de', 'es')
+
+
 @case('D5', 'Status as notification + note', 'D', tags=('maps',), screens=False, langs4=True, rule='maps lot point 5; settings 24 Oct 2026 (the cause is said)')
 def d5(c):
-    check_base_note(c, 'noAccess', 'data access not set on this device')
+    # no launcher, no access: the cause comes first, the Map's line « access not set » and its button to Settings (not the block of the absent base)
+    check_base_note(c, row(c, 'noAccess'), 'data access not set on this device', links=1, block=False)
 
 
 @case('D5b', 'Status: access set, base not published', 'D', tags=('maps',), screens=False, langs4=True,
-      rule='"database not published" is kept for an access that works (settings 24 Oct 2026)')
+      rule='an access that works and nothing published, away from a launcher: AeroDB says the base is built on a computer with the launcher, '
+      'with no gesture (21 Dec 2026: the Map\'s own line « not published » was a twin sentence, it went)')
 def d5b(c):
-    # a device with a GitHub access set (the test network answers nothing, so nothing is published): the old message stays
+    # a device with a GitHub access set (the test network answers nothing, so nothing is published)
     c.context.add_init_script("try { localStorage.setItem('githubData:frame', JSON.stringify({ repo: 'sog/data', branch: 'main', token: 'ghp_test' })) } catch (e) {}")
-    check_base_note(c, 'noBase', 'database not published')
+    check_base_note(c, BASE_ELSEWHERE[BASE_LANGS.index(c.lang)], 'no base, built elsewhere', links=0)
 
 
-def check_base_note(c, key, what):
-    """D5 and D5b: at mount, exactly one notification and the same text in the sheet notes with a link to the settings;
-    leaving and coming back says it once more, not twice in the same page life."""
+def check_base_note(c, sentence, what, links, block=True):
+    """D5 and D5b: at mount, exactly one notification and the same text in the common block of the sheet notes, with AeroDB's gesture
+    (or none); leaving and coming back says it once more, not twice in the same page life."""
     c.open('maps', flight=True)
     c.wait(1500)
-    text = norm(row(c, key))
+    text = norm(sentence)
     shown = [n for n in c.notes() if norm(n).startswith(text)]
     log = [n for n in c.note_log() if norm(n) == text]
     c.eq(len(log), 1, f'exactly one notification "{what}" at mount', what='notifications with that text')
     c.eq(len(shown), 1, 'one such notification on screen (#fNotes)', what='.f-note elements on screen')
     note = c.js("""(t) => { const p = [...document.querySelectorAll('.mp-notes > *')].find(e => e.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim().startsWith(t));
-        return p ? { text: p.textContent, links: p.querySelectorAll('a, button, [data-go]').length } : null }""", text)
+        return p ? { text: p.textContent, links: p.querySelectorAll('a, button, [data-go]').length, block: p.matches('[data-nobase]') } : null }""", text)
     c.ok(note is not None, 'the text is absent from .mp-notes', 'the same text stays readable in the sheet notes')
     c.go('fuel')
+    c.wait(1500)
+    away = len([n for n in c.note_log() if norm(n) == text])   # Fuel says the same sentence of AeroDB on its own (its block), once
     c.go('maps')
     c.wait(1500)
     log = [n for n in c.note_log() if norm(n) == text]
-    c.eq(len(log), 2, 'a new mount says it once more (one per mount), not twice in the same page life', what='notifications after leaving and coming back')
-    # last, so that a missing link does not hide the checks above: the plan wants the note to lead to the settings
-    c.ge(note['links'], 1, 'the note carries a link or button to the settings', what=f'links in the "{what}" note')
+    c.eq(len(log) - away, 1, 'a new mount says it once more (one per mount), not twice in the same page life', what='notifications of the Map after coming back')
+    c.eq([note['block'], note['links']], [block, links], 'the common block of the absent base with AeroDB\'s gesture or none; the cause of here (access) is a line with its button', what=f'block and links of "{what}"')
 
 
 @case('D6', 'Modes panel', 'D', tags=('overlay', 'maps'), screens=False, rule='maps lot point 2')

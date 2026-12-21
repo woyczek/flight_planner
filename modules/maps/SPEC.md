@@ -370,8 +370,10 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
     the route and the Edit buttons; a card in the middle of the map area says it ("No planned flight", "Open Fuel");
     the Layers button stays (its content holds the selector);
   - the aeronautical base's state, from `aerodb.state()` (and `on('state')`): `loading` "Aeronautical base loading…",
-    `noaccess` "Data access not set on this device" with a button to Settings, `unpublished` "Aeronautical base not
-    published" (only when the access works), `offline` "Offline, without this zone's data" with "Offline data"
+    `noaccess` "Data access not set on this device" with a button to Settings, `unpublished` (only when the access works):
+    the common block of the absent base, AeroDB's sentence and gesture (`aerodb.baseAbsent()`, the same as Données and Fuel;
+    nothing when AeroDB affirms nothing) — the Map's own line "Aeronautical base not published" went (the ergonomist, 21 Dec
+    2026: a twin sentence; K2248), `offline` "Offline, without this zone's data" with "Offline data"
     (`#settings`). Said once per mount by a notification and kept in the notes; the route is drawn alone. The alternate
     never blocks the route.
 - **Texts**: four languages through `ctx.t`; data labels (codes, names, levels) are not translated.

@@ -379,13 +379,23 @@ export async function status() {
     }
     if (now?.state === 'loading') warn.push(loadingLine(now));
     else if (!st?.published || !Object.keys(st.published).length) {
-      // la cause d'abord : accès non réglé ici, hors ligne, sinon la base n'est pas publiée
+      // la cause d'abord : accès non réglé ici, hors ligne ; sinon aucune base : le bloc commun d'AeroDB (baseAbsent : la phrase et le geste
+      // de Données et de Carburant ; l'ergonome, 21 déc. 2026 : la ligne propre de la Carte, « Base aéronautique non publiée » et son bouton
+      // vers Réglages, était une phrase jumelle, elle part) ; rien quand AeroDB n'affirme rien (publication illisible)
       const noAccess = now?.state === 'noaccess',
-        offline = now?.state === 'offline',
-        tx = noAccess ? TX.noAccess : offline ? TX.noZone : TX.noBase,
-        go = noAccess ? TX.toAccess : TX.toSettings;
-      warn.push(`<p>${esc(tt(tx))} <button type="button" class="f-btn" data-go="settings">${esc(tt(go))}</button></p>`);
-      noteOnce(noAccess ? 'noAccess' : offline ? 'offline' : 'noBase', tt(tx));
+        offline = now?.state === 'offline';
+      if (noAccess || offline) {
+        const tx = noAccess ? TX.noAccess : TX.noZone;
+        warn.push(`<p>${esc(tt(tx))} <button type="button" class="f-btn" data-go="settings">${esc(tt(noAccess ? TX.toAccess : TX.toSettings))}</button></p>`);
+        noteOnce(noAccess ? 'noAccess' : 'offline', tt(tx));
+      } else {
+        const ab = await Promise.resolve(a.baseAbsent?.()).catch(() => null);
+        if (!S) return;
+        if (ab) {
+          warn.push(`<div class="f-card" data-nobase><p>${esc(tt(ab.text))}</p>${ab.action ? `<p><a class="f-btn primary" href="${esc(tt(ab.action.href))}"${ab.action.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(tt(ab.action.label))}</a></p>` : ''}</div>`);
+          noteOnce('noBase', tt(ab.text));
+        }
+      }
     } else if (S.data?.empty && navigator.onLine === false) {
       warn.push(`<p>${esc(tt(TX.noZone))} <button type="button" class="f-btn" data-go="settings">${esc(tt(TX.toSettings))}</button></p>`);
       noteOnce('offline', tt(TX.noZone));

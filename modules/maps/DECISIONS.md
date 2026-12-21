@@ -4388,3 +4388,13 @@ from the flight, which carries its points. The search was right (no zone publish
 K2264); an empty answer in that state shows AeroDB's sentence and gesture (`aerodb.baseAbsent`, the same as Données and Carburant)
 instead of `findNone`. The words are AeroDB's: when its lot changes them, the loupe follows. With the shipped aerodrome list, the same
 search finds LFRN (no source of the Map's own added). Case K2247.
+
+## The Map without a base shows the common block, not its own twin line (21 Dec 2026)
+
+The ergonomist, after the user's blank base on 8001: the Map's line « Base aéronautique non publiée : la carte ne montre que la
+route. » with its button to Settings was a twin of AeroDB's sentence of the absent base; it goes. With an access that works and
+nothing published, the notes of the sheet carry the common block (`aerodb.baseAbsent()`: its sentence and its gesture, « Construire
+une base » with a launcher here, none elsewhere), said once per mount by a notification like before. « La carte ne montre que la
+route » would have stayed as a second line of the block only if base_absent.js allowed it without a variant per screen; it does
+not, so it goes. The causes of here come first and keep their lines: access not set (`noaccess`) and offline. The row `noBase` of
+texts.js is gone; A15 (frame.py) read it and now reads AeroDB's sentence. Cases K2248 (red before: the twin line), D5b, A15.

@@ -18,6 +18,7 @@ import math
 import os
 import re
 import time
+import urllib.parse
 
 from lib import AERO_CYCLE, FLIGHT, ROOT, STUB_STYLE, Fail, Skip, case, forget, norm, tx
 
@@ -22709,4 +22710,30 @@ def k2247(c):
     c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens its field')
     got = ask('zzqx')
     c.eq(got, {'n': 0, 'line': 'Aucun lieu trouvé', 'href': ''}, 'with a base: « Aucun lieu trouvé »', what='base read')
+    c.check_errors()
+
+
+@case('K2248', 'The Map on a device without a published base shows the common block of the absent base — AeroDB\'s sentence and its '
+      'gesture, the same as Données and Carburant — never its own twin line « Base aéronautique non publiée : la carte ne montre que la route »', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist (21 Dec 2026, the user searching on the Map of a blank base): the Map\'s own line is a twin sentence, it goes; '
+      'the Map shows the common block (base_absent.js), its sentence and gesture')
+def k2248(c):
+    def launcher(route):   # a launcher on this computer serving the data (the user's 8001): the access is set, nothing is published
+        if urllib.parse.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('maps', flight=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.route && window.__mp.S.route.points.length >= 2", timeout=15000, what='the flight is drawn (from the flight, no base)')
+    c.until("() => (document.querySelector('[data-module=maps] .mp-notes')?.textContent || '').trim().length > 0", timeout=10000, what='the notes of the sheet')
+    c.settle(quiet=800)
+    got = c.js("""() => { const n = document.querySelector('[data-module=maps] .mp-notes');
+      return { text: n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), href: n.querySelector('a[href*="base=build"]')?.getAttribute('href') || '' } }""")
+    c.ok('Base aéronautique pas encore construite sur ce poste.' in got['text'] and 'Construire une base' in got['text'], got, 'the sentence and the gesture of the absent base')
+    c.eq(got['href'], '?app=maintenance#data?base=build', 'the gesture opens Données to build the base', what='href')
+    c.ok('non publiée' not in got['text'], got, 'never the twin line « Base aéronautique non publiée »')
     c.check_errors()

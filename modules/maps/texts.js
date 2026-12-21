@@ -9,13 +9,8 @@ export const TX = {
     'Kein geplanter Flug: im Kraftstoff vorbereiten.', 'Ningún vuelo previsto: prepárelo en Combustible.'
   ],
   toFuel: ['Ouvrir Carburant', 'Open Fuel', 'Kraftstoff öffnen', 'Abrir Combustible'],
-  noBase: ['Base aéronautique non publiée : la carte ne montre que la route.',
-    'Aeronautical database not published: the map shows the route only.',
-    'Luftfahrtdatenbank nicht veröffentlicht: die Karte zeigt nur die Route.',
-    'Base aeronáutica no publicada: el mapa solo muestra la ruta.'
-  ],
   // trois états de la base, jamais confondus : en cours de chargement, accès aux données non réglé sur cet appareil (elle n'est
-  // pas accessible d'ici), non publiée (l'accès marche, rien n'est publié : noBase)
+  // pas accessible d’ici), aucune base (le bloc commun d’AeroDB, baseAbsent : screen.js)
   reading: ['Lecture de {n} zone(s)…', 'Reading {n} zone(s)…', '{n} Zone(n) werden gelesen…', 'Leyendo {n} zona(s)…'],
   readFailed: ['{n} zone(s) n’ont pas pu être lues : nouvelle tentative dans {s} s',
     '{n} zone(s) could not be read: trying again in {s} s', '{n} Zone(n) konnten nicht gelesen werden: neuer Versuch in {s} s',
