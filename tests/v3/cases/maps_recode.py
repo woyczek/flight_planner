@@ -9274,14 +9274,15 @@ _D384_SET = """([urls, recs, pages, b64]) => { const S = window.__mp.S, A = S.ct
   return true }"""
 _D384_ROWS = r"""() => [...document.querySelectorAll('.mp-follow details[data-fold=dep] li')].map(li => [li.dataset.chartKind, li.querySelector('[data-lay]')?.getAttribute('aria-label') || null,
   li.querySelector('[data-lay]')?.getAttribute('aria-pressed') || null])"""
-_D384_LAID = r"""() => { const S = window.__mp.S, m = S.map, src = m?.getSource('sog-chart-laid'), chip = document.querySelector('.mp-lay-chip');
+_D384_LAID = r"""() => { const S = window.__mp.S, m = S.map, cl = S.chartCv, src = S.laid?.pic && cl && !cl.hidden && cl.width ? S.laid.pic : null,
+    chip = document.querySelector('.mp-lay-chip');
   const parts = e => e ? [...e.querySelectorAll('.mp-lay-t, .mp-lay-old, .mp-lay-auto, [data-lay-off]')].map(x => x.textContent.replace(/\s+/g, ' ').trim()) : null;
   if (!src) return { on: false, chip: parts(chip), state: chip?.dataset.state || null };
   const cv = src.canvas, g = cv.getContext('2d'), w = cv.width, h = cv.height, px = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)],
     at = [[6, 6], [w - 7, 6], [w - 7, h - 7], [6, h - 7]].map(([x, y]) => px(x, y)), co = src.coordinates.map(c => c.map(v => +v.toFixed(4)));
   const t = chip.querySelector('.mp-lay-t'), tr = t.getBoundingClientRect(), x = chip.querySelector('[data-lay-off]').getBoundingClientRect();
-  return { on: true, chip: parts(chip), state: chip.dataset.state, titleW: Math.round(tr.width), titleIn: tr.right <= x.left + 1, w, h, at, co, n: m.getStyle().layers.filter(l => l.source === 'sog-chart-laid').length,
-    opacity: m.getPaintProperty('sog-chart-laid', 'raster-opacity'), last: m.getStyle().layers.at(-1).id } }"""
+  return { on: true, chip: parts(chip), state: chip.dataset.state, titleW: Math.round(tr.width), titleIn: tr.right <= x.left + 1, w, h, at, co,
+    n: document.querySelectorAll('canvas.mp-chart:not([hidden])').length, opacity: +cl.style.opacity } }"""
 
 
 @case('D384', 'In flight, « Superposer » lays one chart of the flight over the Map at 50 % (SOG-0843 lot 4): offered only for a calibrated page with its frame and its size (procedure: its overlay; VAC, ADC: the one calibrated page), the chip with its title at once, « périmé » and « calage automatique, à vérifier » when they hold, « Retirer » and « × »; one chart at a time; the page drawn by pdf.js with its rotation and crop box, each corner of the drawing on its corner of the index; a refusal: « Carte illisible : elle n’est pas superposée. »', 'D',
@@ -9320,8 +9321,9 @@ def d384(c):
     red, blue = [255, 0, 0], [0, 0, 255]
     near = lambda a, b: all(abs(x - y) <= 40 for x, y in zip(a, b))
     k_red, k_blue = m['co'].index(_D384_CORNERS[3]), m['co'].index(_D384_CORNERS[1])
-    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC Approche à vue (VAC)', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 0.55],
-         'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one layer at 55 % (the common start, K1856)', what='laid')
+    c.eq([m['chip'], m['state'], m['n'], m['opacity']], [['LFRS · VAC Approche à vue (VAC)', 'périmé', 'calage automatique, à vérifier', '×'], 'on', 1, 1],
+         'the chip: its title, « périmé » (an earlier cycle), the automatic calage to be checked, « × »; one chart drawn, at 100 % (the start of the Map, the '
+         'ergonomist, 21 Dec 2026: between the base and the pilot)', what='laid')
     c.eq(sorted(map(tuple, m['co'])), sorted(map(tuple, _D384_CORNERS)), 'the four corners of the index, each once', what='corners')
     c.ok(near(m['at'][k_red], red) and near(m['at'][k_blue], blue), m, 'the corner (x0, y1) of the drawing is the red one and (x1, y0) the blue one: the rotation and the crop box '
          'of the page as pdf.js draws it put each corner of the box on its corner of the map', what='corner pixels')
@@ -9383,7 +9385,7 @@ _K2101_ROW = r"""() => { const li = document.querySelector('.mp-follow details[d
 
 
 @case('K2101', '« Carte illisible » is cut into three failures (the ergonomist, 19 Dec 2026): an original absent from this workstation says so on its row, « original absent de ce poste : '
-      'rouvrez la carte » with « rouvrez » the link of the chart, and no note; a page that pdf.js does not draw, or a read chart that the background refuses, keeps « Carte illisible »; '
+      'rouvrez la carte » with « rouvrez » the link of the chart, and no note; a page that pdf.js does not draw keeps « Carte illisible » (a read chart is no longer refused by the background since 21 Dec 2026); '
       '« Superposer » is never greyed out', 'K', tags=('maps', ), designs=('standard', ), night=False,
       rule='The ergonomist, 19 Dec 2026 (through the relay): three failures, three sentences; the existing words first; no greyed « Superposer »')
 def k2101(c):
@@ -9430,20 +9432,22 @@ def k2101(c):
     c.until("() => !document.querySelector('.mp-lay-chip') && window.__k2101.length > 0", timeout=20000, what='junk: the note')
     c.eq(c.js(_K2101_ROW), {'line': None, 'link': None, 'lay': lay, 'chip': False, 'notes': ['Carte illisible : elle n’est pas superposée.']},
          'a PDF that pdf.js does not draw: « Carte illisible » in a note, the row as before', what='render')
-    # (3) the chart read, the background refuses it (MapLibre throws): « Carte illisible » kept
+    # (3) the chart read, the background throwing: since 21 Dec 2026 the background is not asked (the chart on its own canvas between the base and the pilot,
+    # laid_split.js) — the third failure is gone: the chart is laid, no note
     c.js("() => { const m = window.__mp.S.map; window.__k2101add = m.addSource; m.addSource = () => { throw new Error('refused') }; window.__d384.answer = 'ok'; "
          "window.__k2101.length = 0; return true }")
     c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
     c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what='put: the chip at once')
-    c.until("() => !document.querySelector('.mp-lay-chip') && window.__k2101.length > 0", timeout=20000, what='put: the note')
+    c.until(f"() => ({_D384_LAID})().on", timeout=20000, what='put: laid')
     c.js("() => { const m = window.__mp.S.map; m.addSource = window.__k2101add; return true }")
-    c.eq(c.js(_K2101_ROW), {'line': None, 'link': None, 'lay': lay, 'chip': False, 'notes': ['Carte illisible : elle n’est pas superposée.']},
-         'the read chart refused by the background (MapLibre throws): « Carte illisible » kept (the ergonomist, 19 Dec 2026), the row as before', what='put')
+    c.eq([c.js("() => document.querySelector('.mp-lay-chip')?.dataset.state || null"), c.js("() => window.__k2101.slice()")], ['on', []],
+         'the background throwing changes nothing: the chart is laid on its own canvas, no note (21 Dec 2026: the background is no longer asked)', what='put')
     c.check_errors()
 
 
-@case('K2102', '« Superposer » while the background changes (a new style loading when the original has been read and drawn): the chart waits for the style, the chip « en cours », '
-      'and is laid when the style is loaded (onStyleLoad → layRestore) — never « Carte illisible » for a background change', 'K', tags=('maps', ), designs=('standard', ),
+@case('K2102', '« Superposer » while the background changes (a new style loading when the original has been read and drawn): the chart is laid at once on its own canvas '
+      '(21 Dec 2026, laid_split.js: the background is no longer asked; it waited for the style before) and stays laid when the style is loaded — never « Carte illisible » for a '
+      'background change', 'K', tags=('maps', ), designs=('standard', ),
       night=False, rule='The relay, 19 Dec 2026 (the fact of K2101: MapLibre refuses a source only while its style is loading): the chart waits for the new style')
 def k2102(c):
     import base64
@@ -9469,9 +9473,9 @@ def k2102(c):
       return true }""")
     c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
     c.until("() => !!window.__k2102style", timeout=5000, what='the original answered, the style loading')
-    c.wait(1500)  # pdf.js has drawn it, the background refused it
+    c.wait(1500)  # pdf.js has drawn it
     c.eq([c.js("() => document.querySelector('.mp-lay-chip')?.dataset.state || null"), c.js(f"() => ({_D384_LAID})().on"), c.js("() => window.__k2101.slice()")],
-         ['loading', False, []], 'while the style loads: the chip stays « en cours », nothing laid, no note (red before: « Carte illisible », the chip taken away)', what='waiting')
+         ['on', True, []], 'while the style loads: the chart is laid at once on its own canvas, no note (the style no longer matters)', what='waiting')
     # the new style loaded: the chart is laid on it
     c.js("() => { const S = window.__mp.S; S.map.style._loaded = true; S.map.setStyle(window.__k2102style, { diff: false }); return true }")
     c.until(f"() => ({_D384_LAID})().on && document.querySelector('.mp-lay-chip')?.dataset.state === 'on'", timeout=10000, what='laid on the new style')
@@ -17056,7 +17060,7 @@ def d433(c):
 # The second drawing of a VAC (AeroDB 55ece7dfb `georef.blank`): the plan of the aerodrome printed under the chart, covered by a white fill (the user,
 # 14 Dec 2026: « un blanc. plus simple, plus efficace (on ne donne pas l'apparence d'un cartouche troué) »). The invented PDF of D384: its box
 # [100 100 500 300] filled pale (0.9 grey), so a pure white pixel of the laid drawing can only come from the fill
-_D432_WHITE = r"""() => { const src = window.__mp.S.map?.getSource('sog-chart-laid'); if (!src) return null;
+_D432_WHITE = r"""() => { const src = window.__mp.S.laid?.pic; if (!src) return null;
   const cv = src.canvas, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0;
   for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 255 && d[i + 2] === 255) n++;
   return Math.round(n / (cv.width * cv.height) * 1000) / 10 }"""
@@ -17623,7 +17627,7 @@ def d431(c):
     c.until("() => { const v = window.__mp.S.map.getBounds(); return v.getWest() <= -1.2 && v.getEast() >= -0.2 && v.getSouth() <= 46.1 && v.getNorth() >= 46.7 }", timeout=8000,
             what='« Voir » of the chip frames the IAC laid')
     L = c.js(_D384_LAID)
-    c.eq([L['n'], L['opacity']], [1, 0.55], 'the IAC drawn on the map, at 55 %, the common start (its source and its layer)', what='laid')
+    c.eq([L['n'], L['opacity']], [1, 1], 'the IAC drawn on the map, at 100 %, the start of the Map (its canvas between the base and the pilot)', what='laid')
     c.eq(c.js("() => document.querySelector('.mp-lay-chip .mp-lay-auto')?.textContent.replace(/[\\u00a0\\u202f]/g, ' ')"),
          'calage automatique, à vérifier', 'the banner: « calage automatique, à vérifier », as for a VAC', what='banner')
     c.wait(400)
@@ -18664,13 +18668,13 @@ _K1856_OP = r"""() => { const S = window.__mp.S, chip = document.querySelector('
     c = S.map.getCenter(), z = S.map.getZoom();
   const cr = chip?.getBoundingClientRect(), rr = r?.getBoundingClientRect();
   return { has: !!r, name: r?.getAttribute('aria-label') || null, value: r ? +r.value : null, out: op?.querySelector('output')?.textContent.replace(/[\u00a0\u202f]/g, ' ') || null,
-    words: op ? [...op.querySelectorAll('span')].map(s => s.textContent) : null, paint: S.map.getLayer('sog-chart-laid') ? S.map.getPaintProperty('sog-chart-laid', 'raster-opacity') : null,
+    words: op ? [...op.querySelectorAll('span')].map(s => s.textContent) : null, paint: S.chartCv && !S.chartCv.hidden && S.chartCv.width ? +S.chartCv.style.opacity : null,
     view: [+c.lng.toFixed(6), +c.lat.toFixed(6), +z.toFixed(4)], laid: !!S.laid, moved: !!S.userMoved, trackH: rr ? Math.round(rr.height) : 0, trackW: rr ? Math.round(rr.width) : 0,
     chipW: cr ? Math.round(cr.width) : 0, span: rr && cr ? [Math.round(rr.left - cr.left), Math.round(cr.right - op.querySelector('output').getBoundingClientRect().right)] : null, under: rr && cr ? rr.top >= cr.top + 20 : false, box: rr ? [rr.left, rr.top, rr.width, rr.height] : null } }"""
 
 
 @case('K1856', 'The opacity of the chart laid on the Map is set by the common slider of the calibration (frame/lib/opacity_slider.js), on the second line of its chip, always '
-      'visible while a chart is laid: no written word, « Opacité de la carte » for a screen reader, 55 % at first (the common start, instead of 50 %); dragging it '
+      'visible while a chart is laid: no written word, « Opacité de la carte » for a screen reader, 100 % at first (55 % until 21 Dec 2026); dragging it '
       'changes the chart, never moves the map nor touches « Voir » or « × »; the value is kept on the device (cache/maps/ui.json) for the charts laid next; at 390 the '
       'track is 44 px high and as wide as the chip', 'K', tags=('maps',), designs=('standard',), night=False,
       rule='the user (through the relay, 16 Dec 2026): « tu m\'avais promis un curseur de transparence lors de l\'affichage d\'une vac […] il n\'est pas encore sur la vue '
@@ -18698,8 +18702,9 @@ def k1856(c):
     c.wait(400)
     a = c.js(_K1856_OP)
     c.ok(a['has'], str(a), 'the chip of the laid chart carries the opacity slider (red before: none)')
-    c.eq([a['name'], a['words'], a['value'], a['out'], a['paint']], ['Opacité de la carte', [], 55, '55 %', 0.55],
-         'no written word, its name for a screen reader, 55 % at first: the common start of the calibration, the chart drawn at 55 %', what='first')
+    c.eq([a['name'], a['words'], a['value'], a['out'], a['paint']], ['Opacité de la carte', [], 100, '100 %', 1],
+         'no written word, its name for a screen reader, 100 % at first: the start of the Map (the ergonomist, 21 Dec 2026: the chart between the base and the '
+         'pilot; Maintenance › Cartes keeps 55 %), the chart drawn at 100 %', what='first')
     c.ok(a['under'], str(a), 'on the second line of the chip, under its title')
     if c.width < 1000:
         c.ok(a['trackH'] >= 44 and a['span'][0] <= 14 and a['span'][1] <= 14 and a['trackW'] >= a['chipW'] * .6, str(a),
@@ -18737,7 +18742,7 @@ _K1860_SEE = r"""() => { const S = window.__mp.S, chip = document.querySelector(
     hit = q => { const e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!e && chip.contains(e) }, c = S.map.getCenter();
   return { chip: true, mission: S.missionId, mbar: !!mr, gap: mr ? Math.round(cr.top - mr.bottom) : null, top: Math.round(cr.top - box.top),
     hit: [hit(rr), hit(x), hit(t)], box: [rr.left, rr.top, rr.width, rr.height], value: +r.value,
-    paint: S.map.getLayer('sog-chart-laid') ? S.map.getPaintProperty('sog-chart-laid', 'raster-opacity') : null,
+    paint: S.chartCv && !S.chartCv.hidden && S.chartCv.width ? +S.chartCv.style.opacity : null,
     view: [+c.lng.toFixed(6), +c.lat.toFixed(6), +S.map.getZoom().toFixed(4)], laid: !!S.laid, moved: !!S.userMoved } }"""
 
 
@@ -22319,7 +22324,7 @@ def k2115(c):
         b = f"document.querySelector('[data-ad-charts] li[data-chart-kind={kind}] [data-lay]')"
         c.until(f"() => !!{b}", timeout=8000, what=f'« Superposer » of the {kind}')
         c.js(f"() => {{ {b}.click(); return true }}")
-        c.until("() => !!window.__mp.S.map.getSource('sog-chart-laid')", timeout=15000, what=f'the {kind} laid')
+        c.until("() => !!window.__mp.S.laid?.pic && !!window.__mp.S.chartCv?.width", timeout=15000, what=f'the {kind} laid')
         c.js("() => { window.__mp.S.sh?.set?.('default', true); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); "
              "window.__mpMap.jumpTo({ center: [-0.716, 46.398], zoom: 11.6 }); return true }")
         c.wait(1500)
@@ -22553,4 +22558,86 @@ def k2182(c):
         return [t.nature, t.hand, t.good, t.altitudeFt, t.heightFt] }) }""", ['circuit', 'report_route', 'helicopter_route', 'tour', '', 5, None, 'Circuit', None])
     c.eq([r[0] for r in got], ['circuit', 'report_route', 'helicopter_route', None, None, None, None, None, None], 'the three values served are kept; anything else is null', what='natures')
     c.eq({tuple(r[1:]) for r in got}, {('left', True, 1100, 1000)}, 'the nature touches nothing else: the hand, the verdict and the cote are the same whatever it says', what='the rest')
+    c.check_errors()
+
+
+# A chart laid on the Map (the user through the relay, 21 Dec 2026; the ergonomist's two classes): an invented picture laid on a frame (four corners [lon, lat]:
+# top left, top right, bottom right, bottom left), as chart_overlay.js lays a page read (its state 'on', its picture); the Map draws it at once
+_LAY_INVENTED = """async ([w, s, e, n]) => { const S = window.__mp.S, O = await import('/modules/maps/chart_overlay.js'), cv = document.createElement('canvas');
+  cv.width = 1600; cv.height = 1200; const g = cv.getContext('2d'); g.fillStyle = '#fbf7ea'; g.fillRect(0, 0, 1600, 1200); g.strokeStyle = '#333'; g.lineWidth = 3;
+  for (let i = 0; i <= 1600; i += 100) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 1200); g.stroke() }
+  for (let j = 0; j <= 1200; j += 100) { g.beginPath(); g.moveTo(0, j); g.lineTo(1600, j); g.stroke() }
+  g.fillStyle = '#a0201c'; g.font = 'bold 60px Arial'; g.fillText('CARTE INVENTÉE', 560, 620);
+  S.laid = { id: 'invented', icao: 'LFXA', title: 'Carte inventée', head: 'LFXA · VAC', state: 'on', ctrl: new AbortController(), done() {},
+    pic: { canvas: cv, coordinates: [[w, n], [e, n], [e, s], [w, s]] } };
+  O.put(); O.chipDraw(); S.map.jumpTo({ center: S.map.getCenter().toArray().map(v => v + 1e-6) });
+  await new Promise(r => setTimeout(r, 1500)); return !!S.laid }"""
+
+# the dense bench with the invented chart over the ILS XAI, a flight arriving on 05L: where each threshold vector is stroked (paint_aids.js paintRunways, its halo
+# and its edge in the colour of the paper left aside; its ink:
+# the flight's, the route's colour, or another), where the label of the ILS is written (its place on the pilot's canvas, the ink found there and on the base's),
+# the canvases of the Map in the order of the page, the slider
+_K2240_AT = """async () => { const S = window.__mp.S, m = window.__mpMap, P = CanvasRenderingContext2D.prototype, st = P.stroke, ft = P.fillText, vec = [], txt = [],
+    ink = MapsRender.palette(!!S.theme.dark).route.toLowerCase(), paper = ['#ffffff', String(S.theme.bg).toLowerCase()], where = c => c === S.canvas ? 'pilot' : c === S.under ? 'base' : 'other';
+  P.stroke = function () { if (!paper.includes(String(this.strokeStyle).toLowerCase()) && /paintRunways/.test(new Error().stack)) vec.push(`${String(this.strokeStyle).toLowerCase() === ink ? 'flight' : 'grey'} ${where(this.canvas)}`);
+    return st.apply(this, arguments) };
+  P.fillText = function (t, x, y) { if (this.canvas === S.canvas && /^ILS 23R/.test(String(t))) { const k = this.getTransform(), w = this.measureText(t).width,
+      x0 = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' || this.textAlign === 'end' ? x - w : x;
+    txt.push({ x: k.a * (x0 + w * .2) + k.e, y: k.d * (y - 3) + k.f, w: k.a * w * .6 }) } return ft.apply(this, arguments) };
+  try { m.jumpTo({ center: m.getCenter().toArray().map(v => v - 1e-6) }); await new Promise(r => setTimeout(r, 1500)) } finally { P.stroke = st; P.fillText = ft }
+  const dots = (cv, p) => { if (!cv?.width || !p) return null; const d = cv.getContext('2d').getImageData(Math.round(p.x), Math.round(p.y) - 3, Math.max(1, Math.round(p.w)), 6).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n };
+  const p = txt.at(-1), r = document.querySelector('.mp-lay-op input[type=range]');
+  return { vec: [...new Set(vec)].sort(), label: !!p, pilot: dots(S.canvas, p), base: dots(S.under, p),
+    order: [...S.canvas.parentNode.querySelectorAll(':scope > canvas')].filter(c => !c.hidden && c.width).map(c => where(c) === 'other' ? 'chart' : where(c)),
+    slider: r ? +r.value : null, opacity: S.chartCv ? S.chartCv.style.opacity : null } }"""
+
+
+@case('K2240', 'A chart laid on the Map sits over the data of the base and under those of the pilot (the user, through the relay, 21 Dec 2026): on the dense bench, '
+      'low IFR view, a flight arriving on 05L, an invented chart laid over the ILS XAI at 100 % — the label of the ILS (the base) is under the chart, not on the '
+      'pilot\'s canvas; the grey threshold vectors (the base) under it, the vector of the flight\'s runway over it; the canvases base, chart, pilot in that order; '
+      'the slider at 100 % at first', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The user (through the relay, 21 Dec 2026): « La transparence des cartes posées actuellement les rend illisibles. Il faut qu\'elles viennent se placer : '
+           'sur les repères divers ; sous le chemin du vol et les indications du vol ; sous les marqueurs d\'aéronefs. La carte est plus importante que les données '
+           'topographiques et cartographiques d\'aerodb, mais moins que les données du pilote ». The ergonomist: under the chart what a chart draws itself or '
+           'replaces, over it what a chart cannot say (the flight, the mission, the weather, who controls); the vector and number of the flight\'s runway over; 100 % '
+           'at first on the Map. Invented aerodrome, invented chart')
+def k2240(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, chosen='05L')
+    _bench_mode(c, 'low')
+    c.js("async () => { window.__mpMap.jumpTo({ center: [-0.7150, 46.3920], zoom: 12.6 }); await new Promise(r => setTimeout(r, 1200)); return true }")
+    c.js(_LAY_INVENTED, [-0.745, 46.37, -0.69, 46.40])
+    got = c.js(_K2240_AT)
+    c.ok(got['label'], str(got), 'the label of the ILS XAI is written (the check means something)', what='label')
+    c.eq(got['pilot'], 0, 'inside the chart the label of the ILS leaves the pilot\'s canvas empty: it is under the chart (red before: written over it)', what='label over')
+    c.ok((got['base'] or 0) > 0, str(got), 'it is written on the base\'s canvas, under the chart: seen through it when the slider is lowered', what='label under')
+    c.eq(got['vec'], ['flight pilot', 'grey base'], 'the grey threshold vectors on the base\'s canvas, the flight\'s on the pilot\'s', what='vectors')
+    c.eq(got['order'], ['base', 'chart', 'pilot'], 'the canvases of the Map: the base, the chart, the pilot, in the order of the page', what='order')
+    c.eq([got['slider'], got['opacity']], [100, '1'], 'the slider at 100 % at first on the Map, the chart drawn opaque (red before: 55 %)', what='100 %')
+    c.check_errors()
+
+
+@case('K2241', 'Outside the frame of a chart laid, nothing changes, the order included (the ergonomist, 21 Dec 2026): at LFBO with the SID AMOLO 7A of 14R and a '
+      'chart laid elsewhere on the screen, the name of the aerodrome and the boxes of the beacons are still painted after the traces of the procedures, on the '
+      'pilot\'s canvas (« FBO » does not come back); green before as after: it holds the order of K2235 once the Map paints on two canvases', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « HORS du cadre de la carte posée, rien ne change par rapport à aujourd\'hui, l\'ordre compris … sinon « FBO » revient dès '
+           'qu\'une carte est posée ailleurs sur l\'écran. Cas rouge : un nom de terrain traversé par une procédure du vol, hors du cadre, carte posée ailleurs ». '
+           'LFBO, real positions (D85); the chart invented')
+def k2241(c):
+    if c.lang != 'fr':
+        return
+    c.open('maps?view=1.305,43.60,1.395,43.69', docs=_lfbo_docs(), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    _bench_mode(c, 'low')
+    c.wait(300)
+    c.js(_LAY_INVENTED, [1.375, 43.600, 1.395, 43.615])
+    c.ok(c.js("() => !!window.__mp.S.laid?.pic"), '', 'the chart is laid, south-east of the aerodrome (the check means something)', what='laid')
+    got = c.js(_K2235_AT, ['Blagnac|^(VOR|DME|NDB|ILS) ', 0, None])
+    c.ok(got['traces'] > 0, str(got), 'the SID is drawn (the check means something)', what='traces')
+    c.ok(any('Blagnac' in t for t, _ in got['texts']), str(got), 'the name of LFBO is written on the pilot\'s canvas (the check means something)', what='name')
+    c.eq([t for t, after in got['texts'] if not after], [], 'every text checked painted after the last stroke of the SID, a chart laid elsewhere', what='after the SID')
     c.check_errors()

@@ -644,11 +644,11 @@ export function pointsLayer(map, features, {
 
 // ---------------------------------------------------------------- fond uni (sans tuiles)
 /** Noyau de dessin du module Carte (window.MapsRender : projection du fond uni, fond, jetons du design), chargé une fois. */
-/** Une image posée sur la carte, au-dessus du fond (demande de l'écran Maintenance › Cartes, 14 déc. 2026 ; la carte posée de la Carte passe
- *  par ici) : une source « canvas » de MapLibre (animate: false : le canvas est lu une fois, à la pose) et sa couche raster, sans fondu.
+/** Une image posée sur la carte, au-dessus du fond (demande de l'écran Maintenance › Cartes, 14 déc. 2026 ; la carte posée de la Carte n'y passe
+ *  plus depuis le 21 déc. 2026 : elle a son canevas entre la base et le pilote, laid_split.js) : une source « canvas » de MapLibre (animate: false : le canvas est lu une fois, à la pose) et sa couche raster, sans fondu.
  *  Pur d'état de module : rien n'est lu de la page ni d'un module. pic : { canvas, coordinates } (les quatre coins [lon, lat] dans l'ordre
  *  de MapLibre : haut-gauche, haut-droite, bas-droite, bas-gauche) ; id : la source et la couche (une pose sous un id déjà posé le retire
- *  d'abord) ; opacity : de 0 à 1. Un changement de style perd la pose : l'appelant la repose (la Carte : layRestore).
+ *  d'abord) ; opacity : de 0 à 1. Un changement de style perd la pose : l'appelant la repose.
  *  → { setCoordinates(coords), setOpacity(o), remove() }, ou null si MapLibre refuse la pose (rien ne reste alors sur la carte).
  *  remove() ne lève jamais d'erreur, même sur une carte démontée. */
 export function layCanvas(map, pic, {

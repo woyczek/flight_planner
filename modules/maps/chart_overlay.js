@@ -28,17 +28,14 @@ import {
   S,
   esc,
   tt,
-  saveUi
+  saveUi,
+  layHooks
 } from './state.js';
 import {
   TX
 } from './texts.js';
 import {
-  layCanvas
-} from './lib/map_base.js';
-import {
   opacitySlider,
-  START_OPACITY,
   MIN_PERCENT,
   MAX_PERCENT
 } from '../../frame/lib/opacity_slider.js'; // le curseur commun, celui du calage de Maintenance › Cartes : pas de jumeau ici
@@ -46,19 +43,18 @@ import {
 export const MAX_BYTES = 32 * 1024 * 1024,
   MAX_PX = 16e6,
   MAX_SCALE = 3;
+/** The start of the opacity of a chart laid on the Map: 100 % (the ergonomist, 21 Dec 2026: the chart sits over the base, under the pilot — at 55 % it was
+ *  unreadable); Maintenance › Cartes keeps the common start of the calibration (START_OPACITY, 55 %): a tool of calibration. */
+const MAP_START = MAX_PERCENT / 100;
 /** L'opacité de la carte posée (part de 1) : celle que le pilote a réglée sur CET appareil (cache/maps/ui.json `opacity`, gardée pour les cartes posées
- *  ensuite, jamais synchronisée), sinon la valeur de départ commune au calage (START_OPACITY, 55 %). Bornée au curseur : jamais sous 10 %. */
+ *  ensuite, jamais synchronisée), sinon le départ de la Carte (MAP_START, 100 %). Bornée au curseur : jamais sous 10 %. */
 export const layOpacity = () => {
   const v = Number(S?.layOpacity);
-  return Number.isFinite(v) && v >= MIN_PERCENT / 100 && v <= MAX_PERCENT / 100 ? v : START_OPACITY;
+  return Number.isFinite(v) && v >= MIN_PERCENT / 100 && v <= MAX_PERCENT / 100 ? v : MAP_START;
 };
-const SRC = 'sog-chart-laid',
-  SHA = /^[0-9a-f]{64}$/,
+const SHA = /^[0-9a-f]{64}$/,
   ORIGINS = ['native', 'manual', 'automatic'],
-  BUSY_MS = [1000, 2000, 4000, 8000],
-  // la carte lue que le fond refuse parce que son style se charge (un changement de fond pendant la lecture de l'original) attend ce style : onStyleLoad (screen.js)
-  // appelle layRestore, qui la pose ; sans chargement de style dans ce délai, le refus est un vrai échec (« Carte illisible »)
-  STYLE_WAIT_MS = 10000;
+  BUSY_MS = [1000, 2000, 4000, 8000];
 const fin = v => typeof v === 'number' && Number.isFinite(v);
 /** Les rectangles à vider d'une page (AeroDB 55ece7dfb `georef.blank` : le second dessin imprimé sous la carte d'une VAC, le plan d'aérodrome) : 1 à 4
  *  [x0, y0, x1, y1] du repère de `box` (PDF, bas-gauche), chacun dans la boîte (1 point de marge, la borne d'AeroDB) ; une liste hors de sa forme : aucun. */
@@ -271,7 +267,6 @@ export function unlay(done) {
   missionLine(false);
   S.laidChanged?.(); // SOG-0966 : retirer la carte l'efface de la vue gardée
   L.ctrl.abort();
-  clearTimeout(L.styleT);
   L.handle?.remove();
   S.ctx?.dismissNote?.(AWAY); // « Carte posée hors de l'écran » ne tient plus
   if (L.pic) L.pic.canvas.width = 0;
@@ -291,7 +286,7 @@ const DOWN = ['unavailable'];
  *  'absent' — l'original absent de ce poste : la ligne de la carte le dit, avec « rouvrez » en lien (S.layFail, lu par flight_charts.js rowHtml ; pas de note en double) ;
  *  'down' — le lanceur ne répond pas : la note du cadre (ctx.sayLauncher, « Le lanceur du poste ne répond pas : relancez-le, puis réessayez. », UNE note pour plusieurs échecs) ; son
  *  « Réessayer », le lanceur retrouvé, repose la DERNIÈRE carte qui a échoué ainsi, sans autre geste, si aucune carte n'a été posée entre-temps (S.layWant) ;
- *  'bad' — tout autre refus, une page que pdf.js ne dessine pas, ou une carte lue que le fond refuse encore au bout de STYLE_WAIT_MS (load) : « Carte illisible ». */
+ *  'bad' — tout autre refus, une page que pdf.js ne dessine pas, : « Carte illisible » (since 21 Dec 2026 the background no longer refuses a chart read: the Map paints it on its own canvas, put). */
 function fail(L, done, why = 'bad') {
   if (S?.laid !== L) return;
   S.layFail ??= new Map();
@@ -341,12 +336,7 @@ async function load(me, L, done) {
     }
     if (!pic) return fail(L, done);
     L.pic = pic;
-    if (!
-      put()
-    ) { // MapLibre ne refuse que sur un style pas encore chargé : la pastille reste « en cours », layRestore la pose au chargement du style
-      L.styleT = setTimeout(() => S === me && S.laid === L && L.state === 'loading' && fail(L, done), STYLE_WAIT_MS);
-      return;
-    }
+    put();
     placed(L, done);
     return;
   }
@@ -354,7 +344,6 @@ async function load(me, L, done) {
 
 /** La carte posée : la pastille le dit, le bloc se redessine, et la note « hors de l'écran » si elle l'est. */
 function placed(L, done) {
-  clearTimeout(L.styleT);
   L.state = 'on';
   chipDraw();
   done();
@@ -453,29 +442,28 @@ export async function render(bytes, L) {
   }
 }
 
-/** La carte posée dans MapLibre (une source « canvas » et sa couche à l'opacité réglée, layOpacity, au-dessus du fond : la route et les marques restent par-dessus, dans le canevas de la
- *  Carte ; la pose est celle du socle, lib/map_base.js layCanvas, partagée avec l'écran Maintenance › Cartes) ; vrai si elle est posée (ou attend la carte),
- *  faux si MapLibre la refuse (son style pas encore chargé : seul cas où addSource et addLayer lèvent). */
+/** The chart laid on the Map: no longer a layer of MapLibre (everything the Map paints went over it) but its own canvas between the base's and the pilot's
+ *  (laid_split.js, painted by draw.js at each full drawing and each image of a gesture; the ergonomist, 21 Dec 2026); its opacity is the style of that canvas
+ *  (the slider repaints nothing). Maintenance › Cartes keeps its layer of MapLibre (lib/map_base.js layCanvas). Always true: nothing to refuse any more —
+ *  a change of the background's style does not lose it (layRestore, which laid it again on a new style, is gone). */
 export function put() {
-  const m = S?.map,
-    L = S?.laid;
-  if (!L?.pic) return true;
-  if (!m) return true; // la carte n'est pas encore là : posée à son chargement (layRestore)
-  L.handle = layCanvas(m, L.pic, {
-    id: SRC,
-    opacity: layOpacity()
-  });
-  return !!L.handle;
-}
-
-/** Un nouveau style (le fond change : ses sources sont perdues) : la carte posée y est reposée ; une carte lue qui attendait ce style (load) y est posée. Une carte qui
- *  attend encore (refusée de nouveau) garde son délai. */
-export function layRestore() {
   const L = S?.laid;
-  if (!L?.pic) return;
-  if (put()) {
-    if (L.state === 'loading') placed(L, L.done);
-  } else if (L.state !== 'loading') fail(L, L.done);
+  if (!L?.pic) return true;
+  L.handle = {
+    setOpacity: o => {
+      if (S?.chartCv) S.chartCv.style.opacity = String(o);
+    },
+    setCoordinates: c => {
+      L.pic.coordinates = c;
+      layHooks.draw();
+    },
+    remove: () => {
+      layHooks.off();
+      layHooks.draw();
+    }
+  };
+  layHooks.draw();
+  return true;
 }
 
 /** La pastille de la carte posée, en haut à gauche de la carte (la maquette) : son titre, « périmé » s'il l'est, « calage automatique, à vérifier » pour un calage

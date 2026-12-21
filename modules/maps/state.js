@@ -36,6 +36,13 @@ export const keep = {
   // SOG-0608 / SOG-0607 : les travaux DÉCLARÉS au cadre comme tenus en mémoire seulement (clé → la fonction qui les relâche) ; ils survivent au démontage, c'est l'écriture confirmée qui relâche
   held: new Map()
 };
+/** The laid chart's two calls into the Map's drawing (21 Dec 2026): `draw`, a full drawing asked (draw.js gives its scheduler), `off`, its canvases emptied
+ *  (laid_split.js splitOff). chart_overlay.js calls them here and imports neither file: Maintenance › Cartes imports its render (modules/data planches_map.js),
+ *  and their graph would follow it there (case I26). Nothing until the Map has loaded them. */
+export const layHooks = {
+  draw: () => {},
+  off: () => {}
+};
 /** Les quatre textes d'une ligne de texts.js, en { fr, en, de, es } (ce que ctx.memoryOnly attend). */
 export const four = row => ({
   fr: row[0],

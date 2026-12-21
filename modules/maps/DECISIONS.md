@@ -4355,3 +4355,27 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
 - The symbols are those `drawPoints` drew in the same layer, just before (`beaconSymbols`, the ILS with its feather); they are in the canvas's frame, the
   vectors in the view's (`screen`, translated by mx, my): converted in draw.js.
 - Bench: `_bench_dense(c, chosen='05L')`; the antenna of XAI stands beyond the threshold of 05L, the flight's vector fell on it at zooms 12 to 13.5.
+
+## 21 December 2026 — The chart laid sits over the base, under the pilot (the user, the ergonomist; cases K2240, K2241)
+
+- The user (through the relay): « La transparence des cartes posées actuellement les rend illisibles. Il faut qu'elles viennent se placer : sur les repères
+  divers ; sous le chemin du vol et les indications du vol ; sous les marqueurs d'aéronefs. La carte est plus importante que les données topographiques et
+  cartographiques d'aerodb, mais moins que les données du pilote. » The fact: the chart was a layer of MapLibre at 55 %, the whole canvas of the Map over it.
+- The ergonomist's criterion, to class what comes later too: UNDER the chart what a chart draws itself or replaces (the fixed data of the base); OVER it what
+  a chart cannot say (the flight, the mission, the weather, who controls now). Classed by her: the band of the online controllers under; their bubbles, the
+  winds, the vector and number of the flight's runway, the flight's NAT track (the route), the zones and points of the mission over.
+- Outside the frame of the chart nothing changes, the order included (her word, against my first table, which put the texts of the base under the route
+  everywhere: « FBO » would have come back as soon as a chart is laid elsewhere): the signs and texts of the base painted after the route, and the ground,
+  are painted on both canvases, clipped one inside the chart, the other outside (`tee`, about twenty lines; nothing at the images of a gesture). K2241 holds it;
+  green before as after, it was checked against a split without the clips (red: the name of LFBO no longer on the pilot's canvas).
+- The mechanism: two more canvases only while a chart is laid (the base's, the chart's), one context that switches between them, one pass of collision, the
+  opacity a CSS style; the base in MapLibre under the chart was set aside (a whole texture sent at each full drawing, and the re-reading of a static canvas by
+  MapLibre is no public contract). During a gesture the light drawing is off while a chart is laid (it paints one canvas: the airspaces would cross the
+  chart); the copies carry the gesture, the chart is painted again at each image.
+- 100 % at first on the Map; the value set on a device is kept; Maintenance › Cartes keeps 55 % (a tool of calibration, untouched).
+- Clicks and hovers do not change: the chart is a picture, the base is what is taken. The edge, accepted: a chart badly calibrated makes a tap take another
+  object than the one seen; the name in the tooltip or the sheet says what was taken.
+- The edge of the chart: a text of the base astride its edge is covered by it as by a sheet (accepted for this lot, no reservation in the placer).
+- chart_overlay.js imports neither draw.js nor laid_split.js: Maintenance › Cartes imports its render (modules/data planches_map.js), and their graph would
+  have followed it into Données (I26 red: the frame's files of the Map missing from Données' meta.files). Its two calls into the drawing go through
+  `layHooks` (state.js), filled by draw.js (`draw`) and laid_split.js (`off`).

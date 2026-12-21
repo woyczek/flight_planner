@@ -50,6 +50,7 @@ export const meta = {
     'coverage.js?v=0', 'tips.js?v=0',
     'lv.js?v=0',
     'vfr.js?v=0', 'circuits.js?v=0', 'follow.js?v=0', 'flight_charts.js?v=0', 'ad_charts.js?v=0', 'chart_overlay.js?v=0',
+    'laid_split.js?v=0',
     'charts_link.js?v=0', // SOG-0961 : le lien vers une carte dans Maintenance › Cartes (chart_overlay.js, flight_charts.js, circuits.js)
     'live_move.js?v=0',
     'live_view.js?v=0', 'light.js?v=0',

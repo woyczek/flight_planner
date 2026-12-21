@@ -25,7 +25,8 @@ import {
   greatCircle,
   thinPx,
   tt,
-  vfrView
+  vfrView,
+  layHooks
 } from './state.js';
 import {
   TX
@@ -97,6 +98,15 @@ import {
   paintRunwayBands,
   runwayStrips
 } from './ground.js';
+import {
+  splitFor,
+  splitOff,
+  paintChart,
+  laidOn
+} from './laid_split.js'; // the chart laid between the base and the pilot (the user and the ergonomist, 21 Dec 2026)
+import {
+  layOpacity
+} from './chart_overlay.js';
 import {
   reserveBands,
   slideVectors
@@ -188,6 +198,7 @@ function tick(kind) {
 export const schedule = () => {
   if (S && sched.state === 'rest') tick('full');
 };
+layHooks.draw = schedule; // the laid chart asks its drawings through state.js (chart_overlay.js does not import this file: I26)
 /** Dessin demandé abandonné (démontage) : l'ordonnanceur revient au repos. */
 export function cancelDraw() {
   if (sched.raf) cancelAnimationFrame(sched.raf);
@@ -211,7 +222,9 @@ export function moving() {
   if (sched.state !== 'move') {
     sched.state = 'move';
     copyFrame();
-    sched.lightOn = !!S.lightSrc;
+    // a chart laid: the copies of the last full image carry the gesture (the base's, the pilot's) and the chart is painted again at each image — the light
+    // drawing paints one canvas, it would put the airspaces over the chart
+    sched.lightOn = !!S.lightSrc && !laidOn();
   }
   tick('move');
 }
@@ -221,6 +234,7 @@ function blank() {
     g = c.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, c.width, c.height);
+  splitOff();
   S.lightSrc = null;
   S.lightPaths = null;
   S.frame = null;
@@ -299,6 +313,14 @@ function follow() {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, c.width, c.height);
   g.drawImage(F.bmp, (a.x + (F.mx || 0)) * dpr, (a.y + (F.my || 0)) * dpr, (b.x - a.x) * dpr, (b.y - a.y) * dpr);
+  // a chart laid: the base's image follows the same way, the chart is painted at the view of now (laid_split.js)
+  if (F.bmpU && laidOn()) {
+    const u = S.under.getContext('2d');
+    u.setTransform(1, 0, 0, 1, 0, 0);
+    u.clearRect(0, 0, S.under.width, S.under.height);
+    u.drawImage(F.bmpU, (a.x + (F.mx || 0)) * dpr, (a.y + (F.my || 0)) * dpr, (b.x - a.x) * dpr, (b.y - a.y) * dpr);
+    paintChart(F.mx || 0, F.my || 0, dpr, layOpacity());
+  }
   performance.measure('maps:follow', 'maps:follow:start');
 }
 /** Note les deux coins géographiques de l'image qui vient d'être dessinée (le haut gauche et le bas droit de la carte) : deux
@@ -328,6 +350,16 @@ function copyFrame() {
   const g = bmp.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
   g.drawImage(c, 0, 0);
+  // a chart laid: the base's canvas copied too (follow)
+  if (!laidOn() || !S.under?.width) return void(F.bmpU = null);
+  const u = F.bmpU ||= document.createElement('canvas');
+  if (u.width !== c.width || u.height !== c.height) {
+    u.width = c.width;
+    u.height = c.height;
+  }
+  const h = u.getContext('2d');
+  h.clearRect(0, 0, u.width, u.height);
+  h.drawImage(S.under, 0, 0);
 }
 
 /** Le repère du lieu choisi dans la loupe : une goutte rouge à son bord blanc, la pointe sur le lieu. */
@@ -789,14 +821,20 @@ function draw() {
       toC,
       raw: toRaw,
       shown
-    } = view(W, H), raw = S.canvas.getContext('2d'), t = S.theme, ctx = MapsRender.themed(raw, t), mission = onMission(), L = layersNow(),
+    } = view(W, H), raw = S.canvas.getContext('2d'), t = S.theme,
+    // a chart laid: the base's canvas, the chart's, the pilot's, and the one context that paints the first and the last (laid_split.js)
+    sp = splitFor(mx, my, dpr),
+    ctx = MapsRender.themed(sp ? sp.sw : raw, t), mission = onMission(), L = layersNow(),
     // le canvas déborde de la vue (OVER de chaque côté) : le noyau dessine en coordonnées du canvas (toCs, CW × CH, wide) ; ce que
     // l'écran dessine lui-même (procédures, choix, pistes, TOC / TOD, vents, position) reste en coordonnées de la vue, le contexte
     // décalé (inView), comme les listes de toucher
     toCs = shiftTo(toC, mx, my),
     wide = widen(shown, mx / W, my / H),
-    inView = () => raw.setTransform(dpr, 0, 0, dpr, dpr * mx, dpr * my),
-    onCanvas = () => raw.setTransform(dpr, 0, 0, dpr, 0, 0),
+    raws = sp ? [raw, sp.base] : [raw],
+    inView = () => raws.forEach(r => r.setTransform(dpr, 0, 0, dpr, dpr * mx, dpr * my)),
+    onCanvas = () => raws.forEach(r => r.setTransform(dpr, 0, 0, dpr, 0, 0)),
+    // painted on both canvases, clipped by the frame of the chart (the base's inside, the pilot's outside); without a chart, as is
+    tee = fn => sp ? sp.tee(fn, sp.quad) : fn(),
     screen = fn => fn && ((c, pl) => {
       c.save();
       c.translate(mx, my);
@@ -808,6 +846,7 @@ function draw() {
     });
   onCanvas();
   raw.clearRect(0, 0, CW, CH);
+  sp?.to('base'); // the plain background, under the chart
   if ((S.plain || S.blank) && !window.MAPS_OUTLINES) loadOutlines(); // fond uni confirmé (pas de tuiles) : pas pendant leur chargement
   if (!S.map || S.blank) drawPlain(ctx, shiftTo(toRaw, mx, my), CW, CH, {
     sea: t.page,
@@ -818,6 +857,7 @@ function draw() {
   // la route que le chemin garde (une STAR raccordée sur un de ses points court-circuite les suivants)
   const route = mission ? S.route.points : keptRoute(S.route.points),
     altn = mission || L.altn ? S.route.altn : null;
+  sp?.to('over'); // the alternate of the flight: over the chart
   if (altn) drawAltn(ctx, toC, altn, false);
   // zoom réel, décalé par le curseur de Complexité, corrigé par la taille du cadre : le zoom effectif comparé aux seuils (§ 6.6)
   const pxDeg = W / Math.max(1e-6, shown.e - shown.w),
@@ -881,6 +921,7 @@ function draw() {
     ownContours; // la case « Courbes de niveau » seule décide (SOG-0300 : « sans effet ») ; d'origine cochée dans les vues à densité VFR
   // la case vient d'être cochée mais la vue est trop loin : l'écran le dit une fois (SOG-0300 : « la raison la plus probable est le seuil de zoom ») ; jamais de lui-même pour une case cochée d'origine
   // (il couvrait « Tout remettre » au pied de Couches sur un téléphone : D35)
+  sp?.to('base'); // the contours, the pelican sites, the band of the controllers: under the chart (the ergonomist, 21 Dec 2026)
   if (contoursWanted && S.contoursAsked && !mission && !zoomOn('contours')) noteOnce('contoursFar', tt(TX.contoursFar, {
     z: Math.round((S.profile?.elements?.zoom?.contours || [9])[0])
   }), 'warn');
@@ -945,9 +986,12 @@ function draw() {
     // entrée de data/) porte sa marque à côté d'elle, jusqu'à ce qu'elle soit recalculée
     routeMark: mission || pick || S.route?.flight?.route?.from !== 'engine' || S.route.flight.route.noRad !== true ? '' : tt(TX.rNoRad),
     overRoute: screen(pick ? (c, pl) => pick.paint(c, pl) : procs || gnd || cs ? (c, pl) => {
-      gnd?.paint(c, pl); // la couche sol (§ 10.40) sous les procédures
-      if (gnd && rwys.length) repaintRunwayNumbers(c,
-        rwys); // SOG-0388 : les numéros de piste au-dessus du sol (surlignage, attentes)
+      // the ground is the base's (under the chart), painted at the level of the route: inside the frame of a chart under it, outside as before
+      tee(() => {
+        gnd?.paint(c, pl); // la couche sol (§ 10.40) sous les procédures
+        if (gnd && rwys.length) repaintRunwayNumbers(c,
+          rwys); // SOG-0388 : les numéros de piste au-dessus du sol (surlignage, attentes)
+      });
       if (procs) drawProcs(c, procs);
       cs?.paint(c);
     } : null),
@@ -968,7 +1012,13 @@ function draw() {
           y1: r.y1 - my
         }));
       slideVectors(c, rwys, marks, A?.axisSteps ? A.axisSteps(0) : [0]);
-      drawRunways(c, rwys, pl);
+      // a chart laid: the vector and number of the flight's runway are the flight's, over the chart (the ergonomist, 21 Dec 2026), the others the base's
+      if (sp) {
+        drawRunways(c, rwys.filter(w => !w.flight), pl);
+        sp.to('over');
+        drawRunways(c, rwys.filter(w => w.flight), pl);
+        sp.to('base');
+      } else drawRunways(c, rwys, pl);
     }) : null,
     // l'étiquette « VFR, à vérifier » d'un terrain, demandée à la passe de collision (jamais sur le nom du terrain)
     adTags: mission || pick ? null : screen((c, pl) => vfrTags(c, toC, pl)),
@@ -1001,7 +1051,12 @@ function draw() {
       zones: S.mission.zones,
       flat: true // zones en aplat léger (SOG-0137)
     } : null,
-    magVarAt: magAtView // SOG-0928 : la rose des balises VOR tournée de la déclinaison du cadre
+    magVarAt: magAtView, // SOG-0928 : la rose des balises VOR tournée de la déclinaison du cadre
+    split: sp && {
+      to: sp.to,
+      tee,
+      all: sp.all
+    }
   }) || {};
   covFlush(); // les terrains demandés pendant ce dessin partent ensemble ; redessin une fois à l'arrivée du lot
   // ce que le dessin léger d'un geste reprendra (pas sur une carte de mission ni pendant le choix sur la carte) ; la route est le
@@ -1032,9 +1087,12 @@ function draw() {
   S.rwClear = numberBoxes(rwys);
   // l'ergonome, 18 déc. 2026 (K2007_real, K2011) : un tour de piste finit toujours près d'un seuil — les numéros de piste repeints au-dessus des tracés VFR, à la place
   // où la passe les a écrits (SOG-0388, le même peintre que pour la couche sol)
-  if (!mission && !pick && rwys.length) screen(c => repaintRunwayNumbers(c, rwys))(ctx);
+  if (!mission && !pick && rwys.length) {
+    tee(() => screen(c => repaintRunwayNumbers(c, sp ? rwys.filter(w => !w.flight) : rwys))(ctx));
+    if (sp) screen(c => repaintRunwayNumbers(c, rwys.filter(w => w.flight)))(ctx); // the flight's: over the chart
+  }
   // l'ergonome, 20 déc. 2026 (« la cote doit se lire ») : les étiquettes des tracés VFR, aux places que la passe leur a données, par-dessus tous les traits
-  if (!mission && !pick) paintTraceLabels(ctx);
+  if (!mission && !pick) tee(() => paintTraceLabels(ctx));
   // une vue de plus de WORLD_NM : pas de barbules (SOG-0156), et le dit dans les notes (écrit seulement quand cela change)
   const world = !mission && widthNm(shown) > WORLD_NM;
   if (world !== !!S.worldView) {
@@ -1082,6 +1140,7 @@ function draw() {
   S.toC = toC;
   S.liveMove?.();
   if (S.edit.on) got('edit')?.drawEdit(ctx, toC);
+  if (sp) paintChart(mx, my, dpr, layOpacity()); // the chart at the view of this drawing
   if (S.data && !S.drawn) {
     S.drawn = true;
     performance.mark('maps:first-draw'); // premier dessin avec les données (mesures : DECISIONS.md)

@@ -1511,6 +1511,9 @@
     legs = null,
     // overRoute(ctx) : l'écran peint ses tracés au niveau de la route (procédures choisies), avant ces cartouches
     overRoute = null,
+    // split: a chart laid on the Map (draw.js, laid_split.js) — { to(mode), tee(fn), all(fn) }: each layer painted on the canvas of its class, the base's
+    // under the chart, the pilot's over it; null: the one canvas, as before
+    split = null,
     // top(ctx) : ce que l'écran peint en dernier, par-dessus tout (les noms et contraintes des procédures : jamais couverts)
     top = null,
     // adName(rec) : le libellé d'un terrain de près, son code et son nom (« LFPO Paris-Orly », adTitle de frame/lib/adnames.js, la règle
@@ -1622,6 +1625,12 @@
         free: r => pl.free(r),
         take: r => pl.take(r)
       };
+    /** With a chart laid on the Map (split), the layers of the pilot (the flight, its procedures, the mission: over the chart) and those of the base painted
+     *  after the route (on both canvases, clipped by the frame of the chart); every other layer is the base's (under the chart). */
+    const PILOT = new Set(['gc', 'directsLost', 'route', 'directsDct', 'screenTraces', 'airwayOver', 'screenTop', 'missionZones',
+        'missionPoints'
+      ]),
+      LATE_BASE = new Set(['signs', 'texts']);
     return A().pass(ctx, (c, pl, first) => {
       if (first && keepOut) keepOut(pl); // au tour muet : les réservations sont recensées là, placées avant tout
       return layered(c, offRoute(inView(pl)), first);
@@ -1868,8 +1877,20 @@
       else layers.splice(layers.findIndex(l => l.id === 'screenTraces') + 1, 0, ...layers.splice(layers.findIndex(l => l.id === 'texts'),
         1));
       for (const l of layers) l.reserve?.();
-      for (const l of layers)
-        if (!(first && l.bare)) l.paint?.(ctx);
+      for (const l of layers) {
+        if (first && l.bare) continue;
+        // a chart laid (the ergonomist, 21 Dec 2026): what a chart draws itself or replaces under it, what it cannot say (the flight, the mission) over it; the
+        // signs and texts of the base painted after the route on both canvases, the base's inside the chart, the pilot's outside — outside the frame of the
+        // chart the order is the one of before; the veil of the choice dims both. The muted turn paints nothing: no switch there
+        if (first || !split || !l.paint) l.paint?.(ctx);
+        else if (LATE_BASE.has(l.id)) split.tee(() => l.paint(ctx));
+        else if (l.id === 'dim') split.all(() => l.paint(ctx));
+        else {
+          split.to(PILOT.has(l.id) ? 'over' : 'base');
+          l.paint(ctx);
+        }
+      }
+      if (!first && split) split.to('over'); // what the screen paints after the pass is the pilot's (draw.js)
       // cadres posés, pour les infobulles et les libellés ajoutés par l'écran (TOC, TOD) : cartouches des voies, libellés
       // d'espaces, libellés de la route
       return {

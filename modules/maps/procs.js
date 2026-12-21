@@ -1002,6 +1002,7 @@ export function runwayArrows(toC, zoom) {
       a.icao = String(icao || '').toUpperCase(); // le terrain : la vue VFR retire le vecteur d'une piste dont la main est connue (draw.js)
       a.side = side;
       a.lw = on ? 3.5 : 2;
+      a.flight = on; // the flight's runway: over a chart laid on the Map (draw.js, laid_split.js)
       out.push(a);
     }
   }
