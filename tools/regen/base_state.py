@@ -473,7 +473,7 @@ def check_update(a):
     if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch', 'ead'} or not isinstance(a.get('fetch', True), bool) or not isinstance(a.get('ead', True), bool) or 'zones' not in a:
         return None
     c = check_status({k: a[k] for k in ('zones', 'personal') if k in a})
-    return None if c is None else {**c, 'fetch': a.get('fetch', True), 'ead': a.get('ead', True)}
+    return None if c is None else {**c, 'fetch': a.get('fetch', True), **({} if a.get('ead', True) else {'ead': False})}      # `ead` n'est gardé que s'il est FAUX : l'absence vaut vrai (la forme d'avant le lot, que les cas des appelants lisent)
 
 
 def update(job, args, ctx):
