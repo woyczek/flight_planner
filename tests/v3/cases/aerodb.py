@@ -35783,7 +35783,7 @@ def k2291(c):
       out.stopBack = [txt(x.box) === before, x.box.querySelectorAll('[data-update]').length, seen.length];
       // a base with no cycle to tell (no country is asked of the station): the sentence stops at « à jour. », no number is invented
       let s3; x = await paint({ fr: old, coverage: ['fr'], items: [auto()], onJob: async () => { s3.files['cache/data/coverage.json'] = { zones: [] }; return { state: 'done', result: { ok: true } }; } });
-      s3 = x.s; x.box.querySelector('[data-update]').click(); await wait(80); out.noCycle = txt(x.box);
+      s3 = x.s; x.box.querySelector('[data-update]').click(); await wait(80); out.noCycle = x.box.querySelector('[data-state]').textContent;
       return out;
     }""")
     c.eq(r['homeBtn'], ['f-btn primary'], 'the update button makes the base advance: full', what='home button')
@@ -36171,3 +36171,72 @@ def k2298(c):
     c.eq((r['unknown'], r['badChars'], r['current']), (True, True, True), 'a zone the suite does not know, a text that is not a zone, a zone already at the cycle in force: nothing to offer (null)', what='nothing')
     c.eq((r['stale']['state'], r['stale']['ids'], r['stale']['canUpdate']), ('stale', ['fr'], True), 'a zone published at an older cycle: the block says stale and offers the update in place', what='stale')
     c.ok(all(x and x['state'] == 'absent' and x['canUpdate'] is False and 'lanceur' in x['text'] for x in r['noLauncher']), r['noLauncher'], 'no launcher, or a paired device: the sentence says where it is done (a computer with the launcher), no button', what='no launcher')
+
+
+@case('K2299', "the block of the sources taken BY HAND (paint of AeroDB.baseAbsent; the user, 21 Dec 2026: « pas « prendre le fichier téléchargé » mais proposer le lien de téléchargement, puis prendre »; the ergonomist's order): a source that does not download by itself shows, "
+      "ALWAYS, the link to the publisher's page BEFORE the « Prendre le fichier téléchargé » button (the page of the CATALOGUE for the cycle in force, never the launcher's home link; only https), the file it expects by name, and what that file brings (the catalogue's words), "
+      "whether the source is late, waiting in Downloads, or never taken (a state `missing`, new: « se prend à la main »); once the base is built the block says what is STILL to take by hand (« Il reste à prendre à la main : » the hand sources "
+      "left, then the RAD of EUROCONTROL when no workbook is loaded: its page and its file, no button), and says nothing more when nothing is left; the new sentences are in four languages",
+      'K', tags=('aerodb',), phone=True,
+      rule="User, 21 Dec 2026 (via the relay): « pas « prendre le fichier téléchargé » mais proposer le lien de téléchargement, puis prendre » ; « les airways et rad ne sont pas chargées, si ? » ; the relay: « montre TOUJOURS le lien de la page de l'éditeur (steps.page.url du catalogue) avant le bouton « prendre », nomme le fichier attendu, et dis ce qui manque encore une fois les espaces faits : les voies de France et le RAD »")
+def k2299(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms)), norm = s => s.replace(/[ \\t\\r\\n]+/g, ' ').trim();
+      const paint = async (o, before) => { const s = scene(o); if (before) before(s); await s.db.baseAbsent(); const a = await s.db.baseAbsent({ home: '' }), box = document.createElement('div'); document.body.append(box);
+        window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); return { s, a, box }; };
+      const order = box => { const l = box.querySelector('[data-hand-link]'), b = box.querySelector('[data-pickup]'); return !!l && !!b && !!(l.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); };
+      const shape = (box, id) => { const d = box.querySelector(`[data-hand-block="${id}"]`); return d && { text: norm(d.querySelector('[data-hand]').textContent), kind: d.querySelector('[data-hand]').dataset.hand, link: (d.querySelector('[data-hand-link]') || {}).href || null,
+        linkCls: (d.querySelector('[data-hand-link]') || {}).className || null, rel: (d.querySelector('[data-hand-link]') || {}).rel || null, file: (d.querySelector('[data-hand-file]') || {}).textContent || null, gives: (d.querySelector('[data-hand-gives]') || {}).textContent || null,
+        buttons: d.querySelectorAll('button').length, order: order(d) }; };
+      const out = { inForce, page: AeroCatalogue.stepsOf('sia', inForce).page.url };
+      // the three states of a hand source: late, waiting, never taken
+      for (const st of ['late', 'waiting', 'missing']) { const x = await paint({ fr: old, items: [hand(st, old)] }); out[st] = shape(x.box, 'sia'); out[st + 'Extras'] = x.a.extras.map(e => e.state + ':' + e.id); }
+      let x = await paint({ fr: old, items: [hand('missing', old)] }); x.box.querySelector('[data-pickup]').click(); await wait(30); out.pickJob = x.s.jobs.filter(j => j.verb === 'pickup').map(j => JSON.stringify(j.args));
+      // a link that is not https, or that the catalogue does not know: no anchor at all (the launcher's own link is only a fallback, and only https)
+      const bad = (id, link) => ({ id, label: ['Zz', 'Zz', 'Zz', 'Zz'], regime: 'hand', zones: ['fr'], steps: { download: { state: 'late', cycle: old } }, hand: { expected: ['ZZ_*.zip'], link } });
+      out.unsafe = (await paint({ fr: old, items: [bad('zzz', 'javascript:alert(1)')] })).box.querySelectorAll('a').length;
+      out.http = (await paint({ fr: old, items: [bad('zzz', 'http://example.invalid/')] })).box.querySelectorAll('a').length;
+      out.fallback = (await paint({ fr: old, items: [bad('zzz', 'https://example.invalid/page')] })).box.querySelector('a').getAttribute('href');
+      // once the base is built: what is STILL to take by hand
+      const built = async (o, before) => { let s2; const y = await paint({ ...o, onJob: async b => { if (b.verb === 'update') Object.assign(s2.files, zone('fr', inForce), { 'sia/base/index.json': index([['fr', inForce, 'LF']]) }); return { state: 'done', result: { ok: true } }; } }, s => { s2 = s; before && before(s); });
+        y.box.querySelector('[data-update]').click(); await wait(120); return y; };
+      const rest = box => ({ head: (box.querySelector('[data-rest]') || {}).textContent || null, blocks: [...box.querySelectorAll('[data-hand-block]')].map(d => d.dataset.handBlock), more: (box.querySelector('[data-rest-more]') || {}).textContent || null,
+        sia: shape(box, 'sia'), rad: shape(box, 'eurocontrol_rad'), done: (box.querySelector('[data-state="done"]') || {}).textContent || null, update: box.querySelectorAll('[data-update]').length });
+      out.restBoth = rest((await built({ fr: old, items: [auto(), hand('missing', old)] })).box);
+      const route = s => { s.files['route/index.json'] = { rad: ['2026-12-17'], fra: ['2026-12-17'], at: '2026-12-17T00:00:00Z' }; };
+      out.restSia = rest((await built({ fr: old, items: [auto(), hand('missing', old)] }, route)).box);
+      out.restRad = rest((await built({ fr: old, items: [auto()] })).box);
+      out.restNone = rest((await built({ fr: old, items: [auto()] }, route)).box);
+      const many = Array.from({ length: 6 }, (_, i) => ({ ...hand('missing', old), id: 'zz' + i, label: ['Z' + i, 'Z' + i, 'Z' + i, 'Z' + i] }));
+      out.restMany = rest((await built({ fr: old, items: [auto(), ...many] }, route)).box);
+      const W = window.AeroDBBaseAbsent.W, four = a => Array.isArray(a) && a.length === 4 && a.every(t => typeof t === 'string' && t.length > 3);
+      out.words = [four(W.handNew(['A', 'A', 'A', 'A'], 'f.zip')), four(W.file('f.zip')), four(W.rest), four(W.restMore(1)), four(W.restMore(3)), four(W.radNone)];
+      out.distinct = new Set(W.handNew(['A', 'A', 'A', 'A'], 'f.zip')).size;
+      return out;
+    }""")
+    page = r['page']
+    c.ok(page.startswith('https://www.sia.aviation-civile.gouv.fr/') and page != 'https://www.sia.aviation-civile.gouv.fr/', page, 'the catalogue gives the product page of the cycle in force (a page, not the home)')
+    for st in ('late', 'waiting', 'missing'):
+        s = r[st]
+        c.eq((s['link'], s['linkCls'], s['rel'], s['buttons'], s['order']), (page, 'f-btn', 'noopener noreferrer', 1, True), f'{st}: the link of the CATALOGUE (never the launcher home link), in outline, opened apart, BEFORE the one « prendre » button', what=f'{st} link')
+        c.ok(s['gives'] and 'voies' in s['gives'], s['gives'], f'{st}: what the file brings is said in the catalogue\'s words (the airways are named)')
+    c.ok('XML_SIA_….xml' in r['late']['text'] and r['late']['kind'] == 'old', r['late'], 'late: the sentence names the file expected')
+    c.eq((r['waiting']['kind'], r['waiting']['file']), ('waiting', 'Fichier attendu\u202f: XML_SIA_….xml'), 'waiting: the sentence of the waiting file, then the file expected on its own line', what='waiting file')
+    c.ok(r['missing']['kind'] == 'new' and 'se prend à la main' in r['missing']['text'] and 'XML_SIA_….xml' in r['missing']['text'], r['missing'], 'never taken: « se prend à la main », the file named, the link and the button follow')
+    c.eq(r['missingExtras'], ['missing:sia'], 'a hand source never taken is an extra of the block (state `missing`)', what='missing extras')
+    c.eq(r['pickJob'], ['{"zones":["fr"],"dry":false,"build":true}'], 'the button after the link is the launcher\'s `base/pickup` for the zones named', what='pickup')
+    c.eq((r['unsafe'], r['http']), (0, 0), 'a link that is not https is never drawn (javascript:, http:)', what='unsafe link')
+    c.eq(r['fallback'], 'https://example.invalid/page', 'a source the catalogue does not know keeps the launcher\'s own https link', what='fallback link')
+    both = r['restBoth']
+    c.ok(both['done'].startswith('Base aéronautique à jour') and both['head'] == 'Il reste à prendre à la main\u202f:', both, 'the base built: the sentence of the cycle, then « Il reste à prendre à la main : »')
+    c.eq(both['blocks'], ['sia', 'eurocontrol_rad'], 'what is still to take: the hand sources first, then the RAD', what='rest order')
+    c.eq((both['sia']['link'], both['sia']['buttons'], both['sia']['order']), (page, 1, True), 'the SIA file after the build: its link, then « prendre »', what='rest sia')
+    rad = both['rad']
+    c.eq((rad['kind'], rad['link'], rad['file'], rad['buttons']), ('rad', 'https://www.nm.eurocontrol.int/RAD/', 'Fichier attendu\u202f: RAD_<cycle>_v….xlsx', 0), 'the RAD: its page and its file, NO button (this block does not take it)', what='rest rad')
+    c.ok(rad['text'] == "Le RAD d'EUROCONTROL n'est pas chargé." and rad['gives'] and 'RAD' in rad['gives'], rad, 'the RAD sentence names it, and says what it brings')
+    c.eq((r['restSia']['blocks'], r['restRad']['blocks'], r['restNone']['blocks']), (['sia'], ['eurocontrol_rad'], []), 'a loaded RAD is not listed again; no hand source left: only the RAD; nothing left: nothing', what='rest sets')
+    c.eq((r['restNone']['head'], r['restNone']['done'].startswith('Base aéronautique à jour'), r['restNone']['update']), (None, True, 0), 'nothing left to take: only the sentence of the base up to date', what='rest none')
+    c.eq((len(r['restMany']['blocks']), r['restMany']['more']), (4, '… et 2 autres sources à la main.'), 'six hand sources left: four are shown, the rest counted', what='rest more')
+    c.eq(r['words'], [True] * 6, 'the new sentences exist in the four languages', what='four languages')
+    c.eq(r['distinct'], 4, 'the four languages are four different sentences', what='distinct')

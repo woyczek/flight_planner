@@ -107,6 +107,22 @@
     ],
     waiting: l => [`Un fichier plus récent de ${lab(l, 0)} attend dans vos Téléchargements.`, `A newer file of ${lab(l, 1)} is waiting in your Downloads.`,
       `Eine neuere Datei von ${lab(l, 2)} wartet in Ihren Downloads.`, `Un archivo más reciente de ${lab(l, 3)} espera en sus Descargas.`
+    ],
+    // une source qui ne se télécharge pas seule et dont rien n'est pris (21 déc. 2026, l'utilisateur : « proposer le lien de téléchargement, puis prendre »)
+    handNew: (l, f) => [`${lab(l, 0)} se prend à la main${NB}: téléchargez son fichier ${f} sur la page de l'éditeur.`, `${lab(l, 1)} is taken by hand: download its file ${f} from the publisher's page.`,
+      `${lab(l, 2)} wird von Hand übernommen: Laden Sie seine Datei ${f} auf der Seite des Herausgebers herunter.`,
+      `${lab(l, 3)} se toma a mano: descargue su archivo ${f} en la página del editor.`
+    ],
+    file: f => [`Fichier attendu${NB}: ${f}`, `Expected file: ${f}`, `Erwartete Datei: ${f}`, `Archivo esperado: ${f}`],
+    // ce qui reste une fois la base faite (les voies de France, le RAD) : dit à la fin de la mise à jour
+    rest: ['Il reste à prendre à la main' + NB + ':', 'Still to take by hand:', 'Noch von Hand zu übernehmen:',
+      'Queda por tomar a mano:'
+    ],
+    restMore: n => [`… et ${n} autre${n > 1 ? 's' : ''} source${n > 1 ? 's' : ''} à la main.`, `… and ${n} more source${n > 1 ? 's' : ''} by hand.`, `… und ${n} weitere Quelle${n > 1 ? 'n' : ''} von Hand.`,
+      `… y ${n} fuente${n > 1 ? 's' : ''} más a mano.`
+    ],
+    radNone: ['Le RAD d\'EUROCONTROL n\'est pas chargé.', 'The EUROCONTROL RAD is not loaded.',
+      'Das RAD von EUROCONTROL ist nicht geladen.', 'El RAD de EUROCONTROL no está cargado.'
     ]
   };
   const lab = (l, i) => Array.isArray(l) ? l[i] || l[0] || '' : String(l ||
@@ -150,15 +166,7 @@
       // une prise automatique qui reste à faire : le bouton ; si seules des sources à la main sont dépassées, le bouton n'a rien à prendre
       autoTake = cyc?.state === 'done' ? mine.some(i => i.regime === 'auto' && ['late', 'missing'].includes(i.steps?.download
         ?.state)) || !mine.length : true,
-      extras = mine.filter(i => i.regime === 'hand').map(i => ({
-        id: i.id,
-        label: i.label,
-        state: i.steps?.download?.state,
-        cycle: i.steps?.download?.cycle || '',
-        file: String((i.hand?.expected || [])[0] || '').replace(/\*/g,
-          '…'), // le motif du lanceur (XML_SIA_*.xml) se lit « XML_SIA_….xml » : les points de suspension, jamais l'étoile
-        link: i.hand?.link || ''
-      })).filter(x => x.state === 'late' || x.state === 'waiting');
+      extras = await handOf(api, mine);
     let sites = null;
     if (canUpdate && autoTake) {
       const res = await launcher.job('regen/job', {
@@ -184,6 +192,68 @@
       extras,
       names: ids.map(z => api.zoneNames(z)),
       here
+    };
+  }
+
+  /** L'adresse d'une page d'éditeur : https seulement (celle du catalogue, ou celle que le lanceur donne) ; '' sinon. */
+  const httpsOf = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]{1,400}$/.test(u) ? u : '';
+  const four = g => Array.isArray(g) && g.length === 4 && g.every(s => typeof s === 'string') ? g : null;
+  /** Les sources à la main qui restent à prendre (base/cycle : état late, waiting ou missing) : ce que le lanceur dit (le fichier qu'il accepte, l'état) ET ce que le CATALOGUE dit de la page de l'éditeur
+   *  pour le cycle en vigueur (le lien, ce que le fichier apporte) : jamais écrits ici (21 déc. 2026, l'utilisateur : « proposer le lien de téléchargement, puis prendre »). */
+  async function handOf(api, items) {
+    const cat = await Promise.resolve(api.sources?.()).catch(() => null),
+      inForce = window.AeroDB?.airacCycles?.(1)?.[0];
+    return items.filter(i => i.regime === 'hand' && ['late', 'waiting', 'missing'].includes(i.steps?.download?.state)).map(i => {
+      let st = null;
+      try {
+        st = cat?.stepsOf?.(i.id, inForce) || null;
+      } catch {
+        st = null;
+      }
+      const f = st?.files?.[0];
+      return {
+        id: i.id,
+        label: i.label,
+        state: i.steps.download.state,
+        cycle: i.steps.download.cycle || '',
+        // le motif du lanceur (export_xml_bd_SIA_*.zip) se lit « export_xml_bd_SIA_….zip » : les points de suspension, jamais l'étoile ; à défaut, le nom que dit le catalogue
+        file: String((i.hand?.expected || [])[0] || '').replace(/\*/g, '…') || (typeof f?.file === 'string' ? f.file : ''),
+        link: httpsOf(st?.page?.url) || httpsOf(i.hand?.link),
+        gives: four(f?.gives)
+      };
+    });
+  }
+  /** Ce qui reste à prendre à la main une fois la base faite pour `a.ids` : les sources à la main (handOf) et, sur un poste avec son lanceur, le RAD d'EUROCONTROL quand aucun classeur n'est chargé
+   *  (`publication().route.rad` vide ; il ne se prend pas par ce bloc : sa page et son fichier seulement). → { extras, rad: { label, link, file, gives } | null }. */
+  async function remaining(api, launcher, a) {
+    const cyc = launcher?.job ? await launcher.job('regen/job', {
+        set: 'base',
+        verb: 'cycle',
+        args: {}
+      }, {
+        onProgress: () => {}
+      }).catch(() => null) : null,
+      zones = new Set(a.ids || []),
+      items = (cyc?.state === 'done' && Array.isArray(cyc.result?.items) ? cyc.result.items : []).filter(i => (i.zones || []).some(z =>
+        zones.has(z))),
+      pub = a.here ? await api.publication().catch(() => null) : null,
+      cat = a.here && pub && !pub.route?.rad?.length ? await Promise.resolve(api.sources?.()).catch(() => null) : null;
+    let rad = null;
+    try {
+      const src = cat?.byId?.('eurocontrol_rad'),
+        st = cat?.stepsOf?.('eurocontrol_rad', window.AeroDB?.airacCycles?.(1)?.[0]),
+        f = st?.files?.[0];
+      if (src && f) rad = {
+        link: httpsOf(st.page?.url),
+        file: typeof f.file === 'string' ? f.file : '',
+        gives: four(f.gives)
+      };
+    } catch {
+      rad = null;
+    }
+    return {
+      extras: await handOf(api, items),
+      rad
     };
   }
 
@@ -306,9 +376,19 @@
       // PLEIN : ce qui fait avancer la base ; CONTOUR (`f-btn` seul) : ce qui sort de l'appli ou arrête
       full = (attr, label) => `<p><button type="button" class="f-btn primary" ${attr}>${esc(tt(label))}</button></p>`,
       outline = (attr, label) => `<p><button type="button" class="f-btn" ${attr}>${esc(tt(label))}</button></p>`,
-      extra = x => x.state === 'waiting' ? `<p data-hand="waiting">${esc(tt(W.waiting(x.label)))}</p>${full(`data-pickup="${esc(x.id)}"`, W.pickup)}` :
-      `<p data-hand="old">${esc(tt(W.handOld(x.label, short(x.cycle || a.inForce), x.file || '…')))}</p>` +
-      (x.link ? `<p><a class="f-btn" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.handPage))}</a></p>` : ''),
+      // le lien de la page de l'éditeur TOUJOURS avant le bouton « prendre » ; le fichier attendu est dit (dans la phrase, ou sur sa ligne quand la phrase ne le nomme pas)
+      link = x => x.link ? `<p><a class="f-btn" data-hand-link href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.handPage))}</a></p>` : '',
+      gives = x => x.gives ? `<p class="f-muted" data-hand-gives>${esc(tt(x.gives))}</p>` : '',
+      extra = x => `<div data-hand-block="${esc(x.id)}">` + (x.state === 'waiting' ? `<p data-hand="waiting">${esc(tt(W.waiting(x.label)))}</p>${gives(x)}${link(x)}${x.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(x.file)))}</p>` : ''}` :
+        x.state === 'missing' ? `<p data-hand="new">${esc(tt(W.handNew(x.label, x.file || '…')))}</p>${gives(x)}${link(x)}` :
+        `<p data-hand="old">${esc(tt(W.handOld(x.label, short(x.cycle || a.inForce), x.file || '…')))}</p>${gives(x)}${link(x)}`) + full(`data-pickup="${esc(x.id)}"`, W.pickup) + '</div>',
+      // une fois la base faite : ce qui reste à prendre à la main, les sources à la main (4 au plus) puis le RAD (sa page et son fichier : aucun bouton, ce bloc ne le prend pas)
+      restHtml = r => {
+        const shown = r.extras.slice(0, 4),
+          more = r.extras.length - shown.length;
+        return !shown.length && !r.rad ? '' : `<p data-rest>${esc(tt(W.rest))}</p>` + shown.map(extra).join('') + (more > 0 ? `<p class="f-muted" data-rest-more>${esc(tt(W.restMore(more)))}</p>` : '') +
+          (r.rad ? `<div data-hand-block="eurocontrol_rad"><p data-hand="rad">${esc(tt(W.radNone))}</p>${gives(r.rad)}${link(r.rad)}${r.rad.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(r.rad.file)))}</p>` : ''}</div>` : '');
+      },
       draw = html => {
         box.innerHTML = html;
       },
@@ -364,7 +444,10 @@
         home: ''
       })).catch(() => null);
       announce(again ? again.state : 'ok');
-      if (!again) return draw(`<p data-state="done">${esc(tt(W.done(await builtCycle(api))))}</p>`);
+      if (!again) return draw(`<p data-state="done">${esc(tt(W.done(await builtCycle(api))))}</p>` + restHtml(await remaining(api, launcher, a).catch(() => ({
+        extras: [],
+        rad: null
+      }))));
       if (again.state !== 'stale') return failed(end);
       a = again;
       idle();
