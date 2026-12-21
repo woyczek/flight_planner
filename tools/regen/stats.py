@@ -29,6 +29,10 @@ MAX_BYTES = 64 * 1024 * 1024      # comme modules/stats/phases.js (le texte, apr
 MAX_FILES = 500
 NAME = re.compile(r'^FuelPhaseMonitor[A-Za-z0-9_.-]{0,100}\.csv(\.gz)?$')
 SETTING = ('local', 'xp_output.json')
+# SOG-0052 / décision de l'ergonome du 21 déc. 2026 : le script FlyWithLua que la suite livre (simulators/xplane/flywithlua/), posé chez le pilote par le verbe `stats/monitor`. Son empreinte est
+# ÉPINGLÉE ICI, en code : le fichier de provenance (FuelPhaseMonitor.provenance.json) doit lui être égal ; une retouche du script change cette constante dans le même commit (K2352).
+FPM = {'name': 'FuelPhaseMonitor.lua', 'version': '0.4.0', 'bytes': 23050, 'sha256': '86d8da5910f637800e0f8c21af099d4155b69136c8c17e29d917eb10c7ef9607'}
+FPM_DIR = ('simulators', 'xplane', 'flywithlua')
 MAX_LANDINGS = 200
 LANDING_NAME = re.compile(r'^(?!\.)(?!FuelPhaseMonitor)[A-Za-z0-9_. -]{1,116}\.csv$')      # SOG-0894 : un nom seul ; « .. » refusé à part (voir _landing_name)
 LANDINGS_SETTING = ('local', 'landings_folder.json')

@@ -6814,6 +6814,77 @@ console.log(JSON.stringify(out));
     c.ok("src: src.id" in base and 'zoneOf: x => ZONE_OF.get(x)' in base and 'airways: airwayLog.airways' in base and 'r.airways?.conflicts' in base and base.count('AS.merge(') == 1, '', 'the build gives the source, the zone and a log to the merge, and the Journal says the differences')
 
 
+@case('K2352', 'The consumption recorder (Fuel Phase Monitor, FlyWithLua) that the suite ships is the PINNED file: its SHA-256 is a constant of tools/regen/stats.py (FPM), equal to the provenance file and to the bytes; the ergonomist\'s SHA-1 too; the columns that modules/stats/phases.js reads are all in the header the script writes; git keeps it byte for byte (-text); the archive lists it, does not forbid it, does not stamp it and carries the same bytes; the three texts that come from the aircraft are bounded, read as text and shown escaped',
+      'K', static=True, tags=('launcher', 'delivery', 'security'),
+      rule='the ergonomist (21 Dec 2026, through the relay): the script goes out as 0.4.0 byte for byte, the fingerprint does not move; Sécurisation (a), (h): the SHA-256 pinned IN CODE, equal to the provenance, the bytes read in the simulated archive; modules/stats reads aircraft_icao, aircraft_file and registration as text')
+def k2352(c):
+    import hashlib
+    import subprocess
+    stats = _verbs('stats')
+    base = ROOT.joinpath(*stats.FPM_DIR)
+    lua, prov = base / stats.FPM['name'], base / 'FuelPhaseMonitor.provenance.json'
+    data = lua.read_bytes()
+    meta = json.loads(prov.read_text(encoding='utf-8'))
+    c.eq([hashlib.sha256(data).hexdigest(), len(data), meta['sha256'], meta['bytes'], meta['version'], meta['file']],
+         [stats.FPM['sha256'], stats.FPM['bytes'], stats.FPM['sha256'], stats.FPM['bytes'], stats.FPM['version'], stats.FPM['name']], 'the bytes, the provenance file and the constant of the code say the same SHA-256, size, version and name', what='pinned')
+    c.eq([hashlib.sha1(data).hexdigest(), meta['sha1']], ['a0519cf42e4dd4f436b82fbc1af7e9138159abd3'] * 2, 'the SHA-1 the ergonomist gave for the 0.4.0 file (it moves only with a new version, together with the constant)', what='sha1')
+    c.ok(b'\r' not in data and re.search(rb'(?m)^local VERSION = "' + stats.FPM['version'].encode() + rb'"$', data) is not None, 'the file is LF only and declares the version of the constant', 'version')
+
+    def header(text):
+        """The columns the script writes, rebuilt from its own tables (METRIC_COLUMNS, ENGINE_COLUMNS and the literal lists), with no Lua run."""
+        lit = lambda body: re.findall(r'"([a-z0-9_]+)"', body)  # noqa: E731
+        first = lit(re.search(r'(?m)^local header = \{(.*)\}$', text).group(1))
+        metrics = re.findall(r'\{"[a-z0-9]+", "([a-z0-9_]+)", \d(, true)?\}', text.split('local METRIC_COLUMNS = {', 1)[1].split('local ENGINE_COLUMNS', 1)[0])
+        engines = re.findall(r'\{"[a-z0-9]+", "([a-z0-9_]+)", \d\}', text.split('local ENGINE_COLUMNS = {', 1)[1].split('local header', 1)[0])
+        cols = list(first)
+        for name, more in metrics:
+            cols += ['mean_' + name] + ([f'{k}_{name}' for k in ('min', 'max', 'sd')] if more else [])
+        tail = re.search(r'for _, name in ipairs\(\{([^}]*)\}\) do header', text).group(1)
+        return cols + lit(tail) + engines + ['quality_flags', 'end_reason']
+    need = ['schema_version', 'flight_id', 'phase', 'start_utc', 'end_utc', 'duration_sec', 'fuel_kg', 'fuel_coverage_pct', 'engine_count', 'aircraft_icao', 'aircraft_file', 'registration', 'quality_flags',
+            'mean_fuel_flow_kg_h', 'mean_ias_kt', 'mean_pressure_altitude_ft', 'mean_vertical_speed_fpm', 'mean_engine_rpm', 'engine_fuel_flow_kg_h']
+    reads = (ROOT / 'modules' / 'stats' / 'phases.js').read_text(encoding='utf-8')
+    c.eq([x for x in need if x not in reads], [], 'every column of the closed list below is really read by modules/stats/phases.js (the list stays honest)', what='list is read')
+    cols = header(data.decode('utf-8'))
+    c.eq([[x for x in need if x not in cols], len(cols) == len(set(cols)), len(cols) > 60], [[], True, True], 'every column phases.js reads is in the header the script writes (rebuilt from its tables); none is written twice', what='columns')
+    c.ok([x for x in need if x not in header(data.decode('utf-8').replace('"fuel_kg", ', ''))] == ['fuel_kg'], '', 'the check is not blind: a copy without « fuel_kg » is caught')
+    attr = (ROOT / '.gitattributes').read_text(encoding='utf-8').replace('\r\n', '\n').split('\n')
+    c.ok('simulators/xplane/flywithlua/*.lua -text' in attr, '', 'git keeps the script byte for byte (-text: no end-of-line conversion on any workstation)')
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import publish_dist as P
+    import version_stamps
+    rels = [f'{"/".join(stats.FPM_DIR)}/{stats.FPM["name"]}', f'{"/".join(stats.FPM_DIR)}/FuelPhaseMonitor.provenance.json']
+    named = P.named_tools()
+    c.eq([[P.listed(x, named) for x in rels], [P.forbidden(x) for x in rels], [version_stamps.stamped(str(ROOT / x)) for x in rels]], [[True, True], [False, False], [False, False]],
+         'the archive lists both files, forbids neither and never stamps them (no `?v=` is written into the script)', what='archive lists')
+    tree = {path: (mode, sha) for path, mode, sha in P.entries('HEAD')}
+    if rels[0] in tree:      # the simulated archive: the bytes as build() reads them from the ref, compared to the pinned fingerprint (the case needs the files committed)
+        packed = {x: P.trimmed(x, P.git('cat-file', 'blob', tree[x][1], binary=True)) for x in rels}
+        c.eq([hashlib.sha256(packed[rels[0]]).hexdigest(), json.loads(packed[rels[1]])['sha256']], [stats.FPM['sha256']] * 2, 'the bytes the archive would carry are the pinned ones (the script and its provenance)', what='archive bytes')
+        c.eq([x for x in P.check_package(packed, set(tree)) if any(r in x for r in rels)], [], 'the delivery check has no refusal about the two files', what='check_package')
+    else:
+        c.ok(subprocess.run(['git', '-C', str(ROOT), 'ls-files', '--error-unmatch', rels[0]], capture_output=True).returncode != 0, '', 'not committed yet: the archive reading is for the committed tree')
+    # modules/stats reads the three texts that come from the aircraft as text: bounded, no control character, upper-cased; nothing of modules/stats writes HTML; the report shows them through esc()
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed to read modules/stats/phases.js', 'node found')
+    hostile = '<img src=x onerror=alert(1)>'
+    head = 'schema_version,flight_id,window,phase,aircraft_icao,aircraft_file,registration,start_utc,end_utc,duration_sec,fuel_kg,fuel_coverage_pct,engine_count'
+    row = lambda ph: f'0.4,F1,1,{ph},"{hostile}\\u0001\\u0002",=cmd|x,"{hostile}",2026-12-21T10:00:00Z,2026-12-21T10:10:00Z,600,5,100,1'  # noqa: E731
+    script = ('import * as P from "./modules/stats/phases.js"; const t = ' + json.dumps(head + '\n' + row('CRUISE') + '\n') + ';'
+              ' const f = P.flights(P.parseWindows(t).rows); console.log(JSON.stringify(f.map(x => [x.registration, x.icao, typeof x.registration, typeof x.icao])));')
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    got = json.loads(r.stdout.strip() or '[]') if r.returncode == 0 else r.stderr[-300:]
+    c.eq(got, [[hostile[:12].upper(), hostile[:8].upper(), 'string', 'string']], 'a hostile registration and aircraft type come out as BOUNDED plain strings (12 and 8 signs, upper-cased, no control character), never as markup', what='bounded text')
+    stat_src = ''.join(p.read_text(encoding='utf-8') for p in (ROOT / 'modules' / 'stats').glob('*.js'))
+    c.eq([re.findall(r'innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function\(', stat_src), re.findall(r'aircraft_file', stat_src) and 'aircraft_file' in stat_src], [[], True],
+         'modules/stats writes no HTML and evaluates nothing; `aircraft_file` only joins the key of a flight, it is never shown', what='no HTML in modules/stats')
+    shown = (ROOT / 'modules' / 'report' / 'module.js').read_text(encoding='utf-8')
+    line = next(x for x in shown.split('\n') if 'data-measflights' in x)
+    c.ok('esc([f.registration,' in line and 'f.registration' not in line.replace('esc([f.registration,', ''), '', 'the report shows the registration only through esc()')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

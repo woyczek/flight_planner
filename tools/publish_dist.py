@@ -62,6 +62,7 @@ ALLOW = (
     'shared/fonts/*.woff2 shared/fonts/*.txt shared/icons/*.js shared/icons/*/*.webp shared/icons/skeuo/*/*.webp '
     'shared/mission_core/*.js shared/mission_core/*.css shared/mission_core/families/*.js shared/mission_core/vendor/* '
     'shared/textures/*.webp shared/textures/CREDITS.md shared/vendor/pdfjs/* '
+    'simulators/xplane/flywithlua/FuelPhaseMonitor.lua simulators/xplane/flywithlua/FuelPhaseMonitor.provenance.json '  # le script que le verbe stats/monitor pose chez le pilote (empreinte épinglée dans tools/regen/stats.py)
     'tools/data_template/*.md tools/data_template/*/*.json tools/data_template/*/*.js tools/data_template/*/*.yaml tools/data_template/*/.gitkeep '
 ).split()
 # tools/ : la liste NOMINATIVE de ce que lancent le lanceur, ses verbes (tools/regen/, chargés par dossier) et les installateurs.

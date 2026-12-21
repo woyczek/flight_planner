@@ -1,0 +1,10 @@
+{
+  "file": "FuelPhaseMonitor.lua",
+  "version": "0.4.0",
+  "bytes": 23050,
+  "sha256": "86d8da5910f637800e0f8c21af099d4155b69136c8c17e29d917eb10c7ef9607",
+  "sha1": "a0519cf42e4dd4f436b82fbc1af7e9138159abd3",
+  "author": "SO Group Virtual - Gaetan Ryckeboer (the ergonomist)",
+  "received": "2026-12-21",
+  "note": "Placed byte for byte from the file the ergonomist gave; no edit without them. tools/regen/stats.py pins the SHA-256 in code (FPM); this file must be equal to it, and the verb stats/monitor compares the bytes to both."
+}
