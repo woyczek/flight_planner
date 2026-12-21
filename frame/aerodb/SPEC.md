@@ -4600,8 +4600,8 @@ acquisition route, installation or consumer is implied by an author declaration.
 
 The automatic drawn-track reader classifies supported source symbols BEFORE
 joining flight fragments. Native commands are mandatory for this classification;
-a sampled curve alone is never enough. The reviewed-selection path keeps its
-existing behaviour. The automatic owner epoch is the single CIRCUIT_READING
+a sampled curve alone is never enough. The reviewed-selection path applies the same classification before plotting
+selected source vectors. The automatic owner epoch is the single CIRCUIT_READING
 constant (44); source/schema/version stamps remain mandatory.
 
 A supported directional break is an open black solid source path: one move and
@@ -4657,3 +4657,56 @@ negative, position, exact-limit/next and deterministic/no-base tests protect the
 contract. Distribution must include both helper modules and consumers must
 explicitly support the automatic epoch and new reference facts; source readers
 do not update consumer gates or create active data themselves.
+
+
+### Shared procedure-plan directional reference facts
+
+The bounded pdf_iac_child reader calls chart_reference_facts on every plan page
+it already reads, for IAC, SID and STAR alike. Classification is independent of
+country, publisher, filename and procedure table parser. It reuses the native
+capture and vac_cartographic_symbols grammar; it does not invent a second
+zigzag detector. The procedure-plan geometry context admits those same source
+strokes without a VFR title requirement and does not infer a circuit hand.
+
+Each plan's optional pointReferences is a CLOSED schema-1 packet:
+{schema,reader:{name:'chart_reference_facts',version},sha256,page,cycle,
+verdict,reason,rows}. Version is defined once in chart_reference_facts.VERSION.
+Physical page is 1..2000. Cycle is an explicitly printed ISO AIRAC date or null;
+no clock, path date, current base or edition assumption supplies it. Verdict is
+read or unread; unread has reason page-image, source-bound or source-unread and
+empty rows. A read packet with empty rows means no supported sign was retained,
+NEVER a certified absence of all published sign families.
+
+A row is {fragment,target,labelBoxPdf,startPdf,endPdf,axisPdf,symbolPointsPdf,
+drawable:false,requiresReview:true}. Target and labelBoxPdf are both null when
+unresolved; otherwise target is the exact uppercase printed 1..6 character code
+and labelBoxPdf its source box. Fragment names the source native subpath, the
+ten source symbol positions remain proof only, and the unit axis records its
+direction. No source target coordinate or flight leg is fabricated. This packet
+contains neither flown zigzag nor new GeoJSON geometry. Source reference signs
+are not calibration control points; the existing scale-break exclusion and the
+fit of graticules/named controls remain independent and unchanged.
+
+The shared source grammar's finite native-command, object and work budgets still
+apply. The transport is at most 64 distinct fragment rows and 64,000 compact JSON
+characters. Coordinates are finite source PDF points within +/-4000; unit axes
+must have norm .99..1.01. Every key, source code, row and version is revalidated
+outside the child. The actual original hash and physical page are checked again
+at ingestion and against the manifest's document key when persisted facts are
+read. A reference budget/parse failure leaves an explicit unread packet while
+preserving the pre-existing graticule reading, not an apparently empty success.
+Legacy packets without this optional field remain accepted. The existing first
+2 plan pages/document and 12-page document bound are unchanged; there is no claim
+that unvisited pages have been inspected.
+
+Both automatic and reviewed VAC/VACH paths call the same classifier before
+plotted geometry. A reviewed vector selection cannot turn a recognised reference
+or excluded cartographic box back into a flown feature. Reviewed source points
+are resolved only from the same original, with each map's own supplied calibration;
+conflict/unknown datum/position stay unknown. Reviewed epoch is vac_parser.VERSION
+(0.3.4), distinct from the automatic CIRCUIT_READING (44). The source hashes and
+interpretation parameters participate in existing cache identity. Distribution
+and reader fingerprints include the new helpers; epoch 44 is readable, not a
+new certification of circuit completeness. Invented end-to-end child, manifest,
+legacy/calibration preservation, exact-limit/next and no-previous-base tests hold
+the contract. No active source installation or operational permission follows.

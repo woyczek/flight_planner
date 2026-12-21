@@ -61,7 +61,7 @@ def bounded_selection(seeds,code):
 
 def refine_feature(feature,spec,model,cal,code,kind,page_no):
     from vac_track_geometry import simplify_sections
-    entries=model.get('entryIndications',[]);entry_refs={ref for e in entries for ref in e['source']['fragments']}
+    entries=model.get('entryIndications',[]);entry_refs={ref for e in entries for ref in e['source']['fragments']}|{r['source']['fragment'] for r in model.get('pointReferences',[])}|{r['fragment'] for r in model.get('cartographicSymbols',[])}
     explicit=spec.get('kind') in ('entry','inclusion','circuit_entry','circuit_join','entry-indication')
     removed=[seg for seg in feature['segments'] if explicit or seg['id'] in entry_refs]
     if removed:
@@ -131,6 +131,9 @@ def read(entry, seeds):
         out['vac']['charts'][kind]=chart
         for n,text in enumerate(pages,1):
             out['notes'].append({'chartKind':kind,'page':n,'title':f'{kind} · page {n}','text':text})
+        from vac_named_references import read as read_reference_points, resolve as resolve_references
+        try: point_source=read_reference_points(pages,sha256=source['sha256'],kind=kind)
+        except ValueError: point_source=None
         with pdfplumber.open(source['file']) as doc:
             for page_no,cal in sorted(seed['calibrations'].items(),key=lambda item:int(item[0])):
                 if int(page_no)>len(doc.pages):raise ValueError('reviewed VAC page absent from source')
@@ -156,7 +159,7 @@ def read(entry, seeds):
                     for detector in (read_gliders,read_aircraft):
                         try:glyphs.append(detector(native,sha256=source['sha256'],page=number,**({'bounds':cal.get('mapBoundsPdf',[0,0,p.width,p.height])} if detector is read_aircraft else {})))
                         except ValueError as error:glyphs.append({'sha256':source['sha256'],'page':number,'symbols':[],'detail':str(error)})
-                    model=drawn_model(native,records,source_text,words,glyphs,sha256=source['sha256'],page=number,kind=kind,size=[p.width,p.height],bounds=cal.get('mapBoundsPdf'))
+                    model=drawn_model(native,records,source_text,words,glyphs,sha256=source['sha256'],page=number,kind=kind,size=[p.width,p.height],bounds=cal.get('mapBoundsPdf'),classify_symbols=True)
                     model['reader']={'name':'vac_parser.reviewed','version':VERSION,'schema':1};model['cycle']=source['cycle']
                     if font_detail:model['unread'].append('runway-font-labels-unread');model['fontDetail']=font_detail
                     import json
@@ -189,6 +192,17 @@ def read(entry, seeds):
                     out['vac']['entryIndications'].extend(copy.deepcopy(aggregate['entryIndications']))
                     for key,m in zip(cal_choices,local_models):models_by_key[key]=m
                     page.update(calibration=None,calibrations=declared,mapModels=local_models,traceModel=aggregate)
+                for reference_model,reference_cal in ([(models_by_key[k],cal_choices[k]) for k in models_by_key] if models_by_key else [(model,cal)]):
+                    refs=reference_model.get('pointReferences',[])
+                    if refs and point_source is not None:
+                        try: reference_model['pointReferences']=resolve_references(refs,point_source,reference_cal,sha256=source['sha256'],page=number,kind=kind)
+                        except ValueError:
+                            for ref in refs:ref['unread'].append('reference-resolution-unread')
+                    elif refs:
+                        for ref in refs:ref['unread'].append('reference-point-source-unread')
+                model_chars+=sum(len(json.dumps(m.get('pointReferences',[]),ensure_ascii=False,allow_nan=False,separators=(',',':'))) for m in (list(models_by_key.values()) if models_by_key else [model]))
+                if model_chars>16000000:raise ValueError('reviewed reference output bound')
+                if models_by_key:aggregate['pointReferences']=[r for m in models_by_key.values() for r in m.get('pointReferences',[])]
                 for spec in specs:
                     feature_cal=spec.get('calibration',cal);cal_key=json.dumps(feature_cal,sort_keys=True,separators=(',',':'));feature_model=models_by_key.get(cal_key,model)
                     if ids_by_key and feature_model.get('detail'):raise ValueError('reviewed map source unread')
@@ -234,6 +248,7 @@ def read(entry, seeds):
                         page['features'].append(refined)
         out['vac']['circuits'].extend([{**c,'chartKind':kind,'sourceSha256':source['sha256']} for c in seed.get('circuits',[])])
         out['vac'].setdefault('procedureSequences',[]).extend(copy.deepcopy(seed.get('procedureSequences',[])))
+    out['vac']['pointReferences']=[r for models in out['vac']['traceModels'].values() for m in models for r in m.get('pointReferences',[])]
     out['readerStamp']=reader_stamp('vac_parser.reviewed',VERSION,provenance)
     sync_routes(out)
     return canonical(out)

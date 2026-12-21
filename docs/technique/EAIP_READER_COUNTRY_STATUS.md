@@ -1,5 +1,21 @@
 # Reader completion ledger by country
 
+## Current delivery: shared chart-reference detector
+
+The same source detector now runs in automatic and reviewed VAC/VACH reading,
+and in the common IAC/SID/STAR plan child. Distribution and tool fingerprints
+include all helpers; automatic epoch 44 is readable, reviewed epoch 0.3.4.
+Closed source facts survive parent validation and manifest replay. No teeth are
+plotted as a flight path; IFR references are source metadata, not ARINC legs.
+
+France stays **2/4** for VAC; no country procedure coverage is promoted merely
+because a plan detector is connected. LFRN originals publish the four exit fixes
+for RWY10 and RWY28, but the current French table reader misgroups RWY28 (two
+groups instead of four): this is a separate open correction. LFSB stays debt.
+[Detailed replay, limits and mandatory AD status](CHART_REFERENCE_INTEGRATION.md).
+Next coverage work remains shared AWY declarations, then SID/STAR/APP.
+
+
 ## Current priority: VAC source symbols, France
 
 France VAC remains **2/4**, with no claim of complete circuit coverage. Supported

@@ -74,7 +74,8 @@ MAX_TEXT = 10_000
 # served too, and the answer says `validated: false` (the screen says « reading in progress, check on the VAC ») until the reference aerodromes are validated: validation removes the warning,
 # never gates the display; any OTHER epoch is a reader that this build does not know: the calage is kept, no hand, and the answer says `newer-reader`, never `not-read`.
 CIRCUIT_VALIDATED = (1, 8, 9)          # 1 (bdd6cd9ba), 8 (the readers re-delivered on 9 Dec 2026), 9 (6f5f1f02b): `circuit_rows`, the stage of the rows of a page, is the same in the three (SOG-0863)
-CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
+CIRCUIT_READABLE = (16, 18, 19, 20, 26, 33, 38, 43, 44)    # 12 to 14 Dec 2026 (3a10e9145, 05492cadf, b6125a1be, 15511854e): the rows of the published final turns, through more stages of the author's tool; 26 (15 Dec 2026, the relay's OK): + raw sourceOnly/doute markers and familyDirectionCandidates, served « to check »; 33 (15 Dec 2026, the LFLE delivery): every raw hand keeps sourceOnly/doute and sourceRole=unqualified-turn, the same rule; 38 (17 Dec 2026; 34, 35, 36 and 37 were never delivered to any workstation, so they are not listed): `circuit_rows` is the one of epoch 33 except the stroke width 1.28 and an open two-point stroke whose fill flag is set (`has_no_fill_area`); the same from 36 to 38, which add the drawn-track model of the page, the printed reference pair (`vac_reference_pair`), the graticule captions read natively (`vac_graticule_labels`: more pages calibrated) and the attachment of entries to proven runways; 43 (19 Dec 2026, the relay's OK): the epoch of the author's reader delivered on 19 Dec (Codex repository, 31282fd3ad to c61ff74e07: one graticule per chart, reciprocal arrows, ULM entries of the auxiliary runways), readable, to check; `circuit_rows` is the same (K1583 pins its hash)
+# 44: source reference signs are separate from tracks; existing final-turn rows unchanged, readable for review.
 CIRCUIT_UNDERSTOOD = CIRCUIT_VALIDATED + CIRCUIT_READABLE      # what is accepted, NEVER what is written: the manifest keeps the epoch the child returned (epoch_of); case K1583 is red on a new epoch
 CIRCUIT_FORM = 1                       # DECLARED DEBT (SOG-0855 lifts it): the `reading` of the answer to the page stays the form 1 that the page still compares to; the TRUE epoch of the child's read is the field `epoch` next to it. The `reading` of the answer to the page (`base/charts { action: 'circuits' }`, frame/aerodb/chart_pages.js): the form of the rows served, not the author's epoch (whose number moves with his product)
 CIRCUIT_HANDS = ('MG', 'MD')
@@ -87,7 +88,7 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # Everything that decides what a read of a PDF gives (SOG-0863, E14): the two children and what they load (the author's tool, pdf_child), the two readers that revalidate their answer (native, local) with the geometry
 # they call (ground_geo), the guard that starts the children and its two helpers, and the JSON reader of the answers. NOT the builder (aero_charts, aero_chart_* merge what was read) nor the staging copy: they
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
-TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_auxiliary_entries.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('report-vfr', 'vac_caption_mask_turns.py'), ('report-vfr', 'vac_family_directions.py'), ('report-vfr', 'vac_glider_glyphs.py'), ('report-vfr', 'vac_map_observations.py'), ('report-vfr', 'vac_source_frames.py'), ('report-vfr', 'vac_trace_roles.py'), ('report-vfr', 'vac_circuit_text.py'), ('report-vfr', 'vac_drawing_conventions.py'), ('report-vfr', 'vac_endpoint_turns.py'), ('report-vfr', 'vac_forward_categories.py'), ('report-vfr', 'vac_heading_overprints.py'), ('report-vfr', 'vac_route_legends.py'), ('report-vfr', 'vac_drawn_tracks.py'), ('report-vfr', 'vac_trace_capture.py'), ('report-vfr', 'vac_track_geometry.py'), ('report-vfr', 'vac_track_metadata.py'), ('report-vfr', 'vac_track_words.py'), ('report-vfr', 'vac_reference_pair.py'), ('report-vfr', 'vac_graticule_labels.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
+TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_auxiliary_entries.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('report-vfr', 'vac_caption_mask_turns.py'), ('report-vfr', 'vac_family_directions.py'), ('report-vfr', 'vac_glider_glyphs.py'), ('report-vfr', 'vac_map_observations.py'), ('report-vfr', 'vac_source_frames.py'), ('report-vfr', 'vac_trace_roles.py'), ('report-vfr', 'vac_circuit_text.py'), ('report-vfr', 'vac_drawing_conventions.py'), ('report-vfr', 'vac_endpoint_turns.py'), ('report-vfr', 'vac_forward_categories.py'), ('report-vfr', 'vac_heading_overprints.py'), ('report-vfr', 'vac_route_legends.py'), ('report-vfr', 'vac_drawn_tracks.py'), ('report-vfr', 'vac_trace_capture.py'), ('report-vfr', 'vac_track_geometry.py'), ('report-vfr', 'vac_track_metadata.py'), ('report-vfr', 'vac_track_words.py'), ('report-vfr', 'vac_cartographic_symbols.py'), ('report-vfr', 'vac_named_references.py'), ('chart_reference_facts.py',), ('report-vfr', 'vac_reference_pair.py'), ('report-vfr', 'vac_graticule_labels.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
               ('ground_geo.py',), ('pdf_guard.py',), ('pdf_pool.py',), ('low_priority.py',), ('optional_libs.py',), ('safe_json.py',),
               ('iac_graticule.py',), ('pdf_iac_child.py',), ('vac_plan_facts.py',), ('plan_fit.py',), ('chart_points.py',))
 
@@ -454,7 +455,11 @@ def check_iac(v):
         raise A.Refused('bad-shape')
     seen = set()
     for p in v['pages']:
-        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale', 'dropped', 'droppedWhy', 'tried'))
+        A._exact(p, ('page', 'size', 'cal', 'why', 'on'), ('by', 'facts', 'scale', 'dropped', 'droppedWhy', 'tried', 'pointReferences'))
+        if 'pointReferences' in p:
+            import chart_reference_facts as R
+            try: R.check(p['pointReferences'], page=p['page'])
+            except ValueError: raise A.Refused('bad-value') from None
         if 'tried' in p:      # the points were tried and were too few, on a page left without a calage by the graticule
             if p['cal'] is not None or p['why'] not in iac_graticule.GRID_OPEN:
                 raise A.Refused('bad-value')
@@ -543,6 +548,11 @@ def check_manifest(doc):
     for s, r in doc['read'].items():
         A._text(s, A.SHA, 64)
         check_read(r)
+        for p in r.get('iac', {}).get('pages', []):
+            if 'pointReferences' in p:
+                import chart_reference_facts as R
+                try: R.check(p['pointReferences'], sha256=s, page=p['page'])
+                except ValueError: raise A.Refused('bad-value') from None
     return doc
 
 
@@ -1176,7 +1186,7 @@ def iac_of(text):
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) != {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks'}:
+    if why or not isinstance(doc, dict) or set(doc) not in ({'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks'}, {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks', 'pointReferences'}):
         raise ValueError('page')
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
@@ -1205,6 +1215,9 @@ def iac_of(text):
         raise ValueError('page')
     if len(doc['marks']) > 600 or not all(isinstance(m, list) and len(m) == 3 and A._finite(m[:2], 2) and type(m[2]) is str and (not m[2] or iac_graticule.NAME.fullmatch(m[2])) for m in doc['marks']):
         raise ValueError('page')
+    if 'pointReferences' in doc:
+        import chart_reference_facts as R
+        R.check(doc['pointReferences'])
     return doc
 
 
@@ -1223,6 +1236,9 @@ def iac_page(number, doc, points, arp, matches=None):
         why = G.refused(found)
         cal, on = (None, 0) if why else (cal, found['on'])
     rec = {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
+    if 'pointReferences' in doc:
+        import chart_reference_facts as R
+        rec['pointReferences'] = R.check(doc['pointReferences'], page=number)
     if doc.get('scale') is not None:
         rec['scale'] = doc['scale']      # the scale PRINTED on the page: the starting size of a hand calage, never a calage
     if cal is None and why in G.GRID_OPEN and doc.get('notScale'):
@@ -1291,7 +1307,11 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
         pages, bad = [], 0
         for number, text in enumerate(res['texts'][:IAC_PAGES], 1):
             try:
-                pages.append(iac_page(number, iac_of(text), points, arp, matches))
+                doc = iac_of(text)
+                if 'pointReferences' in doc:
+                    import chart_reference_facts as R
+                    R.check(doc['pointReferences'], sha256=sha, page=number)
+                pages.append(iac_page(number, doc, points, arp, matches))
             except ValueError:
                 bad += 1
         return ('read', {'sig': sig, 'pages': pages}, bad)

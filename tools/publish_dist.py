@@ -67,7 +67,7 @@ ALLOW = (
 # Un module ajouté s'ajoute ici : sans lui, check_package() refuse le paquet (import, verbe ou script appelé absent).
 TOOLS = (
     'aero_chart_local.py aero_chart_native.py aero_charts.py aero_charts_plan.py aero_cycles.py aero_fetch.py aero_index.py aero_traces.py aim_be_enr.py aip_capture.py aip_directions.py '
-    'chart_flight.py chart_points.py iac_graticule.py pdf_iac_child.py plan_fit.py satview_page.py vac_plan_facts.py '
+    'chart_flight.py chart_points.py chart_reference_facts.py iac_graticule.py pdf_iac_child.py plan_fit.py satview_page.py vac_plan_facts.py '
     'aip_fact_budget.py aip_fact_encoding.py aip_ground_names.py aip_html_limits.py aip_html_mea.py aip_html_navaid_join.py aip_html_series.py '
     'aip_pdf_directions.py airnav_eaip.py avians_eaip.py avians_site.py base_gains.py base_upload.py basulm_child.py bhansa_ad.py bhansa_facts.py '
     'atomic_gestures.py build_world_weather.py chart_cache.py chart_catalogue.py chart_commit.py chart_keep.py chart_lock.py chart_original.py charts_delivery.py charts_queue.py charts_tracks.py charts_verdict.py check_binaries.py code_stamp.py console_log.py csp_policy.py '
@@ -108,7 +108,7 @@ TOOLS_IN = {
         'vac_circuit_indications.py vac_drawing_conventions.py vac_endpoint_turns.py vac_family_directions.py vac_font_labels.py vac_forward_categories.py vac_glider_glyphs.py vac_heading_overprints.py vac_map_observations.py '
         'vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_route_legends.py vac_runway_axes.py '
         'vac_runway_table.py vac_server.py vac_source_contract.py vac_source_frames.py vac_trace_geometry.py vac_trace_roles.py vfr_core.py '
-        'vac_drawn_tracks.py vac_trace_capture.py vac_track_geometry.py vac_track_metadata.py vac_track_words.py vac_reference_pair.py vac_graticule_labels.py vac_auxiliary_entries.py '
+        'vac_drawn_tracks.py vac_trace_capture.py vac_track_geometry.py vac_track_metadata.py vac_track_words.py vac_cartographic_symbols.py vac_named_references.py vac_reference_pair.py vac_graticule_labels.py vac_auxiliary_entries.py '
     ),
     'route_engine': (
         '__init__.py airway_permissions.py base_stamp.py clock.py collector.py dct_limits.py designation.py directions.py engine.py findings.py flight_profile.py fra.py '

@@ -114,7 +114,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     if not isinstance(objects,list) or len(objects)>MAX_OBJECTS:raise ValueError('native trace object bound')
     if not isinstance(labels,list) or len(labels)>MAX_LABELS:raise ValueError('native trace label bound')
     if not isinstance(text,str) or len(text)>200000:raise ValueError('native trace text bound')
-    if not isinstance(sha256,str) or not re.fullmatch(r'[a-f0-9]{64}',sha256) or type(page)is not int or not 1<=page<=2000 or kind not in ('VAC','VACH'):raise ValueError('native trace source identity')
+    if not isinstance(sha256,str) or not re.fullmatch(r'[a-f0-9]{64}',sha256) or type(page)is not int or not 1<=page<=2000 or kind not in ('VAC','VACH','procedure-plan'):raise ValueError('native trace source identity')
     if not isinstance(size,(tuple,list)) or len(size)!=2 or not all(type(v) in (int,float) and 20<=v<=4000 and math.isfinite(v) for v in size):raise ValueError('native trace page size')
     if bounds is not None and (not isinstance(bounds,(tuple,list)) or len(bounds)!=4 or not _point(bounds[:2]) or not _point(bounds[2:]) or bounds[0]>=bounds[2] or bounds[1]>=bounds[3]):raise ValueError('native trace map bounds')
     clean=[]
@@ -133,7 +133,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     result={'schema':TRACE_SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'frame':FRAME,'sizePt':list(size),'boundsPdf':None if bounds is None else list(bounds),'verdict':'doute','reason':'detecteur-en-echec','complete':False,'nativeGeometryRead':False,'labels':[],'fragments':[],'components':[],'arrows':[],'runwayAxes':[],'directedTurns':[],'directedBends':[],'rejected':[],'stats':stats,'unread':['semantic-identity-unqualified','runway-assignment-unqualified','conditions-unread','georeferencing-unqualified']}
     if styles=='published':result['unread'].append('stroke-pattern-meaning-unread')
     if stroke_family=='short-dash':result['unread'].append('short-dash-family-unqualified')
-    if not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
+    if kind!='procedure-plan' and not _LAYOUT.search(text):result['unread'].append('unsupported-native-trace-layout');return result
     fragments=[];darts=[]
     def push(points,p):
         stats['samples']+=1

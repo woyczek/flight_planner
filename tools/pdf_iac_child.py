@@ -7,6 +7,7 @@ For each of the first IAC_PAGES pages, the text of the page is the JSON of `iac_
 (the code of the character, no table to Unicode): they are declared to pdfminer here, in this process alone. The answer of this process is an UNTRUSTED input: the parent revalidates it field by field
 (`tools/aero_chart_local.py`). It opens no network and no file other than the PDF and its output."""
 import json
+import hashlib
 import sys
 from pathlib import Path
 
@@ -19,18 +20,29 @@ MAX_DOCUMENT_PAGES = 12
 
 
 def read_one(PdfReader, path, max_chars):
-    total = len(PdfReader(path).pages)
+    raw = PdfReader(path)
+    total = len(raw.pages)
     if not 1 <= total <= MAX_DOCUMENT_PAGES:
         raise ValueError('not an approach chart: too many pages')
     import pdfplumber
     from pdfminer.glyphlist import glyphname2unicode
     import iac_graticule
     glyphname2unicode.update({f'MT{n}': chr(n) for n in range(32, 8500)})
+    import chart_reference_facts as R
+    hasher = hashlib.sha256()
+    with open(path, 'rb') as original:
+        for block in iter(lambda: original.read(1024 * 1024), b''): hasher.update(block)
+    digest = hasher.hexdigest()
     texts = []
     with pdfplumber.open(path) as pdf:
-        for page in pdf.pages[:IAC_PAGES]:
+        for number, page in enumerate(pdf.pages[:IAC_PAGES], 1):
             try:
-                text = json.dumps(iac_graticule.read(page), allow_nan=False)
+                doc = iac_graticule.read(page)
+                doc['pointReferences'] = R.read(page, raw.pages[number-1].get('/Resources', {}), sha256=digest, number=number)
+                text = json.dumps(doc, allow_nan=False)
+                if len(text) > max_chars:
+                    doc['pointReferences'] = R.unread(digest, number, 'source-bound')
+                    text = json.dumps(doc, allow_nan=False)
             except (TypeError, ValueError):      # a number that is not finite: this page has no reading
                 text = ''
             texts.append(text if len(text) <= max_chars else '')
