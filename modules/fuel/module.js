@@ -2753,6 +2753,7 @@ const STYLE = `
 /* « zone manquante » (SOG-0143) : ce qui manque, le geste, les replis externes — trois éléments sur une ou deux lignes */
 [data-module="fuel"] .fu-zonegap{display:flex;flex-wrap:wrap;gap:.2em .8em;align-items:center;margin:.3em 0}
 [data-module="fuel"] .fu-zonegap a[data-zonelink]{min-height:var(--sog-touch,44px);display:inline-flex;align-items:center}
+[data-module="fuel"] .fu-zoneblock{flex:1 1 100%;width:100%;box-sizing:border-box;margin:.5rem 0} /* le bloc d'AeroDB posé sous la ligne (zone_gap.js onClick), toute la largeur quel que soit son état */
 [data-module="fuel"] .fu-rfaults>summary,[data-module="fuel"] .fu-faultmore>summary,[data-module="fuel"] .fu-rverdicts>summary{min-height:var(--sog-touch,44px);display:flex;align-items:center}
 [data-module="fuel"] details.fu-others>summary{cursor:pointer;margin:10px 0 4px;font-weight:600}
 /* SOG-0058 : libellé à gauche dans une colonne fixe, valeur à droite (l'unité dans le libellé) ; la même grille sur la carte Météo et
@@ -3079,7 +3080,7 @@ function renderPlanBody() {
   rhumbWarn(S.flight.route); // Q-0019 : la ligne des directs trop longs au compas, dès le dessin
   renderRinfo();
   S.body.onclick = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), S.AD.onClick(e) || S.RC.onClick(e) || S.ACF.onClick(e) ||
-    onPlanClick(e));
+    ZG.onClick(S.ctx, S.body, e, tt, esc) || onPlanClick(e)); // « Ajouter {pays} » sous le niveau Complet : sur place (zone_gap.js)
   S.AD.paint();
   S.P.reset(); // le corps est neuf : refresh dessine la carte des procédures
   refresh();

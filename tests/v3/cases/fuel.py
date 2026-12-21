@@ -17786,6 +17786,83 @@ def k2367(c):
             what='the sheet of QQQX is shown before it is written (its code)')
     c.check_errors()
 
+def _k2372_launcher(c):
+    """A FAKE launcher (c.context.route on /__setup/, never a real one): regen/verbs lists base/update and base/hosts; a `hosts` job answers
+    the sites of the zone (sia.test, invented), a `cycle` job no items, an `update` job runs and never ends (its progress in the block);
+    the posted bodies are kept."""
+    import urllib.parse
+    st = {'posts': []}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = _LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/regen/verbs'):
+            body = {'verbs': ['base/update', 'base/hosts']}
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
+            st['posts'].append(json.loads(req.post_data or '{}'))
+            body = {'job': 'j' + str(len(st['posts']))}
+        elif u.path.endswith('/__setup/regen/job'):
+            i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+            n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else len(st['posts'])
+            p = st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
+            if p.get('verb') == 'hosts':
+                body = {'id': i, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True, 'hosts': ['sia.test']}}
+            elif p.get('verb') == 'cycle':
+                body = {'id': i, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True, 'items': []}}
+            elif p:
+                body = {'id': i, 'state': 'running', 'alive': 'yes', 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones', 'log': []}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    return st
+
+
+@case('K2372', 'Fuel at the Discovery level: « Ajouter {pays} » of a missing zone is done IN PLACE (the block of AeroDB under the line), never Data closed '
+      'to the device; at the Complet level the link to Data stays', 'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The user, 21 Dec 2026 (8001, Discovery: « Ajouter … » led to Maintenance › Données: « Cette page demande le niveau Complet »); the ergonomist, "
+           "route 1: no gesture that offers the data of a country leads to a screen closed to the device; AeroDB fa732c2961 baseAbsent({ zone }) and "
+           "AeroDBBaseAbsent.paint; an invented aerodrome (XSZZ) in a zone not installed (Sweden), a fake launcher, an invented site")
+def k2372(c):
+    st = _k2372_launcher(c)
+    docs = flight_docs()
+    f = docs[1][1]
+    f['route']['arr'] = 'XSZZ'
+    f['route']['text'] = 'LFRS LUGEN NEPIX XSZZ'
+    f['route']['points'][-1] = {'id': 'XSZZ', 'lat': 59.6, 'lon': 17.9}
+    extra = {'aerodromes': [{'icao': 'XSZZ', 'name': 'XSZZ TEST', 'lat': 59.6, 'lon': 17.9, 'elev': 30}], 'cells': {'46': [[-2, 6]], '47': [[-2, 6]]}}
+    gap = f'{FUEL} [data-proc][data-icao="XSZZ"] [data-zonegap]'
+    c.open('fuel', docs=docs + [['device/level.json', {'level': 1}, 'cache']], airfields=True, aero_extra=extra)
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{gap} a[data-zonelink]')", timeout=12000, what='the line « zone manquante » of XSZZ with « Ajouter Suède »')
+    c.tap(f'{gap} a[data-zonelink]')
+    c.until(f"!!document.querySelector('{FUEL} [data-zoneblock=\"se\"] [data-update]')", timeout=10000, what='the block of AeroDB painted under the line')
+    blk = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-zoneblock="se"]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+        return {{ hash: location.hash.split('?')[0], app: new URLSearchParams(location.search).get('app') || '', closed: /demande le niveau Complet/.test(document.body.innerText),
+          button: n(b.querySelector('[data-update]')?.textContent), sites: /sia\\.test/.test(b.querySelector('[data-sites]')?.textContent || ''),
+          link: getComputedStyle(document.querySelector('{gap} a[data-zonelink]')).display }} }})()""")
+    c.eq([blk['hash'], blk['closed'], blk['link']], ['#fuel', False, 'none'], 'the gesture stays in Fuel: no « Cette page demande le niveau Complet », the link gives way to '
+         'the block (red before: Maintenance › Données, closed at Discovery)', what='in place')
+    c.ok(blk['button'].startswith('Ajouter') and blk['sites'], blk, 'the block: « Ajouter {pays} » and the sites named before the gesture', what='block')
+    c.shot(f'K2372_sur_place_{c.width}.png')
+    before = len(st['posts'])
+    c.tap(f'{FUEL} [data-zoneblock="se"] [data-update]')
+    c.until(f"!!document.querySelector('{FUEL} [data-zoneblock=\"se\"] [data-state=\"building\"]')", timeout=8000, what='the progress in the block')
+    c.settle(quiet=600)
+    upd = [(p.get('set'), p.get('verb'), (p.get('args') or {}).get('zones'), (p.get('args') or {}).get('ead')) for p in st['posts'][before:] if p.get('verb') == 'update']
+    c.eq(upd, [('base', 'update', ['se'], False)], 'ONE base/update of Sweden alone, ead false', what='base/update')
+    c.ok(c.count(f'{FUEL} [data-zoneblock="se"] [data-stop]') == 1, c.text(f'{FUEL} [data-zoneblock="se"]'), '« Arrêter » in the block', what='stop')
+    c.shot(f'K2372_avancement_{c.width}.png')
+    # at the Complet level, the link to Data stays (Data is open to the device)
+    c.open('fuel', docs=docs + [['device/level.json', {'level': 3}, 'cache']], airfields=True, aero_extra=extra)
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{gap} a[data-zonelink]')", timeout=12000, what='the line at Complet')
+    c.eq(c.js(f"document.querySelector('{gap} a[data-zonelink]').getAttribute('href')"), '?app=maintenance#data?zone=se', 'at Complet: the link to Données on the zone', what='Complet')
+    c.check_errors()
+
 
 @case('K2368', 'Fuel, « Proposer un dégagement » with no sheet to name: the line never shows a sentence with a hole (« Pas de fiche pour : … »)', 'F', tags=('fuel',), static=True,
       rule="The user, 21 Dec 2026 (essai eadf2b8de8: « Pas de fiche pour : dégagements proposés sans vérifier la piste. »); the ergonomist: a sentence with a hole is never shown — "

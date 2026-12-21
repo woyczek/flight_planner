@@ -21,6 +21,11 @@
 //     « Lire à la demande » ; procHtml(state, { tt, esc, icao, lnm, lang }) → pour un État dont les procédures ne se lisent pas (tables en
 //     images, étiquettes seules, points, texte, VFR seulement, aucune : SOG-0157), son motif tel que Données le dit et les replis externes ;
 //     '' pour un État lisible ou détenu.
+//   onClick(ctx, body, e, tt, esc) → vrai si le clic est le geste « Ajouter {z} » / « Mettre à jour {z} » d'une ligne SOUS le niveau
+//     Complet (ctx.level < 3) : Données y est fermé à l'appareil (l'utilisateur, 21 déc. 2026, capture « Cette page demande le niveau
+//     Complet » ; l'ergonome, voie 1 : aucun geste qui propose les données d'un pays ne mène à un écran fermé). Le geste se fait SUR
+//     PLACE : le bloc d'AeroDB (baseAbsent({ zone }), AeroDBBaseAbsent.paint : la phrase, les sites nommés avant, « Ajouter {pays} »,
+//     l'avancement et « Arrêter ») se pose sous la ligne et y reste d'un dessin à l'autre ; au niveau Complet, le lien vers Données reste.
 
 import {
   zoneAt,
@@ -48,6 +53,11 @@ export const TX = {
     '{z}: base instalada, pero su fuente no tiene puntos ni aerovías'
   ],
   add: ['Ajouter {z}', 'Add {z}', '{z} hinzufügen', 'Añadir {z}'],
+  // le geste sur place n'a rien à faire : la zone est arrivée entre-temps (ou la suite ne la connaît pas)
+  nothing: ['Rien à ajouter sur ce poste pour {z}.', 'Nothing to add on this computer for {z}.',
+    'Nichts hinzuzufügen auf diesem Rechner für {z}.',
+    'Nada que añadir en este equipo para {z}.'
+  ],
   update: ['Mettre à jour {z}', 'Update {z}', '{z} aktualisieren', 'Actualizar {z}'],
   elsewhere: ['Ailleurs :', 'Elsewhere:', 'Anderswo:', 'En otro sitio:'],
   lnm: ['Little Navmap sur ce poste', 'Little Navmap on this computer', 'Little Navmap auf diesem Rechner',
@@ -60,6 +70,64 @@ export const READABLE = ['sia', 'ead'];
 export const KEEP_READ = ['sia', 'ead', 'held', 'partial', 'unknown'];
 
 export const zoneHref = id => `?app=maintenance#data?zone=${encodeURIComponent(id)}`;
+/** Le niveau d'usage où Données s'ouvre (l'application Maintenance, son module de données) : en dessous, le geste se fait sur place. */
+const DATA_LEVEL = 3;
+/** Les blocs posés sur place, par corps d'écran : Map(zone → élément) ; l'élément garde le travail en cours (AeroDB y écrit). */
+const placed = new WeakMap();
+
+/** Pose chaque bloc sous la première ligne de sa zone (une ligne redessinée l'a perdu : il revient), son lien caché. */
+function place(body) {
+  for (const [z, el] of placed.get(body) || []) {
+    const g = [...body.querySelectorAll('[data-zonegap]')].find(x => x.dataset.zonegap === z);
+    if (!g) continue;
+    const link = g.querySelector('a[data-zonelink]');
+    if (link && link.style.display !== 'none') link.style.display = 'none';
+    if (g.nextElementSibling !== el) g.after(el);
+  }
+}
+
+/** Le geste d'une ligne sous le niveau Complet (voir l'en-tête) ; faux pour tout autre clic (le lien vers Données suit son cours). */
+export function onClick(ctx, body, e, tt, esc) {
+  const a = e.target?.closest?.('a[data-zonelink]');
+  if (!a || !body?.contains(a) || (Number(ctx.level) || 1) >= DATA_LEVEL || typeof ctx.aerodb?.baseAbsent !== 'function') return false;
+  e.preventDefault();
+  const g = a.closest('[data-zonegap]'),
+    z = g?.dataset.zonegap || '';
+  if (!z) return true;
+  let m = placed.get(body);
+  if (!m) {
+    placed.set(body, m = new Map());
+    // la ligne est redessinée avec son écran (procédures, points inconnus) : le bloc revient sous elle, son travail intact
+    new MutationObserver(() => place(body)).observe(body, {
+      childList: true,
+      subtree: true
+    });
+  }
+  if (m.has(z)) return place(body), true;
+  const el = Object.assign(document.createElement('div'), {
+    className: 'f-card fu-zoneblock'
+  });
+  el.dataset.zoneblock = z;
+  m.set(z, el);
+  Promise.resolve(ctx.aerodb.baseAbsent({
+    zone: z
+  })).then(r => {
+    if (!r) {
+      m.delete(z);
+      return ctx.notify?.(tt(TX.nothing, {
+        z: g.querySelector('[data-gapwhat]')?.textContent.split(':')[0].trim() || z
+      }), 'info');
+    }
+    window.AeroDBBaseAbsent.paint(el, r, {
+      tt,
+      esc,
+      api: ctx.aerodb.api || ctx.aerodb,
+      launcher: ctx.launcher
+    });
+    place(body);
+  }).catch(() => m.delete(z));
+  return true;
+}
 
 /** SOG-0739 : l'état gardé sur l'appareil (voir l'en-tête), jugé comme Données le montre (keptStatus) : gardé depuis moins de deux
  *  minutes ou sous un autre cycle AIRAC, il n'est pas montré — Carburant se tait alors (le relais : le côté sûr). */
