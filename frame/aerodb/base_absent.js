@@ -30,15 +30,196 @@
   const BUILD = ['Construire une base', 'Build a base', 'Eine Basis aufbauen', 'Construir una base'];
   // le geste : Données (application Maintenance, dont le niveau plancher l'ouvre quel que soit celui de l'appareil), le choix du pays montré
   const HREF = '?app=maintenance#data?base=build';
+  // le geste d'un poste avec lanceur et SANS terrain habituel (l'ergonome, 21 déc. 2026) : Réglages › Identité, le champ « Terrain habituel » (adresse du cadre, K2308)
+  const HOME_HREF = '#settings?card=identity&field=home';
+  const HOME = ['Indiquer mon terrain habituel', 'Set my home aerodrome', 'Meinen Heimatflugplatz angeben',
+    'Indicar mi aeródromo habitual'
+  ];
+  const NB = '\u202f'; // l'espace fine insécable du français avant les deux-points (écrite à la source)
+
+  // le bloc complet (`baseAbsent({ home })`) : les états du poste avec sa base, du plus simple au plus long ; les mots sont ceux de l'ergonome (15 captures, 21 déc. 2026)
+  const W = {
+    building: p => p ? [`Base aéronautique en construction${NB}: ${p[0]} pays sur ${p[1]}…`, `Aeronautical base being built: ${p[0]} of ${p[1]} ${p[1] > 1 ? 'countries' : 'country'}…`,
+      `Luftfahrtbasis wird aufgebaut: ${p[0]} von ${p[1]} Ländern…`, `Base aeronáutica en construcción: ${p[0]} de ${p[1]} países…`
+    ] : ['Base aéronautique en construction…', 'Aeronautical base being built…', 'Luftfahrtbasis wird aufgebaut…',
+      'Base aeronáutica en construcción…'
+    ],
+    stale: (h, n) => [`Base aéronautique${NB}: cycle ${h}, le ${n} est en vigueur.`, `Aeronautical base: cycle ${h}; cycle ${n} is in force.`,
+      `Luftfahrtbasis: Zyklus ${h}, Zyklus ${n} ist gültig.`, `Base aeronáutica: ciclo ${h}; el ciclo ${n} está en vigor.`
+    ],
+    unbuilt: z => [`Base aéronautique${NB}: rien de construit pour ${z[0]}.`, `Aeronautical base: nothing built yet for ${z[1]}.`,
+      `Luftfahrtbasis: für ${z[2]} noch nichts aufgebaut.`, `Base aeronáutica: nada construido aún para ${z[3]}.`
+    ],
+    unbuiltMore: z => [`Rien de construit pour${NB}: ${z[0]}.`, `Nothing built yet for: ${z[1]}.`, `Noch nichts aufgebaut für: ${z[2]}.`, `Nada construido aún para: ${z[3]}.`],
+    onlyLauncher: ['Elle se met à jour sur un poste avec le lanceur.', 'It is updated on a computer with the launcher.',
+      'Sie wird auf einem Rechner mit Starter aktualisiert.',
+      'Se actualiza en un equipo con el lanzador.'
+    ],
+    button: ['Mettre à jour ma base', 'Update my base', 'Meine Basis aktualisieren', 'Actualizar mi base'],
+    sites: (c, s) => [`Les données de ${c[0]} sont téléchargées depuis ${s[0]}, puis la base est construite. Rien n'est envoyé.`,
+      `The data of ${c[1]} is downloaded from ${s[1]}, then the base is built. Nothing is sent.`,
+      `Die Daten für ${c[2]} werden von ${s[2]} heruntergeladen, danach wird die Basis aufgebaut. Es wird nichts gesendet.`,
+      `Los datos de ${c[3]} se descargan desde ${s[3]} y luego se construye la base. No se envía nada.`
+    ],
+    nSites: n => [`${n} sites`, `${n} sites`, `${n} Sites`, `${n} sitios`],
+    nCountries: n => [`${n} pays`, `${n} countries`, `${n} Länder`, `${n} países`],
+    done: n => [`Base aéronautique à jour${NB}: cycle ${n}.`, `Aeronautical base up to date: cycle ${n}.`, `Luftfahrtbasis aktuell: Zyklus ${n}.`, `Base aeronáutica al día: ciclo ${n}.`],
+    failed: ['La mise à jour de la base n’a pas abouti.', 'The base update did not complete.',
+      'Die Aktualisierung der Basis ist nicht abgeschlossen.', 'La actualización de la base no se completó.'
+    ],
+    // la cause, seulement quand le lanceur donne un code de sa liste fermée (`reason`) ; jamais un texte du lanceur
+    causes: {
+      cancelled: ['Arrêtée : ce qui est téléchargé est gardé.', 'Stopped: what was downloaded is kept.',
+        'Angehalten: Heruntergeladenes bleibt erhalten.', 'Detenida: lo descargado se conserva.'
+      ],
+      busy: ['Un autre travail est en cours sur ce poste.', 'Another job is running on this computer.',
+        'Auf diesem Rechner läuft bereits ein anderer Auftrag.', 'Otro trabajo está en curso en este equipo.'
+      ]
+    },
+    stuck: m => [`La construction de la base ne répond plus depuis ${m} min.`, `The base build has not answered for ${m} min.`, `Der Aufbau der Basis antwortet seit ${m} Min. nicht mehr.`,
+      `La construcción de la base no responde desde hace ${m} min.`
+    ],
+    retry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+    stop: ['Arrêter', 'Stop', 'Anhalten', 'Detener'],
+    stopping: ['Arrêt demandé…', 'Stop requested…', 'Anhalten angefordert…', 'Detención solicitada…'],
+    codeChanged: ['Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.',
+      'This workstation’s launcher is older than its files on the disk: restart it, then start again.',
+      'Der Starter dieses Rechners ist älter als seine Dateien auf dem Datenträger: starten Sie ihn neu und beginnen Sie dann erneut.',
+      'El lanzador de este equipo es más antiguo que sus archivos en el disco: reinícielo y vuelva a empezar.'
+    ],
+    pickup: ['Prendre le fichier téléchargé', 'Take the downloaded file', 'Heruntergeladene Datei übernehmen',
+      'Tomar el archivo descargado'
+    ],
+    handPage: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen',
+      'Abrir la página del editor'
+    ],
+    handOld: (l, c, f) => [`${lab(l, 0)} est resté au cycle ${c}${NB}: téléchargez son fichier ${f} sur la page de l'éditeur.`, `${lab(l, 1)} is still at cycle ${c}: download its file ${f} from the publisher's page.`,
+      `${lab(l, 2)} ist beim Zyklus ${c} geblieben: Laden Sie seine Datei ${f} auf der Seite des Herausgebers herunter.`,
+      `${lab(l, 3)} sigue en el ciclo ${c}: descargue su archivo ${f} en la página del editor.`
+    ],
+    waiting: l => [`Un fichier plus récent de ${lab(l, 0)} attend dans vos Téléchargements.`, `A newer file of ${lab(l, 1)} is waiting in your Downloads.`,
+      `Eine neuere Datei von ${lab(l, 2)} wartet in Ihren Downloads.`, `Un archivo más reciente de ${lab(l, 3)} espera en sus Descargas.`
+    ]
+  };
+  const lab = (l, i) => Array.isArray(l) ? l[i] || l[0] || '' : String(l ||
+    ''); // un libellé de source [fr, en, de, es] : la valeur de la langue, jamais le tableau collé
+  /** Le nom court d'un cycle (« 2611 ») d'une date de cycle (« 2026-11-26 »). */
+  const short = d => {
+    const at = Date.parse(`${d}T00:00:00Z`),
+      y = new Date(at).getUTCFullYear(),
+      REF = Date.UTC(2024, 0, 25),
+      C = 28 * 864e5,
+      first = REF + Math.ceil((Date.UTC(y, 0, 1) - REF) / C) * C;
+    return `${String(y).slice(2)}${String(Math.round((at - first) / C) + 1).padStart(2, '0')}`;
+  };
+  const newest = z => Object.keys(z?.cycles || {}).filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c)).sort().at(-1) || '';
+  const names = (zs, one) => zs.length > 3 ? W.nCountries(zs.length) : [0, 1, 2, 3].map(i => zs.map(n => n[i] || n[0]).join(', '));
+  const CLOSED = (x, o) => typeof x === 'string' && Object.hasOwn(o, x) ? x :
+    null; // un code du lanceur n'entre que s'il est de la liste fermée
+
+  /** Le bloc d'un poste avec lanceur : ce qu'il faut mettre à jour (`ids`), la phrase, la ligne des sites (base/hosts : lecture, rien d'écrit, aucun réseau), les sources à la main.
+   *  `ead: false` pour le terrain habituel (jamais lu d'un réglage ni d'une page : écrit ici). */
+  async function plan(api, launcher, info, {
+    ids,
+    head,
+    ead,
+    rows
+  }) {
+    const here = !!info && !info.lan,
+      text = [0, 1, 2, 3].map(i => head.map(p => p[i]).join(' ') + (here ? '' : ' ' + W.onlyLauncher[i])),
+      verbs = here ? (await Promise.resolve(launcher.request?.('regen/verbs')).catch(() => null))?.body : null,
+      canUpdate = here && (verbs?.verbs || []).includes('base/update'),
+      cyc = here && launcher.job ? await launcher.job('regen/job', {
+        set: 'base',
+        verb: 'cycle',
+        args: {}
+      }, {
+        onProgress: () => {}
+      }).catch(() => null) : null,
+      late = new Set(rows.map(r => r.z)),
+      mine = (cyc?.state === 'done' && Array.isArray(cyc.result?.items) ? cyc.result.items : []).filter(i => (i.zones || []).some(z =>
+        late.has(z))),
+      // une prise automatique qui reste à faire : le bouton ; si seules des sources à la main sont dépassées, le bouton n'a rien à prendre
+      autoTake = cyc?.state === 'done' ? mine.some(i => i.regime === 'auto' && ['late', 'missing'].includes(i.steps?.download
+        ?.state)) || !mine.length : true,
+      extras = mine.filter(i => i.regime === 'hand').map(i => ({
+        id: i.id,
+        label: i.label,
+        state: i.steps?.download?.state,
+        cycle: i.steps?.download?.cycle || '',
+        file: (i.hand?.expected || [])[0] || '',
+        link: i.hand?.link || ''
+      })).filter(x => x.state === 'late' || x.state === 'waiting');
+    let sites = null;
+    if (canUpdate && autoTake) {
+      const res = await launcher.job('regen/job', {
+        set: 'base',
+        verb: 'hosts',
+        args: {
+          zones: ids,
+          ...(ead === false ? {
+            ead: false
+          } : {})
+        }
+      }, {
+        onProgress: () => {}
+      }).catch(() => null);
+      sites = res?.state === 'done' && Array.isArray(res.result?.hosts) && res.result.hosts.length ? res.result : null;
+    }
+    return {
+      text,
+      ids,
+      ead: ead === false ? false : undefined,
+      sites,
+      canUpdate: !!sites,
+      extras,
+      names: ids.map(z => api.zoneNames(z)),
+      here
+    };
+  }
+
+  /** L'état « base périmée » pour les pays du poste (null : tout est du cycle en vigueur). */
+  async function stale(api, launcher, pub, info) {
+    const inForce = window.AeroDB.airacCycles(1)[0],
+      cov = await api.coverage?.().catch(() => null),
+      ids = (cov?.ids || Object.keys(pub.base || {}).filter(z => z !== 'nat')).filter(z => z !== 'nat'),
+      rows = ids.map(z => ({
+        z,
+        cycle: newest(pub.base?.[z])
+      })),
+      late = rows.filter(r => !r.cycle || r.cycle < inForce);
+    if (!late.length) return null;
+    const held = rows.filter(r => r.cycle).map(r => r.cycle).sort()[0],
+      unbuilt = late.filter(r => !r.cycle).map(r => api.zoneNames(r.z)),
+      old = late.some(r => r.cycle),
+      head = [old && W.stale(short(held), short(inForce)), unbuilt.length && (old ? W.unbuiltMore : W.unbuilt)(names(unbuilt))].filter(
+        Boolean);
+    return {
+      state: 'stale',
+      inForce,
+      ...await plan(api, launcher, info, {
+        ids,
+        head,
+        rows: late
+      })
+    };
+  }
 
   /** null quand une zone est publiée (les tracks NAT, que l'appli lit d'elle-même, ne comptent pas) ou quand la publication n'a pas pu être lue (rien n'est affirmé) ;
    *  sinon { text: [fr, en, de, es], action: { label: [fr, en, de, es], href, newTab? } | null } — action « Construire » seulement sur un poste avec son lanceur ;
-   *  EN LIGNE (état noaccess, aucun lanceur et aucune base tenue en copie : rien ne peut être publié ici) : action « Comment installer la suite », href = [fr, en, en, en] (tt(href) comme le libellé), newTab. */
-  window.AeroDBBaseAbsent = async (api, launcher) => {
-    const info = launcher?.info?.();
+   *  EN LIGNE (état noaccess, aucun lanceur et aucune base tenue en copie : rien ne peut être publié ici) : action « Comment installer la suite », href = [fr, en, en, en] (tt(href) comme le libellé), newTab.
+   *  `opts` { home } : le BLOC COMPLET (Carburant ; `home` = le terrain habituel que l'appelant lit de l'Identité, '' sans) : des réponses avec `state` ('online' | 'absent' | 'stale'), et une base
+   *  PÉRIMÉE ou incomplète répond au lieu de null ; sans `opts`, rien ne change (Données, la Carte, Réglages, le cadre : ils lisent « une base existe » dans null). */
+  window.AeroDBBaseAbsent = async (api, launcher, opts) => {
+    const full = !!opts && typeof opts === 'object',
+      home = full && typeof opts.home === 'string' ? opts.home.toUpperCase() : '',
+      info = launcher?.info?.();
     // « Couper l'accès » garde les bases déjà copiées : un appareil qui en tient une n'est pas « en ligne » (K1744)
     if (!info && (await api.state?.().catch(() => null))?.state === 'noaccess' && !(await api.offline?.zones?.().catch(() => null) ||
         []).some(z => z.cachedKb > 0)) return {
+      ...(full ? {
+        state: 'online'
+      } : {}),
       text: TEXT.online,
       action: {
         label: HOW,
@@ -47,14 +228,133 @@
       }
     };
     const pub = await api.publication().catch(() => null);
-    if (!pub || Object.keys(pub.base || {}).some(z => z !== 'nat')) return null;
+    if (!pub) return null;
+    if (Object.keys(pub.base || {}).some(z => z !== 'nat')) return full ? stale(api, launcher, pub, info) : null;
     const here = !!info && !info.lan;
-    return {
+    if (!full) return {
       text: here ? TEXT.here : TEXT.elsewhere,
       action: here ? {
         label: BUILD,
         href: HREF
       } : null
     };
+    if (!here) return {
+      state: 'absent',
+      text: TEXT.elsewhere,
+      action: null
+    };
+    // sur un poste avec lanceur : sans terrain habituel, le geste est de l'indiquer (Données n'est pas ouvert à Découverte) ; avec un terrain connu, la base se construit pour son pays
+    const zone = home && api.reference?.preview ? (await api.reference.ready?.().catch(() => null), api.reference.preview(home)
+      ?.zone) : null;
+    if (!zone) return {
+      state: 'absent',
+      text: TEXT.here,
+      action: {
+        label: HOME,
+        href: HOME_HREF
+      }
+    };
+    return {
+      state: 'absent',
+      ...await plan(api, launcher, info, {
+        ids: [zone],
+        head: [TEXT.here],
+        ead: false,
+        rows: [{
+          z: zone
+        }]
+      })
+    };
+  };
+  window.AeroDBBaseAbsent.W = W;
+
+  /** Dessine un état du bloc complet dans `box` ; le geste part du bouton (base/update), le bloc reste en place et dit l'état VRAI après. */
+  window.AeroDBBaseAbsent.paint = (box, a, {
+    tt,
+    esc,
+    api,
+    launcher
+  }) => {
+    const sitesLine = s => {
+        const hosts = s.hosts,
+          sl = hosts.length > 3 ? W.nSites(hosts.length) : [0, 1, 2, 3].map(() => hosts.join(', ')),
+          cs = names(a.names);
+        return `<p class="f-muted" data-sites>${esc(tt(W.sites(cs, sl)))}</p>` + (hosts.length > 3 ? `<details data-sites-more><summary>${esc(tt(W.nSites(hosts.length)))}</summary><ul>${hosts.map(h => `<li>${esc(h)}</li>`).join('')}</ul></details>` : '');
+      },
+      // PLEIN : ce qui fait avancer la base ; CONTOUR (`f-btn` seul) : ce qui sort de l'appli ou arrête
+      full = (attr, label) => `<p><button type="button" class="f-btn primary" ${attr}>${esc(tt(label))}</button></p>`,
+      outline = (attr, label) => `<p><button type="button" class="f-btn" ${attr}>${esc(tt(label))}</button></p>`,
+      extra = x => x.state === 'waiting' ? `<p data-hand="waiting">${esc(tt(W.waiting(x.label)))}</p>${full(`data-pickup="${esc(x.id)}"`, W.pickup)}` :
+      `<p data-hand="old">${esc(tt(W.handOld(x.label, short(x.cycle || a.inForce), x.file || '…')))}</p>` +
+      (x.link ? `<p><a class="f-btn" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.handPage))}</a></p>` : ''),
+      draw = html => {
+        box.innerHTML = html;
+      },
+      idle = () => draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', W.button) + sitesLine(a.sites) : '') + (a.extras || []).map(
+        extra).join(''));
+    let ctl = null;
+    const failed = end => {
+      const why = CLOSED(end?.reason ?? end?.result?.reason, W.causes);
+      draw(`<p data-state="failed">${esc(tt(W.failed))}${why ? ' ' + esc(tt(W.causes[why])) : ''}</p>${full('data-update', W.retry)}`);
+    };
+    /** Lance un travail du lanceur (la mise à jour, ou la prise d'un fichier téléchargé), suit son avancement, puis dit l'état VRAI relu après. */
+    const run = async (verb, args) => {
+      ctl = new AbortController();
+      draw(`<p data-state="building">${esc(tt(W.building(null)))}</p>` + (launcher.job ? outline('data-stop', W.stop) : ''));
+      let end = null;
+      try {
+        end = await launcher.job('regen/job', {
+          set: 'base',
+          verb,
+          args,
+          why: 'update-data'
+        }, {
+          signal: ctl.signal,
+          onProgress: st => {
+            if (ctl.signal.aborted) return;
+            if (st?.alive === 'stuck') return draw(`<p data-state="stuck">${esc(tt(W.stuck(Math.round((st.silent || 0) / 60))))}</p>${outline('data-stop', W.stop)}`);
+            const p = Number.isInteger(st?.done) && Number.isInteger(st?.total) && st.total > 0 && st.unit === 'zones' ? [Math
+              .min(st.done + 1, st.total), st.total
+            ] : null;
+            draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
+          }
+        });
+      } catch {
+        end = null;
+      }
+      if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
+      if (end?.cancelled || end?.state === 'cancelled') return failed({
+        reason: 'cancelled'
+      });
+      if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
+      api.refresh?.();
+      const again = await window.AeroDBBaseAbsent(api, launcher, {
+        home: ''
+      }).catch(() => null);
+      if (!again || again.state !== 'stale') return draw(`<p data-state="done">${esc(tt(W.done(short(a.inForce || window.AeroDB.airacCycles(1)[0]))))}</p>`);
+      a = again;
+      idle();
+    };
+    box.onclick = e => {
+      if (e.target.closest('[data-update]')) run('update', {
+        zones: a.ids,
+        fetch: true,
+        ...(a.ead === false ? {
+          ead: false
+        } : {})
+      });
+      else if (e.target.closest('[data-pickup]')) run('pickup', {
+        zones: a.ids,
+        dry: false,
+        build: true
+      });
+      else if (e.target.closest('[data-stop]') && ctl) {
+        const b = e.target.closest('[data-stop]');
+        b.disabled = true;
+        b.textContent = tt(W.stopping);
+        ctl.abort();
+      }
+    };
+    idle();
   };
 })();

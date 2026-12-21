@@ -35628,3 +35628,178 @@ def k2289(c):
     c.eq((r['noList'], r['notArray'], r['text']), ({'ids': ['fr', 'be'], 'stored': False},) * 3, 'a file without a list of zones (or with something else) is read as no file', what='no list')
     c.eq(r['many'], 0, 'zones that the suite does not know are not counted, however many (60 at most)', what='bound')
     c.eq(r['writes'], [], 'nothing is ever written by the reader of the coverage', what='read only')
+
+
+def _base_block_scene():
+    """The page script shared by K2290 and K2291: a station whose launcher is false (invented data); `scene(opts)` → { api, launcher, jobs, tt, esc, box }."""
+    return """
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'];
+      const inForce = AeroDB.airacCycles(1)[0], old = new Date(Date.parse(inForce) - 28 * 864e5).toISOString().slice(0, 10);
+      const zone = (z, cycle) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/${cycle}/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle, kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle, kind: k, data: { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], rows: [] } } : { schema: 2, zone: z, cycle, kind: k, data: [] }]));
+      const index = zs => ({ schema: 2, kind: 'index', zones: Object.fromEntries(zs.map(([z, cycle, p]) => [z, { cycle, prefixes: [p], kb: {}, cells: {}, kinds: { [cycle]: kinds } }])) });
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 1, kept: 1 } };
+      const airports = { schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows: [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'S']] };
+      const hand = (state, cycle) => ({ id: 'sia', label: ['SIA France', 'SIA France', 'SIA Frankreich', 'SIA Francia'], regime: 'hand', zones: ['fr'], steps: { download: { state, cycle } },
+        hand: { expected: ['XML_SIA_*.xml'], link: 'https://www.sia.aviation-civile.gouv.fr/' } });
+      const auto = () => ({ id: 'openaip', label: ['openAIP', 'openAIP', 'openAIP', 'openAIP'], regime: 'auto', zones: ['fr'], steps: { download: { state: 'late' } } });
+      // o: { fr: cycle | null (published), coverage: [ids] | undefined, lan, items, hosts, onJob }
+      const scene = o => {
+        const files = { ...(o.fr ? zone('fr', o.fr) : {}), ...(o.be ? zone('be', o.be) : {}), 'sia/base/index.json': index([...(o.fr ? [['fr', o.fr, 'LF']] : []), ...(o.be ? [['be', o.be, 'EB']] : [])]),
+          ...(o.coverage ? { 'cache/data/coverage.json': { zones: o.coverage } } : {}) };
+        const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+        const jobs = [];
+        const launcher = o.none ? null : {
+          info: () => ({ lan: !!o.lan }),
+          request: async r => r === 'regen/verbs' ? { body: { verbs: ['base/update', 'base/hosts', 'base/cycle', 'base/pickup'] } } : null,
+          job: async (route, body, opts) => {
+            if (body.verb === 'cycle') return { state: 'done', result: { ok: true, items: o.items || [] } };
+            if (body.verb === 'hosts') { jobs.push(body); return { state: 'done', result: { ok: true, hosts: o.hosts || ['s3.openaip.net', 'www.sia.aviation-civile.gouv.fr'] } }; }
+            jobs.push(body);
+            return o.onJob ? o.onJob(body, opts) : { state: 'done', result: { ok: true } };
+          }
+        };
+        const db = AeroDB.create({ reader, launcher, lnmperf: false, airports, now: () => Date.parse(inForce + 'T12:00:00Z'), readWait: 60 });
+        return { db, jobs, launcher };
+      };
+      const tt = a => Array.isArray(a) ? a[0] : a, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    """
+
+
+@case('K2290', "the block « no base / old base » of AeroDB.baseAbsent({ home }) (the ergonomist, 21 Dec 2026, the 15 captures KZ; invented data, a false launcher): without options nothing changes; with `{ home }` the answer has a `state` "
+      "(absent, stale, online) and an OLD or incomplete base answers instead of null; an absent base on a station with its launcher says « Indiquer mon terrain habituel » (Réglages › Identité) when no home is set, and « Mettre à jour "
+      "ma base » for the home's country when one is known, with the update and the list of sites asked WITHOUT the EAD (`ead: false`, written in the code, never read); an old base says the cycle it holds and the one in force, then the "
+      "countries never built (« Rien de construit pour : Belgique. », thin no-break space before the colon), then the hand-made source that stayed old (no repeated sentence); without a launcher: the sentence only, no gesture",
+      'K', tags=('aerodb',), phone=True,
+      rule="Ergonomist, 21 Dec 2026 (the captures KZ read at 390): « KZ01 ne peut pas ouvrir Données à Découverte » ; « Rien de construit pour : Belgique. » ; « SIA France est resté au cycle 2611 : téléchargez son fichier XML_SIA_….xml sur la page de l'éditeur. »")
+def k2290(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const out = {}, say = a => a && { state: a.state, text: a.text && a.text[0], action: a.action && { label: a.action.label[0], href: a.action.href }, canUpdate: a.canUpdate, ids: a.ids, ead: a.ead, hosts: a.sites && a.sites.hosts,
+        extras: (a.extras || []).map(x => x.state + ':' + x.id) };
+      const NB = '\\u202f';
+      out.legacyAbsent = say(await scene({}).db.baseAbsent());
+      out.legacyOld = await scene({ fr: old }).db.baseAbsent();
+      out.noHome = say(await scene({}).db.baseAbsent({ home: '' }));
+      const known = scene({});
+      out.home = say(await known.db.baseAbsent({ home: 'lfxc' }));
+      out.homeJobs = known.jobs.map(j => j.verb + ':' + JSON.stringify(j.args));
+      out.unknownHome = say(await scene({}).db.baseAbsent({ home: 'LFXD' }));
+      out.elsewhere = say(await scene({ lan: true }).db.baseAbsent({ home: 'LFXC' }));
+      out.oldFr = say(await scene({ fr: old, items: [auto()] }).db.baseAbsent({ home: '' }));
+      out.oldBe = say(await scene({ fr: old, be: old, coverage: ['fr', 'be', 'fr'], items: [auto()] }).db.baseAbsent({ home: '' }));
+      out.unbuilt = say(await scene({ fr: old, coverage: ['fr', 'be'], items: [auto()] }).db.baseAbsent({ home: '' }));
+      out.handOnly = say(await scene({ fr: old, items: [hand('late', old)] }).db.baseAbsent({ home: '' }));
+      out.waiting = say(await scene({ fr: old, items: [hand('waiting', old)] }).db.baseAbsent({ home: '' }));
+      out.fresh = await scene({ fr: inForce }).db.baseAbsent({ home: '' });
+      out.noLauncher = say(await scene({ fr: old, none: true }).db.baseAbsent({ home: '' }));
+      out.inForce = inForce;
+      out.old = old;
+      out.NB = NB;
+      return out;
+    }""")
+    c.eq(r['legacyAbsent']['action'], {'label': 'Construire une base', 'href': '?app=maintenance#data?base=build'}, 'without options nothing changes: the gesture of Données', what='legacy')
+    c.eq(r['legacyOld'], None, 'without options an old base is still « a base exists »: null (Données, the Map, Settings read it so)', what='legacy old')
+    c.eq((r['noHome']['state'], r['noHome']['action']), ('absent', {'label': 'Indiquer mon terrain habituel', 'href': '#settings?card=identity&field=home'}), 'no home: the gesture leads to Settings › Identity, never to Données', what='no home')
+    c.eq((r['home']['state'], r['home']['canUpdate'], r['home']['ids'], r['home']['ead'], r['home']['hosts']),
+         ('absent', True, ['fr'], False, ['s3.openaip.net', 'www.sia.aviation-civile.gouv.fr']), 'a known home: update the base of its country, `ead: false`, the sites of the update', what='home')
+    c.eq(r['homeJobs'], ['hosts:{"zones":["fr"],"ead":false}'], 'the list of sites is asked for the home\'s country WITHOUT the EAD (hard-coded) and nothing else is started', what='home jobs')
+    c.eq(r['unknownHome']['action']['label'], 'Indiquer mon terrain habituel', 'a code that neither the list nor the base knows gives no country: the gesture stays « Indiquer »', what='unknown home')
+    c.eq((r['elsewhere']['state'], r['elsewhere']['action']), ('absent', None), 'a paired device (no launcher of its own): the sentence, no gesture', what='elsewhere')
+    NB = '\u202f'
+    m = re.fullmatch(r'Base aéronautique\u202f: cycle (\d{4}), le (\d{4}) est en vigueur\.', r['oldFr']['text'])
+    c.ok(r['oldFr']['state'] == 'stale' and m and m.group(1) < m.group(2), r['oldFr'], 'an old base: « Base aéronautique : cycle 2610, le 2611 est en vigueur. » (thin no-break space before the colon)')
+    c.eq((r['oldFr']['canUpdate'], r['oldFr']['ids'], r['oldFr'].get('ead')), (True, ['fr'], None), 'an old base on a station with its launcher: the update button, the EAD left to its default', what='old gesture')
+    c.ok(r['oldBe']['text'].startswith('Base aéronautique') and r['oldBe']['ids'] == ['fr', 'be'], r['oldBe'], 'the coverage of the station (once each) says what is updated')
+    c.ok(r['unbuilt']['text'].endswith(f'Rien de construit pour{NB}: Belgique.'), r['unbuilt']['text'], '« Rien de construit pour : Belgique. », thin no-break space before the colon')
+    c.ok(r['handOnly']['canUpdate'] is False and r['handOnly']['extras'] == ['late:sia'], r['handOnly'], 'only a hand-made source is late: no update button (nothing to take), the source is named')
+    c.eq(r['waiting']['extras'], ['waiting:sia'], 'a file that waits in Downloads: its gesture', what='waiting')
+    c.eq(r['fresh'], None, 'a base of the cycle in force: nothing (null)', what='fresh')
+    c.eq((r['noLauncher']['canUpdate'], r['noLauncher']['text'].endswith('Elle se met à jour sur un poste avec le lanceur.')), (False, True), 'no launcher: the sentence says where it is updated, no gesture', what='no launcher')
+
+
+@case('K2291', "the gestures of the block « no base / old base » (paint of AeroDB.baseAbsent, a false launcher, the ergonomist's 15 captures KZ): the update is the `base/update` of the launcher for the zones named (the home's country with `ead: false`, "
+      "the others without it), its progress is told (« Base aéronautique en construction : 1 pays sur 3… ») with a « Arrêter » button in outline that aborts the job, a stopped job says « La mise à jour de la base n'a pas abouti. » and "
+      "the cause « Arrêtée », a silent job says « La construction de la base ne répond plus depuis 10 min. », a failure is ONE sentence with « Réessayer », a launcher older than its files says so without any button, a source done by hand says "
+      "its file and offers « Ouvrir la page de l'éditeur » in outline and a waiting file « Prendre le fichier téléchargé » (full); full buttons make the base advance, outline ones leave the app or stop",
+      'K', tags=('aerodb',), phone=True,
+      rule="Ergonomist, 21 Dec 2026: « PLEIN pour ce qui fait avancer la base (Mettre à jour ma base, Réessayer, Prendre le fichier téléchargé) ; CONTOUR pour ce qui sort de l'appli ou arrête (Ouvrir la page de l'éditeur, Arrêter) »")
+def k2291(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms)), txt = box => [...box.querySelectorAll('p')].map(p => p.textContent.replace(/\\s+/g, ' ').trim()).join(' ');
+      const cls = (box, sel) => [...box.querySelectorAll(sel)].map(e => e.className);
+      const paint = async (o, opts = { home: '' }) => { const s = scene(o); await s.db.baseAbsent(); const a = await s.db.baseAbsent(opts), box = document.createElement('div'); document.body.append(box);
+        window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); return { s, a, box }; };
+      const out = {};
+      // the home's country: the update goes with ead:false
+      let x = await paint({}, { home: 'LFXC' }); out.homeBtn = cls(x.box, '[data-update]'); x.box.querySelector('[data-update]').click(); await wait(30);
+      out.homeJob = x.s.jobs.filter(j => j.verb === 'update').map(j => JSON.stringify([j.verb, j.args, j.why]));
+      // a stale base: progress, stop
+      let gate, signal;
+      x = await paint({ fr: old, be: old, coverage: ['fr', 'be'], items: [auto()], onJob: (b, o) => new Promise(res => { signal = o.signal; o.onProgress({ done: 0, total: 3, unit: 'zones', alive: 'alive' }); gate = res;
+        o.signal.addEventListener('abort', () => res({ ok: false, cancelled: true, job: 'j' })); }) });
+      out.staleBtn = cls(x.box, '[data-update]'); out.staleSites = (x.box.querySelector('[data-sites]') || document.createElement('i')).textContent;
+      x.box.querySelector('[data-update]').click(); await wait(30);
+      out.building = txt(x.box); out.stopCls = cls(x.box, '[data-stop]'); out.updateArgs = JSON.stringify(x.s.jobs.filter(j => j.verb === 'update').map(j => j.args));
+      x.box.querySelector('[data-stop]').click(); await wait(30);
+      out.stopped = txt(x.box); out.stoppedAborted = signal.aborted; out.retryCls = cls(x.box, '[data-update]');
+      // silent
+      x = await paint({ fr: old, items: [auto()], onJob: (b, o) => new Promise(() => { o.onProgress({ done: 1, total: 3, unit: 'zones', alive: 'stuck', silent: 600 }); }) });
+      x.box.querySelector('[data-update]').click(); await wait(30); out.stuck = txt(x.box);
+      // a failure: ONE sentence, a retry
+      x = await paint({ fr: old, items: [auto()], onJob: async () => ({ state: 'error', result: { ok: false } }) });
+      x.box.querySelector('[data-update]').click(); await wait(60); out.failed = txt(x.box); out.failedBtn = cls(x.box, 'button');
+      // gone: no word about a process
+      x = await paint({ fr: old, items: [auto()], onJob: async () => ({ state: 'error', alive: 'gone', result: { ok: false } }) });
+      x.box.querySelector('[data-update]').click(); await wait(60); out.gone = txt(x.box);
+      // the launcher older than its files: no button
+      x = await paint({ fr: old, items: [auto()], onJob: async () => ({ status: 409, reason: 'code-changed' }) });
+      x.box.querySelector('[data-update]').click(); await wait(60); out.codeChanged = txt(x.box); out.codeButtons = x.box.querySelectorAll('button, a').length;
+      // a source done by hand that stayed old; a file that waits
+      x = await paint({ fr: old, items: [hand('late', old)] }); out.hand = txt(x.box); out.handLink = cls(x.box, 'a'); out.handBtn = cls(x.box, 'button');
+      x = await paint({ fr: old, items: [hand('waiting', old)] }); out.pickBtn = cls(x.box, '[data-pickup]'); x.box.querySelector('[data-pickup]').click(); await wait(30);
+      out.pickJob = x.s.jobs.filter(j => j.verb === 'pickup').map(j => JSON.stringify(j.args));
+      return out;
+    }""")
+    c.eq(r['homeBtn'], ['f-btn primary'], 'the update button makes the base advance: full', what='home button')
+    c.eq(r['homeJob'], ['["update",{"zones":["fr"],"fetch":true,"ead":false},"update-data"]'], 'the home\'s country is updated with `ead: false`', what='home job')
+    c.eq(r['updateArgs'], '[{"zones":["fr","be"],"fetch":true}]', 'the countries of the station are updated, the EAD left to its default', what='stale job')
+    c.eq(r['staleBtn'], ['f-btn primary'], 'full button', what='stale button')
+    c.ok('Belgique' in r['staleSites'] and r['staleSites'].endswith('Rien n\'est envoyé.'), r['staleSites'], 'the sites line names the countries and says nothing is sent')
+    c.eq(r['building'], 'Base aéronautique en construction\u202f: 1 pays sur 3… Arrêter', 'the progress is told when the job knows it, with the stop button', what='progress')
+    c.eq(r['stopCls'], ['f-btn'], '« Arrêter » is in outline (it stops)', what='stop outline')
+    c.ok(r['stoppedAborted'], r['stoppedAborted'], 'the stop aborts the job (the frame asks the launcher to cancel it)')
+    c.eq(r['stopped'], 'La mise à jour de la base n’a pas abouti. Arrêtée : ce qui est téléchargé est gardé. Réessayer', 'a stopped job: ONE sentence, the cause, a retry', what='stopped')
+    c.eq(r['retryCls'], ['f-btn primary'], '« Réessayer » is full', what='retry')
+    c.ok(r['stuck'].startswith('La construction de la base ne répond plus depuis 10 min.'), r['stuck'], 'a silent job: « La construction de la base ne répond plus depuis 10 min. »')
+    c.eq(r['failed'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a failure: ONE sentence and a retry', what='failed')
+    c.eq(r['gone'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a job whose process is gone says the same, never « son processus a disparu »', what='gone')
+    c.eq((r['codeChanged'], r['codeButtons']), ('Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.', 0), 'a launcher older than its files: the sentence, no button', what='code changed')
+    c.ok("est resté au cycle" in r['hand'] and 'XML_SIA_*.xml sur la page de l\'éditeur.' in r['hand'] and 'le 2612 est en vigueur' not in r['hand'].split('SIA France')[1], r['hand'], 'a source done by hand: its file, no repeated sentence')
+    c.eq(r['handLink'], ['f-btn'], '« Ouvrir la page de l\'éditeur » leaves the app: outline', what='hand link')
+    c.eq(r['pickBtn'], ['f-btn primary'], '« Prendre le fichier téléchargé » makes the base advance: full', what='pickup')
+    c.eq(r['pickJob'], ['{"zones":["fr"],"dry":false,"build":true}'], 'the pickup is the launcher\'s `base/pickup` for the zones named, built after', what='pickup job')
+
+
+@case('K2292', "the card « no base » of Fuel (modules/fuel/no_base.js, the written accord of Features of 21 Dec 2026): it asks `baseAbsent({ home })` with the home aerodrome of the Identity; an OLD base is drawn by the block of AeroDB (update button) and answers "
+      "null (a base exists: the quote is not blocked); an absent base without home leads to Settings › Identity and keeps the line « Vous rejoignez une compagnie ? »; an absent base with a known home offers the update; the line is never under an old base",
+      'K', tags=('aerodb',), phone=True,
+      rule="Features, 21 Dec 2026 (written accord): « la carte data-nobase appelle AeroDBBaseAbsent.paint pour les états autres que l'état simple ; ctx.help.joinLink reste tel quel, ajouté seulement dans les états SANS base »")
+def k2292(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const m = await import('/modules/fuel/no_base.js');
+      const join = () => Object.assign(document.createElement('p'), { innerHTML: '<a data-import href="#help">join</a>' });
+      const card = async (o, home, asFn) => { const s = scene(o); await s.db.baseAbsent(); const body = document.createElement('div'); body.innerHTML = '<div data-nobase></div>'; document.body.append(body);
+        const ctx = { aerodb: s.db, launcher: s.launcher, identity: asFn ? () => ({ home }) : { home }, help: { joinLink: join } };
+        const ret = await m.card(ctx, body, tt, esc); await new Promise(r => setTimeout(r, 30));
+        return { ret: ret && ret.state, update: body.querySelectorAll('[data-update]').length, join: body.querySelectorAll('[data-import]').length, href: [...body.querySelectorAll('a.f-btn')].map(a => a.getAttribute('href')), state: [...body.querySelectorAll('[data-state]')].map(e => e.dataset.state) }; };
+      return { stale: await card({ fr: old, items: [auto()] }, ''), noHome: await card({}, ''), home: await card({}, 'LFXC'), homeFn: await card({}, 'LFXC', true), fresh: await card({ fr: inForce }, ''), elsewhere: await card({ lan: true }, 'LFXC') };
+    }""")
+    c.eq(r['stale'], {'ret': None, 'update': 1, 'join': 0, 'href': [], 'state': ['stale']}, 'an old base: the block with its update button, the card answers null (a base exists), no « Vous rejoignez une compagnie ? » line', what='stale')
+    c.eq(r['noHome'], {'ret': 'absent', 'update': 0, 'join': 1, 'href': ['#settings?card=identity&field=home'], 'state': []}, 'no base and no home: the gesture leads to Settings › Identity, the line « Vous rejoignez… » stays', what='no home')
+    c.eq(r['home'], {'ret': 'absent', 'update': 1, 'join': 1, 'href': [], 'state': ['absent']}, 'no base and a known home: the update button, the line stays', what='home')
+    c.eq(r['homeFn'], r['home'], 'the identity given as a function (the frame) or as an object (the module context) reads the same', what='identity')
+    c.eq(r['fresh'], {'ret': None, 'update': 0, 'join': 0, 'href': [], 'state': []}, 'a base of the cycle in force: nothing is drawn', what='fresh')
+    c.eq((r['elsewhere']['ret'], r['elsewhere']['update'], r['elsewhere']['href']), ('absent', 0, []), 'a paired device: the sentence, no gesture', what='elsewhere')

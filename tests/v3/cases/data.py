@@ -19572,7 +19572,7 @@ def k1735(c):
     import subprocess
     src = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
     panels, module, texts, screen = (src('modules', 'data', n) for n in ('panels.js', 'module.js', 'texts.js', 'screen.js'))
-    c.ok("baseAbsent: () => loadOwn('base_absent.js', 'AeroDBBaseAbsent')" in src('frame', 'aerodb', 'aerodb.js') and "'aerodb/base_absent.js'" in src('frame', 'sw.js')
+    c.ok("baseAbsent: opts => loadOwn('base_absent.js', 'AeroDBBaseAbsent')" in src('frame', 'aerodb', 'aerodb.js') and "'aerodb/base_absent.js'" in src('frame', 'sw.js')
          and 'me.ctx.aerodb?.baseAbsent?.()' in screen, '', 'aerodb offers it, offline too, and Données asks it', what='wiring')
     flat = lambda s: ' '.join(s.split())
     c.ok('built ? lacking.length ? tt(lackingN > 1 ? TX.baseBuiltNoFiles : TX.baseBuiltNoFile' in flat(panels) and 'tt(TX.baseBuilt) : tt(a.text)' in flat(panels) and 'data-act="build-base"' in panels and 'data-base-plan href="?app=pilot#fuel"' in panels and 'noBaseHere' not in texts
@@ -19606,7 +19606,7 @@ Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), her
 def k1736(c):
     src = lambda n: ' '.join((c.root / 'modules' / 'fuel' / n).read_text(encoding='utf-8').split())
     m, f = src('module.js'), src('no_base.js')
-    c.ok('<div data-nobase></div>' in m and m.count("import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc))") == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.()') == 1
+    c.ok('<div data-nobase></div>' in m and m.count("import('./no_base.js').then(m => S && m.card(S.ctx, S.body, tt, esc))") == 1 and "'no_base.js'" in src('meta.js') and f.count('baseAbsent?.(') == 1
          and 'esc(tt(a.text))' in f and 'href="${esc(tt(a.action.href))}"' in f and '>${esc(tt(a.action.label))}</a>' in f, '', 'one call, the words of the function, no text of its own; offline too', what='fuel')
 
 

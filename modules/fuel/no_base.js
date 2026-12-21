@@ -1,14 +1,30 @@
 // V3 fuel — « base absente » (les bêta-testeurs, l'ergonome, 14 déc. 2026) : la phrase et le geste d'AeroDB (baseAbsent), les mêmes que Données, en tête de la première étape du devis.
-// Aucun texte ici ; rien tant qu'une zone est publiée. Rend la réponse d'AeroDB (null : une base existe), que Carburant garde (S.noBase).
-// Sous le bouton, la ligne « Vous rejoignez une compagnie ? Commencez ici » de la carte d'accueil (l'ergonome, 15 déc. 2026, lot B : elle est sur la
-// maquette validée) : texte et geste de l'aide (ctx.help.joinLink, rendus tout de suite ou une fois l'aide chargée), posés tels quels, une fois.
+// Aucun texte ici ; rien tant qu'une base de ce cycle existe. Rend la réponse d'AeroDB SEULEMENT quand aucune base n'existe (null : une base existe, même ancienne), que Carburant garde (S.noBase).
+// Le bloc complet (21 déc. 2026, accord écrit de Features, l'ergonome) : `baseAbsent({ home })` (home = le terrain habituel de l'Identité) répond aussi pour une base ANCIENNE ou incomplète ;
+// l'état « périmée », et « absente » avec un terrain connu, sont dessinés par `AeroDBBaseAbsent.paint` (mise à jour, avancement, arrêt, sources à la main) ; les autres, par la phrase et le geste.
+// Sous le bouton d'un état SANS base, la ligne « Vous rejoignez une compagnie ? Commencez ici » de la carte d'accueil (l'ergonome, 15 déc. 2026, lot B : elle est sur la maquette validée) :
+// texte et geste de l'aide (ctx.help.joinLink, rendus tout de suite ou une fois l'aide chargée), posés tels quels, une fois ; jamais sous une base périmée.
 export function card(ctx, body, tt, esc) {
-  return Promise.resolve(ctx.aerodb?.baseAbsent?.()).then(a => {
+  const id = typeof ctx.identity === 'function' ? ctx.identity() : ctx.identity;
+  return Promise.resolve(ctx.aerodb?.baseAbsent?.({
+    home: typeof id?.home === 'string' ? id.home : ''
+  })).then(a => {
     const box = a && body?.querySelector('[data-nobase]');
-    if (box) box.innerHTML = `<div class="f-card"><p>${esc(tt(a.text))}</p>${a.action ? `<p><a class="f-btn primary" href="${esc(tt(a.action.href))}"${a.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(tt(a.action.label))}</a></p>` : ''}</div>`;
-    const f = box && box.querySelector('.f-card');
-    if (f) Promise.resolve(ctx.help?.joinLink?.()).then(j => j && f.isConnected && !f.querySelector('[data-import]') && f.append(j))
-      .catch(() => {});
-    return a || null;
+    if (box) {
+      const f = box.querySelector('.f-card') || box.appendChild(Object.assign(document.createElement('div'), {
+        className: 'f-card'
+      }));
+      if (a.state === 'stale' || a.canUpdate) window.AeroDBBaseAbsent.paint(f, a, {
+        tt,
+        esc,
+        api: ctx.aerodb.api || ctx.aerodb,
+        launcher: ctx.launcher
+      });
+      else f.innerHTML = `<p>${esc(tt(a.text))}</p>${a.action ? `<p><a class="f-btn primary" href="${esc(tt(a.action.href))}"${a.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(tt(a.action.label))}</a></p>` : ''}`;
+      if (a.state !== 'stale') Promise.resolve(ctx.help?.joinLink?.()).then(j => j && f.isConnected && !f.querySelector(
+          '[data-import]') && f.append(j))
+        .catch(() => {});
+    }
+    return a && a.state !== 'stale' ? a : null;
   }).catch(() => null);
 }
