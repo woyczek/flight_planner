@@ -92,11 +92,43 @@ export function mountHome(root, o) {
     says = () => root.querySelector('[data-home-says]'),
     code = () => String(input()?.value || '').trim().toUpperCase();
   let last = String(o.value || '').toUpperCase(),
-    gone = false;
+    gone = false,
+    off = false; // la liste est illisible et la base manque : le champ est éteint, la phrase d'avant n'écrit plus par-dessus la raison
+  /** Un terrain de la liste livrée est CONNU même sans base sur cet appareil (ou quand la base du poste ne l'a pas) : le champ en demande d'abord la liste (`reference.preview`), puis
+   *  la base. Sans cela, un appareil neuf (aucune base) ne pourrait choisir aucun terrain : « non vérifié : base indisponible ». */
+  const lookup = async c => {
+    const p = ref()?.preview?.(c);
+    if (p?.airport) return {
+      state: 'found',
+      place: {
+        ...p.airport,
+        icao: c
+      }
+    };
+    const A = o.aerodb,
+      r = await Promise.resolve(typeof A?.lookup === 'function' ? A.lookup(c) : Promise.resolve(A?.coords?.(c)).then(place => place ? {
+        state: 'found',
+        place
+      } : {
+        state: 'absent'
+      })).catch(() => null);
+
+    if (r?.state === 'found' || r?.state === 'absent') return r;
+    // la base ne répond pas (aucune sur cet appareil) : la liste livrée, lue, dit seule — un code qu'elle ne connaît pas n'existe pas (aucun pays par préfixe) ; sans liste lue, « non vérifié »
+    const read = await Promise.resolve(ref()?.ready?.()).catch(() => null);
+
+    return read?.list ? {
+      state: 'absent'
+    } : r || {
+      state: 'down'
+    };
+  };
   const F = createAdField({
     ctx: {
       t,
-      aerodb: o.aerodb
+      aerodb: o.aerodb ? new Proxy(o.aerodb, {
+        get: (a, k) => k === 'lookup' ? lookup : a[k]
+      }) : o.aerodb
     },
     body: () => gone || !root.isConnected ? null : root,
     gone: () => gone || !root.isConnected,
@@ -119,7 +151,7 @@ export function mountHome(root, o) {
     const c0 = code(),
       el = says();
     const draw = text => {
-      if (el.textContent !== text) el.textContent = text;
+      if (!off && el.textContent !== text) el.textContent = text;
     };
     if (!el) return;
     if (!isIcao(c0)) return draw('');
@@ -180,6 +212,7 @@ export function mountHome(root, o) {
   Promise.resolve(ref()?.ready?.()).catch(() => null).then(() => {
     if (gone || !root.isConnected || ref()?.unreadable?.() !== true) return;
     for (const [n, f] of on) root.removeEventListener(n, f);
+    off = true;
     input().disabled = true;
     says().textContent = t(HOME_TX.unreadable);
   });

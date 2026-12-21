@@ -22600,7 +22600,7 @@ def k2303(c):
     example = {'fr': 'Code OACI ou nom', 'en': 'ICAO code or name', 'de': 'ICAO-Code oder Name', 'es': 'Código OACI o nombre'}[c.lang]
     downloaded = {'fr': 'téléchargées', 'en': 'downloaded', 'de': 'heruntergeladen', 'es': 'descargarán'}[c.lang]
     c.eq(c.attr('[data-card="identity"] [data-k="home"]', 'placeholder'), example, 'the example says a code OR a name (not a code only)', what='placeholder')
-    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true }), sites: async () => [{ name: 'openAIP' }], add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
+    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : undefined }), sites: async () => [{ name: 'openAIP' }], add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
     inp = c.page.locator('[data-card="identity"] [data-k="home"]')
     says = "document.querySelector('[data-home-says]').textContent"
     line = "document.querySelector('[data-home] [data-adline]').textContent"
@@ -22646,7 +22646,23 @@ def k2303(c):
     c.wait(500)
     c.eq(c.doc('device/identity.json')['home'], '', 'emptied', what='emptied')
     c.eq(c.js("window.__added"), [], 'emptying starts and removes no country', what='no country')
+    # a terrain of the DELIVERED LIST that the station's base does not have (LFXC, invented): it is known all the same, kept, its country started (a new device has no base at all)
+    inp.fill('LFXC')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the list knows it, the base does not')
+    inp.press('Tab')
+    c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFXC', what='a terrain of the delivered list is kept', timeout=8000)
+    c.eq(c.js("window.__added"), ['LFXC'], 'and its country is started', what='added from the list')
     c.shot('k2303_identity_home')
+    # no base answers on this device: the list, once read, says alone (a code it does not know does not exist); without a list read, « not checked », and nothing is kept
+    c.js("() => { SogFrame.aerodb.lookup = async () => ({ state: 'down' }); SogFrame.aerodb.reference.preview = () => null; SogFrame.aerodb.reference.ready = async () => ({ list: true }) }")
+    inp.fill('LFZY')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unknown'", timeout=8000, what='the list was read and does not know it: unknown, even with no base')
+    c.js("() => { SogFrame.aerodb.reference.ready = async () => ({ list: false }) }")
+    inp.fill('LFZV')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unavailable'", timeout=8000, what='no list read and no base: not checked')
+    inp.press('Tab')
+    c.wait(500)
+    c.eq(c.doc('device/identity.json')['home'], 'LFXC', 'and nothing is kept for a code that could not be checked', what='nothing kept')
     # the list cannot be read and there is no base: the field is off with its reason; the card passes
     c.js("SogFrame.aerodb.reference.unreadable = () => true")
     c.js("document.querySelector('[data-card=\"identity\"] [data-act=\"identity\"]').click()")   # the card is drawn again
