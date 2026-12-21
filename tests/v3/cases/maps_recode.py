@@ -22656,14 +22656,18 @@ def k2241(c):
     c.check_errors()
 
 
-@case('K2247', 'The loupe of the Map on a device without a published base: never « Aucun lieu trouvé » — it says the base is missing, with '
-      'AeroDB\'s sentence and gesture (the same as Données and Carburant); with the base read, « Aucun lieu trouvé » stays', 'D',
+@case('K2247', 'The loupe of the Map on a device without a published base: a place of the shipped aerodrome list is proposed (origin « list »); '
+      'a code in neither the list nor the base gives AeroDB\'s sentence and gesture (the same as Données and Carburant), never « Aucun '
+      'lieu trouvé »; with the base read, « Aucun lieu trouvé » stays', 'D',
       tags=('maps',), designs=('standard',), night=False, screens=False,
       rule='The user (21 Dec 2026, launcher 8001, blank base: « bug : soyons sérieux :) »): « lfrn » in the loupe said « Aucun lieu trouvé » '
       'with LFRN drawn just under it by the flight; the ergonomist: without anything, the loupe says the state of the base (aerodb.suggest '
       'state « empty », K2264)')
 def k2247(c):
     def ask(q):
+        c.page.locator('.mp-find-q').fill('')   # the answer of the last query leaves first: never read as this one's
+        c.until("() => !document.querySelectorAll('.mp-find-sug [role=option]').length && !!document.querySelector('.mp-find .mp-find-none')?.hidden",
+                timeout=6000, what='the last answer is gone')
         c.page.locator('.mp-find-q').fill(q)
         c.until("() => document.querySelectorAll('.mp-find-sug [role=option]').length > 0 || !document.querySelector('.mp-find .mp-find-none')?.hidden",
                 timeout=8000, what=f'« {q} » answered')
@@ -22683,9 +22687,18 @@ def k2247(c):
     c.until("() => !!window.__mp.S.route && window.__mp.S.route.points.length >= 2", timeout=15000, what='the flight is drawn (from the flight, no base)')
     c.tap('[data-mp="find"]')
     c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens its field')
-    got = ask('lfrn')
+    # (a) the shipped list answers without a base: LFRN for its code and for the start of its town; the hit says it comes from the list
+    codes = "() => [...document.querySelectorAll('.mp-find-sug [role=option]')].map(o => o.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim().slice(0, 4))"
+    for q in ('lfrn', 'renn'):
+        got, shown = ask(q), c.js(codes)
+        c.ok(got['n'] >= 1 and got['line'] == '' and 'LFRN' in shown, [got, shown], f'« {q} » without a base: LFRN proposed from the shipped list', what=f'list « {q} »')
+    origin = c.js("async () => ((await window.SogFrame.aerodb.suggest('lfrn', { n: 10 })) || []).filter(h => [h.code, h.icao, h.value].includes('LFRN')).map(h => h.origin)")
+    c.eq(origin, ['list'], 'LFRN comes from the shipped list (no base on this device)', what='origin of LFRN')
+    # (b) an invented code, absent from the list (checked: frame/aerodb/airports_extract.json) and from the base: the base is missing,
+    # its gesture — never « Aucun lieu trouvé »
+    got = ask('lfxc')
     c.eq(got, {'n': 0, 'line': 'Aucune base aéronautique sur ce poste. Construire une base', 'href': '?app=maintenance#data?base=build'},
-         '« lfrn » without a base: the base is missing, its gesture — never « Aucun lieu trouvé »', what='blank base')
+         '« lfxc » without a base: the base is missing, its gesture — never « Aucun lieu trouvé »', what='blank base, unknown code')
     c.check_errors()
     # with the base read, a place that does not exist: « Aucun lieu trouvé » as before
     c.open('maps', flight=True, airfields=True, wait=False)
