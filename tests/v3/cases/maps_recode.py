@@ -9780,10 +9780,10 @@ def d387(c):
     _d38x_open(c)
     c.js(_D384_SET, [_D380_URLS, _D380_RECS, _D380_PAGES, ''])
     L = {'state': 'ok', 'onDisk': 4, 'read': 4, 'calibrated': 0, 'cycle': '2026-11-26', 'aerodromes': {}}
-    want = {'fr': ['Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', 'Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde.'],
-            'en': ['VAC chart missing from this workstation: open it and the launcher keeps it; or download them all in Data.', 'VAC chart missing from this workstation: open it and the launcher keeps it.'],
-            'de': ['VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie; oder laden Sie alle unter Daten herunter.', 'VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.'],
-            'es': ['Carta VAC ausente de este equipo: ábrala y el lanzador la guarda; o descárguelas todas en Datos.', 'Carta VAC ausente de este equipo: ábrala y el lanzador la guarda.']}[c.lang]
+    want = {'fr': ['Carte VAC pas encore sur ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', 'Carte VAC pas encore sur ce poste : ouvrez-la, le lanceur la garde.'],
+            'en': ['VAC chart not yet on this workstation: open it and the launcher keeps it; or download them all in Data.', 'VAC chart not yet on this workstation: open it and the launcher keeps it.'],
+            'de': ['VAC-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie; oder laden Sie alle unter Daten herunter.', 'VAC-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.'],
+            'es': ['Carta VAC aún no en este equipo: ábrala y el lanzador la guarda; o descárguelas todas en Datos.', 'Carta VAC aún no en este equipo: ábrala y el lanzador la guarda.']}[c.lang]
     c.js(_D387_LOCAL, {**L, 'vac': 0, 'vacAt': []})
     _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-charts-vac-absent]')", timeout=10000, what='the line of the departure (red before: at the head of the block)')
@@ -10201,7 +10201,7 @@ def d388(c):
     # 5. charts on the disk not read yet: « pas encore lues », and nothing said of the calibration; the atlas absent: the VAC head line
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': [], 'geo': _D388_GEO, 'vac': 0, 'unread': True, 'none': True})   # no chart of it read (K1891: one read silences the line)
     c.eq([m['sec']['unread'], m['sec']['vac0'], m['sec']['nolay'], [f[4] for f in m['sec']['folds']]],
-         ['Cartes pas encore lues.', 'Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', [], [None, None, None]],
+         ['Cartes pas encore lues.', 'Carte VAC pas encore sur ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.', [], [None, None, None]],
          'not read yet: AeroDB\'s « pas encore lues », never « aucune carte », and no word on the calibration; the atlas absent: the line of the aerodrome, one VAC, the singular', what='unread')
     c.check_errors()
 
@@ -17323,7 +17323,7 @@ def k2198(c):
     c.eq(m['app'], [['Approche RNP RWY 28', 'Superposer', None], ['Approche ILS LOC RWY 28', 'Superposer', None],
                     ['Approche INA ILS LOC VOR RWY 28', 'Superposer', None], ['Approche VOR RWY 28', 'Superposer', None]],
          'every calibrated chart offers « Superposer », none is said absent, the record is named by its words, no row for a record without its chart', what='rows')
-    c.ok('absente de ce poste' not in m['all'], m['all'][:300], 'no row of a chart kept here says it is absent', what='no absent')
+    c.ok('pas encore sur ce poste' not in m['all'], m['all'][:300], 'no row of a chart kept here says it is absent', what='no absent')
     if c.lang == 'fr':
         c.shot(f'K2198_approches_{c.width}.png')
     c.check_errors()
@@ -17400,6 +17400,163 @@ def k2220(c):
     c.check_errors()
 
 
+# K2230: the rows of an approach chart only, by its title (a dict of its state, or None)
+_K2230_ROW = r"""(t) => { const li = [...document.querySelectorAll('[data-ad-charts] details[data-sub=app] li[data-chart-kind]')]
+    .find(l => (l.querySelector('.mp-fl-t')?.textContent || '').startsWith(t)), T = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : null;
+  return li ? { why: li.querySelector('[data-chart-why]')?.dataset.chartWhy || null, kept: li.querySelector('[data-chart-kept]')?.dataset.chartKept || null,
+    lay: !!li.querySelector('[data-lay]'), text: T(li) } : null }"""
+# K2230: what the AIP lists for LFXA (invented): two approach charts with no record, at their addresses of the SIA; everything else is AeroDB's own, asked
+# from the REAL trial launcher — the index of this workstation (chartPages), its state (chartsLocal), the click (openChart → /__setup/chart-cache/prepare)
+_K2230_SET = r"""async ([urls]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+  if (!window.AeroDBChartPages) await import('/frame/aerodb/chart_pages.js');
+  const only = [['INA ILS LOC VOR RWY 28', urls[0]], ['VOR RWY 28', urls[1]]].map(([name, url]) => ({ name, runway: 'RW28', url }));
+  A.procedures = async () => [];
+  A.chartUrl = async () => null;
+  // the overlay of each, by the rule of AeroDB's own chartOnly (chart_pages.js offered) on the REAL index of this workstation
+  A.chartOnly = async icao => icao !== 'LFXA' ? [] : window.AeroDBChartPages.offered(only.map(o => ({ ...o })), await A.chartPages('LFXA').catch(() => null));
+  S.adCharts = null; S.laid = null; S.adChartsUp = null;
+  return true }"""
+
+
+@case('K2230', 'LFRN (the ergonomist, 21 Dec 2026): on the REAL trial launcher, once the launcher has answered that it KEEPS a chart opened from its row, the row never '
+      'again says that the chart is not on this workstation — without a reading announced (a chart read on this workstation since the card was drawn), « gardée '
+      'sur ce poste » at once, then the state read by the watch of the row (here its cause: the invented chart is not calibrated), without reopening the card; a '
+      'refusal (the launcher cut from the network: the chart cannot be fetched) keeps « pas encore sur ce poste », the original opened on its own host (a stub)',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « dès que le lanceur a répondu qu\'il GARDE la carte, la ligne ne dit plus jamais qu\'elle n\'est pas sur ce poste. Sans '
+           '« reading » annoncé, elle dit tout de suite « gardée sur ce poste », puis l\'état lu à la relève … Si le lanceur refuse ou ne répond pas dans les 12 s … '
+           'la ligne garde « pas encore sur ce poste » … Cas rouge d\'abord, par le VRAI chemin depuis la fiche : … le lanceur d\'essai, un hôte bouchon (aucun '
+           'réseau réel) ». Invented aerodrome, charts and listing; the real launcher on a free port, cut from the network (--no-sim), a throw-away data folder')
+def k2230(c):
+    if c.width < 1000 or c.lang != 'fr':
+        return      # one run: the trial launcher reads a chart for real
+    import base64
+    import http.client
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import _mod
+    from cases.planches import _seen, _trial_launcher, pdf
+    _mod()
+    import aero_chart_local as L
+    import chart_keep as K
+    cycle = L.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))
+    year, month, day = cycle.split('-')
+    names = ['AD_2_LFXA_IAC_RWY28_INA_ILS_LOC_VOR.pdf', 'AD_2_LFXA_IAC_RWY28_FNA_VOR.pdf']
+    urls = [f'https://{K.HOST}/media/dvd/eAIP_{day}_{K.MONTHS[int(month) - 1]}_{year}/FRANCE/AIRAC-{cycle}/html/eAIP/Cartes/LFXA/{n}' for n in names]
+    c.eq([K.place(u) is not None for u in urls], [True, True], 'the premise: both addresses are of the closed table of the launcher', what='addresses')
+    body = base64.b64decode(pdf('LFXA INA ILS LOC VOR RWY 28'))
+    stub = []      # the host of the SIA, a stub: what the browser asks of it (nothing real goes out)
+    c.page.context.route(f'https://{K.HOST}/**', lambda r: (stub.append(r.request.url), r.fulfill(status=200, content_type='application/pdf', body=body)))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'local' / 'eaip' / cycle
+        folder.mkdir(parents=True)
+        proc, port = _trial_launcher(data)
+        hdr = {'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'}
+
+        def call(method, path, b=None):
+            h = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+            h.request(method, path, body=json.dumps(b) if b is not None else None, headers=hdr)
+            r = h.getresponse()
+            return r.status, json.loads(r.read() or b'null')
+
+        def job(verb, args):
+            st, got = call('POST', '/__setup/regen/job', {'set': 'base', 'verb': verb, 'args': args, 'author': 'TST'})
+            if not isinstance(got, dict) or 'job' not in got:
+                return {'refused': got, 'status': st}
+            end = time.time() + 150
+            while time.time() < end:
+                v = call('GET', f'/__setup/regen/job?id={got["job"]}')[1]
+                if v.get('state') != 'running':
+                    return v
+                time.sleep(0.5)
+            return {'timeout': True}
+
+        def fold():
+            c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (d && !d.open) d.querySelector('summary').click(); return true }")
+            _seen(c, "document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", what='the fold « Approches » open')
+        try:
+            # LFRN's state: the aerodrome read on this workstation (another chart of it), the two approach charts not yet there
+            (folder / 'AD_2_LFXA_IAC_RWY28_RNP.pdf').write_bytes(base64.b64decode(pdf('LFXA RNP RWY 28')))
+            first = job('charts-build', {'kept': True, 'again': True})
+            c.eq(((first.get('result') or {}).get('ok'), (first.get('result') or {}).get('added')), (True, 1), 'the premise: LFXA read on this workstation',
+                 what=str(first)[:300])
+            c.base = f'http://127.0.0.1:{port}'
+            f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
+            c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+                   aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800,
+                                               'public': True}], 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+            _seen(c, "document.querySelector('.mp-over')", what='the map served by the trial launcher', timeout=40000)
+            c.js(_STATE_JS)
+            _seen(c, "window.__mp?.S?.map", what='the map and its state', timeout=20000)
+            c.js(_K2230_SET, [urls])
+            c.js(_D388_PIN)
+            _seen(c, "window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", what='the card of LFXA and its approaches', timeout=30000)
+            fold()
+            end = time.time() + 30
+            while time.time() < end and not (c.js(_K2230_ROW, 'Approche VOR RWY 28') or {}).get('why'):
+                c.page.wait_for_timeout(300)
+            c.ok(bool((c.js(_K2230_ROW, 'Approche VOR RWY 28') or {}).get('why')), c.js("() => document.querySelector('[data-ad-charts]')?.textContent.replace(/\\s+/g, ' ')"),
+                 'the rows drawn with their cause', what='rows')
+            before = c.js(_K2230_ROW, 'Approche VOR RWY 28')
+            c.eq([before['why'], before['kept'], before['lay']], ['absent', None, False], 'before: not on this workstation', what='before')
+            # the word of a chart not kept (judged at the end: the behaviour first) — both rows share the cause: the short word on each, the sentence at the foot
+            words = [before['text'], c.js("() => document.querySelector('[data-ad-charts] [data-cause-foot=absent]')?.textContent.trim() || null")]
+            # 1. the refusal: the chart of VOR RWY 28 cannot be fetched (the launcher is cut from the network) — the original opens on its host, nothing is kept
+            pages = len(c.page.context.pages)
+            c.js("(t) => { [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].find(l => (l.querySelector('.mp-fl-t')?.textContent || '')"
+                 ".startsWith(t)).querySelector('a.mp-fl-open').click(); return true }", 'Approche VOR RWY 28')
+            end = time.time() + 20
+            while time.time() < end and urls[1] not in stub:
+                c.page.wait_for_timeout(200)
+            c.ok(urls[1] in stub, str(stub), 'refused: the tab goes to the original, on its host (the stub)', what='refused: original')
+            c.page.wait_for_timeout(800)
+            got = c.js(_K2230_ROW, 'Approche VOR RWY 28')
+            c.eq([got['why'], got['kept']], ['absent', None], 'refused: the row keeps « pas encore sur ce poste »', what='refused: row')
+            for p in c.page.context.pages[pages:]:
+                p.close()
+            # 2. the chart INA ILS LOC VOR arrives on this workstation and is read while the card is open (« Données », or another click): the card still says
+            # what it read — the launcher reads it for real
+            (folder / names[0]).write_bytes(body)
+            done = job('charts-build', {'kept': True, 'again': True})
+            c.eq(((done.get('result') or {}).get('ok'), (done.get('result') or {}).get('added')), (True, 1), 'the premise: the real launcher reads the chart',
+                 what=str(done)[:300])
+            got = c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28')
+            c.eq(got['why'], 'absent', 'the premise: the card has not read it again', what='premise card')
+            # 3. the click: the launcher keeps the chart and has nothing to read (no `kept` in its answer) — the row says it is kept, at once
+            c.js("(t) => { [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].find(l => (l.querySelector('.mp-fl-t')?.textContent || '')"
+                 ".startsWith(t)).querySelector('a.mp-fl-open').click(); return true }", 'Approche INA ILS LOC VOR RWY 28')
+            end = time.time() + 15
+            while time.time() < end and not c.js("() => window.__mp.S.chKept?.size > 0"):
+                c.page.wait_for_timeout(200)
+            c.eq(c.js("() => [...(window.__mp.S.chKept || new Map())]"), [[urls[0], 'kept']], 'the launcher answered: kept, no reading announced', what='answer')
+            c.page.wait_for_timeout(500)
+            got = c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28')
+            c.eq([got['why'], got['kept']], [None, 'kept'], 'kept: « gardée sur ce poste », never « pas encore sur ce poste » (red before: the cause « absent » '
+                 'stayed)', what=got['text'])
+            c.ok(got['text'].endswith('Approche INA ILS LOC VOR RWY 28gardée sur ce poste, non calée'), got['text'], 'the word of a click kept with no reading '
+                 'announced (the rule of 19 Dec, K2106): « gardée sur ce poste, non calée »', what='kept word')
+            # 4. the watch of the row reads the index: the state read, without reopening the card — the invented chart has no graduations, its cause
+            end = time.time() + 30
+            while time.time() < end and (c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28') or {}).get('why') in (None, 'absent'):
+                c.page.wait_for_timeout(500)
+            got = c.js(_K2230_ROW, 'Approche INA ILS LOC VOR RWY 28')
+            c.ok(got['lay'] or got['why'] in ('failed', 'noauto', 'bad'), str(got), 'then the state read: « Superposer » or its cause, without reopening the card '
+                 '(red before: the watch compared with the index read at the click, already holding the chart — never a change)', what='read')
+            c.eq([u for u in stub if u != urls[1]], [], 'nothing else asked of the host of the SIA', what='stub')
+            c.eq(words, ['Approche VOR RWY 28pas encore sur ce poste', 'Cartes IAC pas encore sur ce poste\u202f: ouvrez-les, le lanceur les garde et les lit.'],
+                 'the word of a chart not kept: « pas encore sur ce poste », on the row and at the foot (red before: « absente(s) de ce poste »)', what='the word')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+    c.check_errors()
+
+
 @case('D431', 'SOG-0843, the approaches calibrated by their graduations (AeroDB 046645c3bc): every calibrated approach chart has its row and its « Superposer » (a chart-only one '
       'too, by the key AeroDB gives), each one that does not overlay says ITS cause on its row in short words (the closed list of AeroDB: too few graduations, not aligned, '
       'no frame, contradicted by the published points), the line « Cartes d’approche : pas encore superposables. » is gone, and the banner of a chart calibrated '
@@ -17422,7 +17579,7 @@ def d431(c):
     o = {'cal': True, 'size': len(pdf), 'b64': base64.b64encode(pdf).decode()}
     m = _d431_card(c, o)
     # the phrase a (the ergonomist, 15 Dec 2026): two rows of the fold share each cause — the short cause on each row, the sentence once at the foot (K1782, K1786)
-    absent, failed = 'absente de ce poste', 'calage automatique échoué'
+    absent, failed = 'pas encore sur ce poste', 'calage automatique échoué'
     c.eq(m['app'], [['ILS RWY 27 — carte inventée', 'Superposer', None],
                     ['RNP RWY 27 — carte inventée', None, failed],
                     ['LOC RWY 27 — carte inventée', None, failed],
@@ -17539,14 +17696,14 @@ def k1780(c):
 # the phrase a (the relay and the ergonomist, 15 Dec 2026: one sentence per REAL cause, « ouvrez-la » only when opening is enough; AeroDB 929f535928), written by hand:
 # [the sentence of one chart, the sentence at the foot of a group where two or more share the cause, the short cause of each of those rows]
 _K178X = {
-    'absent': {'fr': ('Carte IAC absente de ce poste : ouvrez-la, le lanceur la garde et la lit.', 'Cartes IAC absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.',
-                      'absente de ce poste'),
-               'en': ('IAC chart missing from this workstation: open it and the launcher keeps it and reads it.',
-                      'IAC charts missing from this workstation: open them and the launcher keeps them and reads them.', 'missing from this workstation'),
-               'de': ('IAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.', 'IAC-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
-                      'fehlt auf diesem Rechner'),
-               'es': ('Carta IAC ausente de este equipo: ábrala y el lanzador la guarda y la lee.', 'Cartas IAC ausentes de este equipo: ábralas y el lanzador las guarda y las lee.',
-                      'ausente de este equipo')},
+    'absent': {'fr': ('Carte IAC pas encore sur ce poste : ouvrez-la, le lanceur la garde et la lit.', 'Cartes IAC pas encore sur ce poste : ouvrez-les, le lanceur les garde et les lit.',
+                      'pas encore sur ce poste'),
+               'en': ('IAC chart not yet on this workstation: open it and the launcher keeps it and reads it.',
+                      'IAC charts not yet on this workstation: open them and the launcher keeps them and reads them.', 'not yet on this workstation'),
+               'de': ('IAC-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.', 'IAC-Karten noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+                      'noch nicht auf diesem Rechner'),
+               'es': ('Carta IAC aún no en este equipo: ábrala y el lanzador la guarda y la lee.', 'Cartas IAC aún no en este equipo: ábralas y el lanzador las guarda y las lee.',
+                      'aún no en este equipo')},
     # what the row says right after the gesture: read at once
     'kept': {'fr': ('gardée sur ce poste, calage en cours',),
              'en': ('kept on this workstation, calibration under way',),
@@ -17644,7 +17801,8 @@ def k1782(c):
         c.shot(f'K1782_standard_{c.width}_fr_lue.png')
     # 2. an answer that still says old readers (readersOld, gone with AeroDB e7245973e0: an opened chart is always read at once): the same sentence, never « Lire les
     # cartes » (red before: « ouvrez-la, puis lancez « Lire les cartes » dans Données › Procédures pour la superposer. »)
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
+    # another workstation's state, not this session's click: the answer of the launcher to step 1 forgotten (a chart it keeps never says « pas encore », K2230)
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; window.__mp.S.chKept = new Map(); return true }")
     _d431_card(c, {**o, 'only': only, 'readersOld': True})
     c.eq(c.js(_K1782_ROW), {'why': one, 'kept': None, 'lay': False}, 'old readers said: « ouvrez-la, le lanceur la garde et la lit. », never « Lire les cartes »',
          what='old readers: before')
@@ -17800,22 +17958,22 @@ _K1787_SID = r"""() => { const d = document.querySelector('[data-ad-charts] deta
 _K1787_GROUP = r"""() => { const e = document.querySelector('[data-ad-charts] details[data-sub=sid] [data-cause=sid]'); return e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : null }"""
 # K1788: a SID or STAR absent from this workstation says its cause as an IAC: (one, many, short) per cause; 'reading': the row while the launcher reads it
 _K1788 = {
-    'fr': {'absent': ('Carte SID absente de ce poste : ouvrez-la, le lanceur la garde et la lit.',
-                      'Cartes SID absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.', 'absente de ce poste'),
+    'fr': {'absent': ('Carte SID pas encore sur ce poste : ouvrez-la, le lanceur la garde et la lit.',
+                      'Cartes SID pas encore sur ce poste : ouvrez-les, le lanceur les garde et les lit.', 'pas encore sur ce poste'),
            'reading': 'gardée sur ce poste, lecture en cours',
-           'star': 'Cartes STAR absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.'},
-    'en': {'absent': ('SID chart missing from this workstation: open it and the launcher keeps it and reads it.',
-                      'SID charts missing from this workstation: open them and the launcher keeps them and reads them.', 'missing from this workstation'),
+           'star': 'Cartes STAR pas encore sur ce poste : ouvrez-les, le lanceur les garde et les lit.'},
+    'en': {'absent': ('SID chart not yet on this workstation: open it and the launcher keeps it and reads it.',
+                      'SID charts not yet on this workstation: open them and the launcher keeps them and reads them.', 'not yet on this workstation'),
            'reading': 'kept on this workstation, being read',
-           'star': 'STAR charts missing from this workstation: open them and the launcher keeps them and reads them.'},
-    'de': {'absent': ('SID-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
-                      'SID-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.', 'fehlt auf diesem Rechner'),
+           'star': 'STAR charts not yet on this workstation: open them and the launcher keeps them and reads them.'},
+    'de': {'absent': ('SID-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+                      'SID-Karten noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.', 'noch nicht auf diesem Rechner'),
            'reading': 'auf diesem Rechner gespeichert, wird gelesen',
-           'star': 'STAR-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.'},
-    'es': {'absent': ('Carta SID ausente de este equipo: ábrala y el lanzador la guarda y la lee.',
-                      'Cartas SID ausentes de este equipo: ábralas y el lanzador las guarda y las lee.', 'ausente de este equipo'),
+           'star': 'STAR-Karten noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.'},
+    'es': {'absent': ('Carta SID aún no en este equipo: ábrala y el lanzador la guarda y la lee.',
+                      'Cartas SID aún no en este equipo: ábralas y el lanzador las guarda y las lee.', 'aún no en este equipo'),
            'reading': 'guardada en este equipo, leyéndose',
-           'star': 'Cartas STAR ausentes de este equipo: ábralas y el lanzador las guarda y las lee.'}}
+           'star': 'Cartas STAR aún no en este equipo: ábralas y el lanzador las guarda y las lee.'}}
 _K1788_ROW = r"""() => { const li = document.querySelector('[data-ad-charts] details[data-sub=sid] li[data-chart-kind]');
   const T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
   return li ? { why: T(li.querySelector('[data-chart-why]')), kept: T(li.querySelector('[data-chart-kept]')), lay: !!li.querySelector('[data-lay]') } : null }"""
@@ -17891,7 +18049,8 @@ def k1788(c):
     c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why=noauto]')", timeout=20000, what='the chart read')
     c.eq(c.js(_K1788_ROW), {'why': noauto, 'kept': None, 'lay': False}, 'once read: the TRUE cause, « pas de calage automatique… » (K1787)', what='absent: read')
     # 2. an answer that still says old readers (gone with AeroDB e7245973e0): the cause of absence, never « Lire les cartes » (red before: « … puis lancez « Lire les cartes » »)
-    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; return true }")
+    # another workstation's state, not this session's click: the answer of the launcher to step 1 forgotten (a chart it keeps never says « pas encore », K2230)
+    c.js("() => { delete window.__k178xRead; delete window.__k178xUnread; delete window.__k178xTodo; delete window.__k178xOpened; window.__mp.S.chKept = new Map(); return true }")
     _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readersOld': True})
     c.eq(c.js(_K1788_ROW)['why'], one, 'old readers said: « ouvrez-la, le lanceur la garde et la lit. », never « Lire les cartes »', what='old readers')
     # 3. two absent: the short cause on each row, the sentence once at the foot

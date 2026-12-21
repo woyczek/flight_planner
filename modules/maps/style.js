@@ -74,7 +74,7 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-sub>summary{height:38px;line-height:38px;flex-wrap:wrap;row-gap:0;overflow:hidden;display:flex;align-items:center;gap:6px;padding:0 10px;cursor:pointer;list-style:none;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--sog-muted);font-weight:600;border-bottom:1px solid var(--sog-border)}
 [data-module="maps"] .mp-fl-sub>.mp-fl-charts{margin-left:12px;border-left:1px dashed color-mix(in srgb,var(--sog-fg) 30%,var(--sog-surface))}
 [data-module="maps"] .mp-fl-n{color:var(--sog-muted);font-weight:400}
-/* SOG-0851 : la ligne de tête « Cartes VAC absentes de ce poste » : l'avertissement des marques (périmé), sans cadre */
+/* SOG-0851 : la ligne de tête « Cartes VAC pas encore sur ce poste » : l'avertissement des marques (périmé), sans cadre */
 [data-module="maps"] .mp-fl-vac0{margin:0 0 8px;color:var(--sog-warn,#7d4e00);font-weight:600}
 [data-module="maps"] .mp-fl-charts{list-style:none;margin:0;padding:0}
 /* une ligne par carte, 38 px au téléphone : le titre (le lien, la cible : toute la ligne hors du symbole) coupé à la fin, « périmé », le symbole */

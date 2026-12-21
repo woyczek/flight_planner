@@ -4284,3 +4284,18 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
   its own.
 - E: grey and not hidden — the ergonomist's word, the convention « autre piste » already drawn for the threshold vectors (the same muted ink), and the grey circuits
   painted first. A runway is matched by number, the letter only when both have one. Rejected: hiding the other circuits (the pilot may be given another runway).
+
+## 21 December 2026 — A chart kept is never « not yet on this workstation » (LFRN, the ergonomist; case K2230)
+
+- Asked: the user's LFRN sheet of 20 Dec said a chart was absent although the workstation kept it. Her rule: once the launcher has answered that it keeps
+  the chart, the row never again says that it is not on this workstation; « gardée sur ce poste » at once, then the state read; on a refusal or no answer
+  in 12 s, the row keeps « pas encore sur ce poste ». The word itself: « pas encore sur ce poste » replaces « absente de ce poste » on every row, foot and
+  VAC line (a chart not yet opened is not missing); « original absent » keeps its word, the original IS missing.
+- Found on the real trial launcher: an answer `kept` without `reading` (a chart read since the card was drawn) left the cause `absent` on the row; and the
+  watch started by the click compared with the index read at the click, already holding the chart, so it never redrew. Both fixed (`causeOf`, `shownSig`).
+  Right after such a click the row says « gardée sur ce poste, non calée », the word of 19 Dec (K2106): the launcher answers so for a chart it has already read.
+- Not changed: the « calage en cours » / « lecture en cours » gap she asked about was already closed by 06fb2bd98e (two states, two words, the manual says
+  both in four languages); K1891 (a chart no reader takes) untouched, no new word.
+- K1782 and K1788 played a second workstation's state in the same page after a click: they now forget the answer of that click (`S.chKept`), since a
+  chart the launcher keeps never says « pas encore » again.
+- The case runs the real launcher (`_trial_launcher`, cut from the network) and the real AeroDB click; only the AIP's listing of LFXA is invented in the page.

@@ -94,7 +94,7 @@ export function reserveOf(L) {
 }
 
 /** Pourquoi une carte d'approche ne se superpose pas (l'ergonome, 14 déc. : aucun texte neuf, les phrases de la VAC) : 'absent' — aucune page liée à ses
- *  fiches n'est lue sur ce poste (« absente de ce poste : ouvrez-la, le lanceur la garde ») ; sinon 'failed' — son calage automatique a échoué, quelle qu'en
+ *  fiches n'est lue sur ce poste (« pas encore sur ce poste : ouvrez-la, le lanceur la garde ») ; sinon 'failed' — son calage automatique a échoué, quelle qu'en
  *  soit la raison d'AeroDB (`page.why` : graduations, cadre, points publiés qui le contredisent), un fait de la page Maintenance › Cartes, pas un mot de la
  *  Carte. Plusieurs pages calées ne sont jamais une cause : chacune a sa ligne (overlaysOf). */
 export function whyNot(read, ids) {

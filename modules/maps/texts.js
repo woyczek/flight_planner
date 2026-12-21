@@ -1228,10 +1228,10 @@ export const TX = {
     'Carta {s} citada por el vuelo: ya no se publica en el ciclo vigente.'
   ],
   // la cause 1 (l'ergonome, 15/12 : la phrase VRAIE jusqu'au bout du geste) : la carte ouverte est lue tout de suite par le lanceur, toujours (AeroDB e7245973e0)
-  flCauseAbsent: ['Carte {s} absente de ce poste : ouvrez-la, le lanceur la garde et la lit.',
-    '{s} chart missing from this workstation: open it and the launcher keeps it and reads it.',
-    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
-    'Carta {s} ausente de este equipo: ábrala y el lanzador la guarda y la lee.'
+  flCauseAbsent: ['Carte {s} pas encore sur ce poste : ouvrez-la, le lanceur la garde et la lit.',
+    '{s} chart not yet on this workstation: open it and the launcher keeps it and reads it.',
+    '{s}-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+    'Carta {s} aún no en este equipo: ábrala y el lanzador la guarda y la lee.'
   ],
   // K1787 (l'ergonome, 15/12) : une SID ou une STAR lue sur ce poste et pas calée — aucun calage automatique n'en est tenté (AeroDB). La CAUSE seule (flNoAutoWhy) est
   // celle que la page Cartes de Maintenance reprend mot pour mot (un cas les confronte) ; la phrase de la Carte y ajoute le sujet et le geste
@@ -1246,7 +1246,7 @@ export const TX = {
   // les causes répétées (l'ergonome, 15/12) : quand deux cartes ou plus d'un même groupe ont la même cause, chaque ligne dit la cause courte, en gris, et la phrase
   // et son geste viennent UNE fois au pied du groupe, au pluriel ; une carte seule garde la phrase entière
   flCauseShort: {
-    absent: ['absente de ce poste', 'missing from this workstation', 'fehlt auf diesem Rechner', 'ausente de este equipo'],
+    absent: ['pas encore sur ce poste', 'not yet on this workstation', 'noch nicht auf diesem Rechner', 'aún no en este equipo'],
     old: ['cycle passé, poste pas à jour', 'past cycle, workstation not up to date', 'früherer Zyklus, Rechner nicht aktuell',
       'ciclo pasado, equipo no actualizado'
     ],
@@ -1262,10 +1262,10 @@ export const TX = {
     ]
   },
   flCauseMany: {
-    absent: ['Cartes {s} absentes de ce poste : ouvrez-les, le lanceur les garde et les lit.',
-      '{s} charts missing from this workstation: open them and the launcher keeps them and reads them.',
-      '{s}-Karten fehlen auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
-      'Cartas {s} ausentes de este equipo: ábralas y el lanzador las guarda y las lee.'
+    absent: ['Cartes {s} pas encore sur ce poste : ouvrez-les, le lanceur les garde et les lit.',
+      '{s} charts not yet on this workstation: open them and the launcher keeps them and reads them.',
+      '{s}-Karten noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält und liest sie.',
+      'Cartas {s} aún no en este equipo: ábralas y el lanzador las guarda y las lee.'
     ],
     old: ['Cartes {s} d’un cycle passé : ce poste n’a pas le cycle en vigueur. Mettez la base à jour dans {link}.',
       '{s} charts of a past cycle: this workstation does not have the cycle in force. Update the base in {link}.',
@@ -1412,25 +1412,25 @@ export const TX = {
   // SOG-0851, SOG-0903 lot 2 : la ligne d'un terrain dont aucune VAC n'est sur ce poste (AeroDB.chartsLocal : vacAt), au pluriel s'il en a plusieurs ; « …All » :
   // aucune VAC du tout sur le poste (vac 0), « Données » : le nom du module
   // le sigle en paramètre (VAC, IAC : l'ergonome, 14 déc., une approche absente du poste dit la phrase de la VAC)
-  flVacAbsentOne: ['Carte {s} absente de ce poste : ouvrez-la, le lanceur la garde.',
-    '{s} chart missing from this workstation: open it and the launcher keeps it.',
-    '{s}-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.',
-    'Carta {s} ausente de este equipo: ábrala y el lanzador la guarda.'
+  flVacAbsentOne: ['Carte {s} pas encore sur ce poste : ouvrez-la, le lanceur la garde.',
+    '{s} chart not yet on this workstation: open it and the launcher keeps it.',
+    '{s}-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie.',
+    'Carta {s} aún no en este equipo: ábrala y el lanzador la guarda.'
   ],
-  flVacAbsent: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde.',
-    'VAC charts missing from this workstation: open one and the launcher keeps it.',
-    'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie.',
-    'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda.'
+  flVacAbsent: ['Cartes VAC pas encore sur ce poste : ouvrez-en une, le lanceur la garde.',
+    'VAC charts not yet on this workstation: open one and the launcher keeps it.',
+    'VAC-Karten noch nicht auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie.',
+    'Cartas VAC aún no en este equipo: abra una y el lanzador la guarda.'
   ],
-  flVacAbsentOneAll: ['Carte VAC absente de ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
-    'VAC chart missing from this workstation: open it and the launcher keeps it; or download them all in Data.',
-    'VAC-Karte fehlt auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
-    'Carta VAC ausente de este equipo: ábrala y el lanzador la guarda; o descárguelas todas en Datos.'
+  flVacAbsentOneAll: ['Carte VAC pas encore sur ce poste : ouvrez-la, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
+    'VAC chart not yet on this workstation: open it and the launcher keeps it; or download them all in Data.',
+    'VAC-Karte noch nicht auf diesem Rechner: Öffnen Sie sie, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
+    'Carta VAC aún no en este equipo: ábrala y el lanzador la guarda; o descárguelas todas en Datos.'
   ],
-  flVacAbsentAll: ['Cartes VAC absentes de ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
-    'VAC charts missing from this workstation: open one and the launcher keeps it; or download them all in Data.',
-    'VAC-Karten fehlen auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
-    'Cartas VAC ausentes de este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'
+  flVacAbsentAll: ['Cartes VAC pas encore sur ce poste : ouvrez-en une, le lanceur la garde ; ou téléchargez-les toutes dans Données.',
+    'VAC charts not yet on this workstation: open one and the launcher keeps it; or download them all in Data.',
+    'VAC-Karten noch nicht auf diesem Rechner: Öffnen Sie eine, der Launcher behält sie; oder laden Sie alle unter Daten herunter.',
+    'Cartas VAC aún no en este equipo: abra una y el lanzador la guarda; o descárguelas todas en Datos.'
   ],
   // le geste d'une ligne qui ne connaît pas le sha256 de sa carte (Sécurisation, 19 déc. 2026) : la relecture de TOUTES les cartes ouvertes non lues, dite comme telle —
   // jamais « Réessayer » ni « Lire cette carte » (les mots de Données › « Lire les cartes »). Un libellé de BOUTON, hors de la tranche

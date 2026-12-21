@@ -11,7 +11,7 @@
 // SOG-0843 « périmé » (l'ergonome, 09/12 ; la maquette vol_en_cours_perime_390.png) : une carte d'un cycle ancien est MONTRÉE, marquée « périmé » avec son
 // cycle, jamais retirée sans un mot. Le cycle et l'état viennent d'AeroDB (chartUrl(proc, { detail: true }) → { url, cycle, outdated }, 0fd8d4a19 : le
 // cycle du fichier d'où vient l'adresse) ; une réponse en chaîne (une base d'avant) vaut « sans cycle » : rien n'est marqué.
-// SOG-0851, SOG-0903 lot 2 : « Carte VAC absente de ce poste : ouvrez-la… » par TERRAIN, en tête de son contenu, quand l'état des cartes du poste le dit
+// SOG-0851, SOG-0903 lot 2 : « Carte VAC pas encore sur ce poste : ouvrez-la… » par TERRAIN, en tête de son contenu, quand l'état des cartes du poste le dit
 // (AeroDB.chartsLocal() : state 'ok' et le terrain hors de vacAt, ou vac === 0) et que le terrain a une ligne VAC à ouvrir ; toute autre réponse : rien n'est dit.
 // La VAC d'un terrain vient d'AeroDB, de l'index des pages quand le fichier du terrain n'en liste pas (chartUrl, SOG-0851) : rien à changer ici.
 // SOG-0850 (la refonte du bloc, les règles de l'ergonome du 09/12, son esquisse acceptée par l'utilisateur) : CE fichier est le bloc des cartes, le même dans le
@@ -779,8 +779,11 @@ const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) ===
 
 /** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
  *  pas calée) ; rien quand le lanceur lit encore la carte ouverte : sa ligne le dit d'abord. */
+// LFRN (the ergonomist, 21 Dec 2026): once the launcher has answered that it KEEPS the chart (keptOf, a click of this session), the line never again says that it
+// is not on this workstation — « gardée sur ce poste » at once, then the state read at the next look; a refusal or no answer in 12 s keeps nothing, the cause stays
 function causeOf(r) {
   const kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r);
+  if (r.why === 'absent' && ['kept', 'reading'].includes(keptOf(r))) return ''; // 'no-room': the launcher had no place to keep it
   return !r.lay && !r.noread && ['absent', 'old', 'gone', 'failed', 'noauto', 'bad'].includes(r.why) && kept !== 'reading' ? r.why : '';
 }
 /** Les causes que deux lignes ou plus d'un même groupe partagent (l'ergonome, 15/12) : chaque ligne dit alors la cause courte et la phrase vient une fois au pied. */
@@ -896,7 +899,10 @@ export function openTap(e, done) {
     if (S !== me || r?.via !== 'launcher') return;
     (S.chKept ??= new Map()).set(url, r.kept || 'kept');
     // gardée sans lecture annoncée sur une ligne sans page de l'index : la lecture peut encore venir (un travail déjà en file) — l'index du terrain est relu (watchIndex)
-    if (!r.kept && a.hasAttribute('data-nopage') && isCode(a.dataset.icao || '')) watchIndex(a.dataset.icao, done);
+    // against what the card SHOWS (shownSig): a chart read since the card was drawn is already in the index when the click is answered — compared with a fresh
+    // read, the watch would never see a change and the row would keep « gardée sur ce poste » (LFRN, 21 Dec 2026)
+    if (!r.kept && a.hasAttribute('data-nopage') && isCode(a.dataset.icao || '')) watchIndex(a.dataset.icao, done, shownSig(a.dataset
+      .icao));
     for (const [id, u] of S.layFail || []) // l'original rouvert : la ligne « original absent » part
       if (u === url) S.layFail.delete(id);
     // LFRN : la ligne du tour de piste du terrain se relit (« calage en cours », puis ses mains une fois lue)
@@ -905,6 +911,13 @@ export function openTap(e, done) {
     if (r.kept === 'reading') awaitRead(me, A, url, done, a.dataset.icao);
   }, () => {});
   return true;
+}
+
+/** What the card or the folds of the flight have read of an aerodrome (its indexSig, foldData), or null: the base of a watch started by a click. */
+function shownSig(icao) {
+  const ad = S.adCharts?.data;
+  if (ad?.icao === icao) return ad.sig ?? null;
+  return Object.values(S.flCharts?.folds || {}).find(d => d?.icao === icao)?.sig ?? null;
 }
 
 /** L'état d'un terrain qui peut encore changer sans geste (le relais, 19 déc. 2026, LFRN et LFRD : la fiche restait sur « pas encore lues » après la fin de la lecture) :
