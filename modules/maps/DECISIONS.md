@@ -4299,3 +4299,13 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
 - K1782 and K1788 played a second workstation's state in the same page after a click: they now forget the answer of that click (`S.chKept`), since a
   chart the launcher keeps never says « pas encore » again.
 - The case runs the real launcher (`_trial_launcher`, cut from the network) and the real AeroDB click; only the AIP's listing of LFXA is invented in the page.
+
+## 21 December 2026 — The pair ILS-DME is one object; the hand arrow of another runway grey (the ergonomist; cases K2231, K2232)
+
+- A DME paired with an ILS (`ils`, marked by the reader or by `render.js` ilsDmeOf) keeps its symbol and asks no box: the box of the ILS already says « (D) » and the
+  ident, the tooltip of the DME gives its channel (tips.js navName: « DME XAI CH 40X »). The tooltip and the box are two functions (navName, drawNavaid): told to
+  her, not merged here; they go to the lot of the twin functions of beta 1. The refusal of the runway bands for beacon boxes came with B+E, in the placer.
+- Her eye on B+E: the hand arrow of 14 stayed black with runway 05 chosen. The hand arrow is the sign of a circuit where no track is drawn: grey for another
+  runway (sameRunway, the same muted ink, `traceInk`), and the legend line « Gris : tour d’une autre piste » counts it.
+- The dense bench: the antenna of the ILS XAI on the axis, about 300 m beyond the opposite threshold 05L (where the threshold vector of 05L is); the view « seuil »
+  centred on the threshold that carries the ILS, 23R. K2228 and K2231 look between the antenna and its DME, both in view at 390.

@@ -10119,7 +10119,8 @@ def k2108(c):
     vac = dict(_vac(('32', 'two-hands', ['MG', 'MD']), ('05', 'md', ['MD'])), rows=[
         {'runway': '32', 'hand': 'MG', 'page': 1, 'family': 'fixed'}, {'runway': '32', 'hand': 'MD', 'page': 1, 'family': 'rotary'},
         {'runway': '05', 'hand': 'MD', 'page': 1, 'family': 'fixed'}])
-    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': vac})
+    # the ink by family, no runway chosen: the grey of another runway (K2232) would hide it
+    lines, strokes = _d418(c, {'compiled': _D418_COMPILED, 'vac': vac, 'chosen': None})
     c.eq(lines, [['vac', 'Tour de piste : 32 main gauche · main droite (voilure tournante) · 05 main droite (lecture en cours, à vérifier sur la VAC)'],
                  ['alt', 'Altitude du tour de piste non lue. Consultez la VAC.']],
          'each hand of 32 alone, « (voilure tournante) » on the hand of the helicopters; 05 as before (red before: « 32 main gauche et main droite », no family); '
@@ -19430,7 +19431,8 @@ _K1925_RELU = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id':
       rule='The ergonomist, 18 Dec 2026 (SOG-0957): « la couleur de la main vient de la famille, par la même table que les tracés ; l\'avion par défaut ». '
            'Invented aerodrome and answers; the inks written by hand from the painter\'s table')
 def k1925(c):
-    _d418(c, {'compiled': _D418_COMPILED, 'vac': _K1925_VAC, 'relu': _K1925_RELU})
+    # the ink by family, no runway chosen: the grey of another runway (K2232) would hide it
+    _d418(c, {'compiled': _D418_COMPILED, 'vac': _K1925_VAC, 'relu': _K1925_RELU, 'chosen': None})
     want = [['05', 'right', 'vac', '#2e7d32'], ['14', 'left', 'vac', '#111111'], ['23', 'right', 'read', '#2e7d32'], ['32', 'left', 'vac', '#111111']]
     c.eq(c.js(_K1925_INK, 'LFXA'), want, 'helicopter rows and the helicopter trace in green, the aeroplane and the unknown family in the dark ink '
          '(red before: every arrow in the VFR teal #00897b)', what='light')
@@ -20863,7 +20865,9 @@ _BENCH_SEQ = {'points': [{'code': 'NA', 'lat': 46.440, 'lon': -0.780, 'role': 'r
               'routes': [{'codes': ['NA', 'NB'], 'pages': [1]},
                          {'codes': ['NB', 'NC'], 'pages': [1], 'direction': 'forward', 'geometry': [[46.450, -0.680], [46.420, -0.630], [46.360, -0.620]]}],
               'analysis': {}}
-_BENCH_NAV = [{'kind': 'ILS', 'id': 'XAI', 'name': 'LFXA 23R', 'freq': '110.30', 'ad': 'LFXA', 'rwy': '23R', 'bearing': 230, 'lat': 46.3895, 'lon': -0.7195, 'dme': True},
+# the ILS of 23R: its antenna on the axis, about 300 m beyond the opposite threshold 05L, where the threshold vector of 05L is (the ergonomist, 20 Dec 2026:
+# the bench judges the symbol against the vector); its DME, paired, has no box of its own
+_BENCH_NAV = [{'kind': 'ILS', 'id': 'XAI', 'name': 'LFXA 23R', 'freq': '110.30', 'ad': 'LFXA', 'rwy': '23R', 'bearing': 230, 'lat': 46.3888, 'lon': -0.7205, 'dme': True},
               {'kind': 'DME', 'id': 'XAI', 'name': 'LFXA DME', 'channel': '40X', 'lat': 46.3990, 'lon': -0.7010},
               {'kind': 'VOR', 'id': 'XAV', 'name': 'GRAND TERRAIN', 'freq': '113.70', 'lat': 46.430, 'lon': -0.600},
               {'kind': 'NDB', 'id': 'XN', 'name': 'GRAND TERRAIN', 'freq': '350', 'lat': 46.370, 'lon': -0.780}]
@@ -20891,7 +20895,7 @@ def _bench_dense(c, twins=False, docs=()):
 
 
 _BENCH_CENTRE = [-0.70, 46.40]
-_BENCH_SILL = [-0.7020, 46.4085]   # between the threshold 23R (number, head of its circuit), 23L (a vector, no hand) and 14 (a hand arrow, no circuit)
+_BENCH_SILL = [-0.6905, 46.4060]   # the threshold that carries the ILS, 23R (the ergonomist, 20 Dec 2026); 23L (a vector, no hand) and 14 (a hand arrow) beside it
 _BENCH_ZOOMS = ((10, 'large', _BENCH_CENTRE), (12, 'moyen', _BENCH_CENTRE), (13.5, 'serre', _BENCH_CENTRE), (14, 'seuil', _BENCH_SILL))
 
 
@@ -21108,8 +21112,8 @@ def k2225(c):
 # (S.rwBands, the same frame: the segment of the band within half its width + 1 px of the box); the boxes of the pass (window.__mapPass, the frame of the pass) of
 # the labels against the strip under the name of LFXA (its box, down 40 px), and of the beacons (rank navaid) against the bands, brought to the frame of the pass
 # by the offset of a runway number seen in both (its place in the pass, numAt in the view)
-_K2226_AT = """async z => { const S = window.__mp.S, m = window.__mpMap;
-  window.__mapPass = null; m.jumpTo({ center: [-0.70, 46.40], zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+_K2226_AT = """async a => { const S = window.__mp.S, m = window.__mpMap, [z, at] = Array.isArray(a) ? a : [a, [-0.70, 46.40]];
+  window.__mapPass = null; m.jumpTo({ center: at, zoom: z }); (await import('/modules/maps/draw.js')).schedule();
   await new Promise(r => setTimeout(r, 1500));
   const near = (a, b, r, d) => { for (let i = 0; i <= 200; i++) { const x = a.x + (b.x - a.x) * i / 200, y = a.y + (b.y - a.y) * i / 200;
       if (x > r.x0 - d && x < r.x1 + d && y > r.y0 - d && y < r.y1 + d) return true } return false };
@@ -21160,10 +21164,69 @@ def k2228(c):
     c.js(_MAP_PASS)
     _bench_mode(c, 'low')
     for z in (12, 13.5):
-        got = c.js(_K2226_AT, z)
+        # between the antenna of the ILS (300 m beyond 05L) and its DME: the box of XAI in view at 390 too
+        got = c.js(_K2226_AT, [z, [-0.711, 46.394]])
         c.ok(got['bands'] >= 3 and any(n.startswith('XAI') for n in got['navs']), str(got), f'low IFR, zoom {z}: the bands painted and the beacons of LFXA asked (the check means something)',
              what=f'low {z}')
         c.eq(got['navOnBand'], [], f'low IFR, zoom {z}: no box of a beacon on a runway band (red before: the corner of the DME XAI on the band 14/32)', what=str(got))
+    c.check_errors()
+
+
+# the pair ILS-DME on the dense bench at a zoom: the boxes of XAI asked of the collision pass (their keys, with their place) and the symbols of XAI drawn
+_K2231_AT = """async z => { const S = window.__mp.S, m = window.__mpMap;
+  window.__mapPass = null; m.jumpTo({ center: [-0.711, 46.394], zoom: z }); // between the antenna of the ILS and its DME: both in view at 390 (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500));
+  const pass = window.__mapPass || [];
+  return { asked: pass.filter(x => x.rank === 'navaid' && x.key.startsWith('XAI@')).map(x => x.key).sort(),
+    drawn: (S.navHits || []).filter(h => h.n?.id === 'XAI').map(h => h.n.kind).sort() } }"""
+
+
+@case('K2231', 'The pair ILS-DME is ONE object (the ergonomist, 20 Dec 2026): on the dense bench, low IFR view, the box of the ILS XAI says « (D) » and the ident; '
+      'the DME XAI paired with it keeps its symbol (its channel in the tooltip) and asks no box of its own', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False,
+      rule='The ergonomist, 20 Dec 2026, on the capture of V2: « la paire dit déjà « (D) » + indicatif » — « un DME apparié n\'a pas de cartouche propre (symbole gardé, '
+           'canal à l\'infobulle) » ; an unpaired DME unchanged (D85: TOU). Invented aerodrome and beacons')
+def k2231(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    _bench_mode(c, 'low')
+    for z in (12, 13.5):
+        got = c.js(_K2231_AT, z)
+        c.eq(got['drawn'], ['DME', 'ILS'], f'low IFR, zoom {z}: both symbols drawn, the ILS and its DME', what=f'symbols {z}')
+        c.eq(got['asked'], ['XAI@46.3888,-0.7205'], f'low IFR, zoom {z}: one box, the ILS\'s; none for its paired DME (red before: the DME XAI asked its own box too)',
+             what=f'boxes {z}')
+    c.check_errors()
+
+
+# the hand arrows of the dense bench as painted: the end of each curve (2.6 px, the arrow over its 5.6 px edge) and its ink, matched to the arrows of
+# circuits.js handArrows by their end — { runway: ink }
+_K2232_AT = """async z => { const S = window.__mp.S, m = window.__mpMap, C = await import('/modules/maps/circuits.js'), P = CanvasRenderingContext2D.prototype,
+    q = P.quadraticCurveTo, st = P.stroke, bp = P.beginPath, got = [];
+  m.jumpTo({ center: [-0.70, 46.40], zoom: z });
+  P.beginPath = function () { this.__k2232 = null; return bp.apply(this, arguments) };
+  P.quadraticCurveTo = function (cx, cy, x, y) { this.__k2232 = [x, y]; return q.apply(this, arguments) };
+  P.stroke = function () { if (this.canvas === S.canvas && this.__k2232 && Math.abs(this.lineWidth - 2.6) < .01) got.push([...this.__k2232, String(this.strokeStyle).toLowerCase()]);
+    return st.apply(this, arguments) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500)) } finally { P.beginPath = bp; P.quadraticCurveTo = q; P.stroke = st }
+  const toC = (la, lo) => m.project([lo, la]), out = {};
+  for (const a of C.handArrows('LFXA', toC)) { const g = got.find(([x, y]) => Math.hypot(x - a.e.x, y - a.e.y) < 3); out[a.runway] = g ? g[2] : null }
+  return { hands: out, muted: String(S.theme?.muted || '').toLowerCase() } }"""
+
+
+@case('K2232', 'E for the hand arrows (the ergonomist, 21 Dec 2026, her eye on B+E): the hand arrow is the sign of a circuit where no track is drawn — it follows the '
+      'circuit\'s rule: with « piste 05 » chosen, the arrow of 05L in the ink of its family (black), the arrow of 14 grey, the grey of another runway', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « la flèche de main de la 14 reste NOIRE alors que la 14 est une autre piste. La flèche de main est le signe du tour là où il n\'y '
+           'a pas de tracé : elle suit la même règle, grise pour une autre piste. Cas : piste 05 choisie → flèche de la 05L noire, flèche de la 14 grise. » Invented aerodrome')
+def k2232(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    got = c.js(_K2232_AT, 13.5)
+    c.eq(got['hands'], {'05L': '#111111', '14': got['muted']}, 'arrival on runway 05: the hand of 05L black, the hand of 14 grey (red before: both black)',
+         what=str(got))
     c.check_errors()
 
 

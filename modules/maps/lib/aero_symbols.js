@@ -1336,7 +1336,9 @@
       }
       ctx.restore();
     }
-    if (!labelFont) return;
+    // the pair ILS-DME is ONE object (the ergonomist, 20 Dec 2026): the box of the ILS says « (D) » and the ident; a paired DME keeps its symbol, its channel
+    // in the tooltip (tips.js navName), no box of its own; an unpaired DME is unchanged
+    if (!labelFont || (n.kind === 'DME' && n.ils)) return;
     const d = n.dme || n.tacan || n.kind === 'DME' || n.kind === 'TACAN' ? '(D) ' : '',
       f = n.freq ? ` ${n.freq}` : n.channel ? ` CH ${n.channel}` : '',
       pre = n.kind === 'ILS' ? `ILS ${n.rwy} ` : '';

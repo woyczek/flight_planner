@@ -38,7 +38,8 @@ import {
   labelPlaces,
   arrowHeads,
   headBox,
-  traceColor
+  traceColor,
+  traceInk
 } from './lib/trace_paint.js';
 import {
   vecFrom,
@@ -937,8 +938,16 @@ export function drawHandArrows(ctx, toC, icao, runways = null, given = null) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.setLineDash([]);
+  // E (the ergonomist, 21 Dec 2026, her eye on B+E): the hand arrow is the sign of a circuit where no track is drawn — it follows the circuit's rule, grey for
+  // another runway than the flight's (byRunway, sameRunway), and the legend says it; only on the Map (`given`: a caller outside it has no flight)
+  const chosen = given ? null : flightRunway(String(icao || '').toUpperCase());
   for (const a of list) {
-    const col = traceColor(a.family, !!theme.dark),
+    const other = !!chosen && !sameRunway(chosen, a.runway);
+    if (other) S.lgVfrNow?.add('circ:other');
+    const col = other ? traceInk({
+        other: true,
+        otherInk: theme.muted || null
+      }, !!theme.dark) : traceColor(a.family, !!theme.dark),
       ang = Math.atan2(a.e.y - a.c.y, a.e.x - a.c.x),
       tip = [
         [a.e.x + 5 * Math.cos(ang), a.e.y + 5 * Math.sin(ang)],
