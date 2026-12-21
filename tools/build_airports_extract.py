@@ -34,6 +34,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -59,6 +60,9 @@ ICAO = re.compile(r'[A-Z]{4}\Z')
 COUNTRY = re.compile(r'[A-Z]{2}\Z')
 BAD = re.compile(r'[<>"`\\\x00-\x1f\x7f]')      # what a page could take for markup, and the control characters: the row is refused, not repaired
 NAME_MAX, CITY_MAX = 80, 60
+FIELDS = ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind']
+READ = ('type', 'gps_code', 'ident', 'latitude_deg', 'longitude_deg', 'iso_country', 'name', 'municipality')      # the only columns that are read: only they are bounded (an unread one, `keywords`, may be long)
+INVISIBLE = ('Cc', 'Cf', 'Co', 'Cs')      # control, format (U+202E, U+200B, U+FEFF...), private use, surrogate: never kept in a name or a city
 REFUSED = 'refused by the site of OurAirports'      # the fixed sentence of a 403 / 429: nothing of the answer is said
 
 
@@ -100,19 +104,27 @@ def read_url(url=URL, opener=None):
     try:
         with opener.open(urllib.request.Request(url, headers={'Accept': 'text/csv'}), timeout=TIMEOUT) as r:
             body = r.read(MAX_BYTES + 1)
+            final = urllib.parse.urlsplit(r.geturl() if hasattr(r, 'geturl') else url).hostname or ''      # the host of the FINAL address, after the redirections
     except urllib.error.HTTPError as e:
         raise Stop(REFUSED if e.code in (403, 429) else f'the site answered HTTP {e.code}')
     except (OSError, ValueError) as e:
         raise Stop(f'no answer ({type(e).__name__})')
     if len(body) > MAX_BYTES:
         raise Stop('the file is larger than the bound: nothing kept')
-    return body
+    if final not in HOSTS:
+        raise Stop('the final address is not one of the two hosts: nothing kept')
+    return body, final
+
+
+def invisible(text):
+    """True when the text holds U+FFFD (a byte that was not UTF-8) or a character of the categories Cc, Cf, Co, Cs."""
+    return any(ch == '\ufffd' or unicodedata.category(ch) in INVISIBLE for ch in str(text or ''))
 
 
 def clean(text, limit):
-    """A name or a city: None when it carries a forbidden character or is empty after trimming; otherwise the spaces collapsed, cut at `limit`."""
+    """A name or a city: None when it carries a forbidden or invisible character or is empty after trimming; otherwise the spaces collapsed, cut at `limit`."""
     t = ' '.join(str(text or '').split())
-    return None if not t or BAD.search(str(text or '')) else t[:limit]
+    return None if not t or BAD.search(str(text or '')) or invisible(text) else t[:limit]
 
 
 def number(v, lo, hi):
@@ -127,14 +139,24 @@ def extract(data):
     """`(rows, counts)` from the bytes of the file: rows sorted by code, one per ICAO code (the first kept), [code, name, city, country, lat, lon, kind]; counts says
     what was read, kept and dropped (bad row, refused text, closed kind, duplicate). Raises Stop on a bound (lines, field length)."""
     text = io.TextIOWrapper(io.BytesIO(data), encoding='utf-8-sig', errors='replace', newline='')
-    reader = csv.DictReader(text)
     out, seen = {}, set()
     n = {'read': 0, 'kept': 0, 'bad': 0, 'refused': 0, 'closed': 0, 'duplicate': 0}
+    limit = csv.field_size_limit(MAX_BYTES)      # a long UNREAD column must not stop the run: the limit of csv is raised to the size of the file, MAX_FIELD bounds the columns that are read
+    try:
+        return _rows(csv.DictReader(text), out, seen, n)
+    except csv.Error:
+        raise Stop('a field is longer than the bound, or the file is not a valid csv: nothing kept')
+    finally:
+        csv.field_size_limit(limit)
+
+
+def _rows(reader, out, seen, n):
+    """The loop of `extract`, apart so that the limit of csv is put back whatever happens."""
     for row in reader:
         n['read'] += 1
         if n['read'] > MAX_ROWS:
             raise Stop('more lines than the bound: nothing kept')
-        if any(len(str(v or '')) > MAX_FIELD for v in row.values() if not isinstance(v, list)):
+        if any(len(str(row.get(k) or '')) > MAX_FIELD for k in READ):
             raise Stop('a field is longer than the bound: nothing kept')
         kind = KINDS.get(row.get('type'))
         if kind is None:
@@ -147,7 +169,7 @@ def extract(data):
             n['bad'] += 1
             continue
         name, city = clean(row.get('name'), NAME_MAX), clean(row.get('municipality'), CITY_MAX) or ''
-        if name is None or BAD.search(str(row.get('municipality') or '')):
+        if name is None or BAD.search(str(row.get('municipality') or '')) or invisible(row.get('municipality')):
             n['refused'] += 1
             continue
         if code in seen:
@@ -163,7 +185,7 @@ def body_of(rows, data, counts, hosts_read, today=None):
     """The extract: provenance first, then the rows. Deterministic for a given file and a given day."""
     return {'schema': SCHEMA, 'source': {'hosts': list(hosts_read), 'licence': LICENCE, 'read': (today or datetime.date.today()).isoformat(),
                                          'sha256': hashlib.sha256(data).hexdigest(), 'counts': counts},
-            'fields': ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], 'rows': rows}
+            'fields': FIELDS, 'rows': rows}
 
 
 def write_atomic(path, obj):
@@ -184,6 +206,17 @@ def write_atomic(path, obj):
     return len(text.encode('utf-8'))
 
 
+def is_extract(path):
+    """True when the file is an extract of THIS schema (a `--out` slip of the keyboard must not replace something else): bounded, JSON, schema, fields, rows."""
+    try:
+        with open(path, 'rb') as f:
+            raw = f.read(MAX_BYTES + 1)
+        doc = json.loads(raw.decode('utf-8')) if len(raw) <= MAX_BYTES else None
+    except (OSError, ValueError):
+        return False
+    return isinstance(doc, dict) and doc.get('schema') == SCHEMA and doc.get('fields') == FIELDS and isinstance(doc.get('rows'), list)
+
+
 def main(argv, opener=None, today=None):
     """Runs only with an explicit argument; never at import. Returns 0, or 2 when it stops (the sentence is printed)."""
     args = list(argv)
@@ -201,6 +234,8 @@ def main(argv, opener=None, today=None):
         print(__doc__.split('Usage')[1].strip() if 'Usage' in __doc__ else 'usage: --oui-je-lance | --from-file FILE')
         return 2
     try:
+        if os.path.lexists(out) and not is_extract(out):      # before any request: a slip of the keyboard costs nothing
+            raise Stop('`--out` names something that is not an extract of this schema: nothing written, nothing replaced')
         if src is not None:
             with open(src, 'rb') as f:
                 data = f.read(MAX_BYTES + 1)
@@ -208,7 +243,8 @@ def main(argv, opener=None, today=None):
                 raise Stop('the file is larger than the bound: nothing kept')
             hosts_read = ()
         else:
-            data, hosts_read = read_url(URL, opener), (HOSTS[0],)
+            data, host = read_url(URL, opener)
+            hosts_read = (host,)
         rows, counts = extract(data)
         size = write_atomic(out, body_of(rows, data, counts, hosts_read, today))
     except Stop as e:

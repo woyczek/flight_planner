@@ -5466,6 +5466,72 @@ def k2266(c):
     c.ok("if __name__ == '__main__':" in src_text and src_text.count('sys.exit(main(') == 1, 'only the main guard runs it', 'import')
 
 
+@case('K2280', "the authoring tool of the aerodrome extract after Sécurisation's five points: a field past the limit of csv stops with a sentence (never a traceback) and a long UNREAD column does not stop the run; a name or a city with U+FFFD or a format / "
+      "control / private-use character is refused with its row; the provenance writes the host really read (after a redirection); `--out` never replaces a file that is not an extract of this schema", 'K', static=True,
+      rule='Sécurisation (21 Dec 2026), before the first real run of the tool: bounded input, nothing invisible kept, the true provenance, no file replaced by a slip of the keyboard')
+def k2270(c):
+    import csv
+    import datetime
+    import importlib
+    import io
+    import json
+    import os
+    import sys
+    import tempfile
+    from unittest import mock
+    sys.path.insert(0, str(ROOT / 'tools'))
+    T = importlib.import_module('build_airports_extract')
+    head = 'id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,gps_code,iata_code,local_code,home_link,keywords\n'
+    line = lambda ident, name='Terrain', city='Ville', extra='': f'1,{ident},small_airport,{name},45.0,5.0,1,EU,FR,FR-ARA,{city},no,{ident},,,,{extra}\n'  # noqa: E731
+    # (1) a field past the limit of csv (131072): a Stop, not a traceback; an unread column that long is no reason to stop
+    long_unread = (head + line('LFXA', extra='k' * 200000)).encode()
+    got, n = T.extract(long_unread)
+    c.eq(([r[0] for r in got], n['kept']), (['LFXA'], 1), 'a very long UNREAD column (keywords) does not stop the run: the bound is for the fields that are read', what='unread')
+    try:
+        T.extract((head + line('LFXA', name='n' * 200000)).encode())
+        c.ok(False, 'long name', 'a name past the bound stops')
+    except T.Stop as e:
+        c.ok('bound' in str(e), str(e), 'a long READ field is a Stop with a sentence, not a csv.Error')
+    with mock.patch.object(T.csv, 'DictReader', side_effect=csv.Error('field larger than field limit (131072)')):
+        try:
+            T.extract(long_unread)
+            c.ok(False, 'csv.Error', 'a csv.Error stops')
+        except T.Stop:
+            pass
+    # (2) nothing invisible in a name or a city
+    bad = {'replacement': '\ufffd', 'rlo': 'a\u202eb', 'zwsp': 'a\u200bb', 'private': 'a\ue000b', 'c1': 'a\u0085b', 'bom': 'a\ufeffb', 'tag': 'a\U000e0041b'}
+    for k, v in bad.items():
+        for where in ('name', 'city'):
+            got, n = T.extract((head + line('LFXA', **{where: v})).encode())
+            c.eq((got, n['refused'], n['kept']), ([], 1, 0), f'U+FFFD, a format, control or private-use character in the {where} ({k}): the row is refused, never kept', what=f'{k} {where}')
+    got, n = T.extract((head + line('LFXA', name='Étoile d\u2019Orly', city='Saint-Étienne')).encode())
+    c.eq((len(got), n['refused']), (1, 0), 'accents and the typographic apostrophe are kept', what='good text')
+    # (3) the provenance names the host really read
+    class Answer(io.BytesIO):
+        def geturl(self):
+            return 'https://ourairports.com/data/airports.csv'
+
+    class Site:
+        def open(self, req, timeout=None):
+            return Answer((head + line('LFXA')).encode())
+    body, host = T.read_url(T.URL, Site())
+    c.eq((body[:2], host), (b'id', 'ourairports.com'), 'read_url says the host of the FINAL address, after the redirections', what='host')
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, 'out.json')
+        c.eq(T.main(['--oui-je-lance', '--out', out], opener=Site(), today=datetime.date(2026, 12, 21)), 0, 'a run with a false site', what='run')
+        c.eq(json.load(open(out, encoding='utf-8'))['source']['hosts'], ['ourairports.com'], 'the provenance writes the host really read, not the first of the list', what='provenance')
+        # (5) --out never replaces something that is not an extract of this schema
+        other = os.path.join(d, 'other.json')
+        for name, content in (('other.json', '{"x": 1}'), ('text.txt', 'not json'), ('empty.json', ''), ('old.json', json.dumps({'schema': 2, 'fields': T.FIELDS, 'rows': []})), ('fields.json', json.dumps({'schema': 1, 'fields': ['a'], 'rows': []}))):
+            path = os.path.join(d, name)
+            open(path, 'w', encoding='utf-8').write(content)
+            rc = T.main(['--oui-je-lance', '--out', path], opener=Site(), today=datetime.date(2026, 12, 21))
+            c.eq((rc, open(path, encoding='utf-8').read()), (2, content), f'`--out` refuses to replace {name}: it is not an extract of this schema', what=name)
+        c.eq(T.main(['--oui-je-lance', '--out', out], opener=Site(), today=datetime.date(2026, 12, 22)), 0, 'an extract of this schema is replaced (a new run)', what='replace')
+        c.eq(T.main(['--oui-je-lance', '--out', d], opener=Site()), 2, 'a folder is never replaced', what='folder')
+        c.eq(sorted(f for f in os.listdir(d) if f.endswith('.tmp')), [], 'no temporary file is left behind a refusal', what='tmp')
+
+
 @case('K2267', "the airports extract tool is NOT shipped (Sécurisation, condition 1): outside TOOLS and TOOLS_IN of tools/publish_dist.py, outside TOOL_FILES, and no module of the package imports it",
       'K', static=True,
       rule="Relay, 21 Dec 2026: « L'outil n'est PAS livré : hors TOOLS/TOOLS_IN de publish_dist, hors TOOL_FILES, hors tout import d'un module empaqueté »")

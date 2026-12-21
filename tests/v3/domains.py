@@ -565,7 +565,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K128', 'K186', 'K1481', 'K1482', 'K1483', 'K1484', 'K1485'], 'SOG-0841 lot 2 (3): the reads without a gesture marked auto, a busy launcher is « not now », groundStatus none with procs'),
     ('frame/aerodb/aerodb.js', ['K1550', 'K1551', 'K1558', 'K1561', 'K1565'], 'SOG-0843: the cycle of a chart and « périmé » (older than the cycle in force), in chartPages and in chartUrl(proc, { detail: true }) for every form'),
     ('frame/aerodb/chart_pages.js', ['K1550', 'K1558', 'K1560', 'K1561', 'K1565', 'K1584', 'K1610'], 'SOG-0843: the cycle of an entry revalidated; each page and the page to superpose say cycle and outdated'),
-    ('tools/build_airports_extract.py', ['K2266', 'K2267'], 'the authoring tool of the aerodromes shipped with the suite: two hosts, honest, bounded, never run by a test, not shipped'),
+    ('tools/build_airports_extract.py', ['K2266', 'K2267', 'K2280'], 'the authoring tool of the aerodromes shipped with the suite: two hosts, honest, bounded, never run by a test, not shipped'),
     ('frame/aerodb/suggest.js', ['K126', 'K1568', 'K2264'], 'the completion of an aerodrome input: one list per zone, a late or failed zone asked again, the answer with the zones read and its state'),
     ('tools/regen/scoop.py', ['K1600', 'I80'], 'SOG-0849 lot 1: the reader of the national order (ONO FDF) in the isolated PDF child, the annex found by its header, the white list, the result at the workstation'),
     ('frame/aerodb/scoop.js', ['K1601', 'I65'], 'SOG-0849 lot 1: scoopZones() reads the published list first, else the workstation file, and cleans it (known fields, closed zones, bounds)'),
