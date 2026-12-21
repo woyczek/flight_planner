@@ -4379,3 +4379,12 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
 - chart_overlay.js imports neither draw.js nor laid_split.js: Maintenance › Cartes imports its render (modules/data planches_map.js), and their graph would
   have followed it into Données (I26 red: the frame's files of the Map missing from Données' meta.files). Its two calls into the drawing go through
   `layHooks` (state.js), filled by draw.js (`draw`) and laid_split.js (`off`).
+
+## The loupe without a base says so, never « Aucun lieu trouvé » (21 Dec 2026)
+
+The user, on a blank base (launcher 8001): « lfrn » in the loupe answered « Aucun lieu trouvé » with LFRN drawn just under it — drawn
+from the flight, which carries its points. The search was right (no zone published, nothing to find); the word lied by omission.
+`searchPlaces` now carries the state of AeroDB's aerodrome search (`aerodb.suggest` → `state`, 'empty' when no zone is published,
+K2264); an empty answer in that state shows AeroDB's sentence and gesture (`aerodb.baseAbsent`, the same as Données and Carburant)
+instead of `findNone`. The words are AeroDB's: when its lot changes them, the loupe follows. With the shipped aerodrome list, the same
+search finds LFRN (no source of the Map's own added). Case K2247.

@@ -22654,3 +22654,46 @@ def k2241(c):
     c.ok(any('Blagnac' in t for t, _ in got['texts']), str(got), 'the name of LFBO is written on the pilot\'s canvas (the check means something)', what='name')
     c.eq([t for t, after in got['texts'] if not after], [], 'every text checked painted after the last stroke of the SID, a chart laid elsewhere', what='after the SID')
     c.check_errors()
+
+
+@case('K2247', 'The loupe of the Map on a device without a published base: never « Aucun lieu trouvé » — it says the base is missing, with '
+      'AeroDB\'s sentence and gesture (the same as Données and Carburant); with the base read, « Aucun lieu trouvé » stays', 'D',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The user (21 Dec 2026, launcher 8001, blank base: « bug : soyons sérieux :) »): « lfrn » in the loupe said « Aucun lieu trouvé » '
+      'with LFRN drawn just under it by the flight; the ergonomist: without anything, the loupe says the state of the base (aerodb.suggest '
+      'state « empty », K2264)')
+def k2247(c):
+    def ask(q):
+        c.page.locator('.mp-find-q').fill(q)
+        c.until("() => document.querySelectorAll('.mp-find-sug [role=option]').length > 0 || !document.querySelector('.mp-find .mp-find-none')?.hidden",
+                timeout=8000, what=f'« {q} » answered')
+        return c.js("() => { const n = document.querySelector('.mp-find .mp-find-none'); return { n: document.querySelectorAll('.mp-find-sug [role=option]').length,"
+                    " line: n && !n.hidden ? n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '', href: n?.querySelector('a')?.getAttribute('href') || '' } }")
+    import json as _json, re as _re, urllib.parse as _up
+
+    def launcher(route):   # a launcher on this computer (the user's 8001): /__setup/status answers « server »
+        if _up.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=_json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(_re.compile(r'/__setup/'))
+    c.context.route(_re.compile(r'/__setup/'), launcher)
+    c.open('maps', flight=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.route && window.__mp.S.route.points.length >= 2", timeout=15000, what='the flight is drawn (from the flight, no base)')
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens its field')
+    got = ask('lfrn')
+    c.eq(got, {'n': 0, 'line': 'Aucune base aéronautique sur ce poste. Construire une base', 'href': '?app=maintenance#data?base=build'},
+         '« lfrn » without a base: the base is missing, its gesture — never « Aucun lieu trouvé »', what='blank base')
+    c.check_errors()
+    # with the base read, a place that does not exist: « Aucun lieu trouvé » as before
+    c.open('maps', flight=True, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.route && window.__mp.S.route.points.length >= 2", timeout=15000, what='the flight is drawn')
+    c.tap('[data-mp="find"]')
+    c.until("() => { const e = document.querySelector('.mp-find'); return !!e && !e.hidden && !!e.querySelector('.mp-find-q') }", timeout=6000, what='the loupe opens its field')
+    got = ask('zzqx')
+    c.eq(got, {'n': 0, 'line': 'Aucun lieu trouvé', 'href': ''}, 'with a base: « Aucun lieu trouvé »', what='base read')
+    c.check_errors()

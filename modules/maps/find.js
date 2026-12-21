@@ -120,11 +120,15 @@ export async function searchPlaces(q, A) {
     .kind : 'point'));
   for (const h of Array.isArray(ads) ? ads : []) add(place(h, 'aerodrome'));
   // l'ordre : exact, début d'identifiant, noms ; à rang égal, l'ordre des sources (la même suite stable)
-  return out.map((p, i) => ({
+  const shown = out.map((p, i) => ({
     p,
     i,
     r: rankOf(p, Q)
   })).sort((a, b) => a.r - b.r || KIND[a.p.kind] - KIND[b.p.kind] || a.i - b.i).map(x => x.p).slice(0, SHOWN);
+  // l'état de la recherche des terrains d'AeroDB (suggest.js : 'empty' quand aucune zone n'est publiée sur ce poste) : une liste vide
+  // faute de base n'est pas « aucun lieu trouvé » (l'utilisateur, 21 déc. 2026, base vierge : « lfrn » sous LFRN dessiné par le vol)
+  shown.state = typeof ads?.state === 'string' ? ads.state : '';
+  return shown;
 }
 const search = q => searchPlaces(q, S.ctx?.aerodb);
 
@@ -215,7 +219,14 @@ function open() {
     if (!list.live(seq) || !S?.find.on) return;
     showHits(h);
     if (!h.length) {
-      none.textContent = tt(TX.findNone);
+      // sans base sur ce poste : la phrase et le geste d'AeroDB (baseAbsent : les mêmes que Données et Carburant), jamais « Aucun lieu
+      // trouvé », qui mentirait par omission ; la base lue : « Aucun lieu trouvé »
+      const a = h.state === 'empty' ? await Promise.resolve(S.ctx?.aerodb?.baseAbsent?.()).catch(() => null) : null;
+      if (!S?.find.on || input.value.split(' — ')[0].trim() !== q)
+        return; // la liste fermée a changé son ticket : le texte, toujours le même
+      none.innerHTML = a ? `${esc(tt(a.text))}${a.action ? ` <a class="f-btn" href="${esc(tt(a.action.href))}"${a.action.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(tt(a.action.label))}</a>` : ''}` :
+        esc(tt(TX.findNone));
+      none.dataset.state = a ? 'nobase' : 'none';
       none.hidden = false;
     }
   };
