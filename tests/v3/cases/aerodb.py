@@ -36189,7 +36189,8 @@ def k2299(c):
       const shape = (box, id) => { const d = box.querySelector(`[data-hand-block="${id}"]`); return d && { text: norm(d.querySelector('[data-hand]').textContent), kind: d.querySelector('[data-hand]').dataset.hand, link: (d.querySelector('[data-hand-link]') || {}).href || null,
         linkCls: (d.querySelector('[data-hand-link]') || {}).className || null, rel: (d.querySelector('[data-hand-link]') || {}).rel || null, file: (d.querySelector('[data-hand-file]') || {}).textContent || null, gives: (d.querySelector('[data-hand-gives]') || {}).textContent || null,
         buttons: d.querySelectorAll('button').length, order: order(d) }; };
-      const out = { inForce, page: AeroCatalogue.stepsOf('sia', inForce).page.url };
+      const cat = await scene({}).db.sources();      // the catalogue is loaded by AeroDB on demand (the bench page has no global before)
+      const out = { inForce, page: cat.stepsOf('sia', inForce).page.url };
       // the three states of a hand source: late, waiting, never taken
       for (const st of ['late', 'waiting', 'missing']) { const x = await paint({ fr: old, items: [hand(st, old)] }); out[st] = shape(x.box, 'sia'); out[st + 'Extras'] = x.a.extras.map(e => e.state + ':' + e.id); }
       let x = await paint({ fr: old, items: [hand('missing', old)] }); x.box.querySelector('[data-pickup]').click(); await wait(30); out.pickJob = x.s.jobs.filter(j => j.verb === 'pickup').map(j => JSON.stringify(j.args));
