@@ -35467,12 +35467,15 @@ def k2286(c):
         lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60, airports });
       const bare = mk({}, raw), before = bare.reference.preview('LFRN'), ready = await bare.reference.ready(), again = await bare.reference.ready();
       const pv = x => x && { icao: x.icao, origin: x.origin, country: x.country, zone: x.zone, name: x.name?.[1] ?? null, already: x.already, can: x.can, airport: x.airport.name, frozen: Object.isFrozen(x) };
-      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200], ['LFZZ', 'ONLY IN THE BASE', 45, 3, 100, 0, 0, 1000]]),
+      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200], ['LFZZ', 'ONLY\\u202e IN <b>THE</b> BASE', 45, 3, 100, 0, 0, 1000]]),
         'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
       const held = mk(files, raw), heldReady = await held.reference.ready();
       const bad = mk({}, { ...raw, schema: 2 }), noMeta = mk({}, { ...raw, source: null }), unrBefore = bad.reference.unreadable(), badReady = await bad.reference.ready(), noMetaReady = await noMeta.reference.ready();
       const badHeld = mk(files, { ...raw, schema: 2 }); await badHeld.reference.ready();
-      const A = window.AeroDBAirports, parsed = A.parse(raw), merged = A.merge([{ icao: 'LFPG', name: 'base' }], [{ icao: 'LFPG', name: 'list' }, { icao: 'LFRN', name: 'list' }]);
+      const A = window.AeroDBAirports, evil = A.reference({ raw, url: '', zones: window.AERODB_ZONES, num: v => typeof v === 'number', published: async () => ({ zones: JSON.parse('{"__proto__": {}}') }),
+        rows: async () => [{ icao: 'ZZAA', name: 'x', lat: 1, lon: 1 }] });
+      await evil.ready();
+      const e = evil.preview('ZZAA'), parsed = A.parse(raw), merged = A.merge([{ icao: 'LFPG', name: 'base' }], [{ icao: 'LFPG', name: 'list' }, { icao: 'LFRN', name: 'list' }]);
       return {
         before, ready: { list: ready.list, count: ready.count, base: ready.base, hosts: ready.meta?.hosts, read: ready.meta?.read }, again: again.count,
         lfrn: pv(bare.reference.preview('LFRN')), lower: pv(bare.reference.preview(' lfrn ')), unknown: [bare.reference.preview('ZZZZ'), bare.reference.preview('LFR'), bare.reference.preview('LF'), bare.reference.preview(''), bare.reference.preview(null), bare.reference.preview('LFRNX')],
@@ -35480,7 +35483,7 @@ def k2286(c):
         held: { ready: { list: heldReady.list, base: heldReady.base }, lfpg: pv(held.reference.preview('LFPG')), lfzz: pv(held.reference.preview('LFZZ')), lfrn: pv(held.reference.preview('LFRN')), be: pv(held.reference.preview('EBBR')) },
         badReady: [badReady.list, badReady.count, bad.reference.preview('LFRN')], unreadable: [unrBefore, bad.reference.unreadable(), bare.reference.unreadable(), held.reference.unreadable(), badHeld.reference.unreadable()], noMetaReady: [noMetaReady.list, noMeta.reference.preview('LFRN')],
         parsed: { ok: parsed.ok, count: parsed.count, dropped: parsed.dropped, name: parsed.get('LFRN').name, second: parsed.get('LFRN').city, has: parsed.has('ZZZZ'), refused: [A.parse(null).reason, A.parse({ ...raw, fields: ['icao'] }).reason, A.parse({ ...raw, rows: 'x' }).reason] },
-        merged: merged.map(x => `${x.icao}:${x.name}:${x.origin}`) };
+        proto: [e.zone, e.can, e.name], merged: merged.map(x => `${x.icao}:${x.name}:${x.origin}`) };
     }""")
     c.eq(r['before'], None, 'before `ready` the preview answers null (it reads what `ready` has posed)', what='before')
     c.eq(r['ready'], {'list': True, 'count': 4, 'base': 'none', 'hosts': ['davidmegginson.github.io'], 'read': '2026-12-21'}, 'a station without base: the list is read, four valid aerodromes (one repeated code and one bad position dropped), the provenance is given', what='ready')
@@ -35494,7 +35497,7 @@ def k2286(c):
     c.eq(r['held']['ready'], {'list': True, 'base': 'all'}, 'a station with a zone published: the codes of the base are read', what='held-ready')
     c.eq(r['held']['lfpg'], {'icao': 'LFPG', 'origin': 'base', 'country': 'FR', 'zone': 'fr', 'name': 'France (mainland and overseas)', 'already': True, 'can': True, 'airport': 'PARIS CHARLES DE GAULLE', 'frozen': True},
          'a code of both: the BASE wins (its name, `origin: base`), the zone is held', what='lfpg')
-    c.eq((r['held']['lfzz']['origin'], r['held']['lfzz']['zone'], r['held']['lfzz']['airport']), ('base', 'fr', 'ONLY IN THE BASE'), 'a code of the base only is known (its zone is the zone that holds it)', what='lfzz')
+    c.eq((r['held']['lfzz']['origin'], r['held']['lfzz']['zone'], r['held']['lfzz']['airport']), ('base', 'fr', 'ONLY IN b THE /b BASE'), 'a code of the base only is known (its zone is the zone that holds it)', what='lfzz')
     c.eq((r['held']['lfrn']['origin'], r['held']['lfrn']['already']), ('list', True), 'a code of the list only: its country is held on this station', what='held-lfrn')
     c.eq((r['held']['be']['already']), False, 'a country that is not published here is not held', what='held-be')
     c.eq(r['badReady'], [False, 0, None], 'a file of the wrong schema is refused: no list, no preview', what='bad')
@@ -35502,6 +35505,7 @@ def k2286(c):
     c.eq(r['noMetaReady'], [False, None], 'a file without its provenance is refused', what='no-meta')
     c.eq(r['parsed'], {'ok': True, 'count': 4, 'dropped': 2, 'name': 'Rennes b Saint-Jacques /b', 'second': 'Rennes', 'has': False, 'refused': ['shape', 'shape', 'rows']},
          'the reader: one row per code (the first stays), a bad row dropped and counted, angle brackets removed, the wrong shapes refused with their reason', what='parsed')
+    c.eq(r['proto'], [None, False, None], 'a zone of the manifest named `__proto__` is no zone of the catalogue (an own-key test, not a lookup): zone null, `can: false`', what='proto')
     c.eq(r['merged'], ['LFPG:base:base', 'LFRN:list:list'], 'merge: the base wins by code, the list adds only the codes the base does not have, no duplicate', what='merged')
 
 

@@ -17,8 +17,9 @@
     HEX = /^[0-9a-f]{64}$/,
     HOST = /^[a-z0-9.-]{3,80}$/;
 
-  /** A text of the file as shown: no control character, no angle bracket (consumers write it with textContent, never as HTML), bounded. */
-  const clean = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0,
+  /** A text of the file or of the base as shown: no control or format character (bidirectional marks, zero-width spaces), no angle bracket (consumers write it with textContent, never as HTML), bounded. */
+  const clean = (v, n) => typeof v === 'string' ? v.replace(
+    /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0,
     n) : '';
 
   /** A count of the provenance: a whole number, never negative. */
@@ -166,7 +167,7 @@
         for (const a of got) {
           const code = String(a?.icao || a?.code || a?.id || '').toUpperCase();
           if (CODE.test(code) && !rows.has(code)) rows.set(code, {
-            name: String(a.name || ''),
+            name: clean(a.name, 120),
             lat: env.num(a.lat) ? +a.lat : null,
             lon: env.num(a.lon) ? +a.lon : null,
             zone: id
@@ -200,9 +201,10 @@
         const rec = list?.get(code) || null,
           own = base?.rows.get(code) || null;
         if (!rec && !own) return null;
-        const byCountry = rec && env.zones[rec.country.toLowerCase()] ? rec.country.toLowerCase() : null,
+        const known = z => typeof z === 'string' && Object.hasOwn(env.zones, z), // a key of the manifest such as `__proto__` is no zone
+          byCountry = rec && known(rec.country.toLowerCase()) ? rec.country.toLowerCase() : null,
           zone = own ? own.zone : byCountry,
-          entry = zone ? env.zones[zone] : null;
+          entry = known(zone) ? env.zones[zone] : null;
         return Object.freeze({
           icao: code,
           known: true,
