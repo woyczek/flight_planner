@@ -35660,7 +35660,7 @@ def _base_block_scene():
           }
         };
         const db = AeroDB.create({ reader, launcher, lnmperf: false, airports, now: () => Date.parse(inForce + 'T12:00:00Z'), readWait: 60 });
-        return { db, jobs, launcher };
+        return { db, jobs, launcher, files };
       };
       const tt = a => Array.isArray(a) ? a[0] : a, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     """
@@ -35760,6 +35760,15 @@ def k2291(c):
       x = await paint({ fr: old, items: [hand('late', old)] }); out.hand = txt(x.box); out.handLink = cls(x.box, 'a'); out.handBtn = cls(x.box, 'button');
       x = await paint({ fr: old, items: [hand('waiting', old)] }); out.pickBtn = cls(x.box, '[data-pickup]'); x.box.querySelector('[data-pickup]').click(); await wait(30);
       out.pickJob = x.s.jobs.filter(j => j.verb === 'pickup').map(j => JSON.stringify(j.args));
+      // the end of a job tells the page: `aerodb:basestate` (the card that asked reads the state again); the base is now of the cycle in force
+      const seen = []; window.addEventListener('aerodb:basestate', e => seen.push(e.detail.state));
+      let s2; x = await paint({ fr: old, items: [auto()], onJob: async () => { Object.assign(s2.files, zone('fr', inForce), { 'sia/base/index.json': index([['fr', inForce, 'LF']]) }); return { state: 'done', result: { ok: true } }; } });
+      s2 = x.s; x.box.querySelector('[data-update]').click(); await wait(80);
+      out.okEvent = seen.slice(); out.okText = txt(x.box); out.okButtons = x.box.querySelectorAll('button').length;
+      seen.length = 0; x = await paint({ fr: old, items: [auto()] }); x.box.querySelector('[data-update]').click(); await wait(80);
+      out.staleEvent = seen.slice(); seen.length = 0;
+      x = await paint({ fr: old, items: [auto()], onJob: async () => ({ state: 'error', result: { ok: false } }) }); x.box.querySelector('[data-update]').click(); await wait(60);
+      out.failEvent = seen.slice();
       return out;
     }""")
     c.eq(r['homeBtn'], ['f-btn primary'], 'the update button makes the base advance: full', what='home button')
@@ -35779,6 +35788,9 @@ def k2291(c):
     c.ok("est resté au cycle" in r['hand'] and 'XML_SIA_*.xml sur la page de l\'éditeur.' in r['hand'] and 'le 2612 est en vigueur' not in r['hand'].split('SIA France')[1], r['hand'], 'a source done by hand: its file, no repeated sentence')
     c.eq(r['handLink'], ['f-btn'], '« Ouvrir la page de l\'éditeur » leaves the app: outline', what='hand link')
     c.eq(r['pickBtn'], ['f-btn primary'], '« Prendre le fichier téléchargé » makes the base advance: full', what='pickup')
+    c.eq((r['okEvent'], r['okButtons']), (['ok'], 0), 'a build that succeeds tells the page `aerodb:basestate` (ok), and the block no longer offers to update', what='event ok')
+    c.ok(r['okText'].startswith('Base aéronautique à jour'), r['okText'], 'the block says the base is up to date')
+    c.eq((r['staleEvent'], r['failEvent']), (['stale'], []), 'a job that leaves the base old says so (stale); a failed job says nothing (the state did not change)', what='event others')
     c.eq(r['pickJob'], ['{"zones":["fr"],"dry":false,"build":true}'], 'the pickup is the launcher\'s `base/pickup` for the zones named, built after', what='pickup job')
 
 

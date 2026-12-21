@@ -293,6 +293,12 @@
       idle = () => draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', W.button) + sitesLine(a.sites) : '') + (a.extras || []).map(
         extra).join(''));
     let ctl = null;
+    // The state of the base, true after a job: `aerodb:basestate` on window, detail.state = 'ok' (a base of the cycle in force) | 'stale' | 'absent' (the card that asked reads again).
+    const announce = state => window.dispatchEvent?.(new CustomEvent('aerodb:basestate', {
+      detail: {
+        state
+      }
+    }));
     const failed = end => {
       const why = CLOSED(end?.reason ?? end?.result?.reason, W.causes);
       draw(`<p data-state="failed">${esc(tt(W.failed))}${why ? ' ' + esc(tt(W.causes[why])) : ''}</p>${full('data-update', W.retry)}`);
@@ -331,7 +337,9 @@
       const again = await window.AeroDBBaseAbsent(api, launcher, {
         home: ''
       }).catch(() => null);
-      if (!again || again.state !== 'stale') return draw(`<p data-state="done">${esc(tt(W.done(short(a.inForce || window.AeroDB.airacCycles(1)[0]))))}</p>`);
+      announce(again ? again.state : 'ok');
+      if (!again) return draw(`<p data-state="done">${esc(tt(W.done(short(a.inForce || window.AeroDB.airacCycles(1)[0]))))}</p>`);
+      if (again.state !== 'stale') return failed(end);
       a = again;
       idle();
     };
