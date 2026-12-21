@@ -4254,3 +4254,17 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
 - Now: the Map has no reader. At each drawing, outside a mission map, the box « Contrôleurs en ligne » is the watcher's layer (`ctx.atc.want`, kept in `device/atc.json`); the Map that draws the layer declares itself (`ctx.atc.announcer()`, held while it draws, lifted with the module's life) and takes the watcher's reading (`last()` at mounting, `on()` after). The box off, the reading kept is dropped (no « Dans » / « Bientôt » from an old list).
 - So one read of each network every 90 s at most, only with the box on, the page visible, and a flight started or the Map on screen (alone or in a pane). No flight is needed with the Map on screen (the user, 15 Dec: « attention, on a besoin de savoir quels sont les contrôleurs en ligne, avant de voler. »); what stops is the reading with the page hidden and the second reader.
 - Cases D187, D245, D405 to D411 now give their feeds to the frame's net (the watcher's), and the cases that need a second reading at once hand it to `atcTake`, exported for them. Noreg D439: box on with the page hidden, no request; page visible with the Map, one request per network and no second reader; the Map left for a screen without it and no flight, no announcer and no timer.
+
+## 21 December 2026 — VFR tracks by zoom, and the painting order (the ergonomist's C and D of 20 Dec; cases K2223 to K2225)
+
+- C, the zoom: the circuits, the heads, the hand arrows and the labels of the tracks only from `S.runwayZoom` (the threshold the runway numbers already use, read
+  on the real zoom), no new setting; below it the itineraries thin, the reporting points and links; below the profile's `vrp` threshold nothing of the VFR. The
+  zooms are those of the drawing (`S.vfrZoom`, set by `draw.js`), so a painter called outside a drawing (Cartes, the cases) draws as before. The tag is placed only
+  when something of its aerodrome is drawn IN the view (her reading: « dans la vue » means drawn in the view), `vfr.js` `vfrInView`.
+- D, the order, in the one collision pass (no second pass, no new placer): the tracks become two hooks of the render, `under` (the strokes, before `points`) and
+  `signs` (the heads, hand arrows and reporting points, after the route); the texts of the layers under the route keep the place the pass gave them and are painted
+  in a layer `texts` after `signs` (render.js `held`, `late`): a text is never crossed by a stroke, the name of LFBO no longer cut by the route. Rejected: one more
+  pass of the placer for the texts (the cost of a second pass per frame, and two decisions for one label).
+- Accepted deviation (the ergonomist, 21 Dec): the route stays over the runway band; the runway numbers and the labels of the tracks still paint last.
+- The runway number: with no place off the strokes, its black box is painted over the stroke (her « la coupe » is worth it), instead of being silent (K2116 rule
+  narrowed: the places off the strokes first).

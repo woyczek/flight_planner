@@ -5,7 +5,8 @@
 // « à vérifier » ; leur trait est celui du peintre de tracés, lib/trace_paint.js).
 
 import {
-  tagBoxes
+  tagBoxes,
+  segHits
 } from './paint_aids.js';
 import {
   S,
@@ -15,7 +16,8 @@ import {
   nmTxt,
   vrpOn,
   vfrView,
-  circDrawn
+  circDrawn,
+  vfrVrpZoom
 } from './state.js';
 import {
   unwrapLons
@@ -654,67 +656,123 @@ function vfrShown() {
  *  entre les points de report en « schéma » ; aucune quand l'auteur a relu les itinéraires du terrain : le relu l'emporte, jamais les deux), sommets manuels en petits points,
  *  points de report cerclés et nommés (avions en noir, hélicoptères en vert ; usage restreint : cercle tireté),
  *  « VAC, à vérifier » près du terrain quand un élément extrait est montré, « VAC, relu » quand seuls des tracés relus le sont (vacTone). */
-export function drawVfr(ctx, toC) {
+// D (the ergonomist, 20 Dec 2026, « ordre de peinture en vue VFR »): drawn in two parts by the collision pass of the Map (render.js, the hooks `under` and
+// `signs`) — 'strokes', the lines of the tracks right after the airspaces and the airways, under the aerodromes, the runways, the beacons and the route (« une
+// piste n'est jamais cachée par un tracé »); 'signs', after the route: their heads, the hand arrows and the reporting points. Every text comes after them
+// (render.js, the late texts; draw.js, the runway numbers and the labels of the tracks). 'all' (no part): both, one after the other — a drawing outside
+// the pass (the cases that read what is drawn).
+export function drawVfr(ctx, toC, part = 'all') {
+  if (part === 'all') {
+    drawVfr(ctx, toC, 'strokes');
+    drawVfr(ctx, toC, 'signs');
+    return;
+  }
   const ads = vfrShown();
-  S.vfrHits = [];
-  S.lgVfrNow = new Set(); // les états de tracé dessinés à ce tour (la légende sous « Tours de piste VFR » : circLegendSync)
+  if (part === 'strokes') {
+    S.vfrHits = [];
+    S.lgVfrNow = new Set(); // les états de tracé dessinés à ce tour (la légende sous « Tours de piste VFR » : circLegendSync)
 
-  // computed once per drawing: every track of the aerodrome is interrupted around its arrows (circuits.js signCuts)
-  S.trkCuts = new Map([...ads].map(icao => [icao, signCuts(ctx, toC, icao)]));
+    // computed once per drawing: every track of the aerodrome is interrupted around its arrows (circuits.js signCuts)
+    S.trkCuts = new Map([...ads].map(icao => [icao, signCuts(ctx, toC, icao)]));
+  }
   try {
-    drawVfrAds(ctx, toC, ads);
+    drawVfrAds(ctx, toC, ads, part);
   } finally {
-    const k = [...S.lgVfrNow].sort().join(',');
-    if (k !== S.lgVfrKey) {
+    const k = [...S.lgVfrNow || []].sort().join(',');
+    if (part === 'signs' && k !== S.lgVfrKey) {
       S.lgVfrKey = k;
       circLegendSync();
     }
   }
 }
-/** Les terrains VFR montrés, dessinés (drawVfr). */
-function drawVfrAds(ctx, toC, ads) {
-  if (!ads.size) return;
+/** The reporting points of the compilation: their box (« Points de report VFR ») and, C (the ergonomist, 20 Dec 2026), their zoom. */
+const vrpDrawn = () => vrpOn() && vfrVrpZoom();
+
+/** The sequence lines of an aerodrome as drawVfrAds paints them: [{ r, read, runs }], `runs` in { lat, lon }. The reference point of the aerodrome (its code,
+ *  « AD ») is never linked: a missing integration is not replaced by a line to its centre. None when the author reviewed its itineraries (the reviewed wins:
+ *  never both, the ergonomist, 14 Dec 2026), when the reporting points are not drawn (vrpDrawn), and for a straight line that gives way to the itineraries found
+ *  on the chart (SOG-0957, 18 Dec 2026: never two drawings of one link, never none; a found circuit or departure does not replace a link). */
+function seqLines(icao) {
+  const v = vfrOf(icao);
+  if (!v || !vrpDrawn() || tracesOf(icao).some(t => t.kind === 'report_route')) return [];
+
+  const at = new Map(v.points.filter(p => p.role !== 'aerodrome_reference_point' && p.code !== 'AD').map(p => [p.code, p])),
+    foundDrawn = !tracesOf(icao).length && foundOf(icao).some(t => t.nature !== 'circuit' && t.phase !== 'departure'),
+    out = [];
+  for (const r of v.routes) {
+    const read = r.geometry?.length > 1;
+    if (!read && foundDrawn) continue;
+
+    // the line read by the analysis; otherwise the straight line between the known reporting points, cut where one is missing
+    const runs = [
+      []
+    ];
+    for (const q of read ? r.geometry.map(([lat, lon]) => ({
+        lat,
+        lon
+      })) : r.codes.map(c => at.get(c)).map(p => p ? {
+        lat: +p.lat,
+        lon: +p.lon
+      } : null)) {
+      if (q) runs[runs.length - 1].push(q);
+      else if (runs[runs.length - 1].length) runs.push([]);
+    }
+    out.push({
+      r,
+      read,
+      runs
+    });
+  }
+  return out;
+}
+
+/** Does the Map draw a VFR element of this aerodrome inside the view (W × H px): one of its tracks (circuits.js traceStrokes, the same tracks as the drawing),
+ *  one of its sequence lines, a hand arrow or a reporting point? The state tag of the aerodrome is painted only then: it qualifies a drawing, it never stands
+ *  alone (the ergonomist, 20 Dec 2026: at zoom 7 « VFR, à vérifier » was painted with no track drawn; her reading: a stroke, a hand arrow or a reporting
+ *  point of THIS aerodrome). */
+function vfrInView(toC, icao, W, H) {
+  const box = {
+      x0: 0,
+      y0: 0,
+      x1: W,
+      y1: H
+    },
+    inside = p => p && p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H,
+    cross = (a, b) => inside(a) || inside(b) || segHits(a, b, box, 0);
+  if (traceStrokes(toC, icao).some(s => cross(s.a, s.b))) return true;
+  if (handArrows(icao, toC).some(a => inside(a.s) || inside(a.e))) return true;
+  if (vrpDrawn() && reportPoints(icao).some(p => inside(toC(p.lat, p.lon)))) return true;
+  return seqLines(icao).some(({
+    runs
+  }) => runs.some(run => run.map(p => toC(p.lat, p.lon)).some((q, i, a) => i > 0 && cross(a[i - 1], q))));
+}
+
+/** Les terrains VFR montrés, dessinés (drawVfr) : `part` 'strokes' (les traits) ou 'signs' (les pointes, les mains, les points de report). */
+function drawVfrAds(ctx, toC, ads, part) {
+  if (!ads.size || !S.trkCuts) return;
+  const lines = part === 'strokes',
+    tp = lines ? 'strokes' : 'heads'; // the part of each track for the painter (trace_paint.js paint)
   ctx.save();
   ctx.lineJoin = 'round';
   for (const icao of ads) {
     const v = vfrOf(icao),
       pts = reportPoints(icao);
-    drawCircuits(ctx, toC, icao, true); // SOG-0957 : les tracés trouvés par le lecteur, DESSOUS (les séquences lues sont peintes dessus)
+    drawCircuits(ctx, toC, icao, true,
+      tp); // SOG-0957 : les tracés trouvés par le lecteur, DESSOUS (les séquences lues sont peintes dessus)
     if (v) {
-      // points de la compilation ; le terrain lui-même (son code, « AD ») n'est jamais relié : une intégration non
-      // numérisée n'est pas remplacée par une droite vers son centre
-      const at = new Map(v.points.filter(p => p.role !== 'aerodrome_reference_point' && p.code !== 'AD').map(p => [p.code, p]));
-      // les itinéraires relus par l'auteur (tracés relus « report_route », dessinés par drawCircuits) l'emportent sur les séquences lues : jamais les deux
-      // (l'ergonome, 14 déc. 2026, la règle des tours de piste : relu, sinon lu, sinon schéma)
-      const reviewed = tracesOf(icao).some(t => t.kind === 'report_route'),
-        // SOG-0957 (l'ergonome, 18 déc. 2026) : jamais deux dessins du même trait — la droite « schéma » d'une séquence cède devant les tracés trouvés du terrain quand
-        // ils sont dessinés (« Tours de piste VFR » cochée, aucun tracé relu)
-        // the straight line of a sequence gives way to the itineraries found on the chart, drawn under the same box: never two
-        // drawings of one link, never none (a found circuit or departure does not replace a link)
-        foundDrawn = !tracesOf(icao).length && foundOf(icao).some(t => t.nature !== 'circuit' && t.phase !== 'departure'),
-        theme = {
-          bg: S.theme.bg,
-          dark: !!S.theme.dark
-        };
-      for (const r of reviewed || !vrpOn() ? [] : v.routes) {
-        const read = r.geometry?.length > 1;
-        if (!read && foundDrawn) continue;
-        const runs = [
-          []
-        ];
-        // le tracé lu par l'analyse ; sinon la droite entre les points de report connus, coupée là où un point manque
-        for (const q of read ? r.geometry.map(([lat, lon]) => ({
-            lat,
-            lon
-          })) : r.codes.map(c => at.get(c)).map(p => p ? {
-            lat: +p.lat,
-            lon: +p.lon
-          } : null)) {
-          if (q) runs[runs.length - 1].push(q);
-          else if (runs[runs.length - 1].length) runs.push([]);
+      const theme = {
+        bg: S.theme.bg,
+        dark: !!S.theme.dark
+      };
+      for (const {
+          r,
+          read,
+          runs
         }
+        of seqLines(icao)) {
         // la légende (circLegendSync) : un itinéraire lu, fin, noir, à vérifier ; sans tracé lu, la droite entre les points de report
-        for (const k of read ? ['itinerary', 'ink:fixed', 'state:unreviewed'] : ['route']) S.lgVfrNow.add(`vrp:${k}`);
+        if (lines)
+          for (const k of read ? ['itinerary', 'ink:fixed', 'state:unreviewed'] : ['route']) S.lgVfrNow.add(`vrp:${k}`);
         paint(ctx, toC, {
           aircraft: 'fixed', // une séquence ne porte pas encore de famille : noir, la couleur par défaut de la table
           kind: 'route',
@@ -724,24 +782,26 @@ function drawVfrAds(ctx, toC, ads) {
         }, {
           state: read ? 'unreviewed' : 'schema',
           theme,
-          clear: S.trkCuts.get(icao) || []
+          clear: S.trkCuts.get(icao) || [],
+          part: tp
         });
       }
       // sommets de tracé de l'analyse : ni points de report, ni noms ; à la couleur des séquences, par le peintre des tracés (son style de sommet)
-      for (const p of vrpOn() ? v.points.filter(p => p.role === 'intermediate_waypoint') : []) {
+      for (const p of lines && vrpDrawn() ? v.points.filter(p => p.role === 'intermediate_waypoint') : []) {
         const q = toC(+p.lat, +p.lon);
         paintVertex(ctx, q.x, q.y, null, {
           theme
         });
       }
     }
-    drawCircuits(ctx, toC, icao); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
+    drawCircuits(ctx, toC, icao, false, tp); // les tours de piste extraits (SOG-0253) : sous les noms des points de report
+    if (lines) continue;
     if (circDrawn()) drawHandArrows(ctx, toC,
       icao
     ); // SOG-0958 : le test ici, le peintre n'en a plus (Cartes l'appelle avec ses pistes) ; la règle des points de report (l'ergonome, 20 déc. 2026) ; SOG-0855 : la flèche de la main lue, un symbole (jamais un tracé), à l'encre de sa famille (SOG-0957)
     ctx.font = '700 11px Arial,sans-serif';
     ctx.textBaseline = 'middle';
-    for (const p of vrpOn() ? pts : []) {
+    for (const p of vrpDrawn() ? pts : []) {
       const q = toC(p.lat, p.lon),
         col = MapsRender.vrpColor(p.id),
         name = p.code; // sur la carte, le code court seul (lisibilité) ; le nom long est dans l'infobulle et dans le bloc de données
@@ -784,11 +844,12 @@ export function vfrTags(ctx, toC, pl) {
     const ad = adPos(icao); // the aerodrome: a label is measured from its runway, else from it (circuits.js traceAxis)
     askTraceLabels(ctx, toC, icao, pl, ad ? toC(ad.lat, ad.lon) : null);
   }
+  const view = S.box?.getBoundingClientRect?.();
   for (const icao of vfrShown()) {
     const v = vfrOf(icao),
       tone = vacTone(icao, v, true),
       ad = tone && adPos(icao);
-    if (!ad) continue;
+    if (!ad || !view || !vfrInView(toC, icao, view.width, view.height)) continue;
     const q = toC(ad.lat, ad.lon),
       t = tt(tone === 'read' ? TX.vfrMapRead : TX.vfrMap);
     ctx.font = 'italic 600 10px Arial,sans-serif';

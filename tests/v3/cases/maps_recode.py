@@ -15656,7 +15656,8 @@ def d396(c):
          'the circuit line: hand (left, MG read), the source (« relu sur la VAC »), the runway, the altitude and the height as published')
     c.ok('Itinéraire VFR' in got[1][2] and 'main' not in got[1][2], got[1][2], 'the route line says its source and no hand')
     # the drawing: the sub-paths as published (open), the author’s one arrow, the altitude on the circuit; the damaged sub-path is not drawn
-    d = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), calls = [], S = window.__mp.S;
+    # the painting itself, outside a drawing of the Map: no zoom of a drawing (S.vfrZoom null, state.js vfrNear) — C cuts by zoom, K2223 judges it
+    d = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), calls = [], S = window.__mp.S; S.vfrZoom = null;
       const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push([String(k), a]), set: (o, k, v) => (o[k] = v, true) });
       C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 1.1) * 1000, y: (47.2 - la) * 1000 }), 'LFXA');
       const n = k => calls.filter(c => c[0] === k).length, keep = S.trkLab;
@@ -18952,6 +18953,8 @@ _K1895_SET = r"""async ([tr]) => { const S = window.__mp.S, C = await import('/m
 _K1895_STATE = r"""async ([preset, on]) => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), V = await import('/modules/maps/vfr.js'),
     C = await import('/modules/maps/circuits.js');
   V.unpinAd(); S.preset = preset; L.setLayer('vrp', on); V.pinAd({ icao: 'LFXA', name: '', lat: 47, lon: -1 });
+  // at the zoom of the runway numbers (C, the ergonomist, 20 Dec 2026: no circuit drawn under it), after the pin's own framing
+  await new Promise(r => setTimeout(r, 300)); S.map.jumpTo({ center: [-1, 47], zoom: 12 });
   await new Promise(r => setTimeout(r, 900));
   const calls = [], ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 10 }) : (...a) => calls.push(String(k)), set: (o, k, v) => (o[k] = v, true) }),
     toC = (la, lo) => ({ x: (lo + 1.1) * 1000, y: (47.2 - la) * 1000 });
@@ -20809,6 +20812,108 @@ def k2195(c):
     c.check_errors()
 
 
+# ---- C and D on the dense bench (the ergonomist, 20 Dec 2026)
+# what the VFR layer of LFXA put on the Map at a zoom (the bench centred): the legend's marks of this drawing (a thick circuit: « circ:circuit »), the labels of the
+# tracks placed, the boxes reserved for heads and hand arrows, the reporting points drawn, the state tag placed
+_K2223_AT = """async z => { const S = window.__mp.S, m = window.__mpMap;
+  window.__mapPass = null; m.jumpTo({ center: [-0.70, 46.40], zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500));
+  return { circuit: [...(S.lgVfrNow || [])].includes('circ:circuit'), itinerary: [...(S.lgVfrNow || [])].some(k => /itinerary|route|ink:departure/.test(k)),
+    labels: (S.trkLab || []).length, heads: (S.trkArrows || []).length, vrp: (S.vfrHits || []).length,
+    tag: (window.__mapPass || []).some(x => x.key === 'vfrtag:LFXA' && x.r) } }"""
+
+
+@case('K2223', 'C on the dense bench (the ergonomist, 20 Dec 2026, « par zoom »): the circuits, their heads, the hand arrows and the labels of the tracks are drawn only '
+      'from the zoom where the runway numbers are (S.runwayZoom, 11: the existing threshold); below it the itineraries and the departure stay as thin strokes '
+      '(no head, no label) with the reporting points; below the threshold of the reporting points (9.25 in the VFR view) no VFR element of LFXA is drawn, and '
+      'its tag « VFR, à vérifier » is not placed — it qualifies a drawing, it never stands alone', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False,
+      rule='The ergonomist, 20 Dec 2026, C: « Les tours, leurs pointes, les flèches de main et leurs étiquettes ne sont dessinés qu\'à partir du zoom où les '
+           'numéros de piste le sont (le seuil EXISTANT) ; en dessous : les points de report, leurs liens, les itinéraires fins, le symbole et le nom du terrain »; '
+           'the tag: « un trait, une flèche de main ou un point de report de CE terrain ». Invented aerodrome')
+def k2223(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    near, mid, far = (c.js(_K2223_AT, z) for z in (12, 10.5, 8.5))
+    c.ok(near['circuit'] and near['labels'] > 0 and near['heads'] > 0 and near['tag'], str(near), 'zoom 12: the circuits, their labels, their heads and '
+         'the tag', what='near')
+    c.eq(mid, {'circuit': False, 'itinerary': True, 'labels': 0, 'heads': 0, 'vrp': 3, 'tag': True}, 'zoom 10.5 (under the runway numbers): no circuit, no '
+         'label, no head nor hand arrow; the itineraries thin, the three reporting points, the tag', what='under the runways')
+    c.eq(far, {'circuit': False, 'itinerary': False, 'labels': 0, 'heads': 0, 'vrp': 0, 'tag': False}, 'zoom 8.5 (under the reporting points): nothing of '
+         'the VFR layer, and no tag', what='under the reporting points')
+    c.check_errors()
+
+
+# the order in which the Map paints, read on the canvas: each stroke (its width and ink) and each text, in order
+_K2224_LOG = """() => { const P = CanvasRenderingContext2D.prototype; if (!P.__k2224) { P.__k2224 = 1;
+    const s = P.stroke, f = P.fillText;
+    P.stroke = function () { window.__k2224?.push(['s', +this.lineWidth, String(this.strokeStyle)]); return s.apply(this, arguments) };
+    P.fillText = function (t) { window.__k2224?.push(['t', String(t)]); return f.apply(this, arguments) } }
+  return true }"""
+_K2224_AT = """async z => { const m = window.__mpMap; m.jumpTo({ center: [-0.70, 46.40], zoom: z }); await new Promise(r => setTimeout(r, 1200));
+  window.__k2224 = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500));
+  const L = window.__k2224, route = window.MapsRender.palette(false).route.toLowerCase(), at = (p, last) => { const i = last ? L.map(p).lastIndexOf(true) : L.findIndex(p);
+      return i };
+  return { circuitLast: at(e => e[0] === 's' && Math.abs(e[1] - 2.4) < .01, true), routeFirst: at(e => e[0] === 's' && e[2].toLowerCase() === route),
+    routeLast: at(e => e[0] === 's' && e[2].toLowerCase() === route, true), tag: at(e => e[0] === 't' && e[1] === 'VFR, à vérifier'),
+    xn: at(e => e[0] === 't' && /^XN\\b/.test(e[1])), number: at(e => e[0] === 't' && e[1] === '23R'), name: at(e => e[0] === 't' && /^LFXA /.test(e[1])) } }"""
+
+
+@case('K2224', 'D on the dense bench (the ergonomist, 20 Dec 2026, the painting order of the VFR view): the lines of the circuits are painted before the route, the '
+      'runway numbers and every text; the texts of the layers under the route (the name of the aerodrome, « VFR, à vérifier », the box « XN 350 ») after the '
+      'route — never crossed by a line (the name of LFBO cut by the route, D85\'s captures of 21 Dec)', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False,
+      rule='The ergonomist, 20 Dec 2026, D: « du dessous au dessus : fond, espaces, itinéraires, tours, route, PISTES et leurs numéros, pointes et flèches, puis tout '
+           'texte sur son fond pâle. Une piste n\'est jamais cachée par un tracé ; un texte n\'est jamais barré par un trait »; 21 Dec: « Les textes passent '
+           'au-dessus, sur leur fond pâle ». The route stays over the runway band (her answer to the reading sent at the opening). Invented aerodrome')
+def k2224(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_K2224_LOG)
+    got = c.js(_K2224_AT, 12)
+    wide = c.width > 1000   # the NDB XN is in the view at 1280 only
+    texts = [got['tag'], got['name']] + ([got['xn']] if wide else [])
+    c.ok(all(got[k] >= 0 for k in ('circuitLast', 'routeFirst', 'number')) and min(texts) >= 0, str(got), 'all painted: a circuit, the route, « 23R », '
+         '« VFR, à vérifier », the name of LFXA (« XN 350 » at 1280)', what='painted')
+    c.ok(got['circuitLast'] < got['routeFirst'] and got['circuitLast'] < min([got['number']] + texts), str(got),
+         'the circuits under the route, the runway numbers and every text', what='tracks under')
+    c.ok(got['routeLast'] < min(texts), str(got), 'the texts after the route: never crossed by it', what='texts over the route')
+    # for the ergonomist's eye (once, at the delivery): Low IFR, the route arriving across the name of LFXA (the case of LFBO, on the invented aerodrome)
+    _bench_mode(c, 'low')
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mpMap.jumpTo({ center: [-0.70, 46.40], zoom: 12 }); return true }")
+    c.wait(1500)
+    c.shot(f'K2224_ifr_nom_{c.width}.png')
+    c.check_errors()
+
+
+# the runway numbers of LFXA written by this drawing, at a zoom (S.rwNow: numAt set when the number is written); a threshold under a floating button
+# (S.ctlBoxes, 30 px round) is left aside: the button is reserved before every label (K2116), it is not a track
+_K2225_AT = """async ([z, at]) => { const S = window.__mp.S, m = window.__mpMap; m.jumpTo({ center: at, zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500)); const W = S.box.clientWidth, H = S.box.clientHeight;
+  const ctl = (S.ctlBoxes || []).some.bind(S.ctlBoxes || []), under = w => ctl(b => w.a.x > b.x0 - 30 && w.a.x < b.x1 + 30 && w.a.y > b.y0 - 30 && w.a.y < b.y1 + 30);
+  return (S.rwNow || []).filter(w => w.icao === 'LFXA' && w.a.x > 20 && w.a.x < W - 20 && w.a.y > 20 && w.a.y < H - 20 && !under(w))
+    .map(w => [w.name, !!w.numAt]).sort() }"""
+
+
+@case('K2225', 'D, a runway is never hidden by a track (the ergonomist, 20 Dec 2026): on the dense bench every threshold of LFXA in the view has its number written, '
+      'at zoom 12 and on the threshold at 14 — a number with no place off the strokes of the tracks is painted at its first place over them (its black box), '
+      'no longer silent (the bench of 20 Dec: no number written at 12 nor 14)', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 20 Dec 2026, D: « Une piste n\'est jamais cachée par un tracé » — her answer to the measure (K2116 silenced every number on the '
+           'dense bench): the number seeks a free place first; none: painted at its first place, over the tracks. Invented aerodrome')
+def k2225(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    # on the threshold: 14 at 1280; 13 at 390, where the thresholds round the point stay in the view
+    for z, at in ((12, _BENCH_CENTRE), (14 if c.width > 1000 else 13, _BENCH_SILL)):
+        got = c.js(_K2225_AT, [z, at])
+        c.ok(got and all(w for _, w in got), str(got), f'zoom {z}: every threshold of LFXA in the view has its number', what=f'numbers at {z}')
+    c.check_errors()
+
+
 # B: where the label of a circuit stands — for each closed circuit, its label (the one nearest the circuit) is OUTSIDE it (its centre not within the circuit's
 # polygon: never stacked at the centre of the aerodrome) and ON its track (its box within 12 px of one of the circuit's branches)
 _K2197_SIDE = """async (circuits) => { const m = window.__mpMap, S = window.__mp.S, P = ([lo, la]) => m.project([lo, la]);
@@ -21720,7 +21825,8 @@ def k2116(c):
     got = c.js("() => (window.__mp.S.ctlBoxes || []).length")
     c.eq(got, len(ctl), 'every button reserved in the pass of this drawing', what=str(got))
     # the ergonomist, 20 Dec 2026 (on the capture of 38873157da: « 23 » slid ONTO the tip of the VFR route from NB, read as the name of that track): a runway number is
-    # written against its threshold (its box touches the end of its runway) and never on the stroke of a track, or it is not written
+    # written against its threshold (its box touches the end of its runway) and never on the stroke of a track while a place off them is free — here one is (D, the
+    # ergonomist, 20 Dec 2026: with none, the number is painted over the stroke, no longer silent; K2225 on the dense bench)
     n = c.js(_K2116_NUMS)
     c.ok(n and any(x['written'] for x in n), str(n), 'runway numbers are written in this view (the check means something)', what='numbers')
     c.eq([x for x in n if x['written'] and (x['gap'] > 3 or x['onStroke'])], [], 'every number written touches its threshold (3 px at most) and lies on no stroke of a track '

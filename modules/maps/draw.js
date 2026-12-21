@@ -484,6 +484,14 @@ const CTL_AIR = 3;
 /** Un trait de tracé VFR qui finit à moins de LANDS_PX (px) d'un seuil y arrive : il ne chasse pas le numéro de cette piste (numPlaces, w.avoid). */
 const LANDS_PX = 6;
 
+/** The boxes of the runway numbers written by this drawing (px of the view; paint_aids.js paintRunways w.numAt). */
+const numberBoxes = rwys => rwys.flatMap(w => w.numAt ? [{
+  x0: w.numAt.nx - w.numAt.bw / 2,
+  y0: w.numAt.ny - 8,
+  x1: w.numAt.nx + w.numAt.bw / 2,
+  y1: w.numAt.ny + 8
+}] : []);
+
 function controlBoxes() {
   const m = S.mapEl?.getBoundingClientRect();
   if (!m || !(m.width > 0)) return [];
@@ -824,6 +832,13 @@ function draw() {
     // la procédure consultée d'un terrain où rien ne s'écrit dans le vol (consult.js) : sur les procédures du vol, hors de tout calcul
     cs = mission || pick ? null : consultLayout(toC);
   consultChip();
+
+  // C (the ergonomist, 20 Dec 2026): the zooms of THIS drawing that the VFR layer obeys (state.js vfrNear, vfrVrpZoom) — the runway numbers' threshold of
+  // the company (runwayArrows: the real zoom of the view) and the reporting points' threshold of the profile (the effective zoom, as every element)
+  S.vfrZoom = mission || pick ? null : {
+    near: zReal >= S.runwayZoom,
+    vrp: zoomOn('vrp')
+  };
   const strokes = new Map();
   for (const w of rwys) {
     w.noVec = !!handRw?.has(`${w.icao}|${w.name}`);
@@ -935,6 +950,14 @@ function draw() {
     }) : null,
     // l'étiquette « VFR, à vérifier » d'un terrain, demandée à la passe de collision (jamais sur le nom du terrain)
     adTags: mission || pick ? null : screen((c, pl) => vfrTags(c, toC, pl)),
+    // D (the ergonomist, 20 Dec 2026): the VFR tracks under the aerodromes, the runways, the beacons and the route; their heads, the hand arrows and the
+    // reporting points over the route, before every text (vfr.js drawVfr)
+    under: mission || pick ? null : screen(c => drawVfr(c, toC, 'strokes')),
+    signs: mission || pick ? null : screen(c => {
+      S.rwClear = numberBoxes(
+        rwys); // the runway numbers written by THIS pass: a head of a found track recedes before them (trace_paint.js headAt)
+      drawVfr(c, toC, 'signs');
+    }),
     runwayLabels: rwys.length ? screen((c, pl) => reserveRunways(c, rwys, pl)) : null,
     adName: !mission && !pick && zReal >= S.runwayZoom ? a => adTitle(a, a.icao) : null,
     top: screen(pick ? c => pick.top(c) : procs ? c => drawProcLabels(c, procs) : null),
@@ -984,13 +1007,7 @@ function draw() {
     r: p.r && moved(p.r, mx, my)
   }))); // TOC / TOD : leurs noms là où la passe les a posés
   // les cartouches des numéros de piste écrits à ce tour (px de la vue) : la pointe d'un tracé trouvé n'y tombe pas (circuits.js, trace_paint.js headAt)
-  S.rwClear = rwys.flatMap(w => w.numAt ? [{
-    x0: w.numAt.nx - w.numAt.bw / 2,
-    y0: w.numAt.ny - 8,
-    x1: w.numAt.nx + w.numAt.bw / 2,
-    y1: w.numAt.ny + 8
-  }] : []);
-  if (!mission && !pick) drawVfr(ctx, toC);
+  S.rwClear = numberBoxes(rwys);
   // l'ergonome, 18 déc. 2026 (K2007_real, K2011) : un tour de piste finit toujours près d'un seuil — les numéros de piste repeints au-dessus des tracés VFR, à la place
   // où la passe les a écrits (SOG-0388, le même peintre que pour la couche sol)
   if (!mission && !pick && rwys.length) screen(c => repaintRunwayNumbers(c, rwys))(ctx);

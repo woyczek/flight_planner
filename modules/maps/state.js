@@ -90,6 +90,12 @@ export const circOn = () => S?.profile?.elements?.vfrCircuits !== false;
  *  vfr.js vfrShown, et le même défaut PAR VUE que les points de report, layers.js layerDefaults) ; chaque couche obéit à SA case, jamais une case qui en commande
  *  une autre : celle-ci, « Tours de piste VFR ». */
 export const circDrawn = () => circOn();
+
+/** C (the ergonomist, 20 Dec 2026, « par zoom »): the zooms of THIS drawing of the Map, set by draw.js before the pass — `near`, the view at or past the
+ *  threshold where the runway numbers are drawn (S.runwayZoom, the existing threshold: no number, no circuit, no head, no hand arrow, no label); `vrp`, the
+ *  view at or past the threshold of the reporting points (the profile's zoom table). Outside a drawing of the Map (no zoom known): drawn. */
+export const vfrNear = () => S.vfrZoom?.near !== false;
+export const vfrVrpZoom = () => S.vfrZoom?.vrp !== false;
 /** Les vues VFR de la Carte : la famille des modes VFR (ses seuils de zoom, layers.js), et pour le contenu VFR d'un terrain (SOG-0959, l'ergonome, 18 déc. 2026 :
  *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
 export const VFR_MODES = Object.freeze(['vfr', 'topo']);

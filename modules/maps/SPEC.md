@@ -121,7 +121,10 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   4. aerodromes and navaids (`SiaAero.drawPoints`, § 3.2);
   5. airspace labels;
   6. graticule and MORA (the highest MORA of 2, 4… degree groups when a degree is narrower than 70 px);
-  7. the route on top: line, points and their labels;
+  7. the route on top: line, points and their labels; then **every text of the layers under it** (D, the ergonomist, 20 Dec 2026, « un texte n'est jamais barré
+     par un trait »; 21 Dec, the name of LFBO cut by the route): the requests of the layers `points`, `vrp`, `zoneLabels`, `airways`, `airwayNames`, `aar`,
+     `nat` and `gridMora` keep the place the pass gives them but are painted in the layer `texts`, after the route and the screen's `signs`, each on its pale
+     background (the towns gather theirs for `drawCities` and stay in their layer); in every view (K2224);
   8. over the route's line, the boxed names of the airways that route legs follow (§ 3, airways).
   **Colours** (V3 § 10.29 f): every cartographic colour of the map (route, plan, airways and their level, AAR, NAT, the
   procedures SID / STAR / approach, terrain, MORA, alternate, actual position, winds, VFR, mission zones) comes from one palette,
@@ -131,8 +134,10 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   `reserve()` first (`screenLabels`, `routeLabels`, `missionPoints`), then every `paint(ctx)`; the order of the calls no longer
   decides any place (V3 § 10.30: **one collision pass** per drawing, by the closed priority list below; a label without room
   slides along its anchor or is left out; the base map's own labels do not move):
-  `zoneShapes`, `airways`, `points` (aerodromes, navaids, airway fixes), `aar`, `nat`, `airwayNames`, `vrp`, `zoneLabels`,
-  `gridMora`, `missionZones`, `missionPoints`, `cities`, `route`, `dim` (the choose mode: `dim` option, 0 to 1, the share by which what is
+  `zoneShapes`, `airways`, `under` (the screen's `under`: the lines of the VFR tracks, under the aerodromes, the runways, the beacons and the route; D, the
+  ergonomist, 20 Dec 2026, « une piste n'est jamais cachée par un tracé »), `points` (aerodromes, navaids, airway fixes), `aar`, `nat`, `airwayNames`, `vrp`, `zoneLabels`,
+  `gridMora`, `missionZones`, `missionPoints`, `cities`, `route`, `signs` (the screen's `signs`: the heads of the VFR tracks, the hand arrows, the reporting
+  points), `texts` (the held texts, above), `dim` (the choose mode: `dim` option, 0 to 1, the share by which what is
   already painted fades), `screenTraces` (the screen's `overRoute`: the chosen
   procedures), `airwayOver` (the boxes over the path), `screenTop` (the screen's `top`: the procedures' labels, last).
   It returns the frames it drew for the tooltips and the gestures: `airways [{ x, y, r, g }]`, `labels`, `barbs`,
@@ -167,9 +172,10 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
     under a button, it takes another free place or stays silent (the ergonomist, 20 Dec 2026, K2116; a button is fixed on the
     screen, the pass is common to all the labels). **A runway number stays against its threshold** (`paint_aids.js` `numPlaces`, the ergonomist, 20 Dec 2026 on the
     capture of K2116: « 23 » slid onto the tip of a VFR route read as that track's name): three places only, each box touching the threshold (behind it in the axis, then
-    behind on either side, 2 px of air), none on a stroke of a VFR track drawn for its aerodrome (`w.avoid`, `circuits.js` `traceStrokes`) except a stroke that ends at this threshold (a final on the axis,
-    6 px: the number keeps its place over it, K2007); with none free the number is
-    not written (a missing number comes back when the map moves, a misplaced one misleads); the threshold vectors reserved before the track labels take the vector as
+    behind on either side, 2 px of air), the places on a stroke of a VFR track drawn for its aerodrome (`w.avoid`, `circuits.js` `traceStrokes`) after the others, except a
+    stroke that ends at this threshold (a final on the axis, 6 px: the number keeps its place over it, K2007); with no place off the strokes, the black box is painted over
+    the stroke (D, the ergonomist, 20 Dec 2026: « une piste n'est jamais cachée par un tracé »; the tracks are painted under it; K2225); with no place at all the number
+    is not written (a missing number comes back when the map moves, a misplaced one misleads); the threshold vectors reserved before the track labels take the vector as
     painted (head, wings, halo, 2 px), no longer padded by 7 px onto their own number's place; the pass then places them in the order of `rankOf` (stable inside a rank: the order
     in which the layers asked), each taking its first free candidate or none; the painting round replays the drawing, each
     request finding its decision by layer, key and occurrence (a request the first round did not see, its code having taken
@@ -1781,6 +1787,15 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
   trait » (the types present); « À vérifier : lu sur la carte VAC, pas encore relu »; « Relu sur la carte VAC » — the swatches painted by the common painter
   (`traceSwatch` with the trace's kind, aircraft and phase); the two lines of state have none (the state is no longer drawn: the tag of the aerodrome says it).
   Nothing drawn, no list. No schematic tour any more (no more extractor, 19 Dec 2026, case K2010).
+- **By zoom, and the painting order** (the ergonomist, 20 Dec 2026, C and D; cases K2223 to K2225). C: the circuits, their heads, the hand arrows and the labels of
+  the tracks are drawn only from the zoom where the runway numbers are (`S.runwayZoom`, the existing threshold, the real zoom of the view: `state.js` `vfrNear`); below
+  it the itineraries and the departure stay as thin strokes, without head nor label, with the reporting points and their links; below the threshold of the
+  reporting points (the profile's `vrp`, the effective zoom: `vfrVrpZoom`) no VFR element of the aerodrome is drawn. The zooms are those of the drawing (`S.vfrZoom`,
+  set by `draw.js`); outside a drawing of the Map, drawn. The tag « VFR, à vérifier » / « VFR, relu » is placed only when a VFR element of THIS aerodrome is DRAWN in
+  the view — a stroke, a hand arrow or a reporting point (`vfr.js` `vfrInView`). D: the lines of the tracks are painted under the aerodromes, the runways, the
+  beacons and the route (`render.js` layer `under`, `drawVfr(…, 'strokes')`); their heads, the hand arrows and the reporting points after the route (`signs`,
+  `drawVfr(…, 'signs')`); every text after them (§ 3, the layer `texts`; the runway numbers and the labels of the tracks last, `draw.js`). The route stays over the
+  runway band (the ergonomist, 21 Dec 2026: the pilot's first information; the numbers come back over everything).
 - **The rendering of the VFR tracks on the Map** (the ergonomist, 19–20 Dec 2026, A1–A5; case K2115): every track SOLID (a dash will say « variante » only, when the reader
   gives it: none today); the INK says the wing — black the aeroplanes, green the helicopters — and VIOLET the departure, whatever the wing (`trace_paint.js` `traceInk`);
   the WIDTH says the kind — THICK the traffic circuit (2.4 px), THIN the itinerary (1.2 px; the named style « check » of Maintenance › Cartes, 3.5 px, stays the thickest to the eye, K1848) (a reviewed route, a sequence) and the departure (a found track is a circuit: AeroDB serves no kind, `closed` says the shape of the line, an open downwind-base-final is still a circuit); the type is

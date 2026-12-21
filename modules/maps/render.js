@@ -1523,6 +1523,11 @@
     // adTags(ctx, pl) : les étiquettes que l'écran pose près d'un terrain (« VFR, à vérifier », vfr.js), demandées à la même passe juste après les
     // pistes : elles prennent une place libre autour du terrain, jamais sur son nom (le relais, 14 déc. 2026)
     adTags = null,
+    // D (the ergonomist, 20 Dec 2026, the painting order of the VFR view): under(ctx) — the screen's lines painted right after the airspaces and the airways,
+    // under the aerodromes, the runways, the beacons and the route (the VFR tracks, vfr.js drawVfr 'strokes'); signs(ctx) — what the screen paints over the
+    // route, before every text (their heads, the hand arrows, the reporting points: drawVfr 'signs')
+    under = null,
+    signs = null,
     // dim (0 à 1) : la part dont les couches de la Carte, de la route comprise, sont éteintes avant ce que l'écran peint au niveau de
     // la route (mode « choisir sur la carte », V3 § 10.23) ; 0 : aucune
     // natFlight : { dir (1 vers l'est, -1 vers l'ouest, 0), at(points) → ms } ou null (sans vol, une carte de mission) ; les routes NAT que ce vol ne peut pas prendre sont en retrait (SOG-0391 c)
@@ -1616,6 +1621,22 @@
      *  reserve(), paint(ctx), bare } ; les demandes des reserve() d'abord, puis les dessins (l'ordre d'appel ne décide plus des
      *  places). Au tour muet (first), les couches bare (aucune étiquette, que des traits) ne sont pas jouées. */
     function layered(ctx, pl, first) {
+      // D (the ergonomist, 20 Dec 2026: « un texte n'est jamais barré par un trait » — the name of LFBO cut by the route, « XN 350 » under a track): the texts
+      // of the layers drawn before the route keep the place the pass gave them, but are painted after the route and the screen's signs (the layer 'texts'),
+      // each on its pale background. Only the requests whose paint is a whole text on its own (a halo, a box) are held: the towns gather theirs for drawCities
+      const late = [],
+        held = new Set(['points', 'vrp', 'zoneLabels', 'airways', 'airwayNames', 'aar', 'nat', 'gridMora']);
+      let holding = !first;
+      const own = pl;
+      pl = {
+        ask: req => holding && req.paint && held.has(req.layer) ? own.ask({
+          ...req,
+          paint: r => late.push(() => req.paint(r))
+        }) : own.ask(req),
+        add: (r, rank) => own.add(r, rank),
+        free: r => own.free(r),
+        take: r => own.take(r)
+      };
       const env = Object.freeze({
         theme: T,
         placer: pl,
@@ -1665,6 +1686,10 @@
         paint: c => ends = PA.drawAirways(c, shown.airways, toC, scale, bbox, pl, profile, mission ? 'near' : tier, PR.routeLegs(
           legs ||
           route), env)
+      }, {
+        id: 'under', // D: the screen's lines under the aerodromes, the runways, the beacons and the route (the VFR tracks)
+        bare: true,
+        paint: c => under && under(c)
       }, {
         id: 'points',
         paint: c => {
@@ -1782,6 +1807,16 @@
         id: 'directsDct', // le direct lui-même, plein, d'une teinte à lui, avec « DCT » (SOG-0326)
         bare: true,
         paint: c => PR.drawDirects(c, directs, toC, scale, env, 'dct')
+      }, {
+        id: 'signs', // D: what the screen paints over the route, before the texts (the heads of the VFR tracks, the hand arrows, the reporting points)
+        bare: true,
+        paint: c => signs && signs(c)
+      }, {
+        id: 'texts', // D: the texts held from the layers under the route, at their places, over every line
+        paint: () => {
+          holding = false;
+          for (const f of late.splice(0)) f();
+        }
       }, {
         // couches de la Carte éteintes : la part dim de ce qui est déjà peint s'efface (destination-out), le fond MapLibre l'est par la
         // classe de la boîte ; ce que l'écran peint ensuite est entier

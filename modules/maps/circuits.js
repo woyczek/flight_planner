@@ -13,7 +13,9 @@ import {
   esc,
   tt,
   vrpOn,
-  circDrawn
+  circDrawn,
+  vfrNear,
+  vfrVrpZoom
 } from './state.js';
 import {
   TX
@@ -1079,6 +1081,31 @@ const foundShown = t => t.nature === 'circuit' || t.phase === 'departure' ? circ
  *  les mêmes TERRAINS que les points de report (l'appelant ne passe que les terrains montrés, vfr.js vfrShown : l'aperçu, l'épinglé, le départ et l'arrivée en vue VFR),
  *  plus de seconde règle de vue ; chaque couche obéit à SA case : « Tours de piste VFR » (circDrawn) les tours, « Points de report VFR » (vrpOn) les itinéraires relus. */
 function mapTraces(icao, V = circuitVerdict(icao, true)) {
+  return byZoom(boxTraces(icao, V));
+}
+
+/** A circuit as the Map draws it: thick, the circuit of a runway — never a departure, whatever its nature. */
+const isCircuit = tr => tr.kind === 'circuit' && tr.phase !== 'departure';
+
+/** C (the ergonomist, 20 Dec 2026, « par zoom »): below the threshold of the runway numbers (vfrNear), no circuit, and the
+ *  itineraries and the departure that stay are thin strokes only — no head, no label (her rule of 14 Dec: no arrow where the runway
+ *  is not drawn; the wide view of 20 Dec was a knot of black boxes); below the threshold of the reporting points (vfrVrpZoom),
+ *  no itinerary either. The same list for the strokes, their labels, their heads and the reserved boxes. */
+function byZoom(list) {
+  if (!vfrVrpZoom()) return [];
+  if (vfrNear()) return list;
+  return list.filter(x => !isCircuit(x.tr)).map(x => ({
+    ...x,
+    tr: {
+      ...x.tr,
+      arrows: [],
+      label: null
+    }
+  }));
+}
+
+/** The tracks of an aerodrome that their boxes draw (mapTraces before the zoom). */
+function boxTraces(icao, V) {
   const shown = t => t.kind === 'report_route' || t.kind === 'helicopter_route' ? vrpOn() : circDrawn();
   if (V.draw === 'read') // le relu l'emporte sur les trouvés : jamais les deux
     return V.read.filter(shown).map(t => {
@@ -1119,7 +1146,7 @@ function mapTraces(icao, V = circuitVerdict(icao, true)) {
   }));
   return [];
 }
-export function drawCircuits(ctx, toC, icao, under = false) {
+export function drawCircuits(ctx, toC, icao, under = false, part = 'all') {
   const V = circuitVerdict(icao, true),
     theme = {
       bg: S.theme?.bg,
@@ -1156,7 +1183,8 @@ export function drawCircuits(ctx, toC, icao, under = false) {
     }, {
       state,
       theme,
-      clear: traceClear(S.trkCuts?.get(icao) || [], clear)
+      clear: traceClear(S.trkCuts?.get(icao) || [], clear),
+      part // D (the ergonomist, 20 Dec 2026): the strokes under the runways and the route, the heads above (vfr.js drawVfr)
     });
   }
 }

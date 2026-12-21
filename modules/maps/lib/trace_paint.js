@@ -197,13 +197,15 @@ export function paintVertex(ctx, x, y, look, opts = {}) {
  *  l'auteur, az en degrés vrais), 'branch' (une flèche au milieu de chaque branche assez longue, dans l'ordre des points) ou 'end' (une seule, au bout du
  *  dernier sous-chemin : un sens unique), label: texte ou null (posé au-dessus de la branche la plus longue). opts : { state: 'reviewed' | 'unreviewed' |
  *  'schema', theme: { bg, dark }, look: un nom de LOOKS (TRACE_LOOKS) ou rien — un nom inconnu vaut rien : le style de la Carte, clear: les rectangles (px) que la
- *  pointe 'end' ne couvre pas, headAt ; one marked `cut: true` also interrupts the stroke }. toC(lat, lon) → { x, y }.
+ *  pointe 'end' ne couvre pas, headAt ; one marked `cut: true` also interrupts the stroke ; part: 'all' (default), 'strokes' (the line only) or 'heads' (the
+ *  arrow heads and the label only: D, the ergonomist, 20 Dec 2026 — on the Map the strokes go under the runways and the route, the heads above) }. toC(lat, lon) → { x, y }.
  *  Rend vrai si quelque chose est peint. */
 export function paint(ctx, toC, trace, {
   state = 'reviewed',
   theme = {},
   look = null,
-  clear = null
+  clear = null,
+  part = 'all'
 } = {}) {
   const lk = Object.prototype.hasOwnProperty.call(LOOKS, look) ? LOOKS[look] : null;
   if (!ctx || !trace || !Array.isArray(trace.segments) || !STATES.has(state)) return false;
@@ -243,7 +245,7 @@ export function paint(ctx, toC, trace, {
     if (q.length < 2) continue;
     drawn = true;
     tail = q;
-    strokes.forEach(([lw, ink], i) => {
+    if (part !== 'heads') strokes.forEach(([lw, ink], i) => {
       ctx.strokeStyle = ink;
       ctx.lineWidth = lw;
       ctx.setLineDash(!(i || schema) ? [] : dots ? [0, lw * 2.2] :
@@ -269,6 +271,10 @@ export function paint(ctx, toC, trace, {
     }
   }
   ctx.restore();
+  if (part === 'strokes') {
+    ctx.restore();
+    return drawn;
+  }
 
   // les flèches de sens : celles de l'auteur, sinon une par branche
   ctx.fillStyle = col;

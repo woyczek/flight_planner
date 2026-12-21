@@ -86,7 +86,9 @@ export function arrowOf(toC, rw, list, magVar, col) {
 export function numPlaces(ctx, w) {
   // l'ergonome, 20 déc. 2026 (K2116, « 23 » glissé sur la pointe d'un itinéraire VFR : « un numéro de piste n'a de sens que collé à son seuil ») : trois places, toutes CONTRE le
   // seuil — dans l'axe derrière lui, puis de part et d'autre en arrière (la boîte touche le seuil à NUM_AIR près) ; plus de places plus loin (étaient 16 px plus loin dans l'axe et
-  // 30 px derrière sur les côtés). Aucune place sur le trait d'une autre chose (w.avoid : les segments des tracés VFR dessinés, draw.js) ; sans place libre, le numéro se tait
+  // 30 px derrière sur les côtés). Une place sur le trait d'une autre chose (w.avoid : les segments des tracés VFR dessinés, draw.js) vient après les autres ;
+  // D (l'ergonome, 20 déc. 2026, « une piste n'est jamais cachée par un tracé ») : sans place hors des traits, le cartouche est peint à sa première place PAR-DESSUS le
+  // trait (les tracés sont peints dessous, render.js), au lieu de se taire — sur le banc dense, aucun numéro n'était plus écrit aux zooms 12 et 14
   const dx = w.b.x - w.a.x,
     dy = w.b.y - w.a.y,
     len = Math.hypot(dx, dy) || 1,
@@ -113,18 +115,20 @@ export function numPlaces(ctx, w) {
         t = Math.min(Math.abs(qx) > 1e-6 ? hx / Math.abs(qx) : Infinity, Math.abs(qy) > 1e-6 ? hy / Math.abs(qy) : Infinity) + NUM_AIR;
       return at(w.a.x + qx * t, w.a.y + qy * t);
     };
-  return [
-    at(w.a.x - ux * 11, w.a.y - uy * 11), // derrière le seuil, dans l'axe (la place de toujours ; vecFrom pose le vecteur derrière elle)
-    touch(-ux - uy, -uy + ux),
-    touch(-ux + uy, -uy - ux)
-  ].filter(r => !(w.avoid || []).some(s => segHits(s.a, s.b, r, STROKE_AIR)));
+  const places = [
+      at(w.a.x - ux * 11, w.a.y - uy * 11), // derrière le seuil, dans l'axe (la place de toujours ; vecFrom pose le vecteur derrière elle)
+      touch(-ux - uy, -uy + ux),
+      touch(-ux + uy, -uy - ux)
+    ],
+    onStroke = r => (w.avoid || []).some(s => segHits(s.a, s.b, r, STROKE_AIR));
+  return [...places.filter(r => !onStroke(r)), ...places.filter(onStroke)];
 }
 /** L'air entre la boîte d'un numéro et son seuil (px), sur les places de côté. */
 const NUM_AIR = 2;
 /** La demi-épaisseur d'un trait de tracé VFR et son air (px) : une place de numéro qui en approche plus est sur le trait. */
 const STROKE_AIR = 3;
 /** Le segment a-b passe-t-il dans la boîte r élargie de m ? (Liang-Barsky.) */
-function segHits(a, b, r, m) {
+export function segHits(a, b, r, m) {
   const x0 = r.x0 - m,
     x1 = r.x1 + m,
     y0 = r.y0 - m,
