@@ -4,7 +4,7 @@
 
 L’appli Maintenance sert à l’administrateur de la compagnie : les données qu’elle publie pour les pilotes (module
 Données), les fiches de performances des aéronefs (module Fiches ; la flotte est dans Compagnie), et l’administration de la suite (Réglages, carte
-Administration). Elle s’ouvre au niveau Complet. Avec le lanceur du poste, elle écrit ; sans lanceur, ou depuis un appareil
+Administration). Elle s’ouvre au niveau Courant (les fiches de performances) ; les Données, l’Administration et les anciennes pages demandent le niveau Complet. Avec le lanceur du poste, elle écrit ; sans lanceur, ou depuis un appareil
 appairé, elle se lit seulement.
 
 ## Premier démarrage

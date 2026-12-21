@@ -1255,8 +1255,8 @@ def a36(c):
     c.until("!!document.querySelector('[data-module=data]')", timeout=15000, what='Maintenance mounts Données, without a launcher too')
     c.wait(800)
     c.eq(c.count('[data-welcome]'), 0, 'no welcome card of Pilot in Maintenance', what='welcome cards')
-    c.eq(c.js(rail), ['data', 'aircraft', 'admin', 'legacy'], 'Maintenance without a launcher: Données, Appareils (§ 10.34 A2), Administration, then the one entry of the V2 pages, last (SOG-0166; the help is the « ? »)', what='rail')
-    c.eq(c.js(tabs), ['data', 'aircraft'], 'the phone bar of Maintenance: its modules only (help and settings are « ? » and ⚙, 31 Oct 2026)', what='tabs')
+    c.eq(c.js(rail), ['aircraft'], 'Maintenance without a launcher, a device with no level chosen (Discovery, raised to the application’s Everyday floor): the Sheets alone (§ 10.34 A2); Données, the Administration and the V2 pages wait for the Full level (21 Dec 2026, K2138)', what='rail')
+    c.eq(c.js(tabs), ['aircraft'], 'the phone bar of Maintenance: its modules only, the ones of the device’s level (help and settings are « ? » and ⚙, 31 Oct 2026; Données waits for the Full level, 21 Dec 2026)', what='tabs')
     c.eq(c.js("[...document.querySelectorAll('[data-verb]')].filter(b => !b.disabled).map(b => b.dataset.verb)"), [], 'read only without a launcher: every action grey', what='enabled [data-verb]')
     c.ok(c.js('document.title').split(' — ')[0] in ('Maintenance', 'Wartung', 'Mantenimiento'), c.js('document.title'), 'the page is named after the application')
     c.page.goto(f'{c.base}/frame/index.html?app=__proto__#fuel', wait_until='load')
@@ -1549,14 +1549,14 @@ def a46(c):
             what='Pilot opens on its first module, without ?app=')
     c.eq(c.js('document.title'), f"{tx('frame/app.js', 'name', c.lang, after='APPS.pilot')} — SOG", 'the page is Pilot’s', what='title after the switch')
     c.ok(not c.js("(document.querySelector('link[rel=icon]').getAttribute('href') || '').startsWith('data:')"), '', 'Pilot keeps the file’s tab icon')
-    # the device at the Full level (seeded above): Maintenance offered; at the everyday level it is greyed with its level
-    c.open('fuel', docs=[['device/level.json', {'level': 2}, 'cache']])
+    # the device at the Full level (seeded above): Maintenance offered; at the Discovery level it is greyed with its level (Everyday offers it since 21 Dec 2026: K2136)
+    c.open('fuel', docs=[['device/level.json', {'level': 1}, 'cache']])
     c.tap('#fApp')
     c.until("!!document.querySelector('.f-tabpop.f-down')", what='the list opens')
     got = c.js(rows)
     need = tx('frame/app.js', 'appNeeds', c.lang).split('{l}')[0]
-    c.eq([(r['id'], r['off'], r['cur']) for r in got], [('pilot', False, 'page'), ('company', False, None), ('maintenance', True, None)],
-         'below the Full level, Maintenance is greyed (Company has Missions’ level)', what='rows at level 2')
+    c.eq([(r['id'], r['off'], r['cur']) for r in got], [('pilot', False, 'page'), ('company', True, None), ('maintenance', True, None)],
+         'at the Discovery level, Company and Maintenance are greyed', what='rows at level 1')
     c.ok(norm(got[2]['need']).startswith(norm(need)), got[2]['need'], 'its level is said under it')
     c.page.keyboard.press('Escape')
     c.until("!document.querySelector('.f-tabpop')", what='Escape closes the list')
@@ -22493,13 +22493,13 @@ def k2135(c):
     c.eq(entry(3), 1, 'the entry is there at the Full level', what='entry at level 3')
 
 
-@case('K2136', 'Company is an Everyday application: greyed in the application switcher at the Discovery level with its level said under it, offered from the Everyday level', 'K',
+@case('K2136', 'Company and Maintenance are Everyday applications: greyed in the application switcher at the Discovery level with their level said under them, offered from the Everyday level', 'K',
       designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
-      rule="21 Dec 2026 (the ergonomist, levels table: « Compagnie → niveau 2 »): APPS.company.level = 2. Maintenance stays at Full here (its move to Everyday waits for the table of the Data module).")
+      rule="21 Dec 2026 (the ergonomist, levels table: « Compagnie → niveau 2 », « maintenance est au niveau 2 »): APPS.company.level = 2 and APPS.maintenance.level = 2; the screens of Maintenance keep the level of their module (K2138).")
 def k2136(c):
     rows = "[...document.querySelectorAll('.f-tabpop.f-down [data-app]')].map(b => ({ id: b.dataset.app, off: b.disabled }))"
     need = tx('frame/app.js', 'appNeeds', c.lang).split('{l}')[0]
-    for level, want in ((1, [('pilot', False), ('company', True), ('maintenance', True)]), (2, [('pilot', False), ('company', False), ('maintenance', True)])):
+    for level, want in ((1, [('pilot', False), ('company', True), ('maintenance', True)]), (2, [('pilot', False), ('company', False), ('maintenance', False)])):
         c.open('fuel', docs=[['device/level.json', {'level': level}, 'cache']])
         c.tap('#fApp')
         c.until("!!document.querySelector('.f-tabpop.f-down')", what='the list opens')
@@ -22526,3 +22526,17 @@ def k2137(c):
     if not c.phone:
         c.eq(two['chip'], True, 'the chip is back at the Everyday level', what='chip at level 2')
     c.eq(two['row'], 1, 'and the data row', what='data row at level 2')
+
+
+@case('K2138', 'Maintenance at the Everyday level: it opens on the Sheets of the aircraft (their module is Everyday since 875e89f36c), without Données, the Administration nor the V2 pages, which stay at the Full level; at the Full level the whole rail is there', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the user: « maintenance est au niveau 2 »; the ergonomist: the application at 2, no level per entry, no module cut): APPS.maintenance.level = 2. A module keeps its own meta.level: aircraft 2, data 3 (waiting for the ergonomist's choice on the table of the Data module).")
+def k2138(c):
+    rail = "[...document.querySelectorAll('#fMenu li a')].map(a => a.getAttribute('data-id') || a.getAttribute('data-link')).filter(Boolean)"
+    for level, want in ((2, ['aircraft']), (3, ['data', 'aircraft', 'admin', 'legacy'])):
+        c.open('aircraft?view=sheets', app='maintenance', docs=[['device/level.json', {'level': level}, 'cache']], wait=False)
+        c.until("!!document.querySelector('#fView > *')", timeout=20000, what=f'Maintenance is drawn at level {level}')
+        c.wait(600)
+        if not c.phone:
+            c.eq(c.js(rail), want, f'the rail of Maintenance at level {level}', what=f'rail at level {level}')
+        c.eq(c.count('[data-module=aircraft]') > 0, True, 'the Sheets are mounted', what=f'aircraft at level {level}')

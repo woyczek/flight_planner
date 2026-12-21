@@ -313,14 +313,14 @@
   };
   // Maintenance (V3_SPECIFICATION § 2) : les données de la compagnie (module Données), l'administration (les réglages ouverts
   // sur leur carte Administration) et la page V2 de maintenance tant que D3–D5 ne la couvrent pas (avec un lanceur seulement) ;
-  // l'aide est le « ? » de l'en-tête, une seule porte (1er nov. 2026) ; niveau Complet ; sans lanceur, ou depuis un appareil appairé, en lecture seule
+  // l'aide est le « ? » de l'en-tête, une seule porte (1er nov. 2026) ; niveau Courant ; sans lanceur, ou depuis un appareil appairé, en lecture seule
   APPS.maintenance = {
     id: 'maintenance',
     name: ['Maintenance', 'Maintenance', 'Wartung', 'Mantenimiento'],
     icon: 'plane',
     tint: 'var(--sog-err)',
     tintIcon: true,
-    level: 3,
+    level: 2, // niveau Courant (21 déc. 2026) : l'application ; chaque module garde le sien (Fiches 2, Données 3), l'Administration et les pages V2 restent à Complet
     welcome: false,
     modules: [{
       id: 'data',

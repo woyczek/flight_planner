@@ -370,7 +370,7 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     the browser tab too), else the plane tinted `--sog-ok`. « Préparer ce vol » (`#fuel?mission=<id>`) goes to Fuel in Pilot:
     `APP.elsewhere: { fuel: 'pilot' }` — the address of a module another application owns is replaced by the same address
     in that application (query kept; the flight in progress is common to the applications).
-  - **Maintenance**: Données (`modules/data`), then links of the rail that are not modules (`APP.links`): « Jetons des
+  - **Maintenance** (**Everyday level**, `APPS.maintenance.level = 2`, 21 Dec 2026, the user: « maintenance est au niveau 2 »; each module keeps its own `meta.level`: the Sheets 2, Données 3; the Administration and the V2 pages stay Full, K2138): Données (`modules/data`), then links of the rail that are not modules (`APP.links`): « Jetons des
     pilotes » (`#pilot-tokens`, with a launcher, G2: GitLab project access tokens of the pilots, created, listed and
     revoked by the launcher with the administrator's token; `frame/settings/pilot_tokens.js`; that token — a personal
     access token, scope `api`, the account Maintainer or Owner — is entered, tested and saved on the screen, and each

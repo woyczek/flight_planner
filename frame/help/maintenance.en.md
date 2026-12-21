@@ -4,7 +4,7 @@
 
 The Maintenance app is for the airline’s administrator: the data it publishes for the pilots (Data module), the fleet and
 its performance sheets (Aircraft module), and the suite’s administration (Settings, Administration card). It opens at the
-Full level. With the workstation’s launcher it writes; without a launcher, or from a paired device, it is read only.
+Everyday level (the performance sheets); Data, the Administration and the old pages need the Full level. With the workstation’s launcher it writes; without a launcher, or from a paired device, it is read only.
 
 ## First start
 

@@ -2,7 +2,7 @@
 
 La aplicación Mantenimiento es para el administrador de la aerolínea: los datos que publica para los pilotos (módulo
 Datos), la flota y sus fichas de rendimiento (módulo Aeronaves) y la administración de la suite (Ajustes, tarjeta
-Administración). Se abre en el nivel Completo. Con el lanzador del puesto escribe; sin lanzador, o desde un dispositivo
+Administración). Se abre en el nivel Habitual (las fichas de rendimiento); los Datos, la Administración y las páginas antiguas piden el nivel Completo. Con el lanzador del puesto escribe; sin lanzador, o desde un dispositivo
 emparejado, solo se lee.
 
 ## Primer arranque

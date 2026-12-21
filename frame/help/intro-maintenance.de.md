@@ -2,7 +2,7 @@
 
 Die Anwendung Wartung ist für den Administrator der Fluggesellschaft: die Daten, die sie für die Piloten veröffentlicht
 (Modul Daten), die Flotte und ihre Leistungsdatenblätter (Modul Luftfahrzeuge) und die Verwaltung der Suite
-(Einstellungen, Karte Verwaltung). Sie öffnet sich auf der Stufe Vollständig. Mit dem Starter des Rechners schreibt sie;
+(Einstellungen, Karte Verwaltung). Sie öffnet sich auf der Stufe Alltag (die Leistungsblätter); Daten, die Verwaltung und die alten Seiten brauchen die Stufe Vollständig. Mit dem Starter des Rechners schreibt sie;
 ohne Starter oder von einem gekoppelten Gerät aus ist sie nur lesbar.
 
 ## Erster Start
