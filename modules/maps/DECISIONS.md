@@ -4340,3 +4340,18 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
   calibrated) — K2230 now asks the state within 2 s of the answer. The words « Carte VAC absente de ce poste » left in SPEC and in the labels of D387 and
   K1788 now say « pas encore sur ce poste »; the dated entries and « original absent » keep theirs.
 - K2234 unchanged: at LFBO D85 TD and TBN still yield (their four corners are on a band or under a runway number).
+
+## 21 December 2026 — A threshold vector yields to a beacon symbol (the ergonomist; case K2238)
+
+- Asked, after the capture of LFBO: the vector of the flight's 14R covered the mark of the ILS 32L with its head. The fact given first: the vectors are
+  painted in the layer `points` right after `drawPoints`, over the symbols; neither yields (a symbol is fixed, the vector reserved at rank runway).
+- Her rule: a beacon symbol is at its real place and never moves; the place of a vector along its axis is a convention, so the vector yields — it slides
+  outward along its axis until it covers no symbol. ONE ladder: `axisSteps` (aero_symbols.js) gives the distances, the same that `ilsBeyond` uses for the
+  ILS box (8 px, 120 px at most); `slideVectors` (paint_aids.js) sets `w.slide`, which `vecFrom` adds, so the painting, the VFR reservation
+  (`vectorBoxes`) and the legend (`procMarks`) all see the vector where it is painted.
+- Every threshold vector (the flight's, the grey ones), never a hand arrow; not in the VFR view (its rule is the hands', no ILS drawn there).
+- Edge accepted (her word): no free place within the bound, the vector stays where it is, painted as before; the vector of the flight's runway is never
+  silent.
+- The symbols are those `drawPoints` drew in the same layer, just before (`beaconSymbols`, the ILS with its feather); they are in the canvas's frame, the
+  vectors in the view's (`screen`, translated by mx, my): converted in draw.js.
+- Bench: `_bench_dense(c, chosen='05L')`; the antenna of XAI stands beyond the threshold of 05L, the flight's vector fell on it at zooms 12 to 13.5.

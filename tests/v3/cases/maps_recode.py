@@ -20878,12 +20878,13 @@ _BENCH_RUNWAYS = """async (rw) => { const S = window.__mp.S, A = S.ctx.aerodb, l
   (await import('/modules/maps/draw.js')).schedule(); return true }"""
 
 
-def _bench_dense(c, twins=False, docs=(), nav=()):
+def _bench_dense(c, twins=False, docs=(), nav=(), chosen=None):
     """The Map on the dense bench, LFXA pinned, in the VFR view (the width of the run). The VAC: a hand for each runway but 23L (its threshold vector
-    stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once; `nav`: beacons added to the bench's (K2237)."""
+    stays); `twins`: the tracks by page, as before AeroDB serves the VAC/VACH twins once; `nav`: beacons added to the bench's (K2237); `chosen`: the runway of
+    the flight's arrival (K2238), « 05 » otherwise."""
     _d418(c, {'compiled': _BENCH_SEQ, 'found': {'state': 'ok', 'traces': _BENCH_TRACKS + (_BENCH_TWINS if twins else [])}, 'runways': ['05', '23'], 'arrive': True,
               'vac': _vac(('23R', 'md', ['MD']), ('05L', 'mg', ['MG']), ('05R', 'md', ['MD']), ('14', 'mg', ['MG']), ('32', 'md', ['MD'])),
-              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV + list(nav)}, 'docs': list(docs)})
+              'airspaces': [_BENCH_CTR], 'extra': {'navaids': _BENCH_NAV + list(nav)}, 'docs': list(docs), **({'chosen': chosen} if chosen else {})})
     c.js(_BENCH_RUNWAYS, {k: list(v) for k, v in _BENCH_RWY.items()})
     if c.width > 1000:   # _d418 opens at 390: the wide run is shot at its own width
         c.page.set_viewport_size({'width': 1280, 'height': 900})
@@ -21364,6 +21365,43 @@ def k2237(c):
     got = c.js(_K2237_AT, [13, [-0.7094, 46.3940]])
     c.eq(got['corners'], [True] * 4, 'zoom 13: its four corners on a band (the check means something)', what=f'four corners {got}')
     c.eq(got['placed'], None, 'zoom 13: no place at its four corners, it is silent', what='silent')
+    c.check_errors()
+
+
+# the threshold vectors of LFXA as painted (paint_aids.js paintRunways: the shaft, moveTo the tail then lineTo the base of the head, at the vector's width) and the
+# antenna of the ILS XAI — the mark of an ILS drawn reaches 16 px round its antenna (its feather); a shaft passing within it, plus half its edge, covers it
+_K2238_AT = """async ([z, at]) => { const S = window.__mp.S, m = window.__mpMap, P = CanvasRenderingContext2D.prototype, mv = P.moveTo, ln = P.lineTo, st = P.stroke, got = [];
+  m.jumpTo({ center: at, zoom: z });
+  P.moveTo = function (x, y) { this.__k2238 = [x, y]; return mv.apply(this, arguments) };
+  P.lineTo = function (x, y) { if (this.__k2238) this.__k2238b = [x, y]; return ln.apply(this, arguments) };
+  P.stroke = function () { if (this.canvas === S.canvas && this.__k2238b && /paintRunways/.test(new Error().stack)) { const t = this.getTransform();
+    got.push({ w: this.lineWidth, ink: String(this.strokeStyle).toLowerCase(), a: [this.__k2238[0] + t.e, this.__k2238[1] + t.f], b: [this.__k2238b[0] + t.e, this.__k2238b[1] + t.f] }) }
+    this.__k2238 = this.__k2238b = null; return st.apply(this, arguments) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1500)) } finally { P.moveTo = mv; P.lineTo = ln; P.stroke = st }
+  const f = m.project([-0.7205, 46.3888]), ant = { x0: f.x - 16, y0: f.y - 16, x1: f.x + 16, y1: f.y + 16 },
+    hits = (a, b, r, k) => { for (let i = 0; i <= 100; i++) { const x = a[0] + (b[0] - a[0]) * i / 100, y = a[1] + (b[1] - a[1]) * i / 100;
+      if (x > r.x0 - k && x < r.x1 + k && y > r.y0 - k && y < r.y1 + k) return true } return false },
+    flight = got.filter(g => Math.abs(g.w - 3.5) < .01);
+  return { flight: flight.length, covers: flight.filter(g => hits(g.a, g.b, ant, g.w / 2 + 1.5)).length,
+    ils: (S.navHits || []).some(h => h.n?.kind === 'ILS' && h.n.id === 'XAI') } }"""
+
+
+@case('K2238', 'A threshold vector never covers a beacon symbol (the ergonomist, 21 Dec 2026, LFBO: the vector of 14R over the mark of the ILS 32L): on the dense '
+      'bench, low IFR view, a flight arriving on 05L — its vector, beyond the threshold, falls on the antenna of the ILS XAI; it slides outward along its axis '
+      'and covers the mark no more, still drawn', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026: « le symbole d\'une balise est à sa place réelle, il ne bouge pas … c\'est lui [le vecteur] qui cède. Il glisse vers '
+           'l\'extérieur, le long de son axe, jusqu\'à ne plus couvrir un symbole de balise … Le vecteur de la piste du vol ne se tait jamais ». Invented aerodrome')
+def k2238(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c, chosen='05L')
+    _bench_mode(c, 'low')
+    for z in (12, 13, 13.5):
+        got = c.js(_K2238_AT, [z, [-0.7190, 46.3897]])
+        c.ok(got['ils'], str(got), f'zoom {z}: the ILS XAI drawn (the check means something)', what=f'ils {z}')
+        c.ok(got['flight'] >= 1, str(got), f'zoom {z}: the vector of the flight\'s runway 05L drawn, never silent',
+             what=f'drawn {z}')
+        c.eq(got['covers'], 0, f'zoom {z}: it covers the mark of the ILS no more (red before: on its antenna)', what=f'clear {z}')
     c.check_errors()
 
 

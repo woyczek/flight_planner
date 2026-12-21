@@ -192,7 +192,8 @@ export function vecFrom(w, bw = 16) {
     len = Math.hypot(dx, dy) || 1,
     ux = dx / len,
     uy = dy / len,
-    back = 11 + (bw / 2 + 1) * Math.abs(ux) + 9 * Math.abs(uy) + 4;
+    // w.slide: the px it moved outward off a beacon symbol (slideVectors)
+    back = 11 + (bw / 2 + 1) * Math.abs(ux) + 9 * Math.abs(uy) + 4 + (+w.slide || 0);
   return {
     head: {
       x: w.a.x - ux * back,
@@ -205,6 +206,31 @@ export function vecFrom(w, bw = 16) {
     ux,
     uy
   };
+}
+/** The threshold vectors that leave the beacon symbols (the ergonomist, 21 Dec 2026, LFBO: the vector of 14R over the mark of the ILS 32L): a symbol stands at
+ *  its real place and never moves; a vector's place along its axis is a convention, so the vector yields — it slides outward on the ladder of the Map
+ *  (`steps`, SiaAero.axisSteps: the one of the ILS box, same step, same bound) until it covers none (its shaft, head and edge: segHits with the half-width of
+ *  its wings). None free within the bound: it stays where it is (slide 0), painted as before — the vector of the flight's runway is never silent. Sets
+ *  `w.slide`, read by vecFrom: the painting, the reservation of the VFR view and the legend see the same vector. */
+export function slideVectors(ctx, arrows, symbols, steps) {
+  ctx.save();
+  ctx.font = '700 11px Arial,sans-serif';
+  for (const w of arrows) {
+    w.slide = 0;
+    if (w.noVec || !symbols?.length) continue;
+    const bw = Math.max(16, ctx.measureText(w.name).width + 8),
+      pad = (5 + (w.lw || 2)) * .55 + 1.5,
+      covers = () => {
+        const v = vecFrom(w, bw);
+        return symbols.some(r => segHits(v.tail, v.head, r, pad));
+      },
+      free = steps.find(d => {
+        w.slide = d;
+        return !covers();
+      });
+    w.slide = free ?? 0;
+  }
+  ctx.restore();
 }
 /** La demande de place du numéro d'un vecteur de seuil à la passe de collision (rang runway). */
 const askNum = (ctx, w, pl) => window.MapsRender.kit.ask(pl, {

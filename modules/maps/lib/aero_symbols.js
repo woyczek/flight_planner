@@ -428,6 +428,7 @@
     };
   }
   let place = null; // placeur de l'image en cours (drawPoints)
+  let symbolsNow = []; // the beacon symbols of the last drawPoints, as drawn (beaconSymbols)
   /** Une demande d'étiquette (refonte R-M2 de la Carte, modules/maps/SPEC.md § 3) : { layer, rank, key, anchor, boxes: [rect, …],
    *  paint(rect), force, around } — boxes : les places candidates dans l'ordre de glissement de la couche (around : des places de
    *  repli que la Carte n'essaie que pour ne pas couvrir le trait de la route, render.js) ; la première libre est prise et
@@ -1390,6 +1391,14 @@
   const BEYOND_PX = 120,
     BEYOND_STEP = 8;
 
+  /** The ladder of places along a runway axis, ONE for the Map (the ergonomist, 21 Dec 2026: « pas de seconde échelle »): from `from` px outward to BEYOND_PX,
+   *  every BEYOND_STEP px — the ILS box beyond its antenna (ilsBeyond) and the threshold vector that leaves a beacon symbol (paint_aids.js slideVectors). */
+  function axisSteps(from = 0) {
+    const out = [];
+    for (let d = from; d <= BEYOND_PX; d += BEYOND_STEP) out.push(d);
+    return out;
+  }
+
   function ilsBeyond(p, bearing, s, W, H, at, dy) {
     const t = bearing * Math.PI / 180,
       u = {
@@ -1403,7 +1412,7 @@
       ha = Math.abs(u.x) * W / 2 + Math.abs(u.y) * H / 2, // the box's half-extent along the axis, and across it
       hp = Math.abs(side.x) * W / 2 + Math.abs(side.y) * H / 2,
       out = [];
-    for (let d = s * 1.5; d <= BEYOND_PX; d += BEYOND_STEP)
+    for (const d of axisSteps(s * 1.5))
       for (const k of [1, -1]) {
         const cx = p.x + u.x * (d + ha) + side.x * k * (hp + 3),
           cy = p.y + u.y * (d + ha) + side.y * k * (hp + 3);
@@ -1608,6 +1617,7 @@
       })));
     }
     let navHits = [];
+    symbolsNow = [];
     if (navaids) {
       // V3 maps (divergence de la copie du studio) : la place se prend du rang le plus haut au plus bas (TACAN, VOR,
       // DME, NDB, ILS) ; l'empennage d'un ILS compte dans sa place ; une balise sans place est rattachée à la balise
@@ -1642,6 +1652,8 @@
           pxPerDegree / (60 * Math.max(.2, Math.cos(x.n.lat * Math.PI / 180))) * 5 * (rose / 3.2));
         reserve(sym(x.p), 'navSymbol');
       });
+      // the marks as drawn (an ILS with its feather, box), for the threshold vectors painted next in the same layer (draw.js, slideVectors)
+      symbolsNow = shown.map(box);
       // the pair ILS-DME is ONE object (the ergonomist, 20 Dec 2026): the box of the ILS says « (D) » and the ident; a paired DME keeps its symbol, its channel
       // in the tooltip (tips.js navName), and no box of its own — only when its ILS is drawn here to name it (21 Dec 2026: an information removed is put
       // elsewhere, or not removed); an unpaired DME, or one whose ILS is not drawn, keeps its box
@@ -1719,6 +1731,8 @@
     drawAerodrome,
     adRank: a => AD_RANK(a),
     drawNavaid,
-    drawObstacle
+    drawObstacle,
+    axisSteps,
+    beaconSymbols: () => symbolsNow
   };
 })();

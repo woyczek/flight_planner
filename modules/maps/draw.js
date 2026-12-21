@@ -24,7 +24,8 @@ import {
   keptRoute,
   greatCircle,
   thinPx,
-  tt
+  tt,
+  vfrView
 } from './state.js';
 import {
   TX
@@ -97,8 +98,9 @@ import {
   runwayStrips
 } from './ground.js';
 import {
-  reserveBands
-} from './paint_aids.js'; // the runway bands told to the collision pass (B, 21 Dec 2026)
+  reserveBands,
+  slideVectors
+} from './paint_aids.js'; // the runway bands told to the collision pass (B, 21 Dec 2026); the vectors off the beacon symbols (21 Dec 2026)
 import {
   legendSync
 } from './sheet_view.js'; // la légende de la feuille : le groupe « Procédures » suit les marques de chaque dessin
@@ -955,6 +957,17 @@ function draw() {
       paintRunwayBands(c, toC, new Set([...rwys.map(w => w.icao), ...[...(handRw || [])].map(k => k.split('|')[0])]), gnd);
       // no label of a track nor box of a beacon on a band (B, 21 Dec 2026; aero_symbols.js pass, offBands): these, and those an aerodrome's own ground paints
       reserveBands(pl, [...(S.rwBands || []), ...runwayStrips(new Set((gnd?.shown || []).map(s => s.it.icao)), toC)]);
+      // a threshold vector never on a beacon symbol (the ergonomist, 21 Dec 2026): the symbols just drawn in this layer (drawPoints) — not in the VFR view, where
+      // the hand arrows have their own rule and no ILS is drawn
+      // the symbols are in the canvas's frame, the vectors in the view's (screen: translated by mx, my)
+      const A = window.SiaAero,
+        marks = vfrView() || !A?.axisSteps ? [] : A.beaconSymbols().map(r => ({
+          x0: r.x0 - mx,
+          y0: r.y0 - my,
+          x1: r.x1 - mx,
+          y1: r.y1 - my
+        }));
+      slideVectors(c, rwys, marks, A?.axisSteps ? A.axisSteps(0) : [0]);
       drawRunways(c, rwys, pl);
     }) : null,
     // l'étiquette « VFR, à vérifier » d'un terrain, demandée à la passe de collision (jamais sur le nom du terrain)
