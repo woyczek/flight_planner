@@ -153,18 +153,31 @@ def read_export(data):
     return _read(os.path.join(AC._under(data, AC.FOLDER), NAME))
 
 
+MAX_UNCHECKED_KM = 300.0      # a calage with no position to check it against must still be a chart: no two corners farther apart than this (a drawing of one aerodrome, never a country)
+
+
+def plausible(corners):
+    """True when the four corners are inside the bounds of the globe and no two are more than MAX_UNCHECKED_KM apart (the one check left when the base gives no position)."""
+    if not all(-180 <= c[0] <= 180 and -90 <= c[1] <= 90 for c in corners):
+        return False
+    k = math.cos(math.radians(sum(c[1] for c in corners) / 4)) * 111.32
+    return all(math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * 110.57) <= MAX_UNCHECKED_KM for a in corners for b in corners)
+
+
 def position(e, corners, ctx, unknown_ok=False):
     """The check of position of a calage that comes from a file: None when it holds, `no-airport` when the aerodrome of the entry is not in the SIA base of the cycle of the page (or its position is not readable), `too-far`
     when the aerodrome is neither inside the quadrilateral nor at most NEAR_KM from it. One function for the export (nothing out of bounds is delivered) and for the reading of the delivered file (ignored, counted and
-    said, never applied); never on the owner's own calage. `unknown_ok`: a position that the base does not give is no refusal (a delivered MANUAL calage read on a station with no base: nothing to check it against, the
-    ergonomist, 21 Dec 2026; a position that IS known still decides); the export never says it (nothing leaves unchecked)."""
+    said, never applied); never on the owner's own calage. `unknown_ok`: a position that the base does not give is no refusal (a delivered MANUAL calage read on a station with NO base at all: nothing to check it
+    against, the ergonomist, 21 Dec 2026; a position that IS known still decides, a base that is built without THIS aerodrome or refused still says `no-airport`, and the extent of the corners is bounded: `plausible`);
+    the export never says it (nothing leaves unchecked)."""
     cycle = e.get('cycle')
     if cycle not in ctx['arps']:
         import chart_points
         ctx['arps'][cycle] = chart_points.arps(ctx['data'], cycle)
     pos = ctx['arps'][cycle].get(e['aerodrome'])
     if pos is None:
-        return None if unknown_ok else 'no-airport'
+        import chart_points
+        return None if unknown_ok and not chart_points.built(ctx['data'], cycle) and plausible(corners) else 'no-airport'
     k = math.cos(math.radians(pos[1])) * 111.32
     q = [((c[0] - pos[0]) * k, (c[1] - pos[1]) * 110.57) for c in corners]
     inside = False
@@ -342,6 +355,8 @@ def resolve(e, ctx):
     v = {'sha256': d['sha256'], 'page': d['page'], 'icao': d['icao'], 'print': d.get('print'), 'verdict': d['kind'], 'source': 'delivered'}
     if d['kind'] == 'manual':
         v['georef'] = CV._manual(d['georef'])
+        if ctx['arps'].get(e.get('cycle'), {}).get(e['aerodrome']) is None:
+            v['unchecked'] = True      # no position was there to check it against: the card says so
     elif d['kind'] == 'good':      # the judged calage replaces the page's automatic one when this workstation's differs or has none (a native or manual calage of the page is never replaced)
         g, p = d['georef'], e['georef']
         if p is None or (p['origin'] == 'automatic' and any(p.get(k) != g[k] for k in ('frame', 'box', 'corners'))):
@@ -363,12 +378,14 @@ def leaving(le, e, ctx):
 
 
 def fields(e, ctx):
-    """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `localOnly`, `deliveredBehind`, `withdrawal`, `notApplied`)."""
+    """`(verdict, extras)` of a card: the verdict that applies and the closed fields the page needs (`verdict`, `source`, `delivery`, `localOnly`, `deliveredBehind`, `withdrawal`, `notApplied`, `positionUnchecked`)."""
     key = AC.key_of(e)
     v, na = resolve(e, ctx)
     x = {}
     if v is not None:
         x['verdict'], x['source'] = v['verdict'], v['source']
+        if v.get('unchecked'):
+            x['positionUnchecked'] = True
         if v['source'] == 'local':
             seen = with_georef(e, v['georef']) if v['verdict'] in ('good', 'bad') and v.get('georef') else e
             ex, why = leaving(v, seen, ctx)

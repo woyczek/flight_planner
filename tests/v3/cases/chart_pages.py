@@ -5199,6 +5199,17 @@ def k1803(c):
         c.eq((cs[K(8)].get('notApplied'), cs[K(8)]['status'], cs[K(2)].get('notApplied')), ('no-airport', 'pending', 'no-airport'), 'an aerodrome that the base of the cycle does not know: `no-airport`, nothing applied', what='no airport')
         c.eq((cs[K(3)].get('notApplied'), cs[K(3)]['status'], cs[K(3)]['source'], cs[K(3)]['georef']['corners']), (None, 'verified', 'delivered', FAR['corners']),
              'a delivered MANUAL calage applies when the base gives no position for the aerodrome (a station with no base: nothing to check it against; the ergonomist, 21 Dec); `too-far` stays when a position is known', what='manual without a position')
+        c.eq(cs[K(3)].get('positionUnchecked'), True, 'and the card says that its position was not checked (Sécurisation, 21 Dec: the pilot must not take it for a checked one)', what='unchecked said')
+        # a base that IS built but does not hold this aerodrome, is not « no base »: the check is not skipped (a delivered file naming an aerodrome that does not exist is no way round it)
+        with open(arp, 'w', encoding='utf-8') as f:
+            json.dump({'data': [{'icao': 'LFYY', 'lon': 3.0, 'lat': 44.5}]}, f)
+        cs = cards()
+        c.eq((cs[K(3)].get('notApplied'), cs[K(3)]['status'], 'positionUnchecked' in cs[K(3)]), ('no-airport', 'uncalibrated', False), 'a built base that does not know the aerodrome: `no-airport`, as before', what='built without it')
+        os.remove(arp)
+        # no base, but a calage that no chart can be: the four corners are 4° apart, the form of the file lets them in (5° at most) and no chart is that big (the bound is 300 km between two corners): `no-airport`
+        put([{**e1, 'page': 3, 'kind': 'manual', 'georef': {**FAR, 'corners': [[0.0, 45.0], [4.0, 45.0], [4.0, 41.0], [0.0, 41.0]]}}])
+        cs = cards()
+        c.eq((cs[K(3)].get('notApplied'), cs[K(3)]['status'], D.read_delivered()['dropped']), ('no-airport', 'uncalibrated', 0), 'no base and an implausible extent: nothing is applied without a position to check it against', what='implausible extent')
         os.replace(arp + '.off', arp)
         put([{**e1, 'page': 8, 'kind': 'good', 'print': '0' * 64, 'georef': {**GEO, 'corners': [[1.0, 45.0], [2.0, 44.0], [2.0, 45.0], [1.0, 44.0]]}}, {**e1, 'page': 3, 'kind': 'manual', 'georef': {**MAN, 'corners': [[1.2, 44.9], [1.9, 44.1], [1.9, 44.9], [1.2, 44.1]]}},
              {**e1, 'page': 4, 'kind': 'good', 'print': '0' * 64}])

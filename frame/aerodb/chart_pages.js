@@ -1008,7 +1008,7 @@
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
-      'tracksNotApplied', 'tracksFound', 'control', 'dropped', 'droppedWhy', 'tried'
+      'tracksNotApplied', 'tracksFound', 'control', 'dropped', 'droppedWhy', 'tried', 'positionUnchecked'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1104,6 +1104,8 @@
     if (own(c, 'localOnly') !== (c.delivery === 'local-only') || own(c, 'localOnly') && !['not-exportable', 'no-airport', 'too-far']
       .includes(c.localOnly)) return null; // la cause d'un verdict qui reste sur ce poste, fermée
     if (own(c, 'deliveredBehind') && (c.deliveredBehind !== true || c.source !== 'local')) return null;
+    if (own(c, 'positionUnchecked') && (c.positionUnchecked !== true || c.source !== 'delivered' || c.verdict !== 'manual'))
+      return null; // un calage manuel livré, appliqué sans position pour le contrôler : seulement vrai
     if (own(c, 'withdrawal') && (!['todo', 'exported'].includes(c.withdrawal) || own(c, 'verdict') || own(c, 'verdictAt'))) return null;
     if (own(c, 'withdrawTo') && (c.source !== 'local' || !backOk(c.withdrawTo))) return null;
     if (own(c, 'tracksNotApplied') && (c.tracksNotApplied !== 'edition' || own(c, 'tracks') || own(c, 'drawing')))

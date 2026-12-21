@@ -115,6 +115,22 @@ BASE = ('sia', 'base')
 MAX_AERODROMES_FILE = 24 * 1024 * 1024
 
 
+def built(data, cycle):
+    """False ONLY when the station has no `sia/base/fr/<cycle>/aerodromes.json` at all, for this cycle or an earlier one (nothing is built: `no-base`); True when a file is there, readable or REFUSED, and when the folder cannot be
+    read (a refusal is never « not built »: a delivered calage is not let through for it)."""
+    if not isinstance(cycle, str) or not CYCLE.fullmatch(cycle):
+        return True
+    base = os.path.join(os.path.realpath(data), *BASE, 'fr')
+    try:
+        if not os.path.lexists(base):
+            return False
+        if not A._chain_ok(data, BASE + ('fr',)) or not A._real_dir(base):
+            return True
+        return any(os.path.lexists(os.path.join(base, n, 'aerodromes.json')) for n in os.listdir(base)[:500] if CYCLE.fullmatch(n) and n <= cycle)
+    except OSError:
+        return True
+
+
 def arps(data, cycle):
     """{ icao: (longitude, latitude) } of the aerodromes as the SIA base publishes them (`sia/base/fr/<cycle>/aerodromes.json`, the most recent cycle not later than `cycle`), or {}: a graticule
     calage must lay its aerodrome inside the page, and takes its hemisphere from it when the chart prints none. Read only, strict, bounded; the zone `fr` only (the charts come from the French eAIP)."""
