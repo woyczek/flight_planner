@@ -395,6 +395,8 @@
       .then(H => {
         if (!slot.isConnected) return;
         slot.innerHTML = H.homeHtml(c.t, window.FrameEsc, slot.dataset.value);
+        // #settings?card=identity&field=home : l'adresse que d'autres écrans appellent pour « Indiquer mon terrain habituel »
+        if (/[?&]field=home\b/.test(location.hash)) slot.querySelector('[data-k="home"]')?.focus();
         H.mountHome(slot, {
           t: c.t,
           aerodb: c.aerodb?.(),

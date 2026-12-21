@@ -79,8 +79,9 @@
       esc = s => window.FrameEsc(s),
       lang = ctx.lang(),
       review = !!o.review;
-    const cards = ['first', 'who', 'home'];
-    let i = Math.min(cards.length - 1, Math.max(0, +(sessionStorage.getItem(STEP) || 0))),
+    // la carte du terrain habituel ne se pose que si AeroDB sait lire la liste des aérodromes (`reference`) : sans lui, le tutoriel n'a que deux cartes, puis trois dès qu'il existe
+    const deck = () => ctx.aerodb?.()?.reference ? ['first', 'who', 'home'] : ['first', 'who'];
+    let i = Math.min(deck().length - 1, Math.max(0, +(sessionStorage.getItem(STEP) || 0))),
       handOpen = sessionStorage.getItem(HAND) === '1',
       homeMount = null;
     const host = document.createElement('div');
@@ -107,7 +108,7 @@
       end();
     };
 
-    const stepline = () => `<div class="f-tuto-step" aria-hidden="true">${cards.map((_, k) => `<i${k <= i ? ' data-on' : ''}></i>`).join('')}<span>${esc(t(T.step, { i: i + 1, n: cards.length }))}</span></div>`;
+    const stepline = () => `<div class="f-tuto-step" aria-hidden="true">${deck().map((_, k) => `<i${k <= i ? ' data-on' : ''}></i>`).join('')}<span>${esc(t(T.step, { i: i + 1, n: deck().length }))}</span></div>`;
 
     const densityRow = () => {
       const cur = ctx.design?.()?.density === 'compact' ? 'compact' : 'comfort';
@@ -170,8 +171,8 @@
     function paint() {
       if (homeMount) homeMount.stop();
       homeMount = null;
-      const last = i === cards.length - 1,
-        key = cards[i];
+      const last = i === deck().length - 1,
+        key = deck()[i];
       host.innerHTML = `<div class="f-tuto-card" role="dialog" aria-modal="true" aria-label="${esc(t(T.welcomeTitle))}">${stepline()}${body[key]()}
         <div class="f-row f-tuto-foot"><button type="button" class="f-link" data-skip>${esc(t(review ? T.close : T.skip))}</button><span></span>${i > 0 ? `<button type="button" data-back>${esc(t(T.back))}</button>` : ''}<button type="button" class="primary" data-next>${esc(t(last ? T.prepare : T.next))}</button></div></div>`;
       sessionStorage.setItem(STEP, String(i));
@@ -199,7 +200,7 @@
       });
       host.querySelector('[data-next]').onclick = async () => {
         if (key === 'who' && !await saveTrigram()) return;
-        if (i === cards.length - 1) return end('#fuel');
+        if (i === deck().length - 1) return end('#fuel');
         i++;
         paint();
       };

@@ -22712,6 +22712,9 @@ def k2304(c):
     fresh = dict(trigram='', level=None, tutorial=False, wait=False)
     c.open('fuel', **fresh)
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.js("SogFrame.aerodb.reference = { ready: async () => ({}), preview: () => null, unreadable: () => false }")   # AeroDB reads the list of airfields: card 3 is there
+    c.page.locator('[data-next]').click()   # the cards are drawn again with the deck of three
+    c.page.locator('[data-back]').click()
     c.eq(norm(c.text('.f-tuto-card h2')), title, 'card 1 is the welcome', what='title')
     c.eq(norm(c.text('.f-tuto-step span')), step.format(i=1), 'the rank is told', what='step')
     c.eq(norm(c.text('[data-skip]')), skip, 'Skip is there from the first card', what='skip')
@@ -22806,6 +22809,7 @@ def k2307(c):
     c.eq(norm(c.text('[data-review-tutorial]')), review, 'the button is at the top of the start card', what='button')
     c.eq(c.js("[...document.querySelectorAll('[data-start] [data-level-group]')].map(d => [d.dataset.levelGroup, d.open])"), [['1', False], ['2', True], ['3', False]], 'three groups, the level of the device (Everyday) open', what='groups')
     before = [c.doc(p) for p in ('device/tutorial.json', 'device/level.json', 'device/identity.json')]
+    c.js("SogFrame.aerodb.reference = { ready: async () => ({}), preview: () => null, unreadable: () => false }")   # AeroDB reads the list of airfields: card 3 is there
     c.page.locator('[data-review-tutorial]').click()
     c.until("!!document.querySelector('.f-tuto[data-tutorial=review] .f-tuto-card h2')", what='the tutorial reopens')
     c.eq(c.text('[data-skip]') != '', True, 'closing is there', what='close')
@@ -22817,3 +22821,22 @@ def k2307(c):
     c.wait(500)
     c.eq([c.doc(p) for p in ('device/tutorial.json', 'device/level.json', 'device/identity.json')], before, 'nothing is written, deleted or changed', what='untouched')
     c.shot('k2307_help_review')
+
+
+@case('K2308', 'First-start tutorial: card 3 (Home airfield) is there only when AeroDB reads the list of airfields; #settings?card=identity&field=home puts the focus on the Home airfield field', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist: the card is posed with the delivered list; the address of the field is stable, AeroDB's block calls it for « Indiquer mon terrain habituel »): without `AeroDB.reference` the tutorial is two cards and the last one ends on « Préparer un vol »; the address shows the Identity card alone and focuses the field.")
+def k2308(c):
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.eq(c.js("document.querySelectorAll('.f-tuto-step i').length"), 2, 'two cards while AeroDB cannot read the list of airfields', what='two cards')
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.eq(norm(c.text('[data-next]')), 'Préparer un vol', 'the last card ends on « Préparer un vol »', what='last button')
+    c.eq(c.count('[data-home]'), 0, 'and there is no Home airfield card', what='no card 3')
+    c.page.locator('[data-skip]').click()
+    c.until("document.querySelectorAll('.f-tuto').length === 0", what='closed')
+    c.open('settings?card=identity&field=home', wait=False, level=2)
+    c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Identity card with the Home airfield field')
+    c.wait(500)
+    c.eq(c.js("document.activeElement?.dataset?.k"), 'home', 'the focus is on the Home airfield field', what='focus')
