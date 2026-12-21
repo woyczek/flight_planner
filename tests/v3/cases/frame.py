@@ -20940,6 +20940,7 @@ def k1737(c):
     online = ('Version en ligne : pour regarder', 'Online version: for looking around', 'Online-Version: zum Ansehen', 'Versión en línea: para mirar')[i]
     how = ('Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)')[i]
     notice = 'installation.fr.html' if c.lang == 'fr' else 'installation.en.html'
+    home_label = ('Indiquer mon terrain habituel', 'Set my home aerodrome', 'Meinen Heimatflugplatz angeben', 'Indicar mi aeródromo habitual')[i]
     own = ('Vous pouvez aussi régler ci-dessus', 'You can also set the access', 'Sie können auch oben', 'También puede configurar arriba')[i]
     state = {'server': True}
 
@@ -20961,13 +20962,13 @@ def k1737(c):
         c.ok(norm(own) in whole and '›' not in whole, whole, 'one sentence of its own, no written path', what=f'own server={server}')
         href = c.js(f"{card}.querySelector('[data-build] a')?.getAttribute('href') || ''")
         if server:
-            c.eq(href, '?app=maintenance#data?base=build', 'the button is there with the launcher', what='button server=True')
+            c.eq(href, '#settings?card=identity&field=home', 'with the launcher and no home airfield yet, the gesture leads to the field « Terrain habituel » (the base is built for ITS country)', what='button server=True')
         else:
             tgt = c.js(f"{card}.querySelector('[data-build] a')?.getAttribute('target') || ''")
             c.ok(href.endswith('/docs/tutorial/' + notice) and tgt == '_blank', [href, tgt], 'without a launcher the gesture opens the installation notice in a new tab', what='button server=False')
             c.eq(norm(c.js(f"{card}.querySelector('[data-build] a').textContent")), norm(how), 'the label says it is a notice', what='label online')
         if server:
-            c.eq(norm(c.js(f"{card}.querySelector('[data-build] a').textContent")), norm(label), 'the label is the one of AeroDB', what='label')
+            c.eq(norm(c.js(f"{card}.querySelector('[data-build] a').textContent")), norm(home_label), 'the label is the one of AeroDB for that gesture', what='label')
             c.js(f"{card}.scrollIntoView({{block: 'center'}})")
             c.wait(200)
             c.shot(f'K1737_{c.width}_{c.lang}_aucune_base.png')
@@ -22601,7 +22602,7 @@ def k2303(c):
     example = {'fr': 'Code OACI ou nom', 'en': 'ICAO code or name', 'de': 'ICAO-Code oder Name', 'es': 'Código OACI o nombre'}[c.lang]
     downloaded = {'fr': 'téléchargées', 'en': 'downloaded', 'de': 'heruntergeladen', 'es': 'descargarán'}[c.lang]
     c.eq(c.attr('[data-card="identity"] [data-k="home"]', 'placeholder'), example, 'the example says a code OR a name (not a code only)', what='placeholder')
-    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : undefined }), sites: async () => [{ name: 'openAIP' }], add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
+    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : undefined }), sites: async () => [{ name: 'openAIP' }], place: async code => code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : null, add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
     inp = c.page.locator('[data-card="identity"] [data-k="home"]')
     says = "document.querySelector('[data-home-says]').textContent"
     line = "document.querySelector('[data-home] [data-adline]').textContent"
