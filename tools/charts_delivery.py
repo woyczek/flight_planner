@@ -153,17 +153,18 @@ def read_export(data):
     return _read(os.path.join(AC._under(data, AC.FOLDER), NAME))
 
 
-def position(e, corners, ctx):
+def position(e, corners, ctx, unknown_ok=False):
     """The check of position of a calage that comes from a file: None when it holds, `no-airport` when the aerodrome of the entry is not in the SIA base of the cycle of the page (or its position is not readable), `too-far`
     when the aerodrome is neither inside the quadrilateral nor at most NEAR_KM from it. One function for the export (nothing out of bounds is delivered) and for the reading of the delivered file (ignored, counted and
-    said, never applied); never on the owner's own calage."""
+    said, never applied); never on the owner's own calage. `unknown_ok`: a position that the base does not give is no refusal (a delivered MANUAL calage read on a station with no base: nothing to check it against, the
+    ergonomist, 21 Dec 2026; a position that IS known still decides); the export never says it (nothing leaves unchecked)."""
     cycle = e.get('cycle')
     if cycle not in ctx['arps']:
         import chart_points
         ctx['arps'][cycle] = chart_points.arps(ctx['data'], cycle)
     pos = ctx['arps'][cycle].get(e['aerodrome'])
     if pos is None:
-        return 'no-airport'
+        return None if unknown_ok else 'no-airport'
     k = math.cos(math.radians(pos[1])) * 111.32
     q = [((c[0] - pos[0]) * k, (c[1] - pos[1]) * 110.57) for c in corners]
     inside = False
@@ -334,7 +335,7 @@ def resolve(e, ctx):
     if d['kind'] == 'bad' and (d['print'] != CV.print_of(e) or ctx['printVersion'] != CV.PRINT_VERSION):
         return None, 'print'      # « faux » for another calage than the one that was judged: said, and it judges nothing here
     if d['kind'] in ('good', 'manual'):
-        why = position(e, d['georef']['corners'], ctx)
+        why = position(e, d['georef']['corners'], ctx, d['kind'] == 'manual')
         if why:
             ctx['far'].add(key)      # a calage that fails the check of position: never applied, COUNTED, and said (`notApplied`: `no-airport` | `too-far`)
             return None, why

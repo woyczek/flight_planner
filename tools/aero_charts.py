@@ -68,7 +68,7 @@ MAX_TITLE = 200
 MAX_PAGE = 2000
 MAX_DEPTH = 8
 MAX_RESIDUAL = 1000
-CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds', 'no-points', 'unreadable')      # why a chart has no calage (tools/iac_graticule.py WHY; `unreadable`: the automatic reader failed on the PDF the native one read)
+CALAGE_WHY = ('few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break', 'not-to-scale', 'base-unreadable', 'zone-not-read', 'no-thresholds', 'no-points', 'unreadable', 'no-base')      # why a chart has no calage (tools/iac_graticule.py WHY; `unreadable`: the automatic reader failed on the PDF the native one read)
 MAX_CONFIRMED = 5000
 MAX_BLANK = 4                              # rectangles of a page not to be laid on the map (`georef.blank`)
 MAX_RENDERED = 500                     # entries of one aerodrome in one answer
@@ -1026,7 +1026,10 @@ def iac_todo(data, rows, read):
         match, msig = matched[(icao, cycle)]
         if msig == chart_points.UNREADABLE:
             match = msig      # a file of the base that is there and refused: it goes to the page (`base-unreadable`), not an empty base
-        sig = hashlib.sha256(repr((psig, arp, msig)).encode('utf-8')).hexdigest()[:16]
+        unbuilt = not bases[cycle] and isinstance(match, dict)      # no aerodrome position at all: the SIA base of this cycle is not built here (the pages then say `no-base`, not a cause of reading)
+        if unbuilt:
+            match = chart_points.Unbuilt(match)
+        sig = hashlib.sha256(repr((psig, arp, msig) + (('unbuilt',) if unbuilt else ())).encode('utf-8')).hexdigest()[:16]      # the word only when said: a station with a base keeps its signatures
         if (read[s].get('iac') or {}).get('sig') != sig:
             todo[s] = (path, points, sig, arp, match)
     return todo

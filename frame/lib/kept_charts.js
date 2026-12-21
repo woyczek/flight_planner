@@ -74,6 +74,11 @@ const UNCAL_SHORT = {
   'no-points': ['aucun point nommé de ce terrain dans la base', 'no named point of this aerodrome in the base',
     'kein benannter Punkt dieses Platzes in der Basis',
     'ningún punto nombrado de este aeródromo en la base'
+  ],
+  // la base aéronautique de ce poste n'est pas construite : la seule cause vraie, à la place de « position inconnue » et de « aucun point nommé » (AeroDB, 21 déc. 2026 ; ajoutée à la FIN, les rangs sont gelés)
+  'no-base': ['base pas encore construite sur ce poste', 'base not built yet on this computer',
+    'Basis auf diesem Rechner noch nicht aufgebaut',
+    'base aún no construida en este equipo'
   ]
 };
 /** Les mêmes causes en proposition (le bloc de la fiche de Maintenance : « Non calée : {cause}. »). `{data}` : le lien vers Données, à la charge de l'appelant. */
@@ -150,6 +155,12 @@ const UNCAL_LONG = {
     'the base of this computer holds no named point of this aerodrome. Import the country zone in {data}',
     'die Basis dieses Rechners enthält keinen benannten Punkt dieses Platzes. Importieren Sie die Zone des Landes in {data}',
     'la base de este equipo no contiene ningún punto nombrado de este aeródromo. Importe la zona del país en {data}'
+  ],
+  // la base aéronautique de ce poste n'est pas construite : sa propre cause, avec son issue (le bloc de la base), jamais une cause de lecture (AeroDB, 21 déc. 2026 ; ajoutée à la FIN)
+  'no-base': ['la base aéronautique de ce poste n’est pas encore construite : construisez-la, puis relancez la lecture',
+    'the aeronautical base of this computer is not built yet: build it, then run the reading again',
+    'die Luftfahrtbasis dieses Rechners ist noch nicht aufgebaut: Bauen Sie sie auf und starten Sie das Lesen erneut',
+    'la base aeronáutica de este equipo aún no está construida: constrúyala y vuelva a lanzar la lectura'
   ]
 };
 /** Gèle une table de rangs et chacun de ses rangs : aucun écran ne peut modifier un texte que les autres lisent. */

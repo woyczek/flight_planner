@@ -6422,3 +6422,10 @@ The user (about LFRN sheet 2, the plan of the aerodrome printed under the map): 
 - A name or a city with U+FFFD or a character of the categories Cc, Cf, Co, Cs (U+202E, the invisibles) is refused with its row, counted in `refused`, never kept.
 - The provenance writes the host of the FINAL address (after the redirections); a final address outside the two hosts keeps nothing.
 - `--out` refuses, before any request, to replace a file that is not an extract of this schema (schema, fields, rows); a folder is never replaced.
+
+## 21 Dec 2026 — the charts of a station with no base (the ergonomist, a blank base on 8001)
+
+- One true cause, `no-base`, replaces `no-position` (« longitude written without E or W ») and `no-points` (« no named point ») on a station with no SIA base of the cycle; a grid cause (`few-graduations`, …) is left as it is. The condition is « no aerodrome position at all », read once per cycle in `iac_todo`; a built base that does not hold THIS aerodrome keeps `no-position`. The word is added to the signature only when said, so no station with a base rereads for it.
+- The second bug was looked for on an invented aerodrome WITH a base (case K2285): the sign of the longitude is taken from the position of the aerodrome, never refused for « E or W », so the false cause was only the blank base's.
+- A delivered MANUAL calage with an identical print applies when the base gives no position for its aerodrome; `too-far` stays when a position is known; the « good » calages, tied to the automatic calage, and the export keep `no-airport` (the ergonomist, 21 Dec: the manual one only). The list of aerodromes shipped with the suite will give the position when it is shipped; it is not yet.
+- `frame/lib/kept_charts.js` (Frame's file): the two entries added by AeroDB with Frame's written accord, at the END of both tables (frozen ranks).

@@ -21,7 +21,7 @@
     // pourquoi une carte d'approche n'a pas de calage (tools/iac_graticule.py WHY, liste fermée) : graduations insuffisantes, non alignées, cadre non trouvé, les points publiés le contredisent
     CALAGE_WHY = ['few-graduations', 'not-aligned', 'no-frame', 'contradicted', 'no-position', 'points-disagree', 'scale-break',
       'not-to-scale',
-      'base-unreadable', 'zone-not-read', 'no-thresholds', 'no-points', 'unreadable'
+      'base-unreadable', 'zone-not-read', 'no-thresholds', 'no-points', 'unreadable', 'no-base'
     ],
     HOW = {
       automatic_graticule_fit: 'graticule',
@@ -1002,7 +1002,7 @@
     Q_METHODS = ['publisher', 'grid', 'manual', 'points', 'runway'],
     Q_CAUSES = ['base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-frame', 'no-points', 'no-position', 'not-to-scale',
       'points-disagree',
-      'scale-break', 'skewed-graduations', 'zone-not-read', 'no-thresholds', 'unreadable'
+      'scale-break', 'skewed-graduations', 'zone-not-read', 'no-thresholds', 'unreadable', 'no-base'
     ],
     Q_REQUIRED = ['sha256', 'page', 'icao', 'kind', 'status', 'georef'],
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',

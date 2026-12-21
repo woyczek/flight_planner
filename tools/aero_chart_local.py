@@ -1226,6 +1226,7 @@ def iac_page(number, doc, points, arp, matches=None):
     graticule does not calibrate (no graduated frame: the causes of GRID_OPEN) gets the calage by its NAMED POINTS when `matches` is given (`fit_points`; record `by: 'points'`, `n` the points it rests on,
     `facts` the scale, the turn, the offset of the words from their symbols: shown with the page so that the owner sees the measure). Too few matches leave the cause of the grid; a page that the published points
     contradict is never overruled."""
+    import chart_points
     import iac_graticule as G
     cal, why = G.fit(doc, arp)
     if cal is not None and (cal['residual'] > A.MAX_RESIDUAL or cal['lon'][1] == cal['lon'][3] or cal['lat'][1] == cal['lat'][3]):
@@ -1261,6 +1262,8 @@ def iac_page(number, doc, points, arp, matches=None):
             rec['why'] = pwhy
             if pwhy in ('scale-break', 'points-disagree') and 'dropped' in facts:
                 rec.update(dropped=facts['dropped'], droppedWhy=facts['droppedWhy'])      # which symbols were left out and why: the owner reads which points not to take for a hand calage
+    if rec['cal'] is None and rec['why'] in ('no-position', 'no-points') and isinstance(matches, chart_points.Unbuilt):
+        rec['why'] = 'no-base'      # nothing is built to read: the one true cause, with its way out (the block of the base), never « longitude without E or W » nor « no named point »
     return rec
 
 

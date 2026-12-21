@@ -31,7 +31,7 @@ import charts_tracks as CT
 import charts_verdict as CV
 
 MAX_ANSWER = 2 * 1024 * 1024      # the serialised answer; the cards that do not fit are counted in `truncated`
-WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'scale-break': 'scale-break', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'no-points': 'no-points', 'zone-not-read': 'zone-not-read', 'no-thresholds': 'no-thresholds', 'unreadable': 'unreadable'}
+WHY_CAUSE = {'few-graduations': 'few-graduations', 'not-aligned': 'skewed-graduations', 'no-frame': 'no-frame', 'contradicted': 'contradicted', 'no-position': 'no-position', 'points-disagree': 'points-disagree', 'scale-break': 'scale-break', 'not-to-scale': 'not-to-scale', 'base-unreadable': 'base-unreadable', 'no-points': 'no-points', 'zone-not-read': 'zone-not-read', 'no-thresholds': 'no-thresholds', 'unreadable': 'unreadable', 'no-base': 'no-base'}
 METHOD = {'native': 'publisher', 'automatic': 'grid', 'manual': 'manual'}
 POINTS = 'automatic_points_fit'      # the calage by the named points: its own method, `points`, beside `grid` and `manual`
 RUNWAY = 'automatic_runway_thresholds'      # the calage of the plan under a VAC by the thresholds of a runway (SOG-0947): its own method, `runway`

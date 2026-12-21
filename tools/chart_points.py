@@ -148,6 +148,10 @@ def arps(data, cycle):
 MATCH_KM = 150.0      # the navaids and points of the base that a name may be matched to: within this distance of the aerodrome
 MAX_MATCH = 20000
 MAX_BASE_FILE = 2_800_000      # about four times the largest file of the base, every zone and cycle present (measured 16 Dec 2026: points.json of `us` 675 759 bytes, navaids.json of `us` 159 990; `fr` 322 448 and 58 822). A file over it, or one that is refused, is SAID (`UNREADABLE`), never read as empty
+class Unbuilt(dict):
+    """The `matches` of a station whose SIA base of the cycle is not built (no aerodrome position at all): the same points, with the word that makes the page say `no-base` where it would say `no-position` or `no-points`."""
+
+
 UNREADABLE = 'unreadable'      # the signature of `matches` when a file of the base is there and refused: the calage by the points says `base-unreadable`
 
 
