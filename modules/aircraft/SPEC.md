@@ -1,7 +1,7 @@
 # aircraft — specification
 
 The company's aircraft and the pilots' own, edited in the Maintenance application (and, for a pilot's own aircraft, on the pilot's
-terminal): the fleets and the performance sheets. Level Complet (3); one module, `modules/aircraft/`. The rules of V3_SPECIFICATION
+terminal): the fleets and the performance sheets. Level Courant (2: the user, 21 Dec 2026, « maintenance est au niveau 2 »; case K2242); one module, `modules/aircraft/`. The rules of V3_SPECIFICATION
 § 10.35. Why each rule is so, with its date: [DECISIONS.md](DECISIONS.md). Each rule names its case of `tests/v3` (area M,
 `tests/v3/cases/aircraft.py`), or says « no case »; a rule still to build names its lot (« L2 ») and its case is written with it. A rule
 with neither a case, nor code, nor a lot is a debt in DECISIONS.
@@ -24,7 +24,7 @@ L0).
 
 ## 2. One screen, two views
 
-`meta = { id: 'aircraft', apps: ['maintenance'], level: 3, title }`, « Appareils » in Maintenance's rail. Two views in one row of tabs
+`meta = { id: 'aircraft', apps: ['maintenance', 'company'], level: 2, title }`, « Appareils » in Maintenance's rail. Two views in one row of tabs
 (`f-tabs`, `data-view="fleet" | "sheets"`, `aria-pressed`): **Flotte** and **Fiches**; the last one is kept on the terminal
 (`cache/aircraft/ui.json`) (M6). `#aircraft?sheet=<id>` opens the Fiches view on that sheet's editor (M10); `&field=<path>` brings that field into view and focuses it; `#aircraft?new=<type>` opens the creation of that type's sheet, prefilled, and after « Appliquer » its editor (SOG-0872, M54). A row opens the aircraft's SHEET,
 read only, in place of the list (SOG-0635, M53: what the form knows, nothing more; « Modifier » in it opens the editor, « Retour » of the

@@ -1852,3 +1852,22 @@ def k1866(c):
         R._cache.clear()
         shutil.rmtree(folder, ignore_errors=True)
 
+
+
+@case('K2242', 'The aircraft module is at the Everyday level: the Fleet entry of Compagnie is in the menu at level 2, not at level 1', 'M',
+      tags=('aircraft', 'frame'), designs=('standard',), screens=False,
+      rule='The user (21 Dec 2026): « maintenance est au niveau 2 »; the ergonomist\'s yes to Features\' table: the Fleet and the Sheets move '
+      'together to 2 (one meta.level per module); the « Créer F-XXXX » line of the aircraft field opens the Fleet, so the Fleet opens at 2')
+def k2242(c):
+    fleet = 'nav a[data-id="aircraft"][data-menu-view="fleet"]'
+    # level 2 is the device's default: no level document seeded
+    c.open('missions', app='company', wait=False)
+    c.until(f"!!document.querySelector('nav a[data-id=\"missions\"]')", timeout=15000, what='the menu of Compagnie is drawn')
+    # a module whose level is not read yet is shown (frame/app.js visibleModules): the menu is judged once the frame has settled
+    c.settle(quiet=800)
+    c.eq(c.count(fleet), 1, 'the Fleet entry is listed at the Everyday level', what='Fleet at level 2')
+    # level 1: the Fleet stays out of the menu (one level per module, meta.level 2)
+    c.open('missions', app='company', wait=False, docs=[['device/level.json', {'level': 1}, 'cache']])
+    c.until(f"!!document.querySelector('nav a[data-id=\"missions\"]')", timeout=15000, what='the menu of Compagnie is drawn at level 1')
+    c.settle(quiet=800)
+    c.eq(c.count(fleet), 0, 'no Fleet entry at the Discovery level', what='Fleet at level 1')

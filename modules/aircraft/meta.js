@@ -7,7 +7,9 @@ export const meta = {
   // SOG-0231 (l'utilisateur, 10 nov. : « 2 entrées » de Compagnie) : la Flotte s'ouvre aussi depuis Compagnie (#aircraft?view=fleet),
   // les Fiches restent dans Maintenance (#aircraft?view=sheets) ; les entrées sont celles du cadre (frame/app.js APPS)
   apps: ['maintenance', 'company'],
-  level: 3,
+  // l'utilisateur (21 déc. 2026) : « maintenance est au niveau 2 » ; la Flotte et les Fiches montent ensemble (le cadre lit un niveau par
+  // module) : la ligne « Créer F-XXXX » du champ d'aéronef ouvre la Flotte, au niveau Courant
+  level: 2,
   title: ['Aéronefs', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves'],
   files: ['meta.js', 'fleet.js', 'registry_read.js', 'sheets.js', 'sheets_texts.js', 'perf_prompt.js', '../fuel/suggest.js',
     '../../frame/lib/suggest_list.js', '../../frame/lib/ad_field.js', '../../frame/lib/adnames.js',

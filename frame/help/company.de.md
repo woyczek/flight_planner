@@ -9,7 +9,7 @@ in beiden Apps derselbe.
 
 ## Erster Start
 
-- **Die Einträge.** Missionen und Flotte (die der aktuellen Fluggesellschaft, auf der Stufe Vollständig), in der unteren Leiste eines Telefons und in der linken Spalte eines
+- **Die Einträge.** Missionen und Flotte (die der aktuellen Fluggesellschaft, auf der Stufe Alltag), in der unteren Leiste eines Telefons und in der linken Spalte eines
   Bildschirms. Oben rechts öffnet „?“ diese Hilfe und ⚙ die Einstellungen.
 - **Die Apps.** Der Name der Anwendung oben links öffnet die Liste der Anwendungen (der Name Ihrer Fluggesellschaft unter
   „Gesellschaft“): Ein Tippen wechselt zu Pilot.
