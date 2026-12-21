@@ -23639,3 +23639,118 @@ def k2349(c):
         text = c.js("document.body.textContent")
         c.ok('backup' not in text and 'refactoring' not in text and 'jalon' not in text, given, 'no branch name nor internal tag on the screen')
     c.check_errors()
+
+
+
+
+
+
+def _storage_scan():
+    """The storage keys the repository writes: ({ exact key: [files] }, [files with a computed key]); the keys of a literal, or of a constant of the same file."""
+    import collections
+    import subprocess
+    files = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '--', '*.js', '*.html', '*.mjs'], text=True, encoding='utf-8').split('\n')
+    skip = lambda f: not f or f == 'frame/lib/device_reset.js' or f.startswith(('tests/', 'docs/', '_archives/', 'tools/')) or '/test/' in f or f.endswith('docs_bundle.js') or '/maquette/' in f
+    call = re.compile(r'\b(?:localStorage|sessionStorage|store|storage|ls|LS)\s*\.\s*(setItem|getItem|removeItem)\s*\(\s*([^,)]+)')
+    lit = re.compile(r'^([\'"`])(.*?)\1$')
+    exact, computed = collections.defaultdict(list), set()
+    for f in files:
+        if skip(f):
+            continue
+        try:
+            s = (ROOT / f).read_text(encoding='utf-8')
+        except (OSError, UnicodeDecodeError):
+            continue
+        consts = dict(re.findall(r'\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([\'"][^\'"\n]+[\'"])\s*[,;]', s))
+        for m in call.finditer(s):
+            arg = m.group(2).strip()
+            mm = lit.match(arg)
+            if mm and '${' not in mm.group(2):
+                exact[mm.group(2)].append(f)
+            elif arg in consts:
+                exact[consts[arg].strip('\'"')].append(f)
+            else:
+                computed.add(f)
+    return exact, sorted(computed)
+
+
+@case('K2314', 'Reset device: every localStorage key the repository writes is declared in frame/lib/device_reset.js (an exact key or a prefix), and the files with a computed key are the bounded debt — the list never grows', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True,
+      rule="Security, 21 Dec 2026 (« Tout réinitialiser sur cet appareil »): on a shared origin the gesture clears ONLY the registry; a key written and never declared would survive a reset that says it is done.")
+def k2314(c):
+    src = (ROOT / 'frame' / 'lib' / 'device_reset.js').read_text(encoding='utf-8')
+    block = lambda name: re.search(name + r' = Object\.freeze\(\[(.*?)\]\);', src, re.S).group(1)
+    keys = set(re.findall(r"'([^']+)'", block('KEYS')))
+    prefixes = re.findall(r"'([^']+)'", block('PREFIXES'))
+    debt = re.findall(r"'([^']+)'", block('DEBT'))
+    exact, computed = _storage_scan()
+    missing = sorted(k for k in exact if k not in keys and not any(k.startswith(p) for p in prefixes))
+    c.eq(missing, [], 'every literal key the repository writes is declared in the registry (add it to KEYS in frame/lib/device_reset.js)', what='undeclared keys')
+    grown = sorted(set(computed) - set(debt))
+    c.eq(grown, [], 'a file with a computed key that is not in DEBT: a key is declared by its name, or the file joins the debt only with the OK of Security', what='debt grown')
+    c.ok(len(debt) == len(set(debt)) and len(debt) <= 50, len(debt), 'the debt is a list without repeats, and short', what='debt bounded')
+
+
+@case('K2315', 'Reset device: the origin class is a CLOSED test on location (loopback and private-network http, capacitor://localhost: exclusive; github.io, the relay, anything else, https: shared); an exclusive origin loses everything, a shared one ONLY the registry', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="Security, 21 Dec 2026: the default is SHARED; on a shared origin other sites keep their keys, their databases, their caches and their service workers.")
+def k2315(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    got = c.js("""async () => {
+      const R = await import(new URL('frame/lib/device_reset.js', window.SogSettingsKit.ROOT).href);
+      const cls = [['http:', 'localhost'], ['http:', '127.0.0.1'], ['http:', '[::1]'], ['http:', 'pilot.localhost'], ['http:', '192.168.1.20'], ['http:', '10.0.0.7'], ['http:', '172.16.4.2'],
+        ['http:', '172.32.4.2'], ['http:', '8.8.8.8'], ['capacitor:', 'localhost'], ['https:', 'localhost'], ['https:', 'user.github.io'], ['http:', 'relay.example.org'], ['https:', '192.168.1.20'], ['file:', ''], [undefined, undefined]]
+        .map(([protocol, hostname]) => R.originClass({ protocol, hostname }));
+      const mk = () => {
+        const ls = new Map([['sogFrame:lang', 'fr'], ['githubData:v1', '1'], ['siaOutput', 'x'], ['someoneElse', 'keep'], ['sog-frame-nav', '1']]);
+        const store = { get length() { return ls.size }, key: i => [...ls.keys()][i], removeItem: k => ls.delete(k) };
+        const dbs = new Set(['sogFrame', 'defaIndex', 'othersDb']);
+        const idb = { deleteDatabase: n => { const r = {}; setTimeout(() => { dbs.delete(n); r.onsuccess?.() }); return r }, databases: async () => [...dbs].map(name => ({ name })) };
+        const cs = new Set(['sog-frame-v1', 'sog-frame-v1-next', 'sog-frame-test-v1', 'othersCache']);
+        const caches = { keys: async () => [...cs], delete: async n => cs.delete(n) };
+        const gone = [];
+        const sw = { getRegistrations: async () => [{ scope: new URL('frame/', window.SogSettingsKit.ROOT).href, unregister: async () => { gone.push('ours'); return true } }, { scope: location.origin + '/other/', unregister: async () => { gone.push('other'); return true } }] };
+        return { ls, dbs, cs, gone, env: { localStorage: store, sessionStorage: { length: 0, key: () => null, removeItem() {} }, indexedDB: idb, caches, serviceWorker: sw, root: window.SogSettingsKit.ROOT } };
+      };
+      const sh = mk(), ex = mk();
+      const rs = await R.wipe(sh.env, 'shared'), re = await R.wipe(ex.env, 'exclusive');
+      return { cls, shared: { ok: rs.ok, ls: [...sh.ls.keys()].sort(), dbs: [...sh.dbs].sort(), cs: [...sh.cs].sort(), gone: sh.gone },
+               exclusive: { ok: re.ok, ls: [...ex.ls.keys()].sort(), dbs: [...ex.dbs].sort(), cs: [...ex.cs].sort(), gone: ex.gone } };
+    }""")
+    c.eq(got['cls'], ['exclusive'] * 7 + ['shared', 'shared', 'exclusive', 'shared', 'shared', 'shared', 'shared', 'shared', 'shared'], 'the class of each origin: a closed test, the default is shared', what='classes')
+    c.eq(got['shared'], {'ok': True, 'ls': ['someoneElse'], 'dbs': ['othersDb'], 'cs': ['othersCache', 'sog-frame-test-v1'], 'gone': ['ours']},
+         'shared: only the registry (keys and prefixes, databases by exact name, caches without the trial family, the service worker of ITS scope)', what='shared wipe')
+    c.eq(got['exclusive'], {'ok': True, 'ls': [], 'dbs': [], 'cs': [], 'gone': ['ours', 'other']}, 'exclusive: everything', what='exclusive wipe')
+
+
+@case('K2316', 'Reset device: the gesture refuses offline and with sends waiting (nothing touched); clears, then asks the station to forget a PAIRED device; reloads ONLY if both succeeded; says so when the station could not be reached', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="Security, 21 Dec 2026: order — close the connections, clear the device, forget, reload; a failed forget never reloads as if all was well.")
+def k2316(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    got = c.js("""async () => {
+      const R = await import(new URL('frame/lib/device_reset.js', window.SogSettingsKit.ROOT).href);
+      const run = async o => {
+        const log = [];
+        const env = { localStorage: { length: 1, key: () => 'sogFrame:lang', removeItem: () => log.push('clear') } };
+        const r = await R.resetDevice({ env, loc: { protocol: 'https:', hostname: 'x.github.io' }, online: true, pending: () => 0, paired: true,
+          closeDb: () => log.push('close'), forget: async () => { log.push('forget'); return true }, reload: () => log.push('reload'), ...o });
+        return { state: r.state, log };
+      };
+      return {
+        offline: await run({ online: false }),
+        pending: await run({ pending: () => 2 }),
+        done: await run({}),
+        unpaired: await run({ paired: false }),
+        failed: await run({ forget: async () => false }),
+        thrown: await run({ forget: async () => { throw new Error('x') } }),
+        blocked: await run({ env: { indexedDB: { deleteDatabase: () => { const r = {}; setTimeout(() => r.onblocked?.()); return r } } } })
+      };
+    }""")
+    c.eq(got['offline'], {'state': 'offline', 'log': []}, 'offline: refused, nothing touched', what='offline')
+    c.eq(got['pending'], {'state': 'pending', 'log': []}, 'with sends waiting: refused, nothing touched', what='pending')
+    c.eq(got['done'], {'state': 'done', 'log': ['close', 'clear', 'forget', 'reload']}, 'in this order: close, clear, forget, reload', what='order')
+    c.eq(got['unpaired'], {'state': 'done', 'log': ['close', 'clear', 'reload']}, 'a device that is not paired asks nothing of the station', what='unpaired')
+    c.eq(got['failed'], {'state': 'forget-failed', 'log': ['close', 'clear']}, 'the station not reached: cleared, no reload, said', what='forget failed')
+    c.eq(got['thrown'], {'state': 'forget-failed', 'log': ['close', 'clear']}, 'an error is a failure, never a reload', what='forget thrown')
+    c.eq(got['blocked']['state'], 'blocked', 'a database that cannot be deleted: said, no reload', what='blocked')
