@@ -759,6 +759,30 @@ const norm = r => r?.state === 'ok' ? {
   answer: r?.answer // la réponse du lanceur que le service a gardée (ctx.launcher.state la lit)
 };
 
+/** Ce que la note dit d'un verdict enregistré, par sorte : les quatre du calage, les trois des tracés (`tracks-good`, `tracks-bad`, `tracks-withdraw` : le retrait). */
+const SAID = {
+  good: TXP.noteGood,
+  bad: TXP.noteBad,
+  manual: TXP.noteManual,
+  'not-a-map': TXP.noteNotMap,
+  'tracks-good': TXP.noteTracksGood,
+  'tracks-bad': TXP.noteTracksBad,
+  'tracks-withdraw': TXP.noteWithdrawn
+};
+
+/** La phrase de la note d'un verdict enregistré sur la carte `c`. */
+const saidOf = (kind, c) => M.fill(t(SAID[kind]), {
+  t: nameOf(c),
+  v: ''
+});
+
+/** Envoie un verdict à AeroDB : celui du calage (`chartVerdict`), ou celui des tracés (`chartTracks`, ou `chartTracksWithdraw` pour `tracks-withdraw`) ; la réponse est dite dans la forme de l'écran (`norm`). */
+const sendVerdict = (me, kind, v) => Promise.resolve().then(() => {
+  const A = me.ctx.aerodb;
+  if (kind === 'tracks-withdraw') return A.chartTracksWithdraw(v);
+  return kind.startsWith('tracks-') ? A.chartTracks(v) : A.chartVerdict(v);
+}).then(norm).catch(() => null);
+
 /** La carte relue par un verdict remplace l'ancienne. */
 function replace(card) {
   const i = V.cards.findIndex(c => M.keyOf(c) === M.keyOf(card));
@@ -775,12 +799,17 @@ async function refusedVerdict(me, r, c, kind, v) {
   const st = r?.answer ? await Promise.resolve(me.ctx.launcher?.state?.(r.answer)).catch(() => null) : null;
   if (V !== me) return;
   if (reason === 'busy' || st?.kind === 'busy') {
-    const held = holdVerdict(me, c, kind, v);
-    return note(held ? st?.text || t(TXP.writeBusy) : t(TXP.writeBusy), 'info', {
+    // gardé : « En attente : … » le dit déjà ; la phrase du cadre ne s'ajoute que si elle NOMME le travail en cours (sinon elle répète « En attente »)
+    if (holdVerdict(me, c, kind, v)) return st?.named === true && st.text ? note(st.text, 'info', {
+      key: NOTE
+    }) : undefined;
+    return note(t(TXP.writeBusy), 'info', {
       key: NOTE
     });
   }
-  const said = TXP.verdictRefused[reason === 'bad-shape' ? 'unreadable' : reason];
+  // le fichier des verdicts de tracés que le lanceur ne peut pas lire (`unreadable`) est un fichier refusé ; `bad-shape` est la réponse d'AeroDB que l'écran ne peut pas lire
+  const tracksFile = reason === 'unreadable' && kind.startsWith('tracks-'),
+    said = TXP.verdictRefused[reason === 'bad-shape' ? 'unreadable' : tracksFile ? 'bad-file' : reason];
   if (!said && !st?.text) console.warn('verdict refused with no answer of the launcher to read', reason);
   note(said ? t(said) : st?.text ? `${t(TXP.writeBad)} ${st.text}` : t(TXP.verdictBug), 'warn', {
     key: NOTE
@@ -792,8 +821,10 @@ async function refusedVerdict(me, r, c, kind, v) {
 function holdVerdict(me, c, kind, v) {
   const busy = me.ctx.launcher?.busy;
   if (typeof busy?.later !== 'function') return false;
-  me.held = (me.held || []).filter(h => h.key !== M.keyOf(c)).concat({
-    key: M.keyOf(c),
+  // le calage et les tracés d'une même page sont deux verdicts : l'un ne remplace pas l'autre
+  const key = (kind.startsWith('tracks-') ? 'tracks:' : '') + M.keyOf(c);
+  me.held = (me.held || []).filter(h => h.key !== key).concat({
+    key,
     c,
     kind,
     v
@@ -811,21 +842,12 @@ function holdVerdict(me, c, kind, v) {
 async function replayHeld(me) {
   while (V === me && me.held?.length) {
     const h = me.held[0],
-      r = await Promise.resolve().then(() => me.ctx.aerodb.chartVerdict(h.v)).then(norm).catch(() => null);
+      r = await sendVerdict(me, h.kind, h.v);
     if (V !== me) return;
     if (r?.ok === true && r.card) {
       me.held.shift();
-      replace(r.card);
-      me.ship.refresh();
-      draw();
-      note(M.fill(t({
-        good: TXP.noteGood,
-        bad: TXP.noteBad,
-        manual: TXP.noteManual,
-        'not-a-map': TXP.noteNotMap
-      } [h.kind]), {
-        t: nameOf(h.c)
-      }), 'ok', {
+      landed(me, h.kind, r.card);
+      note(saidOf(h.kind, h.c), 'ok', {
         key: NOTE
       });
       continue;
@@ -839,6 +861,15 @@ async function replayHeld(me) {
     me.held.shift();
     await refusedVerdict(me, r, h.c, h.kind, h.v);
   }
+}
+
+/** La carte relue d'un verdict enregistré, rejoué : elle remplace l'ancienne et l'écran se redessine (le verdict des tracés repeint aussi les tracés de la page choisie). */
+function landed(me, kind, card) {
+  replace(card);
+  if (kind.startsWith('tracks-') && me.traces && M.keyOf(card) === me.key) me.traces.judged = card.tracks || '';
+  me.ship.refresh();
+  draw();
+  if (kind.startsWith('tracks-') && M.keyOf(card) === me.key) me.pane?.traces(me.traces);
 }
 
 /** Écrire le verdict sur les tracés d'une page ('good' | 'bad'), ou le retirer (`kind` nul) : la carte relue remplace l'ancienne, les tracés sont repeints au style que
@@ -855,40 +886,31 @@ async function tracksVerdict(kind, {
   const was = c.tracks || null; // l'état d'avant : ce que l'annulation écrit
   me.writing = true;
   drawSide();
-  const A = me.ctx.aerodb,
-    k = {
+  // `kind` nul : le retrait ; la sorte du verdict (SAID) dit aussi quoi envoyer
+  const sort = kind ? `tracks-${kind}` : 'tracks-withdraw',
+    v = {
       sha256: c.sha256,
       page: c.page,
-      icao: c.icao
+      icao: c.icao,
+      ...(kind ? {
+        verdict: kind
+      } : {})
     },
-    r = await Promise.resolve().then(() => kind ? A.chartTracks({
-      ...k,
-      verdict: kind
-    }) : A.chartTracksWithdraw(k)).then(norm).catch(() => null);
+    r = await sendVerdict(me, sort, v);
   if (V !== me) return;
   me.writing = false;
   if (r?.ok !== true || !r.card) {
     drawSide();
-    const gone = r?.reason === 'changed' || r?.reason === 'unknown';
-    note(t(gone ? TXP.changed : r?.reason === 'busy' ? TXP.writeBusy : TXP.verdictRefused[r?.reason] ?? TXP.writeBad), 'warn', {
-      key: NOTE
-    });
-    return gone ? load() : undefined;
+    // le même chemin de refus que le calage : gardé et rejoué quand le lanceur est occupé, la cause du lanceur dite
+    return refusedVerdict(me, r, c, sort, v);
   }
-  replace(r.card);
-  if (me.traces && key === me.key) me.traces.judged = r.card.tracks || '';
-  me.ship.refresh();
-  draw();
-  if (key === me.key) me.pane?.traces(me.traces);
+  landed(me, sort, r.card);
   if (undo) return note(M.fill(t(TXP.undone), {
     t: nameOf(r.card)
   }), 'info', {
     key: NOTE
   });
-  note(M.fill(t(kind ? kind === 'good' ? TXP.noteTracksGood : TXP.noteTracksBad : TXP.noteWithdrawn), {
-    t: nameOf(r.card),
-    v: ''
-  }), 'ok', {
+  note(saidOf(sort, r.card), 'ok', {
     key: NOTE,
     at: 'gesture',
     action: {
@@ -950,14 +972,7 @@ async function verdict(kind, georef) {
     $('.pl-root').removeAttribute('data-detail');
   }
   if (V !== me) return;
-  note(M.fill(t({
-    good: TXP.noteGood,
-    bad: TXP.noteBad,
-    manual: TXP.noteManual,
-    'not-a-map': TXP.noteNotMap
-  } [kind]), {
-    t: nameOf(c)
-  }), 'ok', {
+  note(saidOf(kind, c), 'ok', {
     key: NOTE,
     at: 'gesture', // en bas, près du geste (le mécanisme commun des notes)
     action: {

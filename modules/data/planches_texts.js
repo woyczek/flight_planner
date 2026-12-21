@@ -866,6 +866,12 @@ export const TXP = {
       'Die Urteilsdatei dieses Rechners kann nicht geschrieben werden: Das Urteil wurde nicht gespeichert.',
       'El archivo de veredictos de este equipo no se puede escribir: el veredicto no se ha guardado.'
     ],
+    // le verdict des tracés qui vient avec la suite ne se retire pas (charts_tracks.py : `delivered`) ; on en change en donnant l'autre verdict
+    delivered: ['Ce verdict est livré avec la suite : il ne se retire pas. Pour en changer, donnez l’autre verdict.',
+      'This verdict comes with the suite: it cannot be withdrawn. To change it, give the other verdict.',
+      'Dieses Urteil wird mit der Suite geliefert: Es lässt sich nicht zurücknehmen. Um es zu ändern, geben Sie das andere Urteil ab.',
+      'Este veredicto viene con la suite: no se puede retirar. Para cambiarlo, dé el otro veredicto.'
+    ],
     unreadable: [
       'Le lanceur a répondu, mais sa réponse n’a pas pu être lue : le verdict a peut-être été enregistré. La liste est à relire.',
       'The launcher answered, but its answer could not be read: the verdict may have been saved. The list is to be read again.',

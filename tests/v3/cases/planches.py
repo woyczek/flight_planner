@@ -3993,3 +3993,170 @@ def k2066(c):
                     proc.kill()
                 log.append(f'  [{tag}] launcher: ' + (Path(td) / 'launcher.log').read_text(encoding='utf-8', errors='replace')[-1200:].replace('\n', ' | '))
     c.ok(not wrong, '\n'.join(log), '; '.join(wrong) or 'never « lecture échouée », « raison inconnue » or « Lancez »')
+
+
+@case('K2067', 'Cartes: against the REAL launcher, the verdict on the found tracks (« Tracés bons ») while the launcher cannot take it at that instant — the lock of the charts held by a pass, then the chart file replaced by a build: the note says the cause of the launcher, the verdict is kept and sent again when the launcher is free (as the verdict of the calibration), never the bare « Le verdict n’a pas été enregistré. »',
+      'L', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026 (the user: « Tracé bon/faux : ça semble ne servir à rien, ce n’est pas enregistré ? »): ONE way to refuse for the two verdicts (refusedVerdict); the rule of 16 Dec: a gesture on ONE object is never refused for a job of the background')
+def k2067(c):
+    # The fact, read on the real launcher (21 Dec 2026, essai dcc8e25fef): the two verdicts reach the SAME channel (tools/atomic_gestures.py, one writer, CV.run / charts_tracks.run, the same lock) and are refused in the
+    # same places: `busy` (the section of the charts held by a pass, up to chart_lock.LOCK_WAIT_S) or `unavailable` (the chart file absent or replaced at that instant). The calibration passes both through `refusedVerdict`;
+    # the tracks had their own, poorer end of refusal: `busy` was said and lost, `unavailable` (no `reason`) fell on « Le verdict n'a pas été enregistré. » with no cause and nothing kept.
+    if c.width < 1000:
+        return
+    import hashlib
+    import os
+    import sys
+    import threading
+    import json
+    import tempfile
+    from pathlib import Path
+    from lib import ROOT
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases.chart_pages import Data, document, entry, raw, _mod, _MAPS16_NONE
+    A = _mod()
+    import aero_chart_local as L
+    import chart_lock
+    from lib import aero_docs
+    vac = _pdf_pages(1, 'LFXA VAC')
+    sha = hashlib.sha256(vac).hexdigest()
+    frame = [0, 0, 420, 595]
+    georef = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84', 'residual': 12.5, 'unit': 'pt', 'frame': 'bl', 'box': frame,
+              'corners': [[1.0, 45.0], [2.0, 45.0], [2.0, 44.0], [1.0, 44.0]]}
+    log, wrong = [], []
+
+    def check(ok, what):
+        """A step that must hold: said at the end with the whole log, so that one failure does not hide the next ones."""
+        if not ok:
+            wrong.append(what)
+    pages = [entry(A, sha256=sha, page=1, aerodrome='LFXA', genres=['VAC'], title='VAC LFXA', titleFrom='page', genreFrom='review', georef=georef, confirmed=3, bytes=len(vac))]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        data.mkdir()
+        d = Data()
+        d.root = str(data)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        d.write_bytes(A.REVIEW + ('sources', sha + '.pdf'), vac)
+        geom = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': {'eaip/2026-11-26/AD_2_LFXA_VAC.pdf': {'sha256': sha, 'size': 1000, 'mtime': 1}},
+                                  'read': {sha: {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}})
+        manifest = Path(os.path.realpath(d.root)).joinpath(*L.MANIFEST)
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text(encoding='utf-8')), 'files': {}}, ensure_ascii=False, separators=(',', ':'), sort_keys=True), encoding='utf-8')
+        # the tracks the reader found on the page (kept by the reader of this workstation, read by « candidates »)
+        L.write_tracks(d.root, sha, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['LFXA:VAC:auto-p1-C1', [[[100.0, 200.0], [300.0, 320.0]]], dict(_MAPS16_NONE)]]})
+        airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]
+        for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
+            if policy == 'reference':
+                d.write_json(tuple(path.split('/')), value)
+        d.write_json(A.REVIEW + ('base', 'LFXA.json'), {'vac': {'charts': {}}})
+        proc, port = _trial_launcher(data)
+        try:
+            c.base = f'http://127.0.0.1:{port}'
+            c.page.on('response', lambda r: log.append(f'  POST charts-verdict -> {r.status} {r.text()[:1800]}') if '__setup/charts-verdict' in r.url else None)
+            c.open('data?view=planches', app='maintenance', wait=False, docs=[['device/level.json', {'level': 3}, 'cache']])
+            c.page.wait_for_timeout(6000)
+            _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=30000, what='the queue served by the real launcher is drawn')
+            c.settle()
+            c.tap(f'[data-planches] [data-key="{sha}:1:LFXA"]')
+            block = '[data-planches] [data-tracks-block]'
+            _seen(c, f"!!document.querySelector('{block} [data-gesture=tracksGood]')", timeout=40000, what='the block of the tracks: the page has found tracks')
+            notes = lambda: c.js('window.__notes')
+            judged = lambda: c.js(f"!!document.querySelector('{block} [data-tracks-state]')")
+            charts = Path(os.path.realpath(d.root)).joinpath(*A.FOLDER, A.NAME)
+            bare = {'fr': 'Le verdict n’a pas été enregistré.', 'en': 'The verdict was not saved.', 'de': 'Das Urteil wurde nicht gespeichert.', 'es': 'El veredicto no se ha guardado.'}[c.lang]
+            # 1. the lock of the charts held by something else (a pass): the real section, the real lock file; the launcher answers `busy` after its wait
+            held, free = threading.Event(), threading.Event()
+
+            def hold():
+                with chart_lock.hold(d.root):
+                    held.set()
+                    free.wait(40)
+            threading.Thread(target=hold, daemon=True).start()
+            held.wait(10)
+            n0 = len(notes())
+            c.tap(f'{block} [data-gesture=tracksGood]')
+            c.page.wait_for_timeout(13000)
+            log.append(f'locked: notes={notes()[n0:]!r} judged={judged()}')
+            check(not judged() and any('LFXA' in n for n in notes()[n0:]) and bare not in notes()[n0:], 'busy: kept (« En attente »), never the bare note, nothing judged yet')
+            check(not any('n’accepte pas' in n for n in notes()[n0:]), 'busy: the frame adds no sentence that names no work')
+            free.set()
+            for _ in range(60):      # the frame sends the held verdict again as soon as the launcher is free
+                if judged():
+                    break
+                c.page.wait_for_timeout(500)
+            log.append(f'after the lock is free: notes={notes()[n0:]!r} judged={judged()}')
+            check(judged(), 'busy: the verdict was kept and sent again by itself: the tracks are judged')
+            _shot(c, 'K2067_verrou')
+            # 2. the chart file absent at that instant (a build replaces it): the launcher answers `unavailable`
+            if judged():
+                c.tap(f'{block} [data-gesture=tracksWithdraw]')
+                _seen(c, f"!!document.querySelector('{block} [data-gesture=tracksGood]')", timeout=20000, what='the verdict is withdrawn')
+            aside = charts.with_name(charts.name + '.aside')
+            os.replace(charts, aside)
+            n1 = len(notes())
+            c.tap(f'{block} [data-gesture=tracksGood]')
+            c.page.wait_for_timeout(4000)
+            log.append(f'file away: notes={notes()[n1:]!r} judged={judged()}')
+            check(not judged() and notes()[n1:] != [] and bare not in notes()[n1:], 'unavailable: a note with a cause (never the bare one), nothing judged')
+            os.replace(aside, charts)
+            c.page.wait_for_timeout(3000)
+            c.tap(f'{block} [data-gesture=tracksGood]')
+            for _ in range(40):
+                if judged():
+                    break
+                c.page.wait_for_timeout(500)
+            log.append(f'file back, again: notes={notes()[n1:]!r} judged={judged()} buttons={c.js(f"[...document.querySelectorAll(\'{block} [data-gesture]\')].map(b => [b.dataset.gesture, b.disabled])")}')
+            check(judged(), 'once the file is back, the gesture is taken')
+            _shot(c, 'K2067_fichier')
+            # 3. the SAME refusal for the verdict of the calibration (« Calage bon »): kept while the lock is held, sent again by itself, the page is verified
+            held2, free2 = threading.Event(), threading.Event()
+
+            def hold2():
+                with chart_lock.hold(d.root):
+                    held2.set()
+                    free2.wait(40)
+            threading.Thread(target=hold2, daemon=True).start()
+            held2.wait(10)
+            n2 = len(notes())
+            chip = lambda: c.js("document.querySelector('[data-planches] [data-chip=verified]').textContent.replace(/\\s+/g, ' ').trim()")
+            c.tap('[data-planches] [data-gesture=good]')
+            c.page.wait_for_timeout(13000)
+            log.append(f'calage, locked: notes={notes()[n2:]!r} chip={chip()!r}')
+            check(any('LFXA' in n for n in notes()[n2:]) and bare not in notes()[n2:], 'calibration, busy: kept (« En attente »), never the bare note')
+            free2.set()
+            for _ in range(60):
+                if chip().endswith('1'):
+                    break
+                c.page.wait_for_timeout(500)
+            log.append(f'calage, free: notes={notes()[n2:]!r} chip={chip()!r}')
+            check(chip().endswith('1'), 'calibration, busy: sent again by itself, the page is verified')
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+    c.ok(not wrong, '\n'.join(log), '; '.join(wrong) or 'the verdict on the tracks is never refused without its cause')
+
+
+@case('K2068', 'AeroDB.chartTracks / chartTracksWithdraw (SOG-0960): the answer of base/charts-verdict for the verdict on the TRACKS carries no token and is accepted — the page asked for a token that the launcher never gives, so every verdict of the tracks written by the launcher was refused « bad-shape » and said « not saved » (the cases of the tracks replace AeroDB by a stub: nothing saw it); a token, an extra key or a bad card still refuse; each gesture is asked once with its own action',
+      'L', tags=('data', 'planches'), static=True,
+      rule='the ergonomist, 21 Dec 2026 (the user: « Tracé bon/faux : ça semble ne servir à rien »); AeroDB’s written agreement for the line of `withdrawing`')
+def k2068(c):
+    from cases.chart_pages import _cp_run
+    geo = {'frame': 'bl', 'box': [0, 0, 595, 842], 'corners': [[1, 45], [2, 45], [2, 44], [1, 44]]}
+    card = {'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'kind': 'VAC', 'print': 'b' * 64, 'status': 'pending', 'method': 'grid', 'georef': geo, 'box': [0, 0, 595, 842], 'tracks': 'good'}
+    body = ("const card=" + json.dumps(card) + ";const asked=[];const G=CP.gestures;"
+            "const J=res=>async()=>async b=>{asked.push(b);return res;};const v={sha256:'a'.repeat(64),page:1,icao:'LFXA'};"
+            "const set=await G.chartTracks(J({ok:true,card}),{...v,verdict:'good',junk:1});const off=await G.chartTracksWithdraw(J({ok:true,card:(({tracks,...rest})=>rest)(card)}),v);"
+            "const odd=[await G.chartTracks(J({ok:true,card,token:'0123456789abcdef'}),{...v,verdict:'bad'}),await G.chartTracksWithdraw(J({ok:true,card,x:1}),v),await G.chartTracks(J({ok:true}),{...v,verdict:'bad'})];"
+            "const busy=await G.chartTracks(J({ok:false,reason:'busy'}),{...v,verdict:'good'});const gone=await G.chartTracksWithdraw(J({ok:true,card:null}),v);"
+            "const away=await G.chartTracks(J({ok:false,reason:'unavailable'}),{...v,verdict:'good'});"
+            "return {set:[set.state,set.card.tracks,'token' in set],off:[off.state,'token' in off],odd:odd.map(x=>x.state+(x.reason||'')),busy,gone,away,asked};")
+    r = _cp_run(c, body)
+    c.eq((r['set'], r['off']), (['ok', 'good', False], ['ok', False]), 'a verdict on the tracks and its withdrawal are accepted with their card and NO token', what='accepted')
+    c.eq(r['odd'], ['refusedbad-shape'] * 3, 'a token (never given for the tracks), a key more, no card: refused', what='odd')
+    c.eq((r['busy'], r['gone'], r['away']), ({'state': 'busy'}, {'state': 'ok', 'card': None}, {'state': 'unavailable'}), 'busy is busy, a page that is gone has no card, a file that is away is unavailable', what='states')
+    c.eq(r['asked'][:2], [{'set': 'base', 'verb': 'charts-verdict', 'args': {'action': 'tracks-set', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'}},
+                          {'set': 'base', 'verb': 'charts-verdict', 'args': {'action': 'tracks-withdraw', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}}], 'each gesture is asked once, with its own action and only the known keys', what='request')

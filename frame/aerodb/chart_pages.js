@@ -1383,7 +1383,7 @@
       ...Object.fromEntries(['sha256', 'page', 'icao'].concat(action.startsWith('tracks-') ? [] : ['drawing'], action ===
         'tracks-set' ? ['verdict'] : []).filter(k => own(
         v, k)).map(k => [k, v[k]]))
-    }, action === 'withdraw' ? 'may' : !action.startsWith('tracks-'),
+    }, action === 'withdraw' ? 'may' : true,
     launcher); // jeton : seulement au retrait d'un verdict jamais enregistré ; aucun pour le verdict des tracés (SOG-0960)
   /** Les terrains des cartes : [{ icao, name?, lat?, lon? }] dans l'ordre des codes ; `named(icao)` rend ce que la base sait du terrain ({ name, lat, lon } ou rien) ; un terrain que la base ne connaît pas, ou dont la lecture échoue, n'a pas de nom ni de position. */
   async function queueAirfields(cards, named) {
