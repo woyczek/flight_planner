@@ -201,6 +201,17 @@
           meta: l?.meta || null
         };
       },
+      /** Where a code of the list is: { lat, lon, name, kind: 'aerodrome', listed: true } for `AeroDB.coords`, or null (not known, or no position). */
+      place(icao) {
+        const a = this.preview(icao)?.airport;
+        return a && Number.isFinite(+a.lat) && Number.isFinite(+a.lon) ? Object.freeze({
+          lat: +a.lat,
+          lon: +a.lon,
+          name: a.name || '',
+          kind: 'aerodrome',
+          listed: true
+        }) : null;
+      },
       preview(icao) {
         const code = String(icao ?? '').trim().toUpperCase();
         if (!CODE.test(code)) return null;

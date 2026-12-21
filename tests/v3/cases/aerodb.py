@@ -35830,3 +35830,35 @@ def k2292(c):
     c.eq(r['homeFn'], r['home'], 'the identity given as a function (the frame) or as an object (the module context) reads the same', what='identity')
     c.eq(r['fresh'], {'ret': None, 'update': 0, 'join': 0, 'href': [], 'state': []}, 'a base of the cycle in force: nothing is drawn', what='fresh')
     c.eq((r['elsewhere']['ret'], r['elsewhere']['update'], r['elsewhere']['href']), ('absent', 0, []), 'a paired device: the sentence, no gesture', what='elsewhere')
+
+
+@case('K2293', "the position of an aerodrome (`AeroDB.coords`, and `lookup` which every field reads: ad_field.js, the card of Fuel, the loupe): the base answers first, then the SHIPPED LIST of aerodromes (the ergonomist, 21 Dec 2026, the user's capture: on a station without a base, LFRN and LFBO typed in Fuel "
+      "were « inconnu » while `suggest` found them): a station with no base finds LFXC (invented aerodrome of the list) with its position, its name and `listed: true`; a code of the base keeps the answer of the base (name, no `listed`); a code that neither knows stays unknown; with `near` "
+      "(a route) nothing changes; a list that cannot be read changes nothing",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « la correction vit dans le champ de terrain COMMUN, base PUIS liste livrée, pour tous les écrans ; cas rouge : Carburant sans base, LFXC de la liste inventée tapé au départ, n'est pas « inconnu » »)")
+def k2293(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['LFXH', 'Heliport Rennet', 'Rennet', 'FR', 48.2, -1.6, 'HP', 'H'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD', 'S']];
+      const mkRaw = rs => ({ schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows: rs });
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const mk = (files, airports) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports });
+      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
+      const bare = mk({}, mkRaw(rows)), held = mk(files, mkRaw(rows)), none = mk({}, false);
+      const pick = p => p && { lat: p.lat, lon: p.lon, name: p.name, kind: p.kind, listed: p.listed };
+      return { c: pick(await bare.coords('lfxc')), heli: pick(await bare.coords('LFXH')), look: (await bare.lookup('LFXC')).state, lookPlace: pick((await bare.lookup('LFXC')).place), unknown: await bare.coords('LFXD'), lookUnknown: (await bare.lookup('LFXD')).state,
+        base: pick(await held.coords('LFPG')), baseOnly: pick(await held.coords('LFXC')), near: await bare.coords('LFXC', { near: [48, -1.5] }), noList: await none.coords('LFXC'), noListLook: (await none.lookup('LFXC')).state, bad: await bare.coords('') };
+    }""")
+    c.eq(r['c'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'a station with no base: the aerodrome of the list has its position, its name and `listed: true` (not « inconnu »)', what='list')
+    c.eq(r['heli'], {'lat': 48.2, 'lon': -1.6, 'name': 'Heliport Rennet', 'kind': 'aerodrome', 'listed': True}, 'a helipad of the list too', what='helipad')
+    c.eq((r['look'], r['lookPlace']['lat']), ('found', 48.1), '`lookup` (what the fields read) says `found`', what='lookup')
+    c.eq((r['unknown'], r['lookUnknown']), (None, 'unavailable'), 'a code that neither the base nor the list knows stays unknown (no base on this station: « unavailable », never « absent »)', what='unknown')
+    c.eq(r['base'], {'lat': 49.01, 'lon': 2.55, 'name': 'PARIS CHARLES DE GAULLE', 'kind': 'aerodrome'}, 'a code of the base keeps the answer of the base: its name, no `listed`', what='base first')
+    c.eq(r['baseOnly'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'a station WITH a base that does not hold the code: the list answers', what='base then list')
+    c.eq(r['near'], None, 'with `near` (a route: the nearest homonym) the list is not asked: nothing changes', what='near')
+    c.eq((r['noList'], r['noListLook'], r['bad']), (None, 'unavailable', None), 'a list that cannot be read, and an empty code: as before', what='no list')

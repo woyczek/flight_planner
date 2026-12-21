@@ -2959,6 +2959,7 @@
           meta: null
         },
         preview: icao => ref ? ref.preview(icao) : null,
+        place: icao => refInit().then(r => r.ready().then(() => r.place(icao))).catch(() => null),
         unreadable: () => ref ? ref.unreadable() : false
       },
       /** Les pélicandromes d'un pays (SOG-0521) : `await aerodb.pelicandromes({ country?: 'fr', near?: { lat, lon, radius_nm? }, limit? })` →
@@ -3465,7 +3466,7 @@
         return fraItems(
           k); // aucun lieu des zones publiées : le point FRA du classeur EUROCONTROL de ce poste, s'il y en a un (SOG-0153)
       },
-      /** Position d'un identifiant (aérodrome d'abord) : { lat, lon, name, kind } ; null si inconnu. */
+      /** Position d'un identifiant (aérodrome d'abord ; sans réponse de la base et sans voisinage, la liste livrée : `listed: true`) : { lat, lon, name, kind } ; null si inconnu. */
       async coords(ident, {
         near,
         all: every,
@@ -3489,7 +3490,7 @@
               fir: x.fir
             } : {})
           });
-        if (!best) return null;
+        if (!best) return all.length || near ? null : api.reference.place(ident); // la liste livrée, jamais avec un voisinage
         // avec un voisinage : le plus proche, et les homonymes écartés (jamais « le premier trouvé »)
         return Array.isArray(near) && near.length === 2 && near.every(Number.isFinite) ? {
           ...place(best),
