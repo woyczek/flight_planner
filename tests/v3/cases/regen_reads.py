@@ -6848,7 +6848,7 @@ console.log(JSON.stringify({
     c.eq((out['views'].get(''), out['views'].get('planches'), out['level']), (3, 2, 2), '« Données » is at 3, Maintenance › Cartes at 2, and meta.level is the lowest of the views', what='views')
     c.eq((out['absent'], out['shown'], out['same'], out['frozen']), ([3, 3, 3, 3], [False, True, True, False, False, False], True, [True, True, True]),
          'what is not in the table is at 3 (a view, a chapter, an undefined id); a level that is not a number reads as 1; the table is frozen and is the one that meta carries', what='absent')
-    expected = ['head-update-send', 'publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge', 'planches-ship', 'planches-author']
+    expected = ['head-update-send', 'publish', 'sheet-publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge', 'planches-ship', 'planches-author']
     c.eq(sorted(out['sensitive']), sorted(expected), 'the closed list of the sensitive chapters (they publish, delete, move or commit) is the one decided on 21 Dec 2026: adding or removing one is a decision', what='sensitive list')
     c.eq(sorted(k for k in expected if out['chapters'].get(k) != 3), [], 'each sensitive chapter is in the table, at 3', what='sensitive at 3')
     src = (ROOT / 'modules/data/module.js').read_text(encoding='utf-8')
@@ -7738,3 +7738,44 @@ def k2946(c):
             c.eq((name, again.get('ok'), again.get('reason')), (name, not reached, 'too-soon' if reached else None), f'{name}: the next start ' + ('is too soon' if reached else 'is accepted at once'), what=f'{name} next')
             if jobs.cur and jobs.cur.thread:
                 jobs.cur.thread.join(10)
+
+
+@case('K2350', 'Données: the chapters of the table of the levels are DRAWN by the module through `chap(id, html)` (modules/data/chapters.js, 21 Dec 2026): no id that the module marks is outside the table (a chapter outside it is at 3 but a misspelt id would hide a chapter for ever), the chapters already marked '
+      'are the closed list written here (each lot of the rank 3 extends it), the chapters that publish, delete, move or commit that are marked are at 3, and the mark itself is pure (a chapter above the level of the page is NOT drawn — no HTML, so no button and no event —, a chapter at the level gets `data-chapter` on its first tag and nothing around it)',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist (21 Dec 2026): « Tout ce qui publie, supprime, déplace ou engage reste à 3 » ; « Cas rouge d\'abord : Données dessiné à 2, et « Publier » n\'y est pas » (the browser case comes with the flip of the entry of Données to 2)')
+def k2350(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the mark was not run')
+        return
+    script = r"""
+import { meta } from './modules/data/meta.js';
+import { chapterMark } from './modules/data/levels.js';
+const LEVELS = meta.levels, SENSITIVE = meta.sensitive;
+const h = '<details class="x" data-fold="a"><summary>t</summary></details>';
+console.log(JSON.stringify({ chapters: LEVELS.chapters, sensitive: SENSITIVE,
+  at3: chapterMark(3, 'publish', h), at2: chapterMark(2, 'publish', h), l2: chapterMark(2, 'map', ' <section>a</section>'), empty: chapterMark(3, 'map', ''), text: chapterMark(3, 'map', 'a <b>b</b>'),
+  unknown: chapterMark(2, 'nope', h), unread: chapterMark('x', 'map', h), dup: chapterMark(3, 'map', '<p>a</p><p>b</p>') }));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:300]}
+    c.ok('error' not in out, out.get('error'), 'meta.js is read by Node (the mark is a pure function of the table)')
+    if 'error' in out:
+        return
+    c.eq((out['at3'], out['at2'], out['l2'], out['empty'], out['text'], out['unknown'], out['unread'], out['dup']),
+         ('<details data-chapter="publish" class="x" data-fold="a"><summary>t</summary></details>', '', ' <section data-chapter="map">a</section>', '', 'a <b>b</b>', '', '', '<p data-chapter="map">a</p><p>b</p>'),
+         'a chapter above the level is NOT drawn (empty string); at the level its first tag carries data-chapter and nothing wraps it; an empty HTML stays empty; a HTML that does not begin with a tag is untouched; an id outside the table is at 3 (not drawn at 2 either); an unreadable level reads as 1', what='mark')
+    used = {}
+    for p in sorted((ROOT / 'modules' / 'data').glob('*.js')):
+        for m in re.finditer(r"\bchap\(\s*'([a-z0-9-]+)'", p.read_text(encoding='utf-8')):
+            used.setdefault(m.group(1), []).append(p.name)
+    c.eq(sorted(set(used) - set(out['chapters'])), [], 'every id that the module marks is a chapter of the table (a misspelt id would hide its chapter for ever)', what='ids in the table')
+    # the chapters marked so far (rank 3, lot a): each lot adds its own to this list, never removes
+    marked = ['aircraft-corrections', 'aircraft-publish', 'certify', 'charts-cache', 'charts-line', 'detail-coverage', 'detail-inventory', 'detail-journal', 'fold-changes', 'fold-next', 'fold-registry', 'fold-unread', 'head', 'head-update-local', 'head-update-send', 'hydro-import', 'map', 'packs', 'planches-author', 'publish', 'purge', 'route-import', 'sets-update', 'sheet-publish', 'sheet-state', 'todo', 'xplane-folder']
+    c.eq(sorted(set(marked) - set(used)), [], 'the chapters of the closed list are marked by the module', what='marked')
+    c.eq(sorted(k for k in used if k in out['sensitive'] and out['chapters'].get(k) != 3), [], 'a sensitive chapter that the module marks is at 3', what='sensitive at 3')
+    c.eq(sorted(k for k in marked if out['chapters'].get(k) is None), [], 'the closed list names chapters of the table only', what='closed list')

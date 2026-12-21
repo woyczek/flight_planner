@@ -38,6 +38,9 @@ import {
   tt
 } from './state.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   buildZones,
   cardAreaHtml,
   gateOf,
@@ -1243,7 +1246,7 @@ function removeHtml(id) {
 /** « Publier cette zone… » sur la fiche d'un pays construit et pas encore envoyé : ouvre le même plan, pour cette zone (le lanceur sait établir le plan) ; rien sinon. */
 function sheetPublishHtml(id, z) {
   if (!planKnown() || z?.publish?.state !== 'unpublished') return '';
-  return `<p class="d-verbs" data-sheet-publish><button type="button" data-act="sheet-publish" data-zone="${esc(id)}"${publishGate().disabled ? ' disabled' : ''}>${esc(tt(TX.lc.sheetPublish))}</button>${publishGate().disabled ? ` <span class="f-muted" data-grey="${esc(publishGate().reason || '')}">${esc(publishReason(publishGate().reason))}</span>` : ''}</p>`;
+  return chap('sheet-publish', `<p class="d-verbs" data-sheet-publish><button type="button" data-act="sheet-publish" data-zone="${esc(id)}"${publishGate().disabled ? ' disabled' : ''}>${esc(tt(TX.lc.sheetPublish))}</button>${publishGate().disabled ? ` <span class="f-muted" data-grey="${esc(publishGate().reason || '')}">${esc(publishReason(publishGate().reason))}</span>` : ''}</p>`);
 }
 /** Une source d'une zone hors pays : son nom et l'âge de ce qu'elle a lu (routes NAT : leur validité ; autre : la date de son fichier, ou « rien lu ») ; ni coche « téléchargé », ni inventaire (SOG-0370). */
 function offSourceHtml(sid, cy) {
@@ -1381,7 +1384,7 @@ function sheetHtml() {
       text: badgeText
     } = bd,
     facts = inCov && !off ? [buildFact(id, z, step), publishFact(z)].filter(Boolean) : [];
-  return `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(byZone(id, T.sheetLabel, T.sheetLabelZone), { c: name }))}">
+  return chap('sheet-state', `<section class="d-sheet" data-sheet="${esc(id)}" role="region" aria-label="${esc(tt(byZone(id, T.sheetLabel, T.sheetLabelZone), { c: name }))}">
     <header class="d-sheeth"><button type="button" class="d-back" data-act="sheet-close">${esc(tt(T.back))}</button><div class="d-sheett"><h3 data-sheet-name>${esc(name)}</h3><p class="d-sheetsub f-muted" data-sheet-sub>${esc(sub)}</p></div><span class="d-sbadge" data-tone="${esc(badgeTone)}"${badgeText.length > 24 ? ' data-long' : ''} data-sheet-badge><b aria-hidden="true">${M.own(SIGN_OF, badgeTone) || ''}</b> ${esc(badgeText)}</span><button type="button" class="d-x" data-act="sheet-close" aria-label="${esc(tt(TX.cwb.close))}" title="${esc(tt(TX.cwb.close))}"><span aria-hidden="true">\u2715</span></button></header>
     ${readersOn() ? readersSheetHtml(id) : dataSheetHtml(id)}
     ${inCov ? `<div class="d-cells3"><div class="d-sheetst d-cell" data-sheet-state><span class="d-cl">${esc(tt(TX.d2.stateCell))}</span>${off ? `<span class="d-st" data-off-state>${esc(badgeText)}</span>` : stepWord ? `<span class="d-st" data-step-state="${esc(step.k)}"><i class="f-dot" aria-hidden="true"${kind(badgeTone)}></i>${esc(stepWord)}</span>` : zoneStateHtml(id) || `<span class="d-st">${esc(word(tn))}</span>`}</div>${off ? '' : `<ul class="d-ticks d-facts d-cells" data-sheet-facts>${facts.map(f => f.li).join('')}</ul>`}</div>${facts.some(f => f.note) ? `<div class="d-cellnotes" data-cell-notes>${facts.map(f => f.note).join('')}</div>` : ''}` : `<p data-sheet-out>${esc(tt(byZone(id, T.notInCoverage, T.notInCoverageZone), { c: name }))}</p>`}
@@ -1392,15 +1395,15 @@ function sheetHtml() {
     ${op ? `<div data-sheet-op>${op}</div>` : ''}${inCov ? threadHtml(id) : ''}${inCov ? bigHtml(id) : ''}${inCov ? failedHtml(id) : ''}
     <h4 class="d-sh">${esc(tt(byZone(id, T.sourcesTitle, T.sourcesZone)))}</h4>${ids.length || nrIds.length ? `${avail.map(s => off ? offSourceHtml(s, cy) : sourceHtml(s, id, z, inCov, s === msgSrc)).join('')}${nrIds.map(s => noReaderSourceHtml(s, cy)).join('')}${S.ctx.launcher ? '' : `<p class="f-muted" data-sheet-more>${esc(tt(T.moreAtPost))}</p>`}${off ? offCopyHtml(id) : ''}${gone.length ? `<h4 data-unavailable-title>${esc(tt(T.unavailableTitle))}</h4>${gone.map(g => unavailableHtml(g.id, g.item, g.un)).join('')}` : ''}` : `<p class="f-muted" data-sheet-nosource>${esc(tt(S.ctx.launcher ? byZone(id, T.noSources, T.noSourcesZone) : T.sourcesAtPost))}</p>`}
     ${inCov && !off ? sheetPublishHtml(id, z) : ''}
-    ${inCov && !msgSrc ? `<div data-sheet-msg>${uploadHtml(id)}${zoneMsgHtml(id)}</div>` : ''}${inCov ? removeHtml(id) : ''}</section>`;
+    ${inCov && !msgSrc ? `<div data-sheet-msg>${uploadHtml(id)}${zoneMsgHtml(id)}</div>` : ''}${inCov ? removeHtml(id) : ''}</section>`);
 }
 /** Le bloc de la base sous la barre d'état : la carte (et la fiche à sa droite quand un pays est ouvert, en large), puis « ce qui reste à faire ce mois-ci », puis les paquets. */
 export function countriesHtml() {
   if (!S.cw || !S.d) return '';
-  const map = mapHtml(),
+  const map = chap('map', mapHtml()),
     sheet = sheetHtml(),
-    todo = todoHtml(),
-    groups = groupsHtml();
+    todo = chap('todo', todoHtml()),
+    groups = chap('packs', groupsHtml());
   if (!map && !sheet && !groups && !todo) return '';
   return `<div class="d-cw" data-countries${todoStateOf() ? ` data-todo-state="${todoStateOf()}"` : ''}><div class="d-cwtop"${sheet ? ' data-sheet-open' : ''}>${map}${sheet || (map ? `<aside class="d-sheetph" data-sheet-empty><b>${esc(tt(TX.d2.emptyTitle))}</b><p class="f-muted">${esc(tt(TX.d2.emptyHint))}</p></aside>` : '')}</div>${rereadAllHtml()}${todo}${groups}</div>`;
 }

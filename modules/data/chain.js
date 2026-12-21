@@ -21,6 +21,13 @@ import {
   tt
 } from './state.js';
 import {
+  chap,
+  pageLevel
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
+  chapterShown
+} from './levels.js';
+import {
   journalWrite,
   load
 } from './screen.js';
@@ -119,8 +126,12 @@ export function chainPlan() {
     skipped,
     publish: false
   };
-  const sc = updateScope();
+  const sc = updateScope(),
+    send = chapterShown(pageLevel(),
+      'head-update-send'
+    ); // au-dessous du niveau 3 : « Mettre à jour » de la base SEULE, sans les autres jeux ni l'envoi au dépôt (la chaîne est « Tout mettre à jour »)
   for (const set of M.CHAIN_SETS) {
+    if (set !== 'base' && !send) continue;
     let sel = selection(set),
       fetchIds = null,
       pkgIds = []; // SOG-0746 amendé : les zones dont le paquet complet attend, pris par la chaîne comme par « Mettre à jour » (package.js), avant la construction
@@ -159,7 +170,8 @@ export function chainPlan() {
   return {
     runs,
     skipped,
-    publish: publishDue() // la publication est due : seule, elle est aussi ce que « Tout mettre à jour » fait (le compte la compte, la chaîne n'a alors aucun jeu et publie)
+    publish: send &&
+      publishDue() // la publication est due : seule, elle est aussi ce que « Tout mettre à jour » fait (le compte la compte, la chaîne n'a alors aucun jeu et publie)
   };
 }
 /** Le poste a-t-il un dépôt où publier ? Sans lanceur ni dépôt (publishGate : no-launcher, no-repo), la base publiée n'est pas l'affaire de ce poste : aucune ligne orange, aucune publication due. */
@@ -276,7 +288,7 @@ export function zonesLeft(sc = updateScope(), plan = chainPlan()) {
 }
 /** Sous le bouton de l'en-tête : le cycle dépassé, la carte de l'opération qui a refusé le départ, la marche de la chaîne ou sa fin. La ligne orange du cycle dépassé ne s'écrit que quand son conseil (télécharger, puis reconstruire) est vrai (attnOf) : jamais sans dépôt, jamais quand les zones du poste sont à jour ; une publication due est dite par la carte « Publier la base » et comptée par « Tout mettre à jour (n) » (la ligne « publiez » de SOG-0505 est retirée, le 16 déc. 2026). */
 export function chainBelowHtml() {
-  return `${busyCardHtml('base', 'chain')}${chainHtml()}`;
+  return `${busyCardHtml('base', 'chain')}${chap('head-update-send', chainHtml())}`;
 }
 
 /** La question du plan de la chaîne : le cycle AIRAC, les jeux dans l'ordre avec ce qu'ils touchent, la taille inconnue des téléchargements, pas de purge, une seule

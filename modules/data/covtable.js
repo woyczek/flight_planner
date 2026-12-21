@@ -32,6 +32,9 @@ import {
   S,
   tt
 } from './state.js';
+import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
 
 /** Le nom d'une zone dans la langue (celui de la liste de la couverture, à défaut l'identifiant). */
 const zoneName = z => (S.d?.zones ? M.zoneName(S.d.zones, z, li()) : '') || z;
@@ -109,7 +112,7 @@ function tableHtml(c) {
 export function covTableHtml() {
   const c = S.cov,
     why = gate();
-  return fold({
+  return chap('detail-coverage', fold({
     cls: 'd-covtable',
     attrs: {
       'data-covtable': true
@@ -123,7 +126,7 @@ export function covTableHtml() {
     ${!why && c?.state === 'loading' ? `<p class="f-muted" data-cov-state="loading">${esc(tt(TX.cov.loading))}</p>` : ''}
     ${!why && (c?.state === 'busy' || c?.state === 'unread') ? `<p class="f-warn" data-cov-state="${c.state}">${esc(tt(TX.cov[c.state]))}</p><p><button type="button" data-cov-reload>${esc(tt(TX.cov.reload))}</button></p>` : ''}
     ${!why && c?.rows ? tableHtml(c) : ''}`
-  });
+  }));
 }
 /** Redessine le seul bloc, sans toucher aux autres ni au défilement. */
 function redraw() {

@@ -5,6 +5,9 @@
 // aucun fichier elle-même et ne garde rien : tout ce que le lanceur et aerodb rendent est lu comme une entrée non fiable.
 import * as M from './model.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   TX
 } from './texts.js';
 import {
@@ -121,7 +124,7 @@ export function hydroRowHtml() {
     },
     open: !!S.hydro.phase,
     head: `<span class="d-sum"><b>${esc(tt(TX.hydro.name))}</b><span class="f-muted" data-hydro-meta>${esc(stateText(st))}</span></span>${pill}`,
-    body: `<p class="f-muted" data-hydro-sub>${esc(tt(TX.hydro.sub))}</p>
+    body: chap('hydro-import', `<p class="f-muted" data-hydro-sub>${esc(tt(TX.hydro.sub))}</p>
     <p class="f-muted" data-hydro-licence>${esc(tt(TX.hydro.licence))} <span data-hydro-source>${esc(tt(TX.hydro.source))}</span></p>
     <p data-hydro-how>${esc(tt(TX.hydro.how))}</p>
     <p><a class="f-btn" data-hydro-open href="${esc(BASULM_URL)}" target="_blank" rel="noopener noreferrer">${esc(tt(TX.hydro.open))}</a>
@@ -129,7 +132,7 @@ export function hydroRowHtml() {
       <button type="button" data-verb="hydro-choose"${gate.disabled ? ' disabled' : ''}>${esc(tt(TX.up.choose))}</button></p>
     ${gate.reason && !S.hydro.phase ? `<p class="f-muted" data-reason="${gate.reason}">${greyReasonHtml(gate.reason)}</p>` : ''}
     ${S.hydro.phase === 'running' ? `<div data-hydro-running><span>${esc(S.hydro.step || tt(TX.hydro.reading))}</span><div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : ''}
-    <p class="f-warn" data-hydro-remind>${esc(tt(TX.hydro.remind))}</p>`
+    <p class="f-warn" data-hydro-remind>${esc(tt(TX.hydro.remind))}</p>`) // l'état à 2 ; le fichier BASULM déposé à la main à 3
   });
 }
 /** Redessine la ligne seule ; l'état ouvert ou replié laissé à la main est gardé hors d'une marche. */

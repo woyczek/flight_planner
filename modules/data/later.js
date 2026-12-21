@@ -28,6 +28,13 @@ import {
   tt
 } from './state.js';
 import {
+  chap,
+  pageLevel
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
+  chapterShown
+} from './levels.js';
+import {
   gateOf,
   greyOnce
 } from './panels.js';
@@ -234,11 +241,14 @@ function registryHtml() {
   if (!S.d?.cat) return '';
   return fold('registry', tt(TX.regs.title), registryBody(), registryPill());
 }
+const LATER_CHAPTERS = ['fold-next', 'fold-changes', 'fold-unread', 'fold-registry'];
 /** Les blocs repliés, dans l'ordre : cycle suivant, quand ça change, vu par le poste pas encore lu, registre français des aéronefs. */
 export function laterHtml() {
   if (!S.cw?.lc) return '';
   if (S.cw.lc.reveal) S.cw.lc.open[S.cw.lc.reveal] = true; // l'adresse a demandé ce pli : il s'ouvre
-  return `<div class="d-later" data-later-blocks>${nextHtml()}${changeHtml()}${unreadHtml()}${registryHtml()}</div>`;
+  if (!LATER_CHAPTERS.some(id => chapterShown(pageLevel(), id)))
+    return ''; // aucun de ces quatre plis n'est de ce niveau : pas même leur conteneur
+  return `<div class="d-later" data-later-blocks>${chap('fold-next', nextHtml())}${chap('fold-changes', changeHtml())}${chap('fold-unread', unreadHtml())}${chap('fold-registry', registryHtml())}</div>`;
 }
 /** Redessine les trois blocs seuls (la lecture des routes NAT avance sans toucher le reste de l'écran). */
 export function renderLater() {

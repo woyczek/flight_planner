@@ -22,6 +22,9 @@ import {
   tt
 } from './state.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   journalWrite,
   load
 } from './screen.js';
@@ -305,7 +308,7 @@ function publishInner() {
 }
 /** Le panneau « Publier la base » (après « Construire », dans le groupe Base aéronautique). */
 export function publishHtml() {
-  return `<section class="f-card" data-publish>${publishInner()}</section>`;
+  return chap('publish', `<section class="f-card" data-publish>${publishInner()}</section>`);
 }
 /** Redessine le panneau seul ; le bouton qui avait le focus le garde (s'il est encore actif). */
 export function renderPublish() {

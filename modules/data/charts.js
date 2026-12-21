@@ -29,6 +29,9 @@ import {
   tt
 } from './state.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   follow,
   launch,
   settle
@@ -243,14 +246,16 @@ function reviewHtml(rv, chartsVerb) {
 
 /** La ligne « Cartes du poste », sous les États du panneau Procédures : le texte, puis le bouton aligné à gauche comme les trois boutons du panneau ; gris pendant
  *  une opération. `ask` : la première fois, la lecture de l'état est demandée (la ligne vient quand l'état est lu). */
-export function chartsLineHtml(ask = true) {
+export const chartsLineHtml = (ask = true) => chap('charts-line', chartsLineBlock(ask));
+
+function chartsLineBlock(ask) {
   if (!knows('base/charts')) return ''; // un lanceur qui ne dit pas l'état des cartes : pas de ligne
   if (ask && !C().asked) queueMicrotask(() => readCharts());
   const l = lineOf(C().state);
   if (!l) return '<div data-charts-line hidden></div>'; // la place de la ligne, remplie quand l'état est lu
   const [text, verb] = l,
   btn = verb && knows(`${M.CHARTS.set}/${M.CHARTS.verb}`) ? `<p class="d-verbs"><button type="button" data-verb="charts-read" data-charts-act="${verb}"${frozen() || busyNow() ? ' disabled' : ''}>${esc(tt(verb === 'resume' ? TX.chartsLine.resume : TX.chartsLine.go))}</button></p>` : '';
-  return `<div class="d-charts" data-charts-line${C().target ? ' data-target' : ''}><p data-charts-text>${esc(text)}</p>${crowdedHtml(C().crowded)}${btn}${reviewHtml(C().review, verb)}</div>`;
+  return `<div class="d-charts" data-charts-line${C().target ? ' data-target' : ''}><p data-charts-text>${esc(text)}</p>${crowdedHtml(C().crowded)}${btn}${chap('planches-author', reviewHtml(C().review, verb))}</div>`;
 }
 
 /** La ligne d'un point de la carte des États (zonemap.js showInfo) : « … · cartes pas encore lues » quand les cartes de ce terrain sont sur le disque et pas

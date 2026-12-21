@@ -40,6 +40,9 @@ import {
   VERBS_ROUTE
 } from './state.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   refreshStatus,
   seedStatus
 } from './status.js';
@@ -877,6 +880,9 @@ function opHtml(e) {
 }
 /** Le « Détail de la base » (SOG-0229, lot 4) : UN pli fermé, au pied de l'écran, qui range ce qui se lit sans rien faire — la couverture par pays, l'inventaire des données du poste, le journal ; chacun garde son propre pli et sa lecture à l'ouverture. */
 function baseDetailHtml() {
+  const parts = covTableHtml() + inventoryHtml() +
+    journalHtml(); // chacun est un chapitre (detail-coverage, detail-inventory, detail-journal) : '' au-dessus du niveau de la page
+  if (!parts) return ''; // aucun de ses trois chapitres n'est de ce niveau : pas même le pli
   return foldTag({
     cls: 'd-lc d-bdetail',
     attrs: {
@@ -886,12 +892,12 @@ function baseDetailHtml() {
     open: S.baseDetailOpen,
     head: `<span class="d-lct">${esc(tt(TX.bdet.title))}</span><i class="d-chev" aria-hidden="true"></i>`,
     body: `
-    <p class="f-muted">${esc(tt(TX.bdet.hint))}</p>${covTableHtml()}${inventoryHtml()}${journalHtml()}`
+    <p class="f-muted">${esc(tt(TX.bdet.hint))}</p>${parts}`
   });
 }
 /** Le journal, replié, au pied de l'écran : les opérations les plus récentes d'abord. */
 function journalHtml() {
-  return foldTag({
+  return chap('detail-journal', foldTag({
     cls: 'f-card d-journal',
     attrs: {
       'data-journal': true
@@ -901,7 +907,7 @@ function journalHtml() {
     title: tt(TX.journal),
     body: `
     ${S.journal.length ? `<ul class="d-ops">${[...S.journal].reverse().map(opHtml).join('')}</ul>` : `<p class="f-muted">${esc(tt(TX.journalEmpty))}</p>`}`
-  });
+  }));
 }
 /** Redessine le journal seul. */
 function renderJournal() {

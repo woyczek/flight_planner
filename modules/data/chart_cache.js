@@ -20,6 +20,9 @@ import {
   tt
 } from './state.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   readJob
 } from './countries.js';
 
@@ -98,7 +101,8 @@ function lineText(sp) {
 }
 
 /** La ligne : le chevron et le texte sont le bouton qui déplie le plafond ; « Vider… » à droite (rien à vider : pas de bouton). Pas de barre : un cache qui tourne est plein, une barre pleine se lirait « agissez ». */
-export function cacheLineHtml(ask = true) {
+export const cacheLineHtml = (ask = true) => chap('charts-cache', cacheLineBlock(ask)); // « Vider… » supprime des fichiers : niveau 3
+function cacheLineBlock(ask) {
   if (!S.ctx?.launcher || !knows('base/space')) return '';
   const k = K();
   if (ask && !k.asked) queueMicrotask(() => readCache());

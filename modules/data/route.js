@@ -3,6 +3,9 @@
 // présents et leur date. L'état de la ligne est celui des autres jeux (model_route.routeState). Ne calcule aucune route et ne lit aucun classeur : le travail du lanceur le fait.
 import * as M from './model.js';
 import {
+  chap
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
   TX
 } from './texts.js';
 import {
@@ -168,7 +171,7 @@ export function routeRowHtml() {
     pill = `<span class="f-badge"${kind(st.level)} data-pill>${esc(tt(TX.state[st.state]))}</span>`,
     open = !!S.route.phase || !!S.route.result || S.route.focus;
   return `<details class="f-card" data-set="route" data-status="used" data-state="${esc(st.state)}" data-cycle="${esc(st.cycleDate || '')}"${S.route.target ? ' data-target' : ''}${open ? ' open' : ''}>
-    <summary><span class="d-sum"><b>${esc(tt(TX.route.name))}</b><span class="f-muted" data-route-meta>${esc(metaText())}</span></span>${pill}</summary>${bodyHtml()}</details>`;
+    <summary><span class="d-sum"><b>${esc(tt(TX.route.name))}</b><span class="f-muted" data-route-meta>${esc(metaText())}</span></span>${pill}</summary>${chap('route-import', bodyHtml())}</details>`; // l'état à 2 ; l'import (un compte EUROCONTROL, des classeurs déposés à la main) à 3
 }
 /** L'adresse `#data?source=eurocontrol_rad` (le lien du pas Route de Carburant, Features SOG) : à demander avant le premier dessin, elle ouvre le groupe des procédures et la ligne, et la marque. Une seule fois par montage. */
 export function wantRoute() {

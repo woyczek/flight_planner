@@ -49,6 +49,13 @@ import {
   tt
 } from './state.js';
 import {
+  chap,
+  pageLevel
+} from './chapters.js'; // le niveau de chaque chapitre : meta.js (LEVELS), rien n'est dessiné au-dessus du niveau de la page
+import {
+  chapterShown
+} from './levels.js';
+import {
   attachMaps,
   zoneMapHtml
 } from './zonemap.js';
@@ -862,7 +869,7 @@ function verbsHtml(gate, panel, pk) {
     pickWhy = pk?.disabled && greyOnce(pk.reason, panel) ? `<p class="f-muted" data-pickup-reason>${greyReasonHtml(pk.reason, `panel:${panel}`)}</p>` :
     '', // le bouton est gris : sa raison est écrite à côté de lui
     rebuild = `<button type="button"${miss || base ? '' : ' class="primary"'} data-verb="build"${off('build')}>${esc(tt(base ? TX.upd.recompute : TX.build))}</button>`,
-    purge = `<button type="button" data-verb="purge"${off('purge')}>${esc(tt(TX.purge))}</button>`;
+    purge = chap('purge', `<button type="button" data-verb="purge"${off('purge')}>${esc(tt(TX.purge))}</button>`); // supprime : niveau 3
   if (!base) return `<p class="d-verbs">${dl}\n      ${pick}${rebuild}\n      ${purge}</p>`;
   // la base : « Mettre à jour » est dans la tête du panneau (stateHeadHtml), seule en vue et primaire (règle 13 : un seul primaire par écran) ; ici le reste sous « Plus », replié. Quand un cycle manuel manque, la prise du fichier, qui passe avant
   // tout, reste en vue et devient le primaire
@@ -1035,12 +1042,12 @@ function stateHeadHtml() {
   // la forme de la maquette validée (lot D2) : le titre du cycle et sa barre d'avancement, la légende en une ligne (la phrase d'état, ses nombres restent des boutons), puis le bouton avec, à côté, ce qu'il fait
   const what = [all.what ? `<p class="f-muted" data-update-plan>${esc(all.what)}</p>` : '', eadPlanHtml(sc.plan?.ead || []), notes.length ? `<p class="f-muted" data-update-notes>${esc(notes.join(' '))}</p>` : '', baseOnly].join('');
   // le chargement : la lecture de l'état tourne et rien n'est encore montré : la phrase seule, SANS bouton « Mettre à jour » (ni sa raison grise, ni la chaîne)
-  if (phase === 'loading') return `<div class="d-statehead" data-state-head data-state-phase="loading">${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${loadingBelow()}${opAreaHtml('base', 'head')}</div>`;
+  if (phase === 'loading') return chap('head', `<div class="d-statehead" data-state-head data-state-phase="loading">${cycleBarHtml()}<p class="d-cap" data-state-sentence>${tail}</p>${loadingBelow()}${opAreaHtml('base', 'head')}</div>`);
   // sans lanceur, rien ne peut être tenté d'ici : ni « Tout mettre à jour », ni sa raison grise (l'en-tête dit « Sans lanceur : lecture seulement »)
-  const verbs = S.ctx.launcher ? `<div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>` : '';
-  return `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="${pubLine?.n ? 'd-cap f-warn' : 'd-cap'}" data-state-sentence${pubLine ? ` data-state-late="${pubLine.n}"` : ''}>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
+  const verbs = S.ctx.launcher ? chap('head-update-local', `<div class="d-all" data-update-all><div class="d-go">${action}${what ? `<div class="d-what">${what}</div>` : ''}${why}</div>${chainBelowHtml()}</div>`) : '';
+  return chap('head', `<div class="d-statehead" data-state-head>${cycleBarHtml()}<p class="${pubLine?.n ? 'd-cap f-warn' : 'd-cap'}" data-state-sentence${pubLine ? ` data-state-late="${pubLine.n}"` : ''}>${tail}</p>${list}${stateNamesHtml(groups)}${statusLineHtml(groups)}
     ${verbs}
-    ${opAreaHtml('base', 'head')}</div>`;
+    ${opAreaHtml('base', 'head')}</div>`);
 }
 /** Le choix d'éléments d'un panneau : les zones de la couverture à cocher puis les sources sous licence personnelle qu'elles proposent (base), les États à cocher (procédures), le cycle en
  *  vigueur (points VFR), le champ des types OACI (appareils). */
@@ -1104,23 +1111,26 @@ function setInner(panel) {
       ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
       ${opAreaHtml('sheets')}`;
   }
-  const spec = M.SETS[panel],
+  const upd = panel === 'base' || chapterShown(pageLevel(),
+      'sets-update'
+    ), // les verbes, le choix et les raisons d'un jeu (procédures, points VFR, aéronefs) sont du niveau 3 ; sa ligne « Cartes du poste » et son état, du 2 ; la base a ses propres chapitres (la tête)
+    spec = M.SETS[panel],
     ui = PANEL_UI[panel],
     sel = selection(panel),
     gate = gateOf(panel, spec.free ? undefined : sel.ids.length),
-    why = greyOnce(gate.reason, panel) ? greyReasonHtml(gate.reason, `panel:${panel}`) : '',
+    why = upd && greyOnce(gate.reason, panel) ? greyReasonHtml(gate.reason, `panel:${panel}`) : '',
     pk = panel === M.PICKUP.set ? gateOf(panel, sel.ids.length, [M.PICKUP.verb]).verbs[M.PICKUP.verb] :
     null; // « Prendre le fichier téléchargé » : le verbe base/pickup, grisé pour sa propre raison
   return `<h2${panel === 'base' ? ' class="f-sr"' : ''}>${esc(tt(ui.title))}</h2>
-    ${panel === 'base' ? stateHeadHtml() : `<h3>${esc(tt(ui.items))}</h3>`}
-    ${panel === 'base' ? missingHtml() + countriesHtml() : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
+    ${panel === 'base' ? stateHeadHtml() : upd ? `<h3>${esc(tt(ui.items))}</h3>` : ''}
+    ${panel === 'base' ? missingHtml() + countriesHtml() : !upd ? '' : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
     ${panel === 'proc' ? chartsLineHtml() + cacheLineHtml() : ''}
     ${panel === 'base' ? vatsimLineHtml() : ''}
-    ${panel === 'vfr' ? fetchPassHtml() : ''}
-    ${verbsHtml(gate, panel, pk)}
-    ${why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
-    ${hintHtml(ui.hint)}
-    ${panel === 'base' ? '' : opAreaHtml(panel)}${panel === 'vfr' ? oldViewerHtml() : ''}`;
+    ${panel === 'vfr' && upd ? fetchPassHtml() : ''}
+    ${upd ? verbsHtml(gate, panel, pk) : ''}
+    ${upd && why ? `<p class="f-muted" data-reason="${gate.reason}">${why}</p>` : ''}
+    ${upd ? hintHtml(ui.hint) : ''}
+    ${panel === 'base' || !upd ? '' : opAreaHtml(panel)}${panel === 'vfr' && upd ? oldViewerHtml() : ''}`;
 }
 /** SOG-0951 (les mots de l'ergonome, 18 déc. 2026) : la dernière passe de téléchargement des VAC s'est arrêtée en route — « téléchargement arrêté : 7 sur 12 cartes » (par le geste du pilote) ou « interrompu » (sans lui) — et la ligne
  *  grise qui dit le geste pour reprendre : le bouton de téléchargement, sous son nom ; il saute les cartes déjà rangées. Jamais pendant un travail ; neutre, grise, sans mot qui dise qu'il manque des cartes. */
@@ -1168,10 +1178,11 @@ function personalInner(busy) {
 
 function personalCardHtml() {
   const inner = personalInner(frozen());
-  return `<section class="f-card" data-personal-card${inner ? '' : ' hidden'}>${inner}</section>`;
+  return chap('certify', `<section class="f-card" data-personal-card${inner ? '' : ' hidden'}>${inner}</section>`);
 }
 /** La coche d'usage personnel est-elle offerte (la carte de la coche a de quoi demander) ? */
-const tickOffered = () => M.personalSources(buildZones().ticked).length > 0;
+const tickOffered = () => chapterShown(pageLevel(), 'certify') && M.personalSources(buildZones().ticked).length >
+  0; // sans le chapitre « Je certifie » (niveau 3), il n'y a rien à certifier : la ligne « Certifier » n'est pas dite
 /** La carte « X-Plane (personnel, local) » (SOG-0521 (1)) : à part de la carte de la coche, car le dossier d'X-Plane se règle AVEC ou SANS elle (il donne `Output`, les journaux du pilote) ; cachée tant que le lanceur n'a pas répondu. */
 function xplaneCardInner() {
   return xplaneRowHtml(frozen(), tickOffered());
@@ -1179,7 +1190,7 @@ function xplaneCardInner() {
 
 function xplaneCardHtml() {
   const inner = xplaneCardInner();
-  return `<section class="f-card" data-xplane-card${inner ? '' : ' hidden'}>${inner}</section>`;
+  return chap('xplane-folder', `<section class="f-card" data-xplane-card${inner ? '' : ' hidden'}>${inner}</section>`);
 }
 /** « Ma couverture », au pied de la base : un pli (les paquets de pays) dans une carte à part, redessinée comme un panneau (data-mycov-box). */
 function myCovInner() {
@@ -1196,7 +1207,7 @@ function myCovInner() {
 }
 
 function myCovHtml() {
-  return `<section class="f-card" data-mycov-box>${myCovInner()}</section>`;
+  return chap('packs', `<section class="f-card" data-mycov-box>${myCovInner()}</section>`);
 }
 /** Le panneau d'un jeu (base comprise, repérée par `data-build`) ou celui des fiches publiées (`data-set-panel`). */
 function setPanelHtml(panel) {
@@ -1208,8 +1219,9 @@ export function panelsHtml(group) {
   if (group === 'base')
     return `<div class="d-page" data-page>${setPanelHtml('base') + publishHtml() + laterHtml() + personalCardHtml() + xplaneCardHtml() + myCovHtml()}</div>`; // la barre d'état, la carte, ce qui reste à faire et les groupes de pays (le panneau de la base), puis « Publier », les trois blocs repliés et « Ma couverture » : en large, la colonne de gauche d'une page à deux colonnes (la fiche d'un pays est à droite, collante)
   if (group === 'proc') return setPanelHtml('proc');
-  if (group === 'vfr') return setPanelHtml('vfr');
-  if (group === 'aircraft') return setPanelHtml('aircraft') + correctionsHtml() + setPanelHtml('sheets');
+  if (group === 'vfr') return chap('sets-update', setPanelHtml('vfr'));
+  if (group === 'aircraft') return chap('sets-update', setPanelHtml('aircraft')) + chap('aircraft-corrections', correctionsHtml()) + chap(
+    'aircraft-publish', setPanelHtml('sheets'));
   return '';
 }
 /** Redessine un panneau seul ; ce qui avait le focus (case, champ, bouton) le garde, avec sa sélection de texte. */

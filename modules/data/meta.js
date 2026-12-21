@@ -21,6 +21,7 @@ const LEVELS = Object.freeze({
     'sheet-state': 2,
     'sheet-update': 2,
     'sheet-pickup': 2, // « Prendre le fichier téléchargé » : le lecteur borné protège, pas le menu
+    'sheet-publish': 3, // « Publier ce pays » de la fiche : un envoi au dépôt
     'sheet-cover': 2, // « Ajouter / Retirer ce pays » : la couverture du poste
     publish: 3,
     'fold-next': 3,
@@ -28,22 +29,28 @@ const LEVELS = Object.freeze({
     'fold-unread': 3,
     'fold-registry': 3,
     certify: 3,
+    'route-import': 3, // la ligne Route : un compte EUROCONTROL et des classeurs déposés à la main (son état reste à 2)
+    'hydro-import': 3, // la ligne Hydravions : le fichier BASULM pris à la main (son état reste à 2)
+    'charts-cache': 3, // « Cache des cartes » : « Vider… » supprime des fichiers
     'sets-state': 2,
     'sets-update': 3,
     'charts-line': 2, // « Cartes du poste » et « Lire les cartes » : local, interruptible
     'aircraft-publish': 3,
+    'aircraft-corrections': 3, // le pli « Corrections » des types d'aéronefs : la base de la compagnie
     'detail-coverage': 3,
     'detail-inventory': 3,
     'detail-journal': 3,
     purge: 3,
-    'upload-xplane': 3,
+    'xplane-folder': 2, // la carte X-Plane : le réglage du dossier d'X-Plane et son `Output` (local, réversible) ; la lecture des données de navigation reste gardée par la coche (certify : 3)
+    'xplane-monitor': 2, // le bloc « Enregistreur de consommation » (FuelPhaseMonitor) de la même carte : copie UN fichier de la suite dans le dossier FlyWithLua du poste
     'planches-view': 2,
     'planches-ship': 3,
     'planches-author': 3
   })
 });
 /** Les chapitres qui publient, suppriment, déplacent ou engagent : jamais sous 3 (le cas K… le tient). */
-const SENSITIVE = Object.freeze(['head-update-send', 'publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge',
+const SENSITIVE = Object.freeze(['head-update-send', 'publish', 'sheet-publish', 'certify', 'aircraft-publish', 'detail-inventory',
+  'purge',
   'planches-ship', 'planches-author'
 ]);
 export const meta = {
@@ -96,7 +103,7 @@ export const meta = {
       ]
     }
   },
-  files: ['meta.js', 'levels.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js',
+  files: ['meta.js', 'levels.js', 'chapters.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js',
     'model_chain.js',
     'model_map.js',
     'model_publish.js',
