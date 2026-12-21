@@ -9,6 +9,10 @@ export const TX = {
     'Kein geplanter Flug: im Kraftstoff vorbereiten.', 'Ningún vuelo previsto: prepárelo en Combustible.'
   ],
   toFuel: ['Ouvrir Carburant', 'Open Fuel', 'Kraftstoff öffnen', 'Abrir Combustible'],
+  // sous le bloc de la base absente (aerodb.baseAbsent), sa conséquence sur la Carte
+  routeOnly: ['La carte ne montre que la route.', 'The map shows the route only.', 'Die Karte zeigt nur die Route.',
+    'El mapa solo muestra la ruta.'
+  ],
   // trois états de la base, jamais confondus : en cours de chargement, accès aux données non réglé sur cet appareil (elle n'est
   // pas accessible d’ici), aucune base (le bloc commun d’AeroDB, baseAbsent : screen.js)
   reading: ['Lecture de {n} zone(s)…', 'Reading {n} zone(s)…', '{n} Zone(n) werden gelesen…', 'Leyendo {n} zona(s)…'],

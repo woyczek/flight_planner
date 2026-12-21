@@ -22736,4 +22736,9 @@ def k2248(c):
     c.ok('Base aéronautique pas encore construite sur ce poste.' in got['text'] and 'Construire une base' in got['text'], got, 'the sentence and the gesture of the absent base')
     c.eq(got['href'], '?app=maintenance#data?base=build', 'the gesture opens Données to build the base', what='href')
     c.ok('non publiée' not in got['text'], got, 'never the twin line « Base aéronautique non publiée »')
+    # its consequence on the Map stays, the Map's own line under the block, with no prefix and no button (the ergonomist, 21 Dec 2026:
+    # a removed piece of information goes elsewhere)
+    after = c.js("""() => { const b = document.querySelector('[data-module=maps] .mp-notes [data-nobase]'), n = b?.nextElementSibling;
+      return n ? { text: n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), controls: n.querySelectorAll('a, button, [data-go]').length } : null }""")
+    c.eq(after, {'text': 'La carte ne montre que la route.', 'controls': 0}, 'under the block, the Map says its consequence, alone', what='line under the block')
     c.check_errors()

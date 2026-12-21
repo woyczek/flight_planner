@@ -4398,3 +4398,9 @@ une base » with a launcher here, none elsewhere), said once per mount by a noti
 route » would have stayed as a second line of the block only if base_absent.js allowed it without a variant per screen; it does
 not, so it goes. The causes of here come first and keep their lines: access not set (`noaccess`) and offline. The row `noBase` of
 texts.js is gone; A15 (frame.py) read it and now reads AeroDB's sentence. Cases K2248 (red before: the twin line), D5b, A15.
+
+## Under the block of the absent base, the Map says its consequence (21 Dec 2026)
+
+The ergonomist, at the pose of the common block (2b54acb36e), by the rule « a removed piece of information goes elsewhere »: « La
+carte ne montre que la route. » stays, as the Map's own line under the block, without the prefix « Base aéronautique non publiée »
+and without a button. The block says the state and the gesture; the Map says what it means here (texts.js `routeOnly`). K2248.

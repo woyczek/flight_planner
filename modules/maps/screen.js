@@ -394,6 +394,8 @@ export async function status() {
         if (ab) {
           warn.push(`<div class="f-card" data-nobase><p>${esc(tt(ab.text))}</p>${ab.action ? `<p><a class="f-btn primary" href="${esc(tt(ab.action.href))}"${ab.action.newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(tt(ab.action.label))}</a></p>` : ''}</div>`);
           noteOnce('noBase', tt(ab.text));
+          // sa conséquence ici, ligne propre de la Carte sous le bloc (l'ergonome, 21 déc. 2026 : info retirée, remise ailleurs)
+          warn.push(`<p class="f-muted" data-routeonly>${esc(tt(TX.routeOnly))}</p>`);
         }
       }
     } else if (S.data?.empty && navigator.onLine === false) {
