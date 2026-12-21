@@ -35852,7 +35852,7 @@ def k2293(c):
       const bare = mk({}, mkRaw(rows)), held = mk(files, mkRaw(rows)), none = mk({}, false);
       const pick = p => p && { lat: p.lat, lon: p.lon, name: p.name, kind: p.kind, listed: p.listed === true };
       return { c: pick(await bare.coords('lfxc')), heli: pick(await bare.coords('LFXH')), look: (await bare.lookup('LFXC')).state, lookPlace: pick((await bare.lookup('LFXC')).place), unknown: await bare.coords('LFXD'), lookUnknown: (await bare.lookup('LFXD')).state,
-        base: pick(await held.coords('LFPG')), baseOnly: pick(await held.coords('LFXC')), near: await bare.coords('LFXC', { near: [48, -1.5] }), noList: await none.coords('LFXC'), noListLook: (await none.lookup('LFXC')).state, bad: await bare.coords(''),
+        base: pick(await held.coords('LFPG')), baseOnly: pick(await held.coords('LFXC')), near: pick(await bare.coords('LFXC', { near: [48, -1.5] })), noList: await none.coords('LFXC'), noListLook: (await none.lookup('LFXC')).state, bad: await bare.coords(''),
         // the route reader of Fuel (frame/lib/route_model.js) asks coords(id, { near }) for every point: the capture « Points inconnus : LFRN, ENGM »
         route: await (async () => { const M = await import('/frame/lib/route_model.js'); const m = await M.routeModel('LFXC LFXH', { dep: 'LFXC', arr: 'LFXH', base: bare }); return { n: (m.points || []).length, unresolved: m.unresolved || [] }; })() };
     }""")
