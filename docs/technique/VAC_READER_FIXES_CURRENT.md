@@ -1,19 +1,41 @@
 # VAC/VACH reader fixes and original reference panel
 
-## Scope and proof
+## Current correction: source cotes, automatic 47 / reviewed 0.3.7
 
-Q-0410 adds closed aircraftBasis trace/heading/none from the reader through
-the PDF child, retained-file validator and page, retaining old shapes and types.
-Q-0411 keeps an unreconciled altitude/height pair as positioned raw evidence,
-without two read cotes or any base/ground repair. Automatic epochs 45/46 and
-reviewed versions 0.3.5/0.3.6 are separate fixes; source circuit_rows is unchanged.
-Both automatic epochs remain readable for review, not validated.
+The LFRS original, physical PDF page 2 (ATT 01), now yields **1100 (1000)** on
+its fixed-wing trace and **800 (700)** on its helicopter trace. Spot elevations
+95/79 do not form cotes. Repeated overprinted digits no longer create 80000 or
+7700. No ULM category is supplied for LFRS. ULM belongs to other source drawings
+and now survives the compact transport alongside every other supported category.
 
-Twenty-six retained original PDFs are replayed before/after. All source hashes,
-source pages, point geometry, reconstruction/trace counts, legacy hand rows and
-aircraftTypes/aircraftScope are identical. New provenance and doubtful pair
-metadata are the intended changes. The twelve mandatory aerodromes follow.
-Calibrated is a source-position count, not operational validation/completeness.
+Native local text frames qualify horizontal/stacked pairs. Only a uniquely
+nearer path owns a read cote; competing paths retain positioned doubt. The
+separate explicit categories of two circuits prevent their later joining, and
+contradictory trace-established VAC/VACH categories prevent recall suppression.
+Curved entry-hand signs remain metadata, never drawable circuit geometry.
+
+**26/26 retained original PDFs replay successfully.** Every source hash, physical
+page count, native/simplified trace point, calibrated feature vertex, calibrated
+placement, hand row, per-trace/per-entry category and geometry count is preserved.
+Seventeen cote-observation changes remove false combinations or qualify ownership;
+LFMI's shared 1500 (1400) remains positioned but unassigned on two competing paths.
+Thirty-eight mask-evidence changes reflect corrected native words/indices; their
+reconstructed endpoints, gap and angle remain identical. Graticule evidence word
+indices can shift after duplicate removal; their positions/calibration do not.
+No unknown source unit, category, datum or AIRAC cycle is filled from the base.
+
+Checks: **626 VAC Python unit methods**, **450 procedure unit methods**, **44
+category transport + 21 provenance Node assertions**, standalone Acorn AST equality,
+no noreg/browser. New fixtures are wholly invented, with exact limits and one-over,
+orientation/spot-elevation competition, overprints, ambiguity and two-category
+source circuits. Full private originals/replays and the reproducible comparison
+remain under data/local/reader-session/vac-cote-association/. Nothing is installed.
+
+## Mandatory reference panel
+
+All twelve rows below replayed successfully; geometry, hands and categories are
+unchanged by this correction. These are retained source indications, not a claim
+that every circuit is complete or operationally validated. Existing gaps follow.
 
 | AD | Physical pages read | Drawn traces / calibrated | Source hands read |
 | --- | ---: | ---: | --- |
@@ -50,7 +72,7 @@ original did not establish them; the reader never borrows the workstation clock.
 - Q-0410: provenance fix supplied; heading-only evidence is distinguishable
   without changing aircraftTypes or colours. Legacy records without provenance
   are served with basis none, not guessed from aircraftScope.
-- Q-0411: order fix supplied in both automatic channels. A reversed numeric
+- Q-0411: numerical order guard plus the current native typography/ownership correction supplied in both automatic channels. A reversed numeric
   pair is unqualified, not declared impossible globally: below-sea-level sites
   exist. Raw source text/location remains, and no number is swapped/clamped.
 

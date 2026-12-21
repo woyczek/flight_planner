@@ -366,3 +366,4 @@ documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0411 : pair
 documentation | tools/aip/readers/annex_package.py | changed | Déclaration candidate Sri Lanka, titres numérotés et noms espacés partagés ; limites, sources et non-lectures explicites | lecteurs eAIP
 
 documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées | eAIP
+documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire | eAIP

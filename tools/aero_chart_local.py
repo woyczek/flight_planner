@@ -964,7 +964,7 @@ MAX_TRACK_FILE = 2 * 1024 * 1024       # pdf_vac_child.PDF_TRACK_CHARS and the s
 
 META_PHASES = ('departure', 'arrival', 'mixed', 'unknown')
 META_HANDS = ('MD', 'MG')
-META_TYPES = ('all', 'glider', 'helicopter', 'powered-aircraft')
+META_TYPES = ('all', 'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight')
 META_SCOPES = ('default-all', 'explicit')
 META_BASES = ('trace', 'heading', 'none')
 META_KEYS = ('runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'aircraftBasis', 'closed', 'altitudeFt', 'heightFt')      # what the child keeps of what the reader read about a track (pdf_vac_child.meta_of)
@@ -985,7 +985,7 @@ def check_meta(m):
     rows = m['runways']
     return (isinstance(rows, list) and len(rows) <= MAX_META_RUNWAYS and all(isinstance(r, str) and META_RUNWAY.fullmatch(r) for r in rows) and rows == sorted(set(rows))
             and m.get('aircraftBasis','none') in META_BASES
-            and _closed_list(m['hands'], META_HANDS, 2) and m['phase'] in META_PHASES and _closed_list(m['aircraftTypes'], META_TYPES, 4) and m['aircraftScope'] in META_SCOPES
+            and _closed_list(m['hands'], META_HANDS, 2) and m['phase'] in META_PHASES and _closed_list(m['aircraftTypes'], META_TYPES, len(META_TYPES)) and m['aircraftScope'] in META_SCOPES
             and (m['closed'] is None or type(m['closed']) is bool)
             and all(m[k] is None or (type(m[k]) is int and 0 <= m[k] <= META_FEET) for k in ('altitudeFt', 'heightFt')))
 

@@ -1,5 +1,19 @@
 # eAIP reader roadmap and session handoff
 
+## Current correction: source cotes and per-circuit categories
+
+France VAC remains **2/4**, with no new completeness or absence certificate.
+Native typographic pairing now separates LFRS fixed-wing 1100 (1000) from
+helicopter 800 (700); spot elevations do not become cotes. LFRS has no ULM
+category introduced by this correction. ULM and all other source categories
+survive compact transport for the terrains where they are actually read.
+Uncertain shared-cote ownership stays unknown; every source trace remains.
+[Mandatory reference AD results and remaining gaps](VAC_READER_FIXES_CURRENT.md).
+Automatic epoch 47/reviewed 0.3.7, no active installation, noreg or browser.
+LFSB stays technical debt. After this correction, resume low-cost AWY reuse,
+then SID/STAR/APP; the existing country candidates are unchanged.
+
+
 ## Latest extension: Sri Lanka AWY, after the VAC fixes
 
 Sri Lanka AWY/points moves to **1-I (author reading; integration pending)**:

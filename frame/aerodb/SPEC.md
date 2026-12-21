@@ -5012,3 +5012,19 @@ the association. Explicit units, bounds and pair_values still apply. Every
 source path and its own category survives independently, including unresolved
 category evidence. Curved hand-entry signs remain metadata, not drawn circuits.
 The owning automatic and reviewed versions rise on changes to these rules.
+
+
+#### Complete VAC trace category transport
+
+Compact PDF metadata, retained-file validation and the candidate-page protocol
+share the reader's closed aircraftTypes vocabulary: all, glider, helicopter,
+jet, powered-aircraft, towing, turboprop, ultralight. Sorted unique lists have
+at most eight values; unsupported values remain refused by the validators.
+Nothing maps ultralight/towing to all or powered-aircraft. Existing category
+basis/scope and exact legacy metadata shapes retain their meaning. Joining
+source fragments must not combine different explicit category sets, nor
+contradictory read cotes, hands, runways or phases. Distinct circuits keep their
+own source observations and category; this transports evidence, not permission.
+A coincident VAC/VACH pair with contradictory trace-established categories is
+not a recall to discard; unqualified heading-only evidence is not promoted.
+No aerodrome name, VACH heading or test expectation supplies a missing category.

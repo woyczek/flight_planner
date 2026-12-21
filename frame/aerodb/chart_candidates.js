@@ -23,8 +23,8 @@
       'aircraftBasis'))) && Array.isArray(m.runways) && m.runways.length <= 8 && m.runways.every((r, i) => typeof r ===
       'string' && META_RUNWAY.test(r) && (i === 0 || m.runways[i - 1] < r)) &&
     sorted(m.hands, ['MD', 'MG'], 2) && ['departure', 'arrival', 'mixed', 'unknown'].includes(m.phase) && sorted(m.aircraftTypes, ['all',
-      'glider', 'helicopter', 'powered-aircraft'
-    ], 4) && ['default-all', 'explicit'].includes(m.aircraftScope) && (m.closed === null || typeof m.closed === 'boolean') && feet(m
+      'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight'
+    ], 8) && ['default-all', 'explicit'].includes(m.aircraftScope) && (m.closed === null || typeof m.closed === 'boolean') && feet(m
       .altitudeFt) && feet(m.heightFt),
     /** Ce que la Carte reçoit d'un tracé trouvé : la main SEULEMENT quand le lecteur en donne exactement UNE (jamais un choix entre deux), la phase `unknown` telle quelle, la famille `all` telle que lue (la Carte en décide). */
     served = m => ({
@@ -185,7 +185,9 @@
   };
 
   // Deux cotes lues et différentes : un autre tour sur le même dessin. Une cote d'un seul côté ne contredit rien (et rien n'en est reporté).
-  const contradict = (t, v) => ['altitudeFt', 'heightFt'].some(k => Number.isInteger(v[k]) && Number.isInteger(t[k]) && v[k] !== t[k]);
+  const contradict = (t, v) => t.aircraftBasis === 'trace' && v.aircraftBasis === 'trace' &&
+    !sameSet(t.aircraftTypes, v.aircraftTypes) || ['altitudeFt', 'heightFt'].some(k => Number.isInteger(v[k]) && Number.isInteger(t[k]) &&
+      v[k] !== t[k]);
 
   function recall(traces, origin) {
     const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1).filter(i => i >= 0),
@@ -331,6 +333,7 @@
 
   // Ce que le lecteur a lu de deux morceaux se contredit-il ? (une valeur absente d'un côté ne contredit rien)
   const conflict = (a, b) => !!a && !!b && (
+    a.aircraftScope === 'explicit' && b.aircraftScope === 'explicit' && !sameSet(a.aircraftTypes, b.aircraftTypes) ||
     a.hands.length > 0 && b.hands.length > 0 && !sameSet(a.hands, b.hands) ||
     a.runways.length > 0 && b.runways.length > 0 && !a.runways.some(r => b.runways.includes(r)) ||
     a.phase !== 'unknown' && b.phase !== 'unknown' && a.phase !== b.phase ||
