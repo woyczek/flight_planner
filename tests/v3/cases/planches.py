@@ -161,7 +161,7 @@ def _stub(cfg):
       return { state, traces: state === 'ok' ? structuredClone(list) : [] } };
     // the verdict on the found tracks of a page (SOG-0960): the card then says `tracks`, apart from its calibration; `tracksRefuse` makes the write refuse with that reason
     A.chartTracks = async v => { (cfg.trackWrites = cfg.trackWrites || []).push(structuredClone(v)); if (cfg.tracksRefuse) return { state: 'refused', reason: cfg.tracksRefuse };
-      const i = cfg.cards.findIndex(x => key(x) === key(v)); if (i < 0) return { state: 'ok', card: null }; cfg.cards[i].tracks = v.verdict; return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
+      const i = cfg.cards.findIndex(x => key(x) === key(v)); if (i < 0) return { state: 'ok', card: null }; cfg.cards[i].tracks = v.verdict; delete cfg.cards[i].tracksWas; delete cfg.cards[i].tracksWhy; return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
     A.chartTracksWithdraw = async v => { (cfg.trackWrites = cfg.trackWrites || []).push({ ...structuredClone(v), withdraw: true }); if (cfg.tracksRefuse) return { state: 'refused', reason: cfg.tracksRefuse };
       const i = cfg.cards.findIndex(x => key(x) === key(v)); if (i < 0) return { state: 'ok', card: null }; delete cfg.cards[i].tracks; return { state: 'ok', card: structuredClone(cfg.cards[i]) } };
     A.chartVerdictUndo = async token => { cfg.undos.push(token);
@@ -4015,7 +4015,7 @@ def k2066(c):
     c.ok(not wrong, '\n'.join(log), '; '.join(wrong) or 'never « lecture échouée », « raison inconnue » or « Lancez »')
 
 
-def _real_tracks_world(td, extra=0):
+def _real_tracks_world(td, extra=0, verdicts=False):
     """The world of the cases against the REAL launcher (invented): one calibrated VAC page of LFXA, a one-page PDF, the geometry the reader keeps, and the tracks it found on that page (the
     reader of this workstation); returns (the data folder helper, the sha256 of the PDF). `td`: the folder that holds `data`; `extra`: more invented pages of the same VAC kind, each with a FAT file of tracks (the cold start of a big workstation)."""
     import hashlib
@@ -4054,6 +4054,13 @@ def _real_tracks_world(td, extra=0):
     fat = lambda k: [['LFXA:VAC:auto-p1-C%d' % c, [[[float(j) / 2, float((j * 7 + k) % 590)] for j in range(800)]], dict(_MAPS16_NONE)] for c in range(6)]
     for k, s in enumerate(more):
         L.write_tracks(d.root, s, [{'page': 1, 'size': [420.0, 595.0]}], {1: fat(k)})
+    if verdicts:      # `verdicts`: as many words as pages, the owner's file in schema 2, each with the print of its page (good, bad, good, bad…): the cold start of a pilot who judged them all
+        import charts_tracks as T
+        shas = [sha] + more
+        rows = [{'sha256': s, 'page': 1, 'icao': 'LFXA', 'verdict': 'good' if i % 2 == 0 else 'bad', 'at': '2026-12-21T09:00:00Z', 'print': T.prints(d.root, s)[1]} for i, s in enumerate(shas)]
+        T._PRINTS.clear()      # the memory of THIS process is not the launcher's: the launcher starts cold
+        with open(d.path(*A.FOLDER, T.NAME), 'wb') as f:
+            f.write(json.dumps({'schema': T.OWN_SCHEMA, 'tracks': sorted(rows, key=lambda r: (r['sha256'], r['page']))}, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8'))
     airfields = [{'icao': 'LFXA', 'name': 'Les Aubes-sur-Mer', 'lat': 44.5, 'lon': 1.5, 'elev': 100}]
     for path, value, policy in aero_docs(extra={'aerodromes': airfields}):
         if policy == 'reference':
@@ -4746,12 +4753,92 @@ def k2380(c):
     c.check_errors()
 
 
+@case('K2256', 'Cartes: a verdict of the tracks that no longer applies (`tracksWas` + `tracksWhy`: the tracks changed, or a word from before the print) is SAID on the page in the words of the ergonomist, its two gestures are '
+      'offered as for a page to judge, the page counts under « À juger » and not under « Bons » / « Faux », the gesture sends the `tracksPrint` of the card shown, and the `changed` refusal says the existing sentence and reads the list again',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026: « un verdict ne vaut que pour les tracés qu\'il a jugés »; AeroDB card fields tracksPrint / tracksWas / tracksWhy')
+def k2256(c):
+    if c.width < 1000 and c.lang != 'fr':
+        return
+    NB = '\u202f'
+    PRINT = '0123456789abcdef'
+    changed = {'fr': f'Les tracés ont changé depuis votre verdict (tracés bons){NB}: jugez de nouveau.', 'en': 'The tracks have changed since your verdict (tracks good): judge again.',
+               'de': 'Die Verläufe haben sich seit Ihrem Urteil geändert (Verläufe gut): Urteilen Sie erneut.', 'es': 'Los trazados han cambiado desde su veredicto (trazados correctos): juzgue de nuevo.'}[c.lang]
+    old = {'fr': f'Verdict ancien (tracés faux){NB}: jugez de nouveau.', 'en': 'Old verdict (tracks wrong): judge again.',
+           'de': 'Altes Urteil (Verläufe falsch): Urteilen Sie erneut.', 'es': 'Veredicto antiguo (trazados erróneos): juzgue de nuevo.'}[c.lang]
+    gone = {'fr': 'La carte a changé depuis sa lecture', 'en': 'The chart has changed since it was read', 'de': 'Die Karte hat sich seit dem Lesen geändert',
+            'es': 'La carta ha cambiado desde que se leyó'}[c.lang]
+    cs = cards()
+    for one in cs:
+        if one['sha256'] in (SHA['vac'], SHA['vacb'], SHA['old']):
+            one['tracksFound'] = True
+            one['tracksPrint'] = PRINT
+    next(x for x in cs if x['sha256'] == SHA['vac']).update(tracksWas='good', tracksWhy='changed')
+    next(x for x in cs if x['sha256'] == SHA['vacb']).update(tracksWas='bad', tracksWhy='old')
+    next(x for x in cs if x['sha256'] == SHA['old']).update(tracks='good')
+    x, y = (BOX[0] + BOX[2]) / 2, (BOX[1] + BOX[3]) / 2
+    found = [{'id': 'cand-1', 'state': 'unreviewed', 'kind': 'other', 'segments': [[[x - 120, y - 60], [x, y], [x + 120, y - 60]]], 'arrows': []}]
+    _open(c, cards=cs, candidates=found)
+    block = '[data-planches] [data-tracks-block]'
+    counts = lambda: c.js("[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')].map(b => b.querySelector('small').textContent.trim())")
+    c.eq(counts(), ['2', '1', '0'], 'the two pages whose word does not apply are « À juger »; « Bons » counts the one verdict that applies; « Faux » none', what='counts')
+
+    def pick(one, ad):
+        if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+        c.tap(f'[data-planches] [data-key="{SHA[one]}:1:{ad}"]')
+        _plate_shown(c)
+        c.js(_PAINTER)
+        c.until(f"!!document.querySelector('{block} [data-gesture=tracksGood]')", timeout=25000, what='the block of the tracks')
+    gestures = lambda: c.js(f"[...document.querySelectorAll('{block} [data-gesture]')].map(b => [b.dataset.gesture, b.disabled])")
+    line = lambda: c.js(f"(document.querySelector('{block} [data-tracks-stale]') || {{ textContent: '' }}).textContent.trim()")
+    pick('vac', 'LFXA')
+    c.eq(line(), changed, 'the tracks changed since the verdict: the page says it, with what the verdict said', what='changed')
+    c.eq(gestures(), [['tracksGood', False], ['tracksBad', False]], 'the two gestures of a page to judge, on; no « Retirer » (nothing applies)', what='gestures')
+    c.eq(c.js(f"document.querySelector('{block} [data-tracks-state]')"), None, 'no state « Tracés bons » is claimed', what='no state')
+    _shot(c, 'K2256_ont_change')
+    c.tap(f'{block} [data-gesture=tracksBad]')
+    c.until(f"!!document.querySelector('{block} [data-tracks-state=bad]')", what='the new verdict is written and shown')
+    c.eq(c.js('window.__pl.trackWrites'), [{'sha256': SHA['vac'], 'page': 1, 'icao': 'LFXA', 'verdict': 'bad', 'print': PRINT}], 'the gesture sends the print of the tracks the page showed')
+    c.eq((line(), counts()), ('', ['1', '1', '1']), 'judged on today\'s tracks: the sentence is gone, the page passes under « Faux »', what='judged')
+    # a word from before the print
+    pick('vacb', 'LFXB')
+    c.eq(line(), old, 'a verdict from before the print: « Verdict ancien », what it said', what='old')
+    _shot(c, 'K2256_verdict_ancien')
+    # the tracks changed between the screen and the click: the launcher refuses `changed`; the sentence of the chart that changed, once, and the list is read again
+    asked = c.js('window.__pl.queueAsked.length')
+    c.js("() => { window.__pl.tracksRefuse = 'changed' }")
+    c.tap(f'{block} [data-gesture=tracksGood]')
+    c.until(f"document.body.textContent.includes({gone!r})", what='the refusal is said')
+    c.settle()
+    c.eq(c.js('document.body.textContent').count(gone), 1, 'said once, in the existing words')
+    c.eq(c.js('window.__pl.queueAsked.length') > asked, True, 'the list is read again', what='reload')
+    c.eq(c.js('window.__pl.trackWrites.at(-1)'), {'sha256': SHA['vacb'], 'page': 1, 'icao': 'LFXB', 'verdict': 'good', 'print': PRINT}, 'the refused gesture carried the print too')
+    # a page that keeps no tracks any more (`changed`, no `tracksFound`, no print): nothing to judge, the word is said and no gesture is offered
+    gone_cs = cards()
+    next(x for x in gone_cs if x['sha256'] == SHA['vac']).update(tracksWas='good', tracksWhy='changed')
+    _open(c, cards=gone_cs, candidates=[])
+    c.eq(counts(), ['0', '0', '0'], 'a page without tracks is not « À juger »', what='no count')
+    if c.width <= 760 and c.shown('[data-planches] [data-back]'):
+        c.tap('[data-planches] [data-back]')
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:1:LFXA"]')
+    c.until(f"!!document.querySelector('{block} [data-tracks-stale]')", what='the word is said without a block of gestures')
+    c.eq((line(), gestures()), (changed, []), 'the sentence alone: nothing to judge, no gesture of the tracks', what='no tracks')
+    _shot(c, 'K2256_plus_de_tracés')
+    c.check_errors()
+
+
 @case('K2255', 'Cartes: against the REAL launcher, the COLD start of a big workstation (the launcher has just started, 360 invented VACs each with a fat file of tracks, the memory empty) — the list and the chips of the '
       'calibration come at once, the three chips of the tracks wait (off, no count) while the launcher reads by turns, and when all is read the three counts are right: ALL the pages count, the 305th and the 360th too; '
       'the times to the list and to the three counts are measured',
       'K', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
       rule='the ergonomist, 21 Dec 2026: the tour of the calibration never waits for the tracks; no bound that cuts without a word; red before on the code that read 300 files and stopped')
 def k2255(c):
+    _cold_start(c, False)
+
+
+def _cold_start(c, verdicts):
+    """The cold start against the real launcher (K2255, K2257): `verdicts` = a word of the tracks for every page, in schema 2."""
     if c.width < 1000 or c.lang != 'fr':
         return
     import tempfile
@@ -4759,7 +4846,7 @@ def k2255(c):
     from pathlib import Path
     total = 361
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-        d, sha = _real_tracks_world(td, extra=total - 1)
+        d, sha = _real_tracks_world(td, extra=total - 1, verdicts=verdicts)
         proc, port = _trial_launcher(Path(d.root))
         try:
             c.base = f'http://127.0.0.1:{port}'
@@ -4768,18 +4855,26 @@ def k2255(c):
             tch = "[...document.querySelectorAll('[data-planches] [data-tchips] [data-chip]')]"
             _seen(c, "!!document.querySelector('[data-planches] [data-groups] [data-key]')", timeout=60000, what='the list served by the real launcher is drawn')
             listed = time.monotonic() - t0
-            print(f'K2255 the list is drawn after {listed:.2f} s')
+            print(f'{"K2257" if verdicts else "K2255"} the list is drawn after {listed:.2f} s')
             seen = c.js(f"({{ off: {tch}.map(b => b.disabled), counts: {tch}.map(b => b.querySelector('small') !== null), line: (document.querySelector('[data-planches] [data-tpending]') || {{}}).textContent || '' }})")
             _seen(c, f"{tch}.length === 3 && {tch}.every(b => !b.disabled) && document.querySelector('[data-planches] [data-tpending]').textContent === ''", timeout=180000, what='all the tracks are read: the chips are on')
             counted = time.monotonic() - t0
             c.eq(seen['line'].startswith('Lecture des tracés'), True, f'at the cold start the list comes first and the line says the tracks are being read (the launcher had not read them all in its first answer): {seen}', what='cold')
             c.eq((seen['off'], seen['counts']), ([True, True, True], [False, False, False]), 'while it reads, the three chips are off and carry no count', what='waiting')
-            c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), [str(total), '0', '0'], 'every page of VAC counts under « À juger » (none is left out past 300 files)', what='all')
+            c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), [str(total), '0', '0'] if not verdicts else ['0', str(-(-total // 2)), str(total // 2)], 'every page of VAC counts, under « À juger » or under its word (none is left out past 300 files)', what='all')
             c.ok(listed < 8, f'cold start, {total} VACs: list after {listed:.1f} s, the three counts after {counted:.1f} s', 'the list of the calibration comes without waiting for the tracks')
-            print(f'K2255 cold start, {total} VACs: list after {listed:.1f} s, the three counts after {counted:.1f} s')
+            print(f'{"K2257" if verdicts else "K2255"} cold start, {total} VACs: list after {listed:.1f} s, the three counts after {counted:.1f} s')
         finally:
             proc.terminate()
             try:
                 proc.wait(10)
             except Exception:      # noqa: BLE001
                 proc.kill()
+
+
+@case('K2257', 'Cartes: the same COLD start against the REAL launcher (361 invented VACs with fat files) when the pilot has judged ALL the pages (one word of the tracks per page, schema 2, each with the print of its page): '
+      'the list comes at once, the chips of the tracks wait, and at the end every word applies — « Bons » and « Faux » count them, « À juger » is empty; the times are measured',
+      'K', tags=('data', 'planches'), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 21 Dec 2026, condition (c) of the verdict print: the cold measure with as many words as pages')
+def k2257(c):
+    _cold_start(c, True)

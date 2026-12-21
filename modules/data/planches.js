@@ -389,7 +389,7 @@ function drawSide() {
       notes: [why && !(noBox && canWrite()) ? greyLine('why', why) : '', noPlace && !noBox && c.cause !== 'no-position' ? greyLine(
         'noplace', t(TXP.noPosition)) : '']
     }),
-    judging = `<div data-tracks-block>${tracksBlock(c, tr)}</div>`; // dans le tour des tracés, le bloc des tracés passe AVANT celui du calage : pas de défilement à chaque page
+    judging = `<div data-tracks-block>${tracksBlock(c, tr) || (c.tracksFound === true ? '' : staleLine(c))}</div>`; // dans le tour des tracés, le bloc des tracés passe AVANT celui du calage : pas de défilement à chaque page
   put(side,
     `<div class="pl-fact${V.reread.dimmed(c) ? ' pl-dim' : ''}" data-tone="${fact.tone}"><strong>${withGo(fact.text)}</strong>${fact.sub.map(s => `<span>${withGo(s)}</span>`).join('')}</div>
 ${M.isTrackChip(V.chip) ? judging + calage : calage + judging}${legendHtml(legend)}${tracesBlock(tr)}${aidsNote(shown?.ok && shown.onMap ? V.aids : null)}`
@@ -472,11 +472,21 @@ function tracksBlock(c, tr) {
       off,
       why
     }));
-  return `<div class="pl-fact" data-tone="info" data-tracks><strong>${esc(t(TXP.tracksTitle))}</strong>${judged ? `<span data-tracks-state="${judged}">${esc(t(judged === 'good' ? TXP.tracksGood : TXP.tracksBad))}</span>` : ''}</div>${verdictBlock({
+  return `<div class="pl-fact" data-tone="info" data-tracks><strong>${esc(t(TXP.tracksTitle))}</strong>${judged ? `<span data-tracks-state="${judged}">${esc(t(judged === 'good' ? TXP.tracksGood : TXP.tracksBad))}</span>` : ''}</div>${judged ? '' : staleLine(c)}${verdictBlock({
     aria: TXP.tracksTitle,
     buttons,
     notes: [!judged ? greyLine('tracks-why', why) : '']
   })}`;
+}
+
+/** La phrase d'un verdict de tracés qui ne vaut plus (`tracksWas` : ce qu'il disait, `tracksWhy` : `changed` = d'autres tracés, `old` = un mot d'avant l'empreinte), ou rien : la carte n'en
+ *  porte que pour des tracés non jugés ; les gestes restent ceux d'une page à juger. Une page qui ne garde plus aucun tracé (pas de `tracksFound`) n'a rien à juger : le bloc
+ *  des tracés n'est pas là, la phrase seule est dite, sans geste. */
+function staleLine(c) {
+  if (!['good', 'bad'].includes(c.tracksWas) || !['changed', 'old'].includes(c.tracksWhy)) return '';
+  return `<div class="pl-fact" data-tone="warn" data-tracks-stale="${c.tracksWhy}"><strong>${esc(M.fill(t(c.tracksWhy === 'changed' ? TXP.tracksChanged : TXP.tracksOld), {
+    w: t(c.tracksWas === 'good' ? TXP.tracksWasGood : TXP.tracksWasBad)
+  }))}</strong></div>`;
 }
 
 /** Redessiner le seul bloc des tracés (la case de leur calque vient de changer : le legend ne bouge pas, le foyer du clavier non plus). */
@@ -949,7 +959,11 @@ async function tracksVerdict(kind, {
       page: c.page,
       icao: c.icao,
       ...(kind ? {
-        verdict: kind
+        verdict: kind,
+        // le verdict ne vaut que pour les tracés qu'il a jugés : l'écran envoie l'empreinte des tracés qu'il montre, le lanceur refuse `changed` si la page en a d'autres
+        ...(c.tracksPrint ? {
+          print: c.tracksPrint
+        } : {})
       } : {})
     },
     r = await sendVerdict(me, sort, v);
@@ -1392,11 +1406,18 @@ async function askTracks(me, gen) {
   // une réponse qui n'est pas « ok » ne fait pas baisser le compte : elle compte comme un pas sans progrès
   const n = r?.state === 'ok' && Array.isArray(r.cards) ? (Number.isInteger(r.tracksPending) ? r.tracksPending : 0) : me.pend;
   if (n === 0) {
-    // tout est lu : les trois comptes d'un coup ; seuls les faits « tracés trouvés » entrent (la liste, les verdicts déjà écrits et la carte ouverte restent tels quels)
+    // tout est lu : les trois comptes d'un coup ; seuls les faits des tracés entrent (trouvés, empreinte, verdict qui s'applique ou qui ne vaut plus : un mot dont le fichier n'était pas
+    // lu ne laissait aucun champ) ; la liste, un verdict écrit entre-temps et la carte ouverte restent tels quels
     for (const f of r.cards) {
-      if (f.tracksFound !== true) continue;
       const c = cardOf(M.keyOf(f));
-      if (c && !c.drawing) c.tracksFound = true;
+      if (!c || c.drawing || f.tracksFound !== true && !f.tracksWas) continue;
+      if (f.tracksFound === true) Object.assign(c, {
+        tracksFound: true,
+        tracksPrint: f.tracksPrint
+      });
+      if (c.tracks) continue;
+      for (const k of ['tracks', 'tracksWas', 'tracksWhy'])
+        if (f[k]) c[k] = f[k];
     }
     me.pend = 0;
     me.hold = true; // la zone de la ligne reste jusqu'au premier geste du pilote

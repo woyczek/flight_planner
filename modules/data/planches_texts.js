@@ -643,6 +643,17 @@ export const TXP = {
   tracksTitle: ['Tracés trouvés par le lecteur', 'Tracks found by the reader', 'Vom Leser gefundene Verläufe',
     'Trazados encontrados por el lector'
   ],
+  // le verdict des tracés qui ne vaut plus pour les tracés d'aujourd'hui (`tracksWhy` de la carte : `changed` = d'autres tracés, `old` = un mot d'avant l'empreinte) ; {w} = ce qu'il disait
+  tracksChanged: ['Les tracés ont changé depuis votre verdict ({w}) : jugez de nouveau.',
+    'The tracks have changed since your verdict ({w}): judge again.',
+    'Die Verläufe haben sich seit Ihrem Urteil geändert ({w}): Urteilen Sie erneut.',
+    'Los trazados han cambiado desde su veredicto ({w}): juzgue de nuevo.'
+  ],
+  tracksOld: ['Verdict ancien ({w}) : jugez de nouveau.', 'Old verdict ({w}): judge again.', 'Altes Urteil ({w}): Urteilen Sie erneut.',
+    'Veredicto antiguo ({w}): juzgue de nuevo.'
+  ],
+  tracksWasGood: ['tracés bons', 'tracks good', 'Verläufe gut', 'trazados correctos'],
+  tracksWasBad: ['tracés faux', 'tracks wrong', 'Verläufe falsch', 'trazados erróneos'],
   tracksGood: ['Tracés bons', 'Tracks good', 'Verläufe gut', 'Trazados correctos'],
   tracksBad: ['Tracés faux', 'Tracks wrong', 'Verläufe falsch', 'Trazados erróneos'],
   tracksNeedLayer: ['Cochez « {l} » pour juger les tracés.', 'Tick “{l}” to judge the tracks.',
