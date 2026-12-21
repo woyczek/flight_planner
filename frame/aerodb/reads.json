@@ -549,6 +549,16 @@
     "vfr"
    ]
   },
+  "tools/instance_mark.py": {
+   "kind": "transport",
+   "when": "serve",
+   "why": "writes the one-line mark file `.defa_instance` into the folders that the launcher serves (the root, data/, data/missions, data/cr, data/sia, data/planner): it opens no file of the base and interprets none",
+   "reads": [],
+   "writes": [],
+   "named": [
+    "sia_root"
+   ]
+  },
   "tools/regen_auto.py": {
    "kind": "transport",
    "when": "serve",
