@@ -63,7 +63,10 @@
     ],
     nSites: n => [`${n} sites`, `${n} sites`, `${n} Sites`, `${n} sitios`],
     nCountries: n => [`${n} pays`, `${n} countries`, `${n} Länder`, `${n} países`],
-    done: n => [`Base aéronautique à jour${NB}: cycle ${n}.`, `Aeronautical base up to date: cycle ${n}.`, `Luftfahrtbasis aktuell: Zyklus ${n}.`, `Base aeronáutica al día: ciclo ${n}.`],
+    // n : le cycle tenu par la base construite ; vide (openAIP seul) : la phrase s'arrête là, aucun numéro inventé
+    done: n => n ? [`Base aéronautique à jour${NB}: cycle ${n}.`, `Aeronautical base up to date: cycle ${n}.`, `Luftfahrtbasis aktuell: Zyklus ${n}.`, `Base aeronáutica al día: ciclo ${n}.`] : ['Base aéronautique à jour.', 'Aeronautical base up to date.',
+      'Luftfahrtbasis aktuell.', 'Base aeronáutica al día.'
+    ],
     failed: ['La mise à jour de la base n’a pas abouti.', 'The base update did not complete.',
       'Die Aktualisierung der Basis ist nicht abgeschlossen.', 'La actualización de la base no se completó.'
     ],
@@ -176,6 +179,15 @@
       names: ids.map(z => api.zoneNames(z)),
       here
     };
+  }
+
+  /** Le cycle (court) que tient la base construite pour les pays du poste, le plus ancien des pays ; '' quand elle n'en dit aucun. */
+  async function builtCycle(api) {
+    const pub = await api.publication().catch(() => null),
+      cov = await api.coverage?.().catch(() => null),
+      ids = (cov?.ids || Object.keys(pub?.base || {})).filter(z => z !== 'nat'),
+      held = ids.map(z => newest(pub?.base?.[z])).filter(Boolean).sort()[0];
+    return held ? short(held) : '';
   }
 
   /** L'état « base périmée » pour les pays du poste (null : tout est du cycle en vigueur). */
@@ -329,16 +341,15 @@
         end = null;
       }
       if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
-      if (end?.cancelled || end?.state === 'cancelled') return failed({
-        reason: 'cancelled'
-      });
+      if (end?.cancelled || end?.state === 'cancelled')
+        return idle(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
       if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
       api.refresh?.();
       const again = await window.AeroDBBaseAbsent(api, launcher, {
         home: ''
       }).catch(() => null);
       announce(again ? again.state : 'ok');
-      if (!again) return draw(`<p data-state="done">${esc(tt(W.done(short(a.inForce || window.AeroDB.airacCycles(1)[0]))))}</p>`);
+      if (!again) return draw(`<p data-state="done">${esc(tt(W.done(await builtCycle(api))))}</p>`);
       if (again.state !== 'stale') return failed(end);
       a = again;
       idle();

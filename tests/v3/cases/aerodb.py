@@ -35719,8 +35719,7 @@ def k2290(c):
 
 
 @case('K2291', "the gestures of the block « no base / old base » (paint of AeroDB.baseAbsent, a false launcher, the ergonomist's 15 captures KZ): the update is the `base/update` of the launcher for the zones named (the home's country with `ead: false`, "
-      "the others without it), its progress is told (« Base aéronautique en construction : 1 pays sur 3… ») with a « Arrêter » button in outline that aborts the job, a stopped job says « La mise à jour de la base n'a pas abouti. » and "
-      "the cause « Arrêtée », a silent job says « La construction de la base ne répond plus depuis 10 min. », a failure is ONE sentence with « Réessayer », a launcher older than its files says so without any button, a source done by hand says "
+      "the others without it), its progress is told (« Base aéronautique en construction : 1 pays sur 3… ») with a « Arrêter » button in outline that aborts the job, a job stopped by the pilot says nothing (the block falls back on its former state), a silent job says « La construction de la base ne répond plus depuis 10 min. », a failure is ONE sentence with « Réessayer », a launcher older than its files says so without any button, a source done by hand says "
       "its file and offers « Ouvrir la page de l'éditeur » in outline and a waiting file « Prendre le fichier téléchargé » (full); full buttons make the base advance, outline ones leave the app or stop",
       'K', tags=('aerodb',), phone=True,
       rule="Ergonomist, 21 Dec 2026: « PLEIN pour ce qui fait avancer la base (Mettre à jour ma base, Réessayer, Prendre le fichier téléchargé) ; CONTOUR pour ce qui sort de l'appli ou arrête (Ouvrir la page de l'éditeur, Arrêter) »")
@@ -35769,6 +35768,13 @@ def k2291(c):
       out.staleEvent = seen.slice(); seen.length = 0;
       x = await paint({ fr: old, items: [auto()], onJob: async () => ({ state: 'error', result: { ok: false } }) }); x.box.querySelector('[data-update]').click(); await wait(60);
       out.failEvent = seen.slice();
+      // stopped by the pilot: nothing is said, no event, the block falls back on the state it had
+      seen.length = 0; x = await paint({ fr: old, items: [auto()], onJob: (b, o) => new Promise(res => o.signal.addEventListener('abort', () => res({ cancelled: true }))) });
+      const before = txt(x.box); x.box.querySelector('[data-update]').click(); await wait(30); x.box.querySelector('[data-stop]').click(); await wait(40);
+      out.stopBack = [txt(x.box) === before, x.box.querySelectorAll('[data-update]').length, seen.length];
+      // a base with no cycle to tell (no country is asked of the station): the sentence stops at « à jour. », no number is invented
+      let s3; x = await paint({ fr: old, coverage: ['fr'], items: [auto()], onJob: async () => { s3.files['cache/data/coverage.json'] = { zones: [] }; return { state: 'done', result: { ok: true } }; } });
+      s3 = x.s; x.box.querySelector('[data-update]').click(); await wait(80); out.noCycle = txt(x.box);
       return out;
     }""")
     c.eq(r['homeBtn'], ['f-btn primary'], 'the update button makes the base advance: full', what='home button')
@@ -35779,8 +35785,7 @@ def k2291(c):
     c.eq(r['building'], 'Base aéronautique en construction\u202f: 1 pays sur 3… Arrêter', 'the progress is told when the job knows it, with the stop button', what='progress')
     c.eq(r['stopCls'], ['f-btn'], '« Arrêter » is in outline (it stops)', what='stop outline')
     c.ok(r['stoppedAborted'], r['stoppedAborted'], 'the stop aborts the job (the frame asks the launcher to cancel it)')
-    c.eq(r['stopped'], 'La mise à jour de la base n’a pas abouti. Arrêtée : ce qui est téléchargé est gardé. Réessayer', 'a stopped job: ONE sentence, the cause, a retry', what='stopped')
-    c.eq(r['retryCls'], ['f-btn primary'], '« Réessayer » is full', what='retry')
+    c.eq((r['stopBack'], r['noCycle']), ([True, 1, 0], 'Base aéronautique à jour.'), 'a job stopped by the pilot says nothing and announces nothing: the block falls back on its former state, the update button back; a base with no cycle to tell: « Base aéronautique à jour. », no number invented', what='stop, no cycle')
     c.ok(r['stuck'].startswith('La construction de la base ne répond plus depuis 10 min.'), r['stuck'], 'a silent job: « La construction de la base ne répond plus depuis 10 min. »')
     c.eq(r['failed'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a failure: ONE sentence and a retry', what='failed')
     c.eq(r['gone'], 'La mise à jour de la base n’a pas abouti. Réessayer', 'a job whose process is gone says the same, never « son processus a disparu »', what='gone')
