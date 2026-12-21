@@ -3490,7 +3490,7 @@
               fir: x.fir
             } : {})
           });
-        if (!best) return all.length || near ? null : api.reference.place(ident); // la liste livrée, jamais avec un voisinage
+        if (!best) return all.length ? null : api.reference.place(ident); // la liste livrée (pas d'homonyme)
         // avec un voisinage : le plus proche, et les homonymes écartés (jamais « le premier trouvé »)
         return Array.isArray(near) && near.length === 2 && near.every(Number.isFinite) ? {
           ...place(best),

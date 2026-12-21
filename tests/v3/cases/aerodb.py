@@ -35852,7 +35852,9 @@ def k2293(c):
       const bare = mk({}, mkRaw(rows)), held = mk(files, mkRaw(rows)), none = mk({}, false);
       const pick = p => p && { lat: p.lat, lon: p.lon, name: p.name, kind: p.kind, listed: p.listed };
       return { c: pick(await bare.coords('lfxc')), heli: pick(await bare.coords('LFXH')), look: (await bare.lookup('LFXC')).state, lookPlace: pick((await bare.lookup('LFXC')).place), unknown: await bare.coords('LFXD'), lookUnknown: (await bare.lookup('LFXD')).state,
-        base: pick(await held.coords('LFPG')), baseOnly: pick(await held.coords('LFXC')), near: await bare.coords('LFXC', { near: [48, -1.5] }), noList: await none.coords('LFXC'), noListLook: (await none.lookup('LFXC')).state, bad: await bare.coords('') };
+        base: pick(await held.coords('LFPG')), baseOnly: pick(await held.coords('LFXC')), near: await bare.coords('LFXC', { near: [48, -1.5] }), noList: await none.coords('LFXC'), noListLook: (await none.lookup('LFXC')).state, bad: await bare.coords(''),
+        // the route reader of Fuel (frame/lib/route_model.js) asks coords(id, { near }) for every point: the capture « Points inconnus : LFRN, ENGM »
+        route: await (async () => { const M = await import('/frame/lib/route_model.js'); const m = await M.routeModel('LFXC LFXH', { dep: 'LFXC', arr: 'LFXH', base: bare }); return { n: (m.points || []).length, unresolved: m.unresolved || [] }; })() };
     }""")
     c.eq(r['c'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'a station with no base: the aerodrome of the list has its position, its name and `listed: true` (not « inconnu »)', what='list')
     c.eq(r['heli'], {'lat': 48.2, 'lon': -1.6, 'name': 'Heliport Rennet', 'kind': 'aerodrome', 'listed': True}, 'a helipad of the list too', what='helipad')
@@ -35860,7 +35862,8 @@ def k2293(c):
     c.eq((r['unknown'], r['lookUnknown']), (None, 'unavailable'), 'a code that neither the base nor the list knows stays unknown (no base on this station: « unavailable », never « absent »)', what='unknown')
     c.eq(r['base'], {'lat': 49.01, 'lon': 2.55, 'name': 'PARIS CHARLES DE GAULLE', 'kind': 'aerodrome'}, 'a code of the base keeps the answer of the base: its name, no `listed`', what='base first')
     c.eq(r['baseOnly'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'a station WITH a base that does not hold the code: the list answers', what='base then list')
-    c.eq(r['near'], None, 'with `near` (a route: the nearest homonym) the list is not asked: nothing changes', what='near')
+    c.eq(r['route'], {'n': 2, 'unresolved': []}, 'the route reader of Fuel on a station with no base: LFXC and LFXH (of the list) are two points, none « inconnu »', what='route')
+    c.eq(r['near'], {'lat': 48.1, 'lon': -1.7, 'name': 'Renneville Test Field', 'kind': 'aerodrome', 'listed': True}, 'with `near` (the reader of the route asks that way for every point: « Points inconnus : LFRN, ENGM ») the list answers too, when the base has nothing for the code', what='near')
     c.eq((r['noList'], r['noListLook'], r['bad']), (None, 'unavailable', None), 'a list that cannot be read, and an empty code: as before', what='no list')
 
 
