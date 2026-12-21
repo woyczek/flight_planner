@@ -381,4 +381,20 @@
     };
     idle();
   };
+
+  /** Les pays que le poste définit pour sa base : { ids, stored } (`aerodb.coverage()`, déplacé ici d'aerodb.js : plafond I65, 21 déc. 2026 ; le corps est inchangé). */
+  window.AeroDBBaseAbsent.covered = async (api, reader, zones, valueOf) => {
+    const v = valueOf(await reader.read('cache/data/coverage.json', {
+      policy: 'cache',
+      kept: true
+    }).catch(() => null));
+    if (Array.isArray(v?.zones)) return {
+      ids: [...new Set(v.zones.filter(z => typeof z === 'string' && Object.hasOwn(zones, z)))].slice(0, 60),
+      stored: true
+    };
+    return {
+      ids: Object.keys((await api.publication().catch(() => null))?.base || {}).filter(z => z !== 'nat'),
+      stored: false
+    };
+  };
 })();
