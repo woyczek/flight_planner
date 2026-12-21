@@ -5355,6 +5355,137 @@ def k2265(c):
     c.eq(r['other'], ['free:ZZQ:ZZQ'], 'a code that is not shipped is only the free code', what='other')
 
 
+@case('K2266', "tools/build_airports_extract.py (the authoring tool of the aerodromes that ship with the suite; the user's word of 21 Dec, the host decision of the ergonomist, the five conditions of Sécurisation): runs only on an explicit "
+      "argument, never at import; https and exactly two hosts, a redirection only to one of them; a 403 / 429 STOPS with a fixed sentence; the file is bounded before it is kept; every row is checked again, a bad row counted and dropped; "
+      "provenance in the extract; one atomic write; no request is made by this case (a false site)",
+      'K', static=True,
+      rule="Relay, 21 Dec 2026: the host decision (ourairports.com and davidmegginson.github.io, for the authoring tool only) and the conditions of Sécurisation (a closed list of two hosts, an honest User-Agent, no way round a refusal, bounded untrusted input, provenance written)")
+def k2266(c):
+    import importlib
+    import io
+    import json
+    import os
+    import sys
+    import tempfile
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(ROOT / 'tools'))
+    T = importlib.import_module('build_airports_extract')
+    c.eq(T.HOSTS, ('davidmegginson.github.io', 'ourairports.com'), 'the closed list: exactly two hosts, written in the tool', what='hosts')
+    ok = ['https://davidmegginson.github.io/ourairports-data/airports.csv', 'https://ourairports.com/data/airports.csv', 'https://ourairports.com:443/x']
+    no = ['http://ourairports.com/x', 'https://evil.example/x', 'https://ourairports.com.evil.example/x', 'https://user@ourairports.com/x', 'https://ourairports.com:8443/x',
+          'https://ourairports.com/x#f', 'https://OURAIRPORTS.com\\@evil.example/x', 'ftp://ourairports.com/x', 'https://xn--ourairports-9ea.com/x', '//ourairports.com/x']
+    c.eq([T.host_ok(u) for u in ok], [True] * 3, 'the two hosts in https (443 written is accepted)', what='ok')
+    c.eq([T.host_ok(u) for u in no], [False] * len(no), 'http, a third host, a look-alike, credentials, another port, a fragment, a backslash, punycode: refused before any request', what='no')
+    # redirections: only to the two hosts, in https
+    h = T.TwoHosts()
+    req = urllib.request.Request('https://davidmegginson.github.io/a')
+    good = h.redirect_request(req, io.BytesIO(b''), 302, 'Found', {}, 'https://ourairports.com/b')
+    c.ok(good is not None and good.full_url == 'https://ourairports.com/b', 'the redirection to the other of the two hosts is followed', 'hop')
+    for bad in ('https://evil.example/b', 'http://ourairports.com/b'):
+        try:
+            h.redirect_request(req, io.BytesIO(b''), 302, 'Found', {}, bad)
+            c.ok(False, bad, 'a redirection to a third host or to http is refused')
+        except urllib.error.HTTPError:
+            pass
+    c.eq(h.max_redirections, 3, 'three hops at most', what='hops')
+
+    class Site:
+        """A false site: the answer, the code, and how many requests were made."""
+        def __init__(self, body=b'', code=200):
+            self.body, self.code, self.n = body, code, 0
+
+        def open(self, req, timeout=None):
+            self.n += 1
+            if self.code != 200:
+                raise urllib.error.HTTPError(req.full_url, self.code, 'x', {}, io.BytesIO(b'SECRET BODY'))
+            return io.BytesIO(self.body)
+    for code in (403, 429):
+        s = Site(code=code)
+        try:
+            T.read_url(T.URL, s)
+            c.ok(False, str(code), 'a refusal stops')
+        except T.Stop as e:
+            c.ok(str(e) == T.REFUSED and 'SECRET' not in str(e) and s.n == 1, f'{code}: {e} ({s.n} request)', f'a {code} stops with the fixed sentence, nothing of the answer, no second request')
+    s = Site()
+    try:
+        T.read_url('https://evil.example/airports.csv', s)
+        c.ok(False, 'evil', 'a host outside the list')
+    except T.Stop:
+        c.eq(s.n, 0, 'an address outside the two hosts is refused with NO request', what='no request')
+    big = Site(b'x' * (T.MAX_BYTES + 5))
+    try:
+        T.read_url(T.URL, big)
+        c.ok(False, 'big', 'a file over the bound')
+    except T.Stop as e:
+        c.ok('bound' in str(e), str(e), 'a file over the bound is not kept')
+
+    head = 'id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,gps_code,iata_code,local_code\n'
+    rows = [
+        '1,LFXA,small_airport,Petit Terrain,45.1,5.2,300,EU,FR,FR-ARA,Quelquepart,no,LFXA,,',
+        '2,LFXH,heliport,Héli Test,45.2,5.3,10,EU,FR,FR-ARA,Ailleurs,no,LFXH,,',
+        '3,EGXX,medium_airport,Test Field,51.5,-0.4,80,EU,GB,GB-ENG,Londres,yes,EGXX,,',
+        '4,LFXC,closed,Fermé,45.0,5.0,1,EU,FR,FR-ARA,Nulle part,no,LFXC,,',
+        '5,LFXD,small_airport,Mauvaise latitude,95.0,5.0,1,EU,FR,FR-ARA,X,no,LFXD,,',
+        '6,LF12,small_airport,Pas de code OACI,45.0,5.0,1,EU,FR,FR-ARA,X,no,,,',
+        '7,LFXE,small_airport,<script>x</script>,45.0,5.0,1,EU,FR,FR-ARA,X,no,LFXE,,',
+        '8,LFXA,small_airport,Doublon,45.1,5.2,300,EU,FR,FR-ARA,Quelquepart,no,LFXA,,',
+        '9,LFXF,small_airport,Pays absent,45.0,5.0,1,EU,,FR-ARA,X,no,LFXF,,',
+        '10,LFXG,balloonport,Ballons,45.0,5.0,1,EU,FR,FR-ARA,X,no,LFXG,,',
+        '11,LFXI,small_airport,\u00c9toile "guillemets",45.0,5.0,1,EU,FR,FR-ARA,X,no,LFXI,,',
+    ]
+    data = (head + '\n'.join(rows) + '\n').encode('utf-8')
+    got, n = T.extract(data)
+    c.eq([r[0] for r in got], ['EGXX', 'LFXA', 'LFXH'], 'only the open aerodromes with an ICAO code of four letters, sorted; the duplicate is the first kept', what='codes')
+    c.eq(got[1], ['LFXA', 'Petit Terrain', 'Quelquepart', 'FR', 45.1, 5.2, 'AD'], 'the extract keeps code, name, city, country, position, kind and nothing else', what='row')
+    c.eq(got[2][6], 'HP', 'a heliport is « HP »', what='heliport')
+    c.eq(n, {'read': 11, 'kept': 3, 'bad': 3, 'refused': 2, 'closed': 2, 'duplicate': 1}, 'the counts say what was dropped and why', what='counts')
+    import datetime
+    b = T.body_of(got, data, n, ('davidmegginson.github.io',), datetime.date(2026, 12, 21))
+    c.eq((b['source']['hosts'], b['source']['licence'], b['source']['read'], len(b['source']['sha256'])),
+         (['davidmegginson.github.io'], 'public domain, unofficial source', '2026-12-21', 64), 'provenance is written in the extract: hosts, licence, date, SHA-256 of the file read', what='provenance')
+    for bad_data, why in ((head.encode() + b'1,LFXA,small_airport,' + b'x' * (T.MAX_FIELD + 1) + b',1,1,1,EU,FR,FR-A,X,no,LFXA,,\n', 'a long field'),
+                          (head.encode() + b'1,LFXA,small_airport,N,1,1,1,EU,FR,FR-A,X,no,LFXA,,\n' * (T.MAX_ROWS + 1), 'too many lines')):
+        try:
+            T.extract(bad_data)
+            c.ok(False, why, why + ' stops')
+        except T.Stop:
+            pass
+    with tempfile.TemporaryDirectory() as d:
+        src, out = os.path.join(d, 'a.csv'), os.path.join(d, 'out.json')
+        open(src, 'wb').write(data)
+        c.eq(T.main(['--from-file', src, '--out', out], today=datetime.date(2026, 12, 21)), 0, 'a file given by the author: no network, one extract written', what='main')
+        w = json.load(open(out, encoding='utf-8'))
+        c.eq((w['schema'], len(w['rows']), w['fields']), (1, 3, ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind']), 'the extract written has its fields and its rows', what='written')
+        c.eq(sorted(os.listdir(d)), ['a.csv', 'out.json'], 'one atomic write: no temporary file left', what='atomic')
+        os.remove(out)
+        c.eq(T.main([], today=None), 2, 'without the explicit argument: nothing runs', what='no arg')
+        c.eq(T.main(['--out', out]), 2, 'a path alone does not run it', what='no flag')
+        c.ok(not os.path.exists(out), 'nothing written without the argument', 'nothing')
+    src_text = (ROOT / 'tools' / 'build_airports_extract.py').read_text(encoding='utf-8')
+    c.ok("if __name__ == '__main__':" in src_text and src_text.count('sys.exit(main(') == 1, 'only the main guard runs it', 'import')
+
+
+@case('K2267', "the airports extract tool is NOT shipped (Sécurisation, condition 1): outside TOOLS and TOOLS_IN of tools/publish_dist.py, outside TOOL_FILES, and no module of the package imports it",
+      'K', static=True,
+      rule="Relay, 21 Dec 2026: « L'outil n'est PAS livré : hors TOOLS/TOOLS_IN de publish_dist, hors TOOL_FILES, hors tout import d'un module empaqueté »")
+def k2267(c):
+    import importlib
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    P = importlib.import_module('publish_dist')
+    shipped = P.TOOLS if isinstance(P.TOOLS, (list, tuple)) else list(P.TOOLS)
+    c.ok('build_airports_extract.py' not in shipped and all('build_airports_extract' not in str(v) for v in P.TOOLS_IN.values()), 'not in TOOLS nor TOOLS_IN', 'package')
+    L = importlib.import_module('aero_chart_local')
+    c.ok(not any('build_airports_extract' in str(f) for f in L.TOOL_FILES), 'not in TOOL_FILES', 'tool files')
+    users = []
+    for p in (ROOT / 'tools').rglob('*.py'):
+        if p.name != 'build_airports_extract.py' and re.search(r'\bbuild_airports_extract\b', p.read_text(encoding='utf-8', errors='replace')):
+            users.append(str(p.relative_to(ROOT)))
+    c.eq(users, [], 'no module of tools/ imports it', what='imports')
+
+
 @case('K1569', "base/upload takes a BASULM export (SOG-0846, the « Choisir le fichier… » of the water-areas row): a KML or a GPX whose root is read, sent under the hint « basulm.kml » / « basulm.gpx » (the page names it, the name is only a hint), "
       "is kept as data/local/upload/basulm.<ext> — a folder the reader of the export already looks in; a file with another name, another root or a DOCTYPE is refused; nothing is written outside data/local/upload",
       'K', static=True,
