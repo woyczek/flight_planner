@@ -3300,8 +3300,9 @@
               set: 'base',
               verb: 'update',
               ...(force ? {} : {
-                auto: true
-              }), // la clé n'existe que sans « force » (lecture sans geste)
+                auto: true,
+                why: 'screen-open'
+              }), // les clés n'existent que sans « force » (lecture sans geste) : la cause dite par la liste des travaux du lanceur, un code déjà de sa liste fermée
               args: {
                 zones: ['nat'],
                 personal: [],

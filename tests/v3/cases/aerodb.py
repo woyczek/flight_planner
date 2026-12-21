@@ -35014,3 +35014,27 @@ def k2208(c):
     }""")
     c.eq(r, {'behind': True, 'there': False, 'mixed': False, 'ahead': False, 'none': None, 'whole': [{'fr': '2026-11-26', 'be': '2026-10-29'}, 'list', [], None], 'rule': [True, None, None, False]},
          'the most recent published cycle over all the zones decides: older than the one in force → true; there or ahead → false; no list → null (red before: status() had no `outdated`), and the fields that were already there are unchanged', what='outdated')
+
+
+@case('K2219', 'The NAT update the page starts WITHOUT a gesture (natEnsure() without `force`: the Carte and Carburant when they open) names its cause: the body of `regen/job` carries `why: \'screen-open\'` '
+      '(a code already in the closed list of the launcher, the words « à l\'ouverture d\'un écran »); the gesture (`force`) carries neither `auto` nor `why`',
+      'K', tags=('aerodb',),
+      rule='The ergonomist (21 Dec 2026, through the relay; fact of BUGS SOG): the automatic NAT update left without `why` nor `screen`, so the line of « Travaux du lanceur » was shown without a cause; '
+           '`why: screen-open` when not forced, no new code')
+def k2219(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const old = [{ id: 'A', route: ['61/20'], from: '2026-11-10T11:30:00Z', to: '2026-11-10T19:00:00Z' }];
+      const mk = () => {
+        const calls = [];
+        const reader = { read: async p => /\\/nat\\/[^/]+\\/meta\\.json$/.test(p) ? { value: { data: { natTracks: { tracks: old } } }, rev: '1' } : null, list: async () => ['sia/base/nat/2026-10-29/meta.json'], watch: () => () => {} };
+        const launcher = { info: () => ({ launcher: true }), job: async (route, body) => { calls.push(body); return { ok: false, status: 409, reason: 'code-changed', message: 'older code' }; } };
+        return { calls, db: AeroDB.create({ reader, launcher, lnmperf: false, now: () => Date.parse('2026-11-12T12:00:00Z') }) };
+      };
+      const a = mk(); await a.db.natEnsure();
+      const b = mk(); await b.db.natEnsure({ force: true });
+      const pick = x => x && { set: x.set, verb: x.verb, auto: x.auto ?? null, why: x.why ?? null, screen: x.screen ?? null };
+      return { auto: a.calls.map(pick), gesture: b.calls.map(pick) };
+    }""")
+    c.eq(r['auto'], [{'set': 'base', 'verb': 'update', 'auto': True, 'why': 'screen-open', 'screen': None}], 'the update without a gesture says why (red before: no `why`)', what='auto')
+    c.eq(r['gesture'], [{'set': 'base', 'verb': 'update', 'auto': None, 'why': None, 'screen': None}], 'the gesture (`force`) carries neither `auto` nor `why`', what='gesture')
