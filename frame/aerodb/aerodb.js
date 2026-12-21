@@ -527,7 +527,7 @@
     // borne d'une lecture de la base (ms) : passé ce délai, la lecture rend « rien » (illisible, redemandée ensuite), jamais
     // une promesse sans fin (31 oct. 2026 : une part lue sous charge pouvait rester pendante, aléa D86 / D87)
     readWait = 10e3,
-    // la liste d'aérodromes livrée, déjà lue (bancs et cas : un airports_extract.json inventé) ; sans elle, `reference` la lit à côté d'aerodb.js
+    // la liste d'aérodromes livrée, déjà lue (bancs et cas : un airports_extract.json inventé) ; `false` : aucune liste (un banc dont la base inventée suffit) ; sans elle, `reference` la lit à côté d'aerodb.js
     airports = null
   } = {}) {
     // SOG-0413 : l'âge au-delà duquel les routes NAT sont relues, même valides (la source ne porte que le message en cours)
@@ -2935,14 +2935,12 @@
        *  name: [fr, en, de, es] | null (le nom de la zone), already (la zone est publiée sur ce poste), can (le pays a une zone) }.
        *  `reference.unreadable()` → SYNCHRONE : vrai quand `ready` a répondu et qu'il n'y a ni la liste livrée ni aucune base : le champ ne peut rien vérifier et le dit. */
       reference: {
-        ready: async () => (await (refP ||= loadOwn('airports.js', 'AeroDBAirports').then(A => ref = A.reference({
-          url: new URL('airports_extract.json', HERE).href,
-          raw: airports,
-          published: async () => (await published()) || {},
-          rows: zoneRows,
-          num,
-          zones
-        })))).ready(),
+        ready: async () => (await refInit().catch(() => null))?.ready() ?? {
+          list: false,
+          count: 0,
+          base: 'none',
+          meta: null
+        },
         preview: icao => ref ? ref.preview(icao) : null,
         unreadable: () => ref ? ref.unreadable() : false
       },
@@ -3542,7 +3540,7 @@
       },
       /** Propositions de terrains pour une saisie (SOG-0158) : un code, le début d'un nom ou d'un mot de son nom (la ville : « stockholm » trouve « STOCKHOLM / BROMMA »), ou un PAYS (ses quatre noms, son endonyme et ses sigles : « suède », « sverige », « usa ») qui rend ses
        *  principaux terrains, les plus grands d'abord (piste en dur la plus longue). Lit seulement l'index léger des terrains de CHAQUE zone publiée (aeroindex : un dixième de aerodromes.json, 438 Ko pour les 71 zones), une liste par zone (suggest.js) : aucune zone n'est ouverte en entier ; l'appel n'attend que ~1,5 s puis répond avec les zones lues.
-       *  → [{ code, name, lat, lon, zone, country, hardLen, type, rank }] (type : AD, AH, HP ou MIL : à rang égal les terrains civils (AD) passent avant les hélistations et les bases militaires ; rank : 0 code exact, 1 début de code, 2 pays, 3 début de nom, 4 début d'un mot du nom, 5 contient) ; n au plus (7 par défaut). `lang` : l'indice du nom du pays dans `country` (0 fr, 1 en, 2 de, 3 es). Le tableau porte `state` : 'ready' | 'loading' (des zones se lisent encore : redemander) | 'incomplete' (une zone n'a pas pu être lue). */
+       *  → [{ code, name, lat, lon, zone, country, hardLen, type, origin ('base' | 'list' : la liste d'aérodromes livrée répond aussi, par code, nom et ville, une fois lue ; un code de la base gagne), rank }] (type : AD, AH, HP ou MIL : à rang égal les terrains civils (AD) passent avant les hélistations et les bases militaires ; rank : 0 code exact, 1 début de code, 2 pays, 3 début de nom, 4 début d'un mot du nom, 5 contient) ; n au plus (7 par défaut). `lang` : l'indice du nom du pays dans `country` (0 fr, 1 en, 2 de, 3 es). Le tableau porte `state` : 'ready' | 'loading' (des zones se lisent encore : redemander) | 'incomplete' (une zone n'a pas pu être lue). */
       async suggest(text, o) {
         await loadOwn('suggest.js', 'AeroDBSuggest');
         return (suggestIdx ||= window.AeroDBSuggest.create({
@@ -3553,7 +3551,8 @@
           aka: AKA,
           wait: readWait,
           published: async () => (await published()).zones || {},
-          rows: zoneRows
+          rows: zoneRows,
+          listed: () => refInit().then(r => r.list(), () => null)
         }))(text, o);
       },
       /** Lieux qui répondent au texte (aérodromes, balises, points, VRP des zones ouvertes ; villes de ces zones et grandes
@@ -3688,6 +3687,17 @@
     let refP = null, // le terrain de référence (airports.js, `reference` plus bas) : chargé à la première question
       ref = null; // et posé ici, pour que `preview` reste synchrone
     listeners.add(ev => ev?.zone && ref?.stale()); // la base a changé : ses codes sont relus à la question suivante
+    const refInit = () => refP ||= loadOwn('airports.js', 'AeroDBAirports').then(A => ref = A.reference({
+      url: new URL('airports_extract.json', HERE).href,
+      raw: airports,
+      published: async () => (await published()) || {},
+      rows: zoneRows,
+      num,
+      zones
+    })).catch(e => {
+      refP = null; // le fichier du lecteur ne s'est pas chargé : la question suivante réessaie
+      throw e;
+    });
     const readGroundAfter = k => groundLib().then(g => g.readGroundAfter(k), () => {}), // frame/aerodb/ground.js
       fraLocal = {
         p: null,

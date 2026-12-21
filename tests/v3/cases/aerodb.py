@@ -5293,7 +5293,7 @@ def k1568(c):
           if (mine && mode === 'hang-meta' && p.endsWith('meta.json') && bad) await gate;
           if (mine && mode === 'hang-index' && p.endsWith('aeroindex.json') && bad) await gate;
           return p in files ? { value: files[p], rev: 'r' } : null; }, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
-        const db = AeroDB.create({ reader, lnmperf: false, now: () => t, readWait: 60 });
+        const db = AeroDB.create({ reader, lnmperf: false, airports: false, now: () => t, readWait: 60 });
         const ask = async q => { const l = await db.suggest(q); return l.map(x => x.code).join(',') + '/' + l.state; };
         const row = { first: await ask('es') + ' | ' + await ask('lf') };
         bad = false; release();
@@ -5325,7 +5325,7 @@ def k2264(c):
       const zone = (z, rows) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
         : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rows.map(r => [...r, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
       const mk = files => { const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
-        return AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 }); };
+        return AeroDB.create({ reader, lnmperf: false, airports: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 }); };
       const ask = async (db, q) => { const l = await db.suggest(q); return l.map(x => x.code).join(',') + '/' + l.state; };
       const bare = mk({});
       const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]),
@@ -7890,7 +7890,7 @@ def k126(c):
         'sia/base/index.json': { schema: 2, kind: 'index', zones: Object.fromEntries(['se', 'fr', 'us'].map(z => [z, { cycle: '2026-10-29', prefixes: [z === 'se' ? 'ES' : z === 'fr' ? 'LF' : 'K'], kb: { aeroindex: 3 } }])) }
       };
       const reader = { read: async p => { reads.push(p); return p in files ? { value: files[p], rev: 'r' } : null; }, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
-      const db = AeroDB.create({ reader, lnmperf: false, now: () => day });
+      const db = AeroDB.create({ reader, lnmperf: false, airports: false, now: () => day });
       const codes = async (t, o) => (await db.suggest(t, o)).map(x => x.code + ':' + x.rank);
       const out = {};
       out.stoc = await codes('stoc'); out.stockholm = await codes('Stockholm'); out.bromma = await codes('bromma'); out.essb = await codes('essb'); out.ess = await codes('ess');
@@ -18593,7 +18593,7 @@ def k357(c):
         : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields, rows } } : { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: [] }]));
       files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { aeroindex: 3 } } } };
       const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
-      const db = AeroDB.create({ reader, lnmperf: false, now: () => day });
+      const db = AeroDB.create({ reader, lnmperf: false, airports: false, now: () => day });
       return {
         byCode: (await db.suggest('LF418')).map(x => x.code + ':' + x.rank), byName: (await db.suggest('centre hospitalier')).map(x => x.code), byStart: (await db.suggest('LF4')).map(x => x.code),
         coords: await db.coords('LF418'), coordsLow: await db.coords('lf418'), ads: (await db.aerodromes({ icao: 'LF418' })).map(a => a.icao || a.id), none: await db.coords('LF999'),
@@ -34092,7 +34092,7 @@ def k1942(c):
         }
         return { status: 200, body: { ok: true, ready: true, zones: { qa: { cycle, ...files[`sia/base/qa/${cycle}/aeroindex.json`].data } } } };
       } };
-      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => day });
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, airports: false, now: () => day });
       const codes = async t => (await db.suggest(t)).map(x => x.code);
       const out = { before: (await db.coordsAll('QNEW')).length, sugBefore: await codes('QQAA') };
       // the base changes: a new point and a new aerodrome in a zone that was never opened; the data layer signals the paths
@@ -35541,3 +35541,42 @@ def k2287(c):
     c.eq(dirty[:3], [], 'no replacement character, no markup, no control character in a name', what='text')
     lic = (ROOT / 'LICENSE.md').read_text(encoding='utf-8')
     c.ok('airports_extract.json' in lic and 'OurAirports' in lic, None, 'LICENSE.md credits the extract and its source', what='credit')
+
+
+
+@case('K2288', "the shipped list of aerodromes enters THE search (`AeroDB.suggest`, read by the field of the reference aerodrome and by the loupe; the ergonomist, 21 Dec: « par code, nom et ville, sept propositions au plus, la base gagne par code, et pas de second chemin de recherche »): "
+      "a station with NO base types « renn » and is offered the aerodrome of the list (state still `empty`: the base is missing); the city is searched too; a code of the base is offered once, with the base's name; seven proposals at most; "
+      "a helipad comes after an aerodrome of the same rank; a list that cannot be read changes nothing (the answer of a blank station stays empty)",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « la liste livrée entre dans LA recherche existante, celle que lisent ad_field.js et la loupe ; cas rouge d'abord : poste sans base, « renn » tapé, LFXC proposé »; invented codes LFXC, LFXD, LFZX: LFXA and LFXB are real)")
+def k2288(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+      const many = Array.from({ length: 12 }, (_, i) => ['LFZ' + String.fromCharCode(65 + i), 'Plain of Renneville ' + (i + 1), 'Renneville', 'FR', 48 + i / 100, -1.7, 'AD']);
+      const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD'], ['LFXD', 'Test Field', 'Stockholm', 'SE', 59.3, 18.0, 'AD'], ['LFPG', 'Paris CDG (list)', 'Paris', 'FR', 49.0, 2.55, 'AD'],
+        ['LFXH', 'Heliport Rennet', 'Rennet', 'FR', 48.2, -1.6, 'HP'], ['LFXE', 'Field of Rennet', 'Rennet', 'FR', 48.3, -1.5, 'AD']];
+      const mkRaw = rs => ({ schema: 1, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind'], rows: rs });
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+      const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const mk = (files, airports) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60, airports });
+      const show = l => ({ codes: l.map(x => x.code), state: l.state, origin: l.map(x => x.origin), types: l.map(x => x.type) });
+      const bare = mk({}, mkRaw(rows.concat(many)));
+      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
+      const held = mk(files, mkRaw(rows));
+      return { renn: show(await bare.suggest('renn', { n: 3 })), code: show(await bare.suggest('lfxc')), city: show(await bare.suggest('stockh')), cap: (await bare.suggest('renneville')).length,
+        capAll: (await bare.suggest('renneville', { n: 50 })).length, held: show(await held.suggest('lfpg')), heldName: (await held.suggest('lfpg'))[0]?.name, rennet: show(await bare.suggest('rennet')),
+        none: show(await bare.suggest('zzqx')), refused: show(await mk({}, { ...mkRaw(rows), schema: 2 }).suggest('renn')), item: await bare.suggest('lfxd') };
+    }""")
+    c.eq(r['renn']['codes'], ['LFXC', 'LFXE', 'LFZA'], '« renn » with n = 3: the name that STARTS with it first, then the names with a word that does (aerodromes by name), no more than asked', what='renn')
+    c.eq(r['renn']['state'], 'empty', 'the station has no base: the state still says so (the loupe and the field tell the pilot the base is missing)', what='state')
+    c.eq((r['code']['codes'], r['code']['origin']), (['LFXC'], ['list']), 'the code of an aerodrome of the list finds it, tagged as coming from the list', what='code')
+    c.eq(r['city']['codes'], ['LFXD'], 'the CITY is searched too: « stockh » finds the aerodrome whose city is Stockholm', what='city')
+    c.eq((r['cap'], r['capAll']), (7, 13), 'seven proposals at most by default (thirteen aerodromes answer when 50 are asked for)', what='cap')
+    c.eq((r['held']['codes'], r['held']['origin'], r['heldName']), (['LFPG'], ['base'], 'PARIS CHARLES DE GAULLE'), 'a code of the base AND of the list is offered once, with the name of the base: the base wins by code', what='base wins')
+    c.eq((r['rennet']['codes'], r['rennet']['types']), (['LFXE', 'LFXH'], ['AD', 'HP']), 'at the same rank an aerodrome comes before a helipad', what='types')
+    c.eq(r['none']['codes'], [], 'a text nobody knows: nothing', what='none')
+    c.eq((r['refused']['codes'], r['refused']['state']), ([], 'empty'), 'a list that cannot be read changes nothing: a blank station answers empty, as before (K2264)', what='refused')
+    c.eq(sorted(r['item'][0]), ['code', 'country', 'hardLen', 'lat', 'lon', 'name', 'origin', 'rank', 'type', 'zone'], 'the proposal keeps the form of the base ones, plus `origin`', what='shape')

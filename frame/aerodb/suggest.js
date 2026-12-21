@@ -20,7 +20,8 @@
     sleep = ms => new Promise(res => setTimeout(res, ms));
 
   /** L'index. `env` = { now(), fold(texte), num(valeur), published() → { id: entrée du manifeste }, zones (AERODB_ZONES), aka (les sigles des pays par zone),
-   *  rows(id) → les terrains de la zone, [] si elle n'en a légitimement pas, 'late' si sa lecture est en retard (elle continue), null si elle a échoué ; wait (ms) }. */
+   *  rows(id) → les terrains de la zone, [] si elle n'en a légitimement pas, 'late' si sa lecture est en retard (elle continue), null si elle a échoué ; wait (ms) ;
+   *  listed() → la liste d'aérodromes livrée lue par airports.js (`parse`), ou null : ses terrains répondent aussi, un code de la base gagne ; chaque proposition dit son `origin` }. */
   function create(env) {
     const {
       now,
@@ -32,7 +33,29 @@
       new Map(), // id → { at, late } : la zone n'a pas été lue la dernière fois (late : en retard, sa lecture continue ; sinon en échec)
       busy = new Map(), // id → la promesse de la lecture en cours
       queue = [];
-    let workers = 0;
+    let workers = 0,
+      listP = null; // la liste d'aérodromes livrée, indexée une fois (airports.js) ; null tant qu'elle n'est pas lue
+
+    /** La liste livrée prête à chercher ([] quand elle ne se lit pas ; un échec n'est pas gardé, la question suivante relit). */
+    const listRows = () => listP ||= Promise.resolve(env.listed?.()).then(l => {
+      if (!l) {
+        listP = null;
+        return [];
+      }
+      return l.rows().map(a => ({
+        code: a.icao,
+        name: a.name,
+        fold: fold(a.name),
+        cityFold: fold(a.city),
+        lat: a.lat,
+        lon: a.lon,
+        country: a.country,
+        type: a.kind
+      }));
+    }, () => {
+      listP = null;
+      return [];
+    });
 
     /** Les lignes de l'index d'une zone (les terrains à code valide et position connue). */
     const rowsOf = (id, list) => {
@@ -126,8 +149,10 @@
       if (pending.length) await Promise.race([Promise.all(pending), sleep(Math.min(env.wait, 1500))]);
       const country = id => names(id)[Math.min(3, Math.max(0, lang))] || id,
         out = [];
+      const have = new Set(); // les codes de la base : la base gagne par code, la liste livrée ne les ajoute pas
       for (const id of ids)
         for (const a of entries.get(id)?.rows || []) {
+          have.add(a.code);
           let rank = -1;
           if (a.code === Q) rank = 0;
           else if (a.code.startsWith(Q)) rank = 1;
@@ -144,9 +169,35 @@
             country: country(a.zone),
             hardLen: a.hardLen,
             type: a.type,
+            origin: 'base',
             rank
           });
         }
+      // la liste livrée (sans base, ou pour les terrains que la base n'a pas) : le code, le nom, un mot du nom ou de la ville ; jamais plus de lecture que `wait`
+      const words = (f, s) => f.split(/[^A-Z0-9]+/).some(w => w.startsWith(s));
+      for (const a of await Promise.race([listRows(), sleep(Math.min(env.wait, 1500)).then(() => [])])) {
+        if (have.has(a.code)) continue;
+        let rank = -1;
+        if (a.code === Q) rank = 0;
+        else if (a.code.startsWith(Q)) rank = 1;
+        else if (a.fold.startsWith(q)) rank = 3;
+        else if (words(a.fold, q) || words(a.cityFold, q)) rank = 4;
+        else if (q.length >= 3 && (a.fold.includes(q) || a.cityFold.includes(q))) rank = 5;
+        if (rank < 0) continue;
+        const zone = Object.hasOwn(env.zones, a.country.toLowerCase()) ? a.country.toLowerCase() : null;
+        out.push({
+          code: a.code,
+          name: a.name,
+          lat: a.lat,
+          lon: a.lon,
+          zone,
+          country: zone ? country(zone) : a.country,
+          hardLen: 0,
+          type: a.type,
+          origin: 'list',
+          rank
+        });
+      }
       const list = out.sort((a, b) => a.rank - b.rank || (a.type === 'AD' ? 0 : 1) - (b.type === 'AD' ? 0 : 1) || b.hardLen - a
           .hardLen || a.name.localeCompare(b.name))
         .slice(0, Math.max(1, Math.min(50, n)));

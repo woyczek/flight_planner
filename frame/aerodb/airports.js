@@ -144,7 +144,8 @@
 
     /** The list, read once; a file absent or refused is asked again next time. */
     const readList = () => listP ||= (async () => {
-      const raw = env.raw || await fetchRaw(env.url),
+      const raw = env.raw === false ? null : env.raw || await fetchRaw(env
+          .url), // `false`: a bench that wants no list at all (its invented base alone)
         got = raw ? parse(raw) : null;
       return got?.ok ? got : null;
     })().catch(() => null).then(v => {
@@ -223,6 +224,8 @@
           can: !!entry
         });
       },
+      /** The list as parsed (see `parse`), read once, or null when it cannot be read: for the search (`suggest`), which indexes it. */
+      list: readList,
       /** True when the answer is settled and there is neither the shipped list nor a base: the field cannot be checked and says so. Before `ready` answered: false. */
       unreadable: () => settled && !list && (!base || base.state === 'none'),
       /** A zone of the base changed: its codes are reread at the next question. */
