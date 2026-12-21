@@ -9882,6 +9882,130 @@ def k2120(c):
                 proc.kill()
 
 
+def _vac_no_geopdf(icao):
+    """The bytes of ONE invented page of a VAC with NO GeoPDF (no geographic dictionary): a frame, the graticule of the author's charts (blue ticks and labels, two per axis: 1°20' and 1°40' E, 48°10' and 48°00' N), the printed reference point
+    of the aerodrome (48 07 00 N, 001 30 00 E) and a table with two reporting points, N (48 12 00 N, 001 25 00 E) and S (48 02 00 N, 001 35 00 E). Nothing of a real chart."""
+    draw = ['0 0 0 RG 1 w 40 150 340 390 re S', '0 0.4 1 RG 0.5 w']
+    draw += [f'{x} 150 m {x} 160 l S' for x in (100, 300)] + [f'40 {y} m 50 {y} l S' for y in (495, 345)]
+    draw.append('BT 0 0.4 1 rg /F1 7 Tf')
+    draw += [f"1 0 0 1 {x - 20} 154 Tm (001\\260) Tj 1 0 0 1 {x - 2} 154 Tm ({m}') Tj" for x, m in ((100, 20), (300, 40))]
+    draw += [f"1 0 0 1 42 {y + 1.5} Tm (48\\260) Tj 1 0 0 1 42 {y - 6.5} Tm ({m:02d}') Tj" for y, m in ((495, 10), (345, 0))]
+    draw.append('ET')
+    lines = [f'VAC {icao} INVENTEE', 'LAT : 48 07 00 N', 'LONG : 001 30 00 E', 'Points de report VFR', 'N 48 12 00 N 001 25 00 E', 'S 48 02 00 N 001 35 00 E']
+    draw.append('0 0 0 rg BT /F1 9 Tf 60 520 Td 12 TL ' + ' '.join(f'({t}) Tj T*' for t in lines) + ' ET')
+    stream = '\n'.join(draw)
+    objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 595] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            f'<< /Length {len(stream)} >>\nstream\n{stream}\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']
+    out, offsets = '%PDF-1.4\n', []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f'{i} 0 obj\n{body}\nendobj\n'
+    xref = len(out)
+    out += f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n' + ''.join(f'{o:010d} 00000 n \n' for o in offsets)
+    return (out + f'trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n').encode('latin-1')
+
+
+@case('K2270', 'GARD (green, 21 Dec 2026), a bare workstation that holds ONLY an openAIP base — no base of the SIA — reads and calibrates a VAC with NO GeoPDF when the pilot clicks it, and « vfr/build » gives its reporting points. On the REAL trial launcher '
+      '(tools/launch.py on a free port, a throw-away data folder, no simulator, no network): the zone `fr` is built by the REAL `base/build` (headless browser) from a file of the shape of openAIP (`fr_apt.geojson`, one invented aerodrome LFXA, no real '
+      'name); `vrp.json` is EMPTY (openAIP has no reporting points of the VFR atlas); the VAC is an invented page with no GeoPDF, already in `data/local/vac/<cycle>/` (the click asks nothing of the SIA when the file is there: `fetched` false). The CLICK '
+      '(`/__setup/chart-cache/prepare`) is answered `reading`; the page enters the chart file, calibrated `automatic_graticule_fit` (the author\'s reader takes the reference point PRINTED on the page, never the base); `vfr/build` ends ok with the 2 printed '
+      'points and their coordinates, `vrp` null, `baseMatch` `exact`, the 2 points unmatched (nothing to match them to). NOT COVERED, on purpose: the plan sheet of a VAC (its calage needs the published runway ends of `proc/<cycle>/<ICAO>.json`, which openAIP '
+      'does not give: `no-thresholds` expected, not tried); the approach charts (IAC, SID, STAR: their graticule calage reads `arps` of `sia/base/fr`, not tried); `no-pypdf` (a workstation without pypdf or pdfplumber answers `no-pypdf`: the case is SKIPPED '
+      'there, as K1453); a real download of a VAC (never, without the user\'s word).', 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist, through the relay (21 Dec 2026): the demo path of alpha 7 on a workstation with no account — only openAIP — must read and calibrate a VAC without GeoPDF and give its reporting points; checked by Essais on 0e29313d4c (green) and kept here; the real launcher, a throw-away folder, invented aerodrome and page, no request out")
+def k2270(c):
+    import datetime
+    import http.client
+    import tempfile
+    from cases.planches import _trial_launcher
+    try:
+        import pypdf  # noqa: F401
+        import pdfplumber  # noqa: F401
+    except Exception:  # noqa: BLE001
+        c.skip('pypdf or pdfplumber is not usable here (`no-pypdf`: a case of its own is not written)')
+        return
+    import pdf_guard
+    if not pdf_guard.status().get('ready', {}).get('text'):
+        c.skip('the isolated PDF library is not usable here (the real child cannot start)')
+        return
+    import regen_jobs as RJ
+    RJ.load_verbs()
+    if not RJ.REGISTRY[('base', 'build')][0].__globals__['find_browser']({}):
+        c.skip('no Edge or Chrome at a known absolute place: the real `base/build` cannot run')
+        return
+    A = _mod()
+    import aero_chart_local as L
+    import chart_keep as K
+    cycle = L.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d'))
+    feature = {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [1.5, 48.116667]},
+               'properties': {'_id': 'x1', 'name': 'XAVILLE', 'type': 0, 'trafficType': 0, 'icaoCode': 'LFXA', 'private': False, 'elevation': {'value': 120, 'unit': 0}, 'magneticDeclination': 1.0,
+                              'runways': [{'designator': n, 'trueHeading': h, 'mainRunway': True, 'surface': {'mainComposite': 1}, 'dimension': {'length': {'value': 1200, 'unit': 0}}} for n, h in (('17', 172), ('35', 352))]}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        folder = data / 'local' / 'vac' / cycle
+        folder.mkdir(parents=True)
+        (folder / 'AD-2.LFXA.pdf').write_bytes(_vac_no_geopdf('LFXA'))
+        (data / 'sia' / 'openaip').mkdir(parents=True)
+        (data / 'sia' / 'openaip' / 'fr_apt.geojson').write_text(json.dumps({'type': 'FeatureCollection', 'name': 'openAIP apt export, invented', 'features': [feature]}), encoding='utf-8')
+        proc, port = _trial_launcher(data)
+        hdr = {'X-SOG-Setup': '1', 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'}
+
+        def call(method, path, body=None):
+            h = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+            h.request(method, path, body=json.dumps(body) if body is not None else None, headers=hdr)
+            r = h.getresponse()
+            return r.status, json.loads(r.read() or b'null')
+
+        def job(set_, verb, args, wait=280):
+            st_, got = call('POST', '/__setup/regen/job', {'set': set_, 'verb': verb, 'args': args, 'author': 'TST'})
+            if not isinstance(got, dict) or 'job' not in got:
+                return {'refused': got, 'status': st_}
+            end = time.time() + wait
+            while time.time() < end:
+                v = call('GET', f'/__setup/regen/job?id={got["job"]}')[1]
+                if v.get('state') != 'running':
+                    return v
+                time.sleep(0.5)
+            return {'timeout': True}
+        try:
+            built = job('base', 'build', {'zones': ['fr']})
+            res = built.get('result') or {}
+            c.eq((built.get('state'), res.get('built'), res.get('failed')), ('done', ['fr'], []), 'the REAL `base/build` builds the zone `fr` from the file of the shape of openAIP alone', what=str(built)[:600])
+            base = data / 'sia' / 'base' / 'fr' / res.get('folders', {}).get('fr', cycle)
+            rows = json.loads((base / 'aerodromes.json').read_text(encoding='utf-8'))['data']
+            c.eq(([r['icao'] for r in rows], json.loads((base / 'vrp.json').read_text(encoding='utf-8'))['data']), (['LFXA'], []), 'the base holds the invented aerodrome and NO reporting point of the VFR atlas (`vrp.json` empty): no SIA base', what='base')
+            url = f'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_{cycle[8:]}_{K.MONTHS[int(cycle[5:7]) - 1]}_{cycle[:4]}/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFXA.pdf'
+            st, got = call('POST', '/__setup/chart-cache/prepare', {'url': url})
+            c.eq((st, got.get('ok'), got.get('fetched'), got.get('kept')), (200, True, False, 'reading'), 'the click on the VAC already on the disk asks nothing of the SIA and is answered `reading`', what=str(got))
+            pages = data / Path(*A.FOLDER) / A.NAME
+            end = time.time() + 120
+            while time.time() < end and not (pages.exists() and any(e['aerodrome'] == 'LFXA' for e in A.parse(pages.read_bytes())['pages'])):
+                time.sleep(1)
+            sheets = [e for e in A.parse(pages.read_bytes())['pages']] if pages.exists() else []
+            c.eq([(e['aerodrome'], e['page'], e['genres'], e.get('drawing')) for e in sheets], [('LFXA', 1, ['VAC'], None)], 'the page of the VAC is in the chart file (the job of the click read it)', what=str(sheets)[:400])
+            geo = (sheets[0].get('georef') or {}) if sheets else {}
+            c.ok(geo.get('method') == 'automatic_graticule_fit' and geo.get('origin') == 'automatic' and (geo.get('residual') or 99) < 1, str(geo)[:300],
+                 'the page is calibrated by its graticule, with no GeoPDF, no SIA base and no threshold (the reference point is the one PRINTED on the page)')
+            corners = geo.get('corners') or []
+            c.ok(len(corners) == 4 and 1.1 < min(p[0] for p in corners) < 1.2 and 1.8 < max(p[0] for p in corners) < 1.9 and 47.6 < min(p[1] for p in corners) < 47.7 and 48.2 < max(p[1] for p in corners) < 48.3, str(corners),
+                 'and its four corners are those of the graticule (about 1.17 to 1.87 E, 47.62 to 48.28 N)')
+            done = job('vfr', 'build', {'cycle': cycle}, wait=170)
+            out = done.get('result') or {}
+            c.eq((out.get('ok'), out.get('failed'), (out.get('summary') or {}).get('points'), (out.get('summary') or {}).get('unmatched')), (True, [], 2, ['LFXA N', 'LFXA S']),
+                 '`vfr/build` ends ok with the 2 printed points, matched to no reporting point of a base that has none', what=str(done)[:600])
+            doc = json.loads((data / 'sia' / 'vfr' / 'LFXA.json').read_text(encoding='utf-8')) if (data / 'sia' / 'vfr' / 'LFXA.json').exists() else {}
+            pts = sorted((p['code'], round(p['lat'], 4), round(p['lon'], 4), p.get('vrp')) for p in doc.get('points') or [])
+            c.eq((pts, (doc.get('source') or {}).get('baseMatch')), ([('N', 48.2, 1.4167, None), ('S', 48.0333, 1.5833, None)], 'exact'),
+                 'the points carry the coordinates PRINTED on the page (48 12 00 N 001 25 00 E; 48 02 00 N 001 35 00 E), `vrp` null, the base read is `exact` (empty)', what=str(doc)[:500])
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except Exception:
+                proc.kill()
+
+
 @case('K2121', 'A file of the reads that the reader REFUSES in its content (the chart file, the file of local sources) is put aside by the job that writes, never erased and never written over: the copy is named `<file>.refuse-<12 hexadecimals of the print of the readers>-<YYYYMMDD>-<n>` '
       'in the same folder, the new file is read back before it takes its place and the old one comes back if it cannot; a disk error renames nothing; a name already taken gives the next counter; the 4th refusal under the same print and the 13th copy whatever the print '
       'write NOTHING and answer `aside-full`; forged names are ignored and never opened; the listing stops at its bound; a copy is in no archive, no HTTP answer, no data repository', 'K', tags=('chart-pages', 'aerodb'), static=True,
