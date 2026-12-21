@@ -1847,6 +1847,13 @@
 
     // ---- base des types (JSON en V3 ; .js de la V2 lu comme littéral tant que le lanceur l'écrit)
     let aircraftBusy = false; // registre en cours de lecture
+    let starterP = null;
+    /** Les désignateurs de AircraftDB/aircraft_types.txt (un par ligne, # : commentaire), livrés avec la suite : [] sans fichier ou sans réponse. */
+    function starterCodes() {
+      return starterP ||= fetch(new URL('../../AircraftDB/aircraft_types.txt', HERE)).then(r => r.ok ? r.text() : '').catch(() => '')
+        .then(t =>
+          t.split(/\r?\n/).map(l => l.trim().toUpperCase()).filter(l => /^[A-Z0-9]{2,4}$/.test(l)));
+    }
     let fleetMoved = false; // la compagnie a changé pendant cette lecture : le registre lu l'est de l'ancienne flotte, le suivant relit
     function aircraft() {
       const late0 = lateN;
@@ -1885,9 +1892,12 @@
           return t ? literal(t.text ?? t.value, name) : null;
         };
         const [db, perf] = await Promise.all([one('aircraft_db', 'AIRCRAFT_DB'), one('aircraft_perf', 'AIRCRAFT_PERF')]),
+          // les 279 codes livrés avec la suite : lus d'une fois, à la place d'une base des types absente de ce poste
+          starter = await starterCodes(),
           catalog = window.AeroDBAircraft.create({
             db: db || {},
-            perf: perf || {}
+            perf: perf || {},
+            starter
           });
         // registre : fiches, flotte, référence, recherche unique (registry.js) ; logique des fiches (sheets.js)
         await libsP;

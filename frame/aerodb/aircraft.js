@@ -168,7 +168,8 @@
   function create({
     db = {},
     perf = {},
-    fleet = []
+    fleet = [],
+    starter = [] // les codes livrés avec la suite (AircraftDB/aircraft_types.txt), proposés au rang « type » quand la base n'en a pas la fiche
   } = {}) {
     db ||= {};
     perf ||= {};
@@ -373,6 +374,8 @@
           []
         ],
         put = (r, k) => k && db[k] && !ranks.some(l => l.includes(k)) && ranks[r].push(k);
+      // un code livré que la base n'a pas : proposé par son code seul (sans nom : la base des types se construit sur chaque poste)
+      const bare = [];
       for (const k of Object.keys(db)) {
         if (k.startsWith('__') || !db[k] || typeof db[k] !== 'object') continue;
         if (k.startsWith(q)) put(0, k);
@@ -380,7 +383,9 @@
       }
       for (const [a, b] of [...Object.entries(al), ...Object.entries(USAGE)])
         if (a.startsWith(q)) put(1, chase(b));
-      return ranks.flat().slice(0, n).map(code => ({
+      for (const k of starter)
+        if (k.startsWith(q) && !db[k] && !ranks.some(l => l.includes(k))) bare.push(k);
+      return [...ranks.flat(), ...bare].slice(0, n).map(code => ({
         code,
         label: label(code)
       }));

@@ -5314,6 +5314,47 @@ def k1568(c):
              f'a zone that is late ({mode[5:]}): the answer comes at once with the zones read and says « loading »; the zone arrives: the next question has it, without waiting', what=mode)
 
 
+@case('K2264', "suggest on a station with NO base (the ergonomist, 21 Dec: « la liste vide qui dit prêt, sans cause »): no zone published → the answer is empty AND says `state: 'empty'` (not « ready », which reads « no such aerodrome »); "
+      "once a zone is published the same call answers its aerodromes and says « ready »; the zones of a manifest that is there but not yet read say « loading », never « empty »",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « le défaut que tu as trouvé (`suggest` vide avec `state: 'ready'`, sans cause) se corrige dans tous les cas »)")
+def k2264(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'];
+      const zone = (z, rows) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rows.map(r => [...r, 'AD']) } } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+      const mk = files => { const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+        return AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 }); };
+      const ask = async (db, q) => { const l = await db.suggest(q); return l.map(x => x.code).join(',') + '/' + l.state; };
+      const bare = mk({});
+      const files = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]),
+        'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, kinds: { '2026-10-29': kinds } } } } };
+      return { bare: [await ask(bare, 'lf'), await ask(bare, 'paris')], built: await ask(mk(files), 'lf') };
+    }""")
+    c.eq(r['bare'], ['/empty', '/empty'], 'no base on this station: no proposal AND the state says `empty`, never `ready`', what='bare')
+    c.eq(r['built'], 'LFPG/ready', 'a zone published: its aerodromes and `ready`', what='built')
+
+
+@case('K2265', "the aircraft registry on a station with NO types base (the ergonomist, 21 Dec: « C172 doit au moins se compléter par son code »): the codes shipped with the suite (AircraftDB/aircraft_types.txt) are proposed at the "
+      "« type » rank, by their code alone; a type the base knows keeps its name and is proposed once; a code that is not in the file is still only the free code",
+      'K', tags=('aerodb',), phone=True,
+      rule="Relay, 21 Dec 2026 (the ergonomist: « sans base de types, le registre lit les 279 codes livrés au rang « types OACI » »)")
+def k2265(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const mk = files => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} },
+        lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 });
+      const rows = async (db, q) => (await (await db.aircraft()).search(q)).map(x => `${x.kind}:${x.type}:${x.label}`);
+      const bare = mk({}), known = mk({ 'AircraftDB/aircraft_db.json': { C172: { model: 'CESSNA 172', description: 'L1P' } } });
+      return { bare: await rows(bare, 'C172'), prefix: (await rows(bare, 'A32')).slice(0, 3), known: await rows(known, 'C172'), other: await rows(bare, 'ZZQ') };
+    }""")
+    c.ok('type:C172:C172' in r['bare'], f"no base: C172 is proposed as a type by its code: {r['bare']}", what='bare')
+    c.ok(r['prefix'] and all(x.startswith('type:A32') for x in r['prefix']), f"a prefix completes shipped codes: {r['prefix']}", what='prefix')
+    c.ok(len([x for x in r['known'] if ':C172:' in x]) == 1 and not any(x.startswith('type:C172:C172') for x in r['known']), f"a type of the base keeps its name and is proposed once: {r['known']}", what='known')
+    c.eq(r['other'], ['free:ZZQ:ZZQ'], 'a code that is not shipped is only the free code', what='other')
+
+
 @case('K1569', "base/upload takes a BASULM export (SOG-0846, the « Choisir le fichier… » of the water-areas row): a KML or a GPX whose root is read, sent under the hint « basulm.kml » / « basulm.gpx » (the page names it, the name is only a hint), "
       "is kept as data/local/upload/basulm.<ext> — a folder the reader of the export already looks in; a file with another name, another root or a DOCTYPE is refused; nothing is written outside data/local/upload",
       'K', static=True,

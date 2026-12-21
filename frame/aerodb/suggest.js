@@ -7,7 +7,7 @@
    question suivante, au plus toutes les 30 s, ou dès que la zone arrive (`arrived`, l'évènement `change` d'aerodb). Les zones se lisent par groupes de
    GROUP, celles dont le préfixe ou le nom répond au texte d'abord ; une question attend au plus `wait` ms (la lecture continue) puis répond avec ce qui
    est prêt, et le dit : le tableau rendu porte `state` — 'ready' (toutes les zones lues), 'loading' (des zones se lisent encore : redemander), 'incomplete'
-   (une zone n'a pas pu être lue : la liste peut manquer des terrains) ; une zone en retard, dont la lecture continue, compte pour 'loading'. Rien ici n'écrit ni n'affiche : la ligne qui le dit est celle de l'appelant. */
+   (une zone n'a pas pu être lue : la liste peut manquer des terrains), 'empty' (aucune zone publiée sur ce poste : la liste est vide faute de base, non faute de réponse) ; une zone en retard, dont la lecture continue, compte pour 'loading'. Rien ici n'écrit ni n'affiche : la ligne qui le dit est celle de l'appelant. */
 (() => {
   'use strict';
   if (window.AeroDBSuggest) return;
@@ -152,7 +152,8 @@
         .slice(0, Math.max(1, Math.min(50, n)));
       const t = now(),
         missing = ids.filter(id => !entries.has(id));
-      list.state = ids.some(id => busy.has(id)) || missing.some(id => held.get(id)?.late && t - held.get(id).at < RETRY) ? 'loading' :
+      list.state = !ids.length ? 'empty' : ids.some(id => busy.has(id)) || missing.some(id => held.get(id)?.late && t - held.get(id)
+          .at < RETRY) ? 'loading' :
         missing.length ? 'incomplete' : 'ready';
       return list;
     };
