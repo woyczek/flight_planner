@@ -35,28 +35,31 @@ export const HOME_TX = {
     'Die Liste der Flugplätze ist auf dieser Installation nicht lesbar: Tragen Sie ihn später unter Einstellungen › Identität ein.',
     'La lista de aeródromos no se puede leer en esta instalación: indíquelo más tarde en Ajustes › Identidad.'
   ],
+  // le texte d'exemple du champ : un code OU un nom (on peut taper « Rennes »)
+  example: ['Code OACI ou nom', 'ICAO code or name', 'ICAO-Code oder Name', 'Código OACI o nombre'],
   listLabel: ['Terrains proposés', 'Suggested airfields', 'Vorgeschlagene Flugplätze', 'Aeródromos propuestos'],
   // la phrase « avant » : ce qui va se passer, dite avant de le faire (seulement pour un terrain vérifié)
-  willBuild: ['Les données de {c} seront préparées en fond, sans compte{s}.',
-    'The data of {c} will be prepared in the background, with no account{s}.',
-    'Die Daten von {c} werden im Hintergrund vorbereitet, ohne Konto{s}.',
-    'Los datos de {c} se prepararán en segundo plano, sin cuenta{s}.'
+  // dit qu'on TÉLÉCHARGE (l'ergonome, 21 déc. 2026) ; {s} = « depuis {sites} » quand AeroDB les connaît, sinon rien
+  willBuild: ['Les données de {c} seront téléchargées{s} puis préparées en fond, sans compte.',
+    'The data of {c} will be downloaded{s} then prepared in the background, with no account.',
+    'Die Daten von {c} werden{s} heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.',
+    'Los datos de {c} se descargarán{s} y luego se prepararán en segundo plano, sin cuenta.'
   ],
-  from: [' (depuis {s})', ' (from {s})', ' (von {s})', ' (desde {s})'],
-  already: ['Les données de {c} sont déjà sur ce poste.', 'The data of {c} is already on this station.',
+  from: [' depuis {s}', ' from {s}', ' von {s}', ' desde {s}'],
+  already: ['Les données de {c} sont déjà sur ce poste.', 'The data of {c} is already on this workstation.',
     'Die Daten von {c} sind schon auf diesem Rechner.',
-    'Los datos de {c} ya están en este puesto.'
+    'Los datos de {c} ya están en este equipo.'
   ],
   elsewhere: ['Les données de {c} se préparent sur un poste avec le lanceur, pas sur cet appareil.',
-    'The data of {c} is prepared on a station with the launcher, not on this device.',
+    'The data of {c} is prepared on a workstation with the launcher, not on this device.',
     'Die Daten von {c} werden auf einem Rechner mit Starter vorbereitet, nicht auf diesem Gerät.',
-    'Los datos de {c} se preparan en un puesto con el lanzador, no en este dispositivo.'
+    'Los datos de {c} se preparan en un equipo con el lanzador, no en este dispositivo.'
   ]
 };
 
 /** Le dessin du bloc : le champ, sa liste (posée par-dessus la page), la phrase d'avant. */
 export const homeHtml = (t, esc, value) => `<div class="f-home" data-home>
-  <label class="f-field">${esc(t(HOME_TX.label))}<input data-k="home" value="${esc(value || '')}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LFRN" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-adsug"><small data-adline="home"></small></label>
+  <label class="f-field">${esc(t(HOME_TX.label))}<input data-k="home" value="${esc(value || '')}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(t(HOME_TX.example))}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-adsug"><small data-adline="home"></small></label>
   <div class="f-home-sug" id="home-adsug" data-adsug role="listbox" aria-label="${esc(t(HOME_TX.listLabel))}" hidden></div>
   <p class="f-muted" data-home-hint>${esc(t(HOME_TX.hint))}</p>
   <p class="f-muted" data-home-says aria-live="polite"></p></div>`;

@@ -22597,6 +22597,9 @@ def k2303(c):
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
     c.eq(norm(c.text('[data-card="identity"] [data-home] label.f-field')), label, 'the word of the block', what='label')
     c.eq(c.count('[data-home]'), 1, 'one block, not a second form', what='one block')
+    example = {'fr': 'Code OACI ou nom', 'en': 'ICAO code or name', 'de': 'ICAO-Code oder Name', 'es': 'Código OACI o nombre'}[c.lang]
+    downloaded = {'fr': 'téléchargées', 'en': 'downloaded', 'de': 'heruntergeladen', 'es': 'descargarán'}[c.lang]
+    c.eq(c.attr('[data-card="identity"] [data-k="home"]', 'placeholder'), example, 'the example says a code OR a name (not a code only)', what='placeholder')
     c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true }), sites: async () => [{ name: 'openAIP' }], add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
     inp = c.page.locator('[data-card="identity"] [data-k="home"]')
     says = "document.querySelector('[data-home-says]').textContent"
@@ -22605,6 +22608,8 @@ def k2303(c):
     inp.fill('LFRS')
     c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found' && !!" + says, timeout=8000, what='the base knows the aerodrome and the sentence says what will happen')
     c.ok(any(w in c.js(says) for w in ('France', 'Frankreich', 'Francia')), c.js(says), 'the sentence names the country, before', what='before')
+    c.until("document.querySelector('[data-home-says]').textContent.includes('openAIP')", timeout=8000, what='the sentence names the sites once AeroDB knows them')
+    c.ok(downloaded in c.js(says), c.js(says), 'and says the data is DOWNLOADED, then prepared', what='downloaded')
     inp.press('Tab')
     c.until("window.__added.length === 1", timeout=8000, what='the country is added with no button')
     c.eq(c.js("window.__added"), ['LFRS'], 'the known aerodrome starts its country', what='added')
@@ -22628,6 +22633,13 @@ def k2303(c):
     c.wait(500)
     c.eq(norm(c.js(says)), norm(unknown), 'an unfinished text is not kept either, and says so', what='unfinished')
     c.eq(c.doc('device/identity.json')['home'], 'LFRS', 'the former airfield stays', what='former stays 2')
+    # a NAME can be typed (the field is not cut at four letters): it stays, nothing is written, the same sentence says it is not a terrain yet
+    inp.fill('Rennes')
+    c.eq(c.js("document.querySelector('[data-k=home]').value"), 'Rennes', 'a name longer than a code is not cut', what='long text')
+    inp.press('Tab')
+    c.wait(500)
+    c.eq(norm(c.js(says)), norm(unknown), 'a name that was not chosen from the list is not kept either, and says so', what='unchosen name')
+    c.eq(c.doc('device/identity.json')['home'], 'LFRS', 'the former airfield stays', what='former stays 3')
     # emptying removes nothing but the airfield itself
     inp.fill('')
     inp.press('Tab')
