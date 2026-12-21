@@ -5,14 +5,9 @@
   const HERE = document.currentScript?.src; // l'adresse de ce fichier : la notice d'installation s'en déduit, https sur Pages
   const TEXT = {
     // au poste avec son lanceur : la base s'y construit
-    here: ['Aucune base aéronautique sur ce poste.', 'No aeronautical base on this computer.',
-      'Keine Luftfahrtbasis auf diesem Rechner.',
-      'Ninguna base aeronáutica en este equipo.'
-    ],
-    // la même situation dans le bloc complet (`baseAbsent({ home })` : Carburant, la Carte, Réglages), selon la phrase décidée par l'ergonome le 21 déc. 2026 : rien n'est cassé, il manque un geste ;
-    // Données (appel sans options) garde « here » tant que ses cas (data.py, frame.py, maps_recode.py) ne sont pas alignés par leurs propriétaires
-    notBuilt: ['Base aéronautique pas encore construite sur ce poste.', 'Aeronautical base not built yet on this computer.',
-      'Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.', 'Base aeronáutica aún no construida en este equipo.'
+    here: ['Base aéronautique pas encore construite sur ce poste.', 'Aeronautical base not built yet on this computer.',
+      'Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.',
+      'Base aeronáutica aún no construida en este equipo.'
     ],
     // ailleurs (site, appli, appareil appairé) : dite sans geste
     elsewhere: ['Aucune base aéronautique : elle se construit sur un poste avec le lanceur.',
@@ -266,7 +261,7 @@
       ?.zone) : null;
     if (!zone) return {
       state: 'absent',
-      text: TEXT.notBuilt,
+      text: TEXT.here,
       action: {
         label: HOME,
         href: HOME_HREF
@@ -276,7 +271,7 @@
       state: 'absent',
       ...await plan(api, launcher, info, {
         ids: [zone],
-        head: [TEXT.notBuilt],
+        head: [TEXT.here],
         ead: false,
         rows: [{
           z: zone

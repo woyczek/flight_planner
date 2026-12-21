@@ -35700,8 +35700,8 @@ def k2290(c):
     }""")
     c.eq(r['legacyAbsent']['action'], {'label': 'Construire une base', 'href': '?app=maintenance#data?base=build'}, 'without options nothing changes: the gesture of Données', what='legacy')
     c.eq(r['legacyOld'], None, 'without options an old base is still « a base exists »: null (Données, the Map, Settings read it so)', what='legacy old')
-    c.eq((r['legacyAbsent']['text'], r['noHome']['text'], r['home']['text']), ('Aucune base aéronautique sur ce poste.', 'Base aéronautique pas encore construite sur ce poste.', 'Base aéronautique pas encore construite sur ce poste.'),
-         'the full block says « Base aéronautique pas encore construite sur ce poste. » (the ergonomist, 21 Dec: nothing is broken, a gesture is missing); the call without options (Données) keeps its former sentence until its cases are aligned', what='absent sentence')
+    c.eq((r['legacyAbsent']['text'], r['noHome']['text'], r['home']['text'], r['unknownHome']['text']), ('Base aéronautique pas encore construite sur ce poste.',) * 4,
+         'one sentence for the state « absent », with or without options (the ergonomist, 21 Dec: nothing is broken, a gesture is missing): « Base aéronautique pas encore construite sur ce poste. »', what='absent sentence')
     c.eq((r['noHome']['state'], r['noHome']['action']), ('absent', {'label': 'Indiquer mon terrain habituel', 'href': '#settings?card=identity&field=home'}), 'no home: the gesture leads to Settings › Identity, never to Données', what='no home')
     c.eq((r['home']['state'], r['home']['canUpdate'], r['home']['ids'], r['home']['ead'], r['home']['hosts']),
          ('absent', True, ['fr'], False, ['s3.openaip.net', 'www.sia.aviation-civile.gouv.fr']), 'a known home: update the base of its country, `ead: false`, the sites of the update', what='home')

@@ -98,7 +98,7 @@ Votre navigateur s’ouvre tout seul sur une page de votre propre ordinateur, do
 
 ![La première page : pas encore de base aéronautique](img/install_1_first_screen.fr.png)
 
-**Vous devez voir** les mots « Aucune base aéronautique sur ce poste. » et un bouton bleu « Construire une base ».
+**Vous devez voir** les mots « Base aéronautique pas encore construite sur ce poste. » et un bouton bleu « Construire une base ».
 
 Si aucun navigateur ne s’est ouvert : prenez l’adresse écrite après « Suite servie sur » dans la fenêtre noire, tapez-la
 dans la barre en haut de votre navigateur et ajoutez `frame/` à la fin. Le nombre après les deux-points peut ne pas être

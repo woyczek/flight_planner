@@ -22697,7 +22697,7 @@ def k2247(c):
     # (b) an invented code, absent from the list (checked: frame/aerodb/airports_extract.json) and from the base: the base is missing,
     # its gesture — never « Aucun lieu trouvé »
     got = ask('lfxc')
-    c.eq(got, {'n': 0, 'line': 'Aucune base aéronautique sur ce poste. Construire une base', 'href': '?app=maintenance#data?base=build'},
+    c.eq(got, {'n': 0, 'line': 'Base aéronautique pas encore construite sur ce poste. Construire une base', 'href': '?app=maintenance#data?base=build'},
          '« lfxc » without a base: the base is missing, its gesture — never « Aucun lieu trouvé »', what='blank base, unknown code')
     c.check_errors()
     # with the base read, a place that does not exist: « Aucun lieu trouvé » as before

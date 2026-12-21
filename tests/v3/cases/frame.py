@@ -20988,8 +20988,8 @@ def a610(c):
 def k1737(c):
     i = ('fr', 'en', 'de', 'es').index(c.lang)
     label = ('Construire une base', 'Build a base', 'Eine Basis aufbauen', 'Construir una base')[i]
-    here = ('Aucune base aéronautique sur ce poste.', 'No aeronautical base on this computer.', 'Keine Luftfahrtbasis auf diesem Rechner.',
-            'Ninguna base aeronáutica en este equipo.')[i]
+    here = ('Base aéronautique pas encore construite sur ce poste.', 'Aeronautical base not built yet on this computer.', 'Luftfahrtbasis auf diesem Rechner noch nicht aufgebaut.',
+            'Base aeronáutica aún no construida en este equipo.')[i]
     # no launcher and no access (the online site): the card says « for looking around » and offers the installation notice (15 Dec 2026, AeroDB's online variant, K1744)
     online = ('Version en ligne : pour regarder', 'Online version: for looking around', 'Online-Version: zum Ansehen', 'Versión en línea: para mirar')[i]
     how = ('Comment installer la suite', 'How to install the suite', 'So installieren Sie die Suite (auf Englisch)', 'Cómo instalar la suite (en inglés)')[i]

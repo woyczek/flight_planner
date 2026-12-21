@@ -19595,7 +19595,7 @@ Promise.all([f(api({}), here), f(api({ nat: {} }), here), f(api({ fr: {} }), her
   .then(r => process.stdout.write(JSON.stringify(r)));"""
     out = json.loads(subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
     c.eq([None if x is None else (x['text'][0], x['action'] and (x['action']['label'][0], x['action']['href'])) for x in out],
-         [('Aucune base aéronautique sur ce poste.', ('Construire une base', '?app=maintenance#data?base=build'))] * 2 + [None, None]
+         [('Base aéronautique pas encore construite sur ce poste.', ('Construire une base', '?app=maintenance#data?base=build'))] * 2 + [None, None]
          + [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', None)] * 2,
          'absent with nothing published (the NAT tracks do not count), silent when a zone is published or the publication was not read; the gesture only with its own launcher', what='function')
     c.ok(all(len(x['text']) == 4 and len(set(x['text'])) == 4 and (not x['action'] or len(x['action']['label']) == 4) for x in out if x), '', 'four languages', what='languages')
@@ -19732,7 +19732,7 @@ Promise.all([f(api('noaccess', null), null), f(api('unpublished', {}), null), f(
           ['https://site.example/v3/docs/tutorial/installation.fr.html'] + ['https://site.example/v3/docs/tutorial/installation.en.html'] * 3),
          'the gesture opens the notice in a new tab: French for French, English for the others, which the label says', what='action')
     c.eq([x and (x['text'][0], bool(x['action'])) for x in out[1:]],
-         [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique sur ce poste.', True),
+         [('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Base aéronautique pas encore construite sur ce poste.', True),
           ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), ('Aucune base aéronautique : elle se construit sur un poste avec le lanceur.', False), None],
          'a paired device with its repository, a workstation with its launcher, and a function asked without a state keep their sentences; a device that cut its access but holds a base copy is not « online » (a zone is held)', what='others')
     c.ok(len(set(online['text'])) == 4 and all(len(x) == 4 for x in (online['text'], act['label'], act['href'])), '', 'four languages', what='languages')
@@ -20543,7 +20543,7 @@ def l1309(c):
     cfg, _ = _fixture()
     zones, listed = cfg['publication']['base'], cfg['zones']
     cfg['zones'] = [{**z, 'published': False} for z in listed]      # nothing is published: the countries are listed, none is built
-    cfg['absent'] = {'text': ['Aucune base aéronautique sur ce poste.'] * 4, 'action': {'label': ['Construire une base'] * 4, 'href': '?app=maintenance#data?base=build'}}
+    cfg['absent'] = {'text': ['Base aéronautique pas encore construite sur ce poste.'] * 4, 'action': {'label': ['Construire une base'] * 4, 'href': '?app=maintenance#data?base=build'}}
     cfg['publication'] = {'base': {}}
     cfg['states'] = {}
     _t, cur, _prev, _n = _cycles()

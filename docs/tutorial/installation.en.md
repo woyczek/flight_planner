@@ -95,7 +95,7 @@ Nothing leaves your computer to show it.
 
 ![The first page: no aeronautical base yet](img/install_1_first_screen.en.png)
 
-**You should see** the words "No aeronautical base on this computer." and a blue button "Build a base".
+**You should see** the words "Aeronautical base not built yet on this computer." and a blue button "Build a base".
 
 If no browser opened: take the address written after "Suite servie sur" in the black window, type it in the bar at
 the top of your browser and add `frame/` at its end. The number after the colon may not be 8000: if another program
