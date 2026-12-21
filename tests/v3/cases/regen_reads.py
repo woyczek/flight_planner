@@ -5605,3 +5605,108 @@ def _hold(td):
     s.bind(('127.0.0.1', 0))
     _HELD.append(s)
     return s.getsockname()[1]
+
+
+@case('K2215', 'The route `POST /__setup/devices/forget-me` (alpha 7, « Tout réinitialiser sur cet appareil »): a paired device (local network or relay) forgets ITSELF, known by its OWN cookie of the channel of arrival (`sog_lan_<port>` / `sog_relay`) and by nothing else '
+      '(no parameter, header or body chooses a device; the other channel\'s cookie, another port\'s cookie and the poste read none); the answer is the SAME in every case (200 `{"ok": true}`, the clearing Set-Cookie with the attributes of the one that set it, no cache), '
+      'so it can be replayed and says nothing about a cookie; it is the ONLY route open to a device that is not paired, declared `unpaired` by @route (the set ROUTE_UNPAIRED of the table ROUTES, POST exact, body bounded to 16 bytes, 413 with the connection closed beyond), GET and every other path stay 401, '
+      'the doors before it (private address and exact host; https and Host belt) still refuse, no job is consulted, and the console says the channel and the time, never the cookie nor the id of the device.',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist (21 Dec 2026): « elle n\'oublie QUE l\'appareil qui la demande, reconnu par son propre cookie, sans paramètre qui en nomme un autre ; rejouable sans erreur ; le lanceur ne la refuse pas pendant un travail de fond » and « `{ok: true}`: une route ouverte aux non-appairés ne doit pas dire si un cookie est valide »; '
+           'Sécurisation (21 Dec 2026), conditions 1 to 9 of its review: the exemption is a flag of the table, read by both doors by exact (method, path); only the unpaired branch is replaced; the body bound; the origin check stays; the cookie of the arrival channel only; exactly `device_access.forget(device_id=…)`; the same answer; the log without the cookie; no cookie of the poste')
+def k2215(c):
+    import email.message
+    import importlib
+    import io
+    import types
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    L = importlib.import_module('launch')
+    D = importlib.import_module('device_access')
+    key = ('POST', '/__setup/devices/forget-me')
+    c.eq((L.ROUTES.get(key), sorted(L.ROUTE_UNPAIRED), L.ROUTE_BODY.get(key[1])), (('_post_forget_me', 'lan', True), [key], 16),
+         'the route is declared in the table: public lan, relay, `unpaired`, body 16 bytes; it is the only one that is open to a device not paired', what='table')
+
+    def drive(channel, cookies='', method='POST', path=key[1], headers=None, size=0, body=b'', port=8123):
+        h = L.Setup.__new__(L.Setup)
+        m = email.message.Message()
+        host = {'lan': '192.168.1.20:' + str(port), 'relay': 'relay.example.org', 'poste': f'127.0.0.1:{port}'}[channel]
+        for k, v in {'Host': host, 'X-SOG-Setup': '1', 'Sec-Fetch-Site': 'same-origin', 'Content-Length': str(size), **({'X-Forwarded-Proto': 'https'} if channel == 'relay' else {}),
+                     **({'Cookie': cookies} if cookies else {}), **(headers or {})}.items():
+            m[k] = v
+        h.headers, h.command, h.path, h.port = m, method, path, port
+        h.client_address = ('192.168.1.20', 5555) if channel != 'poste' else ('127.0.0.1', 5555)
+        h.server = types.SimpleNamespace(lan=channel == 'lan', relay=channel == 'relay')
+        h.request_version, h.requestline, h.close_connection, h.relay_device = 'HTTP/1.1', '', False, None
+        h.wfile, h.rfile = io.BytesIO(), io.BytesIO(body or b'x' * size)
+        (h.do_POST if method == 'POST' else h.do_GET)()
+        raw = h.wfile.getvalue()
+        head, _, rest = raw.partition(b'\r\n\r\n')
+        lines = head.decode('latin-1').split('\r\n')
+        hd = {}
+        for ln in lines[1:]:
+            k, _, v = ln.partition(': ')
+            hd.setdefault(k.lower(), v)
+        return types.SimpleNamespace(status=int(lines[0].split()[1]), body=rest, set_cookie=hd.get('set-cookie'), cache=hd.get('cache-control'), closed=h.close_connection, read=h.rfile.tell())
+
+    saved = (D.FILE, D._devices['mtime'], L.RELAY.host, L.LAN['hosts'], L.say, L.regen)
+    said = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        real = Path(D.FILE)
+        before = (real.stat().st_mtime_ns, real.stat().st_size) if real.exists() else None
+        try:
+            D.FILE, D._devices['mtime'] = str(Path(td) / 'devices.json'), None
+            L.RELAY.host, L.LAN['hosts'], L.say = 'relay.example.org', {'192.168.1.20:8123'}, said.append
+            L.regen = lambda *a, **k: (_ for _ in ()).throw(AssertionError('a job was consulted'))
+
+            def pair(channel):
+                code = D.new_code('ABC')
+                res, token, _ = D.attempt('192.168.1.20', code, 'UA', channel)
+                assert res == 'ok', res
+                return token
+            lan_a, lan_b, rel_a, rel_b = pair('lan'), pair('lan'), pair('relay'), pair('relay')
+            names = lambda: sorted(d['channel'] for d in D.devices())
+            c.eq(names(), ['lan', 'lan', 'relay', 'relay'], 'four devices are paired (a file apart from tools/.devices.json)', what='setup')
+            lan_ck, rel_ck = f'sog_lan_8123={lan_a}', f'sog_relay={rel_a}'
+            clear_lan = 'sog_lan_8123=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'
+            clear_rel = 'sog_relay=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'
+            shape = lambda r: (r.status, r.body, r.set_cookie, r.cache, r.closed)
+            ok_lan, ok_rel = (200, b'{"ok": true}', clear_lan, 'no-store', True), (200, b'{"ok": true}', clear_rel, 'no-store', True)
+            # not paired: the same answer, nothing removed
+            c.eq((shape(drive('lan')), names()), (ok_lan, ['lan', 'lan', 'relay', 'relay']), 'a device not paired (local network): 200 {"ok": true}, the clearing cookie, nothing removed', what='lan unpaired')
+            c.eq((shape(drive('relay')), names()), (ok_rel, ['lan', 'lan', 'relay', 'relay']), 'a device not paired (relay): the same answer with the attributes of the relay cookie (Secure, Lax)', what='relay unpaired')
+            # paired: the device is removed, the answer is the same; replay: the same again
+            c.eq((shape(drive('lan', lan_ck)), names()), (ok_lan, ['lan', 'relay', 'relay']), 'a paired device of the local network forgets ITSELF: the same answer, one device less', what='lan paired')
+            c.eq((shape(drive('lan', lan_ck)), names()), (ok_lan, ['lan', 'relay', 'relay']), 'replayed: the same answer, nothing more removed', what='lan replay')
+            c.eq((shape(drive('relay', rel_ck)), names()), (ok_rel, ['lan', 'relay']), 'a paired device of the relay forgets itself: the same answer, one device less', what='relay paired')
+            c.eq(D.paired(lan_b, 'lan') is not None and D.paired(rel_b, 'relay') is not None, True, 'the other devices stay paired', what='others stay')
+            # the cookie of the channel of arrival only; the port; nothing else chooses
+            c.eq((shape(drive('relay', f'sog_relay={lan_b}')), shape(drive('lan', f'sog_lan_8123={rel_b}')), names()), (ok_rel, ok_lan, ['lan', 'relay']),
+                 'a token of the local network sent to the relay (and the opposite): nothing is forgotten', what='other channel')
+            c.eq((shape(drive('lan', f'sog_relay={rel_b}; sog_lan_9999={lan_b}')), names()), (ok_lan, ['lan', 'relay']), 'the cookie of the other channel and the cookie of another port are ignored', what='other port')
+            c.eq((shape(drive('poste', f'sog_lan_8123={lan_b}; sog_relay={rel_b}')), names()), ((200, b'{"ok": true}', clear_lan, 'no-store', True), ['lan', 'relay']),
+                 'on the workstation itself no cookie is read: nothing forgotten, no error', what='poste')
+            dev_b = next(d['id'] for d in D.devices() if d['channel'] == 'lan')
+            r = drive('lan', f'sog_lan_8123={rel_b}', path=key[1] + f'?device={dev_b}&id={dev_b}', headers={'X-Device': dev_b}, size=14, body=b'{"id":"' + dev_b.encode()[:7])
+            c.eq((r.status, names()), (200, ['lan', 'relay']), 'a query, a header and a body naming another device change nothing', what='parameters')
+            r = drive('lan', f'sog_lan_8123={lan_b}', size=100000)
+            c.eq((r.status, r.closed, r.read, names()), (413, True, 0, ['lan', 'relay']), 'a body of 100000 bytes announced: 413, the connection closed, the body not read, nothing forgotten', what='413')
+            # the doors: every other path and method stays 401; the variants of the path do not open another route
+            for ch in ('lan', 'relay'):
+                got = [drive(ch, '', method=m, path=p).status for m, p in (('GET', key[1]), ('POST', '/__setup/devices'), ('POST', '/__setup/devices/revoke'), ('POST', '/__setup/regen/job'), ('POST', '//__setup/devices/forget-me'),
+                                                                     ('POST', key[1] + '/'), ('POST', '/__setup/devices/forget-me%2F'), ('POST', '/__setup/devices/FORGET-ME'))]
+                c.eq(got, [401] * 8, f'{ch}: a device not paired gets 401 on GET of this path, on every other route and on the variants of the path', what='401 ' + ch)
+            c.eq((drive('lan', headers={'Host': 'evil.example:8123'}).status, drive('relay', headers={'X-Forwarded-Proto': 'http'}).status), (403, 403), 'the doors before it still refuse: a foreign Host on the local network, no https at the relay', what='doors')
+            c.eq(drive('lan', headers={'X-SOG-Setup': '0'}).status, 403, 'the origin control of do_POST stays after the doors', what='origin')
+            # the log
+            drive('lan', f'sog_lan_8123={lan_b}')
+            drive('relay', f'sog_relay={rel_b}')
+            text = ' | '.join(said)
+            c.eq(len(said), 4, 'the console says each forgetting (the four that removed a device), and nothing for the others', what='log count')
+            c.eq(any(x in text for x in (lan_a, lan_b, rel_a, rel_b, dev_b)), False, 'the console never says a cookie nor the id of a device', what='log secret')
+            c.ok('Relais' in text and 'Réseau local' in text, text, 'the console names the channel')
+        finally:
+            D.FILE, D._devices['mtime'], L.RELAY.host, L.LAN['hosts'], L.say, L.regen = saved
+        after = (real.stat().st_mtime_ns, real.stat().st_size) if real.exists() else None
+        c.eq(after, before, 'the real file of the paired devices (tools/.devices.json) was not touched', what='real file')

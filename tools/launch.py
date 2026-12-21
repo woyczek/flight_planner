@@ -32,6 +32,7 @@ from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LF
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
 import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé et profil fermé du lanceur d'essai
 import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
+import device_forget  # « cet appareil s'oublie » : la route forget-me (sortie du lanceur pour son plafond)
 import device_access  # appareils appairés, réseau local et relais : un code, une liste, une révocation (R-C2)
 import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée dans sia/vfr/ du dépôt des données
 import console_log
@@ -288,18 +289,22 @@ def hidden(parts):
 # là où elle est écrite (@route), jamais dans une liste à part.
 ROUTES = {}
 ROUTE_PATHS, ROUTE_BODY = set(), {}      # ROUTE_BODY : { chemin : taille maximale du corps } des routes qui en déclarent une
+ROUTE_UNPAIRED = set()      # les (méthode, chemin) EXACTS déclarés `unpaired` par @route : les deux portes les lisent ici, nulle part ailleurs
 STREAM_POSTS = {'/__setup/base/upload'}      # routes POST dont le gestionnaire lit le corps lui-même (en flux) : do_POST ne le lit pas d'avance
 
 
-def route(method, *paths, public='poste', relay=False, body=None):
-    """Inscrit une méthode du serveur pour ces chemins ; public : 'lan' ou 'poste' ; relay : ouverte au relais."""
+def route(method, *paths, public='poste', relay=False, body=None, unpaired=False):
+    """Inscrit une méthode du serveur pour ces chemins ; public : 'lan' ou 'poste' ; relay : ouverte au relais ; unpaired : le POST exact
+    répond même à un appareil non appairé (ROUTE_UNPAIRED, lue par les deux portes : « cet appareil s'oublie », tools/device_forget.py)."""
     assert public in ('lan', 'poste'), public
     assert not relay or public == 'lan', 'une route du relais est aussi une route du réseau local'
+    assert not unpaired or (method == 'POST' and relay and body), 'une route ouverte aux non-appairés : POST, relais et réseau local, corps borné'
 
     def deco(fn):
         for p in paths:
             assert (method, p) not in ROUTES, (method, p)
             ROUTES[(method, p)] = (fn.__name__, public, bool(relay))
+            if unpaired: ROUTE_UNPAIRED.add((method, p))
             ROUTE_PATHS.add(p); ROUTE_BODY.update({p: body} if body else {})
         return fn
     return deco
@@ -378,7 +383,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             pass
         name = device_access.RELAY_COOKIE
         dev = device_access.paired(jar[name].value if name in jar else '', 'relay')
-        if not dev:
+        if not dev and not self._open_unpaired(path):
             if self.command == 'GET' and 'text/html' in (self.headers.get('Accept') or '') and not path.startswith('/__setup/'):
                 self._relay_page(safe_next(self.path), 401)
             else:
@@ -492,6 +497,10 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._relay_page(nxt, 401, tx['expired'])
         return self._relay_page(nxt, 401, tx['bad'])
 
+    def _open_unpaired(self, path):
+        """Vrai pour le POST EXACT d'une route déclarée `unpaired` dans la table ROUTES (jamais une comparaison de chaîne ici, jamais un préfixe)."""
+        return (self.command, path) in ROUTE_UNPAIRED and self.command == 'POST'
+
     def _lan_gate(self):
         """Appareil du réseau local : adresse privée et hôte exact exigés, appairage (cookie) exigé pour tout — page
         d'appairage pour une page demandée, 401 sinon —, puis seulement les routes /__setup/ de l'appli Pilote
@@ -512,7 +521,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             pass
         name = device_access.lan_cookie(self.port)
         token = jar[name].value if name in jar else ''
-        if not device_access.paired(token, 'lan'):
+        if not device_access.paired(token, 'lan') and not self._open_unpaired(path):
             if self.command == 'GET' and 'text/html' in (self.headers.get('Accept') or '') and not path.startswith('/__setup/'):
                 self._lan_page(safe_next(self.path), 401)
             else:
@@ -963,6 +972,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if path in JOB_POSTS:          # démarrer, annuler, libérer un travail : jamais plus de quelques Mio (audit 202) ; refusé sur la longueur annoncée, AVANT toute lecture du corps
             limit = min(limit, JOB_MAX_BODY)
         if size < 0 or size > limit:
+            self.close_connection = True      # le corps annoncé n'est pas lu : il ne doit pas devenir la requête suivante
             return self._json({'error': 'fichier trop gros'}, 413)
         body = self.rfile.read(size) if size else b''
         if path in LNMPERF_ROUTES: return self._lnmperf(body)
@@ -974,6 +984,10 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         return self._json({'error': 'inconnu'}, 404)
 
     # ---------------------------------------------------------------- routes /__setup/ (table ROUTES)
+    @route('POST', '/__setup/devices/forget-me', public='lan', relay=True, unpaired=True, body=16)
+    def _post_forget_me(self, path, body):      # « Tout réinitialiser sur cet appareil » : l'appareil de la requête s'oublie, reconnu par son seul cookie (tools/device_forget.py)
+        return device_forget.forget_me(self, say)
+
     @route('POST', '/__setup/charts-verdict', public='poste', body=64 * 1024)
     def _post_charts_verdict(self, path, body):      # canal des gestes atomiques (un verdict, un calage à la main) : jamais derrière un travail, jamais git ni PDF (tools/atomic_gestures.py)
         import atomic_gestures
