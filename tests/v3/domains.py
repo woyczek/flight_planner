@@ -571,6 +571,8 @@ RULES = [
     ('frame/aerodb/suggest.js', ['K126', 'K1568', 'K2264'], 'the completion of an aerodrome input: one list per zone, a late or failed zone asked again, the answer with the zones read and its state'),
     ('tools/regen/scoop.py', ['K1600', 'I80'], 'SOG-0849 lot 1: the reader of the national order (ONO FDF) in the isolated PDF child, the annex found by its header, the white list, the result at the workstation'),
     ('frame/aerodb/scoop.js', ['K1601', 'I65'], 'SOG-0849 lot 1: scoopZones() reads the published list first, else the workstation file, and cleans it (known fields, closed zones, bounds)'),
+    ('tools/net_hosts.py', ['K2281', 'K2282'], 'The closed tables of the hosts that scripts may contact, the one check, the listing, the redirections inside the tables'),
+    ('AircraftDB/update_aircraft_db.py', ['K2282', 'K2283'], 'The script opens every address by one door: a host of its table, the honest client, a refusal said once, bounded reads, `--hosts`'),
     ('AircraftDB/update_aircraft_db.py', ['K1604'], 'SOG-0882: the build reads the manual corrections as an untrusted file (safe_json, bounds, four fields), like the module of the screen'),
     ('frame/aerodb/overrides.js', ['K1602', 'K1603', 'K1604', 'I65'], 'SOG-0882: the manual corrections of the aircraft-type base (references/aircraft_overrides.json): bounds at the read and at the write, entry-wise merge, applied or pending'),
     ('frame/aerodb/publication.js', ['K76', 'K129', 'K1599', 'I65'], 'SOG-0874: the computation of publication() (what is published, without loading the base), moved out of aerodb.js to lower it; no change of behaviour'),

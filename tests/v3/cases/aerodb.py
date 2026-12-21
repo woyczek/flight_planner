@@ -35279,3 +35279,150 @@ def k2219(c):
     }""")
     c.eq(r['auto'], [{'set': 'base', 'verb': 'update', 'auto': True, 'why': 'screen-open', 'screen': None}], 'the update without a gesture says why (red before: no `why`)', what='auto')
     c.eq(r['gesture'], [{'set': 'base', 'verb': 'update', 'auto': None, 'why': None, 'screen': None}], 'the gesture (`force`) carries neither `auto` nor `why`', what='gesture')
+
+
+@case('K2281', 'tools/net_hosts.py, the CLOSED tables of the hosts that scripts may contact: `allowed` accepts an address only in https with the EXACT host of a table (lowercase, no trailing dot, no port but 443 written, no credentials, no '
+      'fragment, no backslash, no internationalised name, nothing hand-cut), refuses everything else and an empty table; `listing` is computed from the tables when asked and gives every host a usage; the publisher sites are READ from '
+      '`aip.sources.HOSTS`, never copied; a redirection is followed only to a host of the same tables, in https, three hops at most', 'K', static=True,
+      rule='the ergonomist and Sécurisation (21 Dec 2026): « le lanceur ne se fait jamais passer pour un navigateur » and a table written in clear of what is contacted; a table only ever refuses')
+def k2281(c):
+    import importlib
+    import io
+    import sys
+    import urllib.error
+    import urllib.request
+    sys.path.insert(0, str(ROOT / 'tools'))
+    N = importlib.import_module('net_hosts')
+    T = {'doc8643.icao.int': 'x', 'cfapps.icao.int': 'x'}
+    ok = ['https://doc8643.icao.int/external/aircrafttypes', 'https://doc8643.icao.int:443/x', 'https://cfapps.icao.int/doc8643/reports/a%20b.pdf?x=1']
+    no = ['http://doc8643.icao.int/x', 'https://doc8643.icao.int.evil.example/x', 'https://evil.example/doc8643.icao.int', 'https://user@doc8643.icao.int/x', 'https://doc8643.icao.int:8443/x', 'https://doc8643.icao.int/x#f',
+          'https://DOC8643.icao.int/x', 'https://doc8643.icao.int./x', 'https://doc8643.icao.int\\@evil.example/x', 'https://xn--doc8643-x.icao.int/x', 'https://doc8643.icao.int/x y', 'https://doc8643.icao.int/\u00e9',
+          'ftp://doc8643.icao.int/x', '//doc8643.icao.int/x', 'doc8643.icao.int/x', '', 'https://', 'https://doc8643.icao.int:99999/x']
+    c.eq([N.allowed(T, u) for u in ok], [True] * 3, 'an https address of a host of the table (443 written, a query)', what='ok')
+    c.eq([N.allowed(T, u) for u in no], [False] * len(no), 'http, a look-alike, credentials, another port, a fragment, a capital, a trailing dot, a backslash, punycode, a space, ftp, no scheme: refused', what='no')
+    c.eq((N.allowed({}, ok[0]), N.allowed((), ok[0]), N.allowed(None or {}, '')), (False, False, False), 'an empty table allows nothing (default: refuse)', what='empty')
+    c.eq([N.allowed((T, {'x.example': ''}), 'https://x.example/a'), N.allowed((T,), 'https://x.example/a')], [True, False], 'several tables are one set; a host of none is refused', what='tables')
+    # the listing is computed from the tables, with a usage for each host, sorted
+    rows = N.listing([N.BASE_FETCH, N.AIRCRAFT_DB])
+    c.eq((rows == sorted(rows), all(u for _h, u in rows), len({h for h, _u in rows}) == len(rows)), (True, True, True), 'sorted, one line per host, every host has its usage', what='listing')
+    marker = {'new.example': 'Usage neuf'}
+    c.eq(N.listing([marker]), [('new.example', 'Usage neuf')], 'the listing reads the tables given NOW (never a frozen copy)', what='live')
+    c.eq(N.listing([('www.simbrief.com',)]), [('www.simbrief.com', 'SimBrief')], 'a table without usages takes the words of USAGE', what='usage')
+    # the publisher group is read, never copied
+    import aip.sources as S
+    pub = N.publishers()
+    c.eq((sorted(pub), set(pub.values())), (sorted(S.HOSTS), {N.PUBLISHER}), 'the publisher sites are those of `aip.sources.HOSTS`, whatever they are, with one usage', what='publishers')
+    src = (ROOT / 'tools' / 'net_hosts.py').read_text(encoding='utf-8')
+    c.ok(not any(h in src for h in S.HOSTS if h not in N.BASE_FETCH and h not in N.USAGE), 'a publisher host written in net_hosts.py', 'no publisher host is written in net_hosts.py')
+    # redirections: only inside the tables, in https, three hops
+    H = N.redirects([T])()
+    req = urllib.request.Request('https://doc8643.icao.int/a')
+    good = H.redirect_request(req, io.BytesIO(b''), 302, 'Found', {}, 'https://cfapps.icao.int/b')
+    c.ok(good is not None and good.full_url == 'https://cfapps.icao.int/b', 'the redirection to another host of the table is followed', 'hop')
+    good2 = H.redirect_request(req, io.BytesIO(b''), 302, 'Found', {}, '/c')
+    c.ok(good2 is not None and good2.full_url == 'https://doc8643.icao.int/c', 'a relative redirection stays on the host', 'relative')
+    for bad in ('https://evil.example/b', 'http://cfapps.icao.int/b', 'https://cfapps.icao.int@evil.example/b', 'https://www.wikidata.org/b'):
+        try:
+            H.redirect_request(req, io.BytesIO(b''), 302, 'Found', {}, bad)
+            c.ok(False, bad, 'a redirection outside the table or to http is refused')
+        except urllib.error.HTTPError:
+            pass
+    c.eq(H.max_redirections, 3, 'three hops at most', what='hops')
+    c.ok(N.opener([T], what='x') is not None, 'the opener of the table is built on the opener of the launcher', 'opener')
+
+
+@case('K2282', 'The hosts that the code contacts are in the tables: every https host written in AircraftDB/update_aircraft_db.py is in `AIRCRAFT_DB` (and the table holds no host that the script does not write); the constants of the fetchers '
+      'of base/fetch (aero_fetch, faa_nasr, airnav_eaip, avians_eaip, ukmil_aip, navcan_dah) are in `BASE_FETCH` or, for a publisher, in `aip.sources.HOSTS`', 'K', static=True,
+      rule='Sécurisation (21 Dec 2026): a static case, every host opened by this script is in its table; the table never opens a host that is not already contacted')
+def k2282(c):
+    import importlib
+    import re
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    N = importlib.import_module('net_hosts')
+    text = (ROOT / 'AircraftDB' / 'update_aircraft_db.py').read_text(encoding='utf-8')
+    written = sorted({m.lower() for m in re.findall(r'https://([A-Za-z0-9.-]+)', text) if '.' in m})
+    c.eq([h for h in written if h not in N.AIRCRAFT_DB], [], 'every https host written in the script is in its table', what='script')
+    c.eq(sorted(set(N.AIRCRAFT_DB) - set(written)), [], 'the table holds no host that the script does not write', what='table')
+    # the fetchers of base/fetch
+    import aero_fetch as AF
+    import airnav_eaip as AN
+    import avians_eaip as AV
+    import faa_nasr as FN
+    import navcan_dah as NC
+    import ukmil_aip as UK
+    import aip.sources as S
+    import urllib.parse
+    host = lambda u: urllib.parse.urlsplit(u).hostname  # noqa: E731
+    used = {host(AF.OPENAIP), host(AF.FAA), host(AF.ENAIRE), host(AF.NAT_URL), host(AF.DFS), host(AF.ENR51_HOST), host(AN.HOST), host(UK.URL), host(NC.PAGE), FN.HOST, *AV.HOSTS}
+    known = set(N.BASE_FETCH) | set(S.HOSTS)
+    c.eq(sorted(h for h in used if h not in known), [], 'the hosts that the fetchers of base/fetch write are in BASE_FETCH (or are publisher sites)', what='fetchers')
+    nasr = ''.join(re.findall(r"https://[A-Za-z0-9./_-]+", (ROOT / 'tools' / 'faa_nasr.py').read_text(encoding='utf-8')))
+    c.eq(sorted({h for h in re.findall(r'https://([A-Za-z0-9.-]+)', nasr) if h not in known}), [], 'faa_nasr writes no other host (nfdc.faa.gov, www.faa.gov)', what='nasr')
+
+
+@case('K2283', 'The script AircraftDB/update_aircraft_db.py opens every address by ONE door (`open_url`): a host outside its table is refused with NO request; the client is the honest one of the launcher (`outbound.UA`; no '
+      'Mozilla, no Referer, no browser language); a refusal of the site (403) is said once, naming the host, and is not tried again; a response past its bound is refused; `--hosts` writes the table without any network access; '
+      'no `urlopen` is left in the script', 'K', static=True,
+      rule='the ergonomist (21 Dec 2026): « le lanceur ne se fait jamais passer pour un navigateur » ; when a site refuses, say it, go to the next source, never a second disguised try')
+def k2283(c):
+    import importlib
+    import io
+    import json
+    import subprocess
+    import sys
+    import urllib.error
+    import urllib.request
+    from unittest import mock
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'AircraftDB'))
+    U = importlib.import_module('update_aircraft_db')
+    OB = importlib.import_module('outbound')
+    seen = []
+
+    def fake_open(self, req, data=None, timeout=None):
+        seen.append((req.full_url, req.get_method(), dict(req.header_items()), list(self.addheaders), req.data))
+        if 'refuse' in req.full_url:
+            raise urllib.error.HTTPError(req.full_url, 403, 'x', {}, io.BytesIO(b'SECRET'))
+        if 'big' in req.full_url:
+            return io.BytesIO(b'x' * 50)
+        return io.BytesIO(b'{"ok":1}')
+    U._NET = None
+    U._SAID.clear()
+    err = io.StringIO()
+    with mock.patch.object(urllib.request.OpenerDirector, 'open', fake_open), mock.patch.object(sys, 'stderr', err):
+        c.eq(U.open_url('https://doc8643.icao.int/external/aircrafttypes', data=b'', accept='application/json'), b'{"ok":1}', 'an address of the table is opened by the door', what='door')
+        url, method, headers, defaults, data = seen[-1]
+        low = {k.lower(): v for k, v in headers.items()}
+        c.eq((method, data, sorted(low)), ('POST', b'', ['accept']), 'a POST with an empty body, and the only header of the request is Accept', what='request')
+        c.eq([(k.lower(), v) for k, v in defaults], [('user-agent', OB.UA)], 'the client is the honest one of the launcher (the User-Agent of outbound), nothing else', what='ua')
+        c.ok('mozilla' not in OB.UA.lower() and OB.UA.startswith('SOG-launcher/'), OB.UA, 'the User-Agent says what it is: no browser')
+        n = len(seen)
+        for bad in ('https://evil.example/x', 'http://doc8643.icao.int/x', 'https://doc8643.icao.int.evil.example/x', 'https://www.icao.int/x'):
+            try:
+                U.open_url(bad)
+                c.ok(False, bad, 'an address outside the table is refused')
+            except ValueError:
+                pass
+        c.eq(len(seen), n, 'an address outside the table makes NO request', what='no request')
+        for _ in range(2):
+            try:
+                U.open_url('https://cfapps.icao.int/refuse.pdf')
+                c.ok(False, '403', 'a refusal is an error')
+            except urllib.error.HTTPError as e:
+                c.eq(e.code, 403, 'the refusal reaches the caller as it is', what='403')
+        said = [x for x in err.getvalue().splitlines() if 'cfapps.icao.int' in x]
+        c.eq((len(said), 'SECRET' in err.getvalue()), (1, False), 'the refusal is said ONCE, naming the host, and nothing of the answer', what='said')
+        c.ok(said[0] == 'cfapps.icao.int a refusé la lecture (HTTP 403) : source suivante, sans second essai.', said[0], 'the sentence of the ergonomist: the host of the table, the code, the next source, no second try')
+        try:
+            U.open_url('https://airframedb.com/big', limit=10)
+            c.ok(False, 'big', 'a response past the bound is refused')
+        except ValueError:
+            pass
+    # the client of the retry loop uses the door and nothing else
+    text = (ROOT / 'AircraftDB' / 'update_aircraft_db.py').read_text(encoding='utf-8')
+    c.eq([w for w in ('urlopen', 'Mozilla', 'Referer', 'Accept-Language', 'DEFA-suite') if w in text], [],
+         'no urlopen, no browser User-Agent, no Referer, no browser language is left in the script', what='text')
+    out = subprocess.run([sys.executable, str(ROOT / 'AircraftDB' / 'update_aircraft_db.py'), '--hosts'], capture_output=True, encoding='utf-8', timeout=60)
+    rows = json.loads(out.stdout)
+    c.eq((out.returncode, sorted(r['host'] for r in rows)), (0, sorted(U._net()[0].AIRCRAFT_DB)), '`--hosts` writes the table of the script (JSON) and stops: no network access', what='hosts')

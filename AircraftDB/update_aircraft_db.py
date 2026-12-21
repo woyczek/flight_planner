@@ -153,6 +153,43 @@ class TextExtractor(HTMLParser):
 
 MAX_RESPONSE_BYTES = 64 * 1024 ** 2      # un rapport OACI / EUROCONTROL fait quelques Mo ; au-delà, la réponse est refusée (jamais lue en entier en mémoire)
 
+_NET = None
+_SAID = set()
+
+
+def _net():
+    """(tools/net_hosts.py, l'ouvreur de ses hôtes) : la table FERMÉE des hôtes de ce script et l'ouvreur du lanceur (`outbound` : le User-Agent honnête, le journal des échecs, les redirections
+    dans la table seulement, trois sauts) ; chargés UNE fois ; le dossier tools/ est ajouté EN DERNIER et par son chemin (jamais depuis le dossier courant)."""
+    global _NET
+    if _NET is None:
+        tools = str(Path(__file__).resolve().parent.parent / "tools")
+        if tools not in sys.path:
+            sys.path.append(tools)
+        import net_hosts
+        _NET = (net_hosts, net_hosts.opener(net_hosts.AIRCRAFT_DB, what="types d'aéronefs"))
+    return _NET
+
+
+def open_url(url, data=None, accept="*/*", timeout=45, limit=MAX_RESPONSE_BYTES):
+    """LA porte réseau de ce script : l'adresse doit être d'un hôte de la table (https, hôte exact), le client est celui du lanceur (jamais un navigateur : aucun en-tête de navigateur),
+    la réponse est bornée AVANT d'être gardée. Un refus du site (401 / 403) est DIT, hôte nommé, une fois par hôte : la passe continue avec la source suivante, sans second essai déguisé."""
+    hosts, opener = _net()
+    if not hosts.allowed(hosts.AIRCRAFT_DB, url):
+        raise ValueError("adresse refusée : pas un hôte de la table de ce script")
+    req = urllib.request.Request(url, data=data, headers={"Accept": accept}, method="GET" if data is None else "POST")
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            body = resp.read(limit + 1)
+    except urllib.error.HTTPError as exc:
+        host = urllib.parse.urlsplit(url).hostname
+        if exc.code in (401, 403) and host not in _SAID:
+            _SAID.add(host)
+            print(f"{host} a refusé la lecture (HTTP {exc.code}) : source suivante, sans second essai.", file=sys.stderr, flush=True)
+        raise
+    if len(body) > limit:
+        raise ValueError("réponse trop grande : non gardée")
+    return body
+
 
 class HttpClient:
     def __init__(self, cache_path="aircraft_http_cache.json", min_delay=1.25, retries=6):
@@ -184,26 +221,13 @@ class HttpClient:
         params = params or {}
         qs = urllib.parse.urlencode(params)
         full_url = url + (("?" + qs) if qs else "")
-        headers = {
-            # cfapps.icao.int can return 404/403 to minimal non-browser clients.
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36",
-            "Accept": accept,
-            "Accept-Language": "en-US,en;q=0.9,fr;q=0.8",
-            "Referer": "https://www.icao.int/operational-safety/doc-8643-aircraft-type-designators/search",
-            "Connection": "keep-alive",
-        }
         for attempt in range(self.retries + 1):
             elapsed = time.monotonic() - self.last_request
             if elapsed < self.min_delay:
                 time.sleep(self.min_delay - elapsed)
-            req = urllib.request.Request(full_url, headers=headers)
             try:
                 self.last_request = time.monotonic()
-                with urllib.request.urlopen(req, timeout=45) as resp:
-                    body = resp.read(MAX_RESPONSE_BYTES + 1)      # bornée AVANT d'être gardée ou écrite (Sécurisation, B1) : un fichier d'internet n'a pas de taille de confiance
-                    if len(body) > MAX_RESPONSE_BYTES:
-                        raise ValueError("réponse trop grande : non gardée")
-                    return body
+                return open_url(full_url, accept=accept)      # bornée AVANT d'être gardée ou écrite (Sécurisation, B1) : un fichier d'internet n'a pas de taille de confiance
             except urllib.error.HTTPError as exc:
                 if exc.code != 429 or attempt >= self.retries:
                     raise
@@ -564,10 +588,7 @@ def fetch_icao_json(path, max_age_days=30, force_refresh=False, use_network=True
     if use_network and (force_refresh or not file_is_fresh(path, max_age_days)):
         try:
             print("ICAO Doc 8643 : liste officielle (JSON)...", flush=True)
-            req = urllib.request.Request(ICAO_JSON_URL, data=b"", method="POST",
-                                         headers={"User-Agent": "Mozilla/5.0 (X-Plane Web Suite aircraft DB)", "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            data = json.loads(open_url(ICAO_JSON_URL, data=b"", accept="application/json", timeout=120).decode("utf-8"))
             if isinstance(data, list) and len(data) > 1000:
                 tmp = path.with_suffix(".json.tmp"); tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8"); replace_retry(tmp, path)
             else:
@@ -925,9 +946,7 @@ def simbrief_pass(out_path, cache_dir, max_age_days=7, use_network=True):
     raw = None
     if use_network and not file_is_fresh(cache, max_age_days):
         try:
-            req = urllib.request.Request(SIMBRIEF_AIRFRAMES, headers={"User-Agent": "DEFA-suite/1.0 (+https://framagit.org/asr/flight_planner)"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                raw = r.read()
+            raw = open_url(SIMBRIEF_AIRFRAMES, accept="application/json", timeout=60)
             json.loads(raw)
             cache.parent.mkdir(parents=True, exist_ok=True)
             cache.write_bytes(raw)
@@ -1032,10 +1051,8 @@ def airframedb_pass(db_path, out_path, cache_dir, max_new=None, max_age_days=30,
     pages = cache.setdefault("pages", {})
     today = dt.date.today()
     fresh = lambda d: d and (today - dt.date.fromisoformat(d)).days < max_age_days
-    ua = {"User-Agent": "DEFA-suite/1.0 (+https://framagit.org/asr/flight_planner)"}
     def get(url):
-        with urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=60) as r:
-            return r.read().decode("utf-8", "replace")
+        return open_url(url, timeout=60).decode("utf-8", "replace")
     if use_network and not fresh(cache.get("sitemapFetched")):
         try:
             slugs = sorted(set(re.findall(r"<loc>https://airframedb\.com/aircraft/([a-z0-9-]+)</loc>", get(AIRFRAMEDB + "/sitemap.xml"))))
@@ -1503,8 +1520,13 @@ def main():
     ap.add_argument("--apd", nargs="*", metavar="CODE", help="passe EUROCONTROL APD seule : performances -> aircraft_perf.js et réparation des noms de modèle (tous les types, ou les codes donnés)")
     ap.add_argument("--perf-out", default="aircraft_perf.js", help="sortie de la passe APD")
     ap.add_argument("--airframedb", nargs="?", type=int, const=0, metavar="N", help="passe Airframe DB seule : alias (noms en usage -> code OACI) et caractéristiques (bloc airframedb) ; N : au plus N fiches téléchargées (0 ou rien : toutes celles à rafraîchir)")
+    ap.add_argument("--hosts", action="store_true", help="écrit en JSON les hôtes que ce script peut joindre (la table de tools/net_hosts.py), sans aucun accès réseau, puis s'arrête")
     ap.add_argument("--simbrief", action="store_true", help="passe SimBrief seule : consommation de croisière et masses de tous les types de SimBrief -> bloc simbrief de aircraft_perf.js")
     args = ap.parse_args()
+    if args.hosts:
+        hosts = _net()[0]
+        print(json.dumps([{"host": h, "usage": u} for h, u in hosts.listing([hosts.AIRCRAFT_DB])], ensure_ascii=True, indent=1))
+        return 0
     try:
         dirs = json.loads(args.lib_dirs)
         LIB_DIRS[:] = [d for d in dirs[:12] if isinstance(d, str) and len(d) < 400] if isinstance(dirs, list) else []
