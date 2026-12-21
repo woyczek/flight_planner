@@ -42,6 +42,7 @@ them. Nothing else, and nothing is written outside `tests/v3/` (the temporary co
 | `--wait` | a full pass waits for the heavy pass already running on this computer instead of refusing to start |
 | `--jobs N` | worker processes (default: 4, the user's rule of 24 Nov 2026; a wide pass names its number and goes in the evening queue; `1` runs in this process, easiest to debug) |
 | (always) | a pass leaves no static server and no browser behind: it closes them by `finally` and its exit handlers (SIGTERM, Ctrl-Break), and the server and every worker watch their pass (`parent_watch.py`) and exit when it is killed the hard way; `--keep-server` leaves the server on purpose |
+| `--resume [JOURNAL]` | continue the pass of the latest journal of `tests/v3/runs/` of the SAME head, tracked files and selection: what passed is kept, the rest is played (section "The journal of a pass") |
 | `--failed [IDS]` | replay the failed cases of the last `report.json`, in the combinations that failed (section "Replaying a failure") |
 | `--failed-scope [BASE]` | the full scope of those failures (their areas and journeys, full grid) plus the cases chosen by the files changed since BASE |
 | `--list` | print, run nothing: for paths (`--for`, `--changed`) the areas and the journeys they touch, then the selected cases and how many runs each one has (no browser needed) |
@@ -214,6 +215,15 @@ python tests/v3/run.py --failed-scope         # 2. its full scope: its areas and
   `--failed` that passed. The next normal run replaces them.
 - `--list` works with both and shows the selection without running anything.
 - The lot's report quotes both commands and their summary lines. A fix that passes the first and not the second is not done.
+
+## The journal of a pass
+
+Every run (case x width x design x language x tone) is written, the moment it ends, to `tests/v3/runs/<head>-<date>-<time>.jsonl` (ignored by git; `run_journal.py`): a head line (full SHA, print of the tracked files
+that differ, selection, print of the plan), then one line per run. So a pass that is cut loses nothing, and:
+
+- a run that FAILS or ERRORS is printed at once, `!! FAIL <id> [<width>/<design>/<language>] measured: ... | expected: ...` (cut to about 300 characters, no path of the computer); do not wait for the end of a long pass to look at a red;
+- every 200 runs a line of progress (`1200/15000 runs · 2 FAIL · 41 min`) and a PARTIAL `report.json` / `report.md` (`meta.partial`: played of planned);
+- `--resume` (same options, same head, same tracked files) plays only what is not played, plus the reds; `--jobs` may change, nothing else; a refusal says why. The report at the end is made from the kept runs and the new ones.
 
 ## Reading a failure
 

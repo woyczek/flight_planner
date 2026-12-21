@@ -2297,6 +2297,70 @@ def i111(c):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+@case('I112', 'The journal of a pass (tests/v3/run_journal.py; the user, 21 Dec 2026: « Ils sont passés, on les garde, on ne tue pas le process », « si un test en rouge en cours de route, on investigue… on n\'attend pas le bout du tunnel »): every run is written '
+      'to a file of its own the moment it ends (head line with the SHA, the tracked changes, the selection and the plan; one line per run), a red is printed AT ONCE with measured and expected cut to 300 characters and no path of the computer, a line of '
+      'progress and a partial report come every 200 runs, and `--resume` finds the journal of the SAME head, tracked changes, selection and plan only — it keeps what passed, plays the rest, and says why it refuses', 'I', static=True,
+      rule="Essais, 21 Dec 2026, the relay's request on the user's words: a pass that is cut loses nothing; a red is seen while the pass goes on; a continuation never mixes two heads")
+def i112(c):
+    import contextlib
+    import importlib
+    import io
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    RJ = importlib.import_module('run_journal')
+    jobs = [('A1', 390, 'standard', 'fr', 'day'), ('A1', 1280, 'standard', 'fr', 'day'), ('K9', 0, '-', '-', '-'), ('L7', 390, 'metro', 'en', 'day'), ('L7', 1280, 'metro', 'en', 'day')]
+    run = lambda j, status, **kw: {'id': j[0], 'width': j[1], 'design': j[2], 'lang': j[3], 'tone': j[4], 'status': status, 'secs': 1.0, **kw}
+    # the line of a red: no path of the computer, measured and expected cut, the trace of an ERROR in two pieces
+    long = 'x' * 500
+    red = RJ.red_line(run(jobs[0], 'FAIL', measured=f'never true: page C:\\Users\\someone\\AppData\\x\\page.html and /Users/someone/y {long}', expected='it is ' + long))
+    c.ok(red.startswith('!! FAIL A1 [390/standard/fr] measured: ') and 'C:\\' not in red and '/Users/' not in red and 'someone' not in red and red.count('<path>') == 2 and len(red) < 700, red[:300],
+         'a red is one line `!! FAIL <id> [<width>/<design>/<language>] measured: … | expected: …`, with no path of the computer and the two texts cut')
+    err = RJ.red_line(run(jobs[3], 'ERROR', measured='Error: boom', expected='no exception', trace='File "C:\\Users\\me\\x.py", line 1\nline two\nAssertionError: last'))
+    c.ok(err.startswith('!! ERROR L7 [390/metro/en] ') and err.endswith('line two / AssertionError: last') and 'C:\\' not in err, err, 'an ERROR adds the two last lines of its trace')
+    c.eq(RJ.label(run(jobs[2], 'PASS')), 'static', 'a case with no browser is labelled `static`', what='label')
+    with tempfile.TemporaryDirectory() as td:
+        folder = Path(td) / 'runs'
+        state = ('a' * 40, 'abc123abc123')
+        j = RJ.Journal(state, 'all areas | --grep A1,K9,L7', jobs, 4, folder=folder)
+        j.start()
+        out, calls = io.StringIO(), []
+        kept_every = RJ.EVERY
+        RJ.EVERY = 2
+        j.on_partial = lambda played, planned: calls.append((played, planned))
+        try:
+            with contextlib.redirect_stdout(out):
+                j.add(run(jobs[0], 'PASS'))
+                j.add(run(jobs[1], 'FAIL', measured='bad', expected='good'))      # the 2nd run: a red, then the line of progress
+                j.add(run(jobs[2], 'PASS'))
+        finally:
+            RJ.EVERY = kept_every
+        said = out.getvalue().splitlines()
+        c.eq(said[0], '!! FAIL A1 [1280/standard/fr] measured: bad | expected: good', 'the red is printed the moment the run ends, before the pass is over', what='red at once')
+        c.ok(len(said) == 2 and re.fullmatch(r'2/5 runs · 1 FAIL · \d+ min', said[1]) is not None, str(said), 'a line of progress every EVERY runs: « 2/5 runs · 1 FAIL · n min »')
+        c.eq(calls, [(2, 5)], 'and the partial report is asked for at the same moment (played, planned)', what='partial')
+        files = list(folder.glob('*.jsonl'))
+        c.eq((len(files), files[0].name.startswith('a' * 12 + '-')), (1, True), 'one file per pass, named by the head', what='file')
+        # a line cut in the middle (the pass was killed while writing) is ignored by the reader
+        with open(files[0], 'a', encoding='utf-8') as f:
+            f.write('{"kind":"run","t":1,"r":{"id":"L7","wid')
+        head, runs = RJ.read(files[0])
+        c.eq((head['head'], head['dirty'], head['planned'], sorted((k[0], k[1], v['status']) for k, v in runs.items())),
+             ('a' * 40, 'abc123abc123', 5, [('A1', 390, 'PASS'), ('A1', 1280, 'FAIL'), ('K9', 0, 'PASS')]), 'the file holds the head line and the three runs; the half line is not a run', what='read')
+        # --resume: the journal of the same head, tracked changes, selection and plan
+        header = 'all areas | --grep A1,K9,L7'
+        c.eq(RJ.find(state, header, jobs, folder=folder), (files[0], ''), 'the continuation finds the journal of the same head, tracked changes, selection and plan', what='find')
+        c.eq(RJ.find(state, header, jobs, explicit=files[0], folder=folder), (files[0], ''), 'also when the file is named', what='explicit')
+        for what, args, word in (('another head', (('b' * 40, state[1]), header, jobs), 'another head'), ('tracked files changed', ((state[0], 'ffffffffffff'), header, jobs), 'tracked files have changed'),
+                                 ('another selection', (state, 'all areas | --grep A1', jobs), 'selection is not the one'), ('another plan', (state, header, jobs[:4]), 'selection is not the one')):
+            got, why = RJ.find(*args, folder=folder)
+            c.ok(got is None and word in why, why, f'{what}: no journal is taken, and the sentence says why (nothing is mixed)')
+        c.eq(RJ.find(state, header, jobs, folder=Path(td) / 'none')[0], None, 'no folder, no journal: refused', what='none')
+        # the last line of a run wins: a red that passes at the second go is a pass
+        later = RJ.Journal(state, header, jobs, 2, folder=folder)      # the continuation: it begins on a line of its own, though the pass was cut in the middle of one
+        later.start(files[0], 2)
+        later.add(run(jobs[1], 'PASS'))
+        c.eq(RJ.read(files[0])[1][RJ.run_key(run(jobs[1], 'PASS'))]['status'], 'PASS', 'the last line of a run wins (a replayed red that passes is a pass), even after a line cut in the middle', what='last')
+    return
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):

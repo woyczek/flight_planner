@@ -57,6 +57,7 @@ SLOWEST = 20  # report.md: the slowest cases, to replace their fixed waits by wa
 # an orphan (its process dead, by number AND start time) is said and freed, and a wait has a said end (--lock-timeout: it gives up, it never runs anyway).
 HEAVY = 30  # kept for the reports: a pass of more cases than this is « large »
 import heavy_lock as HL  # noqa: E402
+import run_journal as RJ  # noqa: E402   # every run written as it ends, a red printed at once, `--resume` (tests/v3/run_journal.py)
 import profile_guard  # noqa: E402   # the profile of the machine is hidden from every process of a pass
 import train_gate as TG  # noqa: E402   # SOG-0922: a WIDE pass needs a departure in course (tests/v3/train_gate.py)
 FULL_LOCK = HL.LOCK
@@ -417,7 +418,7 @@ def md_cell(s):
     return str(s).replace('|', '\\|').replace('\n', ' ')
 
 
-def write_reports(results, n, header, args, dur, touched=None, tracked=None, replay_of=None):
+def write_reports(results, n, header, args, dur, touched=None, tracked=None, replay_of=None, partial=None):
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     jl = journey_lines(touched)
     slow = sorted(results, key=lambda r: -r.get('secs', 0))[:SLOWEST]
@@ -429,6 +430,8 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             'options': {k: v for k, v in vars(args).items() if v not in (None, False, [], '')},
             # a figure of time taken beside another heavy job is declared: who held the other place when this pass took its own, and who holds one now
             'heavy': HL.beside_report()}
+    if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
+        meta['partial'] = partial
     (HERE / 'report.json').write_text(json.dumps({'meta': meta, 'cases': results}, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     replay = header.startswith(('Replay of', 'Scope of'))
     L = [f'**{header if replay else "Areas run: " + header}**', '',
@@ -486,6 +489,7 @@ def main():
     ap.add_argument('--no-wait', action='store_true', help='refuse to start (exit 3) instead of waiting when both heavy places of this computer are held')
     ap.add_argument('--measure', action='store_true', help='this pass gives figures of time: it takes BOTH heavy places and nobody runs beside it (a figure taken beside another heavy job says so in report.json: meta.heavy.beside)')
     ap.add_argument('--jobs', type=int, default=DEFAULT_JOBS, help=f'worker processes (default {DEFAULT_JOBS}: a wide pass names its number, at the end of the day; 1 runs in this process)')
+    ap.add_argument('--resume', nargs='?', const='', default=None, metavar='JOURNAL', help='continue the pass of the latest journal of tests/v3/runs/ of the SAME head, tracked files and selection (or the file named): the runs that passed are kept, the others are played; --jobs may change')
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
     args = ap.parse_args()
 
@@ -552,6 +556,22 @@ def main():
     for l in journey_lines(touched):                # PLAN.md section O: before the first case
         print(l)
 
+    state = RJ.git_state(ROOT)
+    plan_jobs = list(jobs)
+    resume_path, kept_runs = None, []
+    if args.resume is not None:      # the runs of the journal that passed are kept; the others (red, never played) are played again
+        if args.failed is not None or args.failed_scope is not None:
+            print('--resume and --failed are two ways to replay: use one')
+            return 2
+        resume_path, why = RJ.find(state, header, plan_jobs, args.resume or None)
+        if resume_path is None:
+            print(why)
+            return 2
+        planned_keys = {tuple(j) for j in plan_jobs}
+        kept_runs = [r for k, r in RJ.read(resume_path)[1].items() if r['status'] in ('PASS', 'SKIP') and k in planned_keys]
+        played = {RJ.run_key(r) for r in kept_runs}
+        jobs = [j for j in jobs if tuple(j) not in played]
+        print(f'--resume {resume_path.name}: {len(kept_runs)} runs kept, {len(jobs)} to play')
     # SOG-0922: a WIDE pass needs a departure in course (the first one of a window registers it); exit 3 with the sentence otherwise
     if is_wide(args, cases, registry):
         allowed, why = TG.admit()
@@ -563,6 +583,9 @@ def main():
     if not ok:
         return 3
     t0 = time.time()
+    journal = RJ.Journal(state, header, plan_jobs, args.jobs)
+    journal.played = len(kept_runs)
+    journal.start(resume_path, len(kept_runs))
     try:  # seconds per run of each case in the last report: the slowest jobs are given out first
         PREV_SECS.update({c['id']: c.get('secs', 0) / max(1, c.get('runs', 1)) for c in json.loads(REPORT.read_text(encoding='utf-8'))['cases']})
     except (OSError, ValueError, KeyError, TypeError):
@@ -574,14 +597,28 @@ def main():
     else:
         print(f'static server kept running: {base}  (pid {server.pid})')
     all_runs = {}
+    for r in kept_runs:
+        all_runs.setdefault(r['id'], []).append(r)
+
+    def got(r):      # a run has ended: kept for the report, written to the journal, a red printed at once
+        with journal.lock:
+            all_runs.setdefault(r['id'], []).append(r)
+            journal.add(r)
+
+    def partial(played, planned):      # the report of what is played so far (every RJ.EVERY runs, and when the pass is cut)
+        with journal.lock:
+            snap = {k: list(v) for k, v in all_runs.items()}
+        part = [aggregate(c, snap[c.id], KNOWN) for c in cases if c.id in snap]
+        part.sort(key=lambda r: list(registry).index(r['id']))
+        write_reports(part, counts(part), header, args, time.time() - t0, touched, None, prev_date, partial={'played': played, 'planned': planned})
+    journal.on_partial = partial
     try:
         static = [j for j in jobs if registry[j[0]].static]
         browser_jobs = [j for j in jobs if not registry[j[0]].static]
-        static_runs = []
 
         def run_static():
             for j in static:                      # the repository rules need no browser: one after the other, in this process
-                static_runs.append(lib.run_one(None, base, *j))
+                got(lib.run_one(None, base, *j))
         # the static cases (a sixth of the full pass, one after the other) run beside the browser workers, not before them
         st = threading.Thread(target=run_static, daemon=True)
         st.start()
@@ -603,7 +640,7 @@ def main():
                         busy += 1
                     r = wait_result(done)
                     busy -= 1
-                    all_runs.setdefault(r['id'], []).append(r)
+                    got(r)
                     crashes += 1 if r.get('crashed') else 0
                     if crashes > CRASH_LIMIT and limit > LOW_JOBS:
                         limit = LOW_JOBS
@@ -616,11 +653,12 @@ def main():
             lib.worker_init(base)
             try:
                 for j in browser_jobs:
-                    all_runs.setdefault(j[0], []).append(lib.worker_run(j))
+                    got(lib.worker_run(j))
             finally:
                 lib.worker_close()
-        for r in static_runs:
-            all_runs.setdefault(r['id'], []).append(r)
+    except BaseException:      # a pass that is stopped (SIGTERM, Ctrl-C): what was played is in the journal and in a partial report
+        partial(journal.played, journal.planned)
+        raise
     finally:
         if not args.keep_server:
             stop_server(server)
