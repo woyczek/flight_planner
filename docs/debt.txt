@@ -362,3 +362,5 @@ documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR 
 documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0410 : provenance trace, titre ou inconnue de la voilure, conservée jusqu’à la page | lecteurs eAIP
 
 documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0411 : paire altitude/hauteur incohérente conservée en doute, sans valeur corrigée ni consultation de base | lecteurs eAIP
+
+documentation | tools/aip/readers/annex_package.py | changed | Déclaration candidate Sri Lanka, titres numérotés et noms espacés partagés ; limites, sources et non-lectures explicites | lecteurs eAIP

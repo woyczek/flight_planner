@@ -1,5 +1,31 @@
 # eAIP reader roadmap and session handoff
 
+## Latest extension: Sri Lanka AWY, after the VAC fixes
+
+Sri Lanka AWY/points moves to **1-I (author reading; integration pending)**:
+95 points and **109 directed segments on 26 joined route labels**, all retained
+segments with read limits/direction. The portal-supplied issue is 21 January
+2027, AMDT 01/2027; this is its printed source date, not a claim that it is
+currently effective. Twenty-six unread events remain counted.
+
+[Original replay, shared-reader settings and gates](EAIP_SRILANKA_REUSE.md).
+No country parser copy or active source is added. Forty old/default complete
+result/refusal comparisons remain identical. Case binding, normal intake and
+the red generic audit/rewrite review remain owner gates.
+
+Four retained procedure pages (SID, STAR and RNP approach/chart) were read and
+visually sampled. The native-row selector recognises none; ruled-grid reuse needs qualification. No
+procedure-country gain is claimed. Next: qualify their ruled-cell capture
+against shared grid kernels before adding any declaration or new structure.
+
+VAC: Q-0410/Q-0411 are separate fixes; 26 original replays preserve all geometry
+and source hand rows. [Mandatory AD table and remaining Q-0389 gaps](VAC_READER_FIXES_CURRENT.md).
+Q-0385/Q-0388 fixes already present are referenced; LFSB stays technical debt.
+France VAC remains 2/4. Read current origin/v3 SPEC each writing iteration,
+retain originals local-first, invented tests, pure readers, no noreg/browser/
+active install/push, final rebase and final-only separate fix commits.
+
+
 ## VAC reader corrections before the next AWY extension
 
 Q-0410 provenance and Q-0411 unqualified altitude/height order are supplied as
@@ -18,6 +44,12 @@ procedure family merely because source charts were downloaded. Read origin/v3
 SPEC and fixture rules each iteration; originals local-first, pure readers,
 invented tests, final rebase and final-only commits.
 
+
+## Historical checkpoints
+
+The checkpoints below are evidence history, superseded by the current status
+and recipe status above. Do not resume their obsolete priorities or open/closed
+labels without checking the current section.
 
 ## Latest AWY gain: Oman and Malaysia, shared readers
 

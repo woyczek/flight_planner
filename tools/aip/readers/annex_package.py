@@ -23,7 +23,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 8
+READING = 9
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)
@@ -41,6 +41,9 @@ _ALT_BAND = re.compile(r'^(FL *[0-9]{2,3}|[0-9]{3,5} *FT (?:ALT|AMSL)|UNL) +(FL 
 def _layout(profile):
     """The layout of the profile, checked: a profile that does not say it is not read."""
     box = profile.get('layout') or {}
+    if box.get('routeTitles','standard') not in ('standard','numeric-suffix') or box.get('pointNames','standard') not in ('standard','spaced-code-boundary'):
+        raise Refusal('bad-values','closed title and point grammar required')
+    if box.get('routeTitles')=='numeric-suffix' and box.get('routeLayout')!='mixed-enroute':raise Refusal('bad-values','numeric titles require mixed Annex layout')
     if not isinstance(box.get('bounds'), list) or len(box['bounds']) != 4 or not isinstance(box.get('headingRow'), int):
         raise Refusal('not-enr', 'the profile does not say the layout of the tables')
     if box.get('routeLayout', 'rnav') not in ('rnav', 'mixed-enroute', 'metric-nine', 'grouped-annex'):
@@ -116,12 +119,18 @@ def _read(members, profile):
         from aip.readers.detached_package import BlockTables
         tables = BlockTables
     registry, segments, unread, names = PointRegistry(), [], [], set()
+    if box.get('pointNames')=='spaced-code-boundary':
+        from aip.scoped_annex import point as selected_point
+    else:selected_point=point_of
+    if box.get('routeTitles')=='numeric-suffix':
+        from aip.scoped_annex import cells as selected_cells
+    else:selected_cells=cells
     for table in tables(members['points'], classes=('ENR-table',)).tables:
         for row in table['rows']:
             grouped_points = box.get('routeLayout') == 'grouped-annex'
             if grouped_points:
                 from aip.scoped_annex import cells as scoped_cells, point as scoped_point, point_header
-            v = scoped_cells(row) if grouped_points else cells(row)
+            v = scoped_cells(row) if grouped_points else selected_cells(row)
             if row['deleted'] or len(v) < 2 or not is_id(v[0]):
                 if grouped_points and not row['deleted'] and any(v) and not point_header(v):
                     unread.append({'reason':'invalid-enr44-row'})
@@ -129,7 +138,7 @@ def _read(members, profile):
             if grouped_points and (len(v) != 3 or any(c['attrs'].get('rowspan','1') != '1' or c['attrs'].get('colspan','1') != '1' for c in row['cells'])):
                 unread.append({'reason':'invalid-enr44-cell-shape'})
                 continue
-            pt = scoped_point(v[0] + ' ' + v[1], bounds) if grouped_points else point_of(v[0] + ' ' + v[1], bounds)
+            pt = scoped_point(v[0] + ' ' + v[1], bounds) if grouped_points else selected_point(v[0] + ' ' + v[1], bounds)
             if pt:
                 pt['remarks'] = '; '.join(x for x in v[2 if box.get('routeLayout') == 'grouped-annex' else 3:] if x)
                 registry.remember(pt)
@@ -152,6 +161,7 @@ def _read(members, profile):
             'stats': {'routes': len(names), 'unread': len(unread), 'conflicting_points': len(registry.conflicts), 'precision_reconciled': len(registry.reconciled), 'unjoined': len(unread) + len(segments) - len(kept)}}
     if box.get('routeLayout') == 'grouped-annex':
         result['extra'] += ('groupedSource',)
+    if box.get('routeTitles')=='numeric-suffix':result['extra']+=('annexSource',)
     if budget is not None and len(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))) > MAX_MIXED_JSON:
         raise Refusal('too-many-objects', 'mixed Annex JSON bound')
     return result
@@ -160,11 +170,18 @@ def _read(members, profile):
 def _route(table, box, direction, registry, segments, unread, names, budget=None, location=None):
     """The legs of ONE table, appended to `segments`; what is not read is said in `unread`."""
     route = prev = pending = None
+    previous_source=None
     conventional = False
     grouped = box.get('routeLayout') == 'grouped-annex'
     usage = ''; route_title = ''; route_notes = []
     if grouped:
         from aip.scoped_annex import HEADING, point as scoped_point, cells as scoped_cells, MAX_NOTES, MAX_CONTEXT, MAX_SEGMENTS as SCOPED_SEGMENTS, header as scoped_header
+    if box.get('pointNames')=='spaced-code-boundary':
+        from aip.scoped_annex import point as selected_point
+    else:selected_point=point_of
+    if box.get('routeTitles')=='numeric-suffix':
+        from aip.scoped_annex import cells as selected_cells
+    else:selected_cells=cells
     # A bare route name alone never decides the physical leg columns.
     has_rnav_header = False
     distance_header=None;distance_header_count=0
@@ -175,7 +192,7 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
             header_values = cells(header_row)
             if (_ROW.search(header_row['attrs'].get('class') or '') and
                     _ROW.search(header_row['attrs'].get('class') or '')[1] == str(box['headingRow']) and
-                    header_values and ((HEADING if grouped else _HEADING).fullmatch(header_values[0]) or _BARE.fullmatch(header_values[0]))):
+                    header_values and ((HEADING if grouped else _HEADING).fullmatch(header_values[0]) or _BARE.fullmatch(header_values[0]) or box.get('routeTitles')=='numeric-suffix' and re.fullmatch(r'([A-Z]{1,2}[0-9]{1,4}[A-Z]?) ([1-9][0-9]?)',header_values[0]))):
                 break
             if grouped and box.get('distanceUnit')=='rnav-header-nm':
                 hv=[''.join(x.upper().split()) for x in header_values]
@@ -186,22 +203,24 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
                     subhead=(following is not None and not following['deleted'] and following['attrs'].get('class')=='Table-row-type-3' and [''.join(v.split()) for v in cells(following)]==['↓↑','↓','↑'] and all(c['attrs'].get('rowspan','1')=='1' and c['attrs'].get('colspan','1')=='1' for c in following['cells']))
                     shape=(len(header_row['cells'])==6 and (spans==['1']*6 or spans==['2','1','2','2','1','2'] and subhead) and all(c['attrs'].get('colspan','1')==str(span) for c,span in zip(header_row['cells'],(2,1,1,1,2,1))))
                     distance_header={'rowIndex':header_index,'column':2,'text':header_values[2]} if distance_header_count==1 and shape and _grouped_rnav_header(header_row) else None
-            has_rnav_header = has_rnav_header or _rnav_header(header_row) or grouped and _grouped_rnav_header(header_row)
+            has_rnav_header = has_rnav_header or _rnav_header(header_row) or box.get('routeTitles')=='numeric-suffix' and _numeric_rnav_header(header_row) or grouped and _grouped_rnav_header(header_row)
     for row_index, row in enumerate(table['rows']):
         if row['deleted']:
             continue
-        v = scoped_cells(row) if grouped else cells(row)
+        v = scoped_cells(row) if grouped else selected_cells(row)
         kind = _ROW.search(row['attrs'].get('class') or '')
         kind = int(kind[1]) if kind else None
         if distance_header is not None and row_index>distance_header['rowIndex'] and kind==3:
             hv=[''.join(x.upper().split()) for x in v]
             if hv and (hv[0] in ('{RNPTYPE}','(RNAV/RNPTYPE)') or len(hv)>2 and hv[2].startswith(('DIST','GREATCIRCLEDIST'))):distance_header=None
         heading = (HEADING if grouped else _HEADING).fullmatch(v[0]) if v else None
+        if heading is None and box.get('routeTitles')=='numeric-suffix' and has_rnav_header and v:heading=re.fullmatch(r'([A-Z]{1,2}[0-9]{1,4}[A-Z]?) ([1-9][0-9]?)',v[0])
         bare = _BARE.fullmatch(v[0]) if budget is not None and v else None
         if kind == box['headingRow'] and (heading or bare) and (not grouped or len(v) == 2):
             route, prev, pending = heading[1] if heading else bare[0], None, None
             conventional = heading is None and not has_rnav_header
             names.add(route)
+            route_title=v[0]
             if grouped:
                 usage = ' '.join(v[1:]); route_title = v[0]
         elif budget is not None and kind == box['headingRow']:
@@ -213,7 +232,7 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
             text = v[1] if len(v) > 1 else ''
             if not box.get('inline') and len(v) > 2:
                 text += ' ' + v[2]
-            pt = scoped_point(text, box['bounds']) if grouped else point_of(text, box['bounds'])
+            pt = scoped_point(text, box['bounds']) if grouped else selected_point(text, box['bounds'])
             if pt and 'FIR BDRY' in text:
                 pt['remarks'] = 'FIR BDRY'
             registry.remember(pt)
@@ -222,6 +241,7 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
             if prev and pt and pending and not pending.get('unread'):
                 if prev['id'] != pt['id'] and abs(nm(prev, pt) - pending['nm']) <= max(.25, pending['nm'] * .02):
                     segment = dict(pending, route=route, a=prev, b=pt)
+                    if box.get('routeTitles')=='numeric-suffix':segment['annexSource']={**segment['annexSource'],'pointRows':[previous_source,{'rowIndex':row_index,'rawCells':v}]}
                     if grouped:
                         qualifiers=[{'id':p['id'],'text':'FIR BDRY'} for p in (prev,pt) if p.get('remarks')=='FIR BDRY']
                         if qualifiers:segment['groupedSource']={**segment['groupedSource'],'pointQualifiers':qualifiers}
@@ -238,11 +258,18 @@ def _route(table, box, direction, registry, segments, unread, names, budget=None
             elif prev is not None or pt is None:
                 unread.append({'route': route, 'reason': pending.get('unread', 'invalid-point-or-leg') if pending else 'invalid-point-or-leg'})
             prev, pending = pt, None
+            previous_source={'rowIndex':row_index,'rawCells':v}
         elif kind == 3 and route and prev:
             if budget is not None and pending is not None:
                 unread.append({'route': route, 'reason': 'unpaired-leg-row'})
                 prev = None
             pending = _metric_leg(row, v) if box.get('routeLayout') == 'metric-nine' else _conventional_leg(row, v, grouped=grouped) if conventional else _leg(v, box, direction)
+            if box.get('routeTitles')=='numeric-suffix':
+                if len(v)<3 or not re.fullmatch(r'[0-9]{1,4}(?:[.][0-9]{1,2})? NM',v[2]):pending={'unread':'numeric-title-distance-unit'}
+                if not conventional and (len(v)!=7 or any(c['attrs'].get('rowspan','1')!='1' or c['attrs'].get('colspan','1')!=('2' if i==0 else '1') for i,c in enumerate(row['cells']))):pending={'unread':'numeric-title-cell-shape'}
+                if not pending.get('unread'):
+                    pending['annexSource']={'memberIndex':location[0],'tableIndex':location[1],'rowIndex':row_index,'routeHeading':route_title,'rawCells':v}
+                    pending['incomplete'].append('other-published-constraints')
             column_distance=bool(grouped and not conventional and distance_header is not None and re.fullmatch(r'[0-9]{1,4}(?:[.][0-9]{1,2})?',v[2])) if len(v)>2 else False
             if grouped and not pending.get('unread'):
                 if not column_distance and not re.fullmatch(r'[0-9]{1,4}(?:[.][0-9]{1,2})? NM',v[2]):
@@ -355,3 +382,10 @@ def _grouped_rnav_header(row):
     v = [''.join(s.upper().split()) for s in cells(row)]
     return (not row['deleted'] and len(v) == 6 and v[0] == '{RNPTYPE}' and v[1] == 'INITIALTRACKMAG'
             and v[2] == 'GREATCIRCLEDIST(NM)' and v[3] == 'UPPERLIMITLOWERLIMIT' and v[4] == 'FLSERIES')
+
+
+def _numeric_rnav_header(row):
+    if row['deleted'] or row['attrs'].get('class')!='Table-row-type-3':return False
+    v=[''.join(t.upper().split()) for t in cells(row)]
+    return (len(v)==6 and v[0]=='(RNP/RNAV)' and v[1]=='MAGTRACK⇓⇑' and v[2]=='DIST' and v[3]=='UPPERLIMITSLOWERLIMITS' and v[4]=='DIRECTIONOFCRUISINGLEVELS'
+            and all(c['attrs'].get('colspan','1')==str(n) and c['attrs'].get('rowspan','1') in ('1','2') for c,n in zip(row['cells'],(2,1,1,1,2,1))))

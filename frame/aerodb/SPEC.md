@@ -4943,3 +4943,40 @@ altitude-unit-unread; out-of-bound values retain altitude-value-unread. Valid
 pairs, equal values, geometry, hands and aircraft classification are unchanged.
 The shared helper has no independent cache/version; each owning reader raises
 its one version definition when this interpretation changes.
+
+
+#### Numeric-suffix Annex titles and spaced point codes
+
+The shared annex_package mixed-enroute layout accepts closed routeTitles
+standard/numeric-suffix and pointNames standard/spaced-code-boundary settings.
+The numeric-suffix form has a complete route identifier plus one positive
+one/two-digit suffix in its own type-1 row. A complete preceding six-cell
+RNP/RNAV, MAG TRACK, DIST, UPPER LIMITS/LOWER LIMITS and direction header, with
+physical spans 2/1/1/1/2/1, establishes the RNAV column form. The suffix stays
+raw; it is not interpreted as navigation capability, a footnote or permission.
+A later header cannot reinterpret an earlier title. Unknown titles reset route
+adjacency. Standard/default declarations do not opt into this grammar.
+
+The existing seven-cell RNAV and ten-cell conventional kernels, direction
+series reader, point registry and distance concordance are reused. Every leg
+still needs its own explicit NM distance and two valid adjoining source points.
+The optional spaced-code form delegates to the existing closed scoped point
+grammar: one terminal position, at most one parenthesized code, the published
+FIR BDRY qualifier only; no arbitrary name/coordinate repair.
+
+Numeric-title records retain annexSource with memberIndex, tableIndex, rowIndex,
+routeHeading, rawCells and the two pointRows {rowIndex,rawCells}. These are
+zero-based original HTML locations, never PDF pages. Capability, availability
+and other published constraints remain incomplete and raw. Own GEN amendment
+metadata, visible full cover date and the supplied GEN 2.1 datum declaration
+still have to pass the existing identity path. Neither a URL nor the clock
+supplies an edition. The one reading version belongs to annex_package.READING.
+
+Strict cell capture refuses above 4096 characters or at the existing fragment
+ceiling before a truncated value can be used. Existing member, point, segment
+and incremental/full finite JSON ceilings still apply. The return remains
+exactly points/segments/extra/stats, with integer counters. New positive/negative
+positioned country fixtures and exact-bound/next-value cases accompany the
+settings, and all old declared-user cases are replayed. No source registration,
+normal intake, active installation or procedure compatibility follows merely
+from an author declaration outside the live source directory.
