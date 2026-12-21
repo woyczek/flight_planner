@@ -3859,6 +3859,38 @@ def k2131(c):
     c.check_errors()
 
 
+@case('K2132', 'The end phrase of a job that reads charts says the PAGES it left unread, last, after the cards unread (`result.unreadPages` of the job, a positive integer, absent when there is none): « 3 cartes lues, 2 pages non lues. », « 3 cartes lues, 12 non lues, 2 pages non lues. »; one page is singular (French: 0 and 1 too); a value that is not a positive integer, or a job that does not read charts, says nothing of it', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule="21 Dec 2026 (AeroDB, the relay, the ergonomist): « N page(s) non lue(s) », in the last place of the end phrase; the count is the job's own (`result.unreadPages`, written by base/charts-build { kept: true }), never a subtraction")
+def k2132(c):
+    W = {'fr': ('{} : terminé — {}.', 'carte', 'cartes', 'lue', 'lues', 'non lue', 'non lues', 'page non lue', 'pages non lues'),
+         'en': ('{}: finished — {}.', 'chart', 'charts', 'read', 'read', 'unread', 'unread', 'page unread', 'pages unread'),
+         'de': ('{}: beendet — {}.', 'Karte', 'Karten', 'gelesen', 'gelesen', 'nicht gelesen', 'nicht gelesen', 'Seite nicht gelesen', 'Seiten nicht gelesen'),
+         'es': ('{}: terminado — {}.', 'carta', 'cartas', 'leída', 'leídas', 'sin leer', 'sin leer', 'página sin leer', 'páginas sin leer')}[c.lang]
+    one = lambda n: (0 <= n < 2) if c.lang == 'fr' else n == 1
+    pick = lambda n, i: W[i + (0 if one(n) else 1)]
+    # (cards read, cards unread, the value of unreadPages as the job returns it; None = absent)
+    asked = [(3, 0, 2), (3, 12, 2), (3, 0, 1), (3, 0, 5), (3, 1, 1), (3, 0, 0), (3, 0, None), (3, 0, '2'), (3, 0, -1), (3, 0, 1.5), (3, 0, True)]
+    want = []
+    for done, failed, pages in asked:
+        parts = [f"{done} {pick(done, 1)} {pick(done, 3)}"]
+        if failed:
+            parts.append(f"{failed} {pick(failed, 5)}")
+        if isinstance(pages, int) and not isinstance(pages, bool) and pages > 0:
+            parts.append(f"{pages} {pick(pages, 7)}")
+        want.append(W[0].format('Base · Lire', ', '.join(parts)))
+    c.open('hello')
+    c.until('!!window.FrameJobsView && !!window.SogFrame', timeout=15000, what='the words of the jobs, loaded with the frame')
+    norm = lambda x: re.sub(r'[\s\u00a0\u202f]+', ' ', x).strip()
+    say = "(rows) => rows.map(([done, failed, pages, unit]) => window.FrameJobsView.endSay({ state: 'done', done, total: done, failed, unit, result: pages === null ? { ok: true } : { ok: true, unreadPages: pages } }, 'Base · Lire', { t: window.SogFrame.t }))"
+    got = c.js(say, [[d, f, p, 'charts'] for d, f, p in asked])
+    c.eq([norm(x) for x in got], [norm(x) for x in want], 'every end phrase says its unread pages last, in the right number; only a positive integer is said', what='end phrases')
+    # a job that does not read charts (files) says nothing of the pages, whatever the count
+    files = c.js(say, [[3, 0, 2, 'files']])[0]
+    c.ok(not re.search(r'[Pp]ag|Seite|gina', files), files, 'a job that does not read charts says nothing of unread pages')
+    c.check_errors()
+
+
 @case('K2130', 'A QUESTION to the launcher (a read-only verb) asks for its answer in the body (`answer: true`) and the final view the launcher returns in the POST answer is read as the first poll — no GET job?id; without a usable view (absent, running, another job) the polls start as before; any other verb sends no `answer`', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
       rule='19 Dec 2026 (Optimisation, the ergonomist\'s GO): the end of a question was learned 103 ms after it on average (max 401) by a poll; the launcher says `view` in the answer of the POST for a verb of PARALLEL (frame/lib/launcher.js: readOnlyJob is the only list, the same code reads the view as the first poll, the poll stays the fallback)')

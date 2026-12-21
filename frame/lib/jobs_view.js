@@ -131,6 +131,11 @@
       '{name}: ha fallado. Notifíquelo.'),
     endUnread: [row('{n} non lue', '{n} unread', '{n} nicht gelesen', '{n} sin leer'), row('{n} non lues', '{n} unread',
       '{n} nicht gelesen', '{n} sin leer')],
+    // les pages d'une carte que la lecture a laissées de côté (`result.unreadPages` de base/charts-build { kept: true }) :
+    // dites en dernier, après « non lues »
+    endUnreadPages: [row('{n} page non lue', '{n} page unread', '{n} Seite nicht gelesen', '{n} página sin leer'), row(
+      '{n} pages non lues',
+      '{n} pages unread', '{n} Seiten nicht gelesen', '{n} páginas sin leer')],
     endCut: row('{name} : arrêté — {c}.', '{name}: stopped — {c}.', '{name}: angehalten — {c}.', '{name}: detenido — {c}.'),
     // un travail qui n'a rendu AUCUN compte (ni fait ni à faire) ne dit pas « — 0 » : un chiffre sans origine
     endDoneNone: row('{name} : terminé.', '{name}: finished.', '{name}: beendet.', '{name}: terminado.'),
@@ -593,10 +598,14 @@
       miss = num(v
         .failed
       ), // « non lues » : SEULEMENT le compte que le travail publie lui-même (`failed`) ; jamais total − done (un travail arrêté ou cédé n'a pas « échoué » sur le reste)
+      // le compte de pages que le travail publie lui-même (un entier positif, absent quand il n'y en a pas) ; jamais déduit
+      pages = Number.isInteger(v.result?.unreadPages) && v.result.unreadPages > 0 ? Math.min(v.result.unreadPages, 1e6) : 0,
       c = [read ? t(T.endRead[one(L, done) ? 0 : 1], {
         n: nb(done)
       }) : nb(done), miss && read ? t(T.endUnread[one(L, miss) ? 0 : 1], {
         n: fmt(miss)
+      }) : '', pages && read ? t(T.endUnreadPages[one(L, pages) ? 0 : 1], {
+        n: fmt(pages)
       }) : ''].filter(Boolean).join(', ');
     if (!done && !num(v.total)) return t(v.state === 'cancelled' ? T.endCutNone : T.endDoneNone, {
       name
