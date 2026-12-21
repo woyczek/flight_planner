@@ -4980,3 +4980,35 @@ positioned country fixtures and exact-bound/next-value cases accompany the
 settings, and all old declared-user cases are replayed. No source registration,
 normal intake, active installation or procedure compatibility follows merely
 from an author declaration outside the live source directory.
+
+
+#### Positioned VAC/VACH cotes belong to source typography and one trace
+
+Native word capture removes repeated identical glyphs only within 0.05 PDF pt
+on all four bounds, with the same font/text/linear text matrix. Neighbouring
+spatial cells are checked across rounding boundaries; the 500000-comparison
+budget is checked before each comparison. Distinct glyphs remain distinct.
+Existing source-character, 512-frame, 4096-word and 500-character/word bounds
+remain in force. Each word retains its native page box and local text-frame
+angle, em size and box. This adapter does not alter calibration page characters.
+
+A split altitude/parenthesized-height pair must share an orientation within
+0.2 degrees and em sizes within a 1.3 ratio. In that local frame it is either
+on one baseline (difference at most 0.25 em, forward gap -0.15 through 1 em),
+or stacked (height baseline 0.5 through 2 em plus 0.05 PDF pt below altitude,
+centres at most 0.6 em apart). The small extra 0.05 pt admits source matrix
+rounding, not a geographical tolerance. Both words must have exactly one
+partner. Ordinary line grouping cannot bypass this qualification. A nearby
+spot elevation, incompatible angle/size or ambiguous partner supplies no pair;
+the original standalone observations remain accounted for.
+
+Cotes within the existing 10 pt source-path corridor are assigned only when
+one candidate path is more than 2 pt closer than every competing nearby path.
+Otherwise values remain unknown with altitude-trace-association-unqualified,
+retaining the original caption, physical page, box and word ids. A farther
+path does not inherit the nearer path's cote. All segment comparisons use the
+shared 3000000-work budget; no map/base height or prior reader output repairs
+the association. Explicit units, bounds and pair_values still apply. Every
+source path and its own category survives independently, including unresolved
+category evidence. Curved hand-entry signs remain metadata, not drawn circuits.
+The owning automatic and reviewed versions rise on changes to these rules.

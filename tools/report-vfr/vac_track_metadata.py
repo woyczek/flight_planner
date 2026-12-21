@@ -32,13 +32,15 @@ def captions(report,sha,page,budget):
     words=[];seen=set();rejected=[]
     for i,w in enumerate(report['words']):
         budget.charge()
-        if not isinstance(w,dict) or set(w)!= {'text','box'} or not isinstance(w['text'],str) or len(w['text'])>MAX_CAPTION_CHARS:raise ValueError('VAC caption word')
+        if not isinstance(w,dict) or set(w) not in ({'text','box'},{'text','box','layout'}) or not isinstance(w['text'],str) or len(w['text'])>MAX_CAPTION_CHARS:raise ValueError('VAC caption word')
         b=w['box']
         if not isinstance(b,(list,tuple)) or len(b)!=4 or not point(b[:2]) or not point(b[2:]) or b[0]>b[2] or b[1]>b[3]:raise ValueError('VAC caption position')
         if b[0]==b[2] or b[1]==b[3] or not w['text'].strip():rejected.append({'word':i,'reason':'zero-area-or-empty-word'});continue
         key=(w['text'],tuple(b))
         if key in seen:continue
-        seen.add(key);words.append({'text':w['text'],'box':list(b)})
+        layout=w.get('layout',{'angle':0,'size':b[3]-b[1],'box':list(b)})
+        if not isinstance(layout,dict) or set(layout)!={'angle','size','box'} or type(layout['angle']) not in (int,float) or not math.isfinite(layout['angle']) or abs(layout['angle'])>180 or type(layout['size']) not in (int,float) or not math.isfinite(layout['size']) or not 0<layout['size']<=200 or not box(layout['box']):raise ValueError('VAC caption layout')
+        seen.add(key);words.append({'text':w['text'],'box':list(b),'layout':layout})
     out=[_caption(words,[i],sha,page,'word-'+str(i)) for i in range(len(words))]
     def add(c):
         if len(out)>=MAX_CAPTIONS or len(c['text'])>MAX_CAPTION_CHARS:raise ValueError('VAC caption count or text bound')
@@ -54,14 +56,24 @@ def captions(report,sha,page,budget):
                 chunk=[]
             chunk.append(index)
         if len(chunk)>1:add(_caption(words,chunk,sha,page,'line-'+str(len(out))))
-    # Parentheses identify height even when the pair is printed on two lines.
+    out=[c for c in out if len(c['wordIds'])==1 or not PAIR.fullmatch(' '.join(normalized(c['text']).split()))]
+    # Printed pairs must share a source text frame and align within that frame.
+    # A spot elevation at another angle is never a partner merely because near.
     nums=[i for i,w in enumerate(words) if NUM.fullmatch(w['text'])];parens=[i for i,w in enumerate(words) if PAREN.fullmatch(w['text'])]
+    candidates=[]
     for a in nums:
         for b in parens:
-            budget.charge();aa,bb=words[a]['box'],words[b]['box']
-            if max(abs((aa[0]+aa[2]-bb[0]-bb[2])/2),abs((aa[1]+aa[3]-bb[1]-bb[3])/2))<=25:
-                c=_caption(words,[a,b],sha,page,'pair-'+str(len(out)))
-                if c['box'][2]-c['box'][0]<=65 and c['box'][3]-c['box'][1]<=40:add(c)
+            budget.charge();la,lb=words[a]['layout'],words[b]['layout'];aa,bb=la['box'],lb['box'];em=min(la['size'],lb['size'])
+            if abs(la['angle']-lb['angle'])>.2 or max(la['size'],lb['size'])>1.3*em:continue
+            horizontal=abs(aa[3]-bb[3])<=.25*em and -.15*em<=bb[0]-aa[2]<=em
+            stacked=.5*em<=bb[3]-aa[3]<=2*em+.05 and abs((aa[0]+aa[2]-bb[0]-bb[2])/2)<=.6*em
+            if horizontal or stacked:candidates.append((a,b))
+    counts={}
+    for a,b in candidates:counts[('a',a)]=counts.get(('a',a),0)+1;counts[('b',b)]=counts.get(('b',b),0)+1
+    for a,b in candidates:
+        if counts[('a',a)]!=1 or counts[('b',b)]!=1:continue
+        c=_caption(words,[a,b],sha,page,'pair-'+str(len(out)))
+        add(c)
     if len(out)>MAX_CAPTIONS or any(len(c['text'])>MAX_CAPTION_CHARS for c in out):raise ValueError('VAC caption count or text bound')
     return out,rejected
 
@@ -124,19 +136,33 @@ def observation(c,feet,keep_unknown=False):
     if not known and keep_unknown:result['unread'].append('caption-role-unqualified')
     return result if known or keep_unknown else None
 
-def associate(points,captions,glyphs,ink,kind,text,budget):
+def associate(points,captions,glyphs,ink,kind,text,budget,competitors=()):
     feet=bool(re.search(r'ALT\s*/\s*HGT\s*[:=]\s*(?:FT|FEET)\b',text,re.I));observations=[];used=set()
     b=bbox(points)
     for c in captions:
         budget.charge();cb=c['box'];center=[(cb[0]+cb[2])/2,(cb[1]+cb[3])/2]
         if not b[0]-12<=center[0]<=b[2]+12 or not b[1]-12<=center[1]<=b[3]+12:continue
-        near=False
+        own=math.inf
         for a,z in zip(points,points[1:]):
-            budget.charge()
-            if distance(center,a,z)<=10:near=True;break
-        if not near:continue
+            budget.charge();own=min(own,distance(center,a,z))
+        if own>10:continue
         o=observation(c,feet,keep_unknown=True)
         if o is not None:
+            # A cote is owned by a unique nearby path, never copied to two TDPs.
+            if o['altitudeFt'] is not None or o['heightFt'] is not None:
+                ambiguous=False;other_nearer=False
+                for other in competitors:
+                    if other is points:continue
+                    ob=bbox(other)
+                    if not inside(center,ob,12):continue
+                    nearest=math.inf
+                    for a,z in zip(other,other[1:]):
+                        budget.charge();nearest=min(nearest,distance(center,a,z))
+                    if nearest<=10:
+                        if nearest+2<own:other_nearer=True;break
+                        if nearest<=own+2:ambiguous=True
+                if other_nearer:continue
+                if ambiguous:o.update(altitudeFt=None,heightFt=None);o['unread'].append('altitude-trace-association-unqualified')
             signature=(o['text'],tuple(cb))
             if signature not in used:
                 if len(observations)>=MAX_METADATA:raise ValueError('VAC trace metadata bound')
@@ -180,4 +206,4 @@ def associate(points,captions,glyphs,ink,kind,text,budget):
     if ink=='purple' and phases-{'departure'}:unread.append('phase-source-conflict')
     preferred={o['preferred'] for o in observations if o['preferred'] is not None}
     if len(preferred)>1:unread.append('preference-conflict')
-    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftBasis':basis,'aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or any(r in o['unread'] for r in ('altitude-unit-unread','altitude-height-order-unqualified','altitude-value-unread'))],'additionalIndications':observations,'unread':unread}
+    return {'aircraftTypes':sorted(types) if types else ['all'],'aircraftScope':'explicit' if explicit else 'default-all','aircraftBasis':basis,'aircraftEvidence':type_evidence,'phase':phase,'preferred':next(iter(preferred)) if len(preferred)==1 else None,'altitudes':[o for o in observations if o['altitudeFt'] is not None or o['heightFt'] is not None or any(r in o['unread'] for r in ('altitude-unit-unread','altitude-height-order-unqualified','altitude-value-unread','altitude-trace-association-unqualified'))],'additionalIndications':observations,'unread':unread}

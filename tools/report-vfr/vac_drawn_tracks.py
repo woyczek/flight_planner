@@ -257,7 +257,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
     if native_refusals:out['unread'].append('native-geometry-partial')
     for chain in paths:
         if len(chain['points'])>20000:raise ValueError('VAC joined trace sample bound')
-        parts=[fragments[i] for i,_ in chain['parts']];ink=parts[0]['ink'];refs=[f['id'] for f in parts];metadata=associate(chain['points'],cs,glyphs,ink,kind,text,budget)
+        parts=[fragments[i] for i,_ in chain['parts']];ink=parts[0]['ink'];refs=[f['id'] for f in parts];metadata=associate(chain['points'],cs,glyphs,ink,kind,text,budget,competitors=[p['points'] for p in paths])
         _legend_metadata(metadata,parts[0]['styleKey'],legend_types)
         metadata['directionSigns']=_direction_signs(set(refs),ink,arrows,sha256,page,budget)
         hands=[];runways=set()
