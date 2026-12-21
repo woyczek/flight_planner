@@ -31,6 +31,7 @@ import aero_fetch  # données aéronautiques d'autres pays (Paramètres › Main
 from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LFS (fichier non récupéré)
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
 import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé et profil fermé du lanceur d'essai
+import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
 import device_access  # appareils appairés, réseau local et relais : un code, une liste, une révocation (R-C2)
 import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée dans sia/vfr/ du dépôt des données
 import console_log
@@ -4195,14 +4196,6 @@ def ivao_bookings(day_from='', day_to='', pre='LF'):
     return {'bookings': out}
 
 
-# Repère de cette installation : un jeton tiré à chaque lancement, écrit à la racine et dans les dossiers de données.
-# Les pages le lisent par le serveur et dans le dossier autorisé du navigateur (FileAccess) : jetons différents = le
-# dossier choisi est une autre copie de la suite (ex. « DEFA - Copy »), signalée. Fichier ignoré par git.
-INSTANCE_FILE = '.defa_instance'
-INSTANCE_DIRS = ('', 'data', os.path.join('data', 'missions'), os.path.join('data', 'cr'), os.path.join('data', 'sia'),
-                 os.path.join('data', 'planner'))
-
-
 INDEX_LOCK = threading.Lock()
 
 # État de synchronisation (bouton « Synchroniser » de chaque page) : git status, rev-list… prennent 1 à 3 s sur un gros
@@ -4696,21 +4689,11 @@ def ensure_lfs(root, key, label, skip=()):
 
 
 def mark_instance():
-    """Repère de l'installation lancée dans le dossier de l'application et ses dossiers de données. Même jeton pour toute la
-    vie du lanceur : rappelé quand les données arrivent après le démarrage (jeu d'essai, dépôt, archive), sinon data/ et
-    ses sous-dossiers restaient sans repère et les pages ne pouvaient pas dire s'ils sont ceux de la suite servie."""
+    """Repère de l'installation lancée (tools/instance_mark.py). Même jeton pour toute la vie du lanceur : rappelé quand les
+    données arrivent après le démarrage (jeu d'essai, dépôt, archive), sinon data/ et ses sous-dossiers restaient sans repère."""
     global INSTANCE_TOKEN
     token = INSTANCE_TOKEN = INSTANCE_TOKEN or secrets.token_hex(8)
-    for d in INSTANCE_DIRS:
-        p = os.path.join(ROOT, d)
-        if os.path.isdir(p):
-            try:
-                # 2e ligne : chemin réel du dossier (liens résolus), cité par les pages quand ce dossier est choisi
-                # depuis une autre copie de la suite (le navigateur ne donne que le nom du dossier)
-                with open(os.path.join(p, INSTANCE_FILE), 'w', encoding='utf-8', newline='\n') as f:
-                    f.write(token + '\n' + os.path.realpath(p) + '\n')
-            except OSError:
-                pass  # dossier en lecture seule : pas de contrôle pour lui
+    instance_mark.write(ROOT, token)
     return token
 
 
