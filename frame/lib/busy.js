@@ -192,7 +192,8 @@ export function stateOf(res, o = {}) {
     kind: 'unreachable',
     tone: 'warn'
   };
-  if (res.status === 409 || b?.busy === true || (running && (res.status >= 500 || b?.ok === false))) return {
+  // une seule règle de « occupé », celle de waiter() : 409, ou la raison `busy` du corps (un geste atomique refusé n'a pas toujours le statut 409)
+  if (res.status === 409 || b?.busy === true || b?.reason === 'busy' || (running && (res.status >= 500 || b?.ok === false))) return {
     kind: 'busy',
     tone: 'grey',
     ...(running ? {
@@ -217,16 +218,22 @@ export function stateOf(res, o = {}) {
     tone: ''
   };
 }
+/** L'opération que la phrase d'un état « occupé » nomme : « Base · Télécharger (fr, gb) », ou '' quand aucun travail n'est lu (alors la phrase n'en nomme aucun). */
+export function stateName(st, t, o = {}) {
+  if (st?.kind !== 'busy') return '';
+  const {
+    line
+  } = lineOf(st.running, t, o);
+  return line?.name || opName(st.running);
+}
+
 /** La phrase d'un état (rien pour 'ok' et 'norepo') ; `t` : la traduction du cadre, `o` comme busyText (view, now). */
 export function stateText(st, t, o = {}) {
   if (st?.kind === 'unreachable') return t(TX.stDown);
   if (st?.kind === 'unreadable') return t(TX.stUnread);
   if (st?.kind === 'refused') return t(st.lan ? TX.stLan : TX.stRefused);
   if (st?.kind !== 'busy') return '';
-  const {
-    line
-  } = lineOf(st.running, t, o),
-    op = line?.name || opName(st.running);
+  const op = stateName(st, t, o);
   return t(TX.stBusy, {
     op: op ? ` (${op})` : ''
   });

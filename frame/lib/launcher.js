@@ -15,11 +15,12 @@
 //     déclare aussi son annulation (« regen/job/cancel ») : elle fait partie du protocole (29 oct. 2026).
 //   · busy { text(refus), later(libellé, relance) } (SOG-0658, frame/lib/busy.js) : `text` dit « Le poste est occupé : {opération}, depuis {heure}. Votre demande partira dès qu'il aura fini. » d'après le `running` d'un
 //     refus 409 ; `later` met LA demande de l'écran en attente (« En attente : … », « Annuler ») et la relance seule quand le poste est libre (une seule par écran ; le démontage l'abandonne).
-//   · state(res) → { kind, tone, text } : l'ÉTAT du lanceur d'après la réponse d'UNE demande — injoignable (orange, la SEULE phrase « ne répond pas »), occupé (gris, « Reporté : le lanceur travaille (Cartes · Lire). »), réponse illisible, refus, « répond sans dépôt » (un état, pas de phrase) ; frame/lib/busy.js stateOf/stateText (15 déc. 2026, K1751) ;
+//   · state(res) → { kind, tone, text, named } : l'ÉTAT du lanceur d'après la réponse d'UNE demande — injoignable (orange, la SEULE phrase « ne répond pas »), occupé (gris, « Reporté : le lanceur travaille (Cartes · Lire). »), réponse illisible, refus, « répond sans dépôt » (un état, pas de phrase) ; frame/lib/busy.js stateOf/stateText (15 déc. 2026, K1751) ;
 // Ni page ni stockage ; fetch et racine donnés (le banc frame/lib/test/launcher.html les simule).
 
 import {
   busyText,
+  stateName,
   stateOf,
   stateText,
   waiter,
@@ -819,11 +820,15 @@ export function launcherClient({
           running: r
         });
       }
+      const o = {
+        view: globalThis.FrameJobsView
+      };
+
+      // `named` : la phrase nomme le travail en cours ; un module qui a gardé le geste (« En attente : … ») n'ajoute la phrase du cadre que si elle le nomme
       return {
         ...st,
-        text: stateText(st, tr, {
-          view: globalThis.FrameJobsView
-        })
+        named: !!stateName(st, tr, o),
+        text: stateText(st, tr, o)
       };
     }
     const jobsLink = () => info?.lan || jobsN === -1 ? null : {

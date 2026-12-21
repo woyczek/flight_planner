@@ -21446,6 +21446,44 @@ _K1751 = {
 }
 
 
+@case('K2133', 'A refusal that says `reason: busy` is BUSY, never « refused », with or without a status 409 (frame/lib/busy.js stateOf, as the waiter already reads it): `{ ok: false, reason: \'busy\' }` with no running job gives kind busy (grey) and the sentence of the busy, not « Le lanceur n\'accepte pas cette opération. »; the state says whether its sentence NAMES the running operation (`named`: true only with one); an `ok: false` with no reason stays refused', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule="21 Dec 2026 (the ergonomist, on Maintenance › Cartes: a verdict kept and replayed was said « n'accepte pas cette opération »): ONE rule for « busy », the waiter's (409 or reason busy); `named` is a fact, not a flag of behaviour: a module that kept the gesture says the sentence of the frame only when it names the running job")
+def k2133(c):
+    c.open('hello')
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    r = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js'), t = window.SogFrame.t;
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const job = { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, state: 'running', started: Math.floor(Date.now() / 1000) - 60, alive: 'alive' };
+      const idle = { ok: true, place: null, side: null, reads: [], queue: [], locks: [] };
+      const mk = list => L.launcherClient({ root: location.origin + '/', fetch: async url => { if (new URL(url).pathname.endsWith('/regen/list')) return json(list); throw new TypeError('down'); }, info: undefined, ui: [() => {}, () => {}, t] }).forModule({ routes: ['regen/job'], read: [] });
+      const pick = x => ({ kind: x.kind, tone: x.tone, named: x.named, text: x.text });
+      const out = {};
+      const none = mk(idle), named = mk({ ...idle, place: job });
+      // a verdict refused busy by the launcher, no job running: busy, not refused, no operation named
+      out.reason = pick(await none.state({ status: 200, body: { ok: false, reason: 'busy' } }));
+      out.callForm = pick(await none.state({ ok: false, reason: 'busy' }));
+      // the same, the list names a job: busy, named
+      out.listed = pick(await named.state({ status: 200, body: { ok: false, reason: 'busy' } }));
+      // the refusal carries the running job: named
+      out.running = pick(await none.state({ ok: false, reason: 'busy', running: { id: 'j1', set: 'base', verb: 'fetch', args: { zones: ['fr', 'gb'] }, started: 1 } }));
+      // 409 without a job: busy, not named; an ok:false with another reason, or none: refused, not named
+      out.s409 = pick(await none.state({ status: 409, body: { ok: false, reason: 'busy' } }));
+      out.other = pick(await none.state({ status: 200, body: { ok: false, reason: 'forbidden' } }));
+      out.plain = pick(await none.state({ status: 200, body: { ok: false } }));
+      out.ok = pick(await none.state({ status: 200, body: { ok: true, repo: true } }));
+      return out; }""")
+    shape = lambda x: (x['kind'], x['tone'], x['named'])
+    c.eq({k: shape(v) for k, v in r.items()},
+         {'reason': ('busy', 'grey', False), 'callForm': ('busy', 'grey', False), 'listed': ('busy', 'grey', True), 'running': ('busy', 'grey', True), 's409': ('busy', 'grey', False),
+          'other': ('refused', 'warn', False), 'plain': ('refused', 'warn', False), 'ok': ('ok', '', False)},
+         'reason busy is busy (grey), named only when a running job is known; another reason, or none, stays refused', what='state')
+    c.ok(r['reason']['text'] == r['s409']['text'] and r['reason']['text'] != r['plain']['text'] and r['reason']['text'] != '', str((r['reason']['text'], r['plain']['text'])), 'the sentence of a refusal that says busy is the busy one, never the refused one')
+    c.ok(r['listed']['text'] != r['reason']['text'], r['listed']['text'], 'the sentence that names the job is not the one that names none')
+    c.check_errors()
+
+
 @case('K1751', 'The state of the launcher, said by ONE function of the frame (ctx.launcher.state, frame/lib/launcher.js): unreachable (orange, the ONLY one that says « ne répond pas »), busy (grey, « Reporté : le lanceur travaille (job) », the job read on regen/list), unreadable (orange), refused (orange), answers with no repository (a state, no sentence); four languages',
       'K', langs4=True, designs=('standard',), screens=False, night=False, tags=('frame',),
       rule='BUGS measured (15 Dec 2026): a new workstation answers GET /__setup/sync-status?fresh=1 with HTTP 200 in 2 ms {repo: false} and the page wrote « le lanceur ne répond pas », which is false; the same words covered a refusal, an unreadable body and a busy launcher. The ergonomist wrote one key per state, four languages; no number, no invented remedy')
