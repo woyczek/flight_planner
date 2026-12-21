@@ -204,9 +204,16 @@ def src_name(c, key):
     return norm(tx_row(SX, key, after='export const SRC_TX')[LANGS.index(c.lang)])
 
 
+def no_examples(c):
+    """The example sheets shipped with the suite (frame/aerodb/demo_sheets.json) cut: these benches count the sheets they seed; the examples have their own
+    cases (K2369, AeroDB's K2296)."""
+    c.context.route('**/frame/aerodb/demo_sheets.json', lambda r: r.fulfill(status=404, body=''))
+
+
 def open_sheets(c, view='sheets', target='aircraft', n=3):
     """The Maintenance application on the aircraft module with three invented sheets, the Fiches view kept as the last one (`view`)."""
     ui = [['cache/aircraft/ui.json', {'view': view}, 'cache']] if view else []
+    no_examples(c)   # the three invented sheets only
     c.open(target, docs=LEVEL3 + [['airline/fleet.json', fleet_doc(n), 'document']] + SHEET_DOCS + [TYPES] + ui, wait=False, app='maintenance')
     c.until(f"!!document.querySelector('{M} {SHEETS} [data-id], {M} [data-pane=fleet], {M} {SHEETS} [data-do=save]')", timeout=15000,
             what='the Fiches list, the fleet list or the editor is drawn')

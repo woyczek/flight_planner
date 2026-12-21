@@ -1,0 +1,1116 @@
+{
+ "schema": 1,
+ "source": "Example performance sheets written for the suite (Features SOG, 21 Dec 2026) from the publications cited in each sheet's « sources »; values marked « estimated » are estimates. For flight simulation only.",
+ "licence": "Part of the suite; the cited publications remain their publishers'.",
+ "sheets": [
+  {
+   "id": "A319-EXEMPLE",
+   "example": true,
+   "name": "Airbus A319-112 CFM56",
+   "icao": "A319",
+   "unit": "kg",
+   "airframe": "aeroplane",
+   "propulsion": "jet",
+   "pressurized": true,
+   "jetFuel": true,
+   "usableFuel": 19004,
+   "taxiFuel": 120,
+   "reserveFuel": 1150,
+   "minRunwayLengthFt": 5741,
+   "runwayType": "HARD",
+   "engineCriticalAltFt": null,
+   "taxi": {
+    "fuelFlowPerHour": 696,
+    "rpmNominal": null
+   },
+   "climb": {
+    "iasKt": 290,
+    "tasKt": 350,
+    "rateFpm": 1800,
+    "fuelFlowPerHour": 4600,
+    "rpmNominal": null
+   },
+   "cruise": {
+    "iasKt": 265,
+    "tasKt": 450,
+    "fuelFlowPerHour": 2304,
+    "ceilingFt": 39000,
+    "refAltFt": 35000,
+    "rpmNominal": null
+   },
+   "descent": {
+    "iasKt": 290,
+    "tasKt": 365,
+    "rateFpm": 2000,
+    "fuelFlowPerHour": 600,
+    "rpmNominal": null
+   },
+   "rpmPowerReference": "N1_PERCENT",
+   "rpmFuelCurve": [],
+   "estimated": [
+    "taxiFuel",
+    "reserveFuel",
+    "minRunwayLengthFt",
+    "climb.tasKt",
+    "climb.rateFpm",
+    "climb.fuelFlowPerHour",
+    "cruise.iasKt",
+    "cruise.refAltFt",
+    "descent.tasKt",
+    "descent.rateFpm",
+    "descent.fuelFlowPerHour"
+   ],
+   "sources": [
+    {
+     "title": "A319 Aircraft Characteristics - Airport and Maintenance Planning, 2023",
+     "publisher": "Airbus",
+     "url": "https://www.airbus.com/sites/default/files/2023-05/Airbus-techdata-AC-A319_0523.pdf"
+    },
+    {
+     "title": "Aircraft Performance Database - A319",
+     "publisher": "EUROCONTROL",
+     "url": "https://learningzone.eurocontrol.int/Ilp/Customs/ATCPFDB/details.aspx?ICAO=A319"
+    },
+    {
+     "title": "European Airline Delay Cost Reference Values, version 4.1, annexe F",
+     "publisher": "EUROCONTROL / University of Westminster",
+     "url": "https://www.eurocontrol.int/sites/default/files/publication/files/european-airline-delay-cost-reference-values-final-report-4-1.pdf"
+    },
+    {
+     "title": "A319/A320/A321 Flight Crew Operating Manual - Flight Planning",
+     "publisher": "Airbus / CCM Airlines",
+     "url": "https://www.fzt.haw-hamburg.de/pers/Scholz/materialFM1/A320_FuelCalculation.pdf"
+    },
+    {
+     "title": "Getting to Grips with Aircraft Performance, FCOM Climb Table",
+     "publisher": "Airbus",
+     "url": "https://www.cockpitseeker.com/wp-content/uploads/goodies/ac/a320/docs/GettingToGripsACPerformance.pdf"
+    },
+    {
+     "title": "A318/A319/A320/A321 FCOM - Standard Descent",
+     "publisher": "Airbus / AirAsia Malaysia",
+     "url": "https://www.scribd.com/document/675406230/PDF-N-FCOM-AXM-TF-N-EU-20170828-PER-DES"
+    },
+    {
+     "title": "TCDSN EASA.A.064.2, A319-112",
+     "publisher": "EASA",
+     "url": "https://www.easa.europa.eu/en/downloads/8291/en"
+    }
+   ],
+   "notes": "Variante A319-112 équipée de deux CFM56-5B6, à double flux. Carburant utilisable de 24209 litres sans réservoir additionnel, à la densité de référence Airbus de 0,785 kg/l. Toutes les consommations correspondent aux deux moteurs réunis, sans APU. Consommation de croisière EUROCONTROL/Lido de 38,4 kg/min pour un coefficient de remplissage de 65 %. Roulage ICAO de 11,6 kg/min. TaxiFuel repris de l'allocation opérationnelle CCM Airlines. Réserve correspondant uniquement à 30 minutes d'attente, hors dégagement et carburant de contingence. Consommation de montée dérivée d'une table Airbus commune à la famille A320, avec environ 1620 kg en 21 minutes ; elle reste indicative pour cet A319. Consommation de descente dérivée des tableaux FCOM de descente normale au ralenti, environ 10 kg/min. Mach de croisière 0,78 à 0,79. Les valeurs ICAO LTO sont exprimées en pourcentage de poussée nominale, pas en pourcentage de N1 ; elles n'ont donc pas été introduites artificiellement dans rpmFuelCurve. La longueur de piste est une référence EUROCONTROL, non un minimum réglementaire calculé pour toutes les masses.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  },
+  {
+   "id": "C172-EXEMPLE",
+   "example": true,
+   "name": "Cessna 172S Skyhawk SP",
+   "icao": "C172",
+   "unit": "kg",
+   "airframe": "aeroplane",
+   "propulsion": "piston",
+   "pressurized": false,
+   "jetFuel": false,
+   "usableFuel": 144.2,
+   "taxiFuel": 3.8,
+   "reserveFuel": 19.4,
+   "minRunwayLengthFt": 1630,
+   "runwayType": "HARD",
+   "engineCriticalAltFt": null,
+   "taxi": {
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "climb": {
+    "iasKt": 73,
+    "tasKt": 76,
+    "rateFpm": 600,
+    "fuelFlowPerHour": 35.9,
+    "rpmNominal": null
+   },
+   "cruise": {
+    "iasKt": 108,
+    "tasKt": 115,
+    "fuelFlowPerHour": 25.9,
+    "ceilingFt": 14000,
+    "refAltFt": 4000,
+    "rpmNominal": 2500
+   },
+   "descent": {
+    "iasKt": 105,
+    "tasKt": 110,
+    "rateFpm": 500,
+    "fuelFlowPerHour": null,
+    "rpmNominal": 2100
+   },
+   "rpmPowerReference": "RPM",
+   "rpmFuelCurve": [
+    {
+     "rpm": 2300,
+     "altFt": 4000,
+     "fuelFlowMin": 19.9,
+     "fuelFlowPerHour": 21,
+     "fuelFlowMax": 22.3,
+     "phaseLabel": "cruise",
+     "comment": "54 % de puissance en ISA. Mélange économique recommandé.",
+     "_rowId": "5630add4-6479-4f40-a3cc-f23f5bebb82d"
+    },
+    {
+     "rpm": 2400,
+     "altFt": 4000,
+     "fuelFlowMin": 22,
+     "fuelFlowPerHour": 23.1,
+     "fuelFlowMax": 24.8,
+     "phaseLabel": "cruise",
+     "comment": "61 % de puissance en ISA.",
+     "_rowId": "2daa786b-40a4-4d51-b284-360b2f2b29fc"
+    },
+    {
+     "rpm": 2500,
+     "altFt": 4000,
+     "fuelFlowMin": 24.2,
+     "fuelFlowPerHour": 25.9,
+     "fuelFlowMax": 27.5,
+     "phaseLabel": "cruise",
+     "comment": "69 % de puissance en ISA. Régime nominal retenu.",
+     "_rowId": "3ec2c2c7-c1f5-4351-a3ba-b32f1bd4d159"
+    },
+    {
+     "rpm": 2600,
+     "altFt": 4000,
+     "fuelFlowMin": 26.7,
+     "fuelFlowPerHour": 28.3,
+     "fuelFlowMax": 30.2,
+     "phaseLabel": "cruise",
+     "comment": "77 % de puissance en ISA.",
+     "_rowId": "028a0fec-782e-4cd5-9eff-7afd9830dbd1"
+    }
+   ],
+   "estimated": [
+    "taxiFuel",
+    "reserveFuel",
+    "climb.tasKt",
+    "climb.rateFpm",
+    "climb.fuelFlowPerHour",
+    "cruise.iasKt",
+    "descent.iasKt",
+    "descent.tasKt",
+    "descent.rateFpm",
+    "descent.rpmNominal"
+   ],
+   "sources": [
+    {
+     "title": "Cessna 172S Pilot's Operating Handbook, sections 1, 4 et 5",
+     "publisher": "Cessna Aircraft Company",
+     "url": "https://flykentucky.com/wp-content/uploads/2023/10/Cessna-172S-POH.pdf"
+    },
+    {
+     "title": "Cessna 172S NAV III Pilot's Operating Handbook",
+     "publisher": "Cessna Aircraft Company",
+     "url": "https://calaero.edu/wp-content/uploads/2023/05/Cessna_172SP_NavIII_POH_opt.pdf"
+    },
+    {
+     "title": "Cessna Aircraft Information",
+     "publisher": "NTSB / Cessna",
+     "url": "https://data.ntsb.gov/Docket/Document/docBLOB?FileExtension=.PDF&FileName=Cessna+Aircraft+Information-Master.PDF&ID=40159095"
+    },
+    {
+     "title": "Exercise 9 - Flight Training Notes",
+     "publisher": "CIX VFR Club",
+     "url": "https://www.cixvfrclub.org.uk/training/TrainingManual/Exercise%209.pdf"
+    }
+   ],
+   "notes": "Motorisation confirmée : 1 Lycoming IO-360-L2A atmosphérique de 180 hp à 2700 tr/min, hélice à pas fixe. Carburant AVGAS, conversion de 6 lb par gallon US. Capacité utilisable de 53 gallons US. TaxiFuel correspond à l'allocation constructeur regroupant démarrage, roulage et décollage, sans ventilation par phase. Réserve conventionnelle de 45 minutes de croisière. Consommation moyenne de montée déduite des 2,2 gallons nécessaires pour atteindre 6000 ft en 10 minutes. Les bornes de la cartographie correspondent aux températures ISA +20 °C et ISA -20 °C du tableau constructeur. Les tableaux de performances sont établis à 2550 lb, faute de tableau de croisière équivalent à masse moyenne. Longueur de piste de référence avec franchissement d'un obstacle de 50 ft, au niveau de la mer, ISA, piste sèche et sans vent. L'appareil peut également utiliser des pistes en herbe. Profil destiné exclusivement à la simulation.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  },
+  {
+   "id": "DC3-EXEMPLE",
+   "example": true,
+   "name": "Douglas DC-3 / C-47A Twin Wasp",
+   "icao": "DC3",
+   "unit": "kg",
+   "airframe": "aeroplane",
+   "propulsion": "piston",
+   "pressurized": false,
+   "jetFuel": false,
+   "usableFuel": 2183,
+   "taxiFuel": 32.7,
+   "reserveFuel": 184,
+   "minRunwayLengthFt": 2100,
+   "runwayType": "HARD",
+   "engineCriticalAltFt": 7500,
+   "taxi": {
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "climb": {
+    "iasKt": 110,
+    "tasKt": 119,
+    "rateFpm": 1000,
+    "fuelFlowPerHour": 408.2,
+    "rpmNominal": 2350
+   },
+   "cruise": {
+    "iasKt": 145,
+    "tasKt": 155,
+    "fuelFlowPerHour": 244.9,
+    "ceilingFt": 24100,
+    "refAltFt": 4000,
+    "rpmNominal": 2050
+   },
+   "descent": {
+    "iasKt": null,
+    "tasKt": null,
+    "rateFpm": 1200,
+    "fuelFlowPerHour": null,
+    "rpmNominal": 2050
+   },
+   "rpmPowerReference": "RPM",
+   "rpmFuelCurve": [
+    {
+     "rpm": 2050,
+     "altFt": 0,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 244.9,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "600 bhp par moteur, pression d'admission 30,5 inHg, consommation totale de 90 gallons US/h.",
+     "_rowId": "12c15c7e-e32b-4cce-9fbc-dc9e8b079742"
+    },
+    {
+     "rpm": 2050,
+     "altFt": 8000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 244.9,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "600 bhp par moteur, pression d'admission 29,6 inHg.",
+     "_rowId": "52d3d0ce-f94c-4f24-a998-ca4ca1145f23"
+    },
+    {
+     "rpm": 2050,
+     "altFt": null,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 266.7,
+     "fuelFlowMax": null,
+     "phaseLabel": "climb",
+     "comment": "Réglage de montée économique, pression d'admission 31,5 inHg, 98 gallons US/h au total.",
+     "_rowId": "35d46884-6eb2-4317-b1f8-9790575acc1e"
+    },
+    {
+     "rpm": 2350,
+     "altFt": null,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 408.2,
+     "fuelFlowMax": null,
+     "phaseLabel": "climb",
+     "comment": "Montée à 35 inHg, 150 gallons US/h au total.",
+     "_rowId": "1be4dc0c-47f9-4919-81e4-143a66c5990a"
+    },
+    {
+     "rpm": 2550,
+     "altFt": null,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 639.6,
+     "fuelFlowMax": null,
+     "phaseLabel": "climb",
+     "comment": "Régime METO à 42 inHg, 235 gallons US/h au total. Puissance élevée.",
+     "_rowId": "d4e9a1fe-0d14-48bb-bbc3-610b6c38591e"
+    }
+   ],
+   "estimated": [
+    "usableFuel",
+    "taxiFuel",
+    "reserveFuel",
+    "minRunwayLengthFt",
+    "engineCriticalAltFt",
+    "climb.iasKt",
+    "climb.tasKt",
+    "climb.rateFpm",
+    "climb.fuelFlowPerHour",
+    "climb.rpmNominal",
+    "cruise.iasKt",
+    "cruise.tasKt",
+    "cruise.fuelFlowPerHour",
+    "cruise.refAltFt",
+    "cruise.rpmNominal",
+    "descent.rateFpm",
+    "descent.rpmNominal",
+    "rpmFuelCurve[0].fuelFlowPerHour",
+    "rpmFuelCurve[1].fuelFlowPerHour",
+    "rpmFuelCurve[2].fuelFlowPerHour",
+    "rpmFuelCurve[3].fuelFlowPerHour",
+    "rpmFuelCurve[4].fuelFlowPerHour"
+   ],
+   "sources": [
+    {
+     "title": "Pilot Training Manual for the Douglas C-47 Skytrain",
+     "publisher": "US Army Air Forces",
+     "url": "https://www.docdroid.net/file/download/NZRviZp/douglas-c-47-skytrain-pilot-training-manual-earlier-pdf.pdf"
+    },
+    {
+     "title": "Douglas C-47 Flight Manual",
+     "publisher": "United States Air Force",
+     "url": "https://www.firebirdv8.com/wb/c47_fm.pdf"
+    },
+    {
+     "title": "General Pratt & Whitney Specifications",
+     "publisher": "Pratt & Whitney / Aircraft Engine Historical Society",
+     "url": "https://mail.enginehistory.org/Piston/P%26W/PWdesignations.pdf"
+    },
+    {
+     "title": "DC-3 Specifications and Aircraft Handling Notes",
+     "publisher": "FS Vintage Air",
+     "url": "https://www.fsvintageair.com/Aircraft-Handing-Notes/DC-3_ref.htm"
+    },
+    {
+     "title": "Flying the DC-3",
+     "publisher": "AOPA",
+     "url": "https://www.aopa.org/news-and-media/all-news/1994/june/pilot/flying-the-dc-3"
+    },
+    {
+     "title": "C-47A Skytrain",
+     "publisher": "Strategic Air Command and Aerospace Museum",
+     "url": "https://www.sacmuseum.org/visit/exhibit/c-47a-skytrain/"
+    },
+    {
+     "title": "Aviation investigation report A94W0106",
+     "publisher": "Transportation Safety Board of Canada",
+     "url": "https://asn.flightsafety.org/reports/1994/19940626_DC3_C-FROD.pdf"
+    },
+    {
+     "title": "Douglas DC-3 C-47-R4D, aircraft description and performance",
+     "publisher": "US Department of Transportation, National Transportation Library",
+     "url": "https://rosap.ntl.bts.gov/view/dot/81734/dot_81734_DS1.pdf"
+    },
+    {
+     "title": "Characteristics of C-47 and C-53 Airplanes",
+     "publisher": "US War Department",
+     "url": "https://cgsc.contentdm.oclc.org/digital/api/collection/p15766coll2/id/1439/download"
+    },
+    {
+     "title": "FAA Order 7110.65N, Aircraft Performance Information",
+     "publisher": "FAA",
+     "url": "https://www.faa.gov/documentLibrary/media/Order/7110.65N%20%20CHG%202%20%20%2802-20-2003%20to%2008-06-2003%29%20FIX%20ORDER.pdf"
+    }
+   ],
+   "notes": "Variante de référence C-47A avec 2 Pratt & Whitney R-1830-92 Twin Wasp, 14 cylindres en double étoile, suralimentés mécaniquement, 1200 hp chacun au décollage. La hauteur de rétablissement retenue de 7500 ft correspond au régime nominal de 1050 hp et ne doit pas être généralisée aux R-1830-90C et autres variantes à compresseur différent. Capacité de carburant variable suivant les configurations ; référence de 4812 lb utilisables issue d'une documentation DC-3 de configuration voisine, cohérente avec les réservoirs standard de 804 gallons US. Conversion AVGAS de 6 lb/gallon US. TaxiFuel correspond à l'allocation de 10 gallons impériaux regroupant essais moteur, roulage et décollage, documentée par un exploitant. Réserve conventionnelle de 45 minutes en croisière. Les consommations de cartographie proviennent d'une documentation secondaire de simulation, recoupée avec les régimes des manuels historiques. AOPA indique 157 kt pour 94 gallons US/h à 50 % de puissance. La consommation réelle dépend fortement de la pression d'admission et de la richesse du mélange, indépendamment du régime d'hélice. Les longueurs de piste historiques ne constituent pas une évaluation moderne des performances sur panne moteur.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  },
+  {
+   "id": "DR40-EXEMPLE",
+   "example": true,
+   "name": "Robin DR400-120 Dauphin",
+   "icao": "DR40",
+   "unit": "kg",
+   "airframe": "aeroplane",
+   "propulsion": "piston",
+   "pressurized": false,
+   "jetFuel": false,
+   "usableFuel": 78.5,
+   "taxiFuel": null,
+   "reserveFuel": 13.5,
+   "minRunwayLengthFt": 1756,
+   "runwayType": "HARD",
+   "engineCriticalAltFt": null,
+   "taxi": {
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "climb": {
+    "iasKt": 78,
+    "tasKt": 81,
+    "rateFpm": 600,
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "cruise": {
+    "iasKt": 109,
+    "tasKt": 114,
+    "fuelFlowPerHour": 18,
+    "ceilingFt": 11800,
+    "refAltFt": 3000,
+    "rpmNominal": 2520
+   },
+   "descent": {
+    "iasKt": 108,
+    "tasKt": 112,
+    "rateFpm": 500,
+    "fuelFlowPerHour": null,
+    "rpmNominal": 2300
+   },
+   "rpmPowerReference": "RPM",
+   "rpmFuelCurve": [
+    {
+     "rpm": 2420,
+     "altFt": 0,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 18,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "75 % de puissance, ISA, 25 l/h.",
+     "_rowId": "1f8a32cb-29c0-4975-a324-dc7387fd2d0c"
+    },
+    {
+     "rpm": 2520,
+     "altFt": 3000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 18,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "75 % de puissance, régime nominal retenu.",
+     "_rowId": "9803e60d-7e0c-4772-afd4-6bb367292212"
+    },
+    {
+     "rpm": 2560,
+     "altFt": 5000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 18,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "75 % de puissance.",
+     "_rowId": "b715168f-f992-4680-b4dd-ed175825691f"
+    },
+    {
+     "rpm": 2660,
+     "altFt": 7500,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 18,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "75 % de puissance.",
+     "_rowId": "8915211f-0c44-4dbc-963f-08b471ca5649"
+    },
+    {
+     "rpm": 2500,
+     "altFt": 10000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 15.1,
+     "fuelFlowMax": null,
+     "phaseLabel": "cruise",
+     "comment": "65 % de puissance, 21 l/h.",
+     "_rowId": "5b191d52-2bfa-4db8-8f00-4764387b2840"
+    }
+   ],
+   "estimated": [
+    "usableFuel",
+    "reserveFuel",
+    "climb.tasKt",
+    "climb.rateFpm",
+    "cruise.tasKt",
+    "descent.iasKt",
+    "descent.tasKt",
+    "descent.rateFpm",
+    "descent.rpmNominal"
+   ],
+   "sources": [
+    {
+     "title": "Manuel de vol DR400/120, 1002853, édition 0, révision 1 du 12 octobre 2018",
+     "publisher": "CEAPR",
+     "url": "https://www.aeroclub-graulhet.com/wp-content/uploads/1002853-Rev-1_Manuel-de-vol-DR400_120-_-12-Oct-2018.pdf"
+    },
+    {
+     "title": "Check-list DR400/120, préaffichages",
+     "publisher": "Les Ailes Foréziennes",
+     "url": "https://lesailesforeziennes.fr/files/biblio/DR400-120/check%20list%20DR400120.pdf"
+    },
+    {
+     "title": "Manuel d'instruction DR400",
+     "publisher": "Aéroclub Henri Guillaumet",
+     "url": "https://achg.asso.fr/sites/default/files/files/Manuel_ACHG_2018_v2_mars.pdf"
+    }
+   ],
+   "notes": "Motorisation confirmée : 1 Lycoming O-235-L2A, K2A ou K2B, atmosphérique, 118 hp à 2800 tr/min. Référence principale : manuel CEAPR de 2018, hélice Sensenich 72 CK S6-0-56, masse maximale de 900 kg. Réservoir standard de 110 litres dont 109 utilisables, sans réservoir auxiliaire. Conversion AVGAS avec une densité nominale de 0,72 kg/l. Réserve conventionnelle de 45 minutes de croisière. Vitesse verticale de montée estimée à partir du graphique constructeur pour une masse intermédiaire et une montée vers 3000 ft. La descente provient d'une fiche d'exploitation avec une hélice de pas différent et doit être considérée comme indicative. Les régimes à pleine ouverture des gaz dépendent de l'hélice et de la vitesse ; aucun régime fixe de montée n'a été inventé. Piste de référence avec franchissement de 50 ft, à 900 kg, au niveau de la mer, ISA et sans vent. Utilisation possible sur piste en herbe.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  },
+  {
+   "id": "EC45-EXEMPLE",
+   "example": true,
+   "name": "Airbus Helicopters H145 BK117 D-2",
+   "icao": "EC45",
+   "unit": "kg",
+   "airframe": "helicopter",
+   "propulsion": "turboshaft",
+   "pressurized": false,
+   "jetFuel": true,
+   "usableFuel": 723,
+   "taxiFuel": null,
+   "reserveFuel": 98,
+   "minRunwayLengthFt": 0,
+   "runwayType": null,
+   "engineCriticalAltFt": null,
+   "taxi": {
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "climb": {
+    "iasKt": null,
+    "tasKt": null,
+    "rateFpm": null,
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "cruise": {
+    "iasKt": 130,
+    "tasKt": 130,
+    "fuelFlowPerHour": 261,
+    "ceilingFt": 20000,
+    "refAltFt": 0,
+    "rpmNominal": null
+   },
+   "descent": {
+    "iasKt": null,
+    "tasKt": null,
+    "rateFpm": null,
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "rpmPowerReference": "TORQUE_PERCENT",
+   "rpmFuelCurve": [],
+   "estimated": [
+    "reserveFuel",
+    "cruise.iasKt"
+   ],
+   "sources": [
+    {
+     "title": "H145 D-2 Technical Data, 145 D-2 18.101.01 E, section 6",
+     "publisher": "Airbus Helicopters",
+     "url": "https://www.scribd.com/document/392900279/145-D-2-18-101-01-E-Technical-Data-LQ"
+    },
+    {
+     "title": "Type Certificate Data Sheet EASA.R.010, MBB-BK117",
+     "publisher": "EASA",
+     "url": "https://www.easa.europa.eu/en/downloads/7941/en"
+    },
+    {
+     "title": "Airbus H145 D2 Specifications",
+     "publisher": "Avincis",
+     "url": "https://www.avincis.com/wp-content/uploads/2024/11/A4-H145D2-Specifications-Flyer-low-res.pdf"
+    },
+    {
+     "title": "H145 User Guide",
+     "publisher": "Hype Performance Group",
+     "url": "https://davux.com/docs/pdf/H145%20User%20Guide.pdf"
+    }
+   ],
+   "notes": "Variante D-2 à rotor principal quadripale, distincte du H145 D-3 à cinq pales et de l'ancien EC145 C-2. Motorisation confirmée : 2 Safran Helicopter Engines Arriel 2E avec FADEC. Masse de référence constructeur retenue : 3300 kg en ISA au niveau de la mer. Croisière de distance maximale à 130 KTAS et 261 kg/h, deux moteurs réunis. Croisière rapide : 133 KTAS pour 269 kg/h. Endurance maximale à 70 KIAS pour 196 kg/h. L'exploitant Avincis indique une consommation indicative de 240 kg/h dans son exploitation EMS. Réserve conventionnelle de 30 minutes à vitesse de meilleure endurance. Réservoir standard de 903,8 litres utilisables, soit environ 723 kg à 0,8 kg/l. Le plafond de 20000 ft correspond au plafond de service à 3300 kg, et non au plafond de stationnaire. Les tableaux disponibles associent la consommation à la vitesse et à la masse, mais pas à un couple moteur chiffré ; aucune cartographie de couple artificielle n'a été créée. Les performances VTOL ne nécessitent pas de longueur de piste ; runwayType reste sans objet. Les paramètres de montée et de descente restent à compléter par des données propres au D-2.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  },
+  {
+   "id": "S210-EXEMPLE",
+   "example": true,
+   "name": "Caravelle III",
+   "icao": "S210",
+   "unit": "lb",
+   "airframe": "aeroplane",
+   "propulsion": "jet",
+   "pressurized": true,
+   "jetFuel": true,
+   "usableFuel": 32882,
+   "taxiFuel": 600,
+   "reserveFuel": 2200,
+   "minRunwayLengthFt": 6010,
+   "runwayType": "HARD",
+   "engineCriticalAltFt": null,
+   "taxi": {
+    "fuelFlowPerHour": 1765,
+    "rpmNominal": 4500
+   },
+   "climb": {
+    "iasKt": 208,
+    "tasKt": 266,
+    "rateFpm": 1510,
+    "fuelFlowPerHour": 8462.2,
+    "rpmNominal": 7800
+   },
+   "cruise": {
+    "iasKt": 290,
+    "tasKt": 423,
+    "fuelFlowPerHour": 7300,
+    "ceilingFt": 39400,
+    "refAltFt": 28000,
+    "rpmNominal": 7250
+   },
+   "descent": {
+    "iasKt": 244,
+    "tasKt": 296,
+    "rateFpm": 1420,
+    "fuelFlowPerHour": 3722.9,
+    "rpmNominal": 5710
+   },
+   "rpmPowerReference": "Régime moteur Avon en tr/min",
+   "rpmFuelCurve": [
+    {
+     "rpm": 3500,
+     "altFt": null,
+     "fuelFlowMin": 2080,
+     "fuelFlowPerHour": null,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "724285e3-5277-4f44-a030-f3b7a5ba59af"
+    },
+    {
+     "rpm": 4750,
+     "altFt": null,
+     "fuelFlowMin": 2080,
+     "fuelFlowPerHour": null,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "282e032b-5833-4de3-bfc2-4260c9877799"
+    },
+    {
+     "rpm": 6700,
+     "altFt": null,
+     "fuelFlowMin": 4715,
+     "fuelFlowPerHour": 11500,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "9367bb09-1af9-48cf-b6e5-c36502eb7cf6"
+    },
+    {
+     "rpm": 8000,
+     "altFt": null,
+     "fuelFlowMin": 10400,
+     "fuelFlowPerHour": null,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "6193f6ef-5b26-495a-888f-d9044cf51520"
+    },
+    {
+     "rpm": 8030,
+     "altFt": null,
+     "fuelFlowMin": 14700,
+     "fuelFlowPerHour": null,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "ff32d514-a7b1-4e25-9bfa-38506596db34"
+    },
+    {
+     "rpm": 7600,
+     "altFt": 5000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 11691.1,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "a9579927-f76a-44db-bcd0-42c90f8710cf"
+    },
+    {
+     "rpm": 7600,
+     "altFt": 7000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 11691.1,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "3cb5007e-ceca-447c-90a8-673f5c2a3357"
+    },
+    {
+     "rpm": 5800,
+     "altFt": 10000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4306.3,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "2d89023d-65c1-4721-8bd5-79b8069962d4"
+    },
+    {
+     "rpm": 6500,
+     "altFt": 10000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6346,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "ebc16564-28e1-4d53-8da2-8bdcd8f3167d"
+    },
+    {
+     "rpm": 6550,
+     "altFt": 13000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6068,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "c9934fb8-452b-411b-bf06-6fb124df7fef"
+    },
+    {
+     "rpm": 7250,
+     "altFt": 13000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 8305,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "547b6a59-bb38-4ab2-a0f3-da6bc92deb54"
+    },
+    {
+     "rpm": 6550,
+     "altFt": 15000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6068,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "20431788-3b45-4cff-9394-49cd719676b8"
+    },
+    {
+     "rpm": 7250,
+     "altFt": 15000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 8305,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "40a82827-ece2-430f-a40a-a15bc8fe2c01"
+    },
+    {
+     "rpm": 6250,
+     "altFt": 18000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4476.5,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "fef4a511-49c8-4c83-9be3-2fbc8c09849d"
+    },
+    {
+     "rpm": 6900,
+     "altFt": 18000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6357,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "f047243b-26ab-4d15-9550-d72e0d90f141"
+    },
+    {
+     "rpm": 6250,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4476.5,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "0571d0f1-a580-44f5-a226-77e4e510c6e4"
+    },
+    {
+     "rpm": 6300,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4023,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "3e93b443-65a6-4a7d-b8b2-42d7c8c09387"
+    },
+    {
+     "rpm": 6350,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4160.8,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "1b845e88-c21a-4fa7-bcf4-7d04072bb755"
+    },
+    {
+     "rpm": 6400,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4318,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "cd64d1c1-acde-4256-8727-fb14ec17657c"
+    },
+    {
+     "rpm": 6450,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4511.5,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "d5e58627-a554-44d7-a516-60c7e6b669df"
+    },
+    {
+     "rpm": 6900,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6294.2,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "04874853-cd84-4c13-8ba8-eded20fc5d99"
+    },
+    {
+     "rpm": 7650,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 7369.2,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "1f768e6a-95fa-44e1-a7a5-ddd7a20b26f2"
+    },
+    {
+     "rpm": 7700,
+     "altFt": 20000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 9414.6,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "8dc9b3a6-e732-4e32-8ff7-91659fced1d7"
+    },
+    {
+     "rpm": 6300,
+     "altFt": 21000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4023,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "615ba476-0cff-4e4d-a239-7e364aaaeddc"
+    },
+    {
+     "rpm": 6350,
+     "altFt": 21000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4160.8,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "6dab029d-66fb-45c5-b9ee-8bdc7ff1a6ff"
+    },
+    {
+     "rpm": 6400,
+     "altFt": 21000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 4318,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "a77d117f-5be1-469e-99f2-e609036d837b"
+    },
+    {
+     "rpm": 7650,
+     "altFt": 21000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 7369.2,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "56e7f077-58de-48a8-9c69-f7bfeabdc797"
+    },
+    {
+     "rpm": 7700,
+     "altFt": 21000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 9414.6,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "3ce75538-5fa1-4dc5-a543-f2a2f9fc72a0"
+    },
+    {
+     "rpm": 7150,
+     "altFt": 25000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 5722.3,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "6f453f72-e7b3-4186-80bd-9fcbd4ab9ee8"
+    },
+    {
+     "rpm": 7300,
+     "altFt": 25000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6422.5,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "68fb8a42-a3ba-4f8e-b1a5-13e7b22884ed"
+    },
+    {
+     "rpm": 7350,
+     "altFt": 25000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6441.9,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "8b2de280-960a-4be6-b236-1d0cb3e094ee"
+    },
+    {
+     "rpm": 7800,
+     "altFt": 25000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6930.7,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "a9277b55-f67d-46bb-a388-66dc8e2553e3"
+    },
+    {
+     "rpm": 7300,
+     "altFt": 30000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 5125.5,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "259ca222-abc6-49ea-a216-5106de41ad3b"
+    },
+    {
+     "rpm": 7350,
+     "altFt": 30000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 5611.2,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "b4d896eb-5c9e-446d-af46-61e41e2f7142"
+    },
+    {
+     "rpm": 7650,
+     "altFt": 30000,
+     "fuelFlowMin": null,
+     "fuelFlowPerHour": 6490.2,
+     "fuelFlowMax": null,
+     "phaseLabel": null,
+     "comment": "",
+     "_rowId": "4de3c901-ccf6-4621-b125-21cbd9fc77c5"
+    }
+   ],
+   "estimated": [],
+   "sources": [
+    {
+     "title": "Mesures en simulation, Fuel Phase Monitor",
+     "publisher": "SO Group Virtual",
+     "url": null
+    }
+   ],
+   "notes": "Motorisation : deux turboréacteurs Rolls-Royce Avon. Valeurs mesurées en simulation ; le nom, la cellule et la propulsion sont repris d'une fiche estimée.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  },
+  {
+   "id": "RFAL-EXEMPLE",
+   "example": true,
+   "name": "Dassault Rafale C",
+   "icao": "RFAL",
+   "unit": "kg",
+   "airframe": "aeroplane",
+   "propulsion": "jet",
+   "pressurized": true,
+   "jetFuel": true,
+   "usableFuel": 4700,
+   "taxiFuel": null,
+   "reserveFuel": null,
+   "minRunwayLengthFt": null,
+   "runwayType": "HARD",
+   "engineCriticalAltFt": null,
+   "taxi": {
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "climb": {
+    "iasKt": null,
+    "tasKt": null,
+    "rateFpm": null,
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "cruise": {
+    "iasKt": null,
+    "tasKt": null,
+    "fuelFlowPerHour": null,
+    "ceilingFt": 50000,
+    "refAltFt": null,
+    "rpmNominal": null
+   },
+   "descent": {
+    "iasKt": null,
+    "tasKt": null,
+    "rateFpm": null,
+    "fuelFlowPerHour": null,
+    "rpmNominal": null
+   },
+   "rpmPowerReference": "N1_PERCENT",
+   "rpmFuelCurve": [],
+   "estimated": [
+    "usableFuel"
+   ],
+   "sources": [
+    {
+     "title": "Rafale - Caractéristiques et performances",
+     "publisher": "Dassault Aviation",
+     "url": "https://www.dassault-aviation.com/fr/defense/rafale/caracteristiques-et-performances/"
+    },
+    {
+     "title": "M88 - Proven performance and reliability",
+     "publisher": "Safran Aircraft Engines",
+     "url": "https://www.safran-group.com/products-services/m88-proven-performance-and-reliability"
+    }
+   ],
+   "notes": "Motorisation confirmée : 2 Snecma/Safran M88, version M88-2, turboréacteurs double flux. Configuration monoplace Rafale C, carburant interne uniquement, sans réservoir additionnel. Dassault publie une capacité interne globale de 4700 kg, sans distinction explicite de la quantité inutilisable. Le plafond opérationnel est confirmé à 50000 ft. Les documents consultés ne fournissent pas de tableaux suffisamment fiables de consommation par régime moteur ou par phase de vol en croisière subsonique ordinaire. Les longueurs de roulement à l'atterrissage ne permettent pas non plus de déterminer une longueur minimale de piste polyvalente. Les champs correspondants restent donc non renseignés plutôt que d'introduire un modèle de performances fictif. Cette fiche nécessite une campagne de mesures sur le module de simulation retenu.",
+   "source": {
+    "format": "example",
+    "file": "demo_sheets.json"
+   },
+   "tod": {
+    "gradientFtPerNm": 300,
+    "bufferNm": 5
+   }
+  }
+ ]
+}

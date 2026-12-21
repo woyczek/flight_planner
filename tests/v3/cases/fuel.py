@@ -2197,6 +2197,7 @@ def f75(c):
 def f79(c):
     ec25 = {'id': 'EC25', 'name': 'EC25', 'icao': 'EC25', 'usableFuel': 2000, 'maxCrosswindKt': 17, 'cruise': {'tasKt': 141, 'fuelFlowPerHour': 650}}
     c25 = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'usableFuel': 20000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000}}
+    c.context.route('**/frame/aerodb/demo_sheets.json', lambda r: r.fulfill(status=404, body=''))   # the two seeded sheets only (the examples: K2369)
     c.open('fuel?view=sheets', docs=[['aircraft/sheets/EC25.json', ec25, 'document'], ['aircraft/sheets/C30J.json', c25, 'document']])
     c.until(f"() => document.querySelectorAll('{FUEL} [data-sheets] [data-id]').length === 2", what='the two sheets are listed')
     c.tap(f'{FUEL} [data-id="EC25"] [data-do="use"]')
@@ -2998,6 +2999,7 @@ def f106(c):
         ours: [...document.querySelectorAll('[data-module=fuel] [data-sheets] > [data-id]')].map(e => e.dataset.id),
         others: [...document.querySelectorAll('[data-module=fuel] [data-othersheets] [data-id]')].map(e => e.dataset.id),
         folded: !document.querySelector('[data-module=fuel] [data-othersheets]')?.open })"""
+    c.context.route('**/frame/aerodb/demo_sheets.json', lambda r: r.fulfill(status=404, body=''))   # the seeded sheets only (the examples: K2369)
     c.open('fuel?view=sheets', docs=flight_docs() + sheets + airline_docs())
     c.until("!!document.querySelector('[data-module=fuel] [data-cosheets]')", what='the fleet of the current airline heads the sheets')
     c.eq(c.js(view), {'head': norm(tx(F, 'coSheets', c.lang).replace('{a}', 'Alpha Air')), 'ours': ['EC25'], 'others': ['C30J'], 'folded': True},
@@ -17585,4 +17587,39 @@ def k2365(c):
     c.until("() => !!window.__mp.S.drawn && (window.__mp.S.route?.points || []).length >= 2", timeout=15000, what='the Map draws the route of the flight')
     c.eq(c.js("() => window.__mp.S.route.points.map(p => p.id)").__getitem__(0), 'LFXC', 'the Map\'s route starts at LFXC', what='map route')
     c.shot(f'K2365_maps_{c.width}.png')
+    c.check_errors()
+
+
+@case('K2369', 'A first user, a BARE station (no base, no sheet, no account): « a319 » in the aircraft search finds the example sheet shipped with the suite, '
+      'picked it gives a quote from LFXC to LFXD (aerodromes of the shipped list)', 'F', tags=('fuel', 'aerodb', 'aircraft'), designs=('standard',),
+      rule="The user, 21 Dec 2026: « le user lambda voudra un A319 pour faire un LFPO LFRS »; the seven example sheets shipped in frame/aerodb/demo_sheets.json (read only, "
+           "« exemple »), AeroDB's registry of examples (ea640270d1, K2296); invented aerodromes (_K2365_LIST); red before: no demo_sheets.json, « a319 » finds no sheet")
+def k2369(c):
+    import json as _json
+    c.context.route('**/frame/aerodb/airports_extract.json', lambda r: r.fulfill(status=200, content_type='application/json', body=_json.dumps(_K2365_LIST)))
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'route': {'text': '', 'dep': '', 'arr': '', 'altn': ''}, 'level': {'ft': 25000}}
+    c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document']])
+    c.until(f"!!document.querySelector('{FUEL} input[data-k=altn]')", timeout=10000, what='step Flight')
+    for k, v in (('dep', 'LFXC'), ('arr', 'LFXD'), ('altn', 'LFXE')):
+        c.page.fill(f'{FUEL} input[data-k={k}]', v)
+    c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    # the aircraft: « a319 » finds the example sheet (a sheet line, read only, said « exemple » by the registry)
+    if c.js(f"!!document.querySelector('{FUEL} input[data-k=\"ac\"]')"):       # the common aircraft field (alpha 7)
+        c.page.locator(f'{FUEL} input[data-k="ac"]').click()
+        c.page.keyboard.type('a319')
+        sel = f'{FUEL} [data-acsug] [data-ac="sheet:A319-EXEMPLE"]'
+    else:                                                                       # the « Changer » panel
+        c.tap(f'{FUEL} [data-do="acopen"]')
+        c.page.fill(f'{FUEL} input[data-k="acsearch"]', 'a319')
+        c.js('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+        c.quiet("(document.querySelector('[data-module=fuel] [data-acres]') || {}).innerHTML", quiet=300)   # redrawn on the blur (F7)
+        sel = f'{FUEL} [data-pick="sheet:A319-EXEMPLE"]'
+    c.until(f"!!document.querySelector({_json.dumps(sel[len(FUEL) + 1:])})",
+            timeout=10000, what='« a319 » finds the example sheet A319-EXEMPLE (red before: no sheet on a bare station)')
+    c.tap(sel)
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: ((d or {}).get('aircraft') or {}).get('sheetId') == 'A319-EXEMPLE', 'the flight takes the example sheet')
+    wait_quote(c)
+    txt = c.text(f'{FUEL} .fu-result') or ''
+    c.ok('A319' in txt and ' kg' in txt, txt[:200], 'the quote of the A319 from LFXC to LFXD')
+    c.shot(f'K2369_a319_{c.width}.png')
     c.check_errors()
