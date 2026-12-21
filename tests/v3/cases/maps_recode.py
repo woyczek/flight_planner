@@ -21200,6 +21200,65 @@ def k2231(c):
     c.check_errors()
 
 
+# the box of the ILS XAI on the dense bench at a zoom and a centre: its place (null: silent), the runway numbers and arrows the pass holds, does it touch one
+_K2233_AT = """async ([z, at]) => { const S = window.__mp.S, m = window.__mpMap;
+  window.__mapPass = null; m.jumpTo({ center: at, zoom: z }); (await import('/modules/maps/draw.js')).schedule();
+  await new Promise(r => setTimeout(r, 1500));
+  const pass = window.__mapPass || [], ils = pass.find(x => x.key === 'XAI@46.3888,-0.7205'),
+    held = pass.filter(x => x.r && (x.key.startsWith('rwy:') || x.key.startsWith('trkarrow:'))),
+    cross = (p, q) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
+  return { asked: !!ils, placed: !!ils?.r, onSign: ils?.r ? held.filter(x => cross(x.r, ils.r)).map(x => x.key.split('@')[0]) : [] } }"""
+
+
+@case('K2233', 'The ILS names its pair (the ergonomist, 21 Dec 2026, « la place et non le rang »): on the dense bench, low IFR view, at zooms 12 and 13.5, the '
+      'box « ILS 23R (D) XAI 110.30 » is placed — beyond the opposite threshold, along its axis, when its own corner is taken — and on no runway number nor arrow', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026, refusing 37b9544d2a as it stood: « en IFR bas, la paire n\'a plus aucun nom sur la Carte » — « l\'étiquette de l\'ILS reçoit '
+           'des places en plus, essayées après ses places actuelles : le long de l\'axe de la piste, vers l\'extérieur, AU-DELÀ du vecteur du seuil opposé, d\'un côté '
+           'puis de l\'autre de l\'axe ; jamais sur une bande, un numéro, un vecteur ou une flèche de main ; pas de changement de rang ». Invented aerodrome')
+def k2233(c):
+    if c.lang != 'fr':
+        return
+    _bench_dense(c)
+    c.js(_MAP_PASS)
+    _bench_mode(c, 'low')
+    views = [(12, [-0.711, 46.394]), (13.5, [-0.711, 46.394])] + ([(12, _BENCH_CENTRE), (13.5, _BENCH_CENTRE)] if c.width > 1000 else [])
+    for z, at in views:
+        got = c.js(_K2233_AT, [z, at])
+        c.ok(got['asked'], str(got), f'low IFR, zoom {z} at {at}: the box of the ILS asked (the check means something)', what=f'asked {z} {at}')
+        c.eq(got['placed'], True, f'low IFR, zoom {z} at {at}: the box of the ILS placed (red before: silent, its corner taken by the number of 05L)',
+             what=f'placed {z} {at}')
+        c.eq(got['onSign'], [], f'low IFR, zoom {z} at {at}: the box of the ILS on no runway number nor arrow', what=f'clear {z} {at}')
+    c.check_errors()
+
+
+@case('K2234', 'A paired DME gives up its box only to its ILS drawn (the ergonomist, 21 Dec 2026: an information removed is put elsewhere, or not removed): '
+      'at LFBO in Low IFR, the threshold DMEs TD, TBS, TBN are marked paired but their ILS is not in the data — each still asks its box, as before',
+      'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 21 Dec 2026, on 37b9544d2a: « avant, le cartouche du DME nommait la paire ; après, plus rien » — and the user\'s rule: « une information '
+           'retirée est remise ailleurs, sinon on ne la retire pas ». LFBO, real positions (D85)')
+def k2234(c):
+    if c.lang != 'fr':
+        return
+    c.page.add_init_script("(() => { const t = setInterval(() => { if (window.SiaAero && window.SiaAero.pass) { clearInterval(t); (" + _MAP_PASS + ")() } }, 5) })()")
+    c.open('maps?view=1.305,43.60,1.395,43.69', docs=_lfbo_docs(), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    _bench_mode(c, 'low')
+    c.until("() => !!window.__mp.S.profile?.elements?.navIls && (window.__mapPass || []).filter(x => x.rank === 'runway' && x.r).length >= 4",
+            timeout=12000, what='Low IFR: the ILS layer on, the four runway numbers placed')
+    c.wait(300)
+    got = c.js("() => ({ ils: (window.__mp.S.navHits || []).filter(h => h.n?.kind === 'ILS').length,"
+               " navs: (window.__mapPass || []).filter(x => x.rank === 'navaid').map(x => [x.key.split('@')[0], !!x.r]) })")
+    c.eq(got['ils'], 0, 'no ILS drawn at LFBO (the fixture has none: the check means something)', what='no ILS')
+    asked = sorted(k for k, _ in got['navs'])
+    c.eq([k for k in asked if k in ('TBN', 'TBS', 'TD')], ['TBN', 'TBS', 'TD'], 'each threshold DME asks its box, no ILS names it (red before: none asked)',
+         what=str(got['navs']))
+    c.ok(any(r for k, r in got['navs'] if k in ('TBN', 'TBS', 'TD')), str(got['navs']), 'a threshold DME names itself on the Map (TBS, as before 37b9544d2a; TD '
+         'and TBN yield to the runway numbers and bands, D85)', what='one DME named')
+    c.check_errors()
+
+
 # the hand arrows of the dense bench as painted: the end of each curve (2.6 px, the arrow over its 5.6 px edge) and its ink, matched to the arrows of
 # circuits.js handArrows by their end — { runway: ink }
 _K2232_AT = """async z => { const S = window.__mp.S, m = window.__mpMap, C = await import('/modules/maps/circuits.js'), P = CanvasRenderingContext2D.prototype,

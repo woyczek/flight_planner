@@ -4309,3 +4309,15 @@ The ergonomist: « le bord nord de la planche passe derrière le bandeau ». **L
   runway (sameRunway, the same muted ink, `traceInk`), and the legend line « Gris : tour d’une autre piste » counts it.
 - The dense bench: the antenna of the ILS XAI on the axis, about 300 m beyond the opposite threshold 05L (where the threshold vector of 05L is); the view « seuil »
   centred on the threshold that carries the ILS, 23R. K2228 and K2231 look between the antenna and its DME, both in view at 390.
+
+## 21 December 2026 — The ILS names its pair: places along the axis (the ergonomist; cases K2233, K2234)
+
+- She refused 37b9544d2a as it stood: in Low IFR on the bench the pair had no name left — the DME box gone, the ILS box refused by the pass (its corner on
+  the number of 05L; already so before the antenna moved). The user's rule: an information removed is put elsewhere, or not removed.
+- Her decision, the place and not the rank: the box of the ILS gets places AFTER its own (aero_symbols.js ilsBeyond, flagged `beyond`; render.js offRoute
+  keeps them after the corners kept for the route): along the axis, outward from the antenna (its course), every 8 px up to 120 px, one side then the other.
+  The pass already holds what they must not cover: the runway numbers (rank runway), the threshold vectors and hand arrows (trkarrow, reserved), the bands
+  (offBands). No rank change, no leader line; none free, it is silent.
+- A paired DME gives up its box only to its ILS drawn in the same image (same ident within PAIR_DEG): LFBO's fixture marks TD, TBS, TBN paired without
+  their ILS — they keep their boxes as before (K2234; TBS placed, TD and TBN yield as in D85). Asked by her: at LFBO (D85, Low IFR) no ILS label before
+  nor after — the fixture holds no ILS; the DME boxes asked were 3 before 37b9544d2a, 0 with it, 3 again now.

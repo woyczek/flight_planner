@@ -1602,7 +1602,8 @@
         ask: req => {
           const bx = req.boxes || [];
           if (!bx[0] || !crossed(bx[0])) return pl.ask(req);
-          const all = [...bx, ...(req.around || [])].filter(Boolean),
+          // the places along an ILS axis (aero_symbols.js ilsBeyond) come after the corners kept for the route: they are its last resort
+          const all = [...bx.filter(r => !r?.beyond), ...(req.around || []), ...bx.filter(r => r?.beyond)].filter(Boolean),
             cut = all.map(crossed);
           return pl.ask({
             ...req,

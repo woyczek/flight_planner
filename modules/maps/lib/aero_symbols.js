@@ -1336,9 +1336,7 @@
       }
       ctx.restore();
     }
-    // the pair ILS-DME is ONE object (the ergonomist, 20 Dec 2026): the box of the ILS says « (D) » and the ident; a paired DME keeps its symbol, its channel
-    // in the tooltip (tips.js navName), no box of its own; an unpaired DME is unchanged
-    if (!labelFont || (n.kind === 'DME' && n.ils)) return;
+    if (!labelFont) return;
     const d = n.dme || n.tacan || n.kind === 'DME' || n.kind === 'TACAN' ? '(D) ' : '',
       f = n.freq ? ` ${n.freq}` : n.channel ? ` CH ${n.channel}` : '',
       pre = n.kind === 'ILS' ? `ILS ${n.rwy} ` : '';
@@ -1360,16 +1358,52 @@
       ya = p.y - s * 1.4 - labelFont,
       yb = p.y + s * 1.4 + top;
     ctx.restore();
+    // the ILS (the ergonomist, 21 Dec 2026: « la place et non le rang »): its antenna stands beyond the opposite threshold, where that threshold's number,
+    // vector and hand arrow are — places tried AFTER its own: along the axis, outward (the course, away from the runway), one side then the other, step by
+    // step; the pass keeps them off the bands, numbers, vectors and hand arrows it holds (offBands, the reserved signs); none free, it stays silent
+    const beyond = n.kind === 'ILS' && Number.isFinite(+n.bearing) ? ilsBeyond(p, +n.bearing, s, w + 3, labelFont + top + 5, at,
+      labelFont - top - 1) : [];
     ask(place, {
       layer: 'points',
       rank: 'navaid',
       key: `${n.id}@${(+n.lat).toFixed(4)},${(+n.lon).toFixed(4)}`,
       offBands: true, // a beacon's box never on a runway band (the ergonomist, 21 Dec 2026), the same rule as the labels of the tracks
       anchor: p,
-      boxes: [at(xr, ya)],
+      boxes: [at(xr, ya), ...beyond],
       around: [at(xl, ya), at(xr, yb), at(xl, yb)], // les trois autres coins, quand la route traverse le premier (SPEC § 3)
       paint: r => navBox(ctx, n, text, r.x, r.y, w, labelFont)
     });
+  }
+  /** The places of an ILS box along its axis, outward (see drawNavaid): from the tip of its symbol to BEYOND_PX, every BEYOND_STEP px, the box beside the
+   *  axis on one side then the other with 3 px of air; W × H the box, at(x, y) its rectangle from its text origin, dy the origin's offset from its centre
+   *  (twice). The places carry `beyond` (render.js offRoute: after the corners kept for the route). */
+  const PAIR_DEG = .08; // a DME and its ILS: the same ident within this (render.js ilsDmeOf)
+  const BEYOND_PX = 120,
+    BEYOND_STEP = 8;
+
+  function ilsBeyond(p, bearing, s, W, H, at, dy) {
+    const t = bearing * Math.PI / 180,
+      u = {
+        x: Math.sin(t),
+        y: -Math.cos(t)
+      }, // outward, on a north-up screen (the symbol is turned the same way)
+      side = {
+        x: -u.y,
+        y: u.x
+      },
+      ha = Math.abs(u.x) * W / 2 + Math.abs(u.y) * H / 2, // the box's half-extent along the axis, and across it
+      hp = Math.abs(side.x) * W / 2 + Math.abs(side.y) * H / 2,
+      out = [];
+    for (let d = s * 1.5; d <= BEYOND_PX; d += BEYOND_STEP)
+      for (const k of [1, -1]) {
+        const cx = p.x + u.x * (d + ha) + side.x * k * (hp + 3),
+          cy = p.y + u.y * (d + ha) + side.y * k * (hp + 3);
+        out.push({
+          ...at(cx - (W - 2) / 2, cy - dy / 2),
+          beyond: true
+        });
+      }
+    return out;
   }
   /** La boîte d'une balise (« (D) TOU 117.7 », son nom en clair au-dessus), à la place que la demande a eue. */
   function navBox(ctx, n, text, x, y, w, labelFont) {
@@ -1599,7 +1633,13 @@
           pxPerDegree / (60 * Math.max(.2, Math.cos(x.n.lat * Math.PI / 180))) * 5 * (rose / 3.2));
         reserve(sym(x.p), 'navSymbol');
       });
-      if (navLabels) shown.forEach(x => drawNavaid(ctx, x.n, x.p, s, font * .85, 0, 0, true));
+      // the pair ILS-DME is ONE object (the ergonomist, 20 Dec 2026): the box of the ILS says « (D) » and the ident; a paired DME keeps its symbol, its channel
+      // in the tooltip (tips.js navName), and no box of its own — only when its ILS is drawn here to name it (21 Dec 2026: an information removed is put
+      // elsewhere, or not removed); an unpaired DME, or one whose ILS is not drawn, keeps its box
+      const named = x => x.n.kind === 'DME' && x.n.ils && shown.some(y => y.n.kind === 'ILS' && y.n.id === x.n.id && Math.abs(y.n.lat - x
+          .n.lat) < PAIR_DEG &&
+        Math.abs(y.n.lon - x.n.lon) < PAIR_DEG * 1.5);
+      if (navLabels) shown.forEach(x => named(x) || drawNavaid(ctx, x.n, x.p, s, font * .85, 0, 0, true));
       navHits = shown.map(x => ({
         n: x.n,
         x: x.p.x,
