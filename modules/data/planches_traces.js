@@ -9,11 +9,41 @@ let painter = null,
   swatch = null, // traceSwatch du peintre commun : la pastille de légende d'un style
   vertex = null; // vertexStyle du peintre commun : la teinte, l'anneau et le rayon d'un sommet
 
-/** Le style du peintre de chaque calque : un NOM de ses TRACE_LOOKS, jamais une couleur d'ici. */
+/** Le style du peintre de chaque calque : un NOM de ses TRACE_LOOKS, jamais une couleur d'ici. `traces` : les tracés relus ; `unreviewed` : ceux que le lecteur a trouvés, À JUGER ;
+ *  `good` : ceux-là jugés bons (le trait des relus : le même trait de confiance) ; `wrong` : jugés faux (le rouge, avec son motif). */
 export const LOOK = {
   traces: 'check',
-  unreviewed: 'candidate'
+  unreviewed: 'candidate',
+  good: 'check',
+  wrong: 'wrong'
 };
+
+/** Le rouge du cadre d'une planche dont le CALAGE est jugé faux : le rouge d'erreur du design (--sog-err, jour : la planche reste un papier clair), le même que le trait des tracés faux. */
+export const FRAME_INK = '#b3261e';
+
+/** Le cadre d'une planche au calage faux : le contour des quatre coins (`pts`, en px, dans l'ordre du pourtour), en tirets rouges cernés du fond — jamais la couleur seule. `small` : le même cadre, plus fin, pour la pastille de la légende. */
+export function paintFrame(ctx, pts, {
+  bg = '#ffffff',
+  small = false
+} = {}) {
+  if (!ctx || !Array.isArray(pts) || pts.length < 3 || !pts.every(p => Number.isFinite(p?.x) && Number.isFinite(p?.y))) return false;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  [
+    [bg, small ? 3.6 : 7, []],
+    [FRAME_INK, small ? 1.8 : 3.5, small ? [5, 3] : [12, 7]]
+  ].forEach(([ink, w, dash]) => {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = w;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.closePath();
+    ctx.stroke();
+  });
+  ctx.restore();
+  return true;
+}
 
 /** Brancher le peintre : paint(ctx, toC, tracé, { state: 'reviewed' | 'unreviewed' | 'schema', theme: { bg, dark } }), où
  *  toC(lat, lon) rend { x, y } et tracé est { aircraft, kind, segments: [[{ lat, lon }]], arrows: [{ lat, lon, az }], label }. */
@@ -142,15 +172,18 @@ export function paintTraces(ctx, toC, data, georef, aircraft, theme) {
     look: LOOK.traces,
     theme
   });
+  // l'état se pose sur ce qui est jugé (SOG-0960) : à juger = le trait neutre, jugés bons = le trait de confiance des relus, jugés faux = le rouge et son motif
   const geo = pageToGeo(georef),
-    good = data.judged ===
-    'good'; // jugés bons (SOG-0960) : ils passent au style des tracés relus ; jugés faux, ils restent tels qu'ils sont trouvés
+    look = lookOfJudged(data.judged);
   for (const t of data.candidates) painter(ctx, toC, fromPage(t, geo, aircraft), {
-    state: good ? 'reviewed' : 'unreviewed',
-    look: good ? LOOK.traces : LOOK.unreviewed,
+    state: data.judged === 'good' ? 'reviewed' : 'unreviewed',
+    look,
     theme
   });
 }
+
+/** Le style des tracés trouvés selon le verdict de la page ('good' | 'bad' | rien). */
+export const lookOfJudged = judged => judged === 'good' ? LOOK.good : judged === 'bad' ? LOOK.wrong : LOOK.unreviewed;
 
 /** Le style des sommets posés à la main, ceux du calque relu : { ink, ring, r } du peintre, ou null tant qu'il n'est pas là. */
 export const vertexLook = () => vertex ? vertex(LOOK.traces, {
@@ -162,7 +195,6 @@ export const vertexLook = () => vertex ? vertex(LOOK.traces, {
 
 /** Peindre les pastilles de légende des calques de tracés (`canvas[data-swatch]`) : le MOTIF du trait, par le peintre commun lui-même. */
 export function paintSwatches(root) {
-  if (!swatch) return;
   const dpr = window.devicePixelRatio || 1,
     w = 28,
     h = 12;
@@ -171,8 +203,25 @@ export function paintSwatches(root) {
     cv.height = h * dpr;
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    swatch(ctx, 0, 0, w, h, cv.dataset.swatch, {
-      state: cv.dataset.swatch === LOOK.unreviewed ? 'unreviewed' : 'reviewed'
+    // la pastille du cadre rouge d'un calage jugé faux : le cadre lui-même, en petit (il ne vient pas du peintre des tracés)
+    if (cv.dataset.swatch === 'frame') paintFrame(ctx, [{
+      x: 2,
+      y: 2
+    }, {
+      x: w - 2,
+      y: 2
+    }, {
+      x: w - 2,
+      y: h - 2
+    }, {
+      x: 2,
+      y: h - 2
+    }], {
+      bg: '#ffffff',
+      small: true
+    });
+    else if (swatch) swatch(ctx, 0, 0, w, h, cv.dataset.swatch, {
+      state: cv.dataset.swatch === LOOK.traces ? 'reviewed' : 'unreviewed'
     });
   }
 }

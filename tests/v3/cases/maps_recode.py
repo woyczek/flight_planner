@@ -18604,28 +18604,40 @@ _K1848_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace
   return { done, centre: hex(px(50, 60)), thick, runs, looks: P.TRACE_LOOKS ? [...P.TRACE_LOOKS] : null } }"""
 
 
-@case('K1848', 'The painter of VFR traces takes a STYLE NAME from a caller that is not the Map (Maintenance › Cartes, the verification page): « check » (reviewed traces) '
-      'a thick solid magenta line, « candidate » (traces found by the reader, not reviewed) another colour AND another pattern, round dots; the same by night; '
+def _trace_inks():
+    """The three inks of the trace looks, READ from the tokens of the standard design (--sog-ok, --sog-warn, --sog-err: its first block), never written here."""
+    import re
+    css = (ROOT / 'frame/design/tokens.css').read_text(encoding='utf-8')
+    return tuple(re.search(rf'--{n}:\s*(#[0-9a-fA-F]{{6}})', css).group(1).lower() for n in ('sog-ok', 'sog-warn', 'sog-err'))
+
+
+@case('K1848', 'The painter of VFR traces takes a STYLE NAME from a caller that is not the Map (Maintenance › Cartes, the verification page): « check » (reviewed traces, found traces judged good) '
+      'a thick solid green line, « candidate » (traces found by the reader, to judge) another colour AND another pattern, amber round dots, « wrong » (found traces judged wrong) the error red AND a pattern, struck across by ticks; the same by night; '
       'an unknown name, or none, is the Map\'s style; a legend swatch shows the pattern', 'K', tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='the ergonomist, 16 Dec 2026 (through the relay): on the verification page the traces read are painted black on a chart in black ink; a colour neither the chart '
-           'nor the other layers use, a thicker line (#e6007e, 3.5 px); the caller passes a style NAME, never a colour (the rule of 14 Dec 2026: no trace style '
+           'nor the other layers use, a thicker line (3.5 px); the caller passes a style NAME, never a colour (the rule of 14 Dec 2026: no trace style '
            'outside the painter); the second entry another colour and another pattern (round dots or a doubled thin line), never a dash (printed circuits), '
+           'then (21 Dec 2026: « calage faux, les tracés s’affichent en rouge. illogique ») the state on what is judged: the trust line green (--sog-ok), to judge amber (--sog-warn, the one of « à vérifier »), wrong red (--sog-err) with a pattern: never the colour alone, '
            'the night the same as the day (the chart stays light paper); a legend swatch drawing the pattern, not a colour square')
 def k1846(c):
     c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
-    mag, teal = '#e6007e', '#00897b'
+    mag, teal, red = _trace_inks()      # the trust green, the warning amber, the error red: the tokens of the design (the ergonomist, 21 Dec 2026)
     k = c.js(_K1848_PAINT, {'look': 'check', 'ink': mag})
-    c.eq(k['looks'], ['check', 'candidate'], 'the painter names its two styles (red before: no TRACE_LOOKS)', what='looks')
-    c.ok(k['done'] and k['centre'] == mag and k['runs'] == 1 and k['thick'] >= 3, str(k), '« check »: a solid magenta line, at least 3 px thick')
+    c.eq(k['looks'], ['check', 'candidate', 'wrong'], 'the painter names its three styles (red before: no TRACE_LOOKS)', what='looks')
+    c.ok(k['done'] and k['centre'] == mag and k['runs'] == 1 and k['thick'] >= 3, str(k), '« check »: a solid green line, at least 3 px thick')
     m = c.js(_K1848_PAINT, {'look': None, 'ink': '#111111'})
     c.ok(m['centre'] == '#111111' and m['thick'] <= 4 and m['runs'] == 1, str(m), 'no style: the Map\'s line, black and thinner (2.4 px, its traffic circuit)')
     c.ok(k['thick'] > m['thick'], str([k['thick'], m['thick']]), '« check » is thicker than the Map\'s line')
     u = c.js(_K1848_PAINT, {'look': 'nope', 'ink': '#111111'})
     c.eq([u['centre'], u['thick'], u['runs']], [m['centre'], m['thick'], m['runs']], 'an unknown style name is the Map\'s style, never an error', what='unknown')
     d = c.js(_K1848_PAINT, {'look': 'candidate', 'ink': teal, 'state': 'unreviewed'})
-    c.ok(d['done'] and d['runs'] >= 10 and d['thick'] >= 3, str(d), '« candidate »: teal ROUND DOTS along the line (many separate runs), not hollow even when not reviewed')
+    c.ok(d['done'] and d['runs'] >= 10 and d['thick'] >= 3, str(d), '« candidate »: amber ROUND DOTS along the line (many separate runs), not hollow even when not reviewed')
     n = c.js(_K1848_PAINT, {'look': 'check', 'ink': mag, 'dark': True})
-    c.eq(n['centre'], mag, 'by night the same magenta (the chart stays light paper)', what='night')
+    c.eq(n['centre'], mag, 'by night the same green (the chart stays light paper)', what='night')
+    w = c.js(_K1848_PAINT, {'look': 'wrong', 'ink': red, 'state': 'unreviewed'})
+    c.ok(w['done'] and w['centre'] == red and w['runs'] == 1 and w['thick'] >= 10, str(w), '« wrong »: the error red, a solid line AND ticks struck across it (a pattern, never the colour alone: much thicker across than « check »)')
+    wn = c.js(_K1848_PAINT, {'look': 'wrong', 'ink': red, 'state': 'unreviewed', 'dark': True})
+    c.eq(wn['centre'], red, 'by night the same red (the chart stays light paper)', what='night wrong')
     s = c.js(_K1848_PAINT, {'look': 'candidate', 'ink': teal, 'swatch': True})
     c.ok(s['done'] and s['runs'] >= 10, str(s), 'the legend swatch of « candidate » shows its dots (the pattern, not a square of colour)')
     c.check_errors()
@@ -18639,27 +18651,28 @@ _K1849_JS = """async () => { const P = await import('/modules/maps/lib/trace_pai
   const px = (x, y) => '#' + [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
   const done = P.paintVertex(ctx, 20, 20, 'check', { theme: { bg: '#ffffff' } }), r = st('check').r;
   // across the disc: its centre in the style's ink; just outside its radius, the white ring (never the ink); far away, the paper
-  return { check: st('check', false), night: st('check', true).ink, candidate: st('candidate').ink, map: st(null), unknown: st('nope'), done, centre: px(20, 20),
+  return { check: st('check', false), night: st('check', true).ink, candidate: st('candidate').ink, wrong: st('wrong').ink, map: st(null), unknown: st('nope'), done, centre: px(20, 20),
     edge: px(20 + Math.ceil(r) + 1, 20), far: px(50, 20) } }"""
 
 
 @case('K1849', 'The style of the painter of VFR traces covers the POINTS of a trace too: the vertices placed by hand (intermediate_waypoint), drawn with the traces of '
-      'Maintenance › Cartes, take the style\'s ink and size through vertexStyle / paintVertex — magenta under « check », teal under « candidate », the same by night, '
+      'Maintenance › Cartes, take the style\'s ink and size through vertexStyle / paintVertex — green under « check », amber under « candidate », red under « wrong », the same by night, '
       'ringed with the background; no style is the Map\'s vertex, unchanged (the family\'s colour, 2.5 px, no ring)', 'K', tags=('maps',), screens=False,
       designs=('standard',), night=False,
       rule='the ergonomist through the relay, 16 Dec 2026: « le style check doit couvrir aussi les POINTS : les sommets VFR posés à la main, dans le calque des tracés '
            'relus, restent noirs ; expose la teinte pour les points, avec le même look ; Cartes ne contourne pas »')
 def k1849(c):
     c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
+    ok, warn, err = _trace_inks()
     r = c.js(_K1849_JS)
     c.eq(r.get('missing'), None, 'the painter exposes the style of a vertex (red before: no vertexStyle / paintVertex)', what='exposed')
-    c.eq([r['check']['ink'], r['check']['ring']], ['#e6007e', '#ffffff'], '« check »: a magenta vertex ringed with the background', what='check')
+    c.eq([r['check']['ink'], r['check']['ring']], [ok, '#ffffff'], '« check »: a green vertex ringed with the background', what='check')
     c.ok(r['check']['r'] > 2.5, str(r['check']), '« check »: a bigger disc than the Map\'s (its line is thicker)')
-    c.eq([r['night'], r['candidate']], ['#e6007e', '#00897b'], 'the same magenta by night; « candidate » teal', what='night, candidate')
+    c.eq([r['night'], r['candidate'], r['wrong']], [ok, warn, err], 'the same green by night; « candidate » amber; « wrong » red', what='night, candidate, wrong')
     c.eq(r['map'], {'ink': '#111111', 'ring': None, 'r': 2.5}, 'no style: the Map\'s vertex as before (black, 2.5 px, no ring)', what='map')
     c.eq(r['unknown'], r['map'], 'an unknown style name: the Map\'s vertex', what='unknown')
-    c.eq([r['done'], r['centre'], r['far']], [True, '#e6007e', '#ffffff'], 'paintVertex paints the disc in its ink, nothing beyond it', what='painted')
-    c.ok(r['edge'] != '#e6007e', str(r), 'just outside the disc: no ink (the ring of the background)')
+    c.eq([r['done'], r['centre'], r['far']], [True, ok, '#ffffff'], 'paintVertex paints the disc in its ink, nothing beyond it', what='painted')
+    c.ok(r['edge'] != ok, str(r), 'just outside the disc: no ink (the ring of the background)')
     c.check_errors()
 
 

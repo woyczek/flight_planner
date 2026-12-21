@@ -798,13 +798,18 @@ aucune lue pour ce terrain. » with the link that reads the charts; « Tracés r
 workstation) leave the row written, off: « Tracés relus de cette carte : pas reçus du lanceur. », with the cause of the frame once the base keeps the `answer`; a busy
 launcher says nothing and the page asks again, as for the reader's.
 **The tracks the reader found** (ergonomist, 16 Dec 2026): `chartTraces` is called for every VAC and VACH; they are a second layer « Tracés trouvés par le lecteur,
-non relus » with its own box, painted as `unreviewed` with the look `candidate` (round teal dots) from page points, so they follow the calibration on screen (« Ils suivent la planche : ils
+à juger » with its own box, painted as `unreviewed` from page points, so they follow the calibration on screen (« Ils suivent la planche : ils
 montrent la lecture, pas le calage. »). `none` and `not-computed` leave the row written, off, with its sentence (« pas gardés pour cette carte »). Not received: the
 row says « pas reçus du lanceur. » with the cause of the frame (`ctx.launcher.state` on the `answer` the base keeps); the launcher refuses these reads
 only when six of them already run or when it is suspended (update, merge): then nothing is said and the page asks again by itself every 5 s, one request at a
 time, for the open chart only. No verdict is given on them and no list is drawn. The id of a
 candidate comes from the reader: it is never written into the page. The reviewed tracks ask the painter for its look `check` (a NAME, never a colour here);
-the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. The vertices placed by hand take the painter's `vertexStyle('check')` (ink, ring, size).
+the legend swatch of each layer is the line pattern, drawn by `traceSwatch`. **The state is set on what is judged, and red is reserved to « faux »** (ergonomist,
+21 Dec 2026; the user: « calage faux, les tracés s'affichent en rouge. illogique, c'est le cadre qui devrait être rouge »): the painter has three named looks, whose inks are the tokens of
+the design — `check` (the reviewed tracks AND the found tracks judged good: ONE solid confidence line, `--sog-ok` green), `candidate` (the found tracks to judge: round dots in the warning amber, `--sog-warn`, the tint of « à vérifier » — the ergonomist refused a grey that gets lost on a chart full of grey and black ink) and `wrong` (the found tracks judged wrong: `--sog-err` red WITH the pattern `cross`, a solid line struck across by short ticks — never the colour alone). The found tracks
+keep their one row, whose words and swatch follow the verdict of the page (`legendFound` « …, à juger », `legendFoundGood` « …, jugés bons », `legendFoundBad` « …, jugés faux »); « relus » stays
+the word of the workshop's batch, « jugé » is the pilot's. A calibration judged wrong (`status` `refused`) puts a dashed red frame (`paintFrame`) around the plate, said by a legend line « Cadre de la planche : calage jugé faux » (`legendFrame`); a good one says nothing.
+The painter's looks for the Map's own ink (FAMILY_INK, `traceColor`, `traceInk`) did not move. Cases K2069 (the inks and the frame), L1404, L1456. The vertices placed by hand take the painter's `vertexStyle('check')` (ink, ring, size).
 Cases L1404, L1442.
 **No runway threshold** (ergonomist, 16 Dec 2026): when `runways` answers and holds no positioned threshold, the legend keeps a row, off, with no gesture:
 « Piste : aucun seuil dans la base pour ce terrain. » (not for a heliport chart). Case L1445.

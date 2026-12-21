@@ -240,7 +240,7 @@ def _plate_shown(c):
 
 def _shot(c, name):
     SHOTS.mkdir(exist_ok=True)
-    c.page.screenshot(path=str(SHOTS / f'{name}_{c.width}_{c.lang}.png'))
+    c.page.screenshot(path=str(SHOTS / f'{name}_{c.width}_{c.lang}{"_night" if c.tone == "night" else ""}.png'))
 
 
 _LIST = """() => { const r = document.querySelector('[data-planches]');
@@ -559,7 +559,7 @@ def l1404(c):
     c.js(_PAINTER)
     empty = "(document.querySelector('[data-planches] [data-empty=unreviewed]')?.textContent || '').trim()"
     boxed = "[...document.querySelectorAll('[data-planches] .pl-legend [data-layer=unreviewed]')].map(b => [b.checked, b.disabled])"
-    for one, ad, sentence in (('rnav', 'LFXA', 'Tracés trouvés par le lecteur, non relus\u202f: aucun.'), ('ils', 'LFXB', 'Tracés trouvés par le lecteur\u202f: pas gardés pour cette carte.')):
+    for one, ad, sentence in (('rnav', 'LFXA', 'Tracés trouvés par le lecteur\u202f: aucun.'), ('ils', 'LFXB', 'Tracés trouvés par le lecteur\u202f: pas gardés pour cette carte.')):
         pick(one, ad)
         c.until("!!document.querySelector('[data-planches] [data-empty=unreviewed]')", what=f'the row of the reader, empty ({one})')
         c.eq(c.js(f'() => {boxed}'), [[False, True]], f'off, and it cannot be lit ({one})')
@@ -580,9 +580,9 @@ def l1404(c):
         c.eq(c.js("() => [...document.querySelectorAll('[data-planches] .pl-legend li.pl-sub')].map(l => l.textContent)"), ['Placés avec le calage d’origine de la carte, pas avec le vôtre.',
                                                                                        'Ils suivent la planche\u202f: ils montrent la lecture, pas le calage.'], 'each layer says where it is placed')
     ink = c.js("""() => ['check', 'candidate'].map(look => { const cv = document.querySelector(`[data-planches] .pl-legend canvas[data-swatch=${look}]`);
-      if (!cv) return null; const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0, r = 0, g = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 80) { n++; r += d[i]; g += d[i + 1] } return n ? r > g ? 'magenta' : 'teal' : 'blank' })""")
-    c.eq(ink, ['magenta', 'teal'], 'each legend swatch is the line of its own look, painted by the common painter')
+      if (!cv) return null; const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0, r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.min(d[i], d[i + 1], d[i + 2]) < 200) { n++; r += d[i]; g += d[i + 1]; b += d[i + 2] } return n ? g > r + 20 * n && g > b + 20 * n ? 'green' : g - b > 40 * n && r > g ? 'amber' : r > g + 40 * n ? 'red' : 'grey' : 'blank' })""")
+    c.eq(ink, ['green', 'amber'], 'each legend swatch is the line of its own look, painted by the common painter: the confidence green of the reviewed tracks, the amber of the ones to judge')
     _shot(c, 'L1404_traces')
     for layer, left in (('traces', [hostile]), ('unreviewed', ['read-1'])):      # each box puts its own layer out
         c.js('window.__pl.painted = []')
@@ -1656,7 +1656,7 @@ def l1456(c):
     c.eq(gestures(), [['tracksGood', True], ['tracksBad', True]], 'both off')
     c.eq(c.count(f'{block} [data-tracks-why]'), 1, 'the cause is said once')
     if c.lang == 'fr':
-        c.eq(c.text(f'{block} [data-tracks-why]'), 'Cochez \u00ab\u202fTracés trouvés par le lecteur, non relus\u202f\u00bb pour juger les tracés.', 'the sentence of the ergonomist, the layer by its label')
+        c.eq(c.text(f'{block} [data-tracks-why]'), 'Cochez \u00ab\u202fTracés trouvés par le lecteur, à juger\u202f\u00bb pour juger les tracés.', 'the sentence of the ergonomist, the layer by its label')
     seen()
     _shot(c, 'L1456_calque_decoche')
     c.tap('[data-planches] input[data-layer=unreviewed]')
@@ -1669,10 +1669,10 @@ def l1456(c):
     c.eq(gestures(), [['tracksWithdraw', False]], 'judged: the existing « Retirer ce verdict » only')
     c.eq(c.text(f'{block} [data-tracks-state]'), bad, 'the state is the verdict')
     c.eq(title(), found_label, 'the title is the same once judged')
-    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'wrong tracks keep their row, found and not reviewed')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'wrong tracks keep their row, « jugés faux »')
     c.settle()
     last = c.js('window.__pl.painted.at(-1)')
-    c.eq((last['state'], last['look']), ('unreviewed', 'candidate'), 'and are still drawn as found')
+    c.eq((last['state'], last['look']), ('unreviewed', 'wrong'), 'and are still drawn as found, in the red of « wrong » (the state is set on what is judged)')
     c.eq(c.js("window.__pl.writes.length"), 0, 'no verdict of calibration was written')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].filter(b => ['good', 'bad'].includes(b.dataset.gesture)).map(b => b.disabled)"), [False, False], 'the calibration is still to judge')
     seen()
@@ -1697,9 +1697,10 @@ def l1456(c):
     c.until("window.__pl.painted.at(-1).state === 'reviewed'", what='drawn as the reviewed ones')
     last = c.js('window.__pl.painted.at(-1)')
     c.eq((last['state'], last['look']), ('reviewed', 'check'), 'the style of the reviewed tracks')
-    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 0, 'the row of the found tracks is gone')
-    c.eq(c.count('[data-planches] .pl-legend [data-layer=traces]:checked'), 1, 'they are counted under « Tracés relus de cette carte », its box ticked')
-    c.eq(c.count('[data-planches] .pl-legend [data-traces-note], [data-planches] .pl-legend .pl-sub'), 0, 'with no « placés avec le calage d’origine » sentence: they follow this calibration')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=unreviewed]'), 1, 'the found tracks keep their own row, now « jugés bons »: the state is said on its line')
+    if c.lang == 'fr':
+        c.eq(c.js("() => document.querySelector('[data-planches] .pl-legend [data-layer=unreviewed]').closest('li').textContent.trim()"), 'Tracés trouvés par le lecteur, jugés bons', 'the line says « jugés bons »')
+    c.eq(c.count('[data-planches] .pl-legend [data-layer=traces]:checked'), 0, 'and « Tracés relus de cette carte » stays the workshop’s own line: nothing reviewed on this page')
     seen()
     _shot(c, 'L1456_apres_tracés_bons')
     # the note offers « Annuler », as the one of the calibration: AeroDB gives no token for the tracks, the undo writes the state of before (none: the withdrawal)
@@ -2687,7 +2688,7 @@ def l1438(c):
     c.until("!!document.querySelector('[data-planches] [data-save]')", timeout=25000, what='the adjustment of the VAC')
     c.until("document.querySelectorAll('[data-planches] .pl-legend input[data-layer]:not([disabled])').length === 3", timeout=25000, what='the three layers of a VAC')
     c.eq(c.js(rows), [['vfr', True], ['aids', True], ['airspaces', True]], 'the three layers of a visual chart, on at the start')
-    c.eq(c.js(words), ['Piste', 'Repères VFR', 'Aides radio et points', 'Espaces aériens', 'Tracés relus de cette carte\u202f: aucun.', 'Tracés trouvés par le lecteur, non relus\u202f: aucun.',
+    c.eq(c.js(words), ['Piste', 'Repères VFR', 'Aides radio et points', 'Espaces aériens', 'Tracés relus de cette carte\u202f: aucun.', 'Tracés trouvés par le lecteur\u202f: aucun.',
                             'La planche, en transparence'],
          'the legend, without « (base) », procedures nor routes; no track read is written')
     c.until("window.__pl.real.length > 0", what='the painter of the Carte paints under the plate')
@@ -4160,3 +4161,60 @@ def k2068(c):
     c.eq((r['busy'], r['gone'], r['away']), ({'state': 'busy'}, {'state': 'ok', 'card': None}, {'state': 'unavailable'}), 'busy is busy, a page that is gone has no card, a file that is away is unavailable', what='states')
     c.eq(r['asked'][:2], [{'set': 'base', 'verb': 'charts-verdict', 'args': {'action': 'tracks-set', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA', 'verdict': 'good'}},
                           {'set': 'base', 'verb': 'charts-verdict', 'args': {'action': 'tracks-withdraw', 'sha256': 'a' * 64, 'page': 1, 'icao': 'LFXA'}}], 'each gesture is asked once, with its own action and only the known keys', what='request')
+
+
+_K2069_BOARD = r"""async (o) => { const P = await import('/modules/maps/lib/trace_paint.js'), T = await import('/modules/data/planches_traces.js');
+  document.body.innerHTML = ''; document.body.style.margin = '0'; const cv = document.createElement('canvas'); cv.width = 900; cv.height = 480; cv.id = 'board'; document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#e9edf1'; ctx.fillRect(0, 0, 900, 480);
+  // an invented chart sheet: light paper, black ink (a runway bar, text, hatching), blue airspace circles
+  const sheet = [{ x: 30, y: 30 }, { x: 580, y: 30 }, { x: 580, y: 450 }, { x: 30, y: 450 }];
+  ctx.fillStyle = '#f7f5ec'; ctx.fillRect(30, 30, 550, 420);
+  ctx.strokeStyle = '#2c4fa3'; ctx.lineWidth = 1.2; [[300, 240, 150], [300, 240, 95]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.stroke() });
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 1; for (let i = 0; i < 14; i++) { ctx.beginPath(); ctx.moveTo(60 + i * 6, 410); ctx.lineTo(90 + i * 6, 380); ctx.stroke() }
+  ctx.fillStyle = '#111'; ctx.fillRect(210, 232, 180, 16); ctx.fillStyle = '#f7f5ec'; for (let x = 220; x < 385; x += 22) ctx.fillRect(x, 239, 12, 2);
+  ctx.fillStyle = '#111'; ctx.font = '700 15px Arial'; ctx.fillText('LFXA  VAC  INVENTEE', 48, 56); ctx.font = '11px Arial'; ctx.fillText('ALT 100 ft   RWY 09/27 1800 m', 48, 72);
+  // the red frame of a chart whose calibration is judged WRONG
+  T.paintFrame(ctx, sheet, { bg: '#e9edf1' });
+  const line = (y, k) => ({ aircraft: 'fixed', kind: 'other', arrows: [], label: null, segments: [[{ lat: y, lon: 70 }, { lat: y, lon: 170 }, { lat: y - 28, lon: 250 }, { lat: y + 22, lon: 340 }, { lat: y, lon: 430 }, { lat: y - 10, lon: 540 }]] });
+  const toC = (la, lo) => ({ x: lo, y: la }), theme = { bg: '#f7f5ec', dark: false };
+  const rows = [['traces', 'reviewed', 110, 'Tracés relus de cette carte'], ['unreviewed', 'unreviewed', 170, 'Tracés trouvés par le lecteur, à juger'],
+    ['good', 'reviewed', 330, 'Tracés trouvés par le lecteur, jugés bons'], ['wrong', 'unreviewed', 400, 'Tracés trouvés par le lecteur, jugés faux']];
+  ctx.font = '12px Arial';
+  rows.forEach(([key, state, y, label], i) => { P.paint(ctx, toC, line(y), { state, look: T.LOOK[key], theme });
+    ctx.fillStyle = '#111'; ctx.fillText(label, 676, 60 + i * 34 + 4); P.traceSwatch(ctx, 596, 48 + i * 34, 70, 16, T.LOOK[key], { state, theme: { bg: '#e9edf1', dark: false } }) });
+  ctx.fillStyle = '#111'; ctx.fillText('Cadre de la planche, calage faux', 676, 60 + 4 * 34 + 4); T.paintFrame(ctx, [{ x: 600, y: 190 }, { x: 660, y: 190 }, { x: 660, y: 204 }, { x: 600, y: 204 }], { bg: '#e9edf1' });
+  const px = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3), hex = p => '#' + p.map(v => v.toString(16).padStart(2, '0')).join('');
+  const near = (p, q, t = 48) => p.every((v, i) => Math.abs(v - q[i]) <= t);
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  // along each line (a straight stretch, x 70 → 170): how many runs of its ink, and above the line (the ticks of « wrong »): how many columns carry the ink
+  const run = (y, ink) => { let runs = 0, prev = false; for (let x = 72; x <= 168; x++) { const on = near(px(x, y), hexRgb(ink), 40); if (on && !prev) runs++; prev = on } return runs };
+  const above = (y, ink) => { let n = 0; for (let x = 72; x <= 168; x++) if (near(px(x, y - 4), hexRgb(ink), 40)) n++; return n };
+  let magenta = 0; const d = ctx.getImageData(0, 0, 900, 480).data; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 230) < 30 && d[i + 1] < 60 && Math.abs(d[i + 2] - 126) < 40) magenta++;
+  return { runs: { traces: run(110, o.ink.check), unreviewed: run(170, o.ink.candidate), good: run(330, o.ink.check), wrong: run(400, o.ink.wrong) }, ticks: above(400, o.ink.wrong), noTicks: above(110, o.ink.check),
+    frame: [hex(px(30, 200)), near(px(31, 240), hexRgb(o.ink.wrong), 60) || near(px(30, 244), hexRgb(o.ink.wrong), 60) || near(px(30, 236), hexRgb(o.ink.wrong), 60)], magenta, looks: [...P.TRACE_LOOKS] } }"""
+
+
+@case('K2069', 'Cartes: the state colours — the ink says what is judged and red is for « wrong » only: the traces read and the found traces judged good share ONE solid confidence line (the green of the design, no magenta), '
+      'the found traces to judge are a round-dotted line in the warning ink of the design (the one of « à vérifier »), the found traces judged wrong are the error red of the design WITH a pattern (a solid line struck across), and the frame of a '
+      'chart whose calibration is judged wrong is the same red in dashes; the inks are those of the tokens of the design',
+      'K', tags=('data', 'planches', 'maps'), screens=True, designs=('standard',), night=False,
+      rule='the ergonomist, 21 Dec 2026 (the user: « calage faux, les tracés s’affichent en rouge. illogique, c’est le cadre qui devrait être rouge. les tracés rouges, si les tracés sont faux, calage != tracé »): '
+           'the colour of state on what is judged, red reserved to « faux », never the colour alone, nothing else red or magenta')
+def k2069(c):
+    import re
+    from lib import ROOT
+    if c.width < 1000:
+        return
+    tokens = (ROOT / 'frame' / 'design' / 'tokens.css').read_text(encoding='utf-8')
+    token = lambda name: re.search(rf'--{name}:\s*(#[0-9a-fA-F]{{6}})', tokens).group(1).lower()      # the first block: the standard design, by day
+    ink = {'check': token('sog-ok'), 'candidate': token('sog-warn'), 'wrong': token('sog-err')}
+    c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
+    r = c.js(_K2069_BOARD, {'ink': ink})
+    c.eq(r['looks'], ['check', 'candidate', 'wrong'], 'the painter names three styles', what='looks')
+    c.eq((r['runs']['traces'], r['runs']['good']), (1, 1), 'the traces read and the found traces judged good: ONE solid line, the same confidence ink (the green of the design)', what='confidence')
+    c.ok(r['runs']['unreviewed'] >= 5, str(r), 'the found traces to judge: round dots (many separate runs) in the warning ink of the design (the one of « à vérifier »)')
+    c.ok(r['runs']['wrong'] >= 1 and r['ticks'] >= 3 and r['noTicks'] == 0, str(r), 'the found traces judged wrong: the error red, a solid line struck across (ticks beside the line); the confidence line has none')
+    c.eq(r['magenta'], 0, 'no magenta anywhere', what='magenta')
+    c.ok(r['frame'][1], str(r['frame']), 'the frame of the chart: the error red, drawn on the sheet’s edge')
+    _shot(c, 'K2069_encres_d_etat')
+    c.check_errors()

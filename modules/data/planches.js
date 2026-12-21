@@ -15,7 +15,8 @@ import {
 import {
   readTraces,
   paintSwatches,
-  LOOK
+  LOOK,
+  lookOfJudged
 } from './planches_traces.js';
 import {
   SHIP_STYLE,
@@ -500,8 +501,7 @@ function legendRows() {
     }]);
   // les tracés lus du DESSIN de la carte (l'origine les range, pas le genre), sommets posés à la main compris : un calque à part des aides de la base ; ceux
   // qui sont placés par le calage d'origine le disent (ils ne suivent pas un recalage fait ici)
-  const goodFound = tr?.reader === 'ok' && card?.tracks === 'good' && tr.candidates.length > 0,
-    fixed = !!(tr?.reviewed.length || shown?.placed || goodFound),
+  const fixed = !!(tr?.reviewed.length || shown?.placed),
     traced = fixed ? ['traces', TXP.legendTraces, shows('traces'), tr?.reviewed.length || shown?.placed ? {
       note: TXP.tracesOrigin
     } : undefined] : tr?.read && !tr.note ? ['traces', TXP.legendNoTraces, false, {
@@ -518,17 +518,27 @@ function legendRows() {
     }],
     // les repères VFR ont leur case avec les calques de l'aide ; sans l'aide, leur ligne seule reste
     shown.vfr && !aids.some(([k]) => k === 'vfr') && ['vfr', TXP.legendVfr], ...aids, traced, readerRow(tr, card),
+    // le cadre rouge n'est dit que s'il est là : un calage jugé faux (un calage bon ne dit rien)
+    card?.status === 'refused' && ['frame', TXP.legendFrame],
     ['plate', TXP.legendPlate]
   ].filter(Boolean) : [];
 }
 
-/** La ligne de légende des tracés trouvés par le lecteur, non relus : allumée avec sa case quand il y en a, éteinte avec sa cause sinon ; rien tant que la
- *  réponse n'est pas là, ni tant que la page redemande à un lanceur occupé (rien n'est dit). */
+/** La ligne de légende des tracés trouvés par le lecteur : allumée avec sa case quand il y en a, éteinte avec sa cause sinon ; rien tant que la réponse n'est pas là, ni tant que
+ *  la page redemande à un lanceur occupé (rien n'est dit). L'état se pose sur ce qui est jugé : une ligne par état (« à juger », « jugés bons », « jugés faux »), la pastille est
+ *  le trait réellement peint (le style de l'état) ; « relus » reste le mot du lot de l'atelier. */
 function readerRow(tr, card) {
-  if (tr?.reader === 'ok' && card?.tracks === 'good') return null; // jugés bons : ils sont sous « Tracés relus de cette carte »
-  if (tr?.reader === 'ok') return ['unreviewed', TXP.legendFound, shows('unreviewed'), {
-    note: TXP.foundFollows
-  }];
+  if (tr?.reader === 'ok') {
+    const judged = card?.tracks === 'good' || card?.tracks === 'bad' ? card.tracks : '',
+      words = {
+        good: TXP.legendFoundGood,
+        bad: TXP.legendFoundBad
+      } [judged] || TXP.legendFound;
+    return ['unreviewed', words, shows('unreviewed'), {
+      note: TXP.foundFollows,
+      look: lookOfJudged(judged)
+    }];
+  }
   const why = {
     none: TXP.legendNoFound,
     'not-computed': TXP.legendFoundNotKept,
@@ -586,7 +596,8 @@ const legendHtml = rows => rows.length ? `<ul class="pl-legend">${rows.map(([k, 
   // l'échantillon d'une flèche de main prend l'encre de sa famille (deux familles : moitié l'une, moitié l'autre), jamais un noir posé en dur
   const inks = more?.inks?.length ? more.inks.map(esc) : null,
     paint = inks ? ` style="background:${inks.length > 1 ? `linear-gradient(90deg,${inks[0]} 50%,${inks[1]} 50%)` : inks[0]}"` : '',
-    mark = `<i data-k="${k}"${paint} aria-hidden="true">${LOOK[k] ? `<canvas data-swatch="${LOOK[k]}"></canvas>` : ''}</i>`;
+    look = more?.look || LOOK[k] || (k === 'frame' ? 'frame' : null),
+    mark = `<i data-k="${k}"${paint} aria-hidden="true">${look ? `<canvas data-swatch="${look}"></canvas>` : ''}</i>`;
   // un calque vide que le pilote peut remplir reste écrit, éteint, avec sa cause : il ne se confond ni avec un calque éteint ni avec un défaut
   // éteinte et sans geste (la piste : ce n'est pas un calque, rien n'est à remplir d'ici)
   if (more?.still) return `<li data-empty="${k}">${mark}<span>${esc(t(row))}</span></li>`;

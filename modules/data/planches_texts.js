@@ -584,6 +584,10 @@ export const TXP = {
   legendVfr: ['Repères VFR', 'VFR points', 'VFR-Punkte', 'Puntos VFR'],
   // la flèche de la main du tour de piste lue sur la VAC (SOG-0958) : les mots de la Carte (« main du tour de piste », « circuit hand »)
   legendHands: ['Main du tour de piste', 'Circuit hand', 'Platzrundenrichtung', 'Mano del circuito'],
+  legendFrame: ['Cadre de la planche : calage jugé faux', 'Frame of the chart: calibration judged wrong',
+    'Rahmen des Blatts: Kalibrierung als falsch beurteilt',
+    'Marco de la carta: calibración juzgada errónea'
+  ],
   legendPlate: ['La planche, en transparence', 'The chart, see-through', 'Das Blatt, durchscheinend', 'La carta, transparente'],
   // la note après un verdict
   noteGood: ['{t} : vérifiée', '{t}: checked', '{t}: geprüft', '{t}: comprobada'],
@@ -739,11 +743,18 @@ export const TXP = {
     'Verfahren des Flugplatzes: für diesen Flugplatz keine gelesen.', 'Procedimientos del aeródromo: ninguno leído para este aeródromo.'
   ],
   // les tracés que le lecteur a trouvés et que personne n'a relus (mots de l'ergonome, 16/12/2026)
-  legendFound: ['Tracés trouvés par le lecteur, non relus', 'Tracks found by the reader, not reviewed',
-    'Vom Leser gefundene Verläufe, ungeprüft', 'Trazados encontrados por el lector, sin revisar'
+  // « relu » est le mot du lot de l'atelier, « jugé » celui du pilote (l'ergonome, 21 déc. 2026) : l'état se dit sur la ligne, un état par ligne
+  legendFound: ['Tracés trouvés par le lecteur, à juger', 'Tracks found by the reader, to judge',
+    'Vom Leser gefundene Verläufe, zu beurteilen', 'Trazados encontrados por el lector, por juzgar'
   ],
-  legendNoFound: ['Tracés trouvés par le lecteur, non relus : aucun.', 'Tracks found by the reader, not reviewed: none.',
-    'Vom Leser gefundene Verläufe, ungeprüft: keine.', 'Trazados encontrados por el lector, sin revisar: ninguno.'
+  legendFoundGood: ['Tracés trouvés par le lecteur, jugés bons', 'Tracks found by the reader, judged good',
+    'Vom Leser gefundene Verläufe, als gut beurteilt', 'Trazados encontrados por el lector, juzgados correctos'
+  ],
+  legendFoundBad: ['Tracés trouvés par le lecteur, jugés faux', 'Tracks found by the reader, judged wrong',
+    'Vom Leser gefundene Verläufe, als falsch beurteilt', 'Trazados encontrados por el lector, juzgados erróneos'
+  ],
+  legendNoFound: ['Tracés trouvés par le lecteur : aucun.', 'Tracks found by the reader: none.',
+    'Vom Leser gefundene Verläufe: keine.', 'Trazados encontrados por el lector: ninguno.'
   ],
   legendFoundNotKept: ['Tracés trouvés par le lecteur : pas gardés pour cette carte.',
     'Tracks found by the reader: not kept for this chart.', 'Vom Leser gefundene Verläufe: für diese Karte nicht aufbewahrt.',

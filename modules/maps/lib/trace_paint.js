@@ -35,19 +35,29 @@ const THICK = 2.4, // plus fin que le style « check » de Maintenance › Carte
  *  La page de vérification des cartes (Maintenance › Cartes) peint sur une planche, un papier clair à l'encre noire : des teintes qu'aucune planche ni aucun autre
  *  calque de sa légende n'emploie (ni l'orange des repères, ni le bleu des aides, ni le violet de la piste), un trait plus épais ; la nuit, la teinte du jour (la planche
  *  reste claire). L'ergonome, 16 déc. 2026 :
- *  check : les tracés relus, trait plein magenta.
- *  candidate : les tracés trouvés par le lecteur, non relus — une AUTRE teinte ET un autre motif (la couleur seule ne se distingue pas pour tous les yeux) : un
- *  POINTILLÉ ROND sarcelle (pattern 'dots' : des points ronds du diamètre du trait, sur un liseré continu du fond), jamais le tiret, qui se confond avec les
- *  circuits imprimés et dit « alternatif » ici ; un motif nommé prend le pas sur le tiret du rôle et sur le creux de « non relu » (le motif le dit déjà). */
+ *  L'ÉTAT se pose sur ce qui est jugé, et le rouge est réservé à « faux » (l'ergonome, 21 déc. 2026, le mot de l'utilisateur : « calage faux, les tracés s'affichent en rouge.
+ *  illogique »). Les encres sont celles des jetons du design (frame/design/tokens.css, jour : la planche reste un papier clair, la nuit prend la même) :
+ *  check : les tracés relus ET les tracés trouvés jugés bons — le trait de confiance, plein, vert (--sog-ok) ; plus de magenta, qui se lisait « erreur ».
+ *  candidate : les tracés trouvés par le lecteur, À JUGER — le trait que le pilote doit regarder : la teinte que la suite donne à « à vérifier » (--sog-warn, l'ambre des pastilles « calage
+ *  automatique, à vérifier » : un gris s'efface sur une VAC pleine de traits gris et noirs, l'ergonome, 21 déc. 2026), en POINTILLÉ ROND (pattern 'dots' : des points ronds du diamètre du
+ *  trait, sur un liseré continu du fond), jamais le tiret, qui se confond avec les circuits imprimés et dit « alternatif » ici ; un motif nommé prend le pas sur le tiret
+ *  du rôle et sur le creux de « non relu » (le motif le dit déjà).
+ *  wrong : les tracés trouvés jugés FAUX — le rouge d'erreur (--sog-err) ET un motif, jamais la couleur seule : un trait plein barré de petits traits en travers
+ *  (pattern 'cross'). */
 const LOOKS = {
   check: {
-    ink: ['#e6007e', '#e6007e'],
+    ink: ['#1e7d32', '#1e7d32'],
     width: 3.5
   },
   candidate: {
-    ink: ['#00897b', '#00897b'],
+    ink: ['#9a5b00', '#9a5b00'],
     width: 4,
     pattern: 'dots'
+  },
+  wrong: {
+    ink: ['#b3261e', '#b3261e'],
+    width: 3.5,
+    pattern: 'cross'
   }
 };
 /** Les noms des styles connus (un sélecteur de l'appelant ne propose qu'eux). */
@@ -196,6 +206,37 @@ export function paintVertex(ctx, x, y, look, opts = {}) {
   return true;
 }
 
+/** Le motif « cross » d'un style nommé : de petits traits en travers du trait plein, à pas régulier le long du chemin (`q`, en px), de la même encre. Un trait barré dit « faux » sans
+ *  la couleur (l'ergonome, 21 déc. 2026 : jamais la couleur seule). `w` : l'épaisseur du trait, `ink` : son encre. */
+function ticks(ctx, q, w, ink) {
+  const step = Math.max(11, w * 3.4),
+    half = w * 2.1;
+  let next = step / 2; // la distance du premier petit trait au début du segment : à mi-pas, un trait court en porte aussi
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 2.2;
+  for (let i = 1; i < q.length; i++) {
+    const a = q[i - 1],
+      b = q[i],
+      len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(len > 0)) continue;
+    const ux = (b.x - a.x) / len,
+      uy = (b.y - a.y) / len;
+    let d = next;
+    for (; d <= len; d += step) {
+      const x = a.x + ux * d,
+        y = a.y + uy * d;
+      ctx.beginPath();
+      ctx.moveTo(x - uy * half, y + ux * half);
+      ctx.lineTo(x + uy * half, y - ux * half);
+      ctx.stroke();
+    }
+    next = d - len; // le pas continue sur le segment suivant
+  }
+  ctx.restore();
+}
+
 /** Peindre UN tracé. trace : { aircraft: 'fixed' | 'rotary', kind: 'circuit' | autre (un itinéraire : trait fin), phase: 'departure' (violet, fin) | autre,
  *  segments: [[{ lat, lon }, …], …]
  *  (des sous-chemins ouverts, jamais joints ; un tour fermé arrive avec son premier point répété), arrows: [{ lat, lon, az }] (les flèches posées par
@@ -217,6 +258,7 @@ export function paint(ctx, toC, trace, {
   const bg = theme.bg || '#ffffff',
     col = lk ? lk.ink[theme.dark ? 1 : 0] : traceInk(trace, !!theme.dark),
     dots = lk?.pattern === 'dots',
+    cross = lk?.pattern === 'cross',
     schema = state === 'schema',
     w = schema ? 1 : lk ? lk.width : traceWidth(trace), // un schéma reste fin (1 px), même sous un style nommé
     // [épaisseur, encre] dessinés l'un sur l'autre : le liseré du fond, puis le trait
@@ -260,6 +302,7 @@ export function paint(ctx, toC, trace, {
       ctx.stroke();
     });
     ctx.setLineDash([]);
+    if (cross && part !== 'heads') ticks(ctx, q, w, col);
     for (let i = 1; i < q.length; i++) {
       const a = q[i - 1],
         b = q[i],

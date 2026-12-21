@@ -14,6 +14,7 @@ import './plate_adjust.js';
 import {
   paintTraces,
   ensureTracePainter,
+  paintFrame,
   vertexLook
 } from './planches_traces.js';
 import {
@@ -130,7 +131,7 @@ export function createPane(host, {
     markers = [],
     rwy = [], // les lignes de la piste de la base ([lon, lat]), retracées au-dessus du sol
     adjust = null,
-    seen = null, // la planche posée : { georef, aircraft }
+    seen = null, // la planche posée : { georef, aircraft, wrong } (`wrong` : son calage est jugé faux : son cadre est rouge)
     traces = null, // les tracés lus pour elle (planches_traces.js)
     aids = null, // l'aide de calage lue pour elle (planches_aids.js) : les points de la base sous la planche
     seq = 0,
@@ -161,6 +162,8 @@ export function createPane(host, {
     const attrib = host.querySelector('[data-attrib]');
     attrib.hidden = !(aids && !aids.note && aids.ground?.items?.length && shows('ground'));
     attrib.textContent = attrib.hidden ? '' : groundWords()?.attribution || '';
+    // le cadre de la planche : rouge, en tirets, quand son calage est jugé faux (un calage bon se tait) ; sous l'aide et les tracés
+    if (seen.wrong) paintFrame(ctx, (adjust ? adjust.current() : seen.georef.corners).map(([lon, lat]) => map.project([lon, lat])));
     // l'aide de calage d'abord (elle est SOUS les tracés), puis les tracés
     const view = map.getBounds();
     paintAids(ctx, (lat, lon) => map.project([lon, lat]), aids, {
@@ -184,8 +187,8 @@ export function createPane(host, {
     paintTraces(ctx, (lat, lon) => map.project([lon, lat]), {
       ...traces,
       reviewed: shows('traces') ? traces.reviewed : [],
-      // jugés bons, les tracés trouvés suivent la case des tracés relus (SOG-0960)
-      candidates: shows(traces.judged === 'good' ? 'traces' : 'unreviewed') ? traces.candidates : []
+      // les tracés trouvés ont leur case, jugés ou non (« à juger », « jugés bons », « jugés faux » : une ligne de légende chacun)
+      candidates: shows('unreviewed') ? traces.candidates : []
     }, {
       box: seen.georef.box,
       corners: adjust ? adjust.current() : seen.georef.corners
@@ -511,7 +514,8 @@ export function createPane(host, {
     lay();
     seen = {
       georef,
-      aircraft: card.kind === 'VACH' ? 'rotary' : 'fixed'
+      aircraft: card.kind === 'VACH' ? 'rotary' : 'fixed',
+      wrong: card.status === 'refused'
     };
     slider.hidden = false;
     const drawn = await baseLayers(card, me);
