@@ -17297,7 +17297,7 @@ _NORAD_SAY = "(s => { const e = document.querySelector(s); return e ? [e.textCon
 def k2015(c):
     st = _route_launcher(c, ['route/compute'])
     st['norad'] = True
-    open_proc(c)
+    open_proc(c, more=[['device/level.json', {'level': 3}, 'cache']])   # at Complet: the noRad line carries its link (greyed below: K2373)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the button « Calculer »')
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", timeout=10000, what='the routes computed without RAD (red before: none)')
@@ -17339,7 +17339,8 @@ def k2012(c):
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft']['sheetId'] = 'C30J'   # « Auto » needs a performance sheet (the button is off without one), as F292
-    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document']], airfields=True)
+    # at Complet: Données is open to the device, the noRad line carries its link (below Complet it is greyed with its reason: K2373)
+    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document'], ['device/level.json', {'level': 3}, 'cache']], airfields=True)
     wait_quote(c)
     to_step(c, 0)
     c.tap(f'{FUEL} [data-do="levelauto"]')
@@ -17924,6 +17925,33 @@ def k2371(c):
     c.key('Escape')
     c.until(f"document.querySelector('{FUEL} [data-acsug]').hidden", timeout=4000, what='the list closes')
     c.eq(c.js(f"getComputedStyle(document.querySelector('{FUEL} [data-acline]')).visibility"), 'visible', 'the list closed, the line is back', what='line back')
+    c.check_errors()
+
+@case('K2373', 'Fuel below the Complet level: the link of the noRad line (« Importez-le dans Données ») is GREYED with its reason « Au niveau Complet (Réglages) », '
+      'the sentence stays; at Complet the link (K2012)', 'F', tags=('fuel',), designs=('standard',), night=False,
+      rule="The ergonomist, 21 Dec 2026: RAD_DATA_HREF is not removed, it is greyed below Complet with the reason « Au niveau Complet (Réglages) », as « Créer la "
+           "fiche » at Discovery; one motif for every gesture closed by the level (frame/lib/aircraft_field.js levelReason)")
+def k2373(c):
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    st['norad'] = True
+    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [_lv(x, True) for x in lv], 'first_valid': lv[0], 'stopped': 'end', 'asked': len(lv)}
+    hi = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000, 'ceilingFt': 25000}}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'
+    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document'], ['device/level.json', {'level': 2}, 'cache']], airfields=True)
+    wait_quote(c)
+    to_step(c, 0)
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-lvlwarn] [data-noradtext]')", timeout=10000, what='the noRad line under the level')
+    got = c.js(f"""(() => {{ const e = document.querySelector('{FUEL} [data-lvlwarn] [data-noradtext]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+        const l = e.querySelector('[data-radlink]');
+        return [n(e.textContent), l?.tagName || '', l?.getAttribute('aria-disabled') || '', e.querySelectorAll('a').length] }})()""")
+    c.eq(got, [_NORAD_FR + ' — Au niveau Complet (Réglages)', 'SPAN', 'true', 0],
+         'at Courant: the sentence stays, its link greyed (no address), the reason at its end (red before: a link to Données, closed to the device)', what='greyed')
+    c.js(f"document.querySelector('{FUEL} [data-lvlwarn]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K2373_rad_eteint_{c.width}.png')
     c.check_errors()
 
 

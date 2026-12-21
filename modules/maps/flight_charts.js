@@ -30,6 +30,11 @@ import {
   TX
 } from './texts.js';
 import {
+  stayUnder,
+  dropUnder,
+  paintUnder
+} from '../fuel/in_place.js'; // le bloc d'AeroDB posé sur place sous sa ligne, gardé d'un dessin à l'autre (un mécanisme avec Carburant)
+import {
   proceduresOf
 } from '../../frame/lib/current_flight.js';
 import {
@@ -704,6 +709,41 @@ function oldHtml(key, s) {
     link: '\u0001'
   })).split('\u0001');
   return `${a}<a href="${DATA_HOME}" data-data-go>${esc(tt(TX.flDataWhere))}</a>${b ?? ''}`;
+}
+
+/** Le niveau où Données s'ouvre (Maintenance › Données). */
+const DATA_LEVEL = 3;
+/** « Mettez la base à jour dans Données » sous le niveau Complet, où Données est fermé à l'appareil (l'ergonome, 21 déc. 2026 : sur place, le
+ *  bloc complet d'AeroDB, baseAbsent({ home }) — la phrase, les sites nommés avant, la mise à jour, l'avancement et « Arrêter ») : le bloc se
+ *  pose sous la ligne qui porte le lien et y reste ; au niveau Complet, le lien vers Données suit son cours. Rend true quand le clic est pris. */
+export function dataTap(e) {
+  const a = e.target?.closest?.('a[data-data-go]'),
+    ctx = S.ctx;
+  if (!a || (Number(ctx?.level) || 1) >= DATA_LEVEL || typeof ctx?.aerodb?.baseAbsent !== 'function') return false;
+  e.preventDefault();
+  const body = a.closest('[data-module]') || document.body,
+    // la ligne de la cause « cycle passé » : le pied du groupe, ou la ligne de la carte
+    anchor = b => b.querySelector('[data-cause-foot="old"]') || b.querySelector('[data-chart-why="old"]')?.closest('li') || null,
+    {
+      el,
+      fresh
+    } = stayUnder(body, 'base', anchor);
+  if (!fresh) return true;
+  el.dataset.baseblock = '';
+  const id = typeof ctx.identity === 'function' ? ctx.identity() : ctx.identity;
+  Promise.resolve(ctx.aerodb.baseAbsent({
+    home: typeof id?.home === 'string' ? id.home : ''
+  })).then(r => {
+    if (!r) {
+      dropUnder(body, 'base');
+      return ctx.notify?.(tt(TX.flDataNothing), 'info');
+    }
+    if (r.state === 'stale' || r.canUpdate) return paintUnder(body, el, r, ctx, tt, esc);
+    // rien à lancer d'ici (pas de lanceur, appareil appairé) : la phrase d'AeroDB, qui dit où cela se fait
+    el.innerHTML = `<p>${esc(tt(r.text))}</p>`;
+    anchor(body)?.after(el);
+  }).catch(() => dropUnder(body, 'base'));
+  return true;
 }
 
 /** La cause VRAIE d'une carte de procédure qui ne se superpose pas (la phrase a), UN seul mécanisme pour tous les genres (l'ergonome, 16/12 : une SID ou une STAR

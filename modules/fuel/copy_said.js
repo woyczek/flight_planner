@@ -41,7 +41,7 @@
 //     redonne pas ; null sans verdict gardé (la copie lance alors son contrôle, SOG-0736 (3)).
 //   restamp(rcheck, n) → ce qu'un contrôle de la séance réécrit sur une route prise : checkN, incomplete, violations, checked (le jour
 //     du résultat : celui du cache du poste quand la réponse en vient, sinon aujourd'hui).
-//   keptItem(k, tt, canCheck, checkRow) → la ligne typée de l'écran (SOG-0924 temps 1, frame/lib/typed_lines.js) : son texte
+//   keptItem(k, tt, canCheck, checkRow, level) → la ligne typée de l'écran (SOG-0924 temps 1, frame/lib/typed_lines.js) : son texte
 //     [data-rkepttext], « Contrôler » [data-rkeptgo] à côté dans l'état 3 seulement, quand le contrôle est possible (sinon la cause en
 //     place le dit) ; null dans l'état 1 ou sans route ; SOG-0787 (l'ergonome, A) : bloquante (au rouge de l'erreur) quand elle dit des
 //     écarts (une règle connue enfreinte), un contrôle discret sinon.
@@ -253,14 +253,14 @@ export const takeStamp = R => ({
 });
 
 /** SOG-0771 : la ligne du verdict gardé sous la route (voir l'en-tête). */
-export function keptItem(k, tt, canCheck, checkRow) {
+export function keptItem(k, tt, canCheck, checkRow, level) {
   const line = k?.state > 1 ? keptLine(k, tt) : '';
   if (!line) return null;
   const vio = k?.state === 2 && k.out?.n > 0 && !k.out.incomplete, // SOG-0787 : des règles connues enfreintes, dites datées
     esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   return {
     kind: vio ? 'block' : k.state === 4 ? 'reserve' : 'check',
-    html: k.state === 4 ? `<span data-rkepttext data-rnorad>${noRadSpan(tt)}</span>` : `<span data-rkepttext>${esc(line)}</span>`,
+    html: k.state === 4 ? `<span data-rkepttext data-rnorad>${noRadSpan(tt, level)}</span>` : `<span data-rkepttext>${esc(line)}</span>`,
     gesture: k.state === 3 && canCheck ? {
       label: tt(checkRow),
       act: 'rcheck',

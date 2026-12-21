@@ -4640,7 +4640,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
     };
     const lines = faultsOf(a),
       ok = !a?.verdict || a.verdict === 'conform' ? `<p class="f-muted" data-rcheck>${esc(tt(TX.rCheckOk))}</p>` : '';
-    if (box) box.innerHTML = `${RF.noRadHtml(n, tt)}${lines.length || a?.incomplete ? faultsHtml(lines, a) : ok}${a ? verdictsHtml(a, true) : ''}${limitsHtml(n)}`;
+    if (box) box.innerHTML = `${RF.noRadHtml(n, tt, S.ctx.level)}${lines.length || a?.incomplete ? faultsHtml(lines, a) : ok}${a ? verdictsHtml(a, true) : ''}${limitsHtml(n)}`;
     S.ralts = null;
     if (a) altsPublish('check', [a], [r.points || []]); // la route tapée est déjà lue : ses points (INTEGRATION § 3 bis)
     Object.assign(S.rcheck, { // SOG-0736 (3) : les écarts dits sous la route et le contrôle incomplet, redits par une copie
@@ -6210,7 +6210,8 @@ function routeAltsDraw() {
     // Eurocontrol valide un plan. Les règles du RAD qui visent un espace aérien entier ne sont pas examinées. » — plus rien dans les cartes
     // SOG-0954 (l'ergonome, 19/12) : sans classeur RAD (noRad), « Seul Eurocontrol valide un plan. » seul — la seconde phrase laisserait croire les AUTRES règles examinées
     conformLine = routes.length ? `<p class="f-muted fu-rconform" data-conformline>${esc(`${tt(RR.ROWS.onlyEurocontrol)}${A.n?.noRad ? '' : ` ${tt(RR.ROWS.spacesOnly)}`}`)}</p>` : '';
-  box.innerHTML = head + RF.noRadHtml(A.n, tt) + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ? `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
+  box.innerHTML = head + RF.noRadHtml(A.n, tt, S.ctx.level) + conformLine + freeLineHtml(A) + noLevel + dropped + (routes.length ?
+    `${cols}<div class="f-list fu-ralts" data-altlist>${shown.map(([a, i]) => row(a, i)).join('')}</div>` :
     `<h4 class="fu-rnoroute" data-rnoroute>${esc(tt(TX.rNoRoute))}</h4><p class="f-muted" data-rnone>${esc(A.n?.message || tt(TX.rNone))}</p>`) + moreHtml(A) + (props.length ?
     `<h4 class="fu-rprophead" data-proposals-head>${esc(tt(TX.rProposals))}</h4><div class="f-list fu-ralts" data-altlist data-proposals>${props.map(([a, i]) => row(a, i)).join('')}</div>` :
     '') + (A.list.length ? `${fold({ cls: 'fu-rlegend', attrs: { 'data-rlegend': true }, title: tt(TX.rLegend), sumCls: 'f-muted', body: RL.legendHtml(S.ctx.lang()) })}` : '') + limitsHtml(A.n || {
@@ -6974,7 +6975,8 @@ const keptNow = () => S.flight && CS.keptState(S.flight.route, S.rcheck, S.radNo
 function staleDraw(C) {
   if (!S?.body) return;
   const x = routeStale(C);
-  setLine('rkept', CS.keptItem(x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow), TX.rCheck)); // SOG-0771
+  setLine('rkept', CS.keptItem(x ? null : keptNow(), tt, CS.canCheck(S.routeEngine, S.radNow), TX.rCheck, S.ctx
+    .level)); // SOG-0771 ; le niveau : le lien du RAD éteint sous Complet
   // SOG-0572 (l'ergonome) : l'état de la ROUTE, dit sous la liste avec le seul « Recalculer » de l'étape, ou le niveau seul
   // « Recalculer » only where the route engine answers (a paired device: the sentence, no button — the ergonomist, 21 Dec 2026)
   setLine('rstale', saidHtml('reserve', x && `<span data-rstaletext>${esc(tt(x.levelOnly ? TX.fplStaleLevel : TX.fplStale, x))}</span>`, S.routeEngine === true ? {
@@ -7125,7 +7127,8 @@ function lvlLines(line, short, why) {
       body: `<p class="f-muted" data-lvlreason>${esc(reason)}</p>`
     }) : '';
   setLine('lvlwhy', saidHtml('fact', main && `<span data-lvlmain>${esc(main)}${link}</span>${more}`)); // le pli de la raison après la phrase
-  setLine('lvlwarn', main && S.autoLv?.res?.noRad ? saidHtml('reserve', RF.noRadSpan(tt)) : said('reserve', main && why?.warn)); // SOG-0954
+  setLine('lvlwarn', main && S.autoLv?.res?.noRad ? saidHtml('reserve', RF.noRadSpan(tt, S.ctx.level)) : said('reserve', main && why
+    ?.warn)); // SOG-0954
 }
 /** SOG-0529 : arrête la recherche de « Auto » (un niveau saisi, un autre vol, le démontage) — le travail du lanceur est annulé. */
 function autoStop() {

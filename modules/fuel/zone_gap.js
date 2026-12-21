@@ -28,6 +28,11 @@
 //     l'avancement et « Arrêter ») se pose sous la ligne et y reste d'un dessin à l'autre ; au niveau Complet, le lien vers Données reste.
 
 import {
+  stayUnder,
+  dropUnder,
+  paintUnder
+} from './in_place.js'; // le bloc d'AeroDB posé sur place sous sa ligne (un mécanisme avec la Carte)
+import {
   zoneAt,
   isIcaoAlpha
 } from '../../frame/lib/ad_field.js'; // la zone d'une position, sortie avec le champ de terrain (SOG-0465)
@@ -72,20 +77,6 @@ export const KEEP_READ = ['sia', 'ead', 'held', 'partial', 'unknown'];
 export const zoneHref = id => `?app=maintenance#data?zone=${encodeURIComponent(id)}`;
 /** Le niveau d'usage où Données s'ouvre (l'application Maintenance, son module de données) : en dessous, le geste se fait sur place. */
 const DATA_LEVEL = 3;
-/** Les blocs posés sur place, par corps d'écran : Map(zone → élément) ; l'élément garde le travail en cours (AeroDB y écrit). */
-const placed = new WeakMap();
-
-/** Pose chaque bloc sous la première ligne de sa zone (une ligne redessinée l'a perdu : il revient), son lien caché. */
-function place(body) {
-  for (const [z, el] of placed.get(body) || []) {
-    const g = [...body.querySelectorAll('[data-zonegap]')].find(x => x.dataset.zonegap === z);
-    if (!g) continue;
-    const link = g.querySelector('a[data-zonelink]');
-    if (link && link.style.display !== 'none') link.style.display = 'none';
-    if (g.nextElementSibling !== el) g.after(el);
-  }
-}
-
 /** Le geste d'une ligne sous le niveau Complet (voir l'en-tête) ; faux pour tout autre clic (le lien vers Données suit son cours). */
 export function onClick(ctx, body, e, tt, esc) {
   const a = e.target?.closest?.('a[data-zonelink]');
@@ -94,38 +85,24 @@ export function onClick(ctx, body, e, tt, esc) {
   const g = a.closest('[data-zonegap]'),
     z = g?.dataset.zonegap || '';
   if (!z) return true;
-  let m = placed.get(body);
-  if (!m) {
-    placed.set(body, m = new Map());
-    // la ligne est redessinée avec son écran (procédures, points inconnus) : le bloc revient sous elle, son travail intact
-    new MutationObserver(() => place(body)).observe(body, {
-      childList: true,
-      subtree: true
-    });
-  }
-  if (m.has(z)) return place(body), true;
-  const el = Object.assign(document.createElement('div'), {
-    className: 'f-card fu-zoneblock'
-  });
+  // la première ligne de cette zone (procédures d'un terrain, points de route inconnus)
+  const {
+    el,
+    fresh
+  } = stayUnder(body, `zone:${z}`, b => [...b.querySelectorAll('[data-zonegap]')].find(x => x.dataset.zonegap === z) || null);
+  if (!fresh) return true;
   el.dataset.zoneblock = z;
-  m.set(z, el);
   Promise.resolve(ctx.aerodb.baseAbsent({
     zone: z
   })).then(r => {
     if (!r) {
-      m.delete(z);
+      dropUnder(body, `zone:${z}`);
       return ctx.notify?.(tt(TX.nothing, {
         z: g.querySelector('[data-gapwhat]')?.textContent.split(':')[0].trim() || z
       }), 'info');
     }
-    window.AeroDBBaseAbsent.paint(el, r, {
-      tt,
-      esc,
-      api: ctx.aerodb.api || ctx.aerodb,
-      launcher: ctx.launcher
-    });
-    place(body);
-  }).catch(() => m.delete(z));
+    paintUnder(body, el, r, ctx, tt, esc);
+  }).catch(() => dropUnder(body, `zone:${z}`));
   return true;
 }
 

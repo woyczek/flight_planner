@@ -17773,11 +17773,11 @@ _K178X_WHY = r"""() => [...document.querySelectorAll("[data-ad-charts] details[d
     e ? e.classList.contains('mp-fl-short') : null] })"""
 
 
-def _k178x_open(c):
+def _k178x_open(c, level=None):
     import base64
     pdf = _d384_pdf()
     f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
-    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f), flight=False, airfields=True, wait=False,
+    c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f) + ([['device/level.json', {'level': level}, 'cache']] if level else []), flight=False, airfields=True, wait=False,
            aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
                        'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
     c.ready('maps', sheet=True)
@@ -22745,4 +22745,38 @@ def k2248(c):
     after = c.js("""() => { const b = document.querySelector('[data-module=maps] .mp-notes [data-nobase]'), n = b?.nextElementSibling;
       return n ? { text: n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), controls: n.querySelectorAll('a, button, [data-go]').length } : null }""")
     c.eq(after, {'text': 'La carte ne montre que la route.', 'controls': 0}, 'under the block, the Map says its consequence, alone', what='line under the block')
+    c.check_errors()
+
+
+_K2374_STUB = """async () => { const A = window.__mp.S.ctx.aerodb; await A.baseAbsent({ home: '' }).catch(() => null);   // loads AeroDBBaseAbsent
+  window.__k2374 = [];
+  A.baseAbsent = async o => (window.__k2374.push(o), { state: 'stale', canUpdate: true, ids: ['fr'], text: ['Base du cycle passé sur ce poste.'],
+    label: ['Mettre à jour la base'], sites: { hosts: ['sia.test'] }, names: [['France']] });
+  return true }"""
+
+
+@case('K2374', 'The Map below the Complet level: « Mettez la base à jour dans Données » is done IN PLACE (the full block of AeroDB, baseAbsent({ home })) under '
+      'the line, never Data closed to the device; at Complet the link stays', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule="The ergonomist, 21 Dec 2026: DATA_HOME (the Map) in place, with the full block baseAbsent({ home }) (the same as Fuel's « no base »); the answer of "
+           "AeroDB stubbed in the page (a base of a past cycle, an invented site), the card of the invented aerodrome LFXA")
+def k2374(c):
+    one, many, short = _K178X['old']['fr']
+    o = _k178x_open(c, level=1)   # the device at Discovery
+    c.eq(c.js("() => window.__mp.S.ctx.level"), 1, 'the Map at Discovery', what='level')
+    c.js(_K2374_STUB)
+    _d431_card(c, {**o, 'old': True, 'localCycle': '2026-10-30', 'localOld': True, 'only': ['ILS RWY 27', 'VOR RWY 09']})
+    link = "[data-ad-charts] [data-chart-why='old'] a[data-data-go]"
+    c.until(f"() => !!document.querySelector(\"{link}\")", timeout=8000, what='« Données » on the line of the past cycle')
+    c.js(f"() => {{ document.querySelector(\"{link}\").click(); return true }}")
+    c.until("() => !!document.querySelector('[data-baseblock] [data-update]')", timeout=8000, what='the block of AeroDB under the line (red before: Maintenance › Données)')
+    got = c.js(f"""() => {{ const b = document.querySelector('[data-baseblock]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+      return {{ app: new URLSearchParams(location.search).get('app') || '', hash: location.hash.split('?')[0], closed: /demande le niveau Complet/.test(document.body.innerText),
+        asked: window.__k2374, button: n(b.querySelector('[data-update]')?.textContent), sites: /sia\\.test/.test(b.textContent),
+        under: !!b.previousElementSibling?.querySelector?.("[data-chart-why='old']") || !!b.closest('li')?.querySelector("[data-chart-why='old']"),
+        link: getComputedStyle(document.querySelector("{link}")).display }} }}""")
+    c.eq([got['hash'], got['closed'], got['asked'], got['button'], got['sites'], got['link']], ['#maps', False, [{'home': ''}], 'Mettre à jour la base', True, 'inline'],
+         'in place: the Map stays, no « Cette page demande le niveau Complet », ONE baseAbsent({ home }), its button and the site named before; « Données » stays in the sentence (never a sentence with a hole)', what='in place')
+    c.ok(got['under'], got, 'the block is under the line of the past cycle', what='under')
+    c.js("() => { document.querySelector('[data-baseblock]').scrollIntoView({ block: 'center' }); return true }")
+    c.shot(f'K2374_carte_sur_place_{c.width}.png')
     c.check_errors()

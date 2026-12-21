@@ -10,6 +10,10 @@
 //   la demande mise en attente. noRadHtml(n, tt) → la ligne d'une réponse noRad (« » sinon) ; noRadSpan(tt) → la même phrase, pour une
 //   ligne typée (sous la route prise, au niveau « Auto »).
 
+import {
+  levelReason
+} from '../../frame/lib/aircraft_field.js'; // la raison d'un geste fermé par le niveau : un motif, un texte (l'ergonome, 21 déc. 2026)
+
 export const TX = {
   // SOG-0833 : un lanceur plus ancien que ses fichiers sur le disque (409 « code-changed ») — la phrase de Données (TX.refused['code-changed'],
   // 182de1f0b), mot pour mot dans les quatre langues
@@ -62,13 +66,19 @@ export const TX = {
 export const RAD_DATA_HREF = '?app=maintenance#data?source=eurocontrol_rad';
 
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-/** SOG-0954 : la phrase noRad, son lien posé sur les mots entre crochets (HTML sûr : chaque morceau échappé). */
-export function noRadSpan(tt) {
+/** Le niveau où Données s'ouvre (Maintenance › Données) : en dessous, le lien de la ligne noRad est éteint avec sa raison. */
+const DATA_LEVEL = 3;
+/** SOG-0954 : la phrase noRad, son lien posé sur les mots entre crochets (HTML sûr : chaque morceau échappé). `level` : le niveau de
+ *  l'appareil (ctx.level) ; sous Complet, Données est fermé : les mots du lien restent, éteints, et la phrase finit par la raison
+ *  (« Au niveau Complet (Réglages) », le motif de tous les gestes fermés par le niveau, l'ergonome, 21 déc. 2026). */
+export function noRadSpan(tt, level = DATA_LEVEL) {
   const [a = '', link = '', b = ''] = tt(TX.noRad).split(/[[\]]/);
-  return `<span data-noradtext>${escHtml(a)}<a href="${RAD_DATA_HREF}" data-radlink>${escHtml(link)}</a>${escHtml(b)}</span>`;
+  if ((Number(level) || 1) >= DATA_LEVEL) return `<span data-noradtext>${escHtml(a)}<a href="${RAD_DATA_HREF}" data-radlink>${escHtml(link)}</a>${escHtml(b)}</span>`;
+  return `<span data-noradtext>${escHtml(a)}<span class="f-muted" data-radlink data-locked="level" aria-disabled="true">${escHtml(link)}</span>${escHtml(b)} ` +
+    `<span class="f-muted" data-lockwhy>— ${escHtml(levelReason(DATA_LEVEL, tt))}</span></span>`;
 }
 /** SOG-0954 : la ligne d'une réponse calculée sans RAD (n.noRad, route_engine.js normalize), au-dessus du résultat ; « » sinon. */
-export const noRadHtml = (n, tt) => n?.noRad === true ? `<p class="f-warn" data-rnorad>${noRadSpan(tt)}</p>` : '';
+export const noRadHtml = (n, tt, level) => n?.noRad === true ? `<p class="f-warn" data-rnorad>${noRadSpan(tt, level)}</p>` : '';
 
 /** SOG-0658 : un refus parce que le poste est occupé — LA demande de l'écran mise en attente par le cadre (ctx.launcher.busy.later :
  *  « En attente : {libellé} » avec « Annuler », relancée seule quand le poste est libre, encore en attente si elle est refusée de nouveau),

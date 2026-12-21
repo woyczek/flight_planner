@@ -63,6 +63,18 @@ const TX = {
   needs: ['Au niveau {l} (Réglages)', 'At the {l} level (Settings)', 'Auf der Stufe {l} (Einstellungen)', 'En el nivel {l} (Ajustes)'],
   levelCourant: ['Courant', 'Everyday', 'Alltag', 'Habitual']
 };
+/** Les noms des niveaux 2 et 3, ceux du bloc « Niveau » du cadre (frame/lib/level_block.js) quand il est chargé, sinon les mêmes mots. */
+const LEVEL_NAMES = {
+  2: TX.levelCourant,
+  3: ['Complet', 'Full', 'Vollständig', 'Completo']
+};
+/** La raison d'un geste éteint sous son niveau (l'ergonome, 21 déc. 2026 : UN motif pour tous les gestes fermés par le niveau — « Créer la
+ *  fiche » à Découverte, le lien du RAD sous Complet…) : « Au niveau {nom} (Réglages) » ; `tr` rend une rangée de quatre textes dans la
+ *  langue de l'écran. */
+export function levelReason(n, tr) {
+  const name = window.FrameLevelBlock?.LEVELS?.[n - 1]?.[0] || LEVEL_NAMES[n] || LEVEL_NAMES[3];
+  return tr(TX.needs).replace('{l}', tr(name));
+}
 /** Le niveau où l'on crée une fiche (Maintenance › Fiches, modules/aircraft/meta.js : level 2). */
 const CREATE_LEVEL = 2;
 /** Nombre de propositions au plus (la règle du champ de terrain : sept). */
@@ -214,7 +226,7 @@ export function createAircraftField(host) {
     const code = upper(text).replace(/\s+/g, ''),
       can = typeof host.createHref === 'function' && TYPE_CODE.test(code),
       on = can && (Number(ctx.level) || 1) >= CREATE_LEVEL,
-      why = tr(TX.needs).replace('{l}', tr(TX.levelCourant));
+      why = levelReason(CREATE_LEVEL, tr);
     if (on) shown.set(`create:${code}`, {
       create: code
     });

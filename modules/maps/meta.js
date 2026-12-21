@@ -71,6 +71,7 @@ export const meta = {
     '../fuel/proc_read.js?v=0', '../fuel/procedures_texts.js?v=0', '../data/texts.js?v=0', '../data/meta.js?v=0',
     '../../frame/lib/ead_reasons.js?v=0', // SOG-0948 : la lecture à la demande de la fiche d'un terrain, le bloc de Carburant
     '../fuel/aids.js?v=0', // SOG-0843 L1 : « Aides radio » du suivi, le composant de Carburant
+    '../fuel/in_place.js?v=0', // « Données » sous Complet : le bloc d'AeroDB sur place (flight_charts.js dataTap)
     '../fuel/instruments.js?v=0', // SOG-0843 : la ligne d'instruments du suivi, le composant de Carburant (SOG-0048)
     '../../frame/lib/precision.js?v=0', // SOG-0516 : importé par missions/drawers.js
     '../../frame/lib/mission.js?v=0', '../../frame/lib/mission_events.js?v=0',

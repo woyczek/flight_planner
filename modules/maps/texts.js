@@ -1220,6 +1220,11 @@ export const TX = {
   // {link} : « Données », en lien vers la tête de la page, où est le bouton — sans le nommer : il s'appelle « Mettre à jour » ou « Tout mettre à jour » selon ce
   // qu'il y a à refaire (l'ergonome, 16/12 : écrit en dur, un nom désignerait une fois sur deux un bouton absent)
   flDataWhere: ['Données', 'Data', 'Daten', 'Datos'],
+  // « Données » sous le niveau Complet (sur place, flight_charts.js dataTap) : la base de ce poste n'a rien à mettre à jour
+  flDataNothing: ['La base de ce poste est à jour.', 'The database of this computer is up to date.',
+    'Die Datenbank dieses Rechners ist aktuell.',
+    'La base de este equipo está al día.'
+  ],
   // le VOL cite une carte d'un cycle ancien, le poste à jour : elle n'est plus publiée — sans geste ni promesse
   flCauseGone: ['Carte {s} citée par le vol : elle n’est plus publiée dans le cycle en vigueur.',
     '{s} chart cited by the flight: it is no longer published in the cycle in force.',

@@ -29,7 +29,8 @@ import {
   termBody,
   subTap,
   openTap,
-  retryTap
+  retryTap,
+  dataTap
 } from './flight_charts.js';
 
 /** La fiche n'a aucun choix du vol : ni piste, ni procédure. */
@@ -114,6 +115,7 @@ export function adChartsEvents() {
         return subTap(sub.dataset.subTap, redraw);
       }
       if (e.target.closest('[data-ad-charts]') && retryTap(e, redraw)) return; // « Réessayer » sur la ligne d'une carte (lecture échouée)
+      if (e.target.closest('[data-ad-charts]') && dataTap(e)) return; // « Données » sous le niveau Complet : la mise à jour sur place
       if (e.target.closest('[data-ad-charts], [data-circuit-open]') && openTap(e, redraw))
         return; // SOG-0903 : le titre d'une carte : le lanceur la garde et l'onglet s'ouvre sur sa copie ; « Consultez la VAC » de la ligne du tour de piste, le même geste (LFRN)
       const b = e.target.closest('[data-ad-charts] [data-lay]');
