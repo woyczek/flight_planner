@@ -3795,6 +3795,70 @@ def k2079(c):
     c.check_errors()
 
 
+@case('K2131', 'An AUTOMATIC re-reading (the launcher flags the entry of its list `auto: true`) that ends well says nothing — no « finished » note; the same job with the flag absent, or not the boolean true, is said; an automatic one that FAILS is still said (the pill keeps the failure until its detail is opened)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule='21 Dec 2026 (AeroDB, the relay, the ergonomist): « an automatic re-reading never notifies »; the flag is read from the LIST while the job runs (`entry.auto`, a boolean: the view of the job does not carry it, K1470), never copied into a list of the frame')
+def k2131(c):
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}, 'n': 0}
+    job = lambda jid, **k: {'id': jid, 'set': 'base', 'verb': 'charts-build', 'args': {}, 'age': 3, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'maps', 'why': '', 'stop': 'clean',
+                            'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': '', 'done': 0, 'total': 0, 'unit': '', 'background': False, **k}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['n'] += 1
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    notes = "[...document.querySelectorAll('.f-note')].map(n => n.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim())"
+    SEE = "() => { const l = document.getElementById('fLimit'); return l.hasAttribute('data-work') ? (l.hasAttribute('data-fail') ? 'workfail' : 'work') : '' }"
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+
+    def running(jid, **k):
+        """The job runs in the list until the pill has read the list twice (a job never READ while it ran proves nothing)."""
+        st['list']['reads'] = [job(jid, **k)]
+        n0 = st['n']
+        for _ in range(60):
+            if st['n'] >= n0 + 2:
+                break
+            c.wait(500)
+        c.eq(st['n'] >= n0 + 2, True, 'the list was read while the job ran', what='read while running')
+        c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+
+    def ends(jid, view):
+        st['view'] = {'ok': True, 'id': jid, 'step': '', 'unit': '', **view}
+        st['list']['reads'] = []
+        c.wait(3800)
+        return c.js(notes)
+    done = {'state': 'done', 'done': 120, 'total': 420, 'unit': 'charts', 'result': {'ok': True}}
+    # 1. automatic and finished: nothing is said, although a real count came back
+    running('a1', auto=True)
+    got = ends('a1', done)
+    c.ok(got == [], str(got), 'an automatic re-reading that ends well says nothing')
+    # 2. the same job, flag absent or not the boolean true: said, with its count
+    for jid, flag in (('a2', {}), ('a3', {'auto': 'yes'})):
+        running(jid, **flag)
+        got = ends(jid, done)
+        c.ok(len(got) == 1 and '120' in got[0], str(got), 'a job that is not flagged `auto: true` is said, with its count')
+    # 3. automatic and FAILED: still said (the pill keeps the failure until its detail is opened)
+    running('a4', auto=True)
+    st['view'] = {'ok': True, 'id': 'a4', 'state': 'error', 'step': '', 'unit': '', 'done': 0, 'total': 0, 'result': {'ok': False}}
+    st['list']['reads'] = []
+    c.until("(" + SEE + ")() === 'workfail'", timeout=15000, what='an automatic re-reading that fails is still said (the pill)')
+    c.check_errors()
+
+
 @case('K2130', 'A QUESTION to the launcher (a read-only verb) asks for its answer in the body (`answer: true`) and the final view the launcher returns in the POST answer is read as the first poll — no GET job?id; without a usable view (absent, running, another job) the polls start as before; any other verb sends no `answer`', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
       rule='19 Dec 2026 (Optimisation, the ergonomist\'s GO): the end of a question was learned 103 ms after it on average (max 401) by a poll; the launcher says `view` in the answer of the POST for a verb of PARALLEL (frame/lib/launcher.js: readOnlyJob is the only list, the same code reads the view as the first poll, the poll stays the fallback)')

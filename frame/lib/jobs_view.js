@@ -306,6 +306,9 @@
       alive: code(ALIVE, r.alive),
       silent: num(r.silent, 4e7),
       cancelling: r.cancelling === true,
+      // une relecture lancée par le lanceur lui-même ou par une page sans geste du pilote (`auto` de la liste, un booléen) :
+      // le cadre lit le drapeau, il ne recopie aucune liste ; sa fin ne notifie jamais
+      auto: r.auto === true,
       read: r.read ===
         true, // une QUESTION du lanceur (un verbe de tools/regen_jobs.py PARALLEL : une lecture pure, qui n'écrit rien) : le lanceur la dit, le cadre ne recopie aucune liste
       author: trig(r.author),

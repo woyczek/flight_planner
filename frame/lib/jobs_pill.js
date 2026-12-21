@@ -114,7 +114,7 @@
     });
   }
   /** La fin d'un travail vu courir ou lancé par la page : sa vue, une fois, dit comment il a fini. Ne lève jamais ; sans fin lue (lanceur relancé, travail oublié) : rien n'est dit, faux. */
-  async function finished(id, name, key, read = false) {
+  async function finished(id, name, key, read = false, auto = false) {
     const res = await deps.request(`regen/job?id=${encodeURIComponent(id)}`).catch(() => null),
       v = res && res.status < 400 && res.body && typeof res.body === 'object' ? res.body : null;
     if (!v || !['done', 'error', 'cancelled'].includes(v.state)) return false;
@@ -135,7 +135,9 @@
       save();
       // cédé à un geste du pilote (cancelled + yielded) : il sera repris seul, ce n'est pas une fin
       // une QUESTION du lanceur (read) qui finit bien se tait : elle ne compte rien ; si elle ÉCHOUE, rien n'est changé ici (la branche d'échec plus haut, et l'écran qui l'a posée la dit par sa cause)
-      if (!(v.state === 'cancelled' && v.yielded === true) && !read) {
+      // une relecture AUTOMATIQUE se tait aussi : elle ne notifie jamais sa fin. Le drapeau vient de la liste, lu pendant que le travail courait
+      // (la vue du travail ne le porte pas) ; son échec, lui, reste dit plus haut
+      if (!(v.state === 'cancelled' && v.yielded === true) && !read && !auto) {
         const say = V().endSay(v, name, opts());
         if (say) deps.notify(say, 'info');
       }
@@ -155,14 +157,15 @@
       now = new Map(jobs.map(j => [j.id, {
         name: V().nameOf(j, opts()),
         key: keyOf(j),
-        read: j.read
+        read: j.read,
+        auto: j.auto
       }])),
       queued = new Set((next?.queue || []).map(
         keyOf)); // une demande de même sorte remise en file : le travail a été cédé à un geste, il repart seul, ce n'est pas une fin
     for (const [id, r] of running)
       if (!now.has(id)) {
         hw.delete(id);
-        if (!queued.has(r.key)) void finished(id, r.name, r.key, r.read);
+        if (!queued.has(r.key)) void finished(id, r.name, r.key, r.read, r.auto);
       }
     // un travail lancé par la page et fini avant toute lecture (un échec immédiat) : sa fin est lue quand même
     for (const [id, r] of asked)
