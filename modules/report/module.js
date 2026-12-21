@@ -22,6 +22,9 @@ import {
   formatLevel
 } from '../../frame/lib/route_text.js';
 import * as Site from '../../frame/lib/website.js';
+import {
+  createAdField
+} from '../../frame/lib/ad_field.js'; // l'alpha 7 (l'ergonome, 21 déc. 2026) : le champ de terrain commun de la suite, ses six champs de terrain
 import * as PH from '../stats/phases.js'; // l'agrégat par vol des journaux Fuel Phase Monitor (§ 10.37 A étape 3)
 import * as J from '../stats/journals.js'; // la lecture des journaux : fichier choisi, ou dossier Output par le lanceur
 import {
@@ -273,10 +276,12 @@ const FIELDS = {
     code: true
   }),
   dep: f('navigation.dep', TX.dep, 'text', {
-    code: true
+    code: true,
+    ad: 'dep'
   }),
   arr: f('navigation.arr', TX.arr, 'text', {
-    code: true
+    code: true,
+    ad: 'arr'
   }),
   engineStart: f('timeline.engineStart', L('Mise en route', 'Engine start', 'Anlassen', 'Puesta en marcha'), 'time'),
   takeoff: f('timeline.takeoff', L('Décollage', 'Take-off', 'Start', 'Despegue'), 'time'),
@@ -291,17 +296,21 @@ const FIELDS = {
     code: true
   }),
   baseDeparture: f('aircraft.0.baseDeparture', L('Base de départ', 'Departure base', 'Startbasis', 'Base de salida'), 'text', {
-    code: true
+    code: true,
+    ad: 'baseDeparture'
   }),
   baseReturn: f('aircraft.0.baseReturn', L('Base de retour', 'Return base', 'Rückkehrbasis', 'Base de regreso'), 'text', {
-    code: true
+    code: true,
+    ad: 'baseReturn'
   }),
   landingAd: f('aircraft.0.landingAd', L('Terrain d’atterrissage réel (OACI)', 'Actual landing aerodrome (ICAO)',
     'Tatsächlicher Landeflugplatz (ICAO)', 'Aeródromo de aterrizaje real (OACI)'), 'text', {
-    code: true
+    code: true,
+    ad: 'landingAd'
   }),
   altn: f('navigation.altn', L('Dégagement (ALTN)', 'Alternate (ALTN)', 'Ausweichflugplatz (ALTN)', 'Alternativo (ALTN)'), 'text', {
-    code: true
+    code: true,
+    ad: 'altn'
   }),
   series: f('series', L('Série', 'Series', 'Serie', 'Serie'), 'select'),
   missionNumber: f('metadata.missionNumber', L('Mission (identifiant)', 'Mission (identifier)', 'Einsatz (Kennung)',
@@ -524,10 +533,33 @@ function control(fd, v, prefix = '') {
   let input;
   if (fd.type === 'select') input = `<select ${common}>${fd.blank ? '<option value=""></option>' : ''}${opts.map(o => `<option value="${esc(o.value)}"${String(v ?? '') === String(o.value) ? ' selected' : ''}>${esc(lab(o.label))}</option>`).join('')}</select>`;
   else if (fd.type === 'textarea') input = `<textarea rows="3" ${common}>${esc(v ?? '')}</textarea>`;
-  else input = `<input ${common} type="${fd.type === 'time' ? 'time' : fd.type === 'date' ? 'date' : 'text'}"${fd.type === 'number' ? ' inputmode="decimal"' : ''}${fd.code ? ' class="rp-code" autocapitalize="characters"' : ''} value="${esc(v ?? '')}">`;
+  else input = `<input ${common} type="${fd.type === 'time' ? 'time' : fd.type === 'date' ? 'date' : 'text'}"${fd.type === 'number' ? ' inputmode="decimal"' : ''}${fd.code ? ' class="rp-code" autocapitalize="characters"' : ''}${fd.ad ? AD_ATTRS(fd.ad) : ''} value="${esc(v ?? '')}">`;
   const z = fd.type === 'time' && path.startsWith('timeline.') ? ' (Z)' : '';
   // libellé sur une ligne (ellipse, titre complet) ; d'où vient la valeur se lit dans la ligne de la carte (srcLine)
-  return `<label class="f-field${fd.full || fd.type === 'textarea' ? ' f-full' : ''}"><span title="${esc(lab(fd.label) + z)}">${esc(lab(fd.label))}${z}</span>${input}</label>`;
+  // un champ de terrain : son nom dessous (ad_field.js, data-adline), hauteur réservée même vide
+  const name = fd.ad ? `<small class="rp-adname" data-adline="${fd.ad}"></small>` : '';
+  return `<label class="f-field${fd.full || fd.type === 'textarea' ? ' f-full' : ''}"><span title="${esc(lab(fd.label) + z)}">${esc(lab(fd.label))}${z}</span>${input}${name}</label>`;
+}
+
+/** Les attributs du champ de terrain commun (frame/lib/ad_field.js) sur un champ de terrain : sa clé, la liste qui propose (la seule du
+ *  pas Vol, data-adsug), rien de rempli par le navigateur. */
+const AD_ATTRS = k => ` data-k="${k}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rp-adsug"`;
+
+/** Les clés des champs de terrain du compte rendu (les définitions qui portent `ad`), dans l'ordre de FIELDS. */
+const AD_KEYS = () => Object.values(FIELDS).filter(fd => fd.ad).map(fd => fd.ad);
+
+/** La seule liste du pas Vol sous la colonne du champ de terrain qui prend le focus : suggest_list.js ne pose que sa hauteur, et sur
+ *  un écran large les champs sont sur trois colonnes (la liste au bord gauche du pas tombait loin du « Terrain d'atterrissage réel »).
+ *  Elle commence au bord du champ, recule si elle dépasserait le pas. */
+function adListUnder(input) {
+  const box = S.body.querySelector('[data-adsug]'),
+    label = input?.dataset?.k && AD_KEYS().includes(input.dataset.k) ? input.closest('label') : null,
+    step = box?.parentElement; // le pas Vol, positionné (la liste encore cachée n'a pas d'offsetParent)
+  if (!box || !label || !step) return;
+  const sr = step.getBoundingClientRect(),
+    left = label.getBoundingClientRect().left - sr.left,
+    width = Math.min(26 * parseFloat(getComputedStyle(box).fontSize || '16'), sr.width); // la largeur du CSS (26em), la liste encore cachée
+  box.style.left = `${Math.max(0, Math.min(left, sr.width - width))}px`;
 }
 /** Une ligne muette sous le titre d'une carte : d'où viennent les champs préremplis (« Prérempli depuis : vol en cours · dernier
  *  CR ») et, pour un ancien CR, les heures saisies en heure de l'appareil. fields : [{ path, label }], chemins complets. Vide
@@ -653,6 +685,15 @@ const crewCol = () => ({
 const STYLE = `
 [data-module="report"] [data-measgap]{display:block;font-size:var(--sog-size-s)} /* « mesures de carburant incomplètes … » sous le total (SOG-0896) */
 [data-module="report"] .rp-code{text-transform:uppercase}
+[data-module="report"] .rp-adstep{position:relative} /* la liste des terrains proposés s'y pose (ad_field.js), sous son champ, dans l'une ou l'autre carte */
+[data-module="report"] .rp-adname{display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--sog-size-s);color:var(--sog-muted)} /* hauteur réservée, même vide : rien ne bouge */
+[data-module="report"] .rp-adname[data-state="unknown"]{font-style:italic}
+[data-module="report"] .rp-adsug{position:absolute;left:0;width:min(26em,100%);z-index:30;display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0;background:var(--sog-surface);border:1px solid var(--sog-border);box-shadow:var(--sog-shadow)} /* par-dessus la page */
+[data-module="report"] .rp-adsug[hidden]{display:none}
+[data-module="report"] .rp-adsug .fu-sugitem{display:block;width:100%;min-height:var(--sog-touch,44px);text-align:left;border-width:0 0 1px;border-radius:0;background:transparent}
+[data-module="report"] .rp-adsug .fu-sugitem:last-child{border-bottom-width:0}
+[data-module="report"] .rp-adsug .fu-sugitem[aria-selected="true"]{background:var(--sog-surface-2);box-shadow:inset 3px 0 0 var(--sog-accent)}
+[data-module="report"] .rp-adsug .fu-sugitem span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="report"] .rp-airline{margin:-.2em 0 .6em;font-size:var(--sog-size-s)} /* la compagnie du compte rendu, sous le titre (SOG-0181) ; le jeton du cadre (G4) */
 [data-module="report"] .rp-copick select{margin-left:.4em;max-width:100%} /* le choix de la compagnie sur place (SOG-0181) */
 [data-module="report"] .rp-airline [data-crairline-change]{min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer} /* « Changer » : un lien, pas un bouton plein, à côté d'une phrase */
@@ -1102,7 +1143,7 @@ function renderBody() {
       <button type="button" data-do="print">${esc(tt(TX.print))}</button></span></div>
     <nav class="f-steps">${[0, 1, 2].map(i => stepBtn(i, done[i])).join('')}</nav>
     <div class="f-cols">
-      <section class="rp-step" data-s="0"${step === 0 ? '' : ' hidden'}>
+      <section class="rp-step rp-adstep" data-s="0"${step === 0 ? '' : ' hidden'}>
         <div data-prefill></div><div data-sources></div>
         <div class="f-card"><h2>${esc(tt(TX.steps[0]))}</h2>
           ${grid(flightFields, [...flightFields, ...timeFields])}
@@ -1111,6 +1152,7 @@ function renderBody() {
         <details class="f-card"><summary>${esc(tt(TX.more))}</summary>${grid([FIELDS.callsignPrefix, FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn])}</details>
         <details class="f-card" data-recent><summary>${esc(tt(TX.recent))}</summary><div class="f-list" data-recentlist></div></details>
         <div class="f-row rp-next"><button type="button" data-step="1">${esc(tt(TX.next))}</button></div>
+        <div class="rp-adsug" id="rp-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div>
       </section>
       <section class="rp-step" data-s="1"${step === 1 ? '' : ' hidden'}>
         <div class="f-card"><h2>${esc(tt(TX.steps[1]))}</h2>
@@ -1148,6 +1190,7 @@ function renderBody() {
   sourcesCard();
   const rd = S.body.querySelector('[data-recent]');
   rd.ontoggle = () => rd.open && showRecent();
+  S.AD.paint(); // les noms sous les champs de terrain
 }
 // ---------------------------------------------------------------- la feuille imprimée (SOG-0827)
 /** La valeur d'un champ telle que l'écran la montre : le libellé de l'option choisie d'une liste, sinon le texte ; '' pour un champ
@@ -1825,8 +1868,25 @@ export async function mount(el, ctx) {
     S.m = freshMission(FAMILIES[(await ctx.data.get(PREFS))?.family] ? (await ctx.data.get(PREFS)).family : 'HEMS');
     S.missionSeen = false;
   }
+  // le champ de terrain commun (frame/lib/ad_field.js) sur les six champs ; la valeur d'un champ qui n'est pas à l'écran : le compte rendu
+  const s = S;
+  S.AD = createAdField({
+    ctx,
+    body: () => S === s ? s.body : null,
+    gone: () => S !== s,
+    keys: AD_KEYS(),
+    value: k => String(M.get(s.m, Object.values(FIELDS).find(fd => fd.ad === k).path) ?? ''),
+    idPrefix: 'rp-sug'
+  });
   S.body.addEventListener('input', onInput);
   S.body.addEventListener('change', onInput);
+  // après le compte rendu, qui a pris la valeur : la ligne du nom et la liste des terrains proposés
+  S.body.addEventListener('input', e => S === s && s.AD.onInput(e));
+  S.body.addEventListener('keydown', e => S === s && s.AD.onKey(e)); // liste ouverte : ↑ ↓ Entrée Échap sont à elle
+  S.body.addEventListener('focusout', e => S === s && s.AD.onFocusOut(e));
+  S.body.addEventListener('focusin', e => S === s && adListUnder(e.target)); // la liste du pas se pose sous LE champ qui a le focus
+  for (const type of ['pointerdown', 'mousedown']) S.body.addEventListener(type, e => S === s && s.AD.onPointerDown(e));
+  S.body.addEventListener('click', e => S === s && s.AD.onClick(e));
   S.body.addEventListener('click', onClick);
   // compagnie lue en fond par le cadre (frame INTEGRATION § 6) : arrivée ou changée après le montage, la barre
   // d'enregistrement (« Enregistrer et inscrire sur le site ») est redessinée
@@ -1864,6 +1924,7 @@ export function unmount() {
   S.ctx.workAirline?.(''); // l'en-tête ne dit plus la compagnie de ce compte rendu
   window.removeEventListener('frame-titled', S.srTitle);
   window.removeEventListener('frame-airline', S.onAirline);
+  S.AD?.stop(); // le champ de terrain quitte l'abonnement à la base
   // un brouillon en attente part quand même (son minuteur garde l'état)
   S.body = null;
   S = null;

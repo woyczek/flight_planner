@@ -38,6 +38,8 @@ export const meta = {
     '../../frame/lib/mission.js', '../../frame/lib/mission_events.js', // mission_events.js : importé par mission.js (SOG-0620 ; I26)
     '../../frame/lib/adnames.js', '../../frame/lib/untrusted.js', // importés par mission.js (cas I26 ; Création, 18/11)
     '../../frame/lib/precision.js', '../../frame/lib/crossing.js',
+    '../../frame/lib/ad_field.js', '../../frame/lib/suggest_list.js',
+    '../../frame/lib/text.js', // le champ de terrain commun (alpha 7 ; I26)
     '../../frame/lib/geo.js', // SOG-0516 : precision.js et ce qu'il importe (I26)
     '../../frame/lib/js-yaml.min.js', // SOG-0516 : le registre et la mission sont en YAML (chargé à la demande)
     '../../frame/lib/flight_time.js',

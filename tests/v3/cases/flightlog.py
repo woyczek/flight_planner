@@ -1529,3 +1529,49 @@ def g29(c):
     c.eq(c.count(f'{_FL} [data-dbverdict]'), 0, 'no touch found: no verdict', what='no verdict')
     c.eq(c.js("() => document.documentElement.scrollWidth > innerWidth"), False, 'no horizontal scroll at 390', what='width')
     c.check_errors()
+
+
+# K2243: invented aerodromes of the published base (three sharing the prefix XQR), for the aerodrome fields of the report
+_RP_AD = [{'icao': f'XQR{i}', 'name': f'Report Field {i}', 'lat': 46.0 + i / 10, 'lon': 1.0, 'elev': 120} for i in range(1, 4)]
+_RP_KEYS = ['dep', 'arr', 'baseDeparture', 'baseReturn', 'landingAd', 'altn']
+
+
+@case('K2243', 'Report: its six aerodrome fields (Départ, Arrivée, and under « Plus » the two bases, the actual landing aerodrome, the alternate) '
+      'are the shared aerodrome field — completion by code or name, the name under the field; a pick is written in the draft', 'G',
+      tags=('report', 'aerodb'), designs=('standard',), screens=False,
+      rule='The ergonomist (21 Dec 2026, alpha 7): Features plugs the common aerodrome field (frame/lib/ad_field.js) into the aerodrome '
+      'fields of the report, a connection only; red before: plain inputs, no list, no name line')
+def k2243(c):
+    R = '[data-module="report"]'
+    c.open('report', aero_extra={'aerodromes': _RP_AD})
+    c.until(f"document.querySelectorAll('{R} .f-steps button').length === 3", timeout=15000, what='the report is drawn')
+    # every aerodrome field carries the shared field's marks: its key, a combobox, a name line under it
+    marks = c.js(f"""(keys) => keys.map(k => {{ const i = document.querySelector('{R} input[data-k="' + k + '"]');
+      return [k, !!i && i.getAttribute('role') === 'combobox', !!i?.closest('label')?.querySelector('[data-adline="' + k + '"]')] }})""", _RP_KEYS)
+    c.eq(marks, [[k, True, True] for k in _RP_KEYS], 'the six aerodrome fields are the shared field (key, combobox, name line)', what='marks')
+    c.eq(c.count(f'{R} [data-adsug]'), 1, 'one list for the whole step', what='lists')
+    c.until("Promise.resolve(window.SogFrame?.aerodb?.coords?.('XQR1')).then(x => !!x, () => false)", timeout=15000,
+            what='the published base is read')
+    opts = f"[...document.querySelectorAll('{R} [data-adsug] [role=option]')].map(o => o.dataset.code)"
+    dep = f'{R} input[data-k="dep"]'
+    c.page.locator(dep).click()
+    c.page.keyboard.type('XQR')
+    c.until(f"(() => {{ const o = {opts}; return o.length === 3 && o.every(x => x.startsWith('XQR')) }})()", timeout=8000,
+            what='« XQR » proposes the three aerodromes under Départ')
+    c.tap(f'{R} [data-adsug] [data-code="XQR2"]')
+    c.until(f"document.querySelector('{dep}').value === 'XQR2'", what='a tap on a proposal writes the code in the field')
+    c.until(f"(document.querySelector('{R} [data-adline=dep]')?.textContent || '').includes('Report Field 2')", what='the name line under Départ')
+    c.until_doc('cache/report/draft.json', lambda d: ((d or {}).get('mission') or {}).get('navigation', {}).get('dep') == 'XQR2',
+                'the picked code is in the draft')
+    # under « Plus »: the alternate, by its name
+    altn = f'{R} input[data-k="altn"]'
+    c.tap(f"{R} details.f-card:has(input[data-k=altn]) > summary")
+    c.until(f"!!document.querySelector('{altn}')?.closest('details')?.open", what='« Plus » is open')
+    c.page.locator(altn).click()
+    c.page.keyboard.type('Report Field 3')
+    c.until(f"{opts}.includes('XQR3')", timeout=8000, what='the alternate field proposes by the name')
+    c.key('ArrowDown')
+    c.key('Enter')
+    c.until(f"document.querySelector('{altn}').value === 'XQR3'", what='Enter picks the aerodrome')
+    c.until(f"(document.querySelector('{R} [data-adline=altn]')?.textContent || '').includes('Report Field 3')", what='the name line under Dégagement')
+    c.check_errors()

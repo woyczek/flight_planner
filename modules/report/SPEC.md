@@ -26,7 +26,10 @@ what is missing is said in the Result step, never blocking.
   level),
   and the card says where its prefilled fields come from in **one muted line under its title** (§ 2 bis). Then date, registration, type, full callsign, departure,
   arrival, engine start, take-off, landing, shutdown; folded: callsign parts, flight plan callsign, departure and
-  return bases, actual landing aerodrome, alternate. Then the **sources** (§ 6).
+  return bases, actual landing aerodrome, alternate. Then the **sources** (§ 6). The six aerodrome fields (departure, arrival, both
+  bases, actual landing aerodrome, alternate) are the suite's shared aerodrome field (`frame/lib/ad_field.js`, alpha 7, the
+  ergonomist 21 Dec 2026): completion by code, name, town or country, the name under the field, one list for the step; what is
+  written stays the text of the field, as before (K2243).
 - **Mission**: family (the sixteen V2 families, each said **acronym first, then its long name**: « SAR · Récupération de personnel »,
   as the V2 wrote « SAR — … »; `vocab.js` `familyText` / `familyParts`, the one source also read by Missions; SOG-0179, G8; a new report takes the family of my last saved report, HEMS the
   first time), series (the family's, first one by default), mission identifier (optional), the common "Task / mission
