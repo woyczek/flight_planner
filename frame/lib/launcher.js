@@ -121,7 +121,7 @@ const sleep = (ms, signal) => new Promise(r => {
 // BEFORE_MAX_MS : passé ce délai le travail part avec ce que data/ porte et le cadre le dit (onWait). Mesuré : « Calculer » attendait toute la passe en cours (38,7 s
 // pour un envoi de 40 s) alors que le calcul de route ne lit que la base, les procédures et les performances construites.
 const LAUNCHER_READ_ONLY = ['base/status', 'base/coverage', 'base/scope', 'base/cycle', 'base/last', 'aircraft/registry', 'route/compute',
-  'route/levels', 'route/fra-points', 'ground/state', 'stats/output', 'base/ead-plan',
+  'route/levels', 'route/fra-points', 'ground/state', 'stats/output', 'base/ead-plan', 'base/hosts',
   'proc/lnm', 'signalement/lister', 'signalement/detail',
   // SOG-0841 : les cinq lectures qui partent à côté d'un travail long (tools/regen_jobs.py PARALLEL) ne passent plus par l'envoi de ce qui attend dans data/
   'vfr/status', 'aircraft/status', 'proc/status', 'pdf/status', 'base/charts', 'base/space',
