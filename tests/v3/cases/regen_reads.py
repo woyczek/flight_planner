@@ -5796,9 +5796,11 @@ def k2217(c):
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: the table was not read')
         return
     script = r"""
-import { meta, LEVELS, SENSITIVE, viewLevel, chapterLevel, chapterShown } from './modules/data/meta.js';
+import { meta } from './modules/data/meta.js';
+import { viewLevel, chapterLevel, chapterShown } from './modules/data/levels.js';
+const LEVELS = meta.levels, SENSITIVE = meta.sensitive;
 console.log(JSON.stringify({
-  level: meta.level, same: meta.levels === LEVELS,
+  level: meta.level, same: meta.levels === LEVELS && LEVELS.views !== undefined && Array.isArray(SENSITIVE),
   views: LEVELS.views, chapters: LEVELS.chapters, sensitive: SENSITIVE,
   absent: [viewLevel('nope'), chapterLevel('nope'), chapterLevel(undefined), viewLevel(undefined)],
   shown: [chapterShown(2, 'publish'), chapterShown(3, 'publish'), chapterShown(2, 'map'), chapterShown('x', 'map'), chapterShown(1, 'map'), chapterShown(2, 'unknown')],

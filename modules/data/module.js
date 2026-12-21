@@ -2,9 +2,11 @@
 // le démontage, les gestionnaires d'événements (clic, changement, saisie, touche, aerodb) et l'opération qu'un clic désigne (opOf). Ne dessine rien et ne contient aucune règle : tout vient des
 // autres fichiers du module (état, écran, panneaux, carte, suivi, publication, chaîne), le calcul pur de model.js et les textes de texts.js.
 import {
-  meta,
-  viewLevel
+  meta
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
+import {
+  viewLevel
+} from './levels.js';
 import * as M from './model.js';
 import {
   unwatchHatch

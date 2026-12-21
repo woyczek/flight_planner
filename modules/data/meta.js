@@ -6,7 +6,7 @@
  *  `views` : le niveau de chaque entrée de Maintenance, par vue (« » : Données ; « planches » : Maintenance › Cartes, #data?view=planches).
  *  `chapters` : le niveau de chaque chapitre que le module dessine ; un chapitre ABSENT de cette table vaut 3 (jamais « montré par défaut »).
  *  Tout ce qui publie, supprime, déplace ou engage (« Je certifie… ») est à 3 ; « Données » reste à 3 tant que ses chapitres ne sont pas gardés un à un. */
-export const LEVELS = Object.freeze({
+const LEVELS = Object.freeze({
   views: Object.freeze({
     '': 3,
     planches: 2
@@ -43,16 +43,9 @@ export const LEVELS = Object.freeze({
   })
 });
 /** Les chapitres qui publient, suppriment, déplacent ou engagent : jamais sous 3 (le cas K… le tient). */
-export const SENSITIVE = Object.freeze(['head-update-send', 'publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge',
+const SENSITIVE = Object.freeze(['head-update-send', 'publish', 'certify', 'aircraft-publish', 'detail-inventory', 'purge',
   'planches-ship', 'planches-author'
 ]);
-/** Le niveau d'une vue (la vue absente de la table : 3) ; `view` : « » ou le nom de la vue. */
-export const viewLevel = view => LEVELS.views[String(view ?? '')] ?? 3;
-/** Le niveau d'un chapitre (le chapitre absent de la table : 3). */
-export const chapterLevel = id => LEVELS.chapters[String(id ?? '')] ?? 3;
-/** Le chapitre `id` est-il montré au niveau `level` (un niveau illisible vaut 1) ? */
-export const chapterShown = (level, id) => (Number(level) || 1) >= chapterLevel(id);
-
 export const meta = {
   id: 'data',
   title: ['Données', 'Data', 'Daten', 'Datos'], // en-tête du téléphone (règle 16) ; texts.js (TX.title) le prend ici
@@ -60,7 +53,8 @@ export const meta = {
   level: Math.min(...Object.values(LEVELS
     .views
   )), // le plus bas des niveaux de vue : le module reste monté pour la vue la plus basse (Maintenance › Cartes) ; chaque vue plus haute se garde dans mount()
-  levels: LEVELS,
+  levels: LEVELS, // lue par le cadre (entry_level.js) et par levels.js (viewLevel, chapterShown)
+  sensitive: SENSITIVE,
   // la construction de la base est un travail du lanceur (regen/job) ; regen/verbs : les opérations que ce lanceur connaît ; aucune lecture de data/ par le lanceur
   launcher: {
     // regen/job couvre aussi son annulation regen/job/cancel (cadre, f70eba426) ; sync-status : l'état de data/ avant la
@@ -102,7 +96,8 @@ export const meta = {
       ]
     }
   },
-  files: ['meta.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js', 'model_chain.js',
+  files: ['meta.js', 'levels.js', 'progress_line.js', 'model.js', 'model_screen.js', 'model_sets.js', 'model_results.js',
+    'model_chain.js',
     'model_map.js',
     'model_publish.js',
     'model_kit.js', 'model_inventory.js', 'texts.js', 'state.js', 'screen.js', 'panels.js', 'zonemap.js', 'follow.js', 'publish.js',
