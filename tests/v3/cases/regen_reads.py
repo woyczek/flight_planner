@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 from lib import ROOT, case, norm
@@ -5781,6 +5782,63 @@ def k2216(c):
         return re.findall(r'(?m)^(?:py -3 --version.*|if not defined PY python3? --version.*)$', text)
     c.eq(block('lancer.cmd'), block('installer_bibliotheques.cmd'), 'Windows: lancer.cmd and installer_bibliotheques.cmd search Python in the same order (py -3, python, python3)', what='windows search')
     c.eq(all('tools/find_python.sh' in (ROOT / f).read_text(encoding='utf-8') for f in ('lancer.sh', 'installer_bibliotheques.sh')), True, 'macOS and Linux: both scripts read the same search (tools/find_python.sh)', what='unix search')
+
+
+@case('K2357', 'The static files of the charts (`data/local/charts/…`) and of the VAC sheets (`data/local/vac/…`) are never served: the launcher refuses them (`hidden()` on the path as written AND on the real path), whatever the way the path is spelled (case, dots, `..`, `//`, `%2e`), and a paired device of the local network or of the relay reaches the static server only through that refusal; a file outside `data/local/` is still served',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='Sécurisation (21 Dec 2026, the second way to the charts: the static files): no chart route is open to the local network or to the relay, and no static path of the charts is either; the closed list of the hidden folders is hidden()')
+def k2357(c):
+    import importlib
+    import os
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+
+    class Req:
+        headers = {}
+        client_address = ('192.168.1.20', 5000)
+
+        def __init__(self, path):
+            self.path = path
+
+        def _local_host(self):
+            return True
+
+        def _ivao_return(self, path):
+            return False
+
+        def _same_origin(self):
+            return True
+
+        def _relaxed_navigation(self, path):
+            return False
+
+        def translate_path(self, path):
+            parts = [x for x in urllib.parse.unquote(path.split('?')[0]).split('/') if x not in ('', '.')]
+            return os.path.join(L.ROOT, *parts)
+    refuse = lambda path: types.MethodType(L.Setup._refused, Req(path))()
+    closed = ['/data/local/charts/lfpg-iac.pdf', '/data/local/charts/pages.json', '/data/local/charts/sub/dir/a.png', '/data/local/charts/', '/data/local/vac/LFRS.pdf',
+              '/data/local/vac/x/y.json', '/data/local/vac', '/Data/Local/Charts/X.PDF', '/DATA/LOCAL/VAC/lfrs.pdf', '/data/local./charts/a.pdf', '/data/local /vac/a.pdf', '/data/./local/charts/a.pdf',
+              '//data//local//charts//a.pdf', '/data/x/../local/charts/a.pdf', '/data/%6cocal/charts/a.pdf', '/data/%2e/local/vac/a.pdf', '/data/local/charts/a.pdf?x=1', '/data/local/vac/a.pdf#f',
+              '/data/local/charts/..%2fvac/a.pdf', '/data/local/charts/a.pdf::$DATA']
+    got = {u: refuse(u) for u in closed}
+    c.eq({u: bool(v) for u, v in got.items()}, {u: True for u in closed}, 'every spelling of a path under data/local/charts or data/local/vac is refused by the static server (« chemin »)', what='closed')
+    c.eq(sorted(u for u, v in got.items() if v not in ('chemin',)), [], 'and the reason is the path, never the host or the origin', what='reason')
+    c.eq([refuse(u) for u in ('/index.html', '/modules/data/meta.js', '/data/disponibilites/_index.json')], ['', '', ''], 'a file outside data/local/ is still served (the refusal is not « everything »)', what='open')
+    kept = L.hidden
+    try:
+        L.hidden = lambda parts: False
+        opened = [u for u in closed if refuse(u) == '' and ':' not in u and '\\' not in u]
+    finally:
+        L.hidden = kept
+    c.ok(len(opened) >= 15, 'with hidden() emptied, only %d of the paths are served' % len(opened), 'the case is red when hidden() lets data/local through (the refusal tested is hidden() itself)')
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    do_get = src[src.index('    def do_GET(self):'):src.index('    def do_POST(self):')]
+    refused = src[src.index('    def _refused(self):'):src.index('    def _ivao_return(self')]
+    c.eq([do_get.index('self._lan_gate() or self._relay_gate()') < do_get.index('self._refused()'), do_get.index('self._refused()') < do_get.index('super().do_GET()'), refused.count('hidden(')],
+         [True, True, 2], 'a paired device passes the two gates, then _refused(), then the static server: the path as written and the real path are both checked', what='order')
+    c.eq(sorted(r for m, r in L.ROUTES if 'chart' in r or 'vac' in r.split('/')[-1] if L.ROUTES[(m, r)][1] == 'lan' or L.ROUTES[(m, r)][2]), [],
+         'no route of the charts or of the VAC sheets is open to the local network or to the relay', what='routes')
 
 
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
