@@ -239,6 +239,7 @@
         ivao,
         vatsim,
         simbrief: val('simbrief', r),
+        home: c.identity?.()?.home || '', // « Terrain habituel » : son bloc l'écrit lui-même (frame/lib/home_field.js)
         updated_at: now()
       });
       await c.reload();
@@ -389,6 +390,25 @@
       else location.reload();
     }));
     window.FrameLevelBlock.wire(view); // la ligne cochée s'ouvre, les autres se replient
+    // « Terrain habituel » (carte Identité) : le bloc de frame/lib/home_field.js, le même que la carte 3 du premier démarrage ; il écrit seul, sans le bouton « Enregistrer »
+    view.querySelectorAll('[data-home-slot]').forEach(slot => import(new URL('frame/lib/home_field.js', window.SogSettingsKit.ROOT).href)
+      .then(H => {
+        if (!slot.isConnected) return;
+        slot.innerHTML = H.homeHtml(c.t, window.FrameEsc, slot.dataset.value);
+        H.mountHome(slot, {
+          t: c.t,
+          aerodb: c.aerodb?.(),
+          value: slot.dataset.value,
+          save: async code => {
+            await c.own.put('device/identity.json', {
+              ...(c.identity?.() || {}),
+              home: code,
+              updated_at: now()
+            });
+            await c.reload();
+          }
+        });
+      }));
     view.querySelectorAll('[data-level]').forEach(i => i.addEventListener('change', async () => {
       const n = +i.dataset.level;
       await c.own.put('device/level.json', {

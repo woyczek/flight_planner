@@ -22636,3 +22636,65 @@ def k2302(c):
     c.wait(500)
     c.eq([r[1] for r in c.js(rows)], [True, False, False], 'choosing Discovery opens it and folds the others', what='open states')
     c.eq(c.doc('device/level.json')['level'], 1, 'and the level is written', what='level.json')
+
+
+@case('K2303', 'Home airfield: ONE block in Settings › Identity (the common aerodrome field); only a KNOWN aerodrome is kept, with its country built with no button; an unknown text stays in the field, says so, writes nothing and keeps the former one; an unreadable list with no base switches the field off', 'K',
+      designs=('standard',), screens=True, night=False, langs4=True, tags=('frame',),
+      rule="21 Dec 2026 (the ergonomist's FINAL form after the user's word « un code qui n'existe pas n'est pas gardé »): only a known aerodrome is kept (the delivered list or the station's base); an unknown code is never kept and never refused in silence: it stays in the field and the line `unknown` says « Terrain inconnu : choisissez-le dans la liste. »; the former airfield stays, no effect; unreadable list and no base: the field is off with its reason (the home airfield is optional); no country from a prefix; emptying removes no country.")
+def k2303(c):
+    label = {'fr': 'Terrain habituel', 'en': 'Home airfield', 'de': 'Heimatflugplatz', 'es': 'Aeródromo habitual'}[c.lang]
+    unknown = {'fr': 'Terrain inconnu : choisissez-le dans la liste.', 'en': 'Unknown airfield: choose it from the list.',
+               'de': 'Unbekannter Flugplatz: Wählen Sie ihn aus der Liste.', 'es': 'Aeródromo desconocido: elíjalo en la lista.'}[c.lang]
+    off = {'fr': 'Liste des aérodromes illisible sur cette installation : renseignez-le plus tard dans Réglages › Identité.',
+           'en': 'The list of airfields cannot be read on this installation: fill it in later in Settings › Identity.',
+           'de': 'Die Liste der Flugplätze ist auf dieser Installation nicht lesbar: Tragen Sie ihn später unter Einstellungen › Identität ein.',
+           'es': 'La lista de aeródromos no se puede leer en esta instalación: indíquelo más tarde en Ajustes › Identidad.'}[c.lang]
+    c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")   # cards in folded groups (SPEC 1)
+    c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.eq(norm(c.text('[data-card="identity"] [data-home] label.f-field')), label, 'the word of the block', what='label')
+    c.eq(c.count('[data-home]'), 1, 'one block, not a second form', what='one block')
+    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true }), sites: async () => [{ name: 'openAIP' }], add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
+    inp = c.page.locator('[data-card="identity"] [data-k="home"]')
+    says = "document.querySelector('[data-home-says]').textContent"
+    line = "document.querySelector('[data-home] [data-adline]').textContent"
+    # a KNOWN aerodrome: said before, kept with the identity, its country built in the background with no button
+    inp.fill('LFRS')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found' && !!" + says, timeout=8000, what='the base knows the aerodrome and the sentence says what will happen')
+    c.ok(any(w in c.js(says) for w in ('France', 'Frankreich', 'Francia')), c.js(says), 'the sentence names the country, before', what='before')
+    inp.press('Tab')
+    c.until("window.__added.length === 1", timeout=8000, what='the country is added with no button')
+    c.eq(c.js("window.__added"), ['LFRS'], 'the known aerodrome starts its country', what='added')
+    c.eq(c.doc('device/identity.json')['home'], 'LFRS', 'kept on the device with the identity', what='home kept')
+    c.eq(c.doc('device/identity.json')['trigram'], 'ABC', 'the trigram is untouched', what='trigram kept')
+    c.eq(c.count('[data-home] button'), 0, 'no button in the block', what='no button')
+    # an UNKNOWN code: stays in the field, says so, writes nothing, launches nothing; the former airfield stays
+    c.js("window.__added = []")
+    inp.fill('LFZZ')
+    inp.press('Tab')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unknown'", timeout=8000, what='the base does not know it')
+    c.wait(500)
+    c.eq(norm(c.js(line)), norm(unknown), 'the line under the field says it, never in silence', what='unknown line')
+    c.eq(c.attr('[data-k="home"]', 'aria-invalid'), 'true', 'and the field is marked invalid', what='aria-invalid')
+    c.eq(c.js("document.querySelector('[data-k=home]').value"), 'LFZZ', 'the text stays in the field', what='text stays')
+    c.eq(c.doc('device/identity.json')['home'], 'LFRS', 'nothing is written: the former airfield stays', what='former stays')
+    c.eq(c.js("window.__added"), [], 'and no work is started', what='nothing started')
+    # a text that is not even a whole code: the same sentence, nothing written
+    inp.fill('LF')
+    inp.press('Tab')
+    c.wait(500)
+    c.eq(norm(c.js(says)), norm(unknown), 'an unfinished text is not kept either, and says so', what='unfinished')
+    c.eq(c.doc('device/identity.json')['home'], 'LFRS', 'the former airfield stays', what='former stays 2')
+    # emptying removes nothing but the airfield itself
+    inp.fill('')
+    inp.press('Tab')
+    c.wait(500)
+    c.eq(c.doc('device/identity.json')['home'], '', 'emptied', what='emptied')
+    c.eq(c.js("window.__added"), [], 'emptying starts and removes no country', what='no country')
+    c.shot('k2303_identity_home')
+    # the list cannot be read and there is no base: the field is off with its reason; the card passes
+    c.js("SogFrame.aerodb.reference.unreadable = () => true")
+    c.js("document.querySelector('[data-card=\"identity\"] [data-act=\"identity\"]').click()")   # the card is drawn again
+    c.until("document.querySelector('[data-home] [data-k=home]')?.disabled === true", timeout=10000, what='the field is off')
+    c.eq(norm(c.js(says)), norm(off), 'with its reason, written once', what='reason')
+    c.eq(c.count('[data-home] [data-adsug]:not([hidden])'), 0, 'and no list', what='no list')

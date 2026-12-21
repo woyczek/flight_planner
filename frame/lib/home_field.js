@@ -1,0 +1,183 @@
+// V3 cadre — « Terrain habituel » (alpha 7, décision de l'ergonome du 21 déc. 2026) : UN bloc, deux endroits (Réglages › Identité et la
+// carte 3 du premier démarrage), jamais deux formulaires. Le champ est le champ de terrain commun du cadre (ad_field.js) ; le terrain est
+// gardé sur l'appareil avec l'identité (device/identity.json, clé `home`), jamais synchronisé, effacé par « Tout réinitialiser ».
+// Forme FINALE de l'ergonome (21 déc. 2026, après le mot de l'utilisateur) : SEUL un terrain CONNU s'enregistre (la liste livrée ou la base du poste : un
+// choix dans la liste, ou un code entier tapé qui répond à UN terrain connu) ; son pays entre alors dans les pays du poste et se construit en fond
+// (AeroDB.reference.add), sans bouton. Un texte qui n'est pas un terrain connu n'est JAMAIS enregistré et jamais refusé en silence : il reste dans le champ,
+// et la ligne sous le champ dit « Terrain inconnu : choisissez-le dans la liste. » (la ligne `unknown` d'ad_field.js) ; le terrain enregistré avant reste,
+// sans aucun effet. Base illisible : la phrase existante d'ad_field.js, rien n'est enregistré. Liste illisible ET pas de base : le champ est éteint avec sa
+// raison (le terrain habituel est facultatif). Aucun pays n'est déduit d'un préfixe. Le vider ne retire aucun pays. Sans AeroDB.reference, rien n'est promis.
+//
+//   homeHtml(t, esc, value)       le dessin du bloc (champ, liste, phrase) ; `t` : la traduction du cadre, `esc` : l'échappement
+//   mountHome(root, o)            → { stop } ; o = { t, aerodb, value, save(code) → Promise, say? }
+//                                 save(code) écrit le terrain ('' pour le vider) ; refusé tant que le texte n'a pas la forme d'un code
+import {
+  createAdField
+} from './ad_field.js';
+import {
+  isIcao
+} from './adnames.js';
+
+export const HOME_TX = {
+  label: ['Terrain habituel', 'Home airfield', 'Heimatflugplatz', 'Aeródromo habitual'],
+  hint: ['Le terrain d’où vous partez le plus souvent. Il reste sur cet appareil et ne sert qu’à préparer les données de son pays.',
+    'The airfield you most often fly from. It stays on this device and only prepares the data of its country.',
+    'Der Flugplatz, von dem Sie meistens starten. Er bleibt auf diesem Gerät und bereitet nur die Daten seines Landes vor.',
+    'El aeródromo del que más sale. Se queda en este dispositivo y solo prepara los datos de su país.'
+  ],
+  // la ligne `unknown` du champ commun pour CE montage (ad_field.js, host.texts), et la même phrase pour un texte qui n'est pas encore un code entier
+  unknown: ['Terrain inconnu : choisissez-le dans la liste.', 'Unknown airfield: choose it from the list.',
+    'Unbekannter Flugplatz: Wählen Sie ihn aus der Liste.', 'Aeródromo desconocido: elíjalo en la lista.'
+  ],
+  // la liste livrée ET la base manquent : le champ est éteint, la raison écrite une fois
+  unreadable: ['Liste des aérodromes illisible sur cette installation : renseignez-le plus tard dans Réglages › Identité.',
+    'The list of airfields cannot be read on this installation: fill it in later in Settings › Identity.',
+    'Die Liste der Flugplätze ist auf dieser Installation nicht lesbar: Tragen Sie ihn später unter Einstellungen › Identität ein.',
+    'La lista de aeródromos no se puede leer en esta instalación: indíquelo más tarde en Ajustes › Identidad.'
+  ],
+  listLabel: ['Terrains proposés', 'Suggested airfields', 'Vorgeschlagene Flugplätze', 'Aeródromos propuestos'],
+  // la phrase « avant » : ce qui va se passer, dite avant de le faire (seulement pour un terrain vérifié)
+  willBuild: ['Les données de {c} seront préparées en fond, sans compte{s}.',
+    'The data of {c} will be prepared in the background, with no account{s}.',
+    'Die Daten von {c} werden im Hintergrund vorbereitet, ohne Konto{s}.',
+    'Los datos de {c} se prepararán en segundo plano, sin cuenta{s}.'
+  ],
+  from: [' (depuis {s})', ' (from {s})', ' (von {s})', ' (desde {s})'],
+  already: ['Les données de {c} sont déjà sur ce poste.', 'The data of {c} is already on this station.',
+    'Die Daten von {c} sind schon auf diesem Rechner.',
+    'Los datos de {c} ya están en este puesto.'
+  ],
+  elsewhere: ['Les données de {c} se préparent sur un poste avec le lanceur, pas sur cet appareil.',
+    'The data of {c} is prepared on a station with the launcher, not on this device.',
+    'Die Daten von {c} werden auf einem Rechner mit Starter vorbereitet, nicht auf diesem Gerät.',
+    'Los datos de {c} se preparan en un puesto con el lanzador, no en este dispositivo.'
+  ]
+};
+
+/** Le dessin du bloc : le champ, sa liste (posée par-dessus la page), la phrase d'avant. */
+export const homeHtml = (t, esc, value) => `<div class="f-home" data-home>
+  <label class="f-field">${esc(t(HOME_TX.label))}<input data-k="home" value="${esc(value || '')}" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LFRN" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="home-adsug"><small data-adline="home"></small></label>
+  <div class="f-home-sug" id="home-adsug" data-adsug role="listbox" aria-label="${esc(t(HOME_TX.listLabel))}" hidden></div>
+  <p class="f-muted" data-home-hint>${esc(t(HOME_TX.hint))}</p>
+  <p class="f-muted" data-home-says aria-live="polite"></p></div>`;
+
+/** La phrase « avant » d'un terrain connu, d'après AeroDB.reference.preview (synchrone) ; '' quand AeroDB ne dit rien (le champ ne promet rien). */
+function saysFor(t, ref, code, sites) {
+  const p = typeof ref?.preview === 'function' ? ref.preview(code) : null;
+  if (!p?.name) return '';
+  const c = t(p.name);
+  if (p.already) return t(HOME_TX.already, {
+    c
+  });
+  if (!p.can) return t(HOME_TX.elsewhere, {
+    c
+  });
+  return t(HOME_TX.willBuild, {
+    c,
+    s: sites?.length ? t(HOME_TX.from, {
+      s: sites.map(x => x.name).join(', ')
+    }) : ''
+  });
+}
+
+/** Branche le bloc posé dans `root` (par homeHtml). Un seul montage par bloc ; stop() défait les écoutes. */
+export function mountHome(root, o) {
+  const t = (row, v) => o.t(row, v),
+    ref = () => o.aerodb?.reference,
+    input = () => root.querySelector('[data-k="home"]'),
+    says = () => root.querySelector('[data-home-says]'),
+    code = () => String(input()?.value || '').trim().toUpperCase();
+  let last = String(o.value || '').toUpperCase(),
+    gone = false;
+  const F = createAdField({
+    ctx: {
+      t,
+      aerodb: o.aerodb
+    },
+    body: () => gone || !root.isConnected ? null : root,
+    gone: () => gone || !root.isConnected,
+    keys: ['home'],
+    idPrefix: 'home-sug',
+    texts: {
+      unknown: HOME_TX.unknown
+    }
+  });
+
+  /** L'état de la ligne de nom du champ POUR le code tapé (un état gardé d'un autre code ne compte pas) : 'found', 'unknown', 'unavailable' ou ''. */
+  const lineState = () => {
+    const l = root.querySelector('[data-adline]');
+    return l && l.dataset.code === code() ? l.dataset.state || '' : '';
+  };
+
+  /** La phrase sous le champ : ce qui va se passer (terrain connu), ou « Terrain inconnu » pour un texte qui n'est pas encore un code entier (la ligne du champ dit les
+   *  autres cas) ; les sites (asynchrones) la complètent. Une fois la réponse de la base connue. */
+  async function say() {
+    const c0 = code(),
+      el = says();
+    const draw = text => {
+      if (el.textContent !== text) el.textContent = text;
+    };
+    if (!el) return;
+    if (!isIcao(c0)) return draw('');
+    await F.known(c0);
+    if (gone || code() !== c0) return;
+    if (lineState() !== 'found') return draw('');
+    draw(saysFor(t, ref(), c0, null));
+    if (typeof ref()?.sites !== 'function') return;
+    const sites = await Promise.resolve(ref().sites(c0)).catch(() => []);
+    if (!gone && code() === c0) draw(saysFor(t, ref(), c0, sites));
+  }
+
+  /** Le geste du pilote : un terrain choisi dans la liste, ou le champ quitté ou validé. Seul un terrain CONNU s'enregistre ; le vider est permis (il ne retire aucun pays). */
+  async function commit() {
+    const el = input(),
+      v = code();
+    if (!el || v === last) return;
+    if (v) {
+      if (isIcao(v)) await F.known(v);
+      if (code() !== v) return;
+      if (lineState() !== 'found') {
+        // un texte qui n'est pas un terrain connu : jamais enregistré, jamais refusé en silence (aria-invalid, la phrase) ; l'ancien terrain reste
+        el.setAttribute('aria-invalid', 'true');
+        if (!isIcao(v) && says()) says().textContent = t(HOME_TX.unknown);
+        return;
+      }
+    }
+    el.removeAttribute('aria-invalid');
+    last = v;
+    await o.save(v);
+    // un terrain connu ajoute son pays aux pays du poste et le construit en fond, sans bouton
+    if (v && typeof ref()?.add === 'function') await Promise.resolve(ref().add(v)).catch(() => null);
+  }
+
+  /** Liste illisible ET pas de base : le champ est éteint avec sa raison, une fois ; la carte se passe (le terrain habituel est facultatif). */
+  const off = ref()?.unreadable?.() === true;
+  if (off) {
+    input().disabled = true;
+    says().textContent = t(HOME_TX.unreadable);
+  }
+
+  const on = [
+    ['input', ev => {
+      F.onInput(ev);
+      say();
+      if (F.isPicking()) commit();
+    }],
+    ['change', ev => ev.target === input() && commit()],
+    ['keydown', ev => F.onKey(ev)],
+    ['focusout', ev => F.onFocusOut(ev)],
+    ['pointerdown', ev => F.onPointerDown(ev)],
+    ['click', ev => F.onClick(ev)]
+  ];
+  if (!off)
+    for (const [n, f] of on) root.addEventListener(n, f);
+  F.paint();
+  if (!off) say();
+  return {
+    stop() {
+      gone = true;
+      for (const [n, f] of on) root.removeEventListener(n, f);
+      F.stop();
+    }
+  };
+}

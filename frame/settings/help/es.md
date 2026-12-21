@@ -23,7 +23,7 @@ una vez atendidas. Una tarjeta abierta por su dirección (el botón «Datos sin 
 aerolínea», por ejemplo) se muestra sola, sea cual sea el nivel; «← Ajustes» vuelve a la lista.
 
 **Su identidad.** En «Identidad», escriba su trigrama y sus identificadores VID IVAO, CID VATSIM y SimBrief, luego
-«Guardar». Las herramientas los usan para prerrellenar; con varios usuarios, el trigrama es necesario.
+«Guardar». Las herramientas los usan para prerrellenar; con varios usuarios, el trigrama es necesario. El «Aeródromo habitual» (del que más sale) se queda en este dispositivo y nunca se sincroniza: elíjalo en la lista, solo se guarda un aeródromo conocido; su único efecto es preparar en segundo plano los datos de su país (sin cuenta); vaciarlo no quita ningún dato.
 
 **El nivel.** «Nivel» elige lo que muestra el menú: Descubrimiento, Habitual o Completo. Tres líneas: la del nivel elegido está abierta con su frase, las otras dos plegadas con la suya (toque junto al nombre para leerla sin elegir); la casilla redonda elige. En la frase del nivel elegido, la información «Menú:» dice qué herramientas muestra; una herramienta oculta sigue accesible por su dirección.
 

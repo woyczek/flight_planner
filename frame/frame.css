@@ -694,6 +694,51 @@ html .f-head button.f-stale:focus-visible {
   font-size: .85rem
 }
 /* le bloc « Niveau » (frame/lib/level_block.js), des Réglages et du tutoriel : trois lignes, celle du niveau choisi ouverte avec sa phrase, les autres repliées avec la leur */
+/* « Terrain habituel » (frame/lib/home_field.js) : la liste de propositions du champ de terrain commun, posée par-dessus la page, jamais dans la mise en page */
+.f-home {
+  position: relative
+}
+.f-home-sug {
+  position: absolute;
+  left: 0;
+  right: 0;
+  max-width: 26em;
+  z-index: 30;
+  display: grid;
+  margin: 0;
+  background: var(--sog-surface);
+  border: 1px solid var(--sog-border);
+  box-shadow: var(--sog-shadow)
+}
+.f-home-sug[hidden] {
+  display: none
+}
+.f-home-sug .fu-sugitem {
+  display: block;
+  width: 100%;
+  min-height: var(--sog-touch, 44px);
+  text-align: left;
+  border-width: 0 0 1px;
+  background: transparent
+}
+.f-home-sug .fu-sugitem:last-child {
+  border-bottom-width: 0
+}
+.f-home-sug .fu-sugitem[aria-selected="true"] {
+  background: var(--sog-surface-2);
+  box-shadow: inset 3px 0 0 var(--sog-accent)
+}
+.f-home-sug .fu-sugitem span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+.f-home [data-adline] {
+  display: block;
+  min-height: 1.2em;
+  color: var(--sog-muted)
+}
 .f-levels {
   display: flex;
   flex-direction: column;

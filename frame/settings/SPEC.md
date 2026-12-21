@@ -67,7 +67,7 @@ diagnostic, admin); the split is a matter of size, not of behaviour, and a regen
 
 | File | Content |
 |---|---|
-| `device/identity.json` | `trigram` (2–5 letters or digits, upper case), `ivao` (digits), `vatsim` (digits), `simbrief`, `updated_at` |
+| `device/identity.json` | `trigram` (2–5 letters or digits, upper case), `ivao` (digits), `vatsim` (digits), `simbrief`, `home` (the « Home airfield »: an ICAO code the aerodrome list or the base knows, written by its own block `frame/lib/home_field.js`, never by « Enregistrer » which only keeps it), `updated_at` |
 | `device/level.json` | `level`: 1 (discovery), 2 (everyday, the default), 3 (full); `updated_at` |
 | `device/usages.json` | `devices`, `users`, `backend` (booleans), `single` (true when none of them is ticked), `updated_at` |
 | `device/settings.json` | `v2`: `taken` or `declined` once the V2 take-over was answered |

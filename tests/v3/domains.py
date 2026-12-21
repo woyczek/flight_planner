@@ -358,6 +358,7 @@ RULES = [
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
     ('frame/lib/cycle_line.js', FRAME_ALL, 'the end-of-cycle lines of the status block (moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/entry_level.js', FRAME_ALL + ['K2301'], 'the level of a menu entry: the module that shows several views at several levels (Données: « » at 3, planches at 2) gives meta.levels.views'),
+    ('frame/lib/home_field.js', FRAME_ALL + ['K2303'], 'Home airfield: the common aerodrome field, kept with the identity; a verified aerodrome adds its country, an unverified one only offers it'),
     ('frame/lib/level_block.js', FRAME_ALL + ['K2302'], 'the Level block: one control, three lines, the chosen one open (Settings and the first-start tutorial)'),
     ('frame/lib/first_start.js', FRAME_ALL + ['K2134'], 'first start of a device (alpha 7): a NEW device starts at the Discovery level and carries device/tutorial.json; a used one keeps its level, written once'),
     ('frame/lib/theme.js', ['A409', 'I'], 'the theme of the frame, resolved once (SOG-0720): design, tone, auto, and the event when it changes'),

@@ -110,7 +110,7 @@ opened by its address (the “Offline data” button of the “Join the airline�
 whatever the level; “← Settings” goes back to the list.
 
 **Your identity.** In “Identity”, type your trigram and your IVAO VID, VATSIM CID and SimBrief IDs, then “Save”. The
-tools use them to prefill; with several users, the trigram is needed.
+tools use them to prefill; with several users, the trigram is needed. The “Home airfield” (the one you fly from most often) stays on this device, never synchronised: pick it from the list, only a known airfield is kept; its single effect is to prepare the data of its country in the background (no account needed); emptying it removes no data.
 
 **The level.** “Level” chooses what the menu shows: Discovery, Everyday or Full. Three lines: the chosen level is open with its sentence, the two others are folded with theirs (touch beside the name to read one without choosing); the round box chooses. On the sentence of the chosen level, the “Menu:” tooltip says which tools it shows; a hidden tool stays reachable by its address.
 
