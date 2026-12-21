@@ -117,7 +117,9 @@ what is missing is said in the Result step, never blocking.
   current airline becomes. Until it is saved, « Changer » beside the line opens a list of the index's airlines and « Personnel »; a choice
   calls `FrameData.setAirline` there, without leaving the report (SOG-0181 refused on 10 Nov: « on ne revient pas sur l'écran « CR » »),
   the draft untouched; a saved report tells the frame its airline (`ctx.workAirline`, frame INTEGRATION § 15.5: the header says « AAA ≠
-  BBB » when the current one differs), cleared at unmount (G12). A line of its own under the title, since on a phone the frame's header
+  BBB » when the current one differs), cleared at unmount (G12). Without an airline named (the device without an index: the code
+  `default` and no name), there is no line and so no « Changer » — the only choice would be « Personnel » —, and the sheet is titled
+  « Compte rendu »: the internal code is never shown (the ergonomist, 21 Dec 2026, first start; K2244). A line of its own under the title, since on a phone the frame's header
   carries the title.
 - **Load** (V3 spec § 10.38, SOG-0041): « Utiliser » on the current flight takes its `missionCategory`; a category the airline knows
   (its `categories.json`, or the common base, through `forAirline`) that carries a `load` adds one card « Charge » on the Flight step

@@ -808,6 +808,9 @@ async function airlineLine() {
     live = true;
   }
   if (S !== s) return;
+  // sans compagnie nommée (le poste sans index : le code interne « default », sans nom) : pas de ligne, comme la feuille dit « Compte
+  // rendu » seul ; jamais le code montré (l'ergonome, 21 déc. 2026 : « Compte rendu pour default » au premier démarrage)
+  if (a?.code === 'default' && (!a.name || a.name === 'default')) a = null;
   // la compagnie du travail montré, pour l'en-tête du cadre (« DFA ≠ AIV » quand elle diffère de la courante ; INTEGRATION § 15.5) : celle
   // du compte rendu enregistré ; aucune pour un brouillon (il prend la courante)
   s.ctx.workAirline?.(live ? '' : a?.code || '');

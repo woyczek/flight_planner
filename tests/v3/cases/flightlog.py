@@ -1575,3 +1575,34 @@ def k2243(c):
     c.until(f"document.querySelector('{altn}').value === 'XQR3'", what='Enter picks the aerodrome')
     c.until(f"(document.querySelector('{R} [data-adline=altn]')?.textContent || '').includes('Report Field 3')", what='the name line under Dégagement')
     c.check_errors()
+
+
+@case('K2244', 'Report on a device without an airline index: the line under the title never says the internal code « default » — no airline '
+      'named, no line (and no « Changer »), the printed sheet is titled « Compte rendu »; a saved report says it no more', 'G',
+      tags=('report',), designs=('standard',), screens=False,
+      rule='The ergonomist (21 Dec 2026, alpha 7, first start): « Compte rendu pour default » showed the code of the airline without an index '
+      'to a beginner; without an airline named, the line takes the form without an airline that the sheet already has')
+def k2244(c):
+    R = '[data-module="report"]'
+    c.open('report')
+    c.until(f"document.querySelectorAll('{R} .f-steps button').length === 3", timeout=15000, what='the report is drawn')
+    c.until("Promise.resolve(window.FrameData?.airline?.()).then(a => a?.code === 'default', () => false)", timeout=8000,
+            what='the bench has no airline index (code default)')
+    c.settle(quiet=800)
+    line = c.js(_CO_LINE_JS)
+    c.ok(line is not None and not line['shown'] and 'default' not in line['text'], line, 'a draft: no line naming « default »')
+    c.eq(c.count(f'{R} [data-crairline-change]'), 0, 'no « Changer » without an airline named', what='Changer')
+    c.js("() => { window.print = () => {}; return true }")
+    c.tap(f'{R} [data-do="print"]')
+    c.until(f"!!document.querySelector('{R} .rp-sheet h1')", what='the printed sheet')
+    c.eq(c.js(f"document.querySelector('{R} .rp-sheet h1').textContent.trim()"), 'Compte rendu', 'the sheet title, without an airline', what='sheet')
+    c.js(f"() => {{ document.querySelector('{R} .rp-sheet')?.remove(); return true }}")
+    # saved: the record carries default and no name; reopened, the line says nothing either
+    c.page.fill(f'{R} input[data-path="aircraft.0.registration"]', 'F-TEST')
+    path = _save_report(c)
+    c.eq(c.doc(path).get('airline'), 'default', 'the record keeps the code (unchanged)', what='record')
+    c.until(f"document.querySelector('{R} [data-crairline]')?.dataset.saved === '1'", what='the saved report')
+    c.wait(500)
+    line = c.js(_CO_LINE_JS)
+    c.ok(not line['shown'] and 'default' not in line['text'], line, 'a saved report: no line naming « default »')
+    c.check_errors()
