@@ -565,7 +565,7 @@ class Ctx(Asserts):
     # -- navigation and seeding
     def open(self, target='fuel', flight=False, started=False, trigram='ABC', pending=0, wait=True, steps=False, aero=False,
              tone=None, airfields=False, flights=0, reports=0, forecast=False, docs=(), airspaces=(), airways=(), aero_extra=None, identity=None,
-             app=None, launcher=None):
+             app=None, launcher=None, level=2, tutorial=True):
         """Seeds the cache, then loads `frame/index.html#<target>` and waits for the screen.  `target` is the part after
         '#', e.g. 'maps', 'help?m=maps', 'settings'.  Always seeded: the design and tone of the run (device/design.json,
         which the frame applies over the localStorage mirror; `tone` overrides the run's) and a trigram (`trigram=''`: none,
@@ -576,10 +576,14 @@ class Ctx(Asserts):
         `docs`: more documents [[path, value, policy], ...]; `airspaces`: more airspaces for the published base (implies `aero`);
         `airways`: airway segments for the published base (implies `aero`; `synthetic_airways()`); `aero_extra`: more of the published base
         (implies `aero`; see aero_docs, D27's LFQN); `identity`: more keys of the device identity (e.g. `{'simbrief': '12345'}`);
-        `app`: the application of the frame (`?app=maintenance`; none: Pilot); `launcher`: what the device remembers of its launcher when the page starts (`sog.launcher.seen`,
+        `level`: the usage level of the device (`device/level.json`, 1 discovery, 2 everyday, 3 full): 2 by default, so that a case keeps the screen of an everyday device whatever the level of a device that has NO level yet (the first start of a new device is level 1); None: nothing is seeded, the device is new; `tutorial`: True (the default) seeds `device/tutorial.json` `{done: true}` so that the tutorial of the first start never covers the page; False: nothing is seeded (the cases of the tutorial); a document of `docs=` for the same path wins; `app`: the application of the frame (`?app=maintenance`; none: Pilot); `launcher`: what the device remembers of its launcher when the page starts (`sog.launcher.seen`,
         written at EVERY open: see _LAUNCHER_JS) — None: what the detection returns now (the fake launcher of the case answers /__setup/status: present, else none);
         'present' / 'none' / 'unseen' (the key absent: the frame waits for the detection, 600 ms at most) / a dict (fields of « present » replaced); False: leave it to the case."""
         docs = [['device/design.json', {'design': self.design, 'tone': tone or self.tone}, 'cache']] + [list(d) for d in docs]
+        if level is not None and not any(d[0] == 'device/level.json' for d in docs):
+            docs.append(['device/level.json', {'level': level}, 'cache'])
+        if tutorial and not any(d[0] == 'device/tutorial.json' for d in docs):
+            docs.append(['device/tutorial.json', {'done': True}, 'cache'])
         if trigram:
             docs.append(['device/identity.json', {'trigram': trigram, **(identity or {})}, 'cache'])
         if flight:
