@@ -63,16 +63,16 @@ def k742(c):
         before = set(os.listdir(td))
         good = make('good.zip', _good(), extra=[('eAIP/unlisted.html', 'x' * 100000), ('../evil.txt', 'no'), ('/abs.txt', 'no')])
         asked = []
-        real = package.Package.text
+        real = package.Package.body        # every member is read through `body` (the bytes; `text` decodes them): the one door to spy on
 
         def spy(self, name, limit=None):
             asked.append(name)
             return real(self, name, limit)
-        package.Package.text = spy
+        package.Package.body = spy
         try:
             got = package.read_members(good, PROFILE)
         finally:
-            package.Package.text = real
+            package.Package.body = real
         c.eq((sorted(got), got['cover'] == COVER, got['points'] == POINTS, got['routes'] == [ROUTES1, ROUTES3], sorted(asked)),
              (['cover', 'points', 'routes'], True, True, True, sorted(['eAIP/XX-GEN 0.1-en-GB.html', 'eAIP/XX-ENR 4.4-en-GB.html', 'eAIP/XX-ENR 3.1-en-GB.html', 'eAIP/XX-ENR 3.3-en-GB.html'])),
              'the members of the profile are read, by role (a list for a role that names several), and ONLY them: the member that no role names, the name that climbs and the absolute name are never read', what='members')
