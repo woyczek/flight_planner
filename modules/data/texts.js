@@ -2626,6 +2626,8 @@ export const TX = {
   // le motif d’un échec de source (les codes du lanceur)
   fetchError: {
     network: ['le réseau ne répond pas', 'the network does not answer', 'das Netzwerk antwortet nicht', 'la red no responde'],
+    offline: ['pas de réseau', 'no network', 'kein Netzwerk', 'sin red'],
+    hostDown: ['{h} ne répond pas', '{h} does not answer', '{h} antwortet nicht', '{h} no responde'],
     http: ['réponse HTTP', 'HTTP answer', 'HTTP-Antwort', 'respuesta HTTP'],
     httpN: ['HTTP {s}', 'HTTP {s}', 'HTTP {s}', 'HTTP {s}'],
     // la source qui a refusé ou échoué, nommée (SOG-0180 : « États-Unis : FAA : téléchargement refusé (403) »)

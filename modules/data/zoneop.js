@@ -144,6 +144,8 @@ function whyOf(key, v) {
     source: f.source,
     code: f.error,
     status: f.status ?? null,
+    offline: f.offline === true,
+    host: f.host || '',
     sentence: !!f.message
   }))) : tt(TX.fetchError.unknown);
   if (key === 'build') return M.own(TX.zoneError, v.error) ? tt(M.own(TX.zoneError, v.error)) : tt(TX.zoneError.unknown);

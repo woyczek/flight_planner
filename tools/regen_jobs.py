@@ -412,6 +412,8 @@ def _gap_free(key, a):
 
 
 SCRUB_DEPTH = 12
+RAW_ERROR = re.compile(r'urlopen error|WinError \d+|\[Errno -?\d+\]|Traceback \(most recent call last\)|\bgetaddrinfo\b', re.I)      # the text of an EXCEPTION (ALPHA 7, the ergonomist 22 Dec 2026): it never leaves the launcher to a screen or an answer; it goes to the Journal of the job (job.log), the screen has a code
+RAW_CODE = 'error'
 
 
 def scrub(value, data=''):
@@ -427,6 +429,8 @@ def scrub(value, data=''):
 
 def _scrub(value, data, depth, clean):
     if isinstance(value, str):
+        if RAW_ERROR.search(value):
+            return RAW_CODE
         return clean(value, data) if len(value) > 2 and re.search(r'[\\/@]', value) else value
     if isinstance(value, (dict, list, tuple)) and depth >= SCRUB_DEPTH:
         return None
@@ -647,7 +651,7 @@ class Jobs:
                 msg = clean_error(e, self.ctx)
                 job.log(f'error: {msg}')
                 job.data['state'] = 'error'
-                job.data['result'] = {'message': msg[:300]}
+                job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')
             job.data['ended'] = int(time.time())
         finally:
             job.drop()
@@ -794,7 +798,7 @@ class Jobs:
                 msg = clean_error(e, self.ctx)
                 job.log(f'error: {msg}')
                 job.data['state'] = 'error'
-                job.data['result'] = {'message': msg[:300]}
+                job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')
             job.data['ended'] = int(time.time())
             res = job.data['result']
             if isinstance(res, dict) and res.get('reached') is False and job.gap:

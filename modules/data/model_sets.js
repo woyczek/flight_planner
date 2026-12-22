@@ -219,6 +219,8 @@ export function zoneRows(view, ids, verb = 'build', loose = false) {
 /** Les sources d'une zone dans la vue d'un téléchargement : [{ id, state, files, bytes, code, status }] dans l'ordre de la vue ;
  *  seules les sources dont l'état est connu (celles pas encore essayées n'y sont pas) ; code : le code d'échec, 'personal' pour une
  *  source ignorée faute de licence déclarée, null sinon. */
+/** Un site (nom d'hôte) lu du lanceur sans confiance : lettres, chiffres, points et tirets, 253 signes au plus ; '' sinon. */
+export const hostOf = h => typeof h === 'string' && h.length <= 253 && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(h) ? h : '';
 export function sourceRows(z) {
   const ss = z?.sources && typeof z.sources === 'object' ? z.sources : {};
   return Object.keys(ss).filter(id => SOURCE_STATES.includes(ss[id]?.state)).map(id => {
@@ -231,7 +233,10 @@ export function sourceRows(z) {
       bytes: num(s.bytes),
       // ignorée : licence non déclarée (personal) ou pas d'export openAIP pour ce pays (absent, aerodb 822a0ffbb) ; sinon sans motif
       code: failed ? zoneCode('fetch', s.error) : s.state === 'skipped' && ['personal', 'absent'].includes(s.error) ? s.error : null,
-      status: failed ? num(s.status) : null
+      status: failed ? num(s.status) : null,
+      offline: failed && s.offline ===
+        true, // ALPHA 7 : le lanceur dit « pas de réseau » ou le site qui ne répond pas (jamais le texte d'une exception)
+      host: failed ? hostOf(s.host) : ''
     };
   });
 }

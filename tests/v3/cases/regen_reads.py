@@ -6116,6 +6116,75 @@ def k2443(c):
     c.eq(J.scrub(['C:\\Users\\Jean Dupont\\AppData\\x', '/Users/Jean Dupont/sog/x', '/home/ann marie/q', 'C:\\Users\\bob failed', 'C:\\Users\\bob\\f and C:\\Users\\al\\g'], ''), ['~\\AppData\\x', '~/sog/x', '~/q', '~ failed', '~\\f and ~\\g'], 'an account whose name holds a SPACE goes whole, never a fragment (« ~ Dupont »); a name followed by no separator goes up to its first space', what='space')
 
 
+@case('K2446', 'ALPHA 7 (the ergonomist, 22 Dec 2026): the text of an EXCEPTION never leaves a job: a verb that returns or raises « <urlopen error [WinError 10061] … » (or an [Errno n], a Traceback) gives the screen the closed code « error »; the detail stays in the Journal of the job',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (ALPHA 7): « le lanceur rend un code de liste fermée, jamais un texte libre ; aucune chaîne d\'exception ne sort du lanceur vers un écran ou une réponse /__setup/ : elle va au Journal du lanceur »')
+def k2446(c):
+    import importlib
+    import json
+    import os
+    import tempfile
+    import urllib.error
+    sys.path.insert(0, str(c.root / 'tools'))
+    J = importlib.import_module('regen_jobs')
+    boom = urllib.error.URLError(ConnectionRefusedError(10061, 'No connection could be made because the target machine actively refused it'))
+
+    def returns(job, a, ctx):
+        return {'ok': False, 'message': str(boom), 'rows': ['fine', 'Traceback (most recent call last): x', 'ENR 5.1 : [Errno 11001] getaddrinfo failed'], 'n': 2}
+
+    def raises(job, a, ctx):
+        raise boom
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        for name, fn in (('returns', returns), ('raises', raises)):
+            jobs = J.Jobs({('t', 'v'): (fn, lambda a: {})}, ctx={'data': td, 'secrets': td}, auto_resume=False)
+            got = jobs.start('t', 'v', {})
+            job = jobs.reads.get(got['job']) or jobs.cur
+            job.thread.join(20)
+            view = jobs.view(got['job'])
+            seen[name] = (job.data['result'], bool(re.search(r'urlopen|WinError|Errno|Traceback|getaddrinfo', json.dumps({k: v for k, v in view.items() if k != 'log'}))), any('urlopen' in l or 'WinError' in l for l in view.get('log', [])))
+    c.eq(seen, {'returns': ({'ok': False, 'message': 'error', 'rows': ['fine', 'error', 'error'], 'n': 2}, False, False),
+                'raises': ({'message': 'error'}, False, True)},
+         'the strings that are the text of an exception become the code « error » (a returned one, a raised one), the rest stays; the Journal of the job keeps the detail of a raised one', what='raw')
+
+
+@case('K2447', 'ALPHA 7 (the ergonomist, 22 Dec 2026): what the page keeps of a failed source is a CODE and the SITE — `offline` (no route) or `host` (the site that does not answer, read without trust: letters, digits, dots, dashes), never the text of an exception; the four phrases (« pas de réseau », « {h} ne répond pas ») exist in the four languages',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (ALPHA 7): « À l\'écran, la phrase : « ENR 5.1 : pas de réseau. » (ou « … : {site} ne répond pas. ») »')
+def k2447(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the model was not read')
+        return
+    script = r"""
+import { sourceRows, hostOf, fetchOutcome } from './modules/data/model.js';
+import { TX } from './modules/data/texts.js';
+const z = { sources: {
+  enr51: { state: 'failed', error: 'network', host: 'www.sia.aviation-civile.gouv.fr' },
+  navcan: { state: 'failed', error: 'network', offline: true },
+  bad: { state: 'failed', error: 'network', host: '<img src=x onerror=1>' },
+  ok: { state: 'downloaded', files: 1, bytes: 2, offline: true, host: 'x.org' } } };
+const rows = sourceRows(z).map(r => [r.id, r.offline, r.host]);
+const out = fetchOutcome({ state: 'done', result: { fetched: [], unchanged: [], failed: [
+  { zone: 'fr', source: 'enr51', error: 'network', host: 'www.sia.aviation-civile.gouv.fr', offline: true, message: 'M' },
+  { zone: 'fr', source: 'x', error: 'network', host: 'a b' }] } }).failed.map(f => [f.source, f.offline ?? null, f.host ?? null, f.message ?? null]);
+const lang4 = k => Array.isArray(TX.fetchError[k]) && TX.fetchError[k].length === 4 && TX.fetchError[k].every(t => typeof t === 'string' && t.length > 2);
+console.log(JSON.stringify({ rows, out, hosts: [hostOf('a.b-c.org'), hostOf('a b'), hostOf('-x'), hostOf(5), hostOf('x'.repeat(300))], four: [lang4('offline'), lang4('hostDown')], h: TX.fetchError.hostDown.every(t => t.includes('{h}')) }));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in out, out.get('error'), 'the model and the texts of Données are read by Node')
+    if 'error' in out:
+        return
+    c.eq(out['rows'], [['enr51', False, 'www.sia.aviation-civile.gouv.fr'], ['navcan', True, ''], ['bad', False, ''], ['ok', False, '']],
+         'sourceRows carries `offline` and the `host` of a FAILED source only; a host that is not a plain host name is dropped', what='rows')
+    c.eq(out['out'], [['enr51', True, 'www.sia.aviation-civile.gouv.fr', 'M'], ['x', None, None, None]], 'the outcome of a download keeps `offline` and a valid `host`, drops an invalid one', what='outcome')
+    c.eq((out['hosts'], out['four'], out['h']), (['a.b-c.org', '', '', '', ''], [True, True], True), 'hostOf reads a plain host name only; « pas de réseau » and « {h} ne répond pas » are written in the four languages', what='phrases')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

@@ -230,10 +230,15 @@ function blockingHtml(out) {
   }, items.join(', '))}</p>`;
 }
 /** Le motif d'un échec de source : « HTTP 404 » (code et statut), « le réseau ne répond pas »… */
-export function fetchWhy(code, status) {
+export function fetchWhy(code, status, f = null) {
   if (code === 'http' && status !== null) return tt(TX.fetchError.httpN, {
     s: status
   });
+  if (code === 'network' && f?.offline) return tt(TX.fetchError
+    .offline); // ALPHA 7 : le lanceur dit « pas de réseau » (un code), jamais le texte de l'exception
+  if (code === 'network' && f?.host) return tt(TX.fetchError.hostDown, {
+    h: f.host
+  }); // … ou le site qui ne répond pas
   const known = M.own(TX.fetchError, code);
   return code && !known ? itemWhy(code) : tt(known || TX.fetchError.unknown); // un code court d'un autre jeu : sa phrase, sinon tel quel
 }
@@ -248,7 +253,7 @@ export function sourcesWhy(list) {
     return tt(TX.fetchError.srcWhy, {
       src,
       r: fetchWhy(f.sentence ? 'failed' : f.code, f.status ??
-        null
+        null, f
       ) // quand le lanceur a donné sa phrase (`sentence`), la raison est dans sa carte : « a échoué », jamais « fichier illisible » (SOG-0368)
     });
   }).join(' ; ');
@@ -281,7 +286,9 @@ function zoneWord(r, verb, set = 'base') {
     r: verb === 'fetch' ? sourcesWhy(M.sourceRows(opView(set)?.zones?.[r.zone]).filter(x => x.state === 'failed').map(x => ({
         source: x.id,
         code: x.code,
-        status: x.status
+        status: x.status,
+        offline: x.offline,
+        host: x.host
       }))) || fetchWhy(r.code, null) : verb !== 'purge' && M.own(TX.zoneError, r.code) ? tt(M.own(TX.zoneError, r.code)) : r.code ===
       'unknown' ? tt(TX
         .zoneError.unknown) : itemWhy(r

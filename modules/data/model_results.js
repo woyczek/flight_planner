@@ -5,6 +5,7 @@ import {
 } from './zone_stale.js'; // LE lecteur d'une date de Données (SOG-0927 n° 8) : « AAAA-MM-JJ » ou null, jamais ''
 
 import {
+  hostOf,
   normView,
   num,
   own,
@@ -289,6 +290,8 @@ function failDetail(f) {
     read = num(pg.read),
     of = num(pg.of);
   if (message) out.message = message;
+  if (o.offline === true) out.offline = true;
+  if (hostOf(o.host)) out.host = hostOf(o.host);
   if (stopped) out.stopped = stopped;
   if (Number.isInteger(read) && Number.isInteger(of) && read >= 0 && of > 0 && of <= 1e4 && read <= of) out.pages = {
     read,

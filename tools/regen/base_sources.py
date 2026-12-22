@@ -414,17 +414,29 @@ def said(text, ctx=None, n=240):
     return ''.join(c for c in out if unicodedata.category(c) not in ('Cc', 'Cf'))[:n]
 
 
-def classify(item):
+NO_ROUTE_RE = re.compile(r'getaddrinfo|Name or service not known|Temporary failure in name resolution|No address associated|Network is unreachable|No route to host|\[Errno (?:-2|-3|-5|101|113)\]|WinError (?:11001|11002|11003|11004|10050|10051|10065)\b', re.I)      # pas de réseau du tout : le nom ne se résout pas, aucune route (≠ un site qui refuse ou ne répond pas)
+
+
+def host_of(source):
+    """Le site (hôte) d'une source de la base, tiré de la table des hôtes (net_hosts.BASE_SOURCES), jamais d'un texte d'exception ; '' s'il n'y en a pas."""
+    import net_hosts
+    hosts = net_hosts.BASE_SOURCES.get(source) or ()
+    return hosts[0] if hosts else ''
+
+
+def classify(item, own=False):
     """Un échec d'aero_fetch (le texte de ses `errors`, ou l'exception qui s'est échappée d'une de ses fonctions) → { error: 'network' | 'http' | 'parse', status?, text }.
     HTTP n (404, 502…) → 'http' + status ; une forme inattendue (PDF illisible, page changée, JSON refusé, exception qui n'est pas du réseau) → 'parse' ; le reste → 'network'."""
     text = str(item)
-    extra = {k: getattr(item, k) for k in ('pages', 'stopped') if getattr(item, k, None)}      # SOG-0368 : ce qu'un échec dit de ses pages et du refus de l'hôte (aero_fetch.Failure)
+    own = own or isinstance(item, aero_fetch.Failure)      # une phrase écrite par la suite (aero_fetch.failure) : la seule dont le texte peut atteindre l'écran ; le texte d'une exception ne sort JAMAIS (Journal seulement, ALPHA 7)
+    extra = {'own': True} if own else {}
+    extra.update({k: getattr(item, k) for k in ('pages', 'stopped') if getattr(item, k, None)})      # SOG-0368 : ce qu'un échec dit de ses pages et du refus de l'hôte (aero_fetch.Failure)
     m = HTTP_RE.search(text)
     if m:
         return {'error': 'http', 'status': int(m.group(1)), 'text': text, **extra}
     if (isinstance(item, BaseException) and not isinstance(item, OSError)) or PARSE_RE.search(text):
         return {'error': 'parse', 'text': text, **extra}
-    return {'error': 'network', 'text': text, **extra}
+    return {'error': 'network', 'text': text, **({'offline': True} if NO_ROUTE_RE.search(text) else {}), **extra}
 
 
 def _names(folder):
@@ -547,7 +559,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     if not files and not errors:
         if cancelled:
             return None, files, errors, [], True
-        errors.append(classify('aucun fichier rendu (format changé ?)'))
+        errors.append(classify('aucun fichier rendu (format changé ?)', own=True))
     if errors:
         e = errors[0]
         entry = {'state': 'failed', 'error': e['error'], **({'status': e['status']} if 'status' in e else {}), **{k: e[k] for k in ('pages', 'stopped') if k in e}}
@@ -665,9 +677,15 @@ def fetch(job, args, ctx):
             elif entry['state'] == 'failed':
                 bad = True
                 first_error = first_error or entry['error']
-                entry['message'] = said(errors[0]['text'], ctx)      # SOG-0368 : la phrase de l'échec (avec l'adresse essayée), pour la carte de la source : dans la vue et dans `failed`
+                if errors[0].get('own'):
+                    entry['message'] = said(errors[0]['text'], ctx)      # SOG-0368 : la phrase de l'échec, SEULEMENT quand la suite l'a écrite elle-même (aero_fetch.failure) ; le texte d'une exception n'atteint jamais l'écran : il va au Journal (ALPHA 7)
+                if entry['error'] == 'network':      # ALPHA 7 : pas d'exception à l'écran, un code et le site : « pas de réseau » ou « {site} ne répond pas » (le site vient de la table des hôtes, jamais du texte)
+                    if errors[0].get('offline'):
+                        entry['offline'] = True
+                    elif host_of(s):
+                        entry['host'] = host_of(s)
                 view.source(z, s, entry)
-                failed.append({'zone': z, 'source': s, 'error': entry['error'], **({'status': entry['status']} if 'status' in entry else {}), **{k: entry[k] for k in ('message', 'pages', 'stopped') if k in entry}})
+                failed.append({'zone': z, 'source': s, 'error': entry['error'], **({'status': entry['status']} if 'status' in entry else {}), **{k: entry[k] for k in ('message', 'pages', 'stopped', 'offline', 'host') if k in entry}})
                 job.log(f"{z}: {s} échec ({entry['error']}{' ' + str(entry['status']) if 'status' in entry else ''}) : {errors[0]['text']}")
             elif entry['state'] == 'skipped':
                 good += 1  # rien à télécharger (export absent) : dit une fois à la fin, la zone reste faite

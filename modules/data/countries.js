@@ -549,7 +549,7 @@ function fetchFailHtml(sid, zone) {
     }) : '', f.message || '', f.stopped ? tt(T.stoppedBy, {
       s: f.stopped
     }) : ''].filter(Boolean);
-  return `<div class="d-fail" data-source-failed="${esc(sid)}"><p class="f-warn">${esc(f.message ? tt(TX.cwb.failedBare) : tt(TX.cwb.failedLine, { r: sourcesWhy([{ source: sid, code: f.error, status: f.status ?? null }]) }))}</p>${bits.length ? `<p class="f-muted" data-failed-detail>${esc(bits.join(' · '))}</p>` : ''}</div>`;
+  return `<div class="d-fail" data-source-failed="${esc(sid)}"><p class="f-warn">${esc(f.message ? tt(TX.cwb.failedBare) : tt(TX.cwb.failedLine, { r: sourcesWhy([{ source: sid, code: f.error, status: f.status ?? null, offline: f.offline === true, host: f.host || '' }]) }))}</p>${bits.length ? `<p class="f-muted" data-failed-detail>${esc(bits.join(' · '))}</p>` : ''}</div>`;
 }
 /** Un lien https en texte sûr (nouvel onglet, sans référent, `title` : « Ouvrir {source} dans un nouvel onglet ») ; sans adresse en https, le libellé seul. */
 const link = (url, label, title = '') => M.isHttps(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}</a>` : esc(label);
@@ -1210,7 +1210,7 @@ function failedHtml(id) {
   const ff = S.result?.set === 'base' && S.result.verb === 'fetch' ? (S.result.out?.failed || []).filter(f => f.zone === id) : [];
   if (!ff.length) return '';
   const nasr = ff.some(f => f.source === 'faa' || f.source === 'faaclass');
-  return `<div class="d-src" data-sheet-failed>${S.cw.thread.has(id) ? '' : `<p class="f-warn">${esc(tt(TX.cwb.failedLine, { r: sourcesWhy(ff.map(f => ({ source: f.source, code: f.error, status: f.status ?? null, sentence: !!f.message }))) }))}</p>`}${nasr ? `<p class="f-muted" data-nasr-hint>${nasrHint()}</p>` : ''}${nasr || pickSource(id) ? `<p class="d-zact"><button type="button" data-act="zone-upload" data-zone="${esc(id)}" data-source=""${zoneUploadOff() ? ' disabled' : ''}>${esc(tt(TX.up.choose))}</button>${zoneUploadOff() ? sheetGrey(uploadWhy()) : ''}</p>` : ''}</div>`;
+  return `<div class="d-src" data-sheet-failed>${S.cw.thread.has(id) ? '' : `<p class="f-warn">${esc(tt(TX.cwb.failedLine, { r: sourcesWhy(ff.map(f => ({ source: f.source, code: f.error, status: f.status ?? null, offline: f.offline === true, host: f.host || '', sentence: !!f.message }))) }))}</p>`}${nasr ? `<p class="f-muted" data-nasr-hint>${nasrHint()}</p>` : ''}${nasr || pickSource(id) ? `<p class="d-zact"><button type="button" data-act="zone-upload" data-zone="${esc(id)}" data-source=""${zoneUploadOff() ? ' disabled' : ''}>${esc(tt(TX.up.choose))}</button>${zoneUploadOff() ? sheetGrey(uploadWhy()) : ''}</p>` : ''}</div>`;
 }
 /** Le nom court d'une source (celui du catalogue, à défaut celui de la liste du cycle ou son identifiant), sans la parenthèse de ses formats. */
 const srcName = (id, cy) => String(catSource(id)?.n?.[li()] || cy.data?.items?.[id]?.label?.[li()] || id).replace(/\s*\(.*\)\s*$/, '');

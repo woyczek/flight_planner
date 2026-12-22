@@ -257,14 +257,14 @@ def k54(c):
             c.eq((z['es']['state'], z['es']['done'], z['es']['total'], z['es'].get('error')), ('done', 1, 1, None), 'es: done (nothing to download is not a failure); the skipped source is not counted', what='es zone')
             nomsg = lambda e: {k: v for k, v in e.items() if k != 'message'}      # `message` (SOG-0368: the sentence of the failure, 240 characters at most) is checked once below
             c.eq(nomsg(z['ca']['sources']['openaip']), {'state': 'failed', 'error': 'http', 'status': 500, 'files': 1, 'bytes': len(apt)}, 'ca openAIP: one layer 500, another written: failed, the file still counted', what='ca openaip')
-            c.eq(nomsg(z['ca']['sources']['navcan']), {'state': 'failed', 'error': 'network'}, 'ca NAV CANADA: a time-out is a network failure', what='ca navcan')
-            c.ok(all(isinstance(z['ca']['sources'][k].get('message'), str) and 0 < len(z['ca']['sources'][k]['message']) <= 240 for k in ('openaip', 'navcan')), str({k: z['ca']['sources'][k].get('message') for k in ('openaip', 'navcan')}), 'a failed source says why: `message`, the sentence of the failure, 240 characters at most')
+            c.eq(nomsg(z['ca']['sources']['navcan']), {'state': 'failed', 'error': 'network', 'host': BS.host_of('navcan')}, 'ca NAV CANADA: a time-out is a network failure, said with the SITE (from the table of the hosts), never with the text of the exception', what='ca navcan')
+            c.ok(not any('message' in z['ca']['sources'][k] for k in ('openaip', 'navcan')), str({k: z['ca']['sources'][k].get('message') for k in ('openaip', 'navcan')}), 'a failed source carries no `message` when the failure is the text of an exception (ALPHA 7: it goes to the Journal; the screen has the code, the status, the site)')
             c.ok(not any(u for u, s in net.calls if 'enaire' in u.lower()), str(net.calls), 'ENAIRE was not asked for anything')
             c.eq(sorted(k for k in z['gb']['sources']), ['nats', 'openaip', 'ukmil'], 'the view carries downloadable, manual and skipped sources; xplane (local) and mora (computed) are left out', what='sources in the view')
             c.eq(res['fetched'], ['gb', 'ca'], 'fetched: the zones where something changed (ca wrote a layer although another failed)', what='fetched')
             c.eq(res['unchanged'], ['es'], 'unchanged: es (nothing there, nothing changed)', what='unchanged')
             c.eq(res['absent'], ['ca_nav', 'ca_rpp', 'es_apt', 'es_asp', 'es_nav', 'es_rpp', 'gb_nav', 'gb_rpp'], 'absent: the layers openAIP does not have (403, 404)', what='absent')
-            c.eq([nomsg(f) for f in res['failed']], [{'zone': 'ca', 'source': 'navcan', 'error': 'network'},
+            c.eq([nomsg(f) for f in res['failed']], [{'zone': 'ca', 'source': 'navcan', 'error': 'network', 'host': BS.host_of('navcan')},
                                  {'zone': 'ca', 'source': 'openaip', 'error': 'http', 'status': 500}], 'failed: zone, source, code (+ status), in the order they ran', what='failed')
             c.eq((res['ok'], res['reason']), (False, 'partial'), 'not ok, partial: others succeeded', what='verdict')
             nats = next(m for m in res['manual'] if m['source'] == 'nats')
@@ -5199,3 +5199,35 @@ def k6zz(c):
         lines = run.stdout.splitlines()
         c.eq(lines[0] if lines else '', 'recette : 2 réponses pas encore prises en compte', 'the first line of the output says how many answers wait for the sessions', what='headline')
         c.ok(not re.search(r'\b\d+ points à trancher, \d+ sans réponse', run.stdout), run.stdout, 'the old line « N points à trancher, M sans réponse » (answered ones counted « to decide ») is gone')
+
+
+
+@case('K2445', 'ALPHA 7 (the ergonomist, 22 Dec 2026, seen by Essais with the network cut): « Données › Construire ce pays » never shows the text of an exception — no « urlopen », « WinError », « Errno », « Traceback » in the view, the result or the failed list of base/fetch; a failed source says a CODE (network, http, parse) and the SITE that does not answer (from the table of the hosts) or « offline » (no route), the sentence being the page\'s',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (ALPHA 7): « le lanceur rend un code de liste fermée, jamais un texte libre ; aucune chaîne d\'exception ne sort du lanceur vers un écran ou une réponse /__setup/ : elle va au Journal du lanceur »')
+def k2445(c):
+    RJ, BS, AF, DS = _mods()
+    saved = AF.enr51_pages
+    raw = re.compile(r'urlopen|WinError|Errno|Traceback|getaddrinfo|\\\\Users|C:\\\\', re.I)
+    seen = {}
+    try:
+        for what, text in (('refused', 'ENR 5.1 : <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>'),
+                           ('no route', 'ENR 5.1 : <urlopen error [Errno 11001] getaddrinfo failed>'),
+                           ('timeout', 'ENR 5.1 : <urlopen error timed out>')):
+            AF.enr51_pages = lambda data, today=None, _t=text: ([], [_t])
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                data = _repo(DS, td, {})
+                ctx = _ctx(DS, data)
+                view, res = _run(RJ, BS, 'fetch', {'zones': ['fr']}, ctx)
+            entry = view['zones']['fr']['sources']['enr51']
+            shown = json.dumps([{k: v for k, v in view.items() if k != 'log'}, res])      # what a screen or an answer carries: the view and the result; the `log` is the Journal of the launcher, where the detail goes (ALPHA 7)
+            m = raw.search(shown)
+            seen[what] = ({k: entry.get(k) for k in ('state', 'error', 'offline', 'host')}, m and shown[max(0, m.start() - 60):m.end() + 40] or False, 'message' in entry)
+    finally:
+        AF.enr51_pages = saved
+    host = BS.host_of('enr51')
+    c.ok(host == 'www.sia.aviation-civile.gouv.fr', host, 'the site comes from the table of the hosts')
+    c.eq(seen, {'refused': ({'state': 'failed', 'error': 'network', 'offline': None, 'host': host}, False, False),
+                'no route': ({'state': 'failed', 'error': 'network', 'offline': True, 'host': None}, False, False),
+                'timeout': ({'state': 'failed', 'error': 'network', 'offline': None, 'host': host}, False, False)},
+         'a refused connection and a time-out say the SITE that does not answer; a name that does not resolve says « offline »; nothing of the exception (urlopen, WinError, Errno, getaddrinfo, a path) is in the view or the result, and no `message`', what='codes')
