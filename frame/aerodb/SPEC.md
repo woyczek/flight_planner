@@ -5493,3 +5493,16 @@ the retained source references unchanged, and the Map does not collapse a
 sourced identifier into a different nearby identifier. Legacy unsourced
 records retain their previous matching behaviour. No drawn track or hand
 is created from a textual point sequence.
+
+
+#### Explicit legacy degree glyph behind a StandardEncoding fallback
+
+The native VAC font decoder may recover StandardEncoding code 39 from the
+quoteright fallback only when the original has no ToUnicode, its complete
+closed MT Differences family is unambiguous and that exact slot explicitly
+declares MT176 (degree). An ordinary apostrophe, another font mapping, a
+conflicting resource or an explicit ToUnicode never receives this repair.
+The recovered source caption retains its original position, sha256 and page
+and must pass the existing graduated-frame fit. It supplies no hemisphere
+or calibration by itself. Reader epoch 54 is understood for review; it is
+not an operational validation of circuit hands.

@@ -11,6 +11,12 @@ def char(code,x,*,text=None,font='ModelFont'):
 def read(chars,resources=None):return F.read(types.SimpleNamespace(chars=chars),resources or font(),sha256='a'*64,number=3)
 
 class FontLabels(unittest.TestCase):
+ def test_standardencoding_quoteright_uses_explicit_degree_slot_only(self):
+  c=char(0,20,text='’');resources=font(difference=[39,'/MT176'])
+  decoded,stats=F.decode([c],F.font_maps(resources));self.assertEqual(decoded[0]['text'],'°');self.assertEqual(stats['decoded'],1)
+  for r in (font(difference=[39,'/MT39']),font(difference=[39,'/MT176'],unicode=True),{}):
+   self.assertEqual(F.decode([c],F.font_maps(r))[0][0]['text'],'’')
+
  def test_explicit_cid_heading_and_original_source_positions(self):
   chars=[char(i,i*5) for i in range(1,5)];before=copy.deepcopy(chars);r=read(chars);self.assertEqual(chars,before);self.assertEqual(r['labels'][0]['text'],'090°');self.assertEqual(r['labels'][0]['box'],[5,40,25,48]);self.assertEqual(r['labels'][0]['sha256'],'a'*64);self.assertEqual(r['labels'][0]['page'],3);self.assertEqual(r['stats']['decoded'],4)
  def test_legacy_mt_fallback_is_distinct_from_already_decoded_adobe_text(self):

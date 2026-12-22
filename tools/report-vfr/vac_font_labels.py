@@ -87,6 +87,9 @@ def decode(chars,maps):
   if entry is None:value='�';stats['unread']+=1
   elif isinstance(entry,dict):
    code=int(match[1]) if match else ord(text) if entry['legacy'] and len(text)==1 and ord(text)<=255 else None
+   # StandardEncoding code 39 is exposed by PDFMiner as quoteright.
+   # Recover it only when this original explicitly maps that slot to a degree.
+   if code is None and entry['legacy'] and text=='’' and entry['mapping'].get(39)=='°':code=39
    if code is not None:
     decoded=entry['mapping'].get(code)
     if decoded is not None:value=decoded

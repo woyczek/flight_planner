@@ -87,3 +87,5 @@ documentation | tools/vac_vertical_control.py | new | Readers: document structur
 VAC: document entry-sign details, category uncertainty and source-symbol interruption proofs in four-language manuals before the next alpha.
 
 VACH: document combined source provenance, same-cycle reconstruction and partial interpretation scope in the four-language manuals.
+
+VAC: document explicit source-font degree recovery and the automatic calibration review state.
