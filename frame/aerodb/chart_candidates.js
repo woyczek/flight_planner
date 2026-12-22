@@ -423,11 +423,10 @@
     aircraftBasis: a.aircraftBasis === 'trace' && b.aircraftBasis === 'trace' ? 'trace' : ['trace', 'heading'].includes(a
       .aircraftBasis) && ['trace', 'heading'].includes(b.aircraftBasis) ? 'heading' : 'none',
     closed: a.closed === true || b.closed === true ? true : a.closed === null && b.closed === null ? null : false,
-    altitudeFt: a.altitudeFt !== null && a.heightFt !== null ? a.altitudeFt : b.altitudeFt !== null && b.heightFt !== null ? b
-      .altitudeFt : (a.altitudeFt ?? b.altitudeFt) !== null && (a.heightFt ?? b.heightFt) !== null ? null : a.altitudeFt ?? b
-      .altitudeFt,
-    heightFt: a.altitudeFt !== null && a.heightFt !== null ? a.heightFt : b.altitudeFt !== null && b.heightFt !== null ? b.heightFt : (a
-      .altitudeFt ?? b.altitudeFt) !== null && (a.heightFt ?? b.heightFt) !== null ? null : a.heightFt ?? b.heightFt,
+    // l'altitude (AMSL) et la hauteur (AGL) sont DEUX attributs (l'utilisateur, 22 déc. 2026 : « on peut afficher une valeur, l'autre, ou les deux ») : chacune est celle d'un des morceaux (deux valeurs
+    // différentes se contredisent : `conflict` ne les laisse pas se joindre) ; jamais une paire inventée ni une cote perdue parce que l'autre vient d'un autre morceau
+    altitudeFt: a.altitudeFt ?? b.altitudeFt,
+    heightFt: a.heightFt ?? b.heightFt,
     verticalObservations: [...(a.verticalObservations || []), ...(b.verticalObservations || [])]
   };
 
