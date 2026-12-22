@@ -3174,6 +3174,8 @@ function setPlanned(iso) {
   S.flight.planned_at = iso;
   const wd = S.body?.querySelector('[data-k="wxdate"]');
   if (wd && wd.value !== local) wd.value = local;
+  if (wd && iso == null) wd.defaultValue =
+    local; // la valeur « qui suit l'horloge » : un change sans écart (le sélecteur validé) ne pose pas de date
 }
 /** Le champ de la date quitté (`change` ou focusout) : la date posée et écrite une fois, la météo relue aussitôt. Un champ datetime-local dit `change`
  *  et focusout en passant d'un segment à l'autre (jour, mois…) : il n'est quitté que si, l'évènement passé, le focus est ailleurs (mesuré). */
@@ -3181,6 +3183,8 @@ function dateLeft(el) {
   if (el?.dataset?.k === 'wxdate') setTimeout(() => {
     const iso = whenToIso(el.value);
     if (!S?.flight || S.flightPending || document.activeElement === el || iso === (S.flight.planned_at ?? null)) return;
+    if (S.flight.planned_at == null && el.value === el.defaultValue)
+      return; // la valeur montrée (l'heure qui suit l'horloge) confirmée sans être changée : ce n'est pas une date posée
     setPlanned(iso);
     whenChanged(true);
     saveFlight();

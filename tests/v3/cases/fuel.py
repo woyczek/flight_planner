@@ -21173,3 +21173,41 @@ def f485(c):
     c.js("() => window.dispatchEvent(new Event('afterprint'))")
     c.eq(c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').open"), False, 'folded again after the print', what='refolded')
     c.check_errors()
+
+
+# ---- the date of the flight (the ergonomist, 23 Dec 2026, a first-user defect) ----
+_K27_RULE = ("The ergonomist, 23 Dec 2026: a date the pilot did not touch FOLLOWS the clock and never raises « dans le passé »; the sentence is only for a date SET by the pilot and past, "
+             "and the hour it says in Z is true (the typed local hour minus the offset of the device)")
+
+
+@case('K2460', 'Fuel, the date: untouched, it follows the clock (two minutes later no « dans le passé »); a yesterday typed by the pilot says it, with the TRUE hour in Z', 'K',
+      tags=('fuel',), designs=('standard',), night=False, rule=_K27_RULE)
+def k2460(c):
+    import datetime
+    c.page.clock.install(time=datetime.datetime.now(datetime.timezone.utc))
+    c.page.clock.resume()
+    c.open('fuel', airfields=True, docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache']])   # a NEW station: no flight yet, the pilot types the two aerodromes
+    set_icao(c, 'dep', 'LFXC')
+    set_icao(c, 'arr', 'LFXD')
+    c.wait(1500)
+    to_step(c, 0)
+    # the pilot opens the date field and validates what it shows (the picker's « OK »): a `change` with the SAME value, not a date set (the source of the defect: it froze the clock)
+    c.js(f"() => {{ const i = document.querySelector('{FUEL} [data-k=\"wxdate\"]'); i.focus(); i.dispatchEvent(new Event('change', {{ bubbles: true }})); i.blur(); return true }}")
+    c.wait(1000)
+    c.page.clock.fast_forward(150000)   # two minutes and a half, no real wait
+    to_step(c, 1)                       # the screen is drawn again (a step change): the sentence would be written now
+    to_step(c, 0)
+    c.wait(1500)
+    c.eq(c.js(f"() => !!document.querySelector('{FUEL} [data-pastdate]') && !document.querySelector('{FUEL} [data-pastdate]').hidden"), False,
+         'the date was not touched: two minutes later no « dans le passé » (it follows the clock)', what='untouched')
+    c.shot(f'K2460_date_intacte_{c.width}.png')
+    local, off = c.js("""() => { const d = new Date(Date.now() - 24 * 3600e3); d.setHours(9, 30, 0, 0); return [new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16), d.getTimezoneOffset()] }""")
+    h = (9 * 60 + 30 + off) % 1440   # the hour in Z, by hand: the typed local hour plus the offset of the device (minutes WEST of UTC)
+    zh = f'{h // 60:02d}:{h % 60:02d}Z'
+    day = c.js("(l) => { const d = new Date(l); d.setMinutes(d.getMinutes() + d.getTimezoneOffset()); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') }", local)
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()
+    c.until(f"!!document.querySelector('{FUEL} [data-pastdate]') && !document.querySelector('{FUEL} [data-pastdate]').hidden", timeout=8000, what='the typed yesterday says it')
+    c.shot(f'K2460_date_hier_{c.width}.png')
+    c.eq(norm(c.text(f'{FUEL} [data-pastdate]') or '').split(',')[0].split(' du ')[-1].strip(), norm(f'{day} {zh}'), 'the date and the hour in Z of the sentence (hand-computed from the typed local hour)', what='hour Z')
+    c.check_errors()
