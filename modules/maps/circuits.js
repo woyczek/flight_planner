@@ -284,6 +284,22 @@ export function adElev(icao) {
   return a && a.elev !== null && a.elev !== '' && Number.isFinite(+a.elev) ? +a.elev : null;
 }
 
+/** Deux légendes d'un même tracé (verticalObservations, AeroDB), de types d'aéronefs différents, qui portent des cotes différentes (l'ergonome, 22 déc. 2026) : la
+ *  cote dépend du type, la fiche ne montre aucun nombre et le dit (circuitAltMulti). Une légende sans altitude ni hauteur ne compte pas ; une valeur hors bornes vaut « pas
+ *  dite » (la réponse n'est pas fiable). Montrer la cote DU type du vol : la β1. */
+export function coteByType(obs) {
+  const seen = new Map(); // type (la liste triée) → la cote « altitude|hauteur »
+  for (const o of Array.isArray(obs) ? obs.slice(0, 128) : []) {
+    const types = Array.isArray(o?.aircraftTypes) ? o.aircraftTypes.filter(x => typeof x === 'string').slice(0, 8).sort().join(',') : '',
+      a = ftOf(o?.altitudeFt),
+      h = ftOf(o?.heightFt);
+    if (!types || (a === null && h === null)) continue;
+    seen.set(types, [...(seen.get(types) || []), `${a}|${h}`]);
+  }
+  const cotes = [...seen.values()];
+  return cotes.length > 1 && cotes.some(c => c.some(x => !cotes[0].includes(x)));
+}
+
 /** The found tracks for the Map, read from an untrusted answer. elevFt: the aerodrome's elevation (adElev), null when unknown,
  *  so that an impossible cote is dropped here, the one place where cotes are cleaned. */
 export function foundSanitize(r, elevFt = null) {
@@ -309,6 +325,7 @@ export function foundSanitize(r, elevFt = null) {
         ordered = hand ? handOrder(segments, hand) : null,
         alt = ftOf(t.altitudeFt),
         hgt = ftOf(t.heightFt),
+        multi = coteByType(t.verticalObservations), // des cotes selon le type d'aéronef : aucun nombre (ni sur la Carte, ni dans la fiche)
         bad = Array.isArray(t.verticalObservations) && t.verticalObservations.length > 0 ? false : coteImpossible(alt, hgt,
           elevFt); // Structured observations need their own qualified controls, never a global AD elevation.
       items.push({
@@ -333,9 +350,10 @@ export function foundSanitize(r, elevFt = null) {
         runways: (Array.isArray(t.runways) ? t.runways.slice(0, 4) : []).filter(r => typeof r === 'string' && RWY_RE.test(r)),
         verticalObservations: Array.isArray(t.verticalObservations) ? t.verticalObservations.slice(0, 128).map(o => structuredClone(
           o)) : [],
-        altitudeFt: bad ? null : alt,
-        heightFt: bad ? null : hgt,
-        coteBad: bad
+        altitudeFt: bad || multi ? null : alt,
+        heightFt: bad || multi ? null : hgt,
+        coteBad: bad,
+        coteMulti: multi
       });
     }
   // `seen` (AeroDB 3d73ae1667) : pourquoi la réponse peut être vide, cinq entiers fermés — gardé seulement entier et cohérent, sinon aucun (la fiche ne dit alors rien)
@@ -1472,6 +1490,8 @@ function altUnreadLine(icao, V, said) {
   const circ = V.read.filter(t => t.kind === 'circuit');
   if (!circ.length && !V.found.length && !V.vac.length) return '';
   // an impossible cote was read, and its track's line already sends the pilot to the VAC: « non lue » would be false
+  // des cotes selon le type d'aéronef (coteByType) : la cote a été lue, elle n'est pas une ; jamais « non lue », jamais un nombre (l'ergonome, 22 déc. 2026)
+  if (V.found.some(t => t.coteMulti)) return `<p class="mp-vfr-circ" data-circuit="alt" data-circuit-alt="multi">${esc(tt(TX.circuitAltMulti))}</p>`;
   if (circ.some(t => t.altitude || t.height) || V.found.some(t => t.altitudeFt || t.heightFt || t.coteBad)) return '';
   // « Consultez la VAC. » une fois par terrain (l'ergonome, 20 déc. 2026) : déjà dit par une ligne au-dessus (les mains lues, une piste « non lu »), la phrase s'arrête avant
   const check = tt(TX.circuitVacCheck),

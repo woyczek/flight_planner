@@ -22780,3 +22780,36 @@ def k2374(c):
     c.js("() => { document.querySelector('[data-baseblock]').scrollIntoView({ block: 'center' }); return true }")
     c.shot(f'K2374_carte_sur_place_{c.width}.png')
     c.check_errors()
+
+
+def _k2375_obs(types, alt, hgt, page=1):
+    """One legend of a track as AeroDB serves it (verticalObservations, frame/aerodb/SPEC.md): invented values."""
+    return {'altitudeFt': alt, 'heightFt': hgt, 'altitudeReference': 'AMSL' if alt else None, 'heightReference': 'AGL' if hgt else None,
+            'aircraftTypes': types, 'aircraftBasis': 'caption', 'source': {'sha256': _K1924_SHA, 'page': page, 'box': [10, 10, 80, 30]}}
+
+
+# T1: two legends, the powered aircraft at 1100 ft (1000), the ultralights at 800 ft (700): the cote depends on the type; AeroDB's scalar keeps one (the worst case:
+# a number that holds for one type only). T2: two legends of different types and the SAME cote: one value, said.
+_K2375_T1 = dict(_K2113_T1, verticalObservations=[_k2375_obs(['powered-aircraft'], 1100, 1000), _k2375_obs(['ultralight'], 800, 700)])
+_K2375_T2 = dict(_K2113_T2, verticalObservations=[_k2375_obs(['powered-aircraft'], None, 500), _k2375_obs(['ultralight'], None, 500)])
+
+
+@case('K2375', 'Two legends of one track (verticalObservations), of different aircraft types, with different cotes: the card says « Altitude du tour de piste : plusieurs '
+      'valeurs selon le type d’aéronef, lisez la carte. » and shows NO number (neither in the line of the track nor on its tag on the Map); the same cote for two types '
+      'is said', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule='The ergonomist, 22 Dec 2026: « plusieurs valeurs selon le type d\'aéronef, lisez la carte », never a number, never « ou la main » (no hand per legend); the cote '
+           'OF the type of the flight is a β1 lot. Invented aerodrome LFXA and invented legends')
+def k2375(c):
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2375_T1]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    p = c.js(_K2007_PAINT, 'LFXA')
+    lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
+    c.eq(lines, [['found', 'Tour de piste : main droite (tracé lu sur la VAC) · piste 23 · arrivée'],
+                 ['alt', 'Altitude du tour de piste : plusieurs valeurs selon le type d’aéronef, lisez la carte.']],
+         'cotes by type: no number in the line, the sentence once (red before: « altitude 1100 ft · hauteur 1000 ft », the cote of the powered aircraft only)', what='card')
+    c.ok(not any(ch.isdigit() for w in p['words'] if w not in ('05', '23') for ch in w), p['words'], 'no number on the tag of the track on the Map', what='tag')
+    # the same cote for both types: one value, said as today, no sentence
+    _k1924(c, {'found': {'state': 'ok', 'traces': [_K2375_T2]}, 'runways': ['05', '23'], 'vac': _k2007_vac([], [])})
+    lines = [x for x in c.js(_D418_LINES) if x[0] in ('found', 'alt')]
+    c.eq(lines, [['found', 'Tour de piste : main gauche (tracé lu sur la VAC) · piste 23 · hauteur 500 ft · voilure tournante']],
+         'one cote for two types: said, no « plusieurs valeurs »', what='same cote')
+    c.check_errors()

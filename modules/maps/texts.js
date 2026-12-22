@@ -1608,6 +1608,12 @@ export const TX = {
   circuitAltUnread: ['Altitude du tour de piste non lue. Consultez la VAC.', 'Traffic circuit altitude not read. Check the VAC.',
     'Höhe der Platzrunde nicht gelesen. Sehen Sie in der VAC nach.', 'Altitud del circuito de tránsito no leída. Consulte la VAC.'
   ],
+  // deux légendes d'un même tracé, de types d'aéronefs différents, aux cotes différentes (circuits.js coteByType ; l'ergonome, 22 déc. 2026) : aucun nombre
+  circuitAltMulti: ['Altitude du tour de piste\u202f: plusieurs valeurs selon le type d’aéronef, lisez la carte.',
+    'Traffic circuit altitude: several values depending on the aircraft type, read the chart.',
+    'Höhe der Platzrunde: mehrere Werte je nach Luftfahrzeugmuster, lesen Sie die Karte.',
+    'Altitud del circuito de tránsito: varios valores según el tipo de aeronave, lea la carta.'
+  ],
   circuitReadRoute: ['Itinéraire VFR tracé (relu sur la VAC)', 'VFR route drawn (reviewed on the VAC)',
     'VFR-Strecke eingezeichnet (auf der VAC geprüft)', 'Ruta VFR trazada (revisada en la VAC)'
   ],
