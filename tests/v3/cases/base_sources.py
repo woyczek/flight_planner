@@ -5220,7 +5220,7 @@ def k2445(c):
                 ctx = _ctx(DS, data)
                 view, res = _run(RJ, BS, 'fetch', {'zones': ['fr']}, ctx)
             entry = view['zones']['fr']['sources']['enr51']
-            shown = json.dumps([{k: v for k, v in view.items() if k != 'log'}, res])      # what a screen or an answer carries: the view and the result; the `log` is the Journal of the launcher, where the detail goes (ALPHA 7)
+            shown = json.dumps([view, res])      # what a screen or an answer carries: the whole view, the `log` of the job included (GET regen/job serves it; the detail goes to the console of the launcher, Essais 23 Dec 2026)
             m = raw.search(shown)
             seen[what] = ({k: entry.get(k) for k in ('state', 'error', 'offline', 'host')}, m and shown[max(0, m.start() - 60):m.end() + 40] or False, 'message' in entry)
     finally:

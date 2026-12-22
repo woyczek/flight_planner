@@ -6145,10 +6145,10 @@ def k2446(c):
             job = jobs.reads.get(got['job']) or jobs.cur
             job.thread.join(20)
             view = jobs.view(got['job'])
-            seen[name] = (job.data['result'], bool(re.search(r'urlopen|WinError|Errno|Traceback|getaddrinfo', json.dumps({k: v for k, v in view.items() if k != 'log'}))), any('urlopen' in l or 'WinError' in l for l in view.get('log', [])))
+            seen[name] = (job.data['result'], bool(re.search(r'urlopen|WinError|Errno|Traceback|getaddrinfo', json.dumps(view))), any('urlopen' in l or 'WinError' in l for l in view.get('log', [])))
     c.eq(seen, {'returns': ({'ok': False, 'message': 'error', 'rows': ['fine', 'error', 'error'], 'n': 2}, False, False),
-                'raises': ({'message': 'error'}, False, True)},
-         'the strings that are the text of an exception become the code « error » (a returned one, a raised one), the rest stays; the Journal of the job keeps the detail of a raised one', what='raw')
+                'raises': ({'message': 'error'}, False, False)},
+         'the strings that are the text of an exception become the code « error » (a returned one, a raised one), the rest stays; the `log` of the job, which GET regen/job serves, has no text of an exception either (the detail goes to the console of the launcher)', what='raw')
 
 
 @case('K2447', 'ALPHA 7 (the ergonomist, 22 Dec 2026): what the page keeps of a failed source is a CODE and the SITE — `offline` (no route) or `host` (the site that does not answer, read without trust: letters, digits, dots, dashes), never the text of an exception; the four phrases (« pas de réseau », « {h} ne répond pas ») exist in the four languages',

@@ -686,7 +686,8 @@ def fetch(job, args, ctx):
                         entry['host'] = host_of(s)
                 view.source(z, s, entry)
                 failed.append({'zone': z, 'source': s, 'error': entry['error'], **({'status': entry['status']} if 'status' in entry else {}), **{k: entry[k] for k in ('message', 'pages', 'stopped', 'offline', 'host') if k in entry}})
-                job.log(f"{z}: {s} échec ({entry['error']}{' ' + str(entry['status']) if 'status' in entry else ''}) : {errors[0]['text']}")
+                job.log(f"{z}: {s} échec ({entry['error']}{' ' + str(entry['status']) if 'status' in entry else ''})" + (' : hors réseau' if entry.get('offline') else f" : {entry['host']}" if entry.get('host') else '') + (f" : {entry['message']}" if entry.get('message') else ''))      # le code et le site, comme l'écran (ALPHA 7) ; le texte de l'exception, à la console seulement
+                job.detail(f"{z}: {s} : {errors[0]['text']}")
             elif entry['state'] == 'skipped':
                 good += 1  # rien à télécharger (export absent) : dit une fois à la fin, la zone reste faite
             else:

@@ -323,8 +323,21 @@ class Job:
     def log(self, line):
         self.seen = time.time()
         lg = self.data['log']
-        lg.append(self.clean(str(line))[:500])  # un verbe ne peut pas y laisser un identifiant, même par mégarde
+        text = self.clean(str(line))[:500]  # un verbe ne peut pas y laisser un identifiant, même par mégarde
+        m = RAW_ERROR.search(text)
+        if m:      # ALPHA 7 (l'ergonome, 23 déc. 2026) : le journal du travail est SERVI (GET regen/job) : le texte d'une exception n'y entre pas, il va à la console du lanceur
+            self.detail(text)
+            text = (text[:m.start()].rstrip(' :(<[-') + ' : ' if text[:m.start()].strip(' :(<[-') else '') + RAW_CODE
+        lg.append(text)
         del lg[:-LOG_MAX]
+
+    def detail(self, line):
+        """Le détail d'un échec (le texte de l'exception, nettoyé) : la CONSOLE du lanceur seulement, jamais la réponse du travail (ALPHA 7)."""
+        try:
+            import console_log
+            console_log.emit(f"{self.data['set']}/{self.data['verb']} : {self.clean(str(line))[:500]}")
+        except Exception:  # noqa: BLE001 — la console ne fait jamais échouer un travail
+            pass
 
     def cancelled(self):
         """L'arrêt est demandé ET le travail n'écrit pas : dans un bouclier (shield) l'arrêt n'est pas lu, les écritures vont à leur terme."""
