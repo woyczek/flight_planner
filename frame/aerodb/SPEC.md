@@ -5506,3 +5506,32 @@ The recovered source caption retains its original position, sha256 and page
 and must pass the existing graduated-frame fit. It supplies no hemisphere
 or calibration by itself. Reader epoch 54 is understood for review; it is
 not an operational validation of circuit hands.
+
+
+#### Shared subsection-inline IndSub route tables
+
+The existing indsub_package family additionally accepts the closed
+subsection-inline declaration. Its generic helper reads supplied HTML
+member texts; it contains no State name, host, filename or country dispatch.
+Cover/register, GEN, datum, context and points are required roles; routes,
+routes2 and routes3 carry at most 64 members each, 192 total. Every original
+is bounded to 8,000,000 characters and the set to 64,000,000. Rows are bounded
+to 100,000 and retained/converted JSON to 16,000,000 compact characters.
+
+The route heading must agree with the selected subsection table class.
+Printed NM, separate physical minimum-FL columns, explicit arrows, vertical
+limits, RNAV/RNP specifications and raw context remain separate facts. A
+blank or unsupported direction is unknown; a damaged point, distance or gap
+is counted and prevents bridging. Published coordinates must agree with
+the printed segment distance under the common rule. HTML facts retain
+their actual member sha256 and row evidence, without invented PDF pages.
+GEN datum fallback requires its explicit declaration and cannot override
+contradictory printed evidence. Original byte provenance is required by
+normal conversion. Existing IndSub and banded-inline behaviours are
+unchanged. A new State using this grammar requires its own declarative
+profile and invented cases; it does not receive a copied parser.
+
+A candidate profile in documentation is not an active intake declaration.
+Its finite per-route member inventory must be rebuilt and checked against
+the chosen edition before refresh integration; it never proves current
+national coverage or permits reuse of a different edition's facts.

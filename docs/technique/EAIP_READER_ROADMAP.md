@@ -1714,3 +1714,23 @@ mask (15.085 degrees); the fabricated 25-degree counterexample remains separate.
 The active defa-new clone was restored; this delivery belongs to the Codex branch
 only and is not installed there. No inferred ULM category or borrowed cote was
 added where the source association remains unread.
+
+
+## Joint VACH compilation and LFRD calibration closeout
+
+[Measured replay and per-AD panel](VACH_COMPILATION_REPLAY.md): the retained
+VAC and VACH sources now compile together, with actual source SHA/page evidence
+through AeroDB and the Map. 41 originals / 26 aerodromes validate; 32 additional
+point codes on eight aerodromes. LFML rebuilt only in Codex: 19 points; both
+originals pass production native calage/track validation. LFRD page 1 now
+calibrates by explicit source-font degree recovery; page 2 remains calibrated.
+The twelve mandatory reference AD plus LFBI/LFMV preserve their prior calages,
+hands and drawn counts. These preservation tests do not establish completeness.
+LFSB stays technical debt. Numeric local heliport identifiers remain outside
+the four-letter VFR compilation/API contract and need a separate identifier lot.
+
+AWY resumes through the shared IndSub candidate for Poland: 137 tables, 605
+segments, 774 points, three unread events retained. This consolidates the earlier
+Codex candidate into this delivery branch, not a second national gain. No active
+profile is switched. Next: admission of that declaration, further compatible
+AWY countries by declaration, then shared SID/STAR/APP coding layouts.

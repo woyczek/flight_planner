@@ -89,3 +89,5 @@ VAC: document entry-sign details, category uncertainty and source-symbol interru
 VACH: document combined source provenance, same-cycle reconstruction and partial interpretation scope in the four-language manuals.
 
 VAC: document explicit source-font degree recovery and the automatic calibration review state.
+
+AWY: document the shared subsection-inline declaration, original-member provenance and Polish candidate scope before active intake.

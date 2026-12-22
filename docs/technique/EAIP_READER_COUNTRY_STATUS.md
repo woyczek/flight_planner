@@ -1646,3 +1646,16 @@ unknown limits remain explicit. Procedure links are not procedure reads. Raster
 coding capture, extra VPA/TCH and initial VA/DF handling are the next procedure
 qualification debts. Case allocation/audit/distribution/intake/byte-binding remain
 owner gates; no generated source-progress table or active country profile changes.
+
+
+### VAC/VACH compilation and Polish AWY handoff
+
+France VAC/VACH remains stage 2/4, author-ready/integration pending: joint
+retained-source compilation, 26-aerodrome original replay and LFML Codex rebuild
+are proved. Reference hand/track preservation is not completeness; LFSB remains
+debt. The VFR API still requires a four-letter aerodrome identifier.
+
+Poland AWY/points: 1-I (author reading, intake pending), shared IndSub family.
+137 route tables, 605 directional/vertical segments, 774 points; three source
+anomalies counted, ENR 3.3 FRA connecting routes not covered by this candidate.
+SID/STAR/APP and all other country-family stages remain unchanged.
