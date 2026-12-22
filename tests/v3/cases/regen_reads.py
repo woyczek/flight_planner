@@ -6112,6 +6112,7 @@ def k2443(c):
         bad = re.search(r'[A-Za-z]:[\\/]|/Users/|\\Users\\|Users|bob|alice', body) or td in body or td.replace('\\', '\\\\') in body
         c.eq((bool(bad), res['n'], res['flag'], res['plain'], res['ok'], isinstance(res['rows'][1], tuple)), (False, 3, True, 'no slash here', False, True), 'the result of the job is clean in every field (nested, tuple, deep) and keeps what is not a path', what='exit')
     c.eq(J.scrub({'a': ['C:\\Users\\bob\\f']}, ''), {'a': ['~\\f']}, 'the function alone: a user folder becomes « ~ »', what='scrub')
+    c.eq(J.scrub({'C:\\Users\\bob\\x.json': 1, 'plain': 2}, ''), {'~\\x.json': 1, 'plain': 2}, 'the KEYS of a dict are cleaned too (a dict indexed by a file name or a path)', what='keys')
     c.eq(J.scrub(['C:\\Users\\Jean Dupont\\AppData\\x', '/Users/Jean Dupont/sog/x', '/home/ann marie/q', 'C:\\Users\\bob failed', 'C:\\Users\\bob\\f and C:\\Users\\al\\g'], ''), ['~\\AppData\\x', '~/sog/x', '~/q', '~ failed', '~\\f and ~\\g'], 'an account whose name holds a SPACE goes whole, never a fragment (« ~ Dupont »); a name followed by no separator goes up to its first space', what='space')
 
 

@@ -431,7 +431,7 @@ def _scrub(value, data, depth, clean):
     if isinstance(value, (dict, list, tuple)) and depth >= SCRUB_DEPTH:
         return None
     if isinstance(value, dict):
-        return {k: _scrub(v, data, depth + 1, clean) for k, v in value.items()}
+        return {_scrub(k, data, depth + 1, clean) if isinstance(k, str) else k: _scrub(v, data, depth + 1, clean) for k, v in value.items()}      # the KEYS too: a dict indexed by a path or a file name keeps no path
     if isinstance(value, list):
         return [_scrub(v, data, depth + 1, clean) for v in value]
     if isinstance(value, tuple):
