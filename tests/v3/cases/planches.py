@@ -1117,25 +1117,21 @@ def l1416(c):
     c.ok(rows['Plan non reçu'].endswith(word[0]) and word[1] not in rows['Plan non reçu'], str(rows), 'a card that was not received: the verdict only')
 
 
-@case('L1418', 'Cartes: the cause « pas de calage automatique » says what the Map says (TX.flNoAutoWhy of modules/maps/texts.js), in the four languages — one truth for the two screens',
+@case('L1418', 'Cartes: the cause « pas de calage automatique » is ONE sentence of ONE table (frame/lib/kept_charts.js), in the four languages — the page reads it there and the Map reads it there too, neither keeps a text of its own',
       'L', tags=('data', 'planches'), static=True,
-      rule='the ergonomist’s words of 16 Dec 2026 (key K1787 of Features): both screens say the same thing and leave in the same train')
+      rule='the ergonomist, 22 Dec 2026 (one table): both screens say the same thing because they read the same table; the twin TX.flNoAutoWhy of the Map is gone (Features)')
 def l1418(c):
-    maps = (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8')
-    found = re.search(r"flNoAutoWhy:\s*\[(.*?)\]", maps, re.S)
-    if not found:
-        # never a skip: a skip would hide the gap between the two screens, a red says it (the commit of Features is mounted in the same train)
-        c.ok(False, 'TX.flNoAutoWhy is missing from modules/maps/texts.js', 'the Map says « pas de calage automatique pour ce genre de carte » (same truth on both screens)')
-    theirs = re.findall(r"'((?:[^'\\]|\\.)*)'", found.group(1))
-    c.eq(len(theirs), 4, 'the Map says it in four languages')
-    # the causes of the page live in frame/lib/kept_charts.js (UNCAL.long, ONE table for the Map and the page); the page takes them from there, nowhere else
     shared = (c.root / 'frame' / 'lib' / 'kept_charts.js').read_text(encoding='utf-8')
     block = re.search(r"'no-auto': \[(.*?)\]", shared[shared.index('const UNCAL_LONG'):], re.S)
     c.ok(bool(block), 'no `no-auto` in UNCAL_LONG of frame/lib/kept_charts.js', 'the long cause « pas de calage automatique » is in the shared table')
-    c.ok('causes: UNCAL.long' in (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8'), 'planches_texts.js does not take its causes from UNCAL.long', 'the page says the causes of the shared table')
     ours = re.findall(r"'((?:[^'\\]|\\.)*)'", block.group(1))
-    for lang, a, b in zip(('fr', 'en', 'de', 'es'), theirs, ours):
-        c.ok(a in b, f'{lang}: {b!r} / {a!r}', f'{lang}: the cause of the page says what the Map says')
+    c.eq(len(ours), 4, 'the shared table says it in four languages')
+    c.ok(all(s.startswith(('pas de calage automatique', 'no automatic georeferencing', 'keine automatische Georeferenzierung', 'sin georreferenciación automática')) for s in ours),
+         str(ours), 'and each language says « no automatic georeferencing »')
+    c.ok('causes: UNCAL.long' in (c.root / 'modules' / 'data' / 'planches_texts.js').read_text(encoding='utf-8'), 'planches_texts.js does not take its causes from UNCAL.long', 'the page says the causes of the shared table')
+    maps = (c.root / 'modules' / 'maps' / 'flight_charts.js').read_text(encoding='utf-8')
+    c.ok("uncalCause('no-auto')" in maps, "modules/maps/flight_charts.js does not read uncalCause('no-auto')", 'the Map reads the same sentence in the same table')
+    c.ok('flNoAutoWhy' not in (c.root / 'modules' / 'maps' / 'texts.js').read_text(encoding='utf-8'), 'the Map keeps a twin text TX.flNoAutoWhy', 'and keeps no text of its own for it')
 
 
 @case('L1419', 'Cartes: a chart that is not calibrated and says why — no cause: grey, « cette page n’a pas été lue sur ce poste » / « pas lue »; « contradicted »: red, « les graduations de la grille se contredisent » / « graduations contradictoires »; in four languages',
