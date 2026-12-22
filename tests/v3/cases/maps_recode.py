@@ -22844,3 +22844,54 @@ def k2376(c):
     c.eq(got, ['IAC non superposable : son calage automatique a échoué. Caler à la main — Au niveau Courant (Réglages)', 0, 'true'],
          'at Discovery: greyed, the reason after it, no link', what='Discovery')
     c.check_errors()
+
+
+# The user, 22 Dec 2026: the hospital heliport of Caen drawn (its H, its four marks) but with no name and no click. AeroDB: a base may hold a heliport under its FORMER
+# code (LFH12, LFH123: five or six signs), which the Map's code form refuses; the SIA list (aerodb.hospitalHeliports()) gives its new code, the one of its VACH. An
+# invented hospital heliport held under its former code LFH12, its new code LF901 in an invented SIA list, its VACH filed under LF901.
+_K2377_HELI = [{'icao': 'LFH12', 'type': 'HP', 'public': True, 'name': 'HOPITAL INVENTE', 'lat': 47.05, 'lon': -1.30, 'elev': 30}]
+_K2377_LIST = {'schema': 'helistations-sia', 'version': 1, 'country': 'fr', 'edition': '2025-06-12',
+               'helistations': [{'id': 'LF901', 'alias': 'LFH12', 'name': 'VILLEB HOPITAL INVENTE'}]}
+
+
+@case('K2377', 'A hospital heliport the base holds under its FORMER code (LFH12) is named and takeable on the Map: the SIA list gives its new code (LF901); a mouse '
+      'click on its symbol opens ITS sheet, with its heliport chart (VACH, filed under the new code)', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False,
+      rule="The user, 22 Dec 2026: « impossible de cliquer … sur l'heliport hospitalier de Caen, pour en avoir la vach »; AeroDB, 22 Dec: the former code LFHnn(n) is "
+           "the alias of the SIA list, « AD-3.LF901.pdf, jamais AD-3.LFH12.pdf »")
+def k2377(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache'],
+                                                                          ['helistations/fr.json', _K2377_LIST, 'reference']],
+           flight=False, airfields=True, aero_extra={'aerodromes': _K2377_HELI, 'cells': _COV_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.icao === 'LFH12')", timeout=15000, what='the heliport is drawn (its H)')
+    c.until("() => (window.__mp.S.adHits || []).some(h => MapsRender.adCode(h.a) === 'LF901')", timeout=8000,
+            what='its code is the new one of the SIA list (red before: no code, so no name and no click)')
+    c.js("""([urls, pages]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+      A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: null, outdated: false } : u };
+      A.chartPages = async icao => pages[icao] || { state: 'paired' };
+      A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LF901: 'read' } });
+      A.procedures = async () => []; A.chartOnly = async () => [];
+      A.chartOriginal = async () => ({ ok: false, error: 'busy' });
+      S.adCharts = null; return true }""",
+         [{'LF901|VACH': 'https://charts.example.test/eAIP_01_JAN_2027/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF901.pdf'},
+          {'LF901': {'state': 'ok', 'built': '2026-12-14T10:00:00Z', 'procedures': {}, 'pages': [
+              {'sha256': 'f' * 64, 'page': 1, 'aerodrome': 'LF901', 'genres': ['VACH'], 'title': 'AD-3.LF901', 'titleFrom': 'file', 'state': 'current',
+               'georef': None, 'bytes': 4096, 'cycle': None, 'outdated': False}]}}])
+    c.wait(400)   # the redraw with the new code: its name beside its symbol
+    c.until("() => (window.__mp.S.adHits || []).some(h => (h.a.label || '').startsWith('LF901 '))", timeout=5000,
+            what='its name beside its symbol, under the new code (red before: no name)')
+    h = c.js(_K184X_HIT, 'LFH12')
+    box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+    c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
+    c.until("() => window.__mp.S.vfrPin === 'LF901'", timeout=5000, what='the click pins the heliport under its new code (red before: nothing)')
+    c.until("() => !!window.__mp.S.dbodyEl?.querySelector('[data-ad-charts] li[data-chart-kind]')", timeout=10000, what='its « Cartes » section with a row')
+    r = c.js(r"""() => { const B = window.__mp.S.dbodyEl, T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+      return { head: T(window.__mp.S.dheadEl), rows: [...B.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.dataset.chartKind,
+        li.querySelector('a').getAttribute('href').split('/').pop()]) } }""")
+    c.ok('LF901 · Hopital Invente' in (r['head'] or ''), r['head'], 'its sheet, under its new code', what='sheet')
+    c.eq(r['rows'], [['VACH', 'AD-3.LF901.pdf']], 'its VACH, the one filed under the new code', what='VACH')
+    c.shot(f'K2377_heliport_alias_{c.width}.png')
+    c.check_errors()
