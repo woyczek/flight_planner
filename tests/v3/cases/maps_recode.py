@@ -17282,12 +17282,13 @@ _D431_LAY = r"""([t]) => { const li = [...document.querySelectorAll('[data-ad-ch
 _D431_OFF = "async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }"
 
 
-def _d431_card(c, o):
-    """The invented answers, then LFXA pinned and its fold « Approches » opened."""
+def _d431_card(c, o, icao='LFXA'):
+    """The invented answers, then the invented aerodrome pinned (LFXA, or LFXC for a new case: never LFXA, a real code — the ergonomist, 22 Dec 2026) and its
+    fold « Approches » opened."""
     c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
-    c.js(_D431_SET, [{'geo': _D431_GEO, **o}])
-    c.js(_D388_PIN)
-    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what='the card of LFXA and its approaches')
+    c.js(_D431_SET.replace('LFXA', icao), [{'geo': _D431_GEO, **o}])
+    c.js(_D388_PIN if icao == 'LFXA' else _D388_PIN.replace("'LFXA', name: 'GRAND TERRAIN INVENTÉ'", f"'{icao}', name: 'TERRAIN INVENTÉ C'"))
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('[data-ad-charts] details[data-sub=app]')", timeout=15000, what=f'the card of {icao} and its approaches')
     # opened by the pilot's gesture (a touch on its title: the opening is kept when the card is drawn again)
     c.js("() => { const d = document.querySelector('[data-ad-charts] details[data-sub=app]'); if (!d.open) d.querySelector('summary').click(); return true }")
     c.until("() => !!document.querySelector('[data-ad-charts] details[data-sub=app]')?.open", timeout=5000, what='the fold « Approches » open')
@@ -17789,13 +17790,13 @@ _K178X_WHY = r"""() => [...document.querySelectorAll("[data-ad-charts] details[d
     e ? e.classList.contains('mp-fl-short') : null] })"""
 
 
-def _k178x_open(c, level=None):
+def _k178x_open(c, level=None, icao='LFXA'):
     import base64
     pdf = _d384_pdf()
     f = _legs_flight(start=now() - datetime.timedelta(minutes=40))
     c.open('maps?view=-1.6,45.9,0.2,46.9', docs=fdocs(f) + ([['device/level.json', {'level': level}, 'cache']] if level else []), flight=False, airfields=True, wait=False,
-           aero_extra={'aerodromes': [{'icao': 'LFXA', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2800, 'public': True}],
-                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+           aero_extra={'aerodromes': [{'icao': icao, 'name': 'GRAND TERRAIN INVENTÉ' if icao == 'LFXA' else 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120,
+                                       'hardLen': 2800, 'public': True}], 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.until("() => !!window.__mp.S.map", timeout=20000, what='the map')
@@ -22904,10 +22905,10 @@ _K2420_GEO = r"""() => { const box = document.querySelector('[data-ad-charts] de
       designs=('standard',), night=False, screens=False,
       rule="The relay, 22 Dec 2026 (Frame's class f-tap, 7fc7eb5298): class=\"f-tap\" on the link [data-calibrate] of the Map, only when the gesture is lit; the ergonomist: at "
            "Cartes the zone of 44 px overflowed (a touch on the top of the next line opened the calage of the line above) — the same control here, red first if it overflows. "
-           "Invented approaches of LFXA")
+           "Invented approaches of the invented LFXC (never LFXA, a real code)")
 def k2420(c):
-    o = _k178x_open(c)
-    _d431_card(c, {**o, 'only': ['ILS RWY 27', 'RNP RWY 27', 'VOR RWY 09']})
+    o = _k178x_open(c, icao='LFXC')
+    _d431_card(c, {**o, 'only': ['ILS RWY 27', 'RNP RWY 27', 'VOR RWY 09']}, icao='LFXC')
     c.until("() => !!document.querySelector(\"[data-ad-charts] details[data-sub=app] a[data-calibrate]\")", timeout=8000, what='the lit link « Caler à la main »')
     rows = c.js(_K2420_GEO)
     i = next(k for k, r in enumerate(rows) if r['cal'])
