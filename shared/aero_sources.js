@@ -1587,7 +1587,8 @@
   // un segment que le HTML seul donne porte `verify: true` (« en cours – à vérifier »). Une source ne se fusionne jamais avec elle-même (les
   // tranches d'une même voie par niveau restent toutes).
   const AIRWAY_ATTRS = ['lower', 'upper', 'dir'];
-  const sourceKind = src => src === 'html' ? 'html' : src === 'openaip' || src === 'xplane' ? 'secondary' : 'xml';
+  const sourceKind = src => src === 'html' || src === 'sia_eaip_html' ? 'html' : src === 'openaip' || src === 'xplane' ? 'secondary' :
+    'xml';
   const KIND_RANK = {
     xml: 0,
     html: 1,

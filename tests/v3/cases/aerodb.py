@@ -37331,3 +37331,32 @@ def k2486(c):
     c.eq((r['puts'], r['updates']), ([['cache/data/coverage.json', ['fr', 'be']]], [['be']]), 'the usual aerodrome of Belgium (be not published here): the file gets the built countries PLUS be (nothing lost), ONE update asked, for be alone', what='add')
     c.eq((r['down']['ids'], r['down']['stored'], r['busy']['ids']), (['fr', 'gb', 'be'], False, ['fr', 'gb', 'be']), 'a launcher that does not answer or is busy (409): the published countries, as before', what='down')
     c.eq((r['file'], r['none']['ids'], r['nolauncher']), ({'ids': ['gb'], 'stored': True}, ['fr', 'gb', 'be'], {'ids': ['fr', 'gb', 'be'], 'stored': False}), 'a file that exists is read as before; a launcher that holds nothing, or no launcher: the published countries as before', what='as before')
+
+
+@case('K2403', "The kind of a source for the airways knows the REAL id of the HTML profile of the eAIP of France (`sia_eaip_html`, the profile of Codex): it is read as `html` (primary, read after the XML, its own segments flagged « à vérifier »), never as `xml` (the ergonomist, 22 Dec 2026; the merge of the airways is K2411)",
+      'K', static=True,
+      rule="the ergonomist, 22 Dec 2026: the HTML routes of France come with the id `sia_eaip_html` of the profile; a merge that took it for an XML source would keep both copies of the segments as « confirmed » and flag nothing")
+def k2403(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""
+const fs = require('fs'), vm = require('vm');
+const window = {}; window.window = window;
+const ctx = vm.createContext({ window, document: { currentScript: null, createElement: () => ({}), head: { append() {} } }, console, location: { href: 'http://x/' }, TextDecoder, URL, navigator: {}, localStorage: {} });
+vm.runInContext(fs.readFileSync('shared/aero_sources.js', 'utf8'), ctx);
+const A = window.AeroSources, P = id => ({ id, lat: 0, lon: 0 });
+const seg = (route, a, b) => ({ route, a: P(a), b: P(b), lower: 0, upper: 19500, nm: 10 });
+const part = (...s) => ({ airspaces: [], aero: { aerodromes: [], navaids: [], points: [], vrp: [], obstacles: [], airways: s } });
+const base = { airspaces: [] };
+A.merge(base, part(seg('UL5', 'A', 'B')), { src: 'sia' });
+A.merge(base, part(seg('UL5', 'A', 'B'), seg('UL5', 'B', 'C')), { src: 'sia_eaip_html' });
+console.log(JSON.stringify({ kinds: ['sia', 'sia_eaip_html', 'html', 'openaip', 'xplane'].map(A.sourceKind), rows: base.aero.airways.map(w => w.a.id + w.b.id + ':' + w.src + ':' + (w.verify ? 'verify' : 'ok')) }));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.eq(out, {'kinds': ['xml', 'html', 'html', 'secondary', 'secondary'], 'rows': ['AB:sia:ok', 'BC:sia_eaip_html:verify']},
+         'the id of the profile is the HTML kind: the segment that only it gives is flagged, the one that the XML also gives is not, and the XML keeps it', what='kinds')
