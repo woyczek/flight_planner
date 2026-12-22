@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_metadata,reader_stamp,reader_cache_key
 
-VERSION = '0.3.9'
+VERSION = '0.3.10'
 AD_CODE_PATTERN = r'(?:[A-Z0-9]{4}|LF\d{3})'
 # les défauts ne nomment aucun poste (14 déc. 2026, avant les bêta-testeurs) : les cartes d'après sourceDirectory de config.json (jamais livré), sinon Documents/VAC ;
 # les sorties sous data/sia/ de la suite qui porte ce fichier
@@ -134,26 +134,25 @@ def make_direction_arrows(feature,spec,page,cal,code,kind,page_no):
     feature['directionArrows']=markers
 
 COORD = re.compile(r'(\d{2})[°\s]+(\d{2})[\s\'’′?]+(\d{2}(?:[.,]\d+)?)[\s\'’′\"”″?]*N\s*[-–]?\s*(\d{3})[°\s]+(\d{2})[\s\'’′?]+(\d{2}(?:[.,]\d+)?)[\s\'’′\"”″?]*([EW])')
-def extract_points(pages, icao, kind):
+def extract_points(pages, icao, kind, *, sha256=None):
+    if sha256 is not None and (not isinstance(sha256,str) or not re.fullmatch('[a-f0-9]{64}',sha256)):raise ValueError('VAC report point source hash')
+    if not isinstance(pages,list) or len(pages)>2000 or any(not isinstance(t,str) or len(t)>200000 for t in pages) or sum(map(len,pages))>4000000:raise ValueError('VAC report point input bound')
     points={}
     for n,text in enumerate(pages,1):
         if not re.search(r'points?\s+de\s+(?:compte|report)|reporting\s+points?|specific\s+points',text,re.I): continue
         for m in COORD.finditer(text):
             values=[float(s.replace(',','.')) for s in m.groups()[:6]]
             a,b,c,d,e,f=values
-            if b>=60 or c>=60 or e>=60 or f>=60: continue
+            if a>90 or d>180 or b>=60 or c>=60 or e>=60 or f>=60 or a==90 and (b or c) or d==180 and (e or f): continue
             lon=(d+e/60+f/3600)*(-1 if m[7]=='W' else 1); lat=a+b/60+c/3600
             before=text[text.rfind('\n',0,m.start())+1:m.start()].strip()
             end=text.find('\n',m.end()); after=text[m.end():end if end>=0 else len(text)].strip()
-            prefix=re.match(r'^([A-Z][A-Z0-9]{0,3})(?:\s|$)',before)
-            suffix=re.search(r'([A-Z]+\d?)$',after)
-            code=prefix[1] if prefix else suffix[1] if suffix else None
-            # BMC radial values can be adjacent to the actual code, e.g. NMNW.
-            if code and code.startswith('NM') and len(code)>2: code=code[2:]
-            if not code or code in ('BMC','NM'): continue
+            from vac_named_references import row_code
+            code=row_code(before,after)
+            if not code: continue
             points[code]={'id':f'{icao}:{kind}:{code}','code':code,'coordinates':[lon,lat],
                 'role':'reporting_point','origin':'published','status':'transcribed_from_local_source',
-                'pdfPage':n,'sourceText':text[text.rfind('\n',0,m.start())+1:end if end>=0 else len(text)],'chartKind':kind}
+                'page':n,**({'sha256':sha256} if sha256 else {}),'pdfPage':n,'sourceText':text[text.rfind('\n',0,m.start())+1:end if end>=0 else len(text)],'chartKind':kind}
     return list(points.values())
 
 def inventory(root):

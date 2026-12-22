@@ -12,8 +12,21 @@ MAX_TOTAL=4000000
 MAX_POINTS=4096
 MAX_REFERENCES=64
 MAX_OUTPUT=2000000
-DMS=re.compile(r'(?<![0-9])([0-9]{2})° *([0-9]{2})[\x27’′] *([0-9]{2}(?:[.,][0-9]{1,3})?)["”″] *([NS]) *[-–] *([0-9]{3})° *([0-9]{2})[\x27’′] *([0-9]{2}(?:[.,][0-9]{1,3})?)["”″] *([EW])')
+DMS=re.compile(r'(?<![0-9])([0-9]{2})° *([0-9]{2})[\x27’′] *([0-9]{2}(?:[.,][0-9]{1,3})?)["”″\x27’′]{1,2} *([NS]) *[-–] *([0-9]{3})° *([0-9]{2})[\x27’′] *([0-9]{2}(?:[.,][0-9]{1,3})?)["”″\x27’′]{1,2} *([EW])')
 CODE=re.compile(r'[A-Z][A-Z0-9]{0,5}')
+
+
+def row_code(before,after):
+    """Published column glue and amendment arrows are not part of a designator."""
+    if not isinstance(before,str) or not isinstance(after,str) or len(before)+len(after)>1000:return None
+    tail=re.sub(r'[ \t]*[←→↑↓↔]{1,4}[ \t]*$','',after).strip()
+    prefix=re.match(r'^([A-Z][A-Z0-9]{0,5})(?: +|$)',before.strip())
+    # Closed DME bearing/distance, beacon, printed altitude constraints, code.
+    glued=re.fullmatch(r'[0-9]{3}°/[0-9]{1,3}(?:[.,][0-9]{1,2})? NM [A-Z]{2,3}[0-9]{1,5}(?: MIN / [0-9]{1,5} MAX| MAX| MIN)?([A-Z][A-Z0-9]{0,5})',tail)
+    suffix=glued or re.search(r'(?<![A-Z0-9])([A-Z][A-Z0-9]{0,5})$',tail)
+    if not suffix:suffix=re.search(r'\bNM([A-Z][A-Z0-9]{0,3})$',tail)
+    ids={(m[1][2:] if m[1].startswith('NM') and len(m[1])>2 else m[1]) for m in (prefix,suffix) if m and m[1] not in ('NM','BMC','MIN','MAX')}
+    return next(iter(ids)) if len(ids)==1 else None
 
 
 def read(texts,*,sha256,kind):
@@ -26,12 +39,10 @@ def read(texts,*,sha256,kind):
         for m in DMS.finditer(text):
             if len(result['points'])+len(result['unread'])>=MAX_POINTS:raise ValueError('reference point count bound')
             left=text.rfind('\n',0,m.start())+1;right=text.find('\n',m.end());right=right if right>=0 else len(text)
-            before=text[left:m.start()].strip();after=text[m.end():right].strip();prefix=re.match(r'^([A-Z][A-Z0-9]{0,5})(?: +|$)',before);suffix=re.search(r'([A-Z]+[0-9]{0,2})$',after)
-            ids={v[1] for v in (prefix,suffix) if v}
+            before=text[left:m.start()].strip();after=text[m.end():right].strip();code=row_code(before,after)
             numbers=[float(m[i].replace(',','.')) for i in (1,2,3,5,6,7)];a,b,c,d,e,f=numbers
-            if len(ids)!=1 or right-left>1000 or not 0<=a<=90 or not 0<=d<=180 or max(b,c,e,f)>=60 or a==90 and (b or c) or d==180 and (e or f):
+            if code is None or right-left>1000 or not 0<=a<=90 or not 0<=d<=180 or max(b,c,e,f)>=60 or a==90 and (b or c) or d==180 and (e or f):
                 result['unread'].append({'page':page,'textSpan':[m.start(),m.end()],'reason':'unread-point-identity-or-position'});continue
-            code=next(iter(ids))
             if not CODE.fullmatch(code):result['unread'].append({'page':page,'textSpan':[m.start(),m.end()],'reason':'unread-point-code'});continue
             position=[(d+e/60+f/3600)*(-1 if m[8]=='W' else 1),(a+b/60+c/3600)*(-1 if m[4]=='S' else 1)]
             result['points'].append({'id':code,'position':position,'datum':None,'source':{'sha256':sha256,'page':page,'textSpan':[m.start(),m.end()],'rowText':text[left:right]}})

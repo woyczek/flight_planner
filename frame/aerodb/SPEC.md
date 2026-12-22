@@ -5185,3 +5185,19 @@ hash references. No PDF page is invented for HTML. Missing origins refuse
 conversion; decoded text is never re-encoded and presented as original-byte
 identity. Other package variants retain their existing conversion envelope.
 This is source evidence, not a new reader-owned base or installation path.
+
+
+#### Reporting-point identifiers at printed column boundaries
+
+VAC/VACH reporting-point readers share one bounded identifier interpretation.
+Only terminal source arrow marks are removed; they do not supply a flight
+direction. A joined bearing/distance/beacon/altitude column may supply its
+terminal identifier only when the complete printed column grammar matches.
+Conflicting prefix and suffix identifiers remain unread. Units and altitude
+qualifiers never become identifiers. DMS double-prime spellings are accepted
+within the existing coordinate bounds. Point facts retain the actual original
+sha256 and physical one-based page when supplied. Text intake is bounded to
+2,000 pages, 200,000 characters per page and 4,000,000 total; one failed automatic
+point page is accounted without discarding the other page products.
+Automatic epoch 50 and reviewed version 0.3.10 are readable for review, not
+operationally validated. Existing hand/calibration interpretation is unchanged.

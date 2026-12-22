@@ -493,7 +493,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=49
+CIRCUIT_READING=50
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000
@@ -1373,7 +1373,15 @@ def extract_automatic(entry):
             source['supplements']=extras
         texts=['']*chart['circuitAssessment']['expectedPages']
         for source_page in chart['pages']:texts[source_page['pdfPage']-1]=source_page['text']
-        a['points'].extend(extract_points(texts,code,kind))
+        reporting={}
+        for number,text in enumerate(texts,1):
+            try:read_points=extract_points([text],code,kind,sha256=source['sha256'])
+            except ValueError:
+                audit['vac']['pageFailures'].append({'sha256':source['sha256'],'page':number,'chartKind':kind,'reason':'report-points-unread'})
+                continue
+            for observed in read_points:
+                observed['page']=observed['pdfPage']=number;reporting[observed['code']]=observed
+        a['points'].extend(reporting.values())
         if chart['terrainElevationFt']is not None:a['vac']['terrainElevationFt']=chart['terrainElevationFt']
         if chart['fatoElevationFt']is not None:a['vac']['fatoElevationFt']=chart['fatoElevationFt']
         if chart['arp']:a['vac'].setdefault('referencePoints',{})[kind]=chart['arp']
