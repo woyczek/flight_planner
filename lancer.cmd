@@ -1,6 +1,6 @@
 @echo off
 rem Lanceur de la suite DEFA (Windows) : double-cliquer.
-rem Trouve Python (l'installe au besoin), recupere les donnees (data/), demarre le serveur local et ouvre la page
+rem Trouve Python (propose de l'installer au besoin : une question d'abord), recupere les donnees (data/), demarre le serveur local et ouvre la page
 rem des parametres. Tout le reste est dans tools\launch.py.
 rem Moteur de route : Python par defaut. Pour le coeur Rust, plus rapide, le compiler une fois :
 rem tools\route_core\compiler_coeur.cmd, Rust installe sur le poste. Pour choisir ou revoir le moteur :
@@ -18,6 +18,7 @@ py -3 --version >nul 2>&1 && set "PY=py -3"
 if not defined PY python --version >nul 2>&1 && set "PY=python"
 if not defined PY python3 --version >nul 2>&1 && set "PY=python3"
 if not defined PY call :installpython
+if not defined PY if defined DECLINED goto :declined
 if not defined PY goto :nopython
 
 rem Lecture des PDF (bibliotheques Python facultatives) : UNE proposition, dans CETTE fenetre, avec un terminal seulement ; la reponse "o" est la votre
@@ -30,7 +31,20 @@ if errorlevel 1 pause
 exit /b
 
 :installpython
-echo Python est introuvable : installation...
+rem Python manque : rien n'est telecharge sans que VOUS le demandiez (regle du 16 novembre) ; la question dit ce qui s'installe et d'ou, dans les quatre langues.
+rem Seules les lettres o (fr), y (en), j (de), s (es) acceptent ; n, une autre touche ou 120 s sans reponse refusent : rien n'est installe, le script s'arrete.
+echo.
+echo Python n'est pas installe sur ce poste. La suite en a besoin.
+echo L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ?
+echo Python is not installed on this computer. The suite needs it.
+echo Install it now with winget, the Windows tool (source: Microsoft)?
+echo Python ist auf diesem Rechner nicht installiert. Die Suite braucht es.
+echo Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?
+echo Python no esta instalado en este equipo. La suite lo necesita.
+echo Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?
+choice /c OYJSN /n /t 120 /d N /m "[o/N - y/N - j/N - s/N] "
+if errorlevel 5 set "DECLINED=1"
+if errorlevel 5 exit /b
 where winget >nul 2>&1 || exit /b
 winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
 rem le PATH de cette fenetre n'est pas encore a jour : chemins d'installation habituels
@@ -38,6 +52,15 @@ for %%P in ("%LOCALAPPDATA%\Programs\Python\Launcher\py.exe" "%LOCALAPPDATA%\Pro
   if not defined PY if exist %%P set PY="%%~P"
 )
 exit /b
+
+:declined
+echo.
+echo Rien n'a ete installe. Installez Python 3 vous-meme (https://www.python.org/downloads/ : cocher "Add python.exe to PATH"), puis relancez lancer.cmd.
+echo Nothing was installed. Install Python 3 yourself (https://www.python.org/downloads/ : tick "Add python.exe to PATH"), then run lancer.cmd again.
+echo Es wurde nichts installiert. Installieren Sie Python 3 selbst (https://www.python.org/downloads/ : "Add python.exe to PATH" ankreuzen), dann starten Sie lancer.cmd erneut.
+echo No se instalo nada. Instale Python 3 usted mismo (https://www.python.org/downloads/ : marque "Add python.exe to PATH"), y vuelva a lanzar lancer.cmd.
+pause
+exit /b 1
 
 :nopython
 echo.

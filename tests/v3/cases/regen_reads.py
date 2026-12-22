@@ -6342,6 +6342,52 @@ def k2359(c):
     shutil.rmtree(td, ignore_errors=True)
 
 
+@case('K2360', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov: a script installs code taken from the network only if the person runs it AND answers yes): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing, naming what installs and from where, the same letters (o, y, j, s), the default is NO, a refusal says where to take Python by hand and stops without installing',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist, 22 Dec 2026 (Sécurisation observation h): « une question avant winget » : only when Python is missing; before any request, the question names what installs and from where; the letters of installer_bibliotheques (o, y, j, s), default no; on no, a sentence on where to take Python by hand, then the script stops, never a loop')
+def k2360(c):
+    import os
+    import subprocess
+    import tempfile
+    root = c.root
+    cmd = (root / 'lancer.cmd').read_text(encoding='utf-8')
+    sh = (root / 'lancer.sh').read_text(encoding='utf-8')
+    c.ok(all(ord(ch) < 128 for ch in cmd), [ch for ch in cmd if ord(ch) >= 128], 'lancer.cmd stays ASCII (cmd.exe reads it in the console code page)')
+    ip = cmd[cmd.index('\n:installpython'):cmd.index('\n:declined')]
+    q, after = ip.split('choice ', 1)
+    c.ok('winget' in q and 'Microsoft' in q and ip.index('winget install -e') > ip.index('choice '), ip[:300], 'the question names winget and its source (Microsoft) and comes BEFORE the install line', )
+    for word in ('Python is not installed', 'Python ist auf diesem Rechner nicht installiert', 'Python no esta instalado', "Python n'est pas installe"):
+        c.ok(word in q, word, f'the question is in four languages: {word}')
+    c.ok('/c OYJSN' in after and '/d N' in after and '/t 120' in after and 'errorlevel 5 set "DECLINED=1"' in after and after.index('errorlevel 5 exit /b') < after.index('winget install -e'),
+         after[:300], 'choice offers only O, Y, J, S and N, the default (and the delay, 120 s) is N, and N exits BEFORE winget')
+    c.ok('if not defined PY if defined DECLINED goto :declined' in cmd, '', 'a refusal goes to :declined, never to the installer page')
+    dec = cmd[cmd.index('\n:declined'):cmd.index('\n:nopython')]
+    c.ok('python.org/downloads' in dec and 'winget' not in dec and 'start ' not in dec and 'goto' not in dec and 'exit /b 1' in dec, dec, 'a refusal says where to take Python by hand and stops: nothing installed, nothing opened, no loop')
+    c.eq(cmd.count('winget install -e'), 1, 'one single install line in lancer.cmd', what='one winget')
+    # lancer.sh: the question precedes every installer, the letters are exact
+    ipy = sh[sh.index('install_python() {'):sh.index('\nfind_python ||')]
+    lines = [ln for ln in ipy.splitlines()]
+    first_ask = [i for i, ln in enumerate(lines) if ln.strip().startswith('ask_install')]
+    risky = [i for i, ln in enumerate(lines) if re.search(r'^\s*(brew install|sudo |if command -v (apt-get|dnf|pacman|zypper))|\bbrew install python', ln) and not ln.strip().startswith(('echo', '#'))]
+    c.ok(len(first_ask) == 2 and risky and all(any(a < r for a in first_ask) for r in risky) and 'Installer Python 3 maintenant' not in sh and '[O/n]' not in sh,
+         (first_ask, risky), 'lancer.sh asks before Homebrew AND before the system package manager (never the old « [O/n] » default yes)')
+    fn = sh[sh.index('ask_install() {'):sh.index('\ninstall_python() {')]
+    c.ok("read -r answer || answer=\"\"" in fn and fn.count('exit 1') == 1 and 'while' not in fn and 'until' not in fn, fn[-300:], 'end of input is a refusal, a refusal exits, no loop')
+    shexe = shutil.which('sh')
+    if shexe:
+        f = Path(tempfile.mkdtemp(prefix='k2360-')) / 'ai.sh'
+        f.write_text(fn + '\n( ask_install pkg ); echo rc=$?\n', encoding='utf-8', newline='\n')
+        play = lambda lang, ans: int(re.search(r'rc=(\d+)', subprocess.run([shexe, str(f)], input=ans.encode(), capture_output=True, env=dict(os.environ, LANG=lang, LC_ALL='', LC_MESSAGES='')).stdout.decode('utf-8', 'replace')).group(1))
+        for lang, yes in (('fr_FR.UTF-8', 'o'), ('en_US.UTF-8', 'y'), ('de_DE.UTF-8', 'j'), ('es_ES.UTF-8', 's')):
+            c.eq((play(lang, yes + '\n'), play(lang, yes.upper() + '\n')), (0, 0), f'{lang}: only « {yes} » accepts', what=f'accept {lang}')
+            c.eq([play(lang, a) for a in ('\n', '', 'n\n', 'oui\n', 'yes\n', 'x\n', 'oo\n')], [1] * 7, f'{lang}: Enter alone, end of input, n, a whole word, anything else: a refusal', what=f'refuse {lang}')
+        shutil.rmtree(f.parent, ignore_errors=True)
+    # the manuals say it
+    for p in ('docs/INSTALL.md', 'docs/MANUEL_ADMINISTRATEUR.md', 'docs/en/MANUEL_ADMINISTRATEUR.md', 'docs/de/MANUEL_ADMINISTRATEUR.md', 'docs/es/MANUEL_ADMINISTRATEUR.md'):
+        t = (root / p).read_text(encoding='utf-8')
+        c.ok('winget' in t and 'lancer.cmd' in t, p, f'{p} says the question before winget')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

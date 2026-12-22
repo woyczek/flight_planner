@@ -23,6 +23,30 @@ old_python() {
   return 1
 }
 
+# Rien n'est installé sans que VOUS le demandiez (règle du 16 novembre) : la question dit ce qui s'installe et d'où, dans la langue
+# du système (fr par défaut, en, de, es) ; seules les lettres o, y, j, s (en minuscule ou majuscule) acceptent ; Entrée seule, n, un autre mot ou la fin
+# de la saisie refusent : rien n'est installé, le script s'arrête (jamais de boucle).
+ask_install() { # $1 = qui installe : brew (Homebrew) ou pkg (le gestionnaire de paquets du système, avec le mot de passe administrateur)
+  if [ "$1" = brew ]; then how_en="Homebrew (brew install python@3.14)"; how_de="$how_en"; how_es="$how_en"; how_fr="$how_en"
+  else how_en="your system's package manager (administrator password asked)"; how_de="dem Paketmanager Ihres Systems (Administratorkennwort wird verlangt)"; how_es="el gestor de paquetes de su sistema (se pide la contrasena de administrador)"; how_fr="le gestionnaire de paquets de votre système (mot de passe administrateur demandé)"; fi
+  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-fr}}}" in
+    en*) printf "Python is not installed on this computer, or is too old. The suite needs it.\nInstall it now with %s? [y/N] " "$how_en"; yes=y ;;
+    de*) printf "Python ist auf diesem Rechner nicht installiert oder zu alt. Die Suite braucht es.\nJetzt mit %s installieren? [j/N] " "$how_de"; yes=j ;;
+    es*) printf "Python no esta instalado en este equipo, o es demasiado antiguo. La suite lo necesita.\nInstalarlo ahora con %s? [s/N] " "$how_es"; yes=s ;;
+    *) printf "Python n'est pas installé sur ce poste, ou est trop ancien. La suite en a besoin.\nL'installer maintenant avec %s ? [o/N] " "$how_fr"; yes=o ;;
+  esac
+  answer=""
+  read -r answer || answer=""
+  case "$answer" in "$yes"|"$(printf %s "$yes" | tr a-z A-Z)") return 0 ;; esac
+  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-fr}}}" in
+    en*) echo "Nothing was installed. Install Python 3.11 to 3.14 yourself (https://www.python.org/downloads/), then run again: sh lancer.sh" ;;
+    de*) echo "Es wurde nichts installiert. Installieren Sie Python 3.11 bis 3.14 selbst (https://www.python.org/downloads/), dann starten Sie erneut: sh lancer.sh" ;;
+    es*) echo "No se instalo nada. Instale usted mismo Python 3.11 a 3.14 (https://www.python.org/downloads/) y vuelva a lanzar: sh lancer.sh" ;;
+    *) echo "Rien n'a été installé. Installez Python 3.11 à 3.14 vous-même (https://www.python.org/downloads/), puis relancez : sh lancer.sh" ;;
+  esac
+  exit 1
+}
+
 install_python() {
   OLD=$(old_python)
   if [ -n "$OLD" ]; then
@@ -32,6 +56,7 @@ install_python() {
   fi
   if [ "$(uname)" = "Darwin" ]; then
     if command -v brew >/dev/null 2>&1; then
+      ask_install brew
       echo "Installation par Homebrew : brew install python@3.14"
       brew install python@3.14
     else
@@ -43,9 +68,7 @@ install_python() {
     echo "Installez Python 3.11 à 3.14 (paquet python3.12 de votre distribution, par exemple, ou https://www.python.org/downloads/), puis relancez : sh lancer.sh"
     exit 1
   else
-    printf "Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n] "
-    read -r answer
-    case "$answer" in [nN]*) echo "Installez Python 3.11 à 3.14, puis relancez : sh lancer.sh"; exit 1 ;; esac
+    ask_install pkg
     if command -v apt-get >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y python3
     elif command -v dnf >/dev/null 2>&1; then sudo dnf install -y python3
     elif command -v pacman >/dev/null 2>&1; then sudo pacman -S --noconfirm python
