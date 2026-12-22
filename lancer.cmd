@@ -32,7 +32,7 @@ exit /b
 
 :installpython
 rem Python manque : rien n'est telecharge sans que VOUS le demandiez (regle du 16 novembre) ; la question dit ce qui s'installe et d'ou, dans les quatre langues.
-rem Seules les lettres o (fr), y (en), j (de), s (es) acceptent ; n, une autre touche ou 120 s sans reponse refusent : rien n'est installe, le script s'arrete.
+rem Seules les lettres o (fr), y (en), j (de), s (es) acceptent ; tout le reste (n, 120 s sans reponse, Ctrl+C, une erreur) refuse : rien n'est installe, le script s'arrete.
 echo.
 echo Python n'est pas installe sur ce poste. La suite en a besoin.
 echo L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ?
@@ -43,8 +43,12 @@ echo Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?
 echo Python no esta instalado en este equipo. La suite lo necesita.
 echo Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?
 choice /c OYJSN /n /t 120 /d N /m "[o/N - y/N - j/N - s/N] "
-if errorlevel 5 set "DECLINED=1"
-if errorlevel 5 exit /b
+set "ANS=%errorlevel%"
+rem Acceptation POSITIVE : seuls 1 a 4 (O, Y, J, S) installent ; 5 (N, delai), 0 (Ctrl+C, Ctrl+Pause), 255 (erreur de choice) ou toute autre valeur refusent.
+set "OK="
+for %%A in (1 2 3 4) do if "%ANS%"=="%%A" set "OK=1"
+if not defined OK set "DECLINED=1"
+if not defined OK exit /b
 where winget >nul 2>&1 || exit /b
 winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
 rem le PATH de cette fenetre n'est pas encore a jour : chemins d'installation habituels

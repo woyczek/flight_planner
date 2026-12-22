@@ -6358,8 +6358,9 @@ def k2360(c):
     c.ok('winget' in q and 'Microsoft' in q and ip.index('winget install -e') > ip.index('choice '), ip[:300], 'the question names winget and its source (Microsoft) and comes BEFORE the install line', )
     for word in ('Python is not installed', 'Python ist auf diesem Rechner nicht installiert', 'Python no esta instalado', "Python n'est pas installe"):
         c.ok(word in q, word, f'the question is in four languages: {word}')
-    c.ok('/c OYJSN' in after and '/d N' in after and '/t 120' in after and 'errorlevel 5 set "DECLINED=1"' in after and after.index('errorlevel 5 exit /b') < after.index('winget install -e'),
-         after[:300], 'choice offers only O, Y, J, S and N, the default (and the delay, 120 s) is N, and N exits BEFORE winget')
+    c.ok('/c OYJSN' in after and '/d N' in after and '/t 120' in after and 'set "ANS=%errorlevel%"' in after and 'for %%A in (1 2 3 4) do if "%ANS%"=="%%A" set "OK=1"' in after
+         and 'if not defined OK set "DECLINED=1"' in after and after.index('if not defined OK exit /b') < after.index('winget install -e') and 'if errorlevel' not in ''.join(ln for ln in after.splitlines() if not ln.startswith('rem')),
+         after[:400], 'choice offers only O, Y, J, S and N, the default (and the delay, 120 s) is N; the acceptance is POSITIVE (only 1 to 4 install; 0 = Ctrl+C, 5, 255, anything else refuse) and the refusal exits BEFORE winget; no `if errorlevel` (which tests >=) guards the install')
     c.ok('if not defined PY if defined DECLINED goto :declined' in cmd, '', 'a refusal goes to :declined, never to the installer page')
     dec = cmd[cmd.index('\n:declined'):cmd.index('\n:nopython')]
     c.ok('python.org/downloads' in dec and 'winget' not in dec and 'start ' not in dec and 'goto' not in dec and 'exit /b 1' in dec, dec, 'a refusal says where to take Python by hand and stops: nothing installed, nothing opened, no loop')
