@@ -35600,7 +35600,7 @@ def k2288(c):
     c.eq(sorted(r['item'][0]), ['code', 'country', 'hardLen', 'lat', 'lon', 'name', 'origin', 'rank', 'type', 'zone'], 'the proposal keeps the form of the base ones, plus `origin`', what='shape')
 
 
-@case('K2289', "AeroDB.coverage() (the countries a station defines for its base; BUGS accord of 21 Dec 2026: `cache/data/coverage.json` { zones: [ids], updated_at }, written by Données, read here READ-ONLY as an untrusted file): "
+@case('K2289', "AeroDB.stationCoverage() (the countries a station defines for its base; BUGS accord of 21 Dec 2026: `cache/data/coverage.json` { zones: [ids], updated_at }, written by Données, read here READ-ONLY as an untrusted file): "
       "the file's zones that the suite knows, once each, 60 at most, the rest (texts that are not zones, `__proto__`, numbers, blanks) ignored; no file, or a file without a list of zones, is NOT « no zone » but « every published zone » "
       "(`stored: false`); an empty list is a list (`stored: true`, no zone); nothing is ever written; the file is declared in the reads of aerodb",
       'K', tags=('aerodb',), phone=True,
@@ -35618,8 +35618,9 @@ def k2289(c):
         return AeroDB.create({ reader, lnmperf: false, airports: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 60 }); };
       const zones = Array.from({ length: 70 }, (_, i) => 'z' + i);
       return {
-        none: await mk().coverage(), list: await mk({ zones: ['fr', 'be', 'fr', ' ', 5, '__proto__', 'zz-unknown', null, 'be'], updated_at: 'x' }).coverage(), empty: await mk({ zones: [] }).coverage(),
-        noList: await mk({ updated_at: 'x' }).coverage(), notArray: await mk({ zones: 'fr' }).coverage(), text: await mk('not an object').coverage(), many: (await mk({ zones }).coverage()).ids.length,
+        none: await mk().stationCoverage(), list: await mk({ zones: ['fr', 'be', 'fr', ' ', 5, '__proto__', 'zz-unknown', null, 'be'], updated_at: 'x' }).stationCoverage(), empty: await mk({ zones: [] }).stationCoverage(),
+        noList: await mk({ updated_at: 'x' }).stationCoverage(), notArray: await mk({ zones: 'fr' }).stationCoverage(), text: await mk('not an object').stationCoverage(), many: (await mk({ zones }).stationCoverage()).ids.length,
+        perAd: await (async () => { const x = await mk().coverage('LFXC'); return x ? { level: typeof x.level, ids: 'ids' in x } : null; })(),
         writes, declared: JSON.stringify(AeroDB.declaration?.().reads || []).includes('cache/data/coverage.json')
       };
     }""")
@@ -35628,6 +35629,7 @@ def k2289(c):
     c.eq(r['empty'], {'ids': [], 'stored': True}, 'an empty list is a list: no zone defined, `stored: true`', what='empty')
     c.eq((r['noList'], r['notArray'], r['text']), ({'ids': ['fr', 'be'], 'stored': False},) * 3, 'a file without a list of zones (or with something else) is read as no file', what='no list')
     c.eq(r['many'], 0, 'zones that the suite does not know are not counted, however many (60 at most)', what='bound')
+    c.eq(r['perAd'], {'level': 'string', 'ids': False}, 'the coverage of an AERODROME is still `coverage(icao)` (a level, no list of zones): the station\'s one has its own key (red before: the two shared `coverage`, the later one hid the first, K1, K89, K2018, K40)', what='no shadow')
     c.eq(r['writes'], [], 'nothing is ever written by the reader of the coverage', what='read only')
 
 

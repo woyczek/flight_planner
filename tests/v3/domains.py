@@ -579,7 +579,7 @@ RULES = [
     ('frame/aerodb/packs.js', ['K112'], 'the country packs and thematic filters: the file read and the outlines of the zones in, the frozen packs out (moved out of aerodb.js, I65)'),
     ('frame/aerodb/base_absent.js', ['K2299', 'K2298', 'K2297', 'K2289', 'K2290', 'K2291', 'K1735', 'K1744'], 'the block no base / old base: states, gestures, buttons'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
-    ('frame/aerodb/aerodb.js', ['K2295', 'K2293', 'K2289'], 'AeroDB.coverage(): the zones the station defines, read-only, untrusted'),
+    ('frame/aerodb/aerodb.js', ['K2295', 'K2293', 'K2289'], 'AeroDB.stationCoverage(): the zones the station defines, read-only, untrusted'),
     ('frame/aerodb/suggest.js', ['K2288', 'K2264', 'K126', 'K1568'], 'the shipped list of aerodromes answers the search too: code, name, city, seven at most, the base wins by code, `origin`'),
     ('frame/aerodb/airports.js', ['K2286', 'K2287', 'K2288'], 'the reader of the aerodromes shipped with the suite and the reference aerodrome: closed shape, provenance, every row checked again, one row per code, the base wins by code, unreadable()'),
     ('frame/aerodb/airports_extract.json', ['K2287'], 'the shipped extract of aerodromes: under 2 MiB, the closed shape, the provenance of the tool, one row per code, no markup'),

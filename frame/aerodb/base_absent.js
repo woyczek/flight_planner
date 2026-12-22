@@ -267,7 +267,7 @@
   /** Le cycle (court) que tient la base construite pour les pays du poste, le plus ancien des pays ; '' quand elle n'en dit aucun. */
   async function builtCycle(api) {
     const pub = await api.publication().catch(() => null),
-      cov = await api.coverage?.().catch(() => null),
+      cov = await api.stationCoverage?.().catch(() => null),
       ids = (cov?.ids || Object.keys(pub?.base || {})).filter(z => z !== 'nat'),
       held = ids.map(z => newest(pub?.base?.[z])).filter(Boolean).sort()[0];
     return held ? short(held) : '';
@@ -276,7 +276,7 @@
   /** L'état « base périmée » pour les pays du poste (null : tout est du cycle en vigueur). */
   async function stale(api, launcher, pub, info) {
     const inForce = window.AeroDB.airacCycles(1)[0],
-      cov = await api.coverage?.().catch(() => null),
+      cov = await api.stationCoverage?.().catch(() => null),
       ids = (cov?.ids || Object.keys(pub.base || {}).filter(z => z !== 'nat')).filter(z => z !== 'nat'),
       rows = ids.map(z => ({
         z,
@@ -513,7 +513,7 @@
     idle();
   };
 
-  /** Les pays que le poste définit pour sa base : { ids, stored } (`aerodb.coverage()`, déplacé ici d'aerodb.js : plafond I65, 21 déc. 2026 ; le corps est inchangé). */
+  /** Les pays que le poste définit pour sa base : { ids, stored } (`aerodb.stationCoverage()`, déplacé ici d'aerodb.js : plafond I65, 21 déc. 2026 ; le corps est inchangé). */
   window.AeroDBBaseAbsent.covered = async (api, reader, zones, valueOf) => {
     const v = valueOf(await reader.read('cache/data/coverage.json', {
       policy: 'cache',
@@ -566,7 +566,7 @@
   /** Le pays est ajouté à la couverture du poste (cache/data/coverage.json) : AJOUT seulement (l'accord de BUGS, 21 déc. 2026) : la liste du fichier telle qu'elle est (rien retiré, même une zone que cette
    *  suite ne connaît pas), sinon les zones publiées ; une écriture qui échoue n'arrête rien. */
   async function cover(api, reader, zone) {
-    const cov = await api.coverage().catch(() => null);
+    const cov = await api.stationCoverage().catch(() => null);
     const file = cov?.stored ? await Promise.resolve(reader?.read?.('cache/data/coverage.json', {
         policy: 'cache',
         kept: true
