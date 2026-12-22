@@ -22447,6 +22447,57 @@ def k2135(c):
     c.eq(entry(3), 1, 'the entry is there at the Full level', what='entry at level 3')
 
 
+@case('K2089', 'A job of the launcher that starts while the device is alone at the Discovery level: on a screen the header line (#fSync) takes the pill and the band under the header (#fLimit) never shows, '
+      'so the view does not move; on a phone, where the line is not in the header, the band carries the pill; the line hides again when the job ends', 'K',
+      designs=('standard',), screens=True, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule="Optimisation (22 Dec 2026), V3 Frame's written accord: paintSync showed the line AFTER paintLimit had read it hidden, so the band took the pill for one read (2 s) and pushed the view down, "
+           "then went: a jump of the page at every job start (the user: no resize of a page once it is shown)")
+def k2089(c):
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'n': 0}
+    job = {'id': 'j1', 'set': 'base', 'verb': 'update', 'args': {'zones': ['nat'], 'personal': [], 'fetch': True}, 'age': 1, 'alive': 'alive', 'cancelling': False, 'author': '', 'screen': '',
+           'why': 'screen-open', 'auto': True, 'read': False, 'stop': 'clean', 'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': '', 'done': 0, 'total': 1, 'unit': '', 'background': False}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'repo': False, 'divergence': {'level': 'alert', 'reasons': [{'code': 'no_repo'}]}}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['n'] += 1
+            body = st['list']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.open('fuel', docs=[['device/level.json', {'level': 1}, 'cache']], wait=False)
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync') && document.getElementById('fView'))", timeout=20000, what='the frame and the pill')
+    c.wait(1500)
+    c.eq(c.js("[document.getElementById('fSync').hidden, document.getElementById('fLimit').hidden]"), [True, True], 'alone at the Discovery level, at rest: no line, no band', what='at rest')
+    # from now on, every state of the band and every move of the view is noted (a band shown for one read only is the defect)
+    c.js("""() => { const l = document.getElementById('fLimit'), v = document.getElementById('fView');
+      window.__k2089 = { band: 0, top: Math.round(v.getBoundingClientRect().top), moved: 0 };
+      new MutationObserver(() => { if (!l.hidden) __k2089.band++; const t = Math.round(v.getBoundingClientRect().top); if (t !== __k2089.top) __k2089.moved++; })
+        .observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['hidden', 'class', 'style'] }); }""")
+    st['list']['place'] = job
+    n0 = st['n']
+    if c.phone:
+        c.until("!!document.querySelector('#fLimit:not([hidden])[data-work]')", timeout=15000, what='on a phone, the band carries the pill')
+        return
+    c.until("document.getElementById('fSync').dataset.state === 'work' && !document.getElementById('fSync').hidden", timeout=15000, what='the line takes the pill')
+    for _ in range(40):      # two more reads of the list while the job runs: a band shown at the first read would be gone at the next
+        if st['n'] >= n0 + 3:
+            break
+        c.wait(500)
+    got = c.js('window.__k2089')
+    c.eq([got['band'], got['moved']], [0, 0], 'the band never showed and the view never moved while the job started and ran (red before: the band for one read, the view pushed down then up)',
+         what='no band, no move')
+    st['list']['place'] = None
+    c.until("document.getElementById('fSync').hidden", timeout=15000, what='the line hides again when the job ends')
+    c.eq(c.js("[document.getElementById('fLimit').hidden, window.__k2089.band, window.__k2089.moved]"), [True, 0, 0], 'and the band never showed at the end either', what='at the end')
+
+
 @case('K2136', 'Company and Maintenance are Everyday applications: greyed in the application switcher at the Discovery level with their level said under them, offered from the Everyday level', 'K',
       designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
       rule="21 Dec 2026 (the ergonomist, levels table: « Compagnie → niveau 2 », « maintenance est au niveau 2 »): APPS.company.level = 2 and APPS.maintenance.level = 2; the screens of Maintenance keep the level of their module (K2138).")
