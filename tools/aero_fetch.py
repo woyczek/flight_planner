@@ -154,7 +154,7 @@ class PageRefused(OSError):
         self.why = why
 
 
-def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, html=False):
+def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, html=False, wall=None):
     """Corps de la réponse ; None si le serveur répond 304 (rien de plus récent que since, date du fichier local copy) : la copie est
     bonne, et un 304 n'est jamais écrit dans la console du lanceur. Un 304 sans copie derrière lui (aucune condition envoyée, ou copy
     disparue entre-temps) redemande une fois sans condition (Cache-Control: no-cache) au lieu d'échouer ; un second 304 est alors une
@@ -169,7 +169,7 @@ def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, h
                 raise PageRefused('redirection')
             if html and r.headers.get_content_type() != 'text/html':
                 raise PageRefused('type')
-            return _body(r, limit)
+            return _body(r, limit, wall)
     except urllib.error.HTTPError as e:
         if e.code != 304:
             raise
@@ -553,6 +553,7 @@ def enr17(data, today=None):
 SIA_PAGES = ('html/FR-cover-fr-FR.html', 'html/eAIP/FR-GEN-0.1-fr-FR.html', 'html/eAIP/FR-GEN-2.1-fr-FR.html', 'html/eAIP/FR-ENR-4.4-fr-FR.html', 'html/eAIP/FR-ENR-3.2-fr-FR.html')
 SIA_PAGE_BYTES = 8 * 1024 * 1024
 SIA_PAGES_BYTES = 16 * 1024 * 1024
+SIA_PAGE_WALL = 120      # secondes : le temps MURAL d'UNE page (un serveur qui la goutte à goutte tient la socket sans jamais dépasser TIMEOUT : TooSlow, la prise s'arrête)
 SIA_PAGES_REFUSED = 'Pages de l’eAIP du SIA ({why}) : aucune n’est prise ; la base se construit sans les routes HTML de la France.'      # LA phrase d'un arrêt : le code seul, jamais le texte de l'exception
 
 
@@ -564,22 +565,24 @@ def sia_page_url(cycle, member):
 
 
 def _sia_page(url, limit):
-    """Le corps d'UNE page, une seule requête (get : l'ouvreur du lanceur, le même hôte, le User-Agent du lanceur, le corps lu par blocs jusqu'au plafond ; html=True : ni redirection ni autre type que text/html). Rend (octets, None) ou (None, la raison en un mot)."""
+    """Le corps d'UNE page, une requête (deux seulement si le serveur redirige vers le même hôte : la redirection est alors REFUSÉE après coup) (get : l'ouvreur du lanceur, le même hôte, le User-Agent du lanceur, le corps lu par blocs jusqu'au plafond ; html=True : ni redirection ni autre type que text/html). Rend (octets, None) ou (None, la raison en un mot)."""
     try:
-        return get(url, limit=limit, html=True), None
+        return get(url, limit=limit, html=True, wall=SIA_PAGE_WALL), None
     except urllib.error.HTTPError as e:
         return None, f'HTTP {e.code}'
     except PageRefused as e:
         return None, e.why
     except TooLarge:
         return None, 'taille'
+    except TooSlow:
+        return None, 'délai'
     except (OSError, ValueError):
         return None, 'réseau'
 
 
 def sia_pages(data, today=None):
-    """Les cinq pages de l'eAIP de France du cycle en vigueur (SIA_PAGES), UNE fois par cycle, TOUT OU RIEN : une page qui échoue (le moindre code, un type, un plafond, le réseau) arrête la prise entière sans second essai,
-    rien n'est posé et l'ancien cycle reste. Une demande à la fois, une requête par page, aucune reprise ; les pages BRUTES (jamais lues ici : l'analyse est celle de l'enfant borné de la lecture des routes HTML) sont écrites dans un
+    """Les cinq pages de l'eAIP de France du cycle en vigueur (SIA_PAGES), UNE fois par cycle, TOUT OU RIEN : une page qui échoue (le moindre code, un type, un plafond, un délai, le réseau) arrête la prise entière sans second essai,
+    rien n'est posé et l'ancien cycle reste. Une demande à la fois, une requête par page (deux si le serveur redirige vers le même hôte : la redirection est alors refusée après coup), aucune reprise ; les pages BRUTES (jamais lues ici : l'analyse est celle de l'enfant borné de la lecture des routes HTML) sont écrites dans un
     dossier temporaire exclusif de data/local/sia-pages/ puis le dossier du cycle le remplace d'un coup (data/local/ n'est ni suivi, ni synchronisé, ni servi) ; les cycles plus anciens sont retirés une fois le nouveau posé."""
     import aero_cycles
     import shutil
@@ -593,6 +596,10 @@ def sia_pages(data, today=None):
         return [{'name': n, 'folder': f'local/sia-pages/{cycle}', 'bytes': os.path.getsize(p), 'unchanged': True} for n, p in zip(names, held)], []
     try:
         os.makedirs(root, exist_ok=True)
+        for left in os.listdir(root):      # les restes d'une prise interrompue (un plantage) : seulement `.new-*` de CE dossier, jamais un lien
+            full = os.path.join(root, left)
+            if left.startswith('.new-') and os.path.isdir(full) and not os.path.islink(full) and not getattr(os.path, 'isjunction', lambda q: False)(full):
+                shutil.rmtree(full, ignore_errors=True)
         tmp = tempfile.mkdtemp(prefix='.new-', dir=root)      # créé de façon exclusive, à nous seuls
     except OSError:
         return [], [SIA_PAGES_REFUSED.format(why='disque')]
