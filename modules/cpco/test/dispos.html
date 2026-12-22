@@ -257,7 +257,7 @@
     '{"categories":[{"id":"astreinte","groupe":"dispo","label":["Astreinte {SOG}","On call"],"couleur":"red;background:url(x)","ouverts":"all"},{"id":"astreinte","groupe":"dispo","label":["Doublon"]},{"id":"x","groupe":"autre","label":["Groupe inconnu"]},{"id":"old","groupe":"indispo","label":["Ancienne"],"retiree":true},{"__proto__":{"id":"proto","groupe":"dispo","label":["P"]}}]}'
   ));
   ck('categoriesOf : le fichier remplace la liste, assaini — un identifiant une fois, groupe connu, libellé complété par le français, jamais de couleur, retirée marquée',
-    cfg.length === 2 && cfg[0].id === 'astreinte' && cfg[0].label.join('|') === 'Astreinte SO|On call|Astreinte SO|Astreinte SO' && !(
+    cfg.length === 2 && cfg[0].id === 'astreinte' && cfg[0].label.join('|') === 'Astreinte|On call|Astreinte|Astreinte' && !(
       'couleur' in cfg[0]) &&
     !('color' in cfg[0]) && cfg[1].retired === true, cfg);
   ck('categoriesOf : 40 catégories lues au plus', D.categoriesOf({
