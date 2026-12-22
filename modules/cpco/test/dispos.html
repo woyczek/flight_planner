@@ -239,7 +239,7 @@
     .length === 15 && D
     .GROUPS.map(g => g.id).join() === 'dispo,exercice,occupe,indispo' && D.DEFAULT_CATEGORIES.every(c => c.label.length === 4 && D.GROUPS
       .some(g => g
-        .id === c.group)) && D.catById(null, 'exercice_vol').label[0] === 'Vol en exercice SO');
+        .id === c.group)) && D.catById(null, 'exercice_vol').label[0] === 'Vol en exercice');
   ck('les thèmes ouverts de la V2 sont repris (lot 3) : tout → all, défense → domain:defense, défense personnalisée → prefs:defense, contrôle SO → [CONTROLE]',
     D.catById(null, 'tout').open === 'all' && D.catById(null, 'defense').open === 'domain:defense' && D.catById(null, 'defense_perso')
     .open ===

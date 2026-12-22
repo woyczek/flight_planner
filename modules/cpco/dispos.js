@@ -133,7 +133,7 @@ export const GROUPS = Object.freeze([{
 }].map(g => Object.freeze(g)));
 const GROUP_IDS = GROUPS.map(g => g.id);
 
-/** Les quinze catégories de la V2 : groupe, type, libellé [fr, en, de, es] (« {SOG} » de la V2 dit « SO »), thèmes ouverts (le lot 3 les
+/** Les quinze catégories de la V2 : groupe, type, libellé [fr, en, de, es] (« {SOG} » de la V2 retiré : la V3 sert plusieurs compagnies), thèmes ouverts (le lot 3 les
  *  lira : « all », « none », « domain:<d> », « prefs:<d> » ou une liste de thèmes), codes du classeur ODV. */
 export const DEFAULT_CATEGORIES = Object.freeze([
   ['tout', 'dispo', 'dispo', ['Disponible pour tout', 'Available for everything', 'Für alles verfügbar', 'Disponible para todo'], 'all',
@@ -153,25 +153,27 @@ export const DEFAULT_CATEGORIES = Object.freeze([
   ['defense_perso', 'dispo', 'dispo', ['Défense personnalisée', 'Custom defence', 'Verteidigung nach Wahl', 'Defensa personalizada'],
     'prefs:defense', ['C', 'T', 'N']
   ],
-  ['exercice_vol', 'exercice', 'dispo', ['Vol en exercice SO', 'SO exercise flight', 'Flug in SO-Übung', 'Vuelo en ejercicio SO'],
+  ['exercice_vol', 'exercice', 'dispo', ['Vol en exercice', 'Exercise flight', 'Übungsflug', 'Vuelo en ejercicio'],
     ['EXERCICE'],
     ['S']
   ],
-  ['exercice_ctrl', 'exercice', 'atc', ['Contrôle SO', 'SO control', 'SO-Lotsendienst', 'Control SO'],
+  ['exercice_ctrl', 'exercice', 'atc', ['Contrôle en exercice', 'Exercise control', 'Lotsendienst in der Übung',
+      'Control en ejercicio'
+    ],
     ['CONTROLE'],
     ['AM']
   ],
-  ['vol_hors', 'occupe', 'occupe', ['Vol hors SO (IVAO / VATSIM)', 'Flight outside SO (IVAO / VATSIM)',
-    'Flug außerhalb SO (IVAO / VATSIM)',
-    'Vuelo fuera de SO (IVAO / VATSIM)'
+  ['vol_hors', 'occupe', 'occupe', ['Vol hors compagnie (IVAO / VATSIM)', 'Flight outside the airline (IVAO / VATSIM)',
+    'Flug außerhalb der Gesellschaft (IVAO / VATSIM)',
+    'Vuelo fuera de la compañía (IVAO / VATSIM)'
   ], 'none', ['G']],
   ['dcs', 'occupe', 'occupe', ['DCS', 'DCS', 'DCS', 'DCS'], 'none', ['DC']],
   ['sol', 'occupe', 'occupe', ['Disponible au sol seulement', 'Available on the ground only', 'Nur am Boden verfügbar',
     'Disponible solo en tierra'
   ], 'none', []],
-  ['ctrl_hors', 'occupe', 'atc', ['Contrôle hors SO (IVAO / VATSIM)', 'Control outside SO (IVAO / VATSIM)',
-    'Lotsendienst außerhalb SO (IVAO / VATSIM)',
-    'Control fuera de SO (IVAO / VATSIM)'
+  ['ctrl_hors', 'occupe', 'atc', ['Contrôle hors compagnie (IVAO / VATSIM)', 'Control outside the airline (IVAO / VATSIM)',
+    'Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)',
+    'Control fuera de la compañía (IVAO / VATSIM)'
   ], 'none', ['AT']],
   ['indispo', 'indispo', 'indispo', ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'], 'none', ['IN']],
   ['conges', 'indispo', 'indispo', ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'], 'none', ['V']],
@@ -192,11 +194,11 @@ const CAT_ID = /^[a-z][a-z0-9_]{0,31}$/,
   ODV = /^[A-Z]{1,3}$/,
   TYPES = ['dispo', 'atc', 'occupe', 'indispo'];
 
-/** Un libellé [fr, en, de, es] relu d'un fichier : quatre textes nettoyés, coupés à 80 signes, « {SOG} » dit « SO » ; une langue absente
+/** Un libellé [fr, en, de, es] relu d'un fichier : quatre textes nettoyés, coupés à 80 signes, « {SOG} » retiré ; une langue absente
  *  prend le français ; null sans français lisible. */
 function labelOf(v) {
   const row = Array.isArray(v) ? v.slice(0, 4) : typeof v === 'string' ? [v] : [];
-  const txt = x => typeof x === 'string' ? clean(x).replace(/\{SOG\}/g, 'SO').slice(0, 80) : '';
+  const txt = x => typeof x === 'string' ? clean(x).replace(/\s*\{SOG\}\s*/g, ' ').trim().slice(0, 80) : '';
   const fr = txt(row[0]);
   return fr ? [fr, txt(row[1]) || fr, txt(row[2]) || fr, txt(row[3]) || fr] : null;
 }
