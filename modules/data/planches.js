@@ -96,6 +96,12 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-ad span{color:var(--sog-muted);font-weight:400}
 [data-planches] .pl-ad em{font-style:normal;font-weight:400;font-size:var(--sog-size-s);color:var(--sog-accent);border:1px solid currentColor;border-radius:4px;padding:0 6px}
 [data-planches] .pl-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;min-height:var(--sog-touch);margin-bottom:4px;padding:4px 8px;text-align:left;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px;color:inherit;font:inherit;cursor:pointer}
+[data-planches] .pl-rowwrap{position:relative;margin-bottom:4px}
+[data-planches] .pl-rowwrap .pl-row{margin-bottom:0}
+[data-planches] .pl-row .pl-w-hand{white-space:nowrap;max-width:100%;overflow:hidden}
+[data-planches] .pl-w-hand[data-tight] .pl-cause{display:none}
+[data-planches] .pl-w-hand .pl-spacer{visibility:hidden}
+[data-planches] .pl-rowwrap .pl-handlink{position:absolute;right:9px;bottom:5px;min-width:44px;min-height:0;height:auto;padding:0;margin:0;border:0;background:none;color:var(--sog-accent);font:inherit;font-size:var(--sog-size-s);line-height:inherit;text-align:right;text-decoration:underline;cursor:pointer;white-space:nowrap}
 [data-planches] .pl-row[aria-current=true]{border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
 [data-planches] .pl-dot{width:10px;height:10px;border-radius:50%;background:var(--sog-muted);flex:none}
 [data-planches] .pl-dot[data-s=pending]{background:var(--sog-warn)}
@@ -256,13 +262,31 @@ function drawList() {
       const k = M.keyOf(c),
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
         word = M.wordOf(V.reread.view(c), t, TXP);
-      return `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${word ? `<span class="pl-w">${esc(word)}</span>` : ''}</button>`;
+      const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${w}</button>${tail}`;
+      // « pas de calage automatique » sans issue sur la ligne : le lien « Caler à la main » la suit DANS la ligne, sans hauteur de plus (l'ergonome, 22 déc. 2026) ; le lien est posé
+      // sur la place que son double invisible réserve : deux cibles, le titre ouvre la carte, le lien son calage à la main
+      if (c.status === 'uncalibrated' && c.cause === 'no-auto' && !c.readFailed && c.box && word) {
+        const go = esc(t(TXP.byHand));
+        return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${esc(word)} · </span><span class="pl-spacer" aria-hidden="true">${go}</span></span>`,
+          `<button type="button" class="pl-handlink" data-hand="${esc(k)}">${go}</button>`)}</div>`;
+      }
+      return line(word ? `<span class="pl-w">${esc(word)}</span>` : '');
     };
   put($('[data-groups]'), list.length ? list.map(g => {
     const open = V.open.has(g.icao),
       n = g.noGrid.length;
     return `<h3 class="pl-ad"><b>${esc(g.icao)}</b> <span>${esc(g.name)}</span>${g.badge ? ` <em>${esc(t(g.badge === 'dep' ? TXP.flightDep : TXP.flightArr))}</em>` : ''}</h3>${g.cards.map(c => row(c)).join('')}${n ? `<button type="button" class="pl-row pl-fold" data-nogrid="${esc(g.icao)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span><span class="pl-t">${esc(M.fill(t(n > 1 ? TXP.noGridN : TXP.noGrid1), { n }))}</span></button>${open ? g.noGrid.map(c => row(c, 'pl-nogrid')).join('') : ''}` : ''}`;
   }).join('') : emptyList(n));
+  fitHandLines();
+}
+
+/** Sur une fenêtre étroite le geste GAGNE : quand le mot de la cause et le lien « Caler à la main » ne tiennent pas ensemble sur la ligne, le mot de la cause la quitte
+ *  (il reste dit sur la carte ouverte) ; jamais de retour à la ligne. */
+function fitHandLines() {
+  for (const w of V?.el?.querySelectorAll('.pl-w-hand') || []) {
+    w.removeAttribute('data-tight');
+    if (w.scrollWidth > w.clientWidth + 1) w.dataset.tight = '1';
+  }
 }
 
 /** Les filtres posés (le type, le terrain cherché) : les comptes des puces les suivent. */
@@ -1212,6 +1236,12 @@ function onClick(e) {
     return reselect();
   }
   if (d.key) return select(d.key);
+  if (d.hand) { // le lien de la ligne : cette carte s'ouvre, puis son calage à la main (le chemin de `&hand=1`)
+    const me = V;
+    return select(d.hand, {
+      open: true
+    }).then(() => V === me && V.key === d.hand ? byHand() : undefined);
+  }
   if (d.nogrid) {
     V.open.has(d.nogrid) ? V.open.delete(d.nogrid) : V.open.add(d.nogrid);
     return drawList();
@@ -1274,6 +1304,9 @@ function frame() {
     lang,
     onAidsFailed: () => drawSide()
   });
+  window.addEventListener('resize', fitHandLines, {
+    signal: V.off.signal
+  }); // la place de la ligne change avec la fenêtre
   V.watch = new ResizeObserver(() => V?.pane.resize());
   V.watch.observe($('[data-mapbox]'));
   V.ship = createShip($('[data-ship]'), {

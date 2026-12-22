@@ -285,7 +285,7 @@ def l1400(c):
     c.eq(len(got['rows']), 1, 'one chart not calibrated')
     c.ok(not got['next'], str(got['next']), 'no « Suivante à vérifier » outside « À vérifier »')
     if c.lang == 'fr':
-        c.eq(got['words'], ['pas de calage automatique'], 'its cause in a short word')
+        c.eq(got['words'], ['pas de calage automatique · Caler à la main'], 'its cause in a short word, then the link of the gesture (K2380)')
     c.tap('[data-chip=pending]')
     c.page.select_option('[data-planches] [data-type]', 'vac')
     c.eq(len(c.js(_LIST)['rows']), 2, 'the type keeps the visual approaches')
@@ -4676,6 +4676,46 @@ def k2254(c):
     c.eq(c.js(f"{tch}.map(b => b.querySelector('small').textContent.trim())"), ['2', '0', '0'], 'the three counts arrive together', what='counts')
     _shot(c, 'K2254_lecture_arretee')
     c.check_errors()
+
+@case('K2380', 'Cartes: where a LINE of the list says « pas de calage automatique » (cause `no-auto`) the LINK « Caler à la main » follows the sentence INSIDE the line — no height more than a neighbour line, two targets that do not overlap '
+      '(the link opens the hand calibration of THAT chart, the rest of the line opens the chart), the gesture wins on a narrow window (the cause word leaves the line, never a wrap); another cause keeps its line alone',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 22 Dec 2026 (α7): wherever a screen says the cause no-auto, the gesture « Caler à la main » follows the sentence; in the list, in the line, same height, a link not a button')
+def k2380(c):
+    go = {'fr': 'Caler à la main', 'en': 'Calibrate by hand', 'de': 'Von Hand kalibrieren', 'es': 'Calibrar a mano'}[c.lang]
+    cs = [card('vac', 'LFXC', 'ADC', 'uncalibrated', cause='no-auto', name='Plan de sol inventé'),
+          card('ils', 'LFXC', 'GMC', 'uncalibrated', cause='no-frame', name='Plan de mouvement inventé'),
+          card('rnav', 'LFXC', 'APDC', 'uncalibrated', cause='no-points', name='Plan de parking inventé')]
+    _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    row = lambda sha: f'[data-planches] [data-groups] [data-key="{SHA[sha]}:1:LFXC"]'
+    got = c.js("""() => [...document.querySelectorAll('[data-planches] [data-groups] [data-hand]')].map(b => { const r = b.getBoundingClientRect(), s = b.parentElement.querySelector('.pl-spacer').getBoundingClientRect();
+      return [b.dataset.hand, b.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(Math.abs(r.left - s.left) + Math.abs(r.top - s.top))] })""")
+    c.eq([(k, t) for k, t, *_ in got], [(f'{SHA["vac"]}:1:LFXC', go)], 'ONE line carries the link: the chart whose cause is no-auto, with the word of the gesture')
+    c.ok(got and got[0][2] >= 44 and got[0][3] >= 14, got, 'the target is at least 44 px wide and as high as its line of text')
+    c.ok(got and got[0][4] <= 3, got, 'the link lies exactly over its place in the line (no more than 3 px away)')
+    h = lambda sha: c.js(f"Math.round(document.querySelector('{row(sha)}').getBoundingClientRect().height)")
+    c.eq(h('vac'), h('ils'), 'the line with the link is as high as the line of a neighbour with another cause')
+    c.eq(c.count(f'[data-planches] [data-groups] [data-key="{SHA["ils"]}:1:LFXC"] ~ [data-hand], {row("ils")} .pl-spacer'), 0, 'another cause has no link')
+    wrap = c.js(f"(() => {{ const w = document.querySelector('{row('vac')} .pl-w'); return [w.scrollWidth <= w.clientWidth + 1, w.getBoundingClientRect().height < 24, w.dataset.tight || ''] }})()")
+    c.ok(wrap[0] and wrap[1], wrap, 'the second line is never wrapped: the sentence and the link stay on ONE line')
+    if c.width <= 760 and c.lang == 'de':
+        c.eq(wrap[2], '1', 'too narrow for both in this language: the gesture wins, the cause word leaves the line (it stays on the open chart)')
+    if c.lang == 'fr' and c.width <= 760:
+        c.eq(wrap[2], '', 'in French both fit at 390')
+    c.js(f"document.querySelector('{row('vac')}').scrollIntoView({{ block: 'center' }})")
+    _shot(c, 'K2380_ligne_no_auto')
+    # two targets: the title opens the chart, the link opens the hand calibration of THAT chart
+    c.tap(f'{row("vac")} .pl-t')
+    c.eq(c.js("document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key"), f'{SHA["vac"]}:1:LFXC', 'a touch on the title opens the chart')
+    c.eq(c.js("!!document.querySelector('[data-planches] [data-scale]')"), False, 'and not its hand calibration')
+    if c.width <= 760:
+        c.tap('[data-planches] [data-back]')
+    c.tap('[data-planches] [data-groups] [data-hand]')
+    c.until("!!document.querySelector('[data-planches] [data-scale]')", timeout=20000, what='that chart is opened in the hand calibration')
+    c.eq(c.js("document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key"), f'{SHA["vac"]}:1:LFXC', 'a touch on the link opens the hand calibration of the chart of the line')
+    c.check_errors()
+
 
 @case('K2255', 'Cartes: against the REAL launcher, the COLD start of a big workstation (the launcher has just started, 360 invented VACs each with a fat file of tracks, the memory empty) — the list and the chips of the '
       'calibration come at once, the three chips of the tracks wait (off, no count) while the launcher reads by turns, and when all is read the three counts are right: ALL the pages count, the 305th and the 360th too; '
