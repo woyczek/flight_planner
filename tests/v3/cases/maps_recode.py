@@ -3136,6 +3136,8 @@ _D428_SEQ = {'points': [{'code': 'NA', 'lat': 46.418, 'lon': -0.745, 'role': 're
              'routes': [{'codes': ['NA', 'NB'], 'pages': [1]},
                         {'codes': ['NB', 'NC'], 'pages': [1], 'direction': 'forward', 'geometry': [[46.418, -0.705], [46.413, -0.69], [46.404, -0.715]]}],
              'analysis': {}}
+# the widths of the THIN family written from the ergonomist's V2 (22 Dec 2026): 2 px of ink, an edge of 2 × 5.6 / 2.6 (the hand arrows' ratio), to the hundredth
+_D428_THIN, _D428_EDGE = 2.0, 4.31
 
 
 @case('D428', 'The VFR sequences go through the painter of traces: a line read by the analysis is thin and solid (« à vérifier » said by the tag), a straight line between two reporting '
@@ -3152,16 +3154,18 @@ def d428(c):
     c.ok(not [x for x in st if x['ss'].lower() == teal and x['d'] in ('10,4', '6,4')], str(st[:12]), 'no teal dashes any more (they said the reliability, which the legend forbids)')
     c.ok([x for x in st if x['lw'] == 1 and x['a'] == 0.55 and x['ss'] == '#111111' and x['d'] == ''], str(st[:12]),
          'NA → NB, no line read: the straight line in « schema » — 1 px, solid, black at 55 %')
-    read = [x['lw'] for x in st if x['a'] == 1 and x['d'] == '' and ((x['ss'] == '#111111' and x['lw'] == 1.2) or (x['ss'].lower() == bg and x['lw'] in (3.8, 1.2)))]
-    c.ok(sorted(set(read)) == [1.2, 3.8], str(st[:12]), 'NB → NC, the line read by the analysis: thin and SOLID (edge 3.8, black 1.2, no core of the background: '
-         'the ergonomist, 19 Dec 2026, A1 and A3)')
+    # a sequence is of the THIN family, the itinerary's (SPEC: « THIN the itinerary (a reviewed route, a sequence) »): since V2 (the ergonomist, 22 Dec 2026,
+    # K2423) 2 px of ink on an edge of the background in the ratio of the hand arrows, 2 × 5.6 / 2.6 ≈ 4.31 px (before: 1.2 on 3.8)
+    read = [x['lw'] for x in st if x['a'] == 1 and x['d'] == '' and ((x['ss'] == '#111111' and x['lw'] == _D428_THIN) or (x['ss'].lower() == bg and x['lw'] in (_D428_EDGE, _D428_THIN)))]
+    c.ok(sorted(set(read)) == [_D428_THIN, _D428_EDGE], str(st[:12]), f'NB → NC, the line read by the analysis: thin and SOLID (edge {_D428_EDGE}, black {_D428_THIN}, '
+         'no core of the background: the ergonomist, 19 Dec 2026, A1 and A3; widths of V2, 22 Dec 2026)')
     _d418_shots(c, 'D428_sequences')
     seg = [[[-0.745, 46.418], [-0.705, 46.418]]]   # NA → NB, in the frame of the capture (zoom 12: about 5 800 px a degree)
     relu = {'state': 'ok', 'built': '2026-12-10T10:00:00Z', 'traces': [{'id': 'LFXA:report_route:p1:R1', 'kind': 'report_route', 'aircraft': 'fixed', 'runways': [],
                                                                         'hand': None, 'altitudeFt': None, 'heightFt': None, 'page': 1, 'segments': seg, 'arrows': []}]}
     _d418(c, {'compiled': _D428_SEQ, 'relu': relu})
     st = c.js(_D428_STROKES)['strokes']
-    thin = [x for x in st if x['lw'] == 1.2 and x['ss'] == '#111111' and x['a'] == 1]
+    thin = [x for x in st if x['lw'] == _D428_THIN and x['ss'] == '#111111' and x['a'] == 1]
     c.ok(not [x for x in st if x['lw'] == 1 and x['ss'] == '#111111'] and len(thin) == 1, str(st[:12]),
          'the author reviewed the routes of the aerodrome: the sequences read are not drawn (reviewed wins, never both), the reviewed route is, thin and solid')
     c.check_errors()
