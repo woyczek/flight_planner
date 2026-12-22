@@ -7009,8 +7009,9 @@ function levelAuto(C) {
     .removeAttribute(
       'aria-label');
   // SOG-0908 : éteint, sa cause est écrite SOUS la rangée du niveau (au doigt, le titre ne se voit pas ; règle du bouton éteint, SOG-0568)
-  if (why) return lvlLines(line, '', gap || {
-    main: tt(why)
+  // le geste (« Créer / Compléter la fiche ») n'est dit qu'une fois, sur la ligne de l'aéronef : ici la phrase seule, sans lien (l'ergonome, 23 déc. 2026)
+  if (why) return lvlLines(line, '', {
+    main: gap?.main || tt(why)
   }), false;
   const lim = AL.autoLimits(f.route?.constraints, ceilOf(C), TFL.floorFt()), // SOG-0653 : jamais sous le relief (auto_limits.js)
     cands = !why && f.level?.auto && C.D ? (window.FuelLevels.autoCandidates || (() => []))(C.D, +f.route?.trackDeg || 0, {
@@ -8325,7 +8326,8 @@ function resolveRoute(normalize = true, wait = 500) {
     S.unreadNames = unread;
     const ut = RLN.notesPaint(S.body, {
       unresolved: absent,
-      unread,
+      unread: S.noBase ? [] :
+      unread, // sans base (état « absent ») : la cause est le bloc de la base, pas une réserve de plus (l'ergonome, 23 déc. 2026)
       far,
       homonyms,
       jumps
@@ -9263,10 +9265,8 @@ function refresh(now = false) {
   S.P.sync(); // choix, terrains, vol démarré : la carte des procédures est redessinée (sur place quand seules les listes changent)
   openInLinks(C);
   staleDraw(C); // SOG-0533 : la route calculée pour un autre niveau
-  rboundDraw(); // SOG-0721 : les bornes suivent le devis et le niveau
-  S.NB?.draw(S,
-    tt
-  ); // l'ergonome, 23 déc. 2026 : sans base, la ligne de l'étape Route et « Auto », « Calculer » éteints (renderRinfo ne dessine qu'au dessin de l'étape ; train 11, F354)
+  rboundDraw(); // SOG-0721 : les bornes suivent le devis et le niveau (renderRinfo ne dessine qu'au dessin de l'étape ; train 11, F354)
+  S.NB?.draw(S, tt); // l'ergonome, 23 déc. 2026 : sans base, la ligne de l'étape Route et « Auto », « Calculer », « Contrôler » éteints
   fplDraw(C);
   altnChkDraw(C); // SOG-0398 : la ligne du dégagement suit le terrain, la fiche, la durée du vol
   wxAutoSoon(); // SOG-0527 (2) : la météo qui manque ou a vieilli est demandée d'elle-même

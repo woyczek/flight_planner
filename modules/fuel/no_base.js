@@ -5,6 +5,9 @@
 // Sous le bouton d'un état SANS base, la ligne « Vous rejoignez une compagnie ? Commencez ici » de la carte d'accueil (l'ergonome, 15 déc. 2026, lot B : elle est sur la maquette validée) :
 // texte et geste de l'aide (ctx.help.joinLink, rendus tout de suite ou une fois l'aide chargée), posés tels quels, une fois ; jamais sous une base périmée.
 /** La ligne de l'étape Route sans base (l'ergonome, 23 déc. 2026 : UNE cause à l'écran, le bloc de la base ; sous lui, ce que devient le vol). */
+import {
+  setLine
+} from './plan_lines.js';
 export const TX = {
   line: ['Sans base, le vol est compté en ligne droite de {dep} à {arr}.',
     'Without a base, the flight is counted on the straight line from {dep} to {arr}.',
@@ -59,8 +62,9 @@ export function home(body, step) {
     to = step === 1 && s0 && !s0.getClientRects().length ? body.querySelector('.fu-step[data-s="1"]') : s0;
   if (box && to && box.parentElement !== to) to.prepend(box);
 }
-/** Ce que l'absence de base change à l'étape Route : la ligne sous le bloc (le vol compté en ligne droite) et les deux boutons éteints — « Auto » et « Calculer
- *  A → B » : grisés, aria-disabled, sans raison de plus (le bloc au-dessus la dit, avec son geste) ; ils se rallument seuls quand l'état quitte « absent ». */
+/** Ce que l'absence de base change à l'étape Route : la ligne sous le bloc (le vol compté en ligne droite), les boutons « Auto », « Calculer A → B » et « Contrôler »
+ *  grisés (aria-disabled, sans raison de plus : le bloc au-dessus la dit, avec son geste ; « Contrôler » : le moteur du lanceur lit la base, sans elle il ne peut rien juger),
+ *  et la réserve « Points non vérifiés » retirée. Ils se rallument seuls quand l'état quitte « absent ». */
 export function draw(S, tt) {
   const b = S.body,
     r = S.flight?.route || {},
@@ -74,7 +78,10 @@ export function draw(S, tt) {
       arr
     });
   }
-  for (const x of b?.querySelectorAll('[data-reng] [data-do="rcompute"], [data-do="rauto"]') || []) {
+  // la réserve « Points non vérifiés » (une conséquence) ne se dit pas sans base ; la rubrique, si elle n'a rien d'autre, disparaît entière
+  if (S.noBase && S.lines?.unres && S.unreadNames?.length && S.unreadNames.length === S.unresolvedNames?.length) setLine(S.lines, b,
+    'unres', null, tt);
+  for (const x of b?.querySelectorAll('[data-reng] [data-do="rcompute"], [data-reng] [data-do="rcheck"], [data-do="rauto"]') || []) {
     const was = x.hasAttribute('data-nboff');
     x.toggleAttribute('data-nboff', !!S.noBase);
     if (S.noBase) x.setAttribute('aria-disabled', 'true');

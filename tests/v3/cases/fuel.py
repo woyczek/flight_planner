@@ -18212,3 +18212,56 @@ def k2459(c):
     c.eq([r['off'], r['line']], [[False, False], ''], 'lit again, the line under the block gone', what='lit')
     c.eq(c.js("() => location.hash.split('?')[0]"), '#fuel', 'on the same screen', what='screen')
     c.check_errors()
+
+
+# ---- the gesture « Créer la fiche » said once; no base: no « Points non vérifiés », « Contrôler » off (the ergonomist, 23 Dec 2026, on the boards of P1 and of the Route step) ----
+@case('K2463', 'Fuel, the gesture « Créer la fiche » is said ONCE: on the aircraft line (new, off below the level Courant); under the level the sentence « Auto : il faut une fiche de l\'aéronef… » stays WITHOUT its link '
+      '(at the level Découverte the old link was lit and led to a closed screen)', 'K', tags=('fuel',), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026 (board 4a of P1): two gestures for one action, the old one lit at Découverte; the sentence under the level is the reason of the greyed « Auto », not a second button")
+def k2463(c):
+    for what, ac, sheet in (('create', {'type': 'ZZ01', 'sheetId': '', 'registration': ''}, None), ('fill', {'type': 'ZZX1', 'sheetId': 'ZZX1', 'registration': 'F-GXXX'}, _K245_SHEET)):
+        _k245_open(c, ac, sheet, level=1)   # Découverte: the level below Courant
+        c.wait(800)
+        r = c.js(f"""() => {{ const V = document.querySelector('{FUEL} section.fu-step[data-s="0"]'), n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+          g = [...V.querySelectorAll('[data-acgesture], [data-acgesture-box] *')].filter(e => /Créer la fiche|Compléter la fiche/.test(e.textContent) && !e.children.length),
+          lvl = V.querySelector('[data-lvlmain]'), links = lvl ? [...lvl.querySelectorAll('a, button')].map(e => n(e.textContent)) : null,
+          all = [...V.querySelectorAll('a, button')].filter(e => /Créer la fiche|Compléter la fiche/.test(e.textContent)).length;
+          return {{ gestures: g.length, lvlText: lvl ? n(lvl.textContent) : null, lvlLinks: links, linkLike: all }} }}""")
+        c.shot(f'K2463_{what}_{c.width}.png')
+        c.eq(r['lvlLinks'], [], f'{what}: under the level the sentence stays, WITHOUT any link or button (no second gesture)', what='level links')
+        c.ok(bool(r['lvlText']), str(r), f'{what}: the sentence under the level (the reason of « Auto » off) is still said', what='sentence')
+        c.eq(r['linkLike'], 0, f'{what}: no lit link or button « Créer/Compléter la fiche » in the Flight step at the level Découverte (the new gesture is greyed, not a link)', what='lit gestures')
+
+
+@case('K2464', 'Fuel, no base (state `absent`): the Route step has no « Points non vérifiés (base aéronautique indisponible) » reserve — the block of the base is the one cause; with a base the reserve is as before', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, rule=_K258_RULE)
+def k2464(c):
+    _k258_open(c, stub=True)
+    c.wait(800)
+    txt = """() => [...document.querySelectorAll('[data-module="fuel"] .fu-step[data-s="1"] *')].filter(e => !e.children.length && /Points non vérifiés/.test(e.textContent)).length"""
+    c.eq(c.js(txt), 0, 'no base: no « Points non vérifiés » line on the Route step', what='no reserve')
+    c.eq(c.js("""() => [...document.querySelectorAll('[data-module="fuel"] .fu-step[data-s="1"] *')].filter(e => !e.children.length && /^\\s*Réserves\\s*$/i.test(e.textContent)).length"""), 0,
+         'and the heading « Réserves » is gone with its only line', what='no heading')
+    c.shot(f'K2464_sans_base_{c.width}.png')
+    # the counter-proof: a base is there (the answer of AeroDB becomes null, the state leaves `absent`) and the names are still unread: the reserve is written again
+    c.js("() => { window.__absent = false; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }")
+    c.wait(1500)
+    c.page.fill(f'{FUEL} textarea[data-k="rtext"]', 'LFXC LFXD ')   # the route is read again with a base in place
+    c.page.locator(f'{FUEL} textarea[data-k="rtext"]').blur()
+    c.until(txt, timeout=10000, what='with a base the reserve is written as before (the names are still unread in this bench)')
+    c.shot(f'K2464_avec_base_{c.width}.png')
+
+
+@case('K2465', 'Fuel, no base: « Contrôler » is greyed off with « Auto » and « Calculer A → B » (the engine of the launcher reads the base: without it it can judge nothing), a touch does nothing; it lights again with the base', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, rule=_K258_RULE)
+def k2465(c):
+    _k258_open(c, stub=True)
+    c.wait(500)
+    c.js(f"() => {{ document.querySelector('{FUEL} [data-do=\"rcheck\"]')?.click(); return true }}")
+    c.wait(1200)
+    off = c.js(f"""() => ['rauto', 'rcompute', 'rcheck'].map(k => document.querySelector('{FUEL} [data-do="' + k + '"]')?.getAttribute('aria-disabled') === 'true')""")
+    c.eq(off, [True, True, True], 'no base: « Auto », « Calculer A → B » AND « Contrôler » greyed off (aria-disabled)', what='three off')
+    c.eq(c.js(f"() => document.querySelectorAll('{FUEL} [data-rbusy], {FUEL} [data-rfail], {FUEL} [data-rnolauncher]').length"), 0, 'a touch on « Contrôler » started nothing', what='no request')
+    c.shot(f'K2465_controler_eteint_{c.width}.png')
+    c.js("() => { window.__absent = false; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } })); return true }")
+    c.until(f"['rauto', 'rcompute', 'rcheck'].every(k => document.querySelector('{FUEL} [data-do=\"' + k + '\"]')?.getAttribute('aria-disabled') !== 'true')", timeout=10000, what='the three buttons lit again')
