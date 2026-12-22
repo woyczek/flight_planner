@@ -595,13 +595,6 @@ html .f-head button.f-stale:focus-visible {
   padding: 8px 0;
   border-top: 1px solid var(--sog-border)
 }
-.f-level {
-  align-items: flex-start;
-  padding: 6px 0
-}
-.f-level input {
-  margin-top: 3px
-}
 /* groupes de cartes des réglages (plus de sept cartes) : un titre repliable de la taille d'un titre de carte, pastille
    d'attention à droite */
 .f-group>summary {
@@ -840,8 +833,8 @@ html .f-head button.f-stale:focus-visible {
 .f-levels {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 4px 0 8px
+  gap: 4px;
+  margin: 2px 0 4px
 }
 .f-level {
   border: 1px solid var(--sog-border);
@@ -878,7 +871,7 @@ html .f-head button.f-stale:focus-visible {
 }
 .f-level>p {
   margin: 0;
-  padding: 0 12px 10px;
+  padding: 0 12px 6px;
   font-size: .85rem
 }
 /* la fréquence d'usage d'un groupe, à droite de son titre ; la ligne « Administration › » qui ouvre sa page (SOG-0320) */
