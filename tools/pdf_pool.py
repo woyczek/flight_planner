@@ -15,6 +15,9 @@ import sys
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import low_priority  # noqa: E402
+
 MAX_WORKERS = 4                      # never more children at once, whatever the machine: the children are at low priority, this bounds the memory and the disk
 CHILD_MEMORY = 2 * 1024 ** 3         # tools/pdf_guard.py MEMORY_LIMIT: what ONE child may use at most
 POLL_S = 0.2                         # the caller looks at the stop this often while it waits for an answer
@@ -70,6 +73,11 @@ def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow
     if not total:
         return True
     pending, nxt = {}, 0
+    gesture = low_priority.carry()      # true when THIS thread is the read of a gesture (the click): ONE child of the pool at a time is read one notch above the background (tools/low_priority.py)
+
+    def run(key, cancel):
+        with low_priority.adopt(gesture):
+            return one(key, cancel)
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=n, thread_name_prefix='pdf-pool')
     try:
         while True:
@@ -77,7 +85,7 @@ def collect(keys, one, merge, cancelled=None, progress=None, workers=None, allow
                 if (cancelled is not None and cancelled()) or (allow is not None and not allow()):
                     stop.set()
                     break
-                pending[ex.submit(one, keys[nxt], stop.is_set)] = keys[nxt]
+                pending[ex.submit(run, keys[nxt], stop.is_set)] = keys[nxt]
                 nxt += 1
             if not pending:
                 break

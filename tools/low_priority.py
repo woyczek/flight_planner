@@ -35,14 +35,42 @@ class gesture:
     autre geste tient déjà la priorité, ce bloc ne la relève pas (reste BASSE : jamais deux enfants relevés en parallèle) ; rend vrai quand elle est tenue ici. Un fil lancé depuis le bloc ne l'hérite pas."""
 
     def __enter__(self):
+        self.before = raised()      # a `with gesture()` inside a gesture of the same thread: it keeps the flag and gives it back as it found it
         self.mine = _HELD.acquire(blocking=False)
-        _HERE.on = self.mine
+        _HERE.on = self.before or self.mine
+        return self.before or self.mine
+
+    def __exit__(self, *exc):
+        _HERE.on = self.before
+        if self.mine:
+            _HELD.release()
+        return False
+
+
+_SLOT = threading.Lock()            # UN seul enfant relevé à la fois parmi les fils d'un pool lancé par un geste (pdf_pool.collect)
+
+
+def carry():
+    """Ce que le fil d'un geste donne aux fils d'un pool qu'il lance (tools/pdf_pool.py, appelé DANS le fil du geste) : vrai quand il tient la priorité relevée ; `adopt(carry())` dans un fil du pool."""
+    return raised()
+
+
+class adopt:
+    """`with low_priority.adopt(flag):` dans un fil d'un pool lancé par un geste : relève ce fil, UN SEUL à la fois (verrou non bloquant : les autres gardent la BASSE), le temps du bloc ; sans `flag` (le pool n'est pas celui d'un geste) : rien."""
+
+    def __init__(self, flag):
+        self.flag = flag is True
+
+    def __enter__(self):
+        self.mine = self.flag and _SLOT.acquire(blocking=False)
+        if self.mine:
+            _HERE.on = True
         return self.mine
 
     def __exit__(self, *exc):
-        _HERE.on = False
         if self.mine:
-            _HELD.release()
+            _HERE.on = False
+            _SLOT.release()
         return False
 
 
@@ -51,12 +79,12 @@ def raised():
     return getattr(_HERE, 'on', False) is True
 
 
-def popen_args(kw=None, low=False):
+def popen_args(kw=None, up=False):
     """Les arguments de subprocess.Popen d'un sous-processus lourd, ceux donnés (`kw`, copiés) complétés de la priorité basse : Windows `creationflags |= IDLE_PRIORITY_CLASS`, ailleurs un `preexec_fn` qui règle `nice`
-    (celui qui y est déjà est gardé et appelé d'abord). Se passe en `subprocess.Popen(cmd, **low_priority.popen_args({...}))`. Dans le fil d'un geste (`gesture`) : BELOW_NORMAL / nice 10 ; `low=True` (l'OCR, et tout enfant qui doit rester
-    à l'arrière même pour un geste) : toujours BASSE."""
+    (celui qui y est déjà est gardé et appelé d'abord). Se passe en `subprocess.Popen(cmd, **low_priority.popen_args({...}))`. BELOW_NORMAL / nice 10 seulement quand l'appelant le DEMANDE (`up=True`) ET que le fil tient un geste (`gesture`) : OPT-IN (Sécurisation, C6) ; seul pdf_guard._run_child le demande, pour les
+    enfants qui lisent le PDF ou calent la carte cliquée ; le navigateur sans fenêtre, les scripts d'aéronefs, la météo, l'OCR… restent BAS dans le fil d'un geste, sans rien changer chez eux."""
     kw = dict(kw or {})
-    up = raised() and not low
+    up = up is True and raised()
     if os.name == 'nt':
         kw['creationflags'] = int(kw.get('creationflags') or 0) | (WIN_CLASS_GESTURE if up else WIN_CLASS)
     else:

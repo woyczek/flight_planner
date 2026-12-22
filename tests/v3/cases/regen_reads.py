@@ -7302,6 +7302,10 @@ def k2405(c):
         outside = who()
         with LP.gesture() as held:
             inside, in_ocr = who(), who(ocr)
+            plain = LP.popen_args({'creationflags': 0}).get('creationflags') if nt else None      # any other caller of popen_args (the headless browser, the aircraft scripts, the weather) inside a gesture: no `up`, so LOW
+            with LP.gesture():      # a gesture inside a gesture of the same thread keeps the flag and gives it back
+                nested = who()
+            still = who()
             seen = {}
             other = threading.Thread(target=lambda: seen.update(second=who(), claimed=LP.raised(), took=LP.gesture().__enter__()))      # another thread: a second gesture while this one holds the priority, and a thread of nobody
             other.start()
@@ -7310,12 +7314,26 @@ def k2405(c):
             t = threading.Thread(target=lambda: child_thread.append(who()))      # a thread started FROM the gesture does not inherit it
             t.start()
             t.join(30)
+        slow = folder / 'slow.py'
+        slow.write_text('import time\ntime.sleep(0.8)\n' + script.read_text(encoding='utf-8'), encoding='utf-8')
+        PP = importlib.import_module('pdf_pool')
+
+        def pooled():
+            got = []
+            PP.collect(['a', 'b', 'c'], lambda key, cancel: who(slow), lambda key, answer: got.append(answer) or True, workers=3)
+            return sorted(got)
+        pool_in = None
+        with LP.gesture():      # the read of a gesture that takes the pool: the children of the pool threads, ONE of them at a time, one notch above
+            pool_in = pooled()
+        pool_out = pooled()      # the same pool, not started by a gesture: all LOW
         after = who()
         os.environ['SOG_GESTURE'] = '1'
         try:
             said = who()      # an environment variable that says « gesture »: nothing
         finally:
             os.environ.pop('SOG_GESTURE', None)
+        c.eq((pool_in, pool_out), (sorted([UP, LOW, LOW]), [LOW, LOW, LOW]), 'the pool of the reading of a gesture (the real path of a chart: pdf_pool threads): ONE child at a time is raised, the others stay LOW; the same pool outside a gesture: all LOW', what='pool')
+        c.eq((plain, nested, still), ((0x40 if nt else None), UP, UP), 'inside a gesture, `popen_args()` without `up` (the other heavy callers) stays LOW; a nested gesture of the same thread keeps the raised priority and the outer one still has it afterwards', what='opt-in')
         c.eq((outside, inside, in_ocr, after, said), (LOW, UP, LOW, LOW, LOW), 'an ordinary child is LOW; inside a gesture it is one notch above; the OCR stays LOW even there; after the gesture and with an environment variable that says « gesture »: LOW again', what='children')
         c.eq((held, seen.get('second'), seen.get('claimed'), seen.get('took'), child_thread), (True, LOW, False, False, [LOW]), 'ONE gesture at a time (the second one does not hold the priority and keeps LOW), a thread that is not the gesture or that it started has LOW', what='one at a time')
         c.ok(UP != NORMAL and (UP > LOW if nt else UP < LOW), '', 'the raised priority is still below NORMAL (Windows BELOW_NORMAL 0x4000, POSIX nice 10)')
