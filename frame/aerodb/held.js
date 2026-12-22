@@ -132,9 +132,13 @@
 
   /** La base est-elle prête, en cours de lecture, sans accès ou non publiée ? 'loading' (liste ou zone en cours de lecture : rien n'est
    *  encore su), 'ready' (des zones publiées, lues ou gardées ici), 'noaccess' (rien pour la lire sur cet appareil : ni lanceur ni dépôt
-   *  réglé), 'offline' (rien de publié connu et pas de réseau), 'unpublished' (l'accès marche, rien n'est publié), 'idle' (jamais
-   *  demandée). Ne lit rien ; ses arguments sont l'état qu'aerodb.js tient. */
-  const baseState = async (listing, loading, slow, asked, listedP, access) => {
+   *  réglé), 'offline' (rien de publié connu et pas de réseau), 'unpublished' (l'accès marche, rien n'est publié), 'absent' (un lanceur répond sur
+   *  ce poste et rien n'est publié : la base est « à construire », le MÊME mot que `baseAbsent`, le bloc qui le dit), 'idle' (jamais demandée).
+   *  Un lanceur qui répond ici donne l'accès : `noaccess` ne se dit jamais sur son poste, quel que soit le profil (l'ergonome, 22 déc. 2026).
+   *  Ne lit rien ; ses arguments sont l'état qu'aerodb.js tient. */
+  const baseState = async (listing, loading, slow, asked, listedP, access0, launcher) => {
+    const here = () => !!launcher?.info?.(),
+      access = () => here() || access0();
     if (listing || loading.size || [...slow.values()].some(e => e.late)) return {
       state: 'loading',
       asked: asked,
@@ -147,7 +151,7 @@
     };
     const n = Object.keys((await listedP).zones || {}).length;
     return {
-      state: n ? 'ready' : !access() ? 'noaccess' : navigator.onLine === false ? 'offline' : 'unpublished',
+      state: n ? 'ready' : here() ? 'absent' : !access() ? 'noaccess' : navigator.onLine === false ? 'offline' : 'unpublished',
       asked: asked,
       zones: n
     };

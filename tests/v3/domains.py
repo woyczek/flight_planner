@@ -524,7 +524,7 @@ RULES = [
     ('tools/chart_keep.py', ['K2166'], 'The automatic read of a VAC contacts no site (no network module in the files of the job)'),
     ('tools/proc_sia.py', ['K2164'], 'The closed list of hosts of the reception of the SIA (SIA_HOSTS)'),
     ('frame/aerodb/proc_source.js', ['K22', 'K23', 'K89', 'K382', 'K1366', 'K110', 'K2162', 'K2163'], 'The source of a read of the procedures on request (the SIA eAIP, the UK package, EAD Basic or nothing) and the body of its request, moved out of aerodb.js'),
-    ('frame/aerodb/held.js', ['K1713'], 'Positions in three states, the previous cycle held on the device, the state of the base'),
+    ('frame/aerodb/held.js', ['K1713', 'K2430'], 'Positions in three states, the previous cycle held on the device, the state of the base'),
     ('modules/fuel/unread.js', ['K1713', 'F'], 'Route names without a position: unknown zone or base not read'),
     ('frame/aerodb/aerodb.js', ['K1713'], 'Three states of a position (found / absent / not read), the kept copy and the previous cycle served while the new one is read'),
     ('frame/store/frame_data.js', ['K1713'], 'read(kept, cached, awaited): the kept reference copy served at once, status().newer'),

@@ -36504,3 +36504,29 @@ def k2398(c):
     c.eq((r['noFile']['none'], r['noFile']['buttons'], r['noFile']['link'], r['took']), ('Pas encore de fichier code_helistations_….pdf dans vos Téléchargements.', ['Prendre le fichier téléchargé'], link, 1),
          '« Prendre » with nothing in Downloads: the line, the link and the button stay; the gesture is the sheet\'s job (`heliportTake`), never a job of the base (the launcher\'s own `job` was not called: 100s count)', what='no file')
     c.eq(r['notList'], 'Ce fichier n’est pas la liste des hélistations du SIA.', 'a file that is not the list: said, the buttons stay', what='not the list')
+
+
+@case('K2430', "The state of the base never says `noaccess` when a launcher answers on this workstation (the ergonomist, 22 Dec 2026, a first-user defect: on the bare launcher the Map said « Accès aux données non réglé sur cet appareil : la carte ne montre que la route » and never showed the block `baseAbsent`; `held.js` defines `noaccess` as « neither a launcher nor a deposit set »): `state()` answers `idle` before any read, then `absent` (the same word as `baseAbsent`: a launcher answers and nothing is published; never `unpublished` or `offline`, which are the words of a deposit), whatever the profile says (`access()` false: « this station alone ») and with or without a `data/` folder; WITHOUT a launcher and without access it still says `noaccess` (the only case where the note is right); `baseAbsent` of the same workstation is the block « à construire » and not the online notice",
+      'K', phone=False, rule="The ergonomist, 22 Dec 2026 (first-user defect measured by Essais on the bare launcher, head b7d06d9099): « `state()` ne dit JAMAIS 'noaccess' quand un lanceur répond sur ce poste, que le profil soit « poste seul » ou non, que data/ existe ou non » ; criterion: Fuel and the Map show the SAME block `baseAbsent({ home })` in the same state; the same workstation WITHOUT a launcher keeps the note and its button",
+      tags=('aerodb',))
+def k2430(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const reader = { read: async () => null, list: async () => [], watch: () => () => {} };
+      const mk = (info, access) => AeroDB.create({ reader, lnmperf: false, access: () => access, launcher: info === undefined ? null : { info: () => info, job: async () => null, request: async () => null } });
+      const out = {};
+      for (const [k, info, access] of [['here', { version: 'x' }, false], ['hereOpen', { version: 'x' }, true], ['lan', { lan: true }, false], ['none', undefined, false], ['noneOpen', undefined, true]]) {
+        const db = mk(info, access);
+        const first = (await db.state()).state;
+        await db.publication().catch(() => null);
+        out[k] = [first, (await db.state()).state];
+      }
+      out.absent = await mk({ version: 'x' }, false).baseAbsent({ home: 'LFXC' }).then(a => a && a.state || null, () => 'error');
+      out.absentNone = await mk(undefined, false).baseAbsent({ home: 'LFXC' }).then(a => a && a.state || null, () => 'error');
+      return out;
+    }""")
+    c.eq((r['here'], r['hereOpen'], r['lan']), (['idle', 'absent'], ['idle', 'absent'], ['idle', 'absent']), 'a launcher answers, with the profile « this station alone » (`access()` false) or not: `idle` before any read, then `absent` (nothing published), never `noaccess`, `unpublished` nor `offline` — the frame says nothing for `absent` (« Base aéronautique non publiée dans le dépôt des données » is never read on a station that has just installed)', what='launcher here')
+    c.eq((r['here'][0], r['hereOpen'][0], r['lan'][0]), ('idle', 'idle', 'idle'), 'before any read: `idle` (the access works), with or without the profile’s access', what='idle')
+    c.ok(r['hereOpen'][1] != 'noaccess' and r['none'][0] == 'noaccess' and r['none'][1] == 'noaccess' and r['noneOpen'][0] == 'idle', str(r), 'WITHOUT a launcher and without access: `noaccess` before and after (the only case where the note is right); the access given by the profile alone is `idle`', what='no launcher')
+    c.ok(r['absent'] != 'online' and r['absentNone'] == 'online', str(r), '`baseAbsent` of the workstation of the launcher says `absent`, the SAME word as `state()` (one judgement read by both), never `online`; without a launcher it stays the online notice', what='block')
+    c.eq(r['absent'], 'absent', 'and its state is `absent`', what='same word')
