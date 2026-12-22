@@ -10,3 +10,5 @@ const found=await C.found(async()=>response(meta),api,'ZZAA');assert.equal(found
 globalThis.window={};const {foundSanitize}=await import('../modules/maps/circuits.js');assert.equal(foundSanitize(found).items[0].verticalObservations[0].altitudeReference,'AMSL');n++;
 const m=structuredClone(meta);m.verticalObservations=Array.from({length:128},()=>structuredClone(obs));assert.equal((await C.read(async()=>response(m),sha,1,true)).state,'ok');m.verticalObservations.push(obs);assert.equal((await C.read(async()=>response(m),sha,1,true)).state,'refused');n+=2;
 console.log(n+' vertical-observation assertions passed');
+
+const separate=structuredClone(found);separate.traces[0].altitudeFt=2200;separate.traces[0].heightFt=1400;assert.equal(foundSanitize(separate,0).items[0].coteBad,false);assert.equal(foundSanitize(separate,0).items[0].heightFt,1400);console.log('2 no-global-elevation-inference assertions passed');

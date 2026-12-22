@@ -65,6 +65,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - Carry each VAC/VACH vertical observation with its own source box, reference and aircraft category; never construct a compact pair from independent legends or grouped fragments.
 
+- Add a pure bounded post-reading vertical audit for exactly bound threshold, aerodrome and terrain controls. Keep unknown origins/datum/precision unverifiable, prohibit self-control and stop applying global AD elevation to structured Map observations.
+
 - Preserve actual selected archive-member byte identities alongside role texts, including UTF-8 BOMs, and charge the aggregate package budget in bytes. Keep the existing decoded-text API and refuse invalid UTF-8.
 
 - Extend the shared Annex HTML reader with source-qualified seven/ten-column routes, bilingual header-owned NM, symbol-DMS coordinates and explicit directional max/min series. Supply France and UK candidate declarations with original-byte provenance, invented country tests and local original replays; preserve existing profiles and leave first AeroDB integration separate.

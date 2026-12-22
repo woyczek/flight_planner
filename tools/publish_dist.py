@@ -67,7 +67,7 @@ ALLOW = (
 # Un module ajouté s'ajoute ici : sans lui, check_package() refuse le paquet (import, verbe ou script appelé absent).
 TOOLS = (
     'aero_chart_local.py aero_chart_native.py aero_charts.py aero_charts_plan.py aero_cycles.py aero_fetch.py aero_index.py aero_traces.py aim_be_enr.py aip_capture.py aip_directions.py '
-    'chart_flight.py chart_points.py chart_reference_facts.py iac_graticule.py pdf_iac_child.py plan_fit.py satview_page.py vac_plan_facts.py '
+    'chart_flight.py chart_points.py chart_reference_facts.py iac_graticule.py pdf_iac_child.py plan_fit.py satview_page.py vac_plan_facts.py vac_vertical_control.py '
     'aip_fact_budget.py aip_fact_encoding.py aip_ground_names.py aip_html_limits.py aip_html_mea.py aip_html_navaid_join.py aip_html_series.py '
     'aip_pdf_directions.py airnav_eaip.py avians_eaip.py avians_site.py base_gains.py base_upload.py basulm_child.py bhansa_ad.py bhansa_facts.py '
     'atomic_gestures.py build_world_weather.py chart_cache.py chart_catalogue.py chart_commit.py chart_keep.py chart_lock.py chart_original.py charts_delivery.py charts_queue.py charts_tracks.py charts_verdict.py check_binaries.py code_stamp.py console_log.py csp_policy.py '

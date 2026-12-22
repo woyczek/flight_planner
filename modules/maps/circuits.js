@@ -309,7 +309,8 @@ export function foundSanitize(r, elevFt = null) {
         ordered = hand ? handOrder(segments, hand) : null,
         alt = ftOf(t.altitudeFt),
         hgt = ftOf(t.heightFt),
-        bad = coteImpossible(alt, hgt, elevFt); // Structured observations need their own qualified controls, never a global AD elevation.
+        bad = Array.isArray(t.verticalObservations) && t.verticalObservations.length > 0 ? false : coteImpossible(alt, hgt,
+          elevFt); // Structured observations need their own qualified controls, never a global AD elevation.
       items.push({
         id: clean(t.id, 96),
         page: Number.isInteger(t.page) && t.page >= 1 && t.page <= 999 ? t.page : null,

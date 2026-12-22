@@ -5218,3 +5218,49 @@ only from one coherent observation; an altitude-only legend and a different
 height-only legend never form a pair, including when source fragments are
 grouped. Every typed observation survives child, parent, service and Map intake.
 An exceeded observation budget prevents grouping rather than truncating facts.
+
+
+#### Post-reading vertical consistency audit
+
+vac_vertical_control.check(observations,references,bindings) is a pure,
+independent audit evaluator. It performs no IO, base lookup, source correction
+or installation. Its returned family is an audit, never the reader product it
+examines. It is not an automatic binding producer or a terrain model.
+
+Observation records are exactly {id,cycle,subject,kind,aircraftTypes,altitudeFt,
+heightFt,altitudeReference,heightReference,heightOrigin,verticalDatum,
+altitudeUncertaintyFt,heightUncertaintyFt,source}. kind is track/threshold/obstacle;
+heightOrigin is threshold/aerodrome/terrain/null. References are exactly
+{id,cycle,subject,kind,elevationFt,verticalDatum,uncertaintyFt,basis,source};
+kind is threshold/aerodrome/terrain, basis published-elevation or
+published-obstacle-base. Their source is sha256, optional physical page and
+optional PDF box; non-PDF originals have no invented page. Bindings are exactly
+{observation,reference} using exact fact ids, never the nearest feature.
+
+Each input observation has one consistent/conflict/unverifiable result with
+closed reasons, its unmodified observation, its own aircraft categories and
+the named reference proofs. A numerical comparison requires an exact subject,
+source-qualified matching editions and vertical datum, MSL/AMSL altitude, and
+known absolute rounding/measurement uncertainties. The published ADC aerodrome elevation is the primary AAL control, not an
+automatic average of thresholds. AAL refers to the aerodrome,
+not a threshold; a threshold-relative height requires the audit's explicit
+THR reference and threshold origin. AGL/ASFC uses terrain at the observation's
+own subject. Obstacle summit altitude is never terrain elevation. A base
+calculated from the very pair being tested is not an independent control.
+The same source legend cannot control itself; a shared non-PDF source without
+a distinguishing source position cannot establish independence.
+A threshold altitude alone may be checked against the exact threshold; a
+track altitude alone is not tested against an arbitrary aerodrome elevation.
+
+The residual is altitude - height - reference elevation. Consistent means
+absolute residual no greater than the sum of the three supplied absolute
+uncertainties, not operational validity. No universal 100-ft tolerance is
+introduced. Unknown binding, edition, datum, origin or precision stays
+unverifiable, never guessed. The Map does not apply its legacy global
+aerodrome-elevation heuristic to these structured observations.
+
+Ceilings are 4096 observations, 4096 references and 4096 bindings, inclusive;
+one beyond refuses. One source observation owns both values; neither this
+audit nor an assembler may complete it with another legend/category. Input
+facts are unchanged; results are deterministic and reader/version/schema
+stamped. Source-qualified automatic binding is a separate assembler duty.
