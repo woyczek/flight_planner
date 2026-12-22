@@ -2470,6 +2470,11 @@ def i113(c):
         refused = False
     except OSError:
         refused = True
+    try:      # the guard NOTES the host it refused (net_guard.attempts, BUGS 22 Dec): the probe is ours, not an attempt of this case: it is cleared, or the run of this very case would be red by G2
+        import net_guard as _NG
+        getattr(_NG, 'attempts', lambda clear=False: [])(clear=True)
+    except ImportError:
+        pass
     c.eq((refused, bool(socket.getaddrinfo('127.0.0.1', 80))), (True, True), 'the network of the pass is cut: a real name is refused, this computer answers', what='cut')
     # G2: the attempts of the guard end the run in ERROR; a fake guard stands for the one of BUGS (net_guard.attempts) so that the rule is kept whatever the guard says
     seen = []
