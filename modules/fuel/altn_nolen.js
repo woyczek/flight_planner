@@ -24,8 +24,10 @@ export const TX = {
   noSheet: ['Pas de fiche pour {type} : dégagements proposés sans vérifier la piste.'],
   // sans nom à dire (aucun aéronef, ou un type sans code) : la phrase sans son trou (l'ergonome, 21 déc. 2026 : « une phrase à trou ne
   // s'affiche jamais »)
-  noSheetBare: ['Pas de fiche : dégagements proposés sans vérifier la piste.', 'No sheet: alternates proposed without checking the runway.',
-    'Kein Datenblatt: Ausweichflugplätze ohne Pistenprüfung vorgeschlagen.', 'Sin ficha: alternativos propuestos sin verificar la pista.'
+  noSheetBare: ['Pas de fiche : dégagements proposés sans vérifier la piste.',
+    'No sheet: alternates proposed without checking the runway.',
+    'Kein Datenblatt: Ausweichflugplätze ohne Pistenprüfung vorgeschlagen.',
+    'Sin ficha: alternativos propuestos sin verificar la pista.'
   ],
   noLenBare: ['Longueur de piste minimale absente de la fiche : dégagements proposés sans vérifier la piste.',
     'No minimum runway length in the sheet: alternates proposed without checking the runway.',
