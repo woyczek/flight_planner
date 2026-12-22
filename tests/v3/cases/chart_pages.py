@@ -3108,7 +3108,7 @@ def k1583(c):
          (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'newer-reader'}),
          'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « newer-reader », never an absence', what='other epoch')
     # three states of an epoch, through circuits() (14 Dec 2026): validated = hands without a reserve, readable = hands with `validated: false`, unknown = `newer-reader`
-    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49)), 'the validated epochs and the readable, not validated, ones (48 and 49: the Codex readings of the track pairs and of the track sources)', what='lists')
+    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50)), 'the validated epochs and the readable, not validated, ones (48 and 49: the Codex readings of the track pairs and of the track sources)', what='lists')
     c.eq((run('understood8')[2].get('validated'), run('understood')[2].get('validated')), (True, True), 'a validated epoch serves its hands without a reserve', what='validated')
     for epoch in L.CIRCUIT_READABLE:
         st, ncalls, circ = run(f'epoch{epoch}')
@@ -8976,8 +8976,8 @@ def k1970(c):
     c.eq((doc['breaks'], refused), (broken['breaks'], len(bad)), 'the reader of the child\'s answer takes the breaks and refuses every other shape (and a record without them)', what='revalidated')
 
 
-_MAPS16_META = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'aircraftBasis': 'none', 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000}
-_MAPS16_NONE = {'runways': [], 'hands': [], 'phase': 'unknown', 'aircraftTypes': [], 'aircraftScope': 'default-all', 'aircraftBasis': 'none', 'closed': None, 'altitudeFt': None, 'heightFt': None}
+_MAPS16_META = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'aircraftBasis': 'none', 'verticalObservations': [], 'closed': True, 'altitudeFt': 1500, 'heightFt': 1000}
+_MAPS16_NONE = {'runways': [], 'hands': [], 'phase': 'unknown', 'aircraftTypes': [], 'aircraftScope': 'default-all', 'aircraftBasis': 'none', 'verticalObservations': [], 'closed': None, 'altitudeFt': None, 'heightFt': None}
 
 
 @case('K1971', 'The tracks the reader found carry what it READ about each of them (maps.16, 19 Dec 2026): the runways, the hands, the phase, the aircraft types and their scope, closed or not, the altitude and the height; the child keeps them in the third place of '
