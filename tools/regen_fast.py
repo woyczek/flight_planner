@@ -27,8 +27,14 @@ place. Elle a ses places à elle, que le canal lourd ne prend jamais.
 
 Hors de tools/regen_jobs.py, qui est à son plafond (cas I65) : ce fichier ne lit de Jobs que ses tables (reads, held, lock) et `_keep_read` /
 `_run_read`."""
+import contextlib
+import os
+import sys
 import threading
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import low_priority  # noqa: E402
 
 KEY = ('base', 'charts-build')
 PLACES = 2  # les lectures de carte en même temps
@@ -120,7 +126,8 @@ class Lane:
             self.waiting.remove(e)
             self.running.append(e)
         try:
-            self.jobs._run_read(job, e['fn'], e['a'])
+            with (low_priority.gesture() if e['rank'] == GESTURE else contextlib.nullcontext()):      # a gesture only (the clicked chart): its children one notch above the background, ONE at a time (tools/low_priority.py)
+                self.jobs._run_read(job, e['fn'], e['a'])
             self._after(job)
         finally:
             with self.cv:

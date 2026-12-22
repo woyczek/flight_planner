@@ -9,21 +9,56 @@ dispute les cœurs, et une reconnaissance de caractères prend tous les cœurs p
 Une priorité basse ne rend pas le travail plus lent quand la machine est libre : il ne cède la place que lorsqu'une tâche à priorité normale veut le cœur. La reconnaissance de caractères (et toute bibliothèque
 qui lance autant de fils qu'il y a de cœurs) est de plus BORNÉE à la moitié des cœurs : `cpu_budget()` et `threads_env()`.
 
+DEUX régimes (l'ergonome, 22 déc. 2026 : « cliquée = lue et calée tout de suite ») :
+  · BASSE (IDLE, nice 19) : tout travail de fond, par défaut : la lecture AUTO d'une fiche, la file du lanceur, une relance, un appareil appairé, l'OCR, tout ce qui ne vient pas d'un geste, et au moindre doute ;
+  · UN GESTE du poste, la lecture de la carte que le pilote vient de cliquer, passe d'un cran au-dessus : BELOW_NORMAL (Windows) / nice 10 (ailleurs), seulement pour le PDF lu et le calage de CETTE carte. Un clic ne doit pas attendre derrière un processeur occupé par du
+    fond ; il ne prend pourtant pas le pas sur le simulateur autant qu'une priorité normale (BELOW_NORMAL cède encore à tout ce qui est NORMAL).
+  Le geste ne vient JAMAIS d'un champ de requête, d'un nom de fichier ni d'une variable d'environnement : seulement du chemin de code du lanceur (tools/regen_fast.py, la place d'un geste de rang 0, qui ouvre `with gesture():` autour de la lecture, dans le fil de cette lecture).
+  UN SEUL à la fois (le verrou est ici, dans le lanceur, pas dans la page) : un second geste qui arrive pendant qu'un autre tient la priorité n'a pas BELOW_NORMAL, il garde la BASSE. `cpu_budget()` et `threads_env()` restent appliqués à tout enfant ; les plafonds de temps et de mémoire ne changent pas.
+
 Qui l'appelle : tools/pdf_guard.py (_run_child), tools/regen/base.py (launch_browser), tools/regen/aircraft.py (_run), tools/regen/weather.py (le constructeur), tools/proc_ocr.py (la session Procédures, la borne).
 Un cas (K437) refuse qu'un autre fichier de tools/ pose lui-même une priorité : une seule décision. Bibliothèque standard seulement."""
 import os
+import threading
 
 WIN_CLASS = 0x00000040      # IDLE_PRIORITY_CLASS : seulement quand la machine est libre (BELOW_NORMAL 0x00004000 aurait encore disputé les cœurs au simulateur)
 NICE = 19                   # le plus bas (macOS, Linux)
+WIN_CLASS_GESTURE = 0x00004000      # BELOW_NORMAL_PRIORITY_CLASS : l'enfant d'un GESTURE du poste (voir `gesture`), jamais un autre
+NICE_GESTURE = 10                   # idem (macOS, Linux)
+_HELD = threading.Lock()            # UN geste à la fois : la priorité relevée n'est tenue que par le fil qui tient ce verrou
+_HERE = threading.local()           # vrai dans le fil qui tient le verrou ; un fil lancé de là, ou un autre fil, ne l'a pas (au doute : basse)
 THREAD_VARS = ('OMP_THREAD_LIMIT', 'OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'ORT_NUM_THREADS')
 
 
-def popen_args(kw=None):
+class gesture:
+    """`with low_priority.gesture():` autour de la lecture d'UN geste du poste (appelé par tools/regen_fast.py seulement, pour une demande de rang 0) : les enfants lancés DANS CE FIL pendant le bloc ont BELOW_NORMAL / nice 10 (`popen_args`) ; si un
+    autre geste tient déjà la priorité, ce bloc ne la relève pas (reste BASSE : jamais deux enfants relevés en parallèle) ; rend vrai quand elle est tenue ici. Un fil lancé depuis le bloc ne l'hérite pas."""
+
+    def __enter__(self):
+        self.mine = _HELD.acquire(blocking=False)
+        _HERE.on = self.mine
+        return self.mine
+
+    def __exit__(self, *exc):
+        _HERE.on = False
+        if self.mine:
+            _HELD.release()
+        return False
+
+
+def raised():
+    """Vrai dans le fil d'un geste qui tient la priorité relevée."""
+    return getattr(_HERE, 'on', False) is True
+
+
+def popen_args(kw=None, low=False):
     """Les arguments de subprocess.Popen d'un sous-processus lourd, ceux donnés (`kw`, copiés) complétés de la priorité basse : Windows `creationflags |= IDLE_PRIORITY_CLASS`, ailleurs un `preexec_fn` qui règle `nice`
-    (celui qui y est déjà est gardé et appelé d'abord). Se passe en `subprocess.Popen(cmd, **low_priority.popen_args({...}))`."""
+    (celui qui y est déjà est gardé et appelé d'abord). Se passe en `subprocess.Popen(cmd, **low_priority.popen_args({...}))`. Dans le fil d'un geste (`gesture`) : BELOW_NORMAL / nice 10 ; `low=True` (l'OCR, et tout enfant qui doit rester
+    à l'arrière même pour un geste) : toujours BASSE."""
     kw = dict(kw or {})
+    up = raised() and not low
     if os.name == 'nt':
-        kw['creationflags'] = int(kw.get('creationflags') or 0) | WIN_CLASS
+        kw['creationflags'] = int(kw.get('creationflags') or 0) | (WIN_CLASS_GESTURE if up else WIN_CLASS)
     else:
         before = kw.get('preexec_fn')
 
@@ -31,7 +66,7 @@ def popen_args(kw=None):
             if before:
                 before()
             try:
-                os.nice(NICE)
+                os.nice(NICE_GESTURE if up else NICE)
             except OSError:      # pas le droit, ou déjà au plus bas : le sous-processus tourne comme il est
                 pass
         kw['preexec_fn'] = lower

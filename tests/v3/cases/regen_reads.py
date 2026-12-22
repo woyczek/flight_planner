@@ -7239,3 +7239,117 @@ def k2409(c):
             sys.modules['aero_eaip_html'] = kept
     c.eq(out['on'], (['enr51.json', 'enr17.json'] + [f['name'] for f in five] + ['read.geojson'], ['one sentence'], [('D', 'T')]), 'the five files rendered: the reading is called ONCE with the folder and the day, and its files and sentence join the answer', what='on')
     c.eq((out['three'], out['refused'], out['error']), ((5, 0), (['one refusal'], 0), (7, 0)), 'fewer than five files, a refusal of the take, an error of the take: the reading is never called', what='not called')
+    def fn(job, a, ctx):
+        mark = a['again'][0]
+        with lock:
+            calls.append((mark, bool(a.get('auto'))))
+            ev = hold.setdefault(mark, threading.Event())
+        ev.wait(10)
+        return {'ok': True}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (fn, check)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        go = lambda ch, **extra: jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), **extra})
+        try:
+            auto = go('a', auto=True)
+            time.sleep(0.3)
+            click = go('a')      # the pilot clicks the chart that the sheet is reading
+            c.eq((auto.get('ok'), click.get('ok'), click.get('job')), (True, True, auto.get('job')), 'a click on a chart whose automatic read runs is the SAME job (it joins, it does not queue a second read)', what='click joins auto')
+            again = go('a')      # and a second click, and an automatic request, join it as well
+            sheet = go('a', auto=True)
+            c.eq((again.get('job'), sheet.get('job')), (auto.get('job'), auto.get('job')), 'a second click and an automatic request on the same chart: still the same job', what='all join')
+            hold['a'].set()
+            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties', what='empty')
+            time.sleep(0.3)
+            c.eq(calls, [('a', True)], 'the chart is read ONCE: the verb was called once, no second reading after the first ended', what='once')
+            for ch in 'bc':
+                hold[ch] = threading.Event()
+            g = go('b')
+            time.sleep(0.2)
+            c.eq((go('b').get('job'), go('b', auto=True).get('job')), (g.get('job'), g.get('job')), 'a click on a chart whose click runs, and an automatic read of it: the same job (unchanged)', what='gesture running')
+            hold['b'].set()
+            c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties again', what='empty b')
+            c.eq([m for m, _ in calls], ['a', 'b'], 'one call for each chart', what='two charts')
+        finally:
+            for ev in list(hold.values()):
+                ev.set()
+            for ch in 'abc':
+                hold.setdefault(ch, threading.Event()).set()
+            time.sleep(0.5)
+
+
+@case('K2405', "the priority of the children of the launcher has TWO regimes (the ergonomist, 22 Dec 2026, conditions C1–C5 of Sécurisation): LOW (IDLE, nice 19) for everything by default — an automatic read, the queue of the launcher, a thread that a gesture starts, a second gesture while one holds the priority, the OCR even for a gesture, a request that SAYS it is a gesture (a field, an environment variable) — and ONE notch above (BELOW_NORMAL, nice 10) only for the read of the chart that the pilot CLICKED: the fast channel opens `low_priority.gesture()` around a read of rank 0 and nothing else does; the decision stays in tools/low_priority.py (K437)",
+      'K', static=True, tags=('launcher', 'charts'),
+      rule="the ergonomist 22 Dec 2026 and Sécurisation: C1 the constant in low_priority.py only; C2 the gesture comes from the code path of the launcher (the gesture place of the fast channel), never from a request field, a file name or an environment variable, any doubt = IDLE; C3 one at a time, held by the launcher; C4 cpu_budget and threads_env unchanged; C5 gesture → BELOW_NORMAL, automatic → IDLE, a request that says « gesture » without the route → IDLE, POSIX nice 10 / 19; the OCR stays IDLE even for a gesture")
+def k2405(c):
+    import importlib
+    import os
+    import subprocess
+    J, _ = _imports()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    LP = importlib.import_module('low_priority')
+    G = importlib.import_module('pdf_guard')
+    nt = os.name == 'nt'
+    LOW, UP, NORMAL = (0x40, 0x4000, 0x20) if nt else (19, 10, 0)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = Path(td)
+        script = folder / 'who.py'
+        script.write_text("import json, os, sys\nif os.name == 'nt':\n    import ctypes\n    k = ctypes.windll.kernel32\n    k.GetCurrentProcess.restype = ctypes.c_void_p\n    k.GetPriorityClass.argtypes = [ctypes.c_void_p]\n    p = int(k.GetPriorityClass(k.GetCurrentProcess()))\nelse:\n    p = os.nice(0)\njson.dump({'prio': p}, open(sys.argv[1], 'w'))\n", encoding='utf-8')
+        ocr = folder / 'pdf_ocr_words_child.py'
+        ocr.write_text(script.read_text(encoding='utf-8'), encoding='utf-8')
+        who = lambda path=script: G._run_child(lambda out: [out], 60, G.MEMORY_LIMIT, str(path))['prio']
+        outside = who()
+        with LP.gesture() as held:
+            inside, in_ocr = who(), who(ocr)
+            seen = {}
+            other = threading.Thread(target=lambda: seen.update(second=who(), claimed=LP.raised(), took=LP.gesture().__enter__()))      # another thread: a second gesture while this one holds the priority, and a thread of nobody
+            other.start()
+            other.join(30)
+            child_thread = []
+            t = threading.Thread(target=lambda: child_thread.append(who()))      # a thread started FROM the gesture does not inherit it
+            t.start()
+            t.join(30)
+        after = who()
+        os.environ['SOG_GESTURE'] = '1'
+        try:
+            said = who()      # an environment variable that says « gesture »: nothing
+        finally:
+            os.environ.pop('SOG_GESTURE', None)
+        c.eq((outside, inside, in_ocr, after, said), (LOW, UP, LOW, LOW, LOW), 'an ordinary child is LOW; inside a gesture it is one notch above; the OCR stays LOW even there; after the gesture and with an environment variable that says « gesture »: LOW again', what='children')
+        c.eq((held, seen.get('second'), seen.get('claimed'), seen.get('took'), child_thread), (True, LOW, False, False, [LOW]), 'ONE gesture at a time (the second one does not hold the priority and keeps LOW), a thread that is not the gesture or that it started has LOW', what='one at a time')
+        c.ok(UP != NORMAL and (UP > LOW if nt else UP < LOW), '', 'the raised priority is still below NORMAL (Windows BELOW_NORMAL 0x4000, POSIX nice 10)')
+        c.eq((LP.cpu_budget(), sorted({LP.threads_env({})[k] for k in LP.THREAD_VARS})), (max(1, (os.cpu_count() or 2) // 2), [str(max(1, (os.cpu_count() or 2) // 2))]), 'the budget of cores and the threads of the libraries are unchanged', what='budget')
+    J.load_verbs()
+    check = J.REGISTRY[('base', 'charts-build')][1]
+    sha = lambda ch: ch * 64
+    marks, hold, lock = {}, {}, threading.Lock()
+
+    def fn(job, a, ctx):
+        mark = a['again'][0]
+        with lock:
+            marks[mark] = LP.raised()
+            ev = hold.setdefault(mark, threading.Event())
+        ev.wait(10)
+        return {'ok': True}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = str(Path(td) / 'data')
+        Path(data).mkdir(parents=True, exist_ok=True)
+        jobs = J.Jobs({('base', 'charts-build'): (fn, check)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        go = lambda ch, **extra: jobs.start('base', 'charts-build', {'kept': True, 'again': sha(ch), **extra})
+        try:
+            go('a', auto=True)
+            go('b')      # a click
+            c.ok(_lane_until(lambda: set(marks) == {'a', 'b'}, 2.0), marks, 'the two reads start', what='started')
+            go('c')      # a second click while the first holds the priority
+            time.sleep(0.4)
+            hold['a'].set()      # the automatic read ends: the place frees while the first click still holds the priority
+            c.ok(_lane_until(lambda: 'c' in marks, 3.0), marks, 'the second click starts when a place frees', what='second started')
+            c.eq({k: marks[k] for k in 'abc' if k in marks}, {'a': False, 'b': True, 'c': False}, 'an automatic read runs LOW; the click runs raised; a second click that starts while the first holds the priority runs LOW (ONE at a time, held by the launcher)', what='lane')
+        finally:
+            for ch in 'abc':
+                hold.setdefault(ch, threading.Event()).set()
+            time.sleep(0.5)
+    tools = ROOT / 'tools'
+    using = sorted(str(p.relative_to(tools)) for p in tools.rglob('*.py') if p.name != 'low_priority.py' and '__pycache__' not in p.parts and 'low_priority.gesture(' in p.read_text(encoding='utf-8', errors='replace'))
+    c.eq(using, ['regen_fast.py'], 'only the fast channel opens a gesture (the route of the pilot\'s click): no other file of tools/ raises a priority', what='one caller')

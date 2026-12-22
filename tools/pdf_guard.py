@@ -48,6 +48,7 @@ _CHILD = os.path.join(_HERE, 'pdf_child.py')
 LIB_EXITS = {24: 'missing', 25: 'old', 26: 'new'}      # SOG-0754 (Q-0180) : le code de sortie d'un enfant NATIF dont pypdfium2 manque, est sous sa borne ou la dépasse (check_library) ; une phrase FIXE par état, jamais un mot de l'enfant
 LIB_STATE_WORD = {'missing': 'absent', 'old': 'trop ancienne', 'new': 'trop récente'}      # les mots du jugement, dits de la même façon par require() et par un enfant natif
 NATIVE_LIB = 'pypdfium2'
+BACKGROUND_CHILDREN = frozenset(('pdf_ocr_words_child.py',))      # the children that stay at LOW priority even for a gesture (22 Dec 2026: the OCR takes every core for minutes: BELOW_NORMAL is for the read and the fitting of the chart that was clicked)
 NATIVE_CHILDREN = frozenset(('pdf_charboxes_child.py', 'pdf_vfr_glyphs_child.py', 'pdf_vfr_vectors_child.py', 'pdf_preview_child.py'))      # les enfants qui ouvrent un PDF avec NATIVE_LIB : eux seuls peuvent sortir par un code de LIB_EXITS
 TOLD_EXITS = {('pdf_ocr_words_child.py', 23): 'page trop grande pour la lecture optique'}      # a refusal that ONE child names by its exit code (Q-0193): the phrase is fixed here, nothing the child writes is read for it
 
@@ -365,7 +366,7 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES, canc
             def limit():
                 resource.setrlimit(resource.RLIMIT_AS, (int(memory), int(memory)))
             kw['preexec_fn'] = limit
-        kw = low_priority.popen_args(kw)      # SOG-0437 : un travail de fond ne prend jamais le pas sur le simulateur ni sur l'écran : priorité BASSE, décidée dans tools/low_priority.py
+        kw = low_priority.popen_args(kw, low=os.path.basename(str(child or _CHILD)) in BACKGROUND_CHILDREN)      # SOG-0437 : un travail de fond ne prend jamais le pas sur le simulateur ni sur l'écran : priorité BASSE, décidée dans tools/low_priority.py
         proc = subprocess.Popen([sys.executable, '-I', child or _CHILD, *argv_of(out)], cwd=tmp, env=_env(),
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
         job = _jobify(proc, memory)
