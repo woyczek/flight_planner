@@ -10479,7 +10479,7 @@ def k2126(c):
               "const pages=" + json.dumps(pages) + ",meta=" + json.dumps(meta) + ";"
               "const run=async stuck=>{let inflight=0,asked=0;const job=async b=>{if(b.args.action==='page')return {ok:true,present:true,built:'2026-12-19T10:00:00Z',pages};asked++;"
               "if(inflight>0||(stuck&&b.args.sha256==='b'.repeat(64)))return {ok:false,reason:'busy'};inflight++;await new Promise(r=>setTimeout(r,2));inflight--;"
-              "return {ok:true,state:'ok',traces:[{id:'t'+b.args.sha256[0]+b.args.page,segments:[[[75,345],[160,440]]],meta}]};};"
+              "return {ok:true,state:'ok',traces:[{id:'t'+b.args.sha256[0]+b.args.page,segments:[[[75,100+b.args.page*150],[160,190+b.args.page*150]]],meta}]};};"
               "const r=await C.found(job,{chartPages:icao=>CP.read(job,icao)},'LFXA');return {state:r.state,ids:(r.traces||[]).map(t=>t.id).sort(),asked};};"
               "(async()=>{process.stdout.write(JSON.stringify({free:await run(false),stuck:await run(true)}));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
     run = subprocess.run([node, '-e', script] + [str((ROOT / 'frame' / 'aerodb' / f).resolve()) for f in ('chart_unread.js', 'chart_pages.js', 'chart_candidates.js')], capture_output=True, text=True, encoding='utf-8', timeout=60)
