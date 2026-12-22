@@ -10,7 +10,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | --- | --- | --- |
 | L1 | « Mes disponibilités »: the pilot declares HIS availability of the week | done |
 | L2 | « Semaine » of the centre: the planning of every pilot's week, read only | done (23 Dec) |
-| L3 | the assignment from that week (the open themes of each category) | to come |
+| L3 | the assignment: the free pilots of the day in « Affecter cette mission » of Missions (`free.js`, a contract) | `free.js` done; screen: mock-up |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
 

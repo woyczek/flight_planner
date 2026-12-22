@@ -11,9 +11,11 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `module.js` | mount / unmount; the two tabs « Mes disponibilités » and « Semaine »; the views (`?view=`), `dispos` by default |
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
+| `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`; imports only `dispos.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips |
 | `week_view.js` | the view « Semaine » (read only) |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
+| `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 
 ## 2. Data
@@ -37,3 +39,17 @@ The frame mounts only the modules of its table (`frame/app.js`, `APPS.company.mo
 
 `dispos.js` and `week.js` are pure and exported: the assignment (L3) starts from `weekRows` (who is free which day) and the open themes
 (`open`) of each category. The link to a mission is `#missions?open=<id>` (`week.js` chipOf).
+
+## 5. « Libre » for Missions (lot L3): `free.js`, a contract
+
+Missions (« Affecter cette mission », `modules/missions/assign_view.js`) imports `modules/cpco/free.js` and nothing else of Coordination;
+`free.js` imports only `dispos.js` (no cycle). The rule of « libre » exists once there; `week.js` uses it.
+
+- The files to read: `disponibilites/<TRI>/<YYYY>-Wnn.json`, the ISO week of the day. `weekFilesFor(paths, week)` → `[{ tri, path }]`
+  from `data.list('disponibilites/')`: one per valid trigram, the path made again from the trigram, 200 at most (`MAX_PILOTS`).
+- `freeOn(weeks, dayMs, { busy, lang, config })` → `[{ pilot, pieces: [{ cat, short, label, hours, whole, color }] }]`: `weeks` is
+  `{ TRI: document as read }` (each read again by `readWeek`, untrusted); `dayMs` the UTC day (any instant of it); `busy` the trigrams
+  already on a mission that day (a Set or a list); `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document
+  `config/disponibilites.json` as read (optional). Free pilots only, every slot of their day cut at the UTC bounds, by the hour of the
+  first slot then trigram, 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día).
+- A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).

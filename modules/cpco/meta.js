@@ -8,7 +8,7 @@ export const meta = {
   level: 2, // niveau Courant, celui de l'application Compagnie
   title: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
-  files: ['meta.js', 'dispos.js', 'dispos_view.js', 'week.js', 'week_view.js', '../missions/assigned.js',
+  files: ['meta.js', 'dispos.js', 'dispos_view.js', 'free.js', 'week.js', 'week_view.js', '../missions/assigned.js',
     '../../frame/lib/untrusted.js', '../../frame/lib/mission.js', '../../frame/lib/adnames.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/geo.js', '../../frame/lib/time.js', '../../frame/lib/esc.js', '../../frame/lib/dom.js'
   ],

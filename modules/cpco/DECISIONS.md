@@ -20,3 +20,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   word fits in 14 signs (`SHORT_MAX`) in the four languages; « Activité réelle » becomes « Activ. réelle », « External flight » (15)
   « Ext. flight ». The table does not use `nowrap`: a word too long would wrap and case N319 would see it.
 - **23 Dec 2026 — a whole day says « journée » in the « Semaine »**, the word of « Mes disponibilités », never « 0–24Z ».
+- **23 Dec 2026 — « libre » in its own pure file, `free.js`, read by the Week and by Missions** (brief L3: Création asked for one pure
+  function in a small file, so that Missions imports neither the Week nor its screen). `freeOn` takes the documents AS READ and reads
+  them again itself with `readWeek`: the untrusted file is checked inside the contract, and Missions needs nothing else of Coordination.
+  The word of the whole day lives there too (`TX.whole`), « Mes disponibilités » and the Week read it from there.
+

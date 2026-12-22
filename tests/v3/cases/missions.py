@@ -19197,3 +19197,21 @@ def n319(c):
              what=f'{lang} chip')
         c.shot(f'N319_{c.design}_{c.width}_{lang}_semaine.png')
     c.check_errors()
+
+
+@case('N320', 'Coordination bench: « libre » on a given day (modules/cpco/free.js), the CONTRACT with « Affecter » of Missions — weekFilesFor (the '
+      'paths of a week, made again from the trigram, 200 at most), freeOn (free and not free: IVAO, holidays, exercise, already on a mission; the '
+      'order; a slot across midnight; « journée » in four languages; the airline\'s categories; hostile inputs; the bound; the EXACT form of the result)',
+      'N', tags=('missions',), designs=('standard',), screens=False,
+      rule='SOG-0826 lot L3 (brief of 23/12): one definition of « libre » for the Week and for « Affecter cette mission »; freeOn(weeks, dayMs, '
+      '{ busy, lang, config }) → [{ pilot, pieces: [{ cat, short, label, hours, whole, color }] }], by the hour of the first slot then trigram, '
+      'MAX_PILOTS = 200; a change of this form replays the cases of « Affecter »')
+def n320(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/free.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/free.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 15, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (15 at least)')

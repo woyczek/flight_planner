@@ -10,6 +10,9 @@
 // employées), config/disponibilites.json (les catégories de la compagnie). Tout texte d'un fichier passe par esc.
 import * as D from './dispos.js';
 import {
+  TX as FTX
+} from './free.js'; // le mot de la journée entière : celui du contrat de « libre » (la Semaine, « Affecter » de Missions)
+import {
   triOf
 } from '../../frame/lib/mission.js'; // le trigramme : la règle de la V3
 import {
@@ -76,7 +79,7 @@ export const TX = {
   remove: ['Supprimer cette plage', 'Remove this slot', 'Dieses Zeitfenster entfernen', 'Eliminar esta franja'],
   replaces: ['Remplace {h} de « {c} ».', 'Replaces {h} of “{c}”.', 'Ersetzt {h} von „{c}“.', 'Sustituye {h} de «{c}».'],
   noDay: ['Choisissez au moins un jour.', 'Choose at least one day.', 'Wählen Sie mindestens einen Tag.', 'Elija al menos un día.'],
-  dayWord: ['journée', 'all day', 'ganztägig', 'todo el día'],
+  dayWord: FTX.whole, // « journée », « all day », « ganztägig », « todo el día » : une seule définition, dans free.js
   wholeTo: ['journées jusqu’au {d}', 'all day until {d}', 'ganztägig bis {d}', 'días enteros hasta el {d}'],
   dayDate: ['{w} {d}', '{w} {d}', '{w} {d}.', '{w} {d}'],
   dayDateMonth: ['{w} {d} {m}', '{w} {d} {m}', '{w} {d}. {m}', '{w} {d} {m}'],

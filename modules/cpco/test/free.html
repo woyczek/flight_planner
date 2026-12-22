@@ -1,0 +1,268 @@
+<!doctype html>
+<!-- Banc de « libre » un jour donné (modules/cpco/free.js, SOG-0826 lot L3), le CONTRAT avec « Affecter » de Missions : weekFilesFor
+     (les chemins d'une semaine, refaits du trigramme, la borne), freeOn (libre et pas libre : IVAO, congés, exercice, déjà en mission ;
+     l'ordre ; une plage à cheval sur minuit ; « journée » dans les quatre langues ; les catégories de la compagnie ; les entrées
+     hostiles ; la borne MAX_PILOTS ; la forme EXACTE du retour). Trigrammes et plages inventés. Fonctions pures ; page nue ;
+     window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>free — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">free.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as F from '../free.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  const W = '2026-W52', // lundi 21 décembre 2026
+    MON = Date.UTC(2026, 11, 21),
+    DAY = 864e5;
+  /** Le document d'un fichier de disponibilités, tel que lu (schéma 3 de la V2) : ses plages [début, fin, catégorie]. */
+  const doc = (tri, ranges, week = W) => ({
+    schema: 3,
+    pilot: tri,
+    week,
+    tz: 'UTC',
+    ranges: ranges.map(([start, end, cat]) => ({
+      start,
+      end,
+      cat
+    }))
+  });
+  const weeks = {
+    ABC: doc('ABC', [
+      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+    ]), // libre lundi
+    DEF: doc('DEF', [
+      ['2026-12-21T19:00', '2026-12-21T23:00', 'vol_hors']
+    ]), // IVAO : pas libre
+    GHI: doc('GHI', [
+      ['2026-12-21T17:00', '2026-12-21T23:00', 'tout']
+    ]), // déjà en mission ce jour-là : pas libre
+    JKL: doc('JKL', [
+      ['2026-12-21T00:00', '2026-12-22T00:00', 'conges']
+    ]), // congés : pas libre
+    MNO: doc('MNO', [
+      ['2026-12-21T08:00', '2026-12-21T10:00', 'recup'],
+      ['2026-12-21T19:00', '2026-12-21T22:30', 'exercice_vol']
+    ]), // exercice : libre ; sa récupération est dite aussi
+    PQR: doc('PQR', [
+      ['2026-12-20T22:00', '2026-12-21T01:30', 'tout']
+    ], '2026-W51'), // la semaine d'avant : rien ce lundi dans le fichier de la W52
+    STU: doc('STU', [
+      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+    ]) // libre, même heure qu'ABC : par trigramme
+  };
+
+  // ---- weekFilesFor
+  const files = F.weekFilesFor(['disponibilites/GHI/2026-W52.json', 'disponibilites/ABC/2026-W52.json', 'disponibilites/../x/2026-W52.json',
+    'disponibilites/abc/2026-W52.json', 'disponibilites/DEF/2026-W51.json', 'disponibilites/ABCD/2026-W52.json', 42, null,
+    'disponibilites/ABC/2026-W52.json', 'disponibilites/JKL/2026-W52.json/x'
+  ], W);
+  ck('weekFilesFor : un fichier par trigramme valide de CETTE semaine, par trigramme, le chemin refait ; « ../x », minuscules, autre semaine, non-texte écartés',
+    JSON.stringify(files) === JSON.stringify([{
+      tri: 'ABC',
+      path: 'disponibilites/ABC/2026-W52.json'
+    }, {
+      tri: 'GHI',
+      path: 'disponibilites/GHI/2026-W52.json'
+    }]), files);
+  const many = Array.from({
+    length: 260
+  }, (_, i) => `disponibilites/${String.fromCharCode(65 + Math.floor(i / 26) % 26)}${String.fromCharCode(65 + i % 26)}Z/2026-W52.json`);
+  ck('weekFilesFor : MAX_PILOTS (200) fichiers au plus ; une semaine invalide, une liste qui n\'en est pas une : rien', F.MAX_PILOTS ===
+    200 && F
+    .weekFilesFor(many, W).length === 200 && F.weekFilesFor(many, '2027-W53').length === 0 && F.weekFilesFor('x', W).length === 0);
+
+  // ---- libre, pas libre, l'ordre
+  const mon = F.freeOn(weeks, MON, {
+    busy: new Set(['GHI']),
+    lang: 'fr'
+  });
+  ck('libre : « Pour tout » et « Vol exercice » ; pas libre : IVAO (vol hors cie), congés, déjà en mission (busy), rien ce jour', mon.map(
+    x => x
+    .pilot).join() === 'MNO,ABC,STU', mon.map(x => x.pilot));
+  ck('l\'ordre : par l\'heure de la première plage du jour (MNO 08:00), puis par trigramme (ABC et STU à 18:00)', mon[0].pilot === 'MNO' &&
+    mon[1]
+    .pilot === 'ABC' && mon[2].pilot === 'STU');
+  ck('busy : une liste vaut un ensemble ; minuscules et blancs ramenés au trigramme ; sans busy, GHI (17:00) revient à son rang', F.freeOn(
+    weeks, MON, {
+      busy: [' ghi ']
+    }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON).map(x => x.pilot).join() === 'MNO,GHI,ABC,STU');
+  ck('un instant du jour vaut son minuit ; un autre jour, d\'autres libres (mardi : personne)', F.freeOn(weeks, MON + 15 * 3600e3, {
+    busy: ['GHI']
+  }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON + DAY).length === 0);
+
+  // ---- la forme EXACTE du retour : le contrat
+  ck('le contrat : [{ pilot, pieces: [{ cat, short, label, hours, whole, color }] }], ces clés et pas d\'autres, toutes les plages du jour',
+    JSON.stringify(mon[0]) === JSON.stringify({
+      pilot: 'MNO',
+      pieces: [{
+        cat: 'recup',
+        short: 'Récupération',
+        label: 'Récupération',
+        hours: '8–10Z',
+        whole: false,
+        color: 'var(--sog-muted)'
+      }, {
+        cat: 'exercice_vol',
+        short: 'Vol exercice',
+        label: 'Vol en exercice',
+        hours: '19–22:30Z',
+        whole: false,
+        color: 'var(--sog-accent)'
+      }]
+    }), mon[0]);
+  const en = F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    lang: 1
+  });
+  ck('lang : 1 (ou « en ») donne les mots anglais', en[0].pieces[1].short === 'Ex. flight' && JSON.stringify(F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    lang: 'en'
+  })) === JSON.stringify(en), en[0]);
+
+  // ---- minuit, « journée »
+  const cross = {
+    ABC: doc('ABC', [
+      ['2026-12-22T22:00', '2026-12-23T01:30', 'tout'],
+      ['2026-12-24T00:00', '2026-12-25T00:00', 'tout']
+    ])
+  };
+  const tue = F.freeOn(cross, MON + DAY),
+    wed = F.freeOn(cross, MON + 2 * DAY);
+  ck('une plage à cheval sur minuit compte dans les deux jours, coupée : « 22–24Z » le mardi, « 0–1:30Z » le mercredi', tue[0]?.pieces[0]
+    .hours === '22–24Z' && wed[0]?.pieces[0].hours === '0–1:30Z', [tue, wed]);
+  const whole = ['fr', 'en', 'de', 'es'].map(l => F.freeOn(cross, MON + 3 * DAY, {
+    lang: l
+  })[0]?.pieces[0]);
+  ck('une journée entière : whole, et le mot du jour dans les quatre langues (journée, all day, ganztägig, todo el día)', whole.every(p => p
+    ?.whole === true) && whole.map(p => p.hours).join('|') === 'journée|all day|ganztägig|todo el día', whole);
+
+  // ---- les catégories de la compagnie
+  const config = {
+    categories: [{
+      id: 'astreinte',
+      group: 'dispo',
+      label: ['Astreinte', 'Standby', 'Bereitschaft', 'Guardia'],
+      short: ['Astreinte', 'Standby', 'Bereit', 'Guardia'],
+      open: 'all'
+    }, {
+      id: 'repos',
+      group: 'indispo',
+      label: ['Repos', 'Rest', 'Ruhe', 'Descanso']
+    }]
+  };
+  const own = F.freeOn({
+    ABC: doc('ABC', [
+      ['2026-12-21T18:00', '2026-12-21T20:00', 'astreinte']
+    ]),
+    DEF: doc('DEF', [
+      ['2026-12-21T18:00', '2026-12-21T20:00', 'repos']
+    ])
+  }, MON, {
+    config
+  });
+  ck('config : les catégories de la compagnie décident (« Astreinte » ouvre un thème, « Repos » non)', own.map(x => x.pilot).join() ===
+    'ABC' &&
+    own[0].pieces[0].short === 'Astreinte', own);
+
+  // ---- les entrées hostiles
+  const hostile = safe(() => F.freeOn(JSON.parse(
+    '{"__proto__":{"pilot":"ABC","week":"2026-W52","schema":3,"ranges":[{"start":"2026-12-21T18:00","end":"2026-12-21T22:00","cat":"tout"}]},' +
+    '"../x":{"pilot":"../x","week":"2026-W52","ranges":[]},"abc":{},"DEF":"texte","GHI":null,"JKL":[1,2],' +
+    '"MNO":{"pilot":"XYZ","week":"2026-W52","schema":3,"ranges":[{"start":"2026-12-21T18:00","end":"2026-12-21T22:00","cat":"tout"}]},' +
+    '"PQR":{"pilot":"PQR","week":"2026-W52","schema":3,"ranges":[{"start":"99999-12-21T18:00","end":"99999-12-21T22:00","cat":"tout"},' +
+    '{"start":"2026-12-21T25:00","end":"2026-12-21T26:00","cat":"tout"},{"start":"2026-12-21T22:00","end":"2026-12-21T18:00","cat":"tout"},' +
+    '{"start":1e15,"end":2e15,"cat":"tout"},{"start":"2026-12-21T18:00","end":"2026-12-21T19:00","cat":"__proto__"}]}}'), MON));
+  ck('hostiles : « __proto__ », « ../x », minuscules, un texte, null, une liste, un document d\'un autre pilote, dates folles, catégorie « __proto__ » : personne, jamais une exception',
+    hostile.ok && hostile.v.length === 0, hostile);
+  const bad = safe(() => [F.freeOn(null, MON), F.freeOn('x', MON), F.freeOn([weeks.ABC], MON), F.freeOn(weeks, NaN), F.freeOn(weeks,
+      'lundi'),
+    F.freeOn(weeks, MON, {
+      busy: 'GHI'
+    }).length, F.freeOn(weeks, MON, {
+      busy: [42, null, {}]
+    }).length
+  ]);
+  ck('weeks qui n\'est pas un objet, un jour qui n\'est pas un nombre : [] ; busy illisible : ignoré', bad.ok && bad.v.slice(0, 5).every(
+    v => Array
+    .isArray(v) && v.length === 0) && bad.v[5] === 4 && bad.v[6] === 4, bad);
+  const big = safe(() => F.freeOn({
+    ABC: doc('ABC', Array.from({
+      length: 10000
+    }, (_, i) => [new Date(MON + 60e3 * (i % 1400)).toISOString().slice(0, 16), new Date(MON + 60e3 * (i % 1400) + 60e3)
+      .toISOString().slice(0,
+        16), 'tout'
+    ]))
+  }, MON));
+  ck('10 000 plages : 200 lues au plus (dispos.js readWeek), jamais une exception', big.ok && big.v.length === 1 && big.v[0].pieces
+    .length <= 200,
+    big.ok ? big.v[0]?.pieces.length : big);
+
+  // ---- la borne
+  const crowd = {};
+  for (let i = 0; i < 260; i++) {
+    const t = `${String.fromCharCode(65 + Math.floor(i / 26) % 26)}${String.fromCharCode(65 + i % 26)}Z`;
+    crowd[t] = doc(t, [
+      ['2026-12-21T18:00', '2026-12-21T22:00', 'tout']
+    ]);
+  }
+  const crowded = F.freeOn(crowd, MON);
+  ck('la borne : 260 pilotes donnés, MAX_PILOTS (200) lus et rendus, les premiers par trigramme', crowded.length === 200 && crowded[0]
+    .pilot ===
+    'AAZ' && crowded[199].pilot === 'HRZ', [crowded.length, crowded[0]?.pilot, crowded[199]?.pilot]);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>
