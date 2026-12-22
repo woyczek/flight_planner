@@ -47,9 +47,11 @@ Missions (« Affecter cette mission », `modules/missions/assign_view.js`) impor
 
 - The files to read: `disponibilites/<TRI>/<YYYY>-Wnn.json`, the ISO week of the day. `weekFilesFor(paths, week)` → `[{ tri, path }]`
   from `data.list('disponibilites/')`: one per valid trigram, the path made again from the trigram, 200 at most (`MAX_PILOTS`).
-- `freeOn(weeks, dayMs, { busy, lang, config })` → `[{ pilot, pieces: [{ cat, short, label, hours, whole, color }] }]`: `weeks` is
+- `freeOn(weeks, dayMs, { busy, lang, config, at })` → `[{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]`: `weeks` is
   `{ TRI: document as read }` (each read again by `readWeek`, untrusted); `dayMs` the UTC day (any instant of it); `busy` the trigrams
-  already on a mission that day (a Set or a list); `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document
-  `config/disponibilites.json` as read (optional). Free pilots only, every slot of their day cut at the UTC bounds, by the hour of the
-  first slot then trigram, 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día).
+  already on a mission that day — for Missions, assigned to ANY mission that day (`missions/affectations.json`), not only the one shown; `lang` 'fr' | 'en' | 'de' | 'es' or 0..3; `config` the document
+  `config/disponibilites.json` as read (optional); `at` the instant of the take-off in ms (optional; not a finite number: no hour).
+  Free pilots only, every slot of their day cut at the UTC bounds. `covers`: a slot that opens a mission covers `at`, [start, end[
+  (false for all without `at`). Those that cover first, then the others; inside each, by the hour of the first slot then trigram;
+  200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día).
 - A change of this signature or of this form replays case N320 and the cases of « Affecter » (N88, N89, N293).

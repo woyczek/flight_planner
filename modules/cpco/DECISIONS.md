@@ -24,4 +24,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   function in a small file, so that Missions imports neither the Week nor its screen). `freeOn` takes the documents AS READ and reads
   them again itself with `readWeek`: the untrusted file is checked inside the contract, and Missions needs nothing else of Coordination.
   The word of the whole day lives there too (`TX.whole`), « Mes disponibilités » and the Week read it from there.
+- **23 Dec 2026 — « libre » to the HOUR for « Affecter »** (the ergonomist on L2: « la finesse à l'heure viendra avec L3 »): `freeOn`
+  takes the instant of the take-off (`at`) and says which free pilots cover it (`covers`, [start, end[), those first. Without `at` nothing
+  changes (the Week).
 

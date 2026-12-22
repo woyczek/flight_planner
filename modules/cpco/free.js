@@ -13,22 +13,28 @@
 //       valide (trois capitales), par trigramme, MAX_PILOTS au plus. Le chemin rendu est REFAIT du trigramme et de la semaine : un
 //       « ../x », un trigramme en minuscules, une autre semaine n'y entrent pas. [] pour une semaine invalide ou une liste qui n'en est pas une.
 //
-//   freeOn(weeks, dayMs, { busy, lang, config }) → [{ pilot, pieces: [{ cat, short, label, hours, whole, color }] }]
+//   freeOn(weeks, dayMs, { busy, lang, config, at }) → [{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }]
 //       Les pilotes LIBRES le jour UTC qui commence à dayMs (minuit UTC ; un instant du jour est ramené à son minuit).
 //       · weeks : { TRI: document } — les documents TELS QUE LUS (data.get) des fichiers de weekFilesFor ; chacun est relu ici par
 //         dispos.js readWeek (non fiable : clés propres, 200 plages au plus, dates bornées à la semaine, le pilote et la semaine du
 //         document vérifiés) ; un document illisible ne compte pas ;
-//       · busy : les trigrammes qui ont DÉJÀ une mission ce jour-là (un Set ou une liste ; l'appelant le sait : Missions par son index des
-//         affectations, la Semaine par les siennes) ; un pilote occupé n'est jamais libre ;
+//       · busy : les trigrammes qui ont DÉJÀ une mission ce jour-là (un Set ou une liste) ; un pilote occupé n'est jamais libre. Pour
+//         Missions : les pilotes affectés à N'IMPORTE QUELLE mission ce jour-là (lus de missions/affectations.json, lignes non annulées),
+//         pas seulement ceux de la mission affichée ; la Semaine donne les siennes ;
 //       · lang : 'fr' | 'en' | 'de' | 'es' ou 0..3 — la langue des mots (short, label, hours d'une journée entière) ;
-//       · config : le document config/disponibilites.json tel que lu (facultatif : les catégories de la compagnie, sinon celles de la V2).
+//       · config : le document config/disponibilites.json tel que lu (facultatif : les catégories de la compagnie, sinon celles de la V2) ;
+//       · at : l'instant du décollage, en ms (facultatif) ; un nombre qui n'est pas fini (NaN, un texte, absent) vaut « pas d'heure ».
 //       Libre = au moins une plage du jour d'une catégorie qui ouvre un thème de mission (dispos.js opensMission) et pas dans busy.
 //       pieces : TOUTES les plages du jour du pilote, coupées aux bornes UTC du jour (une plage qui passe minuit compte dans les deux
 //       jours), dans l'ordre des heures — cat : l'identifiant de la catégorie ; short : son mot court (14 signes au plus) ; label : son
 //       libellé entier ; hours : « 18–22Z », « 18:30–22Z », « 0–1:30Z », « 22–24Z », ou le mot de la journée entière (« journée »,
 //       « all day », « ganztägig », « todo el día ») ; whole : vrai pour une journée entière ; color : le jeton de couleur du groupe
 //       (« var(--sog-ok) »…), jamais une couleur d'un fichier.
-//       Ordre : par l'heure de la première plage du jour, puis par trigramme. MAX_PILOTS pilotes au plus, lus et rendus.
+//       covers : vrai quand une plage du pilote d'une catégorie qui ouvre un thème de mission couvre `at` — bornes [début, fin[ : la fin
+//       est exclue (une plage 18–19Z ne couvre pas 19:00Z) ; une plage qui passe minuit couvre aussi le début du jour suivant. Sans `at`,
+//       ou `at` hors du jour : false pour tous.
+//       Ordre : ceux qui couvrent `at` d'abord, puis les autres libres du jour ; dans chaque groupe, par l'heure de la première plage du
+//       jour, puis par trigramme. MAX_PILOTS pilotes au plus, lus et rendus.
 // ------------------------------------------------------------------------------------------------------------------------------
 //
 // Le reste est partagé avec week.js (une seule définition de la règle) : piecesOfDay, isFreeDay, hoursOf.
@@ -102,13 +108,15 @@ export function hoursOf(piece, day) {
 export function freeOn(weeks, dayMs, {
   busy,
   lang,
-  config
+  config,
+  at
 } = {}) {
   if (!Number.isFinite(dayMs) || weeks === null || typeof weeks !== 'object' || Array.isArray(weeks)) return [];
   const day = Math.floor(dayMs / DAY) * DAY,
     week = D.isoWeek(day),
     li = langIndex(lang),
     cats = D.categoriesOf(config),
+    when = typeof at === 'number' && Number.isFinite(at) ? at : NaN, // « pas d'heure » : jamais vrai dans une comparaison
     taken = new Set([...(busy instanceof Set || Array.isArray(busy) ? busy : [])].slice(0, 5000).filter(t => typeof t === 'string').map(t =>
       t
       .trim().toUpperCase()));
@@ -128,6 +136,7 @@ export function freeOn(weeks, dayMs, {
     if (!isFreeDay(pieces, taken.has(tri), cats)) continue;
     out.push({
       pilot: tri,
+      covers: pieces.some(x => x.a <= when && when < x.b && D.opensMission(D.catById(cats, x.cat))),
       first: pieces[0].a,
       pieces: pieces.map(x => {
         const c = D.catById(cats, x.cat);
@@ -142,11 +151,13 @@ export function freeOn(weeks, dayMs, {
       })
     });
   }
-  return out.sort((x, y) => x.first - y.first || x.pilot.localeCompare(y.pilot)).map(({
+  return out.sort((x, y) => y.covers - x.covers || x.first - y.first || x.pilot.localeCompare(y.pilot)).map(({
     pilot,
+    covers,
     pieces
   }) => ({
     pilot,
+    covers,
     pieces
   }));
 }

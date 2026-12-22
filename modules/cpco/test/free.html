@@ -135,9 +135,10 @@
   }).map(x => x.pilot).join() === 'MNO,ABC,STU' && F.freeOn(weeks, MON + DAY).length === 0);
 
   // ---- la forme EXACTE du retour : le contrat
-  ck('le contrat : [{ pilot, pieces: [{ cat, short, label, hours, whole, color }] }], ces clés et pas d\'autres, toutes les plages du jour',
+  ck('le contrat : [{ pilot, covers, pieces: [{ cat, short, label, hours, whole, color }] }], ces clés et pas d\'autres, toutes les plages du jour ; sans at, covers faux',
     JSON.stringify(mon[0]) === JSON.stringify({
       pilot: 'MNO',
+      covers: false,
       pieces: [{
         cat: 'recup',
         short: 'Récupération',
@@ -162,6 +163,52 @@
     busy: ['GHI'],
     lang: 'en'
   })) === JSON.stringify(en), en[0]);
+
+  // ---- l'heure du décollage (at) : covers, l'ordre
+  const at19 = F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    at: MON + 19 * 3600e3
+  });
+  ck('at 19:00Z : ABC (18–22Z), MNO (exercice 19–22:30Z) et STU (18–22Z) couvrent, en tête ; covers vrai pour eux seuls', at19.map(x =>
+    `${x.pilot}:${x.covers}`).join() === 'MNO:true,ABC:true,STU:true', at19.map(x => `${x.pilot}:${x.covers}`));
+  const at9 = F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    at: MON + 9 * 3600e3
+  });
+  ck('at 09:00Z : MNO n\'y a qu\'une récupération (qui n\'ouvre pas de mission) : personne ne couvre, l\'ordre du jour reste', at9.every(
+    x => !x
+    .covers) && at9.map(x => x.pilot).join() === 'MNO,ABC,STU', at9.map(x => `${x.pilot}:${x.covers}`));
+  const at22 = F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    at: MON + 22 * 3600e3
+  });
+  ck('la fin est exclue : à 22:00Z, ABC et STU (18–22Z) ne couvrent plus, MNO (jusqu\'à 22:30Z) couvre et passe en tête', at22.map(x =>
+    `${x.pilot}:${x.covers}`).join() === 'MNO:true,ABC:false,STU:false', at22.map(x => `${x.pilot}:${x.covers}`));
+  const late = {
+    ABC: doc('ABC', [
+      ['2026-12-22T22:00', '2026-12-23T01:30', 'tout']
+    ]),
+    DEF: doc('DEF', [
+      ['2026-12-23T00:00', '2026-12-23T00:30', 'tout'],
+      ['2026-12-23T08:00', '2026-12-23T09:00', 'tout']
+    ])
+  };
+  const at0045 = F.freeOn(late, MON + 2 * DAY, {
+    at: MON + 2 * DAY + 45 * 60e3
+  });
+  ck('à cheval sur minuit : la plage 22:00Z → 01:30Z couvre 00:45Z le lendemain (ABC) ; DEF (0–0:30Z) non', at0045.map(x =>
+    `${x.pilot}:${x.covers}`).join() === 'ABC:true,DEF:false', at0045.map(x => `${x.pilot}:${x.covers}`));
+  const noAt = [NaN, 'texte', '2026-12-21T19:00Z', null, {}, Infinity].map(at => F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    at
+  }));
+  ck('at absent ou hostile (NaN, un texte, une date en texte, null, un objet, Infinity) : covers faux pour tous, l\'ordre du jour', noAt
+    .every(
+      r => r.map(x => `${x.pilot}:${x.covers}`).join() === 'MNO:false,ABC:false,STU:false'), noAt.map(r => r.map(x => `${x.pilot}:${x.covers}`)));
+  ck('at hors du jour (le lendemain 19:00Z) : personne ne couvre', F.freeOn(weeks, MON, {
+    busy: ['GHI'],
+    at: MON + DAY + 19 * 3600e3
+  }).every(x => !x.covers));
 
   // ---- minuit, « journée »
   const cross = {
