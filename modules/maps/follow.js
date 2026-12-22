@@ -187,8 +187,8 @@ function fullHtml(s) {
   <div class="mp-fl-inst" data-follow-inst hidden></div>
   <section class="mp-fl-grp"><button type="button" class="mp-fl-btn" data-follow-direct>${esc(tt(TX.followDirect))}</button></section>${chartsHtml(s.phase, followRender)}${aidsHtml(s)}`;
 }
-/** SOG-0381 lot 1 : sous le prochain point, « Dans : ZZEX_APP 120.500 (IVAO) » puis « Bientôt : … · 2 min » (en gras) ; chacune à l'encre du
- *  thème, précédée de la pastille du réseau (P3, l'ergonome, 22 déc. 2026) ; rien sans contrôleur tenu autour du vol ni à son altitude. */
+/** SOG-0381 lot 1 : sous le prochain point, « Dans : ZZEX_APP 120.500 (IVAO) » (encre du thème) puis « Bientôt : … · 2 min » (encre
+ *  d'avertissement, en gras), chacune précédée de la pastille du réseau (P3, l'ergonome, 22 déc. 2026) ; rien sans contrôleur tenu autour du vol ni à son altitude. */
 function atcLines() {
   const n = S.atcNow;
   return `${n?.inn ? `<div class="mp-fl-s mp-fl-atc" data-atc="in">${atcChip(n.inn.c)}${esc(tt(TX.atcIn, {

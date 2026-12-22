@@ -16359,8 +16359,8 @@ def d_atc_soon(c):
     st = c.js(_ATC381_LINES)
     c.eq(st['soon'], f'Bientôt\u202f: ZZEX_APP 120.500 (IVAO) · 2{_NB}min', 'unfolded: the line under the next point', what='soon')
     c.eq(st['in'], None, 'not « Dans » before the entry', what='in')
-    tint = c.js("() => { const e = document.querySelector('.mp-follow [data-atc=soon]'), w = document.createElement('i'); w.style.color = 'var(--sog-fg)'; e.appendChild(w); const r = [getComputedStyle(e).color, getComputedStyle(w).color]; w.remove(); return r }")
-    c.eq(tint[0], tint[1], 'the « Bientôt » line is in the theme\'s ink, never a tint (P3, the ergonomist, 22 Dec 2026, K2427)', what='ink')
+    tint = c.js("() => { const e = document.querySelector('.mp-follow [data-atc=soon]'), w = document.createElement('i'); w.style.color = 'var(--sog-warn,#7d4e00)'; e.appendChild(w); const r = [getComputedStyle(e).color, getComputedStyle(w).color]; w.remove(); return r }")
+    c.eq(tint[0], tint[1], 'the « Bientôt » line (the NEAR state) is in the design\'s warning ink, never a network\'s tint (P3, the ergonomist, 22 Dec 2026, K2427)', what='ink')
     c.js("() => { window.__mp.S.onAtc && window.__mp.S.onAtc(); return true }")  # a second evaluation: the note is not said again
     c.eq(c.js("() => window.__notes"), [f'ZZEX_APP 120.500 (IVAO)\u202f: entrée dans 2{_NB}min.'], 'one note, once per controller', what='notes')
     # the band: drawn, on the outer contour only (the limits between parts are not in it)
@@ -16373,12 +16373,13 @@ def d_atc_soon(c):
     c.check_errors()
 
 
-# the computed colour of each controller text of the follow-up (the short form folded, « Bientôt » and « Dans » unfolded), the theme's ink beside it, and the
-# network chip before each text (its network and background)
-_K2427_INKS = """() => { const F = document.querySelector('.mp-follow'), ink = e => { const w = document.createElement('i'); w.style.color = 'var(--sog-fg)'; e.appendChild(w);
+# the computed colour of each controller text of the follow-up (the short form folded, « Bientôt » and « Dans » unfolded) named by the design's ink it equals
+# ('fg' the theme's, 'warn' the warning's, else the colour itself), and the network chip before each text (its network and background)
+_K2427_INKS = """() => { const F = document.querySelector('.mp-follow'), ink = (e, v) => { const w = document.createElement('i'); w.style.color = v; e.appendChild(w);
     const r = getComputedStyle(w).color; w.remove(); return r };
-  return [...F.querySelectorAll('[data-atc]')].map(e => { const ch = e.querySelector('.mp-atc-chip');
-    return [e.dataset.atc, getComputedStyle(e).color === ink(e), ch ? [ch.dataset.net, getComputedStyle(ch).backgroundColor, ch.dataset.letter, ch.getAttribute('aria-label')] : null] }) }"""
+  return [...F.querySelectorAll('[data-atc]')].map(e => { const ch = e.querySelector('.mp-atc-chip'), col = getComputedStyle(e).color;
+    return [e.dataset.atc, col === ink(e, 'var(--sog-fg)') ? 'fg' : col === ink(e, 'var(--sog-warn,#7d4e00)') ? 'warn' : col,
+            ch ? [ch.dataset.net, getComputedStyle(ch).backgroundColor, ch.dataset.letter, ch.getAttribute('aria-label')] : null] }) }"""
 
 
 @case('K2427', 'P3, the follow-up\'s controller lines (« ZZEX_APP 2 min » folded, « Bientôt » and « Dans » unfolded): the text in the theme\'s ink, by day and by night, '
@@ -16400,9 +16401,14 @@ def k2427(c):
         _atc381_open(c)
         c.wait(300)
         inn = c.js(_K2427_INKS)
-        c.eq([folded, soon, inn], [[['short', True, want]], [['soon', True, want]], [['in', True, want]]],
-             f'{tone}: each controller text in the theme\'s ink, its network\'s chip before it (red before: the short form and « Bientôt » in the warning tint, no chip)',
-             what=f'follow-up inks, {tone}')
+        # the NEAR state (« Bientôt », its short form) keeps the design's warning ink — the information « it is now » (the ergonomist, 22 Dec 2026: a removed
+        # piece of information comes back); « Dans » in the theme's ink; never a network's tint: the chip says the network
+        c.eq([folded, soon, inn], [[['short', 'warn', want]], [['soon', 'warn', want]], [['in', 'fg', want]]],
+             f'{tone}: the near state in the warning ink, « Dans » in the theme\'s, its network\'s chip before each (red before: no chip)', what=f'follow-up inks, {tone}')
+    # one letter per position (DEP is held as APP, the same perimeter: atc.js perKey), the centre's « C » among them
+    letters = c.js("""async () => { const A = await import('/modules/maps/atc.js'), d = document.createElement('div');
+      return ['DEL', 'GND', 'TWR', 'APP', 'ATIS', 'CTR'].map(kind => { d.innerHTML = A.atcChip({ net: 'ivao', kind }); return d.firstChild.dataset.letter }) }""")
+    c.eq([letters, len(set(letters))], [['D', 'G', 'T', 'A', 'i', 'C'], 6], 'one letter per position, two positions never the same (the centre: « C »)', what='letters')
     c.check_errors()
 
 

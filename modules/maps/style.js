@@ -22,12 +22,13 @@ export const STYLE = `
 [data-module="maps"] .mp-fl-a{flex:1 1 auto;min-width:0}
 [data-module="maps"] .mp-fl-gps{flex:1 0 100%;order:3;font-weight:400;font-size:13px;color:var(--sog-warn,#7d4e00)} /* SOG-0906 : « D'après le plan … » sur sa propre ligne, sous le prochain point (dans la colonne de 340 px elle lui prenait toute la place : un mot par ligne) */
 [data-module="maps"] .mp-fl-ch{flex:none;color:var(--sog-muted);font-size:14px}
-/* SOG-0381 : l'entrée qui vient, en gras ; repliée, sa forme courte à droite avant le chevron (« ZZEX_APP 2 min ») ; P3 (l'ergonome, 22 déc. 2026) : aucun
-   texte à la teinte d'un réseau — l'encre du thème, précédée de la pastille du réseau (atc.js atcChip : teinte, lettre et liseré blancs, comme sur la Carte) */
+/* SOG-0381 : l'entrée qui vient (l'état PROCHE, « Bientôt » et sa forme courte repliée « ZZEX_APP 2 min ») à l'encre d'avertissement du design, en gras :
+   c'est l'information « c'est maintenant » ; « Dans » à l'encre du thème ; P3 (l'ergonome, 22 déc. 2026) : jamais à la teinte d'un réseau, la pastille du
+   réseau devant chaque ligne le dit (atc.js atcChip : teinte, lettre et liseré blancs, comme sur la Carte) */
 [data-module="maps"] .mp-fl-s.mp-fl-warn{color:var(--sog-warn,#7d4e00);font-weight:600}
 [data-module="maps"] .mp-fl-s.mp-fl-atc{color:var(--sog-fg)}
-[data-module="maps"] .mp-fl-s.mp-fl-atc[data-atc="soon"]{font-weight:600}
-[data-module="maps"] .mp-fl-atcs{flex:none;color:var(--sog-fg);font-weight:600;font-size:14px;white-space:nowrap}
+[data-module="maps"] .mp-fl-s.mp-fl-atc[data-atc="soon"]{color:var(--sog-warn,#7d4e00);font-weight:600}
+[data-module="maps"] .mp-fl-atcs{flex:none;color:var(--sog-warn,#7d4e00);font-weight:600;font-size:14px;white-space:nowrap}
 [data-module="maps"] .mp-atc-chip{display:inline-block;box-sizing:border-box;width:15px;height:15px;margin:0 5px 0 0;border:1px solid #fff;vertical-align:-1px;text-align:center;font:600 10px/13px system-ui,sans-serif;color:#fff}
 [data-module="maps"] .mp-atc-chip::before{content:attr(data-letter)}
 /* SOG-0363 : déplié au téléphone, le suivi laisse à la carte la moitié de la hauteur utile du module (D239) : la moitié de la zone de la carte, moins la demi-poignée du volet replié
