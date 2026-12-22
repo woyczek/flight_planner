@@ -18921,3 +18921,121 @@ def n358(c):
     c.ok(any(x.startswith('L’ouverture du compte rendu') for x in note), note, 'the note says the head « L’ouverture du compte rendu » and the '
          'frame\'s cause', what='head')
     c.ok('app=pilot' not in c.js('location.search'), c.js('location.search'), 'the page stays on Missions', what='stays')
+
+
+# ---- Coordination (modules/cpco/, SOG-0826 lot L1, session « Affectation des missions »): « Mes disponibilités » de la semaine.
+# Ids N316 to N319 are kept for it. The module is not yet in the table of the applications (frame/app.js, the frame's file): the case
+# gives it its line in Compagnie by the route of frame/app.js (as A395 does for the example module), and only while the table lacks it.
+CP = '[data-module="cpco"]'
+
+
+def _cpco_entry(c):
+    """Opens the module Coordination by its address in Compagnie: the line of APPS.company (a module and its tab) is added to frame/app.js
+    by the route of the case when the table does not have it yet; nothing is patched once the frame carries it."""
+    from lib import ROOT
+    src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    if re.search(r"id:\s*'cpco'", src):
+        return False
+    label = "['Coordination', 'Coordination', 'Koordination', 'Coordinación']"
+    mod = "      query: 'view=fleet'\n    }],"
+    tab = "      label: ['Flotte', 'Fleet', 'Flotte', 'Flota'],\n      icon: 'plane',\n      modules: ['aircraft']\n    }],"
+    if src.count(mod) != 1 or src.count(tab) != 1:
+        raise Fail('the entries of the Fleet in APPS.company are not where the case looks for them', 'one module entry and one tab of the Fleet',
+                   'frame/app.js APPS.company')
+    patched = src.replace(mod, mod[:-2] + ", {\n      id: 'cpco',\n      label: " + label + ",\n      icon: 'calendar'\n    }],")
+    patched = patched.replace(tab, tab[:-2] + ", {\n      id: 'cpco',\n      label: " + label + ",\n      icon: 'calendar',\n      modules: ['cpco']\n    }],")
+    c.context.route(re.compile(r'/frame/app\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
+    return True
+
+
+@case('N316', 'Coordination bench: « Mes disponibilités » (modules/cpco/dispos.js) — the path of a week, the bounded reading of a file any pilot '
+      'writes (__proto__, numbers, dates outside the week, 500 slots, unknown category, another pilot, another week), the categories of the '
+      'airline, the operations that give the document to write, the ISO weeks across the new year (2026-W53, 2027-W01)', 'N', tags=('missions',),
+      designs=('standard',), screens=False,
+      rule='SOG-0826 (the fact § 3, the security of the file): trigram and week checked, at most 200 slots, dates bound to the week, a category of '
+      'the list, own() for the keys; one file per pilot and per week, schema 3 of the V2; « Comme la semaine dernière » takes EVERYTHING')
+def n316(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/dispos.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/dispos.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 60, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (60 at least)')
+
+
+@case('N317', 'Coordination › Mes disponibilités: my empty week without « Comme la semaine dernière » when the week before is empty too; a slot '
+      'added is written in MY file, in the schema 3 of the V2; removed at once, a named note with « Annuler » puts it back; a week before that is '
+      'full and the current one empty: « Comme la semaine dernière » takes everything', 'N', tags=('missions',), designs=('standard',), screens=True,
+      phone=True, langs4=False,
+      rule='SOG-0826, the mock-up v3 validated by the ergonomist (04/12): « Comme la semaine dernière » only on an empty week whose previous week is '
+      'not empty (otherwise not drawn, « Ajouter une plage » becomes the main button); a removal is immediate, said by the frame\'s note with '
+      '« Annuler »; only disponibilites/<MY trigram>/<week>.json is written, never another pilot\'s')
+def n317(c):
+    W52, W51, W50 = 'disponibilites/ABC/2026-W52.json', 'disponibilites/ABC/2026-W51.json', 'disponibilites/ABC/2026-W50.json'
+    other = {'schema': 3, 'pilot': 'XYZ', 'week': '2026-W52', 'tz': 'UTC', 'updated_at': '2026-12-20T10:00:00Z', 'by': 'XYZ',
+             'ranges': [{'start': '2026-12-21T19:00', 'end': '2026-12-21T22:00', 'cat': 'tout'}]}
+    full = {'schema': 3, 'pilot': 'ABC', 'week': '2026-W50', 'tz': 'UTC', 'updated_at': '2026-12-06T10:00:00Z', 'by': 'ABC',
+            'ranges': [{'start': '2026-12-07T19:00', 'end': '2026-12-07T22:00', 'cat': 'tout'},
+                       {'start': '2026-12-09T20:00', 'end': '2026-12-09T22:30', 'cat': 'exercice_vol'},
+                       {'start': '2026-12-11T00:00', 'end': '2026-12-12T00:00', 'cat': 'conges'},
+                       {'start': '2026-12-12T22:00', 'end': '2026-12-13T01:30', 'cat': 'tout'}]}
+    # the page's clock frozen on Wednesday 23 December 2026 (week 2026-W52): the week shown is the same on every run; the timers keep running
+    c.page.clock.set_fixed_time('2026-12-23T10:00:00Z')
+    _cpco_entry(c)
+    c.open('cpco', wait=False, app='company', docs=[[W50, full, 'document'], ['disponibilites/XYZ/2026-W52.json', other, 'document']])
+    c.until(f"!!document.querySelector('{CP} [data-view=dispos] [data-week=\"2026-W52\"]')", timeout=30000, what='Mes disponibilités, week 2026-W52')
+    c.settle()
+    # 1. my week is empty and so is the week before: the sentence, no « Comme la semaine dernière », « Ajouter une plage » is the main button
+    c.eq(c.text(f'{CP} [data-empty-msg]'), 'Rien de déclaré cette semaine.', 'the empty week says so', what='empty')
+    c.eq(c.count(f'{CP} [data-do=copy]'), 0, '« Comme la semaine dernière » is not drawn: the week before is empty', what='no copy')
+    c.ok(c.js(f"document.querySelector('{CP} .cp-acts [data-do=add]').classList.contains('primary')"), 'not primary',
+         '« Ajouter une plage » is the main button when there is nothing to copy')
+    c.shot(f'N317_{c.design}_{c.width}_fr_vide.png')
+    # 2. a slot added: Wednesday (today, chosen by itself), 18:00 to 21:00, « Disponible pour tout » (the first category of the first group)
+    c.tap(f'{CP} .cp-acts [data-do=add]')
+    c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
+    c.page.select_option(f'{CP} [data-k=from]', '1080')
+    c.page.select_option(f'{CP} [data-k=to]', '1260')
+    c.shot(f'N317_{c.design}_{c.width}_fr_feuille.png')
+    c.tap(f'{CP} [data-sheet] [data-do=save]')
+    slot = {'start': '2026-12-23T18:00', 'end': '2026-12-23T21:00', 'cat': 'tout'}
+    d = c.until_doc(W52, lambda v: v and v.get('ranges') == [slot], what='the slot written in my week', timeout=10000)
+    c.eq([d.get('schema'), d.get('pilot'), d.get('week'), d.get('tz'), d.get('by'), d.get('background')], [3, 'ABC', '2026-W52', 'UTC', 'ABC', []],
+         'my file, in the schema 3 of the V2 (pilot, week, UTC, author, the background made again from the slots)', what='shape')
+    c.ok(isinstance(d.get('updated_at'), str) and d['updated_at'].startswith('2026-12-23T10:00'), d.get('updated_at'), 'dated by the clock of the page')
+    c.eq(c.doc('disponibilites/XYZ/2026-W52.json'), other, 'the file of another pilot is never written', what='other pilot')
+    c.until(f"[...document.querySelectorAll('{CP} .cp-rg')].some(b => b.textContent.includes('18:00–21:00Z'))", what='the slot in the list')
+    c.eq(c.count(f'{CP} [data-do=copy]'), 0, 'a week with a slot never offers « Comme la semaine dernière »', what='no copy on a full week')
+    # 3. removed at once: the named note of the frame with « Annuler », which puts it back
+    c.tap(f'{CP} .cp-rg[data-i="0"]')
+    c.until(f"!!document.querySelector('{CP} [data-sheet=edit] [data-do=remove]')", what='the sheet of the slot, « Supprimer cette plage »')
+    c.tap(f'{CP} [data-sheet] [data-do=remove]')
+    c.until_doc(W52, lambda v: v and v.get('ranges') == [], what='the slot removed at once', timeout=10000)
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('Plage supprimée') && n.querySelector('[data-act]'))",
+            timeout=8000, what='the note « Plage supprimée … » with « Annuler »')
+    note = next(n for n in c.notes() if 'Plage supprimée' in n)
+    c.ok(norm('Plage supprimée : mer. 23, 18:00–21:00Z, Disponible pour tout.') in norm(note), note, 'the note names the slot: its day, its hours, its category')
+    c.tap('#fNotes .f-note [data-act]')
+    c.until_doc(W52, lambda v: v and v.get('ranges') == [slot], what='« Annuler » puts the slot back', timeout=10000)
+    # 4. the week before (W51) is empty and the one before it (W50) is full: on W51, « Comme la semaine dernière » takes everything
+    c.tap(f'{CP} [data-do=prev]')
+    c.until(f"!!document.querySelector('{CP} [data-week=\"2026-W51\"]') && !!document.querySelector('{CP} [data-do=copy]')", timeout=10000,
+            what='week 2026-W51, empty, with « Comme la semaine dernière »')
+    c.tap(f'{CP} [data-do=copy]')
+    want = [{'start': '2026-12-14T19:00', 'end': '2026-12-14T22:00', 'cat': 'tout'}, {'start': '2026-12-16T20:00', 'end': '2026-12-16T22:30', 'cat': 'exercice_vol'},
+            {'start': '2026-12-18T00:00', 'end': '2026-12-19T00:00', 'cat': 'conges'}, {'start': '2026-12-19T22:00', 'end': '2026-12-20T01:30', 'cat': 'tout'}]
+    d = c.until_doc(W51, lambda v: v and v.get('ranges') == want, what='the four slots of week 50, seven days later, in my week 51', timeout=10000)
+    c.eq(d.get('background'), [want[2]], 'the unavailability is copied too (and stands in the background, as the V2 reads it)', what='background')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('4 plages reprises de la semaine 50') && n.querySelector('[data-act]'))",
+            timeout=8000, what='the note « 4 plages reprises de la semaine 50. » with « Annuler »')
+    c.eq(c.count(f'{CP} [data-do=copy]'), 0, '« Comme la semaine dernière » is gone once the week is no longer empty', what='copy gone')
+    c.ok(c.js(f"document.querySelector('{CP} .cp-acts [data-do=add]').classList.contains('primary')"), 'not primary', '« Ajouter une plage » stays, the main button')
+    c.ok(c.text(f'{CP} [data-day="5"]') and '22:00Z → dim. 01:30Z' in norm(c.text(f'{CP} [data-day="5"]')), c.text(f'{CP} [data-day="5"]'),
+         'a slot that passes midnight is said once, on its first day, with the day of its end')
+    c.js("document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click())")
+    c.wait(300)
+    c.shot(f'N317_{c.design}_{c.width}_fr_semaine.png')
+    c.eq(c.doc('disponibilites/XYZ/2026-W52.json'), other, 'the file of another pilot is never written', what='other pilot, at the end')
+    c.check_errors()

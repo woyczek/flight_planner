@@ -1,0 +1,612 @@
+// V3 cpco — « Mes disponibilités », le calcul pur (SOG-0826, lot L1 de la Coordination) : le fichier d'une semaine, sa relecture
+// bornée, les catégories, les opérations qui rendent le document à écrire, les semaines ISO. Ni page, ni stockage, ni réseau ;
+// rien ne lève.
+//
+// Le fichier : un par pilote et par semaine ISO, `disponibilites/<TRI>/<AAAA>-W<nn>.json`, la forme « schema 3 » de la V2 (shared/dispos.js
+// saveWeek, shared/dispos_timeline.js toData) réduite à ce dont la V3 se sert :
+//   { schema: 3, va?, pilot, week, tz: 'UTC', ranges: [{ start: 'AAAA-MM-JJTHH:MM', end, cat }], background, updated_at, by,
+//     appareils?, simulateurs? }
+//   · ranges : LA déclaration, à la minute, en UTC, fin exclue, une seule valeur par minute ;
+//   · background : en V2 le fond posé (le groupe « indisponible »), une commodité d'édition que la V2 relit AVANT ranges ; la V3 le
+//     récrit d'après ranges (les plages du groupe « indisponible ») : gardé tel quel, un fond périmé ferait revenir dans la V2 une
+//     indisponibilité supprimée ici ;
+//   · va, appareils, simulateurs : écrits par la V2 (« Mes appareils »), jamais montrés ici, gardés tels qu'ils sont lus quand ils sont
+//     lisibles et bornés ; rien d'autre n'est gardé.
+// Le fichier est écrit par TOUT pilote : la relecture (readWeek) le traite comme une entrée non fiable.
+//
+// API :
+//   weekPath(tri, week)          → 'disponibilites/<TRI>/<AAAA>-W<nn>.json', ou null (trigramme ou semaine invalide ; jamais un chemin pris tel quel).
+//   isoWeek(date)                → « 2026-W52 » d'un instant (ms, Date ou texte ISO), '' s'il est illisible.
+//   weekStart(week)              → le lundi 00:00 UTC (ms) d'une semaine ISO, NaN si elle n'existe pas (2027-W53).
+//   shiftWeek(week, n)           → la semaine décalée de n semaines, '' si week est invalide.
+//   minuteOf(text) / textOf(ms)  → « AAAA-MM-JJTHH:MM » ↔ ms (à la minute ; illisible : NaN / '').
+//   GROUPS, DEFAULT_CATEGORIES   → les quatre groupes et les quinze catégories de la V2 (libellés [fr, en, de, es], thèmes ouverts, codes ODV).
+//   categoriesOf(config)         → la liste des catégories : celle de config/disponibilites.json, assainie et bornée, sinon les quinze.
+//   readWeek(doc, { tri, week, cats }) → { pilot, week, ranges, keep, dropped } ou null (document absent, d'un autre pilote, d'une autre semaine).
+//   overlapOf(doc, ctx, range)   → les morceaux de plages existantes qu'une nouvelle plage remplacerait.
+//   spillOf(range, week)         → la part d'une plage après la fin de la semaine (dimanche minuit passé), ou null.
+//   addRange(doc, ctx, range), removeRange(doc, ctx, index), copyPrevious(prevDoc, ctx), clearWeek(doc, ctx), withRanges(doc, ctx, ranges)
+//                                → le document à écrire, ou null (rien de valable à écrire) ; ctx = { tri, week, now, cats? }.
+//   daysOf(model)                → les sept jours de la semaine et ce que chacun montre ({ index, kind, start, end, cat }).
+//   mostUsed(models, cats, n)    → les identifiants des n catégories les plus employées dans ces semaines (par nombre de plages).
+import {
+  own,
+  plain,
+  clean
+} from '../../frame/lib/untrusted.js';
+import {
+  triOf
+} from '../../frame/lib/mission.js'; // le trigramme d'un pilote : LA règle de la V3 (trois capitales), celle de modules/missions/drawers.js
+
+const MIN = 6e4,
+  DAY = 864e5,
+  WEEK = 7 * DAY;
+/** Plages relues au plus dans un fichier (au-delà : ignorées). */
+export const MAX_RANGES = 200;
+/** Catégories lues au plus dans config/disponibilites.json. */
+const MAX_CATS = 40;
+const WEEK_RX = /^(\d{4})-W(\d{2})$/,
+  MINUTE_RX = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+const two = n => String(n).padStart(2, '0');
+
+// ---------------------------------------------------------------- semaines ISO (aucune dans le cadre : frame/lib, stats et flightlog n'en ont pas)
+
+/** Le lundi 00:00 UTC (ms) de la semaine d'un instant (ms). */
+function mondayOf(ms) {
+  const d = new Date(ms);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - (d.getUTCDay() + 6) % 7 * DAY;
+}
+
+/** Un instant lu (ms, Date ou texte ISO), NaN sinon. */
+function msOf(date) {
+  if (date instanceof Date) return date.getTime();
+  if (typeof date === 'number') return Number.isFinite(date) ? date : NaN;
+  if (typeof date === 'string' && date) return Date.parse(date);
+  return NaN;
+}
+
+/** La semaine ISO d'un instant, « AAAA-Wnn » : la semaine de son jeudi, dans l'année de ce jeudi ; '' pour un instant illisible. */
+export function isoWeek(date) {
+  const ms = msOf(date);
+  if (!Number.isFinite(ms)) return '';
+  const thu = mondayOf(ms) + 3 * DAY,
+    y = new Date(thu).getUTCFullYear();
+  if (y < 1000 || y > 9999) return '';
+  const n = 1 + Math.floor((thu - mondayOf(Date.UTC(y, 0, 4))) / WEEK);
+  return `${y}-W${two(n)}`;
+}
+
+/** Le lundi 00:00 UTC (ms) d'une semaine « AAAA-Wnn » qui existe ; NaN sinon (forme fausse, semaine 00, 2027-W53). */
+export function weekStart(week) {
+  const m = typeof week === 'string' ? WEEK_RX.exec(week) : null;
+  if (!m || +m[2] < 1) return NaN;
+  const ms = mondayOf(Date.UTC(+m[1], 0, 4)) + (+m[2] - 1) * WEEK;
+  return isoWeek(ms) === week ? ms : NaN;
+}
+
+/** La semaine décalée de n semaines (n entier), '' si week n'existe pas. */
+export function shiftWeek(week, n) {
+  const s = weekStart(week);
+  return Number.isFinite(s) && Number.isInteger(n) ? isoWeek(s + n * WEEK) : '';
+}
+
+/** « AAAA-MM-JJTHH:MM » (UTC, à la minute) → ms ; NaN pour toute autre forme ou une date qui n'existe pas (31 février, 24:00). */
+export function minuteOf(text) {
+  const m = typeof text === 'string' ? MINUTE_RX.exec(text) : null;
+  if (!m) return NaN;
+  const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return textOf(ms) === text ? ms : NaN;
+}
+
+/** ms → « AAAA-MM-JJTHH:MM » (UTC) ; '' pour un instant illisible. */
+export function textOf(ms) {
+  if (!Number.isFinite(ms)) return '';
+  const d = new Date(ms);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 16) : '';
+}
+
+/** Le chemin du fichier de ce pilote pour cette semaine, ou null (voir l'en-tête). */
+export function weekPath(tri, week) {
+  const t = triOf(tri);
+  return t && Number.isFinite(weekStart(week)) ? `disponibilites/${t}/${week}.json` : null;
+}
+
+// ---------------------------------------------------------------- catégories (shared/dispos.js DEFAULT de la V2, ses valeurs par défaut)
+
+/** Les quatre groupes, dans l'ordre de la suite ; la couleur est un jeton du design par groupe, jamais une couleur d'un fichier. */
+export const GROUPS = Object.freeze([{
+  id: 'dispo',
+  label: ['Disponible', 'Available', 'Verfügbar', 'Disponible'],
+  color: 'var(--sog-ok)'
+}, {
+  id: 'exercice',
+  label: ['Exercice', 'Exercise', 'Übung', 'Ejercicio'],
+  color: 'var(--sog-accent)'
+}, {
+  id: 'occupe',
+  label: ['Occupé', 'Busy', 'Beschäftigt', 'Ocupado'],
+  color: 'var(--sog-warn)'
+}, {
+  id: 'indispo',
+  label: ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'],
+  color: 'var(--sog-muted)'
+}].map(g => Object.freeze(g)));
+const GROUP_IDS = GROUPS.map(g => g.id);
+
+/** Les quinze catégories de la V2 : groupe, type, libellé [fr, en, de, es] (« {SOG} » de la V2 dit « SO »), thèmes ouverts (le lot 3 les
+ *  lira : « all », « none », « domain:<d> », « prefs:<d> » ou une liste de thèmes), codes du classeur ODV. */
+export const DEFAULT_CATEGORIES = Object.freeze([
+  ['tout', 'dispo', 'dispo', ['Disponible pour tout', 'Available for everything', 'Für alles verfügbar', 'Disponible para todo'], 'all',
+    ['O']
+  ],
+  ['secu', 'dispo', 'dispo', ['Disponible sécurité civile', 'Available civil security', 'Verfügbar Zivilschutz',
+      'Disponible seguridad civil'
+    ],
+    'domain:secu', ['SC']
+  ],
+  ['defense', 'dispo', 'dispo', ['Disponible défense', 'Available defence', 'Verfügbar Verteidigung', 'Disponible defensa'],
+    'domain:defense', []
+  ],
+  ['secu_perso', 'dispo', 'dispo', ['Sécurité civile personnalisée', 'Custom civil security', 'Zivilschutz nach Wahl',
+    'Seguridad civil personalizada'
+  ], 'prefs:secu', []],
+  ['defense_perso', 'dispo', 'dispo', ['Défense personnalisée', 'Custom defence', 'Verteidigung nach Wahl', 'Defensa personalizada'],
+    'prefs:defense', ['C', 'T', 'N']
+  ],
+  ['exercice_vol', 'exercice', 'dispo', ['Vol en exercice SO', 'SO exercise flight', 'Flug in SO-Übung', 'Vuelo en ejercicio SO'],
+    ['EXERCICE'],
+    ['S']
+  ],
+  ['exercice_ctrl', 'exercice', 'atc', ['Contrôle SO', 'SO control', 'SO-Lotsendienst', 'Control SO'],
+    ['CONTROLE'],
+    ['AM']
+  ],
+  ['vol_hors', 'occupe', 'occupe', ['Vol hors SO (IVAO / VATSIM)', 'Flight outside SO (IVAO / VATSIM)',
+    'Flug außerhalb SO (IVAO / VATSIM)',
+    'Vuelo fuera de SO (IVAO / VATSIM)'
+  ], 'none', ['G']],
+  ['dcs', 'occupe', 'occupe', ['DCS', 'DCS', 'DCS', 'DCS'], 'none', ['DC']],
+  ['sol', 'occupe', 'occupe', ['Disponible au sol seulement', 'Available on the ground only', 'Nur am Boden verfügbar',
+    'Disponible solo en tierra'
+  ], 'none', []],
+  ['ctrl_hors', 'occupe', 'atc', ['Contrôle hors SO (IVAO / VATSIM)', 'Control outside SO (IVAO / VATSIM)',
+    'Lotsendienst außerhalb SO (IVAO / VATSIM)',
+    'Control fuera de SO (IVAO / VATSIM)'
+  ], 'none', ['AT']],
+  ['indispo', 'indispo', 'indispo', ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'], 'none', ['IN']],
+  ['conges', 'indispo', 'indispo', ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'], 'none', ['V']],
+  ['recup', 'indispo', 'indispo', ['Récupération', 'Time off', 'Ausgleich', 'Descanso'], 'none', ['Q']],
+  ['irl', 'indispo', 'indispo', ['Activité réelle', 'Real-life activity', 'Termin im echten Leben', 'Actividad real'], 'none', ['IR']]
+].map(([id, group, type, label, open, odv]) => Object.freeze({
+  id,
+  group,
+  type,
+  label: Object.freeze(label),
+  open: Array.isArray(open) ? Object.freeze(open) : open,
+  odv: Object.freeze(odv),
+  retired: false
+})));
+
+const CAT_ID = /^[a-z][a-z0-9_]{0,31}$/,
+  THEME = /^[A-Z][A-Z0-9_]{1,15}$/,
+  ODV = /^[A-Z]{1,3}$/,
+  TYPES = ['dispo', 'atc', 'occupe', 'indispo'];
+
+/** Un libellé [fr, en, de, es] relu d'un fichier : quatre textes nettoyés, coupés à 80 signes, « {SOG} » dit « SO » ; une langue absente
+ *  prend le français ; null sans français lisible. */
+function labelOf(v) {
+  const row = Array.isArray(v) ? v.slice(0, 4) : typeof v === 'string' ? [v] : [];
+  const txt = x => typeof x === 'string' ? clean(x).replace(/\{SOG\}/g, 'SO').slice(0, 80) : '';
+  const fr = txt(row[0]);
+  return fr ? [fr, txt(row[1]) || fr, txt(row[2]) || fr, txt(row[3]) || fr] : null;
+}
+
+/** Les thèmes ouverts relus : un des mots connus, une liste de thèmes (20 au plus), sinon « none ». */
+function openOf(v) {
+  if (v === 'all' || v === 'none') return v;
+  if (typeof v === 'string' && /^(domain|prefs):[a-z][a-z0-9_]{0,31}$/.test(v)) return v;
+  if (Array.isArray(v)) return Object.freeze(v.slice(0, 20).filter(x => typeof x === 'string' && THEME.test(x)));
+  return 'none';
+}
+
+/** Une catégorie de config/disponibilites.json, assainie (clés par own, valeurs bornées ; jamais de couleur), ou null. */
+function categoryOf(c) {
+  const id = own(c, 'id'),
+    group = own(c, 'groupe') ?? own(c, 'group'),
+    label = labelOf(own(c, 'label'));
+  if (typeof id !== 'string' || !CAT_ID.test(id) || !GROUP_IDS.includes(group) || !label) return null;
+  const type = own(c, 'type'),
+    odv = own(c, 'odv');
+  return Object.freeze({
+    id,
+    group,
+    type: TYPES.includes(type) ? type : group === 'indispo' ? 'indispo' : group === 'occupe' ? 'occupe' : 'dispo',
+    label: Object.freeze(label),
+    open: openOf(own(c, 'ouverts') ?? own(c, 'open')),
+    odv: Object.freeze(Array.isArray(odv) ? odv.slice(0, 10).filter(x => typeof x === 'string' && ODV.test(x)) : []),
+    retired: own(c, 'retiree') === true || own(c, 'retired') === true
+  });
+}
+
+/** Les catégories de la compagnie : celles de config/disponibilites.json quand il en donne au moins une lisible (40 au plus, une par
+ *  identifiant, la première gardée), sinon les quinze par défaut. */
+export function categoriesOf(config) {
+  const list = own(config, 'categories');
+  if (!Array.isArray(list)) return DEFAULT_CATEGORIES;
+  const out = [],
+    seen = new Set();
+  for (const c of list.slice(0, MAX_CATS)) {
+    const k = categoryOf(c);
+    if (k && !seen.has(k.id)) {
+      seen.add(k.id);
+      out.push(k);
+    }
+  }
+  return out.length ? Object.freeze(out) : DEFAULT_CATEGORIES;
+}
+
+/** La catégorie d'un identifiant dans une liste, ou null. */
+export const catById = (cats, id) => (cats || DEFAULT_CATEGORIES).find(c => c.id === id) || null;
+
+/** Le groupe d'un identifiant, ou null. */
+export const groupById = id => GROUPS.find(g => g.id === id) || null;
+
+// ---------------------------------------------------------------- relecture bornée
+
+/** Un texte court relu (une valeur de `va`) : nettoyé, 16 signes au plus, ou undefined. */
+function shortText(v) {
+  const s = typeof v === 'string' ? clean(v) : '';
+  return s && s.length <= 16 ? s : undefined;
+}
+
+/** Une valeur JSON relue (appareils, simulateurs) : une copie bornée — textes de 60 signes, listes de 100, objets de 50 clés propres
+ *  (jamais __proto__, constructor ni prototype), trois niveaux ; undefined dès qu'une partie dépasse ces bornes (la valeur entière
+ *  n'est pas gardée plutôt que gardée en partie). */
+function boundedJson(v, depth = 0) {
+  if (typeof v === 'string') return v.length <= 60 ? v : undefined;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'boolean' || v === null) return v;
+  if (depth >= 3) return undefined;
+  if (Array.isArray(v)) {
+    if (v.length > 100) return undefined;
+    const out = v.map(x => boundedJson(x, depth + 1));
+    return out.includes(undefined) ? undefined : out;
+  }
+  if (!plain(v)) return undefined;
+  const keys = Object.keys(v);
+  if (keys.length > 50) return undefined;
+  const out = {};
+  for (const k of keys) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype' || k.length > 40) return undefined;
+    const x = boundedJson(own(v, k), depth + 1);
+    if (x === undefined) return undefined;
+    out[k] = x;
+  }
+  return out;
+}
+
+/** Les champs gardés sans être montrés (va, appareils, simulateurs), lus et bornés ; un champ illisible n'est pas gardé. */
+function keepOf(doc) {
+  const keep = {},
+    va = shortText(own(doc, 'va')),
+    app = own(doc, 'appareils'),
+    sims = own(doc, 'simulateurs');
+  if (va) keep.va = va;
+  if (plain(app)) {
+    const x = boundedJson(app);
+    if (x !== undefined) keep.appareils = x;
+  }
+  if (Array.isArray(sims)) {
+    const x = boundedJson(sims);
+    if (x !== undefined) keep.simulateurs = x;
+  }
+  return keep;
+}
+
+/** Pose une plage { s, e, cat } (ms) sur une liste sans chevauchement : la nouvelle l'emporte sur ce qu'elle recouvre (une valeur par
+ *  minute, la règle de la V2) ; une plage recouverte en partie est coupée, en deux si besoin. */
+function paint(list, r) {
+  const out = [];
+  for (const x of list) {
+    if (x.e <= r.s || x.s >= r.e) out.push(x);
+    else {
+      if (x.s < r.s) out.push({
+        ...x,
+        e: r.s
+      });
+      if (x.e > r.e) out.push({
+        ...x,
+        s: r.e
+      });
+    }
+  }
+  out.push(r);
+  return out.sort((a, b) => a.s - b.s || a.e - b.e);
+}
+
+/** Les morceaux de `list` que [s, e[ recouvre, chacun borné à [s, e[. */
+function covered(list, s, e) {
+  return list.filter(x => x.e > s && x.s < e).map(x => ({
+    ...x,
+    s: Math.max(x.s, s),
+    e: Math.min(x.e, e)
+  }));
+}
+
+/** Une plage du modèle dite en texte ({ start, end, cat }). */
+const rangeText = r => ({
+  start: textOf(r.s),
+  end: textOf(r.e),
+  cat: r.cat
+});
+
+/** La relecture BORNÉE et non fiable d'un fichier de semaine (voir l'en-tête) : { pilot, week, ranges (triées, sans chevauchement),
+ *  keep (les champs gardés), dropped (les plages écartées) }, ou null — document absent ou illisible, d'un autre pilote ou d'une autre
+ *  semaine, trigramme ou semaine demandés invalides. Une plage valable : un objet, start < end, les deux à la minute et dans la semaine
+ *  (lundi 00:00 UTC → lundi suivant 00:00), une catégorie de la liste. Ne lève jamais. */
+export function readWeek(doc, {
+  tri,
+  week,
+  cats
+} = {}) {
+  try {
+    const me = triOf(tri),
+      mon = weekStart(week);
+    if (!me || !Number.isFinite(mon) || !plain(doc)) return null;
+    const pilot = own(doc, 'pilot');
+    if (typeof pilot !== 'string' || triOf(pilot) !== me || own(doc, 'week') !== week) return null;
+    const list = own(doc, 'ranges'),
+      known = new Set((cats || DEFAULT_CATEGORIES).map(c => c.id)),
+      rows = Array.isArray(list) ? list.slice(0, MAX_RANGES) : [];
+    let out = [],
+      dropped = Array.isArray(list) ? Math.max(0, list.length - MAX_RANGES) : 0;
+    for (const r of rows) {
+      const s = minuteOf(own(r, 'start')),
+        e = minuteOf(own(r, 'end')),
+        cat = own(r, 'cat');
+      if (!(s < e) || s < mon || e > mon + WEEK || typeof cat !== 'string' || !known.has(cat)) {
+        dropped++;
+        continue;
+      }
+      out = paint(out, {
+        s,
+        e,
+        cat
+      }); // dans l'ordre du fichier : la plus récente l'emporte sur la minute disputée
+    }
+    return {
+      pilot: me,
+      week,
+      ranges: out.map(rangeText),
+      keep: keepOf(doc),
+      dropped
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- les opérations (le document à écrire)
+
+/** Le modèle d'une semaine pour une opération : le fichier relu, sinon une semaine vide de ce pilote ; null si ctx est invalide. */
+function modelOf(doc, ctx) {
+  const tri = triOf(ctx?.tri),
+    week = ctx?.week;
+  if (!tri || !Number.isFinite(weekStart(week))) return null;
+  return readWeek(doc, {
+    tri,
+    week,
+    cats: ctx.cats
+  }) || {
+    pilot: tri,
+    week,
+    ranges: [],
+    keep: {},
+    dropped: 0
+  };
+}
+
+/** Les plages d'un modèle en ms ({ s, e, cat }). */
+const msRanges = m => m.ranges.map(r => ({
+  s: minuteOf(r.start),
+  e: minuteOf(r.end),
+  cat: r.cat
+}));
+
+/** L'instant de l'écriture, en texte ISO : ctx.now (ms, Date ou texte), sinon maintenant. */
+function stampOf(now) {
+  const ms = msOf(now);
+  return new Date(Number.isFinite(ms) ? ms : Date.now()).toISOString();
+}
+
+/** Le document à écrire : la forme schema 3 (l'ordre des clés de la V2), `background` refait d'après ranges, les champs gardés. */
+function build(model, ranges, ctx) {
+  const cats = ctx.cats || DEFAULT_CATEGORIES,
+    bg = ranges.filter(r => catById(cats, r.cat)?.group === 'indispo'),
+    k = model.keep || {};
+  return {
+    schema: 3,
+    ...(k.va ? {
+      va: k.va
+    } : {}),
+    pilot: model.pilot,
+    week: model.week,
+    tz: 'UTC',
+    ranges: ranges.map(rangeText),
+    background: bg.map(rangeText),
+    updated_at: stampOf(ctx.now),
+    by: model.pilot,
+    ...(k.appareils !== undefined ? {
+      appareils: k.appareils
+    } : {}),
+    ...(k.simulateurs !== undefined ? {
+      simulateurs: k.simulateurs
+    } : {})
+  };
+}
+
+/** Une plage demandée ({ start, end, cat } en texte « AAAA-MM-JJTHH:MM ») bornée à la semaine de ctx : { s, e, cat } (ms) ou null
+ *  (forme fausse, catégorie inconnue, rien dans la semaine). */
+function clipped(range, ctx) {
+  const mon = weekStart(ctx?.week),
+    s = minuteOf(own(range, 'start')),
+    e = minuteOf(own(range, 'end')),
+    cat = own(range, 'cat');
+  if (!Number.isFinite(mon) || !(s < e) || typeof cat !== 'string' || !catById(ctx.cats, cat)) return null;
+  const a = Math.max(s, mon),
+    b = Math.min(e, mon + WEEK);
+  return a < b ? {
+    s: a,
+    e: b,
+    cat
+  } : null;
+}
+
+/** La part d'une plage après la fin de la semaine `week` ({ start, end, cat } en texte), ou null : une plage qui finit après dimanche
+ *  minuit est coupée à lundi 00:00Z et sa suite s'écrit dans la semaine suivante, comme la V2 (une semaine = un fichier). */
+export function spillOf(range, week) {
+  const mon = weekStart(week),
+    s = minuteOf(own(range, 'start')),
+    e = minuteOf(own(range, 'end'));
+  if (!Number.isFinite(mon) || !(s < e) || e <= mon + WEEK) return null;
+  return {
+    start: textOf(Math.max(s, mon + WEEK)),
+    end: textOf(e),
+    cat: own(range, 'cat')
+  };
+}
+
+/** Ce qu'une nouvelle plage remplacerait dans la semaine : les morceaux recouverts ({ start, end, cat }), [] s'il n'y en a pas. */
+export function overlapOf(doc, ctx, range) {
+  const m = modelOf(doc, ctx),
+    r = m && clipped(range, ctx);
+  return r ? covered(msRanges(m), r.s, r.e).map(rangeText) : [];
+}
+
+/** Ajoute une plage (bornée à la semaine ; ce qu'elle recouvre est remplacé) : le document à écrire, ou null. */
+export function addRange(doc, ctx, range) {
+  const m = modelOf(doc, ctx),
+    r = m && clipped(range, ctx);
+  return r ? build(m, paint(msRanges(m), r), ctx) : null;
+}
+
+/** Retire la plage `index` (dans l'ordre de readWeek) : le document à écrire, ou null (index hors de la liste). */
+export function removeRange(doc, ctx, index) {
+  const m = modelOf(doc, ctx);
+  if (!m || !Number.isInteger(index) || index < 0 || index >= m.ranges.length) return null;
+  return build(m, msRanges(m).filter((_, i) => i !== index), ctx);
+}
+
+/** « Comme la semaine dernière » : TOUTES les plages de la semaine précédente (indisponibilités comprises), décalées de sept jours, et
+ *  ses champs gardés (appareils, simulateurs) ; null si elle est vide ou illisible. */
+export function copyPrevious(prevDoc, ctx) {
+  const m = modelOf(null, ctx),
+    prev = m && readWeek(prevDoc, {
+      tri: m.pilot,
+      week: shiftWeek(m.week, -1),
+      cats: ctx.cats
+    });
+  if (!prev || !prev.ranges.length) return null;
+  return build({
+    ...m,
+    keep: prev.keep
+  }, msRanges(prev).map(r => ({
+    ...r,
+    s: r.s + WEEK,
+    e: r.e + WEEK
+  })), ctx);
+}
+
+/** Vide la semaine (les champs gardés restent) : le document à écrire, ou null. */
+export function clearWeek(doc, ctx) {
+  const m = modelOf(doc, ctx);
+  return m ? build(m, [], ctx) : null;
+}
+
+/** La semaine avec ces plages-là ({ start, end, cat } en texte, relues comme un fichier : bornées, triées) : le document à écrire, ou
+ *  null — « Annuler » remet ainsi une semaine telle qu'elle était, datée de maintenant. */
+export function withRanges(doc, ctx, ranges) {
+  const m = modelOf(doc, ctx);
+  if (!m) return null;
+  const again = readWeek({
+    pilot: m.pilot,
+    week: m.week,
+    ranges
+  }, {
+    tri: m.pilot,
+    week: m.week,
+    cats: ctx.cats
+  });
+  return build(m, again ? msRanges(again) : [], ctx);
+}
+
+// ---------------------------------------------------------------- pour l'écran
+
+/** Les sept jours d'une semaine (lundi d'abord) et ce que chacun montre : { day (ms, 00:00Z), items: [{ index, kind, start, end, cat,
+ *  endDay }] }. Une plage se dit au jour où elle commence (kind 'range' : même jour, ou fin à minuit ; 'cross' : elle passe minuit,
+ *  endDay est le jour de sa fin), sauf une plage de journées entières (00:00 → 00:00) : 'whole' pour un jour, 'wholeTo' pour plusieurs
+ *  (endDay : le dernier jour couvert). `index` : la place de la plage dans model.ranges (pour la retirer). */
+export function daysOf(model) {
+  const mon = weekStart(model?.week);
+  if (!Number.isFinite(mon)) return [];
+  const days = Array.from({
+    length: 7
+  }, (_, i) => ({
+    day: mon + i * DAY,
+    items: []
+  }));
+  (model.ranges || []).forEach((r, index) => {
+    const s = minuteOf(r.start),
+      e = minuteOf(r.end),
+      i = Math.floor((s - mon) / DAY);
+    if (!(s < e) || i < 0 || i > 6) return;
+    const d0 = mon + i * DAY,
+      whole = s === d0 && (e - d0) % DAY === 0,
+      lastDay = mon + Math.floor((e - 1 - mon) / DAY) * DAY;
+    const kind = whole ? e - d0 === DAY ? 'whole' : 'wholeTo' : e <= d0 + DAY ? 'range' : 'cross';
+    days[i].items.push({
+      index,
+      kind,
+      start: r.start,
+      end: r.end,
+      cat: r.cat,
+      endDay: kind === 'wholeTo' ? lastDay : mon + Math.floor((e - mon) / DAY) * DAY
+    });
+  });
+  return days;
+}
+
+/** Les identifiants des n catégories les plus employées dans ces semaines (modèles de readWeek), par nombre de plages ; à égalité,
+ *  l'ordre de la liste des catégories. */
+export function mostUsed(models, cats, n = 2) {
+  const count = new Map();
+  for (const m of models || [])
+    for (const r of m?.ranges || []) count.set(r.cat, (count.get(r.cat) || 0) + 1);
+  const order = (cats || DEFAULT_CATEGORIES).map(c => c.id);
+  return [...count.keys()].filter(id => order.includes(id)).sort((a, b) => count.get(b) - count.get(a) || order.indexOf(a) - order.indexOf(
+      b))
+    .slice(0, n);
+}
+
+/** Les minutes depuis 00:00 d'une heure « HH:MM » (00:00 à 23:59), NaN sinon. */
+export function hmOf(text) {
+  const m = typeof text === 'string' ? /^(\d{2}):(\d{2})$/.exec(text) : null;
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN;
+}
+
+/** La plage d'un jour de la feuille « Ajouter une plage » : le jour (ms, 00:00Z), de et à en minutes ; un « à » qui n'est pas après « de »
+ *  finit le lendemain ; toute la journée : 00:00 → lendemain 00:00. { start, end, cat } en texte, ou null. */
+export function rangeOfDay(day, from, to, cat, whole = false) {
+  if (!Number.isFinite(day)) return null;
+  if (whole) return {
+    start: textOf(day),
+    end: textOf(day + DAY),
+    cat
+  };
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= 1440 || to < 0 || to >= 1440) return null;
+  return {
+    start: textOf(day + from * MIN),
+    end: textOf(day + (to > from ? to : to + 1440) * MIN),
+    cat
+  };
+}

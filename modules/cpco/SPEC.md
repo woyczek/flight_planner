@@ -1,0 +1,49 @@
+# cpco — specification (V3, lot L1, 22 Dec 2026)
+
+« Coordination », the module of the Company application (`?app=company`) that brings to V3 the assignment of missions the V2 kept in
+its Centre (CPCO; SOG-0099). Written by the session « Affectation des missions » from the user's word of 22 Dec 2026 (« porte en v3 les
+fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SOG-0826 validated by the ergonomist on 4 Dec 2026.
+
+## 1. Lots
+
+| Lot | What | State |
+| --- | --- | --- |
+| L1 | « Mes disponibilités »: the pilot declares HIS availability of the week | this lot |
+| L2 | « Semaine » of the centre: the planning of every pilot's week | to come |
+| L3 | the assignment from that week (the open themes of each category) | to come |
+
+## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
+
+- The week in UTC: « ‹ », « Semaine 52 / du lun. 21 au dim. 27 déc. (UTC) », « › », and « Cette semaine » when another week is shown.
+- The slots by day: hours in UTC (« 19:00–22:00Z »), then the category; the colour of its group on the left (a token of the design per
+  group, never a colour of a file). A slot that passes midnight is said once, on the day it starts, with the day of its end
+  (« 22:00Z → dim. 01:30Z »); a whole day: « journée »; several whole days: « journées jusqu'au sam. 26 ».
+- « Ajouter une plage »: a sheet — group (four), category of the group (the two this pilot used most first), days (several), from, to
+  (every 30 min; a « to » not after « from » ends the next day, said under the field), « Toute la journée ». What the new slot covers is
+  replaced (one value per minute, the rule of the V2) and said in the sheet before the button: « Remplace 19:30–20:00Z de « … ». ».
+- Touch a slot: the same sheet, filled, with « Supprimer cette plage »: the slot goes at once; the frame's note says what went and
+  offers « Annuler », which puts it back.
+- An empty week: « Rien de déclaré cette semaine. ». « Comme la semaine dernière » only when the week is empty AND the week before is not
+  (otherwise it is not drawn and « Ajouter une plage » is the main button): every slot of the week before, unavailability included,
+  seven days later, written at once; the note says how many and offers « Annuler ».
+- 390 px first (one list by day, 44 px targets); from 760 px of width (a container query: a pane counts its own width) the week in
+  seven columns with « + plage » at the foot of each day.
+- Four languages (fr, en, de, es).
+
+## 3. The file
+
+One file per pilot and per ISO week, `disponibilites/<TRI>/<YYYY>-W<nn>.json`, the schema 3 of the V2 (`shared/dispos.js` saveWeek):
+`{ schema: 3, va?, pilot, week, tz: 'UTC', ranges: [{ start: 'YYYY-MM-DDTHH:MM', end, cat }], background, updated_at, by, appareils?,
+simulateurs? }`. `ranges` is the declaration; `background` is written again from it (the slots of the group « indisponible »);
+`va`, `appareils`, `simulateurs` are kept as read when readable and bounded. A slot that passes Sunday midnight is cut at Monday 00:00Z
+and its end is written in the next week's file.
+
+The file is written by any pilot, so it is read as untrusted input (`dispos.js` readWeek): keys by `own()`, at most 200 slots, both
+ends at the minute and inside the week, a category of the list, overlaps resolved (the latest wins), a file of another pilot or another
+week worth nothing. The module writes only the file of the device's trigram; without a trigram nothing is written.
+
+## 4. Categories
+
+The fifteen of the V2 in four groups (dispo, exercice, occupe, indispo), with their labels in four languages, their open themes and
+their ODV codes (`dispos.js` DEFAULT_CATEGORIES). `config/disponibilites.json`, when it gives at least one readable category, replaces
+the list, cleaned and bounded (40 at most; never a colour).

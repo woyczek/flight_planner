@@ -1,0 +1,13 @@
+# cpco — decisions
+
+Memory of the V3 Coordination module: every choice, dated, with its reason. Chat history is never needed.
+
+- **22 Dec 2026 — a module of its own, `modules/cpco/`, in Company** (the user, 22 Dec: « porte en v3 les fonctionnalités d'affectation
+  de mission »; the user's answer to Q-0220 on 5 Dec: the availability goes with the CPCO application, not with the Pilot application).
+  Lot L1 is the pilot's declaration of the week; the planning and the assignment follow.
+- **22 Dec 2026 — the same file and the same form as the V2** (SOG-0826, the fact § 4): every reader of the availability is still the
+  V2 Centre and the ODV planning; the schema 3 at the same path costs nothing and keeps them reading.
+- **22 Dec 2026 — `background` written again from `ranges`, not kept as read**: the V2 rebuilds its background layer from `background`
+  BEFORE `ranges` (`dispos_timeline.js` fromData); a background kept as it was would bring back in the V2 an unavailability removed here.
+- **22 Dec 2026 — four languages for every text of the screen** (the ergonomist through the relay, 22 Dec): no line of translation debt.
+- **22 Dec 2026 — « {SOG} » of the V2 labels said « SO »**: the V3 has no short name of the airline to put there; the mock-up says « SO ».

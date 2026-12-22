@@ -1,0 +1,410 @@
+<!doctype html>
+<!-- Banc des disponibilités de la Coordination (modules/cpco/dispos.js, SOG-0826 lot L1) : le chemin d'un fichier, sa relecture bornée
+     et non fiable (__proto__, nombres, dates hors semaine, 500 plages, catégorie inconnue, autre pilote, autre semaine), les catégories
+     de la compagnie, les opérations qui rendent le document à écrire, les semaines ISO (passage d'année). Trigrammes et plages inventés
+     (ABC, XYZ). Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>dispos — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">dispos.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as D from '../dispos.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  const W = '2026-W52', // lundi 21 décembre 2026
+    CTX = {
+      tri: 'ABC',
+      week: W,
+      now: Date.parse('2026-12-23T10:00:00Z')
+    },
+    doc = (ranges, more = {}) => ({
+      schema: 3,
+      pilot: 'ABC',
+      week: W,
+      tz: 'UTC',
+      ranges,
+      ...more
+    }),
+    r = (start, end, cat = 'tout') => ({
+      start,
+      end,
+      cat
+    });
+
+  // ---- les semaines ISO
+  ck('isoWeek : un mercredi de décembre 2026 est en 2026-W52', D.isoWeek(Date.parse('2026-12-23T10:00:00Z')) === '2026-W52');
+  ck('isoWeek : 2026 a 53 semaines (son 1er janvier est un jeudi) : le 31 décembre 2026 est en 2026-W53', D.isoWeek(
+      '2026-12-31T12:00:00Z') ===
+    '2026-W53', D.isoWeek('2026-12-31T12:00:00Z'));
+  ck('isoWeek : le 3 janvier 2027 (dimanche) est encore en 2026-W53, le 4 janvier 2027 (lundi) ouvre 2027-W01', D.isoWeek(
+      '2027-01-03T23:59:00Z') ===
+    '2026-W53' && D.isoWeek('2027-01-04T00:00:00Z') === '2027-W01');
+  ck('isoWeek : le 1er janvier 2021 (vendredi) est en 2020-W53', D.isoWeek(Date.UTC(2021, 0, 1)) === '2020-W53');
+  ck('isoWeek : un instant illisible donne ""', D.isoWeek('hier') === '' && D.isoWeek(NaN) === '' && D.isoWeek(null) === '' && D
+    .isoWeek({}) === '');
+  ck('weekStart : 2026-W52 commence le lundi 21 décembre 2026 à 00:00Z', D.weekStart(W) === Date.UTC(2026, 11, 21));
+  ck('weekStart : 2026-W53 existe (lundi 28 décembre), 2027-W53 n\'existe pas (NaN)', D.weekStart('2026-W53') === Date.UTC(2026, 11, 28) &&
+    Number.isNaN(D
+      .weekStart('2027-W53')));
+  ck('weekStart : 2027-W01 commence le lundi 4 janvier 2027', D.weekStart('2027-W01') === Date.UTC(2027, 0, 4));
+  ck('weekStart : les formes fausses donnent NaN (W00, W54, « 2026-52 », un nombre, __proto__)', ['2026-W00', '2026-W54', '2026-52',
+    '2026-W5', 202652,
+    '__proto__', '', null
+  ].every(w => Number.isNaN(D.weekStart(w))));
+  ck('shiftWeek : 2026-W52 + 1 = 2026-W53, + 2 = 2027-W01, 2027-W01 − 1 = 2026-W53, − 2 = 2026-W52', D.shiftWeek(W, 1) === '2026-W53' && D
+    .shiftWeek(W, 2) ===
+    '2027-W01' && D.shiftWeek('2027-W01', -1) === '2026-W53' && D.shiftWeek('2027-W01', -2) === W);
+  ck('shiftWeek : une semaine invalide ou un décalage non entier donnent ""', D.shiftWeek('2027-W53', 1) === '' && D.shiftWeek(W, 1.5) ===
+    '');
+  ck('minuteOf : la minute UTC d\'un texte « AAAA-MM-JJTHH:MM » ; les secondes, 24:00, le 31 février et un fuseau sont refusés', D.minuteOf(
+      '2026-12-21T19:00') === Date.UTC(2026, 11, 21, 19) && ['2026-12-21T19:00:00', '2026-12-21T24:00', '2026-02-31T10:00',
+      '2026-12-21T19:00Z', 5, null
+    ]
+    .every(v => Number.isNaN(D.minuteOf(v))));
+
+  // ---- le chemin
+  ck('weekPath : disponibilites/ABC/2026-W52.json', D.weekPath('ABC', W) === 'disponibilites/ABC/2026-W52.json');
+  ck('weekPath : un trigramme écrit en minuscules ou entouré de blancs est le même pilote', D.weekPath(' abc ', W) ===
+    'disponibilites/ABC/2026-W52.json');
+  ck('weekPath : jamais un chemin pris tel quel (trigramme de 2 ou 4 lettres, chiffres, « ../ », semaine fausse ou qui n\'existe pas) → null',
+    [
+      ['AB', W],
+      ['ABCD', W],
+      ['AB1', W],
+      ['../X', W],
+      ['ABC/..', W],
+      ['ABC', '../2026-W52'],
+      ['ABC', '2027-W53'],
+      ['ABC', '2026-W52/../x'],
+      [null, W],
+      [{}, W]
+    ].every(([a, b]) => D.weekPath(a, b) === null));
+
+  // ---- la relecture
+  const ok1 = D.readWeek(doc([r('2026-12-21T19:00', '2026-12-21T22:00'), r('2026-12-23T18:00', '2026-12-23T20:00', 'defense')]), CTX);
+  ck('readWeek : un fichier lisible rend ses plages triées, son pilote et sa semaine', ok1?.pilot === 'ABC' && ok1.week === W && ok1.ranges
+    .length === 2 &&
+    ok1.ranges[0].start === '2026-12-21T19:00' && ok1.dropped === 0, ok1);
+  ck('readWeek : rien (null, un texte, un tableau, un nombre) → null', [null, undefined, 'x', [], 5].every(v => D.readWeek(v, CTX) ===
+    null));
+  ck('readWeek : le fichier d\'un autre pilote (XYZ) ne vaut rien', D.readWeek({
+    ...doc([r('2026-12-21T19:00', '2026-12-21T22:00')]),
+    pilot: 'XYZ'
+  }, CTX) === null);
+  ck('readWeek : le fichier d\'une autre semaine ne vaut rien', D.readWeek({
+    ...doc([r('2026-12-14T19:00', '2026-12-14T22:00')]),
+    week: '2026-W51'
+  }, CTX) === null);
+  ck('readWeek : un trigramme ou une semaine demandés invalides → null', D.readWeek(doc([]), {
+    tri: 'AB',
+    week: W
+  }) === null && D.readWeek(doc([]), {
+    tri: 'ABC',
+    week: '2027-W53'
+  }) === null);
+  const proto = JSON.parse(
+    '{"schema":3,"pilot":"ABC","week":"2026-W52","ranges":[{"__proto__":{"start":"2026-12-21T19:00","end":"2026-12-21T22:00","cat":"tout"}},{"start":"2026-12-22T10:00","end":"2026-12-22T11:00","cat":"tout","__proto__":{"x":1}}]}'
+  );
+  const p1 = safe(() => D.readWeek(proto, CTX));
+  ck('readWeek : des clés « __proto__ » (JSON.parse en fait des clés propres) ne donnent rien par le prototype : la plage sans clés propres est écartée',
+    p1.ok && p1.v.ranges.length === 1 && p1.v.ranges[0].start === '2026-12-22T10:00' && p1.v.dropped === 1 && ({}).start === undefined, p1
+  );
+  const inherited = Object.create({
+    pilot: 'ABC',
+    week: W,
+    ranges: [r('2026-12-21T19:00', '2026-12-21T22:00')]
+  });
+  ck('readWeek : un pilote, une semaine ou des plages HÉRITÉS (non propres) ne valent rien', D.readWeek(inherited, CTX) === null);
+  const nums = safe(() => D.readWeek(doc([r(1766343600000, 1766354400000), {
+    start: '2026-12-21T19:00',
+    end: '2026-12-21T22:00',
+    cat: 7
+  }, r('2026-12-21T19:00', '2026-12-21T22:00', null)]), CTX));
+  ck('readWeek : des nombres à la place des dates ou de la catégorie sont écartés, sans exception', nums.ok && nums.v.ranges.length === 0 &&
+    nums.v.dropped === 3,
+    nums);
+  const out1 = D.readWeek(doc([r('2026-12-20T22:00', '2026-12-21T02:00'), r('2026-12-27T22:00', '2026-12-28T01:00'), r('2026-12-28T00:00',
+    '2026-12-28T02:00'), r('2026-12-21T22:00', '2026-12-21T21:00'), r('2026-12-21T22:00', '2026-12-21T22:00'), r('2026-12-27T22:00',
+    '2026-12-28T00:00')]), CTX);
+  ck('readWeek : une plage qui commence avant lundi 00:00Z, qui finit après le lundi suivant, hors de la semaine, à l\'envers ou vide est écartée ; dimanche 22:00 → lundi 00:00 reste',
+    out1.ranges.length === 1 && out1.ranges[0].end === '2026-12-28T00:00' && out1.dropped === 5, out1);
+  const unk = D.readWeek(doc([r('2026-12-21T19:00', '2026-12-21T22:00', 'inconnue'), r('2026-12-22T19:00', '2026-12-22T22:00', 'conges')]),
+    CTX);
+  ck('readWeek : une catégorie hors de la liste est écartée (une plage), une connue reste', unk.ranges.length === 1 && unk.ranges[0].cat ===
+    'conges' && unk
+    .dropped === 1, unk);
+  const many = Array.from({
+    length: 500
+  }, (_, i) => r(D.textOf(Date.UTC(2026, 11, 21) + i * 6e5), D.textOf(Date.UTC(2026, 11, 21) + i * 6e5 + 3e5)));
+  const big = D.readWeek(doc(many), CTX);
+  ck('readWeek : 500 plages → 200 relues au plus, les 300 autres comptées écartées', big.ranges.length === D.MAX_RANGES && D.MAX_RANGES ===
+    200 && big
+    .dropped === 300, {
+      n: big.ranges.length,
+      d: big.dropped
+    });
+  const ov = D.readWeek(doc([r('2026-12-23T18:00', '2026-12-23T21:00', 'defense'), r('2026-12-23T19:30', '2026-12-23T22:00',
+    'exercice_vol')]), CTX);
+  ck('readWeek : deux plages qui se chevauchent : une valeur par minute, la plus récente (la dernière du fichier) l\'emporte, l\'autre coupée',
+    JSON.stringify(
+      ov.ranges) === JSON.stringify([r('2026-12-23T18:00', '2026-12-23T19:30', 'defense'), r('2026-12-23T19:30', '2026-12-23T22:00',
+      'exercice_vol')]), ov
+    .ranges);
+  const inside = D.readWeek(doc([r('2026-12-24T08:00', '2026-12-24T20:00', 'tout'), r('2026-12-24T12:00', '2026-12-24T13:00', 'sol')]),
+    CTX);
+  ck('readWeek : une plage posée au milieu d\'une autre la coupe en deux', inside.ranges.map(x => `${x.start.slice(11)}-${x.end.slice(11)} ${x.cat}`)
+    .join(',') === '08:00-12:00 tout,12:00-13:00 sol,13:00-20:00 tout', inside.ranges);
+  const kept = D.readWeek(doc([], {
+    va: 'SOG',
+    appareils: {
+      possedes: ['A320'],
+      variantes: {
+        CL2T: ['CL-415']
+      }
+    },
+    simulateurs: ['X-Plane 12']
+  }), CTX);
+  ck('readWeek : va, appareils et simulateurs lisibles et bornés sont gardés tels qu\'ils sont lus', kept.keep.va === 'SOG' && kept.keep
+    .appareils
+    .variantes.CL2T[0] === 'CL-415' && kept.keep.simulateurs[0] === 'X-Plane 12', kept.keep);
+  const badKeep = D.readWeek(JSON.parse(
+    '{"pilot":"ABC","week":"2026-W52","ranges":[],"va":"<b onclick=x>SOG</b> beaucoup trop long","appareils":{"__proto__":{"x":1}},"simulateurs":"X-Plane","autre":1}'
+  ), CTX);
+  ck('readWeek : un champ gardé illisible ou hors bornes (va trop long, appareils avec __proto__, simulateurs qui n\'est pas une liste) n\'est pas gardé ; un champ inconnu non plus',
+    badKeep && Object.keys(badKeep.keep).length === 0, badKeep?.keep);
+  const deep = {
+    a: {
+      b: {
+        c: {
+          d: 1
+        }
+      }
+    }
+  };
+  ck('readWeek : appareils trop profond (quatre niveaux) n\'est pas gardé', !('appareils' in D.readWeek(doc([], {
+    appareils: deep
+  }), CTX).keep));
+  const hostile = safe(() => [D.readWeek(doc('x'), CTX), D.readWeek(doc({
+    length: 3
+  }), CTX), D.readWeek(doc([null, 1, 'x', [], {}]), CTX)]);
+  ck('readWeek : ranges qui n\'est pas une liste, ou des entrées qui ne sont pas des objets : aucune plage, jamais une exception', hostile
+    .ok && hostile.v.every(
+      m => m && m.ranges.length === 0), hostile);
+
+  // ---- les catégories
+  ck('les quinze catégories par défaut, en quatre groupes, libellés [fr, en, de, es] ; « {SOG} » de la V2 dit « SO »', D.DEFAULT_CATEGORIES
+    .length === 15 && D
+    .GROUPS.map(g => g.id).join() === 'dispo,exercice,occupe,indispo' && D.DEFAULT_CATEGORIES.every(c => c.label.length === 4 && D.GROUPS
+      .some(g => g
+        .id === c.group)) && D.catById(null, 'exercice_vol').label[0] === 'Vol en exercice SO');
+  ck('les thèmes ouverts de la V2 sont repris (lot 3) : tout → all, défense → domain:defense, défense personnalisée → prefs:defense, contrôle SO → [CONTROLE]',
+    D.catById(null, 'tout').open === 'all' && D.catById(null, 'defense').open === 'domain:defense' && D.catById(null, 'defense_perso')
+    .open ===
+    'prefs:defense' && D.catById(null, 'exercice_ctrl').open[0] === 'CONTROLE');
+  ck('categoriesOf : sans fichier, ou un fichier sans catégorie lisible : les quinze par défaut', D.categoriesOf(null) === D
+    .DEFAULT_CATEGORIES && D
+    .categoriesOf({
+      categories: [{
+        id: 'Bad Id',
+        groupe: 'dispo',
+        label: ['x']
+      }]
+    }) === D.DEFAULT_CATEGORIES);
+  const cfg = D.categoriesOf(JSON.parse(
+    '{"categories":[{"id":"astreinte","groupe":"dispo","label":["Astreinte {SOG}","On call"],"couleur":"red;background:url(x)","ouverts":"all"},{"id":"astreinte","groupe":"dispo","label":["Doublon"]},{"id":"x","groupe":"autre","label":["Groupe inconnu"]},{"id":"old","groupe":"indispo","label":["Ancienne"],"retiree":true},{"__proto__":{"id":"proto","groupe":"dispo","label":["P"]}}]}'
+  ));
+  ck('categoriesOf : le fichier remplace la liste, assaini — un identifiant une fois, groupe connu, libellé complété par le français, jamais de couleur, retirée marquée',
+    cfg.length === 2 && cfg[0].id === 'astreinte' && cfg[0].label.join('|') === 'Astreinte SO|On call|Astreinte SO|Astreinte SO' && !(
+      'couleur' in cfg[0]) &&
+    !('color' in cfg[0]) && cfg[1].retired === true, cfg);
+  ck('categoriesOf : 40 catégories lues au plus', D.categoriesOf({
+    categories: Array.from({
+      length: 60
+    }, (_, i) => ({
+      id: `c${i}`,
+      groupe: 'dispo',
+      label: [`C${i}`]
+    }))
+  }).length === 40);
+  ck('readWeek : une catégorie de la compagnie est reconnue quand la liste est passée ; une des quinze qu\'elle n\'a plus est écartée', D
+    .readWeek(doc([r(
+      '2026-12-21T19:00', '2026-12-21T22:00', 'astreinte'), r('2026-12-22T19:00', '2026-12-22T22:00', 'tout')]), {
+      ...CTX,
+      cats: cfg
+    }).ranges.map(x => x.cat).join() === 'astreinte');
+
+  // ---- les opérations
+  const a1 = D.addRange(null, CTX, r('2026-12-21T19:00', '2026-12-21T22:00'));
+  ck('addRange sur une semaine sans fichier : le document schema 3 à écrire, MON trigramme, la semaine, l\'heure et l\'auteur', a1
+    ?.schema === 3 && a1.pilot ===
+    'ABC' && a1.week === W && a1.tz === 'UTC' && a1.ranges.length === 1 && a1.updated_at === '2026-12-23T10:00:00.000Z' && a1.by ===
+    'ABC' && Array
+    .isArray(a1.background) && a1.background.length === 0, a1);
+  ck('addRange : les clés dans l\'ordre de la V2 (schema, pilot, week, tz, ranges, background, updated_at, by)', Object.keys(a1).join() ===
+    'schema,pilot,week,tz,ranges,background,updated_at,by', Object.keys(a1));
+  const base = doc([r('2026-12-23T18:00', '2026-12-23T20:00', 'defense'), r('2026-12-25T00:00', '2026-12-26T00:00', 'conges')], {
+    va: 'SOG',
+    appareils: {
+      possedes: ['EC25']
+    },
+    simulateurs: ['X-Plane 12'],
+    background: [r('2026-12-24T00:00', '2026-12-25T00:00', 'conges')],
+    pirate: '<img src=x>'
+  });
+  const a2 = D.addRange(base, CTX, r('2026-12-23T19:30', '2026-12-23T22:30', 'exercice_vol'));
+  ck('addRange : la plage qui chevauche remplace la partie chevauchée (18:00–19:30 défense reste)', a2.ranges.map(x => `${x.start.slice(8)} ${x.cat}`)
+    .join() === '23T18:00 defense,23T19:30 exercice_vol,25T00:00 conges' && a2.ranges[0].end === '2026-12-23T19:30', a2.ranges);
+  ck('addRange : va, appareils, simulateurs gardés tels quels ; un champ inconnu (pirate) n\'est pas recopié', a2.va === 'SOG' && a2
+    .appareils.possedes[0] ===
+    'EC25' && a2.simulateurs[0] === 'X-Plane 12' && !('pirate' in a2));
+  ck('addRange : background refait d\'après ranges (les plages du groupe « indisponible ») — l\'ancien fond périmé n\'est pas gardé', JSON
+    .stringify(a2
+      .background) === JSON.stringify([r('2026-12-25T00:00', '2026-12-26T00:00', 'conges')]), a2.background);
+  ck('overlapOf : ce qu\'une plage remplacerait : 19:30–20:00 de « défense »', JSON.stringify(D.overlapOf(base, CTX, r('2026-12-23T19:30',
+    '2026-12-23T22:30',
+    'exercice_vol'))) === JSON.stringify([r('2026-12-23T19:30', '2026-12-23T20:00', 'defense')]));
+  ck('overlapOf : rien de recouvert → []', D.overlapOf(base, CTX, r('2026-12-21T19:00', '2026-12-21T22:00')).length === 0);
+  const cross = r('2026-12-27T22:00', '2026-12-28T01:30');
+  const a3 = D.addRange(null, CTX, cross);
+  ck('addRange : une plage qui passe dimanche minuit est coupée à lundi 00:00Z ; spillOf rend sa suite pour la semaine suivante', a3.ranges[
+      0].end ===
+    '2026-12-28T00:00' && JSON.stringify(D.spillOf(cross, W)) === JSON.stringify(r('2026-12-28T00:00', '2026-12-28T01:30')) && D.spillOf(
+      r(
+        '2026-12-21T19:00', '2026-12-21T22:00'), W) === null);
+  ck('addRange : rien de valable → null (catégorie inconnue, à l\'envers, hors de la semaine, ctx invalide, autre trigramme refusé)', D
+    .addRange(null, CTX, r(
+      '2026-12-21T19:00', '2026-12-21T22:00', 'x')) === null && D.addRange(null, CTX, r('2026-12-21T22:00', '2026-12-21T19:00')) ===
+    null && D.addRange(null,
+      CTX, r('2026-12-14T19:00', '2026-12-14T22:00')) === null && D.addRange(null, {
+      ...CTX,
+      tri: 'AB'
+    }, r('2026-12-21T19:00', '2026-12-21T22:00')) === null);
+  const other = D.addRange({
+    ...base,
+    pilot: 'XYZ'
+  }, CTX, r('2026-12-21T19:00', '2026-12-21T22:00'));
+  ck('addRange sur le fichier d\'un autre pilote : le document de MON pilote, sans rien reprendre de l\'autre', other.pilot === 'ABC' &&
+    other.ranges.length === 1 &&
+    !('va' in other), other);
+  const rm = D.removeRange(base, CTX, 0);
+  ck('removeRange : la plage de cet index part, le reste demeure', rm.ranges.length === 1 && rm.ranges[0].cat === 'conges', rm.ranges);
+  ck('removeRange : un index hors de la liste, négatif ou non entier → null', [2, -1, 0.5, '0', null].every(i => D.removeRange(base, CTX,
+    i) === null));
+  const prev = {
+    schema: 3,
+    pilot: 'ABC',
+    week: '2026-W51',
+    ranges: [r('2026-12-14T19:00', '2026-12-14T22:00'), r('2026-12-18T00:00', '2026-12-20T00:00', 'conges'), r('2026-12-20T22:00',
+      '2026-12-21T00:00')],
+    appareils: {
+      possedes: ['A320']
+    }
+  };
+  const cp = D.copyPrevious(prev, CTX);
+  ck('copyPrevious : TOUTES les plages de la semaine précédente, indisponibilités comprises, décalées de sept jours', cp?.ranges.length ===
+    3 && cp.ranges[0]
+    .start === '2026-12-21T19:00' && cp.ranges[1].start === '2026-12-25T00:00' && cp.ranges[1].end === '2026-12-27T00:00' && cp.ranges[2]
+    .end ===
+    '2026-12-28T00:00' && cp.week === W && cp.appareils.possedes[0] === 'A320', cp);
+  ck('copyPrevious : une semaine précédente vide, absente, d\'un autre pilote ou de la mauvaise semaine → null', D.copyPrevious(null,
+      CTX) === null && D
+    .copyPrevious({
+      ...prev,
+      ranges: []
+    }, CTX) === null && D.copyPrevious({
+      ...prev,
+      pilot: 'XYZ'
+    }, CTX) === null && D.copyPrevious({
+      ...prev,
+      week: W
+    }, CTX) === null);
+  const cl = D.clearWeek(base, CTX);
+  ck('clearWeek : la semaine vide, ses champs gardés restent', cl.ranges.length === 0 && cl.background.length === 0 && cl.va === 'SOG');
+  const back = D.withRanges(cl, CTX, D.readWeek(base, CTX).ranges);
+  ck('withRanges : remet une semaine telle qu\'elle était (« Annuler »)', JSON.stringify(back.ranges) === JSON.stringify(D.readWeek(base,
+    CTX).ranges));
+  ck('les opérations ne touchent pas le document donné (pures)', base.ranges.length === 2 && base.pirate === '<img src=x>' && prev.ranges[0]
+    .start ===
+    '2026-12-14T19:00');
+  const dGarbage = safe(() => [D.addRange('x', CTX, 'y'), D.removeRange(5, {}, 0), D.copyPrevious([], null), D.clearWeek(null, undefined), D
+    .withRanges(null,
+      CTX, 'x'), D.overlapOf(null, null, null), D.spillOf(null, null)
+  ]);
+  ck('les opérations sur des entrées hostiles ne lèvent jamais', dGarbage.ok, dGarbage);
+
+  // ---- ce que l'écran montre
+  const days = D.daysOf(D.readWeek(doc([r('2026-12-21T19:00', '2026-12-21T22:00'), r('2026-12-25T00:00', '2026-12-26T00:00', 'conges'), r(
+    '2026-12-26T00:00', '2026-12-28T00:00', 'recup'), r('2026-12-23T22:00', '2026-12-24T01:30'), r('2026-12-22T18:00',
+    '2026-12-23T00:00')]), CTX));
+  const kinds = days.map(d => d.items.map(i => i.kind).join('+')).join('|');
+  ck('daysOf : sept jours ; une plage du jour (range, fin à minuit comprise), une journée (whole), plusieurs journées (wholeTo), une plage qui passe minuit (cross), au jour où elle commence',
+    days.length === 7 && kinds === 'range|range|cross||whole|wholeTo|', kinds);
+  ck('daysOf : la fin d\'une plage qui passe minuit est le jour suivant ; celle de plusieurs journées, le dernier jour couvert', days[2]
+    .items[0].endDay === Date
+    .UTC(2026, 11, 24) && days[5].items[0].endDay === Date.UTC(2026, 11, 27));
+  ck('mostUsed : les deux catégories les plus employées, à égalité dans l\'ordre de la liste', D.mostUsed([D.readWeek(doc([r(
+    '2026-12-21T19:00',
+    '2026-12-21T20:00', 'conges'), r('2026-12-22T19:00', '2026-12-22T20:00', 'defense'), r('2026-12-23T19:00',
+    '2026-12-23T20:00', 'conges'), r(
+    '2026-12-24T19:00', '2026-12-24T20:00', 'tout')]), CTX), null], null, 2).join() === 'conges,tout');
+  ck('rangeOfDay : de 22:00 à 01:30 finit le lendemain ; toute la journée : 00:00 → lendemain 00:00', JSON.stringify(D.rangeOfDay(Date.UTC(
+        2026, 11, 26),
+      1320, 90, 'tout')) === JSON.stringify(r('2026-12-26T22:00', '2026-12-27T01:30')) && D.rangeOfDay(Date.UTC(2026, 11, 26), 0, 0,
+      'conges', true)
+    .end === '2026-12-27T00:00' && D.rangeOfDay(Date.UTC(2026, 11, 26), 1440, 0, 'tout') === null);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>
