@@ -273,14 +273,20 @@ export const coteImpossible = (alt, hgt, elevFt) => {
   return !!alt && elev !== null && alt < elev - COTE_TOL;
 };
 
+/** The record of an aerodrome, from the same sources as its position (vfr.js adPos): drawn, read for the view, kept (S.adRecs), a point of the route; null. */
+function adRecOf(icao) {
+  const code = x => window.MapsRender?.adCode?.(x) || x?.icao,
+    drawn = (S.adHits || []).find(h => code(h.a) === icao)?.a,
+    listed = (S.data?.data?.aerodromes || []).find(x => code(x) === icao),
+    kept = S.adRecs?.get?.(icao);
+  return drawn || listed || kept || (S.route?.points || []).find(p => p.id === icao) || null;
+}
+/** Une hélistation (type HP) : sans rien de lu, elle n'a pas de ligne de tour de piste (l'ergonome, 22 déc. 2026 : « un état sans objet se tait » ; sa carte, la VACH,
+ *  est dite dans la liste des cartes). Ce qui est lu d'elle (un tracé relu ou trouvé, des mains, un tour écrit) garde sa ligne : on ne cache jamais un tracé lu. */
+const isHeli = icao => adRecOf(icao)?.type === 'HP';
 /** The elevation (ft) of an aerodrome, from the same sources as its position (vfr.js adPos); null when unknown. */
 export function adElev(icao) {
-  const code = x => window.MapsRender?.adCode?.(x) || x?.icao;
-  const drawn = (S.adHits || []).find(h => code(h.a) === icao)?.a;
-  const listed = (S.data?.data?.aerodromes || []).find(x => code(x) === icao);
-  const onRoute = (S.route?.points || []).find(p => p.id === icao);
-  const a = drawn || listed || onRoute;
-
+  const a = adRecOf(icao);
   return a && a.elev !== null && a.elev !== '' && Number.isFinite(+a.elev) ? +a.elev : null;
 }
 
@@ -1519,6 +1525,7 @@ const circuitMute = icao => S.circLate === icao && S.vacCirc?.get(icao) === 'loa
  *  dit son état par une phrase existante… Jamais rien ») : une lecture encore muette, « pas reçus du lanceur » ; toutes répondues, « Tour de piste non lu pour ce terrain.
  *  Consultez la VAC. », la fin en lien sur la VAC quand son adresse est connue. */
 export function circuitSlotLine(icao) {
+  if (isHeli(icao) && !circuitWaiting(icao)) return ''; // une hélistation : rien de lu, rien à dire (circuitLines)
   return circuitWaiting(icao) ? launcherLine() : vacOpenLine(TX.circuitUnread, 'unread', loadVacDoc(icao)?.url || '', icao);
 }
 
@@ -1534,6 +1541,8 @@ function circuitLines(icao, vac) {
   // tracés, la phrase de la VAC le dit déjà (vfrLabel, « à vérifier ») : pas de seconde phrase
   if (V.found.length) return (V.vac.length ? vacLine(V.vac, V.validated) : '') + foundLines(icao, V
     .found); // la ligne des mains par piste reste au-dessus
+  // une hélistation dont rien n'est lu (ni main, ni VAC lue par un lecteur plus récent) : aucune ligne, ni « non lu », ni la main réglementaire (l'ergonome, 22 déc. 2026)
+  if (isHeli(icao) && !V.vac.length && !V.newer) return '';
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
   // LFRN (l'ergonome, 19 déc. 2026) : la ligne est due dès que le lanceur répond, même sans la compilation VFR de la carte (vfrOf) ; sinon la VAC lue par un lecteur plus récent
   // se dit seule

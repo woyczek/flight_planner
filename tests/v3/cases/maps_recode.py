@@ -22880,3 +22880,41 @@ def k2378(c):
     c.eq((r['tip'], r['pin']), (False, None), 'no airspace tip, no aerodrome pinned under a code', what='no tip')
     c.shot(f'K2378_heliport_no_code_{c.width}.png')
     c.check_errors()
+
+
+@case('K2379', 'The circuit line of a HELIPORT follows what is read: nothing read (an invented LF901, type HP, its VACH only) — no circuit line at all, never « Tour de '
+      'piste non lu… Consultez la VAC. »; a heliport with four letters whose circuit the reader found — its lines stay as today', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 22 Dec 2026: « la phrase « Tour de piste non lu pour ce terrain. Consultez la VAC. » ne se montre que là où il y a une VAC à consulter. Pour une "
+           "hélistation (type HP) dont RIEN n'a été lu : aucune ligne de tour de piste […] On ne cache jamais un tracé lu. »")
+def k2379(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K184X_HELI, 'cells': _COV_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'LF901')", timeout=15000, what='the heliport is drawn (its H)')
+    c.js("""([urls, pages]) => { const S = window.__mp.S, A = S.ctx.aerodb;
+      S.ctx = { ...S.ctx, launcherState: () => 'up' };
+      A.chartUrl = async (p, o) => { const u = urls[`${p.icao}|${p.kind}`] || null; return u && o?.detail === true ? { url: u, cycle: null, outdated: false } : u };
+      A.chartPages = async icao => pages[icao] || { state: 'paired' };
+      A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LF901: 'read' } });
+      A.procedures = async () => []; A.chartOnly = async () => [];
+      A.chartOriginal = async () => ({ ok: false, error: 'busy' });
+      S.adCharts = null; return true }""",
+         [{'LF901|VACH': 'https://charts.example.test/eAIP_01_JAN_2027/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF901.pdf'},
+          {'LF901': {'state': 'ok', 'built': '2026-12-14T10:00:00Z', 'procedures': {}, 'pages': [
+              {'sha256': 'f' * 64, 'page': 1, 'aerodrome': 'LF901', 'genres': ['VACH'], 'title': 'AD-3.LF901', 'titleFrom': 'file', 'state': 'current',
+               'georef': None, 'bytes': 4096, 'cycle': None, 'outdated': False}]}}])
+    got = c.js(_K184X_TAP, 'LF901')
+    c.eq(got, {'pin': 'LF901'}, 'its sheet is open', what='pinned')
+    c.until("() => !!window.__mp.S.dbodyEl?.querySelector('[data-ad-charts] li[data-chart-kind]')", timeout=10000, what='its « Cartes » section with its VACH')
+    c.wait(1500)   # every read of the circuit answered (the reserved place passed)
+    c.eq(c.js(_D418_LINES), [], 'nothing read of a heliport: no circuit line (red before: « Tour de piste non lu pour ce terrain. Consultez la VAC. »)', what='silent')
+    # a heliport with four letters and a VAC whose circuit the reader found: its lines stay (the bench of K1924, LFXA as a heliport)
+    kinds, warn, strokes, tags = _k1924(c, {'found': _K1924_FOUND, 'extra': {'aerodromes': [{'icao': 'LFXA', 'type': 'HP', 'name': 'GRAND TERRAIN INVENTÉ', 'lat': 46.40,
+                                                                                            'lon': -0.70, 'elev': 120, 'public': True}]}})
+    c.eq(c.js("() => [...(window.__mp.S.adHits || []).map(h => h.a), ...(window.__mp.S.data?.data?.aerodromes || [])].find(a => a.icao === 'LFXA')?.type"), 'HP',
+         'LFXA is a heliport on this bench', what='heliport')
+    c.eq(kinds, ['found', 'alt'], 'a circuit read on its VAC keeps its lines (never a read track hidden)', what='read kept')
+    c.check_errors()

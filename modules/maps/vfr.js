@@ -608,7 +608,9 @@ function showAdCard(icao) {
     }, CIRC_SLOT_MS);
   }
   const cl = waitC ? '' : circuitLine(icao, v),
-    circ = S.circSlot === icao ? `<div class="mp-vfr-circslot" data-circuit-slot>${cl || (waitC ? '' : circuitSlotLine(icao))}</div>` : cl;
+    slot = cl || (waitC ? '' : circuitSlotLine(icao)),
+    // la place réservée ne reste que si elle a quelque chose à dire ou attend encore (une hélistation dont rien n'est lu : ni ligne, ni place)
+    circ = S.circSlot === icao && (slot || waitC) ? `<div class="mp-vfr-circslot" data-circuit-slot>${slot}</div>` : cl;
   body = cardHtml(icao) + circ + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);
