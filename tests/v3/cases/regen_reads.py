@@ -6501,6 +6501,107 @@ def k2414(c):
     c.eq(new, [], 'every module of tools/ that imports a network module is in the closed list: a new one goes through outbound.py (or its owner asks Sécurisation to admit it)', what='closed list')
 
 
+@case('K2412', 'The taking of the five pages of the SIA eAIP of France (`aero_fetch.sia_pages`, the ergonomist 22 Dec 2026, the grid of Sécurisation): a CLOSED list of five names under the folder of the cycle, one request per page and one at a time, ALL OR NOTHING (any code, type, size, redirection or network failure stops the whole taking without a second try, nothing is put in place, the older cycle stays), the raw pages written in an exclusive temporary folder of data/local/ then put in place at once, the older cycles removed after, the sentence names the code only, no real network',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist (22 Dec 2026): the five pages (ENR 3.2, ENR 4.4, GEN 2.1, GEN 0.1, the cover) and nothing else, derived from the cycle, stop on 403/404/429 without a loop, bounded pages, only invented pages in the cases; Sécurisation: closed form, exact host, https, no redirection followed, one request at a time and at most one per page, no retry, stop on 403/404/429/5xx, the launcher User-Agent, a ceiling per page and in total read by blocks, Content-Type checked, exclusive temporary then replacement under data/local/, the analysis never in the launcher, the codes alone in the Journal')
+def k2412(c):
+    import importlib
+    import io
+    import os
+    import tempfile
+    import urllib.error
+    sys.path.insert(0, str(c.root / 'tools'))
+    AF = importlib.import_module('aero_fetch')
+    LA = importlib.import_module('launch')
+    base = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_29_OCT_2026/FRANCE/AIRAC-2026-10-29/'
+    c.eq([AF.sia_page_url('2026-10-29', m) for m in AF.SIA_PAGES], [base + 'html/FR-cover-fr-FR.html', base + 'html/eAIP/FR-GEN-0.1-fr-FR.html', base + 'html/eAIP/FR-GEN-2.1-fr-FR.html', base + 'html/eAIP/FR-ENR-4.4-fr-FR.html', base + 'html/eAIP/FR-ENR-3.2-fr-FR.html'],
+         'the five addresses are built from the cycle and the closed list: the exact host, https, the folder of the cycle', what='five addresses')
+    refused = []
+    for cycle, member in (('2026-10-29', 'html/../x.html'), ('2026-10-29', 'html/eAIP/FR-ENR-3.3-fr-FR.html'), ('2026-10-29', 'https://evil.example/x'), ('2026-13-29', AF.SIA_PAGES[0]), ('2026-10-2９', AF.SIA_PAGES[0]), ('x/../..', AF.SIA_PAGES[0]), ('2026-10-29/', AF.SIA_PAGES[0])):
+        try:
+            AF.sia_page_url(cycle, member)
+        except ValueError:
+            refused.append(True)
+    c.eq(len(refused), 7, 'a name off the list (the ENR 3.3 included), a path, an address, a month 13, a non-ASCII digit, a cycle with a path: all refused', what='closed form')
+
+    class Resp:
+        def __init__(self, url, body, ctype='text/html; charset=utf-8', final=None):
+            self.url, self.body, self.final, self.ctype, self.n = url, body, final or url, ctype, 0
+            self.headers = self
+        def get_content_type(self):
+            return self.ctype.split(';')[0]
+        def get(self, k, d=None):
+            return str(len(self.body)) if k == 'Content-Length' else d
+        def geturl(self):
+            return self.final
+        def read(self, n=-1):
+            out = self.body[self.n:self.n + (n if n and n > 0 else len(self.body))]
+            self.n += len(out)
+            return out
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+    real_open = AF._open
+
+    def play(td, plan, today='2026-10-30'):
+        """plan(i, url) → Resp or an exception; returns (files, errors, urls asked, agents)."""
+        asked = []
+
+        def fake(req, timeout, quiet):
+            asked.append((req.full_url, dict(req.header_items())))
+            r = plan(len(asked) - 1, req.full_url)
+            if isinstance(r, BaseException):
+                raise r
+            return r
+        AF._open = fake
+        try:
+            files, errors = AF.sia_pages(str(td), today)
+        finally:
+            AF._open = real_open
+        return files, errors, [u for u, _ in asked], [h for _, h in asked]
+    page = lambda i, u: Resp(u, f'<html>page {i}</html>'.encode())
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = Path(td)
+        keep = td / 'local' / 'sia-pages' / '2026-10-01'
+        keep.mkdir(parents=True)
+        (keep / 'FR-cover-fr-FR.html').write_bytes(b'older cycle')
+        root = td / 'local' / 'sia-pages'
+        # every failure stops the WHOLE taking at that page, with ONE request for it, nothing in place, the older cycle stays
+        for code in (403, 404, 429, 500, 503):
+            for stop in (0, 2, 4):
+                files, errors, urls, _ = play(td, lambda i, u, code=code, stop=stop: urllib.error.HTTPError(u, code, '<img src=x onerror=alert(1)> secret', None, io.BytesIO(b'')) if i == stop else page(i, u))
+                c.eq((files, len(urls), errors == [AF.SIA_PAGES_REFUSED.format(why=f'HTTP {code}')], sorted(os.listdir(root)), (keep / 'FR-cover-fr-FR.html').read_bytes()), ([], stop + 1, True, ['2026-10-01'], b'older cycle'),
+                     f'HTTP {code} on page {stop + 1}: the taking stops there, one request for it, no second try, only the code is said, nothing left (no temporary), the older cycle stays', what=f'stop {code} {stop}')
+        for why, plan in (('type', lambda i, u: Resp(u, b'%PDF-1.7', 'application/pdf') if i == 1 else page(i, u)), ('redirection', lambda i, u: Resp(u, b'x', final='https://www.sia.aviation-civile.gouv.fr/elsewhere.html') if i == 1 else page(i, u)),
+                          ('taille', lambda i, u: Resp(u, b'x' * (AF.SIA_PAGE_BYTES + 1)) if i == 1 else page(i, u)), ('taille', lambda i, u: Resp(u, b'') if i == 1 else page(i, u)),
+                          ('taille', lambda i, u: Resp(u, b'x' * (AF.SIA_PAGE_BYTES - 1)) if i in (0, 1, 2) else page(i, u)), ('réseau', lambda i, u: OSError('timed out <hostile>') if i == 3 else page(i, u))):
+            files, errors, urls, _ = play(td, plan)
+            c.eq((files, errors, sorted(os.listdir(root))), ([], [AF.SIA_PAGES_REFUSED.format(why=why)], ['2026-10-01']), f'« {why} » refuses the whole taking, in one word, nothing in place', what=f'refuse {why}')
+        # the taking: five requests in the order of the list, the launcher User-Agent, the pages written raw, the older cycle removed
+        files, errors, urls, heads = play(td, page)
+        c.eq((errors, urls, [f['name'] for f in files], all(h.get('User-agent') == AF.UA['User-Agent'] for h in heads)),
+             ([], [AF.sia_page_url('2026-10-29', m) for m in AF.SIA_PAGES], ['FR-cover-fr-FR.html', 'FR-GEN-0.1-fr-FR.html', 'FR-GEN-2.1-fr-FR.html', 'FR-ENR-4.4-fr-FR.html', 'FR-ENR-3.2-fr-FR.html'], True),
+             'the five pages are asked once each, in the order of the list, with the launcher User-Agent', what='taking')
+        final = root / '2026-10-29'
+        c.eq((sorted(os.listdir(root)), sorted(os.listdir(final)), (final / 'FR-ENR-3.2-fr-FR.html').read_bytes()), (['2026-10-29'], sorted(f['name'] for f in files), b'<html>page 4</html>'),
+             'the cycle folder is in place with the five raw pages, the older cycle and the temporary are gone', what='in place')
+        # the cycle is taken: no request at all
+        files2, errors2, urls2, _ = play(td, lambda i, u: AssertionError('no request is made'))
+        c.eq((len(files2), errors2, urls2, all(f['unchanged'] for f in files2)), (5, [], [], True), 'the pages of the cycle are there: nothing is asked', what='unchanged')
+        # an incomplete cycle (a page missing) is taken again, whole
+        (final / 'FR-GEN-2.1-fr-FR.html').unlink()
+        files3, errors3, urls3, _ = play(td, page)
+        c.eq((errors3, len(urls3), len(os.listdir(final))), ([], 5, 5), 'a cycle with a page missing is taken again, the five pages', what='incomplete')
+    # the path of the pages is never served; the other places
+    c.ok(LA.hidden(['data', 'local', 'sia-pages', '2026-10-29', 'fr-enr-3.2-fr-fr.html']), '', 'data/local/ is never served: the raw pages are not reachable from a page or a device')
+    src = (c.root / 'tools' / 'aero_fetch.py').read_text(encoding='utf-8')
+    body = src[src.index('def sia_pages('):src.index('def enr51_pages(')]
+    c.ok(len(re.findall(r'\bsia_pages\(', src)) == 2 and 'enr51_pages' in src and not re.search(r'\bThread\b|threading|retry|while |for _ in range|sleep', body) and body.count('_sia_page(') == 1,
+         '', 'sia_pages is called from enr51_pages only (the Mettre à jour of the SIA), never in parallel, never retried, never in a loop of attempts')
+    c.ok('sia_pages' not in (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8'), '', 'the launcher itself never takes them (not at start, not in the background, not by the automatic read)')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

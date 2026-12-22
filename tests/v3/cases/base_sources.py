@@ -3997,6 +3997,7 @@ def k521(c):
     cur = AC.airac_start()
     kept = (AF.get, sys.modules.get('sia_enr17'), sys.modules.get('sia_enr51'))
     urls = []
+    pages = []
 
     class Job:
         data = {}
@@ -4021,7 +4022,7 @@ def k521(c):
             return [{'id': 'LFR1'}]
 
     def page(url, *a, **k):
-        urls.append(url.rsplit('/', 1)[-1])
+        (urls if 'ENR-5.1' in url or 'ENR-1.7' in url else pages).append(url.rsplit('/', 1)[-1])      # the five pages of the routes (sia_pages, 22 Dec 2026) are counted apart: this case is about the ENR 5.1 and 1.7
         return b'<html></html>'
 
     AF.get = page
@@ -4046,7 +4047,7 @@ def k521(c):
                 f.unlink()
             urls.clear()
             entry, files, errors, mods, cancelled = BS._fetch_source(Job(), str(data), 'fr', 'enr51')
-            c.eq((urls, sorted(m.rsplit('/', 1)[-1] for m in mods)), (['FR-ENR-5.1-fr-FR.html', 'FR-ENR-1.7-fr-FR.html'], [f'enr51_fr_{cur}.json', 'levels_fr.json']), 'nothing held: the two pages of the SIA eAIP (same host), the two files written', what='both pages')
+            c.eq((urls, sorted(m.rsplit('/', 1)[-1] for m in mods if not m.startswith('local/'))), (['FR-ENR-5.1-fr-FR.html', 'FR-ENR-1.7-fr-FR.html'], [f'enr51_fr_{cur}.json', 'levels_fr.json']), 'nothing held: the two pages of the SIA eAIP (same host), the two files written', what='both pages')
             # ---- the ENR 1.7 page that cannot be read (layout changed): the failure is said, nothing is invented, the ENR 5.1 stays
             levels.unlink()
 
@@ -4526,7 +4527,7 @@ def k524(c):
             _gain_zone(data, ST, BA, 'fr', parser, cur, [f'zones/fr/enr51_fr_{cur}.json'])
             ctx = {'data': str(data), 'downloads': lambda: []}
             r = fetch(RJ.Job('base', 'fetch', {}), check_f({'zones': ['fr'], 'personal': []}), ctx)
-            c.eq(sorted(set(urls)), ['FR-ENR-1.7-fr-FR.html'], 'France up to date, only the levels table missing: the ENR 1.7 page alone is asked (no ENR 5.1, no openAIP, no other source)', what='narrowed')
+            c.eq(sorted(set(urls)), ['FR-ENR-1.7-fr-FR.html', 'FR-cover-fr-FR.html'], 'France up to date, only the levels table missing: the ENR 1.7 page is asked, then the five route pages (all or nothing: here the first of them is refused) — no ENR 5.1, no openAIP, no other source', what='narrowed')
             # the zone to update (a source of the cycle newer than the build: not up to date): every source is called again, as before
             urls.clear()
             (data / 'sia' / 'XML_SIA_2100-01-01.xml').write_text('<x/>', encoding='utf-8')

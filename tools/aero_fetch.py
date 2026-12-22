@@ -146,7 +146,15 @@ def _body(r, limit=None, wall=None):
             raise TooSlow('le corps de la réponse met trop de temps à arriver : téléchargement arrêté')
 
 
-def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None):
+class PageRefused(OSError):
+    """Une réponse que `get(html=True)` refuse : `why` en un mot (« redirection », « type »)."""
+
+    def __init__(self, why):
+        super().__init__(why)
+        self.why = why
+
+
+def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, html=False):
     """Corps de la réponse ; None si le serveur répond 304 (rien de plus récent que since, date du fichier local copy) : la copie est
     bonne, et un 304 n'est jamais écrit dans la console du lanceur. Un 304 sans copie derrière lui (aucune condition envoyée, ou copy
     disparue entre-temps) redemande une fois sans condition (Cache-Control: no-cache) au lieu d'échouer ; un second 304 est alors une
@@ -156,7 +164,11 @@ def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None):
         headers['If-Modified-Since'] = email.utils.formatdate(since, usegmt=True)
     absent = (404, 410) if absent_ok else ()
     try:
-        with _open(urllib.request.Request(url, headers=headers), TIMEOUT if timeout is None else timeout, (304, *absent)) as r:      # `timeout` : une relecture bornée (SOG-0394 lot C : la connexion et chaque lecture de la socket)
+        with _open(urllib.request.Request(url, headers=headers), TIMEOUT if timeout is None else timeout, (304, *absent)) as r:      # `html` : une page d'eAIP (sia_pages) : l'adresse reçue est celle demandée (aucune redirection suivie) et le type est text/html, sinon PageRefused ; `timeout` : une relecture bornée (SOG-0394 lot C : la connexion et chaque lecture de la socket)
+            if html and r.geturl() != url:
+                raise PageRefused('redirection')
+            if html and r.headers.get_content_type() != 'text/html':
+                raise PageRefused('type')
             return _body(r, limit)
     except urllib.error.HTTPError as e:
         if e.code != 304:
@@ -466,15 +478,20 @@ def dfs(data):
     return files, errors
 
 
-def enr51_url(cycle, page='5.1'):
-    """L'adresse d'une page ENR de l'eAIP de France d'un cycle (« 2026-10-29 ») : l'ENR 5.1 par défaut (SOG-0462), l'ENR 1.7 pour SOG-0530 : le disque du SIA, le dossier AIRAC du cycle, jamais une adresse prise d'une page (même règle que proc_sia.eaip_url) ; `page` est « 5.1 » ou « 1.7 » et rien d'autre."""
-    if page not in ('5.1', '1.7'):
-        raise ValueError(f'page ENR non prévue : {page!r}')
+def airac_folder(cycle):
+    """Le dossier de l'eAIP de France d'un cycle (« AAAA-MM-JJ ») sur le disque du SIA, adresse COMPLÈTE d'un dossier : une forme FERMÉE bâtie du cycle seul (date validée par motif, chiffres ASCII, mois 1 à 12), jamais une adresse prise d'une page."""
     m = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', str(cycle), re.A)      # chiffres ASCII seulement
     if not m or not 1 <= int(m[2]) <= 12:
         raise ValueError(f'cycle AIRAC « AAAA-MM-JJ » attendu, reçu : {cycle!r}')
     mon = ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC')[int(m[2]) - 1]
-    return f'{ENR51_HOST}media/dvd/eAIP_{m[3]}_{mon}_{m[1]}/FRANCE/AIRAC-{m[1]}-{m[2]}-{m[3]}/html/eAIP/FR-ENR-{page}-fr-FR.html'
+    return f'{ENR51_HOST}media/dvd/eAIP_{m[3]}_{mon}_{m[1]}/FRANCE/AIRAC-{m[1]}-{m[2]}-{m[3]}/'
+
+
+def enr51_url(cycle, page='5.1'):
+    """L'adresse d'une page ENR de l'eAIP de France d'un cycle (« 2026-10-29 ») : l'ENR 5.1 par défaut (SOG-0462), l'ENR 1.7 pour SOG-0530 : le disque du SIA, le dossier AIRAC du cycle, jamais une adresse prise d'une page (même règle que proc_sia.eaip_url) ; `page` est « 5.1 » ou « 1.7 » et rien d'autre."""
+    if page not in ('5.1', '1.7'):
+        raise ValueError(f'page ENR non prévue : {page!r}')
+    return f'{airac_folder(cycle)}html/eAIP/FR-ENR-{page}-fr-FR.html'
 
 
 def enr51(data, today=None):
@@ -531,12 +548,93 @@ def enr17(data, today=None):
     return [{'name': name, 'folder': 'route', 'bytes': len(body), 'unchanged': not changed}], []
 
 
+# Les CINQ pages de l'eAIP de France que la lecture des routes HTML demande (22 déc. 2026, l'ergonome ; membres du profil sia_eaip_html), relatives au dossier du cycle : une LISTE FERMÉE,
+# jamais un nom pris d'une page ni d'une requête (pas la 3.3). Le plafond d'une page est celui du lecteur (aip.package.MAX_MEMBER), celui du total le double.
+SIA_PAGES = ('html/FR-cover-fr-FR.html', 'html/eAIP/FR-GEN-0.1-fr-FR.html', 'html/eAIP/FR-GEN-2.1-fr-FR.html', 'html/eAIP/FR-ENR-4.4-fr-FR.html', 'html/eAIP/FR-ENR-3.2-fr-FR.html')
+SIA_PAGE_BYTES = 8 * 1024 * 1024
+SIA_PAGES_BYTES = 16 * 1024 * 1024
+SIA_PAGES_REFUSED = 'Pages de l’eAIP du SIA ({why}) : aucune n’est prise ; la base se construit sans les routes HTML de la France.'      # LA phrase d'un arrêt : le code seul, jamais le texte de l'exception
+
+
+def sia_page_url(cycle, member):
+    """L'adresse d'UNE des cinq pages : le dossier du cycle (airac_folder) et un membre de SIA_PAGES, rien d'autre."""
+    if member not in SIA_PAGES:
+        raise ValueError(f'page de l’eAIP non prévue : {member!r}')
+    return airac_folder(cycle) + member
+
+
+def _sia_page(url, limit):
+    """Le corps d'UNE page, une seule requête (get : l'ouvreur du lanceur, le même hôte, le User-Agent du lanceur, le corps lu par blocs jusqu'au plafond ; html=True : ni redirection ni autre type que text/html). Rend (octets, None) ou (None, la raison en un mot)."""
+    try:
+        return get(url, limit=limit, html=True), None
+    except urllib.error.HTTPError as e:
+        return None, f'HTTP {e.code}'
+    except PageRefused as e:
+        return None, e.why
+    except TooLarge:
+        return None, 'taille'
+    except (OSError, ValueError):
+        return None, 'réseau'
+
+
+def sia_pages(data, today=None):
+    """Les cinq pages de l'eAIP de France du cycle en vigueur (SIA_PAGES), UNE fois par cycle, TOUT OU RIEN : une page qui échoue (le moindre code, un type, un plafond, le réseau) arrête la prise entière sans second essai,
+    rien n'est posé et l'ancien cycle reste. Une demande à la fois, une requête par page, aucune reprise ; les pages BRUTES (jamais lues ici : l'analyse est celle de l'enfant borné de la lecture des routes HTML) sont écrites dans un
+    dossier temporaire exclusif de data/local/sia-pages/ puis le dossier du cycle le remplace d'un coup (data/local/ n'est ni suivi, ni synchronisé, ni servi) ; les cycles plus anciens sont retirés une fois le nouveau posé."""
+    import aero_cycles
+    import shutil
+    import tempfile
+    cycle = aero_cycles.airac_start(today)
+    root = os.path.join(data, 'local', 'sia-pages')
+    final = os.path.join(root, cycle)
+    names = [m.rsplit('/', 1)[-1] for m in SIA_PAGES]
+    held = [os.path.join(final, n) for n in names]
+    if all(os.path.isfile(p) and os.path.getsize(p) > 0 for p in held):
+        return [{'name': n, 'folder': f'local/sia-pages/{cycle}', 'bytes': os.path.getsize(p), 'unchanged': True} for n, p in zip(names, held)], []
+    try:
+        os.makedirs(root, exist_ok=True)
+        tmp = tempfile.mkdtemp(prefix='.new-', dir=root)      # créé de façon exclusive, à nous seuls
+    except OSError:
+        return [], [SIA_PAGES_REFUSED.format(why='disque')]
+    files, total = [], 0
+    try:
+        for member, name in zip(SIA_PAGES, names):
+            body, why = _sia_page(sia_page_url(cycle, member), SIA_PAGE_BYTES)
+            if why is None and (not body or total + len(body) > SIA_PAGES_BYTES):
+                why = 'taille'
+            if why is not None:
+                return [], [SIA_PAGES_REFUSED.format(why=why)]      # un seul arrêt pour tout le passage
+            total += len(body)
+            try:
+                with open(os.path.join(tmp, name), 'xb') as f:
+                    f.write(body)
+            except OSError:
+                return [], [SIA_PAGES_REFUSED.format(why='disque')]
+            files.append({'name': name, 'folder': f'local/sia-pages/{cycle}', 'bytes': len(body), 'unchanged': False})
+        try:
+            if os.path.isdir(final):
+                shutil.rmtree(final)      # un cycle incomplet (une page manquait) : il est remplacé en entier
+            os.replace(tmp, final)
+        except OSError:
+            return [], [SIA_PAGES_REFUSED.format(why='disque')]
+        try:
+            for old in os.listdir(root):
+                if re.fullmatch(r'\d{4}-\d{2}-\d{2}', old) and old != cycle:
+                    shutil.rmtree(os.path.join(root, old), ignore_errors=True)
+        except OSError:
+            pass
+        return files, []
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)      # ce qui reste du temporaire (un arrêt) ; vide quand le dossier a été posé
+
+
 def enr51_pages(data, today=None):
-    """Les pages de l'eAIP de France d'un cycle que la suite lit (même hôte, une page chacune, une fois par cycle) : l'ENR 5.1 (enr51) puis l'ENR 1.7 (enr17, SOG-0530 : le tableau des niveaux de croisière). UN seul appel pour le dispatcher
+    """Les pages de l'eAIP de France d'un cycle que la suite lit (même hôte, une page chacune, une fois par cycle) : l'ENR 5.1 (enr51) puis l'ENR 1.7 (enr17, SOG-0530 : le tableau des niveaux de croisière), puis les cinq pages des routes HTML (sia_pages, 22 déc. 2026). UN seul appel pour le dispatcher
     (fetch) ET pour base/fetch (tools/regen/base_sources.py) : SOG-0568, base/fetch n'appelait que enr51 et ne lisait jamais l'ENR 1.7 (route/levels_fr.json restait absent). L'une qui échoue ne retient pas l'autre."""
     files, errors = enr51(data, today)
     more, more_errors = enr17(data, today)
-    return files + more, errors + more_errors
+    pages, pages_errors = sia_pages(data, today)      # 22 déc. 2026 : les cinq pages des routes HTML (tout ou rien), du même hôte, après les deux autres ; leur arrêt ne retient pas les deux premières
+    return files + more + pages, errors + more_errors + pages_errors
 
 
 # the datum of the coordinates of the Irish AIP, DECLARED here with its reference (the schema of a source profile has no field for it): the page GEN 2.1 is not fetched, a change of it is not seen
