@@ -177,7 +177,7 @@ class PageRefused(OSError):
         self.why = why
 
 
-def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, html=False, wall=None):
+def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, html=False, wall=None, types=None):
     """Corps de la réponse ; None si le serveur répond 304 (rien de plus récent que since, date du fichier local copy) : la copie est
     bonne, et un 304 n'est jamais écrit dans la console du lanceur. Un 304 sans copie derrière lui (aucune condition envoyée, ou copy
     disparue entre-temps) redemande une fois sans condition (Cache-Control: no-cache) au lieu d'échouer ; un second 304 est alors une
@@ -188,9 +188,9 @@ def get(url, since=None, absent_ok=False, copy=None, limit=None, timeout=None, h
     absent = (404, 410) if absent_ok else ()
     try:
         with _open(urllib.request.Request(url, headers=headers), TIMEOUT if timeout is None else timeout, (304, *absent)) as r:      # `html` : une page d'eAIP (sia_pages) : l'adresse reçue est celle demandée (aucune redirection suivie) et le type est text/html, sinon PageRefused ; `timeout` : une relecture bornée (SOG-0394 lot C : la connexion et chaque lecture de la socket)
-            if html and r.geturl() != url:
+            if (html or types) and r.geturl() != url:
                 raise PageRefused('redirection')
-            if html and r.headers.get_content_type() != 'text/html':
+            if (html or types) and r.headers.get_content_type() not in (types or ('text/html',)):      # `types` : la liste fermée des types d'un document unique à adresse fixe (fixed_document) ; `html` : celui d'une page d'eAIP
                 raise PageRefused('type')
             return _body(r, limit, wall)
     except urllib.error.HTTPError as e:
@@ -671,6 +671,74 @@ def enr51_pages(data, today=None):
         read, read_errors = aero_eaip_html.take(data, today)
         pages, pages_errors = pages + read, pages_errors + read_errors
     return files + more + pages, errors + more_errors + pages_errors
+
+
+# P4 (22 déc. 2026, décisions d'hôte écrites de l'ergonome A et B) : DEUX familles de documents à ADRESSE FIXE, un document par adresse, jamais une adresse lue d'une page. Prise par le lanceur seul, dans une construction ou une mise à jour de la base
+# lancée par un geste ; arrêt sur 403, 404 ou 429 (aucune reprise, aucun déguisement) ; taille bornée ; type fermé ; aucune redirection suivie.
+HELISTATIONS_URL = 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf'      # B : l'adresse que tient le catalogue (frame/aerodb/catalogue.js, source sia_helistations) ; une date d'édition y figure : elle périmera (404)
+HELISTATIONS_REL = 'local/upload/helistations-sia.pdf'      # où le verbe helistations/import (tools/regen/helistations.py) lit SON document : le même nom
+HELISTATIONS_BYTES = 8 * 1024 * 1024      # le plafond du verbe
+RAD_URLS = ('https://www.nm.eurocontrol.int/RAD/assets/AIRAC-RAD_DATA/CURRENT_AIRAC/AIRAC.zip', 'https://www.nm.eurocontrol.int/RAD/assets/AIRAC-RAD_DATA/AIRAC+1/AIRAC+1.zip')      # A : le cycle en cours et le suivant (adresses fixes, sans compte)
+RAD_RELS = ('local/rad/current.zip', 'local/rad/next.zip')      # sur le poste SEULEMENT (data/local/ n'est ni suivi, ni synchronisé, ni servi)
+RAD_BYTES = 32 * 1024 * 1024
+DOC_WALL = 300      # secondes : le temps mural d'un document
+ZIP_TYPES = ('application/zip', 'application/x-zip-compressed', 'application/octet-stream')
+PDF_TYPES = ('application/pdf', 'application/octet-stream')
+
+
+def fixed_document(data, rel, url, limit, magic, types, once=None):
+    """UN document à adresse fixe, posé à `path` (atomique ; contenu identique : rien n'est réécrit). Rend (entrée | None, erreur | None) ; l'entrée est { name, folder, bytes, unchanged }. UNE requête, aucune reprise ; une redirection est refusée,
+    le type doit être l'un de `types`, le corps commence par `magic` et tient dans `limit` : sinon rien n'est écrit et le fichier présent est gardé. Un 403, un 404 ou un 429 s'arrête net (« HTTP n » : classify le range en 'http'). `once` : une date (secondes) au-dessus de
+    laquelle un fichier présent suffit (une prise par cycle) : alors aucune requête. `rel` : le chemin sous data/ (jamais hors de data/local/)."""
+    path = os.path.join(data, *rel.split('/'))
+    folder = os.path.dirname(rel)
+    if once is not None and (mtime(path) or 0) >= once and os.path.getsize(path) > 0:
+        return {'name': os.path.basename(path), 'folder': folder, 'bytes': os.path.getsize(path), 'unchanged': True}, None
+    try:
+        body = get(url, since=None if once is not None else mtime(path), copy=path, limit=limit, html=False, wall=DOC_WALL, types=types)
+    except urllib.error.HTTPError as e:
+        return None, f'HTTP {e.code} : le document n’est pas pris (arrêt, aucune reprise)'
+    except PageRefused as e:
+        return None, f'réponse refusée ({e.why}) : le document n’est pas pris'
+    except TooLarge:
+        return None, 'document trop gros : il n’est pas pris'
+    except TooSlow:
+        return None, 'délai dépassé : le document n’est pas pris'
+    except (OSError, ValueError):
+        return None, 'réseau : le document n’est pas pris'
+    name = os.path.basename(path)
+    if body is None:      # 304 : la copie est bonne
+        return {'name': name, 'folder': folder, 'bytes': os.path.getsize(path), 'unchanged': True}, None
+    if not body or not body.startswith(magic):
+        return None, 'le document reçu n’est pas du bon format : il n’est pas pris'
+    try:
+        changed = write(path, body)
+    except OSError:
+        return None, 'disque : le document n’est pas pris'
+    return {'name': name, 'folder': folder, 'bytes': len(body), 'unchanged': not changed}, None
+
+
+def helistations_list(data):
+    """B : la liste des codes des hélistations du SIA, UN document (HELISTATIONS_URL), posé là où le verbe helistations/import le lit. Une requête conditionnelle (If-Modified-Since). Un 404 : l'adresse porte une date d'édition et a périmé : l'appelant dit le geste à la main."""
+    entry, error = fixed_document(data, HELISTATIONS_REL, HELISTATIONS_URL, HELISTATIONS_BYTES, b'%PDF-', PDF_TYPES)
+    return ([entry] if entry else []), ([error] if error else [])
+
+
+def rad_archives(data, today=None):
+    """A : les DEUX archives du RAD d'EUROCONTROL (cycle en cours, cycle suivant), UNE fois par cycle (un fichier posé depuis le début du cycle suffit : aucune requête), posées sur le poste (data/local/rad/). Un 403, un 404 ou un 429 arrête
+    toute la prise (la seconde archive n'est pas demandée) ; un autre échec (réseau, taille, format) ne retient pas l'autre."""
+    import aero_cycles
+    start = datetime.datetime.strptime(aero_cycles.airac_start(today), '%Y-%m-%d').replace(tzinfo=datetime.timezone.utc).timestamp()
+    files, errors = [], []
+    for url, rel in zip(RAD_URLS, RAD_RELS):
+        entry, error = fixed_document(data, rel, url, RAD_BYTES, b'PK\x03\x04', ZIP_TYPES, once=start)
+        if entry:
+            files.append(entry)
+        if error:
+            errors.append(error)
+            if error.startswith('HTTP '):
+                break      # l'hôte a dit 403, 404 ou 429 : on s'arrête là, la seconde archive n'est pas demandée
+    return files, errors
 
 
 # the datum of the coordinates of the Irish AIP, DECLARED here with its reference (the schema of a source profile has no field for it): the page GEN 2.1 is not fetched, a change of it is not seen

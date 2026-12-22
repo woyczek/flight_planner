@@ -7840,6 +7840,132 @@ console.log(JSON.stringify(out));
     c.eq([re.findall(r'\bpath\b|xplane\.json|innerHTML', src.split('\n', 5)[5])], [[]], 'monitor.js never handles a path and writes no innerHTML', what='no path')
 
 
+@case('K2417', 'P4 (decisions A and B of the ergonomist, 22 Dec 2026): the documents of FIXED address — the SIA list of heliports (one PDF) and the two RAD archives of EUROCONTROL (current and next cycle) — are taken ONE request each, no retry, nothing real asked (the opener is a stand-in): the good document is written where the verb or the reader looks for it; a 403, a 404 or a 429 stops at once (the second archive is not even asked), a redirection, a wrong type, a wrong beginning or a size over the cap writes NOTHING; the heliport list is asked with a condition (304 keeps the file); the two archives are taken ONCE per cycle (a file put since the start of the cycle: zero request)',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (decisions_hotes.md, common conditions 3-6): an address held by the catalogue, a stop on 403/404/429 with no loop and no disguise, a bounded size, a document read as untrusted input, nothing real in a case')
+def k2417(c):
+    import os
+    import email.message
+    import importlib
+    import tempfile
+    import urllib.error
+    sys.path.insert(0, str(c.root / 'tools'))
+    AF = importlib.import_module('aero_fetch')
+    script = {}      # address -> a list of outcomes, the first is used then dropped: ('ok', body, type) | ('redirect', body, type) | ('http', code) | ('big',)
+    asked = []
+
+    class Resp:
+        def __init__(self, url, body, ctype, final=None, length=None):
+            self.url, self.body, self.final = url, body, final or url
+            self.headers = email.message.Message()
+            self.headers['Content-Type'] = ctype
+            if length is not None:
+                self.headers['Content-Length'] = str(length)
+            self.at = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def geturl(self):
+            return self.final
+
+        def read(self, n=-1):
+            part = self.body[self.at:self.at + (n if n and n > 0 else len(self.body))]
+            self.at += len(part)
+            return part
+
+    def opener(req, timeout, quiet):
+        url = req.full_url
+        asked.append((url, req.get_header('If-modified-since') is not None))
+        out = script[url].pop(0) if script.get(url) else ('http', 404)
+        if out[0] == 'http':
+            raise urllib.error.HTTPError(url, out[1], 'stand-in', None, None)
+        if out[0] == 'cond':
+            if req.get_header('If-modified-since') is not None:
+                raise urllib.error.HTTPError(url, 304, 'stand-in', None, None)
+            return Resp(url, out[1], out[2])
+        if out[0] == 'redirect':
+            return Resp(url, out[1], out[2], final=url + '?elsewhere')
+        if out[0] == 'big':
+            return Resp(url, b'x', 'application/pdf', length=10 ** 9)
+        return Resp(url, out[1], out[2])
+
+    def tried():
+        got = [a for a, _ in asked]
+        asked.clear()
+        return got
+    H, (R1, R2) = AF.HELISTATIONS_URL, AF.RAD_URLS
+    pdf, zipb = b'%PDF-1.7 stand-in', b'PK\x03\x04 stand-in'
+    saved = AF._open
+    AF._open = opener
+    seen = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            def held(rel):
+                f = os.path.join(td, *rel.split('/'))
+                return open(f, 'rb').read() if os.path.isfile(f) else None
+            script[H] = [('cond', pdf, 'application/pdf'), ('cond', pdf, 'application/pdf')]
+            files, errs = AF.helistations_list(td)
+            seen['b_good'] = (len(files), errs, held(AF.HELISTATIONS_REL) == pdf, tried())
+            files, errs = AF.helistations_list(td)
+            seen['b_304'] = (files[0]['unchanged'] if files else None, errs, held(AF.HELISTATIONS_REL) == pdf, len(tried()))
+        for what, out in (('b_404', ('http', 404)), ('b_403', ('http', 403)), ('b_429', ('http', 429)), ('b_redirect', ('redirect', pdf, 'application/pdf')),
+                          ('b_type', ('ok', pdf, 'text/html')), ('b_magic', ('ok', b'<html>not a pdf', 'application/pdf')), ('b_big', ('big',))):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                script[H] = [out]
+                files, errs = AF.helistations_list(td)
+                f = os.path.join(td, *AF.HELISTATIONS_REL.split('/'))
+                seen[what] = (files, len(errs), os.path.exists(f), len(tried()))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            script[R1], script[R2] = [('ok', zipb, 'application/zip')], [('ok', zipb, 'application/octet-stream')]
+            files, errs = AF.rad_archives(td, '2026-12-22')
+            seen['a_good'] = ([f['name'] for f in files], errs, [held(r) == zipb for r in AF.RAD_RELS], len(tried()))
+            files, errs = AF.rad_archives(td, '2026-12-22')
+            seen['a_once'] = ([f['unchanged'] for f in files], errs, len(tried()))
+        for code in (403, 404, 429):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                script[R1], script[R2] = [('http', code)], [('ok', zipb, 'application/zip')]
+                files, errs = AF.rad_archives(td, '2026-12-22')
+                seen[f'a_{code}'] = (files, [e[:8] for e in errs], tried())
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            script[R1], script[R2] = [('ok', b'<html>login</html>', 'application/zip')], [('ok', zipb, 'application/zip')]
+            files, errs = AF.rad_archives(td, '2026-12-22')
+            seen['a_magic'] = ([f['name'] for f in files], len(errs), len(tried()))
+    finally:
+        AF._open = saved
+    sia, nm = 'https://www.sia.aviation-civile.gouv.fr/', 'https://www.nm.eurocontrol.int/'
+    want = {
+        'b_good': (1, [], True, [H]), 'b_304': (True, [], True, 1),
+        'b_404': ([], 1, False, 1), 'b_403': ([], 1, False, 1), 'b_429': ([], 1, False, 1), 'b_redirect': ([], 1, False, 1), 'b_type': ([], 1, False, 1), 'b_magic': ([], 1, False, 1), 'b_big': ([], 1, False, 1),
+        'a_good': (['current.zip', 'next.zip'], [], [True, True], 2), 'a_once': ([True, True], [], 0),
+        'a_403': ([], ['HTTP 403'], [R1]), 'a_404': ([], ['HTTP 404'], [R1]), 'a_429': ([], ['HTTP 429'], [R1]),
+        'a_magic': (['next.zip'], 1, 2),
+    }
+    c.eq(seen, want, 'one request each, a stop on 403/404/429 (the second archive not asked), nothing written for a redirection, a wrong type, a wrong beginning or a size over the cap, a condition on the list, once per cycle for the archives', what='documents')
+    c.ok(HostsOnly(H, R1, R2, sia, nm), 'hosts', 'the heliport list is on the SIA and the two archives on the EUROCONTROL network site, each under the path of its decision')
+
+
+def HostsOnly(h, r1, r2, sia, nm):
+    return h.startswith(sia + 'media/news/file/') and r1.startswith(nm + 'RAD/assets/AIRAC-RAD_DATA/') and r2.startswith(nm + 'RAD/assets/AIRAC-RAD_DATA/') and r1.endswith('.zip') and r2.endswith('.zip') and '?' not in r1 + r2 + h
+
+
+@case('K2418', 'P4: the address of the heliport list that the launcher takes is the address that the catalogue of AeroDB holds (frame/aerodb/catalogue.js, source sia_helistations): ONE address, written twice (Python and JavaScript) is proved equal, so that a change of one without the other is red',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (decisions_hotes.md, common condition 3): « adresse tenue par le catalogue ou dérivée du cycle, jamais venue de la page »')
+def k2418(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    AF = importlib.import_module('aero_fetch')
+    text = (c.root / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
+    block = text[text.index("id: 'sia_helistations'"):]
+    block = block[:block.index("status: 'used'")]
+    held = sorted(set(re.findall(r"(?:link|url):\s*'(https://[^']+\.pdf)'", block)))
+    c.eq(held, [AF.HELISTATIONS_URL], 'the address that the launcher takes is the only address of the document in the catalogue of AeroDB (its link, its page and its url are the same)', what='address')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),
