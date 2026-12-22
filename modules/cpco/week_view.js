@@ -56,6 +56,12 @@ export const TX = {
   noFreeWeek: ['Aucun pilote libre cette semaine.', 'No free pilot this week.', 'Kein freier Pilot in dieser Woche.',
     'Ningún piloto libre esta semana.'
   ],
+  // La coupe dite à l'écran tant que la V3 n'a pas de registre des pilotes (ergonome, 23/12) : elle part le jour où le registre arrive.
+  partial: ['Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
+    'Only pilots who declared a slot or have a mission this week are shown.',
+    'Es erscheinen nur Piloten, die eine Zeitspanne angegeben haben oder diese Woche eine Mission haben.',
+    'Solo aparecen los pilotos que han declarado una franja o tienen una misión esta semana.'
+  ],
   pilot: ['Pilote', 'Pilot', 'Pilot', 'Piloto'],
   nothingDay: ['Rien de déclaré ce jour.', 'Nothing declared on this day.', 'An diesem Tag nichts angegeben.',
     'Nada declarado este día.'
@@ -101,6 +107,8 @@ const STYLE = `
 .cw-dow{order:1}
 .cw-chk{order:2}
 .cw-phone>h3,.cw-phone>.cw-list,.cw-phone>.cw-msg{order:3}
+.cw-partial{font-size:.85em}
+.cw-main{display:flex;flex-direction:column;gap:8px;min-width:0}
 .cp-week{display:flex;align-items:center;gap:8px;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius);padding:6px}
 .cp-week button{min-width:44px;min-height:44px}
 .cp-w{flex:1;text-align:center;font-weight:700}
@@ -324,7 +332,7 @@ export function createWeekView(el, ctx, {
         <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${open ? '' : words}</button>${i.missions.map(m => missionLink(m)).join('')}</div>${open ? detailHtml(i, d) : ''}</li>`;
     }).join('');
     return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>
-      ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}</div>`;
+      ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}${partialHtml()}</div>`;
   }
 
   /** Une case du tableau : ses plages (trois au plus, puis « +n »), « libre », ses missions, et « rien de déclaré » sous la mission d'un
@@ -350,13 +358,19 @@ export function createWeekView(el, ctx, {
       o = s.open,
       info = o && s.rows.find(r => r.p === o.p)?.days[o.d],
       side = info ? `<aside class="cw-side" data-side><div class="cw-sh"><b>${esc(o.p)} · ${esc(dayText(days[o.d], true))}</b><button type="button" data-do="close" aria-label="${esc(t(TX.close))}" title="${esc(t(TX.close))}">✕</button></div>${detailHtml(info, days[o.d])}</aside>` : '';
-    return `<div class="cw-desk"${side ? ' data-open' : ''}>${rows.length ? `<table class="cw-grid"><thead>${head}</thead><tbody>${body}</tbody></table>` : `<p class="cw-msg">${esc(t(TX.noFreeWeek))}</p>`}${side}</div>`;
+    return `<div class="cw-desk"${side ? ' data-open' : ''}><div class="cw-main">${rows.length ? `<table class="cw-grid"><thead>${head}</thead><tbody>${body}</tbody></table>` : `<p class="cw-msg">${esc(t(TX.noFreeWeek))}</p>`}${partialHtml()}</div>${side}</div>`;
+  }
+
+  /** La ligne discrète qui dit la coupe : seuls les pilotes qui ont déclaré une plage ou ont une mission paraissent (pas de registre des
+   *  pilotes dans la V3). */
+  function partialHtml() {
+    return `<p class="cw-msg cw-partial" data-partial>${esc(t(TX.partial))}</p>`;
   }
 
   /** Une semaine où personne n'a rien déclaré : la phrase, puis les pilotes qui ont une mission (« GHI · X-907A · mercredi 14:00Z »). */
   function emptyHtml() {
     const list = s.missions;
-    return `<p class="cw-msg" data-empty-msg>${esc(t(TX.noneWeek))}</p>${list.length ? `<h3 class="cw-h3">${esc(t(TX.withMission))}</h3><ul class="cw-ml">${list.map(m => `<li><b>${esc(m.pilot)}</b> · ${missionLink(m, false)} · ${esc(TX.dayLongInline[dow(m.at)][li()])} ${esc(fmtZ(m.at))}</li>`).join('')}</ul>` : `<p class="cw-msg">${esc(t(TX.noMissionWeek))}</p>`}`;
+    return `<p class="cw-msg" data-empty-msg>${esc(t(TX.noneWeek))}</p>${list.length ? `<h3 class="cw-h3">${esc(t(TX.withMission))}</h3><ul class="cw-ml">${list.map(m => `<li><b>${esc(m.pilot)}</b> · ${missionLink(m, false)} · ${esc(TX.dayLongInline[dow(m.at)][li()])} ${esc(fmtZ(m.at))}</li>`).join('')}</ul>` : `<p class="cw-msg">${esc(t(TX.noMissionWeek))}</p>`}${list.length ? partialHtml() : ''}`;
   }
 
   /** L'écran entier : le titre, la semaine (et « Cette semaine »), « Libres seulement », le jour ou le tableau. */

@@ -19135,6 +19135,9 @@ def n319(c):
         c.eq(order, ['ABC:free', 'PQR:free', 'STU:free', 'GHI:mission', 'DEF:other', 'JKL:other', 'MNO:none'], 'the order of the day', what='Monday')
         c.eq(norm(c.text(f'{CP} .cw-row[data-p=GHI] a.cw-m')), 'X-901A · 19:00Z', 'the chip of the mission on one line at 390', what='chip')
         c.eq(c.js(f"document.querySelector('{CP} .cw-row[data-p=JKL] .cw-h')?.textContent"), 'journée', 'a whole day says « journée »', what='JKL')
+        # no register of the pilots in V3: the screen says that only declarants and pilots with a mission are shown (ergonomist, 23/12)
+        c.eq(norm(c.text(f'{CP} .cw-list + [data-partial]')), 'Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
+             'the line under the list says the cut', what='partial 390')
         c.shot(f'N319_{c.design}_{c.width}_fr_jour.png')
         c.page.locator(f'{CP} .cw-chk input').check()
         c.until(f"document.querySelectorAll('{CP} .cw-list > .cw-row').length === 3", what='« Libres seulement »: the free pilots of Monday')
@@ -19168,6 +19171,10 @@ def n319(c):
     c.eq(c.js(f"[...document.querySelectorAll('{CP} tr[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré', 'rien de déclaré'],
          'MNO: « rien de déclaré » under his name and under his mission', what='MNO')
     words = {'fr': 'journée', 'en': 'all day', 'de': 'ganztägig', 'es': 'todo el día'}
+    partial = {'fr': 'Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
+               'en': 'Only pilots who declared a slot or have a mission this week are shown.',
+               'de': 'Es erscheinen nur Piloten, die eine Zeitspanne angegeben haben oder diese Woche eine Mission haben.',
+               'es': 'Solo aparecen los pilotos que han declarado una franja o tienen una misión esta semana.'}
     tabs = {'fr': 'Semaine', 'en': 'Week', 'de': 'Woche', 'es': 'Semana'}
     for lang in ('fr', 'en', 'de', 'es'):
         if lang != 'fr':
@@ -19184,6 +19191,8 @@ def n319(c):
         c.ok(max(m['ths']) - min(m['ths']) <= 1, m['ths'], f'seven equal day columns ({lang})')
         c.ok(m['wide'] <= 1, m, f'no cell wider than its column, the table left of the panel ({lang})')
         c.eq(m['whole'], words[lang], f'a whole day writes the word of the day ({lang})', what=f'{lang} whole')
+        c.eq(norm(c.text(f'{CP} .cw-grid + [data-partial]')), partial[lang], f'the line under the table says the cut ({lang})',
+             what=f'{lang} partial')
         c.eq(m['chip'], {'dot': 'none', 'two': True, 'href': '#missions?open=X-901A'}, f'the chip in a cell: id, then the hour below, no dot ({lang})',
              what=f'{lang} chip')
         c.shot(f'N319_{c.design}_{c.width}_{lang}_semaine.png')
