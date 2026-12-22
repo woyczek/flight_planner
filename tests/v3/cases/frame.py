@@ -4535,6 +4535,8 @@ def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=No
     """Opens the Synchronisation card at 390 with the device's cache seeded (the titles read it), pendingList answering `pend`, and a launcher stub answering sync-status with `status` (None: no launcher)."""
     c.page.add_init_script(_SYNC_STUB)
     c.page.goto(f'{c.base}/frame/manifest.webmanifest')
+    if status is None:   # no launcher: the page is told so BEFORE it loads (what it remembers of the launcher of this address, SOG-0133), else a launcher remembered by the step before draws the card first and a late detection redraws it (A502, red under load, 22 Dec 2026)
+        c.page.evaluate("() => localStorage.setItem('sog.launcher.seen', JSON.stringify({ none: true }))")
     c.page.evaluate("(p) => sessionStorage.setItem('__pend', JSON.stringify(p))", pend)
     c.page.evaluate("(p) => sessionStorage.setItem('__pushed', JSON.stringify(p))", pushed or [])
     from lib import _seed
