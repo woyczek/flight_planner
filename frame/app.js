@@ -3436,6 +3436,8 @@
       syncCountdown = 0;
     }
     // la limite du dépôt n'est dite qu'à UN endroit, la ligne d'état (le bouton de synchronisation) ; sans elle à l'écran (téléphone), la bande (paintLimit)
+    // Découverte, appareil seul : rien à dire de la synchronisation (21 déc. 2026) ; la ligne prend sa place AVANT la bande, qui lit si elle est à l'écran
+    if ($('fSync').hidden !== (quietSync(s) && !W)) $('fSync').hidden = quietSync(s) && !W;
     paintLimit(s);
     // la limite de requêtes du dépôt : « reprise dans n s » compte à rebours chaque seconde tant qu'elle dure (un événement : l'attente commence, elle finit)
     if (s.rateLimit && !limitTick) limitTick = setInterval(() => FD.status().then(paintSync).catch(() => {}), 1e3);
@@ -3447,7 +3449,6 @@
     lastSyncState = key;
     const b = $('fSync');
     b.dataset.state = state;
-    b.hidden = quietSync(s) && !W; // Découverte, appareil seul : rien à dire de la synchronisation (21 déc. 2026)
     window.FrameSyncKind.dot(b, state);
     b.title = title + heldNote;
     b.setAttribute('aria-label', label);
