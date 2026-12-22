@@ -67,6 +67,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - Add a pure bounded post-reading vertical audit for exactly bound threshold, aerodrome and terrain controls. Keep unknown origins/datum/precision unverifiable, prohibit self-control and stop applying global AD elevation to structured Map observations.
 
+- Suppress only qualified whole-extent display copies on separate pages of one VAC/VACH original, retaining source proofs and category/cote disagreements; preserve retained copies through the older VAC/VACH recall.
+
 - Preserve actual selected archive-member byte identities alongside role texts, including UTF-8 BOMs, and charge the aggregate package budget in bytes. Keep the existing decoded-text API and refuse invalid UTF-8.
 
 - Extend the shared Annex HTML reader with source-qualified seven/ten-column routes, bilingual header-owned NM, symbol-DMS coordinates and explicit directional max/min series. Supply France and UK candidate declarations with original-byte provenance, invented country tests and local original replays; preserve existing profiles and leave first AeroDB integration separate.

@@ -220,12 +220,51 @@
     !sameSet(t.aircraftTypes, v.aircraftTypes) || ['altitudeFt', 'heightFt'].some(k => Number.isInteger(v[k]) && Number.isInteger(t[k]) &&
       v[k] !== t[k]);
 
+  function pageCopies(traces, origin) {
+    const removed = new Set();
+    let work = 0;
+    const refValues = traces.map(t => ['altitudeReference', 'heightReference'].map(k => new Set((t.verticalObservations || []).map(o => o[
+      k]).filter(v => v !== null))));
+    const referencesConflict = (i, j) => refValues[i].some((a, k) => a.size && refValues[j][k].size && new Set([...a, ...refValues[j][k]])
+      .size > 1);
+    const score = t => (t.judged === 'good' ? 100 : 0) + ['altitudeFt', 'heightFt'].filter(k => Number.isInteger(t[k])).length;
+    for (let i = 0; i < traces.length; i++) {
+      if (removed.has(i)) continue;
+      for (let j = i + 1; j < traces.length; j++) {
+        const a = traces[i],
+          b = traces[j];
+        if (removed.has(j) || origin[i].plan || origin[j].plan || a.sha256 !== b.sha256 || a.page === b.page ||
+          !Array.isArray(a.aircraftTypes) || !Array.isArray(b.aircraftTypes) || !sameSet(a.aircraftTypes, b.aircraftTypes) ||
+          a.aircraftScope !== b.aircraftScope || a.aircraftBasis !== b.aircraftBasis || a.phase !== b.phase || a.nature !== b.nature ||
+          a.hand !== b.hand || !sameSet(a.runways || [], b.runways || []) || contradict(a, b) || referencesConflict(i, j)) continue;
+        const na = a.segments.reduce((n, s) => n + s.length, 0),
+          nb = b.segments.reduce((n, s) => n + s.length, 0),
+          cost = 2 * na * nb;
+        if (work + cost > 250000) continue; // An unresolved duplicate remains visible; never drop it on budget exhaustion.
+        work += cost;
+        if (!coincide(a, origin[i], b, origin[j])) continue;
+        const keep = score(b) > score(a) || score(b) === score(a) && perPoint(origin[j].g) < perPoint(origin[i].g) ? j : i,
+          drop = keep === i ? j : i;
+        traces[keep].duplicateSources = [...(traces[keep].duplicateSources || []), {
+          sha256: traces[drop].sha256,
+          page: traces[drop].page,
+          id: traces[drop].id
+        }, ...(traces[drop].duplicateSources || [])];
+        removed.add(drop);
+        if (drop === i) break;
+      }
+    }
+    return removed;
+  }
+
   function recall(traces, origin) {
-    const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1)
+    const copies = pageCopies(traces, origin);
+    const aero = traces.map((t, i) => !copies.has(i) && !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1)
       .filter(i => i >= 0),
-      vac = traces.map((t, i) => i).filter(i => !origin[i].vach && !origin[i].plan);
+      vac = traces.map((t, i) => i).filter(i => !copies.has(i) && !origin[i].vach && !origin[i].plan);
 
     return traces.filter((t, i) => {
+      if (copies.has(i)) return false;
       const o = origin[i];
 
       if (!o.vach || o.plan) return true;

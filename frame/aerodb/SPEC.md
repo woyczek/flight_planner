@@ -5264,3 +5264,20 @@ one beyond refuses. One source observation owns both values; neither this
 audit nor an assembler may complete it with another legend/category. Input
 facts are unchanged; results are deterministic and reader/version/schema
 stamped. Source-qualified automatic binding is a separate assembler duty.
+
+
+#### Whole-extent copies across pages of one VAC/VACH original
+
+The display may suppress an exact whole-extent geometric copy from a different
+page of the same original sha256. Both directions must coincide within the
+existing measured stroke/calage tolerance. Aircraft types, scope and basis,
+phase, nature, hand and runways must agree; contradictory cotes or known
+vertical references prevent suppression. Plan drawings are excluded.
+The judged source, then the better supplied cote, then finer drawing scale
+chooses the retained display trace. duplicateSources retains the suppressed
+sha256/page/id proofs. The original source facts are never deleted or merged.
+The existing VAC/VACH recall cannot remove a retained copy using an already
+suppressed source. Partial overlaps are not clipped or claimed as duplicates.
+Geometric comparison work is bounded to 250000; unresolved copies stay visible.
+Vertical reference sets are prepared once per trace, not compared quadratically
+per candidate pair.
