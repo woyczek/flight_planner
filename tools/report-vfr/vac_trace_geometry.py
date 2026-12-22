@@ -353,3 +353,7 @@ def read(objects,labels,text,*,sha256,page,size,kind,bounds=None,ink='black',sty
     if not fragments:result['unread'].append('no-measured-native-track')
     if len(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))>MAX_OUTPUT_CHARS:raise ValueError('native trace output bound')
     return result
+
+
+# Source-only arrow kernel shared by native chart families.
+native_dart = _dart

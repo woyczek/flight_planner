@@ -104,7 +104,7 @@ TOOLS_IN = {
     ),
     'report-vfr': (
         'chart-review-ui.js chart-workbench.js pdf-overlay.css vac-app.css vac-app.js vac_arrow_path_turns.py vac_return_loops.py vac_stroke_hand_evidence.py '
-        'chart_feedback.py chart_work.py requirements-vac.txt requirements-vfr.txt vac-workbench.html vac_aircraft_glyphs.py vac_auto.py vac_caption_mask_turns.py vac_circuit_text.py '
+        'enr_vfr_chart.py chart_feedback.py chart_work.py requirements-vac.txt requirements-vfr.txt vac-workbench.html vac_aircraft_glyphs.py vac_auto.py vac_caption_mask_turns.py vac_circuit_text.py '
         'vac_circuit_indications.py vac_drawing_conventions.py vac_endpoint_turns.py vac_family_directions.py vac_font_labels.py vac_forward_categories.py vac_glider_glyphs.py vac_heading_overprints.py vac_map_observations.py '
         'vac_parser.py vac_pictogram_paths.py vac_published_turns.py vac_reviewed.py vac_route_legends.py vac_runway_axes.py '
         'vac_runway_table.py vac_server.py vac_source_contract.py vac_source_frames.py vac_trace_geometry.py vac_trace_roles.py vfr_core.py '

@@ -1,5 +1,24 @@
 # Reader completion ledger by country
 
+## Current lot: source cotes and independent controls
+
+France VAC/VACH remains **2/4**. Structured observations retain each source
+legend, reference and aircraft category; no cross-legend compact pair. The
+pure post-reading evaluator accepts exact threshold/aerodrome/terrain controls,
+never a global elevation or the same legend as its own proof. All 12 mandatory
+reference AD preserve hands, calages and geometry. Eleven original cote
+observations remain unverifiable: automatic source-qualified control binding,
+vertical origin/datum and precision are not established. This is explicit debt,
+not a claimed validation. LFML VACH point tables improve 12 to 19; LFMD 17 to 18.
+[Panel, source proofs and remaining gates](VAC_VERTICAL_CONTROLS.md).
+
+Whole-extent page copies have invented counterproofs; the retained LFML replay
+proves zero eligible copies, so partial overlap/calage debt remains. Both ENR VFR
+PDFs have source-fragment prototypes only: no geographic installation or complete
+green-object capture. Resume shared IndSub AWY reuse with Poland, then SID/STAR/APP.
+LFSB stays technical debt. No active source, base write, browser, noreg or push.
+
+
 
 ## Current source coverage: shared HTML routes
 

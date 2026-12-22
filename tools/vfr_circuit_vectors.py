@@ -141,3 +141,8 @@ def read(native):
                 'complete':False,'unread':unread,'sourcePathCount':len(paths)}
     except (ValueError,TypeError,KeyError,OverflowError) as e:
         empty['warnings']=[str(e)];return empty
+
+
+# Public source-capture kernels shared by diagram families; the legacy names stay compatible.
+validate_native = _validate
+native_segments = _segments

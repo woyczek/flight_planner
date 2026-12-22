@@ -5281,3 +5281,26 @@ suppressed source. Partial overlaps are not clipped or claimed as duplicates.
 Geometric comparison work is bounded to 250000; unresolved copies stay visible.
 Vertical reference sets are prepared once per trace, not compared quadratically
 per candidate pair.
+
+
+#### Native VFR en-route source-fragment prototype
+
+enr_vfr_chart.read accepts a same-original native capture, decoded source words,
+actual sha256/page and explicit map_box. It returns uninstalled source facts:
+source words, PDF-space arrow-qualified stroke fragments, source arrow/object
+references, raw ink/dash/width, direction and review flags. geometry is always
+null; no geographic VFR graph, AeroDB national-route registration or operational
+permission is produced. Unsupported capture palettes and off-sheet symbols
+remain coverage debt. In particular a capture that excludes green objects
+cannot prove that helicopter routes are absent.
+
+The family requires a printed VFR route heading, uses the shared native dart
+and curve kernel, never bridges source subpaths, and reads only qualified
+arrow directions. Unknown conditions stay unknown. A four-digit printed chart
+date is chartRevision; cycle stays null when no AIRAC cycle is read.
+Bounds: 8000000 input JSON characters, existing native-capture complexity
+bounds, 4096 source words of 500 characters, 256 arrows, 256 output fragments,
+20000 sampled points, 250000 matching checks and 2000000 result characters.
+Excess refuses rather than returns a successful prefix. Geography qualification,
+source-complete capture and national assembly remain separate unfinished work;
+these fragments are not a completed chart integration.
