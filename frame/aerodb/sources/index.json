@@ -566,7 +566,7 @@
    ],
    "rank": "primary",
    "cadence": "airac",
-   "personal": true,
+   "personal": false,
    "intake": [
     "deposit-package"
    ],

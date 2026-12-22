@@ -37413,7 +37413,7 @@ def k2406(c):
         c.ok(all('5.1' in t and '1.7' in t for t in texts), str(texts)[:120], f'`{key}` names the pages that the update takes in every language')
         c.ok(all('ENR 3.2' in t and 'ENR 4.4' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` says that the routes and points of the eAIP (ENR 3.2, ENR 4.4) come with the update, in every language', what=f'{key} routes')
         c.ok(not any('http' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` writes no address', what=f'{key} no address')
-        c.ok(all(w in texts[i] for i, w in enumerate(('coche d’usage personnel', 'personal-use box', 'Häkchen für die persönliche Nutzung', 'casilla de uso personal'))), str([t[:60] for t in texts]), f'`{key}` says in every language that the routes of the eAIP come under the personal-use box (the licence `personal` of the profile is kept: no request without the box)', what=f'{key} box')
+        c.ok(not any(w in t for t in texts for w in ('coche', 'box', 'Häkchen', 'casilla')), str([t[:60] for t in texts]), f'`{key}` says nothing of a box: the routes of the eAIP are taken and read for everyone (the licence of the profile is empty: the user, 22 Dec 2026, « licence vide, lues pour tous »)', what=f'{key} no box')
     howto = quoted(block, 'howto')
     c.ok(all('SIA' in t and ('GEN 0.1' in t and 'GEN 2.1' in t) for t in howto), str([t[:60] for t in howto]), '`howto` names the SIA and the five pages (cover, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2) in every language', what='howto five')
     c.ok(all(w in howto[i] for i, w in enumerate(('aucune', 'none', 'keine', 'ninguna'))), str([t[-90:] for t in howto]), '`howto` says in every language that if one of the five fails none is taken (all or nothing)', what='all or nothing')
@@ -37422,11 +37422,11 @@ def k2406(c):
     entry = entry[:entry.index("id: 'airnav'")]
     gives = re.findall(r"'((?:[^'\\]|\\.)*)'", entry[entry.index('gives: ['):entry.index('pub:')])[:4]
     c.ok(len(gives) == 4 and all('ENR 3.2' in t and 'ENR 4.4' in t for t in gives), str([t[-80:] for t in gives]), 'the catalogue of the source says it in the four languages as well', what='catalogue')
-    c.ok(all(w in gives[i] for i, w in enumerate(('coche d’usage personnel', 'personal-use box', 'Häkchen für die persönliche Nutzung', 'casilla de uso personal'))), str([t[-80:] for t in gives]), 'and says that it is under the personal-use box', what='catalogue box')
+    c.ok(not any(w in t for t in gives for w in ('coche', 'box', 'Häkchen', 'casilla')), str([t[-80:] for t in gives]), 'and says nothing of a box', what='catalogue no box')
     own = block[block.index('    sia_eaip_html: {'):] if 'sia_eaip_html: {' in block else zones[zones.index('    sia_eaip_html: {'):]
     own = own[:own.index('      licence:')]
     howto = quoted(own, 'howto')
-    c.ok(len(howto) == 4 and all(w in howto[i] for i, w in enumerate(('en usage personnel', 'personal-use box', 'persönliche Nutzung', 'uso personal'))), str([t[:80] for t in howto]), 'the line of the source of the routes of the eAIP says in the four languages that they are read in personal use (the words of the box)', what='own howto')
+    c.ok(len(howto) == 4 and all(w in howto[i] for i, w in enumerate(('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'))) and not any(w in t for t in howto for w in ('usage personnel', 'personal-use', 'persönliche', 'uso personal')), str([t[:80] for t in howto]), 'the line of the source of the routes of the eAIP says in the four languages that « Mettre à jour » takes the five pages, and nothing of a personal use', what='own howto')
     c.ok(all(p in ' '.join(howto) for p in ('GEN 0.1', 'GEN 2.1', 'ENR 4.4', 'ENR 3.2')), str([t[:60] for t in howto]), 'and names the five pages', what='own pages')
 
 
