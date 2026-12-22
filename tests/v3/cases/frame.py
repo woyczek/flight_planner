@@ -1479,7 +1479,10 @@ def a44(c):
 @case('A45', 'Floating notes above a view\u2019s sticky bar', 'A', designs=('standard',), screens=False, night=False,
       rule='Features SOG 30 Oct (BUGS SOG walk, anomaly 10): on a phone Fuel\u2019s result bar (.f-bar) lay under the notes; the frame lifts .f-notes above a .f-bar stuck at the bottom while a note is shown (--f-bar-clear), never a module')
 def a45(c):
-    c.open('fuel', trigram='', docs=_sg_repo(c))                    # no trigram, a repository set: the frame asks in a note that stays (an action)
+    c.open('fuel', trigram='', docs=_sg_repo(c))
+    # a note that stays (an action), raised here: the frame no longer asks for the trigram in a note (21 Dec 2026, the pill is the state and the tutorial asks), so the case raises its own
+    c.until("!!window.SogFrame?.notify", what='the frame is ready')
+    c.js("() => window.SogFrame.notify('Brouillon retiré', 'info', { action: { label: 'Annuler', run() {} } })")
     c.until("!!document.querySelector('#fNotes .f-note')", what='a note is shown')
     # a bar stuck at the foot of the view, as a module draws it (.f-bar), then a resize: the frame measures it again
     c.js("""() => { const b = document.createElement('div'); b.className = 'f-bar'; b.dataset.testBar = '';
