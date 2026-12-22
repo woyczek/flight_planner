@@ -3562,7 +3562,47 @@ def k1607(c):
         finally:
             V.MAX_BYTES = was
         os.remove(big)
-        os.remove(os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf'))
+        # a file that disappears between the listing and its date (a browser renaming its « .crdownload »): passed over, never a failure of the job (BUGS, 22 Dec 2026)
+        real = os.scandir
+
+        class Gone:
+            def __init__(s, e, bad):
+                s.e, s.bad, s.name, s.path = e, bad, e.name, e.path
+
+            def is_file(s, **k):
+                return s.e.is_file(**k)
+
+            def is_symlink(s):
+                return s.e.is_symlink()
+
+            def stat(s, **k):
+                if s.bad:
+                    raise FileNotFoundError('gone')
+                return s.e.stat(**k)
+
+        class Listing:
+            def __init__(s, path):
+                s.it = real(path)
+
+            def __enter__(s):
+                return iter([Gone(e, e.name.startswith('Code_Helistations')) for e in s.it])
+
+            def __exit__(s, *a):
+                s.it.close()
+                return False
+        V.os.scandir = Listing
+        try:
+            kept = V._latest([dl])
+        finally:
+            V.os.scandir = real
+        c.eq(os.path.basename(kept), 'code_helistations_m_tropole_12_juin_2025.pdf', 'the file that disappeared under the listing is passed over: the other one is taken, no exception', what='dl gone')
+        # a copy that fails half way leaves no temporary file
+        src = os.path.join(dl, 'code_helistations_m_tropole_12_juin_2025.pdf')
+        destdir = os.path.join(d.root, 'local', 'upload')
+        c.eq((V._copy(src, os.path.join(destdir, 'nodir', 'x', 'helistations-sia.pdf')) is True, os.path.exists(os.path.join(destdir, 'nodir', 'x', 'helistations-sia.pdf'))), (True, True), 'a copy into a folder that has to be made works (control of the helper)', what='copy control')
+        os.makedirs(os.path.join(destdir, 'blocked.pdf'))      # a directory at the destination: os.replace fails after the bytes are written
+        c.eq((V._copy(src, os.path.join(destdir, 'blocked.pdf')), os.path.exists(os.path.join(destdir, 'blocked.pdf.tmp'))), (False, False), 'a copy that fails half way removes its temporary file', what='copy tmp removed')
+        os.remove(os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf')) if os.path.exists(os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf')) else None
         d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), _blank_pdf(1, 'x'))
         c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'not-the-list', 'a PDF that is not the list (no row): refused, said', what='not the list')
         d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), b'not a pdf at all')

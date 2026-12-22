@@ -35,10 +35,15 @@ def _latest(dirs):
     for d in dirs:
         try:
             with os.scandir(d) as it:
-                found += [e.path for e in it if fnmatch.fnmatch(e.name.lower(), H.PATTERN) and H.NAME.match(e.name) and e.is_file(follow_symlinks=False) and not e.is_symlink()]
+                for e in it:      # the date is read here, inside the try: a file that a browser renames or removes under our feet is passed over, never a failure of the job
+                    try:
+                        if fnmatch.fnmatch(e.name.lower(), H.PATTERN) and H.NAME.match(e.name) and e.is_file(follow_symlinks=False) and not e.is_symlink():
+                            found.append((int(e.stat(follow_symlinks=False).st_mtime), e.name.lower(), e.path))
+                    except OSError:
+                        continue
         except OSError:
             continue
-    return max(found, key=lambda p: (int(os.path.getmtime(p)), os.path.basename(p).lower(), p)) if found else ''
+    return max(found)[2] if found else ''
 
 
 def _copy(src, dest):
@@ -59,6 +64,10 @@ def _copy(src, dest):
         os.replace(tmp, dest)
         return True
     except OSError:
+        try:
+            os.remove(tmp)      # a copy that failed half way leaves nothing behind (up to the bound of bytes)
+        except OSError:
+            pass
         return False
 
 
