@@ -357,7 +357,6 @@ documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR 
 documentation | frame/aerodb/base_absent.js | changed | Aide de Carburant et manuel : le bloc « base absente / périmée » (indiquer le terrain habituel, mettre à jour ma base, arrêter, réessayer, fichier à la main), écrit et traduit par la session dédiée avant l'alpha
 documentation | docs/tutorial/img/install_1_first_screen.fr.png | changed | La capture montre l'ancienne phrase « Aucune base aéronautique sur ce poste. » ; à refaire (session dédiée, avant l'alpha)
 documentation | docs/tutorial/img/install_1_first_screen.en.png | changed | The screenshot shows the former sentence « No aeronautical base on this computer. »; to be redone (dedicated session, before the alpha)
-documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé | lecteurs eAIP
 documentation | tools/aip/readers/annex_package.py | changed | Qualificatif FIR BDRY explicite, preuve conservée, gain malaisien et conflit DUBAX signalé (lecteurs eAIP)
 
 documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0410 : provenance trace, titre ou inconnue de la voilure, conservée jusqu’à la page (lecteurs eAIP)
@@ -366,11 +365,11 @@ documentation | tools/report-vfr/vac_track_metadata.py | changed | Q-0411 : pair
 
 documentation | tools/aip/readers/annex_package.py | changed | Déclaration candidate Sri Lanka, titres numérotés et noms espacés partagés ; limites, sources et non-lectures explicites (lecteurs eAIP)
 
-documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées | eAIP
-documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire | eAIP
-documentation | tools/pdf_vac_child.py | changed | Renvois VAC/VACH jusqu’au peintre de Carte : ancre de la planche et point publié séparés, doute et sources conservés | eAIP
-documentation | tools/report-vfr/vac_track_metadata.py | changed | Continuité des tracés sous triangles et pictogrammes : emprise peinte mesurée, terminaux et jonction documentés | eAIP
-documentation | tools/aip/readers/annex_package.py | changed | Lecteur HTML commun : colonnes publiées, profils candidats France/Royaume-Uni, preuves et limites ; intégrer aux manuels avant publication | eAIP
-documentation | tools/aip/package.py | changed | Transport des membres source : empreinte des octets et borne cumulée UTF-8 | eAIP
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées (eAIP)
+documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire (eAIP)
+documentation | tools/pdf_vac_child.py | changed | Renvois VAC/VACH jusqu’au peintre de Carte : ancre de la planche et point publié séparés, doute et sources conservés (eAIP)
+documentation | tools/report-vfr/vac_track_metadata.py | changed | Continuité des tracés sous triangles et pictogrammes : emprise peinte mesurée, terminaux et jonction documentés (eAIP)
+documentation | tools/aip/readers/annex_package.py | changed | Lecteur HTML commun : colonnes publiées, profils candidats France/Royaume-Uni, preuves et limites ; intégrer aux manuels avant publication (eAIP)
+documentation | tools/aip/package.py | changed | Transport des membres source : empreinte des octets et borne cumulée UTF-8 (eAIP)
 documentation | tools/report-vfr/vac_track_metadata.py | changed | Cotes VAC : appariement typographique et attribution unique aux tracés, ambiguïtés conservées (eAIP)
 documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées jusqu’à la Carte, ULM et remorqueurs compris, sans fusion contradictoire (eAIP)
