@@ -1579,11 +1579,108 @@
     if (keep.elev == null && other.elev != null) keep.elev = other.elev;
   }
 
+  // Les VOIES (22 déc. 2026, l'ergonome) : l'union des segments, jamais la concaténation. Trois genres de source : `xml` (le SIA, AIXM 5.1, GeoJSON :
+  // les primaires), `html` (les pages du SIA, primaire elle aussi mais lue après), `secondary` (openAIP, X-Plane). La clé d'un segment est (zone, nom,
+  // paire d'extrémités NON ordonnée). Le primaire XML garde l'identité ; le HTML ajoute les segments et les attributs absents ; un secondaire n'ajoute
+  // rien à un nom qu'un primaire donne (dans cette zone) ; même segment d'une autre source avec un attribut différent : le premier lu l'emporte, le
+  // plus haut genre l'emporte, et l'écart est COMPTÉ (`log.airways.conflicts`, au Journal). Chaque segment garde sa source (`src`, puis `also`) ;
+  // un segment que le HTML seul donne porte `verify: true` (« en cours – à vérifier »). Une source ne se fusionne jamais avec elle-même (les
+  // tranches d'une même voie par niveau restent toutes).
+  const AIRWAY_ATTRS = ['lower', 'upper', 'dir'];
+  const sourceKind = src => src === 'html' ? 'html' : src === 'openaip' || src === 'xplane' ? 'secondary' : 'xml';
+  const KIND_RANK = {
+    xml: 0,
+    html: 1,
+    secondary: 2
+  };
+  const wayEnds = w => [String(w.a?.id ?? ''), String(w.b?.id ?? '')].sort().join('>');
+  const AIRWAY_INDEX =
+    new WeakMap; // l'index par (zone, nom) d'une liste de voies : refait seulement si la liste a changé hors de cette fusion
+  /** Fusionne les segments `incoming` de la source `src` dans `list` (renvoyée, neuve si des segments sont retirés) ; `zoneOf(w)` : la zone d'un segment ; `log` : { added, same, conflicts, dropped }. */
+  function mergeAirways(list, incoming, src, zoneOf, log) {
+    const kind = sourceKind(src),
+      rank = KIND_RANK[kind],
+      zone = w => (zoneOf && zoneOf(w)) || '',
+      nameKey = w => `${zone(w)}|${w.route}`;
+    const cached = AIRWAY_INDEX.get(list),
+      fresh = !(cached && cached.len === list.length && cached.zoneOf === zoneOf),
+      byName = fresh ? new Map : cached.byName;
+    const entry = k => byName.get(k) || byName.set(k, {
+      rank: 9,
+      segs: new Map
+    }).get(k);
+    const put = w => {
+      const e = entry(nameKey(w)),
+        r = KIND_RANK[sourceKind(w.src)] ?? 0;
+      e.rank = Math.min(e.rank, r);
+      const k = wayEnds(w);
+      (e.segs.get(k) || e.segs.set(k, []).get(k)).push(w);
+    };
+    if (fresh)
+      for (const w of list) put(w);
+    const drop = new Set,
+      count = log || {};
+    for (const w of incoming) {
+      const e = entry(nameKey(w));
+      if (rank === 2 && e.rank < 2) {
+        count.dropped = (count.dropped || 0) + 1;
+        continue;
+      }
+      if (rank < 2 && e.rank === 2) { // un primaire arrive sur un nom que seuls des secondaires donnaient : ils s'effacent
+        for (const group of e.segs.values())
+          for (const x of group) drop.add(x);
+        e.segs.clear();
+        e.rank = 9;
+      }
+      const twin = (e.segs.get(wayEnds(w)) || []).find(x => x.src !== src && !(x.also || []).includes(src));
+      if (twin) {
+        const mine = KIND_RANK[sourceKind(twin.src)] ?? 0;
+        let differ = false;
+        for (const a of AIRWAY_ATTRS) {
+          const v = w[a],
+            u = twin[a];
+          if (v === undefined || v === null) continue;
+          if (u === undefined || u === null) {
+            twin[a] = v;
+            continue;
+          }
+          if (u !== v) {
+            differ = true;
+            if (rank < mine) twin[a] = v;
+          }
+        }
+        if (differ) count.conflicts = (count.conflicts || 0) + 1;
+        if (rank < mine) {
+          twin.also = [...(twin.also || []), twin.src].slice(0, 3);
+          twin.src = src;
+        } else if (!(twin.also ||= []).includes(src) && twin.also.length < 3) twin.also.push(src);
+        if (rank < 2 && twin.verify && kind === 'xml') delete twin.verify; // le XML confirme ce que le HTML seul donnait
+        count.same = (count.same || 0) + 1;
+        continue;
+      }
+      w.src = src;
+      if (kind === 'html') w.verify = true; // « en cours – à vérifier » tant qu'aucun XML ne le confirme
+      put(w);
+      list.push(w);
+      count.added = (count.added || 0) + 1;
+    }
+    if (drop.size) {
+      count.dropped = (count.dropped || 0) + drop.size;
+      return list.filter(w => !drop.has(w)); // une liste neuve : son index se refera
+    }
+    AIRWAY_INDEX.set(list, {
+      len: list.length,
+      zoneOf,
+      byName
+    });
+    return list;
+  }
   /** Fusionne part dans base (modifiée en place et renvoyée) selon les règles anti-doublons décrites au-dessus de FAMILY ;
-   *  les MTR sont toujours ajoutées, voies et obstacles ajoutés sans contrôle. Points de report VFR d'une autre source
+   *  `opts` : { src (id de la source de `part`, « sia » par défaut), zoneOf (la zone d'un segment), log (reçoit `airways` : { added, same, conflicts, dropped }) } ;
+   *  les MTR sont toujours ajoutées, les voies s'unissent (mergeAirways), obstacles ajoutés sans contrôle. Points de report VFR d'une autre source
    *  (openAIP : id = nom = code) : écartés quand la liste a déjà le même point sous son identifiant préfixé du SIA (même code
    *  nu à moins de 0,5 NM) — le SIA, lu en premier, garde son identifiant, sa description et sa position à 6 décimales. */
-  function merge(base, part) {
+  function merge(base, part, opts = {}) {
     base.airspaces ||= [];
     const seenZ = new Set(base.airspaces.map(nameKey)),
       shapes = shapeIndex(base.airspaces),
@@ -1669,7 +1766,10 @@
           if (k === 'vrp')(byCode.get(vrpBareCode(x.id)) || byCode.set(vrpBareCode(x.id), []).get(vrpBareCode(x.id))).push(x);
         }
       }
-      (base.aero.airways ||= []).push(...(part.aero.airways || []));
+      if (part.aero.airways?.length || opts.log) {
+        const log = opts.log ? opts.log.airways ||= {} : null;
+        base.aero.airways = mergeAirways(base.aero.airways ||= [], part.aero.airways || [], opts.src || 'sia', opts.zoneOf, log);
+      }
       (base.aero.obstacles ||= []).push(...(part.aero.obstacles || []));
     }
     base.obstacleMax ||= {};
@@ -1694,6 +1794,7 @@
     xplane,
     resolveAirways,
     merge,
+    sourceKind,
     limit,
     corridor,
     normType,

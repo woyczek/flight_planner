@@ -6732,6 +6732,67 @@ def k2416(c):
     c.eq((direct, unticked), (five, five), 'the five pages are asked on every taking of France, with no argument to say otherwise: the direct call and « Mettre à jour » (base/fetch, source enr51)', what='box')
 
 
+@case('K2361', 'The airways of the base are the UNION of the segments of the sources, never their concatenation (the ergonomist, 22 Dec 2026): by zone, the key is (name, UNORDERED pair of ends); the XML primary keeps the identity, the HTML adds the segments and attributes that are missing and a segment that only the HTML gives carries « en cours – à vérifier » (`verify`); a secondary (X-Plane, openAIP) adds nothing to a name that a primary gives; a different attribute on the same segment: the XML wins and the difference is COUNTED for the Journal; every segment keeps its source; a source never merges with itself',
+      'K', static=True, tags=('aerodb', 'sia-base'),
+      rule='the ergonomist, 22 Dec 2026 (the fusion of the airways): « aujourd\'hui les voies sont CONCATÉNÉES : elles sont en double dès que deux primaires en donnent »; the union by (name, unordered ends) per zone; XML primary keeps the identity; a secondary adds nothing to a name a primary gives; same segment, different attribute: the XML wins and the gap is counted in the Journal; every segment keeps its source, the HTML alone « en cours – à vérifier »')
+def k2361(c):
+    import json
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed to read shared/aero_sources.js', 'node found')
+    script = r'''const vm = require('vm'), fs = require('fs');
+const file = 'shared/aero_sources.js';
+const w = {}; const ctx = { window: w, localStorage: { getItem: () => null, setItem() {} }, console }; ctx.self = w; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(file, 'utf8'), ctx);
+const AS = w.AeroSources;
+const P = id => ({ id, lat: 0, lon: 0 });
+const seg = (route, a, b, extra = {}) => ({ route, a: P(a), b: P(b), lower: 0, upper: 19500, nm: 10, ...extra });
+const part = (...s) => ({ airspaces: [], aero: { aerodromes: [], navaids: [], points: [], vrp: [], obstacles: [], airways: s } });
+const run = (steps, zoneOf) => {
+  const base = { airspaces: [] }, log = {};
+  for (const [src, segs] of steps) AS.merge(base, part(...segs), { src, log, zoneOf });
+  return { base, ws: base.aero.airways, log: log.airways || null };
+};
+const out = {};
+// 1 two primaries, the same segments (one reversed) and an invented extra
+let r = run([['sia', [seg('UL5', 'A', 'B'), seg('UL5', 'B', 'C')]], ['aixm5', [seg('UL5', 'B', 'A', { lower: 1000 }), seg('UL5', 'C', 'B'), seg('UL5', 'C', 'D')]]]);
+out.two = { n: r.ws.length, srcs: r.ws.map(x => x.src + (x.also ? '+' + x.also.join('') : '')), lower: r.ws[0].lower, ids: r.ws[0].a.id + r.ws[0].b.id, log: r.log };
+// 2 a secondary adds nothing to a name a primary gives, adds a name nobody gives
+r = run([['sia', [seg('UL5', 'A', 'B')]], ['openaip', [seg('UL5', 'B', 'C'), seg('UX9', 'X', 'Y')]], ['xplane', [seg('UL5', 'C', 'D'), seg('UX9', 'Y', 'Z')]]]);
+out.secondary = { names: r.ws.map(x => x.route + ':' + x.src), log: r.log };
+// 3 a secondary read BEFORE a primary is dropped for that name
+r = run([['xplane', [seg('UL5', 'A', 'B'), seg('UL6', 'M', 'N')]], ['sia', [seg('UL5', 'A', 'B', { upper: 24500 })]]]);
+out.late = { names: r.ws.map(x => x.route + ':' + x.src).sort(), upper: r.ws.find(x => x.route === 'UL5')?.upper, log: r.log };
+// 4 html alone is flagged, confirmed by the xml it is not; xml wins the attribute; html adds the absent segment
+r = run([['sia', [seg('UL5', 'A', 'B')]], ['html', [seg('UL5', 'A', 'B', { upper: 999 }), seg('UL5', 'B', 'C'), seg('UL7', 'P', 'Q')]]]);
+out.html = { rows: r.ws.map(x => `${x.route}${x.a.id}${x.b.id}:${x.src}:${x.upper}:${x.verify ? 'verify' : 'ok'}`), log: r.log };
+// 5 twins of the SAME source stay; a source never merges with itself
+r = run([['sia', [seg('UL5', 'A', 'B', { lower: 0, upper: 9500 }), seg('UL5', 'A', 'B', { lower: 9500, upper: 19500 })]]]);
+out.twins = { n: r.ws.length };
+// 6 the zone is part of the key
+const zone = new Map(); const a1 = seg('UL5', 'A', 'B'), a2 = seg('UL5', 'A', 'B'); zone.set(a1, 'fr'); zone.set(a2, 'de');
+r = run([['sia', [a1]], ['aixm5', [a2]]], x => zone.get(x));
+out.zones = { n: r.ws.length };
+// 7 no options: still works
+const base = { airspaces: [] }; AS.merge(base, part(seg('UL5', 'A', 'B'))); AS.merge(base, part(seg('UL5', 'A', 'B')));
+out.noOpts = { n: base.aero.airways.length };
+console.log(JSON.stringify(out));
+'''
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, timeout=60)
+    out = json.loads(r.stdout.strip() or '{}') if r.returncode == 0 else {'error': r.stderr[-400:]}
+    c.eq(out.get('two'), {'n': 3, 'srcs': ['sia+aixm5', 'sia+aixm5', 'aixm5'], 'lower': 0, 'ids': 'AB', 'log': {'added': 3, 'conflicts': 1, 'same': 2}},
+         'two primaries give the same segments (one of them reversed): 3 segments, not 5; the first read keeps the identity and the attribute (the difference is counted); each keeps its source', what='two primaries')
+    c.eq(out.get('secondary'), {'names': ['UL5:sia', 'UX9:openaip', 'UX9:xplane'], 'log': {'added': 3, 'dropped': 2}},
+         'a secondary adds nothing to a name a primary gives (UL5), and adds a name that nobody else gives (UX9)', what='secondary')
+    c.eq(out.get('late'), {'names': ['UL5:sia', 'UL6:xplane'], 'upper': 24500, 'log': {'added': 3, 'dropped': 1}},
+         'a secondary read BEFORE a primary is withdrawn for the name that the primary gives', what='late primary')
+    c.eq(out.get('html'), {'rows': ['UL5AB:sia:19500:ok', 'UL5BC:html:19500:verify', 'UL7PQ:html:19500:verify'], 'log': {'added': 3, 'conflicts': 1, 'same': 1}},
+         'the HTML adds the segments the XML lacks, flagged « en cours – à vérifier »; on a segment both give the XML wins and the difference is counted; the confirmed segment carries no flag', what='html')
+    c.eq((out.get('twins'), out.get('zones'), out.get('noOpts')), ({'n': 2}, {'n': 2}, {'n': 2}), 'the slices of one route of ONE source stay both; the same name and ends in two zones stay both; with no option a part is read as the SIA, as before', what='twins, zones, no option')
+    base = (c.root / 'shared' / 'sia_base.js').read_text(encoding='utf-8')
+    c.ok("src: src.id" in base and 'zoneOf: x => ZONE_OF.get(x)' in base and 'airways: airwayLog.airways' in base and 'r.airways?.conflicts' in base and base.count('AS.merge(') == 1, '', 'the build gives the source, the zone and a log to the merge, and the Journal says the differences')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

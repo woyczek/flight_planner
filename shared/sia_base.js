@@ -1777,7 +1777,8 @@
     // autres sources (shared/aero_sources.js) : ajoutées sans doublon après le SIA, dans l'ordre des réglages ; dans les
     // FIR françaises (contours XML_SIA), le SIA seul : un espace d'une autre source dont le centre y tombe est écarté
     // (les autres sources découpent et nomment les mêmes espaces autrement)
-    const bySource = {};
+    const bySource = {},
+      airwayLog = {}; // le compte des voies unies (AS.merge, log.airways) : segments ajoutés, retrouvés, écartés, et écarts d'attribut entre sources
     // priorityRings : contours des FIR françaises lus à part (frenchFirRings) quand le SIA n'est pas lu dans cette construction
     // (zones construites sans la France, buildZones) : la règle est la même, un seul calcul
     const cover = [...frenchFirRings(base.airspaces), ...(priorityRings || [])];
@@ -1899,7 +1900,11 @@
         for (const p of parts) {
           for (const a of p.airspaces || []) a.src ||= src.id;
           if (cover.length && p.airspaces) p.airspaces = p.airspaces.filter(a => !inFrance(a));
-          AS.merge(base, p);
+          AS.merge(base, p, {
+            src: src.id,
+            zoneOf: x => ZONE_OF.get(x),
+            log: airwayLog
+          });
         }
         bySource[src.id] = {
           files: list.length,
@@ -1933,6 +1938,7 @@
       citiesWhy: city ? '' : appAssetWhy,
       noMora: !moraFile,
       bySource,
+      airways: airwayLog.airways || null,
       enr51: enr51Joined,
       timings,
       zones: {
@@ -3068,6 +3074,11 @@
   function reportHtml(base, r) {
     const warn = [];
     if (r.skipped.length) warn.push(L([`Autre(s) cycle(s) écarté(s) : ${r.skipped.join(', ')} — à archiver (Paramètres › Maintenance).`, `Other cycle(s) skipped: ${r.skipped.join(', ')} — archive them.`]));
+    if (r.airways?.conflicts) warn.push(L([`${r.airways.conflicts} segment(s) de voie ont un attribut différent entre deux sources : la source XML l'emporte.`,
+      `${r.airways.conflicts} airway segment(s) have a different attribute between two sources: the XML source wins.`,
+      `${r.airways.conflicts} Streckenabschnitt(e) haben ein unterschiedliches Attribut zwischen zwei Quellen: die XML-Quelle gewinnt.`,
+      `${r.airways.conflicts} segmento(s) de ruta tienen un atributo distinto entre dos fuentes: gana la fuente XML.`
+    ]));
     const pub = r.published || {};
     if (pub.skipped || pub.error) warn.push(L(T.pubNot).replace('{w}', pub.skipped || pub.error));
     if (r.noCities) warn.push(L(['villes_geonames.csv introuvable (shared/carto/) : noms de villes indisponibles.',
