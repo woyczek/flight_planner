@@ -23059,7 +23059,8 @@ def k2319(c):
       const same = [at, { icao: 'LFXC', sha, page: 1 }, { icao: 'LFXC', sha }, { icao: 'LFXC' }, { icao: 'LF418', sha, page: 3 }, { icao: 'LFXC', sha: 'zz', page: 2 }, { icao: 'lfxc&x=1', sha }, { icao: 'LFXC', sha, page: '2', drawing: 'x' }, {}]
         .map(a => [K.keptState({ uncal: 'no-auto', at: a }, { level: 3, launcher: 'up' })?.gesture?.href, L.chartsHref(a) + (/^[0-9a-f]{64}$/.test(a?.sha || '') && /^[A-Z0-9]{4,5}$/.test(a?.icao || '') ? '&hand=1' : '')]);
       const other = K.keptState({ why: 'failed', icao: 'LFXC', kind: 'IAC', reason: 'unreadable' }, { level: 1, launcher: 'none' })?.gesture;
-      return { on, down, low, none, lan, odd, lowNone, plain, noAt, same, other, cause: K.uncalCause('no-auto'), why: K.uncalWhy('no-auto') } }""", sha)
+      const alone = [K.calibrateGesture(at, { level: 3, launcher: 'up' }), K.calibrateGesture(at, { level: 1, launcher: 'up' }), K.calibrateGesture(at, { level: 3, launcher: 'none' }), K.calibrateGesture(at), K.calibrateGesture({ icao: 'LFXC' }, { level: 3, launcher: 'up' })];
+      return { on, down, low, none, lan, odd, lowNone, plain, noAt, same, other, alone, cause: K.uncalCause('no-auto'), why: K.uncalWhy('no-auto') } }""", sha)
     href = '?app=maintenance#data?view=planches&icao=LFXC&sha=' + sha + '&page=2&drawing=plan&hand=1'   # Cartes (09ab487d27): hand=1 opens THIS card in « Caler à la main », once
     on = got['on']
     c.eq((on['code'], on['label'][0], on['href'], on['off']), ('calibrate', 'Caler à la main', href, None), 'no-auto at Courant or more with a launcher: « Caler à la main » with the address of THIS card, not switched off', what='on')
@@ -23075,5 +23076,44 @@ def k2319(c):
     c.eq(sorted(got['noAt']), ['code', 'label'], 'a context without an address: the old form too (nothing to open)', what='no address')
     c.eq([[a, b] for a, b in got['same'] if a != b], [], 'the address is the one of charts_link.js chartsHref plus « &hand=1 » when it names a card (a valid sha), for every form of address, the badly formed ones included (never a text copied)', what='same address')
     c.eq(sorted(got['other']), ['code', 'label'], 'another state (« Retry ») is not touched', what='retry')
+    a = got['alone']
+    c.eq((a[0], a[1]['href'], a[1]['off'][0], a[2]['href'], a[2]['off'][0], sorted(a[3]), a[4]['href']), (on, None, 'Au niveau Courant (Réglages)', None, 'Sur le poste du lanceur', ['code', 'label'], '?app=maintenance#data?view=planches&icao=LFXC'),
+         'the gesture alone (Features, 22 Dec: a chart not calibrated for a cause with no code of UNCAL, no-auto or not) is the very one keptState gives; a terrain alone: the Cartes of the terrain, no hand=1', what='alone')
     c.ok(got['cause'] and got['why'], got, 'the cause is still said in the closed table (no-auto)')
+    c.check_errors()
+
+@case('K2320', 'The Map, a SID read on this workstation and not calibrated (no automatic calage): after its cause, « Caler à la main » — a link to THIS card opened by hand when Maintenance › Cartes is reachable, greyed with its reason (« Au niveau Courant (Réglages) ») at the level Découverte; the gesture of frame/lib/kept_charts.js, in the same sentence', 'K', tags=('maps', 'frame'),
+      designs=('standard',), night=False, screens=True, langs4=True,
+      rule="The ergonomist, 22 Dec 2026 (alpha 7): wherever a screen says « pas de calage automatique pour ce genre de carte », « Caler à la main » follows the sentence; Features 7d1b5fcfc4 puts the call on the Map (flight_charts.js noAutoHtml), Frame 125e4ff7a9 gives the gesture (keptState)")
+def k2320(c):
+    from cases.maps_recode import _d431_card, _k178x_open
+    gest = {'fr': 'Caler à la main', 'en': 'Calibrate by hand', 'de': 'Von Hand kalibrieren', 'es': 'Calibrar a mano'}[c.lang]
+    low = {'fr': 'Au niveau Courant (Réglages)', 'en': 'At the Everyday level (Settings)', 'de': 'Auf der Stufe Alltag (Einstellungen)', 'es': 'En el nivel Habitual (Ajustes)'}[c.lang]
+    row = r"""() => { const d = document.querySelector('[data-ad-charts] details[data-sub=sid]'); if (!d) return null; if (!d.open) d.querySelector('summary').click();
+      const why = d.querySelector('[data-chart-why]'), g = why && why.querySelector('[data-calibrate]'), T = x => x ? x.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+      return why ? { sentence: T(why), tag: g ? g.tagName : null, href: g ? g.getAttribute('href') : null, locked: g ? g.hasAttribute('data-locked') : null, aria: g ? g.getAttribute('aria-disabled') : null,
+                     title: g ? g.getAttribute('title') : null, text: T(g), because: T(why.querySelector('[data-calibrate-why]')), links: [...why.querySelectorAll('a')].map(a => a.getAttribute('href')) } : null }"""
+    sha = '1' * 64
+    # the level Complet (a launcher reachable): the gesture is a link to THIS card, opened by hand
+    o = _k178x_open(c)
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readFile': [{'t': 'SID27', 'genres': ['SID']}]})
+    on = c.js(row)
+    c.ok(on is not None, on, 'the SID of the invented LFXA says its cause')
+    c.eq((on['tag'], on['text'], on['locked'], on['because']), ('A', gest, False, None), 'after the cause: « Caler à la main », a link, not greyed (red before: « Calez-la à la main dans Maintenance › Cartes. »)', what='on')
+    c.ok((on['href'] or '').endswith('&icao=LFXA&sha=' + sha + '&hand=1'), on['href'], 'it opens THIS card of Maintenance › Cartes in « Caler à la main » (hand=1, the card by its sha)')
+    c.ok(on['sentence'].endswith(gest), on['sentence'], 'the gesture ends the sentence of the cause: no line, no height of its own')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
+        c.shot(f'K2320_standard_{c.width}_fr_caler_a_la_main.png')
+    # the level Découverte: the gesture is greyed with its reason, nothing to open
+    o = _k178x_open(c, level=1)
+    _d431_card(c, {**o, 'only': ['ILS RWY 27'], 'sids': True, 'readFile': [{'t': 'SID27', 'genres': ['SID']}]})
+    off = c.js(row)
+    c.ok(off is not None, off, 'the SID says its cause at the level Découverte too')
+    c.eq((off['tag'], off['text'], off['locked'], off['aria'], off['title'], off['because'], off['href']), ('SPAN', gest, True, 'true', low, '— ' + low, None),
+         'at Découverte: « Caler à la main » greyed (aria-disabled), its reason on it and beside it, no address', what='off')
+    c.eq([h for h in off['links'] if h and 'hand=1' in h], [], 'no link opens the hand calibration at that level', what='no link')
+    if c.lang == 'fr':
+        c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
+        c.shot(f'K2320_standard_{c.width}_fr_eteint_decouverte.png')
     c.check_errors()

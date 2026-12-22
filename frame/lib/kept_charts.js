@@ -16,6 +16,7 @@
          sans sha valide rien ne s'ouvre : l'adresse reste celle de chartsHref) ; une valeur mal formée n'est pas écrite) et `off` (null, ou le rang de la raison : « Au niveau Courant (Réglages) » sous le niveau 2, « Sur le poste du lanceur » sans lanceur ou appairé ; éteint : href null) ;
          sans `at` ou sans `level` ni `launcher`, le geste garde sa forme { code, label } ;
        entrée mal formée : null, jamais une exception.
+     calibrateGesture(at, o) → le geste seul (même forme), pour une carte non calée dont la cause n'a pas de code d'UNCAL ; `at` et `o` comme ci-dessus.
      keptList(local, o) → { items: [{ icao, kind, cycle, why, state }], cut, reading } : les lignes de `unread` d'une réponse de chartsLocal() ; liste absente ou d'une autre forme : vide.
      keptReadGesture(n, lang) → le rang du geste UNIQUE de la liste (« Lire cette carte » pour une, « Lire ces cartes » pour plusieurs, par le pluriel du cadre).
      keptCount(local) → le nombre de cartes gardées non lues (lignes + celles que la réponse a coupées) : le MÊME nombre sur chaque écran.
@@ -233,8 +234,8 @@ function handAddress(at) {
   return a.includes('&sha=') ? `${a}&hand=1` : a;
 }
 
-/** Le geste « Caler à la main » : { code, label } ; avec l'adresse de la carte et le contexte de l'écran, aussi { href, off } (voir l'en-tête). */
-function calibrateGesture(at, o) {
+/** Le geste « Caler à la main » : { code, label } ; EXPORTÉ seul (Features, 22 déc. 2026) : il ne dépend pas de la cause, la Carte l'offre à toute carte non calée, y compris celles dont la cause n'a pas de code d'UNCAL (calage automatique échoué sans cause fermée, page absente de l'index, calage jugé faux) ; avec l'adresse de la carte et le contexte de l'écran, aussi { href, off } (voir l'en-tête). */
+export function calibrateGesture(at, o) {
   const g = {
     code: 'calibrate',
     label: [...GESTURE.calibrate]
