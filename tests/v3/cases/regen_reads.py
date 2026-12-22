@@ -4913,7 +4913,7 @@ def k2150(c):
     def ask(jobs, sha, box):      # a gesture on ONE chart, as the page asks it (asked again while it is told « not now »)
         end = time.monotonic() + 12
         while time.monotonic() < end:
-            r = jobs.start('base', 'charts-build', {'kept': True, 'again': sha}, auto=True)
+            r = jobs.start('base', 'charts-build', {'kept': True, 'again': sha})      # no `auto`: a gesture (rank 0), the only rank that may take the SECOND place (22 Dec 2026: one place is kept for gestures)
             if r.get('ok'):
                 box[sha] = r
                 return
@@ -5014,7 +5014,10 @@ def k2151(c):
             c.eq(order[3:], [('c', False)], 'the next free place: the gesture that took `c` over (it counts as arrived NOW, after `d`), with no `auto`; `e` (auto) still waits', what='then c')
             hold.setdefault('d', threading.Event()).set()
             time.sleep(0.5)
-            c.eq(order[4:], [('e', True)], 'then the auto read, in its turn', what='then the auto')
+            c.eq(order[4:], [], 'a place is free but it is the one KEPT for gestures: the auto read `e` does not take it while `c` runs (22 Dec 2026)', what='kept place')
+            hold.setdefault('c', threading.Event()).set()
+            time.sleep(0.5)
+            c.eq(order[4:], [('e', True)], 'then the auto read, in its turn, once no other read runs', what='then the auto')
             for ch in 'cde':
                 hold.setdefault(ch, threading.Event()).set()
             c.ok(_lane_until(lambda: not jobs.fast.running and not jobs.fast.waiting, 5), (jobs.fast.running, jobs.fast.waiting), 'the lane empties', what='empty')

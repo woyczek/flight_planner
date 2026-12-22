@@ -7,13 +7,19 @@ de « réessayer » (base/charts-build { kept: true, … }) n'attend plus la fin
 place. Elle a ses places à elle, que le canal lourd ne prend jamais.
 
 · PLACES = 2 lectures de carte à la fois ; au-delà, une file, dans l'ordre d'ARRIVÉE, un geste avant toute lecture de l'écran.
+  UNE des deux places est GARDÉE aux gestes (l'ergonome, 22 déc. 2026 : « la cliquée ne fait jamais la queue derrière un auto ») : une lecture
+  de l'écran ou du lanceur ne prend JAMAIS la dernière place libre (avec des lectures auto en attente, une seule tourne) ; un clic part aussitôt
+  sur la place gardée ; un second geste attend une place et passe devant les lectures auto en attente. Le NOMBRE de lectures à la fois reste
+  PLACES (la borne du bassin et de Sécurisation) : rien ne s'ajoute.
 · Trois rangs : 0 un geste (clic, « Réessayer » : la page n'envoie jamais `auto`) ; 1 la lecture de la fiche d'un terrain
   (`args.auto: true`, le booléen strict contrôlé par tools/regen/base_charts.py check_build) ; 2 la file propre du lanceur
   (tools/chart_keep.py, `auto=True` de Jobs.start). L'indice ne peut que BAISSER le rang ; la classe « geste » n'est jamais posée par la page
   (G3) : c'est l'ABSENCE de l'indice, que le lanceur lit, jamais un champ que la page affirmerait.
-· UNE lecture par carte à la fois : la même demande (même `again`) arrivée pendant qu'elle attend la REPREND EN PLACE (le rang baisse
-  seulement vers le geste, les arguments du geste) ; arrivée pendant qu'elle tourne, un geste attend sa fin (il oublie les échecs, la
-  lecture de l'écran ne l'a pas fait), une lecture de l'écran ou du lanceur la rejoint (le même identifiant).
+· UNE lecture par carte à la fois, jamais deux en vol : la même demande (même `again`) arrivée pendant qu'elle attend la REPREND EN PLACE
+  (le rang baisse seulement vers le geste, les arguments du geste) ; arrivée pendant qu'elle TOURNE, quel que soit son rang, elle la
+  REJOINT (le même identifiant, aucune relecture : un clic sur une carte que la lecture auto est en train de lire n'attend pas la fin pour
+  tout relire). Le clic qui rejoint une lecture auto hérite de ce que l'auto décide ; si elle échoue, la carte retombe sur « Réessayer »,
+  et le geste SUIVANT, lui, oublie les échecs comme avant.
 · Bornes : WAITING_MAX demandes en attente ; AUTO_MAX d'entre elles de rang > 0 ; au-delà : 409 `busy` tout de suite (la page d'un geste
   redemande, celle d'une lecture de l'écran ne répète pas).
 · Une lecture de cette voie est une LECTURE de Jobs : son identifiant dans `Jobs.reads` (view, cancel, le balayage des lectures que plus
@@ -28,6 +34,7 @@ KEY = ('base', 'charts-build')
 PLACES = 2  # les lectures de carte en même temps
 WAITING_MAX = 12  # les demandes en attente, tous rangs
 AUTO_MAX = 4  # dont celles de rang 1 ou 2
+GESTURE_PLACES = 1  # les places gardées aux gestes : une lecture de rang 1 ou 2 ne prend jamais la dernière place libre (PLACES - GESTURE_PLACES au plus d'elles en même temps)
 STEP_S = 0.25  # le pas où une demande en attente regarde si son tour est venu, si on l'a arrêtée, et donne signe de vie
 GESTURE, SCREEN, LAUNCHER = 0, 1, 2
 
@@ -73,7 +80,7 @@ class Lane:
                     self.cv.notify_all()
                 return {'ok': True, 'job': wait['job'].id}
             run = self._same(again, self.running)
-            if run is not None and (r > GESTURE or run['rank'] == GESTURE):      # la même carte se lit : une lecture de l'écran la rejoint ; un geste, seulement s'il la fait déjà
+            if run is not None:      # la même carte se lit déjà, de quelque rang que ce soit : on REJOINT ce travail (le même identifiant, le verbe n'est pas rappelé), jamais deux lectures de la même carte en vol
                 return {'ok': True, 'job': run['job'].id}
             if len(self.waiting) >= WAITING_MAX or r > GESTURE and sum(1 for e in self.waiting if e['rank'] > GESTURE) >= AUTO_MAX:
                 return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'waiting': len(self.waiting), 'max_waiting': WAITING_MAX}
@@ -94,7 +101,9 @@ class Lane:
             return False
         reading = {x['again'] for x in self.running}
         first = next((w for w in sorted(self.waiting, key=lambda w: (w['rank'], w['seq'])) if w['again'] not in reading), None)
-        return first is e
+        if first is not e:
+            return False
+        return e['rank'] == GESTURE or len(self.running) < PLACES - GESTURE_PLACES      # une lecture auto ne prend jamais la place gardée aux gestes
 
     def _go(self, e):
         job = e['job']
