@@ -278,10 +278,12 @@
       ouverts: 12
     }]
   });
-  ck('shortLabel : la liste fermée — « Disponible pour tout » → « Pour tout », « Vol hors compagnie (IVAO / VATSIM) » → « Vol hors cie », en anglais « Outside flight »',
+  ck('shortLabel : la liste fermée — « Disponible pour tout » → « Pour tout », « Vol hors compagnie (IVAO / VATSIM) » → « Vol hors cie », en anglais « Ext. flight » ; tout mot court tient en 14 signes (SHORT_MAX), dans les quatre langues',
     D.shortLabel(D.catById(null, 'tout'), 'fr') === 'Pour tout' && D.shortLabel(D.catById(null, 'vol_hors'), 'fr') === 'Vol hors cie' && D
-    .shortLabel(D.catById(null, 'vol_hors'), 'en') === 'Outside flight' && D.DEFAULT_CATEGORIES.every(c => c.short.length === 4 && c.short
-      .every(x => typeof x === 'string' && x)), [D.shortLabel(D.catById(null, 'tout'), 'fr'), D.shortLabel(D.catById(null, 'vol_hors'),
+    .shortLabel(D.catById(null, 'vol_hors'), 'en') === 'Ext. flight' && D.SHORT_MAX === 14 && D.DEFAULT_CATEGORIES.every(c => c.short
+      .length === 4 && c.short
+      .every(x => typeof x === 'string' && x && x.length <= D.SHORT_MAX)), [D.shortLabel(D.catById(null, 'tout'), 'fr'), D.shortLabel(D
+      .catById(null, 'vol_hors'),
       'fr')]);
   ck('shortLabel : une catégorie de config sans `short` → son libellé entier (jamais une coupe), dans chaque langue',
     D.shortLabel(D.catById(shortCfg, 'sans_court'), 'fr') === 'Astreinte de nuit' && D.shortLabel(D.catById(shortCfg, 'sans_court'),

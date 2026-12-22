@@ -136,9 +136,13 @@ export const GROUPS = Object.freeze([{
 const GROUP_IDS = GROUPS.map(g => g.id);
 
 /** Les quinze catégories de la V2 : groupe, type, libellé [fr, en, de, es] (« {SOG} » de la V2 retiré : la V3 sert plusieurs compagnies),
- *  libellé court [fr, en, de, es] (une liste fermée, écrite mot à mot dans chaque langue : jamais une coupe mécanique ; une case étroite
+ *  libellé court [fr, en, de, es] (une liste fermée, écrite mot à mot dans chaque langue : jamais une coupe mécanique ; 14 signes au
+ *  plus, SHORT_MAX — c'est la liste qui garantit qu'il tient sur une ligne de la semaine à 1280, pas le style ; une case étroite
  *  le montre, le libellé entier reste dans le volet et en `title`), thèmes ouverts (le lot 3 les
  *  lira : « all », « none », « domain:<d> », « prefs:<d> » ou une liste de thèmes), codes du classeur ODV. */
+/** La longueur d'un mot court de la liste, au plus (signes) : il tient sur UNE ligne d'une case de la semaine à 1280. */
+export const SHORT_MAX = 14;
+
 export const DEFAULT_CATEGORIES = Object.freeze([
   ['tout', 'dispo', 'dispo', ['Disponible pour tout', 'Available for everything', 'Für alles verfügbar', 'Disponible para todo'],
     ['Pour tout', 'Everything', 'Für alles', 'Para todo'], 'all',
@@ -157,21 +161,21 @@ export const DEFAULT_CATEGORIES = Object.freeze([
   ['secu_perso', 'dispo', 'dispo', ['Sécurité civile personnalisée', 'Custom civil security', 'Zivilschutz nach Wahl',
       'Seguridad civil personalizada'
     ],
-    ['Sécu. civile perso.', 'Civil sec. custom', 'Zivilschutz (Wahl)', 'Seg. civil pers.'], 'prefs:secu', []
+    ['Sécu. perso.', 'Civil (custom)', 'Zivil (Wahl)', 'Civil (pers.)'], 'prefs:secu', []
   ],
   ['defense_perso', 'dispo', 'dispo', ['Défense personnalisée', 'Custom defence', 'Verteidigung nach Wahl', 'Defensa personalizada'],
-    ['Défense perso.', 'Defence custom', 'Verteidigung (Wahl)', 'Defensa pers.'],
+    ['Défense perso.', 'Defence custom', 'Militär (Wahl)', 'Defensa pers.'],
     'prefs:defense', ['C', 'T', 'N']
   ],
   ['exercice_vol', 'exercice', 'dispo', ['Vol en exercice', 'Exercise flight', 'Übungsflug', 'Vuelo en ejercicio'],
-    ['Vol exercice', 'Exercise flight', 'Übungsflug', 'Vuelo ejercicio'],
+    ['Vol exercice', 'Ex. flight', 'Übungsflug', 'Vuelo ejerc.'],
     ['EXERCICE'],
     ['S']
   ],
   ['exercice_ctrl', 'exercice', 'atc', ['Contrôle en exercice', 'Exercise control', 'Lotsendienst in der Übung',
       'Control en ejercicio'
     ],
-    ['Contrôle exercice', 'Exercise control', 'Übungslotse', 'Control ejercicio'],
+    ['Ctrl exercice', 'Ex. control', 'Übungslotse', 'Control ejerc.'],
     ['CONTROLE'],
     ['AM']
   ],
@@ -179,7 +183,7 @@ export const DEFAULT_CATEGORIES = Object.freeze([
       'Flug außerhalb der Gesellschaft (IVAO / VATSIM)',
       'Vuelo fuera de la compañía (IVAO / VATSIM)'
     ],
-    ['Vol hors cie', 'Outside flight', 'Flug extern', 'Vuelo externo'], 'none', ['G']
+    ['Vol hors cie', 'Ext. flight', 'Flug extern', 'Vuelo externo'], 'none', ['G']
   ],
   ['dcs', 'occupe', 'occupe', ['DCS', 'DCS', 'DCS', 'DCS'],
     ['DCS', 'DCS', 'DCS', 'DCS'], 'none', ['DC']
@@ -193,10 +197,10 @@ export const DEFAULT_CATEGORIES = Object.freeze([
       'Lotsendienst außerhalb der Gesellschaft (IVAO / VATSIM)',
       'Control fuera de la compañía (IVAO / VATSIM)'
     ],
-    ['Contrôle hors cie', 'Outside control', 'Lotse extern', 'Control externo'], 'none', ['AT']
+    ['Ctrl hors cie', 'Ext. control', 'Lotse extern', 'Control ext.'], 'none', ['AT']
   ],
   ['indispo', 'indispo', 'indispo', ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'],
-    ['Indisponible', 'Unavailable', 'Nicht verfügbar', 'No disponible'], 'none', ['IN']
+    ['Indisponible', 'Unavailable', 'Verhindert', 'No disponible'], 'none', ['IN']
   ],
   ['conges', 'indispo', 'indispo', ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'],
     ['Congés', 'Holidays', 'Urlaub', 'Vacaciones'], 'none', ['V']
@@ -205,7 +209,7 @@ export const DEFAULT_CATEGORIES = Object.freeze([
     ['Récupération', 'Time off', 'Ausgleich', 'Descanso'], 'none', ['Q']
   ],
   ['irl', 'indispo', 'indispo', ['Activité réelle', 'Real-life activity', 'Termin im echten Leben', 'Actividad real'],
-    ['Activité réelle', 'Real life', 'Privat', 'Vida real'], 'none', ['IR']
+    ['Activ. réelle', 'Real life', 'Privat', 'Vida real'], 'none', ['IR']
   ]
 ].map(([id, group, type, label, short, open, odv]) => Object.freeze({
   id,
