@@ -3,6 +3,9 @@
 // toucher ouvre la MÊME fiche qu'un terrain (le bloc « ad » de la feuille) : pour titre, le nom que la base écrit ; pour genre, « Hélistation » ; sa position. Pas
 // d'étiquette inventée sur la Carte, pas d'écran jumeau (l'ergonome, par le relais, 22 déc. 2026 : « le clic n'est JAMAIS inerte »). Sans code, rien d'autre ne se
 // lit : ni points de report, ni procédures, ni cartes (une VACH se range sous un code, AD-3.LFnnn).
+// Sous la ligne, le bloc commun d'AeroDB « code d'une hélistation » (aerodb.heliportBlock, frame/aerodb/heli_block.js ; AeroDB, 22 déc. 2026) : la liste des
+// hélistations du SIA peut donner le code ; dès qu'il est connu (lié par le nom, ou après « Prendre le fichier téléchargé »), la fiche devient celle du terrain
+// de ce code (pinAd), avec la ligne de sa VACH. Le bloc n'écrit que dans sa boîte ; la fiche le défait (dispose) quand elle change ou se ferme.
 
 import {
   S,
@@ -22,11 +25,12 @@ import {
   hideTips
 } from './tips.js';
 import {
+  pinAd,
   releaseAd,
   TAP_R
 } from './vfr.js';
 
-/** L'hélistation sans code dessinée sous (x, y), à TAP_R près (la cible d'un terrain) : { name, lat, lon } de la plus proche ; null sinon. Une hélistation (type HP)
+/** L'hélistation sans code dessinée sous (x, y), à TAP_R près (la cible d'un terrain) : { id, icao, name, lat, lon } de la plus proche ; null sinon. Une hélistation (type HP)
  *  seulement, avec un nom et une position : un terrain sans code d'un autre genre n'est pas une fiche. */
 export function bareAt(x, y) {
   let best = null,
@@ -39,6 +43,8 @@ export function bareAt(x, y) {
     if (!name) continue;
     bd = d;
     best = {
+      id: String(a.id || ''),
+      icao: String(a.icao || ''),
       name,
       lat: +a.lat,
       lon: +a.lon
@@ -50,12 +56,56 @@ export function bareAt(x, y) {
 export function pinBare(b) {
   hideTips();
   releaseAd();
+  bareRelease();
   const title = adLabel({
       icao: '',
       name: b.name
     }) || b.name,
     pos = `${MapsRender.geoLabel(b.lat, true)} ${MapsRender.geoLabel(b.lon)}`;
-  openData('ad', `bare:${b.lat},${b.lon}`, title, () => `<div class="mp-ad-bare" data-ad-bare><b>${esc(tt(TX.adHeliKind))}</b> · ${esc(pos)}</div>`, title);
+  const key = `bare:${b.lat},${b.lon}`;
+  openData('ad', key, title, () => `<div class="mp-ad-bare" data-ad-bare><b>${esc(tt(TX.adHeliKind))}</b> · ${esc(pos)}</div><div data-heli-box></div>`,
+    title);
+  heliBlock(b, key);
+}
+/** Le bloc « code d'une hélistation » d'AeroDB monté dans la boîte de la fiche ouverte (clé key) ; jamais deux fois sur la même boîte. Un code connu : la fiche
+ *  devient celle du terrain de ce code. Une fiche fermée ou remplacée pendant l'attente : le bloc est défait à son arrivée et ne fait rien. */
+function heliBlock(b, key) {
+  const box = S.dbodyEl?.querySelector('[data-heli-box]'),
+    A = S.ctx?.aerodb,
+    me = S;
+  if (!box || typeof A?.heliportBlock !== 'function') return;
+  const mine = () => S === me && S.dpanel === 'ad' && S.dkey === key;
+  Promise.resolve(A.heliportBlock(box, {
+    heliport: {
+      id: b.id,
+      icao: b.icao,
+      name: b.name
+    },
+    tt,
+    esc,
+    onCode: r => {
+      if (!mine() || !r?.code) return;
+      bareRelease();
+      pinAd({
+        icao: String(r.code),
+        name: b.name,
+        lat: b.lat,
+        lon: b.lon,
+        type: 'HP'
+      }, null, true);
+    }
+  })).then(h => {
+    if (!h) return;
+    if (!mine()) return h.dispose?.(); // la fiche a changé pendant l'attente
+    bareRelease();
+    S.bareBlk = h;
+  }, () => {});
+}
+/** Défait le bloc de la fiche d'une hélistation sans code (fiche fermée, remplacée, ou devenue celle d'un code). */
+export function bareRelease() {
+  if (!S?.bareBlk) return;
+  S.bareBlk.dispose?.();
+  S.bareBlk = null;
 }
 /** Le toucher en (x, y) : une hélistation sans code, sa fiche (vrai) ; sinon faux. */
 export function bareTap(x, y) {

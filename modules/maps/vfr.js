@@ -495,6 +495,8 @@ export function refreshAdCard() {
 }
 /** Terrain relâché (la surbrillance s'arrête) ; le bloc de données n'est pas touché. */
 export function releaseAd() {
+  // la fiche d'une hélistation sans code (ad_bare.js) : son bloc d'AeroDB est défait (il n'écrit plus, ne répond plus)
+  if (S.bareBlk) S.bareBlk.dispose?.(), S.bareBlk = null;
   if (!S.vfrPin) return;
   consultClear(); // désépingler ou fermer la fiche retire la procédure consultée (l'ergonome, 15/12)
   S.vfrPin = null;

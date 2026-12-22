@@ -334,7 +334,10 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   position, is taken by `ad_bare.js` `bareTap` (in `tips.js` `tapAt`, after the aerodromes; the same TAP_R). It opens THE sheet of an aerodrome (the `ad` block,
   `openData`): for title the name the base writes (`adLabel`), for body its kind « Hélistation » (`TX.adHeliKind`) and its position (`MapsRender.geoLabel`).
   Nothing else is read without a code (no reporting point, procedure or chart); no label is invented beside its symbol, no aerodrome is pinned (`S.vfrPin`
-  stays empty). Case K2378.
+  stays empty). Under its line, AeroDB's block « code d'une hélistation » (`aerodb.heliportBlock`, frame/aerodb/heli_block.js; AeroDB, 22 Dec 2026) in a box
+  `[data-heli-box]`: no list of the SIA, its sentence and its gesture (on a workstation with its launcher), or where the list is taken. Once the code is known
+  (linked by name, or after « Prendre le fichier téléchargé »), `onCode` makes the sheet the one of the aerodrome of that code (`pinAd`, its VACH line).
+  The block is disposed when the sheet changes or closes (`bareRelease`, `releaseAd`); an answer for a sheet replaced meanwhile does nothing. Case K2378.
 - **The kept aerodromes** (`draw.js` `keptAds`, render.js `drawFrame` option `kept`): the ends of the route, the alternate, the aerodrome whose sheet is
   open (`S.vfrPin`, a search's « Fiche du terrain » included) and the consulted one (`S.consult`) are drawn whatever their kind and the layers, before the
   others and outside the cap of their number (`end: true`, `lib/aero_symbols.js` `drawPoints`: a V3 divergence); their record is the one read for the view,

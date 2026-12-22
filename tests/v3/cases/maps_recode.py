@@ -22872,26 +22872,48 @@ _K2378_HELI = [{'icao': '', 'id': 'HOPITAL INVENTE DE TESTVILLE', 'type': 'HP', 
            "d'espaces aériens »); the ergonomist, by the relay: « Le clic n'est JAMAIS inerte […] Pas d'écran jumeau, pas d'étiquette inventée sur la Carte. »")
 def k2378(c):
     ui = {'preset': 'vfr', 'layers': {}}
-    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
-           aero_extra={'aerodromes': _K2378_HELI, 'cells': _COV_CELLS}, wait=False)
-    c.ready('maps', sheet=True)
-    c.js(_K184X_IMPORT)
-    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'HOPITAL INVENTE DE TESTVILLE')", timeout=15000, what='the heliport is drawn (its H)')
-    c.wait(300)
-    h = c.js(_K184X_HIT, 'HOPITAL INVENTE DE TESTVILLE')
+    kind = {'fr': 'Hélistation', 'en': 'Heliport', 'de': 'Hubschrauberlandeplatz', 'es': 'Helipuerto'}[c.lang]
+    none = {'fr': 'Pas de code pour cette hélistation : sa carte ne peut pas être cherchée. La liste des hélistations du SIA peut donner son code.',
+            'en': 'No code for this heliport: its chart cannot be looked up. The SIA list of heliports can give its code.',
+            'de': 'Kein Code für diesen Hubschrauberlandeplatz: seine Karte kann nicht gesucht werden. Die SIA-Liste der Hubschrauberlandeplätze kann den Code liefern.',
+            'es': 'Sin código para este helipuerto: su carta no se puede buscar. La lista de helipuertos del SIA puede dar su código.'}[c.lang]
+    elsewhere = {'fr': 'La liste se prend sur un poste avec le lanceur.', 'en': 'The list is taken on a computer with the launcher.',
+                 'de': 'Die Liste wird auf einem Rechner mit Starter übernommen.', 'es': 'La lista se toma en un equipo con el lanzador.'}[c.lang]
+
+    def click(extra):
+        c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']] + extra, flight=False, airfields=True,
+               aero_extra={'aerodromes': _K2378_HELI, 'cells': _COV_CELLS}, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_K184X_IMPORT)
+        c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'HOPITAL INVENTE DE TESTVILLE')", timeout=15000, what='the heliport is drawn (its H)')
+        c.wait(300)
+        h = c.js(_K184X_HIT, 'HOPITAL INVENTE DE TESTVILLE')
+        box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+        c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
+
+    click([])
     c.eq(c.js("(k) => { const h = window.__mp.S.adHits.find(h => h.a.id === k); return [MapsRender.adCode(h.a), h.a.label || null] }", 'HOPITAL INVENTE DE TESTVILLE'),
          ['', None], 'no code and no label invented beside its symbol', what='no label')
-    box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
-    c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
     c.until("() => window.__mp.S.dpanel === 'ad' && !!window.__mp.S.dbodyEl?.querySelector('[data-ad-bare]')", timeout=5000,
             what='the click opens its sheet (red before: the airspaces at the point)')
-    r = c.js(r"""() => { const S = window.__mp.S, T = e => e ? e.textContent.replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim() : null;
-      return { head: T(S.dheadEl), body: T(S.dbodyEl), tip: !!S.tipEl && !S.tipEl.hidden && !!T(S.tipEl), pin: S.vfrPin || null } }""")
+    # AeroDB's block « code d'une hélistation » under the line (AeroDB, 22 Dec 2026): no list of the SIA on this bench, no launcher — its sentence, then where the list is taken
+    c.until("() => !!window.__mp.S.dbodyEl?.querySelector('[data-heli-box] [data-heli-block]')", timeout=5000, what='AeroDB\'s block in the sheet (red before: absent)')
+    r = c.js(r"""() => { const S = window.__mp.S, T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
+      return { head: T(S.dheadEl), line: T(S.dbodyEl.querySelector('[data-ad-bare]')), state: S.dbodyEl.querySelector('[data-heli-block]').dataset.state,
+               says: [...S.dbodyEl.querySelectorAll('[data-heli-block] [data-heli]')].map(T), tip: !!S.tipEl && !S.tipEl.hidden && !!T(S.tipEl),
+               pin: S.vfrPin || null } }""")
     c.ok('Hopital Invente De Testville' in (r['head'] or ''), r['head'], 'for title, the name the base writes (the name rule of the sheets)', what='title')
-    kind = {'fr': 'Hélistation', 'en': 'Heliport', 'de': 'Hubschrauberlandeplatz', 'es': 'Helipuerto'}[c.lang]
-    c.eq(r['body'], f'{kind} · 47°03′N 001°18′W', 'its kind and its position, nothing else (no code: no chart, no procedure, no reporting point)', what='body')
+    c.eq(r['line'], f'{kind} · 47°03′N 001°18′W', 'its kind and its position (no code: no chart, no procedure, no reporting point)', what='line')
+    c.eq([r['state'], r['says']], ['no-launcher', [none, elsewhere]], 'the block says there is no code, and where the list is taken', what='block')
     c.eq((r['tip'], r['pin']), (False, None), 'no airspace tip, no aerodrome pinned under a code', what='no tip')
     c.shot(f'K2378_heliport_no_code_{c.width}.png')
+    # the list of the SIA holds the same name, once (invented LF901): the code is linked by name — the sheet becomes the one of the aerodrome LF901, the block is gone
+    heli = {'schema': 'helistations-sia', 'version': 2, 'country': 'fr', 'edition': '2026-12-01',
+            'helistations': [{'id': 'LF901', 'name': 'HOPITAL INVENTE DE TESTVILLE', 'hospital': True}]}
+    click([['helistations/fr.json', heli, 'reference']])
+    c.until("() => window.__mp.S.vfrPin === 'LF901'", timeout=8000, what='the code linked: the sheet of LF901 (red before: the sheet without code stayed)')
+    c.eq(c.js("() => [window.__mp.S.dpanel, !!window.__mp.S.dbodyEl.querySelector('[data-ad-bare]'), !!window.__mp.S.dbodyEl.querySelector('[data-heli-block]'), "
+              "!!window.__mp.S.bareBlk]"), ['ad', False, False, False], 'the sheet of the aerodrome of the code, no more block (disposed)', what='linked')
     c.check_errors()
 
 
