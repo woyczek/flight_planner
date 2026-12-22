@@ -4027,6 +4027,9 @@ def k521(c):
 
     AF.get = page
     sys.modules['sia_enr17'], sys.modules['sia_enr51'] = P17, P51
+    import aero_eaip_html
+    taken = aero_eaip_html.take
+    aero_eaip_html.take = lambda data, today=None: ([], [])      # the READING of the five pages is not this case (K2409): the pages here are empty stand-ins
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             data = Path(td)
@@ -4060,6 +4063,7 @@ def k521(c):
             entry, files, errors, mods, cancelled = BS._fetch_source(Job(), str(data), 'fr', 'enr51')
             c.eq((entry['state'], levels.exists(), (data / 'sia' / 'zones' / 'fr' / f'enr51_fr_{cur}.json').is_file()), ('failed', False, True), 'an unreadable ENR 1.7 page: the source is said failed, no table written, the ENR 5.1 file kept', what='unreadable page')
     finally:
+        aero_eaip_html.take = taken
         AF.get = kept[0]
         for name, mod in (('sia_enr17', kept[1]), ('sia_enr51', kept[2])):
             if mod is None:

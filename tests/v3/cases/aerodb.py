@@ -21336,12 +21336,16 @@ def k494(c):
     # the provider « enr51 » reads both pages of the same eAIP (one source, one host)
     page51 = ('<html><table>' + row('Identification', 'v', 'h', 'n', 'a') + row('LF R 77', 'TEST BAY') + row('ring', 'v', 'H24', 'Site', 'NIL') + '</table></html>').encode('utf-8')
     seen = []
+    import aero_eaip_html
+    taken = aero_eaip_html.take
+    aero_eaip_html.take = lambda data, today=None: ([], [])      # the READING of the five pages is not this case (K2409): the pages here are stand-ins
     AF.get = lambda url, **kw: ((seen.append(url[-20:]) if 'ENR-5.1' in url or 'ENR-1.7' in url else None), page51 if 'ENR-5.1' in url else good)[1]      # the five pages of the routes (sia_pages, 22 Dec 2026) are not this case: not counted
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td4:
             res = AF.fetch(td4, 'enr51')
             names = sorted(f['name'] for f in res['files'] if not f['name'].startswith('FR-'))
     finally:
+        aero_eaip_html.take = taken
         AF.get = real_get
     c.eq((res['ok'], len(seen), sorted('levels_fr.json' if n == 'levels_fr.json' else n[:8] for n in names)), (True, 2, ['enr51_fr', 'levels_fr.json']), 'the provider « enr51 » reads the two pages of the eAIP (5.1, then 1.7) and reports both files', what='provider')
     AF.get = lambda url, **kw: b'<html>nothing</html>'

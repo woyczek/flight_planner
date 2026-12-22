@@ -7188,3 +7188,43 @@ def k2400(c):
             for ch in 'abc':
                 hold.setdefault(ch, threading.Event()).set()
             time.sleep(0.5)
+
+
+@case('K2409', "`enr51_pages` calls the READING of the five pages (`aero_eaip_html.take`, AeroDB) only when the five pages are there: the five files rendered without an error: ONCE with the folder `data` and the day, its files and its errors added to the answer; the take of the pages failed or gave fewer than five files: never (the reading does not run on pages that are not all there); the reading never raises into the take (its own errors are sentences); `aero_fetch.py` itself opens nothing for it (the module is imported only on that path)",
+      'K', static=True, tags=('launcher',),
+      rule="BUGS and AeroDB, 22 Dec 2026 (written accords): « l'appel ne se fait QUE si sia_pages a rendu ses cinq fichiers, sans erreur ; take ne reçoit que data et today » ; the user: « licence vide, lues pour tous » (no box)")
+def k2409(c):
+    import importlib
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    AF = importlib.import_module('aero_fetch')
+    five = [{'name': f'p{i}.html', 'folder': 'local/sia-pages/2032-01-22', 'bytes': 10, 'unchanged': False} for i in range(5)]
+    calls = []
+    fake = types.ModuleType('aero_eaip_html')
+    fake.take = lambda data, today=None: calls.append((data, today)) or ([{'name': 'read.geojson', 'bytes': 7, 'unchanged': False}], ['one sentence'])
+    saved = {k: getattr(AF, k) for k in ('enr51', 'enr17', 'sia_pages')}
+    kept = sys.modules.get('aero_eaip_html')
+    sys.modules['aero_eaip_html'] = fake
+    AF.enr51 = lambda data, today=None: ([{'name': 'enr51.json'}], [])
+    AF.enr17 = lambda data, today=None: ([{'name': 'enr17.json'}], [])
+    try:
+        out = {}
+        AF.sia_pages = lambda data, today=None: (five, [])
+        files, errors = AF.enr51_pages('D', 'T')
+        out['on'] = ([f['name'] for f in files], errors, list(calls))
+        calls.clear()
+        AF.sia_pages = lambda data, today=None: (five[:3], [])
+        out['three'] = (len(AF.enr51_pages('D', 'T')[0]), len(calls))
+        AF.sia_pages = lambda data, today=None: ([], ['one refusal'])
+        out['refused'] = (AF.enr51_pages('D', 'T')[1], len(calls))
+        AF.sia_pages = lambda data, today=None: (five, ['one sentence of the take'])
+        out['error'] = (len(AF.enr51_pages('D', 'T')[0]), len(calls))
+    finally:
+        for k, v in saved.items():
+            setattr(AF, k, v)
+        if kept is None:
+            sys.modules.pop('aero_eaip_html', None)
+        else:
+            sys.modules['aero_eaip_html'] = kept
+    c.eq(out['on'], (['enr51.json', 'enr17.json'] + [f['name'] for f in five] + ['read.geojson'], ['one sentence'], [('D', 'T')]), 'the five files rendered: the reading is called ONCE with the folder and the day, and its files and sentence join the answer', what='on')
+    c.eq((out['three'], out['refused'], out['error']), ((5, 0), (['one refusal'], 0), (7, 0)), 'fewer than five files, a refusal of the take, an error of the take: the reading is never called', what='not called')

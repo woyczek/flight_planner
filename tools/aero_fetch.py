@@ -641,6 +641,10 @@ def enr51_pages(data, today=None):
     files, errors = enr51(data, today)
     more, more_errors = enr17(data, today)
     pages, pages_errors = sia_pages(data, today)      # 22 déc. 2026 : les cinq pages des routes HTML (tout ou rien), du même hôte, après les deux autres ; leur arrêt ne retient pas les deux premières
+    if not pages_errors and len(pages) == 5:      # la LECTURE des cinq pages (AeroDB, tools/aero_eaip_html.py) seulement si les cinq sont là, sans erreur : elle ne lit que data/local/sia-pages/<cycle>/, jamais le réseau
+        import aero_eaip_html
+        read, read_errors = aero_eaip_html.take(data, today)
+        pages, pages_errors = pages + read, pages_errors + read_errors
     return files + more + pages, errors + more_errors + pages_errors
 
 
