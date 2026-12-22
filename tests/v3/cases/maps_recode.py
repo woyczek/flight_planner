@@ -15119,6 +15119,12 @@ def d374(c):
     c.until("() => !!document.querySelector('.mp-ad-ground')", timeout=8000, what='the aerodrome card offers the ground list')
     c.tap('.mp-ad-ground')
     c.until("() => !!document.querySelector('[data-gnotyet]')", timeout=8000, what='« Sol pas encore lu » (red before: « Lisez les procédures… »)')
+    # a late answer for the pinned aerodrome (the circuit line, its reserved place: 836267bf9d) re-reads its card: « Sol », opened over it, stays (the train of 22 Dec
+    # 2026, one run in three: the card took the sheet back after the tap — red before: 'ad')
+    c.js("async () => { const V = await import('/modules/maps/vfr.js'); V.refreshAdCard() }")
+    c.wait(300)
+    c.eq(c.js("() => [window.__mp.S.dpanel, !!document.querySelector('[data-gnotyet]')]"), ['ground', True], 'a late answer never takes the sheet back from « Sol »',
+         what='late answer')
     c.eq([norm(c.js("() => document.querySelector('[data-gnotyet]').firstChild.textContent")),
           norm(c.js("() => document.querySelector('[data-gread]')?.textContent || ''")),
           c.js("() => !!document.querySelector('.mp-gd-procs')")], ['Sol pas encore lu', 'Lire le sol', False],

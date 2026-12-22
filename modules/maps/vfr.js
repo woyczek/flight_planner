@@ -487,9 +487,11 @@ function pinView(icao) {
   });
 }
 
-/** Contenu du terrain épinglé refait (une réponse arrivée : couverture des procédures, textes de ses raisons). */
+/** Contenu du terrain épinglé refait (une réponse arrivée : couverture des procédures, textes de ses raisons) — s'il est encore celui de la feuille : un
+ *  autre contenu ouvert par-dessus (« Sol », la fiche d'un espace) reste, une réponse tardive ne le reprend jamais (D374 : le tour de piste, 836267bf9d,
+ *  relisait la fiche après le toucher de « Sol » ; une fois sur trois, le panneau du sol était remplacé par la fiche). */
 export function refreshAdCard() {
-  if (S?.vfrPin && S.vfrCard) pinView(S.vfrPin);
+  if (S?.vfrPin && S.vfrCard && S.dkey === `ad:${S.vfrPin}`) pinView(S.vfrPin);
 }
 /** Terrain relâché (la surbrillance s'arrête) ; le bloc de données n'est pas touché. */
 export function releaseAd() {
