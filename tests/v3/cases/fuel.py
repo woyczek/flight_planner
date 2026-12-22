@@ -18151,12 +18151,17 @@ _K245_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+
     nosheetGo: M.querySelectorAll('[data-nosheet-go]').length, acline: n(M.querySelector('[data-acline]')?.textContent) }} }}"""
 
 
+_K245_ROUTE = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': '', 'distanceNm': 100, 'trackDeg': 125,
+               'points': [{'id': 'LFXC', 'lat': 47.0, 'lon': -1.0}, {'id': 'LFXD', 'lat': 46.0, 'lon': 1.0}]}   # invented aerodromes only (the captures are public)
+
+
 def _k245_ac_docs():
     """The documents of an invented flight whose aircraft is the type ZZ01 with no sheet (the bar then says « Pas de devis : pas de fiche pour ZZ01. »)."""
     docs = flight_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft'] = {'type': 'ZZ01', 'sheetId': '', 'registration': ''}
+            d[1]['route'] = json.loads(json.dumps(_K245_ROUTE))
     return docs
 
 
@@ -18169,8 +18174,7 @@ def _k245_open(c, aircraft=None, sheet=None, level=2, route=True):
                 d[1].pop('aircraft', None)
             else:
                 d[1]['aircraft'] = aircraft
-            if not route:
-                d[1]['route'] = {'text': '', 'dep': '', 'arr': '', 'altn': ''}
+            d[1]['route'] = json.loads(json.dumps(_K245_ROUTE)) if route else {'text': '', 'dep': '', 'arr': '', 'altn': ''}
     c.open('fuel', docs=docs + ([['aircraft/sheets/%s.json' % sheet['id'], sheet, 'document']] if sheet else []), aero=True, level=level)
     to_step(c, 0)
     c.settle()
@@ -18342,14 +18346,14 @@ _K258_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+
     line: line && !line.hidden ? n(line.textContent) : '', off, noproc: M.querySelectorAll('[data-noprocad]').length, said: /Aucune procédure de|calculez-en une/.test(n(s1.textContent)) }} }}"""
 
 
-def _k258_open(c, stub=False):
+def _k258_open(c, stub=False, route=None):
     """Opens the Route step of an invented flight LFXC → LFXD on a station with a launcher that answers (the route engine) and NO base."""
     _route_launcher(c, ['route/compute'])
     if stub:   # the answer of AeroDB.baseAbsent() switched by window.__absent (K2249): the state can then leave « absent » without a build
         c.context.add_init_script("""(() => { window.__absent = true; window.AeroDBBaseAbsent = async () => window.__absent ? {
           text: ['Inventé : pas de base.', 'Invented: no base.', 'Erfunden: keine Basis.', 'Inventado: sin base.'], action: null } : null })()""")
     flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-21T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
-              'route': {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, 'level': {'ft': 5000}}
+              'route': route or {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, 'level': {'ft': 5000}}
     c.open('fuel', docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']])
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-nobase] .f-card')", timeout=20000, what='the block of the base at the step Route (red before: it is at the step Vol only)')
@@ -18371,6 +18375,11 @@ def k2458(c):
     c.eq(r['off'], [True, True], '« Auto » and « Calculer A → B » greyed off (aria-disabled)', what='buttons off')
     c.eq([r['noproc'], r['said']], [0, False], 'no « Aucune procédure de … » line, no « calculez-en une » after a touch on the buttons', what='no consequence lines')
     c.check_errors()
+    # the capture of a FIRST START (after the assertions, nothing is asserted): the flight of the tutorial, TYPED in the screen — what a bare launcher knows with the shipped list
+    set_icao(c, 'dep', 'LFRN')
+    set_icao(c, 'arr', 'LFRS')
+    c.wait(1500)
+    c.shot(f'K2458_premier_demarrage_{c.width}.png')
 
 
 @case('K2459', 'Fuel, the step Route: « Auto » and « Calculer A → B » light again by themselves when the state of the base leaves `absent` (no reload); the line under the block goes', 'K',
@@ -21210,4 +21219,41 @@ def k2460(c):
     c.until(f"!!document.querySelector('{FUEL} [data-pastdate]') && !document.querySelector('{FUEL} [data-pastdate]').hidden", timeout=8000, what='the typed yesterday says it')
     c.shot(f'K2460_date_hier_{c.width}.png')
     c.eq(norm(c.text(f'{FUEL} [data-pastdate]') or '').split(',')[0].split(' du ')[-1].strip(), norm(f'{day} {zh}'), 'the date and the hour in Z of the sentence (hand-computed from the typed local hour)', what='hour Z')
+    c.check_errors()
+
+
+@case('K2428', 'Fuel, « Démarrer le vol »: « La carte s\'ouvre sur ce vol » is true at ANY width (390, 900, 1280): after the gesture the Map of the flight is on screen', 'K',
+      tags=('fuel',), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026 (a first-user defect: at 900 px the screen stayed on Carburant after « Démarrer le vol »); the hint under the button says the Map opens on this flight")
+def k2428(c):
+    c.page.set_viewport_size({'width': 900 if c.width > 760 else 390, 'height': c.height})   # the runner gives a screen 1280 wide: this case is asked at 900 (the defect), and at 390
+    c.open('fuel', docs=_k245_ac_docs(), aero=True)   # invented flight LFXC → LFXD, type ZZ01 (the captures are public)
+    c.settle()
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-startrow] [data-do=start]')", what='« Démarrer le vol »')
+    c.tap(f'{FUEL} [data-startrow] [data-do="start"]')
+    cf_doc(c, lambda d: bool((d.get('started') or {}).get('at')), 'the flight is written started', timeout=10000)
+    c.wait(2500)
+    c.shot(f'K2428_apres_demarrer_{c.width}.png')
+    r = c.js("""() => { const m = document.querySelector('[data-module="maps"]'), shown = e => !!e && !!e.getClientRects().length && e.offsetWidth > 100 && e.offsetHeight > 100;
+      return { map: shown(m), hash: location.hash.split('?')[0] } }""")
+    c.ok(r['map'], str(r), 'after « Démarrer le vol » the Map of the flight is on screen, whatever the width')
+    c.check_errors()
+
+
+@case('K2429', 'Fuel, « Démarrer le vol » on a station without a base (a bare launcher, the flight LFXC → LFXD): the Map of the flight is on screen at 900 and 390', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026 (first-user defect: at 900 px the screen stayed on Carburant after « Démarrer le vol »): the first-start station has no base; the hint says the Map opens on this flight")
+def k2429(c):
+    c.page.set_viewport_size({'width': 900 if c.width > 760 else 390, 'height': c.height})   # the runner gives a screen 1280 wide: this case is asked at 900 (the defect), and at 390
+    _k258_open(c, route=json.loads(json.dumps(_K245_ROUTE)))   # two points: the start is refused on a route with less than two
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{FUEL} [data-startrow] [data-do=start]')", what='« Démarrer le vol »')
+    c.shot(f'K2429_avant_demarrer_{c.width}.png')
+    c.tap(f'{FUEL} [data-startrow] [data-do="start"]')
+    c.wait(4000)
+    c.shot(f'K2429_apres_demarrer_{c.width}.png')
+    r = c.js("""() => { const m = document.querySelector('[data-module="maps"]'), shown = e => !!e && !!e.getClientRects().length && e.offsetWidth > 100 && e.offsetHeight > 100;
+      return { map: shown(m), hash: location.hash, started: !!document.querySelector('[data-module="fuel"] [data-do="cancelstart"]') } }""")
+    c.ok(r['map'], str(r), 'after « Démarrer le vol » the Map of the flight is on screen, whatever the width')
     c.check_errors()
