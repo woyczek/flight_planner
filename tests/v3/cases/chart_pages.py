@@ -13433,3 +13433,90 @@ def k2900(c):
         jobs.queue.append({'key': ('base', 'charts-build'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'ok', 'why': '', 'screen': '', 'last': {'step': 'lecture des cartes VAC', 'step_code': 'vac'}})
         jobs.queue.append({'key': ('base', 'charts-build'), 'args': {}, 'author': 'TST', 'tries': 0, 'born': 0.0, 'origin': 'none', 'why': '', 'screen': ''})
         c.eq([e.get('step_code') for e in jobs_view.listing(jobs)['queue']], ['', '', '', '', 'vac', ''], 'a queued entry says its code, read again from the closed list: a forged one is empty', what='queue')
+
+
+@case('K2431', 'The AUTOMATIC chain of the list of the heliports (P4, the ergonomist, 23 Dec 2026): `take_auto(data, ctx, path)` of the verb reads the document that the launcher took at `data/local/upload/helistations-sia.pdf` through the real bounded child (a FABRICATED list) and writes data/helistations/fr.json WITHOUT a commit (the job that calls it commits once, `files`), and its guard is the ergonomist\'s: the first set enters without a guard; a list of fewer than the half of the codes in place is refused (`shorter`); an edition older than the one in place is refused (`older`); the same edition replaces nothing and says nothing (`unchanged`); a name that says no edition lets the count decide alone and keeps the edition in place; a refusal leaves the set in place; a path outside upload/ or not the one name is `no-file`; `LIST_URL` is the address of the catalogue',
+      'K', tags=('chart-pages',), static=True,
+      rule='The ergonomist, 23 Dec 2026 (the guard, « pour la chaîne automatique seulement » : refus sous la moitié, refus plus ancienne, même édition rien n\'est remplacé et rien n\'est dit, édition illisible la garde du nombre décide seule, premier jeu sans garde, un refus laisse le jeu en place) ; BUGS, 23 Dec 2026 (one commit of the gesture: `commit=False`, `files`, distinct states for the journal); no real document: a list of invented heliports (LF9xx)')
+def k2431(c):
+    import json
+    import os
+    RJ = _verbs()
+    import helistations as H
+    import pdf_guard
+    from regen import helistations as V
+    try:
+        import pypdf  # noqa: F401
+    except Exception:  # noqa: BLE001
+        c.skip('the PDF library is not usable here (the real child cannot start)')
+        return
+    if not pdf_guard.status().get('ready', {}).get('text'):
+        c.skip('the isolated PDF library is not usable here (PDF preview unavailable)')
+        return
+    cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
+    block = cat[cat.index("id: 'sia_helistations'"):]
+    url = re.search(r"page: \{\s*url: '([^']+)'", block).group(1)
+    c.eq((H.LIST_URL, H.LIST_NAME, H.edition_of(H.LIST_NAME)), (url, url.rsplit('/', 1)[1], '2025-06-12'), '`LIST_URL` is the address that the catalogue gives to the user (the one place for the launcher; `LIST_NAME` is its last component)', what='address')
+    head = [['Nom en clair de l\'heliport', 'Ancien identifiant', 'Ancien nom VAC H', 'Nouvel identifiant']]
+
+    def pdf(n):
+        return _list_pdf([[['Page 1 / 1'], ['Metropole / Mainland France']] + head + [['VILLE%d CENTRE HOSPITALIER' % i, 'LFH9%02d' % i, 'HV%02d' % i, 'LF9%02d' % i] for i in range(1, n + 1)]])
+    d = Data()
+    saved, commits = RJ.commit_outputs, []
+    try:
+        RJ.commit_outputs = lambda ctx, author, paths, message: commits.append(paths) or {'commit': 'abc1234'}
+        V.regen_jobs.commit_outputs = RJ.commit_outputs
+        ctx = {'data': d.root}
+        up = os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf')
+        out = os.path.join(d.root, 'helistations', 'fr.json')
+
+        def put(n):
+            os.makedirs(os.path.dirname(up), exist_ok=True)
+            open(up, 'wb').write(pdf(n))
+
+        def got():
+            return json.load(open(out, encoding='utf-8')) if os.path.isfile(out) else None
+        put(8)
+        r = V.take_auto(d.root, ctx, up)
+        c.eq((r['ok'], r['state'], r['files'], r['edition'], r['edition_read'], r['kept'], r['old'], len(commits), got()['edition'], len(got()['helistations'])),
+             (True, 'accepted', ['helistations/fr.json'], '2025-06-12', True, 8, None, 0, '2025-06-12', 8),
+             'the first set enters without a guard: the plan and the take in one call, the file written, the path rendered for the commit of the gesture, NO commit here (the edition is the date of the address)', what='first set')
+        c.eq((len(r['file']['sha256']), r['file']['name']), (64, H.LIST_NAME), 'the name, the size and the sha256 are given for the journal', what='journal')
+        before = open(out, 'rb').read()
+        r = V.take_auto(d.root, ctx, up)
+        c.eq((r['ok'], r['state'], r['files'], open(out, 'rb').read() == before), (True, 'unchanged', [], True), 'the same edition: nothing is replaced, nothing is said (state `unchanged`)', what='same')
+        r = V.take_auto(d.root, ctx, up, 'code_helistations_m_tropole_3_mars_2026.pdf')
+        c.eq((r['state'], r['edition'], r['old'], got()['edition'], r['files']), ('accepted', '2026-03-03', {'edition': '2025-06-12', 'kept': 8}, '2026-03-03', ['helistations/fr.json']), 'a NEWER edition replaces the set (the editions of both are given for the journal)', what='newer')
+        r = V.take_auto(d.root, ctx, up, 'code_helistations_m_tropole_1_janvier_2026.pdf')
+        c.eq((r['ok'], r['state'], r['reason'], r['files'], got()['edition']), (False, 'refused', 'older', [], '2026-03-03'), 'an OLDER edition is refused and the set stays in place', what='older')
+        put(3)
+        r = V.take_auto(d.root, ctx, up, 'code_helistations_m_tropole_4_mars_2026.pdf')
+        c.eq((r['state'], r['reason'], r['kept'], r['old']['kept'], len(got()['helistations']), got()['edition']), ('refused', 'shorter', 3, 8, 8, '2026-03-03'), 'a list of FEWER than the half of the codes in place (3 for 8) is refused, the set stays in place, the numbers are given for the journal', what='shorter')
+        put(4)
+        r = V.take_auto(d.root, ctx, up, 'code_helistations_m_tropole_4_mars_2026.pdf')
+        c.eq((r['state'], len(got()['helistations']), got()['edition']), ('accepted', 4, '2026-03-04'), 'exactly the half (4 for 8) is not under it: accepted', what='half')
+        put(9)
+        r = V.take_auto(d.root, ctx, up, 'sans-date.pdf')
+        c.eq((r['state'], r['edition'], r['edition_read'], got()['edition'], len(got()['helistations'])), ('accepted', None, False, '2026-03-04', 9), 'a name that says no edition: the count decides alone, the edition in place is KEPT (never put back by a missing word), `edition_read` false (the screen then says « liste du SIA » without a date)', what='no edition')
+        put(2)
+        r = V.take_auto(d.root, ctx, up, 'sans-date.pdf')
+        c.eq((r['state'], r['reason']), ('refused', 'shorter'), 'without an edition the count still refuses (2 for 9)', what='no edition count')
+        open(up, 'wb').write(_list_pdf([[['rien d\'une liste']]]))
+        r = V.take_auto(d.root, ctx, up)
+        c.eq((r['ok'], r['state'], r['reason'], len(got()['helistations'])), (False, 'failed', 'not-the-list', 9), 'a document that is not the list: failed, said, the set stays in place', what='not the list')
+        put(8)
+        os.remove(out)
+        r = V.take_auto(d.root, ctx, up)
+        c.eq((r['state'], r['old']), ('accepted', None), 'a set that is gone is a first set again', what='gone')
+        other = os.path.join(d.root, 'local', 'other.pdf')
+        open(other, 'wb').write(pdf(8))
+        c.eq((V.take_auto(d.root, ctx, other)['reason'], V.take_auto(d.root, ctx, os.path.join(d.root, 'local', 'upload', 'nothing.pdf'))['reason'], V.take_auto(d.root, ctx, os.path.join(d.root, 'local', 'upload', '..', 'other.pdf'))['reason']),
+             ('no-file', 'no-file', 'no-file'), 'a path outside data/local/upload/, or not the one name of the document, is `no-file`: nothing is read', what='path')
+        big = os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf')
+        open(big, 'wb').write(b'x' * (V.MAX_BYTES + 1))
+        c.eq(V.take_auto(d.root, ctx, big)['reason'], 'too-large', 'a document over the bound (8 Mio) is refused before it is read', what='too large')
+        c.eq(len(commits), 0, 'the chain commits nothing by itself (the commit is the job\'s, once, with the other files of the gesture)', what='no commit')
+    finally:
+        RJ.commit_outputs = saved
+        V.regen_jobs.commit_outputs = saved
+        d.close()

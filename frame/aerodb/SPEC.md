@@ -5109,6 +5109,10 @@ closes a hole. Work/mask/output budgets and the 15 characteristic-position limit
 remain; owning automatic/reviewed versions rise together.
 
 
+### The automatic take of the SIA list of the heliports (P4, 23 Dec 2026)
+
+`tools/regen/helistations.py` `take_auto(data, ctx, path, name=None)`: the plan and the take of `helistations/import` in ONE call, on the document that the launcher took at `data/local/upload/helistations-sia.pdf` (any other path: `no-file`), with no commit (`files: ['helistations/fr.json']` for the job that commits once). Answer `{ ok, state: 'accepted' | 'unchanged' | 'refused' | 'failed', reason?, files, file: { name, size, sha256 }, edition, edition_read, kept, hospital, old: { edition, kept } | null }`. The guard (this chain only): first set without a guard; fewer than half of the codes in place: `refused` / `shorter`; an older edition: `refused` / `older`; the same edition: `unchanged`, nothing replaced and nothing said; an edition the name does not say: the count decides alone and the edition in place is kept; a refusal leaves the set in place. `tools/helistations.py` `LIST_URL` is the address that the catalogue gives (`sia_helistations` `page.url`). Case K2431.
+
 ### Source-qualified published column HTML routes
 
 The existing `annex_package` family accepts the opt-in

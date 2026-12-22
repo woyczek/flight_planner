@@ -91,6 +91,81 @@ def _digest(path):
     return h.hexdigest()
 
 
+def _put(out, body):
+    """`body` put at `out` (a temporary name freed then opened in exclusive mode, then put in place: a left-over or a link at the temporary name is removed, never followed); False when it cannot."""
+    tmp = out + '.tmp'
+    try:
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if os.path.lexists(tmp):
+            os.remove(tmp)      # a left-over, or a link put at this name (data/helistations/ is in the shared repository): removed, never followed
+        with open(tmp, 'xb') as f:      # exclusive: never opens what exists
+            f.write(body)
+        os.replace(tmp, out)
+        return True
+    except OSError:
+        return False
+
+
+def _held(out):
+    """The file in place, read as untrusted bytes (bounded, a link never followed), checked with the strict shape: the document, or None (no file, a file that is not this one, a first set)."""
+    if os.path.islink(out):
+        return None
+    try:
+        with open(out, 'rb') as f:
+            raw = f.read(4 * 1024 * 1024)
+        return H.check(json.loads(raw.decode('utf-8')))
+    except (OSError, ValueError, H.Refused, UnicodeDecodeError, RecursionError):
+        return None
+
+
+def take_auto(data, ctx, path, name=None):
+    """The AUTOMATIC chain (P4, the ergonomist, 23 Dec 2026): the document that the launcher took at `path` (under data/local/upload/, THE name `H.UPLOAD_NAME`) is read in the bounded child and, if the guard lets it, written at data/helistations/fr.json: the plan AND the take in one call (the file is the one that this call digests: no screen between), NO commit (the job that calls it commits once with the other files of its gesture, `files`).
+    The guard, for this chain only (the hand gesture `run` stays as it is): the first set enters without a guard; a list of FEWER than the half of the codes in place is refused (`shorter`); an edition OLDER than the one in place is refused (`older`); the SAME edition replaces nothing and says nothing (`unchanged`); an edition that the name does not say lets the count decide alone; a refusal leaves the set in place.
+    Answer { ok, state: 'accepted' | 'unchanged' | 'refused' | 'failed', reason?, files: [], file: { name, size, sha256 }, edition, edition_read, kept, hospital, old: { edition, kept } | None } : the numbers and the editions are for the journal and the line of the screen, never the pilot's."""
+    empty = {'ok': False, 'state': 'failed', 'files': [], 'file': None, 'edition': None, 'edition_read': False, 'kept': 0, 'hospital': 0, 'old': None}
+    if regen_jobs.merge_pending(ctx):
+        return {**empty, 'reason': 'merge-pending'}
+    real = os.path.realpath(path)
+    if os.path.islink(path) or not regen_jobs.inside(real, os.path.realpath(os.path.join(data, 'local', 'upload'))) or os.path.basename(real) != H.UPLOAD_NAME or not os.path.isfile(real):
+        return {**empty, 'reason': 'no-file'}
+    name = os.path.basename(name) if isinstance(name, str) and name else H.LIST_NAME
+    out = os.path.join(data, DATA_REL, OUT_NAME)
+    if not regen_jobs.inside(os.path.dirname(out), os.path.realpath(data)):
+        return {**empty, 'reason': 'unsafe-path'}
+    old = _held(out)
+    try:
+        size = os.path.getsize(real)
+        if size > MAX_BYTES:
+            return {**empty, 'reason': 'too-large', 'file': {'name': name, 'size': size}}
+        read = H.edition_of(name)
+        texts = H.read_pdf(data, real)
+        doc, stats = H.compile_doc(texts, read or (old['edition'] if old else H.edition_of(H.LIST_NAME)))      # a name that says no edition keeps the one in place (the edition never goes back by a missing word)
+        meta = {'name': name, 'size': size, 'sha256': _digest(real)}
+    except H.Refused as e:
+        return {**empty, 'reason': str(e)}
+    except OSError:
+        return {**empty, 'reason': 'unreadable'}
+    res = {**empty, 'file': meta, 'edition': doc['edition'] if read else None, 'edition_read': bool(read), 'kept': stats['kept'], 'hospital': stats['hospital'],
+           'old': {'edition': old['edition'], 'kept': len(old['helistations'])} if old else None}
+    if old and read and old['edition'] == doc['edition']:
+        return {**res, 'ok': True, 'state': 'unchanged'}
+    if old and read and doc['edition'] < old['edition']:
+        return {**res, 'state': 'refused', 'reason': 'older'}
+    if old and stats['kept'] * 2 < len(old['helistations']):
+        return {**res, 'state': 'refused', 'reason': 'shorter'}
+    body = (json.dumps(H.check(doc), ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+    try:
+        with open(out, 'rb') as f:
+            same = not os.path.islink(out) and f.read(len(body) + 1) == body
+    except OSError:
+        same = False
+    if same:
+        return {**res, 'ok': True, 'state': 'unchanged'}
+    if not _put(out, body):
+        return {**res, 'reason': 'write'}
+    return {**res, 'ok': True, 'state': 'accepted', 'files': [f'{DATA_REL}/{OUT_NAME}']}
+
+
 def run(job, args, ctx):
     data, dry = ctx['data'], args['dry']
     empty = {'dry': dry, 'file': None, 'edition': None, 'listed': 0, 'kept': 0, 'hospital': 0, 'duplicates': 0, 'rejected': 0, 'written': False, 'commit': None}
@@ -147,15 +222,7 @@ def run(job, args, ctx):
         except (OSError, ValueError):
             pass
     if old != body:
-        tmp = out + '.tmp'
-        try:
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            if os.path.lexists(tmp):
-                os.remove(tmp)      # a left-over, or a link put at this name (data/helistations/ is in the shared repository): removed, never followed
-            with open(tmp, 'xb') as f:      # exclusive: never opens what exists
-                f.write(body)
-            os.replace(tmp, out)
-        except OSError:
+        if not _put(out, body):
             return {**res, 'ok': False, 'reason': 'failed', 'message': 'the file could not be written'}
         res['written'] = True
         done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), [f'{DATA_REL}/{OUT_NAME}'], f':hospital: Hélistations de la liste du SIA lues ({stats["kept"]}, dont {stats["hospital"]} d\'hôpital)')
