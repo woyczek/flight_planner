@@ -6449,7 +6449,8 @@
     window.addEventListener('online', async () => {
       FD.status().then(paintSync);
       // le réseau revient : une base lue sans réponse (hors ligne, au lancement) ou vide est relue à la prochaine question
-      aerodb?.state().then(b => ['offline', 'unpublished'].includes(b.state) && aerodb.refresh()).catch(() => {});
+      // `absent` aussi : un poste neuf (lanceur ici, rien de publié) qui retrouve le réseau doit construire (K2326)
+      aerodb?.state().then(b => ['offline', 'unpublished', 'absent'].includes(b.state) && aerodb.refresh()).catch(() => {});
       // démarrée sans réseau : le lanceur est recherché de nouveau, le transport suit
       if (!launcherHere && (launcherHere = await FD.launcher.detect())) loadDevice();
     });

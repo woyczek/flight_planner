@@ -22835,6 +22835,55 @@ def k2324(c):
     c.check_errors()
 
 
+@case('K2325', 'A bare launcher (it answers, nothing is published): the status block of Settings never reads « Base aéronautique non publiée dans le dépôt des données » and never says the access is not set — AeroDB says `absent`, the frame stays silent (the Map, Fuel and Data say it themselves, once)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'aerodb'),
+      rule="22 Dec 2026 (first user's defect, the ergonomist; AeroDB e55b7715a0: a launcher that answers is an access, a launcher with nothing published is `absent`, the same word as baseAbsent): frame/app.js lists "
+           "the states it says in the status block (loading, noaccess, unpublished) and says none for `absent`; the sentence of « unpublished » is about a repository, never about a station that has just installed")
+def k2325(c):
+    import urllib.parse
+
+    def launcher(route):   # a launcher of this computer serving the data (access set), nothing built yet
+        if urllib.parse.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('maps', flight=True, wait=False)
+    c.ready('maps', sheet=True)
+    # the base was asked (the Map reads it) and answered: nothing published, a launcher here
+    state = c.js("""async () => { for (let i = 0; i < 60; i++) { const s = await window.SogFrame.aerodb.state(); if (s.asked && s.state !== 'loading') return s.state; await new Promise(r => setTimeout(r, 250)) } return 'never' }""")
+    c.eq(state, 'absent', 'a launcher that answers and nothing published: AeroDB says « absent »', what='state')
+    c.js("() => { location.hash = '#settings'; return true }")   # the same document: the base stays asked
+    c.until("!!document.querySelector('[data-card=\"status\"]')", timeout=15000, what='the status block of Settings')
+    c.wait(800)
+    text = norm(c.js("() => document.querySelector('[data-card=\"status\"]')?.textContent || ''"))
+    c.ok('non publiée' not in text and 'Accès aux données' not in text and 'accès' not in text.lower(), text, 'the status block says neither « non publiée dans le dépôt » nor an access not set: the station has just installed')
+    c.check_errors()
+
+
+@case('K2326', 'A station that has just installed (a launcher answers, nothing published: `absent`) that gets the network back reads its base again — the same way as `offline` and `unpublished`', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'aerodb'),
+      rule="22 Dec 2026 (the ergonomist, AeroDB e55b7715a0): the `online` event of frame/app.js asks `aerodb.refresh()` when the state is offline or unpublished; a new station (`absent`) that finds the network again must build, "
+           "so it reads again too (red before: `refresh` not called)")
+def k2326(c):
+    import urllib.parse
+
+    def launcher(route):
+        if urllib.parse.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('maps', flight=True, wait=False)
+    c.ready('maps', sheet=True)
+    state = c.js("""async () => { for (let i = 0; i < 60; i++) { const s = await window.SogFrame.aerodb.state(); if (s.asked && s.state !== 'loading') return s.state; await new Promise(r => setTimeout(r, 250)) } return 'never' }""")
+    c.eq(state, 'absent', 'a launcher that answers and nothing published: « absent »', what='state')
+    n = c.js("""async () => { const db = window.SogFrame.aerodb, was = db.refresh; let n = 0; db.refresh = (...a) => { n++; return was.apply(db, a) };
+      window.dispatchEvent(new Event('online')); await new Promise(r => setTimeout(r, 800)); db.refresh = was; return n }""")
+    c.eq(n, 1, 'the network is back: the base is read again, once', what='refresh calls')
+    c.check_errors()
+
+
 @case('K2308', 'First-start tutorial: card 3 (Home airfield) is there only when AeroDB reads the list of airfields; #settings?card=identity&field=home puts the focus on the Home airfield field', 'K',
       designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
       rule="21 Dec 2026 (the ergonomist: the card is posed with the delivered list; the address of the field is stable, AeroDB's block calls it for « Indiquer mon terrain habituel »): without `AeroDB.reference` the tutorial is two cards and the last one ends on « Préparer un vol »; the address shows the Identity card alone and focuses the field.")

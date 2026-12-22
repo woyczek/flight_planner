@@ -29,7 +29,7 @@
 //     texte normalisé (textFromTokens), « PT1 UN460 PT2 DCT PT3 » avec dct (défaut vrai), sans DCT sinon.
 //   route(aerodb, a, b, opts) → { points, text, nm, dct, routes } | null ; expand(aerodb, chain, opts) → { points, legs,
 //     nm, routes } : voir plus bas. Elles lèvent RoutingError (code 'base', state) si aerodb n'a rien à lire (état noaccess,
-//     offline ou unpublished : la base manque, ce n'est pas « aucune voie »).
+//     offline, unpublished ou absent : la base manque, ce n'est pas « aucune voie »).
 
 import {
   textFromTokens,
@@ -47,7 +47,7 @@ export const DEFAULTS = {
   ifrMinFt: 6500
 };
 
-/** La base aéronautique manque : code 'base', state : l'état d'aerodb (noaccess, offline, unpublished, idle…). */
+/** La base aéronautique manque : code 'base', state : l'état d'aerodb (noaccess, offline, unpublished, absent, idle…). */
 export class RoutingError extends Error {
   constructor(state) {
     super(`aeronautical base unavailable (${state})`);
@@ -474,7 +474,8 @@ export async function expand(aerodb, chain, opts = {}) {
       bbox: corridor(sel, S)
     });
     // rien de lu : la base manque-t-elle (pas d'accès, hors ligne, rien de publié) ou n'a-t-elle simplement pas de voie ?
-    const st = aerodb.state?.().state;
+    // state() rend une promesse : sans `await`, `.state` valait undefined et la vérification ne se déclenchait jamais (22 déc. 2026, F9)
+    const st = (await aerodb.state?.())?.state;
     if (!segments.length && st && st !== 'ready' && st !== 'loading') throw new RoutingError(st);
   } else if (wanted.length && !aerodb?.airways) throw new RoutingError('noaccess');
   const out = [],

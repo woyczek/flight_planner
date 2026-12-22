@@ -87,7 +87,8 @@
   const fakeDb = (segs, state = 'ready') => {
     const db = {
       calls: [],
-      state: () => ({
+      // comme le vrai aerodb.state() : une PROMESSE (un faux synchrone cachait que routing.js lisait `.state` d'une promesse, 22 déc. 2026)
+      state: async () => ({
         state
       }),
       airways: async ({
