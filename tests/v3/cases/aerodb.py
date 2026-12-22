@@ -36287,7 +36287,7 @@ def k2395(c):
     c.eq(page.groups() if page else None, (addr, 'https://www.sia.aviation-civile.gouv.fr/'), 'the page is the whole address of the document that the user gave, its home the SIA', what='page')
     c.eq(re.search(r"^    url: '([^']*)',", seg, re.M).group(1) if re.search(r"^    url: '([^']*)',", seg, re.M) else None, addr, 'the address of the source', what='url')
     c.ok(f"link: '{addr}'" in seg, '', 'the direct link of the page is there for every automatic address (the user, 22 Dec 2026): the pilot can check that the page still exists, and report it when it does not')
-    c.ok("'Les codes des hélistations des hôpitaux : fiche et carte.'" in seg, '', 'what the file gives, in the words of the ergonomist (the benefit, never the format)')
+    c.ok("'Les codes des hélistations : fiche et carte.'" in seg, '', 'what the file gives, in the words of the ergonomist (the benefit, never the format; every heliport of the list, 22 Dec 2026)')
     c.ok("name: 'code_helistations_m_tropole_12_juin_2025.pdf'" in seg and "how: 'pick'" in seg and "glob: 'code_helistations_*.pdf'" in seg, seg[:300], 'the file by its name, taken from the downloads (« pick »), by a pattern that follows the editions')
     c.ok("rhythm: 'editions'" in seg and "group: 'base'" in seg and "zones: ['fr']" in seg and 'localOnly: false' in seg, '', 'the editions rhythm, the base group, France, published like the other lists')
     gives = re.search(r"^    gives: \[((?:.|\n)*?)\],\n    pub:", seg, re.M)
@@ -36358,3 +36358,148 @@ def k2396(c):
                      'coded': ['coded', 'LF903', None, None], 'absent': ['not-in-list', None, 'none', None]}, 'through aerodb on a base that holds the invented heliports: the same answers, the edition of the list when linked', what='live')
     c.eq(r['hosp'], [True, 4, ['LF901', 'LF902', 'LF903', 'LF907']], 'the medical-mission layer keeps the hospital rows only (4 of the 7 kept rows)', what='hospital only')
     c.eq(r['v1live'], ['linked', 'LF901', None, '2025-06-12'], 'a file of the first version links by name too (its rows are the hospital ones)', what='v1 live')
+
+
+@case('K2397', "aerodb.heliportBlock() (the ergonomist, 22 Dec 2026): ONE block that the sheet of a heliport without a code mounts and that writes nothing else than its sentences — no list: « Pas de code pour cette hélistation… », the link of the publisher's page (the catalogue's `sia_helistations`) THEN « Prendre le fichier téléchargé » "
+      "(the job `helistations/import`: the plan, then the take of the file the plan showed); « Prendre » with no file: the line « Pas encore de fichier code_helistations_….pdf dans vos Téléchargements. » and both buttons stay; a file that is not the list: said, buttons stay; the list taken and the code found: nothing drawn, "
+      "`onCode`; the list taken and no code: « Pas de code dans la liste du SIA… », no gesture; no launcher, a paired device, a launcher without the verb: no button, « La liste se prend sur un poste avec le lanceur. »; a heliport that has a code: nothing; four languages; invented data",
+      'K', tags=('aerodb',), phone=False,
+      rule="The ergonomist, 22 Dec 2026 (the words of the block, the order link → take, open to every level on a station with its launcher, never a send to the closed Data screen); the user: nothing to download or upload by hand when the source is not there — the page says the name and takes it")
+def k2397(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const out = {};
+      const list = { schema: 'helistations-sia', version: 2, country: 'fr', edition: '2025-06-12', helistations: [
+        { id: 'LF901', name: 'VILLEA CENTRE HOSPITALIER', hospital: true }, { id: 'LF902', name: 'VILLEB CLINIQUE', hospital: false }] };
+      const hp = (id, name, lat, lon) => ({ id, icao: '', name, lat, lon, type: 'HP' });
+      const base = [hp('VILLEA CENTRE HOSPITALIER', 'VILLEA CENTRE HOSPITALIER', 45.1, 2.1), hp('VILLEF NOUVEAU', 'VILLEF NOUVEAU', 45.8, 2.8), hp('LF903', 'VILLEC', 45.5, 2.5)];
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
+      const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aerodromes' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: base }
+        : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], rows: [] } }
+        : { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: [] }]));
+      files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { aeroindex: 3 } } } };
+      let rev = 1;
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' + rev } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const calls = [];
+      let plan = { ok: false, reason: 'no-file', expected: 'code_helistations_*.pdf' }, takeOk = true, verbs = ['helistations/import'], lan = false;
+      const launcher = { info: () => ({ lan }), request: async () => ({ body: { verbs } }),
+        job: async (kind, spec) => { calls.push([spec.set, spec.verb, spec.args.dry, spec.args.file ? spec.args.file.name : null]);
+          if (spec.args.dry) return { state: 'done', result: plan };
+          if (takeOk) { files['helistations/fr.json'] = list; rev++; }
+          return { state: 'done', result: takeOk ? { ok: true, written: true } : { ok: false, reason: 'failed' } }; } };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z') });
+      const tt = row => Array.isArray(row) ? row[0] : String(row), esc = s => String(s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+      const mount = async (name, onCode) => { const box = document.createElement('div'); document.body.appendChild(box);
+        const b = await db.heliportBlock(box, { heliport: base.find(x => x.name === name), tt, esc, onCode }); return { box, b }; };
+      const view = box => ({ text: [...box.querySelectorAll('[data-heli]')].map(p => p.textContent.trim()), link: box.querySelector('[data-heli-link]')?.getAttribute('href') || null,
+        buttons: [...box.querySelectorAll('button')].map(b => b.textContent.trim() + (b.classList.contains('primary') ? ' (plein)' : ' (contour)')), order: [...box.querySelectorAll('[data-heli-link], button')].map(e => e.tagName),
+        empty: box.innerHTML === '' });
+      let got = null;
+      let m = await mount('VILLEF NOUVEAU', r => got = r);
+      out.noList = { state: m.b.state, ...view(m.box) };
+      m.box.querySelector('[data-heli-pickup]').click();
+      await new Promise(r => setTimeout(r, 150));
+      out.noFile = view(m.box);
+      plan = { ok: false, reason: 'not-the-list', file: { name: 'x.pdf' } };
+      m.box.querySelector('[data-heli-pickup]').click();
+      await new Promise(r => setTimeout(r, 150));
+      out.notList = view(m.box);
+      plan = { ok: true, file: { name: 'code_helistations_m_tropole_12_juin_2025.pdf', size: 10, sha256: 'a'.repeat(64) } };
+      m.box.querySelector('[data-heli-pickup]').click();
+      await new Promise(r => setTimeout(r, 300));
+      out.notThere = { ...view(m.box), got };
+      out.calls = calls.slice();
+      // the same heliport as ONE that the list gives: the take draws nothing and calls onCode
+      files['helistations/fr.json'] = undefined; delete files['helistations/fr.json']; rev++; calls.length = 0; got = null;
+      m = await mount('VILLEA CENTRE HOSPITALIER', r => got = r);
+      out.again = m.b.state;
+      m.box.querySelector('[data-heli-pickup]').click();
+      await new Promise(r => setTimeout(r, 300));
+      out.linked = { ...view(m.box), got, calls: calls.slice() };
+      m = await mount('VILLEC', r => got = r);
+      out.coded = { state: m.b.state, empty: m.box.innerHTML === '' };
+      delete files['helistations/fr.json']; rev++;
+      lan = true;
+      m = await mount('VILLEF NOUVEAU');
+      out.paired = view(m.box);
+      lan = false; verbs = [];
+      m = await mount('VILLEF NOUVEAU');
+      out.noVerb = view(m.box);
+      const W = window.AeroDBHeliBlock.W, rows = [W.none, W.page, W.pickup, W.noFile('x'), W.elsewhere, W.notThere, W.notList, W.failed, W.working];
+      out.words = [rows.every(x => x.length === 4 && x.every(s => typeof s === 'string' && s)), rows.every(x => new Set(x).size === 4)];
+      return out;
+    }""")
+    link = 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf'
+    none = 'Pas de code pour cette hélistation\u202f: sa carte ne peut pas être cherchée. La liste des hélistations du SIA peut donner son code.'
+    c.eq(r['noList'], {'state': 'no-list', 'text': [none], 'link': link, 'buttons': ['Prendre le fichier téléchargé (plein)'], 'order': ['A', 'BUTTON'], 'empty': False},
+         'no list: the ergonomist\'s sentence, the link of the publisher\'s page (the whole address of the catalogue) THEN the full button « Prendre le fichier téléchargé »', what='no list')
+    c.eq((r['noFile']['text'], r['noFile']['link'], r['noFile']['buttons']), ([none, 'Pas encore de fichier code_helistations_….pdf dans vos Téléchargements.'], link, ['Prendre le fichier téléchargé (plein)']),
+         '« Prendre » with no file in Downloads: the line under the sentence, the link and the button stay', what='no file')
+    c.eq((r['notList']['text'], r['notList']['buttons']), ([none, 'Ce fichier n’est pas la liste des hélistations du SIA.'], ['Prendre le fichier téléchargé (plein)']), 'a file that is not the list: said, the button stays', what='not list')
+    c.eq((r['notThere']['text'], r['notThere']['buttons'], r['notThere']['link'], r['notThere']['got']),
+         (['Pas de code dans la liste du SIA\u202f: pas de carte pour cette hélistation.'], [], None, None), 'the list taken and no code for this name: the sentence of the ergonomist, no gesture, no code given', what='not there')
+    c.eq(r['calls'], [['helistations', 'import', True, None], ['helistations', 'import', True, None], ['helistations', 'import', True, None], ['helistations', 'import', False, 'code_helistations_m_tropole_12_juin_2025.pdf']],
+         'the job `helistations/import` of the launcher: the plan (dry) first, the take only with the file that the plan showed', what='calls')
+    c.eq((r['again'], r['linked']['empty'], r['linked']['got'], r['linked']['calls']), ('no-list', True, {'state': 'linked', 'code': 'LF901', 'edition': '2025-06-12'},
+         [['helistations', 'import', True, None], ['helistations', 'import', False, 'code_helistations_m_tropole_12_juin_2025.pdf']]),
+         'the list taken and the code found: the block draws NOTHING and calls onCode with the code (the sheet redraws itself)', what='linked')
+    c.eq(r['coded'], {'state': 'coded', 'empty': True}, 'a heliport that has a code: nothing drawn', what='coded')
+    off = {'text': [none, 'La liste se prend sur un poste avec le lanceur.'], 'link': None, 'buttons': [], 'order': [], 'empty': False}
+    c.eq((r['paired'], r['noVerb']), (off, off), 'a paired device, or a launcher without the verb: the sentence and « La liste se prend sur un poste avec le lanceur. », no button, no link', what='no gesture')
+    c.eq(r['words'], [True, True], 'every sentence exists in four languages, four different ones', what='four languages')
+
+
+@case('K2398', "« Il reste à prendre à la main » of the block of the base (the ergonomist, 22 Dec 2026): the SIA list of heliports is one of the sources, with the benefit « Les codes des hélistations : fiche et carte. », the link of the publisher's page then « Prendre le fichier téléchargé », ONLY on a station with its launcher that has the verb `helistations/import` and while the list is not read; "
+      "the gesture is the one of the sheet (the job `helistations/import`, not the job of the base): nothing in Downloads says « Pas encore de fichier code_helistations_….pdf dans vos Téléchargements. » and both buttons stay; a file that is not the list is said; the list read, a paired device, a launcher without the verb: no line",
+      'K', tags=('aerodb',), phone=False,
+      rule="The ergonomist, 22 Dec 2026: « La même source va dans « Il reste à prendre à la main » du bloc de base, avec ce bénéfice : « Les codes des hélistations : fiche et carte. » »; the catalogue holds the name, the link and the benefit (never written in the block)")
+def k2398(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const out = {};
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/base_absent.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
+      const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], rows: [] } }
+        : { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: [] }]));
+      files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { aeroindex: 3 } } } };
+      let rev = 1, verbs = ['helistations/import'], lan = false;
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' + rev } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const launcher = { info: () => ({ lan }), request: async () => ({ body: { verbs } }), job: async () => ({ state: 'done', result: {} }) };
+      const db = AeroDB.create({ reader, launcher, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z') });
+      const H = window.AeroDBBaseAbsent.heliList;
+      const shape = l => l.map(x => ({ id: x.id, label: x.label, state: x.state, file: x.file, link: x.link, gives: x.gives }));
+      out.here = shape(await H(db, launcher));
+      verbs = []; out.noVerb = (await H(db, launcher)).length; verbs = ['helistations/import'];
+      lan = true; out.paired = (await H(db, launcher)).length; lan = false;
+      out.noLauncher = (await H(db, null)).length;
+      files['helistations/fr.json'] = { schema: 'helistations-sia', version: 2, country: 'fr', edition: '2025-06-12', helistations: [{ id: 'LF901', name: 'VILLEA', hospital: false }] }; rev++;
+      out.read = (await H(db, launcher)).length;
+      delete files['helistations/fr.json']; rev++;
+      // the gesture: the sheet's job (not the base's), « Prendre » with nothing in Downloads: the line, both buttons stay
+      const tt = row => Array.isArray(row) ? row[0] : String(row), esc = s => String(s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+      const x = (await H(db, launcher))[0];
+      let took = 0, res = { ok: false, reason: 'no-file' };
+      const api = { ...db, heliportTake: async () => (took++, res), refresh: () => {} };
+      const box = document.createElement('div'); document.body.appendChild(box);
+      window.AeroDBBaseAbsent.paint(box, { state: 'stale', text: ['Base à mettre à jour.', '', '', ''], extras: [x] }, { tt, esc, api, launcher: { ...launcher, job: async () => { took += 100; return { state: 'done', result: {} }; } } });
+      const view = () => ({ lines: [...box.querySelectorAll('[data-hand], [data-hand-none], [data-hand-gives], [data-hand-file]')].map(p => p.textContent.trim()), link: box.querySelector('[data-hand-link]')?.getAttribute('href') || null, none: box.querySelector('[data-hand-none]')?.textContent.trim() || null,
+        buttons: [...box.querySelectorAll('button')].map(b => b.textContent.trim()), order: [...box.querySelectorAll('[data-hand-link], [data-pickup]')].map(e => e.tagName) });
+      out.before = view();
+      box.querySelector('[data-pickup]').click(); await new Promise(r => setTimeout(r, 100));
+      out.noFile = view(); out.took = took;
+      res = { ok: false, reason: 'not-the-list' };
+      box.querySelector('[data-pickup]').click(); await new Promise(r => setTimeout(r, 100));
+      out.notList = view().none;
+      return out;
+    }""")
+    link = 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf'
+    c.eq(r['here'], [{'id': 'sia_helistations', 'label': ['La liste des hélistations du SIA', 'The SIA list of heliports', 'Die SIA-Liste der Hubschrauberlandeplätze', 'La lista de helipuertos del SIA'], 'state': 'missing', 'file': 'code_helistations_….pdf', 'link': link,
+                    'gives': ['Les codes des hélistations : fiche et carte.', 'The codes of the heliports: sheet and chart.', 'Die Codes der Hubschrauberlandeplätze: Blatt und Karte.', 'Los códigos de los helipuertos: ficha y carta.']}],
+         'on a station with its launcher that has the verb, the list not read: ONE line, from the catalogue (the name, the whole address, the benefit in four languages), the file named by its pattern', what='line')
+    c.eq((r['noVerb'], r['paired'], r['noLauncher'], r['read']), (0, 0, 0, 0), 'no line without the verb, on a paired device, without a launcher, or once the list is read', what='no line')
+    c.eq(r['before']['order'], ['A', 'BUTTON'], 'the link of the publisher\'s page THEN the button', what='order')
+    c.eq((r['noFile']['none'], r['noFile']['buttons'], r['noFile']['link'], r['took']), ('Pas encore de fichier code_helistations_….pdf dans vos Téléchargements.', ['Prendre le fichier téléchargé'], link, 1),
+         '« Prendre » with nothing in Downloads: the line, the link and the button stay; the gesture is the sheet\'s job (`heliportTake`), never a job of the base (the launcher\'s own `job` was not called: 100s count)', what='no file')
+    c.eq(r['notList'], 'Ce fichier n’est pas la liste des hélistations du SIA.', 'a file that is not the list: said, the buttons stay', what='not the list')

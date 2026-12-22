@@ -113,6 +113,16 @@
       `${lab(l, 2)} wird von Hand übernommen: Laden Sie seine Datei ${f} auf der Seite des Herausgebers herunter.`,
       `${lab(l, 3)} se toma a mano: descargue su archivo ${f} en la página del editor.`
     ],
+    // la liste des hélistations : un fichier qui n'est pas la liste, ou qui n'a pas pu être pris (les mêmes mots que le bloc de la fiche, heli_block.js)
+    heli: {
+      'not-the-list': ['Ce fichier n’est pas la liste des hélistations du SIA.', 'This file is not the SIA list of heliports.',
+        'Diese Datei ist nicht die SIA-Liste der Hubschrauberlandeplätze.',
+        'Este archivo no es la lista de helipuertos del SIA.'
+      ],
+      failed: ['Le fichier n’a pas pu être pris.', 'The file could not be taken.', 'Die Datei konnte nicht übernommen werden.',
+        'No se pudo tomar el archivo.'
+      ]
+    },
     // « Prendre » sans fichier n'est pas un échec (l'ergonome, 22 déc. 2026) : la ligne, et les deux boutons restent
     noFile: f => [`Pas encore de fichier ${f} dans vos Téléchargements.`, `No file ${f} in your Downloads yet.`, `Noch keine Datei ${f} in Ihren Downloads.`, `Aún no hay un archivo ${f} en sus Descargas.`],
     file: f => [`Fichier attendu${NB}: ${f}`, `Expected file: ${f}`, `Erwartete Datei: ${f}`, `Archivo esperado: ${f}`],
@@ -229,6 +239,33 @@
       };
     });
   }
+  const HELI = 'sia_helistations';
+  /** La liste du SIA des hélistations, à prendre à la main (l'ergonome, 22 déc. 2026) : [la ligne de « Il reste à prendre à la main »] quand ce poste a son lanceur AVEC le verbe `helistations/import` et que la liste n'est pas
+   *  encore lue ; [] sinon. Ce que le CATALOGUE dit (le nom, le lien de la page, ce que le fichier apporte) : jamais écrit ici ; le geste est celui du bloc de la fiche (heli_block.js). */
+  async function heliList(api, launcher) {
+    try {
+      const info = launcher?.info?.();
+      if (!info || info.lan || typeof launcher.job !== 'function') return [];
+      const verbs = (await Promise.resolve(launcher.request?.('regen/verbs')).catch(() => null))?.body?.verbs;
+      if (!Array.isArray(verbs) || !verbs.includes('helistations/import') || (await Promise.resolve(api.hospitalHeliports?.()).catch(
+          () => null))?.ok === true) return [];
+      const cat = await Promise.resolve(api.sources?.()).catch(() => null),
+        src = cat?.byId?.(HELI),
+        st = cat?.stepsOf?.(HELI),
+        f = st?.files?.[0];
+      return src && f ? [{
+        id: HELI,
+        label: src.n,
+        state: 'missing',
+        cycle: '',
+        file: 'code_helistations_….pdf',
+        link: httpsOf(st.page?.url),
+        gives: four(f.gives)
+      }] : [];
+    } catch {
+      return [];
+    }
+  }
   /** Ce qui reste à prendre à la main une fois la base faite pour `a.ids` : les sources à la main (handOf) et, sur un poste avec son lanceur, le RAD d'EUROCONTROL quand aucun classeur n'est chargé
    *  (`publication().route.rad` vide ; il ne se prend pas par ce bloc : sa page et son fichier seulement). → { extras, rad: { label, link, file, gives } | null }. */
   async function remaining(api, launcher, a) {
@@ -259,7 +296,7 @@
       rad = null;
     }
     return {
-      extras: await handOf(api, items),
+      extras: [...await handOf(api, items), ...(zones.has('fr') ? await heliList(api, launcher) : [])],
       rad
     };
   }
@@ -372,6 +409,7 @@
     return a;
   };
   window.AeroDBBaseAbsent.W = W;
+  window.AeroDBBaseAbsent.heliList = heliList;
 
   /** Dessine un état du bloc complet dans `box` ; le geste part du bouton (base/update), le bloc reste en place et dit l'état VRAI après. */
   window.AeroDBBaseAbsent.paint = (box, a, {
@@ -393,7 +431,7 @@
       link = x => x.link ? `<p><a class="f-btn" data-hand-link href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.handPage))}</a></p>` : '',
       gives = x => x.gives ? `<p class="f-muted" data-hand-gives>${esc(tt(x.gives))}</p>` : '',
       // « Prendre » sans fichier : la ligne sous la phrase de la source, les deux boutons restent
-      noted = x => note?.id === x.id ? `<p class="f-muted" data-hand-none>${esc(tt(W.noFile(note.file)))}</p>` : '',
+      noted = x => note?.id === x.id ? `<p class="f-muted" data-hand-none>${esc(tt(note.why ? W.heli[note.why] : W.noFile(note.file)))}</p>` : '',
       extra = x => `<div data-hand-block="${esc(x.id)}">` + (x.state === 'waiting' ? `<p data-hand="waiting">${esc(tt(W.waiting(x.label)))}</p>${noted(x)}${gives(x)}${link(x)}${x.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(x.file)))}</p>` : ''}` :
         x.state === 'missing' ? `<p data-hand="new">${esc(tt(W.handNew(x.label, x.file || '…')))}</p>${noted(x)}${gives(x)}${link(x)}` :
         `<p data-hand="old">${esc(tt(W.handOld(x.label, short(x.cycle || a.inForce), x.file || '…')))}</p>${noted(x)}${gives(x)}${link(x)}`) + full(`data-pickup="${esc(x.id)}"`, W.pickup) + '</div>',
@@ -498,6 +536,17 @@
           ead: false
         } : {})
       }));
+      else if (e.target.closest('[data-pickup]') && e.target.closest('[data-pickup]').dataset.pickup === HELI) Promise.resolve(api
+        .heliportTake()).then(res => {
+        // la liste des hélistations (le job `helistations/import`, pas celui de la base) : rien de pris n'est pas un échec ; la ligne dit pourquoi, les deux boutons restent
+        if (res?.ok) return api.refresh?.(), done();
+        note = {
+          id: HELI,
+          file: 'code_helistations_….pdf',
+          why: res?.reason === 'not-the-list' ? 'not-the-list' : res?.reason === 'no-file' ? '' : 'failed'
+        };
+        view();
+      });
       else if (e.target.closest('[data-pickup]')) run('pickup', {
         zones: a.ids,
         dry: false,

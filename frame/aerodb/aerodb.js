@@ -2997,6 +2997,11 @@
       /** Le code d'UNE hélistation de la base qui n'en a pas (la liste du SIA, reliée par le NOM sous quatre conditions : heli.js `linkByName`) : `await aerodb.heliportCode({ id, icao, name })` → { state: 'coded', code }
        *  | { state: 'linked', code, edition } | { state: 'not-in-list', why } | { state: 'no-list', reason } (la liste n'est pas là : le bloc `heliportBlock` propose de la prendre). */
       heliportCode: h => api.heliports().then(x => x.codeOf(h)),
+      /** Le bloc « code d'une hélistation » (heli_block.js ; la fiche le monte et n'écrit rien) : `await aerodb.heliportBlock(box, { heliport: { id, icao, name }, tt, esc, onCode })` → { state, dispose }. Sans code : la phrase, le lien de la
+       *  page de l'éditeur, « Prendre le fichier téléchargé » (sur un poste avec son lanceur) ; avec un code (ou après la prise) : rien n'est dessiné, `onCode({ state, code })` est appelé. */
+      heliportTake: () => loadOwn('heli_block.js', 'AeroDBHeliBlock').then(() => window.AeroDBHeliBlock.take(launcher)),
+      heliportBlock: (box, opts) => loadOwn('heli_block.js', 'AeroDBHeliBlock').then(() => window.AeroDBHeliBlock(api, launcher, box,
+        opts)),
       /** Le périmètre d'un aérodrome et la FIR d'un centre (SOG-0381 lot 1, perimeter.js) : `const P = await aerodb.perimeter(); await P.perimeterOf('LFRN'); await P.firOfCentre('LFFF_CTR')`. */
       /** Les limites FIR / UIR de VATSIM (SOG-0914, VATSpy Data Project, CC BY-SA 4.0) publiées par la construction : le fichier `sia/base/vatsim/airspaces.json` tel qu'il est, ou null (absent, pas encore lu). Un fichier hostile : `perimeter.js` le revalide avant de s'en servir. `vatsimFirs('notice')` : la mention de la source (`NOTICE.json` : dépôt, licence, commit lu, date), que la page Données revalide. */
       vatsimFirs: async which => valueOf(await read(`${PUB}vatsim/${which === 'notice' ? 'NOTICE' : 'airspaces'}.json`, true)) || null,

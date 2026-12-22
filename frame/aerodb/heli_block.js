@@ -1,0 +1,176 @@
+// V3 aerodb — « le code d'une hélistation » (l'ergonome, 22 déc. 2026) : UN bloc commun, de la famille base_absent, que la fiche monte et qui n'écrit rien d'autre que ses phrases. Lu par AeroDB.heliportBlock().
+// Une hélistation de la base SANS code (l'identifiant du SIA est son nom) : la liste des hélistations du SIA peut le donner (aerodb.heliportCode, heli.js). Les mots sont ceux de l'ergonome ; le geste est
+// celui de la source à la main : le LIEN de la page de l'éditeur d'abord (le catalogue : `sia_helistations`), puis « Prendre le fichier téléchargé » (le verbe `helistations/import` du lanceur : le document le plus
+// récent de Téléchargements, son plan puis sa prise). Ouvert à tous les niveaux d'un poste avec son lanceur : jamais de renvoi vers Données fermé. Sans lanceur : pas de bouton, une phrase.
+(() => {
+  'use strict';
+  if (window.AeroDBHeliBlock) return;
+  const NB = '\u202f'; // l'espace fine insécable du français avant les deux-points (écrite à la source)
+  const W = {
+    none: ['Pas de code pour cette hélistation' + NB +
+      ': sa carte ne peut pas être cherchée. La liste des hélistations du SIA peut donner son code.',
+      'No code for this heliport: its chart cannot be looked up. The SIA list of heliports can give its code.',
+      'Kein Code für diesen Hubschrauberlandeplatz: seine Karte kann nicht gesucht werden. Die SIA-Liste der Hubschrauberlandeplätze kann den Code liefern.',
+      'Sin código para este helipuerto: su carta no se puede buscar. La lista de helipuertos del SIA puede dar su código.'
+    ],
+    page: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'],
+    pickup: ['Prendre le fichier téléchargé', 'Take the downloaded file', 'Heruntergeladene Datei übernehmen',
+      'Tomar el archivo descargado'
+    ],
+    noFile: f => [`Pas encore de fichier ${f} dans vos Téléchargements.`, `No file ${f} in your Downloads yet.`, `Noch keine Datei ${f} in Ihren Downloads.`, `Aún no hay un archivo ${f} en sus Descargas.`],
+    elsewhere: ['La liste se prend sur un poste avec le lanceur.', 'The list is taken on a computer with the launcher.',
+      'Die Liste wird auf einem Rechner mit Starter übernommen.',
+      'La lista se toma en un equipo con el lanzador.'
+    ],
+    notThere: ['Pas de code dans la liste du SIA' + NB + ': pas de carte pour cette hélistation.',
+      'No code in the SIA list: no chart for this heliport.',
+      'Kein Code in der SIA-Liste: keine Karte für diesen Hubschrauberlandeplatz.',
+      'Sin código en la lista del SIA: sin carta para este helipuerto.'
+    ],
+    notList: ['Ce fichier n’est pas la liste des hélistations du SIA.', 'This file is not the SIA list of heliports.',
+      'Diese Datei ist nicht die SIA-Liste der Hubschrauberlandeplätze.',
+      'Este archivo no es la lista de helipuertos del SIA.'
+    ],
+    failed: ['Le fichier n’a pas pu être pris.', 'The file could not be taken.', 'Die Datei konnte nicht übernommen werden.',
+      'No se pudo tomar el archivo.'
+    ],
+    working: ['Lecture de la liste…', 'Reading the list…', 'Liste wird gelesen…', 'Leyendo la lista…']
+  };
+  const SOURCE = 'sia_helistations';
+  const FILE = 'code_helistations_….pdf'; // le nom attendu, dit à l'écran : le motif du lanceur, jamais un chemin
+  const httpsOf = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]{1,400}$/.test(u) ? u : '';
+
+  /** La prise de la liste par le lanceur de ce poste : le plan du job `helistations/import` (rien d'écrit : le document le plus récent de Téléchargements, copié, lu), puis la prise du fichier que le plan a montré (nom, taille,
+   *  sha256). → { ok: true } | { ok: false, reason: 'no-file' | 'not-the-list' | 'failed' } ; jamais d'exception. Lu aussi par le bloc de base (« Il reste à prendre à la main »). */
+  const take = async launcher => {
+    try {
+      const plan = await launcher.job('regen/job', {
+        set: 'helistations',
+        verb: 'import',
+        args: {
+          dry: true
+        }
+      }, {
+        onProgress: () => {}
+      });
+      const p = plan?.state === 'done' ? plan.result : null;
+      if (!p || p.ok === false || !p.file) return {
+        ok: false,
+        reason: p?.reason === 'no-file' || p?.reason === 'not-the-list' ? p.reason : 'failed'
+      };
+      const got = await launcher.job('regen/job', {
+        set: 'helistations',
+        verb: 'import',
+        args: {
+          dry: false,
+          file: p.file
+        }
+      }, {
+        onProgress: () => {}
+      });
+      const g = got?.state === 'done' ? got.result : null;
+      return g && g.ok !== false ? {
+        ok: true
+      } : {
+        ok: false,
+        reason: 'failed'
+      };
+    } catch {
+      return {
+        ok: false,
+        reason: 'failed'
+      };
+    }
+  };
+
+  /** Monte le bloc dans `box` pour l'hélistation `opts.heliport` ({ id, icao, name } d'un enregistrement de la base). `opts.tt(ligne [fr, en, de, es])` : la langue de l'appelant ; `opts.esc` : l'échappement ;
+   *  `opts.onCode(réponse)` : appelé avec `{ state: 'coded' | 'linked', code, edition? }` quand l'hélistation a un code (le bloc ne dessine alors RIEN : la fiche se redessine avec son code et la ligne de sa VACH).
+   *  → { state: 'coded' | 'linked' | 'no-list' | 'not-in-list', dispose() } ; jamais d'exception. */
+  window.AeroDBHeliBlock = async (api, launcher, box, opts) => {
+    const {
+      tt,
+      esc,
+      heliport,
+      onCode
+    } = opts || {};
+    let stopped = false,
+      busy = false;
+    const draw = html => {
+      if (!stopped && box.innerHTML !== html) box.innerHTML = html; // une écriture seulement si le texte change
+    };
+    const outline = (attr, label) => `<p><button type="button" class="f-btn" ${attr}>${esc(tt(label))}</button></p>`,
+      full = (attr, label) => `<p><button type="button" class="f-btn primary" ${attr}>${esc(tt(label))}</button></p>`;
+    const info = launcher?.info?.(),
+      here = !!info && !info.lan && typeof launcher?.job === 'function';
+    const can = async () => here && ((await Promise.resolve(launcher.request?.('regen/verbs')).catch(() => null))?.body?.verbs || [])
+      .includes('helistations/import');
+    let link = '',
+      note = '';
+    try {
+      link = httpsOf((await Promise.resolve(api.sources?.()))?.stepsOf?.(SOURCE)?.page?.url);
+    } catch {
+      link = '';
+    }
+    const hasGesture = await can().catch(() => false);
+    const asked = async () => {
+      let r = null;
+      try {
+        r = await api.heliportCode(heliport);
+      } catch {
+        r = null;
+      }
+      return r && typeof r === 'object' ? r : {
+        state: 'no-list',
+        reason: 'absent'
+      };
+    };
+    const show = r => {
+      if (r.state === 'coded' || r.state === 'linked') {
+        draw('');
+        return void(typeof onCode === 'function' && onCode(r));
+      }
+      if (r.state === 'not-in-list') return draw(`<div data-heli-block data-state="not-in-list"><p data-heli="none">${esc(tt(W.notThere))}</p></div>`);
+      const sentence = `<p data-heli="none">${esc(tt(W.none))}</p>`;
+      if (!hasGesture) return draw(`<div data-heli-block data-state="no-launcher">${sentence}<p class="f-muted" data-heli="elsewhere">${esc(tt(W.elsewhere))}</p></div>`);
+      draw(`<div data-heli-block data-state="no-list">${sentence}${note}` + (link ? `<p><a class="f-btn" data-heli-link href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.page))}</a></p>` : '') +
+        full('data-heli-pickup', W.pickup) + '</div>');
+    };
+    const end = async (reason, kind) => {
+      note = kind === 'no-file' ? `<p class="f-muted" data-heli="no-file">${esc(tt(W.noFile(FILE)))}</p>` : `<p class="f-muted" data-heli="${kind}">${esc(tt(kind === 'not-the-list' ? W.notList : W.failed))}</p>`;
+      show({
+        state: 'no-list',
+        reason
+      });
+    };
+    /** « Prendre » : le plan, puis la prise (`take`) ; ensuite le code est relu : jamais deviné. */
+    const pickup = async () => {
+      if (busy) return;
+      busy = true;
+      note = '';
+      draw(`<div data-heli-block data-state="working"><p data-heli="working">${esc(tt(W.working))}</p></div>`);
+      try {
+        const res = await take(launcher);
+        if (!res.ok) return end(res.reason, res.reason === 'no-file' ? 'no-file' : res.reason === 'not-the-list' ?
+          'not-the-list' : 'failed');
+        api.refresh?.();
+        show(await asked());
+      } finally {
+        busy = false;
+      }
+    };
+    box.onclick = e => {
+      if (e.target.closest?.('[data-heli-pickup]')) pickup();
+    };
+    const first = await asked();
+    show(first);
+    return {
+      state: first.state,
+      dispose: () => {
+        stopped = true;
+        if (box.onclick) box.onclick = null;
+      }
+    };
+  };
+  window.AeroDBHeliBlock.W = W;
+  window.AeroDBHeliBlock.take = take;
+})();

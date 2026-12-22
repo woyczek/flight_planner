@@ -317,10 +317,10 @@
     group: 'base',
     steps: {
       why: [
-        'les hélistations d\'hôpital n\'ont pas de code dans le fichier de la base du SIA, seulement leur nom : la liste du SIA donne leur code',
-        'the hospital heliports have no code in the SIA base file, only their name: the SIA list gives their code',
-        'die Krankenhaus-Hubschrauberlandeplätze haben in der SIA-Basisdatei keinen Code, nur ihren Namen: die SIA-Liste gibt ihren Code',
-        'los helipuertos de hospital no tienen código en el archivo de la base del SIA, solo su nombre: la lista del SIA da su código'
+        'des hélistations n\'ont pas de code dans le fichier de la base du SIA, seulement leur nom : la liste du SIA donne leur code',
+        'some heliports have no code in the SIA base file, only their name: the SIA list gives their code',
+        'einige Hubschrauberlandeplätze haben in der SIA-Basisdatei keinen Code, nur ihren Namen: die SIA-Liste gibt ihren Code',
+        'algunos helipuertos no tienen código en el archivo de la base del SIA, solo su nombre: la lista del SIA da su código'
       ],
       page: {
         url: 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf',
@@ -341,10 +341,10 @@
           'SIA › la lista de los códigos de helipuertos (el enlace de arriba; si la página ya no existe, avisarlo con un informe)'
         ],
         verified: true,
-        gives: ['Les codes des hélistations des hôpitaux : fiche et carte.',
-          'The codes of the hospital heliports: sheet and chart.',
-          'Die Codes der Krankenhaus-Hubschrauberlandeplätze: Blatt und Karte.',
-          'Los códigos de los helipuertos de hospital: ficha y carta.'
+        gives: ['Les codes des hélistations : fiche et carte.',
+          'The codes of the heliports: sheet and chart.',
+          'Die Codes der Hubschrauberlandeplätze: Blatt und Karte.',
+          'Los códigos de los helipuertos: ficha y carta.'
         ]
       }]
     },
@@ -360,15 +360,15 @@
     publish: true,
     no: null,
     status: 'used',
-    n: ['SIA : liste des codes des hélistations', 'SIA: list of the heliport codes', 'SIA: Liste der Hubschrauberlandeplatz-Codes',
-      'SIA: lista de códigos de helipuertos'
+    n: ['La liste des hélistations du SIA', 'The SIA list of heliports', 'Die SIA-Liste der Hubschrauberlandeplätze',
+      'La lista de helipuertos del SIA'
     ],
     url: 'https://www.sia.aviation-civile.gouv.fr/media/news/file//c/o/code_helistations_m_tropole_12_juin_2025.pdf',
     gives: [
-      'Le code des hélistations d\'hôpital de la France métropolitaine : sans lui, leur symbole sur la Carte n\'ouvre ni fiche ni carte.',
-      'The code of the hospital heliports of mainland France: without it, their symbol on the Map opens neither sheet nor chart.',
-      'Der Code der Krankenhaus-Hubschrauberlandeplätze des französischen Festlands: ohne ihn öffnet ihr Symbol auf der Karte weder Blatt noch Karte.',
-      'El código de los helipuertos de hospital de la Francia metropolitana: sin él, su símbolo en el Mapa no abre ni ficha ni carta.'
+      'Le code des hélistations de la France métropolitaine : sans lui, leur symbole sur la Carte n\'ouvre ni fiche ni carte.',
+      'The code of the heliports of mainland France: without it, their symbol on the Map opens neither sheet nor chart.',
+      'Der Code der Hubschrauberlandeplätze des französischen Festlands: ohne ihn öffnet ihr Symbol auf der Karte weder Blatt noch Karte.',
+      'El código de los helipuertos de la Francia metropolitana: sin él, su símbolo en el Mapa no abre ni ficha ni carta.'
     ],
     pub: 'SIA (Service de l’information aéronautique)',
     credit: ['Source : SIA, liste des codes des hélistations', 'Source: SIA, list of the heliport codes',
