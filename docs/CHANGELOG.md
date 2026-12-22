@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **22 Dec 2026 — « Cartes » : « pas de calage automatique » on a line of the list carries « Caler à la main »** (the ergonomist, α7; the user saw the sentence without a gesture): the button follows the word, opens that chart in the hand calibration. Case K2380.
 - **22 Dec 2026 — « Cartes » : `&hand=1` in the address opens the chart it names in the hand calibration** (the ergonomist, α7): `#data?view=planches&icao=…&sha=…&page=…&hand=1`, one address, no second entry. Case L1408.
 - Settings › Display at 390 px: the three level rows lose the padding left over from the old level card (12 px each) and the block is a little tighter (14 px), so « Status », « Display » and « Company » take 1 000 px again (case A185, red since the level block of 21 Dec).
 - Folds: the three folds written by hand in the alpha 7 first-start work (the table of contents and the level groups of the help, the « Set the suite to my hand » card of the tutorial, the three level rows) go through `frame/lib/fold.js` again; the `<details` ceiling of I66 is back to 66 (it had risen to 69).

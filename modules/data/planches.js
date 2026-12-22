@@ -96,6 +96,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-ad span{color:var(--sog-muted);font-weight:400}
 [data-planches] .pl-ad em{font-style:normal;font-weight:400;font-size:var(--sog-size-s);color:var(--sog-accent);border:1px solid currentColor;border-radius:4px;padding:0 6px}
 [data-planches] .pl-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;min-height:var(--sog-touch);margin-bottom:4px;padding:4px 8px;text-align:left;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px;color:inherit;font:inherit;cursor:pointer}
+[data-planches] .pl-rowhand{width:100%;margin:-2px 0 6px}
 [data-planches] .pl-row[aria-current=true]{border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
 [data-planches] .pl-dot{width:10px;height:10px;border-radius:50%;background:var(--sog-muted);flex:none}
 [data-planches] .pl-dot[data-s=pending]{background:var(--sog-warn)}
@@ -256,7 +257,10 @@ function drawList() {
       const k = M.keyOf(c),
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
         word = M.wordOf(V.reread.view(c), t, TXP);
-      return `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${word ? `<span class="pl-w">${esc(word)}</span>` : ''}</button>`;
+      // « pas de calage automatique » sans geste sur la ligne laissait le pilote devant une phrase sans issue : le geste la suit (l'ergonome, 22 déc. 2026)
+      const hand = c.status === 'uncalibrated' && c.cause === 'no-auto' && !c.readFailed && c.box ?
+        `<button type="button" class="f-btn pl-rowhand" data-hand="${esc(k)}">${esc(t(TXP.byHand))}</button>` : '';
+      return `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${word ? `<span class="pl-w">${esc(word)}</span>` : ''}</button>${hand}`;
     };
   put($('[data-groups]'), list.length ? list.map(g => {
     const open = V.open.has(g.icao),
@@ -1212,6 +1216,12 @@ function onClick(e) {
     return reselect();
   }
   if (d.key) return select(d.key);
+  if (d.hand) { // le geste de la ligne : cette carte s'ouvre, puis son calage à la main (le même chemin que le bouton de la carte)
+    const me = V;
+    return select(d.hand, {
+      open: true
+    }).then(() => V === me && V.key === d.hand ? byHand() : undefined);
+  }
   if (d.nogrid) {
     V.open.has(d.nogrid) ? V.open.delete(d.nogrid) : V.open.add(d.nogrid);
     return drawList();

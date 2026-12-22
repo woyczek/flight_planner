@@ -4677,6 +4677,29 @@ def k2254(c):
     _shot(c, 'K2254_lecture_arretee')
     c.check_errors()
 
+@case('K2380', 'Cartes: where a LINE of the list says « pas de calage automatique » (cause `no-auto`) the gesture « Caler à la main » follows the sentence, on the line itself, and opens THAT chart in the hand calibration; '
+      'a line with another cause, or a chart already calibrated, has no such button',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
+      rule='the ergonomist, 22 Dec 2026 (α7): wherever a screen says the cause no-auto, the gesture « Caler à la main » follows the sentence; the user saw the sentence without a gesture on a ground chart')
+def k2380(c):
+    go = {'fr': 'Caler à la main', 'en': 'Calibrate by hand', 'de': 'Von Hand kalibrieren', 'es': 'Calibrar a mano'}[c.lang]
+    cs = [card('vac', 'LFXC', 'ADC', 'uncalibrated', cause='no-auto', name='Plan de sol inventé'),
+          card('ils', 'LFXC', 'GMC', 'uncalibrated', cause='no-points', name='Plan de mouvement inventé'),
+          card('rnav', 'LFXD', 'IAC', 'pending', 'grid', name='Approche RNAV RWY 09', runway='09')]
+    _open(c, cards=cs)
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    got = c.js("""() => [...document.querySelectorAll('[data-planches] [data-groups] [data-hand]')].map(b => [b.dataset.hand, b.textContent.trim(), Math.round(b.getBoundingClientRect().height)])""")
+    c.eq([(k, t) for k, t, _ in got], [(f'{SHA["vac"]}:1:LFXC', go)], 'ONE line carries the gesture: the chart whose cause is no-auto, with the word of the gesture')
+    c.ok(all(h >= 43 for _, _, h in got), got, 'the target is 44 px')
+    c.eq(c.count(f'[data-planches] [data-key="{SHA["ils"]}:1:LFXC"] [data-hand]'), 0, 'a line with another cause has no such button')
+    c.js("document.querySelector('[data-planches] [data-groups] [data-hand]').scrollIntoView({ block: 'center' })")
+    _shot(c, 'K2380_ligne_no_auto')
+    c.tap('[data-planches] [data-groups] [data-hand]')
+    c.until("!!document.querySelector('[data-planches] [data-scale]')", timeout=20000, what='that chart is opened in the hand calibration')
+    c.eq(c.js("document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key"), f'{SHA["vac"]}:1:LFXC', 'and it is the chart of the line')
+    c.check_errors()
+
+
 @case('K2255', 'Cartes: against the REAL launcher, the COLD start of a big workstation (the launcher has just started, 360 invented VACs each with a fat file of tracks, the memory empty) — the list and the chips of the '
       'calibration come at once, the three chips of the tracks wait (off, no count) while the launcher reads by turns, and when all is read the three counts are right: ALL the pages count, the 305th and the 360th too; '
       'the times to the list and to the three counts are measured',
