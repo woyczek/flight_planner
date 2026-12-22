@@ -457,6 +457,8 @@
     api,
     launcher
   }) => {
+    if (!a || typeof a !== 'object')
+      return; // une réponse absente (l'état qui n'a pas encore répondu, un appelant qui n'a rien reçu) : rien à dessiner, jamais une exception chez le pilote
     const sitesLine = s => {
         const hosts = s.hosts,
           sl = hosts.length > 3 ? W.nSites(hosts.length) : [0, 1, 2, 3].map(() => hosts.join(', ')),

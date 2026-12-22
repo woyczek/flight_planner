@@ -36573,3 +36573,24 @@ def k2433(c):
     c.eq(r['browserOffline'], f'La mise à jour de la base n’a pas abouti{NB}: pas de réseau. La base en place reste. Réessayer', '`network` while the browser says it is offline: no network', what='browser offline')
     c.eq(r['four'], [True, True, True], 'the three sentences exist in the four languages (fr, en, de, es), each different', what='four languages')
     c.ok('pas de réseau' not in r['afterOk'] and 'pas abouti' not in r['afterOk'] and 'pas de réseau' not in r['laterText'], (r['afterOk'], r['laterText']), 'an update that succeeds forgets the failure: the block read afterwards does not say it any more')
+
+
+@case('K2436', "The block of the base is never painted from an absent answer (Frame and Essais, 23 Dec 2026: a pageerror « Cannot read properties of undefined (reading 'state') » seen once on a loaded train, the page of the block reading `a.state` without a guard): `AeroDBBaseAbsent.paint(box, undefined | null | a string, …)` draws nothing and throws nothing, the box is left as it was; an answer that is an object is painted as before",
+      'K', tags=('aerodb',), phone=False,
+      rule='Frame, 23 Dec 2026 (a block of a station never throws in the page of a pilot)')
+def k2436(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      await scene({}).db.baseAbsent();      // loads the block
+      const out = {};
+      for (const [k, v] of [['undefined', undefined], ['null', null], ['string', 'x'], ['number', 3]]) {
+        const box = document.createElement('div'); box.textContent = 'before'; document.body.append(box);
+        try { window.AeroDBBaseAbsent.paint(box, v, { tt, esc, api: null, launcher: null }); out[k] = ['ok', box.textContent]; } catch (e) { out[k] = ['threw', String(e.message)]; }
+      }
+      const box = document.createElement('div'); document.body.append(box);
+      window.AeroDBBaseAbsent.paint(box, { state: 'absent', text: ['Base absente.', 'Absent.', 'Fehlt.', 'Ausente.'], canUpdate: false }, { tt, esc, api: null, launcher: null });
+      out.object = box.textContent.replace(/\\s+/g, ' ').trim();
+      return out;
+    }""")
+    c.eq({k: r[k] for k in ('undefined', 'null', 'string', 'number')}, {k: ['ok', 'before'] for k in ('undefined', 'null', 'string', 'number')}, 'an absent or non-object answer: nothing drawn, nothing thrown, the box left as it was', what='absent answer')
+    c.ok('Base absente' in r['object'], r['object'], 'an object answer is painted as before')
