@@ -90,6 +90,6 @@ l’utilisation ». La suite tourne, et votre navigateur s’ouvre tout seul.
 
 ## La suite
 
-Continuez avec l’**étape 6** de la [page Windows](installation.fr.md) : de la première page de la suite à votre
+Continuez avec l’**étape 7** de la [page Windows](installation.fr.md) : de la première page de la suite à votre
 première carte, c’est identique. Une seule différence, pour les cartes en PDF : au lieu de double-cliquer sur
 `installer_bibliotheques.cmd`, tapez `sh installer_bibliotheques.sh` dans le terminal.

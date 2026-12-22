@@ -22356,8 +22356,8 @@ def a619(c):
     see = {'fr': 'Vous devez voir', 'en': 'You should see', 'de': 'Sie sollten', 'es': 'Debe ver'}
     steps, pics = {}, {}
     for stem in ('installation', 'installation.mac-linux'):
-        # the Windows page is in four languages (22 Dec 2026), the Mac and Linux page in two for now
-        for lang in (('fr', 'en', 'de', 'es') if stem == 'installation' else ('fr', 'en')):
+        # both pages are in four languages (22 Dec 2026)
+        for lang in ('fr', 'en', 'de', 'es'):
             md = (tut / f'{stem}.{lang}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
             n = [int(m) for m in re.findall(head[lang], md, re.M)]
             steps[stem, lang] = n
@@ -22373,7 +22373,7 @@ def a619(c):
             html = (tut / f'{stem}.{lang}.html').read_text(encoding='utf-8').replace('\r\n', '\n')
             c.ok(html == bh.page(str(tut / f'{stem}.{lang}.md'), lang, stem), '', f'{stem}.{lang}.html is the page the builder makes of the Markdown (python docs/tutorial/build_html.py)', what=f'{stem} {lang} html')
     for stem in ('installation', 'installation.mac-linux'):
-        for lang in (('en', 'de', 'es') if stem == 'installation' else ('en',)):
+        for lang in ('en', 'de', 'es'):
             c.eq(steps[stem, 'fr'], steps[stem, lang], f'{stem}: the French and {lang} pages have the same steps', what=f'{stem} {lang} parity')
             c.eq([re.sub(r'\.(fr|en|de|es)\.', '.', p) for p in pics[stem, 'fr']], [re.sub(r'\.(fr|en|de|es)\.', '.', p) for p in pics[stem, lang]], f'{stem}: the same pictures, in the same order ({lang})', what=f'{stem} {lang} pictures parity')
 

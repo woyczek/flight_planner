@@ -1,6 +1,6 @@
 # Instalar la suite en Windows, paso a paso
 
-*[Version française](installation.fr.md) · [English version](installation.en.md) · [Mac y Linux (en inglés)](installation.mac-linux.en.md)*
+*[Version française](installation.fr.md) · [English version](installation.en.md) · [Mac y Linux](installation.mac-linux.es.md)*
 
 Esta página le lleva de cero a su primer vuelo dibujado en el mapa. **No necesita ninguna cuenta**, **ninguna
 contraseña**, y **no escribe ningún comando**: como mucho una **letra** («s», para decir sí), seguida de la tecla
@@ -13,7 +13,7 @@ ordenador y de su conexión a Internet, y nadie lo ha medido todavía.
 ## Qué necesita
 
 - Un ordenador con **Windows 10 o Windows 11**. (Con Mac o Linux, lea mejor
-  [esta página](installation.mac-linux.en.md), en inglés.)
+  [esta página](installation.mac-linux.es.md).)
 - Un **navegador**. Un navegador es el programa que sirve para visitar sitios web: Chrome, Edge, Firefox… La suite se
   abre en él. Probado con Chrome y Edge.
 - Una **conexión a Internet**.

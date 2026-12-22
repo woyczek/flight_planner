@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar la suite en Mac o Linux</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Idioma</label><select id="lang" onchange="location.href=this.value"><option value="installation.mac-linux.fr.html">Français</option><option value="installation.mac-linux.en.html">English</option><option value="installation.mac-linux.de.html">Deutsch</option><option value="installation.mac-linux.es.html" selected>Español</option></select></div>
+<h1>Instalar la suite en Mac o Linux</h1>
+<p class="lead"><em><a href="installation.mac-linux.fr.html">Version française</a> · <a href="installation.mac-linux.en.html">English version</a> · <a href="installation.es.html">Windows</a></em></p>
+<blockquote><p><strong>No confirmado.</strong> El lanzador para Mac y Linux se entrega, pero ningún probador ha seguido todavía esta página en un Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve: la página de Windows es la que está escrita para seguirse palabra por palabra.</p></blockquote>
+<p>En un Mac, usted arranca el lanzador con un doble clic, como en Windows. En Linux lo arranca desde un <strong>terminal</strong> y escribe una sola línea, escrita más abajo. En cuanto se abre el navegador, el resto es igual que en Windows.</p>
+<nav class="toc"><strong>Contenido</strong><ul><li><a href="#lo-que-necesita">Lo que necesita</a></li><li><a href="#paso-1-descargar-el-archivo">Paso 1. Descargar el archivo</a></li><li><a href="#paso-2-descomprimir-el-archivo">Paso 2. Descomprimir el archivo</a></li><li><a href="#paso-3-arrancar-el-lanzador">Paso 3. Arrancar el lanzador</a></li><li><a href="#paso-4-responder-a-lo-que-su-sistema-pregunte-si-pregunta">Paso 4. Responder a lo que su sistema pregunte, si pregunta</a></li><li><a href="#paso-5-esperar-y-dejar-abierta-la-ventana-del-terminal">Paso 5. Esperar y dejar abierta la ventana del Terminal</a></li><li><a href="#el-resto">El resto</a></li></ul></nav>
+<h2 id="lo-que-necesita">Lo que necesita</h2>
+<ul><li>Un <strong>Mac</strong>, o un ordenador con <strong>Linux</strong>.</li><li>Un <strong>navegador</strong>: el programa que sirve para visitar sitios web. Probado con Chrome y Edge. En Linux, la suite encuentra Chrome, Chromium y Edge en sus sitios habituales (el paquete de su distribución, <code>/opt</code>, snap); una versión Flatpak no se encuentra.</li><li>Una <strong>conexión a Internet</strong>.</li><li>Ninguna cuenta, ninguna contraseña para la suite. En Linux, instalar Python puede pedir su contraseña de administrador (vea el paso 4).</li></ul>
+<h2 id="paso-1-descargar-el-archivo">Paso 1. Descargar el archivo</h2>
+<p>Como el paso 1 de la <a href="installation.es.html">página de Windows</a>: tome el archivo <code>xplane-web-suite-….zip</code>, no los dos que se llaman «Source code».</p>
+<h2 id="paso-2-descomprimir-el-archivo">Paso 2. Descomprimir el archivo</h2>
+<ul><li><strong>Mac</strong>: haga doble clic en el archivo zip en <strong>Descargas</strong>. Una carpeta <code>xplane-web-suite-6.0.0-alpha.7</code> aparece a su lado.</li><li><strong>Linux</strong>: en su gestor de archivos, haga clic derecho en el archivo zip y elija la línea que lo extrae («Extraer aquí» en la mayoría de los gestores).</li></ul>
+<p><strong>Debe ver</strong> la carpeta nueva, con archivos dentro.</p>
+<h2 id="paso-3-arrancar-el-lanzador">Paso 3. Arrancar el lanzador</h2>
+<p>El <strong>lanzador</strong> es el programita que arranca la suite por usted.</p>
+<ul><li><strong>Mac</strong>: en la carpeta, haga <strong>doble clic</strong> en el archivo <code>lancer.command</code> (dos clics rápidos). Una ventana de <strong>Terminal</strong> se abre sola: un terminal es una ventana donde el ordenador escribe lo que hace, y donde se puede escribir una línea de texto.</li><li><strong>Linux</strong>: abra un terminal en esa carpeta: en su gestor de archivos, abra la carpeta y elija «Abrir en el terminal» en el menú del clic derecho o en el menú de la ventana (si el suyo no lo tiene, abra un terminal y escriba <code>cd </code> seguido de la carpeta). Un terminal es una ventana donde se escribe una línea de texto y el ordenador hace lo que dice la línea. Escriba entonces esta única línea y pulse <strong>Intro</strong>:</li></ul>
+<p>``<code> sh lancer.sh </code>``</p>
+<p>Es el único comando que escribe en toda la suite.</p>
+<p><strong>Debe ver</strong> líneas de texto aparecer en la ventana del Terminal (están escritas en francés). En un Mac, puede ver primero una ventana de macOS: pase al paso 4.</p>
+<h2 id="paso-4-responder-a-lo-que-su-sistema-pregunte-si-pregunta">Paso 4. Responder a lo que su sistema pregunte, si pregunta</h2>
+<p><strong>Mac: el primer doble clic puede ser rechazado.</strong> macOS retiene todo archivo venido de Internet y dice que el archivo «no se puede abrir porque Apple no puede comprobar si contiene software malicioso». Abra <strong>Ajustes del Sistema › Privacidad y seguridad</strong>, baje hasta el mensaje sobre <code>lancer.command</code>, haga clic en <strong>Abrir igualmente</strong> y confirme. En un macOS más antiguo: clic derecho en el archivo, <strong>Abrir</strong>, y de nuevo <strong>Abrir</strong>. Hágalo solo si tomó el archivo del enlace oficial, y solo para este archivo. Se pide una sola vez. Si el archivo no se abre en absoluto, abra un terminal en la carpeta, como en Linux más arriba, y escriba <code>sh lancer.command</code>.</p>
+<p><strong>Python.</strong> El lanzador busca <strong>Python</strong>, el programa en el que está escrita la suite (versión 3.11 a 3.14). Si falta:</p>
+<ul><li><strong>Mac con Homebrew</strong> (una herramienta para instalar programas): el lanzador ejecuta solo <code>brew install python@3.14</code>. Espere.</li><li><strong>Mac sin Homebrew</strong>: se abre la página python.org/downloads/macos. Descargue allí Python 3.14, abra el archivo y siga su instalador; después haga doble clic de nuevo en <code>lancer.command</code>.</li><li><strong>Linux</strong>: el lanzador pregunta «Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n]» (esta pregunta solo la escribe en francés). Escriba <code>o</code> y pulse <strong>Intro</strong>; escriba luego su <strong>contraseña de administrador</strong> (no aparece nada mientras la escribe: es normal) y pulse <strong>Intro</strong>. Instala Python con el gestor de paquetes de su distribución (apt, dnf, pacman o zypper).</li><li><strong>Python está, pero es demasiado antiguo</strong>: el lanzador lo dice, dice qué instalar y se detiene. Instale Python 3.11 a 3.14 y arranque de nuevo el lanzador.</li></ul>
+<p>Si no se pregunta nada, pase al paso 5.</p>
+<h2 id="paso-5-esperar-y-dejar-abierta-la-ventana-del-terminal">Paso 5. Esperar y dejar abierta la ventana del Terminal</h2>
+<p>Las líneas desfilan. <strong>Cerrar la ventana del Terminal detiene la suite.</strong> Puede minimizarla.</p>
+<p><strong>Debe ver</strong>, al final, «Suite servie sur http://127.0.0.1:8000/» y «Laissez cette fenêtre ouverte pendant l’utilisation» (el lanzador escribe estas dos líneas solo en francés). La suite funciona, y su navegador se abre solo.</p>
+<h2 id="el-resto">El resto</h2>
+<p>Continúe con el <strong>paso 7</strong> de la <a href="installation.es.html">página de Windows</a>: de la primera página de la suite a su primer mapa, es igual. Una sola diferencia, para las cartas en PDF: en vez de hacer doble clic en <code>installer_bibliotheques.cmd</code>, escriba <code>sh installer_bibliotheques.sh</code> en el terminal.</p>
+</main>
+</body>
+</html>

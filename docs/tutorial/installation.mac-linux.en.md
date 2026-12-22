@@ -86,6 +86,6 @@ l’utilisation". The suite is running, and your browser opens by itself.
 
 ## The rest
 
-Go on with **step 6** of the [Windows page](installation.en.md): from the first page of the suite to your first map,
+Go on with **step 7** of the [Windows page](installation.en.md): from the first page of the suite to your first map,
 it is the same. One difference, for the PDF charts: instead of double-clicking `installer_bibliotheques.cmd`, type
 `sh installer_bibliotheques.sh` in the terminal.
