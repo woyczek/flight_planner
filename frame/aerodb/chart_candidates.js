@@ -19,13 +19,25 @@
     widthOk = w => typeof w === 'number' && Number.isFinite(w) && w > 0 && w <=
     20, // la largeur du trait des tracés du lecteur, en points PDF, servie avec les tracés (une seule source : le lecteur)
     feet = n => n === null || Number.isInteger(n) && n >= 0 && n <= META_FEET,
-    metaOk = m => (keys(m, META_KEYS) && ['trace', 'heading', 'none'].includes(m.aircraftBasis) || keys(m, META_KEYS.filter(k => k !==
+    legacyMetaOk = m => (keys(m, META_KEYS) && ['trace', 'heading', 'none'].includes(m.aircraftBasis) || keys(m, META_KEYS.filter(k =>
+      k !==
       'aircraftBasis'))) && Array.isArray(m.runways) && m.runways.length <= 8 && m.runways.every((r, i) => typeof r ===
       'string' && META_RUNWAY.test(r) && (i === 0 || m.runways[i - 1] < r)) &&
     sorted(m.hands, ['MD', 'MG'], 2) && ['departure', 'arrival', 'mixed', 'unknown'].includes(m.phase) && sorted(m.aircraftTypes, ['all',
       'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight'
     ], 8) && ['default-all', 'explicit'].includes(m.aircraftScope) && (m.closed === null || typeof m.closed === 'boolean') && feet(m
       .altitudeFt) && feet(m.heightFt),
+    verticalOk = rows => Array.isArray(rows) && rows.length <= 128 && rows.every(r =>
+      keys(r, ['altitudeFt', 'heightFt', 'altitudeReference', 'heightReference', 'aircraftTypes', 'aircraftBasis', 'source']) &&
+      feet(r.altitudeFt) && feet(r.heightFt) && [null, 'AMSL', 'MSL', 'STD'].includes(r.altitudeReference) && [null, 'AGL', 'ASFC', 'AAL']
+      .includes(r.heightReference) && sorted(r.aircraftTypes, ['all', 'glider', 'helicopter', 'jet', 'powered-aircraft', 'towing',
+        'turboprop', 'ultralight'
+      ], 8) && ['caption', 'trace', 'unknown'].includes(r.aircraftBasis) && keys(r.source, ['sha256', 'page', 'box']) && SHA.test(r.source
+        .sha256) &&
+      Number.isInteger(r.source.page) && r.source.page >= 1 && r.source.page <= 2000 && Array.isArray(r.source.box) && r.source.box
+      .length === 4 && r.source.box.every(n => Number.isFinite(n) && Math.abs(n) <= 10000)),
+    metaOk = m => plain(m) && legacyMetaOk(Object.fromEntries(Object.entries(m).filter(([k]) => k !== 'verticalObservations'))) &&
+    (!Object.hasOwn(m, 'verticalObservations') || verticalOk(m.verticalObservations)),
     referenceOk = (v, sha) => keys(v, ['target', 'position', 'sources', 'datum', 'requiresReview']) && typeof v.target === 'string' &&
     /^[A-Z][A-Z0-9]{0,5}$/.test(v.target) &&
     point(v.position) && Math.abs(v.position[0]) <= 180 && Math.abs(v.position[1]) <= 90 && v.datum === null && v.requiresReview ===
@@ -44,7 +56,8 @@
       aircraftBasis: m.aircraftBasis ?? 'none',
       closed: m.closed,
       altitudeFt: m.altitudeFt,
-      heightFt: m.heightFt
+      heightFt: m.heightFt,
+      verticalObservations: m.verticalObservations || []
     });
 
   /** La réponse du lanceur revalidée : { state: 'ok', traces: [{ id, state: 'unreviewed', kind: 'other', segments, arrows: [] }] } (points de la page, en points PDF) | { state: 'none' }
@@ -208,7 +221,8 @@
       v[k] !== t[k]);
 
   function recall(traces, origin) {
-    const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1).filter(i => i >= 0),
+    const aero = traces.map((t, i) => !origin[i].vach && !origin[i].plan && t.hand && t.runways?.length ? i : -1)
+      .filter(i => i >= 0),
       vac = traces.map((t, i) => i).filter(i => !origin[i].vach && !origin[i].plan);
 
     return traces.filter((t, i) => {
@@ -351,6 +365,7 @@
 
   // Ce que le lecteur a lu de deux morceaux se contredit-il ? (une valeur absente d'un côté ne contredit rien)
   const conflict = (a, b) => !!a && !!b && (
+    (a.verticalObservations?.length || 0) + (b.verticalObservations?.length || 0) > 128 ||
     a.aircraftScope === 'explicit' && b.aircraftScope === 'explicit' && !sameSet(a.aircraftTypes, b.aircraftTypes) ||
     a.hands.length > 0 && b.hands.length > 0 && !sameSet(a.hands, b.hands) ||
     a.runways.length > 0 && b.runways.length > 0 && !a.runways.some(r => b.runways.includes(r)) ||
@@ -369,8 +384,12 @@
     aircraftBasis: a.aircraftBasis === 'trace' && b.aircraftBasis === 'trace' ? 'trace' : ['trace', 'heading'].includes(a
       .aircraftBasis) && ['trace', 'heading'].includes(b.aircraftBasis) ? 'heading' : 'none',
     closed: a.closed === true || b.closed === true ? true : a.closed === null && b.closed === null ? null : false,
-    altitudeFt: a.altitudeFt ?? b.altitudeFt,
-    heightFt: a.heightFt ?? b.heightFt
+    altitudeFt: a.altitudeFt !== null && a.heightFt !== null ? a.altitudeFt : b.altitudeFt !== null && b.heightFt !== null ? b
+      .altitudeFt : (a.altitudeFt ?? b.altitudeFt) !== null && (a.heightFt ?? b.heightFt) !== null ? null : a.altitudeFt ?? b
+      .altitudeFt,
+    heightFt: a.altitudeFt !== null && a.heightFt !== null ? a.heightFt : b.altitudeFt !== null && b.heightFt !== null ? b.heightFt : (a
+      .altitudeFt ?? b.altitudeFt) !== null && (a.heightFt ?? b.heightFt) !== null ? null : a.heightFt ?? b.heightFt,
+    verticalObservations: [...(a.verticalObservations || []), ...(b.verticalObservations || [])]
   };
 
   /** Les tracés d'une page, les morceaux qui se font face regroupés : { traces, joined (le nombre de tracés absorbés) }. Chaque extrémité sert une seule fois, les plus proches d'abord. */

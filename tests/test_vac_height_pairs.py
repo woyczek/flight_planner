@@ -18,7 +18,8 @@ class HeightPairs(unittest.TestCase):
  def test_independent_explicit_cotes_do_not_form_a_false_compact_pair(self):
   import pdf_vac_child as C
   f={'metadata':{'altitudes':[{'altitudeFt':80,'heightFt':None},{'altitudeFt':None,'heightFt':7600}]}};m=C.meta_of(f);self.assertEqual((m['altitudeFt'],m['heightFt']),(None,None));self.assertEqual(f['metadata']['altitudes'][0]['altitudeFt'],80)
-  f['metadata']['altitudes'][0]['altitudeFt']=8600;m=C.meta_of(f);self.assertEqual((m['altitudeFt'],m['heightFt']),(8600,7600))
+  f['metadata']['altitudes'][0]['altitudeFt']=8600;m=C.meta_of(f);self.assertEqual((m['altitudeFt'],m['heightFt']),(None,None))
+  f['metadata']['altitudes']=[{'altitudeFt':8600,'heightFt':7600}];m=C.meta_of(f);self.assertEqual((m['altitudeFt'],m['heightFt']),(8600,7600))
  def test_separate_printed_altitude_and_height_keep_their_own_evidence_and_doubt(self):
   r=M.read(**inputs([line('L0',[20,100],[180,100])],[word('ALT 80 FT',[40,91,75,99]),word('HGT 7600 FT',[120,91,165,99])],kind='VACH'));m=r['traces'][0]['metadata'];self.assertIn('altitude-height-order-unqualified',m['unread']);self.assertTrue(any(o['altitudeFt']==80 for o in m['altitudes']));self.assertTrue(any(o['heightFt']==7600 for o in m['altitudes']))
  def test_repeat_input_and_unchanged_geometry(self):

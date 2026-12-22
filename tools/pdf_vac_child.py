@@ -8,6 +8,7 @@ A PDF of more than AUTO_PAGES pages is not read (a VAC has a few pages; the long
 finds vectors, features and texts: dropped here). `cal` also has 'mapFrameBoundsPdf' and 'blankBoundsPdf', together, only when a second drawing was found under the map. The answer of this process is an UNTRUSTED input: the parent revalidates it field by field (`tools/aero_chart_local.py`). It opens no network and no
 file other than the PDF and its output. A page whose second drawing was found also gets `plan`: the runway strips of that drawing with the number printed at each end (`tools/vac_plan_facts.py`, SOG-0947)."""
 import json
+import math
 import re
 import sys
 import time
@@ -153,56 +154,46 @@ def _listed(values, allowed):
     return sorted({v for v in values if isinstance(v, str) and v in allowed}) if isinstance(values, list) else []
 
 
-def _cotes(rows):
-    """(altitudeFt, heightFt) of a track from the readings that the reader gave it, each an integer from 0 to 60 000 feet or None.
+def _height_summary(rows):
+    """One observation owns a pair; never assemble two independent legends."""
+    found=set()
+    for r in rows if isinstance(rows,list) else []:
+        if not isinstance(r,dict):continue
+        a,h=(r.get(k) if type(r.get(k))is int and 0<=r[k]<=META_FEET else None for k in ('altitudeFt','heightFt'))
+        if a is not None or h is not None:found.add((a,h,r.get('altitudeReference'),r.get('heightReference')))
+    if len(found)!=1:return None,None
+    a,h,_,_=next(iter(found))
+    return (None,None) if a is not None and h is not None and h>a else (a,h)
 
-    The altitude (AMSL) and the height (AGL) are TWO attributes of the track (R6 lifted, 22 Dec 2026): each is kept as soon as it is read for THIS track, together or apart. A height that is not under the altitude
-    is read by no line (a row that says both, or the two values once they are put together: which of the two is wrong is not known, so neither is served). Two values of the SAME kind read for the same aircraft types and the
-    same hand are no choice to make: none is served. Values that differ by type or by hand belong to other attributes: the record has one cote, so none is put on it. Nothing is composed between two tracks
-    (the attachment is judged once, at the source)."""
-    def feet(v):
-        return v if type(v) is int and 0 <= v <= META_FEET else None
 
-    def listed(v):
-        return tuple(sorted(x for x in v if isinstance(x, str))) if isinstance(v, list) else ()
-
-    groups = {}
-    for r in rows if isinstance(rows, list) else []:
-        if not isinstance(r, dict):
-            continue
-        a, h = feet(r.get('altitudeFt')), feet(r.get('heightFt'))
-        nothing = (a, h) == (None, None)
-        impossible = a is not None and h is not None and h >= a
-
-        if not nothing and not impossible:
-            seen = groups.setdefault((listed(r.get('aircraftTypes')), listed(r.get('hands'))), ([], []))
-            if a is not None:
-                seen[0].append(a)
-            if h is not None:
-                seen[1].append(h)
-
-    served = []
-    for alts, heights in groups.values():
-        a = alts[0] if len(set(alts)) == 1 else None
-        h = heights[0] if len(set(heights)) == 1 else None
-
-        if a is not None and h is not None and h >= a:
-            a = h = None
-
-        if (a, h) != (None, None):
-            served.append((a, h))
-
-    return served[0] if len(groups) == 1 and len(served) == 1 else (None, None)
+def vertical_of(metadata):
+    out=[];types=_listed(metadata.get('aircraftTypes'),META_TYPES)
+    for r in metadata.get('altitudes',[]) if isinstance(metadata.get('altitudes'),list) else []:
+        if not isinstance(r,dict):continue
+        a,h=(r.get(k) if type(r.get(k))is int and 0<=r[k]<=META_FEET else None for k in ('altitudeFt','heightFt'))
+        if a is None and h is None:continue
+        src=r.get('source',{});b=src.get('box');sha=src.get('sha256');page=src.get('page')
+        if not isinstance(sha,str) or not re.fullmatch('[0-9a-f]{64}',sha) or type(page)is not int or not 1<=page<=2000 or not isinstance(b,list) or len(b)!=4 or any(type(n)not in (int,float) or not math.isfinite(n) or abs(n)>10000 for n in b):continue
+        own=_listed(r.get('aircraftTypes'),META_TYPES);basis='caption' if own else 'unknown'
+        if not own and metadata.get('aircraftBasis')=='trace' and len(types)==1 and types!=['all']:own=types;basis='trace'
+        if len(out)>=128:raise ValueError('vertical observation count bound')
+        out.append({'altitudeFt':a,'heightFt':h,'altitudeReference':r.get('altitudeReference') if r.get('altitudeReference')in ('AMSL','MSL','STD') else None,
+            'heightReference':r.get('heightReference') if r.get('heightReference')in ('AGL','ASFC','AAL') else None,'aircraftTypes':own,'aircraftBasis':basis,
+            'source':{'sha256':sha,'page':page,'box':list(b)}})
+    return out
 
 
 def meta_of(f):
     """What the reader read about the drawn track `f`, as the closed record of the kept file: { runways, hands, phase, aircraftTypes, aircraftScope, aircraftBasis, closed, altitudeFt, heightFt }."""
     m = f.get('metadata') if isinstance(f.get('metadata'), dict) else {}
     runways = sorted({r for r in m['runways'] if isinstance(r, str) and META_RUNWAY.fullmatch(r)}) if isinstance(m.get('runways'), list) else []
-    altitude, height = _cotes(m.get('altitudes'))
+    rows = m.get('altitudes')
+    altitude,height=_height_summary(rows)
+    if altitude is not None and height is not None and height>altitude:altitude=height=None
     return {'runways': runways[:MAX_META_RUNWAYS], 'hands': _listed(m.get('hands'), META_HANDS), 'phase': m['phase'] if m.get('phase') in META_PHASES else 'unknown',
             'aircraftTypes': _listed(m.get('aircraftTypes'), META_TYPES), 'aircraftScope': m['aircraftScope'] if m.get('aircraftScope') in META_SCOPES else 'default-all',
             'aircraftBasis': m['aircraftBasis'] if m.get('aircraftBasis') in META_BASES else 'none',
+            'verticalObservations':vertical_of(m),
             'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': altitude, 'heightFt': height}
 
 

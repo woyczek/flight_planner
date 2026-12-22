@@ -978,9 +978,20 @@ def _closed_list(v, allowed, most):
     return isinstance(v, list) and len(v) <= most and all(isinstance(x, str) and x in allowed for x in v) and v == sorted(set(v))
 
 
+def check_vertical(rows):
+    keys={'altitudeFt','heightFt','altitudeReference','heightReference','aircraftTypes','aircraftBasis','source'}
+    if not isinstance(rows,list) or len(rows)>128:return False
+    for r in rows:
+        if not isinstance(r,dict) or set(r)!=keys or any(r[k]is not None and (type(r[k])is not int or not 0<=r[k]<=META_FEET) for k in ('altitudeFt','heightFt')):return False
+        if r['altitudeReference']not in (None,'AMSL','MSL','STD') or r['heightReference']not in (None,'AGL','ASFC','AAL') or r['aircraftBasis']not in ('caption','trace','unknown') or not _closed_list(r['aircraftTypes'],META_TYPES,8):return False
+        src=r['source']
+        if not isinstance(src,dict) or set(src)!={'sha256','page','box'} or not isinstance(src['sha256'],str) or not re.fullmatch('[a-f0-9]{64}',src['sha256']) or type(src['page'])is not int or not 1<=src['page']<=2000 or not A._finite(src['box'],4) or any(abs(n)>10000 for n in src['box']):return False
+    return True
+
+
 def check_meta(m):
     """What the reader read about ONE track (maps.16), exactly `META_KEYS`, every value in its closed list or bound: True, or False for anything else."""
-    if not isinstance(m, dict) or set(m) not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}):
+    if not isinstance(m, dict) or set(m)-{'verticalObservations'} not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}) or 'verticalObservations'in m and not check_vertical(m['verticalObservations']):
         return False
     rows = m['runways']
     return (isinstance(rows, list) and len(rows) <= MAX_META_RUNWAYS and all(isinstance(r, str) and META_RUNWAY.fullmatch(r) for r in rows) and rows == sorted(set(rows))

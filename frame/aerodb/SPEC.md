@@ -5201,3 +5201,20 @@ sha256 and physical one-based page when supplied. Text intake is bounded to
 point page is accounted without discarding the other page products.
 Automatic epoch 50 and reviewed version 0.3.10 are readable for review, not
 operationally validated. Existing hand/calibration interpretation is unchanged.
+
+
+#### Independent vertical observations on one source trace
+
+Compact track metadata may additionally carry verticalObservations, at most
+128 records. Each record is exactly {altitudeFt,heightFt,altitudeReference,
+heightReference,aircraftTypes,aircraftBasis,source}. Values remain bounded integer
+feet or null; altitudeReference is null/AMSL/MSL/STD, heightReference is
+null/AGL/ASFC/AAL. aircraftBasis is caption/trace/unknown. A sole explicit
+trace category may qualify an otherwise untyped caption; categories are never
+unioned between independent legends. Source is exactly {sha256,page,box}, with
+a physical page 1..2000 and four finite PDF coordinates bounded to 10000.
+Unknown references stay null. The existing compact scalar pair is available
+only from one coherent observation; an altitude-only legend and a different
+height-only legend never form a pair, including when source fragments are
+grouped. Every typed observation survives child, parent, service and Map intake.
+An exceeded observation budget prevents grouping rather than truncating facts.

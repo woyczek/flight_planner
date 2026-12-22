@@ -309,7 +309,7 @@ export function foundSanitize(r, elevFt = null) {
         ordered = hand ? handOrder(segments, hand) : null,
         alt = ftOf(t.altitudeFt),
         hgt = ftOf(t.heightFt),
-        bad = coteImpossible(alt, hgt, elevFt); // neither on the Map nor in the card: its line sends the pilot to the VAC
+        bad = coteImpossible(alt, hgt, elevFt); // Structured observations need their own qualified controls, never a global AD elevation.
       items.push({
         id: clean(t.id, 96),
         page: Number.isInteger(t.page) && t.page >= 1 && t.page <= 999 ? t.page : null,
@@ -330,6 +330,8 @@ export function foundSanitize(r, elevFt = null) {
         // la cote lue par le lecteur (l'ergonome, 19 déc. 2026) : la piste, l'altitude et la hauteur, chacune SEULEMENT quand il la donne, entière et dans ses bornes ;
         // jamais la valeur d'un autre tracé (deux tracés de la même piste gardent chacun la sienne)
         runways: (Array.isArray(t.runways) ? t.runways.slice(0, 4) : []).filter(r => typeof r === 'string' && RWY_RE.test(r)),
+        verticalObservations: Array.isArray(t.verticalObservations) ? t.verticalObservations.slice(0, 128).map(o => structuredClone(
+          o)) : [],
         altitudeFt: bad ? null : alt,
         heightFt: bad ? null : hgt,
         coteBad: bad
