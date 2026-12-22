@@ -412,7 +412,7 @@ def _gap_free(key, a):
 
 
 SCRUB_DEPTH = 12
-RAW_ERROR = re.compile(r'urlopen error|WinError \d+|\[Errno -?\d+\]|Traceback \(most recent call last\)|\bgetaddrinfo\b', re.I)      # the text of an EXCEPTION (ALPHA 7, the ergonomist 22 Dec 2026): it never leaves the launcher to a screen or an answer; it goes to the Journal of the job (job.log), the screen has a code
+RAW_ERROR = re.compile(r'urlopen error|WinError \d+|\[Errno -?\d+\]|Traceback \(most recent call last\)|\bgetaddrinfo\b|\[SSL: |_ssl\.c|OSError\(|\bsocket\.\w+|\bFile "[^"]+", line \d+|Connection (?:reset|refused|aborted)|\btimed out\b', re.I)      # the text of an EXCEPTION (ALPHA 7, the ergonomist 22 Dec 2026): it never leaves the launcher to a screen or an answer; it goes to the Journal of the job (job.log), the screen has a code
 RAW_CODE = 'error'
 
 

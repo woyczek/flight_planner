@@ -5980,7 +5980,7 @@ def k2440(c):
     c.eq(RJ.clean_error('http://h/x?token=abc&x', None), 'http://h/x?token=<secret>&x', 'the secrets are still removed (the filter keeps its first job)', what='secrets')
 
 
-@case('K2441', 'ALPHA 7: every text of an exception or of the output of a child process that tools/launch.py puts in an answer, in a console line shown by the page or in the log of a job goes through the cleaner (`_clean`, data_sync.clean_text), never `str(e)` or a `{e}` alone and never `.stdout` / `.stderr` raw: a static sweep of the whole file (the cases that only read a child\'s output to decide, never to show it, are named here)',
+@case('K2441', 'ALPHA 7: every text of an exception or of the output of a child process that tools/launch.py puts in an answer, in a console line shown by the page or in the log of a job goes through `_fault` (a CODE and a constant sentence, the detail to the console) or `_out` (the output of a child, without its exception lines), never `str(e)`, `_clean(e)` or a `{e}` and never `.stdout` / `.stderr` raw: a static sweep of the whole file (the cases that only read a child\'s output to decide, never to show it, are named here)',
       'K', static=True, tags=('launcher',),
       rule='Sécurisation, 22 Dec 2026 (the sites 204, 259, 1701, 1712, 1993, 3106, 3450, 3686, 3698, 3840, 4392 of the head 85d45511a5): « un balayage statique des str(e) dans les valeurs de réponse »')
 def k2441(c):
@@ -5991,7 +5991,9 @@ def k2441(c):
     for n in ast.walk(tree):
         for ch in ast.iter_child_nodes(n):
             parents[ch] = n
-    cleaners = {'_clean', 'clean_text', 'clean_error'}
+    cleaners = {'_fault'}      # an exception goes into an answer ONLY as a code (ALPHA 7, the ergonomist 22 Dec 2026: no text of an exception to a screen or an answer; Sécurisation: `_clean(e)` is not enough)
+    child_ok = {'_out'}      # the output of a child: cleaned AND its lines that are the text of an exception or of a trace removed
+    own_text = {'NotPublic'}      # an exception class of the suite whose text IS a sentence written by the suite (the refusal to relay a private host)
     quiet = {'say', 'print'}      # a console line of the launcher (its own window), not an answer
     reads_only = {'confirm_status', 'suite_version'}      # they PARSE the output of a child (« Oui », a version number), they never show it
 
@@ -6012,16 +6014,17 @@ def k2441(c):
         return p.name if p else '<module>'
     flagged = []
     for h in ast.walk(tree):
-        if isinstance(h, ast.ExceptHandler) and h.name:
+        types_ = {t.id for t in ast.walk(h.type) if isinstance(t, ast.Name)} if isinstance(h, ast.ExceptHandler) and h.type is not None else set()
+        if isinstance(h, ast.ExceptHandler) and h.name and not (types_ & own_text):
             for st in h.body:
                 for n in ast.walk(st):
                     if isinstance(n, ast.Name) and n.id == h.name and isinstance(n.ctx, ast.Load):
                         par = parents[n]
-                        shown = (isinstance(par, ast.Call) and isinstance(par.func, ast.Name) and par.func.id == 'str') or isinstance(par, ast.FormattedValue)
+                        shown = (isinstance(par, ast.Call) and isinstance(par.func, ast.Name) and par.func.id in ('str', '_clean', 'clean_text', 'clean_error')) or isinstance(par, ast.FormattedValue)
                         if shown and not under(n, cleaners | quiet, h):
                             flagged.append((n.lineno, func_of(n), 'exception'))
     for n in ast.walk(tree):
-        if isinstance(n, ast.Attribute) and n.attr in ('stdout', 'stderr') and isinstance(n.ctx, ast.Load) and func_of(n) not in reads_only and func_of(n) != '<module>' and not isinstance(parents.get(n), ast.For) and not under(n, cleaners | quiet, None):      # `for line in p.stdout` : the loop body is the one that cleans each line (aircraft_rebuild)
+        if isinstance(n, ast.Attribute) and n.attr in ('stdout', 'stderr') and isinstance(n.ctx, ast.Load) and func_of(n) not in reads_only and func_of(n) != '<module>' and not isinstance(parents.get(n), ast.For) and not under(n, child_ok | quiet, None):      # `for line in p.stdout` : the loop body is the one that cleans each line (aircraft_rebuild)
             flagged.append((n.lineno, func_of(n), n.attr))
     c.eq(sorted(set(flagged)), [], 'no `str(e)`, no `{e}` and no child output goes into an answer, a job log or a page line without the cleaner (the account name never leaves the workstation)', what='sweep')
 

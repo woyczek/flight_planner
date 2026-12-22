@@ -60,6 +60,44 @@ def _clean(text):
     return data_sync.clean_text(str(text), DATA)
 
 
+# ALPHA 7 (l'ergonome, 22 déc. 2026) : aucune chaîne d'exception ne sort du lanceur vers un écran ni vers une réponse /__setup/ : un CODE d'une liste fermée et une phrase constante ; le détail (nettoyé) va à la console du lanceur
+FAULTS = {'denied': 'Access was refused.', 'missing': 'A file or a folder is missing.', 'network': 'The site did not answer.', 'invalid': 'The request is not valid.', 'failed': 'The operation failed.'}
+
+
+def fault_code(e):
+    """Le code (FAULTS) d'une exception : jamais son texte."""
+    if isinstance(e, PermissionError):
+        return 'denied'
+    if isinstance(e, FileNotFoundError):
+        return 'missing'
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError, socket.timeout)) or getattr(e, 'code', None) in (429, 500, 502, 503, 504):
+        return 'network'
+    if isinstance(e, (ValueError, KeyError, TypeError)):
+        return 'invalid'
+    return 'failed'
+
+
+def _fault(e, where=''):
+    """{ code, message } d'une exception, pour une réponse ; le texte de l'exception (nettoyé) va à la console du lanceur, jamais à l'écran."""
+    code = fault_code(e)
+    say(f'{where or "erreur"} : {_clean(e)}')
+    return {'code': code, 'message': FAULTS[code]}
+
+
+RAW_LINE = regen_jobs.RAW_ERROR      # une seule définition : ce qui est le texte d'une exception ou d'une trace
+
+
+def _out(text, where=''):
+    """La sortie d'un processus fils rendue à la page : nettoyée (chemins, secrets), et chaque ligne qui est le texte d'une exception ou d'une trace Python est retirée (elle va à la console du lanceur)."""
+    lines = []
+    for ln in _clean(text).splitlines():
+        if RAW_LINE.search(ln):
+            say(f'{where or "sortie"} : {ln}')
+            continue
+        lines.append(ln)
+    return '\n'.join(lines).strip()
+
+
 PAGE = 'frame/'  # l'appli Pilote (V3) ; la V2 reste servie à ses adresses (apps/…) et depuis Réglages › Administration
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -209,8 +247,8 @@ def clone(user=None, secret=None, remember=False, url=None):
         r = subprocess.run(cmd + ['clone', '--', url, DATA], cwd=ROOT, env=env, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=1800)
     except (OSError, subprocess.SubprocessError) as e:
-        return False, _clean(e)
-    log = _clean((r.stdout + r.stderr).strip())
+        return False, _fault(e, 'clone')['message']
+    log = _out((r.stdout + r.stderr).strip(), 'clone')
     if r.returncode != 0 or not has_data():
         if os.path.isdir(DATA) and not os.listdir(DATA):
             os.rmdir(DATA)
@@ -264,8 +302,8 @@ def sample_data():
         r = subprocess.run([sys.executable, script, '--data', DATA], cwd=ROOT, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=300, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
     except (OSError, subprocess.SubprocessError) as e:
-        return False, _clean(e)
-    log = _clean((r.stdout + r.stderr).strip())[-3000:]
+        return False, _fault(e, 'jeu d’essai')['message']
+    log = _out((r.stdout + r.stderr).strip(), 'jeu d’essai')[-3000:]
     return r.returncode == 0 and has_data(), log or ('Jeu d’essai installé.' if r.returncode == 0 else 'Échec du jeu d’essai.')
 
 
@@ -1652,7 +1690,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 if r.get('received'):
                     registry_bridge()
             except Exception as e:  # SOG-0155 : jamais une erreur 500 sans texte : la page dit la cause (le détail nettoyé de data_sync, le type de l'erreur sinon)
-                r = {'ok': False, 'cause': 'launcher-error', 'message': data_sync.clean_text(f'Erreur du lanceur pendant la synchronisation ({type(e).__name__} : {e}).', DATA)[-800:]}
+                r = {'ok': False, 'cause': 'launcher-error', 'code': fault_code(e), 'message': _fault(e, 'synchronisation')['message']}      # ALPHA 7 : un code et une phrase constante ; le détail à la console
                 say(f"  Synchronisation en échec : {r['message']}")
         if (self._lan() or self._relay()) and not r.get('ok'):
             # appareil appairé du réseau local ou du relais : rien du poste (sortie de git, chemins) ; le détail reste dans la console
@@ -1706,7 +1744,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         try:
             return self._json(vfr_publish(a.get('compiled'), str(a.get('author') or '').upper(), bool(a.get('apply'))))
         except (OSError, RuntimeError) as e:
-            return self._json({'ok': False, 'errors': [_clean(e)[-600:]], 'summary': {}})
+            return self._json({'ok': False, 'errors': [_fault(e, 'vfr_publish')['message']], 'summary': {}})
 
     @route('POST', '/__setup/aircraft-publish', public='poste')
     def _post_aircraft_publish(self, path, body):
@@ -1717,7 +1755,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         try:
             return self._json(aircraft_publish(str(a.get('author') or '').upper(), bool(a.get('apply'))))
         except (OSError, RuntimeError) as e:
-            return self._json({'ok': False, 'remove': [], 'copy': [], 'message': _clean(e)[-600:]})
+            return self._json({'ok': False, 'remove': [], 'copy': [], 'message': _fault(e, 'aircraft_publish')['message']})
 
     @route('POST', '/__setup/defa-site', public='poste')
     def _post_defa_site(self, path, body):
@@ -1998,7 +2036,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'defa_reference.py'), tmp,
                                     '--out=' + os.path.join(DATA, 'references', 'defa_reference.js')], cwd=ROOT,
                                    capture_output=True, text=True, encoding='utf-8', errors='replace')
-                return self._json({'ok': r.returncode == 0, 'message': _clean((r.stdout + r.stderr).strip())[-1500:] or 'Référence mise à jour.'})
+                return self._json({'ok': r.returncode == 0, 'message': _out((r.stdout + r.stderr).strip(), 'defa_reference')[-1500:] or 'Référence mise à jour.'})
             return self._json({'ok': False, 'message': 'Type de fichier inconnu.'}, 400)
         finally:
             try:
@@ -2531,7 +2569,7 @@ def vatsim_bookings():
         with outbound.urlopen(req, timeout=15) as r:
             data = json.load(r)
     except (OSError, ValueError) as e:
-        return {'error': _clean(e)}
+        return {'error': _fault(e, 'vatsim_bookings')['message']}
     _vatsim.update(at=time.time(), data={'bookings': data if isinstance(data, list) else []})
     return _vatsim['data']
 
@@ -2852,7 +2890,7 @@ def gitlab_call(method, path, body=None, root=False):
         msg = j.get('message') or j.get('error') or e.reason
         return e.code, {'message': data_sync.clean_text(str(msg if isinstance(msg, str) else json.dumps(msg)))[:300].replace(tok, '…')}
     except (OSError, ValueError) as e:
-        return 0, {'message': data_sync.clean_text(str(e))[:200].replace(tok, '…')}
+        return 0, {'message': _fault(e, 'gitlab')['message']}
 
 
 def gitlab_refusal(code, j):
@@ -3111,7 +3149,7 @@ def secrets_save(a):
         elif os.path.exists(path):
             os.remove(path)
     except OSError as e:
-        return {'ok': False, 'message': _clean(e)}
+        return {'ok': False, 'message': _fault(e, 'secrets_save')['message']}
     if scope == 'app' and service == 'ivao':
         _ivao.update(at=0.0, areas=None)  # clé changée : zones relues
     return {'ok': True, **secrets_view(tri)}
@@ -3129,7 +3167,7 @@ def ivao_fail(e):
         return {'error': f'clé IVAO refusée (HTTP {code})', 'key': 'refused'}
     if code == 429:
         return {'error': 'IVAO : HTTP 429 (trop de demandes : réessayer plus tard)'}
-    return {'error': f'IVAO : HTTP {code}' if code else f'IVAO : {_clean(e)}'}
+    return {'error': f'IVAO : HTTP {code}' if code else f'IVAO : {_fault(e, "ivao")["message"]}'}
 
 
 DATA_LISTS = ('utilisateurs/demandes',)  # dossiers de data/ dont la page peut demander la liste
@@ -3455,7 +3493,8 @@ def registry_bridge():
     try:
         r = report_bridge.bridge(DATA)
     except Exception as e:  # le pont ne bloque jamais un lot ni un échange
-        r = {'error': f'{type(e).__name__}: {_clean(e)}'}
+        say(f'Pont du registre (cr/missions.yaml) : {type(e).__name__}: {_clean(e)}')      # la console du lanceur seulement
+        r = {}
     if r.get('error'):
         say(f'Pont du registre (cr/missions.yaml) : {r["error"]}')
     return bool(r.get('changed') or r.get('added'))
@@ -3691,7 +3730,7 @@ def site_allow(url):
     try:
         _write_json(SITES_FILE, cur)
     except OSError as e:
-        return {'ok': False, 'origin': o, 'message': _clean(e)}
+        return {'ok': False, 'origin': o, 'message': _fault(e, 'site_allow')['message']}
     return {'ok': True, 'origin': o, 'message': f'{o} : autorisé.'}
 
 
@@ -3703,7 +3742,7 @@ def site_remove(url):
     try:
         _write_json(SITES_FILE, cur)
     except OSError as e:
-        return {'ok': False, 'message': _clean(e)}
+        return {'ok': False, 'message': _fault(e, 'site_remove')['message']}
     return {'ok': True, 'origin': o}
 
 
@@ -3843,9 +3882,9 @@ def defa_refresh(force=False, auto=False, pages=None):
                 p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + os.path.join(DATA, 'references', out)],
                                    cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180,
                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
-                r.update(ok=p.returncode == 0, message=_clean((p.stdout + p.stderr).strip())[-600:])
+                r.update(ok=p.returncode == 0, message=_out((p.stdout + p.stderr).strip(), 'defa_refresh')[-600:])
             except (OSError, ValueError, subprocess.SubprocessError) as e:
-                r.update(ok=False, message=_clean(e)[:300])
+                r.update(ok=False, message=_fault(e, 'defa_refresh')['message'])
             finally:
                 if tmp:
                     try:
@@ -4132,7 +4171,7 @@ def vatsim_last_flight(cid='', connection=''):
     except urllib.error.HTTPError as e:
         return {'error': f'VATSIM : HTTP {e.code}' + (' (trop de demandes : réessayer plus tard)' if e.code == 429 else '')}
     except (OSError, ValueError) as e:
-        return {'error': f'VATSIM : {_clean(e)}'}
+        return {'error': f'VATSIM : {_fault(e, "vatsim")["message"]}'}
 
 
 _ivao_book = {}  # date → (instant, réservations du jour)
@@ -4334,7 +4373,7 @@ def base_publish_sync(author):
             if r.get('received'):
                 registry_bridge()
         except Exception as e:      # jamais une erreur sans texte
-            r = {'ok': False, 'cause': 'launcher-error', 'message': data_sync.clean_text(f'Erreur du lanceur pendant la synchronisation ({type(e).__name__} : {e}).', DATA)[-800:]}
+            r = {'ok': False, 'cause': 'launcher-error', 'code': fault_code(e), 'message': _fault(e, 'synchronisation')['message']}
     sync_status_reset()
     return r
 
@@ -4394,10 +4433,12 @@ def aircraft_rebuild(codes, quick=False):
         try:
             p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True, encoding='utf-8', errors='replace')
             for line in p.stdout:
-                AIRCRAFT['log'] = (AIRCRAFT['log'] + [_clean(line.rstrip())])[-40:]
+                shown = _out(line.rstrip(), 'aircraft_rebuild')
+                if shown:
+                    AIRCRAFT['log'] = (AIRCRAFT['log'] + [shown])[-40:]
             ok = p.wait() == 0 and ok
         except OSError as e:
-            AIRCRAFT['log'].append(_clean(e))
+            AIRCRAFT['log'].append(_fault(e, 'aircraft_rebuild')['message'])
             ok = False
     AIRCRAFT.update(state='done' if ok else 'error', step='', ended=time.time())
     # file d'attente : codes ajoutés à la main pendant la passe (Mon profil), lancés maintenant en passe courte — la page

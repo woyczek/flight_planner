@@ -5231,3 +5231,50 @@ def k2445(c):
                 'no route': ({'state': 'failed', 'error': 'network', 'offline': True, 'host': None}, False, False),
                 'timeout': ({'state': 'failed', 'error': 'network', 'offline': None, 'host': host}, False, False)},
          'a refused connection and a time-out say the SITE that does not answer; a name that does not resolve says « offline »; nothing of the exception (urlopen, WinError, Errno, getaddrinfo, a path) is in the view or the result, and no `message`', what='codes')
+
+
+@case('K2448', 'ALPHA 7 (the ergonomist, 22 Dec 2026): « aucune chaîne d\'exception vers un écran ni vers une réponse /__setup/ » — answers of tools/launch.py provoked into failure (a write refused with a path of the workstation, the IVAO or VATSIM site unreachable, a child output with a trace) carry a CODE and a constant sentence, never « Errno », « WinError », « urlopen », « Traceback », a path or the text of the exception; the detail goes to the console of the launcher',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (ALPHA 7), relayed 23 Dec: « Le lot « codes fermés » : OUI. La règle vaut pour TOUTE réponse /__setup/ : aucune chaîne d\'exception vers un écran ni vers une réponse ; elle va au Journal du lanceur. Cas rouge d\'abord : une réponse de launch.py provoquée en échec ne porte ni « Errno », ni « Traceback », ni texte d\'exception »')
+def k2448(c):
+    import contextlib
+    import importlib
+    import io
+    import urllib.error
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    raw = re.compile(r'urlopen|WinError|Errno|Traceback|getaddrinfo|Permission|actively|C:\\\\|Users|bob|timed out|File "', re.I)
+    leak = r'C:\Users\bob\data\secrets\ivao.json'
+    answers = {}
+    saved = (L._write_json, L.outbound, dict(L._vatsim))
+    err = io.StringIO()
+
+    def refuse(path, obj):
+        raise PermissionError(13, 'Permission denied', leak)
+
+    class Net:
+        def urlopen(self, *a, **k):
+            raise urllib.error.URLError(ConnectionRefusedError(10061, 'No connection could be made because the target machine actively refused it'))
+    try:
+        L._write_json = refuse
+        L.outbound = Net()
+        L._vatsim.update(at=0, data=None)
+        with contextlib.redirect_stdout(err):
+            answers['secrets_save'] = L.secrets_save({'scope': 'app', 'service': 'ivao', 'values': {'apiKey': 'abc'}})
+            answers['site_remove'] = L.site_remove('https://example.org/')
+            answers['vatsim'] = L.vatsim_bookings()
+            answers['ivao'] = L.ivao_fail(urllib.error.URLError(OSError(11001, 'getaddrinfo failed')))
+            answers['fault'] = L._fault(OSError(13, 'denied', leak), 'x')
+            answers['out'] = L._out('fine line\nTraceback (most recent call last):\n  File "C:\\Users\\bob\\x.py", line 3, in f\nOSError: [Errno 13] denied\nlast fine line', 'x')
+    finally:
+        L._write_json, L.outbound = saved[0], saved[1]
+        L._vatsim.clear()
+        L._vatsim.update(saved[2])
+    shown = json.dumps(answers, ensure_ascii=False)
+    m = raw.search(shown)
+    c.ok(not m, shown[max(0, (m.start() if m else 0) - 80):(m.end() if m else 0) + 80], 'no answer carries the text of an exception, a path or a trace')
+    c.eq((answers['fault']['code'], answers['secrets_save'], answers['out']), ('denied', {'ok': False, 'message': L.FAULTS['denied']}, 'fine line\nlast fine line'),
+         'a refused write says the CODE and the constant sentence; the lines of a trace of a child are removed, the others stay', what='codes')
+    c.ok('Permission denied' in err.getvalue() and 'bob' not in err.getvalue(), err.getvalue()[:300], 'the detail goes to the console of the launcher, still without the account of the workstation')
+
+
