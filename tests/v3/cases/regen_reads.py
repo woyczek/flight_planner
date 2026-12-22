@@ -8001,6 +8001,9 @@ def k2419(c):
         calls.clear(), commits.clear(), logs.clear()
         entry = BS._fetch_source(Job(), td, 'fr', 'enr51', ctx={'data': td} if ctx else None)[0]
         return entry
+    c.ok('take_auto' in glob, 'take_auto', 'the verb helistations/import has its `take_auto` (the chain needs it: without it the chain would be silent): the delivery of AeroDB comes first')
+    if 'take_auto' not in glob:
+        return
     saved = (AF.get, glob['take_auto'], RJ.commit_outputs)
     AF.get, glob['take_auto'] = get, take
     RJ.commit_outputs = lambda ctx, author, paths, message: commits.append(list(paths)) or {'commit': 'abc1234'}
@@ -8054,6 +8057,42 @@ def k2419(c):
         'gone': (0, [], 'failed', 404, False),
     }
     c.eq(seen, want, 'the document is read in the same job by the verb\'s own function, one commit when accepted, none otherwise, the screen line only for what changed or was refused, a 404 said as an HTTP 404 and read as nothing', what='chain')
+
+
+@case('K2444', 'P4 / decision C of the hosts (Sécurisation, 22 Dec 2026, condition 4: a stop on 403, 404 or 429, no loop): when the SIA says 403 or 429 to ONE of the requests of « Mettre à jour » of France (ENR 5.1, ENR 1.7, the list of the heliports, the five pages) the REMAINING requests of that update are not sent; a 404 stops only its own document (the address of the list carries a date and expires: normal)',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026 (decisions_hotes.md, common condition 4): « arrêt sur 403, 404 ou 429 : pas de reprise en boucle, pas de déguisement » — one request that the host refuses stops the others of the same update')
+def k2444(c):
+    import importlib
+    import tempfile
+    import urllib.error
+    sys.path.insert(0, str(c.root / 'tools'))
+    AF = importlib.import_module('aero_fetch')
+    saved = AF.get
+    asked = []
+    refuse = {}
+
+    def get(url, *a, **k):
+        name = url.rsplit('/', 1)[-1]
+        asked.append(name)
+        if name in refuse:
+            raise urllib.error.HTTPError(url, refuse[name], 'stand-in', None, None)
+        return b'%PDF-1.7 stand-in' if name.endswith('.pdf') else b'<html></html>'
+    AF.get = get
+    seen = {}
+    try:
+        for what, name, code in (('429 on the first', 'FR-ENR-5.1-fr-FR.html', 429), ('403 on the second', 'FR-ENR-1.7-fr-FR.html', 403), ('403 on the list', 'code_helistations_m_tropole_12_juin_2025.pdf', 403),
+                                 ('404 on the list', 'code_helistations_m_tropole_12_juin_2025.pdf', 404), ('429 on a page', 'FR-ENR-4.4-fr-FR.html', 429)):
+            refuse.clear()
+            refuse[name] = code
+            asked.clear()
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                AF.enr51_pages(td)
+            seen[what] = len(asked)
+    finally:
+        AF.get = saved
+    c.eq(seen, {'429 on the first': 1, '403 on the second': 2, '403 on the list': 3, '404 on the list': 8, '429 on a page': 7},
+         'a 403 or a 429 stops the requests that remain (the count of requests sent is the position of the refused one), a 404 stops only its document (the five pages are still asked)', what='stop')
 
 
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '

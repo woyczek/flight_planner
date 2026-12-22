@@ -661,18 +661,26 @@ def sia_pages(data, today=None):
         shutil.rmtree(tmp, ignore_errors=True)      # ce qui reste du temporaire (un arrêt) ; vide quand le dossier a été posé
 
 
+HOST_SAID_NO = re.compile(r'HTTP(?: Error)? (?:403|429)\b')      # le refus de l'hôte (« HTTP Error 429: … » d'urllib, « HTTP 403 » des prises à adresse fixe)
+
+
 def enr51_pages(data, today=None):
     """Les pages de l'eAIP de France d'un cycle que la suite lit (même hôte, une page chacune, une fois par cycle) : l'ENR 5.1 (enr51) puis l'ENR 1.7 (enr17, SOG-0530 : le tableau des niveaux de croisière), puis les cinq pages des routes HTML (sia_pages, 22 déc. 2026). UN seul appel pour le dispatcher
     (fetch) ET pour base/fetch (tools/regen/base_sources.py) : SOG-0568, base/fetch n'appelait que enr51 et ne lisait jamais l'ENR 1.7 (route/levels_fr.json restait absent). L'une qui échoue ne retient pas l'autre."""
-    files, errors = enr51(data, today)
-    more, more_errors = enr17(data, today)
-    listed, listed_errors = helistations_list(data)      # 22 déc. 2026 (P4, B) : la liste des codes des hélistations du SIA, UN document du même hôte, à l'adresse du catalogue ; l'arrêt d'une des quatre prises ne retient pas les autres
-    pages, pages_errors = sia_pages(data, today)      # 22 déc. 2026 : les cinq pages des routes HTML (tout ou rien), du même hôte, après les deux autres ; leur arrêt ne retient pas les deux premières
-    if not pages_errors and len(pages) == 5:      # la LECTURE des cinq pages (AeroDB, tools/aero_eaip_html.py) seulement si les cinq sont là, sans erreur : elle ne lit que data/local/sia-pages/<cycle>/, jamais le réseau
+    files, errors, pages, pages_errors = [], [], [], []
+    for name, step in (('enr51', lambda: enr51(data, today)), ('enr17', lambda: enr17(data, today)), ('list', lambda: helistations_list(data)), ('pages', lambda: sia_pages(data, today))):      # ENR 5.1, ENR 1.7, la liste des codes des hélistations (22 déc. 2026, P4 B : UN document du même hôte, à l'adresse du catalogue), puis les cinq pages des routes HTML (tout ou rien) ; l'arrêt d'une prise ne retient pas les autres
+        got, bad = step()
+        files += got
+        errors += bad
+        if name == 'pages':
+            pages, pages_errors = got, bad
+        if any(HOST_SAID_NO.search(str(e)) for e in bad):      # 22 déc. 2026 (Sécurisation, décision C, condition 4) : un 403 ou un 429 de l'hôte arrête les requêtes RESTANTES de cette mise à jour, sans reprise (un 404 n'arrête que son document)
+            break
+    if not pages_errors and len(pages) == 5:      # la LECTURE des cinq pages (AeroDB, tools/aero_eaip_html.py) seulement si les cinq sont là, sans erreur (donc jamais après l'arrêt de l'hôte) : elle ne lit que data/local/sia-pages/<cycle>/, jamais le réseau
         import aero_eaip_html
         read, read_errors = aero_eaip_html.take(data, today)
-        pages, pages_errors = pages + read, pages_errors + read_errors
-    return files + more + pages + listed, errors + more_errors + pages_errors + listed_errors
+        files, errors = files + read, errors + read_errors
+    return files, errors
 
 
 # P4 (22 déc. 2026, décisions d'hôte écrites de l'ergonome A et B) : DEUX familles de documents à ADRESSE FIXE, un document par adresse, jamais une adresse lue d'une page. Prise par le lanceur seul, dans une construction ou une mise à jour de la base
