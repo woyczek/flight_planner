@@ -22813,6 +22813,26 @@ def k2307(c):
     c.shot('k2307_help_review')
 
 
+@case('K2324', 'First-start tutorial: once finished on the last card with a home airfield chosen (the write of the airfield makes the page read its documents again), the tutorial does NOT open a second time: no card after the end, « done » written, the airfield kept', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="22 Dec 2026 (found while taking the captures of the installation tutorial: after « Préparer un vol » with LFRN chosen, the tutorial came back at card 1): frame/help/tutorial_start.js `end` freed `open` BEFORE the « done » mark was written, and frame/lib/first_start.js `finish` replaced the decision of the page after its writes; a page that reads its documents again during that write decided « new device » again")
+def k2324(c):
+    c.open('fuel', trigram='', level=None, tutorial=False, airfields=True, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3: the home airfield block')
+    c.page.locator('[data-home] input[data-k="home"]').fill('LFRS')
+    c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the airfield is known')
+    c.page.locator('[data-next]').click()
+    c.wait(3000)
+    c.eq(c.count('.f-tuto'), 0, 'the tutorial is closed and does not come back (the page read its documents again after the write of the airfield)', what='no second tutorial')
+    c.eq([bool(c.doc('device/tutorial.json').get('done')), c.doc('device/identity.json').get('home')], [True, 'LFRS'], 'done is written and the airfield kept', what='written')
+    c.check_errors()
+
+
 @case('K2308', 'First-start tutorial: card 3 (Home airfield) is there only when AeroDB reads the list of airfields; #settings?card=identity&field=home puts the focus on the Home airfield field', 'K',
       designs=('standard',), screens=True, night=False, langs4=False, tags=('frame',),
       rule="21 Dec 2026 (the ergonomist: the card is posed with the delivered list; the address of the field is stable, AeroDB's block calls it for « Indiquer mon terrain habituel »): without `AeroDB.reference` the tutorial is two cards and the last one ends on « Préparer un vol »; the address shows the Identity card alone and focuses the field.")

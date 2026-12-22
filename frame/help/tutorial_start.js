@@ -95,10 +95,11 @@
       if (homeMount) homeMount.stop();
       document.removeEventListener('keydown', onKey);
       host.remove();
-      open = null;
       sessionStorage.removeItem(STEP);
       sessionStorage.removeItem(HAND);
       if (!review) await window.FrameFirstStart.finish(ctx.own).catch(() => {});
+      // le garde ne tombe qu'après la marque « fait » : la page qui relit ses documents (le terrain habituel vient d'être écrit) ne rouvre pas un second tutoriel pendant l'écriture
+      open = null;
       if (go) location.hash = go;
       finish();
     };

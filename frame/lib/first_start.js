@@ -84,15 +84,14 @@
 
   /** Le tutoriel est fait (fini ou passé) : `done` est écrit dans device/tutorial.json, et la décision de la page n'attend plus de tutoriel. Une écriture refusée lève. */
   async function finish(own) {
+    settled = Promise.resolve({
+      fresh: false
+    }); // d'abord : une page qui relit ses documents pendant l'écriture ne rouvre pas le tutoriel
     const mark = (await own.get(TUTORIAL)) || {};
 
     if (!mark.done) await own.put(TUTORIAL, {
       ...mark,
       done: new Date().toISOString()
-    });
-
-    settled = Promise.resolve({
-      fresh: false
     });
   }
 
