@@ -37415,7 +37415,10 @@ def k2406(c):
         texts = quoted(block, key)
         c.eq(len(texts), 4, f'`{key}` has its four languages', what=f'{key} 4')
         c.ok(all('5.1' in t and '1.7' in t for t in texts), str(texts)[:120], f'`{key}` names the pages that the update takes in every language')
-        c.ok(all('ENR 3.2' in t and 'ENR 4.4' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` says that the routes and points of the eAIP (ENR 3.2, ENR 4.4) come with the update, in every language', what=f'{key} routes')
+        if key == 'label':      # the label is ONE sentence with the mirror of the launcher (K52, K2435: BUGS and the relay, 23 Dec 2026): it says « routes », not the numbers of the pages
+            c.ok(all(w in texts[i] for i, w in enumerate(('routes', 'route', 'Strecken', 'rutas'))), str([t[:60] for t in texts]), 'the label says the routes of the eAIP come with the update, in every language', what='label routes')
+        else:
+            c.ok(all('ENR 3.2' in t and 'ENR 4.4' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` says that the routes and points of the eAIP (ENR 3.2, ENR 4.4) come with the update, in every language', what=f'{key} routes')
         c.ok(not any('http' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` writes no address', what=f'{key} no address')
         c.ok(not any(w in t for t in texts for w in ('coche', 'box', 'Häkchen', 'casilla')), str([t[:60] for t in texts]), f'`{key}` says nothing of a box: the routes of the eAIP are taken and read for everyone (the licence of the profile is empty: the user, 22 Dec 2026, « licence vide, lues pour tous »)', what=f'{key} no box')
     howto = quoted(block, 'howto')
@@ -37557,3 +37560,20 @@ def k2408(c):
     finally:
         socket.socket.connect, socket.create_connection = real
     c.eq(opened, [], 'no network is opened by the reading', what='no network')
+
+
+@case('K2435', 'The source ENR 5.1 of France names the list of the heliport codes in its four languages (P4 B, 22-23 Dec 2026: « Mettre à jour » of France takes the list of the SIA, one PDF of the same host, in the same job): its label and its « how » sentence say it, in the page (shared/aero_zones.js) and in the mirror of the launcher (tools/regen/base_sources.py), the same words; the sentence is the one the pilot reads before the gesture, a document taken is never taken without being named',
+      'K', static=True, tags=('aerodb',),
+      rule='The ergonomist, 22-23 Dec 2026 (the sites and the documents that a gesture takes are named before it); BUGS, 23 Dec 2026 (the sentence of enr51 names the list, with the wiring of P4 B)')
+def k2435(c):
+    RJ = _regen()
+    if ('base', 'fetch') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    SOURCES = RJ.REGISTRY[('base', 'fetch')][0].__globals__['SOURCES']
+    src = (ROOT / 'shared' / 'aero_zones.js').read_text(encoding='utf-8')
+    i = src.index("    enr51: {")
+    block = src[i:src.index("licence:", i)]
+    words = ['liste des codes des hélistations', 'list of the heliport codes', 'Liste der Hubschrauberlandeplatz-Codes', 'lista de códigos de helipuertos']
+    label = SOURCES['enr51']['label']
+    c.eq([w in lab for w, lab in zip(words, label)], [True] * 4, 'the label of the mirror (the launcher) names the list, in fr, en, de, es', what='mirror label')
+    c.eq([block.count(w) for w in words], [2] * 4, 'the page says it twice per language (the label and the « how » sentence)', what='page label and how')

@@ -709,10 +709,10 @@
       args: [],
       readable: true,
       label: L4(
-        'AIP de France (SIA) : ENR 5.1 et ENR 1.7, et les routes et points de l’eAIP (ENR 3.2, ENR 4.4)',
-        'AIP France (SIA): ENR 5.1 and ENR 1.7, and the routes and points of the eAIP (ENR 3.2, ENR 4.4)',
-        'AIP Frankreich (SIA): ENR 5.1 und ENR 1.7 sowie die Strecken und Punkte des eAIP (ENR 3.2, ENR 4.4)',
-        'AIP de Francia (SIA): ENR 5.1 y ENR 1.7, y las rutas y los puntos del eAIP (ENR 3.2, ENR 4.4)'
+        'ENR 5.1 et 1.7, les cinq pages des routes de l’eAIP de France et la liste des codes des hélistations (SIA) : nature du danger, organisme et conditions des zones P, R, D, tableau des niveaux, routes, codes',
+        'ENR 5.1 and 1.7, the five route pages of the French eAIP and the list of the heliport codes (SIA): nature of the danger, authority and conditions of the P, R, D areas, table of levels, routes, codes',
+        'ENR 5.1 und 1.7, die fünf Streckenseiten des französischen eAIP und die Liste der Hubschrauberlandeplatz-Codes (SIA): Art der Gefahr, Stelle und Bedingungen der P-, R-, D-Gebiete, Tabelle der Flugflächen, Strecken, Codes',
+        'ENR 5.1 y 1.7, las cinco páginas de rutas del eAIP de Francia y la lista de códigos de helipuertos (SIA): naturaleza del peligro, organismo y condiciones de las zonas P, R, D, tabla de niveles, rutas, códigos'
       ),
       gives: L4(
         'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et la page ENR 1.7 (SOG-0530) : le tableau des niveaux de croisière, lu pour le contrôle du niveau ; et les routes et les points de l’eAIP (ENR 3.2 et ENR 4.4), qui complètent le fichier XML du SIA : ceux que seul l’eAIP donne sont marqués « en cours – à vérifier ».',
@@ -723,10 +723,10 @@
       src: 'enr51',
       link: 'https://www.sia.aviation-civile.gouv.fr/',
       howto: L4(
-        'Pages publiques de l’eAIP du SIA (le même site que les procédures), lues par le lanceur à chaque cycle AIRAC : ENR 5.1 et ENR 1.7, jamais d’aspiration ; puis cinq pages pour les routes et les points (couverture, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2) ; si l’une des cinq échoue, aucune n’est prise et la base se construit sans ces routes.',
-        'Public pages of the SIA eAIP (the same site as the procedures), read by the launcher at each AIRAC cycle: ENR 5.1 and ENR 1.7, never a bulk download; then five pages for the routes and points (cover, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2); if one of the five fails, none is taken and the base is built without these routes.',
-        'Öffentliche Seiten des eAIP des SIA (dieselbe Site wie die Verfahren), vom Starter bei jedem AIRAC-Zyklus gelesen: ENR 5.1 und ENR 1.7, nie ein Massen-Download; dann fünf Seiten für die Strecken und Punkte (Deckblatt, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2); schlägt eine der fünf fehl, wird keine übernommen und die Basis entsteht ohne diese Strecken.',
-        'Páginas públicas del eAIP del SIA (el mismo sitio que los procedimientos), leídas por el lanzador en cada ciclo AIRAC: ENR 5.1 y ENR 1.7, nunca una descarga masiva; luego cinco páginas para las rutas y los puntos (portada, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2); si una de las cinco falla, no se toma ninguna y la base se construye sin estas rutas.'
+        'Pages publiques de l’eAIP du SIA (le même site que les procédures), lues par le lanceur à chaque cycle AIRAC : ENR 5.1 et ENR 1.7, jamais d’aspiration ; puis cinq pages pour les routes et les points (couverture, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2) ; si l’une des cinq échoue, aucune n’est prise et la base se construit sans ces routes; et la liste des codes des hélistations (un PDF du même site).',
+        'Public pages of the SIA eAIP (the same site as the procedures), read by the launcher at each AIRAC cycle: ENR 5.1 and ENR 1.7, never a bulk download; then five pages for the routes and points (cover, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2); if one of the five fails, none is taken and the base is built without these routes; and the list of the heliport codes (a PDF of the same site).',
+        'Öffentliche Seiten des eAIP des SIA (dieselbe Site wie die Verfahren), vom Starter bei jedem AIRAC-Zyklus gelesen: ENR 5.1 und ENR 1.7, nie ein Massen-Download; dann fünf Seiten für die Strecken und Punkte (Deckblatt, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2); schlägt eine der fünf fehl, wird keine übernommen und die Basis entsteht ohne diese Strecken; und die Liste der Hubschrauberlandeplatz-Codes (ein PDF derselben Site).',
+        'Páginas públicas del eAIP del SIA (el mismo sitio que los procedimientos), leídas por el lanzador en cada ciclo AIRAC: ENR 5.1 y ENR 1.7, nunca una descarga masiva; luego cinco páginas para las rutas y los puntos (portada, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2); si una de las cinco falla, no se toma ninguna y la base se construye sin estas rutas; y la lista de códigos de helipuertos (un PDF del mismo sitio).'
       ),
       licence: 'SIA (source citée)',
       hand: 'none',
