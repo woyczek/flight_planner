@@ -29,6 +29,23 @@ BOOK_MAX = 64 * 1024 * 1024
 DATA_REL = ('route',)
 
 
+# ALPHA 7 (the ergonomist, 22 Dec 2026): the answer of a route computation that is refused or fails carries ONE code of this closed list and a constant sentence, NEVER the text of the exception (it may name a file or a path of the workstation:
+# « Base introuvable : C:\\Users\\<account>\\… »). The detail goes to the console of the launcher (job.log, cleaned), nowhere else. The code is the one the engine gives (`code` of its exception), or the one that the launcher recognises
+# by itself (the engine of an older head says « Base introuvable » in a ValueError: recognised, never copied).
+FAULTS = {'no_base': 'No aeronautical base on this workstation.', 'invalid': 'The request is not valid.', 'failed': 'The calculation failed.'}
+
+
+def _fault(e, reason, job, ctx):
+    code = getattr(e, 'code', None)
+    if code not in FAULTS:
+        code = 'no_base' if isinstance(e, ValueError) and str(e).startswith('Base introuvable') else reason
+    try:
+        job.log(f'route : {regen_jobs.clean_error(f"{type(e).__name__}: {e}", ctx)[:300]}')
+    except Exception:  # noqa: BLE001 — the journal never changes the answer
+        pass
+    return {'ok': False, 'reason': reason, 'code': code, 'message': FAULTS[code]}
+
+
 def _paths(data):
     folder = os.path.join(data, *DATA_REL)
     return os.path.join(folder, 'rad.json.gz'), os.path.join(folder, 'fra.json.gz')
@@ -108,9 +125,9 @@ def _parity(job, args, ctx):
     try:
         return plan.parity(args, data, rad_file, fra_file if os.path.isfile(fra_file) else None)
     except ValueError as e:
-        return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
+        return _fault(e, 'invalid', job, ctx)
     except (OSError, KeyError, TypeError, IndexError, ArithmeticError, AttributeError, RecursionError) as e:      # ArithmeticError : un entier géant de l'index ne sort jamais par l'exception générale du lanceur
-        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
+        return _fault(e, 'failed', job, ctx)
 
 
 def _nat_before(args, data, ctx):
@@ -164,9 +181,9 @@ def _compute_fresh(job, args, ctx):
     except engine.Cancelled:      # la page a arrêté ce calcul (une nouvelle demande du pilote) : le moteur s'est arrêté à un point sûr ; rien n'est rendu ni gardé
         return {'ok': False, 'reason': 'cancelled', 'message': 'stopped: a new request replaced it'}
     except ValueError as e:
-        return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
+        return _fault(e, 'invalid', job, ctx)
     except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:       # le moteur est une approximation de simulation : une donnée imprévue est dite, jamais une exception muette
-        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
+        return _fault(e, 'failed', job, ctx)
     mark = {'noRad': True} if no_rad else {}      # without a RAD book the answer SAYS so (the engine adds its own issue « contrôle RAD indisponible »): never a result that looks checked
     if screen:
         return {**view.to_view(res, request, include_raw=bool(args.get('raw'))), **mark}
@@ -260,9 +277,9 @@ def levels(job, args, ctx):
         template = view.to_request(_level_args(args, wanted[0]))
         res = plan.levels(template, wanted, data, rad_file, fra_file if os.path.isfile(fra_file) else None, bool(args.get('first_valid')), stop=job.cancelled, on_level=lambda done, total: job.step('route : niveaux', done, total, 'niveau'), known=known, judged=(lambda level, row: _keep_level(data, args, level, sig, row)) if sig else None)
     except ValueError as e:
-        return {'ok': False, 'reason': 'invalid', 'message': regen_jobs.clean_error(str(e), ctx)[:300]}
+        return _fault(e, 'invalid', job, ctx)
     except (OSError, KeyError, TypeError, IndexError, ZeroDivisionError, AttributeError, RecursionError) as e:
-        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
+        return _fault(e, 'failed', job, ctx)
     job.step('route : niveaux', len(res['levels']), len(wanted), 'niveau')
     out = dict(res, ok=True, kept=[r['fl'] for r in res['levels'] if r['fl'] in known], **({'noRad': True} if no_rad else {}))
     if k and res.get('stopped') in ('end', 'first-valid') and not any(r.get('interrupted') for r in res['levels']):
@@ -340,7 +357,7 @@ def import_rad(job, args, ctx):
             entries[name] = (kind, entry, size)
             files.append({'name': name, 'size': size, 'kind': kind, 'cycle': entry['start'], **({'title': entry['title']} if kind == 'rad' else {})})
         except (ValueError, OSError, KeyError) as e:
-            failed.append({'name': name, 'error': str(e)[:100]})
+            failed.append({'name': name, 'error': 'unreadable' if isinstance(e, OSError) else regen_jobs.clean_error(str(e), ctx)[:100]})      # a file name or a path of the workstation never goes into an answer
     taken = []
     rad_new, fra_new = [], []
     commit = None
@@ -401,7 +418,7 @@ def fra_points(job, args, ctx):
     try:
         books = import_books.load(fra_file)
     except (OSError, ValueError) as e:
-        return {'ok': False, 'reason': 'failed', 'message': regen_jobs.clean_error(f'{type(e).__name__}: {e}', ctx)[:300]}
+        return _fault(e, 'failed', job, ctx)
     when = args.get('date') or dt.date.today().isoformat()
     books = [b for b in books if isinstance(b, dict) and isinstance(b.get('start'), str) and isinstance(b.get('rows'), list)]
     if not books:

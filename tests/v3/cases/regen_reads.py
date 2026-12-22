@@ -6026,6 +6026,61 @@ def k2441(c):
     c.eq(sorted(set(flagged)), [], 'no `str(e)`, no `{e}` and no child output goes into an answer, a job log or a page line without the cleaner (the account name never leaves the workstation)', what='sweep')
 
 
+@case('K2442', 'ALPHA 7 (the ergonomist, 22 Dec 2026): the answer of a route computation that is refused or fails carries ONE CODE of a closed list (`no_base`, `invalid`, `failed`) and a constant sentence — NEVER the text of the exception, which may hold a path of the workstation or a file name (« Base introuvable : C:\\Users\\<account>\\…\\data\\sia\\base »): a missing base (the old engine\'s text, or the `code` of the new one), an OSError that names a file, a ValueError with a path in it; the detail goes to the journal of the job, cleaned; the guard does not depend on the engine\'s wording',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026: « la réponse du calcul de route ne porte qu\'un CODE de la liste fermée (ici pas de base), JAMAIS un chemin ni un texte libre » — red first: a missing base gives the code and no « C:\\ », « /Users/ » or « \\Users\\ » in the body')
+def k2442(c):
+    import importlib
+    import types
+    import json
+    import os
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'regen'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('route', 'compute') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    R = types.SimpleNamespace(**RJ.REGISTRY[('route', 'compute')][0].__globals__)
+    plan = importlib.import_module('route_engine.plan')
+    logs = []
+
+    class Job:
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            logs.append(' '.join(str(x) for x in a))
+
+        def step(self, *a, **k):
+            pass
+
+    class NoBase(ValueError):
+        code = 'no_base'
+    saved = plan.compute
+    seen = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = os.path.join(td, 'data')
+            os.makedirs(data)
+            base = os.path.join(data, 'sia', 'base')
+            ctx = {'data': data, 'secrets': None}
+            for what, exc in (('old engine', ValueError('Base introuvable : ' + base)), ('new engine', NoBase('no base')), ('os error', OSError(2, 'No such file', os.path.join(td, 'x.json'))),
+                              ('value error', ValueError('adep inconnu : ' + os.path.join(td, 'y'))), ('other', KeyError(base))):
+                def boom(*a, **k):
+                    raise exc
+                plan.compute = boom
+                logs.clear()
+                res = R._compute_fresh(Job(), {'adep': 'LFPG', 'adest': 'LFMN', 'fl': 100}, ctx)
+                body = json.dumps(res, ensure_ascii=False)
+                leak = bool(re.search(r'[A-Za-z]:[\\/]|/Users/|\\Users\\|Users', body)) or td in body or td.replace('\\', '\\\\') in body or 'x.json' in body or 'sia' in body
+                seen[what] = (res.get('ok'), res.get('code'), res.get('reason'), leak, any(td in l for l in logs))
+    finally:
+        plan.compute = saved
+    want = {'old engine': (False, 'no_base', 'invalid', False, False), 'new engine': (False, 'no_base', 'invalid', False, False), 'os error': (False, 'failed', 'failed', False, False),
+            'value error': (False, 'invalid', 'invalid', False, False), 'other': (False, 'failed', 'failed', False, False)}
+    c.eq(seen, want, 'a refused or failed computation answers a code of the closed list and a constant sentence: no drive letter, no « Users », no file name, no folder of the data in the body or in the journal of the job', what='answers')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),
