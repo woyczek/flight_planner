@@ -173,6 +173,20 @@ def guard_waits(page):
     return page
 
 
+_STACK_ORIGIN = re.compile(r'https?://(?:127\.0\.0\.1|localhost)(?::\d+)?')
+_STACK_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"<>|)\]]*")
+
+
+def stack_lines(stack, n=4, cut=160):
+    """The first `n` frames of the stack of a page error (Playwright's `error.stack`), one text each, cut to `cut` characters: the address of the suite
+    (« http://127.0.0.1:8123 ») is dropped, so a frame reads `at f (/modules/maps/screen.js?v=ab12:381:20)` — a path RELATIVE to the suite —, and every path of
+    the computer becomes `<path>`.  The first line (the message, which the error already carries) is not a frame.  [] for a stack that is not text."""
+    if not isinstance(stack, str):
+        return []
+    frames = [x.strip() for x in stack.replace('\r', '').split('\n') if x.strip()[:3] == 'at ' or x.strip()[:1] == '@']
+    return [_STACK_PATH.sub('<path>', _STACK_ORIGIN.sub('', f))[:cut] for f in frames[:n]]
+
+
 class Skip(Exception):
     """A case that cannot run here (seeding impossible, feature absent): the reason, never a silent PASS."""
 
@@ -515,16 +529,28 @@ class Ctx(Asserts):
         self.cur_step = ''                     # journey cases: the step being walked ("P3 step 4 (open #report)"), named in a failure
         self.skipped_steps = []                # journey cases: steps that need a network or a backend the suite lacks, with the reason
         self.errors = []                       # JavaScript errors and failed code files since the page opened
+        self.stacks = {}                       # index in `errors` -> the first frames of the stack of that page error (stack_lines)
         self.launcher_state = None             # what `open` remembers of the launcher by default (c.launcher(state) changes it for the rest of the case)
         self.warnings = []                     # not failures: things worth reading in a report
         self.height = PHONE[1] if self.phone else SCREEN[1]
         guard_waits(page)
         context.on('page', guard_waits)            # a page the page opens: the same guard
-        page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)[:300]))
+        page.on('pageerror', self._pageerror)
         page.on('console', self._console)
         page.on('response', self._response)
 
     # -- error capture
+    def _pageerror(self, e):
+        """A JavaScript error of the page: the message goes to `errors` (as always), the first frames of its stack to `stacks` under the same index."""
+        frames = stack_lines(getattr(e, 'stack', None))
+        if frames:
+            self.stacks[len(self.errors)] = frames
+        self.errors.append('pageerror: ' + str(e)[:300])
+
+    def error_stacks(self, k=3):
+        """[{'error': the message, 'stack': [frames]}] for the first `k` page errors that carried a stack: what a red keeps to be investigated."""
+        return [{'error': self.errors[i][:160], 'stack': self.stacks[i]} for i in sorted(self.stacks)[:k]]
+
     def _console(self, m):
         if m.type != 'error':
             return
@@ -992,6 +1018,8 @@ def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
                        expected='no exception in the test', rule='', trace=traceback.format_exc()[-800:])
     if c.skipped_steps:
         res['skipped_steps'] = list(c.skipped_steps)
+    if res['status'] in ('FAIL', 'ERROR') and c.stacks:
+        res['stacks'] = c.error_stacks()      # the stack of a page error: a red under load is investigated from it (the message alone does not say where)
     if res['status'] in ('FAIL', 'ERROR') or case.id == 'A1':
         name = f'{case.id}_{design}_{width}' + (f'_{lang}' if lang != 'fr' else '') + ('_night' if tone == 'night' else '') + '.png'
         shot = c.shot(name)

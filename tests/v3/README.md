@@ -222,6 +222,7 @@ Every run (case x width x design x language x tone) is written, the moment it en
 that differ, selection, print of the plan), then one line per run. So a pass that is cut loses nothing, and:
 
 - a run that FAILS or ERRORS is printed at once, `!! FAIL <id> [<width>/<design>/<language>] measured: ... | expected: ...` (cut to about 300 characters, no path of the computer); do not wait for the end of a long pass to look at a red;
+- a red caused by a page error keeps its STACK (22 Dec 2026, case I114): `stacks` in the result (the first 3 errors that had one, each with its message and the first 4 frames of `error.stack`, 160 characters a frame, the address of the suite dropped so a frame names a path relative to the suite, `at f (/modules/maps/screen.js?v=ab12:381:20)`, every path of the computer `<path>`), printed under the failure in the console, in `report.md` (` - stack: a ← b ← c`) and at the end of the line printed at once (`| stack: ...`): where a `reading 'state'` of a red under load comes from;
 - every 200 runs a line of progress (`1200/15000 runs · 2 FAIL · 41 min`) and a PARTIAL `report.json` / `report.md` (`meta.partial`: played of planned);
 - `--resume` (same options, same head, same tracked files) plays only what is not played, plus the reds; `--jobs` may change, nothing else; a refusal says why. The report at the end is made from the kept runs and the new ones.
 

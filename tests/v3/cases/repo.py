@@ -2366,6 +2366,53 @@ def i112(c):
         c.eq(RJ.read(files[0])[1][RJ.run_key(run(jobs[1], 'PASS'))]['status'], 'PASS', 'the last line of a run wins (a replayed red that passes is a pass), even after a line cut in the middle', what='last')
     return
 
+@case('I114', 'A red keeps the STACK of a page error (tests/v3/lib.py `stack_lines`, `Ctx._pageerror`; run.py, run_journal.py): the first frames (at most 4) of `error.stack`, each cut to 160 characters, the address of the suite dropped so that a frame names a path RELATIVE '
+      'to the suite (`at f (/modules/maps/screen.js?v=ab12:381:20)`), every path of the computer replaced by `<path>`; the message stays in `errors` as before, the frames go under the same index; a FAIL or ERROR result carries `stacks` '
+      '(the first 3 errors that had one), the report of the pass and the console print them, and the line of a red printed at once ends with « | stack: … » (no path of the computer, cut)', 'I', static=True,
+      rule="the relay, 22 Dec 2026 (A284, « reading 'state' » under load: Frame has no lead without the stack, check_errors keeps only the message): the stack of a page error is kept in the record of a red, with paths relative to the suite")
+def i114(c):
+    import importlib
+    import types
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    L = importlib.import_module('lib')
+    RJ = importlib.import_module('run_journal')
+    msg = "TypeError: Cannot read properties of undefined (reading 'state')"
+    stack = (msg + '\n    at statusOf (http://127.0.0.1:8123/modules/maps/screen.js?v=ab12:381:20)\n    at async http://localhost:8123/frame/app.js:10:5\n'
+             '    at x (C:\\Users\\someone\\AppData\\p\\a.js:1:1)\n    at y (http://127.0.0.1:8123/z.js:2:2)\n    at w (http://127.0.0.1:8123/w.js:3:3)')
+    got = L.stack_lines(stack)
+    c.eq(got, ['at statusOf (/modules/maps/screen.js?v=ab12:381:20)', 'at async /frame/app.js:10:5', 'at x (<path>)', 'at y (/z.js:2:2)'],
+         'the message line is not a frame, the address of the suite is dropped (127.0.0.1 and localhost), a path of the computer is `<path>`, four frames at most', what='stack_lines')
+    c.eq((L.stack_lines(None), L.stack_lines(''), L.stack_lines(12), len(L.stack_lines('at ' + 'f' * 400)[0])), ([], [], [], 160), 'no stack: no frame; a frame is cut to 160 characters', what='no stack')
+    # the page error of a context: the message where it always was, the frames under the same index (an error without a stack leaves a hole, never a shifted index)
+    ctx = L.Ctx.__new__(L.Ctx)
+    ctx.errors, ctx.stacks = ['console.error: first'], {}
+    err = lambda text, st: types.SimpleNamespace(stack=st, __str__=None) if False else type('E', (), {'stack': st, '__str__': lambda self: text})()
+    ctx._pageerror(err("reading 'state'", stack))
+    ctx._pageerror(err('no stack', None))
+    ctx._pageerror(err('another', 'Error: another\n    at g (http://127.0.0.1:1/g.js:1:1)'))
+    c.eq(ctx.errors, ['console.error: first', "pageerror: reading 'state'", 'pageerror: no stack', 'pageerror: another'], 'the messages of `errors` are the same as before', what='errors')
+    c.eq(sorted(ctx.stacks), [1, 3], 'the frames sit under the index of their message', what='stacks index')
+    c.eq(ctx.error_stacks(), [{'error': "pageerror: reading 'state'", 'stack': got}, {'error': 'pageerror: another', 'stack': ['at g (/g.js:1:1)']}],
+         'error_stacks hands the first errors that had a stack, message and frames', what='error_stacks')
+    c.eq(len(ctx.error_stacks(1)), 1, 'and at most k of them', what='k')
+    # the line of a red printed at once: the first frames of the first error, no path of the computer, cut
+    run = {'id': 'A284', 'width': 390, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'FAIL', 'measured': 'pageerror: x', 'expected': 'no JavaScript error',
+           'stacks': [{'error': 'pageerror: x', 'stack': got + ['at z (C:\\Users\\someone\\q.js:1:1)']}]}
+    line = RJ.red_line(run)
+    c.ok(line.startswith('!! FAIL A284 [390/standard/fr] measured: pageerror: x | expected: no JavaScript error | stack: at statusOf (/modules/maps/screen.js?v=ab12:381:20) / at async /frame/app.js:10:5')
+         and 'someone' not in line and 'C:\\' not in line, line, 'the line of a red ends with « | stack: » and the first frames, no path of the computer')
+    c.ok('| stack:' not in RJ.red_line({**run, 'stacks': []}) and '| stack:' not in RJ.red_line({k: v for k, v in run.items() if k != 'stacks'}), 'a red without a stack keeps its line as before',
+         'no « | stack: » without a stack')
+    # the aggregate of a case: the stacks of the first failing run that had them; the report and the console print them
+    R = importlib.import_module('run')
+    case = types.SimpleNamespace(id='A284', title='t', area='A', tags=(), rule='r')
+    ok_run = {'id': 'A284', 'width': 1280, 'design': 'standard', 'lang': 'fr', 'tone': 'day', 'status': 'PASS', 'secs': 1}
+    bad_run = {**run, 'secs': 1, 'where': ''}
+    agg = R.aggregate(case, [ok_run, {**bad_run, 'stacks': []}, bad_run], {})
+    c.eq((agg['status'], agg.get('stacks')), ('FAIL', run['stacks']), 'the stacks of the first failing run that carried some reach the result of the case', what='aggregate')
+    c.eq('stacks' in R.aggregate(case, [ok_run, {**bad_run, 'stacks': []}], {}), False, 'and a result without any carries none', what='no stacks')
+
+
 @case('I28', 'Every bench is opened by a case: frame/*/test and modules/*/test', 'I', static=True,
       rule='Simplification 30 Oct (F80: Fuel\u2019s pure benches had passed unseen, no case ran them): each page of frame/*/test/ and modules/*/test/ is opened by at least one case (its path, or its file name in a case of a file that names its folder); a page that says « serve this page from the launcher » is out; the others wait in the case’s own table with their owner')
 def i28(c):

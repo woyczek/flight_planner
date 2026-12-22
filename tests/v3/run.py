@@ -363,6 +363,9 @@ def aggregate(case, runs, known):
                    where=run_label(first), failing=[run_label(r) for r in bad], shot=first.get('shot', ''))
         if first['status'] == 'ERROR' and first.get('trace'):
             out['trace'] = first['trace']
+        stacked = next((r['stacks'] for r in bad if r.get('stacks')), None)      # the first failing run that carried the stack of a page error
+        if stacked:
+            out['stacks'] = stacked
         if case.id in known and out['status'] == 'FAIL':
             out['known'] = known[case.id]
     elif any(r['status'] == 'PASS' for r in runs):
@@ -448,6 +451,8 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
                 detail = f"[{r['where']}] measured: {r['measured']} - expected: {r['expected']}"
                 if r.get('rule'):
                     detail += f" - rule: {r['rule']}"
+                if r.get('stacks'):
+                    detail += ' - stack: ' + ' ← '.join(r['stacks'][0]['stack'][:3])
                 if len(r['failing']) > 1:
                     detail += f" - failing runs: {', '.join(r['failing'][:8])}" + (' ...' if len(r['failing']) > 8 else '')
             elif r['status'] == 'SKIP':
@@ -680,6 +685,8 @@ def main():
                   + (f"\n      screenshot: {r['shot']}" if r.get('shot') else ''))
             if r['status'] == 'ERROR' and r.get('trace'):
                 print('      ' + '\n      '.join(r['trace'].strip().split('\n')[-2:]))
+            for st in r.get('stacks', []):
+                print(f"      page error: {st['error']}\n        " + '\n        '.join(st['stack']))
     n = counts(results)
     dur = time.time() - t0
     tracked = replay if replay is not None else failures_of(results)       # a replay carries the failures it replays

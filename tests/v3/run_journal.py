@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 RUNS = HERE / 'runs'
 EVERY = 200      # a line of progress and a partial report every EVERY runs
 CUT = 300        # the characters of measured / expected on the line of a red
+STACK_CUT = 420  # the characters of the first frames of a page error, added to the line of a red
 TRACE_CUT = 4000  # the trace kept in the file (a run that is an ERROR)
 _PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"<>|)\]]*")
 
@@ -49,6 +50,8 @@ def red_line(r):
     if r['status'] == 'ERROR' and r.get('trace'):
         tail = [x.strip() for x in str(r['trace']).strip().split('\n')[-2:]]
         line += ' | ' + scrub(' / '.join(tail))
+    if r.get('stacks'):                          # the first frames of the first page error that had a stack: where the error came from
+        line += ' | stack: ' + scrub(' / '.join(r['stacks'][0]['stack']), STACK_CUT)
     return line
 
 
