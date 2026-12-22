@@ -104,10 +104,10 @@ M = {      # [fr, en, de, es]
     'after': ('Versions visibles maintenant :', 'Versions visible now:', 'Jetzt sichtbare Versionen:', 'Versiones visibles ahora:'),
     'ready': ('Groupe « {title} » : prêt.', 'Group “{title}”: ready.', 'Gruppe „{title}“: bereit.', 'Grupo «{title}»: listo.'),
     'notready': ('Groupe « {title} » : pas prêt.', 'Group “{title}”: not ready.', 'Gruppe „{title}“: nicht bereit.', 'Grupo «{title}»: no listo.'),
-    'restart': ('Contrôle fait à l’instant : ce que vous avez demandé est prêt. Si le lanceur tourne déjà, fermez sa fenêtre puis relancez-le (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la page.',
-                'Checked just now: what you asked for is ready. If the launcher is already running, close its window and start it again (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page starts.',
-                'Gerade geprüft: Was Sie verlangt haben, ist bereit. Läuft der Starter schon, schließen Sie sein Fenster und starten Sie ihn neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim Start der Seite.',
-                'Comprobado ahora mismo: lo que pidió está listo. Si el lanzador ya está en marcha, cierre su ventana y vuelva a lanzarlo (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.'),
+    'restart': ('Si le lanceur tourne déjà, fermez sa fenêtre puis relancez-le (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la page.',
+                'If the launcher is already running, close its window and start it again (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page starts.',
+                'Läuft der Starter schon, schließen Sie sein Fenster und starten Sie ihn neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim Start der Seite.',
+                'Si el lanzador ya está en marcha, cierre su ventana y vuelva a lanzarlo (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.'),
     'prop_head': ('Lecture des PDF : des bibliothèques Python facultatives manquent (cartes VAC, procédures du Royaume-Uni). Cette proposition n’est faite qu’une fois.',
                   'PDF reading: optional Python libraries are missing (VAC charts, UK procedures). This offer is made only once.',
                   'PDF-Lesen: optionale Python-Bibliotheken fehlen (VAC-Karten, Verfahren des Vereinigten Königreichs). Dieses Angebot wird nur einmal gemacht.',
@@ -363,7 +363,6 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     have = (have_of or pdf_guard.versions)(names)
     isolated = not args.allow_pip_config
     code = 0
-    proven = set()      # les groupes lancés dont le contrôle d'après PROUVE qu'ils sont prêts : seul « Contrôle fait à l'instant… prêt » les nomme
     tried = set()      # les groupes dont pip a été lancé : un groupe facultatif refusé n'est pas un échec, un groupe lancé qui n'est pas prêt en est un
     not_offered = set()      # les groupes que ce Python ne permet pas d'installer (l'OCR sous 3.13 et plus)
     for g in groups:
@@ -429,16 +428,14 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
                 continue
             say('ready' if ok else 'notready', title=title)
             if ok:
-                if g['id'] in tried:
-                    proven.add(g['id'])
                 continue
             word = {'missing': M['none'][L], 'old': M['st_old'][L], 'new': M['st_new'][L]}
             problems.append(M['alert_group'][L].format(title=title, why=', '.join(f'{n} {word[s]}' for n, s in states if s != 'ok')))
             if any(s in ('missing', 'old') for _n, s in states):
                 code = 1      # un groupe proposé qui n'est pas prêt à la fin (refusé à la question, ou pip a échoué) : pas un succès ; une version plus récente que la borne, que le script ne descend jamais, n'est pas un échec de sa part
-        if proven:
+        if tried:
             out('')
-            say('restart')      # jamais sans la preuve d'après coup : ni après un refus, ni quand rien n'a été lancé
+            say('restart')      # la phrase ne dit rien de l'état (« prêt » est dit par le contrôle d'après, groupe par groupe, jamais ici) : elle n'est dite que si pip a été lancé
         if problems:
             out('')
             banner(problems)
