@@ -14454,8 +14454,14 @@ def f378(c):
     c.js(f"document.querySelector('{FUEL} [data-netrow]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F378_{c.design}_390_{c.lang}.png')
     c.js("window.__n0 = (window.__notes || []).length")
+    # the train of 22 Dec 2026 (17 h): without a planned time the plan's time is the present one rounded up to five minutes, computed again at
+    # the gesture; the clock crossed a step between the drawing and the click (LFRS1735 shown, LFRS1740 copied). Five minutes later here:
+    # the text shown becomes the one that leaves (red before: the old text stayed on the screen)
+    before = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
+    c.js("(() => { const now = Date.now.bind(Date); Date.now = () => now() + 300000; })()")
     acts = c.js(f"(() => {{ document.querySelector('{FUEL} [data-netrow] [data-do=fplvatsim]').click(); return window.__acts.slice(); }})()")
     text = c.js(f"document.querySelector('{FUEL} [data-fpltext]').textContent")
+    c.eq(before != text, True, 'the clock moved five minutes: the plan\'s time changed (the case does test the step)', what='clock step')
     c.eq([a[0] for a in acts], ['copy', 'open'], 'the copy started, then the tab, both within the click itself', what='in the gesture')
     c.eq(acts[0][1], text, 'the copied text is the plan of the copy for Eurocontrol', what='same text')
     c.eq(acts[1][1:], ['https://my.vatsim.net/pilots/flightplan/beta?raw=' + urllib.parse.quote(text, safe="-_.!~*'()"), '_blank',
@@ -15206,33 +15212,34 @@ def f377(c):
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0688 (AeroDB\'s fact: Fuel offered « Lire à la demande » for any four-letter code of a readable State, even absent from the base; '
       'the reading left, EAD found nothing, the screen said « … : aucune procédure lue — 0 document(s) … » without the cause; the ergonomist: '
-      'no button, no sentence of SOG-0638, nothing new said); an invented code absent from the test base')
+      'no button, no sentence of SOG-0638, nothing new said); an invented code absent from the test base AND from the shipped list (LFQQ, real, is known by the list since AeroDB c37c9d4dde, 21 Dec '
+      '2026)')
 def f344(c):
     _route_launcher(c, ['route/compute'])
     open_proc(c)
     wait_rows(c)
-    set_icao(c, 'dep', 'LFQQ')
+    set_icao(c, 'dep', 'LFXC')
     c.until(f"document.querySelector('{FUEL} [data-adline=dep]')?.dataset.state === 'unknown'", timeout=10000,
-            what='the field says « inconnu » (the base does not know LFQQ)')
+            what='the field says « inconnu » (the base does not know LFXC)')
     c.until(f"!!document.querySelector('{FUEL} [data-proc=dep] .fu-procnone')", timeout=10000, what='the departure row: no procedure')
     c.settle()
-    c.eq(c.count(f'{FUEL} [data-do=procfetch][data-icao=LFQQ]'), 0, 'no reading offered for a code the base does not know (red before: '
-         '« Lire les procédures de LFQQ »)', what='card')
+    c.eq(c.count(f'{FUEL} [data-do=procfetch][data-icao=LFXC]'), 0, 'no reading offered for a code the base does not know (red before: '
+         '« Lire les procédures de LFXC »)', what='card')
     to_step(c, 1)
     c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.wait(1500)
-    c.eq(c.count(f'{FUEL} [data-noprocad=LFQQ]'), 0, 'no line « Aucune procédure de LFQQ … » when the route is asked', what='SOG-0638')
-    c.eq(c.count(f'{FUEL} [data-do=procfetch][data-icao=LFQQ]'), 0, 'and no reading offered anywhere', what='anywhere')
+    c.eq(c.count(f'{FUEL} [data-noprocad=LFXC]'), 0, 'no line « Aucune procédure de LFXC … » when the route is asked', what='SOG-0638')
+    c.eq(c.count(f'{FUEL} [data-do=procfetch][data-icao=LFXC]'), 0, 'and no reading offered anywhere', what='anywhere')
 
 
-# SOG-0688: the answer of the base for LFQQ held by the case (window.__ad.go(place | null)), and the reading refused « unknown-aerodrome »;
+# SOG-0688: the answer of the base for LFXC held by the case (window.__ad.go(place | null)), and the reading refused « unknown-aerodrome »;
 # window.__ad.hold = true holds the next reading until window.__ad.release() (the base answers during the reading); once answered, the
 # base answers at once (window.__ad.done), as it does
 _AD_HOLD = """(() => { window.__ad = { go: null, asks: 0, hold: false, release: null };
   let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
     real = v && { ...v, create: (...a) => { const db = v.create(...a), coords = db.coords;
-      try { db.coords = (id, o) => id !== 'LFQQ' ? coords.call(db, id, o) : 'done' in window.__ad ? Promise.resolve(window.__ad.done) :
+      try { db.coords = (id, o) => id !== 'LFXC' ? coords.call(db, id, o) : 'done' in window.__ad ? Promise.resolve(window.__ad.done) :
           new Promise(res => { window.__ad.asks++; const was = window.__ad.go;
           window.__ad.go = x => { window.__ad.done = x; was?.(x); window.__ad.go = null; res(x); }; });
         db.fetchProcedures = async () => {
@@ -15821,7 +15828,9 @@ def f410(c):
     # route »; VATSIM greyed with its cause (red before: IVAO greyed or absent)
     for d in docs:
         if d[0].endswith('current_flight.json'):   # no route chosen yet: its terminals only, neither text nor points
-            d[1]['route'] = {k: d[1]['route'][k] for k in ('dep', 'arr', 'altn')}
+            # invented terminals, unknown to the base AND to the shipped list: two known ones get their direct route at once (Fuel, « LFRS LFML »,
+            # since AeroDB c37c9d4dde of 21 Dec 2026 places LFRS and LFML from the list on a bench without base) — no longer « no route »
+            d[1]['route'] = {'dep': 'LFXC', 'arr': 'LFXD', 'altn': d[1]['route']['altn']}
     c.open('fuel', docs=docs, identity={'ivao': '123456', 'vatsim': '1234567'})
     c.until(f"!!document.querySelector('{FUEL} [data-step=\"4\"]')", timeout=15000, what='the steps drawn (no quote without a route)')
     to_step(c, 4)
@@ -15834,7 +15843,7 @@ def f410(c):
     opened = c.js(f"(() => {{ document.querySelector('{net} [data-do=fplivao]').click(); return window.__opened.slice(); }})()")
     plan = _f410_plan(opened[0][0]) if opened else {}
     c.eq(['route' in plan, 'eet' in plan, plan.get('departureId'), plan.get('arrivalId'), plan.get('aircraftId'), 'departureTime' in plan],
-         [False, False, 'LFRS', 'LFML', 'C30J', True], 'the address without the route nor its time; the rest written', what='address')
+         [False, False, 'LFXC', 'LFXD', 'C30J', True], 'the address without the route nor its time; the rest written', what='address')
     said = "(window.__notes || []).slice(window.__n0).map(n => n.replace(/[\\s\u00a0\u202f]+/g, ' '))"
     c.until(f"{said}.some(n => n === 'Plan de vol ouvert sur IVAO, incomplet : à compléter sur la page d’IVAO.')", timeout=8000,
             what='the gesture said « incomplet »')

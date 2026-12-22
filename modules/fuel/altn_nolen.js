@@ -69,7 +69,9 @@ export function noLenLine(sheet, A, h) {
   const id = String(sheet?.id || ''),
     real = !!id && !id.startsWith('TYPE_'),
     type = codeOf(sheet),
-    name = real && sheet?.name ? String(sheet.name) : A?.label?.(type) || type,
+    // un type sans fiche : son CODE (« Pas de fiche pour C30J », l'ergonome, 9 déc. 2026, F414), jamais le nom long que le champ d'aéronef commun sait donner
+    // depuis la liste livrée des types (AeroDB 694b676195, 21 déc.) ; une fiche enregistrée : son nom
+    name = real && sheet?.name ? String(sheet.name) : type,
     // SOG-0872 : le champ visé par l'éditeur de Maintenance (data-path de son champ « Longueur de piste mini (ft) »)
     field = 'field=minRunwayLengthFt',
     act = real ? `<a class="fu-linkbtn" data-fillsheet href="${h.esc(`${h.link(id)}&${field}`)}">${h.esc(h.tt(h.TX.altnFillSheet))}</a>` : type ?

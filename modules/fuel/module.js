@@ -5464,6 +5464,10 @@ async function fplCopy(net = '') {
   const ivao = net === 'ivao',
     url = ivao ? lk.url : net && VS.urlOf(F.m.text).url; // VATSIM : préremplie par le texte copié (15/12/2026)
   if (net && (!url || S.ctx.net?.online?.() === false)) return; // grisé : rien ne part
+  // F378 (train du 22/12) : sans heure prévue, l'heure du plan est l'heure présente arrondie aux cinq minutes suivantes ; recalculée au geste,
+  // elle a pu passer un pas depuis le dessin du texte : le texte montré devient celui qui part (jamais 1735 à l'écran et 1740 copié)
+  const shownPre = S.body?.querySelector('[data-fpltext]');
+  if (shownPre && shownPre.textContent !== F.m.text) shownPre.textContent = F.m.text;
   const how = ivao ? IV.open(url) : await VS.copyOpen(copyText(F.m.text), url), // SOG-0752 : l'onglet dans le geste, la copie partie
     shown = how === 'shown', // SOG-0468 (1) : le texte seulement montré — jamais « copié »
     hf = !!F.m.notes.hf;
