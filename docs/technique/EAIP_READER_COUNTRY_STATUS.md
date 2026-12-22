@@ -1,5 +1,25 @@
 # Reader completion ledger by country
 
+## Latest extension: two shared Annex HTML declarations
+
+| Country/source | AWY | Points | SID / STAR / APP | Follow-up / watch |
+| --- | --- | --- | --- | --- |
+| Singapore | 1-I | 1-I | 0 / 0 / 0 for the assessed source | 61 joined route labels, 164 segments, 263 points; 30 directions unknown, 62 unread events and 2 distance rejects. Nine-column procedure tables need qualification. |
+| Hong Kong | 1-I | 1-I | unchanged, not assessed in this lot | 38 joined route labels, 130 segments, 143 points; only 20 directions and 23 complete limit pairs read. Preserve all remaining unknowns. |
+
+`1-I` is MVP author reading with integration pending. The same Annex family
+handles both declarations; no country reader copy or active integration. Own
+invented tests and twelve unchanged complete original comparisons accompany
+[the source report and integration gates](EAIP_SINGAPORE_HONGKONG_REUSE.md).
+
+Next: qualify the shared nine-column procedure adapter, then assess further
+Annex HTML declarations with complete source datum/edition proof. UAE/Bahrain
+remain assessments, not country gains. AWY retains priority over procedures.
+VAC runtime is unchanged; LFSB remains technical debt. Read current origin/v3
+SPEC before every writing iteration; invented tests, local-first originals,
+pure source inputs, no noreg/browser/active install/push, final rebase and
+commits only at close-out. National registration/case binding is owner work.
+
 ## Current expansion: Poland ENR 3.2 through shared IndSub
 
 | Country | AWY | Points | SID | STAR | APP |

@@ -1,0 +1,67 @@
+{
+  "id": "singapore_html",
+  "zone": "sg",
+  "country": "Singapore",
+  "publisher": "Civil Aviation Authority of Singapore",
+  "reader": "annex_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "singapore_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/eAIP/SG-GEN-0.2-en-GB.html",
+    "gen": "html/eAIP/SG-GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/SG-GEN-2.1-en-GB.html",
+    "points": "html/eAIP/SG-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/SG-ENR-3.1-en-GB.html",
+      "html/eAIP/SG-ENR-3.2-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.2"
+    ],
+    "bounds": [
+      -15,
+      30,
+      90,
+      120
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      7,
+      10
+    ],
+    "pointSpans": [
+      1,
+      1,
+      2,
+      3,
+      1
+    ],
+    "coverStyle": "amendment-register",
+    "tableStyle": "choice-rows",
+    "headerStyle": "icao-nm",
+    "pointLayout": "by-header",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "datumArea": "Singapore FIR"
+  }
+}

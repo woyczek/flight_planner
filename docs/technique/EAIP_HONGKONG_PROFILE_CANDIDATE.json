@@ -1,0 +1,67 @@
+{
+  "id": "hongkong_html",
+  "zone": "hk",
+  "country": "Hong Kong",
+  "publisher": "Civil Aviation Department",
+  "reader": "annex_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "hongkong_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/VH-cover-en-US.html",
+    "gen": "html/eAIP/VH-GEN-0.1-en-US.html",
+    "datum": "html/eAIP/VH-GEN-2.1-en-US.html",
+    "points": "html/eAIP/VH-ENR-4.4-en-US.html",
+    "routes": [
+      "html/eAIP/VH-ENR-3.1-en-US.html",
+      "html/eAIP/VH-ENR-3.3-en-US.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.3"
+    ],
+    "bounds": [
+      0,
+      35,
+      100,
+      130
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      7,
+      10
+    ],
+    "pointSpans": [
+      1,
+      1,
+      3,
+      5,
+      1
+    ],
+    "coverStyle": "visible-short-year",
+    "tableStyle": "row-types",
+    "headerStyle": "icao-nm",
+    "pointLayout": "by-header",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "datumArea": "Hong Kong airspace"
+  }
+}
