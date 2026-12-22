@@ -1017,6 +1017,7 @@ def l1412(c):
       'L', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist of 19 Dec 2026 and Sécurisation: opening a page is reading it again; one chart per click, a failure waits for « Réessayer »')
 def l1413(c):
+    import time
     reading = {'fr': 'Lecture des cartes…', 'en': 'Reading the charts…', 'de': 'Karten werden gelesen…', 'es': 'Leyendo las cartas…'}[c.lang]
     retry = {'fr': 'Réessayer', 'en': 'Try again', 'de': 'Erneut versuchen', 'es': 'Reintentar'}[c.lang]
     failed = {'fr': 'lecture échouée, raison inconnue.', 'en': 'reading failed, unknown reason.', 'de': 'Lesen fehlgeschlagen, Grund unbekannt.', 'es': 'lectura fallida, motivo desconocido.'}[c.lang]
@@ -1026,9 +1027,12 @@ def l1413(c):
         if x['sha256'] == SHA['star']:
             x.pop('box', None)
     star = f'[data-planches] [data-key="{SHA["star"]}:1:LFXD"]'
-    # the launcher takes a while to read the chart: the sentence of the reading, then the plate
-    _open(c, cards=cs, boxAfter={SHA['star']: box}, retryDelay=4500, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
+    # the launcher takes a while to read the chart: the sentence of the reading, then the plate; the delay is long against the checks of the case, so that a loaded bench
+    # (a screenshot, a slow turn) never lets the read end before the case looks at it
+    delay = 9000
+    _open(c, cards=cs, boxAfter={SHA['star']: box}, retryDelay=delay, pdf=pdf('LFXD ARRIVEE MOUET 3C'))
     c.tap('[data-planches] [data-chip=uncalibrated]')
+    t0 = time.monotonic()
     c.tap(star)
     c.until("!!document.querySelector('[data-planches] [data-msg]:not([hidden])')", what='the sentence of the reading')
     c.eq(c.text('[data-planches] [data-msg]'), reading, 'a page without a box is read again: « Lecture des cartes… », said ONCE, in the drawing zone where the chart will appear (not under the gestures, which are under the screen at 390)')
@@ -1038,7 +1042,7 @@ def l1413(c):
     c.ok(c.js("document.querySelector('[data-planches] .pl-fact').classList.contains('pl-dim')"), 'dim', 'the block of the old state is dimmed while the page is read')
     _shot(c, 'L1413_lecture')
     # a read that lasts is a read, not a wait: the opening read is automatic and never waits for the launcher, so the sentence of the wait is not said here (it belongs to « Réessayer », K2064)
-    c.page.wait_for_timeout(4000)
+    c.page.wait_for_timeout(max(0, min(4000, delay - 2500 - int((time.monotonic() - t0) * 1000))))   # always well before the read ends, however slow the bench
     c.eq(c.text('[data-planches] [data-msg]'), reading, 'it lasts: still « Lecture des cartes… », never « le lanceur finit un autre travail » (this read does not wait for the launcher)')
     c.until("!document.querySelector('[data-planches] [data-msg]:not([hidden])') && !!document.querySelector('[data-planches] [data-gesture=byHand]')", what='the page is measured: its plate and « Caler à la main »', timeout=20000)
     c.eq(c.js('window.__pl.retried'), [SHA['star']], 'ONE read, of this chart only (its sha256), asked once')
