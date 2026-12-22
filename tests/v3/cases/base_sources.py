@@ -4527,7 +4527,7 @@ def k524(c):
             _gain_zone(data, ST, BA, 'fr', parser, cur, [f'zones/fr/enr51_fr_{cur}.json'])
             ctx = {'data': str(data), 'downloads': lambda: []}
             r = fetch(RJ.Job('base', 'fetch', {}), check_f({'zones': ['fr'], 'personal': []}), ctx)
-            c.eq(sorted(set(urls)), ['FR-ENR-1.7-fr-FR.html', 'FR-cover-fr-FR.html'], 'France up to date, only the levels table missing: the ENR 1.7 page is asked, then the five route pages (all or nothing: here the first of them is refused) — no ENR 5.1, no openAIP, no other source', what='narrowed')
+            c.eq(sorted(set(urls)), ['FR-ENR-1.7-fr-FR.html'], 'France up to date, only the levels table missing: the ENR 1.7 page alone is asked (no ENR 5.1, no openAIP, no other source)', what='narrowed')
             # the zone to update (a source of the cycle newer than the build: not up to date): every source is called again, as before
             urls.clear()
             (data / 'sia' / 'XML_SIA_2100-01-01.xml').write_text('<x/>', encoding='utf-8')

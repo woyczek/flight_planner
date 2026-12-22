@@ -6676,6 +6676,57 @@ def k2415(c):
     c.eq((sorted(tried), 'www.sia.aviation-civile.gouv.fr' in said), (sorted(said), True), 'the hosts France tries on « Mettre à jour » (each recorded and refused, nothing sent) are exactly the sites base/hosts names, the SIA among them: a host more on one side is red', what='hosts')
 
 
+@case('K2416', 'The five SIA pages of the routes are taken ONLY when the profile of the HTML routes will be read, that is when the « personal » box names it (the ergonomist, 22 Dec 2026: the licence `personal` of the profile is the user\'s choice): box unticked, ZERO request for them (the ENR 5.1 and 1.7 are asked as before); ticked, the five; the call without the argument takes none',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026: « la licence personal du profil des routes HTML reste : les cinq pages ne se prennent QUE si ce profil sera lu ; case décochée : zéro requête »')
+def k2416(c):
+    import importlib
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'regen'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('base', 'fetch') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    BS = types.SimpleNamespace(**RJ.REGISTRY[('base', 'fetch')][0].__globals__)
+    AF = importlib.import_module('aero_fetch')
+    names = [p.rsplit('/', 1)[-1] for p in AF.SIA_PAGES]
+    asked = []
+    saved = AF.get
+
+    def get(url, *a, **k):
+        asked.append(url.rsplit('/', 1)[-1])
+        return b'<html></html>'
+
+    class Job:
+        data = {}
+
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            pass
+
+        def step(self, *a, **k):
+            pass
+
+    def pages_asked():
+        got = [n for n in asked if n in names]
+        asked.clear()
+        return len(got)
+    AF.get = get
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            AF.enr51_pages(td)
+            direct_default = pages_asked()
+            BS._fetch_source(Job(), td, 'fr', 'enr51')
+            unticked = pages_asked()
+            BS._fetch_source(Job(), td, 'fr', 'enr51', personal=frozenset({'sia_eaip_html'}))
+            ticked = pages_asked()
+    finally:
+        AF.get = saved
+    c.eq((direct_default, unticked, ticked), (0, 0, 5), 'the five pages are asked only when the box names the profile of the routes (sia_eaip_html): none by default, none unticked, five ticked', what='box')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),
