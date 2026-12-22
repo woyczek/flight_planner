@@ -39,7 +39,8 @@ import {
   arrowHeads,
   headBox,
   traceColor,
-  traceInk
+  traceInk,
+  ARROW_W
 } from './lib/trace_paint.js';
 import {
   vecFrom,
@@ -993,14 +994,14 @@ export function drawHandArrows(ctx, toC, icao, runways = null, given = null) {
       };
     // le liseré du fond, puis la flèche pleine (trait et pointe de la couleur)
     ctx.strokeStyle = theme.bg;
-    ctx.lineWidth = 5.6;
+    ctx.lineWidth = ARROW_W.halo;
     curve();
     ctx.stroke();
     head();
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.strokeStyle = col;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = ARROW_W.stroke;
     curve();
     ctx.stroke();
     head();

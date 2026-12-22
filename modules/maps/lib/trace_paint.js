@@ -28,8 +28,16 @@ const FAMILY_INK = {
 /** Le départ, quelle que soit la voilure (l'ergonome, 19 déc. 2026 : « violet pour les départs », la grammaire des VAC) [jour, nuit]. */
 const DEPARTURE_INK = ['#7b1fa2', '#ce93d8'];
 /** L'épaisseur (px) : ÉPAIS le tour de piste, FIN l'itinéraire et le départ (l'ergonome, 19 déc. 2026, A3). */
+/** Le jeton des flèches de main (circuits.js handArrows) : le trait de la flèche et son liseré du fond. */
+export const ARROW_W = Object.freeze({
+  stroke: 2.6,
+  halo: 5.6
+});
 const THICK = 2.4, // plus fin que le style « check » de Maintenance › Cartes (3,5 px), qui reste le plus épais à l'œil (K1848)
-  THIN = 1.2;
+  // l'itinéraire (V2, choisie par l'ergonome le 22 déc. 2026) : 2 px posés SUR un liseré du fond au rapport des flèches (5,6 / 2,6, soit 4,3 px) ; le tour de piste
+  // reste l'épais, sur le liseré commun (+ 2,6 px)
+  THIN = 2.0,
+  THIN_HALO = THIN * ARROW_W.halo / ARROW_W.stroke;
 /** Les styles nommés d'un appelant qui n'est pas la Carte : { ink: [jour, nuit], width, pattern? } remplacent l'encre de la famille et l'épaisseur du trait ; le liseré
  *  du fond et le dessin des états restent ceux du peintre. L'appelant passe un NOM, jamais une couleur (la règle du 14 déc. 2026 : aucun style de tracé hors d'ici).
  *  La page de vérification des cartes (Maintenance › Cartes) peint sur une planche, un papier clair à l'encre noire : des teintes qu'aucune planche ni aucun autre
@@ -265,7 +273,7 @@ export function paint(ctx, toC, trace, {
     strokes = schema ? [
       [w, col]
     ] : [
-      [w + 2.6, bg],
+      [!lk && w === THIN ? THIN_HALO : w + 2.6, bg],
       [w, col]
     ];
   let longest = null,

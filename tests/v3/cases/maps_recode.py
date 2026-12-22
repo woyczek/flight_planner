@@ -18656,6 +18656,34 @@ def k1846(c):
     c.check_errors()
 
 
+# ------------------------------------------------------------------------------------------------------ K2423
+# one trace painted on a canvas: the widths of its strokes in their order (the halo of the background, then the line), read from the context at each stroke
+_K2423_PAINT = """async (o) => { const P = await import('/modules/maps/lib/trace_paint.js'), cv = document.createElement('canvas');
+  cv.width = 200; cv.height = 120; const ctx = cv.getContext('2d'), widths = [], st = ctx.stroke.bind(ctx);
+  ctx.stroke = (...a) => { widths.push(Math.round(ctx.lineWidth * 100) / 100); return st(...a) };
+  const toC = (la, lo) => ({ x: lo * 1000, y: (1 - la) * 1000 }), seg = [{ lat: .94, lon: .02 }, { lat: .94, lon: .18 }];
+  P.paint(ctx, toC, { aircraft: 'fixed', kind: o.kind, segments: [seg], arrows: [], label: null }, { state: o.state || 'reviewed', theme: { bg: '#ffffff', dark: false }, look: o.look });
+  return { widths: [...new Set(widths)], arrow: P.ARROW_W ? [P.ARROW_W.stroke, P.ARROW_W.halo] : null } }"""
+
+
+@case('K2423', 'Lot A, the thickness of a route on the Map (the ergonomist chose V2, 22 Dec 2026): the itinerary 2 px ON a halo of the background in the ratio of the hand '
+      'arrows (5.6 / 2.6, about 4.3 px across), the traffic circuit unchanged (2.4 px on its halo of + 2.6), « check » of Maintenance › Cartes unchanged and still the '
+      'thickest, the schema line (1 px) the most discreet; the arrows and the itinerary read ONE token of the painter', 'K', tags=('maps',), screens=False,
+      designs=('standard',), night=False,
+      rule="The ergonomist, 22 Dec 2026 (through the relay), on the board of the dense bench: « l'ergonome CHOISIT V2. Itinéraire à 2,0 px sur un liseré de 4,3 ; tour de "
+           "piste inchangé à 2,4 ; « check » inchangé, K1848 intact. Pose-la : un jeton partagé dans trace_paint.js, avec son cas. »")
+def k2423(c):
+    c.page.goto(f'{c.base}/modules/maps/lib/test/zones_layer.html', wait_until='load')
+    it, ci, ck, sc = (c.js(_K2423_PAINT, o) for o in ({'kind': 'report_route'}, {'kind': 'circuit'}, {'kind': 'circuit', 'look': 'check'},
+                                                       {'kind': 'report_route', 'state': 'schema'}))
+    c.eq(it['arrow'], [2.6, 5.6], 'the painter carries the token of the hand arrows (red before: no ARROW_W)', what='token')
+    c.eq(it['widths'], [4.31, 2], 'the itinerary: 2 px ON a halo of 2 × 5.6 / 2.6 = 4.31 px, the ratio of the arrows (red before: [3.8, 1.2])', what='itinerary')
+    c.eq(ci['widths'], [5, 2.4], 'the traffic circuit unchanged: 2.4 px on its halo of + 2.6', what='circuit')
+    c.eq(ck['widths'], [6.1, 3.5], '« check » of Maintenance › Cartes unchanged: 3.5 px, still the thickest (K1848)', what='check')
+    c.eq(sc['widths'], [1], 'the schema line: 1 px, no halo, the most discreet', what='schema')
+    c.check_errors()
+
+
 # ------------------------------------------------------------------------------------------------------ K1849
 _K1849_JS = """async () => { const P = await import('/modules/maps/lib/trace_paint.js');
   if (!P.vertexStyle || !P.paintVertex) return { missing: true };
@@ -20102,7 +20130,7 @@ def k1921(c):
 _K1968_DRAW = """async (icao) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S, was = S.lgVfrNow, n = { thick: 0, thin: 0, states: [] };
   S.lgVfrNow = new Set();
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.thick++;
-    if (Math.abs(o.lineWidth - 1.2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
+    if (Math.abs(o.lineWidth - 2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
   n.states = [...new Set([...S.lgVfrNow].filter(k => /^(circ|vrp):state:/.test(k)).map(k => k.replace(/^(circ|vrp):state:/, '')))].sort(); S.lgVfrNow = was;
   return n }"""
@@ -20535,7 +20563,7 @@ _K2007_C3 = {'id': 'LFXA:p1:C3', 'page': 1, 'sha256': _K1924_SHA, 'segments': [[
              'phase': 'departure', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all', 'closed': None, 'altitudeFt': None, 'heightFt': None}
 # what the painter does with each found track: the inks of its strokes, the words written on it, the arrow heads (closePath after the stroke of the track)
 _K2007_PAINT = """async (icao) => { const C = await import('/modules/maps/circuits.js'), out = { inks: [], words: [], heads: 0 };
-  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 1.2].some(w => Math.abs(o.lineWidth - w) < .01)) out.inks.push(o.strokeStyle);
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 2].some(w => Math.abs(o.lineWidth - w) < .01)) out.inks.push(o.strokeStyle);
     if (k === 'fillText') out.words.push(a[0]); if (k === 'closePath') out.heads++ }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), icao, true);
   // the labels go through the collision pass (the ergonomist, 20 Dec 2026): asked without a placer, each takes its first place
@@ -22215,7 +22243,7 @@ _K2115_FOUND = {'state': 'ok', 'traces': [
     _K2115_TRK('G1', 1, 'a', [[-0.760, 46.404], [-0.738, 46.404], [-0.738, 46.416], [-0.760, 46.416], [-0.760, 46.404]], 'unknown', ['glider'])]}
 # every stroke of the circuits of LFXA (ink, width), the dashes asked, the words written on them
 _K2115_PAINT = """async (icao) => { const C = await import('/modules/maps/circuits.js'), out = { st: [], dashes: [], words: [] };
-  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 1.2].some(w => Math.abs(o.lineWidth - w) < .01)) out.st.push([o.strokeStyle, o.lineWidth]);
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke' && [2.4, 2].some(w => Math.abs(o.lineWidth - w) < .01)) out.st.push([o.strokeStyle, o.lineWidth]);
     if (k === 'setLineDash') out.dashes.push(a[0].join(',')); if (k === 'fillText') out.words.push(a[0]) }, set: (o, k, v) => (o[k] = v, true) });
   // 20 000 px a degree: every branch long enough to carry its label (trace_paint.js MIN_BRANCH)
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 20000, y: (48 - la) * 20000 }), icao, true);
@@ -22233,7 +22261,7 @@ _K2115_SHOWN = """async ([pin, layer, on]) => { const V = await import('/modules
 # labels of the tracks (S.trkLab) and the cartouches of the runway numbers (S.rwClear)
 _K2115_ORDER = """async () => { const P = CanvasRenderingContext2D.prototype, inks = ['#111111', '#2e7d32', '#7b1fa2'];
   if (!P.__k2115) { P.__k2115 = 1; const sk = P.stroke, ft = P.fillText;
-    P.stroke = function () { if (window.__k2115e && [2.4, 1.2].some(w => Math.abs(this.lineWidth - w) < .01) && inks.includes(String(this.strokeStyle).toLowerCase()))
+    P.stroke = function () { if (window.__k2115e && [2.4, 2].some(w => Math.abs(this.lineWidth - w) < .01) && inks.includes(String(this.strokeStyle).toLowerCase()))
       window.__k2115e.push(['s']); return sk.apply(this, arguments) };
     P.fillText = function (t) { window.__k2115e?.push(['t', String(t)]); return ft.apply(this, arguments) } }
   window.__k2115e = []; (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
@@ -22289,7 +22317,7 @@ def k2115(c):
          'cycle': '2026-11-26', 'bytes': 1000, 'georef': _K2115_GEO}]}
     _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND, 'pages': pages})
     p = c.js(_K2115_PAINT, 'LFXA')
-    c.eq(p['st'], ['#111111 2.4', '#2e7d32 2.4', '#7b1fa2 1.2'], 'the aeroplane and glider circuits thick black, the helicopter circuit thick green, the helicopter departure '
+    c.eq(p['st'], ['#111111 2.4', '#2e7d32 2.4', '#7b1fa2 2'], 'the aeroplane and glider circuits thick black, the helicopter circuit thick green, the helicopter departure '
          'thin VIOLET (red before: hollow strokes 2.4 / 4.4, the departure green)', what='inks and widths')
     c.eq(p['dashes'], [''], 'every stroke solid: no dash (the dash says « variante » only, none read)', what='solid')
     c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
@@ -22532,12 +22560,12 @@ def k2059(c):
 
 
 # a track found, by what AeroDB SAYS it is (`nature`, R1): the strokes of drawCircuits for the answer `raw` with the boxes « Tours de piste VFR » and « Points de report VFR »
-# set to `circ` and `vrp` — [thick, thin] (2.4 px, 1.2 px), the trace drawn from the answer as the Map receives it (foundSanitize)
+# set to `circ` and `vrp` — [thick, thin] (2.4 px, 2 px: the itinerary's width since V2, K2423), the trace drawn from the answer as the Map receives it (foundSanitize)
 _K2181_DRAW = """async ([raw, circ, vrp]) => { const C = await import('/modules/maps/circuits.js'), L = await import('/modules/maps/layers.js'), S = window.__mp.S, n = { thick: 0, thin: 0 };
   L.setLayer('circ', circ); L.setLayer('vrp', vrp); await new Promise(r => setTimeout(r, 300));
   S.found.set('LFXA', { ...S.found.get('LFXA'), ...C.foundSanitize(raw) });
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { if (k === 'stroke') { if (Math.abs(o.lineWidth - 2.4) < 0.01) n.thick++;
-    if (Math.abs(o.lineWidth - 1.2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
+    if (Math.abs(o.lineWidth - 2) < 0.01) n.thin++ } }, set: (o, k, v) => (o[k] = v, true) });
   C.drawCircuits(ctx, (la, lo) => ({ x: (lo + 2) * 1000, y: (48 - la) * 1000 }), 'LFXA', true);
   return [n.thick > 0, n.thin > 0] }"""
 _K2181_SEG = [[-0.7222, 46.3831], [-0.6722, 46.3831], [-0.6722, 46.4131]]
