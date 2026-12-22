@@ -905,7 +905,7 @@ the frame's watcher (`frame/lib/atc_watch.js`, `ctx.atc`) reads the public feeds
 page visible, and a flight started or the Map declared. The box of the Map is the watcher's layer (`want`, outside a mission map); the
 Map that draws the layer declares itself (`announcer`) and takes the watcher's reading (`last`, `on`); the box off, the reading kept is
 dropped. A controller whose call sign starts with an aerodrome code is a 13 px chip at
-that aerodrome, in the tint of its network (IVAO `#1f6fe0`, VATSIM `#e07b00`); a centre (`LFFF_CTR`) has no chip.
+that aerodrome, in the tint of its network (IVAO `#00a0c6`, its chip's letter and edge white on every background — the ergonomist's variant 3, 22 Dec 2026, case K2424; VATSIM `#e07b00`); a centre (`LFFF_CTR`) has no chip.
 **The perimeter** (SOG-0381 lot 1, the mock-up 0d333bc5e validated by the ergonomist on 10 Dec 2026) is AeroDB's
 (`(await aerodb.perimeter()).perimeterOf(icao)`: the CTR for a tower, the whole TMA family for an approach; `firOfCentre(callsign)` for
 a French centre); the Map has no family rule of its own. None or ambiguous: no band, the chip's bubble says « Périmètre non connu de la

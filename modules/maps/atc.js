@@ -28,9 +28,11 @@ export {
   atcParse
 };
 
-/** Teinte de chaque réseau (deux teintes que l'on distingue de la route violette et des espaces bleus) et lettre de chaque position. */
+/** Teinte de chaque réseau (deux teintes que l'on distingue de la route violette et des espaces bleus) et lettre de chaque position. IVAO : la variante 3 de
+ *  l'ergonome (22 déc. 2026), un cyan #00a0c6 ; la pastille des deux réseaux porte une lettre et un liseré de 1 px BLANCS sur tout fond (le bleu profond de
+ *  la nuit compris), écrits en encre fixe (MapsRender.fixedInk : ni le blanc changé en fond de nuit, ni la teinte foncée au jour). */
 const TINT = {
-    ivao: '#1f6fe0',
+    ivao: '#00a0c6',
     vatsim: '#e07b00'
   },
   LETTER = {
@@ -135,13 +137,15 @@ export function drawAtc(ctx, toC) {
       y0 = h.y + 12;
     seen.forEach((s, i) => {
       const x = x0 + i * (w + 2);
-      ctx.fillStyle = TINT[s.net];
-      ctx.fillRect(x, y0, w, w);
-      ctx.strokeStyle = S.theme?.bg || '#fff';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x + .75, y0 + .75, w - 1.5, w - 1.5);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(s.letter, x + w / 2, y0 + w / 2 + .5);
+      MapsRender.fixedInk(ctx, () => {
+        ctx.fillStyle = TINT[s.net];
+        ctx.fillRect(x, y0, w, w);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + .5, y0 + .5, w - 1, w - 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(s.letter, x + w / 2, y0 + w / 2 + .5);
+      });
     });
     hits.push({
       x: h.x - total / 2,
@@ -405,7 +409,6 @@ export function drawAtcLabels(ctx, toC) {
   const hits = S.zoneHits || [],
     same = (a, b) => a && b && String(a.name) === String(b.name) && String(a.type) === String(b.type),
     focus = [S.atcNow?.inn, S.atcNow?.soon].filter(Boolean),
-    dark = !!S.theme?.dark,
     out = [];
   ctx.save();
   ctx.font = '600 11px system-ui, sans-serif';
@@ -439,9 +442,8 @@ export function drawAtcLabels(ctx, toC) {
         me = S.atcFix ? toC(+S.atcFix.lat, +S.atcFix.lon) : null;
       // le repère de l'avion (dessiné par-dessus) ne couvre jamais l'étiquette : elle passe sous lui
       if (me && me.x > x - 22 && me.x < x + w + 22 && me.y > y - 22 && me.y < y + hgt + 22) y = me.y + 24;
-      const tint = c.net === 'vatsim' ? (dark ? '#ffb35c' : '#a65600') : (dark ? '#8fb8ff' : TINT.ivao);
       // la cartouche de la Carte (le seul dessinateur des étiquettes encadrées, SPEC § 3) : le fond et l'encre des libellés de la carte,
-      // un cadre à la teinte du réseau ; la ligne du contrôleur dans cette teinte
+      // un cadre à la teinte du réseau ; tout le TEXTE à l'encre ordinaire du thème, jamais à la teinte (l'ergonome, 22 déc. 2026, variante 3)
       MapsRender.cartouche(ctx, {
         x0: x,
         y0: y,
@@ -457,7 +459,7 @@ export function drawAtcLabels(ctx, toC) {
         rows: lines.map((t, i) => ({
           runs: [{
             t,
-            color: i === lines.length - 1 ? tint : (S.theme?.fg || '#17202a'),
+            color: S.theme?.fg || '#17202a',
             font: '600 11px system-ui, sans-serif'
           }]
         }))

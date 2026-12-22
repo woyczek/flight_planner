@@ -6874,8 +6874,66 @@ def d_atc(c):
     c.js("() => { window.__mp.S.map.panBy([2, 2], { duration: 0 }); return true }")
     c.wait(1200)
     cols = c.js("() => [...window.__fc]")
-    c.ok(len(cols) == 2 and '#1f6fe0' in cols, str(cols), 'one tint per network (the design may deepen a tint for its contrast: two different ones)')
+    c.ok(len(cols) == 2 and '#00a0c6' in cols, str(cols), 'one tint per network (the design may deepen a tint for its contrast: two different ones)')
     c.shot('D187_{}_delivered.png'.format('standard'))
+
+
+# the chips of the controllers at the invented LFXC (an IVAO tower and ATIS, a VATSIM ground), painted by drawAtc through the Map's themed context
+# (MapsRender.themed: the paper's white becomes the background, a light tint is deepened by day) on a paper of the given tokens; the styles of each chip
+# (fill, edge, its width, letter) read from the raw context
+_K2424_DRAW = """async ([bg, dark]) => { const S = window.__mp.S, A = await import('/modules/maps/atc.js'), keep = [S.atc, S.adHits, S.theme];
+  S.atc = { list: [{ net: 'ivao', kind: 'TWR', icao: 'LFXC', callsign: 'LFXC_TWR', freq: '118.700' }, { net: 'ivao', kind: 'ATIS', icao: 'LFXC', callsign: 'LFXC_ATIS', freq: '136.000' },
+    { net: 'vatsim', kind: 'GND', icao: 'LFXC', callsign: 'LFXC_GND', freq: '121.900' }] };
+  S.adHits = [{ a: { icao: 'LFXC' }, x: 60, y: 20 }];
+  const t = { ...MapsRender.tokens(), bg, dark }; S.theme = { ...(S.theme || {}), ...t };
+  const cv = document.createElement('canvas'); cv.width = 120; cv.height = 50; const g = cv.getContext('2d'), out = [];
+  const fr = g.fillRect.bind(g), sr = g.strokeRect.bind(g), ft = g.fillText.bind(g);
+  g.fillRect = (...a) => { if (a[2] === 13) out.push({ fill: String(g.fillStyle) }); return fr(...a) };
+  g.strokeRect = (...a) => { if (out.length) Object.assign(out[out.length - 1], { edge: String(g.strokeStyle), lw: g.lineWidth }); return sr(...a) };
+  g.fillText = (...a) => { if (out.length) out[out.length - 1].letter = [a[0], String(g.fillStyle)]; return ft(...a) };
+  try { A.drawAtc(MapsRender.themed(g, t), () => ({ x: 0, y: 0 })) } finally { [S.atc, S.adHits, S.theme] = keep }
+  return out }"""
+
+# the controllers of the invented LFXC handed to the Map as the frame's watcher would (atcTake), the layer on; the map on LFXC
+_K2424_SEED = """async () => { const S = window.__mp.S, L = await import('/modules/maps/layers.js'), A = await import('/modules/maps/atc.js');
+  S.layers = { ...(S.layers || {}), [L.modeKey()]: { ...((S.layers || {})[L.modeKey()] || {}), atc: true } };
+  const iv = { clients: { atcs: [{ callsign: 'LFXC_TWR', atcSession: { frequency: 118.7 } }, { callsign: 'LFXC_ATIS', atcSession: { frequency: 136.0 } }] } },
+    va = { controllers: [{ callsign: 'LFXC_GND', frequency: '121.900', facility: 3 }], atis: [] }, items = A.atcParse(iv, va);
+  /* the frame's watcher reads the same invented feeds (its net, SOG-0381): its next reading keeps them; any other request goes on */
+  const ok = j => new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } }), N = window.SogFrame.net, f0 = N.fetch.bind(N);
+  N.fetch = async (url, o) => /api\\.ivao\\.aero/.test(String(url)) ? ok(iv) : /data\\.vatsim\\.net/.test(String(url)) ? ok(va) : f0(url, o);
+  A.atcTake({ at: Date.now(), items, ok: { ivao: true, vatsim: true } });
+  S.map.jumpTo({ center: [-0.70, 46.40], zoom: 10.5 }); (await import('/modules/maps/draw.js')).schedule(); return items.length }"""
+
+
+@case('K2424', 'P3, the colour of IVAO on the Map (the ergonomist\'s variant 3, 22 Dec 2026): the chip of an IVAO controller is cyan #00a0c6, the chips of BOTH '
+      'networks carry a white letter and a white edge of 1 px, by day as on the deep blue of the night — never turned into the background nor deepened by the '
+      'theme; VATSIM keeps its orange; the text of the label in the theme\'s ink, never the network\'s tint', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=True,
+      rule="The relay, 22 Dec 2026 (the ergonomist's answer): « teinte IVAO #00a0c6, LETTRE blanche, LISERÉ blanc de 1 px, pour les deux réseaux (VATSIM garde son "
+           "orange #e07b00) ; bande de secteur et cadre du cartouche à la teinte ; le TEXTE du cartouche à l'encre ordinaire du thème, jamais à la teinte du réseau. "
+           "Une capture sur la vraie Carte, fond bleu profond, données inventées. » Invented LFXC, invented controllers")
+def k2424(c):
+    for tone in ('night', 'day'):   # the night (the deep blue of the ergonomist) first, then the day: the same Map, the same invented controllers
+        c.open('maps', flight=True, airfields=True, tone=tone,
+               aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                           'cells': {'46': [[-1, 0]]}})
+        c.js(_STATE_JS)
+        c.until("() => !!(window.__mp.S && window.__mp.S.map && window.__mp.S.drawn)", timeout=20000, what='the map')
+        c.eq(c.js(_K2424_SEED), 3, 'three invented controllers at LFXC', what='seed')
+        c.until("() => (window.__mp.S.atcHits || []).some(h => h.icao === 'LFXC')", timeout=10000, what='the chips of LFXC drawn on the Map')
+        if tone == 'night':   # the bench's base map is a plain stub: its background painted the deep blue of the ergonomist's board (#0b1f4a), said in the caption
+            c.js("() => { const m = window.__mp.S.map; for (const l of m.getStyle().layers) if (l.type === 'background') m.setPaintProperty(l.id, 'background-color', '#0b1f4a'); return true }")
+        c.wait(500)
+        c.shot(f'K2424_carte_{tone}_{c.width}.png')
+    W = '#ffffff'
+    for bg, dark in (('#ffffff', False), ('#0b1f4a', True)):
+        got = c.js(_K2424_DRAW, [bg, dark])
+        c.eq([[d['letter'][0], d['fill'], d['edge'], d['lw'], d['letter'][1]] for d in got],
+             [['T', '#00a0c6', W, 1, W], ['i', '#00a0c6', W, 1, W], ['G', '#e07b00', W, 1, W]],
+             f'on {bg}: IVAO cyan #00a0c6, VATSIM orange, each with a white letter and a white edge of 1 px (red before: IVAO #1f6fe0, the edge 1.5 px in the '
+             f'background\'s colour, the letter turned into the background at night, the tints deepened by day)', what=f'chips {bg}')
+    c.check_errors()
 
 
 @case('D439', 'The Map no longer reads the online controllers itself: the frame’s watcher is the only reader; layer on with the page hidden, nothing is read; page visible with the Map and no flight, the controllers are read: one read of each network and no second reader; Map left with no flight, nothing is read and nothing waits', 'D',

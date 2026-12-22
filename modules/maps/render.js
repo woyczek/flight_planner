@@ -260,10 +260,23 @@
         return f;
       },
       set(o, p, v) {
-        o[p] = p === 'fillStyle' || p === 'strokeStyle' ? map(v) : v;
+        o[p] = (p === 'fillStyle' || p === 'strokeStyle') && !fixed.has(o) ? map(v) : v;
         return true;
       }
     });
+  }
+  /** Les contextes en encre fixe le temps d'un dessin (fixedInk) : leurs couleurs passent telles quelles, sans le thème. */
+  const fixed = new WeakSet();
+  /** Dessine `paint` avec les couleurs écrites telles quelles sur un contexte de themed() (ou un contexte brut, sans effet) : pour un signe dont la couleur
+   *  EST la décision (la pastille d'un réseau : son blanc reste blanc la nuit, sa teinte n'est pas foncée le jour ; l'ergonome, 22 déc. 2026, variante 3). */
+  function fixedInk(ctx, paint) {
+    const raw = ctx?.canvas?.getContext?.('2d') || ctx;
+    fixed.add(raw);
+    try {
+      paint();
+    } finally {
+      fixed.delete(raw);
+    }
   }
 
   // ---------------------------------------------------------------- palette de la Carte (§ 10.29 f)
@@ -1994,6 +2007,7 @@
     trackOf,
     tokens,
     themed,
+    fixedInk,
     withAlpha,
     contrast: (a, b) => contrast(rgbOf(a) || [0, 0, 0], rgbOf(b) || [0, 0, 0]),
     /** Palette de la Carte, de jour ou de nuit (§ 10.29 f). */

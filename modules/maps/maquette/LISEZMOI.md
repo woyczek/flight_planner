@@ -80,7 +80,7 @@ Mock-up on the REAL Map at 390, day and night; invented data only: the aerodrome
 first part. The band, the label, the « Bientôt » line and the notification are laid over the real screen by the probe (no code of
 the module changed).
 
-- **The perimeter held**: every part of the family gets a wide translucent band INWARD, in the network's tint (IVAO blue #1f6fe0,
+- **The perimeter held**: every part of the family gets a wide translucent band INWARD, in the network's tint (IVAO cyan #00a0c6,
   VATSIM orange #e07b00), clipped to the part (never over the outside).
 - **The label of the space**: its name and its levels as the map writes them, then the callsign and frequency in the chip's form,
   the network in full: « ZZEX_APP 120.500 · IVAO ».
