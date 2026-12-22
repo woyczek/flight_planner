@@ -6217,7 +6217,7 @@ def k63(c):
              'only fr blocks (its SIA files of 2610): gb holds its NATS cycle, de has no AIRAC', what='blocking')
         # d5efd8abe (Slovenia, SOG-0765): the source `sloveniacontrol` joins the sources that this case measures, with the value of `lps` (no cycle, a hand-only deposit); nothing else changes
         # 4 Dec 2026 (Hungary): the source `hungarocontrol` joins the sources that this case measures, with the value of `anslt` (the EAD, read by the user's gesture); nothing else changes
-        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None, 'lgs': None, 'avinor': None, 'anslt': None, 'anscr': None, 'lps': None, 'albcontrol': None, 'sloveniacontrol': None, 'hungarocontrol': None, 'kazaeronavigatsia': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
+        c.eq({s: v['cycle'] for s, v in res['sources'].items()}, {'sia': '2026-10-01', 'nats': '2026-10-29', 'enaire': None, 'airnav': None, 'lfv': None, 'navpt': None, 'avians': None, 'aimbe': None, 'naviair': None, 'enav': None, 'skyguide': None, 'austrocontrol': None, 'fintraffic': None, 'lvnl': None, 'eans': None, 'lgs': None, 'avinor': None, 'anslt': None, 'anscr': None, 'lps': None, 'albcontrol': None, 'sloveniacontrol': None, 'hungarocontrol': None, 'kazaeronavigatsia': None, 'sia_eaip_html': None}, 'the cycle the workstation holds per dated source (LFV is one since 9b060a061: none held here; the Belgian AIP is one since SOG-0541)', what='sources')
         c.ok(not stale_fr or any(x.startswith('fr: sources sia du cycle 2026-10-01') for x in view['log']), str(view['log'][-4:]), 'the blocking zone is said in the journal')
         idx = json.loads((data / 'sia' / 'base' / 'index.json').read_text(encoding='utf-8'))
         c.eq({z: idx['zones'][z]['cycle'] for z in ('fr', 'gb', 'de')}, res['folders'], 'the manifest carries each zone\'s cycle', what='manifest')
@@ -28102,7 +28102,7 @@ const C=ctx.AeroCatalogue;console.log(JSON.stringify(C.SOURCES.map(s=>({id:s.id,
     geo = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     zones = dict(re.findall(r"\b([a-z]{2}): '([a-z0-9_]+)'", geo[geo.index('CYCLED_ZONES = {'):geo.index('CYCLED_ZONES = {') + 600]))
     import aero_cycles as A
-    c.eq(zones, {z: s for s, z in A.CYCLED.items()}, 'the zones of the page that have a dated source are the zones of the launcher (CYCLED_ZONES of aerodb.js = aero_cycles.CYCLED, profiles included)', what='cycled zones')
+    c.eq(zones, dict(A.ZONE_SOURCE), 'the zones of the page that have a dated source are the zones of the launcher, each with its PRIMARY source (CYCLED_ZONES of aerodb.js = aero_cycles.ZONE_SOURCE: France keeps `sia` although the routes of the eAIP are a second source of the zone, K2407)', what='cycled zones')
 
 
 @case('K744', 'SOG-0738, ONE definition of the official network of a zone, taken by the engine and by xplane/build: a zone is official only if a source DECLARED for it, of PRIMARY rank, announces airways AND the base by kinds of its last cycle holds at least 20 legs (never the old whole set that the engine still reads, the FROZEN set); the eighteen zones of the frozen set are « repli », Italy and Switzerland become official only from 20 legs read by kinds',
@@ -37413,6 +37413,7 @@ def k2406(c):
         c.ok(all('5.1' in t and '1.7' in t for t in texts), str(texts)[:120], f'`{key}` names the pages that the update takes in every language')
         c.ok(all('ENR 3.2' in t and 'ENR 4.4' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` says that the routes and points of the eAIP (ENR 3.2, ENR 4.4) come with the update, in every language', what=f'{key} routes')
         c.ok(not any('http' in t for t in texts), str([t[:60] for t in texts]), f'`{key}` writes no address', what=f'{key} no address')
+        c.ok(all(w in texts[i] for i, w in enumerate(('coche d’usage personnel', 'personal-use box', 'Häkchen für die persönliche Nutzung', 'casilla de uso personal'))), str([t[:60] for t in texts]), f'`{key}` says in every language that the routes of the eAIP come under the personal-use box (the licence `personal` of the profile is kept: no request without the box)', what=f'{key} box')
     howto = quoted(block, 'howto')
     c.ok(all('SIA' in t and ('GEN 0.1' in t and 'GEN 2.1' in t) for t in howto), str([t[:60] for t in howto]), '`howto` names the SIA and the five pages (cover, GEN 0.1, GEN 2.1, ENR 4.4, ENR 3.2) in every language', what='howto five')
     c.ok(all(w in howto[i] for i, w in enumerate(('aucune', 'none', 'keine', 'ninguna'))), str([t[-90:] for t in howto]), '`howto` says in every language that if one of the five fails none is taken (all or nothing)', what='all or nothing')
@@ -37421,6 +37422,12 @@ def k2406(c):
     entry = entry[:entry.index("id: 'airnav'")]
     gives = re.findall(r"'((?:[^'\\]|\\.)*)'", entry[entry.index('gives: ['):entry.index('pub:')])[:4]
     c.ok(len(gives) == 4 and all('ENR 3.2' in t and 'ENR 4.4' in t for t in gives), str([t[-80:] for t in gives]), 'the catalogue of the source says it in the four languages as well', what='catalogue')
+    c.ok(all(w in gives[i] for i, w in enumerate(('coche d’usage personnel', 'personal-use box', 'Häkchen für die persönliche Nutzung', 'casilla de uso personal'))), str([t[-80:] for t in gives]), 'and says that it is under the personal-use box', what='catalogue box')
+    own = block[block.index('    sia_eaip_html: {'):] if 'sia_eaip_html: {' in block else zones[zones.index('    sia_eaip_html: {'):]
+    own = own[:own.index('      licence:')]
+    howto = quoted(own, 'howto')
+    c.ok(len(howto) == 4 and all(w in howto[i] for i, w in enumerate(('en usage personnel', 'personal-use box', 'persönliche Nutzung', 'uso personal'))), str([t[:80] for t in howto]), 'the line of the source of the routes of the eAIP says in the four languages that they are read in personal use (the words of the box)', what='own howto')
+    c.ok(all(p in ' '.join(howto) for p in ('GEN 0.1', 'GEN 2.1', 'ENR 4.4', 'ENR 3.2')), str([t[:60] for t in howto]), 'and names the five pages', what='own pages')
 
 
 @case('K2407', "A zone with TWO profiles keeps its primary source (BUGS, written accord, 22 Dec 2026): `aero_cycles.ZONE_SOURCE` takes the FIRST source of each zone in the order of the ids, whatever the order the profiles are loaded in (before: the last one won, and the second source of France, the routes of the eAIP, would have taken the place of `sia` for `zone_cycle('fr')` and for the verbs of the launcher that read the cycle of the zone); a zone with one profile gives the same table as before",
@@ -37448,3 +37455,88 @@ def k2407(c):
     c.eq((two.CYCLED['sia_second'], two.ZONE_SOURCE['fr']), ('fr', 'sia'), 'two profiles for France: `sia` stays the source of the zone, though the second one is loaded last', what='two profiles')
     c.eq({z: s for z, s in two.ZONE_SOURCE.items() if z != 'fr'}, {z: s for z, s in one.ZONE_SOURCE.items() if z != 'fr'}, 'the other zones (one profile each) give the same table', what='others')
     c.eq(two.zone_cycle('fr', {'sia': {'cycle': '2026-11-26'}, 'sia_second': {'cycle': '2026-12-24'}}), '2026-11-26', 'the cycle of the zone is the one of its primary source', what='zone_cycle')
+
+
+def _eaip_html_pages(folder, drop=None, change=None):
+    """The five INVENTED pages of the eAIP of France (tests/test_published_html_countries.py) written where the launcher keeps them: [names]."""
+    import sys
+    sys.path.insert(0, str(ROOT / 'tests'))
+    from test_published_html_countries import declared
+    members, profile = declared('FRANCE')
+    names = []
+    for role, value in profile['members'].items():
+        texts = [members[role]] if isinstance(members[role], str) else members[role]
+        for name, text in zip([value] if isinstance(value, str) else value, texts):
+            last = name.rsplit('/', 1)[-1]
+            if last == drop:
+                continue
+            (folder / last).write_text((change or {}).get(last, text), encoding='utf-8')
+            names.append(last)
+    return names
+
+
+@case('K2408', "The routes and the points of the eAIP of France are READ from the five pages that the launcher kept (`tools/aero_eaip_html.py take`, the profile `sia_eaip_html`; the ergonomist, 22 Dec 2026, « il _faut_ récupérer le plus de routes possibles »; the box « personnel » decides whether the pages are asked for at all, BUGS' `enr51_pages`): on five INVENTED pages (Codex's fixtures) the file of the zone fr is written by the ONE writer (closed name, the amendment and the day of the take), its points and its routes are counted; a second call with the same pages does nothing (the SHA-256 of the pages is the mark); one page more or less changed reads again; a missing page reads nothing and says nothing wrong; pages that the reader refuses (a datum other than WGS-84) write nothing and say it in one sentence; the answer of the child is an untrusted input (an unexpected key, a text for a number, a date that is not a date: refused, nothing written); no network is opened",
+      'K', static=True, tags=('aerodb', 'security'),
+      rule="the ergonomist, 22 Dec 2026 (the lot of the routes HTML of France; licence `personal` kept) ; Sécurisation: the pages are read by a bounded child, its answer is untrusted, ONE writer; BUGS: `take` reads only data/local/sia-pages/<cycle>/, never the network (K2415 counts the hosts)")
+def k2408(c):
+    import datetime
+    import json
+    import os
+    import socket
+    import sys
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import aero_cycles
+    import aero_eaip_html as E
+    day = datetime.date(2032, 1, 25)      # the invented amendment is of 22 Jan 2032
+    cycle = aero_cycles.airac_start(day)
+
+    def fresh(**kw):
+        data = Path(tempfile.mkdtemp(prefix='k2408-'))
+        folder = data / 'local' / 'sia-pages' / cycle
+        folder.mkdir(parents=True)
+        return data, folder, _eaip_html_pages(folder, **kw)
+    opened = []
+    real = (socket.socket.connect, socket.create_connection)
+    socket.socket.connect = lambda *a, **k: opened.append(a) or (_ for _ in ()).throw(OSError('no network here'))
+    socket.create_connection = lambda *a, **k: opened.append(a) or (_ for _ in ()).throw(OSError('no network here'))
+    try:
+        data, folder, names = fresh()
+        files, errors = E.take(str(data), day)
+        out = data / 'sia' / 'zones' / 'fr'
+        written = sorted(p.name for p in out.iterdir()) if out.is_dir() else []
+        c.eq((errors, [f['name'] for f in files], written, files and files[0]['features'], files and files[0]['unchanged']), ([], ['sia_eaip_html_20320122_20320125.geojson'], ['sia_eaip_html_20320122_20320125.geojson'], 5, False),
+             'the five invented pages are read: the file of the zone fr is written (the amendment of the pages, the day of the take), 3 points and 2 routes', what='written')
+        body = json.loads((out / written[0]).read_text(encoding='utf-8'))
+        c.ok(body.get('packageEditionVerified') is True and not any('<html' in json.dumps(x).lower() or '<table' in json.dumps(x).lower() for x in body.get('features', [])), str(sorted(body))[:200], 'the file says the edition is the one printed on the cover and holds no raw HTML in its facts', what='file')
+        before = (out / written[0]).stat().st_mtime_ns
+        again, errors2 = E.take(str(data), day)
+        c.eq((errors2, [(f['name'], f['unchanged']) for f in again], (out / written[0]).stat().st_mtime_ns == before), ([], [(written[0], True)], True), 'the same five pages are read ONCE: the second call does nothing and the file is not touched', what='once')
+        (folder / names[0]).write_text((folder / names[0]).read_text(encoding='utf-8') + '\n<!-- one more byte -->', encoding='utf-8')
+        c.eq([f['unchanged'] for f in E.take(str(data), day)[0]], [False], 'one page that changed: the five are read again', what='changed')
+        data2, folder2, _ = fresh(drop='FR-ENR-3.2-fr-FR.html')
+        c.eq((E.take(str(data2), day), (data2 / 'sia').exists()), (([], []), False), 'a missing page: nothing is read, nothing is written, no sentence (the take of the launcher is all or nothing)', what='missing')
+        data3, folder3, _ = fresh(change={'FR-GEN-2.1-fr-FR.html': (folder / 'FR-GEN-2.1-fr-FR.html').read_text(encoding='utf-8').replace('WGS-84', 'ED50')})
+        files3, errors3 = E.take(str(data3), day)
+        c.eq((files3, len(errors3), (data3 / 'sia').exists(), '<' in ''.join(errors3)), ([], 1, False, False), 'pages that the reader refuses (a datum other than WGS-84): nothing written, ONE sentence, no markup in it', what='refused')
+        import pdf_guard
+        data4, folder4, _ = fresh()
+        kept = pdf_guard._run_child
+        bad = ({'geojson': {}, 'points': 1, 'segments': 1, 'info': {}, 'effective': '2032-01-22', 'deposited': '2032-01-25', 'size': 5, 'more': 1},
+               {'geojson': {}, 'points': '3', 'segments': 1, 'info': {}, 'effective': '2032-01-22', 'deposited': '2032-01-25', 'size': 5},
+               {'geojson': {}, 'points': 3, 'segments': 1, 'info': {}, 'effective': 'tomorrow', 'deposited': '2032-01-25', 'size': 5},
+               {'geojson': [], 'points': 3, 'segments': 1, 'info': {}, 'effective': '2032-01-22', 'deposited': '2032-01-25', 'size': 5},
+               {'points': 3}, ['x'], None)
+        seen = []
+        try:
+            for answer in bad:
+                pdf_guard._run_child = lambda *a, _x=answer, **k: _x
+                files4, errors4 = E.take(str(data4), day)
+                seen.append((files4, len(errors4)))
+        finally:
+            pdf_guard._run_child = kept
+        c.eq((seen, (data4 / 'sia').exists()), ([([], 1)] * len(bad), False), 'the answer of the child is an untrusted input: an unexpected key, a text for a number, a date that is not a date, a list for the file, a bare list, nothing: refused, ONE sentence, nothing written', what='untrusted')
+    finally:
+        socket.socket.connect, socket.create_connection = real
+    c.eq(opened, [], 'no network is opened by the reading', what='no network')

@@ -549,6 +549,30 @@
    "hand": "only"
   },
   {
+   "id": "sia_eaip_html",
+   "zone": "fr",
+   "kind": "enr",
+   "publisher": "SIA",
+   "country": "France",
+   "state": [
+    "France (métropole et outre-mer)",
+    "France (mainland and overseas)",
+    "Frankreich (Mutterland und Übersee)",
+    "Francia (metrópoli y ultramar)"
+   ],
+   "contents": [
+    "points",
+    "airways"
+   ],
+   "rank": "primary",
+   "cadence": "airac",
+   "personal": true,
+   "intake": [
+    "deposit-package"
+   ],
+   "hand": "only"
+  },
+  {
    "id": "skyguide",
    "zone": "ch",
    "kind": "enr",

@@ -667,10 +667,10 @@
     ],
     url: 'https://www.sia.aviation-civile.gouv.fr/',
     gives: [
-      'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et les routes et les points de l’eAIP (ENR 3.2 et ENR 4.4), qui complètent le fichier XML du SIA : ceux que seul l’eAIP donne sont marqués « en cours – à vérifier ».',
-      'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated); and the routes and points of the eAIP (ENR 3.2 and ENR 4.4), which complete the SIA XML file: those that only the eAIP gives are marked “in progress – to check”.',
-      'Die ENR-5.1-Seite des eAIP des SIA, einmal pro Zyklus gelesen: für jedes P-/R-/D-Gebiet Frankreichs die Art der Gefahr, die Stelle und die Einflugbedingungen, wie das AIP sie schreibt (nie übersetzt); und die Strecken und Punkte des eAIP (ENR 3.2 und ENR 4.4), die die XML-Datei des SIA ergänzen: Was nur das eAIP liefert, ist mit „in Arbeit – zu prüfen“ markiert.',
-      'La página ENR 5.1 del eAIP del SIA, leída una vez por ciclo: para cada zona P / R / D de Francia, la naturaleza del peligro, el organismo y las condiciones de penetración, tal como las escribe el AIP (nunca traducidos); y las rutas y los puntos del eAIP (ENR 3.2 y ENR 4.4), que completan el archivo XML del SIA: los que solo da el eAIP se marcan «en curso – por verificar».'
+      'La page ENR 5.1 de l’eAIP du SIA, lue une fois par cycle : pour chaque zone P / R / D de France, la nature du danger, l’organisme et les conditions de pénétration, tels que l’AIP les écrit (jamais traduits) ; et, sous la coche d’usage personnel, les routes et les points de l’eAIP (ENR 3.2 et ENR 4.4), qui complètent le fichier XML du SIA : ceux que seul l’eAIP donne sont marqués « en cours – à vérifier ».',
+      'The ENR 5.1 page of the SIA eAIP, read once per cycle: for each P / R / D area of France, the nature of the danger, the authority and the penetration conditions, as the AIP words them (never translated); and, under the personal-use box, the routes and points of the eAIP (ENR 3.2 and ENR 4.4), which complete the SIA XML file: those that only the eAIP gives are marked “in progress – to check”.',
+      'Die ENR-5.1-Seite des eAIP des SIA, einmal pro Zyklus gelesen: für jedes P-/R-/D-Gebiet Frankreichs die Art der Gefahr, die Stelle und die Einflugbedingungen, wie das AIP sie schreibt (nie übersetzt); und, unter dem Häkchen für die persönliche Nutzung, die Strecken und Punkte des eAIP (ENR 3.2 und ENR 4.4), die die XML-Datei des SIA ergänzen: Was nur das eAIP liefert, ist mit „in Arbeit – zu prüfen“ markiert.',
+      'La página ENR 5.1 del eAIP del SIA, leída una vez por ciclo: para cada zona P / R / D de Francia, la naturaleza del peligro, el organismo y las condiciones de penetración, tal como las escribe el AIP (nunca traducidos); y, bajo la casilla de uso personal, las rutas y los puntos del eAIP (ENR 3.2 y ENR 4.4), que completan el archivo XML del SIA: los que solo da el eAIP se marcan «en curso – por verificar».'
     ],
     pub: 'SIA (France)',
     credit: ['Source : SIA, AIP de France, ENR 5.1', 'Source: SIA, AIP France, ENR 5.1', 'Quelle: SIA, AIP Frankreich, ENR 5.1',
@@ -1233,6 +1233,40 @@
     localOnly: false,
     lic: ['Usage personnel ; conditions de Kazaeronavigatsia applicables.', 'Personal use; Kazaeronavigatsia terms apply.',
       'Persönliche Nutzung; Bedingungen von Kazaeronavigatsia gelten.', 'Uso personal; condiciones de Kazaeronavigatsia.'
+    ]
+  }, {
+    id: 'sia_eaip_html',
+    rhythm: 'airac',
+    group: 'base',
+    zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'worker',
+      id: 'geojson'
+    },
+    publish: true,
+    no: null,
+    status: 'used',
+    n: ['SIA (France, eAIP : routes et points)', 'SIA (France, eAIP: routes and points)',
+      'SIA (Frankreich, eAIP: Strecken und Punkte)',
+      'SIA (Francia, eAIP: rutas y puntos)'
+    ],
+    url: 'https://www.sia.aviation-civile.gouv.fr/',
+    gives: [
+      'Points désignés (ENR 4.4) et tronçons de voies (ENR 3.2), lus dans les pages publiques de l’eAIP du SIA, avec leur sens ; ceux que seul l’eAIP donne sont marqués « en cours – à vérifier ». Lus sous la coche d’usage personnel.',
+      'Designated points (ENR 4.4) and airway segments (ENR 3.2), read in the public pages of the SIA eAIP, with their direction; those that only the eAIP gives are marked “in progress – to check”. Read under the personal-use box.',
+      'Benannte Punkte (ENR 4.4) und Streckenabschnitte (ENR 3.2), aus den öffentlichen Seiten des eAIP des SIA gelesen, mit ihrer Richtung; was nur das eAIP liefert, ist mit „in Arbeit – zu prüfen“ markiert. Gelesen unter dem Häkchen für die persönliche Nutzung.',
+      'Puntos designados (ENR 4.4) y tramos de aerovías (ENR 3.2), leídos en las páginas públicas del eAIP del SIA, con su sentido; los que solo da el eAIP se marcan «en curso – por verificar». Leídos bajo la casilla de uso personal.'
+    ],
+    pub: 'SIA (France)',
+    credit: ['Source : SIA, eAIP de France', 'Source: SIA, eAIP France', 'Quelle: SIA, eAIP Frankreich',
+      'Fuente: SIA, eAIP de Francia'
+    ],
+    localOnly: false,
+    lic: ['Usage personnel ; source citée : SIA.', 'Personal use; source cited: SIA.', 'Persönliche Nutzung; Quellenangabe: SIA.',
+      'Uso personal; fuente citada: SIA.'
     ]
   }, {
     id: 'lgs',

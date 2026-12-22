@@ -100,6 +100,10 @@ export const PERSONAL = {
     kind: 'licence',
     zones: ['kz']
   },
+  sia_eaip_html: {
+    kind: 'licence',
+    zones: ['fr']
+  },
   lgs: {
     kind: 'licence',
     zones: ['lv']

@@ -201,6 +201,13 @@
     }
    ]
   },
+  "tools/aero_eaip_html.py": {
+   "when": "build",
+   "reads": [],
+   "writes": [
+    "sia_zones"
+   ]
+  },
   "tools/aero_cycles.py": {
    "when": "lib",
    "reads": [
