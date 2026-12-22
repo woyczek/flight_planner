@@ -13508,6 +13508,20 @@ def k2431(c):
         os.remove(out)
         r = V.take_auto(d.root, ctx, up)
         c.eq((r['state'], r['old']), ('accepted', None), 'a set that is gone is a first set again', what='gone')
+        real_read = H.read_pdf
+
+        def swapped(data, path):      # another process puts another file at the name while the child reads it
+            texts = real_read(data, path)
+            open(path, 'wb').write(pdf(5))
+            return texts
+        try:
+            H.read_pdf = swapped
+            os.remove(out)
+            r = V.take_auto(d.root, ctx, up)
+        finally:
+            H.read_pdf = real_read
+        c.eq((r['ok'], r['state'], r['reason'], os.path.exists(out)), (False, 'failed', 'changed', False), 'the file replaced between the digest and the end of the reading: `changed`, nothing written (the sha256 of the journal is the one of the bytes that were read)', what='changed')
+        put(8)
         other = os.path.join(d.root, 'local', 'other.pdf')
         open(other, 'wb').write(pdf(8))
         c.eq((V.take_auto(d.root, ctx, other)['reason'], V.take_auto(d.root, ctx, os.path.join(d.root, 'local', 'upload', 'nothing.pdf'))['reason'], V.take_auto(d.root, ctx, os.path.join(d.root, 'local', 'upload', '..', 'other.pdf'))['reason']),

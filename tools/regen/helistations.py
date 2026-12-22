@@ -138,9 +138,12 @@ def take_auto(data, ctx, path, name=None):
         if size > MAX_BYTES:
             return {**empty, 'reason': 'too-large', 'file': {'name': name, 'size': size}}
         read = H.edition_of(name)
+        sha = _digest(real)      # BEFORE the reading, and again after it: the file is the one that this call digests (Sécurisation, 23 Dec 2026), never one replaced between the two
         texts = H.read_pdf(data, real)
+        if _digest(real) != sha:
+            return {**empty, 'reason': 'changed', 'file': {'name': name, 'size': size}}
         doc, stats = H.compile_doc(texts, read or (old['edition'] if old else H.edition_of(H.LIST_NAME)))      # a name that says no edition keeps the one in place (the edition never goes back by a missing word)
-        meta = {'name': name, 'size': size, 'sha256': _digest(real)}
+        meta = {'name': name, 'size': size, 'sha256': sha}
     except H.Refused as e:
         return {**empty, 'reason': str(e)}
     except OSError:
