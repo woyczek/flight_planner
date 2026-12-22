@@ -5960,6 +5960,72 @@ def k2357(c):
          'no route of the charts or of the VAC sheets is open to the local network or to the relay', what='routes')
 
 
+@case('K2440', 'ALPHA 7, first user (the ergonomist, 22 Dec 2026): NO answer of the launcher carries a path of the workstation (the name of the Windows account): `regen_jobs.clean_error`, the filter of the generic handler of the jobs and of every answer of route.py, replaces the folder of the data by « data », the suite by « suite », any user folder by « ~ » (with the Python spelling of the doubled bars too) — « Base introuvable : C:\\Users\\<account>\\…\\data\\sia\\base » never reaches the screen',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 22 Dec 2026: « la réponse du lanceur ne porte jamais un chemin ni le nom du compte Windows »; Sécurisation: the central cause is clean_error, which removed secrets only')
+def k2440(c):
+    import importlib
+    import os
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    RJ = importlib.import_module('regen_jobs')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        base = os.path.join(data, 'sia', 'base')
+        texts = ['Base introuvable : ' + base, repr(ValueError('Base introuvable : ' + base)), f'OSError: [Errno 2] {base}', 'Base introuvable : C:\\Users\\bob\\AppData\\Local\\x\\data\\sia\\base', 'failed at /Users/alice/sog/data/x', 'failed at /home/carol/sog']
+        got = [RJ.clean_error(t, {'data': data}) for t in texts]
+        bad = [g for g in got if re.search(r'[A-Za-z]:[\\/]|/Users/|\\Users\\|/home/|bob|alice|carol', g) or td in g or td.replace('\\', '\\\\') in g]
+        c.eq(bad, [], 'no answer filtered by clean_error holds a drive letter, a user folder, an account name or the folder of the data', what='clean_error')
+        c.ok(got[0].startswith('Base introuvable : data'), 'kept', f'the text keeps what is useful, the data folder said « data »: {got[0]!r}')
+    c.eq(RJ.clean_error('http://h/x?token=abc&x', None), 'http://h/x?token=<secret>&x', 'the secrets are still removed (the filter keeps its first job)', what='secrets')
+
+
+@case('K2441', 'ALPHA 7: every text of an exception or of the output of a child process that tools/launch.py puts in an answer, in a console line shown by the page or in the log of a job goes through the cleaner (`_clean`, data_sync.clean_text), never `str(e)` or a `{e}` alone and never `.stdout` / `.stderr` raw: a static sweep of the whole file (the cases that only read a child\'s output to decide, never to show it, are named here)',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation, 22 Dec 2026 (the sites 204, 259, 1701, 1712, 1993, 3106, 3450, 3686, 3698, 3840, 4392 of the head 85d45511a5): « un balayage statique des str(e) dans les valeurs de réponse »')
+def k2441(c):
+    import ast
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    tree = ast.parse(src)
+    parents = {}
+    for n in ast.walk(tree):
+        for ch in ast.iter_child_nodes(n):
+            parents[ch] = n
+    cleaners = {'_clean', 'clean_text', 'clean_error'}
+    quiet = {'say', 'print'}      # a console line of the launcher (its own window), not an answer
+    reads_only = {'confirm_status', 'suite_version'}      # they PARSE the output of a child (« Oui », a version number), they never show it
+
+    def under(node, names, stop):
+        p = parents.get(node)
+        while p is not None and p is not stop:
+            if isinstance(p, ast.Call):
+                f = p.func
+                if (f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None) in names:
+                    return True
+            p = parents.get(p)
+        return False
+
+    def func_of(node):
+        p = parents.get(node)
+        while p is not None and not isinstance(p, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            p = parents.get(p)
+        return p.name if p else '<module>'
+    flagged = []
+    for h in ast.walk(tree):
+        if isinstance(h, ast.ExceptHandler) and h.name:
+            for st in h.body:
+                for n in ast.walk(st):
+                    if isinstance(n, ast.Name) and n.id == h.name and isinstance(n.ctx, ast.Load):
+                        par = parents[n]
+                        shown = (isinstance(par, ast.Call) and isinstance(par.func, ast.Name) and par.func.id == 'str') or isinstance(par, ast.FormattedValue)
+                        if shown and not under(n, cleaners | quiet, h):
+                            flagged.append((n.lineno, func_of(n), 'exception'))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and n.attr in ('stdout', 'stderr') and isinstance(n.ctx, ast.Load) and func_of(n) not in reads_only and func_of(n) != '<module>' and not isinstance(parents.get(n), ast.For) and not under(n, cleaners | quiet, None):      # `for line in p.stdout` : the loop body is the one that cleans each line (aircraft_rebuild)
+            flagged.append((n.lineno, func_of(n), n.attr))
+    c.eq(sorted(set(flagged)), [], 'no `str(e)`, no `{e}` and no child output goes into an answer, a job log or a page line without the cleaner (the account name never leaves the workstation)', what='sweep')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),

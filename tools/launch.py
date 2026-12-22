@@ -52,6 +52,14 @@ from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OA
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 DATA = os.path.join(ROOT, 'data')
+
+
+def _clean(text):
+    """Un texte d'erreur ou de sortie de processus rendu à la page, au journal ou à l'écran : jamais le chemin de ce poste (le dossier des données → « data », la suite → « suite », le dossier personnel et tout dossier d'utilisateur → « ~ »),
+    jamais un identifiant dans une adresse (data_sync.clean_text, une seule fonction pour tout le lanceur ; ALPHA 7 : le nom du compte Windows ne sort plus par une réponse)."""
+    return data_sync.clean_text(str(text), DATA)
+
+
 PAGE = 'frame/'  # l'appli Pilote (V3) ; la V2 reste servie à ses adresses (apps/…) et depuis Réglages › Administration
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -201,8 +209,8 @@ def clone(user=None, secret=None, remember=False, url=None):
         r = subprocess.run(cmd + ['clone', '--', url, DATA], cwd=ROOT, env=env, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=1800)
     except (OSError, subprocess.SubprocessError) as e:
-        return False, str(e)
-    log = (r.stdout + r.stderr).strip()
+        return False, _clean(e)
+    log = _clean((r.stdout + r.stderr).strip())
     if r.returncode != 0 or not has_data():
         if os.path.isdir(DATA) and not os.listdir(DATA):
             os.rmdir(DATA)
@@ -256,8 +264,8 @@ def sample_data():
         r = subprocess.run([sys.executable, script, '--data', DATA], cwd=ROOT, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=300, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
     except (OSError, subprocess.SubprocessError) as e:
-        return False, str(e)
-    log = (r.stdout + r.stderr).strip()[-3000:]
+        return False, _clean(e)
+    log = _clean((r.stdout + r.stderr).strip()[-3000:])
     return r.returncode == 0 and has_data(), log or ('Jeu d’essai installé.' if r.returncode == 0 else 'Échec du jeu d’essai.')
 
 
@@ -1698,7 +1706,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         try:
             return self._json(vfr_publish(a.get('compiled'), str(a.get('author') or '').upper(), bool(a.get('apply'))))
         except (OSError, RuntimeError) as e:
-            return self._json({'ok': False, 'errors': [str(e)[-600:]], 'summary': {}})
+            return self._json({'ok': False, 'errors': [_clean(e)[-600:]], 'summary': {}})
 
     @route('POST', '/__setup/aircraft-publish', public='poste')
     def _post_aircraft_publish(self, path, body):
@@ -1709,7 +1717,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         try:
             return self._json(aircraft_publish(str(a.get('author') or '').upper(), bool(a.get('apply'))))
         except (OSError, RuntimeError) as e:
-            return self._json({'ok': False, 'remove': [], 'copy': [], 'message': str(e)[-600:]})
+            return self._json({'ok': False, 'remove': [], 'copy': [], 'message': _clean(e)[-600:]})
 
     @route('POST', '/__setup/defa-site', public='poste')
     def _post_defa_site(self, path, body):
@@ -1990,7 +1998,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
                 r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'defa_reference.py'), tmp,
                                     '--out=' + os.path.join(DATA, 'references', 'defa_reference.js')], cwd=ROOT,
                                    capture_output=True, text=True, encoding='utf-8', errors='replace')
-                return self._json({'ok': r.returncode == 0, 'message': (r.stdout + r.stderr).strip()[-1500:] or 'Référence mise à jour.'})
+                return self._json({'ok': r.returncode == 0, 'message': _clean((r.stdout + r.stderr).strip()[-1500:]) or 'Référence mise à jour.'})
             return self._json({'ok': False, 'message': 'Type de fichier inconnu.'}, 400)
         finally:
             try:
@@ -2523,7 +2531,7 @@ def vatsim_bookings():
         with outbound.urlopen(req, timeout=15) as r:
             data = json.load(r)
     except (OSError, ValueError) as e:
-        return {'error': str(e)}
+        return {'error': _clean(e)}
     _vatsim.update(at=time.time(), data={'bookings': data if isinstance(data, list) else []})
     return _vatsim['data']
 
@@ -3103,7 +3111,7 @@ def secrets_save(a):
         elif os.path.exists(path):
             os.remove(path)
     except OSError as e:
-        return {'ok': False, 'message': str(e)}
+        return {'ok': False, 'message': _clean(e)}
     if scope == 'app' and service == 'ivao':
         _ivao.update(at=0.0, areas=None)  # clé changée : zones relues
     return {'ok': True, **secrets_view(tri)}
@@ -3121,7 +3129,7 @@ def ivao_fail(e):
         return {'error': f'clé IVAO refusée (HTTP {code})', 'key': 'refused'}
     if code == 429:
         return {'error': 'IVAO : HTTP 429 (trop de demandes : réessayer plus tard)'}
-    return {'error': f'IVAO : HTTP {code}' if code else f'IVAO : {e}'}
+    return {'error': f'IVAO : HTTP {code}' if code else f'IVAO : {_clean(e)}'}
 
 
 DATA_LISTS = ('utilisateurs/demandes',)  # dossiers de data/ dont la page peut demander la liste
@@ -3447,7 +3455,7 @@ def registry_bridge():
     try:
         r = report_bridge.bridge(DATA)
     except Exception as e:  # le pont ne bloque jamais un lot ni un échange
-        r = {'error': f'{type(e).__name__}: {e}'}
+        r = {'error': f'{type(e).__name__}: {_clean(e)}'}
     if r.get('error'):
         say(f'Pont du registre (cr/missions.yaml) : {r["error"]}')
     return bool(r.get('changed') or r.get('added'))
@@ -3592,7 +3600,7 @@ def frame_net(a, site_ok=True, own=True):
             return 403, {'Content-Type': 'application/json'}, json.dumps({'error': str(e.reason)}).encode()
         return 502, {'Content-Type': 'text/plain', 'X-SOG-Offline': '1', 'X-SOG-Reason': why(e.reason)}, b'unreachable'
     except NotPublic as e:
-        return 403, {'Content-Type': 'application/json'}, json.dumps({'error': str(e)}).encode()
+        return 403, {'Content-Type': 'application/json'}, json.dumps({'error': _clean(e)}).encode()
     except (OSError, ValueError) as e:
         return 502, {'Content-Type': 'text/plain', 'X-SOG-Offline': '1', 'X-SOG-Reason': why(e)}, b'unreachable'
     finally:
@@ -3683,7 +3691,7 @@ def site_allow(url):
     try:
         _write_json(SITES_FILE, cur)
     except OSError as e:
-        return {'ok': False, 'origin': o, 'message': str(e)}
+        return {'ok': False, 'origin': o, 'message': _clean(e)}
     return {'ok': True, 'origin': o, 'message': f'{o} : autorisé.'}
 
 
@@ -3695,7 +3703,7 @@ def site_remove(url):
     try:
         _write_json(SITES_FILE, cur)
     except OSError as e:
-        return {'ok': False, 'message': str(e)}
+        return {'ok': False, 'message': _clean(e)}
     return {'ok': True, 'origin': o}
 
 
@@ -3835,9 +3843,9 @@ def defa_refresh(force=False, auto=False, pages=None):
                 p = subprocess.run([sys.executable, os.path.join(ROOT, *script), tmp, '--out=' + os.path.join(DATA, 'references', out)],
                                    cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180,
                                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
-                r.update(ok=p.returncode == 0, message=(p.stdout + p.stderr).strip()[-600:])
+                r.update(ok=p.returncode == 0, message=_clean((p.stdout + p.stderr).strip()[-600:]))
             except (OSError, ValueError, subprocess.SubprocessError) as e:
-                r.update(ok=False, message=str(e)[:300])
+                r.update(ok=False, message=_clean(e)[:300])
             finally:
                 if tmp:
                     try:
@@ -4124,7 +4132,7 @@ def vatsim_last_flight(cid='', connection=''):
     except urllib.error.HTTPError as e:
         return {'error': f'VATSIM : HTTP {e.code}' + (' (trop de demandes : réessayer plus tard)' if e.code == 429 else '')}
     except (OSError, ValueError) as e:
-        return {'error': f'VATSIM : {e}'}
+        return {'error': f'VATSIM : {_clean(e)}'}
 
 
 _ivao_book = {}  # date → (instant, réservations du jour)
@@ -4386,10 +4394,10 @@ def aircraft_rebuild(codes, quick=False):
         try:
             p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True, encoding='utf-8', errors='replace')
             for line in p.stdout:
-                AIRCRAFT['log'] = (AIRCRAFT['log'] + [line.rstrip()])[-40:]
+                AIRCRAFT['log'] = (AIRCRAFT['log'] + [_clean(line.rstrip())])[-40:]
             ok = p.wait() == 0 and ok
         except OSError as e:
-            AIRCRAFT['log'].append(str(e))
+            AIRCRAFT['log'].append(_clean(e))
             ok = False
     AIRCRAFT.update(state='done' if ok else 'error', step='', ended=time.time())
     # file d'attente : codes ajoutés à la main pendant la passe (Mon profil), lancés maintenant en passe courte — la page

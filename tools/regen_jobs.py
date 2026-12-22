@@ -426,6 +426,11 @@ def clean_error(text, ctx=None):
     except Exception:  # le filtre ci-dessous s'applique quand même
         pass
     out = re.sub(r'(?i)(\b[a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]*@', r'\1<secret>@', out)
+    try:      # ALPHA 7 : jamais le chemin de ce poste (le nom du compte Windows) dans une réponse : le dossier des données → « data », la suite → « suite », tout dossier d'utilisateur → « ~ » (data_sync.clean_text, la seule fonction)
+        import data_sync
+        out = data_sync.clean_text(out, (ctx or {}).get('data') or '')
+    except Exception:  # noqa: BLE001 — le filtre des secrets a déjà passé
+        pass
     out = re.sub(r'(?i)([?&;](?:jsessionid|session|sid|token|access_token|key|apikey|password|pwd|pass)=)[^&#\s]*', r'\1<secret>', out)
     return out
 
