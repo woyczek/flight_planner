@@ -96,12 +96,13 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-ad span{color:var(--sog-muted);font-weight:400}
 [data-planches] .pl-ad em{font-style:normal;font-weight:400;font-size:var(--sog-size-s);color:var(--sog-accent);border:1px solid currentColor;border-radius:4px;padding:0 6px}
 [data-planches] .pl-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;min-height:var(--sog-touch);margin-bottom:4px;padding:4px 8px;text-align:left;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px;color:inherit;font:inherit;cursor:pointer}
-[data-planches] .pl-rowwrap{position:relative;margin-bottom:4px}
-[data-planches] .pl-rowwrap .pl-row{margin-bottom:0}
+[data-planches] .pl-rowwrap{display:grid;grid-template-columns:minmax(0,1fr) auto;box-sizing:border-box;min-height:var(--sog-touch);margin-bottom:4px;background:var(--sog-surface,#fff);border:1px solid var(--sog-line,#d8dde3);border-radius:6px}
+[data-planches] .pl-rowwrap:has(.pl-row[aria-current=true]){border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
+[data-planches] .pl-rowwrap .pl-row,[data-planches] .pl-rowwrap .pl-row[aria-current=true]{min-height:0;margin:0;border:0;border-radius:5px 0 0 5px;background:none;box-shadow:none}
+[data-planches] .pl-rowwrap .pl-row .pl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-planches] .pl-row .pl-w-hand{white-space:nowrap;max-width:100%;overflow:hidden}
-[data-planches] .pl-w-hand[data-tight] .pl-cause{display:none}
-[data-planches] .pl-w-hand .pl-spacer{visibility:hidden}
-[data-planches] .pl-rowwrap .pl-handlink{position:absolute;right:9px;bottom:5px;min-width:0;min-height:0;height:auto;padding:0;margin:0;border:0;background:none;color:var(--sog-accent);font:inherit;font-size:var(--sog-size-s);line-height:inherit;text-align:right;text-decoration:underline;cursor:pointer;white-space:nowrap}
+[data-planches] .pl-w-hand[data-tight] .pl-cause{visibility:hidden}
+[data-planches] .pl-rowwrap .pl-handlink{display:flex;align-items:flex-end;justify-content:flex-end;box-sizing:border-box;min-width:var(--sog-touch);min-height:0;height:auto;margin:0;padding:0 9px 4px 4px;border:0;border-radius:0 5px 5px 0;background:none;color:var(--sog-accent);font:inherit;font-size:var(--sog-size-s);line-height:inherit;text-decoration:underline;cursor:pointer;white-space:nowrap}
 [data-planches] .pl-row[aria-current=true]{border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
 [data-planches] .pl-dot{width:10px;height:10px;border-radius:50%;background:var(--sog-muted);flex:none}
 [data-planches] .pl-dot[data-s=pending]{background:var(--sog-warn)}
@@ -263,12 +264,12 @@ function drawList() {
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
         word = M.wordOf(V.reread.view(c), t, TXP);
       const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${w}</button>${tail}`;
-      // « pas de calage automatique » sans issue sur la ligne : le lien « Caler à la main » la suit DANS la ligne, sans hauteur de plus (l'ergonome, 22 déc. 2026) ; le lien est posé
-      // sur la place que son double invisible réserve : deux cibles, le titre ouvre la carte, le lien son calage à la main
+      // « pas de calage automatique » sans issue sur la ligne : le lien « Caler à la main » la suit DANS la ligne, sans hauteur de plus (l'ergonome, 22 déc. 2026) ; il a sa colonne,
+      // à droite, sur TOUTE la hauteur de la ligne : deux cibles côte à côte, le titre (coupé par « … » avant la colonne) ouvre la carte, le lien son calage à la main, aucun recouvrement
       if (c.status === 'uncalibrated' && c.cause === 'no-auto' && !c.readFailed && c.box && word) {
         const go = esc(t(TXP.byHand));
-        return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${esc(word)} · </span><span class="pl-spacer" aria-hidden="true">${go}</span></span>`,
-          `<button type="button" class="pl-handlink f-tap" data-hand="${esc(k)}">${go}</button>`)}</div>`;
+        return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${esc(word)} · </span></span>`,
+          `<button type="button" class="pl-handlink" data-hand="${esc(k)}">${go}</button>`)}</div>`;
       }
       return line(word ? `<span class="pl-w">${esc(word)}</span>` : '');
     };

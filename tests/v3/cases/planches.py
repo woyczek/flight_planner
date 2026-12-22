@@ -285,7 +285,7 @@ def l1400(c):
     c.eq(len(got['rows']), 1, 'one chart not calibrated')
     c.ok(not got['next'], str(got['next']), 'no « Suivante à vérifier » outside « À vérifier »')
     if c.lang == 'fr':
-        c.eq(got['words'], ['pas de calage automatique · Caler à la main'], 'its cause in a short word, then the link of the gesture (K2380)')
+        c.eq(got['words'], ['pas de calage automatique · '], 'its cause in a short word, the link of the gesture follows in its own column (K2380)')
     c.tap('[data-chip=pending]')
     c.page.select_option('[data-planches] [data-type]', 'vac')
     c.eq(len(c.js(_LIST)['rows']), 2, 'the type keeps the visual approaches')
@@ -4685,30 +4685,51 @@ def k2380(c):
     _open(c, cards=cs)
     c.tap('[data-planches] [data-chip=uncalibrated]')
     row = lambda sha: f'[data-planches] [data-groups] [data-key="{SHA[sha]}:1:LFXC"]'
-    got = c.js("""() => [...document.querySelectorAll('[data-planches] [data-groups] [data-hand]')].map(b => { const r = b.getBoundingClientRect(), s = b.parentElement.querySelector('.pl-spacer').getBoundingClientRect();
-      return [b.dataset.hand, b.textContent.trim(), Math.round(r.width), Math.round(r.height), Math.round(Math.abs(r.left - s.left) + Math.abs(r.top - s.top))] })""")
-    c.eq([(k, t) for k, t, *_ in got], [(f'{SHA["vac"]}:1:LFXC', go)], 'ONE line carries the link: the chart whose cause is no-auto, with the word of the gesture')
-    c.ok(got and got[0][3] >= 14, got, 'the link is as high as its line of text')
-    # the INVISIBLE touch zone (class f-tap of the frame): at least 44 x 44 around the link, 2 px at most above the text (it never covers the title), no height added to the line
-    zone = c.js("""() => { const h = document.querySelector('[data-planches] [data-groups] [data-hand]'), r = h.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-      const on = (x, y) => document.elementFromPoint(x, y) === h; let up = cy, down = cy, left = cx, right = cx;
+    got = c.js("""() => [...document.querySelectorAll('[data-planches] [data-groups] [data-hand]')].map(b => [b.dataset.hand, b.textContent.trim()])""")
+    c.eq(got, [[f'{SHA["vac"]}:1:LFXC', go]], 'ONE line carries the link: the chart whose cause is no-auto, with the word of the gesture')
+    # the link has its COLUMN, at the right, over the WHOLE height of the line: two targets side by side, no overlap, and the line is not higher than a neighbour (the ergonomist, 22 Dec 2026)
+    zone = c.js("""() => { const h = document.querySelector('[data-planches] [data-groups] [data-hand]'), r = h.getBoundingClientRect(), w = h.parentElement.getBoundingClientRect(), b = h.parentElement.querySelector('.pl-row').getBoundingClientRect(),
+      t = h.parentElement.querySelector('.pl-t').getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, on = (x, y) => document.elementFromPoint(x, y) === h; let up = cy, down = cy, left = cx, right = cx;
       while (on(cx, up - 1)) up--; while (on(cx, down + 1)) down++; while (on(left - 1, cy)) left--; while (on(right + 1, cy)) right++;
-      return { fTap: h.classList.contains('f-tap'), zone: [Math.round(right - left), Math.round(down - up)], above: Math.round(r.top - up), below: Math.round(down - r.bottom), cx, bottom: r.bottom } }""")
-    c.ok(zone['fTap'] and zone['zone'][0] >= 44 and zone['zone'][1] >= 44, zone, 'the touch zone of the link measures 44 x 44 at least (class f-tap of the frame)')
-    c.ok(zone['above'] <= 3, zone['above'], 'the zone reaches at most 3 px above the text: it never covers the title of the line')
-    c.ok(zone['below'] >= 15, zone['below'], 'the zone reaches well under the text: a touch 15 px under the link still opens it')
-    c.ok(got and got[0][4] <= 3, got, 'the link lies exactly over its place in the line (no more than 3 px away)')
-    h = lambda sha: c.js(f"Math.round(document.querySelector('{row(sha)}').getBoundingClientRect().height)")
+      const rg = document.createRange(); rg.selectNodeContents(h); const tx = rg.getBoundingClientRect(), cw = h.parentElement.querySelector('.pl-w').getBoundingClientRect();
+      return { zone: [Math.round(right - left), Math.round(down - up)], column: [Math.round(r.height), Math.round(w.height)], gap: Math.round(r.left - b.right), titleGap: Math.round(r.left - t.right), textBottom: Math.round(Math.abs(tx.bottom - cw.bottom)) } }""")
+    c.ok(zone['zone'][0] >= 44 and zone['zone'][1] >= 44, zone, 'the target of the link measures 44 x 44 at least')
+    c.ok(abs(zone['column'][0] - zone['column'][1]) <= 2 and zone['column'][0] >= 44, zone, 'the column of the link is as high as the WHOLE line (it never needs to go beyond)')
+    c.ok(zone['gap'] >= -1, zone, 'the two targets do not overlap: the link starts where the button of the line ends')
+    c.ok(zone['titleGap'] >= 0, zone, 'the title is cut before the column of the link, never under it')
+    c.ok(zone['textBottom'] <= 4, zone, 'the link is on the second text line of the line, at the foot of the line like the cause')
+    h = lambda sha: c.js(f"Math.round((e => e.parentElement.classList.contains('pl-rowwrap') ? e.parentElement : e)(document.querySelector('{row(sha)}')).getBoundingClientRect().height)")
     c.eq(h('vac'), h('ils'), 'the line with the link is as high as the line of a neighbour with another cause')
-    c.eq(c.count(f'[data-planches] [data-groups] [data-key="{SHA["ils"]}:1:LFXC"] ~ [data-hand], {row("ils")} .pl-spacer'), 0, 'another cause has no link')
+    c.eq(c.count(f'{row("ils")} ~ [data-hand], {row("ils")} [data-hand]'), 0, 'another cause has no link')
     wrap = c.js(f"(() => {{ const w = document.querySelector('{row('vac')} .pl-w'); return [w.scrollWidth <= w.clientWidth + 1, w.getBoundingClientRect().height < 24, w.dataset.tight || ''] }})()")
-    c.ok(wrap[0] and wrap[1], wrap, 'the second line is never wrapped: the sentence and the link stay on ONE line')
+    c.ok((wrap[0] or wrap[2] == '1') and wrap[1], wrap, 'the second line is never wrapped: the sentence fits in its place, or leaves it (a hidden word), and the link stays on ONE line')
     if c.width <= 760 and c.lang == 'de':
         c.eq(wrap[2], '1', 'too narrow for both in this language: the gesture wins, the cause word leaves the line (it stays on the open chart)')
     if c.lang == 'fr' and c.width <= 760:
         c.eq(wrap[2], '', 'in French both fit at 390')
     c.js(f"document.querySelector('{row('vac')}').scrollIntoView({{ block: 'center' }})")
     _shot(c, 'K2380_ligne_no_auto')
+    # the zone never leaves its line: a finger on the NEXT line (its title, then its top edge at the link's abscissa) opens the chart of that next line, never the hand calibration of the line above
+    nxt = c.js(f"""(() => {{ const w = document.querySelector('{row('vac')}').parentElement.nextElementSibling; const b = w && (w.matches('[data-key]') ? w : w.querySelector('[data-key]')); if (!b) return null;
+      const t = b.querySelector('.pl-t').getBoundingClientRect(), r = b.getBoundingClientRect(), l = document.querySelector('{row('vac')}').parentElement.querySelector('[data-hand]').getBoundingClientRect();
+      return {{ key: b.dataset.key, tx: (t.left + t.right) / 2, ty: (t.top + t.bottom) / 2, top: r.top, lx: (l.left + l.right) / 2, bottom: l.bottom }} }})()""")
+    c.ok(nxt and nxt['key'] != f'{SHA["vac"]}:1:LFXC', nxt, 'the line under the link exists (the case would prove nothing otherwise)')
+    cur = "document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key"
+    for what, x, y in (('the centre of the title of the next line', nxt['tx'], nxt['ty']), ('the top edge of the next line, at the abscissa of the link', nxt['lx'], nxt['top'] + 1)):
+        if c.js(cur) is not None:
+            c.tap(f'{row("vac")} .pl-t')       # the chart of the line above is the open one, so that the next touch proves itself
+            if c.width <= 760:
+                c.tap('[data-planches] [data-back]')
+            c.js(f"document.querySelector('{row('vac')}').scrollIntoView({{ block: 'center' }})")
+            nxt = c.js(f"""(() => {{ const b = document.querySelector('{row('vac')}').parentElement.nextElementSibling.querySelector('[data-key]') || document.querySelector('{row('vac')}').parentElement.nextElementSibling; const t = b.querySelector('.pl-t').getBoundingClientRect(), r = b.getBoundingClientRect(), l = document.querySelector('{row('vac')}').parentElement.querySelector('[data-hand]').getBoundingClientRect();
+              return {{ key: b.dataset.key, tx: (t.left + t.right) / 2, ty: (t.top + t.bottom) / 2, top: r.top, lx: (l.left + l.right) / 2 }} }})()""")
+            x, y = (nxt['tx'], nxt['ty']) if 'title' in what else (nxt['lx'], nxt['top'] + 1)
+        c.page.mouse.click(x, y)
+        c.until(f"{cur} === '{nxt['key']}'", timeout=5000, what=f'a touch on {what} opens the chart of the NEXT line')
+        c.eq(c.js("!!document.querySelector('[data-planches] [data-scale]')"), False, f'a touch on {what} does not open the hand calibration of the line above')
+        if c.width <= 760:
+            c.tap('[data-planches] [data-back]')
+    c.js(f"document.querySelector('{row('vac')}').scrollIntoView({{ block: 'center' }})")
     # two targets: the title opens the chart, the link opens the hand calibration of THAT chart
     c.tap(f'{row("vac")} .pl-t')
     c.eq(c.js("document.querySelector('[data-planches] [data-key][aria-current=true]')?.dataset.key"), f'{SHA["vac"]}:1:LFXC', 'a touch on the title opens the chart')
