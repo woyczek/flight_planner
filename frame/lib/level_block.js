@@ -33,8 +33,12 @@
     const rows = LEVELS.map(([name, says], k) => {
       const on = lvl === k + 1;
 
-      return `<details class="f-level"${on ? ' open' : ''}><summary><label class="f-level-pick"><input type="radio" name="sogLevel" data-level="${k + 1}"${on ? ' checked' : ''}>` +
-        `<span>${esc(t(name))}</span></label></summary><p class="f-muted"${on ? ` data-level-says title="${esc(shows(k + 1))}"` : ''}>${esc(t(says))}</p></details>`;
+      return window.SogFrame.fold.fold({ // le pli du cadre (frame/lib/fold.js)
+        cls: 'f-level',
+        open: on,
+        head: `<label class="f-level-pick"><input type="radio" name="sogLevel" data-level="${k + 1}"${on ? ' checked' : ''}><span>${esc(t(name))}</span></label>`,
+        body: `<p class="f-muted"${on ? ` data-level-says title="${esc(shows(k + 1))}"` : ''}>${esc(t(says))}</p>`
+      });
     }).join('');
 
     return `<h3>${esc(t(title))}</h3><div class="f-levels" role="radiogroup" aria-label="${esc(t(title))}">${rows}</div>`;

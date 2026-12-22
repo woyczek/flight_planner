@@ -542,7 +542,15 @@
       ids = Object.keys(chapters),
       introH1 = (introText.match(/^# /gm) || []).length,
       chapterOf = Object.fromEntries(r.headings.filter(h => h.level === 1).slice(introH1).map((h, i) => [h.id, ids[i]]));
-    const toc = `<details class="f-card f-toc" data-toc ${innerWidth > 760 ? 'open' : ''}><summary>${esc(c.t(T.contents))} ▾</summary><ul>${heads.map(h => `<li class="f-toc${h.level}"><a href="#help?a=${encodeURIComponent(h.id)}">${esc(h.text)}</a></li>`).join('')}</ul></details>`;
+    const toc = window.SogFrame.fold.fold({ // le pli du cadre (frame/lib/fold.js) : une seule balise pour toute la suite
+      cls: 'f-card f-toc',
+      attrs: {
+        'data-toc': true
+      },
+      open: innerWidth > 760,
+      head: `${esc(c.t(T.contents))} ▾`,
+      body: `<ul>${heads.map(h => `<li class="f-toc${h.level}"><a href="#help?a=${encodeURIComponent(h.id)}">${esc(h.text)}</a></li>`).join('')}</ul>`
+    });
     const back = `<p class="f-back"><a href="#help?a=top">${esc(c.t(T.back))}</a></p>`;
     const tmp = document.createElement('div');
     tmp.innerHTML = r.html;
@@ -573,7 +581,15 @@
     // les tutoriels rangés par niveau (le niveau de l'appareil ouvert), et en tête « Revoir le tutoriel » : les cartes du premier démarrage, sans rien changer
     const groups = c.tutorials === false ? '' : (await Promise.all([1, 2, 3].map(async n => {
       const l = await tutorialList(c, false, false, n);
-      return l ? `<details class="f-tgroup" data-level-group="${n}"${n === (c.level?.() || 1) ? ' open' : ''}><summary><b>${esc(c.t(window.FrameLevelBlock.LEVELS[n - 1][0]))}</b>${n === (c.level?.() || 1) ? `<small>${esc(c.t(T.yourLevel))}</small>` : ''}</summary><ul>${l}</ul></details>` : '';
+      return l ? window.SogFrame.fold.fold({
+        cls: 'f-tgroup',
+        attrs: {
+          'data-level-group': n
+        },
+        open: n === (c.level?.() || 1),
+        head: `<b>${esc(c.t(window.FrameLevelBlock.LEVELS[n - 1][0]))}</b>${n === (c.level?.() || 1) ? `<small>${esc(c.t(T.yourLevel))}</small>` : ''}`,
+        body: `<ul>${l}</ul>`
+      }) : '';
     }))).join('');
     if (groups)(intro.querySelector('h1 ~ p:not(.f-rm-link)') || intro.querySelector('h1') || intro.firstChild).insertAdjacentHTML(
       'afterend',

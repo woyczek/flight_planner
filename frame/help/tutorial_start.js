@@ -119,8 +119,13 @@
     const body = {
       first: () => `<h2>${esc(t(T.welcomeTitle))}</h2>${window.FrameLang.html(t, esc)}
         <div class="f-tuto-lines">${T.lines.map(l => `<p>${esc(t(l))}</p>`).join('')}</div>
-        <details class="f-tuto-hand" data-hand${handOpen ? ' open' : ''}><summary><b>${esc(t(T.hand))}</b><small>${esc(t(T.handSmall))}</small></summary><div>
-          ${window.FrameLevelBlock.html(t, esc, T.levelTitle, ctx.level(), () => '')}${densityRow()}<p><a href="#settings" data-all>${esc(t(T.allSettings))}</a></p></div></details>`,
+        ${window.SogFrame.fold.fold({ // le pli du cadre (frame/lib/fold.js)
+          cls: 'f-tuto-hand',
+          attrs: { 'data-hand': true },
+          open: !!handOpen,
+          head: `<b>${esc(t(T.hand))}</b><small>${esc(t(T.handSmall))}</small>`,
+          body: `<div>${window.FrameLevelBlock.html(t, esc, T.levelTitle, ctx.level(), () => '')}${densityRow()}<p><a href="#settings" data-all>${esc(t(T.allSettings))}</a></p></div>`
+        })}`,
       who: () => `<h2>${esc(t(T.whoTitle))}</h2><label class="f-field">${esc(t(T.who))}<input data-tuto-tri value="${esc(ctx.identity().trigram || '')}" maxlength="5" placeholder="ABC" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <p class="f-muted" data-tuto-says>${esc(t(T.whoHint))}</p>`,
       home: () => `<h2>${esc(t(T.homeTitle))}</h2><p>${esc(t(T.homeLead))}</p><div data-home-slot data-value="${esc(ctx.identity().home || '')}"></div><p class="f-muted">${esc(t(T.homeHint))}</p>

@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Folds: the three folds written by hand in the alpha 7 first-start work (the table of contents and the level groups of the help, the « Set the suite to my hand » card of the tutorial, the three level rows) go through `frame/lib/fold.js` again; the `<details` ceiling of I66 is back to 66 (it had risen to 69).
 - Settings › Company › « Créer une compagnie », fleet step: the list of sheets no longer offers the delivered example sheets (`example: true`, « A319-EXEMPLE »…); a company that wants one copies it first into a sheet of the station (the ergonomist, 21 Dec 2026; case K2318, red before / green after).
 - Données: `meta.js` exports `meta` and nothing else again (A412): the table of levels is `meta.levels` (and `meta.sensitive`), and the pure readers `viewLevel`, `chapterLevel` and `chapterShown` move to the new `modules/data/levels.js` (listed in `meta.files`); no change of behaviour.
 - Maintenance (alpha 7): the rail carries ONE « Cartes », the entry of the module Données (the view planches, right after Données); the link of the launcher (« Cartes » after « Travaux du lanceur », 14 Dec) is removed: it made two entries of the same label at the Full level (A143). A607 follows.
