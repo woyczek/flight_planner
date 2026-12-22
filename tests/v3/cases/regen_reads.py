@@ -7948,6 +7948,114 @@ def k2418(c):
     c.eq(held, [AF.HELISTATIONS_URL], 'the address that the launcher takes is the only address of the document in the catalogue of AeroDB (its link, its page and its url are the same)', what='address')
 
 
+@case('K2419', 'P4 (B, the ergonomist and Sécurisation, 22–23 Dec 2026): « Mettre à jour » of France takes the SIA list of heliports and READS it in the same job, by the launcher, in the verb\'s own function `take_auto` (the path of the document that the launcher just wrote, the name of the address; no argument of a request): accepted = ONE commit of data/helistations/fr.json (the chain commits, `take_auto` does not) and a line for the screen; refused (shorter, older) or failed = no commit, the reason said, the source of France NOT failed by it; the same edition says nothing; a document not new (304) with its set in place is not read again; a 404 reads nothing and is said as an HTTP 404 (the hand gesture of the screen answers it); a reader that raises never fails the taking; a direct call without the job context reads nothing',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 23 Dec 2026 (the chain, conditions (a)-(g) of Sécurisation): played in the launcher itself, one gesture = one chain, no retry, never a route; the numbers, the file name and its fingerprint go to the Journal, never to the screen')
+def k2419(c):
+    import importlib
+    import os
+    import tempfile
+    import urllib.error
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'regen'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('base', 'fetch') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    BS = types.SimpleNamespace(**RJ.REGISTRY[('base', 'fetch')][0].__globals__)
+    glob = RJ.REGISTRY[('helistations', 'import')][0].__globals__
+    AF = importlib.import_module('aero_fetch')
+    mode, calls, commits, logs = {'list': 'ok', 'take': None}, [], [], []
+
+    def get(url, *a, **k):
+        if url == AF.HELISTATIONS_URL:
+            if mode['list'] == '404':
+                raise urllib.error.HTTPError(url, 404, 'stand-in', None, None)
+            return None if mode['list'] == '304' else b'%PDF-1.7 stand-in'
+        return b'<html></html>'
+
+    def take(data, ctx, path, name=None):
+        calls.append((os.path.relpath(path, data).replace(os.sep, '/'), name, os.path.isfile(path)))
+        out = mode['take']
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+    class Job:
+        data = {}
+
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            logs.append(' '.join(str(x) for x in a))
+
+        def step(self, *a, **k):
+            pass
+
+    def result(kind, **k):
+        base = {'ok': kind in ('accepted', 'unchanged'), 'state': kind, 'files': ['helistations/fr.json'] if kind == 'accepted' else [], 'file': {'name': 'x.pdf', 'size': 17, 'sha256': 'a' * 64},
+                'edition': '2025-06-12', 'edition_read': True, 'kept': 8, 'hospital': 3, 'old': None}
+        return {**base, **k}
+
+    def play(td, ctx=True):
+        calls.clear(), commits.clear(), logs.clear()
+        entry = BS._fetch_source(Job(), td, 'fr', 'enr51', ctx={'data': td} if ctx else None)[0]
+        return entry
+    saved = (AF.get, glob['take_auto'], RJ.commit_outputs)
+    AF.get, glob['take_auto'] = get, take
+    RJ.commit_outputs = lambda ctx, author, paths, message: commits.append(list(paths)) or {'commit': 'abc1234'}
+    seen = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            mode['list'], mode['take'] = 'ok', result('accepted')
+            e = play(td)
+            seen['accepted'] = (list(calls), list(commits), e.get('helistations'), 'sha256 ' + 'a' * 64 in ' '.join(logs), 'x.pdf' in ' '.join(logs))
+            mode['take'] = result('refused', reason='shorter', kept=3, old={'edition': '2025-06-12', 'kept': 8})
+            os.remove(os.path.join(td, 'local', 'upload', 'helistations-sia.pdf'))
+            e = play(td)
+            seen['refused'] = (len(calls), list(commits), e.get('helistations'), e.get('state') != 'failed' or e.get('error') == 'parse')
+            mode['take'] = result('unchanged')
+            os.remove(os.path.join(td, 'local', 'upload', 'helistations-sia.pdf'))
+            e = play(td)
+            seen['unchanged'] = (len(calls), list(commits), 'helistations' in e)
+            mode['take'] = RuntimeError('stand-in')
+            os.remove(os.path.join(td, 'local', 'upload', 'helistations-sia.pdf'))
+            e = play(td)
+            seen['raises'] = (len(calls), list(commits), e.get('helistations'))
+            os.remove(os.path.join(td, 'local', 'upload', 'helistations-sia.pdf'))
+            mode['take'] = result('accepted')
+            e = play(td, ctx=False)
+            seen['no_ctx'] = (len(calls), list(commits), 'helistations' in e)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            os.makedirs(os.path.join(td, 'local', 'upload'))
+            os.makedirs(os.path.join(td, 'helistations'))
+            open(os.path.join(td, 'local', 'upload', 'helistations-sia.pdf'), 'wb').write(b'%PDF-1.7 held')
+            open(os.path.join(td, 'helistations', 'fr.json'), 'w').write('{}')
+            mode['list'], mode['take'] = '304', result('accepted')
+            e = play(td)
+            seen['not_new'] = (len(calls), list(commits), 'helistations' in e)
+            os.remove(os.path.join(td, 'helistations', 'fr.json'))
+            e = play(td)
+            seen['not_new_no_set'] = (len(calls), len(commits))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            mode['list'], mode['take'] = '404', result('accepted')
+            e = play(td)
+            seen['gone'] = (len(calls), list(commits), e.get('state'), BS.classify(AF.helistations_list(td)[1][0]).get('status'), 'helistations' in e)
+    finally:
+        AF.get, glob['take_auto'], RJ.commit_outputs = saved
+    name = 'code_helistations_m_tropole_12_juin_2025.pdf'
+    want = {
+        'accepted': ([('local/upload/helistations-sia.pdf', name, True)], [['helistations/fr.json']], {'state': 'accepted', 'kept': 8, 'edition': '2025-06-12'}, True, True),
+        'refused': (1, [], {'state': 'refused', 'reason': 'shorter', 'kept': 3, 'edition': '2025-06-12'}, True),
+        'unchanged': (1, [], False),
+        'raises': (1, [], {'state': 'failed', 'reason': 'error'}),
+        'no_ctx': (0, [], False),
+        'not_new': (0, [], False), 'not_new_no_set': (1, 1),
+        'gone': (0, [], 'failed', 404, False),
+    }
+    c.eq(seen, want, 'the document is read in the same job by the verb\'s own function, one commit when accepted, none otherwise, the screen line only for what changed or was refused, a 404 said as an HTTP 404 and read as nothing', what='chain')
+
+
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
       '`meta.level` is the lowest level of the views (the module stays mounted for Maintenance › Cartes at 2) and « Données » itself stays at 3; mount() guards its view with ctx.level BEFORE any other statement, so that a view higher than the device, opened by its address, draws a closed card and nothing of the screen',
       'K', static=True, tags=('launcher',),
@@ -8357,11 +8465,12 @@ def k2409(c):
     calls = []
     fake = types.ModuleType('aero_eaip_html')
     fake.take = lambda data, today=None: calls.append((data, today)) or ([{'name': 'read.geojson', 'bytes': 7, 'unchanged': False}], ['one sentence'])
-    saved = {k: getattr(AF, k) for k in ('enr51', 'enr17', 'sia_pages')}
+    saved = {k: getattr(AF, k) for k in ('enr51', 'enr17', 'sia_pages', 'helistations_list')}
     kept = sys.modules.get('aero_eaip_html')
     sys.modules['aero_eaip_html'] = fake
     AF.enr51 = lambda data, today=None: ([{'name': 'enr51.json'}], [])
     AF.enr17 = lambda data, today=None: ([{'name': 'enr17.json'}], [])
+    AF.helistations_list = lambda data: ([], [])      # the list of the heliports (P4) is another document: not this case
     try:
         out = {}
         AF.sia_pages = lambda data, today=None: (five, [])

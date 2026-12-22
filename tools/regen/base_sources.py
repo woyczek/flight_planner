@@ -512,7 +512,7 @@ def sia_rels(data):
     return out
 
 
-def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downloads=None, layers=None):
+def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downloads=None, layers=None, ctx=None):
     """Télécharge UNE source d'UNE zone par les fonctions d'aero_fetch (couche par couche pour openaip et faa : l'annulation passe entre deux couches). Rend (entrée de la vue |
     None si annulé avant le moindre résultat, fichiers rendus par aero_fetch, échecs [classify], chemins modifiés relatifs à data/, annulé). `layers` : les couches à prendre (regen/slices.py), toutes si None."""
     s = SOURCES[source]
@@ -561,6 +561,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     else:
         call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {'kinds': layers} if p == 'dfs' and layers is not None else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
     cancelled = cancelled or bool(stopped)
+    chain = _helistations_chain(job, data, ctx, files) if p == 'enr51' and ctx is not None and not cancelled else None      # P4 (B) : le document pris est lu dans la foulée, par le lanceur
     if not files and not errors:
         if cancelled:
             return None, files, errors, [], True
@@ -580,6 +581,8 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     counts = next(({k: f[k] for k in ('read', 'unjoined')} for f in files if all(type(f.get(k)) is int and 0 <= f[k] <= 1_000_000 for k in ('read', 'unjoined'))), None)      # les voies lues dans les cinq pages du SIA : deux ENTIERS, jamais un texte (l'écran compose sa phrase)
     if counts and not errors:
         entry.update(counts)
+    if chain:
+        entry['helistations'] = chain      # ce que l'écran dit des codes des hélistations (accepted | unchanged | refused | failed, la raison) ; les nombres, le nom du fichier et son empreinte vont au Journal seulement
     dep = max((f['deposited'] for f in files if f.get('deposited')), default=None)
     if dep:
         entry['deposited'] = dep      # lu dans un fichier choisi à la main faute de réseau, DATÉ : « déposé le … » (jamais pris pour une lecture du jour)
@@ -587,6 +590,40 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         entry['stopped'] = said(entry['stopped'])
     mods = [f"{f.get('folder') or FOLDERS[p]}/{f['name']}" for f in files if not f.get('unchanged')] + removed      # SOG-0530 : `folder` quand le fichier n'est pas dans le dossier de la source (route/levels_fr.json, lu par le moteur de route)
     return entry, files, errors, mods, cancelled
+
+
+HELISTATIONS_NAME = 'helistations-sia.pdf'      # le nom du document, sous data/local/upload/ : celui que le verbe helistations/import lit (aero_fetch.HELISTATIONS_REL)
+
+
+def _helistations_chain(job, data, ctx, files):
+    """P4 (B, décisions de l'ergonome et de Sécurisation, 22–23 déc. 2026) : la liste des codes des hélistations que `aero_fetch.helistations_list` vient de poser est LUE dans la foulée, par le lanceur, EN INTERNE : `take_auto` du verbe
+    `helistations/import` (le plan et la prise en un appel ; nom, taille et sha256 viennent du plan calculé dans ce processus, jamais d'un argument ; la garde de l'ergonome : première liste sans garde, moins de la moitié des codes en place ou édition plus ancienne :
+    refus, même édition : rien) puis UN commit du geste pour data/helistations/fr.json (take_auto n'en fait aucun). Rien ne se lit quand le document n'est pas nouveau et que le jeu est là (une requête conditionnelle a dit 304). JAMAIS une exception, jamais un échec
+    de la source ; pas de reprise. Rend { state, reason? (+ kept, edition) } pour l'écran, ou None quand il n'y a rien à dire (pas de document, ou rien de changé)."""
+    held = next((f for f in files if f.get('name') == HELISTATIONS_NAME and f.get('folder') == 'local/upload'), None)
+    if held is None or (held.get('unchanged') and os.path.isfile(os.path.join(data, 'helistations', 'fr.json'))):
+        return None
+    entry = regen_jobs.REGISTRY.get(('helistations', 'import'))
+    take = entry[0].__globals__.get('take_auto') if entry else None
+    if take is None:
+        return None
+    try:
+        r = take(data, ctx, os.path.join(data, 'local', 'upload', HELISTATIONS_NAME), name=aero_fetch.HELISTATIONS_URL.rsplit('/', 1)[-1])
+        state, reason = r['state'], r.get('reason')
+        file = r.get('file') or {}
+        old = r.get('old') or {}
+        job.log(f"hélistations du SIA : {state}{f' ({reason})' if reason else ''} ; {r.get('kept', 0)} code(s), édition {r.get('edition') or 'non lue'} ; en place : {old.get('kept', 0)} code(s), édition {old.get('edition') or 'aucune'} ; "
+                f"fichier {file.get('name', '')}, {file.get('size', 0)} octet(s), sha256 {file.get('sha256', '')}")
+        if state == 'accepted' and r.get('files'):
+            done = regen_jobs.commit_outputs(ctx, getattr(job, 'author', ''), list(r['files']), f":hospital: Hélistations de la liste du SIA lues ({r.get('kept', 0)}, dont {r.get('hospital', 0)} d'hôpital)")
+            if done.get('warning'):
+                job.log('git: ' + done['warning'])
+        if state == 'unchanged':
+            return None      # même édition : rien n'est remplacé, rien n'est dit
+        return {'state': state, **({'reason': reason} if reason else {}), 'kept': r.get('kept', 0), **({'edition': r['edition']} if r.get('edition') else {})}
+    except Exception as e:      # noqa: BLE001 — la lecture d'une liste ne fait jamais échouer le téléchargement de la France
+        job.log(f'hélistations du SIA : non lues ({e.__class__.__name__})')
+        return {'state': 'failed', 'reason': 'error'}
 
 
 def _dfs_procedures(job, ctx):
@@ -672,7 +709,7 @@ def fetch(job, args, ctx):
             if job.cancelled():
                 cancelled = True
                 break
-            entry, files, errors, mods, c = _fetch_source(job, data, z, s, absent=absent, known=known, downloads=ctx.get('downloads'), layers=layers_of.get((z, s)))
+            entry, files, errors, mods, c = _fetch_source(job, data, z, s, absent=absent, known=known, downloads=ctx.get('downloads'), layers=layers_of.get((z, s)), ctx=ctx)
             cancelled = cancelled or c
             if entry is None:
                 break

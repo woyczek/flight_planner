@@ -666,12 +666,13 @@ def enr51_pages(data, today=None):
     (fetch) ET pour base/fetch (tools/regen/base_sources.py) : SOG-0568, base/fetch n'appelait que enr51 et ne lisait jamais l'ENR 1.7 (route/levels_fr.json restait absent). L'une qui échoue ne retient pas l'autre."""
     files, errors = enr51(data, today)
     more, more_errors = enr17(data, today)
+    listed, listed_errors = helistations_list(data)      # 22 déc. 2026 (P4, B) : la liste des codes des hélistations du SIA, UN document du même hôte, à l'adresse du catalogue ; l'arrêt d'une des quatre prises ne retient pas les autres
     pages, pages_errors = sia_pages(data, today)      # 22 déc. 2026 : les cinq pages des routes HTML (tout ou rien), du même hôte, après les deux autres ; leur arrêt ne retient pas les deux premières
     if not pages_errors and len(pages) == 5:      # la LECTURE des cinq pages (AeroDB, tools/aero_eaip_html.py) seulement si les cinq sont là, sans erreur : elle ne lit que data/local/sia-pages/<cycle>/, jamais le réseau
         import aero_eaip_html
         read, read_errors = aero_eaip_html.take(data, today)
         pages, pages_errors = pages + read, pages_errors + read_errors
-    return files + more + pages, errors + more_errors + pages_errors
+    return files + more + pages + listed, errors + more_errors + pages_errors + listed_errors
 
 
 # P4 (22 déc. 2026, décisions d'hôte écrites de l'ergonome A et B) : DEUX familles de documents à ADRESSE FIXE, un document par adresse, jamais une adresse lue d'une page. Prise par le lanceur seul, dans une construction ou une mise à jour de la base

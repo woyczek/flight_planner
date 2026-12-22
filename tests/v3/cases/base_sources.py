@@ -4024,6 +4024,8 @@ def k521(c):
             return [{'id': 'LFR1'}]
 
     def page(url, *a, **k):
+        if url.endswith('.pdf'):      # the list of the heliports of the SIA (P4): another document, a stand-in PDF, not counted here
+            return b'%PDF-1.7 stand-in'
         (urls if 'ENR-5.1' in url or 'ENR-1.7' in url else pages).append(url.rsplit('/', 1)[-1])      # the five pages of the routes (sia_pages, 22 Dec 2026) are counted apart: this case is about the ENR 5.1 and 1.7
         return b'<html></html>'
 
