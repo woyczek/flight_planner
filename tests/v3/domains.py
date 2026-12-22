@@ -382,7 +382,7 @@ RULES = [
     ('modules/aircraft/**', ['M', 'I'] + TITLED, 'the aircraft module of Maintenance: fleet, sheets, registry (V3 § 10.34 A2)'),
     ('modules/hello/**', ['A34', 'I'], 'the example module (ctx.consume)'),
     ('frame/app.js', FRAME_ALL + ['L', 'M', 'K2075', 'K2135', 'K2136', 'K2137', 'K2138', 'K2139', 'K2300'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
-    ('frame/frame.css', FRAME_ALL + ['K2071'], 'the frame reaches every screen; K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
+    ('frame/frame.css', FRAME_ALL + ['K2071', 'K2321'], 'the frame reaches every screen; K2321: the invisible touch zone of a text link (f-tap); K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
     ('frame/index.html', FRAME_ALL, 'the frame reaches every screen'),
     ('frame/lib/jobs_pill.js', ['K1753', 'K2077', 'K2079', 'K2131'], 'the pill of the jobs of the launcher and the notes of their end (the aside note, the failure with its number)'),
     ('frame/lib/jobs_view.js', ['K1753', 'K2079', 'K2131', 'K2132', 'K2210', 'A607', 'A143'], 'the revalidated list of the jobs of the launcher: the pill, the end notes, the questions that stay silent'),

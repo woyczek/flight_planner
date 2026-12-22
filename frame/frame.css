@@ -3354,3 +3354,19 @@ html.f-limited .f-view {
 .f-job-stop small {
   color: var(--sog-muted)
 }
+/* La zone de toucher INVISIBLE d'un lien de texte (l'ergonome, 22 déc. 2026 : « aucune hauteur en plus à l'écran, mais une zone de 44 × 44 autour du lien ») : le lien garde sa hauteur de
+   texte ; sa zone, un pseudo-élément sans cadre ni fond, mesure au moins 44 × 44 (--sog-touch), centrée sur le lien et plus HAUTE vers le bas que vers le haut : 2 px seulement au-dessus
+   du texte, pour ne jamais recouvrir le lien du titre de la ligne d'avant. Une seule classe pour tous les liens de texte du même geste (la Carte, Maintenance › Cartes). */
+.f-tap {
+  position: relative;
+  white-space: nowrap
+}
+.f-tap::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: max(calc(100% + 16px), var(--sog-touch, 44px));
+  height: var(--sog-touch, 44px);
+  transform: translateX(-50%)
+}

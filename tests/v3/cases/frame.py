@@ -23120,3 +23120,35 @@ def k2320(c):
         c.js("() => { document.querySelector('[data-ad-charts] details[data-sub=sid] [data-chart-why]').scrollIntoView({ block: 'center' }); return true }")
         c.shot(f'K2320_standard_{c.width}_fr_eteint_decouverte.png')
     c.check_errors()
+
+@case('K2321', 'The invisible touch zone of a text link (class f-tap): the link keeps its text height — NO height added to the line — and its zone measures at least 44 x 44; a touch 15 px under the text opens the link, a touch on the title above still opens the title', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist, 22 Dec 2026 (alpha 7): « aucune hauteur en plus à l'écran, mais une zone de toucher invisible de 44 × 44 autour du lien, sans recouvrir le lien du titre au-dessus » — ONE class of the frame, used by the Map (« Caler à la main ») and by Maintenance › Cartes")
+def k2321(c):
+    c.open('help', docs=LEVEL3, wait=False)
+    c.until("!!document.querySelector('.f-doc, [data-help-index], #fView')", timeout=20000, what='the frame')
+    # the worst case: a one-line sentence right under the title link, the gesture ending it
+    c.js("""() => { document.getElementById('tapBox')?.remove(); const d = document.createElement('div'); d.id = 'tapBox';
+      d.style.cssText = 'position:fixed;left:10px;top:140px;width:370px;z-index:9999;background:#fff;font:15px/1.4 sans-serif';
+      d.innerHTML = '<p style="margin:0"><a href="#t-title" id="tapTitle">SID RWY 27 — ALFA 1A</a></p><p style="margin:0" id="tapSent">Pas de calage automatique. <a href="#t-hand" id="tapHand">Caler à la main</a></p>';
+      document.body.appendChild(d); window.__taps = []; document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (a && a.closest('#tapBox')) { e.preventDefault(); window.__taps.push(a.id) } }, true); return true }""")
+    m = r"""() => { const h = document.getElementById('tapHand'), r = h.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      const on = (x, y) => document.elementFromPoint(x, y) === h; let up = cy, down = cy, left = cx, right = cx;
+      while (on(cx, up - 1)) up--; while (on(cx, down + 1)) down++; while (on(left - 1, cy)) left--; while (on(right + 1, cy)) right++;
+      const t = document.getElementById('tapTitle').getBoundingClientRect(), s = document.getElementById('tapSent').getBoundingClientRect();
+      return { text: [Math.round(r.width), Math.round(r.height)], zone: [Math.round(right - left), Math.round(down - up)], above: Math.round(r.top - up), below: Math.round(down - r.bottom),
+               cx, cy, bottom: r.bottom, titleBottom: t.bottom, titleCx: (t.left + t.right) / 2, titleCy: (t.top + t.bottom) / 2, sentH: Math.round(s.height) } }"""
+    before = c.js(m)
+    c.ok(before['zone'][1] < 44, before, 'without the class the link has only the zone of its text (the case would prove nothing otherwise)')
+    c.js("() => { document.getElementById('tapHand').classList.add('f-tap'); return true }")
+    got = c.js(m)
+    c.ok(got['zone'][0] >= 44 and got['zone'][1] >= 44, got, 'the zone of the link measures 44 x 44 at least')
+    c.eq(got['sentH'], before['sentH'], 'no height added to the line: the sentence is as high as before', what='height')
+    c.ok(got['above'] <= 3, got['above'], 'the zone reaches at most 3 px above the text: it never covers the title above')
+    # a touch 15 px under the text opens the hand calibration, a touch on the title opens the card
+    c.page.mouse.click(got['cx'], got['bottom'] + 15)
+    c.page.mouse.click(got['titleCx'], got['titleCy'])
+    c.page.mouse.click(got['titleCx'], got['titleBottom'] - 1)
+    c.eq(c.js('() => window.__taps'), ['tapHand', 'tapTitle', 'tapTitle'], 'a touch 15 px under the text opens the link; the title, even at its lower edge, still opens the title', what='touches')
+    c.js("() => { document.getElementById('tapBox')?.remove(); return true }")
+    c.check_errors()
