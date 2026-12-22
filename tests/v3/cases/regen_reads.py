@@ -6732,10 +6732,10 @@ def k2416(c):
     c.eq((direct, unticked), (five, five), 'the five pages are asked on every taking of France, with no argument to say otherwise: the direct call and « Mettre à jour » (base/fetch, source enr51)', what='box')
 
 
-@case('K2361', 'The airways of the base are the UNION of the segments of the sources, never their concatenation (the ergonomist, 22 Dec 2026): by zone, the key is (name, UNORDERED pair of ends); the XML primary keeps the identity, the HTML adds the segments and attributes that are missing and a segment that only the HTML gives carries « en cours – à vérifier » (`verify`); a secondary (X-Plane, openAIP) adds nothing to a name that a primary gives; a different attribute on the same segment: the XML wins and the difference is COUNTED for the Journal; every segment keeps its source; a source never merges with itself',
+@case('K2411', 'The airways of the base are the UNION of the segments of the sources, never their concatenation (the ergonomist, 22 Dec 2026): by zone, the key is (name, UNORDERED pair of ends); the XML primary keeps the identity, the HTML adds the segments and attributes that are missing and a segment that only the HTML gives carries « en cours – à vérifier » (`verify`); a secondary (X-Plane, openAIP) adds nothing to a name that a primary gives; a different attribute on the same segment: the XML wins and the difference is COUNTED for the Journal; every segment keeps its source; a source never merges with itself',
       'K', static=True, tags=('aerodb', 'sia-base'),
       rule='the ergonomist, 22 Dec 2026 (the fusion of the airways): « aujourd\'hui les voies sont CONCATÉNÉES : elles sont en double dès que deux primaires en donnent »; the union by (name, unordered ends) per zone; XML primary keeps the identity; a secondary adds nothing to a name a primary gives; same segment, different attribute: the XML wins and the gap is counted in the Journal; every segment keeps its source, the HTML alone « en cours – à vérifier »')
-def k2361(c):
+def k2411(c):
     import json
     import subprocess
     node = shutil.which('node')
