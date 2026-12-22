@@ -301,6 +301,8 @@ RULES = [
     ('frame/aerodb/chart_pages.js', ['K1677', 'K1576', 'K1577', 'K2285'], 'SOG-0917 lot 2: circuitText, the circuit written in an AD 4 sheet, revalidated by the page.'),
     ('frame/aerodb/aerodb.js', ['K2208'], 'status().outdated: the publication of the cycle in force is missing (most recent published cycle over all the zones older than the cycle in force); null when unknown'),
     ('frame/aerodb/airac.js', ['K2208'], 'AeroAirac.outdated: the one rule of the frame for « the publication of the cycle in force is missing »'),
+    ('frame/aerodb/aerodb.js', ['K2404'], 'AeroDB.chartsState / chartsOn: what the reads of the charts are doing, through the public API, valid before the reader is loaded.'),
+    ('frame/aerodb/chart_find.js', ['K1541', 'K1551', 'K1565', 'K83'], 'chartFind moved out of aerodb.js (I65): the address and the cycle of the chart of a procedure, body unchanged.'),
     ('frame/aerodb/aerodb.js', ['K1677'], 'SOG-0917 lot 2: AeroDB.circuitText.'),
     ('frame/aerodb/heli_block.js', ['K2397', 'K2398'], 'The block « code of a heliport » of the sheet (the sentence, the link of the publisher\'s page, « Prendre le fichier téléchargé » through the job helistations/import; four states; nothing drawn once there is a code).'),
     ('frame/aerodb/aerodb.js', ['K2397'], 'AeroDB.heliportBlock / heliportTake: the block of the sheet and the take of the list by the launcher.'),

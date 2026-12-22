@@ -1050,49 +1050,10 @@
       AeroDBChartFlight.jobOf(launcher));
     /** La VAC de l'atlas posée sur CE poste, d'après les pages lues (chart_pages.js vacOf) : [adresse, cycle] ou null (SOG-0851). */
     const vacOnDisk = (icao, kind) => api.chartPages(icao).then(r => window.AeroDBChartPages.vacOf(r, icao, kind), () => null);
-    /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse. */
-    async function chartFind(proc) {
-      const k = String(proc?.icao || '').trim().toUpperCase();
-      await api.sources().catch(() => null);
-      if (/^EG[A-Z]{2}$/.test(k) && proc && typeof proc === 'object') return [await natsChartUrl(k, proc), null];
-      if (proc?.kind === 'VACH' || !window.AeroCatalogue?.siaRegionOf?.(k) || !proc || typeof proc !== 'object') return null;
-      let e;
-      try {
-        e = await procEntry(k);
-      } catch {
-        return null;
-      }
-      const {
-        pub,
-        manual
-      } = e.files || {}, mine = (f, lists) => f && lists.some(p => p && p.id === proc.id), cycle = proc.source?.cycle;
-      const sheet = ['VAC', 'GMC', 'APDC'].includes(proc.kind) ? proc.kind : '',
-        listed = f => (sheet === 'VAC' ? f?.charts?.vac : f?.charts?.items?.length);
-      const file = proc.kind === 'RWY' || sheet ? [pub, manual].find(listed) :
-        mine(pub, e.lists.pub) ? pub : mine(manual, e.lists.manual) ? manual : [pub, manual].find(f => f && cycle && f.cycle ===
-          cycle);
-      const base = file?.charts?.base;
-      if (!file || typeof base !== 'string' || !SIA_EAIP_BASE.test(base) || base.includes('..')) return null;
-      const P = await procLib(),
-        path = P.chartFor({
-          ...proc,
-          icao: k
-        }, file.charts.items),
-        at = p => `${base}Cartes/${k}/${encodeURIComponent(p.split('/').pop())}`;
-      if (sheet && sheet !== 'VAC') {
-        const named = /^Cartes\/[A-Z0-9]{4}\/[A-Za-z0-9._ -]+\.pdf$/,
-          own = file.charts.items.filter(i => i?.kind === sheet && named.test(i.path) && i.path.startsWith(`Cartes/${k}/`));
-        return own.length === 1 ? [at(own[0].path), file.cycle] : null;
-      }
-      if (path && !sheet) return [at(path), file.cycle];
-      if (proc.kind === 'RWY' || sheet === 'VAC') {
-        const vac = file.charts.vac;
-        return typeof vac === 'string' && /^https:\/\/www\.sia\.aviation-civile\.gouv\.fr\/[A-Za-z0-9._~%/-]+\.pdf$/.test(vac) && !
-          vac.includes('..') ? [vac, vacCycle(vac)] : null;
-      }
-      // le repli : la page DATA de la table de codage (la page source de la fiche), qui n'est PAS une carte : le 3e élément le dit, chartUrl en détail le rend (`chart: false`, K2203)
-      return [withSourceUrl(k, file, proc)?.source?.url || null, file.cycle, false];
-    }
+    /** chartUrl (voir son commentaire) : [adresse, cycle] de la carte trouvée, ou null ; le cycle est celui du fichier d'où vient l'adresse (chart_find.js, déplacé d'ici : plafond I65). */
+    const chartFind = proc => loadOwn('chart_find.js', 'AeroDBChartFind').then(F => F.find([api, natsChartUrl, procEntry, procLib,
+      vacCycle, withSourceUrl, SIA_EAIP_BASE
+    ], proc));
 
     /** chartOnly pour un aérodrome EG… (SOG-0374, lot B) : les cartes de la sorte demandée ('IAC', 'STAR', 'SID') que le fichier du
      *  terrain liste, { name: son libellé « AD 2.EGXX-n-n », runway: '', url: base NATS + son chemin }, triées par libellé ; pour 'SID',
@@ -3104,6 +3065,21 @@
        *  { state: 'ok', onDisk, read, calibrated, stale (les cartes lues par des lecteurs qui ont changé depuis : encore servies, à relire), vac (les VAC de l'atlas sur le disque : 0 = atlas absent de ce poste, null = non dit), cycle, outdated, stopped, complete, aerodromes: { ICAO: 'read' | 'stale' | 'unread' } } ou { state: 'no-launcher' | 'paired' | 'busy' | 'unavailable' | 'refused' }. */
       chartsLocal: () => chartsJob().then(job => window.AeroDBChartPages.local(job, airacCycles(1, now())[0])),
       chartsRetry: o => chartsJob().then(job => window.AeroDBChartUnread.retry(job, o)),
+      /** Ce que font les lectures de cartes (B, 22 déc. 2026) : `{ reading: [sha256], waiting: [sha256] }`, vide avant le chargement du lecteur, jamais une erreur ; `chartsOn(fn)` suit chaque changement (même avant le chargement : l'écouteur se branche à l'arrivée du fichier) et rend le moyen d'arrêter. */
+      chartsState: () => window.AeroDBChartUnread?.state() || {
+        reading: [],
+        waiting: []
+      },
+      chartsOn: fn => {
+        let off, dead;
+        loadOwn('chart_unread.js', 'AeroDBChartUnread').then(U => {
+          if (!dead) off = U.on(fn);
+        });
+        return () => {
+          dead = true;
+          off?.();
+        };
+      },
       chartReadCause: (icao, local) => chartsJob().then(() => window.AeroDBChartUnread.causeOf(local, icao, api.chartsLocal)),
       /** Les circuits de piste lus sur la VAC de CE poste (SOG-0855, base/charts { action: 'circuits' }, SPEC § « circuit verdict ») : ({ state: 'newer-reader' } : lecteur plus récent que la suite ; `validated: false` : à vérifier sur la VAC) { state: 'ok', validated, cycle, outdated, pages, read, unread, rows, runways: [{ runway, verdict: 'mg' | 'md' | 'two-hands' | 'unread', hands, proof: null, why: [motifs fermés du doute], check }] } ou un état (not-read, obsolete, unreadable, busy…) ; `runways` : les pistes demandées, ou à défaut celles de la base du terrain (recoupement des seuils), une sans ligne est `unread` / `piste-non-trouvee`, une lue sur la VAC et inconnue de la base n'est mise en doute que si la base tient la liste OFFICIELLE du terrain, sinon servie avec `check: 'non-recoupee'`, « absent » n'est JAMAIS rendu (l'absence se prouve) ; la carte de l'utilisateur (VfrCircuits) garde la priorité chez l'appelant. */
       async vacCircuits(icao, o = {}) {

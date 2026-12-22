@@ -37360,3 +37360,36 @@ console.log(JSON.stringify({ kinds: ['sia', 'sia_eaip_html', 'html', 'openaip', 
     out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
     c.eq(out, {'kinds': ['xml', 'html', 'html', 'secondary', 'secondary'], 'rows': ['AB:sia:ok', 'BC:sia_eaip_html:verify']},
          'the id of the profile is the HTML kind: the segment that only it gives is flagged, the one that the XML also gives is not, and the XML keeps it', what='kinds')
+
+
+@case('K2404', "AeroDB.chartsState() / chartsOn(fn) (B, 22 Dec 2026, the ergonomist: « l'état des lectures passe par l'API publique, une seule porte »): the state is `{ reading: [], waiting: [] }` BEFORE the reader of the charts is loaded (never an error); `chartsOn(fn)` gives back a way to stop at once, valid before the load too (the listener is plugged when the file arrives; stopped before, it is never plugged); after the load it is `AeroDBChartUnread.on(fn)` and the stop calls the stop of that",
+      'K', tags=('aerodb',), phone=False,
+      rule="the ergonomist via the Relay, 22 Dec 2026: « aerodb.chartsState() et aerodb.chartsOn(), deux lignes de délégation vers AeroDBChartUnread. Une seule porte » ; Features: the sheet of the Map speaks only to ctx.aerodb (its benches replace it) and can open before the lazy load")
+def k2404(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const db = AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false });
+      const before = { loaded: !!window.AeroDBChartUnread, state: db.chartsState() };
+      const early = db.chartsOn(() => {});
+      const stopEarly = typeof early === 'function';
+      early();
+      for (let i = 0; i < 100 && !window.AeroDBChartUnread; i++) await new Promise(ok => setTimeout(ok, 50));
+      const calls = [], offs = [];
+      const U = window.AeroDBChartUnread;
+      const real = U?.on;
+      let done = false, stop = null;
+      if (U) {
+        U.on = fn => { calls.push(fn); return () => offs.push(fn); };
+        const f = () => {};
+        stop = db.chartsOn(f);
+        await new Promise(ok => setTimeout(ok, 50));
+        const registered = calls.length === 1 && calls[0] === f;
+        stop(); stop();
+        done = registered && offs.length >= 1 && offs[0] === f;
+        U.on = real;
+      }
+      return { before, stopEarly, loaded: !!U, done, after: db.chartsState() };
+    }""")
+    c.eq(r['before'], {'loaded': False, 'state': {'reading': [], 'waiting': []}}, 'before the load: the reader is not there and the state is empty, not an error', what='before')
+    c.eq((r['stopEarly'], r['loaded'], r['done']), (True, True, True), 'chartsOn gives a function at once; once the reader is loaded, a listener is plugged to `AeroDBChartUnread.on` and its stop reaches the stop of that', what='on')
+    c.eq(r['after'], {'reading': [], 'waiting': []}, 'after the load, with nothing read: the state is still empty (hashes only)', what='after')
