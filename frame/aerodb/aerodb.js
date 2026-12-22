@@ -2987,16 +2987,16 @@
       /** Les hélistations hospitalières de la liste du SIA (SOG-0844, lot 1), reliées à la base : `await aerodb.hospitalHeliports()` → { ok: true, edition, read, placed, viaAlias, absent, rejected,
        *  items: [{ id, alias, name, found: 'id' | 'alias' | null, lat, lon, baseId }], hints: [{ id, baseId }] } ou { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. La liste n'a AUCUNE position : celle de la base fait
        *  foi ; le lien se fait par le NOUVEAU code (LF + 3 chiffres) puis par l'ancien (alias LFH…), jamais par le nom (`hints` : un indice pour le Journal). Lu de data/helistations/fr.json, nettoyé par heli.js, gelé. */
-      async hospitalHeliports() {
-        await loadOwn('heli.js', 'AeroDBHeli');
-        return window.AeroDBHeli.answer({
-          read,
-          sizeOf,
-          valueOf,
-          lookup: c => api.coords(c),
-          find: n => api.find(n, 5)
-        });
-      },
+      hospitalHeliports: () => api.heliports().then(h => h.hospital()),
+      /** Les lecteurs de la liste du SIA des hélistations (heli.js, chargé au premier appel) : `{ hospital(), codeOf(h) }`, liés à ce service. */
+      heliports: () => loadOwn('heli.js', 'AeroDBHeli').then(() => window.AeroDBHeli.bind(api, {
+        read,
+        sizeOf,
+        valueOf
+      })),
+      /** Le code d'UNE hélistation de la base qui n'en a pas (la liste du SIA, reliée par le NOM sous quatre conditions : heli.js `linkByName`) : `await aerodb.heliportCode({ id, icao, name })` → { state: 'coded', code }
+       *  | { state: 'linked', code, edition } | { state: 'not-in-list', why } | { state: 'no-list', reason } (la liste n'est pas là : le bloc `heliportBlock` propose de la prendre). */
+      heliportCode: h => api.heliports().then(x => x.codeOf(h)),
       /** Le périmètre d'un aérodrome et la FIR d'un centre (SOG-0381 lot 1, perimeter.js) : `const P = await aerodb.perimeter(); await P.perimeterOf('LFRN'); await P.firOfCentre('LFFF_CTR')`. */
       /** Les limites FIR / UIR de VATSIM (SOG-0914, VATSpy Data Project, CC BY-SA 4.0) publiées par la construction : le fichier `sia/base/vatsim/airspaces.json` tel qu'il est, ou null (absent, pas encore lu). Un fichier hostile : `perimeter.js` le revalide avant de s'en servir. `vatsimFirs('notice')` : la mention de la source (`NOTICE.json` : dépôt, licence, commit lu, date), que la page Données revalide. */
       vatsimFirs: async which => valueOf(await read(`${PUB}vatsim/${which === 'notice' ? 'NOTICE' : 'airspaces'}.json`, true)) || null,

@@ -1,13 +1,16 @@
-"""The hospital heliports of the SIA list (SOG-0844, lot 1): the reader of THE document of the SIA (the list of the codes of the heliports of mainland France, a PDF), and the file that is derived from it.
+"""The heliports of the SIA list (SOG-0844): the reader of THE document of the SIA (the list of the codes of the heliports of mainland France, a PDF), and the file that is derived from it.
 
 The shape of the document (Q-0335, read once on 9 Dec 2026 by the agreement of the ergonomist; nothing of its content is kept here): a text per page; a header of four bilingual columns repeated on every page (the plain name of the
 heliport, the former identifier, the former VAC H name, the new identifier and the new VACH name); ONE LINE PER HELIPORT, the columns separated by single spaces:
 `<NAME in capitals, no accent, free words> <former identifier LFH + number> [<former VAC H name H + 3 letters>] <new identifier LF + 3 digits>`. The former VAC H name is sometimes missing. The line is read FROM THE END (the
 extraction keeps no column border); a line that does not end with a new identifier (the header, « Page n / N », the title of a section, a blank) is not a row. No position is in the list: the base of AeroDB holds it.
 
-What is kept (the ergonomist, 9 Dec 2026): for each heliport of the CLOSED hospital pattern, the NEW identifier, the former one as an alias, the published name and the date of the edition — nothing else.
-The pattern is closed in this code and never widened without the word of the user: the name, with accents and case folded, holds `hospitalier` or `hopital` followed by a space or by the end of the name (not « CHU », not a clinic).
-The derived file `data/helistations/fr.json`: { schema: 'helistations-sia', version: 1, country: 'fr', edition: 'AAAA-MM-JJ', helistations: [{ id, alias?, name }] }; `alias` is absent when the list gives no former identifier.
+What is kept: EVERY row of the list (the user, 22 Dec 2026: « on garde un code pour toutes les helistations du SIA »; version 2 of the file): the NEW identifier, the former one as an alias, the published name, the date of the edition,
+and ONE closed fact, `hospital` (true or false), computed by the CLOSED hospital pattern of 7 Dec (the user's own, unchanged): the name, with accents and case folded, holds `hospitalier` or `hopital` followed by a space or by the end
+of the name (not « CHU », not a clinic). No position, no VAC H name. The medical-mission layer (`hospitalHeliports()`) keeps reading the hospital rows only; the link of the codes reads them all.
+The derived file `data/helistations/fr.json`: { schema: 'helistations-sia', version: 2, country: 'fr', edition: 'AAAA-MM-JJ', helistations: [{ id, alias?, name, hospital }] }; `alias` is absent when the list gives no former identifier.
+Version 1 (the hospital rows only, no `hospital` key) is still read by the page until the next take; it is never written again.
+The document is the one file that the user takes from his Downloads (`code_helistations_*.pdf`, the most recent): the verb copies it, bounded, to the one name under data/local/upload/ (the bounded child reads nothing else).
 The PDF is read in the bounded child of `tools/pdf_guard.py` (never pypdf here). Standard library only."""
 import os
 import re
@@ -19,10 +22,13 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 SCHEMA = 'helistations-sia'
-VERSION = 1
+VERSION = 2
+OLD_VERSION = 1                                                 # the file of the first lot (hospital rows only): read by the page, never written
+PATTERN = 'code_helistations_*.pdf'                             # the name of the document in Downloads (lower case compared; the browser may add « (1) »)
+NAME = re.compile(r'^[\w .()+-]{1,150}\Z', re.A)
 LIST_NAME = 'code_helistations_m_tropole_12_juin_2025.pdf'      # the last component of the address that the user gave (SOG-0844); the edition of the list is read from it
 UPLOAD_NAME = 'helistations-sia.pdf'                            # the PDF where the launcher keeps it, under data/local/upload/ (never published)
-MAX_ITEMS = 1500                                                # the list of mainland France holds a few hundred heliports: a file over this is not this list
+MAX_ITEMS = 3000                                                # the list of mainland France holds some hundreds of heliports, all of them kept: a file over this is not this list
 MAX_PAGES = 200
 MAX_NAME = 120
 NEW = re.compile(r'LF\d{3}', re.A)
@@ -54,7 +60,7 @@ def clean_text(text, limit=MAX_NAME):
 
 def edition_of(name):
     """The date of the edition from the last component of the address (« …_12_juin_2025.pdf » → '2025-06-12'), or None."""
-    m = re.search(r'(?:^|_)(\d{1,2})_([a-z]+)_(\d{4})(?:\.|$)', fold(os.path.basename(str(name))).replace(' ', '_'), re.A)
+    m = re.search(r'(?:^|_)(\d{1,2})_([a-z]+)_(\d{4})(?:\.|$)', re.sub(r' \(\d{1,3}\)(?=\.[a-z]+$)', '', fold(os.path.basename(str(name)))).replace(' ', '_'), re.A)      # « … (1).pdf »: the copy that a browser numbers
     if not m or m.group(2) not in MONTHS or not 1 <= int(m.group(1)) <= 31:
         return None
     return '%s-%02d-%02d' % (m.group(3), MONTHS[m.group(2)], int(m.group(1)))
@@ -94,8 +100,8 @@ def rows(texts):
 
 
 def compile_doc(texts, edition):
-    """(doc, stats) from the texts of the pages: the hospital heliports only, one per new identifier (the first one stays, the others are counted `duplicates`), sorted by identifier.
-    stats: { listed (rows of the list), hospital (kept), duplicates, rejected }."""
+    """(doc, stats) from the texts of the pages: every heliport of the list, one per new identifier (the first one stays, the others are counted `duplicates`), sorted by identifier, each with its `hospital` fact.
+    stats: { listed (rows of the list), kept (rows of the file), hospital (of them, the hospital ones), duplicates, rejected }."""
     if not isinstance(edition, str) or not EDITION.fullmatch(edition):
         raise Refused('edition')
     found, rejected = rows(texts)
@@ -103,16 +109,14 @@ def compile_doc(texts, edition):
         raise Refused('not-the-list')
     kept, duplicates = {}, 0
     for ident, alias, name in found:
-        if not is_hospital(name):
-            continue
         if ident in kept:
             duplicates += 1
             continue
-        kept[ident] = {'id': ident, **({'alias': alias} if alias else {}), 'name': name}
+        kept[ident] = {'id': ident, **({'alias': alias} if alias else {}), 'name': name, 'hospital': is_hospital(name)}
     if len(kept) > MAX_ITEMS:
         raise Refused('too-many')
     doc = {'schema': SCHEMA, 'version': VERSION, 'country': 'fr', 'edition': edition, 'helistations': [kept[k] for k in sorted(kept)]}
-    return doc, {'listed': len(found), 'hospital': len(kept), 'duplicates': duplicates, 'rejected': rejected}
+    return doc, {'listed': len(found), 'kept': len(kept), 'hospital': sum(1 for h in kept.values() if h['hospital']), 'duplicates': duplicates, 'rejected': rejected}
 
 
 def check(doc):
@@ -123,7 +127,7 @@ def check(doc):
         raise Refused('shape')
     seen = set()
     for h in doc['helistations']:
-        if not isinstance(h, dict) or not set(h) <= {'id', 'alias', 'name'} or not {'id', 'name'} <= set(h) or not isinstance(h['id'], str) or not NEW.fullmatch(h['id']) or h['id'] in seen:
+        if not isinstance(h, dict) or not set(h) <= {'id', 'alias', 'name', 'hospital'} or not {'id', 'name', 'hospital'} <= set(h) or not isinstance(h['hospital'], bool) or not isinstance(h['id'], str) or not NEW.fullmatch(h['id']) or h['id'] in seen:
             raise Refused('shape')
         if 'alias' in h and (not isinstance(h['alias'], str) or not OLD.fullmatch(h['alias'])):
             raise Refused('shape')

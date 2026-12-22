@@ -1,13 +1,16 @@
-// aerodb — the hospital heliports of the list of the SIA (SOG-0844, lot 1): the cleaning of data/helistations/fr.json, compiled by the launcher's job
+// aerodb — the heliports of the list of the SIA (SOG-0844): the cleaning of data/helistations/fr.json, compiled by the launcher's job
 // helistations/import (tools/regen/helistations.py, tools/helistations.py) from the PDF of the SIA, and the LINK of that list with the base. aerodb.js reads the file
 // (it alone) and loads this script at the first file to clean. The file is an untrusted input (as all of data/): size bounded by aerodb.js before it gets here, at
-// most 1 500 items, KNOWN fields only (never a key the file adds), the identifier of the list (LF + 3 digits), the alias a former identifier (LFH + 1 to 3 digits), a
-// name of 120 signs without control characters nor < >. The list holds NO position: the base is the only holder of a position (the ergonomist, 9 Dec 2026).
+// most 3 000 items, KNOWN fields only (never a key the file adds), the identifier of the list (LF + 3 digits), the alias a former identifier (LFH + 1 to 3 digits), a
+// name of 120 signs without control characters nor < >, and the closed fact `hospital` (version 2: EVERY row of the list, 22 Dec 2026; version 1, the hospital rows only,
+// is still read, every row of it a hospital one). The list holds NO position: the base is the only holder of a position (the ergonomist, 9 Dec 2026).
+// Two readers of it: `answer` (the hospital rows linked by CODE: the medical-mission layer) and `codeOf` (the code of ONE heliport of the base that has none, linked by NAME under four
+// conditions: the rule of the ergonomist of 22 Dec 2026, which amends the one of 9 Dec).
 (function() {
   'use strict';
   if (window.AeroDBHeli) return;
   const HELI = Object.freeze({
-    MAX_ITEMS: 1500,
+    MAX_ITEMS: 3000,
     TEXT: 120
   });
   const ownKey = (o, k) => o !== null && typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] :
@@ -18,10 +21,11 @@
       /[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ')
     .trim().slice(0, n) : '';
   const fold = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  /** The compiled file, cleaned: { ok: true, edition, items: [{ id, alias, name }], rejected } or { ok: false, reason: 'invalid' }. An item with no valid identifier or no name,
-   *  or an identifier already seen, is dropped and counted (`rejected`); `alias` is '' when the file gives none. */
+  /** The compiled file, cleaned: { ok: true, edition, items: [{ id, alias, name, hospital }], rejected } or { ok: false, reason: 'invalid' }. An item with no valid identifier or no name, a version 2 item
+   *  whose `hospital` is not a boolean, or an identifier already seen, is dropped and counted (`rejected`); `alias` is '' when the file gives none. */
   function clean(doc) {
-    if (ownKey(doc, 'schema') !== 'helistations-sia' || ownKey(doc, 'version') !== 1 || ownKey(doc, 'country') !== 'fr' || !Array.isArray(
+    if (ownKey(doc, 'schema') !== 'helistations-sia' || ![1, 2].includes(ownKey(doc, 'version')) || ownKey(doc, 'country') !== 'fr' || !
+      Array.isArray(
         ownKey(doc, 'helistations'))) return {
       ok: false,
       reason: 'invalid'
@@ -33,7 +37,8 @@
       const id = text(ownKey(h, 'id'), 5).toUpperCase(),
         alias = text(ownKey(h, 'alias'), 6).toUpperCase(),
         name = text(ownKey(h, 'name'));
-      if (!/^LF\d{3}$/.test(id) || !name || seen.has(id)) {
+      const hospital = doc.version === 1 ? true : ownKey(h, 'hospital');
+      if (!/^LF\d{3}$/.test(id) || !name || seen.has(id) || typeof hospital !== 'boolean') {
         rejected++;
         continue;
       }
@@ -41,7 +46,8 @@
       items.push(Object.freeze({
         id,
         alias: /^LFH\d{1,3}$/.test(alias) ? alias : '',
-        name
+        name,
+        hospital
       }));
     }
     return Object.freeze({
@@ -52,13 +58,14 @@
     });
   }
 
-  const MAX_BYTES = 262144; // 1 500 items make less than 200 ko; beyond, the file is not read
+  const MAX_BYTES = 524288; // 3 000 items make less than 400 ko; beyond, the file is not read
   const kept = new WeakMap(); // reader → { rev, clean }: data/helistations/fr.json cleaned, as long as the revision read is the same
   /** The answer of aerodb.hospitalHeliports(): the list LINKED with the base. `ctx`: { read, sizeOf, valueOf, lookup(code) → { lat, lon, name } | null, find?(name) → [{ code, name }] }.
    *  Order of the link: the NEW identifier first, then the former one (the alias); the NAME never links (it is only a hint, for the Journal: `hints`, an absent heliport whose folded
    *  name is the one of a heliport of the base under another code). The position is the BASE's, always. Result { ok: true, edition, read, placed, viaAlias, absent, rejected,
    *  items: [{ id, alias, name, found: 'id' | 'alias' | null, lat, lon, baseId }], hints: [{ id, baseId }] } (lat, lon, baseId: null when absent); { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. */
-  async function answer(ctx) {
+  /** The file read and cleaned: the cleaned file, or { ok: false, reason: 'absent' | 'too-large' | 'invalid' }. */
+  async function fileOf(ctx) {
     const r = await ctx.read('helistations/fr.json', true);
     if (!r) return {
       ok: false,
@@ -74,8 +81,15 @@
       rev: key,
       clean: clean(ctx.valueOf(r))
     });
-    const file = hit.clean;
-    if (!file.ok) return file;
+    return hit.clean;
+  }
+  async function answer(ctx) {
+    const file0 = await fileOf(ctx);
+    if (!file0.ok) return file0;
+    const file = {
+      ...file0,
+      items: file0.items.filter(h => h.hospital) // the medical-mission layer: the hospital rows only
+    };
     const items = [],
       hints = [];
     let placed = 0,
@@ -120,8 +134,88 @@
       hints: Object.freeze(hints)
     });
   }
+  const CODED = /^(?:[A-Z]{4}|[A-Z]{2}\d{3})$/;
+  const carries = (r, code) => String(r?.id || '').toUpperCase() === code || String(r?.icao || '').toUpperCase() === code;
+  /** The code of ONE heliport of the base (`h`: { id, icao, name } of a record), from the list, by NAME — the rule of the ergonomist, 22 Dec 2026, which amends « the name never links » of 9 Dec:
+   *  the folded name (accents, case, blanks) is strictly equal AND exactly ONE row of the list bears it AND exactly ONE heliport WITHOUT a code of the base bears it AND no record of the base already
+   *  carries that code. Otherwise no link (`why`: 'none' | 'several-in-list' | 'several-in-base' | 'code-taken'). `items`: the cleaned rows of the list; `rows`: the records of the base of the
+   *  country (all of them: the counts are of the whole base). Pure. → { state: 'coded', code } | { state: 'linked', code } | { state: 'not-in-list', why }. */
+  function linkByName(items, rows, h) {
+    const id = String(h?.id || '').toUpperCase(),
+      icao = String(h?.icao || '').toUpperCase();
+    if (CODED.test(icao) || CODED.test(id)) return {
+      state: 'coded',
+      code: CODED.test(icao) ? icao : id
+    };
+    const n = fold(h?.name || h?.id),
+      codeless = r => r?.type === 'HP' && !CODED.test(String(r.icao || '').toUpperCase()) && !CODED.test(String(r.id || '')
+        .toUpperCase());
+    const no = why => ({
+      state: 'not-in-list',
+      why
+    });
+    if (!n) return no('none');
+    const inList = items.filter(x => fold(x.name) === n);
+    if (!inList.length) return no('none');
+    if (inList.length > 1) return no('several-in-list');
+    if (rows.filter(r => codeless(r) && fold(r.name || r.id) === n).length !== 1) return no('several-in-base');
+    if (rows.some(r => carries(r, inList[0].id))) return no('code-taken');
+    return {
+      state: 'linked',
+      code: inList[0].id
+    };
+  }
+  /** The code of one heliport of the base: `ctx` as for `answer` plus `rows()` → the records of the base of the country. → linkByName's answer, with `edition` when linked, or { state: 'no-list', reason } when the list is not
+   *  there (absent, too large, invalid): the screen then offers to take it. */
+  const rowsKept =
+    new WeakMap(); // reader → { at, p }: the records of the base, read once for a short while (a heliport after another on the same screen)
+  const rowsOf = ctx => {
+    const k = rowsKept.get(ctx.read);
+    if (k && Date.now() - k.at < 30000) return k.p;
+    const p = Promise.resolve().then(() => ctx.rows()).catch(() => []).then(l => Array.isArray(l) ? l : []);
+    rowsKept.set(ctx.read, {
+      at: Date.now(),
+      p
+    });
+    return p;
+  };
+  async function codeOf(ctx, h) {
+    const id = String(h?.id || '').toUpperCase(),
+      icao = String(h?.icao || '').toUpperCase();
+    if (CODED.test(icao) || CODED.test(id)) return {
+      state: 'coded',
+      code: CODED.test(icao) ? icao : id
+    };
+    const file = await fileOf(ctx);
+    if (!file.ok) return {
+      state: 'no-list',
+      reason: file.reason
+    };
+    const res = linkByName(file.items, await rowsOf(ctx), h);
+    return res.state === 'linked' ? {
+      ...res,
+      edition: file.edition
+    } : res;
+  }
+  /** The two readers bound to a service `api` of AeroDB and its reader `io` ({ read, sizeOf, valueOf }): { hospital(), codeOf(h) }; the records of the base for the link by name are those of the box of metropolitan France. */
+  const bind = (api, io) => ({
+    hospital: () => answer({
+      ...io,
+      lookup: c => api.coords(c),
+      find: n => api.find(n, 5)
+    }),
+    codeOf: h => codeOf({
+      ...io,
+      rows: () => api.aerodromes({
+        bbox: [-6, 41, 10, 52]
+      })
+    }, h)
+  });
   window.AeroDBHeli = {
     clean,
-    answer
+    answer,
+    linkByName,
+    codeOf,
+    bind
   };
 })();

@@ -31997,7 +31997,7 @@ def k1608(c):
         { id: 'LF904', name: '' }, { id: 'LF905', name: 'x'.repeat(300) }, { id: '__proto__', name: 'p' }, 'text', null, { id: 'LF906', alias: 'LFH906', name: 'bidi\u202e' }] };
       const cl = H.clean(hostile);
       out.clean = { ok: cl.ok, edition: cl.edition, rejected: cl.rejected, items: cl.items.map(x => [x.id, x.alias, x.name.length > 100 ? x.name.length : x.name, Object.keys(x).join()]) };
-      out.badSchema = [H.clean({ schema: 'x', version: 1, country: 'fr', helistations: [] }).reason, H.clean({ schema: 'helistations-sia', version: 2, country: 'fr', helistations: [] }).reason,
+      out.badSchema = [H.clean({ schema: 'x', version: 1, country: 'fr', helistations: [] }).reason, H.clean({ schema: 'helistations-sia', version: 3, country: 'fr', helistations: [] }).reason,
         H.clean({ schema: 'helistations-sia', version: 1, country: 'fr', helistations: {} }).reason, H.clean(null).reason, H.clean([]).reason];
       out.badEdition = H.clean({ schema: 'helistations-sia', version: 1, country: 'fr', edition: '12 juin', helistations: [] }).edition;
       // the link: new code first, then the alias, never the name
@@ -32013,7 +32013,7 @@ def k1608(c):
       out.answer = { ok: a.ok, edition: a.edition, read: a.read, placed: a.placed, viaAlias: a.viaAlias, absent: a.absent,
         items: a.items.map(x => [x.id, x.found, x.lat, x.lon, x.baseId]), hints: a.hints.map(x => [x.id, x.baseId]), frozen: Object.isFrozen(a) && Object.isFrozen(a.items) && Object.isFrozen(a.items[0]) };
       out.askedOrder = asked.filter(x => x === 'LF902' || x === 'LFH902' || x === 'LF901' || x === 'LFH901');
-      out.reasons = [(await H.answer(ctx({ read: async () => null }))).reason, (await H.answer(ctx({ sizeOf: () => 300000 }))).reason, (await H.answer(ctx({ valueOf: () => ({ schema: 'x' }) }))).reason];
+      out.reasons = [(await H.answer(ctx({ read: async () => null }))).reason, (await H.answer(ctx({ sizeOf: () => 600000 }))).reason, (await H.answer(ctx({ valueOf: () => ({ schema: 'x' }) }))).reason];
       // the real thing: aerodb.hospitalHeliports() on a base that holds one of the heliports
       const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
       const fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
@@ -32031,7 +32031,7 @@ def k1608(c):
       out.live = live.ok ? { read: live.read, placed: live.placed, viaAlias: live.viaAlias, absent: live.absent, first: [live.items[0].id, live.items[0].found, live.items[0].lat, live.items[0].lon], second: [live.items[1].found, live.items[1].lat] } : live;
       return out;
     }""")
-    c.eq(r['clean'], {'ok': True, 'edition': '2025-06-12', 'rejected': 6, 'items': [['LF901', 'LFH901', 'VILLEA CENTRE HOSPITALIER', 'id,alias,name'], ['LF902', '', 'b b', 'id,alias,name'], ['LF903', '', 'ok', 'id,alias,name'], ['LF905', '', 120, 'id,alias,name'], ['LF906', 'LFH906', 'bidi', 'id,alias,name']]},
+    c.eq(r['clean'], {'ok': True, 'edition': '2025-06-12', 'rejected': 6, 'items': [['LF901', 'LFH901', 'VILLEA CENTRE HOSPITALIER', 'id,alias,name,hospital'], ['LF902', '', 'b b', 'id,alias,name,hospital'], ['LF903', '', 'ok', 'id,alias,name,hospital'], ['LF905', '', 120, 'id,alias,name,hospital'], ['LF906', 'LFH906', 'bidi', 'id,alias,name,hospital']]},
          'a hostile file: known fields only (a position is never read), control and bidirectional characters removed, an identifier of the list form (LF + 3 digits, upper-cased), an angle bracket turned into a space, an alias of its form, a name bounded at 120, a duplicate and an item with no name dropped and counted', what='clean')
     c.eq(r['badSchema'], ['invalid'] * 5, 'a file of another schema, another version, a list that is not a list, null, an array: invalid', what='schema')
     c.eq(r['badEdition'], None, 'an edition that is not a date: none, never the text of the file', what='edition')
@@ -32040,7 +32040,7 @@ def k1608(c):
          'the NEW code links first, the alias only when the new code is not found (counted apart: `viaAlias`); a position that is not two finite numbers, a lookup that throws, an absent code: absent, counted; the position is the base\'s; '
          'the NAME never links: it only gives a hint (an absent heliport whose folded name is the one of a heliport of the base under another code, and not a code that is not a heliport code); the answer is frozen', what='answer')
     c.eq(r['askedOrder'], ['LF901', 'LF902', 'LFH902'], 'the new code is asked first; the alias only when it is not found (never when the new code is)', what='order')
-    c.eq(r['reasons'], ['absent', 'too-large', 'invalid'], 'no file: absent; a file over 256 kB: too-large; a file that is not the list: invalid', what='reasons')
+    c.eq(r['reasons'], ['absent', 'too-large', 'invalid'], 'no file: absent; a file over 512 kB: too-large; a file that is not the list: invalid', what='reasons')
     c.eq((r['none'], r['live']), ('absent', {'read': 6, 'placed': 1, 'viaAlias': 0, 'absent': 5, 'first': ['LF901', 'id', 45.5, 3.5], 'second': [None, None]}),
          'through aerodb on a base that holds ONE of the heliports: the position is the base\'s (45.5, 3.5), the five others are absent and counted; no file: absent', what='live')
 
@@ -36295,3 +36295,66 @@ def k2395(c):
     c.eq(len(four), 4, 'what the list gives, in four languages', what='gives count')
     c.ok(len(set(four)) == 4 and all(len(x) > 20 for x in four) and not re.search(r'PDF|\.pdf|CSV|XML', ' '.join(four)), four, 'four different sentences, the benefit and never the format')
     c.ok('Q-0322' not in seg and '<' not in seg.replace("<cycle>", ''), '', 'no placeholder on screen, no internal ticket in the words')
+
+
+@case('K2396', "aerodb.heliportCode() (the user, 22 Dec 2026: « on garde un code pour toutes les helistations du SIA »; the ergonomist's rule of the same day): the file of the list now holds EVERY row (version 2, `hospital` a closed fact; version 1 still read, every row a hospital one); "
+      "hospitalHeliports() keeps the hospital rows only; the code of a heliport of the base that has none is found BY NAME, only when the folded name is strictly equal AND ONE row of the list bears it AND ONE heliport without a code of the base bears it AND no record "
+      "of the base already carries that code (otherwise no link, said why); a heliport that already has a code is returned as it is; no list: `no-list`; invented data",
+      'K', tags=('aerodb',), phone=False,
+      rule="The ergonomist, 22 Dec 2026 (amending « le nom ne lie jamais » of 9 Dec): the name links ONLY when all four conditions hold, never the position, never a hospital pattern for the link; the user: a code for every heliport of the SIA list")
+def k2396(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/heli.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const H = window.AeroDBHeli, out = {};
+      const list = { schema: 'helistations-sia', version: 2, country: 'fr', edition: '2025-06-12', helistations: [
+        { id: 'LF901', alias: 'LFH901', name: 'VILLEA CENTRE HOSPITALIER', hospital: true }, { id: 'LF902', name: 'VILLEB CENTRE HOSPITALIER', hospital: true },
+        { id: 'LF903', name: 'VILLEC HOPITAL', hospital: true }, { id: 'LF904', name: 'VILLED CLINIQUE DU PARC', hospital: false }, { id: 'LF905', name: 'VILLEE HELIPORT', hospital: false },
+        { id: 'LF906', name: 'VILLEE HELIPORT', hospital: false }, { id: 'LF907', name: 'VILLEG HOPITAL', hospital: true }, { id: 'LF908', name: 'VILLEI', hospital: 'yes' }, { id: 'LF909', name: 'VILLEJ' }] };
+      const cl = H.clean(list);
+      out.v2 = { ok: cl.ok, rejected: cl.rejected, items: cl.items.map(x => [x.id, x.hospital]) };
+      out.v1 = H.clean({ schema: 'helistations-sia', version: 1, country: 'fr', edition: '2025-06-12', helistations: [{ id: 'LF901', name: 'VILLEA' }] }).items.map(x => [x.id, x.hospital]);
+      const hp = (id, name, lat, lon, icao = '') => ({ id, icao, name, lat, lon, type: 'HP' });
+      const base = [hp('VILLEA CENTRE HOSPITALIER', 'VILLEA CENTRE HOSPITALIER', 45.1, 2.1), hp('VILLEB CENTRE HOSPITALIER', 'VILLEB CENTRE HOSPITALIER', 45.2, 2.2), hp('Villeb centre hospitalier', 'Villeb  centre  hospitalier', 45.3, 2.3),
+        hp('VILLEC HOPITAL', 'Villec Hôpital', 45.4, 2.4), hp('LF903', 'AUTRE', 45.5, 2.5), hp('VILLED CLINIQUE DU PARC', 'VILLED CLINIQUE DU PARC', 45.6, 2.6), hp('VILLEE HELIPORT', 'VILLEE HELIPORT', 45.7, 2.7),
+        hp('VILLEF NOUVEAU', 'VILLEF NOUVEAU', 45.8, 2.8), hp('LF950', 'VILLEG HOPITAL', 45.9, 2.9), hp('VILLEG HOPITAL', 'VILLEG HOPITAL', 46.0, 3.0)];
+      const items = cl.items, pick = n => base.find(x => x.name === n || x.id === n);
+      const lk = (n, over = {}) => { const h = { ...pick(n), ...over }; const x = H.linkByName(items, base, h); return [x.state, x.code || null, x.why || null]; };
+      out.link = {
+        equal: lk('VILLEA CENTRE HOSPITALIER'), twin: lk('VILLEB CENTRE HOSPITALIER'), accents: lk('Villec Hôpital'), taken: lk('Villec Hôpital'), clinic: lk('VILLED CLINIQUE DU PARC'),
+        listTwice: lk('VILLEE HELIPORT'), absent: lk('VILLEF NOUVEAU'), coded: lk('LF903'), icao: lk('LFPG', { icao: 'LFPG', name: 'x' }), blank: lk('VILLEA CENTRE HOSPITALIER', { name: '', id: '' }), hostile: [H.linkByName(null, null, null).state].concat(
+          [H.linkByName([], [], {}).why])
+      };
+      const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
+      const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+        : k === 'aerodromes' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: base }
+        : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], rows: [] } }
+        : { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: [] }]));
+      files['sia/base/index.json'] = { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: { aeroindex: 3 } } } };
+      let rev = 1;
+      const reader = { read: async p => p in files ? { value: files[p], rev: 'r' + rev } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
+      const db = AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z') });
+      const code = async n => { const x = await db.heliportCode(pick(n)); return [x.state, x.code || null, x.why || x.reason || null, x.edition || null]; };
+      out.noList = await code('VILLEA CENTRE HOSPITALIER');
+      files['helistations/fr.json'] = list;
+      rev++;
+      out.live = { equal: await code('VILLEA CENTRE HOSPITALIER'), twin: await code('VILLEB CENTRE HOSPITALIER'), taken: await code('Villec Hôpital'), clinic: await code('VILLED CLINIQUE DU PARC'), coded: await code('LF903'), absent: await code('VILLEF NOUVEAU') };
+      const hosp = await db.hospitalHeliports();
+      out.hosp = [hosp.ok, hosp.read, hosp.items.map(x => x.id)];
+      files['helistations/fr.json'] = { ...list, version: 1, helistations: [{ id: 'LF901', name: 'VILLEA CENTRE HOSPITALIER' }] };
+      rev++;
+      out.v1live = await code('VILLEA CENTRE HOSPITALIER');
+      return out;
+    }""")
+    c.eq(r['v2'], {'ok': True, 'rejected': 2, 'items': [['LF901', True], ['LF902', True], ['LF903', True], ['LF904', False], ['LF905', False], ['LF906', False], ['LF907', True]]},
+         'version 2: every row is kept, `hospital` a boolean of the file; a row whose `hospital` is not a boolean (or is missing) is dropped and counted', what='v2')
+    c.eq(r['v1'], [['LF901', True]], 'version 1 (the hospital rows only, no fact) is still read: every row of it is a hospital one', what='v1')
+    c.eq(r['link'], {'equal': ['linked', 'LF901', None], 'twin': ['not-in-list', None, 'several-in-base'], 'accents': ['not-in-list', None, 'code-taken'], 'taken': ['not-in-list', None, 'code-taken'], 'clinic': ['linked', 'LF904', None],
+                     'listTwice': ['not-in-list', None, 'several-in-list'], 'absent': ['not-in-list', None, 'none'], 'coded': ['coded', 'LF903', None], 'icao': ['coded', 'LFPG', None], 'blank': ['not-in-list', None, 'none'], 'hostile': ['not-in-list', 'none']},
+         'the name links only when equal once folded (accents, case, blanks), unique in the list, unique among the heliports of the base without a code, and the code is not carried by a record of the base: a twin in the base, a code already carried (the « Hôpital » row), '
+         'a name twice in the list, a name absent, a blank name: no link, said why; a clinic row links like any other (every row is kept); a heliport that already has a code is returned as it is; hostile input never throws', what='link')
+    c.eq(r['noList'], ['no-list', None, 'absent', None], 'no file: `no-list` (the screen then offers to take the list)', what='no list')
+    c.eq(r['live'], {'equal': ['linked', 'LF901', None, '2025-06-12'], 'twin': ['not-in-list', None, 'several-in-base', None], 'taken': ['not-in-list', None, 'code-taken', None], 'clinic': ['linked', 'LF904', None, '2025-06-12'],
+                     'coded': ['coded', 'LF903', None, None], 'absent': ['not-in-list', None, 'none', None]}, 'through aerodb on a base that holds the invented heliports: the same answers, the edition of the list when linked', what='live')
+    c.eq(r['hosp'], [True, 4, ['LF901', 'LF902', 'LF903', 'LF907']], 'the medical-mission layer keeps the hospital rows only (4 of the 7 kept rows)', what='hospital only')
+    c.eq(r['v1live'], ['linked', 'LF901', None, '2025-06-12'], 'a file of the first version links by name too (its rows are the hospital ones)', what='v1 live')

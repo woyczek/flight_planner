@@ -3488,7 +3488,8 @@ def k1607(c):
         d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), _list_pdf([page1, page2]))
         plan = V.run(Job(), {'dry': True}, ctx)
         c.eq((plan['ok'], plan['edition'], plan['listed'], plan['hospital'], plan['duplicates'], plan['rejected'], plan['written'], os.path.exists(out)), (True, '2025-06-12', 10, 5, 1, 0, False, False),
-             'the plan reads the document in the real child: 10 rows, the 5 hospital ones (one of the 6 matches is a duplicate), nothing written; the header, the page lines and the blank are not rows', what='plan')
+             'the plan reads the document in the real child: 10 rows, 9 kept (one duplicate), 5 of them hospital ones, nothing written; the header, the page lines and the blank are not rows', what='plan')
+        c.eq((plan['kept'], plan['hospital']), (9, 5), 'every row of the list is kept (the user, 22 Dec 2026), the hospital ones counted apart', what='kept')
         c.eq((V.run(Job(), {'dry': False}, ctx)['reason'], V.run(Job(), {'dry': False, 'file': {**plan['file'], 'size': 1}}, ctx)['reason'], os.path.exists(out)), ('not-shown', 'changed', False),
              'a take without the file the plan showed, or with another size: refused, nothing written', what='take refused')
         c.eq((V.run(Job(), {'dry': False, 'file': {**plan['file'], 'sha256': '0' * 64}}, ctx)['reason'], os.path.exists(out)), ('changed', False),
@@ -3496,10 +3497,13 @@ def k1607(c):
         res = V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
         doc = json.load(open(out, encoding='utf-8'))
         c.eq((res['ok'], res['written'], res['commit'], commits[0][0], H.check(doc) is doc), (True, True, 'abc1234', ['helistations/fr.json'], True), 'a take that shows the file writes it and commits it (ONE commit), and the file passes the strict check', what='take')
-        c.eq((doc['edition'], doc['country'], doc['helistations']), ('2025-06-12', 'fr', [
-            {'id': 'LF901', 'alias': 'LFH901', 'name': 'VILLEA CENTRE HOSPITALIER'}, {'id': 'LF902', 'alias': 'LFH902', 'name': 'VILLEB HOPITAL MILITAIRE'},
-            {'id': 'LF906', 'alias': 'LFH906', 'name': 'VILLEF CENTRE HOSPITALIER UNIVERSITAIRE SUD 1'}, {'id': 'LF907', 'name': 'VILLEG CENTRE HOSPITALIER'}, {'id': 'LF908', 'alias': 'LFH908', 'name': 'VILLEH HOSPITALIER'}]),
-             'the file keeps the new identifier, the former one as an alias (absent when the list gives none), the published name, the edition: no position, no VAC H name, no other row (clinic, CHU, « hopitaux », « hospitalieres » are not the pattern)', what='file')
+        c.eq((doc['edition'], doc['country'], doc['version'], doc['helistations']), ('2025-06-12', 'fr', 2, [
+            {'id': 'LF901', 'alias': 'LFH901', 'name': 'VILLEA CENTRE HOSPITALIER', 'hospital': True}, {'id': 'LF902', 'alias': 'LFH902', 'name': 'VILLEB HOPITAL MILITAIRE', 'hospital': True},
+            {'id': 'LF903', 'alias': 'LFH903', 'name': 'VILLEC CLINIQUE DU PARC', 'hospital': False}, {'id': 'LF904', 'alias': 'LFH904', 'name': 'VILLED HOPITAUX REUNIS', 'hospital': False},
+            {'id': 'LF905', 'alias': 'LFH905', 'name': 'VILLEE CHU', 'hospital': False}, {'id': 'LF906', 'alias': 'LFH906', 'name': 'VILLEF CENTRE HOSPITALIER UNIVERSITAIRE SUD 1', 'hospital': True},
+            {'id': 'LF907', 'name': 'VILLEG CENTRE HOSPITALIER', 'hospital': True}, {'id': 'LF908', 'alias': 'LFH908', 'name': 'VILLEH HOSPITALIER', 'hospital': True},
+            {'id': 'LF909', 'alias': 'LFH909', 'name': 'HOSPITALIERES DU NORD', 'hospital': False}]),
+             'the file keeps EVERY row (new identifier, former one as an alias absent when the list gives none, published name, edition), each with the closed `hospital` fact of the pattern of 7 Dec (hospitalier or hopital followed by a space or the end: no CHU, no clinic, no « hopitaux », no « hospitalieres »): version 2, no position, no VAC H name', what='file')
         os.remove(out)
         link = out + '.tmp'
         try:
@@ -3522,14 +3526,43 @@ def k1607(c):
         again = V.run(Job(), {'dry': False, 'file': plan['file']}, ctx)
         c.eq((again['ok'], again['written'], len(commits)), (True, False, 1), 'the same bytes again: nothing written, no commit', what='again')
         for bad, why in (({**doc, 'extra': 1}, 'a key more'), ({**doc, 'country': 'es'}, 'another country'), ({**doc, 'edition': '2025-6-1'}, 'an edition out of its form'),
-                         ({**doc, 'helistations': [{'id': 'LF9011', 'name': 'X'}]}, 'an identifier out of its form'), ({**doc, 'helistations': [doc['helistations'][0]] * 2}, 'a duplicate'),
-                         ({**doc, 'helistations': [{'id': 'LF901', 'alias': 'LF901', 'name': 'X'}]}, 'an alias out of its form'), ({**doc, 'helistations': [{'id': 'LF901', 'name': 'a<b'}]}, 'a name with a <'),
-                         ({**doc, 'helistations': [{'id': 'LF901', 'name': 'X', 'lat': 1}]}, 'a field more (a position)'), ({**doc, 'helistations': {}}, 'a list that is not a list')):
+                         ({**doc, 'helistations': [{'id': 'LF9011', 'name': 'X', 'hospital': False}]}, 'an identifier out of its form'), ({**doc, 'helistations': [{'id': 'LF901', 'name': 'X'}]}, 'a row with no hospital fact'), ({**doc, 'helistations': [{'id': 'LF901', 'name': 'X', 'hospital': 1}]}, 'a hospital fact that is not a boolean'), ({**doc, 'version': 1}, 'the former version'), ({**doc, 'helistations': [doc['helistations'][0]] * 2}, 'a duplicate'),
+                         ({**doc, 'helistations': [{'id': 'LF901', 'alias': 'LF901', 'name': 'X', 'hospital': True}]}, 'an alias out of its form'), ({**doc, 'helistations': [{'id': 'LF901', 'name': 'a<b', 'hospital': True}]}, 'a name with a <'),
+                         ({**doc, 'helistations': [{'id': 'LF901', 'name': 'X', 'hospital': True, 'lat': 1}]}, 'a field more (a position)'), ({**doc, 'helistations': {}}, 'a list that is not a list')):
             try:
                 H.check(bad)
                 c.ok(False, why, 'the strict check refuses ' + why, what='check ' + why)
             except H.Refused:
                 c.ok(True, why, 'the strict check refuses ' + why, what='check ' + why)
+        # the document of Downloads (the user, 22 Dec 2026: nothing to upload, the page says the name and « Prendre »): the most recent file of the pattern, its own edition, copied to the one name
+        dl = os.path.join(d.root, 'dl')
+        os.makedirs(dl)
+        os.remove(out)
+        os.remove(os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf'))
+        ctx2 = {'data': d.root, 'downloads': lambda: [dl]}
+        c.eq(V.run(Job(), {'dry': True}, ctx2)['reason'], 'no-file', 'no file in Downloads, none under upload/: no-file', what='dl none')
+        c.eq(V.run(Job(), {'dry': True}, ctx2).get('expected'), 'code_helistations_*.pdf', 'the answer says the pattern of the name that is expected (the page writes it to the user)', what='dl expected')
+        for nm, mt, pages in (('code_helistations_m_tropole_12_juin_2025.pdf', 1000, [page1]), ('Code_Helistations_M_Tropole_3_mars_2026 (1).pdf', 2000, [page1, page2]), ('other_list.pdf', 3000, [page1]), ('code_helistations_old.txt', 4000, [page1])):
+            open(os.path.join(dl, nm), 'wb').write(_list_pdf(pages))
+            os.utime(os.path.join(dl, nm), (mt, mt))
+        plan3 = V.run(Job(), {'dry': True}, ctx2)
+        c.eq((plan3['ok'], plan3['file']['name'], plan3['edition'], plan3['listed'], plan3['kept'], os.path.isfile(os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf')), os.path.exists(out)),
+             (True, 'Code_Helistations_M_Tropole_3_mars_2026 (1).pdf', '2026-03-03', 10, 9, True, False),
+             'the plan takes the MOST RECENT file of the pattern in Downloads (another name or another extension is not the list), its edition is the date of ITS name, it is copied to the one name under upload/, nothing is written to the data', what='dl plan')
+        got = V.run(Job(), {'dry': False, 'file': plan3['file']}, ctx2)
+        c.eq((got['ok'], got['written'], json.load(open(out, encoding='utf-8'))['edition']), (True, True, '2026-03-03'), 'the take that shows that file writes the data with that edition', what='dl take')
+        c.eq(V.check({'file': {'name': 'Code_Helistations_M_Tropole_3_mars_2026 (1).pdf', 'size': 1, 'sha256': 'a' * 64}}) is not None and V.check({'file': {'name': '../code_helistations_x.pdf', 'size': 1, 'sha256': 'a' * 64}}) is None
+             and V.check({'file': {'name': 'other.pdf', 'size': 1, 'sha256': 'a' * 64}}) is None, True, 'the argument names the file by the pattern (or the one name of upload/), never a path', what='dl args')
+        big = os.path.join(dl, 'code_helistations_zz_big.pdf')
+        open(big, 'wb').write(b'x' * 300)
+        os.utime(big, (9000, 9000))
+        was, V.MAX_BYTES = V.MAX_BYTES, 200
+        try:
+            c.eq(V.run(Job(), {'dry': True}, ctx2)['reason'], 'too-large', 'a file of Downloads over the bound is neither copied nor read', what='dl too large')
+        finally:
+            V.MAX_BYTES = was
+        os.remove(big)
+        os.remove(os.path.join(d.root, 'local', 'upload', 'helistations-sia.pdf'))
         d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), _blank_pdf(1, 'x'))
         c.eq(V.run(Job(), {'dry': True}, ctx)['reason'], 'not-the-list', 'a PDF that is not the list (no row): refused, said', what='not the list')
         d.write_bytes(('local', 'upload', 'helistations-sia.pdf'), b'not a pdf at all')
